@@ -1,16 +1,5 @@
 import React from 'react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from '@/components/ui';
-import { Icon } from "@/components/icon/Icon";
-import type { IconName } from '@/components/icon/icons';
-import { cn } from '@/lib/utils';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useDeviceInfo } from '@/lib/device';
@@ -26,7 +15,6 @@ import { useDesktopSshStore } from '@/stores/useDesktopSshStore';
 import { openExternalUrl } from '@/lib/url';
 import { useI18n } from '@/lib/i18n';
 import {
-  getProjectActionsState,
   getProjectSetup,
   type OpenChamberProjectAction,
   type ProjectSetup,
@@ -34,8 +22,8 @@ import {
 } from '@/lib/openchamberConfig';
 import { ensureSharedSetupTrusted } from '@/lib/sharedTrustConfirmation';
 import {
+  AUTO_DISCOVER_ACTION_ID,
   normalizeProjectActionDirectory,
-  PROJECT_ACTION_ICONS,
   PROJECT_ACTIONS_UPDATED_EVENT,
   resolveProjectActionDesktopForwardUrl,
   toProjectActionRunKey,
@@ -48,6 +36,7 @@ import {
   reconcileTerminalSessionAuthority,
   stopProjectActionTerminalSession,
 } from '@/lib/projectActionTerminal';
+import { getSelectedProjectActionId, setSelectedProjectActionId } from '@/lib/projectActionSelection';
 import { observeTerminalSessions } from '@/lib/terminalSessionObserver';
 import type { TerminalTab } from '@/stores/useTerminalStore';
 
@@ -69,15 +58,50 @@ type UrlWatchEntry = {
   proxiedPorts: number[];
 };
 
-interface ProjectActionsButtonProps {
+export type ProjectActionRunStatus = 'running' | 'waiting-for-preview' | 'stopping';
+
+export interface ProjectActionRun {
+  directory: string;
+  actionId: string;
+  tabId: string;
+  sessionId: string;
+  executionId: string;
+  status: ProjectActionRunStatus;
+}
+
+export interface ProjectActionsRunnerOptions {
   projectRef: ProjectRef | null;
   directory: string;
-  className?: string;
-  compact?: boolean;
+  /** Test seam: the phone layout runs no actions. */
   allowMobile?: boolean;
 }
 
-const AUTO_DISCOVER_ACTION_ID = '__openchamber_auto_discover_preview__';
+export interface ProjectActionsRunner {
+  /** False where actions cannot run: VS Code, phones, or no project. */
+  available: boolean;
+  /** The project's own actions, then auto-discovery where it is offered. */
+  actions: OpenChamberProjectAction[];
+  /** The action the header button shows: a running one wins over the stored pick. */
+  shown: OpenChamberProjectAction | null;
+  isLoading: boolean;
+  /**
+   * Keeps run states current until the returned release is called: while any
+   * view showing them asks, the server's terminals are listed every few
+   * seconds, which picks up runs another client started or a process that
+   * ended. Nothing polls while nothing shows.
+   */
+  observe: () => () => void;
+  runOf: (action: OpenChamberProjectAction) => ProjectActionRun | null;
+  /** Remembers the action as this project's pick. */
+  select: (action: OpenChamberProjectAction) => void;
+  /** Runs the action, through the shared-setup trust prompt when it comes from the repo. */
+  run: (action: OpenChamberProjectAction) => void;
+  stop: (action: OpenChamberProjectAction) => void;
+  /** Stops a running action, runs an idle one, and ignores one already stopping. */
+  toggle: (action: OpenChamberProjectAction) => void;
+  openSettings: () => void;
+}
+
 const AUTO_DISCOVER_PREVIEW_WAIT_TIMEOUT_MS = 15_000;
 /**
  * How long to keep listening after the first server announces itself. A project
@@ -86,13 +110,6 @@ const AUTO_DISCOVER_PREVIEW_WAIT_TIMEOUT_MS = 15_000;
  */
 const AUTO_DISCOVER_SETTLE_MS = 3_000;
 
-const resolveProjectActionIconName = (action: Pick<OpenChamberProjectAction, 'id' | 'icon'>): IconName => {
-  if (action.id === AUTO_DISCOVER_ACTION_ID) {
-    return 'scan-2';
-  }
-  const matchedIcon = PROJECT_ACTION_ICONS.find((entry) => entry.key === action.icon);
-  return matchedIcon?.Icon ?? 'play';
-};
 
 const normalizeManualOpenUrl = (value: string | undefined): string | null => {
   const raw = (value || '').trim();
@@ -113,16 +130,14 @@ const normalizeManualOpenUrl = (value: string | undefined): string | null => {
 };
 
 
-export const ProjectActionsButton = ({
+export const useProjectActionsRunner = ({
   projectRef,
   directory,
-  className,
-  compact = false,
   allowMobile = false,
-}: ProjectActionsButtonProps) => {
+}: ProjectActionsRunnerOptions): ProjectActionsRunner => {
   const { t } = useI18n();
   const { currentTheme } = useThemeSystem();
-  const { terminal, git } = useRuntimeAPIs();
+  const { terminal, runtime, git } = useRuntimeAPIs();
   const effectiveDirectory = useEffectiveDirectory();
   const { isMobile } = useDeviceInfo();
   const isDesktopShellApp = React.useMemo(() => isDesktopShell(), []);
@@ -153,7 +168,9 @@ export const ProjectActionsButton = ({
   const [actions, setActions] = React.useState<OpenChamberProjectAction[]>([]);
   // The last merged setup, for the trust check before a shared action runs.
   const setupRef = React.useRef<ProjectSetup | null>(null);
-  const [selectedActionId, setSelectedActionId] = React.useState<string | null>(null);
+  const [selectedActionId, setSelectedActionId] = React.useState<string | null>(
+    () => (projectRef?.id ? getSelectedProjectActionId(projectRef.id) : null),
+  );
   const [isLoading, setIsLoading] = React.useState(false);
   const urlWatchByRunKeyRef = React.useRef<Record<string, UrlWatchEntry>>({});
   const streamCleanupByRunKeyRef = React.useRef<Record<string, () => void>>({});
@@ -164,6 +181,10 @@ export const ProjectActionsButton = ({
 
   const projectId = projectRef?.id ?? null;
   const projectPath = projectRef?.path ?? '';
+
+  React.useEffect(() => {
+    setSelectedActionId(projectId ? getSelectedProjectActionId(projectId) : null);
+  }, [projectId]);
 
   const stableProjectRef = React.useMemo(() => {
     if (!projectId) {
@@ -200,15 +221,6 @@ export const ProjectActionsButton = ({
       setupRef.current = setup;
       const filtered = setup.projectActions;
       setActions(filtered);
-      setSelectedActionId((current) => {
-        if (current === AUTO_DISCOVER_ACTION_ID) {
-          return current;
-        }
-        if (current && filtered.some((entry) => entry.id === current)) {
-          return current;
-        }
-        return null;
-      });
     } catch {
       if (loadRequestIdRef.current !== requestId) {
         return;
@@ -287,7 +299,7 @@ export const ProjectActionsButton = ({
   }, []);
 
   const projectActionRuns = React.useMemo(() => {
-    const runs: Record<string, { directory: string; actionId: string; tabId: string; sessionId: string; executionId: string; status: 'running' | 'waiting-for-preview' | 'stopping' }> = {};
+    const runs: Record<string, ProjectActionRun> = {};
     for (const { directory: tabDirectory, state } of watchedTerminalStates) {
       for (const tab of state?.tabs ?? []) {
         if (tab.purpose.type !== 'project-action' || !tab.purpose.executionId || !tab.terminalSessionId) continue;
@@ -383,13 +395,6 @@ export const ProjectActionsButton = ({
     });
   }, []);
 
-  const selectedAction = React.useMemo(() => {
-    if (!selectedActionId) {
-      return null;
-    }
-    return actions.find((entry) => entry.id === selectedActionId) ?? null;
-  }, [actions, selectedActionId]);
-
   const autoDiscoverAction = React.useMemo<OpenChamberProjectAction>(() => ({
     id: AUTO_DISCOVER_ACTION_ID,
     name: t('projectActions.actions.autoDiscover'),
@@ -399,16 +404,33 @@ export const ProjectActionsButton = ({
   }), [t]);
 
   const canUseAutoDiscover = !isMobile;
+  // The project's own actions come first, so with nothing picked yet the
+  // button offers the first of them; auto-discovery is the fallback.
   const displayActions = React.useMemo(
-    () => canUseAutoDiscover ? [autoDiscoverAction, ...actions] : actions,
+    () => canUseAutoDiscover ? [...actions, autoDiscoverAction] : actions,
     [actions, autoDiscoverAction, canUseAutoDiscover]
+  );
+
+  // A stored pick that no longer names an action, or one still loading, is
+  // simply not found, and the button falls back to the first action.
+  const selectedAction = React.useMemo(
+    () => (selectedActionId ? displayActions.find((entry) => entry.id === selectedActionId) ?? null : null),
+    [displayActions, selectedActionId]
   );
 
   React.useEffect(() => {
     void loadActions();
   }, [loadActions]);
 
+  const [observerCount, setObserverCount] = React.useState(0);
+  const observe = React.useCallback(() => {
+    setObserverCount((count) => count + 1);
+    return () => setObserverCount((count) => count - 1);
+  }, []);
+  const observed = observerCount > 0;
+
   React.useEffect(() => {
+    if (!observed) return;
     const cleanups = watchedTerminalDirectories.map(executionDirectory => observeTerminalSessions(
       terminal, executionDirectory, captureStartedActionMutationRevisions,
       result => reconcileServerSessions(executionDirectory, result.sessions, {
@@ -416,7 +438,7 @@ export const ProjectActionsButton = ({
       }),
     ));
     return () => { for (const close of cleanups) close(); };
-  }, [captureStartedActionMutationRevisions, reconcileServerSessions, terminal, watchedTerminalDirectories]);
+  }, [captureStartedActionMutationRevisions, observed, reconcileServerSessions, terminal, watchedTerminalDirectories]);
 
   React.useEffect(() => {
     for (const { directory: tabDirectory, state } of watchedTerminalStates) {
@@ -462,18 +484,6 @@ export const ProjectActionsButton = ({
       browserWindow.removeEventListener(PROJECT_ACTIONS_UPDATED_EVENT, handler);
     };
   }, [loadActions, projectId]);
-
-  React.useEffect(() => {
-    if (!selectedActionId) {
-      return;
-    }
-    if (selectedActionId === AUTO_DISCOVER_ACTION_ID && canUseAutoDiscover) {
-      return;
-    }
-    if (!actions.some((entry) => entry.id === selectedActionId)) {
-      setSelectedActionId(null);
-    }
-  }, [actions, canUseAutoDiscover, selectedActionId]);
 
   React.useEffect(() => {
     /**
@@ -730,7 +740,7 @@ export const ProjectActionsButton = ({
   ]);
 
   const runAction = React.useCallback(async (action: OpenChamberProjectAction) => {
-    if (!allowMobile && isMobile) {
+    if (runtime.isVSCode || (!allowMobile && isMobile)) {
       return;
     }
 
@@ -750,14 +760,23 @@ export const ProjectActionsButton = ({
 
     try {
       const discovered = action.id === AUTO_DISCOVER_ACTION_ID
-        ? await (async (): Promise<OpenChamberProjectAction> => {
-          const [actionsState, scripts] = await Promise.all([
-            getProjectActionsState({ id: stableProjectRef?.id ?? '', path: normalizedDirectory }),
+        ? await (async (): Promise<OpenChamberProjectAction | null> => {
+          // Settings and trust belong to the project, as the menu reads them:
+          // in a worktree session the session's folder is another config id.
+          // The dev server itself is detected in the session's folder.
+          const setupTarget = stableProjectRef ?? { id: '', path: normalizedDirectory };
+          const [setup, scripts] = await Promise.all([
+            getProjectSetup(setupTarget),
             readPackageJsonScripts(normalizedDirectory),
           ]);
-          const devServer = await detectDevServerCommand(normalizedDirectory, actionsState.actions, scripts);
+          const devServer = await detectDevServerCommand(normalizedDirectory, setup.projectActions, scripts);
           if (!devServer) {
             throw new Error(t('contextPanel.preview.noDevServer'));
+          }
+          const savedAction = setup.projectActions.find((entry) => entry.id === devServer.actionId);
+          if (savedAction?.source === 'shared'
+            && !(await ensureSharedSetupTrusted(setupTarget, setup))) {
+            return null;
           }
           return {
             id: AUTO_DISCOVER_ACTION_ID,
@@ -769,6 +788,7 @@ export const ProjectActionsButton = ({
           };
         })()
         : action;
+      if (!discovered) return;
 
       const hasCustomOpenUrl = discovered.autoOpenUrl === true && (discovered.openUrl || '').trim().length > 0;
       const revealTerminal = !hasCustomOpenUrl && action.id !== AUTO_DISCOVER_ACTION_ID;
@@ -1001,6 +1021,7 @@ export const ProjectActionsButton = ({
     openContextPreview,
     projectActionRuns,
     revealProjectActionTerminal,
+    runtime.isVSCode,
     executionDirectoryFor,
     matchesActionExecution,
     clearExecutionUi,
@@ -1014,7 +1035,7 @@ export const ProjectActionsButton = ({
     setTabPurpose,
     setTabPreviewUrl,
     setTabSessionId,
-    stableProjectRef?.id,
+    stableProjectRef,
     t,
     terminal,
   ]);
@@ -1047,23 +1068,6 @@ export const ProjectActionsButton = ({
     });
   }, [clearExecutionUi, executionDirectoryFor, matchesActionExecution, projectActionRuns, setTabLifecycle, setTabPurpose, setTabSessionId, terminal]);
 
-  const handlePrimaryClick = React.useCallback(() => {
-    const action = selectedAction ?? displayActions[0];
-    if (!action) {
-      return;
-    }
-    const runKey = toProjectActionRunKey(executionDirectoryFor(action), action.id);
-    const runningEntry = projectActionRuns[runKey];
-    if (runningEntry?.status === 'stopping') {
-      return;
-    }
-    if (runningEntry) {
-      void stopAction(action);
-      return;
-    }
-    void runAction(action);
-  }, [displayActions, executionDirectoryFor, runAction, projectActionRuns, selectedAction, stopAction]);
-
   // A shared action comes from the repo: the first time one would run, the
   // trust prompt shows the team's commands; "not this time" runs nothing.
   const runActionWithTrust = React.useCallback(async (action: OpenChamberProjectAction) => {
@@ -1078,16 +1082,19 @@ export const ProjectActionsButton = ({
     await runAction(action);
   }, [runAction, stableProjectRef]);
 
-  const handleSelectAction = React.useCallback((action: OpenChamberProjectAction, toggleStopIfRunning = false) => {
-    setSelectedActionId(action.id);
+  // A running action wins over an idle pick: the button is where it gets stopped,
+  // so it must not hide behind whichever action was chosen last.
+  const runOf = React.useCallback((entry: OpenChamberProjectAction): ProjectActionRun | null => (
+    projectActionRuns[toProjectActionRunKey(executionDirectoryFor(entry), entry.id)] ?? null
+  ), [executionDirectoryFor, projectActionRuns]);
+  const shown = (selectedAction && runOf(selectedAction) ? selectedAction : null)
+    ?? displayActions.find((entry) => runOf(entry) !== null)
+    ?? selectedAction
+    ?? displayActions[0]
+    ?? null;
 
-    if (!toggleStopIfRunning) {
-      void runActionWithTrust(action);
-      return;
-    }
-
-    const runKey = toProjectActionRunKey(executionDirectoryFor(action), action.id);
-    const runningEntry = projectActionRuns[runKey];
+  const toggle = React.useCallback((action: OpenChamberProjectAction) => {
+    const runningEntry = runOf(action);
     if (runningEntry?.status === 'stopping') {
       return;
     }
@@ -1096,9 +1103,22 @@ export const ProjectActionsButton = ({
       return;
     }
     void runActionWithTrust(action);
-  }, [executionDirectoryFor, runActionWithTrust, projectActionRuns, stopAction]);
+  }, [runActionWithTrust, runOf, stopAction]);
 
-  const openProjectActionsSettings = React.useCallback(() => {
+  const run = React.useCallback((action: OpenChamberProjectAction) => {
+    void runActionWithTrust(action);
+  }, [runActionWithTrust]);
+
+  const stop = React.useCallback((action: OpenChamberProjectAction) => {
+    void stopAction(action);
+  }, [stopAction]);
+
+  const select = React.useCallback((action: OpenChamberProjectAction) => {
+    setSelectedActionId(action.id);
+    if (projectId) setSelectedProjectActionId(projectId, action.id);
+  }, [projectId]);
+
+  const openSettings = React.useCallback(() => {
     if (!stableProjectRef?.id) {
       return;
     }
@@ -1107,245 +1127,19 @@ export const ProjectActionsButton = ({
     setSettingsDialogOpen(true);
   }, [setSettingsDialogOpen, setSettingsPage, setSettingsProjectsSelectedId, stableProjectRef?.id]);
 
-  const previewAction = selectedAction ?? displayActions[0] ?? null;
-  const previewRun = previewAction ? projectActionRuns[toProjectActionRunKey(executionDirectoryFor(previewAction), previewAction.id)] : null;
-  const selectedRunPreviewUrl = useTerminalStore((state) => {
-    if (!previewRun) return null;
-    return state.getDirectoryState(previewRun.directory)?.tabs.find((tab) => tab.id === previewRun.tabId)?.previewUrl ?? null;
-  });
+  const available = !runtime.isVSCode && (allowMobile || !isMobile) && Boolean(stableProjectRef) && Boolean(normalizedDirectory);
 
-  if ((!allowMobile && isMobile) || !stableProjectRef || !normalizedDirectory) {
-    return null;
-  }
-
-  const resolvedSelected = selectedAction ?? displayActions[0] ?? null;
-  if (!resolvedSelected) {
-    return null;
-  }
-
-  const selectedIconName = resolveProjectActionIconName(resolvedSelected);
-  const selectedRunKey = toProjectActionRunKey(executionDirectoryFor(resolvedSelected), resolvedSelected.id);
-  const selectedRunning = projectActionRuns[selectedRunKey];
-  const isStoppingSelected = selectedRunning?.status === 'stopping';
-  const isWaitingForSelectedPreview = selectedRunning?.status === 'waiting-for-preview';
-  const showSelectedPreviewButton = Boolean(selectedRunning && selectedRunPreviewUrl);
-  const handleOpenSelectedPreview = () => {
-    if (!selectedRunning || !selectedRunPreviewUrl) {
-      return;
-    }
-    openContextPreview(selectedRunning.directory, selectedRunPreviewUrl);
-  };
-  const isAutoDiscoverSelected = resolvedSelected.id === AUTO_DISCOVER_ACTION_ID;
-
-  if (compact) {
-    return (
-      <div className="inline-flex items-center">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              disabled={isLoading || isStoppingSelected}
-              className={cn(
-                'app-region-no-drag inline-flex h-9 w-9 items-center justify-center rounded-[10px] [corner-shape:squircle] supports-[corner-shape:squircle]:rounded-[50px] p-2',
-                'typography-ui-label font-medium text-muted-foreground hover:bg-interactive-hover hover:text-foreground transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                'disabled:cursor-not-allowed',
-                className
-              )}
-              onClick={handlePrimaryClick}
-              aria-label={selectedRunning
-                ? t('projectActions.actions.stopNamedAria', { name: resolvedSelected.name })
-                : t('projectActions.actions.runNamedAria', { name: resolvedSelected.name })}
-            >
-              {isStoppingSelected || isWaitingForSelectedPreview
-                ? <Icon name="loader-4" className="h-5 w-5 animate-spin text-[var(--status-warning)]" />
-                : selectedRunning
-                  ? <Icon name="stop" className="h-5 w-5 text-[var(--status-warning)]" />
-                  : <Icon name={selectedIconName} className="h-5 w-5" />}
-            </button>
-          </TooltipTrigger>
-          {isAutoDiscoverSelected ? (
-            <TooltipContent sideOffset={6}>{t('projectActions.actions.autoDiscoverTooltip')}</TooltipContent>
-          ) : null}
-        </Tooltip>
-        {showSelectedPreviewButton ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="app-region-no-drag -ml-1 inline-flex h-9 w-7 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={t('projectActions.actions.openPreview')}
-                onClick={handleOpenSelectedPreview}
-              >
-                <Icon name="global" className="h-4 w-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent sideOffset={6}>{t('projectActions.actions.openPreview')}</TooltipContent>
-          </Tooltip>
-        ) : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="app-region-no-drag -ml-1 inline-flex h-9 w-5 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={t('projectActions.actions.chooseActionAria')}
-            >
-              <Icon name="arrow-down-s" className="h-3.5 w-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52 max-h-[70vh] overflow-y-auto">
-            <DropdownMenuItem className="flex items-center gap-2" onClick={openProjectActionsSettings}>
-              <Icon name="add" className="h-4 w-4" />
-              <span className="typography-ui-label text-foreground">{t('projectActions.actions.addNewAction')}</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {displayActions.map((entry) => {
-              const iconName = resolveProjectActionIconName(entry);
-              const runKey = toProjectActionRunKey(executionDirectoryFor(entry), entry.id);
-              const runState = projectActionRuns[runKey];
-              const isRunning = Boolean(runState);
-              const isStopping = runState?.status === 'stopping';
-
-              return (
-                <DropdownMenuItem
-                  key={entry.id}
-                  className="flex items-center gap-2"
-                  onClick={() => {
-                    handleSelectAction(entry, true);
-                  }}
-                >
-                  <Icon name={iconName} className="h-4 w-4" />
-                  <span className="typography-ui-label text-foreground truncate">{entry.name}</span>
-                  {entry.source === 'shared' ? (
-                    <span className="shrink-0 typography-micro px-1 rounded leading-none pb-px text-muted-foreground bg-[var(--surface-subtle)]">
-                      {t('projectActions.menu.sharedBadge')}
-                    </span>
-                  ) : null}
-                  {isStopping || runState?.status === 'waiting-for-preview'
-                    ? <Icon name="loader-4" className="ml-auto h-4 w-4 animate-spin text-[var(--status-warning)]" />
-                    : isRunning
-                      ? <Icon name="stop" className="ml-auto h-4 w-4 text-[var(--status-warning)]" />
-                      : null}
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={cn(
-        'app-region-no-drag inline-flex shrink-0 items-center self-center rounded-[9px] [corner-shape:squircle] supports-[corner-shape:squircle]:rounded-[50px]',
-        'bg-[var(--surface-elevated)] overflow-hidden',
-        'border border-border/60',
-        compact ? 'h-9' : 'h-7',
-        className
-      )}
-    >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={handlePrimaryClick}
-            disabled={isLoading || isStoppingSelected}
-            className={cn(
-              'inline-flex h-full items-center justify-center typography-ui-label font-medium text-foreground hover:bg-interactive-hover',
-              compact ? 'w-9 px-0' : 'px-2.5',
-              'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed'
-            )}
-            aria-label={selectedRunning
-              ? t('projectActions.actions.stopNamedAria', { name: resolvedSelected.name })
-              : t('projectActions.actions.runNamedAria', { name: resolvedSelected.name })}
-          >
-            <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
-              {isStoppingSelected || isWaitingForSelectedPreview
-                ? <Icon name="loader-4" className="h-4 w-4 animate-spin text-[var(--status-warning)]" />
-                : selectedRunning
-                  ? <Icon name="stop" className="h-4 w-4 text-[var(--status-warning)]" />
-                  : <Icon name={selectedIconName} className="h-4 w-4" />}
-            </span>
-          </button>
-        </TooltipTrigger>
-        {isAutoDiscoverSelected ? (
-          <TooltipContent sideOffset={6}>{t('projectActions.actions.autoDiscoverTooltip')}</TooltipContent>
-        ) : null}
-      </Tooltip>
-
-      {showSelectedPreviewButton ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={handleOpenSelectedPreview}
-              className={cn(
-                compact ? 'inline-flex h-full w-8 items-center justify-center' : 'inline-flex h-full w-7 items-center justify-center',
-                'border-l border-[var(--interactive-border)] text-foreground',
-                'hover:bg-interactive-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-              )}
-              aria-label={t('projectActions.actions.openPreview')}
-            >
-              <Icon name="global" className="h-4 w-4" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent sideOffset={6}>{t('projectActions.actions.openPreview')}</TooltipContent>
-        </Tooltip>
-      ) : null}
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className={cn(
-              compact ? 'inline-flex h-full w-8 items-center justify-center' : 'inline-flex h-full w-7 items-center justify-center',
-              'border-l border-[var(--interactive-border)] text-muted-foreground',
-              'hover:bg-interactive-hover hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-            )}
-            aria-label={t('projectActions.actions.chooseActionAria')}
-          >
-            <Icon name="arrow-down-s" className="h-4 w-4" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-52 max-h-[70vh] overflow-y-auto">
-          <DropdownMenuItem className="flex items-center gap-2" onClick={openProjectActionsSettings}>
-            <Icon name="add" className="h-4 w-4" />
-            <span className="typography-ui-label text-foreground">{t('projectActions.actions.addNewAction')}</span>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {displayActions.map((entry) => {
-            const iconName = resolveProjectActionIconName(entry);
-            const runKey = toProjectActionRunKey(executionDirectoryFor(entry), entry.id);
-            const runState = projectActionRuns[runKey];
-            const isRunning = Boolean(runState);
-            const isStopping = runState?.status === 'stopping';
-
-            return (
-              <DropdownMenuItem
-                key={entry.id}
-                className="flex items-center gap-2"
-                onClick={() => {
-                  handleSelectAction(entry, true);
-                }}
-              >
-                <Icon name={iconName} className="h-4 w-4" />
-                <span className="typography-ui-label text-foreground truncate">{entry.name}</span>
-                {entry.source === 'shared' ? (
-                  <span className="shrink-0 typography-micro px-1 rounded leading-none pb-px text-muted-foreground bg-[var(--surface-subtle)]">
-                    {t('projectActions.menu.sharedBadge')}
-                  </span>
-                ) : null}
-                {isStopping || runState?.status === 'waiting-for-preview'
-                  ? <Icon name="loader-4" className="ml-auto h-4 w-4 animate-spin text-[var(--status-warning)]" />
-                  : isRunning
-                    ? <Icon name="stop" className="ml-auto h-4 w-4 text-[var(--status-warning)]" />
-                    : null}
-              </DropdownMenuItem>
-            );
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
+  return React.useMemo<ProjectActionsRunner>(() => ({
+    available,
+    actions: available ? displayActions : [],
+    shown: available ? shown : null,
+    isLoading,
+    observe,
+    runOf,
+    select,
+    run,
+    stop,
+    toggle,
+    openSettings,
+  }), [available, displayActions, isLoading, observe, openSettings, run, runOf, select, shown, stop, toggle]);
 };

@@ -7,6 +7,7 @@ import { I18nProvider } from '@/lib/i18n';
 import type { CreateTerminalOptions, TerminalHandlers, TerminalStreamEvent } from '@/lib/api/types';
 import { useTerminalStore } from '@/stores/useTerminalStore';
 import type { OpenChamberProjectAction } from '@/lib/openchamberConfig';
+import { getSafeStorage } from '@/stores/utils/safeStorage';
 
 const toastCalls = {
   error: new Array<string>(),
@@ -20,6 +21,7 @@ const openExternalCalls: string[] = [];
 const detectedDevServer: MockedDetectedDevServer = { command: null, previewUrlHint: null };
 const mockedDeviceInfo = { isMobile: false, isTablet: false, hasTouchOnlyPointer: false };
 let effectiveDirectory = '/repo';
+const projectSetupReads: Array<{ id: string; path: string }> = [];
 
 const uiState = {
   terminalShell: 'zsh',
@@ -57,6 +59,7 @@ interface MockedActionsState {
 interface MockedDetectedDevServer {
   command: string | null;
   previewUrlHint: string | null;
+  actionId?: string;
 }
 
 const createCalls: CreateTerminalOptions[] = [];
@@ -122,12 +125,13 @@ const terminal = {
   },
 };
 
-mock.module('@/components/ui/dropdown-menu', () => ({
-  DropdownMenu: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
-  DropdownMenuContent: ({ children }: { children: React.ReactNode }) => React.createElement('div', null, children),
-  DropdownMenuItem: ({ children, onClick, className }: { children: React.ReactNode; onClick?: () => void; className?: string }) => React.createElement('button', { type: 'button', onClick, className }, children),
-  DropdownMenuSeparator: () => React.createElement('hr'),
-  DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
+// The right-click menu renders inline, so its items are plain buttons.
+mock.module('@/components/ui/context-menu', () => ({
+  ContextMenu: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
+  ContextMenuContent: ({ children }: { children: React.ReactNode }) => React.createElement('div', null, children),
+  ContextMenuItem: ({ children, onClick, className }: { children: React.ReactNode; onClick?: () => void; className?: string }) => React.createElement('button', { type: 'button', onClick, className }, children),
+  ContextMenuSeparator: () => React.createElement('hr'),
+  ContextMenuTrigger: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
 }));
 mock.module('@/components/ui/tooltip', () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
@@ -142,7 +146,7 @@ mock.module('@/components/ui', () => ({
   },
 }));
 mock.module('@/components/icon/Icon', () => ({ Icon: ({ name, className }: { name: string; className?: string }) => React.createElement('span', { 'data-icon': name, className }) }));
-mock.module('@/hooks/useRuntimeAPIs', () => ({ useRuntimeAPIs: () => ({ terminal, runtime: { platform: 'web' } }) }));
+mock.module('@/hooks/useRuntimeAPIs', () => ({ useRuntimeAPIs: () => ({ terminal, runtime: { isVSCode: false, platform: 'web' } }) }));
 mock.module('@/lib/device', () => ({ useDeviceInfo: () => mockedDeviceInfo }));
 // Modules under test import other desktop helpers too; keep the real ones.
 const desktop = await import('@/lib/desktop');
@@ -151,29 +155,25 @@ mock.module('@/stores/useUIStore', () => ({ useUIStore: useUiStoreMock }));
 mock.module('@/contexts/useThemeSystem', () => ({ useThemeSystem: () => ({ currentTheme: { metadata: { variant: 'dark' }, colors: { surface: { background: '#000' }, syntax: { base: { foreground: '#fff' } } } } }) }));
 mock.module('@/stores/useDesktopSshStore', () => ({ useDesktopSshStore: useDesktopSshStoreMock }));
 mock.module('@/lib/url', () => ({ openExternalUrl: async (url: string) => { openExternalCalls.push(url); } }));
+const openchamberConfig = await import('@/lib/openchamberConfig');
 mock.module('@/lib/openchamberConfig', () => ({
-  fetchProjectSetup: async () => ({
-    trust: { hash: null, trusted: true },
-    setupWorktree: [],
-    setupWorktreeWait: false,
-    projectActions: mockedActionsState.actions.map((action) => ({ ...action, source: 'personal' })),
-    projectActionsPrimaryId: null,
-    draftStarters: [],
-    shared: { status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null, projectActions: [], draftStarters: [], plansDir: null },
-    personal: { setupWorktree: [], setupWorktreeWait: null, setupWorktreeMode: 'append', worktreeDirectory: null, projectActions: mockedActionsState.actions, projectActionsPrimaryId: null, draftStarters: [], hiddenSharedActionIds: [], sharedTrust: null },
-  }),
+  ...openchamberConfig,
   getProjectActionsState: async () => mockedActionsState,
-  // The button loads the merged setup; the test's actions are personal, so nothing asks for trust.
-  getProjectSetup: async () => ({
-    trust: { hash: null, trusted: true },
+  getProjectSetup: async (projectRef: { id: string; path: string }) => {
+    projectSetupReads.push(projectRef);
+    return {
+    trust: mockedActionsState.actions.some((action) => action.source === 'shared')
+      ? { hash: 'sha256:shared', trusted: false }
+      : { hash: null, trusted: true },
     setupWorktree: [],
     setupWorktreeWait: false,
-    projectActions: mockedActionsState.actions.map((action) => ({ ...action, source: 'personal' })),
+    projectActions: mockedActionsState.actions.map((action) => ({ ...action, source: action.source ?? 'personal' })),
     projectActionsPrimaryId: null,
     draftStarters: [],
-    shared: { status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null, projectActions: [], draftStarters: [], plansDir: null },
-    personal: { setupWorktree: [], setupWorktreeWait: null, setupWorktreeMode: 'append', worktreeDirectory: null, projectActions: mockedActionsState.actions, projectActionsPrimaryId: null, draftStarters: [], hiddenSharedActionIds: [], sharedTrust: null },
-  }),
+    shared: { status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null, projectActions: mockedActionsState.actions.filter((action) => action.source === 'shared'), draftStarters: [], plansDir: null },
+    personal: { setupWorktree: [], setupWorktreeWait: null, setupWorktreeMode: 'append', projectActions: mockedActionsState.actions.filter((action) => action.source !== 'shared'), projectActionsPrimaryId: null, draftStarters: [], hiddenSharedActionIds: [], sharedTrust: null },
+    };
+  },
   updateProjectSetup: async () => true,
 }));
 mock.module('@/lib/browser/announcedServers', () => ({ setAnnouncedDevServers: () => undefined }));
@@ -181,15 +181,17 @@ mock.module('@/hooks/useEffectiveDirectory', () => ({ useEffectiveDirectory: () 
 mock.module('@/lib/detectDevServer', () => ({
   detectDevServerCommand: async () => (
     detectedDevServer.command
-      ? { command: detectedDevServer.command, previewUrlHint: detectedDevServer.previewUrlHint ?? undefined }
+      ? { command: detectedDevServer.command, previewUrlHint: detectedDevServer.previewUrlHint ?? undefined, actionId: detectedDevServer.actionId }
       : null
   ),
   readPackageJsonScripts: async () => ({}),
 }));
 
-const { ProjectActionsButton } = await import('./ProjectActionsButton');
+const { HeaderProjectAction } = await import('./HeaderProjectControls');
+const { ProjectActionsScope } = await import('./ProjectActionsScope');
+const { getSharedTrustConfirmationSnapshot, settleSharedTrustConfirmation } = await import('@/lib/sharedTrustConfirmation');
 
-describe('ProjectActionsButton lifecycle', () => {
+describe('HeaderProjectAction lifecycle', () => {
   let windowInstance: Window;
   let root: Root;
   let host: HTMLDivElement;
@@ -246,10 +248,13 @@ describe('ProjectActionsButton lifecycle', () => {
     openExternalCalls.length = 0;
     detectedDevServer.command = null;
     detectedDevServer.previewUrlHint = null;
+    detectedDevServer.actionId = undefined;
     mockedDeviceInfo.isMobile = true;
     effectiveDirectory = '/repo';
+    projectSetupReads.length = 0;
     sessionCounter = 0;
     mockedActionsState.actions = [{ id: 'build', name: 'Build', command: 'echo hello', icon: 'build' }];
+    getSafeStorage().clear();
   });
 
   afterEach(async () => {
@@ -263,29 +268,143 @@ describe('ProjectActionsButton lifecycle', () => {
     await act(async () => {
       root.render(
         React.createElement(I18nProvider, null,
-          React.createElement(ProjectActionsButton, {
+          React.createElement(ProjectActionsScope, {
             projectRef: { id: 'project-1', path: projectPath },
             directory,
             allowMobile: true,
-          }),
+          }, React.createElement(HeaderProjectAction, { buttonClassName: '' })),
         ),
       );
     });
     await act(async () => { await Promise.resolve(); });
   };
 
+  // The run or stop button; the preview globe can stand before it.
+  const runButton = () => host.querySelector<HTMLButtonElement>('button[aria-label^="Run "], button[aria-label^="Stop "]');
+  const primaryLabel = () => runButton()?.getAttribute('aria-label') ?? '';
+  const menuItem = (name: string) => [...host.querySelectorAll('button')]
+    .find((button) => button.textContent === name);
 
+  test('the first project action is the default, with auto-discovery last in the menu', async () => {
+    mockedDeviceInfo.isMobile = false;
+    mockedActionsState.actions = [
+      { id: 'dev', name: 'Dev', command: 'bun run dev' },
+      { id: 'build', name: 'Build', command: 'echo hello' },
+    ];
+    await renderButton();
 
+    expect(primaryLabel()).toContain('Dev');
+    const items = [...host.querySelectorAll('button')].map((button) => button.textContent);
+    expect(items.slice(-3)).toEqual(['Dev', 'Build', 'Auto-discover dev server']);
+  });
+
+  test('auto-discovery is the default when the project has no actions', async () => {
+    mockedDeviceInfo.isMobile = false;
+    mockedActionsState.actions = [];
+    await renderButton();
+
+    expect(primaryLabel()).toContain('Auto-discover dev server');
+  });
+
+  test('auto-discovery does not run an untrusted shared dev action when trust is skipped', async () => {
+    mockedDeviceInfo.isMobile = false;
+    mockedActionsState.actions = [{ id: 'dev', name: 'Dev server', command: 'bun run dev', source: 'shared' }];
+    detectedDevServer.command = 'bun run dev';
+    detectedDevServer.actionId = 'dev';
+    await renderButton();
+
+    await act(async () => {
+      menuItem('Auto-discover dev server')?.click();
+      await Promise.resolve();
+    });
+
+    expect(getSharedTrustConfirmationSnapshot()?.actions).toEqual([
+      { id: 'dev', name: 'Dev server', command: 'bun run dev' },
+    ]);
+    expect(createCalls).toHaveLength(0);
+
+    await act(async () => {
+      settleSharedTrustConfirmation('skip');
+      await Promise.resolve();
+    });
+    expect(createCalls).toHaveLength(0);
+
+    await act(async () => {
+      menuItem('Auto-discover dev server')?.click();
+      await Promise.resolve();
+    });
+    expect(getSharedTrustConfirmationSnapshot()?.actions).toHaveLength(1);
+    await act(async () => {
+      settleSharedTrustConfirmation('trust');
+      await Promise.resolve();
+    });
+    const created = createCalls[0];
+    if (created?.mode !== 'command') throw new Error('expected command terminal');
+    expect(created.command).toBe('bun run dev');
+  });
+
+  test('auto-discovery in a worktree session reads the project\'s setup and trust', async () => {
+    mockedDeviceInfo.isMobile = false;
+    mockedActionsState.actions = [{ id: 'dev', name: 'Dev server', command: 'bun run dev', source: 'shared' }];
+    detectedDevServer.command = 'bun run dev';
+    detectedDevServer.actionId = 'dev';
+    effectiveDirectory = '/worktrees/feature';
+    await renderButton({ projectPath: '/repo', directory: '/worktrees/feature' });
+
+    await act(async () => {
+      menuItem('Auto-discover dev server')?.click();
+      await Promise.resolve();
+    });
+
+    // The same config the menu reads, so trust given in one counts in the other.
+    expect(projectSetupReads.at(-1)).toEqual({ id: 'project-1', path: '/repo' });
+    await act(async () => {
+      settleSharedTrustConfirmation('skip');
+      await Promise.resolve();
+    });
+  });
+
+  test('the picked action is still selected after the button mounts again', async () => {
+    mockedDeviceInfo.isMobile = false;
+    mockedActionsState.actions = [
+      { id: 'dev', name: 'Dev', command: 'bun run dev' },
+      { id: 'build', name: 'Build', command: 'echo hello' },
+    ];
+    await renderButton();
+    await act(async () => {
+      menuItem('Auto-discover dev server')?.dispatchEvent(new Event('click', { bubbles: true }));
+      await Promise.resolve();
+    });
+
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await renderButton();
+
+    expect(primaryLabel()).toContain('Auto-discover dev server');
+  });
+
+  test('a running action takes the button over the first idle one', async () => {
+    mockedDeviceInfo.isMobile = false;
+    const originalList = terminal.listSessions;
+    Object.assign(terminal, { listSessions: async () => [{
+      sessionId: 'peer-run', cwd: '/repo', status: 'running', createdAt: 1, mode: 'command',
+      purpose: { type: 'project-action', actionId: 'build', executionId: 'peer-execution' },
+    }] });
+    try {
+      await renderButton();
+      await act(async () => { await Promise.resolve(); });
+      const primary = runButton();
+      expect(primary?.getAttribute('aria-label') ?? '').toContain('Build');
+    } finally { terminal.listSessions = originalList; }
+  });
 
   test('adopting a saved URL action does not auto-open a different output URL', async () => {
     mockedActionsState.actions = [{ id: 'build', name: 'Build', command: 'echo hello', autoOpenUrl: true, openUrl: 'http://localhost:4000' }];
     const originalList = terminal.listSessions;
-    Object.assign(terminal, {
-      listSessions: async () => [{
-        sessionId: 'peer-run', cwd: '/repo', status: 'running', createdAt: 1, mode: 'command',
-        purpose: { type: 'project-action', actionId: 'build', executionId: 'peer-execution' },
-      }]
-    });
+    Object.assign(terminal, { listSessions: async () => [{
+      sessionId: 'peer-run', cwd: '/repo', status: 'running', createdAt: 1, mode: 'command',
+      purpose: { type: 'project-action', actionId: 'build', executionId: 'peer-execution' },
+    }] });
     try {
       await renderButton();
       await act(async () => { emitToSession('peer-run', { type: 'snapshot', sequence: 1, status: 'running', data: 'Local: http://localhost:5173/\n' }); });
@@ -295,15 +414,13 @@ describe('ProjectActionsButton lifecycle', () => {
 
   test('a second run keeps its tab and displays fresh output under a new terminal ID', async () => {
     const originalCreate = terminal.createSession;
-    Object.assign(terminal, {
-      createSession: async (options: CreateTerminalOptions) => {
-        createCalls.push(options);
-        return { sessionId: options.sessionId, cols: 80, rows: 24, status: 'running', mode: 'command', purpose: options.purpose };
-      }
-    });
+    Object.assign(terminal, { createSession: async (options: CreateTerminalOptions) => {
+      createCalls.push(options);
+      return { sessionId: options.sessionId, cols: 80, rows: 24, status: 'running', mode: 'command', purpose: options.purpose };
+    } });
     try {
       await renderButton();
-      const button = host.querySelector('button');
+      const button = runButton();
       if (!button) throw new Error('missing action button');
       await act(async () => { button.click(); });
       const tab = useTerminalStore.getState().getDirectoryState('/repo')?.tabs.find((tab) => tab.purpose.type === 'project-action');
@@ -325,7 +442,7 @@ describe('ProjectActionsButton lifecycle', () => {
 
   test('a stale rerun adopts the server run without closing it', async () => {
     await renderButton();
-    const button = host.querySelector('button');
+    const button = runButton();
     if (!button) throw new Error('missing action button');
     await act(async () => { button.click(); });
     await act(async () => { emitToSession(firstSessionId(), { type: 'exit', sequence: 2 }); });
@@ -349,7 +466,7 @@ describe('ProjectActionsButton lifecycle', () => {
     effectiveDirectory = '/repo-worktree';
     mockedActionsState.actions = [{ id: 'build', name: 'Build', command: 'echo hello', runIn: 'parent', autoOpenUrl: true, openUrl: 'http://localhost:4000' }];
     await renderButton({ projectPath: '/repo', directory: '/repo-worktree' });
-    const button = host.querySelector('button');
+    const button = runButton();
     if (!button) throw new Error('missing action button');
     await act(async () => { button.click(); });
     expect(openContextPreviewCalls).toEqual([{ directory: '/repo-worktree', url: 'http://localhost:4000/' }]);
@@ -357,7 +474,7 @@ describe('ProjectActionsButton lifecycle', () => {
 
   test('replaced executions cannot be cleared by their still-open old stream', async () => {
     await renderButton();
-    const button = host.querySelector('button');
+    const button = runButton();
     if (!button) throw new Error('missing action button');
     await act(async () => { button.click(); });
     await act(async () => {
@@ -375,7 +492,7 @@ describe('ProjectActionsButton lifecycle', () => {
   test('runs, stops, and reruns on the same action tab while cleaning old subscriptions once', async () => {
     await renderButton();
 
-    const primaryButton = host.querySelector('button');
+    const primaryButton = runButton();
     if (!primaryButton) {
       throw new Error('expected primary button');
     }
@@ -425,7 +542,7 @@ describe('ProjectActionsButton lifecycle', () => {
     effectiveDirectory = '/repo-worktree';
     await renderButton({ projectPath: '/repo', directory: '/repo-worktree' });
 
-    const primaryButton = host.querySelector('button');
+    const primaryButton = runButton();
     if (!primaryButton) {
       throw new Error('expected primary button');
     }
@@ -447,7 +564,7 @@ describe('ProjectActionsButton lifecycle', () => {
     effectiveDirectory = '/repo-worktree';
     await renderButton({ projectPath: '/repo', directory: '/repo-worktree' });
 
-    const primaryButton = host.querySelector('button');
+    const primaryButton = runButton();
     if (!primaryButton) {
       throw new Error('expected primary button');
     }
@@ -468,7 +585,7 @@ describe('ProjectActionsButton lifecycle', () => {
     effectiveDirectory = '/live-host';
     await renderButton({ projectPath: '/repo', directory: '/repo-worktree' });
 
-    const primaryButton = host.querySelector('button');
+    const primaryButton = runButton();
     if (!primaryButton) {
       throw new Error('expected primary button');
     }
@@ -485,10 +602,11 @@ describe('ProjectActionsButton lifecycle', () => {
 
   test('auto-discover without a preview hint settles on an announced localhost URL in context preview only', async () => {
     mockedDeviceInfo.isMobile = false;
+    mockedActionsState.actions = [];
     detectedDevServer.command = 'bun run dev';
     await renderButton();
 
-    const primaryButton = host.querySelector('button');
+    const primaryButton = runButton();
     if (!primaryButton) {
       throw new Error('expected primary button');
     }
@@ -521,11 +639,12 @@ describe('ProjectActionsButton lifecycle', () => {
 
   test('auto-discover opens its terminal when no preview URL appears before the fallback timeout', async () => {
     mockedDeviceInfo.isMobile = false;
+    mockedActionsState.actions = [];
     detectedDevServer.command = 'bun run dev';
     effectiveDirectory = '/repo-worktree';
     await renderButton({ projectPath: '/repo', directory: '/repo' });
 
-    const primaryButton = host.querySelector('button');
+    const primaryButton = runButton();
     if (!primaryButton) {
       throw new Error('expected primary button');
     }
@@ -543,11 +662,12 @@ describe('ProjectActionsButton lifecycle', () => {
 
   test('unmount closes active subscriptions and cancels pending preview timeouts', async () => {
     mockedDeviceInfo.isMobile = false;
+    mockedActionsState.actions = [];
     detectedDevServer.command = 'bun run dev';
     effectiveDirectory = '/repo-worktree';
     await renderButton({ projectPath: '/repo', directory: '/repo' });
 
-    const primaryButton = host.querySelector('button');
+    const primaryButton = runButton();
     if (!primaryButton) {
       throw new Error('expected primary button');
     }
@@ -576,7 +696,7 @@ describe('ProjectActionsButton lifecycle', () => {
     effectiveDirectory = '/repo-worktree';
     await renderButton({ projectPath: '/repo', directory: '/repo-worktree' });
 
-    const primaryButton = host.querySelector('button');
+    const primaryButton = runButton();
     if (!primaryButton) {
       throw new Error('expected primary button');
     }
@@ -605,7 +725,7 @@ describe('ProjectActionsButton lifecycle', () => {
     }];
     await renderButton();
 
-    const primaryButton = host.querySelector('button');
+    const primaryButton = runButton();
     if (!primaryButton) {
       throw new Error('expected primary button');
     }

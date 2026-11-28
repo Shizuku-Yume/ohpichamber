@@ -43,6 +43,7 @@
     "lint:mobile": "bun run --cwd packages/mobile lint",
     "lint:anti-slop": "oxlint -c oxlint.anti-slop.config.ts",
     "check:changed": "node scripts/check-changed.mjs",
+    "upstream:watch": "node scripts/upstream-watch.mjs",
     "test": "node scripts/run-isolated-tests.mjs --suites",
     "clean": "node scripts/clean.mjs",
     "changelog-card": "node scripts/changelog-card/generate.mjs",

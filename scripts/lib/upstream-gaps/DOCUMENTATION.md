@@ -1,9 +1,12 @@
 # Upstream gap audits
 
 `scripts/upstream-gaps.mjs` compares the working tree with the revision in
-`.workflow/upstream-baseline.json`. `--upstream-ref` selects a different revision
-for investigations and isolated Git fixtures. Allowlist entries must describe
-current gaps and cite an existing decision or Canonical/Host owner.
+`.workflow/upstream-baseline.json`: the OpenChamber v2.8.0 fork point. The fork
+no longer merges upstream, so the baseline stays frozen and the audit guards
+inherited routes, settings and API calls against accidental loss.
+`--upstream-ref` selects a different revision for investigations and isolated
+Git fixtures. Allowlist entries must describe current gaps and cite an existing
+decision or Canonical/Host owner.
 
 The server audit reads production JavaScript and TypeScript across the server
 and CLI, rather than assuming a fixed set of bootstrap monoliths. Electron

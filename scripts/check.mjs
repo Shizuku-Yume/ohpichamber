@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The repo-wide gate: the type check, then the upstream drift report with its
-// conflict-marker scan.
+// The repo-wide gate: the type check, the conflict-marker scan, and the class
+// guardrails below.
 //
 // Later tasks add their class guardrails here, so `bun run check` is the one
 // command a review runs. `bun check --all` reaches this script too, because
@@ -42,11 +42,9 @@ const steps = [
     args: ['check', '--no-script', ...typeFlags],
   },
   {
-    // `--check` verifies the ledger and the rows; `--markers` names the
-    // conflict-marker scan as its own verdict in the same pass.
-    name: 'upstream-drift',
-    command: bun,
-    args: ['scripts/upstream-drift.mjs', '--markers', '--check'],
+    name: 'conflict-markers',
+    command: 'node',
+    args: ['scripts/conflict-markers.mjs'],
   },
   {
     // A failure shown only as a translated sentence loses its cause, and a

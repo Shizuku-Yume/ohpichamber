@@ -3007,7 +3007,7 @@ test('compacting a too-small session is refused as 422 SESSION_TOO_SMALL', async
 
 test('a Bash tool whose session has no authorizer fails closed in a worker process', async () => {
  const { BashTool } = await import('@oh-my-pi/pi-coding-agent/tools/bash');
- const { requireBashExecutionAuthorization } = await import('@oh-my-pi/pi-coding-agent/tools/bash');
+ const { requireBashExecutionAuthorization } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/bash-execution');
  // The test itself arms the switch — irreversible process-global state, so
  // every later Bash execution in this test process must carry an authorizer.
  // It cannot rely on the production worker entrypoint arming it: this file
@@ -3843,8 +3843,8 @@ function registryStub(partial: Partial<import('@oh-my-pi/pi-coding-agent/config/
 }
 
 test('preauthorized resolver rotation re-authorizes the admitted tuple and a refusal stops the retry', async () => {
- const { openrouterKeyResolver } = await import('@oh-my-pi/pi-coding-agent/mnemopi/backend');
- const { mediateModelRegistry } = await import('@oh-my-pi/pi-coding-agent/config/mediated-model-registry');
+ const { openrouterKeyResolver } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/memory-mediation');
+ const { mediateModelRegistry } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/model-mediation');
  type ApiKeyResolver = import('@oh-my-pi/pi-ai/types').ApiKeyResolver;
  type ApiKeyResolverContext = Parameters<ApiKeyResolver>[0];
  const use = { providerId: 'openrouter', modelId: 'openai/text-embedding-3-small', endpoint: 'https://openrouter.ai/api/v1' };
@@ -3989,7 +3989,7 @@ test('memory embedding rotation refusal at re-authorization stops the retry', as
 }, 40000);
 
 test('chain walks reach the bottom of deep alternating pool/mediation chains', async () => {
- const { mediateModelRegistry, unmediatedModelRegistry } = await import('@oh-my-pi/pi-coding-agent/config/mediated-model-registry');
+ const { mediateModelRegistry, unmediatedModelRegistry } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/model-mediation');
  const { SessionAccountPoolScope } = await import('@oh-my-pi/pi-coding-agent/config/account-pools');
  const emptySessions = { all: () => [], get: () => undefined, set: () => undefined, delete: () => undefined };
  const scopeFor = () => new SessionAccountPoolScope({ sessions: emptySessions }, new Map(), 'session-test');
@@ -4005,7 +4005,7 @@ test('chain walks reach the bottom of deep alternating pool/mediation chains', a
 }, 30000);
 
 test('mediation composition: pool(plain) no-ops, pool(mediated) resolves, mediated-without-authorizer fails closed', async () => {
- const { authorizeEmbeddingUse, mediateModelRegistry } = await import('@oh-my-pi/pi-coding-agent/config/mediated-model-registry');
+ const { authorizeEmbeddingUse, mediateModelRegistry } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/model-mediation');
  const { SessionAccountPoolScope } = await import('@oh-my-pi/pi-coding-agent/config/account-pools');
  const use = { providerId: 'openai', modelId: 'text-embedding-3-small', endpoint: 'https://api.openai.com/v1' };
  // Minimal registry: the compositions under test never delegate for the
@@ -4047,7 +4047,7 @@ test('mediation composition: pool(plain) no-ops, pool(mediated) resolves, mediat
 }, 30000);
 
 test('preauthorized openrouter mint reaches the unmediated bottom of pool(mediated(...)) chains', async () => {
- const { mediateModelRegistry, unmediatedModelRegistry, isMediatedModelRegistry } = await import('@oh-my-pi/pi-coding-agent/config/mediated-model-registry');
+ const { mediateModelRegistry, unmediatedModelRegistry, isMediatedModelRegistry } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/model-mediation');
  const { SessionAccountPoolScope } = await import('@oh-my-pi/pi-coding-agent/config/account-pools');
  const plain = registryStub({});
  const emptySessions = { all: () => [], get: () => undefined, set: () => undefined, delete: () => undefined };

@@ -5,7 +5,8 @@ import type {
 } from '@openchamber/agent-contract';
 import type { UnitSnapshot } from '@oh-my-pi/pi-tui/tools/daemon';
 import type { JobWidgets } from '@oh-my-pi/pi-coding-agent/job-widgets/registry';
-import { type AsyncJob, type AsyncJobManagerApi, type BashJobEvent } from '@oh-my-pi/pi-coding-agent/async/job-manager';
+import { type AsyncJob, type AsyncJobManagerApi } from '@oh-my-pi/pi-coding-agent/async/job-manager';
+import type { BashJobEvent } from '@oh-my-pi/pi-coding-agent/ohpichamber/bash-job-events';
 import { executeBash, releaseShellSessions, type BashResult } from '@oh-my-pi/pi-coding-agent/exec/bash-executor';
 import type { PipeStreams } from '@oh-my-pi/pi-natives';
 import type { AgentRegistryApi } from '@oh-my-pi/pi-coding-agent/registry/agent-registry';

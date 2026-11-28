@@ -37,10 +37,13 @@
 //   UPSTREAM_WATCH_RANGE_TIMEOUT_MS  offline range-computation timeout (default 30000)
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { z } from 'zod';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/u;
@@ -58,7 +61,11 @@ const timeoutOption = (value, fallback) => {
 };
 
 // The display date is the UTC calendar date of the ISO timestamp.
-export const formatDate = (iso) => (typeof iso === 'string' && iso.length >= 10 ? iso.slice(0, 10) : 'unknown date');
+export const formatDate = (iso) => {
+  // The npm and git inputs are validated to ISO strings at their boundary; the
+  // display date is the UTC calendar date, the leading ten characters.
+  return iso.length >= 10 ? iso.slice(0, 10) : 'unknown date';
+};
 
 export const compareVersions = (a, b) => {
   const parts = (v) => String(v).replace(/^v/u, '').split('.').map((piece) => Number.parseInt(piece, 10) || 0);
@@ -170,29 +177,48 @@ export const readPortedCommits = ({ root = REPO_ROOT, timeout = DEFAULT_RANGE_TI
 };
 
 // A treeless partial clone holds every commit object and no tree or blob, so
-// rev-list runs fully offline after one small download. The clone is created
-// once and only fetched afterwards; a corrupt cache is rebuilt from scratch.
-const ensureMirror = ({ cacheDir, url, timeout }) => {
-  const mirror = path.join(cacheDir, 'openchamber-partial.git');
-  if (!existsSync(path.join(mirror, 'HEAD'))) {
-    rmSync(mirror, { recursive: true, force: true });
-    mkdirSync(cacheDir, { recursive: true });
-    runGit(
-      ['clone', '--bare', '--filter=tree:0', '--no-checkout', '--single-branch', '--branch', 'main', url, mirror],
-      { cwd: cacheDir, timeout },
-    );
+// log runs fully offline after one small download. The cache directory is keyed
+// by a hash of the upstream URL, so the origin the clone fetches from and the
+// URL the tags are listed from cannot diverge. Concurrent runs serialize on an
+// atomic mkdir lock; the clone is built in a temporary sibling and renamed into
+// place, so a reader never observes a half-written mirror.
+export const mirrorKey = (url) => createHash('sha256').update(url).digest('hex').slice(0, 16);
+
+const acquireLock = (cacheDir) => {
+  const lock = path.join(cacheDir, 'lock');
+  mkdirSync(cacheDir, { recursive: true });
+  try {
+    mkdirSync(lock);
+    return lock;
+  } catch (error) {
+    if (error && error.code === 'EEXIST') {
+      throw new Error(`another upstream-watch run holds the cache lock at ${lock}`);
+    }
+    throw error;
   }
-  return mirror;
 };
 
-export const fetchOpenChamberReleases = ({
-  url,
-  cacheDir,
-  forkPointSha,
-  gitTimeout = DEFAULT_GIT_TIMEOUT_MS,
-  rangeTimeout = DEFAULT_RANGE_TIMEOUT_MS,
-}) => {
-  const mirror = ensureMirror({ cacheDir, url, timeout: gitTimeout });
+const cloneMirror = ({ url, mirror, timeout }) => {
+  const staging = `${mirror}.staging`;
+  rmSync(staging, { recursive: true, force: true });
+  rmSync(mirror, { recursive: true, force: true });
+  try {
+    runGit(
+      ['clone', '--bare', '--filter=tree:0', '--no-checkout', '--single-branch', '--branch', 'main', url, staging],
+      { cwd: path.dirname(mirror), timeout },
+    );
+    renameSync(staging, mirror);
+  } catch (error) {
+    rmSync(staging, { recursive: true, force: true });
+    throw error;
+  }
+};
+
+// The body of the OpenChamber read, run once against a mirror that is known to
+// exist. Any failure here — fetch, ls-remote, or a release range — throws, so
+// the caller decides whether a rebuild is warranted rather than reporting a
+// partial list as success.
+const readReleasesFromMirror = ({ url, mirror, forkPointSha, gitTimeout, rangeTimeout }) => {
   // One negotiation updates main and every tag; fetching tag refspecs mirrors
   // annotated objects too, so no per-tag work follows.
   runGit(['fetch', '-q', '--filter=tree:0', 'origin', '+refs/heads/main:refs/heads/main', '+refs/tags/*:refs/tags/*'], {
@@ -202,26 +228,66 @@ export const fetchOpenChamberReleases = ({
   const lsRemote = runGit(['ls-remote', '--tags', url], { cwd: mirror, timeout: gitTimeout });
   const tags = parseLsRemoteTags(lsRemote);
   const releases = buildReleases(tags, forkPointSha);
-  const rows = [];
-  for (const release of releases) {
+  return releases.map((release) => {
     if (!release.base) {
-      rows.push({ ...release, commits: [], commitsError: 'no base tag before it' });
-      continue;
+      throw new Error(`release ${release.name} has no base tag before it`);
     }
-    let commits;
+    const out = runGit(
+      ['log', '-z', '--format=%H%x1f%cI', `${release.base}..${release.commit}`],
+      { cwd: mirror, timeout: rangeTimeout },
+    );
+    return { ...release, commits: parseRevListLog(out) };
+  });
+};
+
+export const fetchOpenChamberReleases = ({
+  url,
+  cacheDir,
+  forkPointSha,
+  gitTimeout = DEFAULT_GIT_TIMEOUT_MS,
+  rangeTimeout = DEFAULT_RANGE_TIMEOUT_MS,
+}) => {
+  const root = path.join(cacheDir, mirrorKey(url));
+  const mirror = path.join(root, 'openchamber-partial.git');
+  const lock = acquireLock(root);
+  try {
+    if (!existsSync(path.join(mirror, 'HEAD'))) {
+      cloneMirror({ url, mirror, timeout: gitTimeout });
+    }
     try {
-      const out = runGit(
-        ['log', '-z', '--format=%H%x1f%cI', `${release.base}..${release.commit}`],
-        { cwd: mirror, timeout: rangeTimeout },
-      );
-      commits = parseRevListLog(out);
-    } catch (error) {
-      rows.push({ ...release, commits: [], commitsError: `range unreadable: ${error.message}` });
-      continue;
+      return readReleasesFromMirror({ url, mirror, forkPointSha, gitTimeout, rangeTimeout });
+    } catch (firstError) {
+      // A damaged mirror with HEAD present is rebuilt once before the failure is
+      // reported. The re-clone is only a recovery attempt: when it cannot run or
+      // the rebuilt mirror still fails, the original read failure is the cause
+      // worth reporting, not the recovery's own error.
+      try {
+        cloneMirror({ url, mirror, timeout: gitTimeout });
+        return readReleasesFromMirror({ url, mirror, forkPointSha, gitTimeout, rangeTimeout });
+      } catch {
+        throw firstError;
+      }
     }
-    rows.push({ ...release, commits });
+  } finally {
+    rmSync(lock, { recursive: true, force: true });
   }
-  return rows;
+};
+
+// The registry document is decoded once at the fetch boundary; every field the
+// report reads is part of the schema, so nothing downstream re-narrows it.
+const npmDocumentSchema = z.object({
+  versions: z.record(z.string(), z.unknown()),
+  time: z.record(z.string(), z.string()).optional(),
+});
+
+export const parseNpmDocument = (text) => {
+  const parsed = npmDocumentSchema.safeParse(JSON.parse(text));
+  if (!parsed.success) throw new Error('npm registry document is not a versions/time object');
+  const time = parsed.data.time;
+  return Object.keys(parsed.data.versions).map((version) => ({
+    version,
+    date: time?.[version] ?? null,
+  }));
 };
 
 export const fetchNpmVersions = async ({ url, timeout = DEFAULT_NPM_TIMEOUT_MS }) => {
@@ -230,35 +296,45 @@ export const fetchNpmVersions = async ({ url, timeout = DEFAULT_NPM_TIMEOUT_MS }
     headers: { accept: 'application/json' },
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const document = await response.json();
-  const time = document && typeof document === 'object' ? document.time : null;
-  const versions = Object.keys(document?.versions ?? {});
-  return versions.map((version) => ({
-    version,
-    date: time && typeof time[version] === 'string' ? time[version] : null,
-  }));
+  return parseNpmDocument(await response.text());
 };
 
+// The root package.json is decoded at the read boundary; the pin lives in the
+// overrides spec (a vendored tarball) or a bare dependencies version.
+const packageJsonSchema = z.object({
+  overrides: z.record(z.string(), z.string()).optional(),
+  dependencies: z.record(z.string(), z.string()).optional(),
+});
+
 export const readPinnedOmpVersion = (packageJsonText) => {
-  const document = JSON.parse(packageJsonText);
-  const spec = document?.overrides?.['@oh-my-pi/pi-coding-agent']
-    ?? document?.dependencies?.['@oh-my-pi/pi-coding-agent'];
-  if (typeof spec !== 'string') throw new Error('root package.json carries no @oh-my-pi/pi-coding-agent spec');
+  const parsed = packageJsonSchema.safeParse(JSON.parse(packageJsonText));
+  if (!parsed.success) throw new Error('root package.json is not an object');
+  const spec = parsed.data.overrides?.['@oh-my-pi/pi-coding-agent']
+    ?? parsed.data.dependencies?.['@oh-my-pi/pi-coding-agent'];
+  if (spec === undefined) throw new Error('root package.json carries no @oh-my-pi/pi-coding-agent spec');
   // The pin is a vendored tarball spec or a bare version; either way the version
   // is the trailing `<major>.<minor>.<patch>` of the spec.
   const match = /(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\.tgz$|(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$/u.exec(spec.trim());
   const version = match?.[1] ?? match?.[2];
-  if (!version) throw new Error(`cannot read the pinned OMP version from spec: ${spec}`);
+  if (version === undefined) throw new Error(`cannot read the pinned OMP version from spec: ${spec}`);
   return version;
 };
 
+const baselineSchema = z.object({
+  upstream: z.object({
+    revision: z.string().regex(/^[0-9a-f]{40}$/u),
+    repository: z.string(),
+    metadataVersion: z.string(),
+  }),
+});
+
 export const readForkPoint = (baselineText) => {
-  const document = JSON.parse(baselineText);
-  const revision = document?.upstream?.revision;
-  if (typeof revision !== 'string' || !/^[0-9a-f]{40}$/u.test(revision)) {
-    throw new Error('.workflow/upstream-baseline.json carries no upstream.revision');
+  const parsed = baselineSchema.safeParse(JSON.parse(baselineText));
+  if (!parsed.success) {
+    throw new Error('.workflow/upstream-baseline.json carries no valid upstream.revision');
   }
-  return { revision, repository: document.upstream.repository, version: document.upstream.metadataVersion };
+  const upstream = parsed.data.upstream;
+  return { revision: upstream.revision, repository: upstream.repository, version: upstream.metadataVersion };
 };
 
 export const renderOpenChamber = ({ releases, ported, forkVersion }) => {

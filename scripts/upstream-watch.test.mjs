@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { after, test } from 'node:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildReleases,
   compareVersions,
+  mirrorKey,
   parseLsRemoteTags,
   parsePortedLog,
   parseRevListLog,
@@ -344,5 +345,78 @@ test('a failed npm source exits 1 and still prints the OpenChamber list', async 
   assert.equal(result.status, 1, `stdout: ${result.stdout} stderr: ${result.stderr}`);
   assert.match(result.stderr, /could not read @oh-my-pi\/pi-coding-agent versions/);
   assert.match(result.stderr, /failed sources: @oh-my-pi\/pi-coding-agent versions/);
+  assert.match(result.stdout, /v2\.8\.1 \(2026-11-27\)/);
+});
+
+// A release-range failure must fail the whole OpenChamber source (exit 1,
+// named) rather than return a partial list as success. Here the fork-point sha
+// is a well-formed sha no upstream commit matches, so the first release has no
+// base tag and the range cannot be constructed; the failure persists across the
+// rebuild, and the npm list still prints.
+test('a release-range failure fails the OpenChamber source and still prints npm', async () => {
+  const root = mkroot();
+  const upstream = buildUpstream(root, [
+    { message: 'fork point commit', tag: 'v2.8.0', date: '2026-11-22T02:19:13+02:00' },
+    { message: 'fix one', tag: 'v2.8.1', date: '2026-11-27T00:44:35+02:00' },
+  ]);
+  const foreignForkPoint = 'f'.repeat(40);
+  const fork = buildFork(root, { forkPointSha: foreignForkPoint });
+  const cacheDir = path.join(root, 'cache');
+
+  const npmUrl = await serveJson(JSON.stringify({
+    versions: { '19.1.0': {}, '19.2.0': {} },
+    time: { '19.1.0': '2026-11-21T14:42:15.434Z', '19.2.0': '2026-11-26T08:00:00.000Z' },
+  }));
+
+  const result = await runScript({
+    fork,
+    env: {
+      UPSTREAM_WATCH_OPENCHAMBER_URL: fileUrl(upstream.work),
+      UPSTREAM_WATCH_NPM_URL: npmUrl,
+      UPSTREAM_WATCH_CACHE_DIR: cacheDir,
+    },
+  });
+
+  assert.equal(result.status, 1, `stdout: ${result.stdout} stderr: ${result.stderr}`);
+  assert.match(result.stderr, /could not read OpenChamber releases/);
+  assert.match(result.stderr, /failed sources: OpenChamber releases/);
+  assert.match(result.stdout, /@oh-my-pi\/pi-coding-agent versions newer than pinned 19\.1\.0/);
+  assert.match(result.stdout, /19\.2\.0 \(2026-11-26\)/);
+});
+
+// A mirror damaged in place (HEAD present, objects gone) is rebuilt once and
+// the read succeeds, so the rebuild path rather than the failure path runs.
+test('a damaged mirror with HEAD present is rebuilt and read', async () => {
+  const root = mkroot();
+  const upstream = buildUpstream(root, [
+    { message: 'fork point commit', tag: 'v2.8.0', date: '2026-11-22T02:19:13+02:00' },
+    { message: 'fix one', tag: 'v2.8.1', date: '2026-11-27T00:44:35+02:00' },
+  ]);
+  const fork = buildFork(root, { forkPointSha: upstream.shas[0] });
+  const cacheDir = path.join(root, 'cache');
+
+  const url = fileUrl(upstream.work);
+  const mirror = path.join(cacheDir, mirrorKey(url), 'openchamber-partial.git');
+  mkdirSync(path.dirname(mirror), { recursive: true });
+  execFileSync('git', ['clone', '-q', '--bare', upstream.work, mirror], { stdio: 'ignore' });
+  rmSync(path.join(mirror, 'objects'), { recursive: true, force: true });
+  mkdirSync(path.join(mirror, 'objects'));
+  assert.ok(existsSync(path.join(mirror, 'HEAD')), 'the damaged mirror keeps HEAD so it is not re-cloned from scratch');
+
+  const npmUrl = await serveJson(JSON.stringify({
+    versions: { '19.1.0': {}, '19.2.0': {} },
+    time: { '19.1.0': '2026-11-21T14:42:15.434Z', '19.2.0': '2026-11-26T08:00:00.000Z' },
+  }));
+
+  const result = await runScript({
+    fork,
+    env: {
+      UPSTREAM_WATCH_OPENCHAMBER_URL: url,
+      UPSTREAM_WATCH_NPM_URL: npmUrl,
+      UPSTREAM_WATCH_CACHE_DIR: cacheDir,
+    },
+  });
+
+  assert.equal(result.status, 0, `stdout: ${result.stdout} stderr: ${result.stderr}`);
   assert.match(result.stdout, /v2\.8\.1 \(2026-11-27\)/);
 });

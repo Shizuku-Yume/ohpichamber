@@ -9,7 +9,7 @@ import { NativeMcpError } from './mcp.ts';
 import { WorkerHostActions } from './host-actions.ts';
 import { getUsageAccounts, getUsageStats, getUsageTools } from './usage.ts';
 import { closePrewarmedNativeRuntime, prewarmNativeRuntime } from './native-runtime.ts';
-import { requireBashExecutionAuthorization } from '@oh-my-pi/pi-coding-agent/tools/bash';
+import { requireBashExecutionAuthorization } from '@oh-my-pi/pi-coding-agent/ohpichamber/bash-execution';
 
 requireBashExecutionAuthorization();
 

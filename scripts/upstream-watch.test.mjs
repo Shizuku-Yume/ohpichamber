@@ -420,3 +420,44 @@ test('a damaged mirror with HEAD present is rebuilt and read', async () => {
   assert.equal(result.status, 0, `stdout: ${result.stdout} stderr: ${result.stderr}`);
   assert.match(result.stdout, /v2\.8\.1 \(2026-11-27\)/);
 });
+
+// A lock whose owner process has exited is reclaimed once rather than held
+// forever: the read proceeds as if no lock existed.
+test('a lock with a dead owner pid is reclaimed', async () => {
+  const root = mkroot();
+  const upstream = buildUpstream(root, [
+    { message: 'fork point commit', tag: 'v2.8.0', date: '2026-11-22T02:19:13+02:00' },
+    { message: 'fix one', tag: 'v2.8.1', date: '2026-11-27T00:44:35+02:00' },
+  ]);
+  const fork = buildFork(root, { forkPointSha: upstream.shas[0] });
+  const cacheDir = path.join(root, 'cache');
+
+  // A pid that is certainly dead: a child that has already exited.
+  const deadChild = spawn('node', ['-e', 'process.exit(0)']);
+  const deadPid = deadChild.pid;
+  await new Promise((resolve) => deadChild.on('close', resolve));
+
+  const url = fileUrl(upstream.work);
+  const lock = path.join(cacheDir, mirrorKey(url), 'lock');
+  mkdirSync(lock, { recursive: true });
+  writeFileSync(path.join(lock, 'owner'), `${deadPid}\n`);
+
+  const npmUrl = await serveJson(JSON.stringify({
+    versions: { '19.1.0': {}, '19.2.0': {} },
+    time: { '19.1.0': '2026-11-21T14:42:15.434Z', '19.2.0': '2026-11-26T08:00:00.000Z' },
+  }));
+
+  const result = await runScript({
+    fork,
+    env: {
+      UPSTREAM_WATCH_OPENCHAMBER_URL: url,
+      UPSTREAM_WATCH_NPM_URL: npmUrl,
+      UPSTREAM_WATCH_CACHE_DIR: cacheDir,
+    },
+  });
+
+  assert.equal(result.status, 0, `stdout: ${result.stdout} stderr: ${result.stderr}`);
+  assert.match(result.stdout, /v2\.8\.1 \(2026-11-27\)/);
+  // The lock the run leaves behind is removed in its finally, so no lock remains.
+  assert.ok(!existsSync(lock), 'the reclaimed lock is released after the run');
+});

@@ -38,7 +38,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -184,18 +184,61 @@ export const readPortedCommits = ({ root = REPO_ROOT, timeout = DEFAULT_RANGE_TI
 // place, so a reader never observes a half-written mirror.
 export const mirrorKey = (url) => createHash('sha256').update(url).digest('hex').slice(0, 16);
 
-const acquireLock = (cacheDir) => {
+// The owner PID is written into the lock directory so a crashed run's lock is
+// not held forever: when the owner process is gone the lock is reclaimed once,
+// and a lock whose owner file is missing or unreadable is reclaimed once it is
+// older than the git timeout (a live run never holds it that long without
+// writing its owner first). A lock with a live owner still fails fast.
+const ownerIsAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // ESRCH means no such process; EPERM means it exists but is owned by another
+    // user, which is still a live owner.
+    return Boolean(error && error.code === 'EPERM');
+  }
+};
+
+const readLockOwner = (lock) => {
+  try {
+    const parsed = Number.parseInt(readFileSync(path.join(lock, 'owner'), 'utf8').trim(), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const acquireLock = (cacheDir, { staleAfterMs }) => {
   const lock = path.join(cacheDir, 'lock');
   mkdirSync(cacheDir, { recursive: true });
-  try {
-    mkdirSync(lock);
-    return lock;
-  } catch (error) {
-    if (error && error.code === 'EEXIST') {
-      throw new Error(`another upstream-watch run holds the cache lock at ${lock}`);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      mkdirSync(lock);
+      writeFileSync(path.join(lock, 'owner'), `${process.pid}\n`);
+      return lock;
+    } catch (error) {
+      if (!error || error.code !== 'EEXIST') throw error;
+      const owner = readLockOwner(lock);
+      const alive = owner !== null && ownerIsAlive(owner);
+      if (alive) {
+        throw new Error(`another upstream-watch run (pid ${owner}) holds the cache lock at ${lock}`);
+      }
+      let stale = owner !== null && !ownerIsAlive(owner);
+      if (!stale && owner === null) {
+        try {
+          stale = Date.now() - statSync(lock).mtimeMs > staleAfterMs;
+        } catch {
+          stale = false;
+        }
+      }
+      if (!stale) {
+        throw new Error(`another upstream-watch run holds the cache lock at ${lock}`);
+      }
+      rmSync(lock, { recursive: true, force: true });
     }
-    throw error;
   }
+  throw new Error(`another upstream-watch run holds the cache lock at ${lock}`);
 };
 
 const cloneMirror = ({ url, mirror, timeout }) => {
@@ -249,7 +292,7 @@ export const fetchOpenChamberReleases = ({
 }) => {
   const root = path.join(cacheDir, mirrorKey(url));
   const mirror = path.join(root, 'openchamber-partial.git');
-  const lock = acquireLock(root);
+  const lock = acquireLock(root, { staleAfterMs: gitTimeout });
   try {
     if (!existsSync(path.join(mirror, 'HEAD'))) {
       cloneMirror({ url, mirror, timeout: gitTimeout });

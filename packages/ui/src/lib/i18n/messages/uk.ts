@@ -2633,6 +2633,7 @@ export const dict: Record<I18nKey, string> = {
   "chat.messageBody.actions.revertAria": "Повернутися до цього повідомлення",
   "chat.messageBody.actions.revert": "Повернутися звідси",
   "chat.messageBody.actions.forkAria": "Відгалузити від цього повідомлення",
+  "chat.messageBody.status.waitingForAgent": "Очікування на агента",
   "chat.messageBody.actions.fork": "Відгалузити звідси",
   "chat.messageBody.actions.copyMessageAria": "Копіювати текст повідомлення",
   "chat.messageBody.actions.copyMessage": "Копіювати повідомлення",

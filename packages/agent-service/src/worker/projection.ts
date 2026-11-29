@@ -23,6 +23,10 @@ function sessionMentions(context: readonly PromptContext[]): SessionMention[] {
     return parsed.success ? [parsed.data] : [];
   });
 }
+interface PromptContextEntry { text: string; metadata: JsonObject }
+function promptContextEntries(context: readonly PromptContext[]): PromptContextEntry[] {
+  return context.flatMap(item => item.kind === 'context' ? [{ text: item.text, metadata: item.metadata }] : []);
+}
 const REF_TYPE = 'ohpichamber.canonical.v1';
 const RUN_TYPE = 'ohpichamber.run.v1';
 const WORKER_RUN_TYPE = 'ohpichamber.worker-run.v1';
@@ -36,6 +40,7 @@ const ReferenceSchema = z.strictObject({
   runId: EntityIdSchema, userMessageId: EntityIdSchema, /** Written by earlier builds for a turn it authored no user message for; read only. */ virtualUser: z.boolean().optional(),
   attachments: z.array(PromptAttachmentSchema),
   sessionMentions: z.array(SessionMentionSchema).optional(),
+  contextEntries: z.array(z.strictObject({ text: z.string(), metadata: JsonObjectSchema })).optional(),
 });
 type Reference = z.infer<typeof ReferenceSchema>;
 export const BRANCH_TYPE = 'ohpichamber.branch.v1';
@@ -129,7 +134,7 @@ const HistoryCursorSchema = z.tuple([EntityIdSchema, CounterSchema, EntityIdSche
 interface LiveMessage {
   messageId: string; turnId: string; runId: string; userMessageId: string;
   nativeMessage: VisibleMessage;
-  attachments: PromptAttachment[]; sessionMentions: SessionMention[]; started: Set<number>; toolCallIndexById: Map<string, number>; lastEmittedToolInputByCallId: Map<string, string>; editPreviewsByToolCallId: Map<string, EditPreview>; providerId?: string; modelId?: string; usage?: TokenUsage; timing?: StepTiming;
+  attachments: PromptAttachment[]; sessionMentions: SessionMention[]; contextEntries: PromptContextEntry[]; started: Set<number>; startedPartIds: Set<string>; toolCallIndexById: Map<string, number>; lastEmittedToolInputByCallId: Map<string, string>; editPreviewsByToolCallId: Map<string, EditPreview>; providerId?: string; modelId?: string; usage?: TokenUsage; timing?: StepTiming;
 }
 
 type NativeAssistantMessage = Extract<VisibleMessage, { role: 'assistant' }>;
@@ -473,7 +478,7 @@ function toolResultPart(resultPartId: string, toolCallId: string, toolName: stri
   return part;
 }
 
-function parts(message: VisibleMessage, messageId: string, attachments: PromptAttachment[], mentions: readonly SessionMention[], toolResults?: ReadonlyMap<string, ToolResultPayload>): Part[] {
+function parts(message: VisibleMessage, messageId: string, attachments: PromptAttachment[], mentions: readonly SessionMention[], contextEntries: readonly PromptContextEntry[], toolResults?: ReadonlyMap<string, ToolResultPayload>): Part[] {
   if (message.role === 'toolResult') return [];
   const result: Part[] = [];
   if (Array.isArray(message.content)) {
@@ -509,9 +514,14 @@ function parts(message: VisibleMessage, messageId: string, attachments: PromptAt
       });
     }
   }
-  if (message.role === 'user' && mentions.length > 0) {
-    const text = result.find(part => part.type === 'text');
-    if (text?.type === 'text') text.sessionMentions = mentions.map(mention => ({ ...mention }));
+  if (message.role === 'user') {
+    if (mentions.length > 0) {
+      const text = result.find(part => part.type === 'text');
+      if (text?.type === 'text') text.sessionMentions = mentions.map(mention => ({ ...mention }));
+    }
+    for (const [index, entry] of contextEntries.entries()) result.push({
+      type: 'text', partId: `${messageId}:context:${index}`, content: entry.text, metadata: entry.metadata,
+    });
   }
   for (const [index, attachment] of attachments.entries()) result.push({ type: 'attachment', partId: `${messageId}:attachment:${index}`, ...attachment });
   return result;
@@ -525,7 +535,8 @@ export class WorkerProjection {
   private readonly pending: LiveMessage[] = [];
   private attachments: PromptAttachment[] = [];
   private sessionMentions: SessionMention[] = [];
-  private readonly queuedPrompts = new WeakMap<NativeMessage, { messageId: string; attachments: PromptAttachment[]; sessionMentions: SessionMention[] }>();
+  private contextEntries: PromptContextEntry[] = [];
+  private readonly queuedPrompts = new WeakMap<NativeMessage, { messageId: string; attachments: PromptAttachment[]; sessionMentions: SessionMention[]; contextEntries: PromptContextEntry[] }>();
   private entryOffset: number;
   private stopReason: 'error' | 'aborted' | undefined;
   private providerError: string | undefined;
@@ -713,6 +724,7 @@ export class WorkerProjection {
           if (mention.kind === 'session') mention.title = this.publicText(mention.title);
           else { mention.sessionTitle = this.publicText(mention.sessionTitle); mention.excerpt = this.publicText(mention.excerpt); }
         }
+        if (part.type === 'text' && part.metadata !== undefined) part.metadata = this.publicJsonObject(part.metadata);
         if (part.type === 'reasoning' && part.signature !== undefined) part.signature = this.publicText(part.signature);
         break;
       case 'tool_call':
@@ -845,9 +857,9 @@ export class WorkerProjection {
   }
   activeRun(): Run | null { return this.run; }
   currentTurn(): { turnId: string } | undefined { return this.turn?.open ? { turnId: this.turn.turnId } : undefined; }
-  admitQueuedPrompt(message: Extract<NativeMessage, { role: 'user' }>, attachments: PromptAttachment[], context: readonly PromptContext[] = []): string {
-    const messageId = randomUUID();
-    this.queuedPrompts.set(message, { messageId, attachments, sessionMentions: sessionMentions(context) });
+  admitQueuedPrompt(message: Extract<NativeMessage, { role: 'user' }>, attachments: PromptAttachment[], context: readonly PromptContext[] = [], correlationId?: string): string {
+    const messageId = correlationId ?? randomUUID();
+    this.queuedPrompts.set(message, { messageId, attachments, sessionMentions: sessionMentions(context), contextEntries: promptContextEntries(context) });
     return messageId;
   }
 
@@ -872,6 +884,7 @@ export class WorkerProjection {
     this.toolCallPreviews.clear();
     this.attachments = attachments;
     this.sessionMentions = sessionMentions(context);
+    this.contextEntries = promptContextEntries(context);
     const result: ProjectionInput[] = [{ timestamp, event: { type: 'run.started', runId, origin, createdAt: timestamp } }];
     if (origin !== 'host') {
       // The turn's opaque user identity is all a non-host run needs: the
@@ -1046,15 +1059,17 @@ export class WorkerProjection {
           nativeMessage: native,
           attachments: native.role === 'user' ? queued?.attachments ?? this.attachments : [], started: new Set(), ...nativeMetadata,
           sessionMentions: native.role === 'user' ? queued?.sessionMentions ?? this.sessionMentions : [],
+          contextEntries: native.role === 'user' ? queued?.contextEntries ?? this.contextEntries : [],
+          startedPartIds: new Set(),
           toolCallIndexById: new Map(),
           lastEmittedToolInputByCallId: new Map(),
           editPreviewsByToolCallId: new Map(),
         };
-        if (native.role === 'user') { this.queuedPrompts.delete(native); this.attachments = []; this.sessionMentions = []; }
+        if (native.role === 'user') { this.queuedPrompts.delete(native); this.attachments = []; this.sessionMentions = []; this.contextEntries = []; }
         this.message = current;
         this.pending.push(current);
         emit({ type: 'message.created', messageId, turnId: turn.turnId, role: native.role, ...nativeMetadata });
-        for (const part of parts(native, messageId, current.attachments, current.sessionMentions)) {
+        for (const part of parts(native, messageId, current.attachments, current.sessionMentions, current.contextEntries)) {
           if (native.role === 'assistant' && (part.type === 'text' || part.type === 'reasoning')) {
             // A live assistant start may already carry the first streamed text. The
             // following text_delta authors that same text again, so seed an empty
@@ -1062,6 +1077,7 @@ export class WorkerProjection {
             part.content = '';
           }
           emit({ type: 'part.started', messageId, part });
+          current.startedPartIds.add(part.partId);
           const index = native.content instanceof Array
             ? native.content.findIndex((item, index) => part.partId === partId(messageId, index)) : 0;
           if (index >= 0) current.started.add(index);
@@ -1196,7 +1212,7 @@ export class WorkerProjection {
         const current = this.message;
         if (!current) break;
         current.nativeMessage = event.message;
-        for (const part of parts(event.message, current.messageId, current.attachments, current.sessionMentions)) {
+        for (const part of parts(event.message, current.messageId, current.attachments, current.sessionMentions, current.contextEntries)) {
           const index = Number(part.partId.slice(current.messageId.length + 1));
           this.textSuffixes.delete(part.partId);
           if (part.type === 'tool_call') {
@@ -1204,7 +1220,7 @@ export class WorkerProjection {
             const preview = this.toolCallPreviews.get(part.toolCallId) ?? current.editPreviewsByToolCallId.get(part.toolCallId);
             if (preview) part.editPreview = preview;
           }
-          if (!current.started.has(index) && part.type !== 'attachment') {
+          if (!current.started.has(index) && !current.startedPartIds.has(part.partId) && part.type !== 'attachment') {
             emit({ type: 'part.started', messageId: current.messageId, part });
           }
           emit({ type: 'part.completed', part });
@@ -1400,8 +1416,9 @@ export class WorkerProjection {
       const reference: Reference = {
         nativeEntryId: entry.id, messageId: live.messageId, turnId: live.turnId,
         runId: live.runId, userMessageId: live.userMessageId, virtualUser: false, attachments: live.attachments,
-        ...(live.sessionMentions.length ? { sessionMentions: live.sessionMentions } : {})
       };
+      if (live.sessionMentions.length) reference.sessionMentions = live.sessionMentions;
+      if (live.contextEntries.length) reference.contextEntries = live.contextEntries;
       this.manager.appendCustomEntry(REF_TYPE, reference);
     }
     this.entryOffset = end;
@@ -1635,7 +1652,7 @@ export class WorkerProjection {
       const nativeMetadata = metadata(native);
       const message: Message = {
         messageId, turnId, sessionId: this.sessionId, role: native.role,
-        createdAt: timestamp, parts: parts(native, messageId, reference?.attachments ?? [], reference?.sessionMentions ?? [], toolResults), ...nativeMetadata,
+        createdAt: timestamp, parts: parts(native, messageId, reference?.attachments ?? [], reference?.sessionMentions ?? [], reference?.contextEntries ?? [], toolResults), ...nativeMetadata,
       };
       messages.push(message);
       for (const part of message.parts) if (part.type === 'tool_call') toolCallMessages.set(part.toolCallId, { message, callPartId: part.partId });

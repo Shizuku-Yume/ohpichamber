@@ -8,6 +8,7 @@ import { useSessionFoldersStore } from '@/stores/useSessionFoldersStore';
 import { useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
 import { useSessionMultiSelectStore } from '@/stores/useSessionMultiSelectStore';
 import { GLOBAL_SESSION_TAB_SCOPE, useSessionTabsStore } from '@/stores/useSessionTabsStore';
+import { registerSteerWait, steerWaitsForSession, useSteerWaitStore } from './steer-wait-store';
 import { cleanupPersistedSessionState } from './session-deletion-cleanup';
 
 describe('cleanupPersistedSessionState', () => {
@@ -18,6 +19,7 @@ describe('cleanupPersistedSessionState', () => {
     useInputHistoryStore.setState({ globalBuckets: {}, sessionBuckets: {}, scope: 'session' });
     useSessionMultiSelectStore.getState().disable();
     useSessionTabsStore.setState({ tabIds: [], previewTabId: null, pinOnOpenIds: [], scope: GLOBAL_SESSION_TAB_SCOPE, sets: {} });
+    useSteerWaitStore.setState({ records: new Map() });
   });
 
   test('clears persisted session state only for the deleted composite session', () => {
@@ -107,5 +109,16 @@ describe('cleanupPersistedSessionState', () => {
     expect(selectInputHistoryEntries(useInputHistoryStore.getState(), retained).map((entry) => entry.text)).toEqual(['retained']);
     useInputHistoryStore.getState().applyScope('global');
     expect(selectInputHistoryEntries(useInputHistoryStore.getState(), deleted).map((entry) => entry.text)).toEqual(['deleted', 'retained']);
+  });
+
+  test('clears the deleted session steer waits and keeps other sessions theirs', () => {
+    const runtimeKey = getRuntimeKey();
+    registerSteerWait({ sessionId: 'session-1', messageId: 'steer-deleted', runId: 'run-a', directory: '/repo', queuedAt: Date.now(), text: 'Dies with the session', attachments: [] });
+    registerSteerWait({ sessionId: 'session-2', messageId: 'steer-retained', runId: 'run-b', directory: '/repo', queuedAt: Date.now(), text: 'Belongs to another session', attachments: [] });
+
+    cleanupPersistedSessionState({ runtimeKey, directory: '/repo', sessionId: 'session-1' });
+
+    expect(steerWaitsForSession('session-1')).toEqual([]);
+    expect(steerWaitsForSession('session-2').map((record) => record.messageId)).toEqual(['steer-retained']);
   });
 });

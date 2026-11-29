@@ -2663,6 +2663,7 @@ export const dict: Record<I18nKey, string> = {
   "chat.messageBody.actions.revertAria": "このメッセージに戻す",
   "chat.messageBody.actions.revert": "ここから元に戻す",
   "chat.messageBody.actions.forkAria": "このメッセージからフォーク",
+  "chat.messageBody.status.waitingForAgent": "エージェント待ち",
   "chat.messageBody.actions.fork": "ここからフォーク",
   "chat.messageBody.actions.copyMessageAria": "メッセージテキストをコピー",
   "chat.messageBody.actions.copyMessage": "メッセージをコピー",

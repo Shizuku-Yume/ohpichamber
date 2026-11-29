@@ -43,7 +43,7 @@ class ReceiptWorkers extends WorkerRegistry {
       throw new WorkerOperationError(503, 'SERVICE_UNAVAILABLE', 'The worker did not answer the operation in time');
     }
     if (this.behavior === 'refuse') throw new WorkerOperationError(409, 'RUN_ACTIVE', 'The worker refused the prompt');
-    if (operation.type === 'steer') return { type: 'steer', ack: { sessionId: rootSessionId, runId: this.activeRunId, acceptedAt: 3 } };
+    if (operation.type === 'steer') return { type: 'steer', ack: { sessionId: rootSessionId, runId: this.activeRunId, acceptedAt: 3, messageId: operation.correlationId ?? 'steer-message-plain', queuedAt: 3 } };
     if (operation.type === 'follow-up') return { type: 'follow-up', ack: { sessionId: rootSessionId, followUpId: `followup-${operation.correlationId ?? 'plain'}`, acceptedAt: 3 } };
     this.activeRunId = operation.runId;
     this.callbacks.onEvents?.(rootSessionId, 'generation', [
@@ -340,7 +340,7 @@ test('a rejected receipt detail stays the fixed public wording even when the ref
 test('a steer-accepted correlation id reused by a send is not answered from the receipt', async () => {
   const { root, workers, registry } = await fixture();
   try {
-    // An accepted steer records its receipt (operation 'steer', no userMessageId).
+    // An accepted steer records its receipt (operation 'steer', with the queued message identity in userMessageId).
     await registry.prompt('root', promptOperation('corr-steer-x-run'));
     const steerAck = await registry.streamingPrompt('root', streamingOperation('steer', 'corr-steer-x'));
     expect(steerAck.runId).toBe('run-corr-steer-x-run');
@@ -448,6 +448,75 @@ test('a follow-up resubmission with its own correlation id still replays the ori
     expect(replayed.followUpId).toBe('followup-corr-fupe');
     expect(workers.prompts.length).toBe(promptsBefore);
     await registry.close();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test('an accepted steer receipt stores the admitted message identity and admission time', async () => {
+  const { root, registry } = await fixture();
+  try {
+    await registry.prompt('root', promptOperation('corr-steer-rec-run'));
+    const ack = await registry.streamingPrompt('root', streamingOperation('steer', 'corr-steer-rec'));
+    expect(ack).toMatchObject({ messageId: 'corr-steer-rec', queuedAt: 3 });
+    const receipt = registry.promptReceipt('root', 'corr-steer-rec');
+    expect(receipt).toMatchObject({ outcome: 'accepted', operation: 'steer', userMessageId: 'corr-steer-rec', queuedAt: 3 });
+    await registry.close();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test('a steer resubmission replays exactly the stored message identity and queue time without re-admission', async () => {
+  const { root, workers, registry } = await fixture();
+  try {
+    await registry.prompt('root', promptOperation('corr-steer-rep-run'));
+    const first = await registry.streamingPrompt('root', streamingOperation('steer', 'corr-steer-rep'));
+    expect(first).toMatchObject({ messageId: 'corr-steer-rep', queuedAt: 3, runId: 'run-corr-steer-rep-run' });
+    const promptsBefore = workers.prompts.length;
+    const replayed = await registry.streamingPrompt('root', streamingOperation('steer', 'corr-steer-rep'));
+    expect(replayed).toMatchObject({ messageId: 'corr-steer-rep', queuedAt: 3, runId: 'run-corr-steer-rep-run' });
+    expect(workers.prompts.length).toBe(promptsBefore);
+    await registry.close();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test('a steer receipt row written without the admitted identity fails the replay instead of inventing one', async () => {
+  const { root, stateDirectory, registry } = await fixture();
+  try {
+    await registry.prompt('root', promptOperation('corr-steer-legacy-run'));
+    await registry.streamingPrompt('root', streamingOperation('steer', 'corr-steer-legacy'));
+    expect(registry.promptReceipt('root', 'corr-steer-legacy')).toMatchObject({ outcome: 'accepted', operation: 'steer', userMessageId: 'corr-steer-legacy' });
+    await registry.close();
+
+    // Rewrite the durable row the way the pre-identity admission wrote it: no
+    // userMessageId, no queuedAt. Replaying that row must never invent a
+    // canonical message identity — the admission outcome is genuinely unknown.
+    const referencesFile = join(stateDirectory, 'session-references.json');
+    const persistedRowSchema = z.object({ operation: z.string().optional(), userMessageId: z.string().optional(), queuedAt: z.number().optional() }).loose();
+    const persistedDocumentSchema = z.object({ receipts: z.record(z.string(), persistedRowSchema) }).loose();
+    const document = persistedDocumentSchema.parse(JSON.parse(await readFile(referencesFile, 'utf8')));
+    for (const row of Object.values(document.receipts)) {
+      if (row.operation !== 'steer') continue;
+      delete row.userMessageId;
+      delete row.queuedAt;
+    }
+    await writeFile(referencesFile, JSON.stringify(document));
+
+    const restartedWorkers = new ReceiptWorkers({
+      onOpened: (...args) => restarted.onOpened(...args),
+      onEvents: (...args) => restarted.onEvents(...args),
+      onInteraction: (...args) => restarted.onInteraction(...args),
+      onExit: (...args) => restarted.onExit(...args),
+    });
+    const restarted = new SessionRegistry(stateDirectory, restartedWorkers);
+    await restarted.initialize();
+    await expect(restarted.streamingPrompt('root', streamingOperation('steer', 'corr-steer-legacy'))).rejects.toMatchObject({ status: 503, code: 'INTERNAL_ERROR' });
+    // The steer is not re-admitted: the worker never sees the operation.
+    expect(restartedWorkers.prompts).toHaveLength(0);
+    await restarted.close();
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -2382,6 +2382,7 @@ const part1 = {
   "chat.messageBody.actions.revertAria": "Revenir à ce message",
   "chat.messageBody.actions.revert": "Revenir à partir d'ici",
   "chat.messageBody.actions.forkAria": "Fork à partir de ce message",
+  "chat.messageBody.status.waitingForAgent": "En attente de l'agent",
   "chat.messageBody.actions.fork": "Fork à partir d'ici",
   "chat.messageBody.actions.copyMessageAria": "Copier le texte du message",
   "chat.messageBody.actions.copyMessage": "Copier le message",

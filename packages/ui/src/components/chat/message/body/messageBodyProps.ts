@@ -53,6 +53,7 @@ export interface MessageBodyProps {
     footerVariant?: string;
     isDarkTheme?: boolean;
     extraActions?: MessageExtraAction[];
+    isPending?: boolean;
 }
 
 export type MessageExtraAction = {

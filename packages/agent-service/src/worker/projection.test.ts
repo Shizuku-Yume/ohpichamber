@@ -100,6 +100,71 @@ test('binds queued mention provenance to its native entry even when timestamps c
   }
 });
 
+test('prompt context entries become metadata-carrying user text parts that survive a cold reload', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'canonical-context-parts-'));
+  const manager = SessionManager.create(root, root);
+  let reopened: SessionManager | undefined;
+  try {
+    await manager.ensureOnDisk();
+    const projection = new WorkerProjection(manager, 'session');
+    projection.beginRun('run', 1, [], [
+      { kind: 'context', text: 'comment body', metadata: { openchamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', quote: 'const a = 1', text: 'explain' } } },
+      { kind: 'instruction', text: 'not a chip' },
+      { kind: 'synthetic', text: 'also not a chip' },
+    ]);
+    const user = { role: 'user' as const, content: 'the prompt', timestamp: 7 };
+    projection.consume({ type: 'message_start', message: user });
+    projection.consume({ type: 'message_end', message: user });
+    manager.appendMessage(user);
+    projection.bindPending();
+    await manager.flush();
+    const history = projection.history({ sessionId: 'session' });
+    const message = history.messages.find(item => item.role === 'user');
+    if (!message) throw new Error('user message is required');
+    const contextPart = message.parts.find(part => part.type === 'text' && part.content === 'comment body');
+    expect(contextPart).toMatchObject({
+      type: 'text',
+      partId: `${message.messageId}:context:0`,
+      metadata: { openchamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', quote: 'const a = 1', text: 'explain' } },
+    });
+    expect(message.parts.filter(part => part.type === 'text')).toHaveLength(2);
+    const file = manager.getSessionFile();
+    if (!file) throw new Error('Native session file is required');
+    await manager.close();
+    reopened = await SessionManager.open(file, root, undefined, { initialCwd: root, throwIfMissing: true });
+    expect(new WorkerProjection(reopened, 'session').seed().messages).toEqual(history.messages);
+  } finally {
+    await reopened?.close();
+    await manager.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('context metadata redacts private roots like any other projected text', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'canonical-context-redaction-'));
+  const manager = SessionManager.create(root, root);
+  try {
+    await manager.ensureOnDisk();
+    const projection = new WorkerProjection(manager, 'session', [{ root, label: 'workspace' }]);
+    projection.beginRun('run', 1, [], [
+      { kind: 'context', text: 'body', metadata: { openchamberContext: { kind: 'file-quote', fileLabel: `${root}/src/app.ts`, quote: 'x', text: 'y' } } },
+    ]);
+    const user = { role: 'user' as const, content: 'prompt', timestamp: 7 };
+    projection.consume({ type: 'message_start', message: user });
+    projection.consume({ type: 'message_end', message: user });
+    manager.appendMessage(user);
+    projection.bindPending();
+    await manager.flush();
+    const history = projection.history({ sessionId: 'session' });
+    const serialized = JSON.stringify(history.messages);
+    expect(serialized).not.toContain(root);
+    expect(serialized).toContain('[workspace]/src/app.ts');
+  } finally {
+    await manager.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 for (const outcome of ['failed', 'cancelled'] as const) {
   test(`native history retains tool terminal state and completed cycles before a ${outcome} run`, async () => {
     const root = await mkdtemp(join(tmpdir(), 'canonical-history-'));

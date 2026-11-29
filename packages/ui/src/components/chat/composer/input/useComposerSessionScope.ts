@@ -5,7 +5,7 @@ import React from 'react';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useDraftAttachedFiles, useInputStore } from '@/sync/input-store';
-import * as sessionActions from '@/sync/session-actions';
+import { stopCurrentOperation } from '@/sync/prompt-take-back';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { createChatDraftIdentity } from '@/lib/chatDraftPersistence';
 import { useBtwPanelState } from '../../btw/useBtwPanelState';
@@ -192,7 +192,7 @@ export function useComposerSessionScope({
     const acknowledgeSessionAbort = useSessionUIStore((s) => s.acknowledgeSessionAbort);
 
     const abortCurrentOperation = React.useCallback(
-        (sessionIdOverride?: string) => sessionActions.abortCurrentOperation(sessionIdOverride ?? currentSessionId ?? ''),
+        (sessionIdOverride?: string) => stopCurrentOperation(sessionIdOverride ?? currentSessionId ?? ''),
         [currentSessionId],
     );
 

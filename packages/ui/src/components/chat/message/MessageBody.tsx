@@ -39,6 +39,7 @@ const MessageBody = React.memo(({ isUser, ...props }: MessageBodyProps) => {
                 userActionsMode={props.userActionsMode}
                 stickyUserHeaderEnabled={props.stickyUserHeaderEnabled}
                 extraActions={props.extraActions}
+                isPending={props.isPending}
             />
         );
     }

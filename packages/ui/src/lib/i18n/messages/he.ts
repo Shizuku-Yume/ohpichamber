@@ -2563,6 +2563,7 @@ const part2 = {
   "chat.messageBody.actions.revertAria": "חזור להודעה זו",
   "chat.messageBody.actions.revert": "חזור לנקודה זו",
   "chat.messageBody.actions.forkAria": "פצל מהודעה זו",
+  "chat.messageBody.status.waitingForAgent": "ממתין לסוכן",
   "chat.messageBody.actions.fork": "פצל מכאן",
   "chat.messageBody.actions.copyMessageAria": "העתק את טקסט ההודעה",
   "chat.messageBody.actions.copyMessage": "העתק הודעה",

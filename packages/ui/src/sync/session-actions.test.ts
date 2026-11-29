@@ -695,7 +695,7 @@ describe("native delivery and execution controls", () => {
   })
 
   test("routes steer and follow-up through their native acknowledgments", async () => {
-    const steer = spyOn(canonicalClient, "steer").mockResolvedValue({ sessionId: "session-a", runId: run.runId, acceptedAt: 2 })
+    const steer = spyOn(canonicalClient, "steer").mockResolvedValue({ sessionId: "session-a", runId: run.runId, acceptedAt: 2, messageId: "steer-a", queuedAt: 2 })
     const follow = spyOn(canonicalClient, "followUp").mockResolvedValue({ sessionId: "session-a", followUpId: "follow-a", acceptedAt: 2 })
     await sendMessage({ sessionId: "session-a", request, mode: "steer", commandId: "steer-a" })
     await sendMessage({ sessionId: "session-a", request, mode: "follow-up", commandId: "follow-a" })
@@ -1579,7 +1579,7 @@ describe("review-flow optimistic send", () => {
     seed()
     const mintRun: Run = { runId: "run-minted", sessionId: "session-a", status: "running", origin: "host", createdAt: 1 }
     const create = spyOn(canonicalClient, "createRun").mockResolvedValue({ run: mintRun })
-    const steer = spyOn(canonicalClient, "steer").mockResolvedValue({ sessionId: "session-a", runId: mintRun.runId, acceptedAt: 2 })
+    const steer = spyOn(canonicalClient, "steer").mockImplementation(async (_sessionId, _request, correlationId) => ({ sessionId: "session-a", runId: mintRun.runId, acceptedAt: 2, messageId: correlationId ?? "steer-msg-minted", queuedAt: 2 }))
     const follow = spyOn(canonicalClient, "followUp").mockResolvedValue({ sessionId: "session-a", followUpId: "follow-a", acceptedAt: 2 })
     const promptRequest: PromptRequest = {
       input: { text: "Keyed prompt", attachments: [], context: [] },

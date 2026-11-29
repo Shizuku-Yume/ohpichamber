@@ -1229,6 +1229,7 @@ export const dict: Record<I18nKey, string> = {
   "chat.messageBody.actions.revertAria": "Cofnij do tej wiadomości",
   "chat.messageBody.actions.revert": "Cofnij od tego miejsca",
   "chat.messageBody.actions.forkAria": "Rozwidl z tej wiadomości",
+  "chat.messageBody.status.waitingForAgent": "Oczekiwanie na agenta",
   "chat.messageBody.actions.fork": "Rozwidl od tego miejsca",
   "chat.messageBody.actions.copyMessageAria": "Kopiuj tekst wiadomości",
   "chat.messageBody.actions.copyMessage": "Kopiuj wiadomość",

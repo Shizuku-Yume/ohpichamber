@@ -1182,7 +1182,7 @@ describe('native prompt routing', () => {
     expect(runCalls).toEqual([]);
   });
   test('uses native steering and follow-up without starting another run', async () => {
-    const steering = stub(canonicalClient, 'steer', async (sessionId) => ({ sessionId, runId: 'run-a', acceptedAt: 1 }));
+    const steering = stub(canonicalClient, 'steer', async (sessionId, _request, correlationId) => ({ sessionId, runId: 'run-a', acceptedAt: 1, messageId: correlationId, queuedAt: 1 }));
     const followUp = stub(canonicalClient, 'followUp', async (sessionId) => ({ sessionId, followUpId: 'follow-up-a', acceptedAt: 1 }));
     await route({ delivery: 'steer', commandId: 'steer-submit' });
     await route({ delivery: 'follow-up', commandId: 'follow-up-submit' });

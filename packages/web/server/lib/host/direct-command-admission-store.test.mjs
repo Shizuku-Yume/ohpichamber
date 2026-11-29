@@ -40,7 +40,7 @@ const runtimeAck = (body) => ({
   displayPath: body.displayPath, createdAt: 1, updatedAt: 1, epoch: 'epoch', headSequence: '0',
   runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }, continuationPending: false,
 });
-const steerAck = (sessionId, runId) => ({ sessionId, runId, acceptedAt: 101 });
+const steerAck = (sessionId, runId) => ({ sessionId, runId, acceptedAt: 101, messageId: 'steer-message-1', queuedAt: 101 });
 const followUpAck = (sessionId, followUpId) => ({ sessionId, followUpId, acceptedAt: 102 });
 
 const fixtures = new Set();

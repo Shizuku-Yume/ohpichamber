@@ -2668,6 +2668,7 @@ const part2 = {
   "chat.messageBody.actions.revertAria": "Terugdraaien naar dit bericht",
   "chat.messageBody.actions.revert": "Vanaf hier terugdraaien",
   "chat.messageBody.actions.forkAria": "Forken vanaf dit bericht",
+  "chat.messageBody.status.waitingForAgent": "Wachten op de agent",
   "chat.messageBody.actions.fork": "Vanaf hier forken",
   "chat.messageBody.actions.copyMessageAria": "Berichttekst kopiëren",
   "chat.messageBody.actions.copyMessage": "Bericht kopiëren",

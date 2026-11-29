@@ -14,6 +14,7 @@ import { registerWorkspaceDirectory } from "@/stores/globalSessions"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { useSubagentsStore } from "@/stores/useSubagentsStore"
 import { startSessionLoadPerformanceEvent } from "./session-load-performance"
+import { clearSteerWaitsForSession } from "./steer-wait-store"
 import { dropSessionCaches } from "./session-cache"
 import { SessionCacheRetention } from "./session-cache-retention"
 import { SESSION_CACHE_LIMIT, type State } from "./types"
@@ -179,6 +180,10 @@ export class SessionMessageLoader {
     }
   }
 
+  evictSessionHistoryForTests(target: SessionMessageTarget): void {
+    this.evictSessionHistory(target)
+  }
+
   touchSessionCache(target: SessionMessageTarget): void {
     const normalized = this.normalizeTarget(target)
     if (normalized) this.retention?.touch(normalized)
@@ -220,6 +225,7 @@ export class SessionMessageLoader {
       runControlActiveRun,
     }
     this.invalidateSession(target)
+    clearSteerWaitsForSession(target.sessionId)
     this.getEntry(target).evicted = true
     dropSessionCaches(draft, [target.sessionId])
     this.releaseDerivedCache(target)
@@ -453,6 +459,28 @@ export class SessionMessageLoader {
   optimisticConfirm(input: SessionMessageTarget & { messageId: string }): void {
     const target = this.normalizeTarget(input)
     if (target) this.getEntry(target).optimistic.delete(input.messageId)
+  }
+
+  dropOptimisticNotInSnapshot(input: SessionMessageTarget): void {
+    const target = this.normalizeTarget(input)
+    if (!target || this.disposed) return
+    const entry = this.entries.get(this.keyFor(target))
+    if (!entry || entry.optimistic.size === 0) return
+    const store = this.childStores.getChild(target.directory)
+    if (!store) return
+    const current = store.getState()
+    const authoritative = new Set((current.snapshot[target.sessionId]?.messages ?? []).map((message) => message.messageId))
+    const orphaned = [...entry.optimistic.keys()].filter((messageId) => !authoritative.has(messageId))
+    if (orphaned.length === 0) return
+    const shadows = new Map(orphaned.map((messageId) => [messageId, entry.optimistic.get(messageId)?.message] as const))
+    for (const messageId of orphaned) entry.optimistic.delete(messageId)
+    const existing = current.message[target.sessionId]
+    if (!existing) return
+    const shadowObjects = new Set(orphaned.map((messageId) => shadows.get(messageId)).filter(Boolean))
+    const messages = existing.filter((message) => !shadowObjects.has(message))
+    if (messages.length !== existing.length) {
+      store.setState({ message: { ...current.message, [target.sessionId]: messages }, partOwner: { ...current.partOwner, [target.sessionId]: partOwners(messages) } })
+    }
   }
 
   invalidateSession(target: SessionMessageTarget, preservedMessages: readonly Message[] = []): void {

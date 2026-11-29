@@ -42,7 +42,7 @@ export { prefetchSessionBeforeMount } from './sync-stores'
 import { setSyncRefs, syncSubagentUpdate } from "./sync-refs"
 import { noteLiveSessionCostChange } from "./session-cost-alerts"
 import { readSessionCostSettings } from "@/stores/useSessionCostSettingsStore"
-import { setActionRefs, setOptimisticRefs } from "./session-actions"
+import { setActionRefs, setOptimisticRefs, restoreQueuedSteers, settleSteerWaitsForRunEnd } from "./session-actions"
 import { aggregateLiveSessions, aggregateLiveSessionStatuses, areSessionListsEquivalent, areStatusMapsEquivalent, findLiveSession } from "./live-aggregate"
 import { applyGlobalSessionStatusEvents, applyGlobalSessionStatusSnapshot, setSessionParentResolver } from "./global-session-status"
 import { applyGlobalBlockingRequestEvents, replaceGlobalBlockingRequestSnapshot, useGlobalBlockingRequestsStore } from "./global-blocking-requests"
@@ -177,6 +177,9 @@ export function handleEvents(target: SessionMessageTarget, events: readonly Cano
       && next.snapshot[target.sessionId]?.activeRun?.runId === event.runId) {
       fileTreeChanges.runCompleted(target.directory, target.sessionId)
     }
+    if (event.type === "run.completed" || event.type === "run.failed" || event.type === "run.cancelled") {
+      settleSteerWaitsForRunEnd(target.sessionId, target.directory, event.runId)
+    }
     accepted.push(event)
     if (event.type === "part.started") markDirectorySessionPartChanged(store, target.sessionId, event.messageId)
     else if (event.type === "part.delta" || event.type === "part.completed") {
@@ -310,6 +313,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     const store = childStores.getChild(target.directory)
     if (!store || store.getState().snapshot[target.sessionId]?.cursor !== snapshot.cursor) return
     applySessionLiveWorkSnapshot(snapshot)
+    restoreQueuedSteers(target.sessionId, target.directory)
     if (isKnownChildSession(target.directory, target.sessionId)) return
     const invalidated = { ...(store.getState().sessionStatusInvalidated ?? {}) }
     delete invalidated[target.sessionId]

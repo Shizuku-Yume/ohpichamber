@@ -257,7 +257,11 @@ export const RunAbortAckSchema = z.strictObject({ run: RunSchema });
 export type RunAbortAck = z.infer<typeof RunAbortAckSchema>;
 export const SteerRequestSchema = z.strictObject({ sessionId: EntityIdSchema, request: PromptRequestSchema });
 export type SteerRequest = z.infer<typeof SteerRequestSchema>;
-export const SteerAckSchema = z.strictObject({ sessionId: EntityIdSchema, runId: EntityIdSchema, acceptedAt: TimestampSchema });
+export const SteerAckSchema = z.strictObject({
+  sessionId: EntityIdSchema, runId: EntityIdSchema, acceptedAt: TimestampSchema,
+  messageId: EntityIdSchema,
+  queuedAt: TimestampSchema,
+});
 export type SteerAck = z.infer<typeof SteerAckSchema>;
 export const FollowUpRequestSchema = z.strictObject({ sessionId: EntityIdSchema, request: PromptRequestSchema });
 export type FollowUpRequest = z.infer<typeof FollowUpRequestSchema>;

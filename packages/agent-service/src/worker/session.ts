@@ -68,6 +68,7 @@ import { NativeWebSearch, installWebSearchAuthorization } from './catalog-websea
 import { NativeApprovalRequired, type WorkerAuthorize } from './policy.ts';
 import { createHostToolController, normalizeHostToolEnablement, HOST_TOOL_DESCRIPTIONS, type HostToolController, type HostToolName } from './host-tool.ts';
 import { goalGuidanceExtension } from './goal-guidance.ts';
+import { wakeReplyGuidanceExtension } from './wake-reply-guidance.ts';
 import type { WorkerHostInvoke } from './host-actions.ts';
 import { formatModelString } from '@oh-my-pi/pi-coding-agent/config/model-resolver';
 import { DEFERRED_TITLE_SYSTEM_PROMPT, deferredTitleContext, firstUserMessageText, generateSelectedModelTitle } from './auto-title.ts';
@@ -700,7 +701,7 @@ export class WorkerSession {
         cacheWarming: 'idle',
         enableMCP: mcp !== undefined, mcpManager: mcp, disableExtensionDiscovery: true,
         tuiTranscript: true,
-        hasUI: true, interactivePrompts: true, subagentEventBus, extensions: [observer, hostToolsController.extension, goalGuidanceExtension],
+        hasUI: true, interactivePrompts: true, subagentEventBus, extensions: [observer, hostToolsController.extension, goalGuidanceExtension, wakeReplyGuidanceExtension],
         authorizeBashExecution,
         authorizeModelUse,
         extensionRoots: () => nativeExtensionRoots(settings, pluginExtensionPaths),
@@ -1312,6 +1313,30 @@ export class WorkerSession {
       navigated = manager.getLeafId() !== previousLeaf;
       if (navigation.cancelled || navigation.aborted || navigation.reopenAsk || !navigated) {
         throw new ProjectionError(409, 'COMMAND_IN_FLIGHT', 'Native tree navigation was not committed');
+      }
+      if (request.action === 'revert') {
+        const targetEntry = manager.getEntry(targetId);
+        let peeled = false;
+        if (targetEntry?.parentId && manager.getLeafId() === targetEntry.parentId) {
+          for (; ;) {
+            const leafId = manager.getLeafId();
+            if (!leafId) break;
+            const leaf = manager.getEntry(leafId);
+            if (!leaf) break;
+            const message = leaf.type === 'message' ? leaf.message : undefined;
+            const companion = message !== undefined
+              ? (message.role === 'user' && message.synthetic === true)
+              || message.role === 'fileMention'
+              || message.role === 'developer'
+              || message.role === 'custom'
+              : leaf.type === 'custom' && leaf.customType === 'date-cwd-reminder';
+            if (!companion) break;
+            peeled = true;
+            if (leaf.parentId) manager.branch(leaf.parentId);
+            else { manager.resetLeaf(); break; }
+          }
+        }
+        if (peeled) this.session.replaceMessagesFromSessionContext(this.session.buildDisplaySessionContext().messages);
       }
       await manager.appendEntriesAtomically(() => manager.appendCustomEntry(BRANCH_TYPE, {
         restoreLeafId: request.action === 'revert' ? previousRevert?.restoreLeafId ?? previousLeaf : null,
@@ -2179,13 +2204,13 @@ export class WorkerSession {
               const queued = queue.at(-1);
               if (!queued || queued.role !== 'user') throw new ProjectionError(503, 'INTERNAL_ERROR', 'Native queued user message is unavailable');
               if (prepared.context.length > 0) this.queuedContext.set(queued, prepared.context);
-              messageId = this.projection.admitQueuedPrompt(queued, operation.request.input.attachments, operation.request.input.context);
+              messageId = this.projection.admitQueuedPrompt(queued, operation.request.input.attachments, operation.request.input.context, operation.correlationId);
               acceptedAt = Date.now();
             },
           });
           if (!dispatched || acceptedAt === undefined || !messageId) throw new ProjectionError(409, 'COMMAND_IN_FLIGHT', 'Native streaming prompt was not admitted');
           return operation.type === 'steer'
-            ? { type: 'steer', ack: { sessionId: this.sessionId, runId: requestedRunId!, acceptedAt } }
+            ? { type: 'steer', ack: { sessionId: this.sessionId, runId: requestedRunId!, acceptedAt, messageId, queuedAt: acceptedAt } }
             : { type: 'follow-up', ack: { sessionId: this.sessionId, followUpId: messageId, acceptedAt } };
         } finally { this.preparation = undefined; }
       }

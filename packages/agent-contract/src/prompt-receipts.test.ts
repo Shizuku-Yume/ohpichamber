@@ -54,6 +54,14 @@ const boundaries = [
     invalid: [],
   },
   {
+    name: 'PromptReceipt accepted steer with admission identity', schema: PromptReceiptSchema,
+    valid: { ...steerAccepted, userMessageId: 'message_1', queuedAt: 900 },
+    invalid: [
+      { ...steerAccepted, queuedAt: -1 },
+      { ...steerAccepted, queuedAt: 1.5 },
+    ],
+  },
+  {
     name: 'PromptReceipt accepted followUp', schema: PromptReceiptSchema, valid: followUpAccepted,
     invalid: [],
   },

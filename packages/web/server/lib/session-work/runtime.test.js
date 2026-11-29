@@ -103,7 +103,7 @@ describe('session-work canonical consumer', () => {
       updateMetadata: async () => { writes += 1; return { changed: true }; },
     });
     runtime.processCanonicalEvent(userEvent(), scope);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await runtime.flush();
     expect({ asks, writes }).toEqual({ asks: 0, writes: 0 });
     runtime.stop();
   });
@@ -118,7 +118,7 @@ describe('session-work canonical consumer', () => {
       updateMetadata: async (_id, decide) => { writes.push(decide({ openchamber: { pinned: { at: 1 } } })); return { changed: true }; },
     });
     runtime.processCanonicalEvent(userEvent(), scope);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await runtime.flush();
     expect(asks).toBe(1);
     expect(writes).toEqual([{ openchamber: { work: { state: 'open', openedAt: expect.any(Number), openedBy: 'jev', doneAt: null, suggestDoneAt: null } } }]);
     runtime.stop();
@@ -136,7 +136,7 @@ describe('session-work canonical consumer', () => {
       updateMetadata: async (...args) => { writes.push(args); return { changed: true, metadata: {} }; },
     });
     runtime.processCanonicalEvent(userEvent(), scope);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await runtime.flush();
     expect(workspaces).toEqual([scope.workspaceId]);
     expect(writes).toHaveLength(1);
     expect(writes[0][0]).toBe('ses_1');
@@ -148,7 +148,7 @@ describe('session-work canonical consumer', () => {
     let asks = 0;
     const runtime = makeRuntime({ session: childSession, ask: async () => { asks += 1; return { answers: { change: { noul: 1 } } }; } });
     runtime.processCanonicalEvent({ ...userEvent('ses_child'), parts: [] }, { ...scope, sessionId: 'ses_child' });
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await runtime.flush();
     expect(asks).toBe(0);
     runtime.stop();
   });
@@ -157,7 +157,7 @@ describe('session-work canonical consumer', () => {
     let asks = 0;
     const runtime = makeRuntime({ ask: async () => { asks += 1; return { answers: { change: { noul: 1 } } }; } });
     runtime.processCanonicalEvent(userEvent(), { ...scope, sessionId: 'ses_other' });
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await runtime.flush();
     expect(asks).toBe(0);
     runtime.stop();
   });
@@ -189,7 +189,7 @@ describe('session-work canonical consumer', () => {
       classifierEndpoint: async (workspaceId) => { workspaces.push(workspaceId); return endpoint; },
     });
     runtime.processCanonicalEvent(userEvent(), scope);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await runtime.flush();
     expect(await runtime.evaluateTurnEnd({ sessionId: scope.sessionId, assist: { recap: true, suggestion: false } })).toBeNull();
     expect(workspaces).toEqual([]);
     runtime.stop();

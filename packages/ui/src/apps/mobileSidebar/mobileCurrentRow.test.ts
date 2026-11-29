@@ -10,13 +10,33 @@ const node = (sessionId: string, children: SessionNode[] = []): SessionNode => (
   worktree: null,
 });
 
-const sessionRow = (value: SessionNode): SessionSidebarRow => ({
+type SessionRow = Extract<SessionSidebarRow, { kind: 'session' }>;
+type ProjectHeaderRow = Extract<SessionSidebarRow, { kind: 'project-header' }>;
+
+const sessionRow = (value: SessionNode): SessionRow => ({
   kind: 'session',
   key: `session:${value.session.sessionId}`,
+  estimateSize: 0,
   node: value,
   depth: 0,
+  ownsWork: false,
+  projectId: null,
+  ownerProjectId: null,
+  groupDirectory: null,
+  ownerKey: null,
+  selectionScopeKey: null,
+  archived: false,
   renderContext: 'project',
-} as unknown as SessionSidebarRow);
+  secondaryMeta: null,
+});
+
+const projectHeaderRow = (projectId: string): ProjectHeaderRow => ({
+  kind: 'project-header',
+  key: `project:${projectId}:header`,
+  estimateSize: 0,
+  section: { project: { id: projectId, normalizedPath: '/project-a' }, groups: [] },
+  collapsed: false,
+});
 
 describe('findCurrentRowIndex', () => {
   test('finds the session row itself when it has one', () => {
@@ -45,7 +65,7 @@ describe('findCurrentRowIndex', () => {
   test('falls back to the project header when nothing holds the session', () => {
     const rows = [
       sessionRow(node('a')),
-      { kind: 'project-header', section: { project: { id: 'project-a' } } } as unknown as SessionSidebarRow,
+      projectHeaderRow('project-a'),
     ];
     expect(findCurrentRowIndex(rows, { sessionId: 'missing', runKey: null, projectId: 'project-a' })).toBe(1);
     expect(findCurrentRowIndex(rows, { sessionId: 'missing', runKey: null, projectId: null })).toBe(-1);

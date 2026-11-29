@@ -26,7 +26,9 @@ Small Model is worth waking.
 - `settings.ts` — the In work settings (`enabled`, `pinnedInWork`), read the
   same way by this runtime and the agent tool.
 - `runtime.js` — `createSessionWorkRuntime`: `processCanonicalEvent` (a sent
-  message, a turn start), `evaluateTurnEnd` (called by session assist), `stop`.
+  message, a turn start), `evaluateTurnEnd` (called by session assist), `stop`,
+  `flush` (drains the fire-and-forget chains; test seam, never called in
+  production).
 
 ## State
 

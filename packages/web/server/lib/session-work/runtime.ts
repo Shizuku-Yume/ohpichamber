@@ -109,6 +109,7 @@ export interface SessionWorkRuntime {
     directory?: string;
     assist?: SessionWorkAssistSelection | null;
   }) => Promise<AssistGateDecision | null>;
+  flush: () => Promise<void>;
   stop: () => void;
 }
 
@@ -141,6 +142,11 @@ export function createSessionWorkRuntime({
   const seenMessages = new Set<string>();
   const suggested = new Map<string, string>();
   const turnGenerations = new Map<string, number>();
+  const inFlight = new Set<Promise<void>>();
+  const track = (chain: Promise<void>): void => {
+    inFlight.add(chain);
+    void chain.then(() => inFlight.delete(chain), () => inFlight.delete(chain));
+  };
   let lastTurnGeneration = 0;
   const turnGeneration = (sessionId: string): number => turnGenerations.get(sessionId) ?? 0;
   const advanceTurn = (sessionId: string): void => {
@@ -258,13 +264,13 @@ export function createSessionWorkRuntime({
     const directory = suggested.get(sessionId);
     if (directory === undefined) return;
     suggested.delete(sessionId);
-    void (async () => {
+    track((async () => {
       try {
         await updateMetadata(sessionId, clearSuggestionPatch, { directory });
       } catch (error) {
         console.warn('[session-work] could not retire a hint:', error instanceof Error ? error.message : String(error));
       }
-    })();
+    })());
   };
 
   const processCanonicalEvent = (event: CanonicalEvent, scope?: SessionWorkScope | null): void => {
@@ -285,13 +291,13 @@ export function createSessionWorkRuntime({
       .map((part) => part.content)
       .join('\n\n');
     const createdAt = (legacy.success ? legacy.data.createdAt : undefined) ?? event.timestamp ?? now();
-    void (async () => {
+    track((async () => {
       try {
         await onUserMessage({ sessionId, messageId: event.messageId, text, createdAt });
       } catch (error) {
         console.warn('[session-work] could not check a sent message:', error instanceof Error ? error.message : String(error));
       }
-    })();
+    })());
   };
 
   const waitsOnBackground = async (sessionId: string, turnStartedAt: number): Promise<boolean | null> => {
@@ -380,5 +386,11 @@ export function createSessionWorkRuntime({
     turnGenerations.clear();
   };
 
-  return { processCanonicalEvent, evaluateTurnEnd, stop };
+  const flush = async (): Promise<void> => {
+    while (inFlight.size > 0) {
+      await Promise.allSettled([...inFlight]);
+    }
+  };
+
+  return { processCanonicalEvent, evaluateTurnEnd, flush, stop };
 }

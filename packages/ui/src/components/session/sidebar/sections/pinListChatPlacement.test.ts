@@ -25,6 +25,7 @@ const nextRuntime = () => switchRuntimeEndpoint({ apiBaseUrl: 'https://pinlist-c
 let home: ReturnType<typeof spyOn>;
 
 beforeEach(async () => {
+  useGlobalSessionsStore.getState().resetForRuntimeSwitch();
   nextRuntime();
   home = spyOn(hostFilesystem, 'getFilesystemHomeInfo').mockResolvedValue({ home: '/home/user', chatsRoot: CHATS_ROOT });
   await ensureChatsRootDirectory();
@@ -43,7 +44,7 @@ const chatSession = (pinList: string | null): Session => {
   });
   // The pinned store derives its ids from the global sessions store, the way
   // the live sidebar does once the canonical session list lands.
-  useGlobalSessionsStore.setState({ activeSessions: [chat] } as never);
+  useGlobalSessionsStore.getState().applySnapshot([chat], []);
   return chat;
 };
 

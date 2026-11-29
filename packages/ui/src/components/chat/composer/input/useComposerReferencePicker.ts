@@ -6,7 +6,6 @@ import type { useComposerLanguage } from './useComposerLanguage';
 import React from 'react';
 import { useSourceControlProvider } from '@/lib/source-control/providers/registry';
 import { readChatDraft, getChatDraftIdentityKey, writeChatDraft } from '@/lib/chatDraftPersistence';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useAttachReferences } from '@/components/references/useAttachReferences';
 import { useRepositoryAcrossProvider, useRepositoryReferenceProvider } from '@/components/references/referenceSources';
 import { composerReferenceKey, withComposerReferences, type ComposerReference } from '../../composer/composerReferences';
@@ -39,9 +38,9 @@ export function useComposerReferencePicker({
         setReferencePicker({ source: 'repository' });
     }, [setReferencePicker]);
 
-    const folderProvider = useRepositoryReferenceProvider(isVSCodeRuntime() ? null : referencePickerDirectory);
+    const folderProvider = useRepositoryReferenceProvider(referencePickerDirectory);
 
-    const acrossProvider = useRepositoryAcrossProvider(isVSCodeRuntime() ? null : referenceScope.directories);
+    const acrossProvider = useRepositoryAcrossProvider(referenceScope.directories);
 
     const repositoryProvider = acrossProvider ?? folderProvider;
 

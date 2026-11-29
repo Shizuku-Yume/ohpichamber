@@ -99,8 +99,7 @@ describe('selectBlockingBadgeSessionScopes', () => {
     const agent = withDirectory({
       session: {
         ...session('agent', 'Agent'),
-        // SAFETY: the fixture stands in for a server record the sidebar's own parser reads.
-        metadata: { openchamber: { kind: 'workflow-agent' } } as unknown as Session['metadata'],
+        metadata: JSON.parse('{"openchamber":{"kind":"workflow-agent"}}'),
         metadataRevision: '1',
       },
       children: [agentChild],
@@ -129,11 +128,10 @@ describe('selectBlockingBadgeSessionScopes', () => {
   });
 
   test('a review child of an expanded row still reports itself while subagent sessions are hidden', () => {
-    // SAFETY: the fixture stands in for a server record the sidebar's own parser reads.
     const reviewBase = withDirectory({
       session: {
         ...session('review', 'Review'),
-        metadata: { openchamber: { kind: 'review', originalSessionID: 'root' } } as unknown as Session['metadata'],
+        metadata: { openchamber: { kind: 'review', originalSessionID: 'root' } },
         metadataRevision: '1',
       },
       children: [],

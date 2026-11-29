@@ -8,15 +8,18 @@ import { setSyncRefs } from './sync-refs';
 
 const approval = (approvalId: string, sessionId: string): ApprovalRequest => ({ version: '1', epoch: 'epoch_1', workerGeneration: 'worker_1', approvalId, sessionId, turnId: 'turn_1', toolCallId: `tool_${approvalId}`, toolName: 'bash', actionType: 'bash_command', commandSummary: 'ls', details: {}, status: 'pending', requestedAt: 1 });
 const question = (questionId: string, sessionId: string): QuestionRequest => ({ version: '1', epoch: 'epoch_1', workerGeneration: 'worker_1', questionId, sessionId, turnId: 'turn_1', prompt: 'Continue?', status: 'pending', requestedAt: 1 });
-// SAFETY: the fixture composes the canonical event envelope the same way the server's
-// event stream does; the contract type does not expose a per-type field constructor.
-const event = (type: CanonicalEvent['type'], fields: Record<string, unknown>): CanonicalEvent => ({ sessionId: String(fields.sessionId ?? 'session_1'), epoch: 'epoch_1', sequence: '1', timestamp: 1, type, ...fields } as CanonicalEvent);
+const approvalRequested = (sessionId: string, approval: ApprovalRequest): Extract<CanonicalEvent, { type: 'approval.requested' }> => ({
+  sessionId, epoch: 'epoch_1', sequence: '1', timestamp: 1, type: 'approval.requested', approval,
+});
+const questionRequested = (sessionId: string, question: QuestionRequest): Extract<CanonicalEvent, { type: 'question.requested' }> => ({
+  sessionId, epoch: 'epoch_1', sequence: '1', timestamp: 1, type: 'question.requested', question,
+});
 
 const askPermission = (directory: string, sessionId: string): void => applyGlobalBlockingRequestEvents(directory, [
-  event('approval.requested', { sessionId, approval: approval(`approval_${sessionId}`, sessionId) }),
+  approvalRequested(sessionId, approval(`approval_${sessionId}`, sessionId)),
 ]);
 const askQuestion = (directory: string, sessionId: string): void => applyGlobalBlockingRequestEvents(directory, [
-  event('question.requested', { sessionId, question: question(`question_${sessionId}`, sessionId) }),
+  questionRequested(sessionId, question(`question_${sessionId}`, sessionId)),
 ]);
 
 // A parent in the repo with two subagents and a worker in another worktree,

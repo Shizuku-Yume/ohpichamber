@@ -1,23 +1,29 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@openchamber/agent-contract';
 import type { SessionNode } from './types';
 import { listedChildren } from './listedChildren';
 
-// SAFETY: the filter reads only the identity, parent, and metadata of a session.
-const session = (sessionId: string, fields: Partial<Session> = {}): Session => ({
-  sessionId,
-  projectId: 'project-a',
-  workspaceId: 'workspace-a',
-  displayPath: '/repo',
-  rootSessionId: sessionId,
-  createdAt: 1,
-  updatedAt: 1,
-  epoch: '1',
-  headSequence: '0',
-  runtimeStatus: 'idle',
-  activeRunId: null,
-  ...fields,
-} as Session);
+const session = (sessionId: string, fields: Partial<Session> = {}): Session => {
+  const metadata: SessionMetadata | null = fields.metadata === undefined ? null : fields.metadata;
+  return {
+    projectId: 'project-a',
+    workspaceId: 'workspace-a',
+    displayPath: '/repo',
+    rootSessionId: sessionId,
+    createdAt: 1,
+    updatedAt: 1,
+    epoch: '1',
+    headSequence: '0',
+    runtimeStatus: 'idle',
+    activeRunId: null,
+    mode: { kind: 'main' },
+    archiveRevision: '0',
+    ...fields,
+    sessionId,
+    metadata,
+    metadataRevision: metadata === null ? '0' : '1',
+  };
+};
 
 const node = (sessionId: string, children: SessionNode[] = []): SessionNode => ({ session: session(sessionId), children, worktree: null });
 const child = (value: Session): SessionNode => ({ session: value, children: [], worktree: null });
@@ -35,8 +41,7 @@ describe('listedChildren', () => {
     const subagent = child(session('sub', { parentSessionId: 'parent' }));
     const review = child(session('review', {
       parentSessionId: 'parent',
-      // SAFETY: as above.
-      metadata: { openchamber: { kind: 'review', originalSessionID: 'parent' } } as unknown as Session['metadata'],
+      metadata: { openchamber: { kind: 'review', originalSessionID: 'parent' } },
     }));
     const parent = node('parent', [subagent, review]);
 
@@ -44,8 +49,11 @@ describe('listedChildren', () => {
   });
 
   test('keeps withholding a workflow agent session in both modes', () => {
-    // SAFETY: the fixture stands in for a server record the sidebar's own parser reads.
-    const workflowAgent = child(session('workflow', { metadata: { openchamber: { kind: 'workflow-agent' } } as unknown as Session['metadata'] }));
+    // Workflow-agent metadata predates the strict session schema, whose `kind` literal
+    // admits only 'review'; the production parser reads it leniently. The fixture
+    // round-trips the record through JSON the way the server's wire format delivers it.
+    const workflowAgentMetadata: SessionMetadata = JSON.parse('{"openchamber":{"kind":"workflow-agent"}}');
+    const workflowAgent = child(session('workflow', { metadata: workflowAgentMetadata }));
     const parent = node('parent', [workflowAgent]);
 
     expect(listedChildren(parent)).toEqual([]);

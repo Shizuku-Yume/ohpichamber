@@ -1,5 +1,5 @@
 import { canonicalSession } from '@/components/session/sidebar/test-utils/canonicalSession';
-import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
@@ -10,51 +10,24 @@ import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useSessionMultiSelectStore } from '@/stores/useSessionMultiSelectStore';
 import { applyGlobalBlockingRequestEvents, resetGlobalBlockingRequests } from '@/sync/global-blocking-requests';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import type { ChildStoreManager } from '@/sync/child-store';
+import { createSyncStores } from '@/sync/sync-stores';
+import { setSyncRefs } from '@/sync/sync-refs';
+import { SyncRuntimeContext, type SyncRuntime } from '@/sync/sync-runtime-context';
+import { nativeClient } from '@/sync/session-message-loader-test-fixtures';
 import { sessionExpansionKey } from '../sessionSidebarRowModel';
 import type { SessionNode } from '../types';
 import type { SessionNodeItemProps } from './SessionNodeItem';
-
-const syncContext = await import('@/sync/sync-context');
-mock.module('@/sync/sync-context', () => ({
-  ...syncContext,
-  useSessionBlockingRequestCounts: (scopes: readonly { directory: string; sessionIds: readonly string[] }[]) => {
-    // The real hook reads child stores and the index; the tests seed the index,
-    // which the click target lookup reads through the same entries.
-    void scopes;
-    return { permissionCount: pendingPermissions.size, formCount: 0 };
-  },
-}));
-const aiRename = await import('@/sync/use-session-ai-rename');
-mock.module('@/sync/use-session-ai-rename', () => ({
-  ...aiRename,
-  useIsSessionAiRenamePending: () => false,
-}));
-mock.module('@/components/sourceBoard/boardRepository', () => ({
-  useLinkRepository: () => ({ status: 'ready', directory: '', owned: true, retry: () => undefined }),
-}));
-mock.module('./useSessionRefLines', () => ({
-  useSessionRefLines: () => ({ refLines: [], branchPrIconColor: null }),
-}));
-const sync = await import('@/sync/use-sync');
-mock.module('@/sync/use-sync', () => ({
-  ...sync,
-  useSessionMessageRecordsForExport: () => async () => [],
-  usePrefetchSessionMessages: () => () => undefined,
-}));
-const { SessionNodeItem } = await import('./SessionNodeItem');
-
-const pendingPermissions = new Set<string>();
-
+import { SessionNodeItem } from './SessionNodeItem';
 const approval = (approvalId: string, sessionId: string): ApprovalRequest => ({
   version: '1', epoch: 'epoch_1', workerGeneration: 'worker_1', approvalId, sessionId,
   turnId: 'turn_1', toolCallId: `tool_${approvalId}`, toolName: 'bash', actionType: 'bash_command',
   commandSummary: 'ls', details: {}, status: 'pending', requestedAt: 1,
 });
-// SAFETY: as in global-blocking-requests.test — the fixture composes the canonical
-// event envelope the way the server's stream does.
-const event = (type: CanonicalEvent['type'], fields: Record<string, unknown>): CanonicalEvent => ({
-  sessionId: String(fields.sessionId ?? 'ses_parent'), epoch: 'epoch_1', sequence: '1', timestamp: 1, type, ...fields,
-} as CanonicalEvent);
+
+const approvalRequested = (sessionId: string, request: ApprovalRequest): Extract<CanonicalEvent, { type: 'approval.requested' }> => ({
+  sessionId, epoch: 'epoch_1', sequence: '1', timestamp: 1, type: 'approval.requested', approval: request,
+});
 
 const subagentParentNode = (subagentDirectory = '/project-a'): SessionNode => ({
   session: canonicalSession('ses_parent', '/project-a', { title: 'Ship the release' }),
@@ -89,6 +62,7 @@ const rowProps = (overrides: Partial<SessionNodeItemProps> = {}): SessionNodeIte
 let win: Window;
 let root: Root;
 let host: HTMLElement;
+let childStores: ChildStoreManager;
 const descriptors = new Map<string, PropertyDescriptor | undefined>();
 const originalProjects = useProjectsStore.getState();
 const originalShowSubagentSessions = useSessionDisplayStore.getState().showSubagentSessions;
@@ -96,13 +70,22 @@ const originalSessionUI = useSessionUIStore.getState();
 const originalMultiSelect = useSessionMultiSelectStore.getState();
 
 const render = async (props: SessionNodeItemProps): Promise<void> => {
-  await act(async () => root.render(<I18nProvider><SessionNodeItem {...props} /></I18nProvider>));
+  await act(async () => root.render(
+    <I18nProvider>
+      <SyncRuntimeContext.Provider value={syncRuntime}>
+        <SessionNodeItem {...props} />
+      </SyncRuntimeContext.Provider>
+    </I18nProvider>,
+  ));
 };
 
+const syncClient = nativeClient();
+let syncStores: ReturnType<typeof createSyncStores>;
+let syncRuntime: SyncRuntime;
+
 const askPermissionOn = async (directory: string, sessionId: string): Promise<void> => {
-  pendingPermissions.add(sessionId);
   await act(async () => applyGlobalBlockingRequestEvents(directory, [
-    event('approval.requested', { sessionId, approval: approval(`approval_${sessionId}`, sessionId) }),
+    approvalRequested(sessionId, approval(`approval_${sessionId}`, sessionId)),
   ]));
 };
 
@@ -126,6 +109,16 @@ beforeEach(() => {
   for (const key of Object.keys(globals)) descriptors.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.assign(globalThis, globals);
   useProjectsStore.setState({ projects: [{ id: 'project-a', path: '/project-a' }] });
+  syncStores = createSyncStores(syncClient, 'test');
+  childStores = syncStores.childStores;
+  syncRuntime = {
+    childStores,
+    messageLoader: syncStores.messageLoader,
+    runtimeKey: 'test',
+    client: syncClient,
+    currentDirectory: { get: () => '', subscribe: () => () => undefined },
+  };
+  setSyncRefs(childStores, '');
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -133,8 +126,9 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  syncStores.messageLoader.dispose();
+  childStores.disposeAll();
   resetGlobalBlockingRequests();
-  pendingPermissions.clear();
   selected.length = 0;
   useProjectsStore.setState(originalProjects, true);
   useSessionDisplayStore.setState({ showSubagentSessions: originalShowSubagentSessions });

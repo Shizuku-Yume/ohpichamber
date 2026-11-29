@@ -447,7 +447,7 @@ export const sessionMenuHintsI18n = {
   ar: {
     'sessions.sidebar.session.menuHint.rename': 'تغيير العنوان الظاهر في الشريط الجانبي وعلامات التبويب.',
     'sessions.sidebar.session.menuHint.aiRename': 'يقرأ النموذج الصغير المحادثة ويقترح عنوانًا.',
-    'sessions.sidebar.session.menuHint.copyId': 'نسخ المعرّف الذي يستخدمه OpenCode لهذه الجلسة. مفيد لـ CLI أو لتقرير خطأ.',
+    'sessions.sidebar.session.menuHint.copyId': 'نسخ المعرّف الذي يستخدمه Agent Service لهذه الجلسة. مفيد لـ CLI أو لتقرير خطأ.',
     'sessions.sidebar.session.menuHint.pin': 'إبقاء هذه الجلسة في أعلى قائمتها.',
     'sessions.sidebar.session.menuHint.unpin': 'إعادة ترتيب هذه الجلسة حسب آخر نشاط.',
     'sessions.sidebar.session.menuHint.track': 'نقلها إلى «قيد العمل»: قائمة قصيرة فوق كل شيء لما تتابعه الآن.',
@@ -481,7 +481,7 @@ export const sessionMenuHintsI18n = {
   he: {
     'sessions.sidebar.session.menuHint.rename': 'שינוי הכותרת שמוצגת בסרגל הצד ובכרטיסיות.',
     'sessions.sidebar.session.menuHint.aiRename': 'המודל הקטן קורא את השיחה ומציע כותרת.',
-    'sessions.sidebar.session.menuHint.copyId': 'העתקת המזהה ש-OpenCode משתמש בו עבור ההפעלה הזו. שימושי ל-CLI או לדיווח על באג.',
+    'sessions.sidebar.session.menuHint.copyId': 'העתקת המזהה ש-Agent Service משתמש בו עבור ההפעלה הזו. שימושי ל-CLI או לדיווח על באג.',
     'sessions.sidebar.session.menuHint.pin': 'שמירת ההפעלה הזו בראש הרשימה שלה.',
     'sessions.sidebar.session.menuHint.unpin': 'ההפעלה תמוין שוב לפי פעילות אחרונה.',
     'sessions.sidebar.session.menuHint.track': 'העברה אל בעבודה: רשימה קצרה מעל כל השאר, למה שעוקבים אחריו עכשיו.',

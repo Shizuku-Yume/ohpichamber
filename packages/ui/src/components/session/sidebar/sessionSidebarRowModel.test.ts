@@ -930,8 +930,7 @@ describe('date headings in the list by time', () => {
       session: session('parent'),
       children: [{
         session: session('review', 'parent', {
-          // SAFETY: the fixture stands in for a server record the sidebar's own parser reads.
-          metadata: { openchamber: { kind: 'review', originalSessionID: 'parent' } } as unknown as Session['metadata'],
+          metadata: { openchamber: { kind: 'review', originalSessionID: 'parent' } },
         }),
         children: [],
         worktree: null,

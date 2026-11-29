@@ -22,6 +22,12 @@ pending. The hook releases both guard refs when the view unmounts.
 - File paths retain trailing whitespace when resolving Git baselines because
   that whitespace can belong to the filename. Change batches preserve the
   caller's root spelling, including Windows drive-letter case.
+- `fileViewPaths.normalizePath` is the one directory-key normalizer the tree
+  and the context-panel stores share (`stores/ui/contextTabs.ts` delegates to
+  it). It preserves filesystem roots: `/` stays `/` and `C:/` keeps its slash,
+  because a context panel or a tree rooted at a drive root keys its stores by
+  that spelling, and a normalizer that strips the slash would key them
+  differently.
 - Folder badges count files by Git status letter. Diff-style `+` and `-`
   labels would imply counts of changed lines.
 
@@ -943,8 +949,14 @@ source to preview supply a new starting document.
 panel keeps one FilesView that follows the selected path, so during a file
 switch the draft and the file briefly belong to different files. React to real
 edits through CodeMirror transactions (`isUserEvent('input' | 'delete' | 'undo'
-| 'redo' | 'move')`). Autosave refuses to write an empty draft over a non-empty
-file (`shouldScheduleFileAutosave`); an explicit save still can.
+| 'redo' | 'move')`). Autosave (`shouldScheduleFileAutosave`) writes only a
+file whose read has finished and matches the selection: `fileLoading` is false
+and `loadedFilePath` equals the selected path. A failed read never sets
+`loadedFilePath`, so the empty draft it leaves is never autosaved over the file.
+Once that holds, an emptied draft autosaves like any other edit. A refusal of
+every empty draft over a non-empty file was rejected: the load check already
+covers the empty draft a bad read leaves, so that refusal only blocked users
+who cleared a loaded file on purpose.
 
 Canvas edits never enter the text draft. A separate `canvasDirty` flag feeds
 the shared `isDirty`, so autosave, Cmd/Ctrl+S, the unsaved-changes prompt,

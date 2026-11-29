@@ -154,10 +154,15 @@ PDF iframes also start with an opaque origin under the packaged UI protocol. The
 
 The preload bridge exposes desktop-only APIs to the web UI through `window.__OPENCHAMBER_DESKTOP__`. `main.mjs` checks privileged commands. Remote pages receive only the allowlist in `remote-page-policy.mjs`; host probes stay local because they accept a caller-supplied address and credentials.
 
-Confirmed chat application links use the local-page-gated `desktop_open_external_url`
-command and the OS protocol handler. `external-url-policy.mjs` validates schemes
-again in main, with the same exclusions as the shared UI classifier. Native
-opening failures do not fall back to a browser window for application links.
+Confirmed chat application links and mail links clicked in chat use the local-page-gated
+`desktop_open_external_url` command and the OS protocol handler. Preload exposes
+`openExternal` only on local pages, so remote-served pages cannot reach it.
+`external-url-policy.mjs` validates schemes again in main, with the same exclusions
+as the shared UI classifier, and admits `mailto:` only with RFC 6068 compose headers.
+Native opening failures do not fall back to a browser window for application or mail links.
+Automatic popup and navigation fallbacks in main and Mini Chat windows
+(`window-navigation-guards.mjs`) open only normalized `http:` and `https:` URLs
+externally; every other scheme is refused without calling `shell.openExternal`.
 
 The shared application does not probe or gate startup on an OpenCode CLI
 version, and the `desktop_managed_opencode_compatible` IPC command is retired.
@@ -254,6 +259,7 @@ stack. Menu labels and platform accelerators match the Electron roles.
 | `windows-app-discovery.mjs` | Windows "Open in": which apps are installed, their icons, and launch candidates. Every `where.exe` and PowerShell lookup is awaited, because a synchronous spawn per candidate froze the window for the whole scan |
 | `linux-app-discovery.mjs` | Linux "Open in": installed FreeDesktop entries, their icons, launch candidates and the chain that runs them. The generic "Terminal" id tries `xdg-terminal-exec` first with `--dir=<path>`, the only spelling the reference implementation parses. The binary runs only after its file, or the file a packaged launcher forwards to, shows support for `--dir=`, and `--print-id` runs bounded only where that file lists it, because older versions ignore that flag and `--help` and open a terminal. Explicit apps reach it only after their own entry fails. Every terminal candidate starts in the project directory; entries get it as an argument through `%f`/`%F` or a known working-directory option. A single-instance terminal without either opens in its own directory. A candidate that exits non-zero within 1 second counts as failed and the chain moves on (#6092) |
 | `preload.mjs` | Safe bridge from the rendered UI to Electron IPC |
+| `window-navigation-guards.mjs` | Shared popup, navigation, and guest-frame guards for main and Mini Chat windows |
 | `ssh-manager.mjs` | SSH host import, connection lifecycle, tunnel/port forwarding helpers |
 | `startup-ssh.mjs` | Opening the default SSH instance's tunnel during startup, bounded, with teardown so a failed attempt boots Local (`sshStartupFallbackHostId` in the boot outcome) |
 | `dev-dock-identity.mjs` | Unpackaged macOS runs only: the dev icon, the app icon behind construction tape, in the Dock and the issue or PR number from the checked-out branch on its badge, so copies from several worktrees can be told apart. On a numbered branch the number keeps the badge over the unread-chats count; without a number the count works as in the packaged app |

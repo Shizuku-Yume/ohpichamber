@@ -30,15 +30,6 @@ import { hideWindow, isWindowHidePending, showWindow } from './window-hide.mjs';
 import { tryParseExternalUrl } from './external-url-policy.mjs';
 import { showNotificationAndWait } from './notification-delivery.mjs';
 
-const openExternalIfAllowed = (url, label) => {
-  try {
-    const parsed = tryParseExternalUrl(url);
-    if (!parsed) throw new Error();
-    void shell.openExternal(parsed.toString()).catch(() => { });
-  } catch {
-    log.warn(`[electron] blocked attempt to open unvalidated ${label}:`, url);
-  }
-};
 import {
   BACKGROUND_START_ARG,
   DEEP_LINK_PROTOCOL,
@@ -146,12 +137,13 @@ import {
   shouldAllowBrowserPanelPermission,
 } from './browser-panel-security.mjs';
 import { isSpaceId, spaceIdOfPreviewPartition, spacePreviewPartition, spacePreviewProxyConfig } from './space-preview.mjs';
-import { registerGuestFrameNavigationGuard } from './guest-frame-navigation.mjs';
+import { attachWindowNavigationGuards } from './window-navigation-guards.mjs';
 import { createRelayDevTunnelBridge } from './relay-dev-tunnel.mjs';
 import { parsePairingDeepLink } from './pairing-deep-link.mjs';
 import { attachRendererRecovery, takeSafeStart } from './renderer-recovery.mjs';
 import { createLoadFailureWarningFilter } from './load-failure-warnings.mjs';
 import { mintOutsideFileGrant } from 'ohpichamber/server/lib/fs/routes.js';
+import { openWindowsFolder } from 'ohpichamber/server/lib/fs/windows-shell-open.js';
 import { fetchUpdateNotes } from 'ohpichamber/server/lib/changelog/update-notes.js';
 import { compareVersions } from 'ohpichamber/server/lib/version-order.js';
 import { applyConnectAttemptTimeout } from 'ohpichamber/server/lib/network-defaults.js';
@@ -575,7 +567,7 @@ const performConfirmedQuit = async ({ relaunch = false, applyAutomaticUpdate = t
   }
   if (state.quitInProgress) return;
   if (applyAutomaticUpdate && state.pendingUpdate?.downloaded && automaticDesktopUpdatesEnabled()) {
-    await installDownloadedUpdate({ automatic: true, relaunch }).catch(() => {});
+    await installDownloadedUpdate({ automatic: true, relaunch }).catch(() => { });
     return;
   }
   state.quitInProgress = true;
@@ -2680,65 +2672,16 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
   // into a new window (`window.open`, `target=_blank`) to a host goes
   // through openHostWindow instead, since a bare window on a host page lacks
   // the desktop runtime and its credentials and only shows the lock screen.
-  const isAllowedNavigationUrl = (raw, { includeHosts = true } = {}) => {
-    try {
-      const url = new URL(raw);
-      if (url.protocol === 'devtools:') return true;
-      if (url.protocol === `${UI_PROTOCOL}:`) return true;
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-      // In development the renderer is served by Vite while state.localOrigin
-      // remains the separate local API server. Permit same-origin reloads from
-      // the renderer itself so Vite full-reload fallbacks stay in Electron.
-      try {
-        if (new URL(browserWindow.webContents.getURL()).origin === url.origin) return true;
-      } catch {
-      }
-      if (state.localOrigin) {
-        try {
-          if (new URL(state.localOrigin).origin === url.origin) return true;
-        } catch {
-        }
-      }
-      if (state.sidecarUrl) {
-        try {
-          if (new URL(state.sidecarUrl).origin === url.origin) return true;
-        } catch {
-        }
-      }
-      // Matches the host's `apiUrl` as well as its `url`: when the two differ,
-      // extension frames load from `apiUrl`.
-      return includeHosts && findConfiguredHostForUrl(raw) !== null;
-    } catch {
-      return false;
-    }
-  };
-
-  browserWindow.webContents.setWindowOpenHandler(({ url }) => {
-    // A link to a saved instance opens that instance in the app, on the
-    // session it names, not as a bare page of its web UI.
-    const host = findConfiguredHostForUrl(url);
-    if (host) {
-      void openHostWindow(host, sessionRouteFromUrl(url), { reuseOpenWindow: true }).catch((error) => {
-        log.warn('[electron] failed to open host window from link:', error);
-      });
-      return { action: 'deny' };
-    }
-    // A page of this app opened into a new window would be a bare browser
-    // window: no desktop runtime, no window chrome, no credentials. A link to
-    // a session here moves this window to it; any other app page stays put.
-    if (isAllowedNavigationUrl(url, { includeHosts: false })) {
-      const route = sessionRouteFromUrl(url);
-      if (route) emitToWindow(browserWindow, 'openchamber:open-session', route);
-      return { action: 'deny' };
-    }
-    openExternalIfAllowed(url, 'URL');
-    return { action: 'deny' };
-  });
-
-  browserWindow.webContents.on('will-navigate', (event, url) => {
-    if (isAllowedNavigationUrl(url)) return;
-    event.preventDefault();
-    openExternalIfAllowed(url, 'navigation');
+  attachWindowNavigationGuards({
+    webContents: browserWindow.webContents,
+    uiProtocol: UI_PROTOCOL,
+    getAllowedOrigins: () => [state.localOrigin, state.sidecarUrl],
+    findConfiguredHostForUrl,
+    sessionRouteFromUrl,
+    openHostWindow,
+    onOpenSession: (route) => emitToWindow(browserWindow, 'openchamber:open-session', route),
+    openExternal: (target) => shell.openExternal(target),
+    log,
   });
 
   // The runtime key says which instance this window shows, and only a page of
@@ -2757,10 +2700,6 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
     }
   });
 
-  // Refuse opaque guest frames leaving the app before a destination can load.
-  registerGuestFrameNavigationGuard(browserWindow.webContents, isAllowedNavigationUrl, (host) => {
-    log.warn(`[guests] refused an extension frame navigating to ${host}`);
-  });
 
   // The app scales itself (View > Zoom changes the interface scale), so
   // Chromium's page zoom from pinch or Ctrl+wheel stays off.
@@ -3292,19 +3231,32 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
     browserWindow.focus();
   });
 
-  browserWindow.webContents.setWindowOpenHandler(({ url }) => {
-    openExternalIfAllowed(url, 'Mini Chat URL');
-    return { action: 'deny' };
-  });
-  browserWindow.webContents.on('will-navigate', (event, url) => {
-    try {
-      const target = new URL(url);
-      const local = new URL(shouldUsePackagedUi() ? packagedUiOrigin() : (state.localOrigin || state.sidecarUrl || ''));
-      if (target.origin === local.origin) return;
-    } catch {
-    }
-    event.preventDefault();
-    openExternalIfAllowed(url, 'Mini Chat navigation');
+  attachWindowNavigationGuards({
+    webContents: browserWindow.webContents,
+    uiProtocol: UI_PROTOCOL,
+    getAllowedOrigins: () => [shouldUsePackagedUi() ? packagedUiOrigin() : (state.localOrigin || state.sidecarUrl)],
+    findConfiguredHostForUrl,
+    sessionRouteFromUrl,
+    openHostWindow,
+    onOpenSession: () => { },
+    openExternal: (target) => shell.openExternal(target),
+    log,
+    routeLinks: false,
+    isGuestFrameAppOrigin: (raw) => {
+      try {
+        const target = new URL(raw);
+        if (target.protocol === 'devtools:' || target.protocol === `${UI_PROTOCOL}:`) return true;
+        if (target.protocol !== 'http:' && target.protocol !== 'https:') return false;
+        try {
+          if (new URL(browserWindow.webContents.getURL()).origin === target.origin) return true;
+        } catch {
+        }
+        const apiBaseUrl = effectiveRuntimeConfig.apiBaseUrl;
+        return Boolean(apiBaseUrl) && target.origin === new URL(apiBaseUrl).origin;
+      } catch {
+        return false;
+      }
+    },
   });
   browserWindow.webContents.on('dom-ready', () => {
     const initScript = browserWindow.__ocInitScript;
@@ -3313,20 +3265,6 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
     }
   });
 
-  const isMiniChatAppOrigin = (raw) => {
-    try {
-      const target = new URL(raw);
-      const ui = new URL(browserWindow.webContents.getURL());
-      if (target.origin === ui.origin) return true;
-      const apiBaseUrl = effectiveRuntimeConfig.apiBaseUrl;
-      return Boolean(apiBaseUrl) && target.origin === new URL(apiBaseUrl).origin;
-    } catch {
-      return false;
-    }
-  };
-  registerGuestFrameNavigationGuard(browserWindow.webContents, isMiniChatAppOrigin, (host) => {
-    log.warn(`[guests] refused an extension frame navigating to ${host}`);
-  });
 
   await navigateWindow(browserWindow, miniChatUrl);
   return browserWindow;
@@ -4831,8 +4769,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       const validated = await validateLocalPath(projectPath, 'Project path');
       if (process.platform === 'win32') {
         if (appId === 'finder') {
-          const error = await shell.openPath(validated.path);
-          if (error) throw new Error(error);
+          await openWindowsFolder(spawn, validated.path);
           return null;
         }
         await runSpecChain(await buildWindowsOpenProjectSpecs({ projectPath: validated.path, appId, appName }), appName);

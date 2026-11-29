@@ -3,11 +3,12 @@ import React from 'react';
 import type { ExtraProps } from 'streamdown';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
-import { getExternalFaviconUrl, isAppLinkUrl, isExternalHttpUrl, isLoopbackHttpUrl } from '@/lib/url';
+import { getExternalFaviconUrl, isAppLinkUrl, isExternalHttpUrl, isLoopbackHttpUrl, isMailtoUrl, openMailtoUrl } from '@/lib/url';
 import { parseSessionLink } from '@/lib/sessionLinks';
 import { sessionLinkKey } from '@/lib/sessionLinks';
 import { openSessionLink } from '@/lib/router/openSessionFromRoute';
 import { getRuntimeKey } from '@/lib/runtime-switch';
+import { isDesktopShell } from '@/lib/desktop';
 import { appOwnOrigins } from '@/lib/router/appOrigins';
 import { ReferenceLinkChipsContext } from '../message/parts/referenceLinkChips';
 import { ReferenceLinkChipButton } from '../message/parts/ReferenceLinkChipButton';
@@ -193,6 +194,7 @@ function ScreenMarkdownHref({ href, children: originalChildren, node, ...props }
   const mentionChips = React.useContext(SessionMentionChipsContext);
   const mentionChip = session ? mentionChips.get(sessionLinkKey(session)) : undefined;
   const app = isAppLinkUrl(href);
+  const desktopMailto = isMailtoUrl(href) && isDesktopShell();
   const file = presentation.fileNavigation && resolveMarkdownFile(href, directory, 'click', 'href');
   // A link whose URL is not a file but whose text is a path opens that file
   // once the file is confirmed, as the old annotation pass did.
@@ -248,6 +250,12 @@ function ScreenMarkdownHref({ href, children: originalChildren, node, ...props }
         return;
       }
     }
+    if (desktopMailto) {
+      event.preventDefault();
+      event.stopPropagation();
+      void openMailtoUrl(href);
+      return;
+    }
     if (external && !presentation.disableLinkSafety && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
       event.preventDefault();
       event.stopPropagation();
@@ -297,6 +305,13 @@ function ScreenMarkdownHref({ href, children: originalChildren, node, ...props }
         data-openchamber-file-path={path ?? undefined}
         onClick={handleClick}
         onAuxClick={(event) => {
+          if (desktopMailto) {
+            if (event.button === 1) {
+              event.preventDefault();
+              void openMailtoUrl(href);
+            }
+            return;
+          }
           if (!app) return;
           event.preventDefault();
           if (event.button === 1) void openAppLinkWithConfirmation(href);

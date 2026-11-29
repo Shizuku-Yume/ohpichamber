@@ -213,6 +213,12 @@ so the user can pick a roomier model. A walkthrough written against a silently
 clipped diff is confidently wrong in a way no reader can detect, which is worse
 than no walkthrough.
 
+Readiness and generation hold the prompt to the same limits (`small-model`
+budget and token cap). A provider or completion worker that still refuses it as
+too long ends in the same `409`, without sizes. That refusal is not a schema
+refusal: it triggers no schema-free retry and is not remembered against the
+model.
+
 ## Generated files
 
 `generated.js` excludes tool-produced files — lockfiles, minified bundles,
@@ -341,18 +347,22 @@ half of all models, and treating unknown as unsupported would hide models that
 work.
 
 Providers that do not declare the capability sometimes reject the schema at
-request time (a plain `400`, or Alibaba/Qwen's "'messages' must contain the word
-'json'"). A rejected request shape is not a dead end, so a `4xx` on a schema
-request triggers exactly one retry with the schema moved into the prompt and the
-tolerant parser handling the result. Only if *that* fails to yield usable JSON is
-`structured-output-unsupported` reported — at which point it is a real capability
-problem the user can fix by switching model.
+request time (a plain `400`, `422`, or typed `structured-output-invalid` /
+`unsupported-capability`). A rejected request shape is not a dead end, so an
+eligible refusal triggers exactly one retry with the schema moved into the
+prompt and the tolerant parser handling the result. Only if *that* fails to
+yield usable JSON is `structured-output-unsupported` reported — at which point
+it is a real capability problem the user can fix by switching model.
 
-The refusal is then remembered per `provider/model` and the fallback goes first
-from then on. Without that, every generation on such a provider pays for a call
-whose failure is already known. The memory is process-lifetime only on purpose:
-a provider that gains structured-output support should not need a settings
-change to be tried again, and one wasted first attempt after a restart is cheap.
+Once the fallback yields a walkthrough, the refusal is remembered per
+`provider/model` and the fallback goes first from then on. Without that, every
+generation on such a provider pays for a call whose failure is already known. A
+rate limit, rejected login, content filter, or context-too-small refusal says
+nothing about the schema: it fails at once and is not remembered, and neither is
+a request refused with and without the schema. The memory is process-lifetime
+only on purpose: a provider that gains structured-output support should not
+need a settings change to be tried again, and one wasted first attempt after a
+restart is cheap.
 
 The system prompt states "respond with a single JSON object" explicitly, which
 also satisfies the providers that scan the request for the word `json` before

@@ -87,7 +87,9 @@ async function executeCompletion(request: CompletionRequest, registry: Completio
     if (signal.aborted) return cancelled('requested');
     if (message.stopReason === 'aborted') return cancelled('requested');
     if (message.stopReason === 'error') {
-      if (NativeError.isContextOverflow(message, contextWindow)) return failed('CONTEXT_LIMIT', 'Completion exceeds the selected model context limit');
+      if (NativeError.isContextOverflow(message, contextWindow) || NativeError.isPayloadRejection(message)) {
+        return failed('CONTEXT_LIMIT', 'Completion exceeds the selected model context limit');
+      }
       const errorId = NativeError.classifyMessage(message);
       if (NativeError.is(errorId, NativeError.Flag.Timeout)) return cancelled('timeout');
       if (NativeError.is(errorId, NativeError.Flag.AuthFailed)) return failed('PROVIDER_UNAVAILABLE', 'Selected provider is unavailable', true);
@@ -117,7 +119,9 @@ async function executeCompletion(request: CompletionRequest, registry: Completio
     const errorId = NativeError.classify(error);
     if (NativeError.is(errorId, NativeError.Flag.Timeout)) return cancelled('timeout');
     if (NativeError.is(errorId, NativeError.Flag.AuthFailed)) return failed('PROVIDER_UNAVAILABLE', 'Selected provider is unavailable', true);
-    if (NativeError.is(errorId, NativeError.Flag.ContextOverflow)) return failed('CONTEXT_LIMIT', 'Completion exceeds the selected model context limit');
+    if (NativeError.is(errorId, NativeError.Flag.ContextOverflow) || NativeError.is(errorId, NativeError.Flag.PayloadRejected)) {
+      return failed('CONTEXT_LIMIT', 'Completion exceeds the selected model context limit');
+    }
     return failed('PROVIDER_FAILURE', 'Selected provider could not complete the request', NativeError.retriable(errorId));
   } finally {
     clearTimeout(timeout);
@@ -129,7 +133,7 @@ export class WorkerCompletion {
   private active?: { completionId: string; controller: AbortController; result: Promise<CompletionResult> };
   private readonly terminalIds = new Set<string>();
   private closed = false;
-  constructor(private readonly registry: CompletionModelRegistry, private readonly workspaceId: string, private readonly resolveSelection: CompletionSelectionResolver) {}
+  constructor(private readonly registry: CompletionModelRegistry, private readonly workspaceId: string, private readonly resolveSelection: CompletionSelectionResolver) { }
   async operation(operation: CompletionOperation): Promise<CompletionWireResult> {
     if (this.closed) throw new ProjectionError(503, 'SERVICE_UNAVAILABLE', 'Completion worker is closed');
     if (operation.type === 'completion.cancel') {

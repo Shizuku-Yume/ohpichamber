@@ -67,6 +67,7 @@ import { failedTurnDiff, mutationEvidenceInMessages, readTurnDiffArtifacts, Turn
 import { NativeWebSearch, installWebSearchAuthorization } from './catalog-websearch.ts';
 import { NativeApprovalRequired, type WorkerAuthorize } from './policy.ts';
 import { createHostToolController, normalizeHostToolEnablement, HOST_TOOL_DESCRIPTIONS, type HostToolController, type HostToolName } from './host-tool.ts';
+import { goalGuidanceExtension } from './goal-guidance.ts';
 import type { WorkerHostInvoke } from './host-actions.ts';
 import { formatModelString } from '@oh-my-pi/pi-coding-agent/config/model-resolver';
 import { DEFERRED_TITLE_SYSTEM_PROMPT, deferredTitleContext, firstUserMessageText, generateSelectedModelTitle } from './auto-title.ts';
@@ -695,7 +696,7 @@ export class WorkerSession {
         cacheWarming: 'idle',
         enableMCP: mcp !== undefined, mcpManager: mcp, disableExtensionDiscovery: true,
         tuiTranscript: true,
-        hasUI: true, interactivePrompts: true, subagentEventBus, extensions: [observer, hostToolsController.extension],
+        hasUI: true, interactivePrompts: true, subagentEventBus, extensions: [observer, hostToolsController.extension, goalGuidanceExtension],
         authorizeBashExecution,
         authorizeModelUse,
         extensionRoots: () => nativeExtensionRoots(settings, pluginExtensionPaths),

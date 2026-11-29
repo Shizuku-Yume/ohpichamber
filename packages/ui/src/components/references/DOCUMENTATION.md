@@ -443,6 +443,9 @@ preview's footer holds actions instead of what the agent gets.
   Tracker uses): a submodule's item opens from an established root's board, its
   labels, comments and Changes links belonging to that repository, while the
   list and the remembered choice stay as they were. A runtime without the
+  The composer's picker and pasted links take this resolution with no stored
+  choice (`useReferenceScope`), without scanning under a root that is a
+  repository.
   search is unchanged.
   Link lookup waits for repository discovery and candidate bindings unless the
   root already matches the link. Failed discovery keeps the link with Retry;

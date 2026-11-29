@@ -74,7 +74,9 @@ const context: SourceControlReadContext = {
 let readContext = context;
 const referenceSources = await import('@/components/references/referenceSources');
 mock.module('@/components/references/referenceSources', () => ({
-  ...referenceSources, useRepositoryReadContext: () => readContext,
+  ...referenceSources,
+  useRepositoryReadContext: () => readContext,
+  useRepositoryFolderReadContexts: (folders: readonly string[]) => folders.map((directory) => ({ directory, context: readContext })),
 }));
 
 type Confirm = (selections: ReferencePickerSelection[]) => Promise<ReferencePickerConfirmFailure | null>;
@@ -173,7 +175,7 @@ const withComposer = async (run: (container: HTMLElement) => Promise<void>, pinn
           <ChatInput />
           {pinnedSessionId ? (
             <ChatColumnSessionContext.Provider value={{ sessionId: pinnedSessionId, directory: DIRECTORY }}>
-              <ChatColumnActionsContext.Provider value={{ pinned: true, openSession: () => {}, openTimelineDialog: () => {}, focusInput: () => {} }}>
+              <ChatColumnActionsContext.Provider value={{ pinned: true, openSession: () => { }, openTimelineDialog: () => { }, focusInput: () => { } }}>
                 <ChatInput />
               </ChatColumnActionsContext.Provider>
             </ChatColumnSessionContext.Provider>
@@ -309,10 +311,12 @@ test('a saved draft receives its pending handoff after reopening with a new nume
       kind: 'repository-issue', number: 7, title: issue.title, url: issue.url, contextText: 'Delayed context',
     }], target));
     expect(container.textContent).not.toContain(issue.title);
-    await act(async () => { await openSessionDraft({
-      id: 'work-a', directory: DIRECTORY, projectId: null, text: 'Saved prompt', mentions: [], attachments: [],
-      createdAt: 1, updatedAt: 1,
-    }); });
+    await act(async () => {
+      await openSessionDraft({
+        id: 'work-a', directory: DIRECTORY, projectId: null, text: 'Saved prompt', mentions: [], attachments: [],
+        createdAt: 1, updatedAt: 1,
+      });
+    });
     expect(useSessionUIStore.getState().newSessionDraft.draftId).not.toBe(originalId);
     expect(usePendingComposerReferences.getState().pending).toHaveLength(0);
     expect(container.textContent).toContain(issue.title);
@@ -330,11 +334,13 @@ test('a failed first send retries with its references and chips attached during 
     let rejectSend!: (error: Error) => void;
     const sending = new Promise<void>((_resolve, reject) => { rejectSend = reject; });
     const attempts: string[][] = [];
-    useSessionUIStore.setState({ sendMessage: async (_text, _provider, _model, _agent, _files, _mention, parts, _variant, _mode, options) => {
-      created = options?.onSessionCreated;
-      attempts.push((parts ?? []).map((part) => part.text));
-      if (attempts.length === 1) return sending;
-    } });
+    useSessionUIStore.setState({
+      sendMessage: async (_text, _provider, _model, _agent, _files, _mention, parts, _variant, _mode, options) => {
+        created = options?.onSessionCreated;
+        attempts.push((parts ?? []).map((part) => part.text));
+        if (attempts.length === 1) return sending;
+      }
+    });
     const content = container.querySelector<HTMLElement>('.cm-content');
     const view = content ? EditorView.findFromDOM(content) : null;
     const form = container.querySelector('form');
@@ -396,9 +402,11 @@ test('only a paste converts a portal link, only to a change request, and a send 
       });
       readIssue = async (number) => ({ ...issue, id: String(number), number, provider, instance, url: `${instance}/acme/app/issues/${number}`, title: `Context ${number}`, project });
       const attempts: string[][] = [];
-      useSessionUIStore.setState({ sendMessage: async (_text, _provider, _model, _agent, _files, _mention, parts) => {
-        attempts.push((parts ?? []).map((part) => part.text));
-      } });
+      useSessionUIStore.setState({
+        sendMessage: async (_text, _provider, _model, _agent, _files, _mention, parts) => {
+          attempts.push((parts ?? []).map((part) => part.text));
+        }
+      });
       const content = container.querySelector<HTMLElement>('.cm-content');
       const view = content ? EditorView.findFromDOM(content) : null;
       const form = container.querySelector('form');
@@ -457,9 +465,11 @@ for (const answer of ['remap', 'none'] as const) {
           changeRequest: { ...capturedChangeRequest, provider, instance, project, id: String(number), number, title: `Context ${number}`, url: `${instance}/acme/app/pulls/${number}` },
         });
         const attempts: string[][] = [];
-        useSessionUIStore.setState({ sendMessage: async (_text, _provider, _model, _agent, _files, _mention, parts) => {
-          attempts.push((parts ?? []).map((part) => part.text));
-        } });
+        useSessionUIStore.setState({
+          sendMessage: async (_text, _provider, _model, _agent, _files, _mention, parts) => {
+            attempts.push((parts ?? []).map((part) => part.text));
+          }
+        });
         const content = container.querySelector<HTMLElement>('.cm-content');
         const view = content ? EditorView.findFromDOM(content) : null;
         const form = container.querySelector('form');

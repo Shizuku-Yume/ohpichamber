@@ -93,6 +93,27 @@ describe('resolveComposerReferences', () => {
         expect(result.references).toEqual([]);
         expect(result.failures).toEqual([{ key: 'github:acme/app~5', label: '#5', error: 'Discussion not found' }]);
     });
+
+    test('attaches an item listed across a folder through the repository it was listed from', async () => {
+        const through: string[] = [];
+        const unexpected = () => Promise.reject(new Error('not read for a discussion'));
+        const nested = { ...context, directory: '/multi/app', accountId: 'work' };
+        const result = await resolveComposerReferences([{ source: 'repository', reference: discussion, includeDiff: false, directory: nested.directory }], {
+            sourceControl: {
+                issueGet: unexpected, issueComments: unexpected, changeRequestContext: unexpected,
+                referenceDetail: async (read) => {
+                    through.push(`${read.directory} ${read.accountId}`);
+                    return { connected: true, detail };
+                },
+            },
+            context: null,
+            contextOf: (directory) => (directory === nested.directory ? nested : null),
+            readTrackerDetail: unexpected,
+            trackerName: () => '',
+        });
+        expect(result.failures).toEqual([]);
+        expect(through).toEqual(['/multi/app work']);
+    });
 });
 
 describe('resolveReferenceLink', () => {
@@ -168,10 +189,12 @@ test('a declared service path converts an alias template miss before the native 
             changeRequestContext: async (...args: Parameters<SourceControlAPI['changeRequestContext']>) => {
                 reads.push(args);
                 const project = { provider: descriptor.id, instance, id: 'team/app', owner: 'team', name: 'app', url: `${instance}/team/app` };
-                return { identity: through, project, files: [], issueComments: [], reviewComments: [], changeRequest: {
-                    provider: descriptor.id, instance, project, id: '42', number: 42, title: 'Synthetic review', url: canonical,
-                    state: 'open' as const, draft: false, head: 'feature', base: 'main',
-                } };
+                return {
+                    identity: through, project, files: [], issueComments: [], reviewComments: [], changeRequest: {
+                        provider: descriptor.id, instance, project, id: '42', number: 42, title: 'Synthetic review', url: canonical,
+                        state: 'open' as const, draft: false, head: 'feature', base: 'main',
+                    }
+                };
             },
         },
     };
@@ -214,10 +237,12 @@ describe('portal conversion through an extension', () => {
                 issueGet: unexpected, issueComments: unexpected, referenceDetail: unexpected,
                 changeRequestContext: async () => {
                     const project = { provider, instance, id: 'team/app', owner: 'team', name: 'app', url: `${instance}/team/app` };
-                    return { identity: through, project, files: [], issueComments: [], reviewComments: [], changeRequest: {
-                        provider, instance, project, id: '42', number: 42, title: 'Synthetic review', url: canonical,
-                        state: 'open' as const, draft: false, head: 'feature', base: 'main',
-                    } };
+                    return {
+                        identity: through, project, files: [], issueComments: [], reviewComments: [], changeRequest: {
+                            provider, instance, project, id: '42', number: 42, title: 'Synthetic review', url: canonical,
+                            state: 'open' as const, draft: false, head: 'feature', base: 'main',
+                        }
+                    };
                 },
             },
         };

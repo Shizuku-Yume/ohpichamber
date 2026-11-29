@@ -866,6 +866,7 @@ describe('settings registry gate', () => {
     openLinksInBrowserPanel: true, liveBrowserTabLimit: 4, openTrackerLinksOnBoard: true, layoutAnimations: true,
     worktreeArchiveOnDoneEnabled: true,
     agentKnowledgeToolEnabled: true, agentRenderToolEnabled: true,
+    agentScheduleToolEnabled: true, agentUsageToolEnabled: true, agentSecretToolEnabled: true,
     agentWorkflowToolEnabled: true, mobileReturnKeySends: true,
     smallModelVariant: 'high',
     autoDeleteEnabled: true, autoDeleteAfterDays: 30, sessionRetentionOnlyArchived: false, sessionRetentionAction: 'archive', mergedWorktreeCleanupEnabled: true, terminalShell: 'zsh', terminalLoginShells: ['zsh'],
@@ -879,7 +880,7 @@ describe('settings registry gate', () => {
     chatRenderMode: 'live', activityRenderMode: 'summary', mermaidRenderingMode: 'svg', userMessageRenderingMode: 'markdown', collapsibleUserMessages: true,
     stickyUserHeader: true, promptNavigatorEnabled: true, wideChatLayoutEnabled: true, showSplitAssistantMessageActions: true, showToolFileIcons: true,
     codeBlockLineWrap: true, tableCellWrap: true, copyMessagesAsPlainText: true, showTurnChangedFiles: true, toolJsonViewMode: 'raw',
-    timeFormatPreference: '24h', weekStartPreference: 'monday', diffLayoutPreference: 'inline', diffWrapLines: true, diffHideWhitespace: true,
+    timeFormatPreference: '24h', weekStartPreference: 'monday', diffLayoutPreference: 'inline', diffWrapLines: true, diffHideWhitespace: true, referencePreviewNewestFirst: true, referencePreviewCollapseDescription: false,
     gitChangesViewMode: 'tree', gitmojiEnabled: true, defaultFileViewerPreview: true, directoryShowHidden: true, filesViewShowGitignored: true,
     generateCommitMessages: true, commitMessageReasoning: false, commitMessageNotes: false, commitMessageChangeId: false,
     fileEditorKeymap: 'vim', fileEditorVimMappings: 'inoremap jk <Esc>', autoSaveEnabled: true, confirmFileTreeMove: false, autoCreateWorktree: true, terminalCloseOnExit: true, sessionTabsEnabled: true,
@@ -1057,5 +1058,22 @@ describe('settings registry gate', () => {
     for (const value of [1, null, ['save'], { mode: 'save' }]) {
       expect(helpers.sanitizeSettingsUpdate({ largeTextPasteBehavior: value, documentAttachBehavior: value, fileEditorKeymap: value })).toEqual({});
     }
+  });
+
+  it('round-trips preview display preferences and rejects non-boolean values', () => {
+    const helpers = createTestHelpersWithRealSanitizers();
+    const accepted = helpers.sanitizeSettingsUpdate({
+      referencePreviewNewestFirst: true,
+      referencePreviewCollapseDescription: false,
+    });
+    expect(accepted).toEqual({
+      referencePreviewNewestFirst: true,
+      referencePreviewCollapseDescription: false,
+    });
+    expect(helpers.formatSettingsResponse(helpers.mergePersistedSettings({}, accepted))).toMatchObject(accepted);
+    expect(helpers.sanitizeSettingsUpdate({
+      referencePreviewNewestFirst: 'true',
+      referencePreviewCollapseDescription: 1,
+    })).toEqual({});
   });
 });

@@ -232,6 +232,15 @@
     "agentControlToolEnabled": {
       "scope": "instance"
     },
+    "agentScheduleToolEnabled": {
+      "scope": "instance"
+    },
+    "agentUsageToolEnabled": {
+      "scope": "instance"
+    },
+    "agentSecretToolEnabled": {
+      "scope": "instance"
+    },
     "agentWebToolEnabled": {
       "scope": "instance"
     },
@@ -486,6 +495,12 @@
       "scope": "profile"
     },
     "diffHideWhitespace": {
+      "scope": "profile"
+    },
+    "referencePreviewNewestFirst": {
+      "scope": "profile"
+    },
+    "referencePreviewCollapseDescription": {
       "scope": "profile"
     },
     "gitChangesViewMode": {
@@ -839,15 +854,7 @@
       "scope": "device",
       "local": true
     },
-    "agentScheduleToolEnabled": {
-      "scope": "device",
-      "local": true
-    },
     "agentMemoryToolEnabled": {
-      "scope": "device",
-      "local": true
-    },
-    "agentUsageToolEnabled": {
       "scope": "device",
       "local": true
     },
@@ -868,10 +875,6 @@
       "local": true
     },
     "agentMemoryDreamingVariant": {
-      "scope": "device",
-      "local": true
-    },
-    "agentSecretToolEnabled": {
       "scope": "device",
       "local": true
     },

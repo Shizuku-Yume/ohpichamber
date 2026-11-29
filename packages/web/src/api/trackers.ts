@@ -207,6 +207,11 @@ export const createWebTrackerAPI = ({
       await call(provider, '/read-cache/refresh?scope=lists', { method: 'POST' }, z.unknown(), 'Failed to refresh tracker lists');
     }),
 
+    refreshItemReads: (provider, identifier): Promise<void> => onWire(async (legacyWire) => {
+      if (legacyWire) return legacy.refreshItemReads(provider, identifier);
+      await call(provider, `/read-cache/refresh?${new URLSearchParams({ scope: 'item', identifier }).toString()}`, { method: 'POST' }, z.unknown(), 'Failed to refresh tracker item');
+    }),
+
     get: (provider, id): Promise<TrackerItemResult> => onWire((legacyWire) => (
       legacyWire ? legacy.get(provider, id) : call(provider, `/items/get?${new URLSearchParams({ id }).toString()}`, GET, itemResultSchema, 'Failed to load tracker item')
     )),

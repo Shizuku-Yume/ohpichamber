@@ -83,6 +83,7 @@ import {
  type SettingsRawDocument,
  type SkillCatalogConfig,
 } from './parsers';
+import { REFERENCE_PREVIEW_DISPLAY_FIELDS } from './referencePreviewDisplayFields';
 
 type SettingsScope = 'instance' | 'profile' | 'device';
 export type SettingsSurface = 'web' | 'desktop' | 'mobile';
@@ -119,7 +120,7 @@ type SettingsUiBinding<T> = {
  */
 type SettingsEffect = 'ui' | 'store' | 'server' | 'shell';
 
-type SettingsFieldSpec<T> = {
+export type SettingsFieldSpec<T> = {
  scope: SettingsScope;
  /** Who consumes the stored value; see `SettingsEffect`. */
  effect: readonly SettingsEffect[];
@@ -495,6 +496,7 @@ export const SETTINGS_REGISTRY = {
  diffLayoutPreference: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['dynamic', 'inline', 'side-by-side']), ui: uiStore('diffLayoutPreference', (v) => useUIStore.getState().setDiffLayoutPreference(v)) }),
  diffWrapLines: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: uiStore('diffWrapLines', (v) => useUIStore.getState().setDiffWrapLines(v)) }),
  diffHideWhitespace: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: uiStore('diffHideWhitespace', (v) => useUIStore.getState().setDiffHideWhitespace(v)) }),
+ ...REFERENCE_PREVIEW_DISPLAY_FIELDS,
  gitChangesViewMode: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseOneOf(['flat', 'tree']), ui: uiStore('gitChangesViewMode', (v) => useUIStore.getState().setGitChangesViewMode(v)) }),
  gitmojiEnabled: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseBoolean }),
  // Commit-message controls. A missing value is not `false`:

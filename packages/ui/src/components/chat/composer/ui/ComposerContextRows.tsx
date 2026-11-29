@@ -11,7 +11,8 @@ import { HoverTooltip } from '@/components/ui/row-tooltip';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { readBrowserAnnotationPrompt, withoutBrowserAnnotationComment, withoutBrowserAnnotationScreenshot } from '@/lib/browser/annotationPrompt';
 import { legacyChatQuoteAnchor } from '@/lib/legacyChatQuoteAnchor';
-import { quoteDisplayText } from '@/lib/messages/quoteDisplayText';
+import { chatQuoteExcerpt, quoteDisplayText } from '@/lib/messages/quoteDisplayText';
+import { ChatQuoteBody } from '../../ChatQuoteBody';
 import { fileWithDiffCommentOrigin } from '@/lib/diffCommentOrigin';
 import { useI18n } from '@/lib/i18n';
 import { getRuntimeKey } from '@/lib/runtime-switch';
@@ -58,6 +59,8 @@ type RowView = {
     title: string;
     snippet: string;
     quote: string;
+    quoteContent?: React.ReactNode;
+    quoteDir?: 'ltr' | 'rtl' | 'auto';
     mono: boolean;
     comment: string;
     editable: boolean;
@@ -87,7 +90,7 @@ const DraftRow: React.FC<{
     onSaveComment: (text: string) => boolean;
     composing: boolean;
     onComposeText: (text: string) => boolean;
-    onComposeFinish: (text: string) => void;
+    onComposeFinish: () => void;
     onComposeCancel: () => void;
     onFocusQuote: ((focused: boolean) => void) | null;
     onRevealQuote: (() => void) | null;
@@ -96,7 +99,8 @@ const DraftRow: React.FC<{
     onRemoveScreenshot: () => void;
 }> = ({ draft, view, open, editsInPlace, phoneLayout, onToggle, onClose, onRemove, onSaveComment, composing, onComposeText, onComposeFinish, onComposeCancel, onFocusQuote, onRevealQuote, attachmentFilenames, onOpenScreenshot, onRemoveScreenshot }) => {
     const { t } = useI18n();
-    const [editText, setEditText] = React.useState(view.comment);
+    const [typedText, setTypedText] = React.useState<string | null>(null);
+    const editText = typedText ?? view.comment;
     const imagePaste = useCommentImagePaste();
     const editing = open && (editsInPlace || composing) && view.editable;
     const writeThrough = editing && composing;
@@ -105,8 +109,7 @@ const DraftRow: React.FC<{
     React.useEffect(() => {
         if (!editing) return;
         settledRef.current = false;
-        setEditText(view.comment);
-        // oxlint-disable-next-line react-hooks/exhaustive-deps
+        setTypedText(null);
     }, [editing]);
 
     const commitEdit = () => {
@@ -126,11 +129,12 @@ const DraftRow: React.FC<{
     };
     const composeRejectedRef = React.useRef(false);
     const composeText = (text: string) => {
-        setEditText(text);
         if (onComposeText(text)) {
+            setTypedText(null);
             composeRejectedRef.current = false;
             return;
         }
+        setTypedText(text);
         if (!composeRejectedRef.current) toast.error(t('inlineComment.toast.noRoom'));
         composeRejectedRef.current = true;
     };
@@ -142,7 +146,7 @@ const DraftRow: React.FC<{
         }
         settledRef.current = true;
         void imagePaste.attachCitedImages(editText);
-        onComposeFinish(editText);
+        onComposeFinish();
     };
     const cancelComposing = () => {
         settledRef.current = true;
@@ -297,7 +301,7 @@ const DraftRow: React.FC<{
             </div>
             {view.quote.trim() ? (
                 <div
-                    dir="auto"
+                    dir={view.quoteDir ?? 'auto'}
                     className={cn(
                         'mx-1.5 mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-muted-foreground',
                         QUOTE_BAR_CLASS,
@@ -308,7 +312,7 @@ const DraftRow: React.FC<{
                     onClick={onRevealQuote ?? undefined}
                     title={onRevealQuote ? t('chat.message.context.showQuoteSource') : undefined}
                 >
-                    {view.quote}
+                    {view.quoteContent ?? view.quote}
                 </div>
             ) : null}
             {onOpenScreenshot && draft.screenshot ? (
@@ -345,7 +349,7 @@ const DraftRow: React.FC<{
                 <div ref={fieldRef} className="mx-1.5 mt-1.5">
                     <CommentTextEditor
                         value={editText}
-                        onChange={writeThrough ? composeText : setEditText}
+                        onChange={writeThrough ? composeText : setTypedText}
                         onSubmit={finish}
                         onCancel={cancel}
                         enterSubmits
@@ -398,11 +402,14 @@ function ComposerContextRowsView({ draftTarget, isMobile, onOpenAttachment, surf
         switch (draft.source) {
             case 'chat-quote': {
                 const quote = quoteDisplayText(draft.code);
+                const excerpt = chatQuoteExcerpt(draft.code, draft.anchor);
                 return {
                     icon: 'chat-1',
                     title: t('chat.message.context.chatQuote'),
                     snippet: firstLine(quote),
                     quote,
+                    quoteContent: <ChatQuoteBody excerpt={excerpt} />,
+                    quoteDir: excerpt.dir ?? 'auto',
                     mono: false,
                     comment: draft.text,
                     editable: true,
@@ -447,8 +454,8 @@ function ComposerContextRowsView({ draftTarget, isMobile, onOpenAttachment, surf
                 const title = wholeFile
                     ? t('chat.message.context.codeCommentFile', { file })
                     : draft.startLine === draft.endLine
-                    ? t('chat.message.context.codeCommentLine', { file, line: draft.startLine })
-                    : t('chat.message.context.codeComment', { file, start: draft.startLine, end: draft.endLine });
+                        ? t('chat.message.context.codeCommentLine', { file, line: draft.startLine })
+                        : t('chat.message.context.codeComment', { file, start: draft.startLine, end: draft.endLine });
                 return {
                     icon: 'code-sslash',
                     title,
@@ -577,8 +584,9 @@ function ComposerContextRowsView({ draftTarget, isMobile, onOpenAttachment, surf
                 onSaveComment={(text) => saveComment(draft, text)}
                 composing={draft.composing === true}
                 onComposeText={(text) => updateDraft(draftTarget, draft.id, { text })}
-                onComposeFinish={(text) => {
-                    if (!text.trim()) removeDraft(draftTarget, draft.id);
+                onComposeFinish={() => {
+                    const stored = useInlineCommentDraftStore.getState().getDrafts(draftTarget).find((item) => item.id === draft.id);
+                    if (!stored?.text.trim()) removeDraft(draftTarget, draft.id);
                     else updateDraft(draftTarget, draft.id, { composing: false });
                 }}
                 onComposeCancel={() => removeDraft(draftTarget, draft.id)}

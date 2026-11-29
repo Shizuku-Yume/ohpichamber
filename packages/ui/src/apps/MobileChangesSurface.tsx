@@ -52,6 +52,7 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionMessagesSelector, useSessionMessagesResolved, useSessionStatus } from '@/sync/sync-context';
 import { useCanonicalTurnDiff } from '@/hooks/useCanonicalTurnDiff';
 import { useTurnFileRequestRouting, type TurnFileRequestState, type TurnFileRouteTarget } from '@/hooks/useTurnFileRequestRouting';
+import { useMobileChangedFileOpen, useTurnFileMissedDetection } from '@/hooks/useMobileChangedFileOpen';
 import { adaptTurnDiff } from '@/components/views/turnDiffAdapter';
 import { statusToGitCode } from '@/components/views/turnSnapshotDiff';
 import { useNestedGitDirectory } from '@/hooks/useNestedGitDirectory';
@@ -157,6 +158,7 @@ type MobileChangesSurfaceProps = {
  initialCommit?: MobileChangesCommitRequest | null;
  /** The workspace drawer keeps visited panes mounted while hidden. */
  visible?: boolean;
+ closing?: boolean;
  registerBackHandler?: (handler: (() => boolean) | null) => void;
  /** The drawer closes here so a conflict handed to chat lands on the chat. */
  onNavigatedToChat?: () => void;
@@ -181,7 +183,7 @@ interface MobileChangesPaneProps extends MobileChangesSurfaceProps {
 }
 
 /** Repository-scoped navigation and actions, separate from session directory resolution. */
-export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirectory, repository, onClose, initialDiff, initialCommit, visible = true, onNavigatedToChat, registerBackHandler }) => {
+export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirectory, repository, onClose, initialDiff, initialCommit, visible = true, closing = false, onNavigatedToChat, registerBackHandler }) => {
  const { t } = useI18n();
  const { git, sourceControl } = useRuntimeAPIs();
  // When the root is not itself a repository, changes come from the resolved
@@ -560,6 +562,39 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
   turnDirectory,
   clearRequest: clearTurnFileRequest,
   openTurnFile: openTurnFileRoute,
+ });
+
+ const showWorkingList = React.useCallback(() => {
+  setTurnFileRequest(null);
+  setNavigation({ ownerKey: ownerKeyRef.current, mode: 'working', route: LIST_ROUTE });
+ }, []);
+ const openWorkingDiffRoute = React.useCallback((path: string) => {
+  setNavigation({ ownerKey: ownerKeyRef.current, mode: 'working', route: { type: 'diff', path, staged: false } });
+ }, []);
+ useTurnFileMissedDetection({
+  request: turnFileRequest,
+  visible,
+  mode,
+  routeType: route.type,
+  navigationOwnerKey: navigation.ownerKey,
+  ownerKey,
+  turnDiffSettled,
+  turnDiff: turnDiffRead.diff,
+  turnFiles,
+  rootDirectory,
+  turnDirectory,
+  statusReady: Boolean(status),
+  currentDirectory,
+  changeEntries,
+  setRequest: setTurnFileRequest,
+  openWorkingDiff: openWorkingDiffRoute,
+ });
+ useMobileChangedFileOpen({
+  request: turnFileRequest,
+  rootDirectory,
+  visible: visible && !closing,
+  clearRequest: clearTurnFileRequest,
+  showWorkingList,
  });
 
  const stagedChangeEntries = React.useMemo(

@@ -9,6 +9,7 @@ export interface TurnFileRequestState {
     directory: string | null;
     panelSessionId: string | null;
     turnId?: string;
+    missed?: boolean;
 }
 
 export interface TurnFileRouteTarget {
@@ -74,6 +75,7 @@ export function useTurnFileRequestRouting({
                 });
                 return;
             }
+            return;
         }
         clearRequest();
     }, [turnFileRequest, visible, mode, routeType, navigationOwnerKey, ownerKey, pinnedTurnId, turnSessionId, turnDiffSettled, turnDiff, turnFiles, rootDirectory, turnDirectory, clearRequest, openTurnFile]);

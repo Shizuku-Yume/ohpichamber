@@ -122,3 +122,20 @@ test('hover-opened menus still close on mouseleave, without affecting a later sh
   await leavePopup();
   expect(document.querySelector('[role="menu"]') !== null).toBe(true);
 });
+
+test('a menu popup scrolls within the viewport instead of clipping past it', async () => {
+  const { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } = menus;
+  await act(async () => root.render(
+    <DropdownMenu open>
+      <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
+      <DropdownMenuContent>
+        {Array.from({ length: 40 }, (_, index) => <DropdownMenuItem key={index}>Item {index}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  ));
+  const popup = document.querySelector<HTMLElement>('[data-slot="dropdown-menu-content"]');
+  expect(popup !== null).toBe(true);
+  expect(popup!.className).toContain('overflow-y-auto');
+  expect(popup!.className).toContain('max-w-[calc(100vw-10px)]');
+  expect(popup!.className).toContain('overlay-scrollbar-target');
+});

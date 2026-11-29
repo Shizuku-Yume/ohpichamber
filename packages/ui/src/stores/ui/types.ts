@@ -126,6 +126,7 @@ export interface UIStore {
   fileTreeSide: 'left' | 'right';
   contextEditorVisible: boolean;
   contextEditorTreeWidth: number;
+  gitSidebarWidth: number;
   contextZoneSizes: Partial<Record<ContextZone, number>>;
   contextZoneExpandedChatSizes: Partial<Record<ContextZone, number>>;
   workStatusExpandedSections: Record<string, boolean>;
@@ -355,6 +356,7 @@ export interface UIStore {
   toggleContextEditorTree: () => void;
   toggleContextEditor: () => void;
   setContextEditorTreeWidth: (width: number) => void;
+  setGitSidebarWidth: (width: number) => void;
   openContextSurface: (directory: string, mode: ContextPanelMode, intent?: 'toggle' | 'link') => void;
   openContextPanelTab: (directory: string, tab: ContextPanelTabDescriptor, options?: { reveal?: boolean; recordReturn?: boolean }) => void;
   openTrackerItem: (directory: string, item: { url: string; key: string; label: string; targetDirectory: string | null }) => string | null;
@@ -640,7 +642,7 @@ export interface UIStore {
 
   setRuntimeStatusDialogOpen: (open: boolean) => void;
 
-/** Keep the subagent task tool available while Plan mode is active. */
+  /** Keep the subagent task tool available while Plan mode is active. */
   planModeAllowAgents: boolean;
 
   setDefaultSessionMode: (mode: 'main' | 'plan' | 'vibe' | 'goal') => void;
@@ -648,7 +650,7 @@ export interface UIStore {
   defaultSessionMode: 'main' | 'plan' | 'vibe' | 'goal';
 
   suggestionGenerator: 'session' | 'small' | 'off';
-/** The "In work" sidebar block, the Track / Done actions, and sessions going in on a sent message. */
+  /** The "In work" sidebar block, the Track / Done actions, and sessions going in on a sent message. */
 
   sessionWorkAutoOpen: boolean;
 

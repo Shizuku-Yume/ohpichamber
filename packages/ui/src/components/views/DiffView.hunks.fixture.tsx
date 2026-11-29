@@ -58,7 +58,7 @@ const installFixtureDom = () => {
     ShadowRoot: dom.ShadowRoot, Document: dom.Document, Worker: FixtureHighlightWorker,
     SVGElement: dom.SVGElement, DocumentFragment: dom.DocumentFragment, Text: dom.Text, Range: dom.Range,
     customElements: dom.customElements, CSSStyleSheet: dom.CSSStyleSheet,
-    Event: dom.Event, CustomEvent: dom.CustomEvent, KeyboardEvent: dom.KeyboardEvent, MouseEvent: dom.MouseEvent,
+    Event: dom.Event, CustomEvent: dom.CustomEvent, KeyboardEvent: dom.KeyboardEvent, MouseEvent: dom.MouseEvent, PointerEvent: dom.PointerEvent,
     MutationObserver: dom.MutationObserver, ResizeObserver: dom.ResizeObserver, IntersectionObserver: dom.IntersectionObserver,
     getComputedStyle: dom.getComputedStyle.bind(dom), requestAnimationFrame: dom.requestAnimationFrame.bind(dom),
     cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom), IS_REACT_ACT_ENVIRONMENT: true,
@@ -70,7 +70,7 @@ const installFixtureDom = () => {
   const originalFetch = globalThis.fetch;
   // Unrelated bootstrap I/O stays pending; each scenario's Git adapter owns
   // its reads and mutations. No real account or filesystem is touched.
-  globalThis.fetch = Object.assign(async () => new Promise<Response>(() => {}), originalFetch);
+  globalThis.fetch = Object.assign(async () => new Promise<Response>(() => { }), originalFetch);
   const restore = async () => {
     const deadline = Date.now() + 5000;
     while (pendingHighlightRequests.size > 0 && workerFailures.length === 0 && Date.now() < deadline) {
@@ -93,7 +93,7 @@ export async function exerciseDiffHunkActions(snapshotCase?: 'cold' | 'cached' |
   // geometry Chromium reports: markers mid-column, and no box at all for a
   // column Pierre lays out as `display: contents` (wrapped split view).
   const measure = dom.Element.prototype.getBoundingClientRect;
-  dom.Element.prototype.getBoundingClientRect = function (this: Element) {
+  dom.Element.prototype.getBoundingClientRect = function(this: Element) {
     if (this.matches('[data-hunk-action-target]')) return new dom.DOMRect(0, 300, 600, 0);
     if (this.matches('pre[data-diff-type="split"][data-overflow="wrap"] [data-code]')) return new dom.DOMRect();
     if (this.matches('[data-code], [data-content]')) return new dom.DOMRect(0, 100, 600, 1800);
@@ -117,6 +117,7 @@ export async function exerciseDiffHunkActions(snapshotCase?: 'cold' | 'cached' |
   let releaseFull: (() => void) | undefined;
   let releaseCanonical: (() => void) | undefined;
   let openedPatch: string | null = null;
+  let contentRevision = 0;
   let historical = false;
   let failReads = false;
   let normalReads = 0;
@@ -133,26 +134,29 @@ export async function exerciseDiffHunkActions(snapshotCase?: 'cold' | 'cached' |
   const file = { path: 'file.txt', index: 'M', working_dir: 'M', insertions: 3, deletions: 3, isNew: false };
   const status: GitStatus = { current: 'feature', tracking: null, ahead: 0, behind: 0, files: [file], isClean: false, diffStats: { staged: {}, working: { 'file.txt': { insertions: 3, deletions: 3 } } } };
   const base = createWebAPIs();
-  const apis = { ...base, git: { ...base.git,
-    checkIsGitRepository: async () => true,
-    getGitStatus: async () => status,
-    getGitDiff: async (_directory: string, options: { path?: string; staged?: boolean; contextLines?: number }) => {
-      if (failReads) throw new Error('Refresh unavailable');
-      if (options.contextLines === 3) normalReads += 1;
-      const full = (options.contextLines ?? 3) > 3;
-      const response = { diff: makePatch(full, full ? fullVersion : currentVersion), submodule: null };
-      if (deferVersions) return new Promise<{ diff: string; submodule: null }>((resolve) => {
-        if (full) releaseFull = () => resolve(response);
-        else releaseCanonical = () => resolve(response);
-      });
-      return response;
-    },
-    stageGitHunk: async (_directory: string, _path: string, patch: string) => {
-      expect(patch).toContain(`+v${currentVersion}-changed${remaining[0]}\n`);
-      mutations += 1;
-      remaining = remaining.slice(1);
-    },
-  } };
+  const apis = {
+    ...base, git: {
+      ...base.git,
+      checkIsGitRepository: async () => true,
+      getGitStatus: async () => status,
+      getGitDiff: async (_directory: string, options: { path?: string; staged?: boolean; contextLines?: number }) => {
+        if (failReads) throw new Error('Refresh unavailable');
+        if (options.contextLines === 3) normalReads += 1;
+        const full = (options.contextLines ?? 3) > 3;
+        const response = { diff: makePatch(full, full ? fullVersion : currentVersion), submodule: null };
+        if (deferVersions) return new Promise<{ diff: string; submodule: null }>((resolve) => {
+          if (full) releaseFull = () => resolve(response);
+          else releaseCanonical = () => resolve(response);
+        });
+        return response;
+      },
+      stageGitHunk: async (_directory: string, _path: string, patch: string) => {
+        expect(patch).toContain(`+v${currentVersion}-changed${remaining[0]}\n`);
+        mutations += 1;
+        remaining = remaining.slice(1);
+      },
+    }
+  };
   useGitStore.getState().setActiveDirectory('/repo');
   const container = document.createElement('div');
   container.dataset.diffVirtualRoot = '';
@@ -162,9 +166,9 @@ export async function exerciseDiffHunkActions(snapshotCase?: 'cold' | 'cached' |
   const root = createRoot(container);
   const render = () => act(async () => root.render(<I18nProvider><SyncProvider client={canonicalClient} directory=""><RuntimeAPIContext.Provider value={apis}>
     <MultiFileDiffEntry directory="/repo" file={file} layout={layout} wrapLines={wrapLines} isSelected={false}
-      isExpanded isMounted onSelect={() => {}} onExpandedChange={() => {}} registerSectionRef={() => {}}
+      isExpanded isMounted onSelect={() => { }} onExpandedChange={() => { }} registerSectionRef={() => { }}
       showOpenInEditorAction onOpenInEditor={(_path, diff) => { openedPatch = diff?.patch ?? null; }}
-      hunkActionsEnabled={!historical} loadFullFiles={fullContext}
+      hunkActionsEnabled={!historical} loadFullFiles={fullContext} contentRevision={contentRevision}
       initialDiffData={historical ? { original: '', modified: '', patch: makePatch(false), contextMode: 'patch' } : null} />
   </RuntimeAPIContext.Provider></SyncProvider></I18nProvider>));
   const click = async (selector: string) => {
@@ -223,6 +227,8 @@ export async function exerciseDiffHunkActions(snapshotCase?: 'cold' | 'cached' |
       await waitForActions(changes.length);
       expect(container.querySelectorAll('[data-hunk-actions]')).toHaveLength(changes.length);
       expect(normalReads).toBe(2);
+      // The header mounts its file actions on first hover or focus.
+      await act(async () => document.querySelector<HTMLElement>('[role="button"][tabindex="0"]')?.focus());
       await click('button[aria-label="Open this file in editor at change"]');
       expect(openedPatch).toContain('+v2-changed1\n');
       await click('button[aria-label="Stage hunk 1"]');
@@ -232,6 +238,32 @@ export async function exerciseDiffHunkActions(snapshotCase?: 'cold' | 'cached' |
     await waitForActions(3);
     expect(container.querySelectorAll('[data-hunk-actions]')).toHaveLength(3);
     expect(normalReads).toBe(1);
+    // The pointer comes to rest on the second hunk while a refresh is reading the diff.
+    deferVersions = true;
+    contentRevision += 1;
+    await render();
+    expect(container.querySelector('[data-hunk-actions]')).toBeNull();
+    const line = [...container.querySelector('diffs-container')?.shadowRoot?.querySelectorAll('[data-content] [data-line]') ?? []]
+      .find((row) => row.textContent?.includes('changed25'));
+    if (!line) throw new Error('Missing the second hunk');
+    await act(async () => {
+      line.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, pointerType: 'mouse' }));
+    });
+    deferVersions = false;
+    await act(async () => releaseCanonical?.());
+    await waitForActions(3);
+    const revealed = () => [...container.querySelectorAll<HTMLElement>('[data-hunk-actions]')]
+      .filter((actions) => !actions.firstElementChild?.classList.contains('opacity-0'))
+      .map((actions) => actions.dataset.hunkActions);
+    expect(revealed()).toEqual(['1']);
+    // It leaves straight out: the rebuilt diff never saw it enter a line.
+    await act(async () => {
+      container.querySelector('diffs-container')?.dispatchEvent(
+        new PointerEvent('pointerout', { bubbles: true, composed: true, pointerType: 'mouse' }),
+      );
+    });
+    expect(revealed()).toEqual([]);
+    normalReads = 1;
     fullContext = true;
     await render();
     await waitForActions(3);
@@ -299,15 +331,18 @@ export async function exerciseTrailingContextExpansion(layout: 'inline' | 'side-
   const file = { path: 'file.txt', index: 'M', working_dir: 'M', insertions: 1, deletions: 1, isNew: false };
   const status: GitStatus = { current: 'feature', tracking: null, ahead: 0, behind: 0, files: [file], isClean: false, diffStats: { staged: {}, working: { 'file.txt': { insertions: 1, deletions: 1 } } } };
   const base = createWebAPIs();
-  const apis = { ...base, git: { ...base.git,
-    checkIsGitRepository: async () => true,
-    getGitStatus: async () => status,
-    getGitDiff: async (_directory: string, options: { contextLines?: number }) => {
-      const full = (options.contextLines ?? 3) > 3;
-      if (full) fullReads += 1;
-      return { diff: makePatch(full), submodule: null };
-    },
-  } };
+  const apis = {
+    ...base, git: {
+      ...base.git,
+      checkIsGitRepository: async () => true,
+      getGitStatus: async () => status,
+      getGitDiff: async (_directory: string, options: { contextLines?: number }) => {
+        const full = (options.contextLines ?? 3) > 3;
+        if (full) fullReads += 1;
+        return { diff: makePatch(full), submodule: null };
+      },
+    }
+  };
   useGitStore.getState().setActiveDirectory('/repo');
   const container = document.createElement('div');
   container.dataset.diffVirtualRoot = '';
@@ -317,7 +352,7 @@ export async function exerciseTrailingContextExpansion(layout: 'inline' | 'side-
   const root = createRoot(container);
   const render = (key: string) => act(async () => root.render(<I18nProvider><SyncProvider client={canonicalClient} directory=""><RuntimeAPIContext.Provider value={apis}>
     <MultiFileDiffEntry key={key} directory="/repo" file={file} layout={layout} wrapLines={false} isSelected={false}
-      isExpanded isMounted onSelect={() => {}} onExpandedChange={() => {}} registerSectionRef={() => {}}
+      isExpanded isMounted onSelect={() => { }} onExpandedChange={() => { }} registerSectionRef={() => { }}
       hunkActionsEnabled={false} />
   </RuntimeAPIContext.Provider></SyncProvider></I18nProvider>));
   const shadowText = () => container.querySelector('diffs-container')?.shadowRoot?.textContent ?? '';
@@ -355,6 +390,18 @@ export async function exerciseTrailingContextExpansion(layout: 'inline' | 'side-
     changedIndex = lineCount - 3;
     await render('end');
     await waitFor('the partial diff at the end', () => shadowText().includes(`changed${changedIndex}`));
+    expect(container.querySelector('[data-oc-trailing-expand]')).toBeNull();
+
+    // Single hunk starting at line 1 (e.g. top-of-file import edit on a moved file):
+    // must stay partial so the trailing expand row appears and loads the full tail.
+    changedIndex = 3;
+    await render('top');
+    await waitFor('the partial diff at the top', () => shadowText().includes('changed3'));
+    await waitFor('the trailing row at the top', () => container.querySelector('[data-oc-trailing-expand]') !== null);
+    await act(async () => container.querySelector<HTMLElement>('[data-oc-trailing-expand]')?.click());
+    await waitFor('the expanded tail from the top', () => shadowText().includes('line26'));
+    expect(fullReads).toBe(2);
+    expect(shadowText()).toContain('123 unmodified lines');
     expect(container.querySelector('[data-oc-trailing-expand]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
@@ -495,11 +542,14 @@ export async function exerciseHiddenWhitespace() {
   const file = { path: 'file.txt', index: 'M', working_dir: 'M', insertions: 4, deletions: 4, isNew: false };
   const status: GitStatus = { current: 'feature', tracking: null, ahead: 0, behind: 0, files: [file], isClean: false, diffStats: { staged: {}, working: { 'file.txt': { insertions: 4, deletions: 4 } } } };
   const base = createWebAPIs();
-  const apis = { ...base, git: { ...base.git,
-    checkIsGitRepository: async () => true,
-    getGitStatus: async () => status,
-    getGitDiff: async () => ({ diff: patch, submodule: null }),
-  } };
+  const apis = {
+    ...base, git: {
+      ...base.git,
+      checkIsGitRepository: async () => true,
+      getGitStatus: async () => status,
+      getGitDiff: async () => ({ diff: patch, submodule: null }),
+    }
+  };
   useGitStore.getState().setActiveDirectory('/repo');
   const container = document.createElement('div');
   container.dataset.diffVirtualRoot = '';
@@ -509,7 +559,7 @@ export async function exerciseHiddenWhitespace() {
   const root = createRoot(container);
   const render = (key: string, hideWhitespace: boolean) => act(async () => root.render(<I18nProvider><SyncProvider client={canonicalClient} directory=""><RuntimeAPIContext.Provider value={apis}>
     <MultiFileDiffEntry key={key} directory="/repo" file={file} layout="inline" wrapLines={false} hideWhitespace={hideWhitespace} isSelected={false}
-      isExpanded isMounted onSelect={() => {}} onExpandedChange={() => {}} registerSectionRef={() => {}} hunkActionsEnabled />
+      isExpanded isMounted onSelect={() => { }} onExpandedChange={() => { }} registerSectionRef={() => { }} hunkActionsEnabled />
   </RuntimeAPIContext.Provider></SyncProvider></I18nProvider>));
   const shadowText = () => container.querySelector('diffs-container')?.shadowRoot?.textContent ?? '';
   const waitFor = async (label: string, condition: () => boolean) => {

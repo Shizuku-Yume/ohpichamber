@@ -75,8 +75,9 @@ export const createContextTabActions: UIStoreSlice<
   | 'closeContextPanelTabs'
 > = (set, get) => ({
   // Activates the most recent tab of the requested mode, or opens one.
-// Rail presses also toggle an already visible surface closed.
-  openContextSurface: (directory, mode, intent = 'toggle') => {
+  // Rail presses also toggle an already visible surface closed.
+  openContextSurface: (directory, rawMode, intent = 'toggle') => {
+    const mode = rawMode === 'diff' ? 'git' : rawMode;
     const normalizedDirectory = normalizeDirectoryPath((directory || '').trim());
     if (!normalizedDirectory) {
       return;
@@ -132,7 +133,7 @@ export const createContextTabActions: UIStoreSlice<
       const mostRecent = tabsOfMode.reduce((best, tab) => tab.touchedAt >= best.touchedAt ? tab : best);
       // The rail's Changes and walkthrough are this project's: a pull
       // request of another project opened from the Tracker gives way.
-      if ((mode === 'diff' || mode === 'walkthrough') && mostRecent.targetDirectory) {
+      if (mode === 'walkthrough' && mostRecent.targetDirectory) {
         state.openContextPanelTab(normalizedDirectory, {
           mode,
           targetPath: mostRecent.targetPath,
@@ -166,14 +167,22 @@ export const createContextTabActions: UIStoreSlice<
       return;
     }
 
-    const nextTab = tab.mode !== 'chat' && contextPanelModeKeepsTargetDirectory(tab.mode)
+    const rawTargetDirectory = tab.mode !== 'chat' && contextPanelModeKeepsTargetDirectory(tab.mode)
+      ? normalizeContextTargetDirectory(tab.targetDirectory)
+      : null;
+    const resolvedTargetDirectory = rawTargetDirectory === normalizedDirectory ? null : rawTargetDirectory;
+    const nextTab = tab.mode === 'diff' && !resolvedTargetDirectory
       ? {
+        ...tab,
+        mode: 'git' as const,
+        targetDirectory: null,
+      }
+      : tab.mode !== 'chat' && contextPanelModeKeepsTargetDirectory(tab.mode)
+        ? {
           ...tab,
-          targetDirectory: normalizeContextTargetDirectory(tab.targetDirectory) === normalizedDirectory
-            ? null
-            : normalizeContextTargetDirectory(tab.targetDirectory),
+          targetDirectory: resolvedTargetDirectory,
         }
-      : tab;
+        : tab;
 
     const reveals = options?.reveal !== false;
     const showsFile = nextTab.mode === 'file' && Boolean(nextTab.targetPath) && reveals;
@@ -258,7 +267,7 @@ export const createContextTabActions: UIStoreSlice<
     const diffScope = normalizePendingDiffScope(scope) ?? (staged ? 'staged' : 'working');
 
     get().openContextPanelTab(normalizedDirectory, {
-      mode: 'diff',
+      mode: 'git',
       targetPath: normalizedFilePath,
       stagedDiff: diffScope === 'staged',
       diffScope,
@@ -329,8 +338,8 @@ export const createContextTabActions: UIStoreSlice<
   },
 
   // An agent's page gets its own tab in the background: never the tab
-// the user is on, never an existing tab that happens to show the same
-// address, and the panel stays as the user left it.
+  // the user is on, never an existing tab that happens to show the same
+  // address, and the panel stays as the user left it.
   openAgentBrowserTab: (directory, url, ownerSessionId) => {
     const normalizedDirectory = normalizeDirectoryPath((directory || '').trim());
     if (!normalizedDirectory) return null;
@@ -350,7 +359,7 @@ export const createContextTabActions: UIStoreSlice<
   },
 
   // Always a new tab, never the existing one: the whole point of asking
-// for one is to keep what is already open.
+  // for one is to keep what is already open.
   openNewContextBrowserTab: directory => {
     const normalizedDirectory = normalizeDirectoryPath((directory || '').trim());
     if (!normalizedDirectory) return;

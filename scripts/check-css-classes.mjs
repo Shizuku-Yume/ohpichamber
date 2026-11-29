@@ -55,6 +55,7 @@ const MARKER_CLASSES = new Map([
   ['safe-area-bottom', 'TextSelectionMenu marker read by the safe-area rules'],
   ['external-link', 'markdown link marker read by the prose link rules'],
   ['toaster', 'sonner container marker read by the toast rules'],
+  ['change-scope__label', 'truncation probe measured by useToolbarFit through gitPanelHeaderFit clippedText'],
 ]);
 
 const isGroupOrPeer = (token) => /^(group|peer)(\/[\w./-]+)?$/.test(token);

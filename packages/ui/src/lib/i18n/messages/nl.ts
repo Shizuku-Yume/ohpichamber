@@ -63,6 +63,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -113,10 +114,14 @@ const part1 = {
   "sessions.aiRename.noSmallModel": "Vereist een Small Model. Meld u aan bij een modelprovider of kies er een in Instellingen → Sessies.",
   "commitComparison.mode": "Commit",
   "pullRequestComparison.select": "Kies een pull request",
+  "pullRequestComparison.searchShort": "Pull requests zoeken",
   "pullRequestComparison.pickAbove": "Kies hierboven een pull request",
   "pullRequestComparison.diffUnavailable": "{provider} levert geen diffs van pull requests, dus die kunnen hier niet worden getoond of doorgelopen",
   "pullRequestComparison.partial": "Sommige pull requests konden niet worden geladen",
   "commitComparison.select": "Kies een commit",
+  "commitComparison.branchDividerSingle": "Boven: de commit die alleen in {branch} staat. Onder: al in {base}.",
+  "commitComparison.branchDividerPlural": "Boven: {count} commits die alleen in {branch} staan. Onder: al in {base}.",
+  "commitComparison.backToList": "Terug naar commits",
   "commitComparison.search": "Commits zoeken...",
   "commitComparison.loadError": "Kan commits niet laden",
   "commitComparison.noCommits": "Geen commits gevonden",
@@ -258,6 +263,7 @@ const part1 = {
   ...workflowsI18n['nl'],
   ...subagentsI18n['nl'],
   ...sessionReferencesI18n['nl'],
+  ...integrateConflictI18n['nl'],
   ...guestStatusViewI18n['nl'],
   ...tooltipsDiffI18n['nl'],
   ...tooltipsFilesI18n['nl'],
@@ -1316,6 +1322,8 @@ const part1 = {
   "worktree.bootstrap.toast.invalidConfiguration": "Controleer de configuratie van de submodules en Git LFS van de repository en probeer het opnieuw.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "De repository bevat te veel bestanden.",
   'worktree.bootstrap.toast.branchNameConflict': 'De branchnaam botst met een bestaande branch: dezelfde naam, of de ene genest in de andere. Hernoem de branch en maak de worktree opnieuw aan.',
+  'worktree.bootstrap.toast.submoduleSourceLocal': 'Submodules zijn niet opgehaald: OhPiChamber haalt ze alleen op via een netwerkremote, en deze worktree heeft er geen. De remote van de repository is een map op deze computer, er is geen remote, of de branch volgt er geen. Werk in de repositorymap zelf, of maak de worktree vanaf een branch waarvan de upstream een netwerkremote is.',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'Git LFS-bestanden zijn niet opgehaald: OhPiChamber haalt ze alleen op via een netwerkremote, en deze worktree heeft er geen. De remote van de repository is een map op deze computer, er is geen remote, of de branch volgt er geen. Werk in de repositorymap zelf, of maak de worktree vanaf een branch waarvan de upstream een netwerkremote is.',
   "worktree.bootstrap.toast.cancelled": "De worktree-installatie is geannuleerd. Probeer het opnieuw wanneer je klaar bent.",
   "worktree.bootstrap.toast.transportFailed": "Controleer de toegang tot de repository en de netwerkverbinding en probeer het opnieuw.",
   "worktree.bootstrap.toast.timeoutDescription": "De worktree is aangemaakt, maar de achtergrondinrichting heeft een time-out gehad.",
@@ -1981,6 +1989,7 @@ const part1 = {
   "diffView.state.loadingDiff": "Diff laden...",
   "diffView.state.loadingChanges": "Wijzigingen laden...",
   "diffView.state.largeDiff": "Grote diff ({count} gewijzigde regels)",
+  "diffView.state.largeDiffLongLines": "Grote diff (zeer lange regels)",
   "diffView.state.largeDiffDescription": "Weergave kan traag zijn. U kunt de diff alsnog bekijken door hieronder te klikken.",
   "diffView.summary.changedFilesSingle": "{count} bestand gewijzigd",
   "diffView.summary.changedFilesPlural": "{count} bestanden gewijzigd",
@@ -2004,6 +2013,10 @@ const part1 = {
   "diffView.layout.sideBySide": "Weergave naast elkaar",
   "diffView.actions.wrapLines": "Regelafbreking",
   "diffView.actions.moreActions": "Meer acties",
+  "diffView.actions.viewOptions": "Weergaveopties voor diff",
+  "gitView.sidebar.resizeAria": "Grootte van Git-zijbalk wijzigen",
+  "gitView.commit.stagedCountSummary": "{count} klaargezet",
+  "gitView.commit.collapseAria": "Commit-formulier inklappen",
   "diffView.actions.openFileInEditorAtChange": "Dit bestand in de editor openen op de wijziging",
   "diffView.actions.openFileAtFirstChangedLine": "Dit bestand openen bij de eerste gewijzigde regel",
   "diffView.actions.reviewAria": "Wijzigingen reviewen",

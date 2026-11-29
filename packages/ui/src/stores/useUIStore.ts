@@ -13,7 +13,7 @@ import { createNotificationActions } from './ui/notificationActions';
 import { createAgentActions } from './ui/agentActions';
 
 export type { PendingDiffScope } from './ui/types';
-export { clampContextEditorTreeWidth } from './ui/preferences';
+export { clampContextEditorTreeWidth, clampGitSidebarWidth, DEFAULT_GIT_SIDEBAR_WIDTH } from './ui/preferences';
 export type { SessionRetentionAction } from './ui/types';
 export type { TimeFormatPreference } from './ui/types';
 export type { FileEditorKeymap } from './ui/types';

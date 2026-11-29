@@ -64,6 +64,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -114,10 +115,14 @@ export const dict: Record<I18nKey, string> = {
   "sessions.aiRename.noSmallModel": "Потрібна Small Model. Увійдіть до провайдера моделей або оберіть її в Налаштування → Сесії.",
   "commitComparison.mode": "Коміт",
   "pullRequestComparison.select": "Виберіть пул-реквест",
+  "pullRequestComparison.searchShort": "Шукати пул-реквести",
   "pullRequestComparison.pickAbove": "Виберіть пул-реквест угорі",
   "pullRequestComparison.diffUnavailable": "{provider} не віддає диф пул-реквестів, тож тут їх не показати й не пройти",
   "pullRequestComparison.partial": "Не вдалося завантажити частину пул-реквестів",
   "commitComparison.select": "Вибрати коміт",
+  "commitComparison.branchDividerSingle": "Вище: коміт, який є лише в {branch}. Нижче: уже в {base}.",
+  "commitComparison.branchDividerPlural": "Вище: коміти, які є лише в {branch} ({count}). Нижче: уже в {base}.",
+  "commitComparison.backToList": "Назад до комітів",
   "commitComparison.search": "Пошук комітів...",
   "commitComparison.loadError": "Не вдалося завантажити коміти",
   "commitComparison.noCommits": "Комітів не знайдено",
@@ -269,6 +274,7 @@ export const dict: Record<I18nKey, string> = {
   ...workflowsI18n['uk'],
   ...subagentsI18n['uk'],
   ...sessionReferencesI18n['uk'],
+  ...integrateConflictI18n['uk'],
   ...guestStatusViewI18n['uk'],
   ...tooltipsDiffI18n['uk'],
   ...tooltipsFilesI18n['uk'],
@@ -1316,6 +1322,8 @@ export const dict: Record<I18nKey, string> = {
   "worktree.bootstrap.toast.invalidConfiguration": "Перевірте конфігурацію підмодулів і Git LFS у репозиторії, а потім повторіть спробу.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "У репозиторії забагато файлів.",
   "worktree.bootstrap.toast.branchNameConflict": "Назва гілки конфліктує з наявною гілкою: така сама назва або одна вкладена в іншу. Перейменуйте гілку й створіть worktree ще раз.",
+  "worktree.bootstrap.toast.submoduleSourceLocal": "Сабмодулі не підтягнуто: OhPiChamber бере їх лише через мережевий remote, а в цього worktree такого немає. Remote репозиторію — папка на цьому комп'ютері, remote немає взагалі або гілка нічого не відстежує. Працюйте в самій папці репозиторію або створіть worktree від гілки, чий upstream — мережевий remote.",
+  "worktree.bootstrap.toast.lfsSourceLocal": "Файли Git LFS не підтягнуто: OhPiChamber бере їх лише через мережевий remote, а в цього worktree такого немає. Remote репозиторію — папка на цьому комп'ютері, remote немає взагалі або гілка нічого не відстежує. Працюйте в самій папці репозиторію або створіть worktree від гілки, чий upstream — мережевий remote.",
   "worktree.bootstrap.toast.cancelled": "Налаштування worktree скасовано. Повторіть спробу, коли будете готові.",
   "worktree.bootstrap.toast.transportFailed": "Перевірте доступ до репозиторію та мережеве з’єднання, а потім повторіть спробу.",
   "worktree.bootstrap.toast.timeoutDescription": "Worktree створено, але час очікування фонового налаштування минув.",
@@ -1941,6 +1949,7 @@ export const dict: Record<I18nKey, string> = {
   "diffView.state.loadingDiff": "Завантаження diff...",
   "diffView.state.loadingChanges": "Завантаження змін...",
   "diffView.state.largeDiff": "Великий diff ({count} змінених рядків)",
+  "diffView.state.largeDiffLongLines": "Великий diff (дуже довгі рядки)",
   "diffView.state.largeDiffDescription": "Рендеринг може бути повільним. Ви все одно можете переглянути diff кнопкою нижче.",
   "diffView.summary.changedFilesSingle": "Змінено файл: {count}",
   "diffView.summary.changedFilesPlural": "Змінено файлів: {count}",
@@ -1965,6 +1974,10 @@ export const dict: Record<I18nKey, string> = {
   "diffView.layout.sideBySide": "Вигляд поруч",
   "diffView.actions.wrapLines": "Переносити рядки",
   "diffView.actions.moreActions": "Більше дій",
+  "diffView.actions.viewOptions": "Параметри перегляду діфу",
+  "gitView.sidebar.resizeAria": "Змінити ширину бічної панелі Git",
+  "gitView.commit.stagedCountSummary": "Індексовано: {count}",
+  "gitView.commit.collapseAria": "Згорнути форму коміту",
   "diffView.actions.openFileInEditorAtChange": "Відкрити цей файл у редакторі на зміні",
   "diffView.actions.openFileAtFirstChangedLine": "Відкрити цей файл у першому зміненому рядку",
   "diffView.actions.reviewAria": "Поревʼювати зміни",

@@ -18,7 +18,7 @@ const EMPTY_ADAPTED: AdaptedTurnDiffFiles = {
 
 const diffDataForFile = (file: TurnDiffFile): DiffData => {
     if (file.patch) {
-        return createTextDiffDataFromPatch(file.path, file.patch, 'patch');
+        return createTextDiffDataFromPatch(file.path, file.patch, 'full');
     }
     return {
         original: file.before ?? '',

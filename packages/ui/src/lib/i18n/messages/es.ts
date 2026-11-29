@@ -64,6 +64,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -114,10 +115,14 @@ export const dict: Record<I18nKey, string> = {
   "sessions.aiRename.noSmallModel": "Necesita un Small Model. Inicia sesión en un proveedor de modelos o elige uno en Ajustes → Sesiones.",
   "commitComparison.mode": "Commit",
   "pullRequestComparison.select": "Seleccionar solicitud de incorporación",
+  "pullRequestComparison.searchShort": "Buscar pull requests",
   "pullRequestComparison.pickAbove": "Elige una solicitud de incorporación arriba",
   "pullRequestComparison.diffUnavailable": "{provider} no ofrece el diff de las solicitudes de incorporación, así que aquí no se pueden mostrar ni recorrer",
   "pullRequestComparison.partial": "No se pudieron cargar algunas solicitudes de incorporación",
   "commitComparison.select": "Seleccionar commit",
+  "commitComparison.branchDividerSingle": "Arriba: el commit que solo está en {branch}. Abajo: ya en {base}.",
+  "commitComparison.branchDividerPlural": "Arriba: {count} commits que solo están en {branch}. Abajo: ya en {base}.",
+  "commitComparison.backToList": "Volver a los commits",
   "commitComparison.search": "Buscar commits...",
   "commitComparison.loadError": "No se pudieron cargar los commits",
   "commitComparison.noCommits": "No se encontraron commits",
@@ -269,6 +274,7 @@ export const dict: Record<I18nKey, string> = {
   ...workflowsI18n['es'],
   ...subagentsI18n['es'],
   ...sessionReferencesI18n['es'],
+  ...integrateConflictI18n['es'],
   ...guestStatusViewI18n['es'],
   ...tooltipsDiffI18n['es'],
   ...tooltipsFilesI18n['es'],
@@ -1316,6 +1322,8 @@ export const dict: Record<I18nKey, string> = {
   "worktree.bootstrap.toast.invalidConfiguration": "Revisa la configuración de submódulos y Git LFS del repositorio, y vuelve a intentarlo.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "El repositorio tiene demasiados archivos.",
   "worktree.bootstrap.toast.branchNameConflict": "El nombre de la rama choca con una rama existente: el mismo nombre o uno anidado dentro del otro. Cambia el nombre de la rama y vuelve a crear el worktree.",
+  "worktree.bootstrap.toast.submoduleSourceLocal": "No se obtuvieron los submódulos: OhPiChamber solo los obtiene a través de un remoto de red, y este worktree no tiene ninguno. El remoto del repositorio es una carpeta en este equipo, no hay remoto o la rama no sigue ninguno. Trabaja en la carpeta del repositorio o crea el worktree desde una rama cuyo upstream sea un remoto de red.",
+  "worktree.bootstrap.toast.lfsSourceLocal": "No se obtuvieron los archivos de Git LFS: OhPiChamber solo los obtiene a través de un remoto de red, y este worktree no tiene ninguno. El remoto del repositorio es una carpeta en este equipo, no hay remoto o la rama no sigue ninguno. Trabaja en la carpeta del repositorio o crea el worktree desde una rama cuyo upstream sea un remoto de red.",
   "worktree.bootstrap.toast.cancelled": "La configuración del worktree se canceló. Vuelve a intentarlo cuando quieras.",
   "worktree.bootstrap.toast.transportFailed": "Comprueba el acceso al repositorio y la conexión de red, y vuelve a intentarlo.",
   "worktree.bootstrap.toast.timeoutDescription": "El worktree se creó, pero la configuración en segundo plano agotó el tiempo de espera.",
@@ -1941,6 +1949,7 @@ export const dict: Record<I18nKey, string> = {
   "diffView.state.loadingDiff": "Cargando diff...",
   "diffView.state.loadingChanges": "Cargando cambios...",
   "diffView.state.largeDiff": "Diff grande ({count} líneas modificadas)",
+  "diffView.state.largeDiffLongLines": "Diff grande (líneas muy largas)",
   "diffView.state.largeDiffDescription": "El renderizado puede ser lento. Aun así puedes ver el diff con el botón de abajo.",
   "diffView.summary.changedFilesSingle": "{count} archivo modificado",
   "diffView.summary.changedFilesPlural": "{count} archivos modificados",
@@ -1965,6 +1974,10 @@ export const dict: Record<I18nKey, string> = {
   "diffView.layout.sideBySide": "Vista lado a lado",
   "diffView.actions.wrapLines": "Ajuste de línea",
   "diffView.actions.moreActions": "Más acciones",
+  "diffView.actions.viewOptions": "Opciones de vista de diff",
+  "gitView.sidebar.resizeAria": "Cambiar el tamaño de la barra lateral de Git",
+  "gitView.commit.stagedCountSummary": "{count} preparados",
+  "gitView.commit.collapseAria": "Contraer formulario de commit",
   "diffView.actions.openFileInEditorAtChange": "Abrir este archivo en el editor en el cambio",
   "diffView.actions.openFileAtFirstChangedLine": "Abrir este archivo en la primera línea modificada",
   "diffView.actions.reviewAria": "Revisar cambios",

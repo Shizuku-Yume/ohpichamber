@@ -114,6 +114,36 @@ operation contracts belong to the runtime APIs and source-control modules.
   offset while rendering, before the scroller mounts, and writes it to the
   scroller when it attaches, so its `initialOffset` is the saved offset.
 
+### Unified Git panel and review scopes
+
+- `GitView` hosts working changes and every diff review scope (`working`, `turn`,
+  `branch`, `commit`, `pr`) in one panel; the standalone Changes rail surface is
+  retired, and external diff or changed-file navigation routes into `git`.
+- In the wide layout (`>= 720px`, settled via `useSettledFlag`), working changes
+  pair a collapsible commit dock and file tree sidebar with the selected file
+  diff; review scopes pair a commit/PR list or file tree sidebar with the
+  selected file diff and fetch only that selected file. Narrow layouts stack
+  collapsible accordions, windowed via `ReviewScopeAccordion` from 1,000 files.
+- A file the panel is told to open is held at the top of the list until the
+  reader moves it. Entries above it still load their diffs and grow, and a diff
+  instance mounting shifts the shared scroller as it replaces content, so the
+  hold re-aligns on content resizes and on scroll changes it did not make.
+  Reader wheel, touch, pointer, focus or scroll-key input, a newer request and
+  the settle window end it; a row that has not rendered yet is scrolled once it
+  registers (`useScrollToSection`), and a row that unregisters or leaves the
+  document ends it. A find reveal cancels the hold and any request still waiting
+  for its row (the wide layout registers none), expands the entry and scrolls to
+  the match, so neither the match nor a later narrowing is pulled to a header.
+- Find (`Cmd/Ctrl+F`, `Cmd`-click word) and `Alt+Up/Down` file stepping share
+  `DiffView`'s hooks in both `UnifiedWorkingChangesBody` and
+  `UnifiedReviewScopeView`. Each body hosts its own `[data-find-surface]` and
+  `GitDiffFindBar`; staged and unstaged working entries search separately, and
+  manual file expansion updates the stepping cursor.
+- A comparison source's revision holds the comparison range and the file's
+  branch revision, so a path one commit has not loaded yet never reuses another
+  commit's patch, and a patch the stacked window evicts and reads again is not
+  searched again.
+
 ## Decisions
 
 ### Why qualified remote bases and not bare local names

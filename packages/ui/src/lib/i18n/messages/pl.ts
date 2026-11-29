@@ -64,6 +64,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -114,10 +115,14 @@ export const dict: Record<I18nKey, string> = {
   "sessions.aiRename.noSmallModel": "Wymaga Small Model. Zaloguj się do dostawcy modeli lub wybierz go w Ustawienia → Sesje.",
   "commitComparison.mode": "Commit",
   "pullRequestComparison.select": "Wybierz pull request",
+  "pullRequestComparison.searchShort": "Szukaj pull requestów",
   "pullRequestComparison.pickAbove": "Wybierz pull request powyżej",
   "pullRequestComparison.diffUnavailable": "{provider} nie udostępnia diffów pull requestów, więc nie można ich tu pokazać ani omówić",
   "pullRequestComparison.partial": "Nie udało się wczytać niektórych pull requestów",
   "commitComparison.select": "Wybierz commit",
+  "commitComparison.branchDividerSingle": "Powyżej: commit tylko w {branch}. Poniżej: już w {base}.",
+  "commitComparison.branchDividerPlural": "Powyżej: commity tylko w {branch} ({count}). Poniżej: już w {base}.",
+  "commitComparison.backToList": "Wróć do commitów",
   "commitComparison.search": "Szukaj commitów...",
   "commitComparison.loadError": "Nie udało się wczytać commitów",
   "commitComparison.noCommits": "Nie znaleziono commitów",
@@ -259,6 +264,7 @@ export const dict: Record<I18nKey, string> = {
   ...workflowsI18n['pl'],
   ...subagentsI18n['pl'],
   ...sessionReferencesI18n['pl'],
+  ...integrateConflictI18n['pl'],
   ...guestStatusViewI18n['pl'],
   ...tooltipsDiffI18n['pl'],
   ...tooltipsFilesI18n['pl'],
@@ -2184,6 +2190,10 @@ export const dict: Record<I18nKey, string> = {
   "diffView.layout.sideBySide": "Widok obok siebie",
   "diffView.actions.wrapLines": "Zawijanie linii",
   "diffView.actions.moreActions": "Więcej akcji",
+  "diffView.actions.viewOptions": "Opcje widoku diffa",
+  "gitView.sidebar.resizeAria": "Zmień rozmiar paska bocznego Git",
+  "gitView.commit.stagedCountSummary": "Przygotowane: {count}",
+  "gitView.commit.collapseAria": "Zwiń formularz commita",
   "diffView.actions.expandAll": "Rozwiń wszystko",
   "diffView.actions.collapseAll": "Zwiń wszystko",
   "diffView.actions.openFileAtFirstChangedLine": "Otwórz plik na pierwszej zmienionej linii",
@@ -2299,6 +2309,7 @@ export const dict: Record<I18nKey, string> = {
   "diffView.submodule.untrackedFiles": "Ma nieśledzone pliki",
   "diffView.submodule.conflict": "Konflikt scalania dotyczący zapisanego commita",
   "diffView.state.largeDiff": "Duży diff ({count} zmienionych linii)",
+  "diffView.state.largeDiffLongLines": "Duży diff (bardzo długie linie)",
   "diffView.state.largeDiffDescription": "Renderowanie może być wolne. Nadal możesz wyświetlić diff przyciskiem poniżej.",
   "diffView.state.loadingChanges": "Ładowanie zmian...",
   "diffView.state.loadingDiff": "Ładowanie diffu...",
@@ -2602,6 +2613,8 @@ export const dict: Record<I18nKey, string> = {
   "worktree.bootstrap.toast.invalidConfiguration": "Sprawdź konfigurację podmodułów i Git LFS w repozytorium, a następnie spróbuj ponownie.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "Repozytorium zawiera zbyt wiele plików.",
   'worktree.bootstrap.toast.branchNameConflict': 'Nazwa gałęzi koliduje z istniejącą gałęzią: ta sama nazwa albo jedna zagnieżdżona w drugiej. Zmień nazwę gałęzi i utwórz drzewo pracy ponownie.',
+  'worktree.bootstrap.toast.submoduleSourceLocal': 'Nie pobrano submodułów: OhPiChamber pobiera je tylko przez zdalne repozytorium w sieci, a ten worktree takiego nie ma. Remote repozytorium to folder na tym komputerze, nie ma żadnego remote albo gałąź żadnego nie śledzi. Pracuj w samym folderze repozytorium albo utwórz worktree z gałęzi, której upstream to sieciowy remote.',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'Nie pobrano plików Git LFS: OhPiChamber pobiera je tylko przez zdalne repozytorium w sieci, a ten worktree takiego nie ma. Remote repozytorium to folder na tym komputerze, nie ma żadnego remote albo gałąź żadnego nie śledzi. Pracuj w samym folderze repozytorium albo utwórz worktree z gałęzi, której upstream to sieciowy remote.',
   "worktree.bootstrap.toast.cancelled": "Konfiguracja drzewa pracy została anulowana. Spróbuj ponownie, gdy będziesz gotowy.",
   "worktree.bootstrap.toast.transportFailed": "Sprawdź dostęp do repozytorium i połączenie sieciowe, a następnie spróbuj ponownie.",
   "worktree.bootstrap.toast.timeoutDescription": "Drzewo pracy zostało utworzone, ale konfiguracja w tle przekroczyła limit czasu.",

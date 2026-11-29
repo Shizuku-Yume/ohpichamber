@@ -57,6 +57,7 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
 }) => {
   const { t } = useI18n();
   const { isMobile } = useDeviceInfo();
+  const [menuMounted, setMenuMounted] = React.useState(false);
   const [isOpen, setIsOpen] = React.useState(false);
   const [search, setSearch] = React.useState('');
   const [showCreate, setShowCreate] = React.useState(false);
@@ -103,7 +104,7 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
 
   const handleCreate = async () => {
     if (!sanitizedNewBranch || isCreating) return;
-    
+
     setIsCreating(true);
     try {
       await onCreate(sanitizedNewBranch);
@@ -215,7 +216,16 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
   }
 
   return (
-    <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+    <DropdownMenu
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (open) setMenuMounted(true);
+        setIsOpen(open);
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open) setMenuMounted(false);
+      }}
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
@@ -242,164 +252,166 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
 
       <DropdownMenuContent align="start" className="w-72 p-0 max-h-[60vh] flex flex-col">
         {/* external: https://github.com/dip/cmdk#command-commandmenu Disable cmdk filtering to preserve rankByQuery's ordering. */}
-        <Command className="h-full min-h-0" shouldFilter={false}>
-          <CommandInput
-            placeholder={t('gitView.branch.searchPlaceholder')}
-            value={search}
-            onValueChange={setSearch}
-            onKeyDown={stopDropdownTypeahead}
-          />
-          {switchBlockedNotice ? (
-            <div className="flex items-start gap-2 border-b border-edge px-3 py-2">
-              <Icon name="alert" className="mt-0.5 size-3.5 shrink-0 text-[var(--status-warning)]" aria-hidden="true" />
-              <span className="typography-micro text-muted-foreground">{switchBlockedNotice}</span>
-            </div>
-          ) : null}
-          <CommandList
-            scrollbarClassName="overlay-scrollbar--flush overlay-scrollbar--dense overlay-scrollbar--zero"
-            disableHorizontal
-          >
-            <CommandEmpty>{t('gitView.branch.empty')}</CommandEmpty>
-
-            <CommandGroup>
-              {!showCreate ? (
-                <CommandItem onSelect={handleShowCreate}>
-                  <Icon name="add" className="size-4" />
-                  <span>{t('gitView.branch.create')}</span>
-                </CommandItem>
-              ) : (
-                <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg">
-                  <input
-                    ref={createInputRef}
-                    placeholder={t('gitView.branch.newBranchPlaceholder')}
-                    value={newBranchName}
-                    onChange={(e) => setNewBranchName(e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => {
-                      stopDropdownTypeahead(e);
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleCreate();
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        handleCancelCreate();
-                      }
-                    }}
-                    className="flex-1 min-w-0 bg-transparent typography-meta outline-none placeholder:text-muted-foreground"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCreate}
-                    disabled={!sanitizedNewBranch || isCreating}
-                    className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-50"
-                    aria-label={t('gitView.history.actions.createBranchConfirm')}
-                  >
-                    {isCreating ? (
-                      <Icon name="loader-4" className="size-4 animate-spin" />
-                    ) : (
-                      <Icon name="add" className="size-4" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCancelCreate}
-                    disabled={isCreating}
-                    className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-50"
-                    aria-label={t('gitView.common.cancel')}
-                  >
-                    <Icon name="close" className="size-4" />
-                  </button>
-                </div>
-              )}
-            </CommandGroup>
-
-            <CommandSeparator />
-
-            {recentBranches.filter((branch) => localBranches.includes(branch)).length > 0 ? (
-              <>
-                <CommandGroup heading={t('gitView.branch.recentBranches')}>
-                  {recentBranches.filter((branch) => localBranches.includes(branch)).map((branch) => (
-                    <CommandItem key={`recent-${branch}`} onSelect={() => handleCheckout(branch)}>
-                      <span className="flex flex-1 items-center gap-2 min-w-0">
-                        <span dir="ltr" className="typography-ui-label text-foreground truncate">{branch}</span>
-                        {(() => {
-                          const ahead = unpushedCounts[branch] ?? (branch === currentBranch ? currentBranchAhead : 0);
-                          const aheadLabel = ahead === 1
-                            ? t('gitView.branch.unpushedSingle')
-                            : t('gitView.branch.unpushedPlural', { count: ahead });
-                          return ahead > 0 ? (
-                          <span
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 typography-micro text-muted-foreground"
-                            title={aheadLabel}
-                            aria-label={aheadLabel}
-                          >
-                            <Icon name="arrow-up" className="size-3" aria-hidden="true" />
-                            <span aria-hidden="true">{ahead}</span>
-                          </span>
-                          ) : null;
-                        })()}
-                      </span>
-                      {currentBranch === branch ? <span className="typography-micro text-primary">{t('gitView.branch.currentBadge')}</span> : null}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-                <CommandSeparator />
-              </>
+        {isOpen || menuMounted ? (
+          <Command className="h-full min-h-0" shouldFilter={false}>
+            <CommandInput
+              placeholder={t('gitView.branch.searchPlaceholder')}
+              value={search}
+              onValueChange={setSearch}
+              onKeyDown={stopDropdownTypeahead}
+            />
+            {switchBlockedNotice ? (
+              <div className="flex items-start gap-2 border-b border-edge px-3 py-2">
+                <Icon name="alert" className="mt-0.5 size-3.5 shrink-0 text-[var(--status-warning)]" aria-hidden="true" />
+                <span className="typography-micro text-muted-foreground">{switchBlockedNotice}</span>
+              </div>
             ) : null}
+            <CommandList
+              scrollbarClassName="overlay-scrollbar--flush overlay-scrollbar--dense overlay-scrollbar--zero"
+              disableHorizontal
+            >
+              <CommandEmpty>{t('gitView.branch.empty')}</CommandEmpty>
 
-            <CommandGroup heading={t('gitView.branch.localBranches')}>
-              {filteredLocal.map((branch) => (
-                <CommandItem
-                  key={`local-${branch}`}
-                  onSelect={() => handleCheckout(branch)}
-                >
-                  <span className="flex flex-1 flex-col">
-                    <span className="typography-ui-label text-foreground">
-                      {branch}
-                    </span>
-                    {(branchInfo?.[branch]?.ahead || branchInfo?.[branch]?.behind) && (
-                      <span className="typography-micro text-muted-foreground">
-                        {branchInfo[branch].ahead || 0} ahead ·{' '}
-                        {branchInfo[branch].behind || 0} behind
+              <CommandGroup>
+                {!showCreate ? (
+                  <CommandItem onSelect={handleShowCreate}>
+                    <Icon name="add" className="size-4" />
+                    <span>{t('gitView.branch.create')}</span>
+                  </CommandItem>
+                ) : (
+                  <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg">
+                    <input
+                      ref={createInputRef}
+                      placeholder={t('gitView.branch.newBranchPlaceholder')}
+                      value={newBranchName}
+                      onChange={(e) => setNewBranchName(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        stopDropdownTypeahead(e);
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCreate();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          handleCancelCreate();
+                        }
+                      }}
+                      className="flex-1 min-w-0 bg-transparent typography-meta outline-none placeholder:text-muted-foreground"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCreate}
+                      disabled={!sanitizedNewBranch || isCreating}
+                      className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                      aria-label={t('gitView.history.actions.createBranchConfirm')}
+                    >
+                      {isCreating ? (
+                        <Icon name="loader-4" className="size-4 animate-spin" />
+                      ) : (
+                        <Icon name="add" className="size-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelCreate}
+                      disabled={isCreating}
+                      className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                      aria-label={t('gitView.common.cancel')}
+                    >
+                      <Icon name="close" className="size-4" />
+                    </button>
+                  </div>
+                )}
+              </CommandGroup>
+
+              <CommandSeparator />
+
+              {recentBranches.filter((branch) => localBranches.includes(branch)).length > 0 ? (
+                <>
+                  <CommandGroup heading={t('gitView.branch.recentBranches')}>
+                    {recentBranches.filter((branch) => localBranches.includes(branch)).map((branch) => (
+                      <CommandItem key={`recent-${branch}`} onSelect={() => handleCheckout(branch)}>
+                        <span className="flex flex-1 items-center gap-2 min-w-0">
+                          <span dir="ltr" className="typography-ui-label text-foreground truncate">{branch}</span>
+                          {(() => {
+                            const ahead = unpushedCounts[branch] ?? (branch === currentBranch ? currentBranchAhead : 0);
+                            const aheadLabel = ahead === 1
+                              ? t('gitView.branch.unpushedSingle')
+                              : t('gitView.branch.unpushedPlural', { count: ahead });
+                            return ahead > 0 ? (
+                              <span
+                                className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 typography-micro text-muted-foreground"
+                                title={aheadLabel}
+                                aria-label={aheadLabel}
+                              >
+                                <Icon name="arrow-up" className="size-3" aria-hidden="true" />
+                                <span aria-hidden="true">{ahead}</span>
+                              </span>
+                            ) : null;
+                          })()}
+                        </span>
+                        {currentBranch === branch ? <span className="typography-micro text-primary">{t('gitView.branch.currentBadge')}</span> : null}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                  <CommandSeparator />
+                </>
+              ) : null}
+
+              <CommandGroup heading={t('gitView.branch.localBranches')}>
+                {filteredLocal.map((branch) => (
+                  <CommandItem
+                    key={`local-${branch}`}
+                    onSelect={() => handleCheckout(branch)}
+                  >
+                    <span className="flex flex-1 flex-col">
+                      <span className="typography-ui-label text-foreground">
+                        {branch}
                       </span>
+                      {(branchInfo?.[branch]?.ahead || branchInfo?.[branch]?.behind) && (
+                        <span className="typography-micro text-muted-foreground">
+                          {branchInfo[branch].ahead || 0} ahead ·{' '}
+                          {branchInfo[branch].behind || 0} behind
+                        </span>
+                      )}
+                    </span>
+                    {currentBranch === branch && (
+                      <span className="typography-micro text-primary">{t('gitView.branch.currentBadge')}</span>
                     )}
-                  </span>
-                  {currentBranch === branch && (
-                    <span className="typography-micro text-primary">{t('gitView.branch.currentBadge')}</span>
-                  )}
-                </CommandItem>
-              ))}
-              {filteredLocal.length === 0 && (
-                <CommandItem disabled className="justify-center">
-                  <span className="typography-meta text-muted-foreground">
-                    {t('gitView.branch.noLocalBranches')}
-                  </span>
-                </CommandItem>
-              )}
-            </CommandGroup>
+                  </CommandItem>
+                ))}
+                {filteredLocal.length === 0 && (
+                  <CommandItem disabled className="justify-center">
+                    <span className="typography-meta text-muted-foreground">
+                      {t('gitView.branch.noLocalBranches')}
+                    </span>
+                  </CommandItem>
+                )}
+              </CommandGroup>
 
-            <CommandSeparator />
+              <CommandSeparator />
 
-            <CommandGroup heading={t('gitView.branch.remoteBranches')}>
-              {filteredRemote.map((branch) => (
-                <CommandItem
-                  key={`remote-${branch}`}
-                  onSelect={() => handleCheckout(branch)}
-                >
-                  <span className="typography-ui-label text-foreground">{branch}</span>
-                </CommandItem>
-              ))}
-              {filteredRemote.length === 0 && (
-                <CommandItem disabled className="justify-center">
-                  <span className="typography-meta text-muted-foreground">
-                    {t('gitView.branch.noRemoteBranches')}
-                  </span>
-                </CommandItem>
-              )}
-            </CommandGroup>
+              <CommandGroup heading={t('gitView.branch.remoteBranches')}>
+                {filteredRemote.map((branch) => (
+                  <CommandItem
+                    key={`remote-${branch}`}
+                    onSelect={() => handleCheckout(branch)}
+                  >
+                    <span className="typography-ui-label text-foreground">{branch}</span>
+                  </CommandItem>
+                ))}
+                {filteredRemote.length === 0 && (
+                  <CommandItem disabled className="justify-center">
+                    <span className="typography-meta text-muted-foreground">
+                      {t('gitView.branch.noRemoteBranches')}
+                    </span>
+                  </CommandItem>
+                )}
+              </CommandGroup>
 
-          </CommandList>
-        </Command>
+            </CommandList>
+          </Command>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

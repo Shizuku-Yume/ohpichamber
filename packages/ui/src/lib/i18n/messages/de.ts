@@ -63,6 +63,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -113,10 +114,14 @@ export const dict = {
   "sessions.aiRename.noSmallModel": "Benötigt ein Small Model. Melde dich bei einem Modellanbieter an oder wähle eines unter Einstellungen → Sitzungen.",
   "commitComparison.mode": "Commit",
   "pullRequestComparison.select": "Pull Request auswählen",
+  "pullRequestComparison.searchShort": "Pull Requests durchsuchen",
   "pullRequestComparison.pickAbove": "Wähle oben einen Pull Request",
   "pullRequestComparison.diffUnavailable": "{provider} stellt keine Diffs von Pull Requests bereit, daher lassen sie sich hier weder anzeigen noch durchgehen",
   "pullRequestComparison.partial": "Einige Pull Requests konnten nicht geladen werden",
   "commitComparison.select": "Commit auswählen",
+  "commitComparison.branchDividerSingle": "Oben: der Commit, der nur in {branch} ist. Unten: schon in {base}.",
+  "commitComparison.branchDividerPlural": "Oben: {count} Commits, die nur in {branch} sind. Unten: schon in {base}.",
+  "commitComparison.backToList": "Zurück zu den Commits",
   "commitComparison.search": "Commits suchen...",
   "commitComparison.loadError": "Commits konnten nicht geladen werden",
   "commitComparison.noCommits": "Keine Commits gefunden",
@@ -258,6 +263,7 @@ export const dict = {
   ...workflowsI18n['de'],
   ...subagentsI18n['de'],
   ...sessionReferencesI18n['de'],
+  ...integrateConflictI18n['de'],
   ...guestStatusViewI18n['de'],
   ...tooltipsDiffI18n['de'],
   ...tooltipsFilesI18n['de'],
@@ -1222,6 +1228,8 @@ export const dict = {
   "worktree.bootstrap.toast.invalidConfiguration": "Pruefe die Submodule- und Git-LFS-Konfiguration des Repositorys und versuche es erneut.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "Das Repository enthält zu viele Dateien.",
   'worktree.bootstrap.toast.branchNameConflict': 'Der Branch-Name kollidiert mit einem vorhandenen Branch: derselbe Name oder einer liegt im anderen. Benenne den Branch um und erstelle die Worktree erneut.',
+  'worktree.bootstrap.toast.submoduleSourceLocal': 'Submodule wurden nicht geladen: OhPiChamber lädt sie nur über ein Netzwerk-Remote, und dieser Worktree hat keins. Das Remote des Repositorys ist ein Ordner auf diesem Computer, es gibt kein Remote, oder der Branch verfolgt keins. Arbeite direkt im Repository-Ordner oder erstelle den Worktree von einem Branch, dessen Upstream ein Netzwerk-Remote ist.',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'Git-LFS-Dateien wurden nicht geladen: OhPiChamber lädt sie nur über ein Netzwerk-Remote, und dieser Worktree hat keins. Das Remote des Repositorys ist ein Ordner auf diesem Computer, es gibt kein Remote, oder der Branch verfolgt keins. Arbeite direkt im Repository-Ordner oder erstelle den Worktree von einem Branch, dessen Upstream ein Netzwerk-Remote ist.',
   "worktree.bootstrap.toast.cancelled": "Die Worktree-Einrichtung wurde abgebrochen. Versuche es erneut, wenn du bereit bist.",
   "worktree.bootstrap.toast.transportFailed": "Pruefe den Repository-Zugriff und die Netzwerkverbindung und versuche es erneut.",
   "worktree.bootstrap.toast.timeoutDescription": "Die Worktree wurde erstellt, aber die Hintergrund-Einrichtung hat ein Timeout.",
@@ -1727,6 +1735,7 @@ export const dict = {
   "diffView.state.loadingDiff": "Lade Diff...",
   "diffView.state.loadingChanges": "Lade Änderungen...",
   "diffView.state.largeDiff": "Großer Diff ({count} geänderte Zeilen)",
+  "diffView.state.largeDiffLongLines": "Großer Diff (sehr lange Zeilen)",
   "diffView.state.largeDiffDescription": "Die Darstellung kann langsam sein. Sie können den Diff dennoch anzeigen, indem Sie unten klicken.",
   "diffView.summary.changedFilesSingle": "{count} Datei geändert",
   "diffView.summary.changedFilesPlural": "{count} Dateien geändert",
@@ -1750,6 +1759,10 @@ export const dict = {
   "diffView.layout.sideBySide": "Ansicht nebeneinander",
   "diffView.actions.wrapLines": "Zeilenumbruch",
   "diffView.actions.moreActions": "Weitere Aktionen",
+  "diffView.actions.viewOptions": "Diff-Ansichtsoptionen",
+  "gitView.sidebar.resizeAria": "Git-Seitenleiste in der Größe ändern",
+  "gitView.commit.stagedCountSummary": "{count} vorgemerkt",
+  "gitView.commit.collapseAria": "Commit-Formular einklappen",
   "diffView.actions.openFileInEditorAtChange": "Diese Datei im Editor bei der Änderung öffnen",
   "diffView.actions.openFileAtFirstChangedLine": "Diese Datei an erster geänderter Zeile öffnen",
   "diffView.actions.reviewAria": "Änderungen überprüfen",

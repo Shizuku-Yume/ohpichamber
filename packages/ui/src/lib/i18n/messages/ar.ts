@@ -64,6 +64,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -114,10 +115,14 @@ export const dict: Record<I18nKey, string> = {
   "sessions.aiRename.noSmallModel": "يلزم نموذج صغير. سجّل الدخول إلى موفر نماذج أو اختر نموذجًا من الإعدادات ← الجلسات.",
   "commitComparison.mode": "إيداع",
   "pullRequestComparison.select": "اختيار طلب سحب",
+  "pullRequestComparison.searchShort": "البحث في طلبات السحب",
   "pullRequestComparison.pickAbove": "اختر طلب سحب من الأعلى",
   "pullRequestComparison.diffUnavailable": "لا يوفّر {provider} الفروقات لطلبات السحب، لذا لا يمكن عرضها أو شرحها هنا",
   "pullRequestComparison.partial": "تعذّر تحميل بعض طلبات السحب",
   "commitComparison.select": "اختيار إيداع",
+  "commitComparison.branchDividerSingle": "في الأعلى: الإيداع الموجود فقط في {branch}. في الأسفل: موجود بالفعل في {base}.",
+  "commitComparison.branchDividerPlural": "في الأعلى: {count} إيداعات موجودة فقط في {branch}. في الأسفل: موجودة بالفعل في {base}.",
+  "commitComparison.backToList": "العودة إلى الإيداعات",
   "commitComparison.search": "البحث في الإيداعات…",
   "commitComparison.loadError": "تعذّر تحميل الإيداعات",
   "commitComparison.noCommits": "لم يُعثر على إيداعات",
@@ -1240,6 +1245,8 @@ export const dict: Record<I18nKey, string> = {
   "worktree.bootstrap.toast.invalidConfiguration": "راجع إعدادات الوحدات الفرعية وGit LFS في المستودع، ثم أعد المحاولة.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "يحتوي المستودع على عدد كبير جدًا من الملفات.",
   'worktree.bootstrap.toast.branchNameConflict': 'يتعارض اسم الفرع مع فرع موجود: الاسم نفسه، أو أحدهما متداخل داخل الآخر. أعد تسمية الفرع وأنشئ شجرة العمل مرة أخرى.',
+  'worktree.bootstrap.toast.submoduleSourceLocal': 'لم تُجلب الوحدات الفرعية: يجلبها OhPiChamber عبر remote شبكي فقط، ولا يوجد واحد يمكن لشجرة العمل هذه استخدامه. remote المستودع مجلد على هذا الحاسوب، أو لا يوجد remote، أو أن الفرع لا يتتبع أي remote. اعمل في مجلد المستودع نفسه، أو أنشئ شجرة العمل من فرع يكون الـ upstream الخاص به remote شبكيًا.',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'لم تُجلب ملفات Git LFS: يجلبها OhPiChamber عبر remote شبكي فقط، ولا يوجد واحد يمكن لشجرة العمل هذه استخدامه. remote المستودع مجلد على هذا الحاسوب، أو لا يوجد remote، أو أن الفرع لا يتتبع أي remote. اعمل في مجلد المستودع نفسه، أو أنشئ شجرة العمل من فرع يكون الـ upstream الخاص به remote شبكيًا.',
   "worktree.bootstrap.toast.cancelled": "أُلغي إعداد شجرة العمل. أعد المحاولة عندما تكون جاهزًا.",
   "worktree.bootstrap.toast.transportFailed": "تحقق من الوصول إلى المستودع والاتصال بالشبكة، ثم أعد المحاولة.",
   "worktree.bootstrap.toast.timeoutDescription": "أُنشئت شجرة العمل، لكن انتهت مهلة الإعداد في الخلفية.",
@@ -1891,6 +1898,7 @@ export const dict: Record<I18nKey, string> = {
   "diffView.state.loadingDiff": "جارٍ تحميل الفروقات…",
   "diffView.state.loadingChanges": "جارٍ تحميل التغييرات…",
   "diffView.state.largeDiff": "فروقات كبيرة ({count} سطرًا متغيرًا)",
+  "diffView.state.largeDiffLongLines": "فروقات كبيرة (أسطر طويلة جدًا)",
   "diffView.state.largeDiffDescription": "قد يكون العرض بطيئًا. لا يزال بإمكانك عرض الفروقات بالنقر أدناه.",
   "diffView.summary.changedFilesSingle": "تغيّر ملف واحد ({count})",
   "diffView.summary.changedFilesPlural": "تغيّرت {count} ملفات",
@@ -3912,6 +3920,7 @@ export const dict: Record<I18nKey, string> = {
   ...workflowsI18n['ar'],
   ...subagentsI18n['ar'],
   ...sessionReferencesI18n['ar'],
+  ...integrateConflictI18n['ar'],
   ...guestStatusViewI18n['ar'],
   ...tooltipsDiffI18n['ar'],
   ...tooltipsFilesI18n['ar'],
@@ -3968,6 +3977,10 @@ export const dict: Record<I18nKey, string> = {
   "diffView.layout.sideBySide": "العرض جنبًا إلى جنب",
   "diffView.actions.wrapLines": "التفاف الأسطر",
   "diffView.actions.moreActions": "إجراءات أخرى",
+  "diffView.actions.viewOptions": "خيارات عرض الفروقات",
+  "gitView.sidebar.resizeAria": "تغيير حجم الشريط الجانبي لـ Git",
+  "gitView.commit.stagedCountSummary": "{count} مُجهَّز",
+  "gitView.commit.collapseAria": "طي نموذج الإيداع",
   "session.newWorktree.trust.skip": "تخطٍّ",
   "chat.revertPopover.toast.restoreFailed": "تعذّرت استعادة الرسائل المتراجع عنها",
   "notifications.error.bodyFallback": "حدث خطأ",

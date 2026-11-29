@@ -63,6 +63,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -113,10 +114,14 @@ const part1 = {
   "sessions.aiRename.noSmallModel": "נדרש מודל קטן. יש להתחבר לספק מודלים או לבחור מודל בהגדרות → הפעלות.",
   "commitComparison.mode": "קומיט",
   "pullRequestComparison.select": "בחר בקשת משיכה",
+  "pullRequestComparison.searchShort": "חיפוש בבקשות משיכה",
   "pullRequestComparison.pickAbove": "יש לבחור בקשת משיכה למעלה",
   "pullRequestComparison.diffUnavailable": "{provider} לא מספק את ההבדלים של בקשות משיכה, ולכן אי אפשר להציג אותם או לעבור עליהם כאן",
   "pullRequestComparison.partial": "לא ניתן היה לטעון חלק מבקשות המשיכה",
   "commitComparison.select": "בחר קומיט",
+  "commitComparison.branchDividerSingle": "למעלה: ה-commit שנמצא רק ב-{branch}. למטה: כבר ב-{base}.",
+  "commitComparison.branchDividerPlural": "למעלה: {count} commits שנמצאים רק ב-{branch}. למטה: כבר ב-{base}.",
+  "commitComparison.backToList": "חזרה ל-commits",
   "commitComparison.search": "חיפוש קומיטים…",
   "commitComparison.loadError": "טעינת הקומיטים נכשלה",
   "commitComparison.noCommits": "לא נמצאו קומיטים",
@@ -1239,6 +1244,8 @@ const part1 = {
   "worktree.bootstrap.toast.invalidConfiguration": "יש לבדוק את תצורת מודולי המשנה ו-Git LFS של המאגר ולנסות שוב.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "במאגר יש יותר מדי קבצים.",
   'worktree.bootstrap.toast.branchNameConflict': 'שם הענף מתנגש בענף קיים: אותו שם, או שאחד מקונן בתוך השני. שנו את שם הענף וצרו את עץ העבודה מחדש.',
+  'worktree.bootstrap.toast.submoduleSourceLocal': 'תת-המודולים לא נמשכו: OhPiChamber מושך אותם רק דרך remote ברשת, ול-worktree הזה אין כזה. ה-remote של המאגר הוא תיקייה במחשב הזה, אין remote בכלל, או שהענף לא עוקב אחרי אף אחד. עבדו בתיקיית המאגר עצמה, או צרו את ה-worktree מענף שה-upstream שלו הוא remote ברשת.',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'קובצי Git LFS לא נמשכו: OhPiChamber מושך אותם רק דרך remote ברשת, ול-worktree הזה אין כזה. ה-remote של המאגר הוא תיקייה במחשב הזה, אין remote בכלל, או שהענף לא עוקב אחרי אף אחד. עבדו בתיקיית המאגר עצמה, או צרו את ה-worktree מענף שה-upstream שלו הוא remote ברשת.',
   "worktree.bootstrap.toast.cancelled": "הגדרת עץ העבודה בוטלה. אפשר לנסות שוב כשמוכנים.",
   "worktree.bootstrap.toast.transportFailed": "יש לבדוק את הגישה למאגר ואת החיבור לרשת, ולנסות שוב.",
   "worktree.bootstrap.toast.timeoutDescription": "עץ העבודה נוצר, אבל זמן ההגדרה ברקע תם.",
@@ -1890,6 +1897,7 @@ const part1 = {
   "diffView.state.loadingDiff": "טוען הבדלים…",
   "diffView.state.loadingChanges": "טוען שינויים…",
   "diffView.state.largeDiff": "הבדלים גדולים ({count} שורות שהשתנו)",
+  "diffView.state.largeDiffLongLines": "הבדלים גדולים (שורות ארוכות מאוד)",
   "diffView.state.largeDiffDescription": "התצוגה עלולה להיות איטית. אפשר עדיין לראות את ההבדלים בלחיצה למטה.",
   "diffView.summary.changedFilesSingle": "{count} קובץ השתנה",
   "diffView.summary.changedFilesPlural": "{count} קבצים השתנו",
@@ -3914,6 +3922,7 @@ const part2 = {
   ...workflowsI18n['he'],
   ...subagentsI18n['he'],
   ...sessionReferencesI18n['he'],
+  ...integrateConflictI18n['he'],
   ...guestStatusViewI18n['he'],
   ...tooltipsDiffI18n['he'],
   ...tooltipsFilesI18n['he'],
@@ -3970,6 +3979,10 @@ const part2 = {
   "diffView.layout.sideBySide": "תצוגה זה לצד זה",
   "diffView.actions.wrapLines": "גלישת שורות",
   "diffView.actions.moreActions": "פעולות נוספות",
+  "diffView.actions.viewOptions": "אפשרויות תצוגת הבדלים",
+  "gitView.sidebar.resizeAria": "שינוי גודל סרגל הצד של Git",
+  "gitView.commit.stagedCountSummary": "{count} מוכנים",
+  "gitView.commit.collapseAria": "כווץ טופס commit",
   "session.newWorktree.trust.skip": "דילוג",
   "chat.revertPopover.toast.restoreFailed": "לא ניתן היה לשחזר את ההודעות שבוטלו",
   "notifications.error.bodyFallback": "אירעה שגיאה",

@@ -80,100 +80,103 @@ const InlineImageDiffViewer = React.memo<InlineImageDiffViewerProps>(({
 });
 
 interface InlineDiffViewerProps {
-  filePath: string;
-  diff: DiffData;
-  commentOrigin?: DiffCommentOrigin;
-  staged: boolean;
-  renderSideBySide: boolean;
-  wrapLines: boolean;
-  hideWhitespace: boolean;
-  hunkActions?: DiffHunkActions;
-  onExpandContextRequest?: (request: ContextExpansionRequest) => void;
-  pendingContextExpansion?: ContextExpansionRequest | null;
-  contextLoading?: boolean;
-  viewerRef?: React.Ref<PierreDiffViewerHandle>;
-  onFindWordRequest?: (request: DiffFindWordRequest) => void;
+    filePath: string;
+    diff: DiffData;
+    commentOrigin?: DiffCommentOrigin;
+    staged: boolean;
+    renderSideBySide: boolean;
+    wrapLines: boolean;
+    hideWhitespace: boolean;
+    hunkActions?: DiffHunkActions;
+    onExpandContextRequest?: (request: ContextExpansionRequest) => void;
+    pendingContextExpansion?: ContextExpansionRequest | null;
+    contextLoading?: boolean;
+    viewerRef?: React.Ref<PierreDiffViewerHandle>;
+    onFindWordRequest?: (request: DiffFindWordRequest) => void;
+    onUnsavedCommentChange?: (unsaved: boolean) => void;
 }
 
 export const InlineDiffViewer: React.FC<InlineDiffViewerProps> = React.memo<InlineDiffViewerProps>(({
-  filePath,
-  diff,
-  commentOrigin,
-  staged,
-  renderSideBySide,
-  wrapLines,
-  hideWhitespace,
-  hunkActions,
-  onExpandContextRequest,
-  pendingContextExpansion,
-  contextLoading,
-  viewerRef,
-  onFindWordRequest,
+    filePath,
+    diff,
+    commentOrigin,
+    staged,
+    renderSideBySide,
+    wrapLines,
+    hideWhitespace,
+    hunkActions,
+    onExpandContextRequest,
+    pendingContextExpansion,
+    contextLoading,
+    viewerRef,
+    onFindWordRequest,
+    onUnsavedCommentChange,
 }) => {
-  const language = React.useMemo(
-    () => getLanguageFromExtension(filePath) || 'text',
-    [filePath]
-  );
-
-  if (diff.submodule) {
-    return <SubmoduleDiffSummary state={diff.submodule} staged={staged} />;
-  }
-
-  if (diff.isBinary) {
-    return <BinaryDiffPlaceholder />;
-  }
-
-  if (isOfficePreviewFile(filePath) && isDocumentVersions(diff.original, diff.modified)) {
-    return (
-      <OfficeDocumentDiff
-        filePath={filePath}
-        original={diff.original}
-        modified={diff.modified}
-        renderText={(text) => (
-          <InlineDiffViewer
-            filePath={filePath}
-            diff={{ ...diff, original: text.original, modified: text.modified }}
-            commentOrigin={commentOrigin}
-            staged={staged}
-            renderSideBySide={renderSideBySide}
-            wrapLines={wrapLines}
-            hideWhitespace={hideWhitespace}
-          />
-        )}
-      />
+    const language = React.useMemo(
+        () => getLanguageFromExtension(filePath) || 'text',
+        [filePath]
     );
-  }
 
-  if (isImageFile(filePath)) {
-    return (
+    if (diff.submodule) {
+        return <SubmoduleDiffSummary state={diff.submodule} staged={staged} />;
+    }
+
+    if (diff.isBinary) {
+        return <BinaryDiffPlaceholder />;
+    }
+
+    if (isOfficePreviewFile(filePath) && isDocumentVersions(diff.original, diff.modified)) {
+        return (
+            <OfficeDocumentDiff
+                filePath={filePath}
+                original={diff.original}
+                modified={diff.modified}
+                renderText={(text) => (
+                    <InlineDiffViewer
+                        filePath={filePath}
+                        diff={{ ...diff, original: text.original, modified: text.modified }}
+                        commentOrigin={commentOrigin}
+                        staged={staged}
+                        renderSideBySide={renderSideBySide}
+                        wrapLines={wrapLines}
+                        hideWhitespace={hideWhitespace}
+                    />
+                )}
+            />
+        );
+    }
+
+    if (isImageFile(filePath)) {
+        return (
             <InlineImageDiffViewer
                 filePath={filePath}
                 diff={diff}
                 renderSideBySide={renderSideBySide}
             />
-    );
-  }
+        );
+    }
 
-  return (
-    <div className="w-full" style={{ contain: 'layout' }}>
-      <PierreDiffViewer
-        ref={viewerRef}
-        original={diff.original}
-        modified={diff.modified}
-        fileDiff={diff.fileDiff}
-        language={language}
-        fileName={filePath}
-        commentOrigin={commentOrigin}
-        renderSideBySide={renderSideBySide}
-        wrapLines={wrapLines}
-        hideWhitespace={hideWhitespace}
-        layout="inline"
-        hunkActions={hunkActions}
-        onExpandContextRequest={onExpandContextRequest}
-        pendingContextExpansion={pendingContextExpansion}
-        contextLoading={contextLoading}
-        onFindWordRequest={onFindWordRequest}
-      />
-    </div>
-  );
+    return (
+        <div className="w-full" style={{ contain: 'layout' }}>
+            <PierreDiffViewer
+                ref={viewerRef}
+                original={diff.original}
+                modified={diff.modified}
+                fileDiff={diff.fileDiff}
+                language={language}
+                fileName={filePath}
+                commentOrigin={commentOrigin}
+                renderSideBySide={renderSideBySide}
+                wrapLines={wrapLines}
+                hideWhitespace={hideWhitespace}
+                layout="inline"
+                hunkActions={hunkActions}
+                onExpandContextRequest={onExpandContextRequest}
+                pendingContextExpansion={pendingContextExpansion}
+                contextLoading={contextLoading}
+                onFindWordRequest={onFindWordRequest}
+                onUnsavedCommentChange={onUnsavedCommentChange}
+            />
+        </div>
+    );
 });

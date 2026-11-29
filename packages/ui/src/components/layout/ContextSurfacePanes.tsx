@@ -45,6 +45,7 @@ import { PauseClock } from '@/components/ui/pause-clock';
 import { DockedPanelSurfaceContext } from '@/hooks/usePageColors';
 
 const WalkthroughView = lazyWithChunkRecovery(() => import('@/components/views/walkthrough/WalkthroughView').then((m) => ({ default: m.WalkthroughView })));
+const GitView = lazyWithChunkRecovery(() => import('@/components/views/GitView').then((m) => ({ default: m.GitView })));
 const DiffView = lazyWithChunkRecovery(() => import('@/components/views/DiffView').then((m) => ({ default: m.DiffView })));
 const FilesView = lazyWithChunkRecovery(() => import('@/components/views/FilesView').then((m) => ({ default: m.FilesView })));
 const GuestPanelContent = React.lazy(() => import('./GuestPanelContent').then((module) => ({ default: module.GuestPanelContent })));
@@ -267,6 +268,7 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
   const chatZone = zoneFor('chat');
   const browserZone = zoneFor('browser');
   const diffZone = zoneFor('diff');
+  const gitZone = zoneFor('git');
   const terminalZone = zoneFor('terminal');
   const walkthroughZone = zoneFor('walkthrough');
 
@@ -377,6 +379,22 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
     };
   }, [activeChatDirectory, activeChatSessionID]);
 
+  const gitTabIsGit = gitZone.activeTab?.mode === 'git';
+  const gitTabTargetPath = gitZone.activeTab?.targetPath;
+  const gitTabDiffScope = gitZone.activeTab?.diffScope;
+  const handleGitScopeChange = React.useCallback((nextScope: PendingDiffScope) => {
+    if (!directoryKey || !gitTabIsGit || gitTabDiffScope === nextScope) {
+      return;
+    }
+
+    openContextPanelTab(directoryKey, {
+      mode: 'git',
+      targetPath: gitTabTargetPath,
+      stagedDiff: nextScope === 'staged',
+      diffScope: nextScope,
+    });
+  }, [directoryKey, gitTabDiffScope, gitTabIsGit, gitTabTargetPath, openContextPanelTab]);
+
   const diffActiveTab = diffZone.activeTab;
   const handleDiffScopeChange = React.useCallback((nextScope: PendingDiffScope) => {
     if (!directoryKey || diffActiveTab?.mode !== 'diff') {
@@ -455,6 +473,7 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
     return () => unregister.forEach((release) => release());
   }, [sleepingBrowserTabs, wakeBrowserTab]);
 
+  const gitTab = React.useMemo(() => tabs.find((tab) => tab.mode === 'git') ?? null, [tabs]);
   const diffTabs = React.useMemo(() => tabs.filter((tab) => tab.mode === 'diff'), [tabs]);
   const terminalTab = React.useMemo(
     () => tabs.find((tab) => tab.mode === 'terminal') ?? null,
@@ -571,6 +590,27 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
           </ZonePane>
         );
       })}
+      {gitTab ? (
+        <ZonePane
+          key={gitTab.id}
+          zone={gitZone.zone}
+          interactive={interactive[gitZone.zone]}
+          isOpen={gitZone.isOpen}
+          hidden={contentHidden(gitZone.zone)}
+          className={cn('absolute inset-0', gitZone.activeTab?.id !== gitTab.id && 'hidden')}
+        >
+          <React.Suspense fallback={null}>
+            <ContextPanelHeaderSlotProvider value={headerSlotFor(gitZone.zone, gitZone.activeTab?.id === gitTab.id)}>
+              <GitView
+                isActive={gitZone.isOpen && gitZone.activeTab?.id === gitTab.id}
+                diffScope={gitTab.diffScope ?? (gitTab.stagedDiff ? 'staged' : null)}
+                onDiffScopeChange={handleGitScopeChange}
+                targetFilePath={gitTab.targetPath}
+              />
+            </ContextPanelHeaderSlotProvider>
+          </React.Suspense>
+        </ZonePane>
+      ) : null}
       {diffTabs.map((tab) => {
         const active = diffZone.activeTab?.id === tab.id;
         return (

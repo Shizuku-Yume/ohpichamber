@@ -63,6 +63,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -113,10 +114,14 @@ const part1 = {
   "sessions.aiRename.noSmallModel": "Nécessite un Small Model. Connectez-vous à un fournisseur de modèles ou choisissez-en un dans Paramètres → Sessions.",
   "commitComparison.mode": "Commit",
   "pullRequestComparison.select": "Sélectionner une pull request",
+  "pullRequestComparison.searchShort": "Rechercher des pull requests",
   "pullRequestComparison.pickAbove": "Choisissez une pull request ci-dessus",
   "pullRequestComparison.diffUnavailable": "{provider} ne fournit pas le diff des pull requests : impossible de les afficher ou de les parcourir ici",
   "pullRequestComparison.partial": "Certaines pull requests n'ont pas pu être chargées",
   "commitComparison.select": "Choisir un commit",
+  "commitComparison.branchDividerSingle": "Au-dessus : le commit présent seulement dans {branch}. En dessous : déjà dans {base}.",
+  "commitComparison.branchDividerPlural": "Au-dessus : {count} commits présents seulement dans {branch}. En dessous : déjà dans {base}.",
+  "commitComparison.backToList": "Retour aux commits",
   "commitComparison.search": "Rechercher des commits...",
   "commitComparison.loadError": "Impossible de charger les commits",
   "commitComparison.noCommits": "Aucun commit trouvé",
@@ -258,6 +263,7 @@ const part1 = {
   ...workflowsI18n['fr'],
   ...subagentsI18n['fr'],
   ...sessionReferencesI18n['fr'],
+  ...integrateConflictI18n['fr'],
   ...guestStatusViewI18n['fr'],
   ...tooltipsDiffI18n['fr'],
   ...tooltipsFilesI18n['fr'],
@@ -1739,6 +1745,7 @@ const part1 = {
   "diffView.state.loadingDiff": "Chargement du différentiel...",
   "diffView.state.loadingChanges": "Chargement des modifications...",
   "diffView.state.largeDiff": "Diff volumineux ({count} lignes modifiées)",
+  "diffView.state.largeDiffLongLines": "Diff volumineux (lignes très longues)",
   "diffView.state.largeDiffDescription": "Le rendu peut être lent. Vous pouvez tout de même afficher le diff avec le bouton ci-dessous.",
   "diffView.summary.changedFilesSingle": "Le fichier {count} a été modifié",
   "diffView.summary.changedFilesPlural": "Fichiers {count} modifiés",
@@ -1763,6 +1770,10 @@ const part1 = {
   "diffView.layout.sideBySide": "Vue côte à côte",
   "diffView.actions.wrapLines": "Retour à la ligne",
   "diffView.actions.moreActions": "Plus d’actions",
+  "diffView.actions.viewOptions": "Options d’affichage du diff",
+  "gitView.sidebar.resizeAria": "Redimensionner la barre latérale Git",
+  "gitView.commit.stagedCountSummary": "{count} indexé(s)",
+  "gitView.commit.collapseAria": "Réduire le formulaire de commit",
   "diffView.actions.openFileInEditorAtChange": "Ouvrez ce fichier dans l'éditeur lors du changement",
   "diffView.actions.openFileAtFirstChangedLine": "Ouvrez ce fichier à la première ligne modifiée",
   "diffView.actions.reviewAria": "Revoir les changements",
@@ -3428,6 +3439,8 @@ const part2 = {
   "worktree.bootstrap.toast.invalidConfiguration": "Vérifiez la configuration des sous-modules et de Git LFS du dépôt, puis réessayez.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "Le dépôt contient trop de fichiers.",
   'worktree.bootstrap.toast.branchNameConflict': 'Le nom de la branche entre en conflit avec une branche existante : le même nom, ou l’un imbriqué dans l’autre. Renommez la branche et recréez le worktree.',
+  'worktree.bootstrap.toast.submoduleSourceLocal': 'Les sous-modules n\'ont pas été récupérés : OhPiChamber ne les récupère que via un remote réseau, et ce worktree n\'en a aucun. Le remote du dépôt est un dossier sur cet ordinateur, il n\'y a pas de remote, ou la branche n\'en suit aucun. Travaillez dans le dossier du dépôt lui-même, ou créez le worktree à partir d\'une branche dont l\'upstream est un remote réseau.',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'Les fichiers Git LFS n\'ont pas été récupérés : OhPiChamber ne les récupère que via un remote réseau, et ce worktree n\'en a aucun. Le remote du dépôt est un dossier sur cet ordinateur, il n\'y a pas de remote, ou la branche n\'en suit aucun. Travaillez dans le dossier du dépôt lui-même, ou créez le worktree à partir d\'une branche dont l\'upstream est un remote réseau.',
   "worktree.bootstrap.toast.cancelled": "La configuration du worktree a été annulée. Réessayez lorsque vous êtes prêt.",
   "worktree.bootstrap.toast.transportFailed": "Vérifiez l’accès au dépôt et la connexion réseau, puis réessayez.",
   "worktree.bootstrap.toast.timeoutDescription": "Le worktree a été créé, mais la configuration en arrière-plan a expiré.",

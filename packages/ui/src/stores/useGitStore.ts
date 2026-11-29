@@ -1291,7 +1291,7 @@ export const useGitStore = create<GitStore>()(
         };
 
         const worker = async () => {
-          for (;;) {
+          for (; ;) {
             if (generation !== getDiffFetchGeneration(directory) || !isRequestCurrent(token, directory)
               || inFlight.size >= DIFF_PREFETCH_CONCURRENCY) {
               return;
@@ -1639,13 +1639,6 @@ export const useGitLoadingStatus = (directory: string | null) => {
   return useGitStore((state) => {
     if (!directory) return false;
     return state.directories.get(directory)?.isLoadingStatus ?? false;
-  });
-};
-
-export const useGitLoadingLog = (directory: string | null) => {
-  return useGitStore((state) => {
-    if (!directory) return false;
-    return state.directories.get(directory)?.isLoadingLog ?? false;
   });
 };
 

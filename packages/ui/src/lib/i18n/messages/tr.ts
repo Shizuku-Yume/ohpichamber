@@ -63,6 +63,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -113,10 +114,14 @@ export const dict = {
   "sessions.aiRename.noSmallModel": "Small Model gerekir. Bir model sağlayıcısına giriş yapın veya Ayarlar → Oturumlar'dan birini seçin.",
   "commitComparison.mode": "Commit",
   "pullRequestComparison.select": "Çekme isteği seçin",
+  "pullRequestComparison.searchShort": "Pull request ara",
   "pullRequestComparison.pickAbove": "Yukarıdan bir çekme isteği seçin",
   "pullRequestComparison.diffUnavailable": "{provider} çekme isteklerinin farklarını sunmuyor, bu yüzden burada gösterilemez veya adım adım incelenemez",
   "pullRequestComparison.partial": "Bazı çekme istekleri yüklenemedi",
   "commitComparison.select": "Commit seç",
+  "commitComparison.branchDividerSingle": "Yukarıda: yalnızca {branch} içinde olan commit. Aşağıda: zaten {base} içinde.",
+  "commitComparison.branchDividerPlural": "Yukarıda: yalnızca {branch} içinde olan {count} commit. Aşağıda: zaten {base} içinde.",
+  "commitComparison.backToList": "Commit listesine dön",
   "commitComparison.search": "Commit ara...",
   "commitComparison.loadError": "Commitler yüklenemedi",
   "commitComparison.noCommits": "Commit bulunamadı",
@@ -197,6 +202,7 @@ export const dict = {
   ...workflowsI18n['tr'],
   ...subagentsI18n['tr'],
   ...sessionReferencesI18n['tr'],
+  ...integrateConflictI18n['tr'],
   ...guestStatusViewI18n['tr'],
   ...tooltipsDiffI18n['tr'],
   ...tooltipsFilesI18n['tr'],
@@ -1864,6 +1870,7 @@ export const dict = {
   "diffView.state.loadingDiff": "Diff yükleniyor...",
   "diffView.state.loadingChanges": "Değişiklikler yükleniyor...",
   "diffView.state.largeDiff": "Büyük diff ({count} değiştirilen satır)",
+  "diffView.state.largeDiffLongLines": "Büyük diff (çok uzun satırlar)",
   "diffView.state.largeDiffDescription": "Görüntüleme yavaş olabilir. Aşağıya tıklayarak diff'i yine de görüntüleyebilirsiniz.",
   "diffView.summary.changedFilesSingle": "{count} dosya değişti",
   "diffView.summary.changedFilesPlural": "{count} dosya değişti",
@@ -1880,6 +1887,10 @@ export const dict = {
   "diffView.layout.sideBySide": "Yan yana görünüm",
   "diffView.actions.wrapLines": "Satır kaydırma",
   "diffView.actions.moreActions": "Diğer işlemler",
+  "diffView.actions.viewOptions": "Fark görünümü seçenekleri",
+  "gitView.sidebar.resizeAria": "Git kenar çubuğunu yeniden boyutlandır",
+  "gitView.commit.stagedCountSummary": "{count} hazırlandı",
+  "gitView.commit.collapseAria": "Commit formunu daralt",
   "diffView.actions.openFileInEditorAtChange": "Bu dosyayı değişiklik konumunda editörde aç",
   "diffView.actions.openFileAtFirstChangedLine": "Bu dosyayı ilk değişen satırda aç",
   "diffView.actions.reviewAria": "Değişiklikleri incele",
@@ -3686,6 +3697,8 @@ export const dict = {
   "worktree.bootstrap.toast.invalidConfiguration": "Repository submodule ve Git LFS yapılandırmasını gözden geçirin, ardından yeniden deneyin.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "Repository'de çok fazla dosya var.",
   'worktree.bootstrap.toast.branchNameConflict': 'Dal adı mevcut bir dalla çakışıyor: aynı ad ya da biri diğerinin içinde. Dalı yeniden adlandırın ve worktree\'yi yeniden oluşturun.',
+  'worktree.bootstrap.toast.submoduleSourceLocal': 'Alt modüller alınmadı: OhPiChamber bunları yalnızca ağ üzerindeki bir remote üzerinden alır ve bu worktree\'nin kullanabileceği bir remote yok. Deponun remote\'u bu bilgisayardaki bir klasör, hiç remote yok ya da dal hiçbirini izlemiyor. Doğrudan depo klasöründe çalışın veya worktree\'yi upstream\'i bir ağ remote\'u olan bir daldan oluşturun.',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'Git LFS dosyaları alınmadı: OhPiChamber bunları yalnızca ağ üzerindeki bir remote üzerinden alır ve bu worktree\'nin kullanabileceği bir remote yok. Deponun remote\'u bu bilgisayardaki bir klasör, hiç remote yok ya da dal hiçbirini izlemiyor. Doğrudan depo klasöründe çalışın veya worktree\'yi upstream\'i bir ağ remote\'u olan bir daldan oluşturun.',
   "worktree.bootstrap.toast.cancelled": "Worktree kurulumu iptal edildi. Hazır olduğunuzda yeniden deneyin.",
   "worktree.bootstrap.toast.transportFailed": "Repository erişimini ve ağ bağlantısını kontrol edin, ardından yeniden deneyin.",
   "gitView.pr.actions.openOnProvider": "{provider} üzerinde aç",

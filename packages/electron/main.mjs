@@ -4138,7 +4138,7 @@ const contextWindowController = createContextWindowController({
   emitToWindow,
   isQuitting: () => state.quitRequested,
   isMainWindow: (browserWindow) => browserWindow === state.mainWindow,
-  isBrowserPanelPopup,
+  isBrowserPanelPopup: (browserWindow) => isBrowserPanelPopup(browserWindow),
   getWindowStateSnapshot,
   clampWindowBoundsToVisibleWorkArea,
   log,

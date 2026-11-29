@@ -24,6 +24,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -225,6 +226,7 @@ export const dict: Record<I18nKey, string> = {
   ...usageStatsI18n.ko,
   ...webSearchI18n.ko,
   ...sessionWarmingI18n.ko,
+  ...sessionCostI18n.ko,
   ...connectionHeartbeatI18n.ko,
   ...compactionSettingsI18n.ko,
   ...heapSnapshotI18n.ko,
@@ -418,10 +420,6 @@ export const dict: Record<I18nKey, string> = {
   "mobile.menu.instances": "인스턴스",
   "mobile.menu.settings": "설정",
   "mobile.sessions.newChatCta": "{project}에서 새 채팅",
-  "mobile.sessions.dateGroup.today": "오늘",
-  "mobile.sessions.dateGroup.yesterday": "어제",
-  "mobile.sessions.dateGroup.thisWeek": "이번 주 초",
-  "mobile.sessions.dateGroup.older": "이전",
   "mobile.sessions.section.worktrees": "워크트리",
   "mobile.sessions.section.otherProjects": "프로젝트 전환",
   "mobile.sessions.section.projects": "프로젝트",
@@ -696,6 +694,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.header.displayMode.label": "표시 모드",
   "sessions.sidebar.header.displayMode.default": "기본값",
   "sessions.sidebar.header.displayMode.minimal": "최소",
+  "sessions.sidebar.header.displayMode.showSubagents": "하위 에이전트 세션 표시",
   "sessions.sidebar.header.displayMode.showWork": "작업 중 섹션 표시",
   "sessions.sidebar.header.displayMode.showPinned": "고정됨 섹션 표시",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "자세한 행",
@@ -726,6 +725,7 @@ export const dict: Record<I18nKey, string> = {
   'sessions.sidebar.empty.noMatches.description': '다른 제목이나 브랜치로 검색해 보세요.',
   "sessions.sidebar.activity.chatsTitle": "채팅",
   "sessions.sidebar.activity.chatsEmpty": "아직 채팅이 없습니다.",
+  "sessions.sidebar.timeline.noSessionsYet": "아직 세션 없음",
   "chat.chatInput.chooseProject": "프로젝트 선택",
   "sessions.sidebar.header.projectDisplay.label": "프로젝트 표시",
   "sessions.sidebar.header.projectDisplay.all": "모든 프로젝트",
@@ -875,6 +875,8 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.session.status.movingToWorktree": "세션을 새 worktree로 이동하는 중",
   "sessions.sidebar.session.status.permissionRequired": "권한 필요",
   "sessions.sidebar.session.status.questionPending": "대기 중인 질문",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "권한 필요. 요청한 세션을 엽니다",
+  "sessions.sidebar.session.status.questionPendingOpen": "대기 중인 질문. 요청한 세션을 엽니다",
   "sessions.sidebar.session.status.activeFor": "{duration} 동안 활성 상태",
   "sessions.sidebar.session.status.lastTurnDuration": "마지막 턴 소요 시간 {duration}",
   "sessions.sidebar.session.subsessions.collapse": "하위 세션 접기",
@@ -1595,6 +1597,7 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.blocked.emptyDiff.description": "이 범위에는 아직 변경 사항이 없습니다.",
   "walkthrough.blocked.contextTooSmall.title": "이 diff는 현재 모델에 너무 큽니다",
   "walkthrough.blocked.contextTooSmall.description": "{model}은 약 {available}천 자를 담을 수 있는데 이 diff에는 약 {required}천 자가 필요합니다. 잘라내지 않으니 컨텍스트가 더 큰 모델을 선택하세요.",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "이 diff가 너무 길어 {model}이(가) 거부했습니다. 컨텍스트가 더 큰 모델을 선택하거나 범위를 좁혀 보세요.",
   "walkthrough.blocked.structuredOutput.title": "이 모델은 구조화된 출력을 지원하지 않습니다",
   "walkthrough.blocked.structuredOutput.description": "{model}은 워크스루에 필요한 구조화된 응답을 지원하지 않습니다.",
   "walkthrough.blocked.chooseModel": "스몰 모델 선택",
@@ -5047,8 +5050,8 @@ export const dict: Record<I18nKey, string> = {
   "settings.openchamber.sessionWork.field.enabled": "작업 중인 세션 표시",
   "settings.openchamber.sessionRetention.field.onlyArchived": "보관된 세션만",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "삭제를 사용하며 보관 시점부터 보존 기간을 계산합니다. 보관되지 않은 세션은 유지됩니다.",
-  "settings.openchamber.sessionRetention.archivedTooltip": "보존 기간이 지난 보관된 세션을 삭제합니다. 가장 최근에 보관된 세션 5개, 열려 있는 세션, 실행 중인 세션과 공유된 세션은 유지됩니다. 상위 세션을 삭제하면 보호된 하위 세션도 삭제되는 경우 상위 세션을 유지합니다.",
-  "settings.openchamber.sessionRetention.tooltip": "마지막 활동을 기준으로 보관되지 않은 세션을 보관하거나 삭제합니다. 최근 세션 5개, 열려 있는 세션, 실행 중인 세션과 공유된 세션은 유지됩니다. 보관된 세션도 유지됩니다. 상위 세션을 삭제하면 보호된 하위 세션도 삭제되는 경우 상위 세션을 유지합니다.",
+  "settings.openchamber.sessionRetention.archivedTooltip": "보존 기간이 지난 보관된 세션을 삭제합니다. 가장 최근에 보관된 세션 5개, 열려 있는 세션, 실행 중인 세션과 공유된 세션은 유지됩니다. 상위 세션을 삭제하면 보호된 하위 세션도 삭제되는 경우 상위 세션을 유지합니다. 자동 정리가 켜져 있으면 OhPiChamber가 닫혀 있거나 사용되지 않은 날은 보존 기간에 포함되지 않습니다.",
+  "settings.openchamber.sessionRetention.tooltip": "마지막 활동을 기준으로 보관되지 않은 세션을 보관하거나 삭제합니다. 최근 세션 5개, 열려 있는 세션, 실행 중인 세션과 공유된 세션은 유지됩니다. 보관된 세션도 유지됩니다. 상위 세션을 삭제하면 보호된 하위 세션도 삭제되는 경우 상위 세션을 유지합니다. 자동 정리가 켜져 있으면 OhPiChamber가 닫혀 있거나 사용되지 않은 날은 보존 기간에 포함되지 않습니다.",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "자동 정리 활성화",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "자동 정리 활성화",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "보존 기간",

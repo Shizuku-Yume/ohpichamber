@@ -25,6 +25,12 @@
     "agentTerminalToolEnabled": {
       "scope": "profile"
     },
+    "agentActionsToolEnabled": {
+      "scope": "instance"
+    },
+    "agentScriptWaitsEnabled": {
+      "scope": "instance"
+    },
     "questionsInChat": {
       "scope": "profile"
     },
@@ -377,6 +383,9 @@
       "scope": "profile",
       "perSurface": true
     },
+    "sessionWorkIncludesPinned": {
+      "scope": "profile"
+    },
     "sidebarSessionBatchSize": {
       "scope": "profile",
       "perSurface": true
@@ -400,6 +409,10 @@
       "scope": "profile",
       "perSurface": true
     },
+    "sidebarShowSubagentSessions": {
+      "scope": "profile",
+      "perSurface": true
+    },
     "sidebarSections": {
       "scope": "profile"
     },
@@ -409,6 +422,12 @@
     "sidebarHiddenSections": {
       "scope": "profile",
       "perSurface": true
+    },
+    "sidebarPageOrder": {
+      "scope": "profile"
+    },
+    "sidebarHiddenPages": {
+      "scope": "profile"
     },
     "workStatusSectionOrder": {
       "scope": "profile"
@@ -712,6 +731,15 @@
       "scope": "profile"
     },
     "sessionGoalDefaultBudget": {
+      "scope": "profile"
+    },
+    "sessionCostAlertsEnabled": {
+      "scope": "profile"
+    },
+    "sessionCostWarnThreshold": {
+      "scope": "profile"
+    },
+    "sessionCostCriticalThreshold": {
       "scope": "profile"
     },
     "maxLastMessageLength": {

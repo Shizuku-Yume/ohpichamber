@@ -15,7 +15,8 @@ import {
     PermissionRequestContent,
 } from './PermissionCard';
 import { getApprovalPresentation } from './permissionPresentation';
-import { usePermissionFromSubagent, usePermissionResponse } from './usePermissionResponse';
+import { usePermissionResponse } from './usePermissionResponse';
+import { useIsRequestFromSubagent } from './requestSource';
 
 
 interface PermissionDockProps {
@@ -81,7 +82,7 @@ const PermissionDockRequest: React.FC<{
     t: ReturnType<typeof useI18n>['t'];
 }> = ({ permission, permissions, currentIndex, collapsed, onToggleCollapsed, onSelect, bodyRef, availableMaxHeight, t }) => {
     const { isResponding, hasResponded, respond } = usePermissionResponse(permission);
-    const isFromSubagent = usePermissionFromSubagent(permission);
+    const isFromSubagent = useIsRequestFromSubagent(permission.sessionId);
     const tool = getApprovalPresentation(permission);
     const title = t('chat.permissionCard.title');
 

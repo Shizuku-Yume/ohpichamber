@@ -12,7 +12,8 @@ import { useI18n } from '@/lib/i18n';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { useUIStore } from '@/stores/useUIStore';
-import { useScopedBlockingForms, useSessions } from '@/sync/sync-context';
+import { useScopedBlockingForms } from '@/sync/sync-context';
+import { useIsRequestFromSubagent } from './requestSource';
 import { useRequestReveal } from '@/sync/request-reveal';
 import { useChatSessionSelection } from './chatColumnSession';
 import { useMobileAutocompleteMaxHeight } from './useMobileAutocompleteMaxHeight';
@@ -99,11 +100,10 @@ export const QuestionFormPanel: React.FC<{ form: QuestionRequest; forms: readonl
     const isMobile = useUIStore((state) => state.isMobile);
     // The sessions of the chat this dock belongs to, which may be a chat of
     // another project pinned in the side panel.
-    const { sessionId: currentSessionId, directory: selectedDirectory } = useChatSessionSelection();
+    const { directory: selectedDirectory } = useChatSessionSelection();
     const directory = requestDirectory ?? selectedDirectory ?? undefined;
     const runtimeKey = React.useSyncExternalStore(subscribeRuntimeEndpointChanged, getRuntimeKey, getRuntimeKey);
     const scope = React.useMemo(() => formDraftScope({ sessionId: form.sessionId, questionId: form.questionId }, directory, runtimeKey), [directory, form.sessionId, form.questionId, runtimeKey]);
-    const sessions = useSessions(directory ?? undefined);
     const bodyRef = React.useRef<HTMLDivElement | null>(null);
 
     const questions = React.useMemo(() => parseAskQuestions(form.schema), [form.schema]);
@@ -139,11 +139,7 @@ export const QuestionFormPanel: React.FC<{ form: QuestionRequest; forms: readonl
         saveFormDraft(scope, { kind: 'question', fieldsSignature: signature, answers, step });
     }, [answers, scope, hasResponded, signature, step]);
 
-    const isFromSubagent = React.useMemo(() => {
-        if (!currentSessionId || form.sessionId === currentSessionId) return false;
-        const sourceSession = sessions.find((session) => session.sessionId === form.sessionId);
-        return Boolean(sourceSession?.parentSessionId && sourceSession.parentSessionId === currentSessionId);
-    }, [currentSessionId, form.sessionId, sessions]);
+    const isFromSubagent = useIsRequestFromSubagent(form.sessionId);
 
     const missing = React.useMemo(() => missingAskQuestionIndexes(questions, answers), [answers, questions]);
     const canSubmit = questions.length > 0 && missing.length === 0;

@@ -3,7 +3,11 @@
 ## Purpose
 
 Eligibility reads current Git worktree pins through `isWorktreeDirectoryPinned`;
-pinned worktrees, managed chats and child sessions never trigger classification.
+unless `sessionWorkIncludesPinned` is on, pinned worktrees, managed chats and
+child sessions never trigger classification. With the setting on, a pin changes
+nothing here: messages open pinned sessions and worktrees, and nothing closes
+them but the user. While it is off, `openByJevPatch` and `userStatePatch` refuse
+an open against a pinned record at write time.
 
 Keeps the sessions the user is working in in one block at the top of the
 sidebar until they mark them done. Sending a message puts a session in work;
@@ -19,6 +23,8 @@ Small Model is worth waking.
   "Measurement"), the thresholds, and the decisions taken from the answers.
 - `state.js` — `metadata.openchamber.work` and the merge patches that change
   it. Every patch is decided against the record at write time.
+- `settings.ts` — the In work settings (`enabled`, `pinnedInWork`), read the
+  same way by this runtime and the agent tool.
 - `runtime.js` — `createSessionWorkRuntime`: `processCanonicalEvent` (a sent
   message, a turn start), `evaluateTurnEnd` (called by session assist), `stop`.
 
@@ -148,6 +154,11 @@ the wording or thresholds without re-running this measurement.
 - `sessionWorkEnabled`: the block and the actions, default on.
 - `sessionWorkAutoOpen`: Jev opens sessions, default on, and is inert without a classification provider.
 - `sessionReviewOfferEnabled`: the review offer, default off (Settings → Chat → Session Assistance), and inert without a classification provider.
+- `sessionWorkIncludesPinned`: whether pinned sessions and worktrees can be in
+  work, default off ("Also in work" on Pinned in Customize sections). One value
+  for every surface, because the state it rules is shared: a device with its
+  own value would close what another opened. The settings response always
+  carries it, so a client switching instances does not keep the last one's.
 - `sessionWorkKeepInGroup`: a tracked session also stays under its project group and folders, default off; Recent, Timeline, and Chats still place it once.
 
 Work state lives on the OpenCode record, the single authority every client

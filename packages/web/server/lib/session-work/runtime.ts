@@ -23,6 +23,7 @@ import {
 } from './questions.js';
 import type { AssistGateDecision } from './questions.js';
 import { clearSuggestionPatch, offerReviewPatch, openByJevPatch, readWork, suggestDonePatch } from './state.js';
+import { readWorkSettings } from './settings.js';
 
 const OPENCHAMBER_SETTINGS_FILE = path.join(
   process.env.OPENCHAMBER_DATA_DIR
@@ -34,13 +35,14 @@ const OPENCHAMBER_SETTINGS_FILE = path.join(
 export interface SessionWorkSettings {
   enabled: boolean;
   autoOpen: boolean;
+  pinnedInWork: boolean;
   reviewOffer: boolean;
 }
 
 const readSessionWorkSettings = (): SessionWorkSettings => {
   const settings = readMergedSettingsSync({ fs, path, settingsFilePath: OPENCHAMBER_SETTINGS_FILE });
   return {
-    enabled: settings.sessionWorkEnabled !== false,
+    ...readWorkSettings(settings),
     autoOpen: settings.sessionWorkAutoOpen !== false,
     reviewOffer: settings.sessionReviewOfferEnabled === true,
   };
@@ -201,7 +203,7 @@ export function createSessionWorkRuntime({
     const session = snapshot?.session;
     if (!session || session.sessionId !== sessionId || session.rootSessionId !== sessionId) return null;
     if (isChatDirectory(scope.cwd)) return null;
-    if (await isWorktreePinned(scope.cwd)) return null;
+    if (!getSettings().pinnedInWork && await isWorktreePinned(scope.cwd)) return null;
     const metadata = await readMetadata(sessionId, scope.cwd);
     if (isRecord(metadata?.openchamber) && metadata.openchamber.kind === 'review') return null;
     if (await isSessionArchived(sessionId)) return null;
@@ -249,7 +251,7 @@ export function createSessionWorkRuntime({
       endpoint,
     );
     if (stopped || !decideOpen(answers)) return;
-    await updateMetadata(sessionId, (metadata) => openByJevPatch(metadata, { requestAt: createdAt, now: now() }), { directory: scope.cwd });
+    await updateMetadata(sessionId, (metadata) => openByJevPatch(metadata, { requestAt: createdAt, now: now(), pinnedInWork: settings.pinnedInWork }), { directory: scope.cwd });
   };
 
   const retireSuggestion = (sessionId: string): void => {
@@ -350,7 +352,7 @@ export function createSessionWorkRuntime({
       if (stopped) return null;
       if (ask.open && decideOpen(answers)) {
         const requestAt = turn.user.created ?? now();
-        await updateMetadata(sessionId, (metadata) => openByJevPatch(metadata, { requestAt, now: now() }), { directory: scope.cwd });
+        await updateMetadata(sessionId, (metadata) => openByJevPatch(metadata, { requestAt, now: now(), pinnedInWork: settings.pinnedInWork }), { directory: scope.cwd });
       }
       const suggest = ask.wrapUp && background !== true && decideWrapUp(answers)
         ? suggestDonePatch

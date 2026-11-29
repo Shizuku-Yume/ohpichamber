@@ -23,8 +23,10 @@ ID, not an engine-specific directory header.
   `completeSmallModel` captures its service owner, preserves result identity,
   and sends cancellation to the matching completion while the start request is
   pending. A signal does not merely abandon HTTP delivery.
-- `index.js`: Host selection policy and input/output budgeting. Canonical
+- `index.ts`: Host selection policy and input/output budgeting. Canonical
   failures and cancellations are distinct errors, not empty text.
+- `input-budget.ts`: text-aware token estimator (`estimateTokens`, `fittingChars`),
+  input token cap (`getModelInputTokenCap`), and provider overflow-refusal matcher.
 
 The public `/api/small-model` preview and `/api/small-model/generate` routes are
 retired; UI utilities use the canonical client, while Guest and session-assist retain injected access to this service.
@@ -75,11 +77,16 @@ to the captured service connection. UI cancellation uses the same canonical
 owner; runtime switching cancels before endpoint replacement and rejects stale
 responses, including switches away and back.
 
-Host prompt budgeting uses canonical `contextWindow` and `maxOutputTokens` at
-approximately four characters per token. The requested output limit is capped
-at the model's output limit and used as the input reserve. `truncate` clips a
-survivable input tail and reports `inputTruncated`; `error` rejects oversized
-input with 413 and dispatches canonical `overflow: 'reject'`.
+Host prompt budgeting checks two limits: the character budget (canonical
+`contextWindow` minus output reserve at 4 chars/token) and the text-aware token
+cap (`contextWindow` minus a minimal answer reserve, measured across system text,
+prompt, and schema text). `truncate` clips a survivable input tail, reports
+`inputTruncated`, and retries up to three times at three quarters length when the
+worker/provider still refuses the prompt as too long; `error` rejects oversized
+input with 413 (`code: 'context-too-small'`) and dispatches canonical
+`overflow: 'reject'`. Worker `CONTEXT_LIMIT` and overflow refusals map to 413
+`context-too-small` without sizes so callers distinguish provider refusals from
+pre-send readiness estimates.
 
 ## Retained surfaces
 

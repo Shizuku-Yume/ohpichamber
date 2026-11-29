@@ -24,6 +24,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -225,6 +226,7 @@ export const dict: Record<I18nKey, string> = {
   ...usageStatsI18n['zh-CN'],
   ...webSearchI18n['zh-CN'],
   ...sessionWarmingI18n['zh-CN'],
+  ...sessionCostI18n['zh-CN'],
   ...connectionHeartbeatI18n['zh-CN'],
   ...compactionSettingsI18n['zh-CN'],
   ...heapSnapshotI18n['zh-CN'],
@@ -418,10 +420,6 @@ export const dict: Record<I18nKey, string> = {
   "mobile.menu.instances": "实例",
   "mobile.menu.settings": "设置",
   "mobile.sessions.newChatCta": "在 {project} 中新建会话",
-  "mobile.sessions.dateGroup.today": "今天",
-  "mobile.sessions.dateGroup.yesterday": "昨天",
-  "mobile.sessions.dateGroup.thisWeek": "本周早些时候",
-  "mobile.sessions.dateGroup.older": "更早",
   "mobile.sessions.section.worktrees": "工作树",
   "mobile.sessions.section.otherProjects": "切换项目",
   "mobile.sessions.section.projects": "项目",
@@ -696,6 +694,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.header.displayMode.label": "显示模式",
   "sessions.sidebar.header.displayMode.default": "默认",
   "sessions.sidebar.header.displayMode.minimal": "精简",
+  "sessions.sidebar.header.displayMode.showSubagents": "显示子代理会话",
   "sessions.sidebar.header.displayMode.showWork": "显示进行中部分",
   "sessions.sidebar.header.displayMode.showPinned": "显示已置顶部分",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "详细行",
@@ -726,6 +725,7 @@ export const dict: Record<I18nKey, string> = {
   'sessions.sidebar.empty.noMatches.description': '请尝试其他标题或分支。',
   "sessions.sidebar.activity.chatsTitle": "聊天",
   "sessions.sidebar.activity.chatsEmpty": "暂无聊天。",
+  "sessions.sidebar.timeline.noSessionsYet": "暂无会话",
   "chat.chatInput.chooseProject": "选择项目",
   "sessions.sidebar.header.projectDisplay.label": "显示项目",
   "sessions.sidebar.header.projectDisplay.all": "所有项目",
@@ -875,6 +875,8 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.session.status.movingToWorktree": "正在将会话移至新工作树",
   "sessions.sidebar.session.status.permissionRequired": "需要权限",
   "sessions.sidebar.session.status.questionPending": "待回答问题",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "需要权限。打开发出请求的会话",
+  "sessions.sidebar.session.status.questionPendingOpen": "待回答问题。打开发出请求的会话",
   "sessions.sidebar.session.status.activeFor": "已活动 {duration}",
   "sessions.sidebar.session.status.lastTurnDuration": "上一轮耗时 {duration}",
   "sessions.sidebar.session.subsessions.collapse": "折叠子会话",
@@ -1595,6 +1597,7 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.blocked.emptyDiff.description": "该范围内暂无改动。",
   "walkthrough.blocked.contextTooSmall.title": "当前模型无法容纳这份差异",
   "walkthrough.blocked.contextTooSmall.description": "{model} 大约可容纳 {available} 千字符，而这份差异约需 {required} 千字符。我们不会截断内容，请改选上下文更大的模型。",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "这份差异过长，被 {model} 拒绝。请选择上下文更大的模型，或缩小评审范围。",
   "walkthrough.blocked.structuredOutput.title": "该模型不支持结构化输出",
   "walkthrough.blocked.structuredOutput.description": "{model} 不支持导读所需的结构化响应。",
   "walkthrough.blocked.chooseModel": "选择小模型",
@@ -5038,8 +5041,8 @@ export const dict: Record<I18nKey, string> = {
   "settings.openchamber.sessionWork.field.enabled": "显示进行中的会话",
   "settings.openchamber.sessionRetention.field.onlyArchived": "仅已归档的会话",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "使用删除操作，并从归档时开始计算保留期限。未归档的会话会保留。",
-  "settings.openchamber.sessionRetention.archivedTooltip": "删除超过保留期限的已归档会话。保留最近归档的 5 个会话、当前打开的会话、运行中的会话和已分享的会话。如果删除父会话会同时删除受保护的子会话，则保留父会话。",
-  "settings.openchamber.sessionRetention.tooltip": "根据最后活动时间归档或删除未归档的会话。保留最近 5 个会话、当前打开的会话、运行中的会话和已分享的会话。已归档的会话会保留。如果删除父会话会同时删除受保护的子会话，则保留父会话。",
+  "settings.openchamber.sessionRetention.archivedTooltip": "删除超过保留期限的已归档会话。保留最近归档的 5 个会话、当前打开的会话、运行中的会话和已分享的会话。如果删除父会话会同时删除受保护的子会话，则保留父会话。开启自动清理时，OhPiChamber 关闭或未使用的日子不计入保留期限。",
+  "settings.openchamber.sessionRetention.tooltip": "根据最后活动时间归档或删除未归档的会话。保留最近 5 个会话、当前打开的会话、运行中的会话和已分享的会话。已归档的会话会保留。如果删除父会话会同时删除受保护的子会话，则保留父会话。开启自动清理时，OhPiChamber 关闭或未使用的日子不计入保留期限。",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "启用自动清理",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "启用自动清理",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "保留时长",

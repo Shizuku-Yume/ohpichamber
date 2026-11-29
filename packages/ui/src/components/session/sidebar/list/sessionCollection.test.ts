@@ -7,6 +7,7 @@ import {
   buildActiveSessionNode,
   buildSidebarSessionProjection,
   getDescendantIds,
+  listedAsRoot,
   partitionSidebarSessions,
   projectSidebarActiveSessions,
   projectSidebarCollection,
@@ -77,6 +78,31 @@ const withServerMetadata = (openchamber: Record<string, unknown>): Partial<Sessi
   metadataRevision: '1',
 });
 
+
+describe('listedAsRoot', () => {
+  const noneNested = new Set<string>();
+
+  test('a subagent whose parent is missing reaches the roots only while subagent sessions are shown', () => {
+    const orphan = childSession('sub', '/repo', 'missing-parent');
+
+    expect(listedAsRoot(orphan, noneNested, true)).toBe(true);
+    expect(listedAsRoot(orphan, noneNested, false)).toBe(false);
+  });
+
+  test('a session nested under a known parent never becomes a root', () => {
+    const nested = childSession('sub', '/repo', 'parent');
+
+    expect(listedAsRoot(nested, new Set(['sub']), true)).toBe(false);
+  });
+
+  test('plain sessions and reviews stay roots while subagent sessions are hidden', () => {
+    const review = childSession('review', '/repo', 'missing-parent', withServerMetadata({ kind: 'review', originalSessionID: 'missing-parent' }));
+
+    expect(listedAsRoot(session('chat', '/chats/one'), noneNested, false)).toBe(true);
+    expect(listedAsRoot(review, noneNested, false)).toBe(true);
+  });
+});
+
 describe('projectSidebarActiveSessions', () => {
   test('admits project descendants but not sibling prefixes or differently cased host paths', () => {
     expect(projectSidebarActiveSessions({
@@ -134,6 +160,49 @@ describe('projectSidebarActiveSessions', () => {
       knownDirectories: new Set(),
       isVSCode: false,
     }).map((entry) => entry.sessionId)).toEqual([]);
+  });
+
+  test('admits only the exact active top-level session at its recorded associated directory', () => {
+    const associated = session('associated', '/linked/repository');
+    const wrongDirectory = session('wrong-directory', '/linked/other');
+    const archived = session('archived', '/linked/repository', { archivedAt: 2 });
+    const child = childSession('child', '/linked/repository', 'associated');
+    const nestedSessionOwners = new Map([
+      ['associated', { directory: '/linked/repository', projectId: 'project', projectRoot: '/workspace/project' }],
+      ['wrong-directory', { directory: '/linked/repository', projectId: 'project', projectRoot: '/workspace/project' }],
+      ['archived', { directory: '/linked/repository', projectId: 'project', projectRoot: '/workspace/project' }],
+      ['child', { directory: '/linked/repository', projectId: 'project', projectRoot: '/workspace/project' }],
+    ]);
+
+    // The associated root is admitted; its child nests under it; the session
+    // whose recorded directory moved away from the association, the archived
+    // row and the child itself gain nothing from the map.
+    expect(projectSidebarActiveSessions({
+      globalActiveSessions: [associated, wrongDirectory, archived, child],
+      liveSessions: [],
+      knownDirectories: new Set(['/workspace/project']),
+      isVSCode: false,
+      nestedSessionOwners,
+    }).map((entry) => entry.sessionId)).toEqual(['associated', 'child']);
+
+    expect(buildSidebarSessionProjection({
+      globalActiveSessions: [associated, wrongDirectory, archived, child],
+      liveSessions: [],
+      knownDirectories: new Set(['/workspace/project']),
+      isVSCode: false,
+      nestedSessionOwners,
+      pinnedSessionIds: new Set(),
+      sessionOrderRanks: new Map(),
+    }).projectSessions.map((entry) => entry.sessionId)).toEqual(['associated', 'child']);
+
+    // VS Code keeps its exact workspace scope even with an association.
+    expect(projectSidebarActiveSessions({
+      globalActiveSessions: [associated],
+      liveSessions: [],
+      knownDirectories: new Set(['/workspace/project']),
+      isVSCode: true,
+      nestedSessionOwners,
+    })).toEqual([]);
   });
 
   test('hides unknown active full-app records without removing raw input records', () => {

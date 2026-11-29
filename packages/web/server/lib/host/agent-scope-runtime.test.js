@@ -6,7 +6,7 @@ import express from 'express';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from './session-state.js';
-import { createHostAgentScopeRuntime, resolveDefaultAgentDirectory } from './agent-scope-runtime.js';
+import { createHostAgentScopeRuntime, probeRepositoryPrimaryRoot, resolveDefaultAgentDirectory } from './agent-scope-runtime.js';
 import { createSettingsNormalizationRuntime } from '../settings/settings-normalization-runtime.js';
 import { createProjectDirectoryRuntime } from '../projects/project-directory-runtime.js';
 import { getWorktrees } from '../git/service.js';
@@ -448,6 +448,121 @@ describe('configured Host scope authority', () => {
     expect(resolved?.cwd).toBe(worktreeDirectory);
   });
 
+  it('admits a linked worktree of a repository nested inside the project as that project\'s workspace', async () => {
+    const { root, projectDirectory, runtime } = await fixture();
+    const nestedRepo = path.join(projectDirectory, 'vendor', 'lib');
+    fs.mkdirSync(nestedRepo, { recursive: true });
+    execFileSync('git', ['init', '-q', nestedRepo]);
+    execFileSync('git', ['-C', nestedRepo, '-c', 'user.name=Scope fixture', '-c', 'user.email=scope@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'nested fixture']);
+    const linked = path.join(root, 'lib-checkout');
+    execFileSync('git', ['-C', nestedRepo, 'worktree', 'add', '-q', '-b', 'nested-feature', linked]);
+
+    const workspace = await runtime.resolveWorkspaceDirectory(linked);
+    expect(workspace).not.toBeNull();
+
+    const scope = await runtime.resolveWorkspaceScope(workspace.workspaceId);
+    expect(scope).not.toBeNull();
+    expect(scope.cwd).toBe(fs.realpathSync(linked));
+    const project = await runtime.resolveWorkspaceDirectory(projectDirectory);
+    expect(scope.projectId).toBe(project.projectId);
+    // The workspace belongs to the registered project root, but the linked
+    // checkout never becomes a listed worktree of the project itself.
+    expect(scope.projectDirectory).toBe(fs.realpathSync(projectDirectory));
+  });
+
+  it('keeps the repository probe on the real checkout when GIT_DIR and GIT_WORK_TREE poison the process environment', async () => {
+    const { root, projectDirectory } = await fixture();
+    const nestedRepo = path.join(projectDirectory, 'vendor', 'lib');
+    fs.mkdirSync(nestedRepo, { recursive: true });
+    execFileSync('git', ['init', '-q', nestedRepo]);
+    const linked = path.join(root, 'lib-checkout');
+    execFileSync('git', ['-C', nestedRepo, '-c', 'user.name=Scope fixture', '-c', 'user.email=scope@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'nested fixture']);
+    execFileSync('git', ['-C', nestedRepo, 'worktree', 'add', '-q', '-b', 'nested-feature', linked]);
+
+    const clean = await probeRepositoryPrimaryRoot(linked);
+    expect(clean).not.toBeNull();
+    // A poisoned server environment must not relocate the probe's repository:
+    // inherited GIT_DIR/GIT_WORK_TREE/GIT_COMMON_DIR win over `-C`, so the
+    // probe passes git a scrubbed environment instead of the process one.
+    const savedEnv = { GIT_DIR: process.env.GIT_DIR, GIT_WORK_TREE: process.env.GIT_WORK_TREE, GIT_COMMON_DIR: process.env.GIT_COMMON_DIR };
+    process.env.GIT_DIR = path.join(root, 'nonexistent-git-dir');
+    process.env.GIT_WORK_TREE = path.join(root, 'nonexistent-work-tree');
+    process.env.GIT_COMMON_DIR = path.join(root, 'nonexistent-common-dir');
+    try {
+      expect(await probeRepositoryPrimaryRoot(linked)).toBe(clean);
+    } finally {
+      for (const [name, value] of Object.entries(savedEnv)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
+
+  it('rejects nested admission for prefix-sibling folders, the nested repo itself, plain nesting, and prunable checkouts', async () => {
+    const { root, projectDirectory, runtime, saveProjects } = await fixture();
+    // Path-prefix confusion: a repository inside `/a/app2` is not inside `/a/app`.
+    const siblingBase = path.join(root, 'project-sibling');
+    const siblingRepo = path.join(siblingBase, 'vendor', 'lib');
+    fs.mkdirSync(siblingRepo, { recursive: true });
+    execFileSync('git', ['init', '-q', siblingRepo]);
+    execFileSync('git', ['-C', siblingRepo, '-c', 'user.name=Scope fixture', '-c', 'user.email=scope@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'sibling fixture']);
+    const siblingCheckout = path.join(root, 'sibling-checkout');
+    execFileSync('git', ['-C', siblingRepo, 'worktree', 'add', '-q', '-b', 'sibling-feature', siblingCheckout]);
+    expect(fs.realpathSync(siblingBase).startsWith(fs.realpathSync(projectDirectory))).toBe(true);
+    expect(await runtime.resolveWorkspaceDirectory(siblingCheckout)).toBeNull();
+
+    // The nested repository's own primary checkout is ordinary containment,
+    // never a nested admission.
+    const nestedRepo = path.join(projectDirectory, 'vendor', 'lib');
+    fs.mkdirSync(nestedRepo, { recursive: true });
+    execFileSync('git', ['init', '-q', nestedRepo]);
+    execFileSync('git', ['-C', nestedRepo, '-c', 'user.name=Scope fixture', '-c', 'user.email=scope@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'nested fixture']);
+    expect(await runtime.resolveWorkspaceDirectory(nestedRepo)).toBeNull();
+
+    // A directory merely contained in the project with no Git worktree link
+    // to any nested repository admits nothing.
+    const plain = path.join(root, 'plain-copy');
+    fs.mkdirSync(plain);
+    expect(await runtime.resolveWorkspaceDirectory(plain)).toBeNull();
+
+    // A prunable (missing) linked checkout admits nothing: Git can no longer
+    // confirm it.
+    const linked = path.join(root, 'lib-checkout');
+    execFileSync('git', ['-C', nestedRepo, 'worktree', 'add', '-q', '-b', 'nested-feature', linked]);
+    fs.rmSync(linked, { recursive: true, force: true });
+    expect(await runtime.resolveWorkspaceDirectory(linked)).toBeNull();
+
+    // A separate clone of the same repository outside the project admits
+    // nothing: containment of the primary root is what links the repository
+    // to the project.
+    const externalClone = path.join(root, 'external-clone');
+    execFileSync('git', ['clone', '-q', nestedRepo, externalClone]);
+    const externalCheckout = path.join(root, 'external-checkout');
+    execFileSync('git', ['-C', externalClone, 'worktree', 'add', '-q', '-b', 'external-feature', externalCheckout]);
+    expect(await runtime.resolveWorkspaceDirectory(externalCheckout)).toBeNull();
+    saveProjects([{ id: 'host-project', path: projectDirectory, label: 'Project' }]);
+  });
+
+  it('drops the nested workspace admission once Git no longer lists the checkout', async () => {
+    const { root, projectDirectory, runtime } = await fixture();
+    const nestedRepo = path.join(projectDirectory, 'vendor', 'lib');
+    fs.mkdirSync(nestedRepo, { recursive: true });
+    execFileSync('git', ['init', '-q', nestedRepo]);
+    execFileSync('git', ['-C', nestedRepo, '-c', 'user.name=Scope fixture', '-c', 'user.email=scope@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'nested fixture']);
+    const linked = path.join(root, 'lib-checkout');
+    execFileSync('git', ['-C', nestedRepo, 'worktree', 'add', '-q', '-b', 'nested-feature', linked]);
+
+    const workspace = await runtime.resolveWorkspaceDirectory(linked);
+    expect(workspace).not.toBeNull();
+    expect(await runtime.resolveWorkspaceScope(workspace.workspaceId)).not.toBeNull();
+
+    // Removing the worktree in Git ends the admission even while the
+    // directory still exists on disk.
+    execFileSync('git', ['-C', nestedRepo, 'worktree', 'remove', '--force', linked]);
+    fs.mkdirSync(linked);
+    expect(await runtime.resolveWorkspaceScope(workspace.workspaceId)).toBeNull();
+  });
+
   it('resolveDefaultAgentDirectory honors OMP_PROFILE, PI_PROFILE, and PI_CONFIG_DIR with safe fallback', () => {
     const home = '/fake/home';
     expect(resolveDefaultAgentDirectory({}, home)).toBe(path.join(home, '.omp', 'agent'));
@@ -456,4 +571,126 @@ describe('configured Host scope authority', () => {
     expect(resolveDefaultAgentDirectory({ OMP_PROFILE: '../unsafe/escape' }, home)).toBe(path.join(home, '.omp', 'agent'));
     expect(resolveDefaultAgentDirectory({ PI_CONFIG_DIR: '/custom/config/dir' }, home)).toBe(path.resolve('/custom/config/dir'));
   });
+});
+
+describe('nested checkout inventory', () => {
+  it('lists an admitted linked nested checkout in the workspace inventory without making it a project worktree', async () => {
+    const { root, projectDirectory, runtime } = await fixture();
+    const nestedRepo = path.join(projectDirectory, 'vendor', 'lib');
+    fs.mkdirSync(nestedRepo, { recursive: true });
+    execFileSync('git', ['init', '-q', nestedRepo]);
+    execFileSync('git', ['-C', nestedRepo, '-c', 'user.name=Scope fixture', '-c', 'user.email=scope@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'nested fixture']);
+    const linked = path.join(root, 'lib-checkout');
+    execFileSync('git', ['-C', nestedRepo, 'worktree', 'add', '-q', '-b', 'nested-feature', linked]);
+
+    // Admission still works lazily through resolve (pre-existing behavior).
+    const admitted = await runtime.resolveWorkspaceDirectory(linked);
+    expect(admitted).not.toBeNull();
+
+    // The regression: inventory must enumerate the admitted checkout. Before
+    // the fix the unscoped listing never contained it, so the sidebar's
+    // association layer had no session to see.
+    const listed = await runtime.listWorkspaces();
+    expect(listed.errors).toEqual({});
+    const found = listed.items.find((item) => item.workspaceId === admitted.workspaceId);
+    expect(found).toBeDefined();
+    expect(found?.projectId).toBe(admitted.projectId);
+
+    // The project root itself is listed once; the nested checkout is its own
+    // workspace, not a manageable worktree of the project repository.
+    const ids = listed.items.map((item) => item.workspaceId);
+    expect(new Set(ids).size).toBe(ids.length);
+    const projectRoot = listed.items.find((item) => item.displayPath === '.');
+    expect(projectRoot).toBeDefined();
+    expect(found?.workspaceId).not.toBe(projectRoot?.workspaceId);
+
+    // A real session admitted in the nested checkout resolves under the project
+    // through the unscoped inventory path, proving end-to-end visibility.
+    const scope = await runtime.resolveWorkspaceScope(admitted.workspaceId);
+    expect(scope).not.toBeNull();
+    await runtime.registerSessionScope(admittedSession(scope, 'nested-session'));
+    await expect(runtime.resolveSessionScope('nested-session')).resolves.toMatchObject({
+      workspaceId: admitted.workspaceId,
+      projectId: admitted.projectId,
+    });
+    const projects = await runtime.listProjects();
+    const owner = projects.items.find((item) => item.projectId === admitted.projectId);
+    expect(owner?.workspaceIds).toContain(admitted.workspaceId);
+  });
+
+  it('drops the nested checkout from inventory once Git stops listing it', async () => {
+    const { root, projectDirectory, runtime } = await fixture();
+    const nestedRepo = path.join(projectDirectory, 'vendor', 'lib');
+    fs.mkdirSync(nestedRepo, { recursive: true });
+    execFileSync('git', ['init', '-q', nestedRepo]);
+    execFileSync('git', ['-C', nestedRepo, '-c', 'user.name=Scope fixture', '-c', 'user.email=scope@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'nested fixture']);
+    const linked = path.join(root, 'lib-checkout');
+    execFileSync('git', ['-C', nestedRepo, 'worktree', 'add', '-q', '-b', 'nested-feature', linked]);
+    const admitted = await runtime.resolveWorkspaceDirectory(linked);
+    expect((await runtime.listWorkspaces()).items.map((item) => item.workspaceId)).toContain(admitted.workspaceId);
+
+    execFileSync('git', ['-C', nestedRepo, 'worktree', 'remove', '--force', linked]);
+    const listed = await runtime.listWorkspaces();
+    expect(listed.items.map((item) => item.workspaceId)).not.toContain(admitted.workspaceId);
+  });
+
+  it('does not enumerate a checkout of a clone outside the project or enumerate anything when no nested repository exists', async () => {
+    const { root, projectDirectory, runtime } = await fixture();
+    const before = await runtime.listWorkspaces();
+    expect(before.errors).toEqual({});
+    const externalRepo = path.join(root, 'external');
+    fs.mkdirSync(externalRepo);
+    execFileSync('git', ['init', '-q', externalRepo]);
+    execFileSync('git', ['-C', externalRepo, '-c', 'user.name=Scope fixture', '-c', 'user.email=scope@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'external']);
+    const externalCheckout = path.join(root, 'external-checkout');
+    execFileSync('git', ['-C', externalRepo, 'worktree', 'add', '-q', '-b', 'ext-feature', externalCheckout]);
+    const listed = await runtime.listWorkspaces();
+    expect(listed.errors).toEqual({});
+    expect(listed.items).toHaveLength(before.items.length);
+  });
+
+  it('marks enumeration truncated when the directory budget is exhausted and does not cache it as complete', async () => {
+    const { projectDirectory, runtime } = await fixture();
+    // Build a tree deeper than the 2000-directory scan budget: 46x46 = 2116
+    // leaf directories at depth 2, no nested repository anywhere.
+    for (let outer = 0; outer < 46; outer += 1) {
+      for (let inner = 0; inner < 46; inner += 1) {
+        fs.mkdirSync(path.join(projectDirectory, `d${outer}`, `e${inner}`), { recursive: true });
+      }
+    }
+    const truncated = await runtime.listWorkspaces();
+    expect(truncated.errors['nested-scan-0']).toBe('METADATA_READ_FAILED');
+    // The inventory error must not mark the healthy project workspace as failed.
+    expect(Object.keys(truncated.errors)).toEqual(['nested-scan-0']);
+  });
+
+  it('records a keyed error when a nested repository worktree listing fails instead of falling silent', async () => {
+    const { root, projectDirectory, agentDirectory, owner, settingsFile, saveProjects } = await fixture();
+    const normalizationRuntime = createSettingsNormalizationRuntime({
+      os, path, processLike: process, realpathSync: fs.realpathSync, readdirSync: fs.readdirSync,
+    });
+    const nestedRepo = path.join(projectDirectory, 'vendor', 'lib');
+    fs.mkdirSync(nestedRepo, { recursive: true });
+    execFileSync('git', ['init', '-q', nestedRepo]);
+    execFileSync('git', ['-C', nestedRepo, '-c', 'user.name=Scope fixture', '-c', 'user.email=scope@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'nested fixture']);
+    const directoryRuntime = createProjectDirectoryRuntime({
+      fsPromises: fs.promises, path, normalizeDirectoryPath: normalization.sanitizeProjects ? normalization.normalizeDirectoryPath : undefined,
+      sanitizeProjects: normalization.sanitizeProjects,
+    });
+    const failing = createHostAgentScopeRuntime({
+      store: owner.agentScopeStore,
+      readSettings: async () => JSON.parse(await fs.promises.readFile(settingsFile, 'utf8')),
+      sanitizeProjects: normalization.sanitizeProjects,
+      validateDirectoryPath: directoryRuntime.validateDirectoryPath,
+      getWorktrees: async (directory) => {
+        if (fs.realpathSync(directory) === fs.realpathSync(nestedRepo)) throw new Error('git worktree list exploded');
+        return getWorktrees(directory);
+      },
+      agentDirectory,
+    });
+    await failing.initialize();
+    const listed = await failing.listWorkspaces();
+    expect(Object.keys(listed.errors).some((key) => key.startsWith('nested-worktrees-'))).toBe(true);
+  });
+
 });

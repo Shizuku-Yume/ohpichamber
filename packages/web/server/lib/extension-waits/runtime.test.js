@@ -71,11 +71,21 @@ const createAgent = () => {
   const sessionService = {
     open: vi.fn(async (sessionID) => ({ session: { sessionId: sessionID, runtimeStatus: state.sessions[sessionID] ?? 'idle' } })),
     send: vi.fn(async (sessionID, payload, id) => {
+      if (state.sessions[sessionID] === 'running') {
+        throw Object.assign(new Error('Run active'), { statusCode: 409, code: 'RUN_ACTIVE', refusalVerified: true });
+      }
       if (!state.seen.has(id)) {
         state.seen.add(id);
-        admissions.publish({ sessionID, payload, id });
+        admissions.publish({ sessionID, payload, id, steered: false });
       }
       return { run: { sessionId: sessionID, runId: id } };
+    }),
+    steer: vi.fn(async (sessionID, payload, id) => {
+      if (!state.seen.has(id)) {
+        state.seen.add(id);
+        admissions.publish({ sessionID, payload: payload.request, id, steered: true });
+      }
+      return { sessionId: sessionID, runId: 'run_1', acceptedAt: Date.now() };
     }),
   };
   return { state, sessionService, admitted: () => admissions.waitFor(() => true) };
@@ -93,8 +103,8 @@ const createService = ({ start = () => ({ ok: true, state: { checks: 0 }, label:
   return { calls: requests.events, proxyServiceRequest, checked: () => requests.waitFor((call) => call.path === '/waits/check') };
 };
 
-const createRuntime = async ({ dataDir, catalog = [guest()], service = createService(), agent = createAgent(), timers, insideSpace, retryDelayMs = () => 5 } = {}) => {
-  let eventHandler = () => {};
+const createRuntime = async ({ dataDir, catalog = [guest()], service = createService(), agent = createAgent(), timers, insideSpace, retryDelayMs = () => 5, scriptWaitsEnabled = async () => true } = {}) => {
+  let eventHandler = () => { };
   const clock = { now: 1_000_000 };
   // `catalogError` set: the catalog read fails with it.
   const state = { catalog, catalogError: null };
@@ -112,16 +122,17 @@ const createRuntime = async ({ dataDir, catalog = [guest()], service = createSer
     now: () => clock.now,
     quietMs: 0,
     retryDelayMs,
-    warn: () => {},
+    warn: () => { },
     timers,
     insideSpace,
+    scriptWaitsEnabled,
   });
   runtimes.push(runtime);
-  const retainSession = vi.fn(async () => ({ release: vi.fn(async () => {}) }));
+  const retainSession = vi.fn(async () => ({ release: vi.fn(async () => { }) }));
   runtime.start({
     retainSession,
-    subscribeEvent(handler) { eventHandler = handler; return () => {}; },
-    subscribeStatus() { return () => {}; },
+    subscribeEvent(handler) { eventHandler = handler; return () => { }; },
+    subscribeStatus() { return () => { }; },
   });
   return {
     runtime,
@@ -256,6 +267,9 @@ describe('createExtensionWaitsRuntime', () => {
     const agent = createAgent();
     agent.sessionService.send.mockRejectedValueOnce(Object.assign(new Error('Run active'), {
       statusCode: 409, code: 'RUN_ACTIVE', refusalVerified: true,
+    }));
+    agent.sessionService.steer.mockRejectedValueOnce(Object.assign(new Error('Run not found'), {
+      statusCode: 404, code: 'RUN_NOT_FOUND', refusalVerified: true,
     }));
     const { runtime, advance, emit, removed } = await createRuntime({
       agent,
@@ -464,25 +478,20 @@ describe('createExtensionWaitsRuntime', () => {
     await removed();
   });
 
-  it('waits for a running session to go idle before waking it', async () => {
+  it('wakes the session at once, also while its turn runs', async () => {
     vi.useFakeTimers();
     const agent = createAgent();
     agent.state.sessions[SESSION] = 'running';
     const service = createService({ check: (body) => ({ results: body.waits.map((wait) => ({ id: wait.id, fired: true, summary: 'Done' })) }) });
-    const { runtime, emit, advance, retainSession } = await createRuntime({ service, agent });
+    const { runtime, advance, removed } = await createRuntime({ service, agent });
     await runtime.startWait({ sessionID: SESSION, directory: DIRECTORY, source: 'wait-kit/timer', args: { seconds: 5 } });
 
     await advance();
     await vi.advanceTimersByTimeAsync(0);
-    expect(agent.sessionService.open).toHaveBeenCalledWith(SESSION);
-    expect(agent.state.admitted).toHaveLength(0);
-
-    expect(retainSession).toHaveBeenCalledWith(SESSION, `extension-waits:${SESSION}`);
-    agent.state.sessions[SESSION] = 'idle';
-    emit({ type: 'session.status', sessionId: SESSION, runtimeStatus: 'idle' });
-    await vi.advanceTimersByTimeAsync(0);
     await agent.admitted();
     expect(agent.state.admitted).toHaveLength(1);
+    expect(agent.state.admitted[0]).toMatchObject({ sessionID: SESSION, steered: true });
+    await removed();
   });
 
   it('strips what could close the envelope from the extension\'s text', async () => {
@@ -688,6 +697,130 @@ describe('createExtensionWaitsRuntime', () => {
     expect((await runtime.listWaits(SESSION)).waiting).toHaveLength(20);
   });
 
+  describe('the built-in script', () => {
+    const MINUTE = 60_000;
+    const CODE = 'return state && state.done ? "deployed" : undefined;';
+    const startScript = (runtime, args, sessionID = SESSION) => runtime.startWait({ sessionID, directory: DIRECTORY, source: 'script', args });
+
+    it('runs the script and wakes the session with what it returned', async () => {
+      const { runtime, agent, advance, removed } = await createRuntime({ catalog: [] });
+      const answer = await startScript(runtime, { code: 'return "deployed"', minutes: 5 });
+      expect(answer.waiting).toMatchObject({ source: 'script', extension: 'OpenChamber', title: 'Script', label: 'every 5 minutes', args: { code: 'return "deployed"', minutes: 5, hours: 24 }, status: 'waiting' });
+      await advance(5 * MINUTE);
+      await agent.admitted();
+      expect(agent.state.admitted[0]).toMatchObject({ sessionID: SESSION });
+      expect(agent.state.admitted[0].payload.input.context[0].text).toContain('outcome="fired"');
+      expect(agent.state.admitted[0].payload.input.context[0].text).toContain('deployed');
+      await removed();
+    });
+
+    it('keeps state between runs and fires when the script returns a wake', async () => {
+      const { runtime, agent, advance, removed } = await createRuntime({ catalog: [] });
+      await startScript(runtime, { code: 'const count = (state?.count ?? 0) + 1; if (count >= 2) return { wake: "ready", state: { count } }; return { state: { count } };', minutes: 1 });
+      await advance(MINUTE);
+      expect(agent.state.admitted).toHaveLength(0);
+      await advance(MINUTE);
+      await agent.admitted();
+      expect(agent.state.admitted[0].payload.input.context[0].text).toContain('ready');
+      await removed();
+    });
+
+    it('ends the wait with the error of a run that threw', async () => {
+      const { runtime, agent, advance, removed } = await createRuntime({ catalog: [] });
+      await startScript(runtime, { code: 'throw new Error("boom")', minutes: 1 });
+      await advance(MINUTE);
+      await agent.admitted();
+      expect(agent.state.admitted[0].payload.input.context[0].text).toContain('outcome="ended"');
+      expect(agent.state.admitted[0].payload.input.context[0].text).toContain('boom');
+      await removed();
+    });
+
+    it('ends the wait when its time runs out without the script waking the session', async () => {
+      const { runtime, agent, advance, removed } = await createRuntime({ catalog: [] });
+      await startScript(runtime, { code: 'return undefined', minutes: 1, hours: 1 });
+      await advance(MINUTE);
+      expect(agent.state.admitted).toHaveLength(0);
+      await advance(61 * MINUTE);
+      await agent.admitted();
+      expect(agent.state.admitted[0].payload.input.context[0].text).toContain('time ran out');
+      await removed();
+    });
+
+    it('refuses a script wait while the user has script waits turned off', async () => {
+      const { runtime } = await createRuntime({ catalog: [], scriptWaitsEnabled: async () => false });
+      await expect(startScript(runtime, { code: 'return "x"', minutes: 5 })).rejects.toMatchObject({
+        status: 403,
+        message: expect.stringContaining('Settings > General > OpenChamber Tools'),
+      });
+      expect(runtime.snapshot().waits).toHaveLength(0);
+      expect((await runtime.listWaits(SESSION)).sources).toMatchObject([{ source: 'timer' }]);
+      expect((await runtime.listWaits(SESSION)).sources.some((source) => source.source === 'script')).toBe(false);
+    });
+
+    it('never runs the script of a wait started before the setting turned off', async () => {
+      const state = { enabled: true };
+      const { runtime, agent, advance } = await createRuntime({ catalog: [], scriptWaitsEnabled: async () => state.enabled });
+      await startScript(runtime, { code: 'return "deployed"', minutes: 1 });
+      state.enabled = false;
+      await advance(MINUTE);
+      await advance(MINUTE);
+      expect(agent.state.admitted).toHaveLength(0);
+      // The wait survives the off-time and fires once the user turns it back on.
+      state.enabled = true;
+      await advance(MINUTE);
+      await agent.admitted();
+      expect(agent.state.admitted).toHaveLength(1);
+    });
+
+    it('runs a script at its own minutes, not more often', async () => {
+      const { runtime, agent, advance } = await createRuntime({ catalog: [] });
+      await startScript(runtime, { code: 'const count = (state?.count ?? 0) + 1; return count >= 2 ? { wake: "second", state: { count } } : { state: { count } };', minutes: 5 });
+      // Four minutes pass without a single run: the script runs every 5 minutes.
+      await advance(4 * MINUTE);
+      await advance(MINUTE);
+      expect(agent.state.admitted).toHaveLength(0);
+      await advance(5 * MINUTE);
+      await agent.admitted();
+      expect(agent.state.admitted).toHaveLength(1);
+    });
+
+    it('caps a wake text at the summary maximum before it is persisted or delivered', async () => {
+      const { runtime, agent, advance } = await createRuntime({ catalog: [] });
+      await startScript(runtime, { code: 'return { wake: "x".repeat(5000) };', minutes: 1 });
+      await advance(MINUTE);
+      await agent.admitted();
+      const text = agent.state.admitted[0].payload.input.context[0].text;
+      // 2000 characters plus the ellipsis, never the script's 5000.
+      expect(text).not.toContain('x'.repeat(2001));
+      expect(text).toContain('x'.repeat(1999));
+    });
+
+    it('refuses arguments it cannot run, and keeps nothing', async () => {
+      const { runtime } = await createRuntime({ catalog: [] });
+      const refusals = [
+        [{ minutes: 5 }, 'code is required'],
+        [{ code: '  ', minutes: 5 }, 'code is required'],
+        [{ code: CODE }, 'minutes must be a number'],
+        [{ code: CODE, minutes: 0 }, 'minutes must be a whole number from 1 to 1440'],
+        [{ code: CODE, minutes: 5, hours: 200 }, 'hours must be a whole number from 1 to 168'],
+        [{ code: 'x'.repeat(8_001), minutes: 5 }, 'code is longer than 8000 characters'],
+        [{ code: CODE, minutes: 5, every: 1 }, 'Unknown argument "every"; a script takes code, minutes and hours'],
+      ];
+      for (const [args, message] of refusals) {
+        await expect(startScript(runtime, args)).rejects.toMatchObject({ status: 400, message });
+      }
+      expect(runtime.snapshot().waits).toHaveLength(0);
+    });
+
+    it('clamps minutes and hours into range', async () => {
+      const { runtime } = await createRuntime({ catalog: [] });
+      await expect(startScript(runtime, { code: CODE, minutes: 1.5 })).rejects.toMatchObject({ status: 400 });
+      await expect(startScript(runtime, { code: CODE, minutes: 1441 })).rejects.toMatchObject({ status: 400 });
+      await expect(startScript(runtime, { code: CODE, minutes: 5, hours: 0 })).rejects.toMatchObject({ status: 400 });
+      await expect(startScript(runtime, { code: CODE, minutes: 5, hours: 169 })).rejects.toMatchObject({ status: 400 });
+    });
+  });
+
   describe('the built-in timer', () => {
     const MINUTE = 60_000;
     const startTimer = (runtime, args, sessionID = SESSION) => runtime.startWait({ sessionID, directory: DIRECTORY, source: 'timer', args });
@@ -747,12 +880,13 @@ describe('createExtensionWaitsRuntime', () => {
       expect(runtime.snapshot().waits).toHaveLength(0);
     });
 
-    it('is a source wait.list names, beside the extensions\' ones', async () => {
+    it('is a source wait.list names, beside the built-in script and the extensions\' ones', async () => {
       const timerSource = { source: 'timer', extension: 'OpenChamber', title: 'Timer', params: { minutes: { type: 'number', required: true } } };
+      const scriptSource = { source: 'script', extension: 'OpenChamber', title: 'Script', params: { code: { type: 'string', required: true } } };
       const alone = await createRuntime({ catalog: [] });
-      expect((await alone.runtime.listWaits(SESSION)).sources).toMatchObject([timerSource]);
+      expect((await alone.runtime.listWaits(SESSION)).sources).toMatchObject([timerSource, scriptSource]);
       const beside = await createRuntime();
-      expect((await beside.runtime.listWaits(SESSION)).sources).toMatchObject([timerSource, { source: 'wait-kit/timer' }]);
+      expect((await beside.runtime.listWaits(SESSION)).sources).toMatchObject([timerSource, scriptSource, { source: 'wait-kit/timer' }]);
     });
 
     it('is refused and not offered inside an isolated space', async () => {

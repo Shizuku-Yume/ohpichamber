@@ -5,14 +5,26 @@ const withWork = (work) => ({ openchamber: { goal: { id: 'g' }, work } });
 
 describe('session work state', () => {
   it('tracks and closes with user stamps, keeps repeated requests idempotent and never tracks a pin', () => {
-    expect(userStatePatch({}, { state: 'open', now: 5 })).toMatchObject({ openchamber: { work: { state: 'open', openedBy: 'user', openedAt: 5 } } });
-    expect(userStatePatch({}, { state: 'done', now: 6 })).toMatchObject({ openchamber: { work: { state: 'done', doneAt: 6 } } });
-    expect(userStatePatch(withWork({ state: 'open' }), { state: 'open', now: 5 })).toBeNull();
-    expect(userStatePatch(withWork({ state: 'done' }), { state: 'done', now: 5 })).toBeNull();
+    expect(userStatePatch({}, { state: 'open', now: 5, pinnedInWork: false })).toMatchObject({ openchamber: { work: { state: 'open', openedBy: 'user', openedAt: 5 } } });
+    expect(userStatePatch({}, { state: 'done', now: 6, pinnedInWork: false })).toMatchObject({ openchamber: { work: { state: 'done', doneAt: 6 } } });
+    expect(userStatePatch(withWork({ state: 'open' }), { state: 'open', now: 5, pinnedInWork: false })).toBeNull();
+    expect(userStatePatch(withWork({ state: 'done' }), { state: 'done', now: 5, pinnedInWork: false })).toBeNull();
     for (const metadata of [{ isPinned: true }, { openchamber: { pinned: { at: 1 } } }]) {
-      expect(userStatePatch(metadata, { state: 'open', now: 5 })).toBeNull();
-      expect(userStatePatch(metadata, { state: 'done', now: 5 })).not.toBeNull();
+      expect(userStatePatch(metadata, { state: 'open', now: 5, pinnedInWork: false })).toBeNull();
+      expect(userStatePatch(metadata, { state: 'done', now: 5, pinnedInWork: false })).not.toBeNull();
     }
+  });
+
+  it('treats a pinned session as any other while pinned ones may be in work', () => {
+    for (const metadata of [{ isPinned: true }, { openchamber: { pinned: { at: 1 } } }]) {
+      expect(openByJevPatch(metadata, { requestAt: 5, now: 10, pinnedInWork: true })).toMatchObject({ openchamber: { work: { state: 'open', openedBy: 'jev' } } });
+      expect(userStatePatch(metadata, { state: 'open', now: 10, pinnedInWork: true })).toMatchObject({ openchamber: { work: { state: 'open', openedBy: 'user' } } });
+    }
+  });
+
+  it('never opens a pinned session while pinned ones stay out of work', () => {
+    expect(openByJevPatch({ isPinned: true }, { requestAt: 5, now: 10, pinnedInWork: false })).toBeNull();
+    expect(openByJevPatch({ openchamber: { pinned: { at: 1 } } }, { requestAt: 5, now: 10, pinnedInWork: false })).toBeNull();
   });
   it('reads a work record, and a missing or malformed one as none', () => {
     expect(readWork(withWork({ state: 'open', openedAt: 1 }))).toMatchObject({ state: 'open' });
@@ -21,17 +33,17 @@ describe('session work state', () => {
   });
 
   it('opens a session that is not in work and records that Jev did it', () => {
-    expect(openByJevPatch({}, { requestAt: 5, now: 10 })).toEqual({
+    expect(openByJevPatch({}, { requestAt: 5, now: 10, pinnedInWork: false })).toEqual({
       openchamber: { work: { state: 'open', openedAt: 10, openedBy: 'jev', doneAt: null, suggestDoneAt: null } },
     });
-    expect(openByJevPatch(withWork({ state: 'open', openedAt: 1 }), { requestAt: 5, now: 10 })).toBeNull();
+    expect(openByJevPatch(withWork({ state: 'open', openedAt: 1 }), { requestAt: 5, now: 10, pinnedInWork: false })).toBeNull();
   });
 
   it('reopens a closed session only for a request sent after the user closed it', () => {
     const closedAt7 = withWork({ state: 'done', doneAt: 7 });
-    expect(openByJevPatch(closedAt7, { requestAt: 5, now: 10 })).toBeNull();
-    expect(openByJevPatch(closedAt7, { requestAt: 7, now: 10 })).toBeNull();
-    expect(openByJevPatch(closedAt7, { requestAt: 8, now: 10 })).toMatchObject({ openchamber: { work: { state: 'open' } } });
+    expect(openByJevPatch(closedAt7, { requestAt: 5, now: 10, pinnedInWork: false })).toBeNull();
+    expect(openByJevPatch(closedAt7, { requestAt: 7, now: 10, pinnedInWork: false })).toBeNull();
+    expect(openByJevPatch(closedAt7, { requestAt: 8, now: 10, pinnedInWork: false })).toMatchObject({ openchamber: { work: { state: 'open' } } });
   });
 
   it('hints done only on a session in work, and retires the hint once', () => {

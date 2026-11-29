@@ -53,8 +53,15 @@ const createMockSessionService = () => {
       return { items: Array.from(sessions.values()).filter((s) => !workspaceId || s.workspaceId === workspaceId) };
     },
     async send(sessionId, payload, commandKey) {
-      sends.push({ sessionId, payload, commandKey });
+      if (sessions.get(sessionId)?.runtimeStatus === 'running') {
+        throw Object.assign(new Error('Run active'), { statusCode: 409, code: 'RUN_ACTIVE', refusalVerified: true });
+      }
+      sends.push({ sessionId, payload, commandKey, steered: false });
       return { ok: true };
+    },
+    async steer(sessionId, payload, commandKey) {
+      sends.push({ sessionId, payload: payload.request, commandKey, steered: true });
+      return { sessionId, runId: 'run-1', acceptedAt: Date.now() };
     },
   };
 };
@@ -101,7 +108,7 @@ const createHub = () => {
   };
 };
 
-const createRuntime = async ({ dataDir, sessionService = createMockSessionService(), cleanupOnMerge = false, archived = false } = {}) => {
+const createRuntime = async ({ dataDir, sessionService = createMockSessionService(), cleanupOnMerge = false, archived = false, isSessionArchived = async () => archived } = {}) => {
   const hub = createHub();
   const broadcasts = [];
   const runtime = createPrWatchRuntime({
@@ -109,10 +116,9 @@ const createRuntime = async ({ dataDir, sessionService = createMockSessionServic
     broadcastUiEvent: (event) => broadcasts.push(event),
     dataDir: dataDir ?? await makeDataDir(),
     readCleanupOnMerge: async () => cleanupOnMerge,
-    isSessionArchived: async () => archived,
+    isSessionArchived,
     quietMs: 0,
     retryDelayMs: () => 5,
-    subagentRecheckMs: 5,
   });
   runtimes.push(runtime);
   runtime.start(hub);
@@ -231,21 +237,16 @@ describe('createPrWatchRuntime', () => {
     expect(sessionService.sends[0].payload.input.context[0].text).toContain('Pull request #7: a check failed');
   });
 
-  it('waits for a running session before it wakes it', async () => {
+  it('wakes the session at once, also while its turn runs', async () => {
     const { tracked, readers, move } = createTracked();
-    const { runtime, sessionService, emit } = await createRuntime();
+    const { runtime, sessionService } = await createRuntime();
     runtime.attach({ trackedItems: tracked, readers });
     await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
     sessionService.sessions.get(SESSION).runtimeStatus = 'running';
 
     move(pull({ checks: { state: 'failure' } }));
-    await new Promise((resolve) => setTimeout(resolve, 40));
-    expect(sessionService.sends).toEqual([]);
-    expect(runtime.snapshot().watches[0].status).toBe('waking');
-
-    sessionService.sessions.get(SESSION).runtimeStatus = 'idle';
-    emit({ type: 'session.status', sessionId: SESSION, runtimeStatus: 'idle', activeRunId: null });
     expect(await until(() => sessionService.sends.length === 1)).toBe(true);
+    expect(sessionService.sends[0].steered).toBe(true);
   });
 
   it('ends quietly on a merge when the merged worktree is about to be archived', async () => {
@@ -278,7 +279,10 @@ describe('createPrWatchRuntime', () => {
   it('delivers a wake left pending across a restart once, with the same id', async () => {
     const dataDir = await makeDataDir();
     const sessionService = createMockSessionService();
-    sessionService.sessions.get(SESSION).runtimeStatus = 'running';
+    const origSend = sessionService.send;
+    sessionService.send = vi.fn(async () => {
+      throw Object.assign(new Error('Unavailable'), { statusCode: 503 });
+    });
     const first = createTracked();
     const one = await createRuntime({ dataDir, sessionService });
     one.runtime.attach({ trackedItems: first.tracked, readers: first.readers });
@@ -288,7 +292,7 @@ describe('createPrWatchRuntime', () => {
     one.runtime.stop();
     await one.runtime.flush();
 
-    sessionService.sessions.get(SESSION).runtimeStatus = 'idle';
+    sessionService.send = origSend;
     const two = await createRuntime({ dataDir, sessionService });
     expect(await until(() => sessionService.sends.length === 1)).toBe(true);
     expect(await until(() => two.runtime.snapshot().watches.length === 0)).toBe(true);
@@ -324,46 +328,24 @@ describe('createPrWatchRuntime', () => {
     const sessionService = createMockSessionService();
     let release = () => { };
     const gate = new Promise((resolve) => { release = resolve; });
-    const origOpen = sessionService.open;
-    sessionService.open = vi.fn(async (id) => {
-      await gate;
-      return origOpen(id);
+    const checking = Promise.withResolvers();
+    const { runtime } = await createRuntime({
+      sessionService,
+      isSessionArchived: async () => {
+        checking.resolve();
+        await gate;
+        return false;
+      },
     });
-    const { runtime } = await createRuntime({ sessionService });
     runtime.attach({ trackedItems: tracked, readers });
     await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
     move(pull({ checks: { state: 'failure' } }));
-    expect(await until(() => sessionService.open.mock.calls.length > 0)).toBe(true);
+    await checking.promise;
 
     await runtime.unwatch(SESSION);
     release();
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(sessionService.sends).toEqual([]);
-  });
-
-  it('keeps an idle event that arrives while a wake is in flight, and wakes once the session is free', async () => {
-    const { tracked, readers, move } = createTracked();
-    const sessionService = createMockSessionService();
-    let release = () => { };
-    let gate = new Promise((resolve) => { release = resolve; });
-    const origOpen = sessionService.open;
-    sessionService.open = vi.fn(async (id) => {
-      await gate;
-      return origOpen(id);
-    });
-    sessionService.sessions.get(SESSION).runtimeStatus = 'running';
-    const { runtime, emit } = await createRuntime({ sessionService });
-    runtime.attach({ trackedItems: tracked, readers });
-    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
-    move(pull({ checks: { state: 'failure' } }));
-    expect(await until(() => sessionService.open.mock.calls.length > 0)).toBe(true);
-
-    emit({ type: 'session.status', sessionId: SESSION, runtimeStatus: 'idle', activeRunId: null });
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    sessionService.sessions.get(SESSION).runtimeStatus = 'idle';
-    gate = Promise.resolve();
-    release();
-    expect(await until(() => sessionService.sends.length === 1)).toBe(true);
   });
 
   it('stops on request, and when the session is deleted', async () => {

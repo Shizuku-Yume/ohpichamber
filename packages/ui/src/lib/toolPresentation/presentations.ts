@@ -669,6 +669,11 @@ export const TOOL_PRESENTATIONS = {
         describeCall: hostCall,
         describeResult: jsonSummary,
     },
+    openchamber_actions: {
+        label: 'Project actions', icon: 'play', group: 'call', outputLanguage: 'text',
+        describeCall: hostCall,
+        describeResult: jsonSummary,
+    },
     reasoning: {
         label: 'Reasoning', icon: 'brain-ai-3', group: 'call', outputLanguage: 'text',
         describeCall: () => null, describeResult: () => null,

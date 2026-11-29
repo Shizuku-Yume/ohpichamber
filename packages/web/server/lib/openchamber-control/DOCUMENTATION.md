@@ -72,7 +72,8 @@ results carry the existing `usage.read` card envelope.
 In work to be enabled. Canonical session open and Host scope resolution establish
 identity and root eligibility; Host metadata, archive state, chat roots and Git
 worktree pins govern tracking. Children, managed Chats, reviews, `/btw` questions,
-scheduled runs, archived sessions and pinned sessions/worktrees cannot be tracked.
+scheduled runs and archived sessions cannot be tracked, nor can pinned
+sessions/worktrees unless `sessionWorkIncludesPinned` is on.
 Done remains available for those sessions to clear old membership. Both actions
 write `userStatePatch` through the queued Host metadata update/broadcast owner;
 the patch rechecks session pins against metadata at write time.
@@ -97,6 +98,40 @@ the patch rechecks session pins against metadata at write time.
   reading preference. Agent calls cannot select another workspace, and a read
   checks membership in that folder before accessing output. Results omit Host
   cwd fields and redact captured Host paths. Missing panels fail with 503.
+
+- `project-actions.ts` runs `actions.list`, `actions.run`, `actions.logs` and
+  `actions.stop` for the `openchamber_actions` agent tool, off by default
+  (`agentActionsToolEnabled`, read on every call, `403` while not `true`).
+  `featurePolicy` enforces the same setting at the Host dispatch boundary and
+  refuses every action of the tool with `403` before session-scope resolution,
+  so a disabled tool never reaches the executor. Dispatch goes through this
+  service like every other host action, so the Host authorization boundary
+  (scope capture, approval grant, feature policy) applies unchanged;
+  `POST /api/openchamber/control` refuses them with `403` because no
+  agent-less caller may start or stop runs. The session's folder
+  names the project through the primary worktree root (`projectPathFor`), and
+  the merged setup gives its actions: only those for this server's platform,
+  each with the folder it runs in (the session's folder, or the project root
+  for `runIn: parent`, as the actions menu does), and its `url` with
+  `{worktree}` and `{branch}` filled for that checkout. A shared action the
+  user has not trusted is listed with `needsTrust` and refused with `403`,
+  because no client is there to show the trust prompt. A run is the terminal
+  runtime's `createSession` with the calling session as `agentSessionId` — a
+  parameter only the in-process control service can pass, never the HTTP
+  create route, so no client can forge ownership — the same command terminal
+  the menu starts, so every client adopts it as that action's run and marks
+  it. When the action already runs in that folder nothing starts and the
+  answer says who started it (`you`, `the user`, `another session`);
+  `actions.stop` closes only a run with the caller's `agentSessionId` and
+  refuses the rest with `403`. `actions.logs` reads the current or last run of
+  the action, whoever started it. `stopSessionRuns` closes a session's runs
+  when the session service archives or deletes it (`onSessionsRetired`),
+  whatever the setting says now, and a run of that session still starting when
+  the event arrives is closed as soon as it exists and answered with `409`;
+  the server's shutdown ends the rest with every terminal, and the idle sweep
+  leaves running agent-owned terminals alone. A folder under `/spaces/` is
+  refused with `400`: the space's own server has no such tool on, and its
+  actions run from the menu.
 
 - Session status and messages come from the Canonical session service. The
   Host control read views expose status or text-only history, not SDK records.

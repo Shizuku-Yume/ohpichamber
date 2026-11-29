@@ -1,8 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
+import { BUILT_IN_EXTENSION, TIMER_SOURCE, createBuiltInWaits, isBuiltIn } from './builtin-waits.js';
+import { SCRIPT_SOURCE } from './script-wait.js';
 import {
   WAITS_CHECK_BATCH_MAX,
   WAITS_CHECK_PATH,
@@ -17,6 +19,7 @@ import { waitArgsSchema, waitCheckOutcomeSchema, waitCheckResultSchema, waitStar
 
 import { retainSessions } from '../canonical-session-state.js';
 import { controlErrorFields } from '../openchamber-control/error.js';
+import { JsonValueSchema } from '../shared/json-values.js';
 import { isString } from '../shared/guards.js';
 import { buildWakeMessage, subjectOf } from './wake-message.js';
 import type { CanonicalEvent, PromptRequest } from '@openchamber/agent-contract';
@@ -43,11 +46,10 @@ const CHECK_FAILURE_LIMIT_MS = 6 * 60 * 60_000;
 const SERVICE_IDLE_STOP_MS = 10 * 60_000;
 const RESPONSE_MAX = 256 * 1024;
 
-const TIMER_SOURCE = 'timer';
 const TIMER_MINUTES_MAX = 24 * 60;
 const TIMER = {
   source: TIMER_SOURCE,
-  extension: 'OpenChamber',
+  extension: BUILT_IN_EXTENSION,
   title: 'Timer',
   description: 'Wakes the session once the given number of minutes has passed',
   params: { minutes: { type: 'number', description: `Whole minutes, 1 to ${TIMER_MINUTES_MAX}`, required: true } },
@@ -72,7 +74,7 @@ const waitSchema = z.object({
   title: z.string().min(1),
   label: z.string().min(1).nullable(),
   args: argsSchema,
-  state: z.unknown(),
+  state: JsonValueSchema,
   startedAt: z.number().finite().nonnegative(),
   nextCheckAt: z.number().finite().nonnegative(),
   failingSince: z.number().finite().nonnegative().nullable().catch(null),
@@ -86,7 +88,7 @@ const storedFileSchema = z.object({ revision: z.number().int().nonnegative().opt
 const errorCodeSchema = z.object({ code: z.string() });
 const runActiveRefusalSchema = z.object({ code: z.literal('RUN_ACTIVE'), refusalVerified: z.literal(true) });
 
-type Wait = Omit<z.output<typeof waitSchema>, 'args'> & { args: WaitArgs };
+export type Wait = Omit<z.output<typeof waitSchema>, 'args'> & { args: WaitArgs };
 type WaitProvider = GuestRecord & { waits: WaitContribution[] };
 type WaitTimer = ReturnType<typeof setTimeout>;
 type Release = () => void;
@@ -136,7 +138,7 @@ export interface StopWaitInput {
 }
 
 export interface ExtensionWaitsOptions {
-  sessionService: Pick<ReturnType<typeof createOpenChamberSessionService>, 'open' | 'send'>;
+  sessionService: Pick<ReturnType<typeof createOpenChamberSessionService>, 'send'> & Partial<Pick<ReturnType<typeof createOpenChamberSessionService>, 'open' | 'steer'>>;
   listGuests: () => Promise<GuestRecord[]>;
   proxyServiceRequest: (request: ProxyRequest) => ReturnType<typeof proxyGuestServiceRequest>;
   persistPath: string;
@@ -153,6 +155,7 @@ export interface ExtensionWaitsOptions {
   quietMs?: number;
   retryDelayMs?: (failures: number) => number;
   warn?: (...args: unknown[]) => void;
+  scriptWaitsEnabled?: () => boolean | Promise<boolean>;
 }
 
 type Admission = {
@@ -207,9 +210,9 @@ export const isWaitProvider = (guest: GuestRecord | null | undefined): guest is 
     && isGuestApproved({ requested: requestedGuestCapabilities(guest), granted });
 };
 
-const isTimer = (wait: Wait) => wait.guestId === null;
+const isBuiltInWait = (wait: Wait) => isBuiltIn(wait);
 
-const sourceOf = (wait: Wait) => (isTimer(wait) ? TIMER_SOURCE : `${wait.guestId}/${wait.type}`);
+const sourceOf = (wait: Wait) => (isBuiltInWait(wait) ? wait.type : `${wait.guestId}/${wait.type}`);
 
 const minutesText = (minutes: WaitArgs[string]) => (minutes === 1 ? '1 minute' : `${minutes} minutes`);
 
@@ -251,6 +254,7 @@ export function createExtensionWaitsRuntime({
   quietMs = QUIET_MS,
   retryDelayMs = retryDelay,
   warn = (...args) => console.warn(...args),
+  scriptWaitsEnabled = async () => false,
 }: ExtensionWaitsOptions) {
   const filePath = path.join(dataDir, FILE_NAME);
   const waits = new Map<string, Wait>();
@@ -267,6 +271,7 @@ export function createExtensionWaitsRuntime({
   const deferred = new Set<string>();
   const deliveryFailures = new Map<string, number>();
   const reservations = new Map<string, number>();
+  const deletedSessions = new Set<string>();
   let reservedTotal = 0;
   let eventHub: WaitEventHub | null = null;
   let unsubscribeEvent: Release | undefined;
@@ -494,6 +499,7 @@ export function createExtensionWaitsRuntime({
   async function runChecks() {
     if (stopped) return;
     await load();
+    await refreshScriptsEnabled();
     const due = Array.from(waits.values()).filter((wait) => !wait.wake && wait.nextCheckAt <= now() && !checking.has(wait.id));
     for (const wait of due) checking.add(wait.id);
     try {
@@ -510,11 +516,30 @@ export function createExtensionWaitsRuntime({
     scheduleChecks();
   }
 
+  let scriptsEnabledNow = false;
+  const refreshScriptsEnabled = async () => {
+    scriptsEnabledNow = await Promise.resolve(scriptWaitsEnabled()).catch(() => false) === true;
+  };
+
+  const builtIns = createBuiltInWaits({
+    now,
+    createId,
+    endWait: (wait, reason) => endWaits([wait], reason),
+    failingReason: ENDED_REASONS.failing,
+    failureLimitMs: CHECK_FAILURE_LIMIT_MS,
+    warn,
+    scriptsEnabled: () => scriptsEnabledNow,
+  });
+
   const checkDue = async (dueWaits: Wait[]) => {
-    for (const wait of dueWaits) {
-      if (isTimer(wait)) wait.wake = { outcome: 'fired', summary: `${minutesText(wait.args.minutes)} passed.`, messageID: null };
-    }
-    const due = dueWaits.filter((wait) => !isTimer(wait));
+    builtIns.markTimers(dueWaits);
+    await Promise.all([
+      checkExtensions(dueWaits.filter((wait) => !isBuiltInWait(wait))),
+      builtIns.checkScripts(dueWaits),
+    ]);
+  };
+
+  const checkExtensions = async (due: Wait[]) => {
     if (due.length === 0) return;
     let providers;
     try {
@@ -587,10 +612,13 @@ export function createExtensionWaitsRuntime({
       throw error;
     }
     if (!removed) return;
-    if (waitsOf(sessionID).length === 0) unobserve(sessionID);
     for (const wait of ending) deliveryFailures.delete(wait.id);
     if (!hasWake(sessionID)) clearWakeTimer(sessionID);
     else if (!wakeTimers.has(sessionID)) arm(sessionID);
+    if (waitsOf(sessionID).length === 0) {
+      unobserve(sessionID);
+      deletedSessions.delete(sessionID);
+    }
     scheduleChecks();
   };
 
@@ -630,17 +658,6 @@ export function createExtensionWaitsRuntime({
     const archived = await Promise.resolve(isSessionArchived(sessionID)).catch(() => false) === true;
     if (!isCurrent(wait)) return undefined;
     if (archived) return settle(wait, ...waitsOf(sessionID));
-    try {
-      const { session } = await sessionService.open(sessionID);
-      if (!isCurrent(wait)) return undefined;
-      if (session.runtimeStatus === 'running' || session.runtimeStatus === 'awaiting_approval' || session.runtimeStatus === 'awaiting_input') {
-        arm(sessionID, BUSY_RECHECK_MS);
-        return undefined;
-      }
-    } catch (error) {
-      if (failureStatus(error) === 404) return settle(wait, ...waitsOf(sessionID));
-      return retry(wait, failureMessage(error) ?? String(error));
-    }
     if (!wait.wake.messageID) {
       const messageID = randomUUID();
       try {
@@ -657,15 +674,27 @@ export function createExtensionWaitsRuntime({
       }
       if (!isCurrent(wait) || !wait.wake.messageID) return undefined;
     }
+    const request: PromptRequest = {
+      input: { text: '', attachments: [], context: [{ kind: 'synthetic', text: buildWakeMessage(wait, sourceOf(wait), isBuiltInWait(wait) ? wait.type : null).text }] },
+      options: KEEP_SESSION_MODEL,
+    };
     try {
-      const { text } = buildWakeMessage(wait, sourceOf(wait), isTimer(wait));
-      await sessionService.send(sessionID, {
-        input: { text: '', attachments: [], context: [{ kind: 'synthetic', text }] },
-        options: KEEP_SESSION_MODEL,
-      }, wait.wake.messageID);
+      await sessionService.send(sessionID, request, wait.wake.messageID);
     } catch (error) {
       if (failureStatus(error) === 404) return settle(wait, ...waitsOf(sessionID));
       if (runActiveRefusalSchema.safeParse(error).success) {
+        if (sessionService.steer) {
+          const steerCommandId = createHash('sha256').update(`extension-wait-steer:${wait.wake.messageID}`).digest('hex');
+          try {
+            await sessionService.steer(sessionID, { request }, steerCommandId);
+            return settle(wait, wait);
+          } catch (steerError) {
+            const steerStatus = failureStatus(steerError);
+            const steerCode = parse(errorCodeSchema, steerError)?.code;
+            if (steerStatus === 404 && steerCode !== 'RUN_NOT_FOUND') return settle(wait, ...waitsOf(sessionID));
+            if (steerCode !== 'RUN_NOT_FOUND') return retry(wait, failureMessage(steerError) ?? String(steerError));
+          }
+        }
         try {
           await mutate(() => {
             if (!isCurrent(wait)) return null;
@@ -694,13 +723,14 @@ export function createExtensionWaitsRuntime({
   const listWaits = async (rawSessionID: StartWaitInput['sessionID']) => {
     const sessionID = requireSession(rawSessionID, 'wait.list');
     await load();
+    await refreshScriptsEnabled();
     let providers;
     try {
       providers = await listProviders();
     } catch (error) {
       throw httpError(`The extension catalog could not be read: ${failureMessage(error) ?? error}`, 503);
     }
-    const sources: PublicWaitSource[] = insideSpace ? [] : [{ ...TIMER, params: { ...TIMER.params } }];
+    const sources: PublicWaitSource[] = insideSpace ? [] : builtIns.sources().filter((entry) => entry.source !== SCRIPT_SOURCE || scriptsEnabledNow);
     for (const guest of providers.values()) for (const wait of guest.waits) sources.push(toPublicSource(guest, wait));
     return { waiting: waitsOf(sessionID).map(toPublicWait), sources };
   };
@@ -709,9 +739,25 @@ export function createExtensionWaitsRuntime({
     if (insideSpace) throw httpError('Waits are not available inside an isolated space', 400);
     const sessionID = requireSession(rawSessionID, 'wait.start');
     const name = isString(source) ? source.trim() : '';
+    if (name === SCRIPT_SOURCE) await refreshScriptsEnabled();
+    if (name === SCRIPT_SOURCE && !scriptsEnabledNow) {
+      throw httpError('Script waits are turned off. Tell the user: script waits run code the agent writes on this machine, so they stay off until the user turns them on in Settings > General > OpenChamber Tools.', 403);
+    }
     if (name === TIMER_SOURCE) return startTimer({ sessionID, directory, rawArgs });
+    const builtInPrepare = builtIns.prepare(name, { sessionID, directory, rawArgs });
+    if (builtInPrepare) {
+      await load();
+      const release = reserve(sessionID);
+      try {
+        const prepared = builtInPrepare();
+        if (deletedSessions.has(sessionID)) throw httpError('The session was deleted while the wait was starting', 404);
+        return await keepWait(prepared.record, release, prepared.next);
+      } finally {
+        release();
+      }
+    }
     const match = /^([a-z][a-z0-9-]*)\/([a-z][a-z0-9-]*)$/.exec(name);
-    if (!match) throw httpError('source must be "timer", or "<extension>/<wait>" as wait.list names it', 400);
+    if (!match) throw httpError('source must be "timer", "script", or "<extension>/<wait>" as wait.list names it', 400);
     const guestId = match[1] ?? '';
     const typeId = match[2] ?? '';
     await load();
@@ -865,7 +911,7 @@ export function createExtensionWaitsRuntime({
     } catch {
       return;
     }
-    const pending = Array.from(waits.values()).filter((wait) => !wait.wake && !isTimer(wait));
+    const pending = Array.from(waits.values()).filter((wait) => !wait.wake && !isBuiltInWait(wait));
     const unavailable = pending.filter((wait) => wait.guestId === null || !providers.has(wait.guestId));
     const dropped = pending.filter((wait) => {
       const guest = wait.guestId === null ? undefined : providers.get(wait.guestId);
@@ -884,6 +930,7 @@ export function createExtensionWaitsRuntime({
     if (stopped) return;
     if (event.type === 'session.deleted') {
       for (const sessionID of event.deletedSessionIds) {
+        deletedSessions.add(sessionID);
         void drop(...waitsOf(sessionID)).catch(() => undefined);
       }
       return;

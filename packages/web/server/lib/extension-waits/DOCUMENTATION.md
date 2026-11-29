@@ -11,10 +11,17 @@ fired, and wakes the session with one synthetic message when it did. One wake
 ends the wait. `wait.stop` ends one or every wait of the calling session,
 `wait.list` names the session's waits and every source it may start one on.
 
-It also owns the one source that is not an extension's: the built-in `timer`
-(`wait.start` with `source: "timer"`, `args: { minutes }`). The host keeps it
-and fires it on the clock, with no extension, no service and no approval
-behind it, and delivers its wake like any other.
+It also owns two built-in sources that are not extensions: the built-in `timer`
+(`wait.start` with `source: "timer"`, `args: { minutes }`) and the built-in
+`script` (`wait.start` with `source: "script"`, `args: { code, minutes, hours? }`).
+The host keeps them and fires them without an extension, a service or an
+approval behind them, and delivers their wake like any other. The timer fires
+on the clock; the script runs every `minutes` in a sandboxed worker and fires
+when the script returns a wake. The script source is off until the user turns
+it on (see the security model below): `wait.start` refuses it with 403 while
+the setting is off, `wait.list` does not offer it, and a script whose wait
+outlives the setting never runs while the setting is off — it is looked at
+again each minute and resumes when the user turns it back on.
 
 Wiring: created in `server/index.js` after `../pr-watch`, handed to the
 control service as `extensionWaits` (`../openchamber-control/service.js`,
@@ -59,7 +66,11 @@ request, and each wait request carries that same idle stop.
   down for a while from one that is broken. `wait.stop`, `session.deleted` and an
   archived session end it without one. A full store refuses `wait.start`
   (409) and never evicts a wait: an evicted wait would end without telling its
-  agent.
+  agent. A `wait.start` racing its session's deletion is refused (404): the
+  deleted id is remembered while the session's waits are dropped, and the
+  entry leaves the set the moment the session's last wait is gone, so the
+  guard never needs an eviction that could drop it inside the race window and
+  the set never grows without a bound.
 - A check answer whose envelope does not parse is a failed check: no wait
   fires and no state moves, and the type is asked again after its interval
   doubled per consecutive failure, up to ten minutes. Inside a good envelope
@@ -73,18 +84,15 @@ request, and each wait request carries that same idle stop.
   envelope that names the extension and says the words are its own; `<` and
   `>` are removed from the summary, the label and the title, and the SDK caps
   the summary at `WAIT_SUMMARY_MAX`.
-- Delivery uses the Host canonical session service: never into a running turn or
-  while the target session is awaiting approval or input. Other sessions,
-  including subagents and workflow agents, do not hold it. A persisted command
-  key deduplicates retries. Only a verified `RUN_ACTIVE` refusal permits a new
-  key; other conflicts do not count as delivered. A 404 ends the session's
-  waits, and eight failed attempts give up. A wake that comes due while an
-  attempt is in flight, or while the session's turn runs, is kept and tried at
-  that attempt's end or on the session's idle event. Attempts are spaced by
-  `QUIET_MS` (500 ms) because idle events arrive in bursts around a turn
-  boundary, and a wake just delivered must first show as a running turn. The
-  key (stored as `wake.messageID`) is saved before the send so a retry can reuse
-  the same admission rather than creating a duplicate turn.
+- Delivery uses the Host canonical session service: a wake is sent as soon as
+  it fires via `send`, and into a running turn too (when `send` refuses with
+  `RUN_ACTIVE`, the Host immediately steers it via `steer` under a derived
+  command key so the running turn reads it at its next step). A 404 from
+  `send` (or a non-`RUN_NOT_FOUND` 404 from `steer`) ends the session's waits,
+  and eight failed attempts give up. A wake that comes due while an attempt is
+  in flight is tried at that attempt's end. Attempts are spaced by `QUIET_MS`
+  (500 ms). The key (stored as `wake.messageID`) is saved before the send so a
+  retry can reuse the same admission rather than creating a duplicate turn.
 
 ## Persistence
 
@@ -235,3 +243,90 @@ Extension waits already allow several per session, up to the 20-wait cap, and
 each one shows in `wait.list` and the composer row with a Stop. Replacing the
 session's running timer, as watching the same pull request again replaces
 its watch, would end a wait the agent still counts on without a wake.
+
+### Why the script runs in a worker thread with a vm context and not as an OpenCode automation
+
+Upstream OpenChamber ran script waits as OpenCode 2.4 code automations, but
+this fork runs on OMP, which has no automation runtime. The fork-native runner
+in `script-wait.ts` executes each pass of the agent's script in a
+`node:worker_threads` Worker (`eval: true`). The worker is terminated on
+timeout or settle (even a loop that never yields), its heap is capped at
+128 MB, and its environment is empty: no host secrets, tokens or credentials
+reach the script.
+
+The sandbox is built so nothing of the worker's realm is reachable from the
+script. The vm context is created from a null-prototype object holding no host
+values (`vm.createContext(Object.create(null))`), the state enters as a JSON
+string and is parsed inside the vm, so the object the script reads was created
+in the vm realm, and the outcome crosses back as a JSON string parsed in the
+worker. No host-realm object ever enters the context in either direction, so a
+constructor chain (`globalThis.constructor.constructor`,
+`state.constructor.constructor`, `(function(){}).constructor`, or
+`Error.prepareStackTrace` frames) reaches only the vm realm's own `Function`,
+where neither `process` nor `require` exists. Contextifying a host-realm
+object literal — or structured-cloning the state in — leaks the worker realm's
+`Function` constructor through the prototype chain and is a full escape into
+the host server process (`require('child_process')`); the regression tests in
+`script-wait.test.js` run every one of these vectors through real workers on a
+first run and after a state roundtrip and assert they cannot reach `process`
+or `require`. The vm context keeps modules, timers, network and the host's
+filesystem entirely out of the script's reach. This is not a boundary against
+the agent, which already has a shell; it keeps a script from reading the
+server's secrets or stalling the server.
+
+### Why script waits are opt-in
+
+A script is code the agent writes that runs on this machine every few minutes
+without a model and without a user present, it survives restarts, and it needs
+no approval at creation time. Even with a correct sandbox, the sandbox is the
+only barrier, so the feature is off until the user turns it on:
+`agentScriptWaitsEnabled` (instance scope, default off, in **Settings →
+General → OpenChamber Tools**) is read on every `wait.start` — a script start
+is refused with 403 naming the setting — and before every check pass. A script
+whose wait already exists never runs while the setting is off; the wait is
+kept and looked at again each minute, so turning the setting back on resumes
+it where it was, and `wait.list` does not offer the script source while it is
+off. In enterprise mode the pin is harder: script waits stay off even when the
+setting is on, unless the administrator allows them with `"allowScriptWaits":
+true` in the policy file (or `OPENCHAMBER_ALLOW_SCRIPT_WAITS=1` where the
+environment turns the mode on), because model-written code execution on
+employee machines is a capability admins expect to control. The setting is
+read through a one-refresh-per-pass cache because the check pass cannot await
+a settings read per script without stalling timers behind it; the refresh
+runs at the start of every pass and on every start or list call, so a change
+reaches running scripts within one pass.
+
+### Script resource caps
+
+Beyond the per-wait caps every wait shares, scripts carry their own: at most
+`SCRIPT_RUN_CONCURRENCY` (2) workers run at once across every check pass —
+the rest wait for a slot, so a fleet of due scripts cannot spawn a worker
+thread per wait (200 due scripts at 128 MB each would be a worst-case
+transient of tens of gigabytes). A run has a hard 30-second timeout. The wake
+text is capped at the SDK's `WAIT_SUMMARY_MAX` (2000 characters) before it is
+persisted, broadcast or written into the session's prompt. Script state
+between runs is JSON-serialized and capped at 8 KiB; what cannot be serialized
+within the cap is dropped. The script is wrapped (`wrapScript`) so the agent
+writes a plain async function body: its own `return` ends a run, a non-empty
+string or `{ wake }` becomes the wake text, `{ state }` is kept for the next
+run, and a throw ends the wait with its error because the next run would fail
+the same way and the agent can fix the script.
+
+### Why the script has no fetch and no tools
+
+Upstream let scripts call `tools.<ns>.<tool>(...)` and `fetch` through OpenCode's
+Code Mode permission system. OMP has no equivalent permission-mediated tool
+bus, and exposing raw network `fetch` would bypass the enterprise boundary
+without any way to gate it. So the vm context exposes neither: the script is
+pure computation over its `state`. An agent that needs to check an external
+condition can do so itself with its own tools and start a plain timer or an
+extension wait instead. If a future OMP capability offers a gated fetch or
+tool bridge, it can be added behind the existing enterprise policy then.
+
+### Why there is no orphan cleanup
+
+Upstream's automations were external resources in OpenCode that could be left
+behind by a crash or a failed delete, requiring orphan collection. Here the
+script's worker is a child thread of the host process: it dies with the server
+and leaves nothing behind. A stopped or deleted wait simply stops being
+checked; there is no external resource to leak.

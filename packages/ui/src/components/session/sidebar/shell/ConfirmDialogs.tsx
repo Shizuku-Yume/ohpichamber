@@ -6,7 +6,6 @@ import { useI18n } from '@/lib/i18n';
 
 export type DeleteSessionConfirmState = {
   session: Session;
-  descendantCount: number;
   descendantIds: string[];
   archivedBucket: boolean;
 } | null;
@@ -21,6 +20,7 @@ export function SessionDeleteConfirmDialog(props: {
   const { t } = useI18n();
   const { value, setValue, showDeletionDialog, setShowDeletionDialog, onConfirm } = props;
   const untitledSession = t('sessions.sidebar.session.untitled');
+  const descendantCount = value?.descendantIds.length ?? 0;
 
   return (
     <Dialog open={Boolean(value)} onOpenChange={(open) => { if (!open) setValue(null); }}>
@@ -30,25 +30,25 @@ export function SessionDeleteConfirmDialog(props: {
             ? t('sessions.sidebar.dialogs.deleteSession.title')
             : t('sessions.sidebar.dialogs.archiveSession.title')}</DialogTitle>
           <DialogDescription>
-            {value && value.descendantCount > 0
+            {value && descendantCount > 0
               ? value.archivedBucket
-                ? value.descendantCount === 1
+                ? descendantCount === 1
                   ? t('sessions.sidebar.dialogs.deleteSession.withOneSubtask', {
                     sessionTitle: value.session.title || untitledSession,
-                    count: value.descendantCount,
+                    count: descendantCount,
                   })
                   : t('sessions.sidebar.dialogs.deleteSession.withManySubtasks', {
                     sessionTitle: value.session.title || untitledSession,
-                    count: value.descendantCount,
+                    count: descendantCount,
                   })
-                : value.descendantCount === 1
+                : descendantCount === 1
                   ? t('sessions.sidebar.dialogs.archiveSession.withOneSubtask', {
                     sessionTitle: value.session.title || untitledSession,
-                    count: value.descendantCount,
+                    count: descendantCount,
                   })
                   : t('sessions.sidebar.dialogs.archiveSession.withManySubtasks', {
                     sessionTitle: value.session.title || untitledSession,
-                    count: value.descendantCount,
+                    count: descendantCount,
                   })
               : value?.archivedBucket
                 ? t('sessions.sidebar.dialogs.deleteSession.single', {
@@ -207,7 +207,7 @@ export function FolderDeleteConfirmDialog(props: {
           <button
             type="button"
             onClick={() => setValue(null)}
-              className="inline-flex h-8 items-center justify-center rounded-md border border-border px-3 typography-ui-label text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-8 items-center justify-center rounded-md border border-border px-3 typography-ui-label text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t('sessions.sidebar.dialogs.cancel')}
           </button>

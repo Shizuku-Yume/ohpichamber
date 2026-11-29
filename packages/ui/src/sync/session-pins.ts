@@ -16,7 +16,7 @@ export function toggleSessionPin(target: PinTarget): Promise<void> {
  return writeSessionPin(key, target, pinned);
 }
 
-function writeSessionPin(key: string, target: PinTarget, pinned: boolean): Promise<void> {
+function writeSessionPin(key: string, target: PinTarget, pinned: boolean, list: string | null = null): Promise<void> {
  setPendingPin(key, pinned);
 
  const queue = pinQueues.get(key) ?? { tail: Promise.resolve(), count: 0 };
@@ -24,7 +24,7 @@ function writeSessionPin(key: string, target: PinTarget, pinned: boolean): Promi
  pinQueues.set(key, queue);
  const run = queue.tail.then(async () => {
   try {
-   await setSessionPinned(target.sessionId, target.directory, pinned);
+   await setSessionPinned(target.sessionId, target.directory, pinned, list);
    // An old local pin must not bring back a session the user just unpinned.
    if (!pinned) forgetLegacyPins([key]);
   } finally {
@@ -83,8 +83,8 @@ useGlobalSessionsStore.subscribe((state, previous) => {
 });
 void migrateLegacyPins();
 
-export function setSessionPinList(target: PinTarget, pinned: boolean, _list: string | null): Promise<void> {
+export function setSessionPinList(target: PinTarget, pinned: boolean, list: string | null): Promise<void> {
   const key = getPinnedSessionKey(getRuntimeKey(), target.directory, target.sessionId);
   if (!key) return Promise.resolve();
-  return writeSessionPin(key, target, pinned);
+  return writeSessionPin(key, target, pinned, list);
 }

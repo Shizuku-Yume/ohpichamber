@@ -2,6 +2,7 @@ import type { Session } from '@openchamber/agent-contract';
 import { getNormalizedParentDirectory, normalizePath } from '@/lib/pathNormalization';
 import { listIntegrateCheckouts } from '@/lib/worktrees/integrateCheckouts';
 import type { SpaceMark } from '@/lib/spaces/spaces-store';
+import type { NestedSessionAssociation } from '@/lib/worktrees/nestedSessionAssociation';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 
 type Project = {
@@ -53,6 +54,7 @@ export const createSessionOwnershipIndex = (
   availableWorktreesByProject: Map<string, Worktree[]>,
   archivedSessions: readonly Session[] = [],
   spaces: readonly SpaceMark[] = [],
+  nestedSessionOwners?: ReadonlyMap<string, NestedSessionAssociation>,
 ): SessionOwnershipIndex => {
   const ownerByDirectory = new Map<string, DirectoryOwner>();
   const projectByRoot = new Map<string, Project>();
@@ -159,8 +161,17 @@ export const createSessionOwnershipIndex = (
     scopeTarget?: Map<string, Set<string>>,
   ): void => {
     for (const session of input) {
-      const exactOwner = resolveOwner(normalizePath(resolveGlobalSessionDirectory(session)));
-      const owner = exactOwner ?? ownerByProjectId.get(session.projectId) ?? null;
+      const sessionDirectory = normalizePath(resolveGlobalSessionDirectory(session));
+      const exactOwner = resolveOwner(sessionDirectory);
+      const association = !exactOwner && !session.parentSessionId && session.archivedAt === undefined
+        ? nestedSessionOwners?.get(session.sessionId)
+        : undefined;
+      const associationOwner = association
+        && sessionDirectory === association.directory
+        && projectByRoot.get(association.projectRoot)?.id === association.projectId
+        ? ownerByDirectory.get(association.projectRoot) ?? null
+        : null;
+      const owner = exactOwner ?? associationOwner ?? ownerByProjectId.get(session.projectId) ?? null;
       if (!owner) continue;
       bySessionId.set(session.sessionId, owner);
       const projectSessions = target.get(owner.projectId);

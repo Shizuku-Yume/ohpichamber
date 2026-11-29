@@ -27,6 +27,13 @@ The Agent Service exposes these tools to the model from its worker
   summary and data; the worker sends the tool call id so the answer reaches
   that call. Enabled while `agentRenderToolEnabled` is not `false`. The answer
   is published under `details.openchamber` in the result.
+- `openchamber_actions` — `actions.list`, `actions.run`, `actions.logs` and
+  `actions.stop`: the project actions the user saved, run the way the actions
+  menu runs them (`../openchamber-control/project-actions.ts`). Off by
+  default: enabled only while `agentActionsToolEnabled` is `true`, and the
+  control service refuses the actions when the setting is off. A run the agent
+  starts belongs to it alone; a run the user or another session owns can be
+  read but never stopped or replaced.
 
 Each tool accepts `{ action, input }`; the Host checks that the action belongs
 to that tool's set, applies the feature policy named above, and dispatches.

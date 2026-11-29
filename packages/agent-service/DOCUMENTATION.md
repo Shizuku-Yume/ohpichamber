@@ -32,6 +32,29 @@ usage card envelope, without account labels or credentials. `openchamber` also
 admits `session.track` and `session.markDone`; Canonical session eligibility,
 Host metadata and archive/worktree pin owners enforce their work-state policy.
 
+## Native Host project actions tool
+
+`openchamber_actions` exposes `actions.list`, `actions.run`, `actions.logs` and
+`actions.stop`. It is disabled by default, follows `agentActionsToolEnabled` on
+initial worker setup and settings updates, and is checked again at the Host
+dispatch boundary: `featurePolicy` in `openchamber-control/service.ts` refuses
+every `openchamber_actions` action with 403 before session-scope resolution
+while the setting is not `true`, and the executor in `project-actions.ts`
+re-checks the setting on every call. The tool's `exec` approval tier, declared
+in `worker/host-tool.ts` `registerSingleTool` (`approval: 'exec'` for every Host
+tool other than `openchamber_secret`'s custom object), means every call waits
+for the user's approval grant unless a session policy allows it. The Host
+starts runs as ordinary project-action terminals owned by the calling session,
+so they appear in the user's actions menu; a run another owner started is never
+stopped or replaced, and archiving or deleting the session ends its runs.
+Upstream OpenChamber additionally injects a session-context guidance line when
+the project has actions, steering the model to `actions.run` over starting the
+app in a shell itself. The fork has no session-instruction injection for host
+tools — that pipeline belonged to the removed OpenCode agent-tool runtime —
+and the worker cannot know the Host's project-action list without a roundtrip
+per context assembly. The fork carries the same steering in the tool
+description instead, which OMP shows the model whenever the tool is enabled.
+
 ## Projection validation
 
 The journal includes the worker's latest loop state in recovery snapshots, so
@@ -120,7 +143,7 @@ A tool result belongs to the message that authored its `tool_call`: the projecti
 
 `metadata()` also derives each assistant step's `timing` from the native `AssistantMessage` alone (`timestamp`, `ttft`, `duration`/`completedAt`), so a restored step and the live stream publish the same absolute epochs. A run OMP prompts itself (plan/goal continuation) opens a turn with no authored user message; the Host prompt path authors the user message it was given.
 
-Host tools (`openchamber`, `openchamber_knowledge`, `web`, `memory`, `notify`, `openchamber_image`, `openchamber_render`) are registered by `worker/host-tool.ts`; `openchamber_render` sends the tool call id so a waiting page can be answered, and returns its answer under `details.openchamber`, which the projection also hoists to the result's top level for the render card.
+Host tools (`openchamber`, `openchamber_knowledge`, `web`, `memory`, `notify`, `openchamber_image`, `openchamber_render`) are registered by `worker/host-tool.ts`; The `openchamber` tool description is composed per session: the script-wait syntax appears only when script waits are enabled for that session (the `agentScriptWaitsEnabled` key travels inside the same bootstrap/live-update host-tools record as the tool flags, gated on both the user setting and the enterprise script-wait policy), so a default-off deployment never teaches agents a source that will 403. `openchamber_render` sends the tool call id so a waiting page can be answered, and returns its answer under `details.openchamber`, which the projection also hoists to the result's top level for the render card.
 
 `openchamber_secret` is a Host-owned tool with call identity. `secret.run`
 requests Canonical Bash approval for its executable and arguments, then
@@ -381,17 +404,23 @@ Each session worker owns a `GoalVerifyingController`, a subclass of OMP's native
 - A terminal `agent_end` with an active goal starts the check, and `continuationPending` is true while it runs, so the session is never reported settled mid-verification.
 - After the verdict the same terminal event is handed to the native controller. A `complete` verdict calls `completeGoalFromTool()` first, so OMP journals the completion from that event and no later event is needed; a `paused` verdict pauses the goal.
 - The judge is OMP's `resolveJudge` with purpose `goal-verification`, the session cost gate and `journalJudgmentUsage`, so billed attempts land on the session ledger. With `sessionGoalChecker: 'classifier'` (default) the `judge` role is used; `'small-model'` words the `smol`, `tiny` or `default` selector into the `judge` role.
-- The check sees the objective, the last eight message texts and tool calls, the todo phases and tokens used. A failed or unresolvable judge produces no verdict: native continuation stands, and the cap still applies.
+- The check sees the objective, the last eight message texts and tool calls, the todo phases and tokens used. `needs_user` is true only when every unfinished part waits on the user, so a blocked sub-part or later dependency keeps the goal continuing while independent steps remain. A failed or unresolvable judge produces no verdict: native continuation stands, and the cap still applies.
 - The cap (`sessionGoalMaxAutoTurns`, 1–200) counts turns per goal id; reaching it pauses the goal. A new goal, and an explicit `create`/`resume` of a paused one, re-arm the counter and the abort signal, so resuming diverts to a fresh budget instead of instantly re-hitting the cap. The check itself reports settled as soon as it has decided, so a just-paused goal is resumable without waiting for the promise to unwind.
 - `stopForHostAbort` aborts the in-flight judge, and a verdict for a replaced, dropped or paused goal is discarded.
 - When the verdict ends the goal, the controller reports a dropped continuation so the Host's pending-continuation marker clears.
 
 The Host captures both preferences into the worker bootstrap environment (`OPENCHAMBER_SESSION_GOAL_CHECKER`, `OPENCHAMBER_SESSION_GOAL_MAX_AUTO_TURNS`); they are non-secret and take effect for workers admitted after the change.
 
+### Goal mission guidance
+
+OMP's own goal prompts cover verification and anti-narrowing but never tell the agent how to treat a part only the user can unblock, so a blocked sub-part reads as a full stop even when independent work remains — the audit's `needs_user` rewording alone cannot fix that. `goal-guidance.ts` carries the missing autonomy steering (upstream's goal mission, including "when one part needs the user, finish every other part first") as a `custom` message injected right after OMP's per-turn `goal-mode-context` message. The injection runs through the `context` extension hook (`goalGuidanceExtension`, registered per session worker next to the observer and host-tool extensions), which rewrites only the deep-copied messages of one provider request: the steering therefore rides every goal turn, including the first continuation, without entering the persisted transcript or depending on host-tool enablement — goal steering is mode behavior, not a host tool.
+
 ## Plan mode and subagent delegation
 
 Plan mode keeps its own tool set. When `OPENCHAMBER_PLAN_ALLOW_AGENTS` is set in the worker bootstrap environment (Settings → Sessions → "Allow subagents in Plan mode"), `enterPlan` and the plan restore keep the native `task` tool active alongside the plan tool set. Leaving Plan mode restores the previous tools, so the permission never outlives the mode. It grants no capability of its own: every child tool call still passes its own authorization.
 
+
+While `openchamber_knowledge` is enabled, its tool description and a `context` hook following OMP's `plan-mode-context` message direct plans the user asks to save to `knowledge.save` (`kind: "plan"`), leaving `local://` for Plan mode proposals or explicit requests for a local file because Project knowledge does not show `local://` artifacts.
 A child's execution approval is attributed to the root session, because the
 `tasks[]` children share the root worker's `authorizeBashExecution` and its
 `WorkerInteraction`: the card is created and resolved under the root's

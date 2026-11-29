@@ -7,6 +7,7 @@ import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import type { ProjectEntry } from '@/lib/api/types';
 import type { WorktreeMetadata } from '@/types/worktree';
+import type { NestedSessionAssociation } from '@/lib/worktrees/nestedSessionAssociation';
 import { createSessionOwnershipIndex } from '../sessions/sessionOwnership';
 import { normalizePath } from '../utils';
 import { partitionSidebarSessions } from './sessionCollection';
@@ -16,6 +17,7 @@ const NO_PROJECTS: ProjectEntry[] = [];
 const NO_IDS: string[] = [];
 const NO_SESSIONS: Session[] = [];
 const NO_WORKTREES = new Map<string, WorktreeMetadata[]>();
+const NO_NESTED_OWNERS: ReadonlyMap<string, NestedSessionAssociation> = new Map();
 
 export const useProjectsInSidebarOrder = <T extends { id: string }>(
   items: readonly T[],
@@ -28,6 +30,7 @@ export const useProjectsInSidebarOrder = <T extends { id: string }>(
   const sessions = useGlobalSessionsStore((state) => (recent ? state.activeSessions : NO_SESSIONS));
   const archivedSessions = useGlobalSessionsStore((state) => (recent ? state.archivedSessions : NO_SESSIONS));
   const worktrees = useSessionUIStore((state) => (recent ? state.availableWorktreesByProject : NO_WORKTREES));
+  const nestedSessionOwners = useSessionUIStore((state) => (recent ? state.nestedSessionOwners : NO_NESTED_OWNERS));
   const spaces = useSidebarSpaces(recent);
 
   const orderKey = React.useMemo(() => {
@@ -42,10 +45,11 @@ export const useProjectsInSidebarOrder = <T extends { id: string }>(
         worktrees,
         archivedSessions,
         spaces,
+        nestedSessionOwners,
       ).sessionsByProject)
       : sorted;
     return ranked.map((project) => project.id).join('\n');
-  }, [archivedSessions, manualOrder, order, projects, recent, sessions, spaces, worktrees]);
+  }, [archivedSessions, manualOrder, nestedSessionOwners, order, projects, recent, sessions, spaces, worktrees]);
   const rankById = React.useMemo(
     () => new Map(orderKey.split('\n').map((id, index) => [id, index])),
     [orderKey],

@@ -181,6 +181,33 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  test('hiding subagent sessions removes orphan subagent roots but keeps top-level roots', () => {
+    const sessions = [session('root'), session('orphan-sub', 'gone-parent')];
+    const build = (showSubagentSessions: boolean) => {
+      const state: GroupingCapture = {};
+      const Harness = () => {
+        state.buildGroupedSessions = useSessionGrouping({
+          homeDirectory: null,
+          worktreeMetadata: new Map(),
+          pinnedSessionIds: new Set(),
+          sessionOrderRanks: new Map(),
+          gitBranches: new Map(),
+          isVSCode: false,
+          showSubagentSessions,
+          ...groupingFixture(sessions).authority,
+        }).buildGroupedSessions;
+        return null;
+      };
+      renderToStaticMarkup(React.createElement(I18nProvider, null, React.createElement(Harness)));
+      if (!state.buildGroupedSessions) throw new Error('grouping callback was not mounted');
+      return state.buildGroupedSessions(sessions, '/workspace', [], null, false);
+    };
+    const shown = build(true);
+    expect(shown.find((group) => group.isMain)?.sessions.map((node) => node.session.sessionId).sort()).toEqual(['orphan-sub', 'root']);
+    const hidden = build(false);
+    expect(hidden.find((group) => group.isMain)?.sessions.map((node) => node.session.sessionId)).toEqual(['root']);
+  });
+
   test('worktrees follow their latest activity', () => {
     const worktree = (name: string): WorktreeMetadata => ({
       source: 'sdk', name, path: `/workspace/.wt/${name}`, projectDirectory: '/workspace', branch: name, label: name,

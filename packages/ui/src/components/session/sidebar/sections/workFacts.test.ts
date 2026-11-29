@@ -45,6 +45,12 @@ describe('buildSidebarWorkFacts', () => {
     expect(factsFor(session({})).folderId).toBe('folder');
   });
 
+  test('a pinned session names its assigned pin list, not always the default one', () => {
+    expect(factsFor(session(serverMetadata({ pinned: { at: 1, list: 'later' } }))).pin).toBe('later');
+    expect(factsFor(session(serverMetadata({ pinned: { at: 1 } }))).pin).toBe('pinned');
+    expect(factsFor(session(serverMetadata({}))).pin).toBeNull();
+  });
+
   test('a session updated into a new record is read again', () => {
     const before = session(serverMetadata({ kind: 'scheduled' }));
     expect(factsFor(before)).toMatchObject({ scheduled: true, inWork: false });

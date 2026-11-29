@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { execFile } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
@@ -60,6 +61,7 @@ export interface HostAgentScopeRuntimeOptions {
   sanitizeProjects: (raw: RawValue) => NormalizedProject[] | undefined;
   validateDirectoryPath: (directory: string) => Promise<HostDirectoryValidationResult>;
   getWorktrees: (directory: string) => Promise<HostWorktreeEntry[]>;
+  getRepositoryPrimaryRoot?: ((directory: string) => Promise<string | null>) | undefined;
   managedChatsScope?: Pick<ScheduledChatsScope, 'id' | 'root' | 'createChatDirectory' | 'discardChatDirectory'> | undefined;
   getArchiveCatalog?: (() => SpaceArchiveCatalogEntry[]) | undefined;
   agentDirectory?: string | undefined;
@@ -106,6 +108,43 @@ const publicWorkspace = (scope: HostWorkspaceScopeRecord): Workspace => ({
   displayPath: displayPath(scope),
 });
 
+const GIT_PROBE_TIMEOUT_MS = 5_000;
+
+const GIT_REPOSITORY_LOCATION_ENV_NAMES = new Set([
+  'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_COMMON_DIR', 'GIT_NAMESPACE',
+]);
+
+const probeGitEnv = (): NodeJS.ProcessEnv => {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !GIT_REPOSITORY_LOCATION_ENV_NAMES.has(name.toUpperCase())) env[name] = value;
+  }
+  env.LC_ALL = 'C';
+  return env;
+};
+
+const normalizeProbePath = (value: string): string => {
+  const trimmed = value.trim();
+  if (process.platform !== 'win32') return trimmed.replace(/\/+$/, '') || trimmed;
+  const replaced = trimmed.replace(/\\/g, '/').replace(/\/+$/, '');
+  return replaced || trimmed;
+};
+
+export const probeRepositoryPrimaryRoot = (directory: string): Promise<string | null> => new Promise((resolve) => {
+  execFile('git', ['-C', directory, 'rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    timeout: GIT_PROBE_TIMEOUT_MS,
+    windowsHide: true,
+    env: probeGitEnv(),
+  }, (error, stdout) => {
+    if (error) { resolve(null); return; }
+    const commonDir = normalizeProbePath(String(stdout ?? '').split('\n')[0] ?? '');
+    if (!commonDir || !path.isAbsolute(commonDir)) { resolve(null); return; }
+    if (path.basename(commonDir) !== '.git') { resolve(null); return; }
+    resolve(path.dirname(commonDir));
+  });
+});
+
 export function resolveDefaultAgentDirectory(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string {
   const profile = (env.OMP_PROFILE || env.PI_PROFILE || '').trim();
   if (profile && /^[a-zA-Z0-9_-]+$/.test(profile)) {
@@ -118,18 +157,118 @@ export function resolveDefaultAgentDirectory(env: NodeJS.ProcessEnv = process.en
   return path.join(home, '.omp', 'agent');
 }
 
+const NESTED_SCAN_MAX_DEPTH = 4;
+const NESTED_SCAN_MAX_ENTRIES_PER_DIRECTORY = 512;
+const NESTED_SCAN_MAX_DIRECTORIES_TOTAL = 2_000;
+const NESTED_SCAN_PARTIAL_TTL_MS = 2_000;
+const NESTED_SCAN_CACHE_TTL_MS = 60_000;
+const NESTED_SCAN_CACHE_MAX_REPOSITORIES = 256;
+const NESTED_SCAN_IGNORED_NAMES = new Set(['node_modules', '.git', '.hg', '.svn']);
+
+type NestedInventoryEntry = { repositories: string[]; fingerprint: string; expiresAt: number; partial: boolean };
+
+type NestedInventoryFs = Pick<HostAgentScopeRuntimeFs, 'realpath' | 'lstat'> & Pick<typeof fs.promises, 'readdir'>;
+
+const createNestedRepositoryInventory = (fsImpl: NestedInventoryFs) => {
+  const cache = new Map<string, NestedInventoryEntry>();
+
+  const gitDirFingerprint = async (repository: string): Promise<string | null> => {
+    try {
+      const stat = await fsImpl.lstat(path.join(repository, '.git'));
+      if (!stat.isDirectory()) return null;
+      return `${stat.mtimeMs}:${stat.ino}`;
+    } catch {
+      return null;
+    }
+  };
+
+  const scan = async (projectDirectory: string): Promise<{ repositories: string[]; partial: boolean }> => {
+    const repositories: string[] = [];
+    let visited = 0;
+    let partial = false;
+    const queue: { directory: string; depth: number }[] = [{ directory: projectDirectory, depth: 0 }];
+    while (queue.length > 0) {
+      const next = queue.shift();
+      if (!next) break;
+      visited += 1;
+      if (visited > NESTED_SCAN_MAX_DIRECTORIES_TOTAL) { partial = true; break; }
+      let entries: fs.Dirent[];
+      try { entries = await fsImpl.readdir(next.directory, { withFileTypes: true }); } catch { continue; }
+      let examined = 0;
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        examined += 1;
+        if (examined > NESTED_SCAN_MAX_ENTRIES_PER_DIRECTORY) { partial = true; break; }
+        if (NESTED_SCAN_IGNORED_NAMES.has(entry.name)) continue;
+        const candidate = path.join(next.directory, entry.name);
+        const stat = await fsImpl.lstat(candidate).catch(() => null);
+        if (!stat || !stat.isDirectory() || stat.isSymbolicLink()) continue;
+        if (await gitDirFingerprint(candidate) !== null) {
+          repositories.push(candidate);
+          continue;
+        }
+        if (next.depth + 1 < NESTED_SCAN_MAX_DEPTH) queue.push({ directory: candidate, depth: next.depth + 1 });
+      }
+    }
+    if (queue.length > 0) partial = true;
+    return { repositories, partial };
+  };
+
+  const remember = (projectDirectory: string, entry: NestedInventoryEntry): void => {
+    cache.delete(projectDirectory);
+    cache.set(projectDirectory, entry);
+    while (cache.size > NESTED_SCAN_CACHE_MAX_REPOSITORIES) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache.delete(oldest);
+    }
+  };
+
+  return async (projectDirectory: string, now: () => number = () => Date.now()): Promise<{ repositories: string[]; partial: boolean }> => {
+    const cached = cache.get(projectDirectory);
+    if (cached && cached.expiresAt > now()) {
+      const checks = await Promise.all(cached.repositories.map(async (repository) => ({
+        repository,
+        fingerprint: await gitDirFingerprint(repository),
+      })));
+      const unchanged = checks.every((check) => check.fingerprint !== null)
+        && checks.map((check) => `${check.repository}${check.fingerprint}`).join('') === cached.fingerprint;
+      if (unchanged) {
+        cache.delete(projectDirectory);
+        cache.set(projectDirectory, cached);
+        return { repositories: cached.repositories, partial: cached.partial };
+      }
+    }
+    const { repositories, partial } = await scan(projectDirectory);
+    const fingerprints = await Promise.all(repositories.map(async (repository) => `${repository}${await gitDirFingerprint(repository)}`));
+    remember(projectDirectory, {
+      repositories,
+      fingerprint: fingerprints.join(''),
+      expiresAt: now() + (partial ? NESTED_SCAN_PARTIAL_TTL_MS : NESTED_SCAN_CACHE_TTL_MS),
+      partial,
+    });
+    return { repositories, partial };
+  };
+};
+
 export const createHostAgentScopeRuntime = ({
   store,
   readSettings,
   sanitizeProjects,
   validateDirectoryPath,
   getWorktrees,
+  getRepositoryPrimaryRoot,
   managedChatsScope,
   getArchiveCatalog = () => [],
   agentDirectory = resolveDefaultAgentDirectory(),
   fsPromises = fs.promises,
 }: HostAgentScopeRuntimeOptions): HostAgentScopeRuntime => {
   const readProjects = async (): Promise<NormalizedProject[]> => sanitizeProjects((await readSettings()).projects) ?? [];
+  const listNestedRepositories = createNestedRepositoryInventory({
+    realpath: fsPromises.realpath,
+    lstat: fsPromises.lstat,
+    readdir: fs.promises.readdir,
+  });
   const initialize = async (): Promise<void> => {
     await fsPromises.mkdir(agentDirectory, { recursive: true, mode: 0o700 });
     if (managedChatsScope) await fsPromises.mkdir(managedChatsScope.root, { recursive: true, mode: 0o700 });
@@ -178,6 +317,40 @@ export const createHostAgentScopeRuntime = ({
   const contains = (root: string, directory: string): boolean => {
     const relative = path.relative(root, directory);
     return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+  };
+
+  const resolveNestedCheckoutOwner = async (
+    projects: readonly NormalizedProject[],
+    requestedDirectory: string,
+  ): Promise<{ project: NormalizedProject; projectDirectory: string } | null> => {
+    const probe = getRepositoryPrimaryRoot ?? probeRepositoryPrimaryRoot;
+    let probedRoot: string | null = null;
+    try { probedRoot = await probe(requestedDirectory); } catch { return null; }
+    if (!probedRoot) return null;
+    let canonicalRoot: string;
+    try { canonicalRoot = await fsPromises.realpath(probedRoot); } catch { return null; }
+    if (canonicalRoot === requestedDirectory) return null;
+    let owner: { project: NormalizedProject; projectDirectory: string } | null = null;
+    for (const project of projects) {
+      let projectDirectory: string;
+      try { projectDirectory = await validateDirectory(project.path); } catch { continue; }
+      if (projectDirectory === canonicalRoot || !contains(projectDirectory, canonicalRoot)) continue;
+      if (!owner || projectDirectory.length > owner.projectDirectory.length) owner = { project, projectDirectory };
+    }
+    if (!owner) return null;
+    let rows: HostWorktreeEntry[];
+    try { rows = await getWorktrees(canonicalRoot); } catch { return null; }
+    if (rows.length === 0) return null;
+    let primary: string | null = null;
+    try { primary = rows[0]?.prunable ? null : await validateDirectory(rows[0]?.path ?? ''); } catch { return null; }
+    if (!primary || primary !== canonicalRoot) return null;
+    for (const row of rows.slice(1)) {
+      if (row.prunable) continue;
+      let checkout: string;
+      try { checkout = await validateDirectory(row.path); } catch { continue; }
+      if (checkout === requestedDirectory) return owner;
+    }
+    return null;
   };
   const managedRoot = (): Promise<string> => {
     if (!managedChatsScope) throw new MetadataWriteError('The Host managed chats scope is unavailable');
@@ -251,6 +424,50 @@ export const createHostAgentScopeRuntime = ({
           scopes.push({ ...scope, displayPath: displayPath(scope) });
         } catch (error) {
           errors[`workspace-${index}-${worktreeIndex}`] = failureCode(error instanceof Error ? error : String(error));
+        }
+      }
+      let nestedInventory: { repositories: string[]; partial: boolean };
+      try {
+        nestedInventory = await listNestedRepositories(root.projectDirectory);
+      } catch (error) {
+        errors[`nested-scan-${index}`] = failureCode(error instanceof Error ? error : String(error));
+        continue;
+      }
+      if (nestedInventory.partial) errors[`nested-scan-${index}`] = 'METADATA_READ_FAILED';
+      for (const [nestedIndex, repository] of nestedInventory.repositories.entries()) {
+        let canonicalRepository: string;
+        try { canonicalRepository = await fsPromises.realpath(repository); } catch (error) {
+          errors[`nested-realpath-${index}-${nestedIndex}`] = failureCode(error instanceof Error ? error : String(error));
+          continue;
+        }
+        if (canonicalRepository === root.projectDirectory || !contains(root.projectDirectory, canonicalRepository)) continue;
+        let rows: HostWorktreeEntry[];
+        try { rows = await getWorktrees(canonicalRepository); } catch (error) {
+          errors[`nested-worktrees-${index}-${nestedIndex}`] = failureCode(error instanceof Error ? error : String(error));
+          continue;
+        }
+        if (rows.length === 0) continue;
+        let primary: string | null = null;
+        try { primary = rows[0]?.prunable ? null : await validateDirectory(rows[0]?.path ?? ''); } catch { continue; }
+        if (!primary || primary !== canonicalRepository) continue;
+        for (const [rowIndex, row] of rows.slice(1).entries()) {
+          if (row.prunable) continue;
+          try {
+            const cwd = await validateDirectory(row.path);
+            if (cwd === root.cwd) continue;
+            const scope = await store.ensureWorkspace({
+              hostProjectId: project.id,
+              projectDirectory: root.projectDirectory,
+              workspaceDirectory: cwd,
+              agentDirectory: selectedAgentDirectory,
+              name: root.name,
+            });
+            const allowed = await authorize(scope);
+            if (allowed) scopes.push(allowed);
+            else errors[`nested-${index}-${nestedIndex}-${rowIndex}`] = 'METADATA_READ_FAILED';
+          } catch (error) {
+            errors[`nested-${index}-${nestedIndex}-${rowIndex}`] = failureCode(error instanceof Error ? error : String(error));
+          }
         }
       }
     }
@@ -357,8 +574,8 @@ export const createHostAgentScopeRuntime = ({
     ]);
     if (projectDirectory !== scope.projectDirectory || cwd !== scope.cwd) return null;
     if (cwd !== projectDirectory) {
-      const worktrees = await getWorktrees(projectDirectory);
       let registered = false;
+      const worktrees = await getWorktrees(projectDirectory);
       let readError: Error | string | undefined;
       for (const worktree of worktrees) {
         if (worktree.prunable) continue;
@@ -367,6 +584,10 @@ export const createHostAgentScopeRuntime = ({
         } catch (error) { readError ??= error instanceof Error ? error : String(error); }
       }
       if (!registered && readError) throw new MetadataReadError('Registered Host worktrees could not be read', readError);
+      if (!registered) {
+        const nestedOwner = await resolveNestedCheckoutOwner(projects, cwd);
+        registered = Boolean(nestedOwner && nestedOwner.project.id === project.id && nestedOwner.projectDirectory === projectDirectory);
+      }
       if (!registered) return null;
     }
     await store.checkWorktreeScope(scope.cwd, claimId);
@@ -416,6 +637,16 @@ export const createHostAgentScopeRuntime = ({
           }));
         } catch { discoveryFailed = true; }
       }
+    }
+    const nestedOwner = await resolveNestedCheckoutOwner(projects, requested.directory);
+    if (nestedOwner) {
+      return publicWorkspace(await store.ensureWorkspace({
+        hostProjectId: nestedOwner.project.id,
+        projectDirectory: nestedOwner.projectDirectory,
+        workspaceDirectory: requested.directory,
+        agentDirectory: selectedAgentDirectory,
+        name: nestedOwner.project.label || path.basename(nestedOwner.projectDirectory),
+      }));
     }
     if (discoveryFailed) throw new MetadataReadError('Configured Host workspace discovery is unavailable');
     return null;

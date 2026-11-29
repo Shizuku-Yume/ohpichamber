@@ -28,6 +28,7 @@ import { subscribeSessionFoldersSync } from "./session-folders-sync";
 import { subscribeSessionDraftsSync } from "./session-drafts-sync";
 import { subscribeMessageQueueSync } from "./message-queue-sync";
 import { subscribeSessionAdmission } from "./session-admission";
+import { startNestedSessionOwnerDiscovery } from "@/components/session/sidebar/sessions/nestedSessionOwnerDiscovery";
 import { subscribeControlStreamSync } from "./control-stream-sync";
 import { subscribeSessionMetadataSync } from "./session-metadata-sync";
 import { subscribePrWatchSync } from "./pr-watch-sync";
@@ -39,10 +40,12 @@ import { getImperativeSessionMessageLoader, setImperativeSessionMessageLoader, t
 import { createSyncStores, takePrefetchedSyncStores } from './sync-stores'
 export { prefetchSessionBeforeMount } from './sync-stores'
 import { setSyncRefs, syncSubagentUpdate } from "./sync-refs"
+import { noteLiveSessionCostChange } from "./session-cost-alerts"
+import { readSessionCostSettings } from "@/stores/useSessionCostSettingsStore"
 import { setActionRefs, setOptimisticRefs } from "./session-actions"
 import { aggregateLiveSessions, aggregateLiveSessionStatuses, areSessionListsEquivalent, areStatusMapsEquivalent, findLiveSession } from "./live-aggregate"
 import { applyGlobalSessionStatusEvents, applyGlobalSessionStatusSnapshot, setSessionParentResolver } from "./global-session-status"
-import { applyGlobalBlockingRequestEvents, replaceGlobalBlockingRequestSnapshot } from "./global-blocking-requests"
+import { applyGlobalBlockingRequestEvents, replaceGlobalBlockingRequestSnapshot, useGlobalBlockingRequestsStore } from "./global-blocking-requests"
 import { applyBackgroundShellEvents } from "./background-shells"
 import { collectScopedBlockingRequests, areRequestArraysReferentiallyEqual } from "./scoped-blocking-requests"
 import { appendErrorNotification } from "./notification-store"
@@ -103,6 +106,13 @@ export function handleEvents(target: SessionMessageTarget, events: readonly Cano
   const outcomes: Array<Extract<CanonicalEvent, { type: "run.completed" | "run.failed" }>> = []
   const accepted: CanonicalEvent[] = []
   let contiguous = true
+  const trackCost = readSessionCostSettings().sessionCostAlertsEnabled && events.some((event) => (
+    event.type === "subagent.updated"
+    || ((event.type === "message.created" || event.type === "message.updated") && event.usage !== undefined)
+  ))
+  const messagesBefore = trackCost ? original.message[target.sessionId] : undefined
+  const subagentsBefore = trackCost ? useSubagentsStore.getState().byParent[target.sessionId] : undefined
+  let sawSubagentUpdate = false
   for (const event of events) {
     if (event.sessionId !== target.sessionId) { contiguous = false; break }
     if (event.type === "btw.delta" || event.type === "btw.completed" || event.type === "subagent.updated") {
@@ -119,6 +129,7 @@ export function handleEvents(target: SessionMessageTarget, events: readonly Cano
     if (event.type === "btw.delta" || event.type === "btw.completed") continue
     if (event.type === "subagent.updated") {
       syncSubagentUpdate(target.sessionId, event.subagent);
+      sawSubagentUpdate = true
       continue;
     }
     if (event.type === "session.recap") {
@@ -202,6 +213,17 @@ export function handleEvents(target: SessionMessageTarget, events: readonly Cano
       }
       if (mutations.length) useGlobalSessionsStore.getState().applySessionMutations(mutations)
     }
+  }
+  if (trackCost && (accepted.length > 0 || sawSubagentUpdate)) {
+    noteLiveSessionCostChange({
+      sessionId: target.sessionId,
+      directory: target.directory,
+      messagesBefore,
+      messagesAfter: next.message[target.sessionId],
+      subagentsBefore,
+      subagentsAfter: useSubagentsStore.getState().byParent[target.sessionId],
+      snapshotSession: next.snapshot[target.sessionId]?.session,
+    })
   }
   return contiguous
 }
@@ -548,6 +570,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     // A shown session whose directory stops being admitted (a move out, a
     // removed project) is parked here rather than left reading nothing.
     const unsubscribeSessionAdmission = subscribeSessionAdmission();
+    const nestedSessionOwnerDiscovery = startNestedSessionOwnerDiscovery();
     // Workflow runs and the host snapshot follow the control stream: an SSE
     // client hears a run's progress here, never on its own engine stream.
     const unsubscribeControlStream = subscribeControlStreamSync(props.runtimeKey ?? getRuntimeKey());
@@ -623,7 +646,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     document.addEventListener("visibilitychange", visible)
     return () => {
       currentRef.current = false
-      stopBeforeSwitch(); resumeAfterSwitch(); stopAuthRecovery(); stopConnectionRecovery(); unconfigure(); pipeline.cleanup(); clearInterval(discoveryTimer); unsubscribeFolderEvents(); unsubscribeDraftEvents(); unsubscribeMessageQueueEvents(); unsubscribeMetadataEvents(); unsubscribeSessionAdmission(); unsubscribeControlStream(); unsubscribePrWatchEvents(); unsubscribeAutoReviewEvents();
+      stopBeforeSwitch(); resumeAfterSwitch(); stopAuthRecovery(); stopConnectionRecovery(); unconfigure(); pipeline.cleanup(); clearInterval(discoveryTimer); unsubscribeFolderEvents(); unsubscribeDraftEvents(); unsubscribeMessageQueueEvents(); unsubscribeMetadataEvents(); unsubscribeSessionAdmission(); nestedSessionOwnerDiscovery.dispose(); unsubscribeControlStream(); unsubscribePrWatchEvents(); unsubscribeAutoReviewEvents();
       unsubscribeExtensionWaitEvents()
       window.removeEventListener("online", resume)
       window.removeEventListener("offline", offline)
@@ -811,8 +834,40 @@ export function useSessionBlockingRequestCounts(scopes: readonly { directory: st
     return () => { for (const scope of scopes) childStores.unpin(scope.directory) }
   }, [childStores, scopes])
   const cache = useRef({ permissionCount: 0, formCount: 0 })
-  const get = useCallback(() => { let permissionCount = 0; let formCount = 0; for (const scope of scopes) { const state = childStores.getChild(scope.directory)?.getState(); for (const id of scope.sessionIds) { permissionCount += state?.permission[id]?.filter((request) => request.status === "pending").length ?? 0; formCount += state?.form[id]?.filter((request) => request.status === "pending").length ?? 0 } } if (cache.current.permissionCount !== permissionCount || cache.current.formCount !== formCount) cache.current = { permissionCount, formCount }; return cache.current }, [childStores, scopes])
-  return useSyncExternalStore(useCallback((notify) => { const subscriptions = scopes.map((scope) => { const store = childStores.ensureChild(scope.directory, { bootstrap: false }); return store.subscribe((state, prior) => { if (scope.sessionIds.some((id) => state.permission[id] !== prior.permission[id] || state.form[id] !== prior.form[id])) notify() }) }); return () => { for (const unsubscribe of subscriptions) unsubscribe() } }, [childStores, scopes]), get, get)
+  const get = useCallback(() => {
+    let permissionCount = 0
+    let formCount = 0
+    const indexed = useGlobalBlockingRequestsStore.getState().bySession
+    for (const scope of scopes) {
+      const state = childStores.getChild(scope.directory)?.getState()
+      const storeAnswers = state?.status === "complete"
+      for (const id of scope.sessionIds) {
+        const storePermissions = state?.permission[id]?.filter((request) => request.status === "pending") ?? []
+        const storeForms = state?.form[id]?.filter((request) => request.status === "pending") ?? []
+        permissionCount += storePermissions.length
+        formCount += storeForms.length
+        if (!storeAnswers) {
+          const pending = indexed.get(id)
+          if (pending) {
+            const countedPermissions = new Set(storePermissions.map((request) => request.approvalId))
+            const countedForms = new Set(storeForms.map((request) => request.questionId))
+            permissionCount += pending.permissions.filter((request) => !countedPermissions.has(request.approvalId)).length
+            formCount += pending.forms.filter((request) => !countedForms.has(request.questionId)).length
+          }
+        }
+      }
+    }
+    if (cache.current.permissionCount !== permissionCount || cache.current.formCount !== formCount) cache.current = { permissionCount, formCount }
+    return cache.current
+  }, [childStores, scopes])
+  return useSyncExternalStore(useCallback((notify) => {
+    const subscriptions = scopes.map((scope) => {
+      const store = childStores.ensureChild(scope.directory, { bootstrap: false })
+      return store.subscribe((state, prior) => { if (state.status !== prior.status || scope.sessionIds.some((id) => state.permission[id] !== prior.permission[id] || state.form[id] !== prior.form[id])) notify() })
+    })
+    subscriptions.push(useGlobalBlockingRequestsStore.subscribe((state, prior) => { if (state.bySession !== prior.bySession) notify() }))
+    return () => { for (const unsubscribe of subscriptions) unsubscribe() }
+  }, [childStores, scopes]), get, get)
 }
 
 

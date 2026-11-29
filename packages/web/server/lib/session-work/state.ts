@@ -31,9 +31,9 @@ export const isPinnedMetadata = (metadata: JsonValue | null | undefined): boolea
 
 export const userStatePatch = (
   metadata: JsonValue | null | undefined,
-  { state, now }: { state: 'open' | 'done'; now: number },
+  { state, now, pinnedInWork }: { state: 'open' | 'done'; now: number; pinnedInWork: boolean },
 ): SessionWorkPatch | null => {
-  if (readWork(metadata)?.state === state || (state === 'open' && isPinnedMetadata(metadata))) return null;
+  if (readWork(metadata)?.state === state || (state === 'open' && !pinnedInWork && isPinnedMetadata(metadata))) return null;
   return patchOf(state === 'open'
     ? { state: 'open', openedAt: now, openedBy: 'user', doneAt: null, suggestDoneAt: null }
     : { state: 'done', doneAt: now, suggestDoneAt: null });
@@ -41,13 +41,15 @@ export const userStatePatch = (
 
 export const openByJevPatch = (
   metadata: JsonValue | null | undefined,
-  { requestAt, now }: { requestAt: number; now: number },
+  { requestAt, now, pinnedInWork }: { requestAt: number; now: number; pinnedInWork: boolean },
 ): SessionWorkPatch | null => {
+  if (!pinnedInWork && isPinnedMetadata(metadata)) return null;
   const work = readWork(metadata);
   if (work?.state === 'open') return null;
   if (work?.state === 'done' && Number.isFinite(requestAt) && (work.doneAt ?? 0) >= requestAt) return null;
   return patchOf({ state: 'open', openedAt: now, openedBy: 'jev', doneAt: null, suggestDoneAt: null });
 };
+
 
 export const suggestDonePatch = (
   metadata: JsonValue | null | undefined,

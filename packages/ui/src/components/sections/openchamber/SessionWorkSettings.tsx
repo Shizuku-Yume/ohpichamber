@@ -21,6 +21,11 @@ export const SessionWorkSettings: React.FC = () => {
     useSessionDisplayStore.getState().setKeepWorkInPlace(value);
     void updateDesktopSettings({ sidebarKeepWorkInPlace: value });
   }, []);
+  const showSubagentSessions = useSessionDisplayStore((state) => state.showSubagentSessions);
+  const setShowSubagentSessionsRow = React.useCallback((value: boolean) => {
+    useSessionDisplayStore.getState().setShowSubagentSessions(value);
+    void updateDesktopSettings({ sidebarShowSubagentSessions: value });
+  }, []);
   const jevAvailable = useRoutingStore(selectSafetyNetAvailable);
 
   return (
@@ -29,6 +34,14 @@ export const SessionWorkSettings: React.FC = () => {
       info={t('settings.openchamber.sessionWork.info')}
       settingsItem="sessions.work"
     >
+      <SettingsCheckboxRow
+        settingsItem="sessions.show-subagents"
+        checked={showSubagentSessions}
+        onChange={setShowSubagentSessionsRow}
+        label={t('settings.openchamber.defaults.field.showSubagents')}
+        ariaLabel={t('settings.openchamber.defaults.field.showSubagents')}
+        info={t('settings.openchamber.defaults.field.showSubagentsInfo')}
+      />
       <SettingsCheckboxRow
         settingsItem="sessions.work-enabled"
         checked={enabled}

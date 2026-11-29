@@ -4,6 +4,7 @@ import { useI18n } from '@/lib/i18n';
 import { isChatDirectoryPath } from '@/lib/chatDirectories';
 import { isSessionPinned } from '@/lib/sessionPins';
 import { isDoneSuggested } from '@/lib/sessionWorkMetadata';
+import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
 import type { SessionNode } from '../types';
 import { normalizePath } from '../utils';
@@ -32,8 +33,11 @@ export function useSessionRowWork({
   const { t } = useI18n();
   const session = node.session;
   const sessionWorkEnabled = useUIStore((state) => state.sessionWorkEnabled);
-  const canTrackWork = sessionWorkEnabled && ownsWork && !archivedBucket && !node.session.parentSessionId && !isChatDirectoryPath(resolveGlobalSessionDirectory(node.session))
-    && !isSessionPinned(pinnedSessionIds, normalizePath(resolveGlobalSessionDirectory(node.session) ?? null) ?? normalizePath(groupDirectory ?? null), node.session.sessionId);
+  const pinnedInWork = useSessionDisplayStore((state) => state.pinnedInWork);
+  const ownsTrackableWork = sessionWorkEnabled && ownsWork && !archivedBucket && !node.session.parentSessionId && !isChatDirectoryPath(resolveGlobalSessionDirectory(node.session));
+  const pinBlocksWork = ownsTrackableWork && !pinnedInWork
+    && isSessionPinned(pinnedSessionIds, normalizePath(resolveGlobalSessionDirectory(node.session) ?? null) ?? normalizePath(groupDirectory ?? null), node.session.sessionId);
+  const canTrackWork = ownsTrackableWork && !pinBlocksWork;
   const workSessionsInWork = React.useMemo(
     () => (canTrackWork ? collectSessionWorkInWork(node) : []),
     [canTrackWork, node],
@@ -41,5 +45,5 @@ export function useSessionRowWork({
   const isInWork = workSessionsInWork.length > 0;
   const showDoneHint = isInWork && !isStreaming && isDoneSuggested(session);
   const toggleWork = () => { void toggleSessionWork(session.sessionId, sessionDirectory, workSessionsInWork, t); };
-  return { canTrackWork, isInWork, showDoneHint, toggleWork };
+  return { canTrackWork, pinBlocksWork, isInWork, showDoneHint, toggleWork };
 }

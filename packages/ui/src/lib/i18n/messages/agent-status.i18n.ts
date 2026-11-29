@@ -26,7 +26,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'Retrying in {time}',
   'chat.agentStatus.retry.attempt': 'Retrying · attempt {attempt} of {max}',
   'chat.agentStatus.retry.inAttempt': 'Retrying in {time} · attempt {attempt} of {max}',
-  'chat.agentStatus.compacting': 'compacting the conversation'
+  'chat.agentStatus.compacting': 'compacting the conversation',
+  'chat.agentStatus.actions': 'checking project actions',
+  'chat.agentStatus.actions.run': 'running a project action',
+  'chat.agentStatus.actions.stop': 'stopping a project action'
 },
   de: {
   'chat.agentStatus.working': 'arbeitet',
@@ -38,7 +41,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'Neuer Versuch in {time}',
   'chat.agentStatus.retry.attempt': 'Neuer Versuch · Versuch {attempt} von {max}',
   'chat.agentStatus.retry.inAttempt': 'Neuer Versuch in {time} · Versuch {attempt} von {max}',
-  'chat.agentStatus.compacting': 'komprimiert die Unterhaltung'
+  'chat.agentStatus.compacting': 'komprimiert die Unterhaltung',
+  'chat.agentStatus.actions': 'prüft Projektaktionen',
+  'chat.agentStatus.actions.run': 'führt eine Projektaktion aus',
+  'chat.agentStatus.actions.stop': 'stoppt eine Projektaktion'
 },
   fr: {
   'chat.agentStatus.working': 'travaille',
@@ -50,7 +56,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'Nouvelle tentative dans {time}',
   'chat.agentStatus.retry.attempt': 'Nouvelle tentative · essai {attempt} sur {max}',
   'chat.agentStatus.retry.inAttempt': 'Nouvelle tentative dans {time} · essai {attempt} sur {max}',
-  'chat.agentStatus.compacting': 'compacte la conversation'
+  'chat.agentStatus.compacting': 'compacte la conversation',
+  'chat.agentStatus.actions': 'consulte les actions du projet',
+  'chat.agentStatus.actions.run': 'lance une action du projet',
+  'chat.agentStatus.actions.stop': 'arrête une action du projet'
 },
   nl: {
   'chat.agentStatus.working': 'werkt',
@@ -62,7 +71,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'Opnieuw proberen over {time}',
   'chat.agentStatus.retry.attempt': 'Opnieuw proberen · poging {attempt} van {max}',
   'chat.agentStatus.retry.inAttempt': 'Opnieuw proberen over {time} · poging {attempt} van {max}',
-  'chat.agentStatus.compacting': 'kort het gesprek in'
+  'chat.agentStatus.compacting': 'kort het gesprek in',
+  'chat.agentStatus.actions': 'bekijkt projectacties',
+  'chat.agentStatus.actions.run': 'voert een projectactie uit',
+  'chat.agentStatus.actions.stop': 'stopt een projectactie'
 },
   es: {
   'chat.agentStatus.working': 'trabaja',
@@ -74,7 +86,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'Reintentando en {time}',
   'chat.agentStatus.retry.attempt': 'Reintentando · intento {attempt} de {max}',
   'chat.agentStatus.retry.inAttempt': 'Reintentando en {time} · intento {attempt} de {max}',
-  'chat.agentStatus.compacting': 'compacta la conversación'
+  'chat.agentStatus.compacting': 'compacta la conversación',
+  'chat.agentStatus.actions': 'revisa las acciones del proyecto',
+  'chat.agentStatus.actions.run': 'ejecuta una acción del proyecto',
+  'chat.agentStatus.actions.stop': 'detiene una acción del proyecto'
 },
   'pt-BR': {
   'chat.agentStatus.working': 'trabalha',
@@ -86,7 +101,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'Tentando novamente em {time}',
   'chat.agentStatus.retry.attempt': 'Tentando novamente · tentativa {attempt} de {max}',
   'chat.agentStatus.retry.inAttempt': 'Tentando novamente em {time} · tentativa {attempt} de {max}',
-  'chat.agentStatus.compacting': 'compacta a conversa'
+  'chat.agentStatus.compacting': 'compacta a conversa',
+  'chat.agentStatus.actions': 'consulta as ações do projeto',
+  'chat.agentStatus.actions.run': 'executa uma ação do projeto',
+  'chat.agentStatus.actions.stop': 'para uma ação do projeto'
 },
   ja: {
   'chat.agentStatus.working': '作業中',
@@ -98,7 +116,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': '{time}後に再試行',
   'chat.agentStatus.retry.attempt': '再試行中 · {attempt}/{max} 回目',
   'chat.agentStatus.retry.inAttempt': '{time}後に再試行 · {attempt}/{max} 回目',
-  'chat.agentStatus.compacting': '会話を圧縮中'
+  'chat.agentStatus.compacting': '会話を圧縮中',
+  'chat.agentStatus.actions': 'プロジェクトアクションを確認中',
+  'chat.agentStatus.actions.run': 'プロジェクトアクションを実行中',
+  'chat.agentStatus.actions.stop': 'プロジェクトアクションを停止中'
 },
   ko: {
   'chat.agentStatus.working': '작업 중',
@@ -110,7 +131,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': '{time} 후 다시 시도',
   'chat.agentStatus.retry.attempt': '다시 시도 중 · {attempt}/{max}번째 시도',
   'chat.agentStatus.retry.inAttempt': '{time} 후 다시 시도 · {attempt}/{max}번째 시도',
-  'chat.agentStatus.compacting': '대화 압축 중'
+  'chat.agentStatus.compacting': '대화 압축 중',
+  'chat.agentStatus.actions': '프로젝트 작업 확인 중',
+  'chat.agentStatus.actions.run': '프로젝트 작업 실행 중',
+  'chat.agentStatus.actions.stop': '프로젝트 작업 중지 중'
 },
   pl: {
   'chat.agentStatus.working': 'pracuje',
@@ -122,7 +146,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'Ponowna próba za {time}',
   'chat.agentStatus.retry.attempt': 'Ponawianie · próba {attempt} z {max}',
   'chat.agentStatus.retry.inAttempt': 'Ponowna próba za {time} · próba {attempt} z {max}',
-  'chat.agentStatus.compacting': 'kompaktuje rozmowę'
+  'chat.agentStatus.compacting': 'kompaktuje rozmowę',
+  'chat.agentStatus.actions': 'sprawdza akcje projektu',
+  'chat.agentStatus.actions.run': 'uruchamia akcję projektu',
+  'chat.agentStatus.actions.stop': 'zatrzymuje akcję projektu'
 },
   uk: {
   'chat.agentStatus.working': 'працює',
@@ -134,7 +161,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'Повторна спроба через {time}',
   'chat.agentStatus.retry.attempt': 'Повторна спроба · спроба {attempt} з {max}',
   'chat.agentStatus.retry.inAttempt': 'Повторна спроба через {time} · спроба {attempt} з {max}',
-  'chat.agentStatus.compacting': 'стискає розмову'
+  'chat.agentStatus.compacting': 'стискає розмову',
+  'chat.agentStatus.actions': 'переглядає дії проєкту',
+  'chat.agentStatus.actions.run': 'запускає дію проєкту',
+  'chat.agentStatus.actions.stop': 'зупиняє дію проєкту'
 },
   'zh-CN': {
   'chat.agentStatus.working': '正在工作',
@@ -146,7 +176,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': '将在{time}后重试',
   'chat.agentStatus.retry.attempt': '正在重试 · 第 {attempt}/{max} 次尝试',
   'chat.agentStatus.retry.inAttempt': '将在{time}后重试 · 第 {attempt}/{max} 次尝试',
-  'chat.agentStatus.compacting': '正在压缩对话'
+  'chat.agentStatus.compacting': '正在压缩对话',
+  'chat.agentStatus.actions': '正在查看项目操作',
+  'chat.agentStatus.actions.run': '正在运行项目操作',
+  'chat.agentStatus.actions.stop': '正在停止项目操作'
 },
   'zh-TW': {
   'chat.agentStatus.working': '正在工作',
@@ -158,7 +191,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': '將在{time}後重試',
   'chat.agentStatus.retry.attempt': '正在重試 · 第 {attempt}/{max} 次嘗試',
   'chat.agentStatus.retry.inAttempt': '將在{time}後重試 · 第 {attempt}/{max} 次嘗試',
-  'chat.agentStatus.compacting': '正在壓縮對話'
+  'chat.agentStatus.compacting': '正在壓縮對話',
+  'chat.agentStatus.actions': '正在查看專案動作',
+  'chat.agentStatus.actions.run': '正在執行專案動作',
+  'chat.agentStatus.actions.stop': '正在停止專案動作'
 },
   tr: {
   'chat.agentStatus.working': 'çalışıyor',
@@ -170,7 +206,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': '{time} sonra yeniden denenecek',
   'chat.agentStatus.retry.attempt': 'Yeniden deneniyor · deneme {attempt}/{max}',
   'chat.agentStatus.retry.inAttempt': '{time} sonra yeniden denenecek · deneme {attempt}/{max}',
-  'chat.agentStatus.compacting': 'sohbeti sıkıştırıyor'
+  'chat.agentStatus.compacting': 'sohbeti sıkıştırıyor',
+  'chat.agentStatus.actions': 'proje eylemlerine bakıyor',
+  'chat.agentStatus.actions.run': 'bir proje eylemi çalıştırıyor',
+  'chat.agentStatus.actions.stop': 'bir proje eylemini durduruyor'
 },
   ar: {
   'chat.agentStatus.working': 'يعمل',
@@ -182,7 +221,10 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'إعادة المحاولة بعد {time}',
   'chat.agentStatus.retry.attempt': 'جار إعادة المحاولة · المحاولة {attempt} من {max}',
   'chat.agentStatus.retry.inAttempt': 'إعادة المحاولة بعد {time} · المحاولة {attempt} من {max}',
-  'chat.agentStatus.compacting': 'يضغط المحادثة'
+  'chat.agentStatus.compacting': 'يضغط المحادثة',
+  'chat.agentStatus.actions': 'يراجع إجراءات المشروع',
+  'chat.agentStatus.actions.run': 'يشغّل إجراءً للمشروع',
+  'chat.agentStatus.actions.stop': 'يوقف إجراءً للمشروع'
 },
   he: {
   'chat.agentStatus.working': 'עובד',
@@ -194,6 +236,9 @@ export const agentStatusI18n = {
   'chat.agentStatus.retry.in': 'ניסיון נוסף בעוד {time}',
   'chat.agentStatus.retry.attempt': 'מנסה שוב · ניסיון {attempt} מתוך {max}',
   'chat.agentStatus.retry.inAttempt': 'ניסיון נוסף בעוד {time} · ניסיון {attempt} מתוך {max}',
-  'chat.agentStatus.compacting': 'דוחס את השיחה'
+  'chat.agentStatus.compacting': 'דוחס את השיחה',
+  'chat.agentStatus.actions': 'בודק את פעולות הפרויקט',
+  'chat.agentStatus.actions.run': 'מריץ פעולה של הפרויקט',
+  'chat.agentStatus.actions.stop': 'עוצר פעולה של הפרויקט'
 }
 } as const;

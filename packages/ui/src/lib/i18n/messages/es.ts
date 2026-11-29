@@ -24,6 +24,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -235,6 +236,7 @@ export const dict: Record<I18nKey, string> = {
   ...usageStatsI18n.es,
   ...webSearchI18n.es,
   ...sessionWarmingI18n.es,
+  ...sessionCostI18n.es,
   ...connectionHeartbeatI18n.es,
   ...compactionSettingsI18n.es,
   ...heapSnapshotI18n.es,
@@ -428,10 +430,6 @@ export const dict: Record<I18nKey, string> = {
   "mobile.menu.instances": "Instancias",
   "mobile.menu.settings": "Ajustes",
   "mobile.sessions.newChatCta": "Nuevo chat en {project}",
-  "mobile.sessions.dateGroup.today": "Hoy",
-  "mobile.sessions.dateGroup.yesterday": "Ayer",
-  "mobile.sessions.dateGroup.thisWeek": "Antes esta semana",
-  "mobile.sessions.dateGroup.older": "Más antiguos",
   "mobile.sessions.section.worktrees": "Worktrees",
   "mobile.sessions.section.otherProjects": "Cambiar de proyecto",
   "mobile.sessions.section.projects": "Proyectos",
@@ -705,6 +703,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.header.displayMode.label": "Modo de visualización",
   "sessions.sidebar.header.displayMode.default": "Predeterminado",
   "sessions.sidebar.header.displayMode.minimal": "Mínimo",
+  "sessions.sidebar.header.displayMode.showSubagents": "Mostrar sesiones de subagentes",
   "sessions.sidebar.header.displayMode.showWork": "Mostrar en curso",
   "sessions.sidebar.header.displayMode.showPinned": "Mostrar ancladas",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "Filas detalladas",
@@ -735,6 +734,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.empty.noMatches.description": "Inténtalo con un título o una rama diferente.",
   "sessions.sidebar.activity.chatsTitle": "chats",
   "sessions.sidebar.activity.chatsEmpty": "Aún no hay chats.",
+  "sessions.sidebar.timeline.noSessionsYet": "Sin sesiones aún",
   "chat.chatInput.chooseProject": "Elegir proyecto",
   "sessions.sidebar.header.projectDisplay.label": "Mostrar proyectos",
   "sessions.sidebar.header.projectDisplay.all": "Todos los proyectos",
@@ -878,6 +878,8 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.session.status.movingToWorktree": "Moviendo la sesión a un worktree nuevo",
   "sessions.sidebar.session.status.permissionRequired": "Permiso requerido",
   "sessions.sidebar.session.status.questionPending": "Pregunta pendiente",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "Permiso requerido. Abre la sesión que lo pide",
+  "sessions.sidebar.session.status.questionPendingOpen": "Pregunta pendiente. Abre la sesión que lo pide",
   "sessions.sidebar.session.status.activeFor": "Activa desde hace {duration}",
   "sessions.sidebar.session.status.lastTurnDuration": "El último turno duró {duration}",
   "sessions.sidebar.session.subsessions.collapse": "Colapsar subsesiones",
@@ -1585,6 +1587,7 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.blocked.emptyDiff.description": "Todavía no hay cambios en este ámbito.",
   "walkthrough.blocked.contextTooSmall.title": "Este diff es demasiado grande para el modelo actual",
   "walkthrough.blocked.contextTooSmall.description": "{model} admite unos {available} mil caracteres y este diff necesita unos {required} mil. No se recorta nada: elige un modelo con más contexto.",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "{model} rechazó este diff porque es demasiado largo. Elige un modelo con más contexto o revisa un ámbito más reducido.",
   "walkthrough.blocked.structuredOutput.title": "Este modelo no puede generar salida estructurada",
   "walkthrough.blocked.structuredOutput.description": "{model} no admite las respuestas estructuradas que necesita un recorrido.",
   "walkthrough.blocked.chooseModel": "Elige el modelo pequeño",
@@ -5047,8 +5050,8 @@ export const dict: Record<I18nKey, string> = {
   "settings.openchamber.sessionWork.field.enabled": "Mostrar sesiones en curso",
   "settings.openchamber.sessionRetention.field.onlyArchived": "Solo sesiones archivadas",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "Usa Eliminar y cuenta el periodo de retención desde el archivado. Las sesiones no archivadas se conservan.",
-  "settings.openchamber.sessionRetention.archivedTooltip": "Elimina sesiones archivadas cuyo periodo de retención ha vencido. Conserva las 5 sesiones archivadas más recientemente, la sesión abierta, las sesiones en ejecución y las compartidas. Una sesión principal se conserva si eliminarla también eliminaría una sesión secundaria protegida.",
-  "settings.openchamber.sessionRetention.tooltip": "Archiva o elimina sesiones no archivadas según su última actividad. Conserva las 5 sesiones más recientes, la sesión abierta, las sesiones en ejecución y las compartidas. Las sesiones archivadas se conservan. Una sesión principal se conserva si eliminarla también eliminaría una sesión secundaria protegida.",
+  "settings.openchamber.sessionRetention.archivedTooltip": "Elimina sesiones archivadas cuyo periodo de retención ha vencido. Conserva las 5 sesiones archivadas más recientemente, la sesión abierta, las sesiones en ejecución y las compartidas. Una sesión principal se conserva si eliminarla también eliminaría una sesión secundaria protegida. Con la limpieza automática activada, los días en que OhPiChamber está cerrado o sin usar no cuentan para el periodo.",
+  "settings.openchamber.sessionRetention.tooltip": "Archiva o elimina sesiones no archivadas según su última actividad. Conserva las 5 sesiones más recientes, la sesión abierta, las sesiones en ejecución y las compartidas. Las sesiones archivadas se conservan. Una sesión principal se conserva si eliminarla también eliminaría una sesión secundaria protegida. Con la limpieza automática activada, los días en que OhPiChamber está cerrado o sin usar no cuentan para el periodo.",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "Habilitar limpieza automática",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "Habilitar limpieza automática",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "Periodo de retención",

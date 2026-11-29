@@ -19,7 +19,6 @@ type FolderCallbacks = {
 type RowPropsCapture = Pick<SessionGroupSectionProps,
   | 'allowReselect'
   | 'onSessionSelected'
-  | 'deleteSessionConfirm'
 >;
 
 let folderCallbacks: FolderCallbacks | null = null;
@@ -136,8 +135,6 @@ const createProps = (): SessionGroupSectionProps => ({
   setOpenSidebarMenuKey: () => undefined,
   startFolderRename: () => undefined,
   allowReselect: false,
-  deleteSessionConfirm: null,
-  setDeleteSessionConfirm: () => undefined,
   startSessionWorktreeMenuLoad: () => ({
     cachedTargets: [],
     refreshTargets: Promise.resolve([]),
@@ -229,7 +226,7 @@ describe('SessionGroupSection public behavior', () => {
     }
   });
 
-  test('propagates confirmation and search/navigation ownership changes to rendered rows', async () => {
+  test('propagates search/navigation ownership changes to rendered rows', async () => {
     const dom = installHookTestDom();
     const root = createRoot(dom.container);
     const firstSelected = () => undefined;
@@ -239,14 +236,10 @@ describe('SessionGroupSection public behavior', () => {
     try {
       await act(async () => root.render(<I18nProvider><SessionGroupSection {...initialProps} group={groupWithSession} onSessionSelected={firstSelected} /></I18nProvider>));
       expect(rowPropsCapture?.onSessionSelected).toBe(firstSelected);
-      expect(rowPropsCapture?.deleteSessionConfirm).toBeNull();
 
-      // SAFETY: the confirmation is only forwarded by identity to the row mock.
-      const confirmation = { session: { sessionId: 'session-a' } as Session, descendantCount: 0, descendantIds: [], archivedBucket: false };
-      await act(async () => root.render(<I18nProvider><SessionGroupSection {...initialProps} group={groupWithSession} allowReselect onSessionSelected={nextSelected} deleteSessionConfirm={confirmation} /></I18nProvider>));
+      await act(async () => root.render(<I18nProvider><SessionGroupSection {...initialProps} group={groupWithSession} allowReselect onSessionSelected={nextSelected} /></I18nProvider>));
       expect(rowPropsCapture?.allowReselect).toBe(true);
       expect(rowPropsCapture?.onSessionSelected).toBe(nextSelected);
-      expect(rowPropsCapture?.deleteSessionConfirm).toBe(confirmation);
     } finally {
       await act(async () => root.unmount());
       rowPropsCapture = null;

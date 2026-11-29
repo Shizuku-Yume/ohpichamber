@@ -33,6 +33,7 @@ import { normalizePath } from "@/lib/pathNormalization"
 import { CHAT_DRAFT_PROJECT_ID, createChatDirectory, deleteChatDirectory, getChatsRootFromDirectory, isChatDirectoryPath, warmChatsRootDirectory } from "@/lib/chatDirectories"
 import { composeForkSessionMessage } from "@/lib/messages/executionMeta"
 import { noteDraftSendWaiting, waitForPendingDraftWorktreeRequest } from "@/lib/worktrees/pendingDraftWorktree"
+import type { NestedSessionAssociation } from "@/lib/worktrees/nestedSessionAssociation"
 import { waitForWorktreeBootstrap } from "@/lib/worktrees/worktreeBootstrap"
 import { isCheckoutRoot } from "@/lib/worktrees/integrateCheckouts"
 import { resolveWorktreeStartDirectory } from "@/lib/worktrees/worktreeStartDirectory"
@@ -451,6 +452,7 @@ export type SessionUIState = {
   availableWorktrees: WorktreeMetadata[]
   availableWorktreesByProject: Map<string, WorktreeMetadata[]>
   worktreeDiscoveryByProject: ReadonlyMap<string, 'loading' | 'ready' | 'error'>
+  nestedSessionOwners: ReadonlyMap<string, NestedSessionAssociation>
   webUICreatedSessions: Set<string>
   sessionAbortFlags: Map<string, { timestamp: number; acknowledged: boolean }>
   abortControllers: Map<string, AbortController>
@@ -1226,6 +1228,7 @@ export const useSessionUIStore: UseBoundStore<StoreApi<SessionUIState>> = create
   availableWorktrees: flattenWorktreeMap(PERSISTED_WORKTREE_MAP),
   availableWorktreesByProject: PERSISTED_WORKTREE_MAP,
   worktreeDiscoveryByProject: new Map(),
+  nestedSessionOwners: new Map(),
   webUICreatedSessions: new Set(),
   sessionAbortFlags: new Map(),
   abortControllers: new Map(),

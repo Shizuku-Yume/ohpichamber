@@ -67,6 +67,8 @@ The directory-scoped sync stores do not provide a complete global view:
 Use the directory sync stores for live session, message, approval, and question state. Use the global sessions store for cold or global session coverage (archived pages and unopened directories). Use aggregated child-store sessions (`useAllLiveSessions()`) and the global session status index (`useGlobalSessionStatusStore`) for live truth across initialized directories.
 
 `session-live-work.ts` derives Guest tool intent and context fill only from reducer-admitted canonical events and adopted snapshots. Snapshot tools must belong to the current active run, never historical running parts. Terminal events clear live tools; compaction invalidates an old context reading. The bounded cache resets with the runtime, and a Host read started before that reset cannot repopulate it.
+`session-cost-alerts.ts` runs after `handleEvents` applies a live canonical batch containing `message.created`/`message.updated` (with `usage`) or `subagent.updated` events. A root session alerts when the live batch moves its subtree total (`readSessionCostTree`, combining canonical message `usage.cost.total` and `useSubagentsStore` / child session costs) from under a threshold to over it. Snapshot adoption and `hydrateParent` bypass `handleEvents`, so historical spend loaded on open or reconnect never replays old alerts. Each root remembers the highest threshold it announced until the runtime changes, and raising a threshold allows one alert at the new amount.
+
 
 ## Snapshot startup and cold-send recovery
 
@@ -183,6 +185,7 @@ A routed selection (`?session=<id>`) can name a session whose directory is not y
 - A selection whose directory is unadmitted is parked, and stays parked while global discovery has not indexed the session or has not resolved its directory. A project list arriving first must not discard the parked entry.
 - The parked session is dropped only when discovery completed (`hasLoaded`) and the record is genuinely gone, or when any later navigation supersedes it. A session in a permanently unadmitted (removed) project therefore stays parked invisibly; nothing is selected either way.
 - The parked session returns once its directory is admitted, and `adoptAuthoritativeSessionDirectory` promotes the guessed selection after the discovery snapshot commits so a route selection is not left guessing.
+- A root session in a linked checkout of a repository strictly inside a registered project is admitted through its verified read-only association (`nestedSessionOwners` in the session UI store) instead of adopting a new project for the checkout. The association admits only the exact recorded directory of that session: a parked selection returns when the association publishes, a confirmed selection is parked again when a successful relisting drops it, and the checkout never joins the project list or the manageable worktree topology. The Host inventory enumerates admitted nested checkouts in the unscoped workspace listing, so the global session list carries the row the association verifies; without that row discovery has no candidate to probe.
 - Per-chat sessions live in their own workspace with a Host-relative `displayPath`; global load binds those directories from `listWorkspaces` (resolved against the project root) so the snapshot fetch addresses the workspace that owns the session.
 
 ## Ownership map
@@ -407,6 +410,8 @@ export interface RequestCAS {
 - `scoped-blocking-requests.ts`: aggregates pending approvals and questions for a session and its subagent descendants, filtering by `status === 'pending'`.
 - `global-blocking-requests.ts`: maintains cross-directory pending counts and items. `replaceGlobalBlockingRequestSnapshot` replaces the pending set authoritatively when a snapshot lands, expiring prior epoch requests without clearing items on failed reads.
 
+- `blocking-request-target.ts`: finds the session a row badge should open for a pending permission or question (`findBlockingRequestTarget`). The directory store answers alone once it finished loading; before that the cross-directory index covers requests waiting in projects the client never opened. `openBlockingRequestTarget` opens the session, then asks the docks to reveal the request (`request-reveal.ts`). Row counts (`useSessionBlockingRequestCounts`) read the same union: store entries, plus index entries the store does not already hold while it has not completed.
+
 ## Catalog changes apply live
 
 Native `catalog.updated` events contain `CatalogUpdate`, discriminated by `kind: 'mcp' | 'skills'`. They publish worker-applied catalog state, not a legacy model/provider/agent reload notification.
@@ -523,11 +528,14 @@ The native cache helpers in `packages/ui/src/sync` implement specific contracts 
   - Protects the currently selected session, native active sessions, Host-metadata pins and directory-scoped local pins, in-work sessions, and `/btw` conversations. Local pin lookup uses the admitted workspace-to-directory binding; ID-based Host operations do not require a synthetic filesystem path.
   - Cascading parent deletion: when deleting or operating on archived sessions, protects all ancestors (`parentSessionId`) of protected sessions.
   - Deletion ordering: child sessions are ordered before their parents (`childrenLeft` topological sort) so child deletions complete before parent deletion is issued.
+  - Counts only active app time when automatic cleanup is on: `retentionCutoff` shifts the cutoff earlier by recorded absences (`currentRetentionAbsences`) that fall within the period, so days spent away from the app or left untouched do not expire older sessions on return.
 - `runSessionRetentionCleanup`:
   - Synchronizes execution through `useSessionRetentionRunStore` to prevent concurrent cleanup passes.
   - Captures `runtimeKey` and terminates if the runtime switches mid-cleanup.
   - Executes deletion or archiving via `deleteSession` or `archiveSession`.
-
+  - Persists the last run timestamp and merged absences in `localStorage` (`openchamber.sessionRetention.clock`) via read-modify-write so stale tabs cannot erase another tab's absences or rerun inside its cooldown; absences older than the current cutoff are pruned.
+  - First automatic run with no stored history initializes the clock and skips cleanup (`no-history`); enabling auto-cleanup in Settings resets the clock (`resetRetentionClock`) and stored last run so the configured period applies at once.
+  - Automatic runs (`useSessionAutoCleanup`) require recent user activity (within 10 minutes of `pointerdown`, `keydown`, `focus`, or `visibilitychange`) and a visible document.
 ### Batch archive and unarchive (`session-archive-batch.ts`)
 - Communicates directly with Host batch routes:
   - `requestSessionArchiveBatch`: calls `POST /api/openchamber/sessions/archive` with `{ directory, ids, archivedAt }`, returning `{ outcome: 'archived', archived: [{ id, archivedAt }], failedIds }`.

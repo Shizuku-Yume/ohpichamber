@@ -23,6 +23,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -224,6 +225,7 @@ export const dict = {
   ...usageStatsI18n.de,
   ...webSearchI18n.de,
   ...sessionWarmingI18n.de,
+  ...sessionCostI18n.de,
   ...connectionHeartbeatI18n.de,
   ...compactionSettingsI18n.de,
   ...heapSnapshotI18n.de,
@@ -376,10 +378,6 @@ export const dict = {
   "mobile.menu.instances": "Instanzen",
   "mobile.menu.settings": "Einstellungen",
   "mobile.sessions.newChatCta": "Neuer Chat in {project}",
-  "mobile.sessions.dateGroup.today": "Heute",
-  "mobile.sessions.dateGroup.yesterday": "Gestern",
-  "mobile.sessions.dateGroup.thisWeek": "Früher diese Woche",
-  "mobile.sessions.dateGroup.older": "Älter",
   "mobile.sessions.section.worktrees": "Worktrees",
   "mobile.sessions.section.otherProjects": "Projekt wechseln",
   "mobile.sessions.section.projects": "Projekte",
@@ -646,6 +644,7 @@ export const dict = {
   "sessions.sidebar.header.displayMode.label": "Anzeigemodus",
   "sessions.sidebar.header.displayMode.default": "Standard",
   "sessions.sidebar.header.displayMode.minimal": "Minimal",
+  "sessions.sidebar.header.displayMode.showSubagents": "Subagent-Sitzungen anzeigen",
   "sessions.sidebar.header.displayMode.showWork": "Bereich In Arbeit anzeigen",
   "sessions.sidebar.header.displayMode.showPinned": "Bereich Angeheftet anzeigen",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "Ausführliche Zeilen",
@@ -676,6 +675,7 @@ export const dict = {
   'sessions.sidebar.empty.noMatches.description': 'Versuchen Sie einen anderen Titel oder Branch.',
   "sessions.sidebar.activity.chatsTitle": "Chats",
   "sessions.sidebar.activity.chatsEmpty": "Noch keine Chats.",
+  "sessions.sidebar.timeline.noSessionsYet": "Noch keine Sitzungen",
   "chat.chatInput.chooseProject": "Projekt auswählen",
   "sessions.switcher.openAria": "Sitzungswechsler öffnen",
   "header.sessionTabs.stripAria": "Offene Sitzungen",
@@ -782,6 +782,8 @@ export const dict = {
   "sessions.sidebar.session.status.pinned": "Angeheftete Sitzung",
   "sessions.sidebar.session.status.permissionRequired": "Berechtigung erforderlich",
   "sessions.sidebar.session.status.questionPending": "Ausstehende Frage",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "Berechtigung erforderlich. Öffnet die Sitzung, die fragt",
+  "sessions.sidebar.session.status.questionPendingOpen": "Ausstehende Frage. Öffnet die Sitzung, die fragt",
   "sessions.sidebar.session.status.activeFor": "Seit {duration} aktiv",
   "sessions.sidebar.session.status.lastTurnDuration": "Letzter Durchlauf dauerte {duration}",
   "sessions.sidebar.session.subsessions.collapse": "Untersitzungen einklappen",
@@ -3526,6 +3528,7 @@ export const dict = {
   "walkthrough.blocked.emptyDiff.description": "Es gibt keine Änderungen, die zusammengefasst werden können.",
   "walkthrough.blocked.contextTooSmall.title": "Kontext zu klein",
   "walkthrough.blocked.contextTooSmall.description": "{model} passt in etwa {available}K Zeichen, und dieser Diff braucht etwa {required}K. Nichts wird abgeschnitten — wähle stattdessen ein Modell mit größerem Kontext.",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "{model} hat diesen Diff abgelehnt, weil er zu lang ist. Wähle ein Modell mit größerem Kontext oder prüfe einen kleineren Bereich.",
   "walkthrough.blocked.structuredOutput.title": "Strukturierte Ausgabe nicht verfügbar",
   "walkthrough.blocked.structuredOutput.description": "{model} unterstützt die strukturierten Antworten nicht, die ein Walkthrough benötigt.",
   "walkthrough.blocked.chooseModel": "Modell auswählen",
@@ -5029,8 +5032,8 @@ export const dict = {
   "settings.openchamber.sessionWork.field.enabled": "Sitzungen in Arbeit anzeigen",
   "settings.openchamber.sessionRetention.field.onlyArchived": "Nur archivierte Sitzungen",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "Verwendet Löschen und zählt die Aufbewahrungsdauer ab der Archivierung. Nicht archivierte Sitzungen bleiben erhalten.",
-  "settings.openchamber.sessionRetention.archivedTooltip": "Löscht archivierte Sitzungen nach Ablauf der Aufbewahrungsdauer. Behält die 5 zuletzt archivierten Sitzungen, die geöffnete Sitzung sowie laufende und geteilte Sitzungen. Eine übergeordnete Sitzung bleibt erhalten, wenn ihre Löschung auch eine geschützte untergeordnete Sitzung löschen würde.",
-  "settings.openchamber.sessionRetention.tooltip": "Archiviert oder löscht nicht archivierte Sitzungen anhand ihrer letzten Aktivität. Behält die 5 neuesten Sitzungen, die geöffnete Sitzung sowie laufende und geteilte Sitzungen. Archivierte Sitzungen bleiben erhalten. Eine übergeordnete Sitzung bleibt erhalten, wenn ihre Löschung auch eine geschützte untergeordnete Sitzung löschen würde.",
+  "settings.openchamber.sessionRetention.archivedTooltip": "Löscht archivierte Sitzungen nach Ablauf der Aufbewahrungsdauer. Behält die 5 zuletzt archivierten Sitzungen, die geöffnete Sitzung sowie laufende und geteilte Sitzungen. Eine übergeordnete Sitzung bleibt erhalten, wenn ihre Löschung auch eine geschützte untergeordnete Sitzung löschen würde. Solange die automatische Bereinigung aktiv ist, zählen Tage, an denen OhPiChamber geschlossen ist oder nicht benutzt wird, nicht zur Aufbewahrungsdauer.",
+  "settings.openchamber.sessionRetention.tooltip": "Archiviert oder löscht nicht archivierte Sitzungen anhand ihrer letzten Aktivität. Behält die 5 neuesten Sitzungen, die geöffnete Sitzung sowie laufende und geteilte Sitzungen. Archivierte Sitzungen bleiben erhalten. Eine übergeordnete Sitzung bleibt erhalten, wenn ihre Löschung auch eine geschützte untergeordnete Sitzung löschen würde. Solange die automatische Bereinigung aktiv ist, zählen Tage, an denen OhPiChamber geschlossen ist oder nicht benutzt wird, nicht zur Aufbewahrungsdauer.",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "Automatische Bereinigung aktivieren",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "Automatische Bereinigung aktivieren",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "Aufbewahrungszeitraum",

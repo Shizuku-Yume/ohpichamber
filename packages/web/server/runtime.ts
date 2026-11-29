@@ -41,7 +41,7 @@ import {
  isUnsafeUnauthenticatedLanAllowed,
  readAdvertisedLanUrl,
 } from './lib/security/bind-host.js';
-import { isEnterpriseMode, isNetworkAccessBlocked, NETWORK_ACCESS_BLOCKED_ERROR } from './lib/enterprise-mode.js';
+import { isEnterpriseMode, isNetworkAccessBlocked, NETWORK_ACCESS_BLOCKED_ERROR, readEnterprisePolicy } from './lib/enterprise-mode.js';
 import {
  TUNNEL_MODE_MANAGED_LOCAL,
  TUNNEL_MODE_MANAGED_REMOTE,
@@ -648,15 +648,18 @@ const agentScopeRuntime = createHostAgentScopeRuntime({
 });
 const resolveHostTools = async () => {
  const settings = await readSettingsFromDiskMigrated().catch(() => null);
+ const scriptWaitsPolicy = readEnterprisePolicy();
  return {
   openchamber: settings?.agentControlToolEnabled !== false,
   web: settings?.agentWebToolEnabled !== false,
   openchamber_knowledge: settings?.agentKnowledgeToolEnabled !== false,
   notify: settings?.agentNotifyToolEnabled === true,
   openchamber_usage: settings?.agentUsageToolEnabled === true,
+  openchamber_actions: settings?.agentActionsToolEnabled === true,
   openchamber_render: settings?.agentRenderToolEnabled !== false,
   openchamber_secret: settings?.agentSecretToolEnabled !== false,
   openchamber_workflow: isWorkflowFeatureAvailable() && settings?.agentWorkflowToolEnabled !== false,
+  agentScriptWaitsEnabled: settings?.agentScriptWaitsEnabled === true && !(scriptWaitsPolicy.enterpriseMode && !scriptWaitsPolicy.allowScriptWaits),
  };
 };
 const hostAgentRuntime = createHostAgentRuntime({
@@ -891,6 +894,11 @@ const openChamberSessionService = createOpenChamberSessionService({
   spaceArchive?.forgetChat(ack.sessionId);
   void globalMessageStreamHub.unsubscribeSession(ack.sessionId).catch(() => { });
  },
+ onSessionsRetired: (sessionIds) => {
+  for (const sessionId of sessionIds) {
+   void openChamberControlService.stopProjectActionRuns(sessionId).catch(() => { });
+  }
+ },
 });
 
 const sessionRuntime = createSessionRuntime({
@@ -1065,6 +1073,12 @@ const extensionWaitsRuntime = createExtensionWaitsRuntime({
  broadcastUiEvent: broadcastOpenChamberUiEvent,
  isSessionArchived: (sessionID) => archiveStore.isArchived(sessionID),
  insideSpace: Boolean(process.env.OPENCHAMBER_SPACE_IDLE_STOP_FILE),
+ scriptWaitsEnabled: async () => {
+  const policy = readEnterprisePolicy();
+  if (policy.enterpriseMode && !policy.allowScriptWaits) return false;
+  const settings = await readSettingsFromDiskMigrated().catch(() => null);
+  return settings?.agentScriptWaitsEnabled === true;
+ },
 });
 extensionWaitsRuntime.start(globalMessageStreamHub);
 const postSyntheticToSession = createSyntheticDelivery({ sessionService: openChamberSessionService });
@@ -1556,6 +1570,11 @@ const openChamberControlService = createOpenChamberControlService({
  browserControl: browserControlRouter,
  browserUploads,
  getTerminalRuntime: () => terminalRuntime,
+ projectActions: {
+  readSettings: () => readSettingsFromDiskMigrated(),
+  projectPathFor: async (directory) => (await resolvePrimaryWorktreeRoot(directory).catch(() => null))?.root ?? directory,
+  readProjectSetup: (projectId) => projectConfigRuntime.readProjectSetup(projectId),
+ },
  fileOpen: fileOpenRequester,
  notifyUser: async (input) => {
   const settings = await readSettingsFromDiskMigrated().catch(() => null);
@@ -2177,9 +2196,11 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
      openchamber_knowledge: settings?.agentKnowledgeToolEnabled !== false,
      notify: settings?.agentNotifyToolEnabled === true,
      openchamber_usage: settings?.agentUsageToolEnabled === true,
+     openchamber_actions: settings?.agentActionsToolEnabled === true,
      openchamber_render: settings?.agentRenderToolEnabled !== false,
      openchamber_secret: settings?.agentSecretToolEnabled !== false,
      openchamber_workflow: isWorkflowFeatureAvailable() && settings?.agentWorkflowToolEnabled !== false,
+     agentScriptWaitsEnabled: settings?.agentScriptWaitsEnabled === true && !(readEnterprisePolicy().enterpriseMode && !readEnterprisePolicy().allowScriptWaits),
     };
     await hostAgentRuntime.service.request('/internal/workers/host-tools', {
      method: 'POST',

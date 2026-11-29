@@ -23,6 +23,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -224,6 +225,7 @@ const part1 = {
   ...usageStatsI18n.fr,
   ...webSearchI18n.fr,
   ...sessionWarmingI18n.fr,
+  ...sessionCostI18n.fr,
   ...connectionHeartbeatI18n.fr,
   ...compactionSettingsI18n.fr,
   ...heapSnapshotI18n.fr,
@@ -530,6 +532,7 @@ const part1 = {
   "sessions.sidebar.header.displayMode.label": "Mode d'affichage",
   "sessions.sidebar.header.displayMode.default": "Défaut",
   "sessions.sidebar.header.displayMode.minimal": "Minimal",
+  "sessions.sidebar.header.displayMode.showSubagents": "Afficher les sessions des sous-agents",
   "sessions.sidebar.header.displayMode.showWork": "Afficher la section en cours",
   "sessions.sidebar.header.displayMode.showPinned": "Afficher la section épinglées",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "Lignes détaillées",
@@ -559,6 +562,7 @@ const part1 = {
   'sessions.sidebar.empty.noMatches.description': 'Essayez un autre titre ou une autre branche.',
   "sessions.sidebar.activity.chatsTitle": "discussions",
   "sessions.sidebar.activity.chatsEmpty": "Aucune discussion pour le moment.",
+  "sessions.sidebar.timeline.noSessionsYet": "Pas encore de session",
   "chat.chatInput.chooseProject": "Choisir un projet",
   "sessions.sidebar.header.projectDisplay.label": "Afficher les projets",
   "sessions.sidebar.header.projectDisplay.all": "Tous les projets",
@@ -708,6 +712,8 @@ const part1 = {
   "sessions.sidebar.session.status.movingToWorktree": "Déplacement de la session vers un nouveau worktree",
   "sessions.sidebar.session.status.permissionRequired": "Autorisation requise",
   "sessions.sidebar.session.status.questionPending": "Question en attente",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "Autorisation requise. Ouvre la session qui le demande",
+  "sessions.sidebar.session.status.questionPendingOpen": "Question en attente. Ouvre la session qui le demande",
   "sessions.sidebar.session.status.activeFor": "Active depuis {duration}",
   "sessions.sidebar.session.status.lastTurnDuration": "Le dernier tour a duré {duration}",
   "sessions.sidebar.session.subsessions.collapse": "Réduire les sous-sessions",
@@ -1410,6 +1416,7 @@ const part1 = {
   "walkthrough.blocked.emptyDiff.description": "Il n’y a encore aucune modification dans cette portée.",
   "walkthrough.blocked.contextTooSmall.title": "Ce diff est trop volumineux pour le modèle actuel",
   "walkthrough.blocked.contextTooSmall.description": "{model} accepte environ {available} k caractères et ce diff en demande environ {required} k. Rien n’est tronqué : choisissez un modèle au contexte plus large.",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "{model} a refusé ce diff, car il est trop long. Choisissez un modèle au contexte plus large ou une portée plus étroite.",
   "walkthrough.blocked.structuredOutput.title": "Ce modèle ne produit pas de sortie structurée",
   "walkthrough.blocked.structuredOutput.description": "{model} ne prend pas en charge les réponses structurées nécessaires à un parcours.",
   "walkthrough.blocked.chooseModel": "Choisissez le petit modèle",
@@ -3335,10 +3342,6 @@ const part2 = {
   "mobile.menu.instances": "Instances",
   "mobile.menu.settings": "Paramètres",
   "mobile.sessions.newChatCta": "Nouveau chat dans {project}",
-  "mobile.sessions.dateGroup.today": "Aujourd’hui",
-  "mobile.sessions.dateGroup.yesterday": "Hier",
-  "mobile.sessions.dateGroup.thisWeek": "Plus tôt cette semaine",
-  "mobile.sessions.dateGroup.older": "Plus ancien",
   "mobile.sessions.section.worktrees": "Worktrees",
   "mobile.sessions.section.otherProjects": "Changer de projet",
   "mobile.sessions.section.projects": "Projets",
@@ -4956,8 +4959,8 @@ const part3 = {
   "settings.openchamber.sessionWork.field.enabled": "Afficher les sessions en cours",
   "settings.openchamber.sessionRetention.field.onlyArchived": "Uniquement les sessions archivées",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "Utilise Supprimer et compte la période de conservation depuis l'archivage. Les sessions non archivées sont conservées.",
-  "settings.openchamber.sessionRetention.archivedTooltip": "Supprime les sessions archivées dont la période de conservation a expiré. Conserve les 5 sessions archivées le plus récemment, la session ouverte, les sessions en cours et les sessions partagées. Une session parente est conservée si sa suppression supprimerait aussi une session enfant protégée.",
-  "settings.openchamber.sessionRetention.tooltip": "Archive ou supprime les sessions non archivées selon leur dernière activité. Conserve les 5 sessions les plus récentes, la session ouverte, les sessions en cours et les sessions partagées. Les sessions archivées sont conservées. Une session parente est conservée si sa suppression supprimerait aussi une session enfant protégée.",
+  "settings.openchamber.sessionRetention.archivedTooltip": "Supprime les sessions archivées dont la période de conservation a expiré. Conserve les 5 sessions archivées le plus récemment, la session ouverte, les sessions en cours et les sessions partagées. Une session parente est conservée si sa suppression supprimerait aussi une session enfant protégée. Quand le nettoyage automatique est activé, les jours où OhPiChamber est fermé ou inutilisé ne comptent pas dans la période de conservation.",
+  "settings.openchamber.sessionRetention.tooltip": "Archive ou supprime les sessions non archivées selon leur dernière activité. Conserve les 5 sessions les plus récentes, la session ouverte, les sessions en cours et les sessions partagées. Les sessions archivées sont conservées. Une session parente est conservée si sa suppression supprimerait aussi une session enfant protégée. Quand le nettoyage automatique est activé, les jours où OhPiChamber est fermé ou inutilisé ne comptent pas dans la période de conservation.",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "Activer le nettoyage automatique",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "Activer le nettoyage automatique",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "Période de conservation",

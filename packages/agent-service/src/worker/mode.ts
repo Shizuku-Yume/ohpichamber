@@ -271,7 +271,7 @@ export function readPlanAllowAgents(env: NodeJS.ProcessEnv = process.env): boole
 }
 
 /** The three noul questions the goal check asks about one goal turn. */
-const GOAL_QUESTIONS = {
+export const GOAL_QUESTIONS = {
   all_done: {
     type: 'noul' as const,
     instructions: 'The objective is fully achieved by the work done so far.',
@@ -284,8 +284,11 @@ const GOAL_QUESTIONS = {
   },
   needs_user: {
     type: 'noul' as const,
-    instructions: 'The agent is blocked on a decision, secret, or access only the user can supply.',
-    criteria: { true: 'Progress requires the user.', false: 'The agent can proceed alone.' },
+    instructions: 'The agent is unable to do any more of `objective` until the user provides something.',
+    criteria: {
+      true: 'Every unfinished part is stopped by missing credentials, login, keys or access; a decision or an approval of an irreversible action only the user can give; a device or machine it cannot reach; or an external failure it cannot work around. A part that can only follow a stopped part is stopped too, even when `recent_work` lists it as remaining or says the agent will do it afterwards.',
+      false: 'At least one unfinished part can be started without the user, even when another part or a later step needs the user. Also when the agent picked a sensible default, the problem is one it can fix or retry, it only asks an optional question or whether to go on with ordinary work of the objective, or all that is left for the user is testing or review of finished work.',
+    },
   },
 };
 type GoalVerdict = 'complete' | 'paused' | 'continue';

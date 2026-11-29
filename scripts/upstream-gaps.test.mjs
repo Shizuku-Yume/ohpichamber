@@ -546,3 +546,70 @@ test('only a placement a GUI owner draws counts as exposure', () => {
     assert.match(result.output, new RegExp(`\\[settings-search\\] ${id.replaceAll('.', '\\.')}`));
   }
 });
+
+test('search entries spread from an imported sibling module count as present', () => {
+  // Owners may group search entries into per-feature modules and spread them
+  // into SETTINGS_SEARCH_ITEMS. The audit inventories the entries wherever the
+  // array literal lives, so spreading a sibling module's constant is exactly
+  // as visible as writing the entries inline.
+  const files = {
+    ...baseFiles(),
+    'packages/agent-service/src/worker/settings-ui.ts': PLACEMENTS,
+    'packages/ui/src/components/RowControl.tsx': ROW_CONTROL,
+    'packages/ui/src/lib/settings/search.ts': `import { BASH_SEARCH_ITEMS } from './search-bash';\nexport const SETTINGS_SEARCH_ITEMS = [\n  ...BASH_SEARCH_ITEMS,\n];\n`,
+    'packages/ui/src/lib/settings/search-bash.ts': `export const BASH_SEARCH_ITEMS = [\n  { id: 'omp.bash.enabled', page: 'omp' },\n];\n`,
+  };
+  const fixture = makeFixture(files);
+  const covered = runGuardrail(fixture);
+  assert.equal(covered.status, 0, covered.output);
+  // And the fork-side drop of the same entry is still a gap: removing the
+  // sibling module's entry while upstream keeps it must fail the guardrail.
+  fixture.fork('packages/ui/src/lib/settings/search-bash.ts', 'export const BASH_SEARCH_ITEMS = [];\n');
+  const missing = runGuardrail(fixture);
+  assert.equal(missing.status, 1, missing.output);
+  assert.match(missing.output, /\[settings-search\] omp\.bash\.enabled/);
+});
+
+test('sanitizer coverage follows an extracted sibling-module delegate', () => {
+  // `sanitizeSettingsUpdate` may hand candidate/result to an imported delegate
+  // instead of branching on every key itself. The keys the delegate reads and
+  // writes are the sanitizer's coverage, so extracting them into a sibling
+  // module must not report them missing.
+  const files = baseFiles();
+  files['packages/ui/src/lib/settings/registry.ts'] = `export const SETTINGS_REGISTRY = {
+  terminalCloseOnExit: field({scope: 'profile', effect: ['ui'], ui: uiStore('terminalCloseOnExit')}),
+};\n`;
+  const registry = JSON.stringify({fields: {terminalCloseOnExit: {type: 'boolean'}}});
+  files['packages/web/server/lib/host/settings-registry.json'] = registry;
+  files['packages/web/server/lib/host/settings-helpers.js'] = `export const sanitizeSettingsUpdate = (candidate) => {
+  const result = {};
+  if (typeof candidate.terminalCloseOnExit === 'boolean') result.terminalCloseOnExit = candidate.terminalCloseOnExit;
+  return result;
+};\n`;
+  const fixture = makeFixture(files);
+  fixture.fork('packages/web/server/lib/settings/settings-registry.json', registry);
+  fixture.fork('packages/web/server/lib/settings/settings-helpers.ts', `import { sanitizeTerminalSettings } from './settings-terminal.js';
+export const sanitizeSettingsUpdate = (candidate: Record<string, unknown>) => {
+  const result: Record<string, boolean> = {};
+  sanitizeTerminalSettings(candidate, result);
+  return result;
+};
+`);
+  fixture.fork('packages/web/server/lib/settings/settings-terminal.ts', `export const sanitizeTerminalSettings = (candidate: Record<string, unknown>, result: Record<string, boolean>) => {
+  if (typeof candidate.terminalCloseOnExit === 'boolean') result.terminalCloseOnExit = candidate.terminalCloseOnExit;
+};
+`);
+  fixture.remove('packages/web/server/lib/host/settings-registry.json');
+  fixture.remove('packages/web/server/lib/host/settings-helpers.js');
+  const covered = runGuardrail(fixture);
+  assert.equal(covered.status, 0, covered.output);
+  // A delegate that drops the key is still a gap.
+  fixture.fork('packages/web/server/lib/settings/settings-terminal.ts', `export const sanitizeTerminalSettings = (candidate: Record<string, unknown>, result: Record<string, boolean>) => {
+  void candidate;
+  void result;
+};
+`);
+  const missing = runGuardrail(fixture);
+  assert.equal(missing.status, 1, missing.output);
+  assert.match(missing.output, /missing from settings-helpers.js sanitizer/);
+});

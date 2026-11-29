@@ -2,6 +2,7 @@ import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import type { Session } from '@openchamber/agent-contract';
 import type { ConversationMetadata } from '@/lib/search/conversationSearch';
 import type { WorktreeMetadata } from '@/types/worktree';
+import type { NestedSessionAssociation } from '@/lib/worktrees/nestedSessionAssociation';
 import type { DirectoryOwner } from './sessions/sessionOwnership';
 import { normalizePath } from './utils';
 
@@ -11,9 +12,10 @@ type ScopeInput = {
   worktrees: ReadonlyMap<string, WorktreeMetadata[]>;
   knownDirectories: ReadonlySet<string>;
   isVSCode: boolean;
+  nestedSessionOwners?: ReadonlyMap<string, NestedSessionAssociation>;
 };
 
-export function resolveSidebarSearchScope({ projects, worktrees, knownDirectories, isVSCode }: ScopeInput) {
+export function resolveSidebarSearchScope({ projects, worktrees, knownDirectories, isVSCode, nestedSessionOwners }: ScopeInput) {
   const knownDirectoryKeys = new Set([...knownDirectories].map((directory) => normalizePath(directory)));
   const roots = new Set<string>();
   for (const project of projects) {
@@ -33,13 +35,17 @@ export function resolveSidebarSearchScope({ projects, worktrees, knownDirectorie
     }
     return false;
   };
+  const isSessionAdmitted = (directory: string | null, sessionId?: string): boolean => (
+    isAdmitted(directory)
+    || Boolean(!isVSCode && sessionId && nestedSessionOwners?.get(sessionId)?.directory === normalizePath(directory))
+  );
   const directories = isVSCode ? [...knownDirectories].sort() : undefined;
-  return { directories, available: directories === undefined || directories.length > 0, isAdmitted };
+  return { directories, available: directories === undefined || directories.length > 0, isAdmitted, isSessionAdmitted };
 }
 
 export function sidebarSearchMetadata(input: {
   sessions: readonly Session[];
-  isAdmitted: (directory: string | null) => boolean;
+  isAdmitted: (directory: string | null, sessionId?: string) => boolean;
   owners: ReadonlyMap<string, DirectoryOwner>;
   projects: readonly SearchProject[];
   worktrees: ReadonlyMap<string, WorktreeMetadata[]>;
@@ -49,7 +55,7 @@ export function sidebarSearchMetadata(input: {
   return input.sessions.flatMap((session) => {
     const directory = normalizePath(resolveGlobalSessionDirectory(session));
     const archived = Boolean(session.archivedAt);
-    if (session.parentSessionId || seen.has(session.sessionId) || !input.isAdmitted(directory)) return [];
+    if (session.parentSessionId || seen.has(session.sessionId) || !input.isAdmitted(directory, archived ? undefined : session.sessionId)) return [];
     seen.add(session.sessionId);
     const owner = input.owners.get(session.sessionId);
     const project = owner ? projects.get(owner.projectId) : undefined;

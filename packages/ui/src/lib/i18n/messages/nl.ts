@@ -23,6 +23,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -224,6 +225,7 @@ const part1 = {
   ...usageStatsI18n.nl,
   ...webSearchI18n.nl,
   ...sessionWarmingI18n.nl,
+  ...sessionCostI18n.nl,
   ...connectionHeartbeatI18n.nl,
   ...compactionSettingsI18n.nl,
   ...heapSnapshotI18n.nl,
@@ -417,10 +419,6 @@ const part1 = {
   "mobile.menu.instances": "Instanties",
   "mobile.menu.settings": "Instellingen",
   "mobile.sessions.newChatCta": "Nieuwe chat in {project}",
-  "mobile.sessions.dateGroup.today": "Vandaag",
-  "mobile.sessions.dateGroup.yesterday": "Gisteren",
-  "mobile.sessions.dateGroup.thisWeek": "Eerder deze week",
-  "mobile.sessions.dateGroup.older": "Ouder",
   "mobile.sessions.section.worktrees": "Worktrees",
   "mobile.sessions.section.otherProjects": "Project wisselen",
   "mobile.sessions.section.projects": "Projecten",
@@ -695,6 +693,7 @@ const part1 = {
   "sessions.sidebar.header.displayMode.label": "Weergavemodus",
   "sessions.sidebar.header.displayMode.default": "Standaard",
   "sessions.sidebar.header.displayMode.minimal": "Minimaal",
+  "sessions.sidebar.header.displayMode.showSubagents": "Subagent-sessies tonen",
   "sessions.sidebar.header.displayMode.showWork": "Sectie In bewerking tonen",
   "sessions.sidebar.header.displayMode.showPinned": "Sectie Vastgezet tonen",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "Gedetailleerde rijen",
@@ -725,6 +724,7 @@ const part1 = {
   'sessions.sidebar.empty.noMatches.description': 'Probeer een andere titel of branch.',
   "sessions.sidebar.activity.chatsTitle": "gesprekken",
   "sessions.sidebar.activity.chatsEmpty": "Nog geen gesprekken.",
+  "sessions.sidebar.timeline.noSessionsYet": "Nog geen sessies",
   "chat.chatInput.chooseProject": "Kies project",
   "sessions.sidebar.header.projectDisplay.label": "Projecten tonen",
   "sessions.sidebar.header.projectDisplay.all": "Alle projecten",
@@ -869,6 +869,8 @@ const part1 = {
   "sessions.sidebar.session.status.movingToWorktree": "Sessie wordt verplaatst naar een nieuwe worktree",
   "sessions.sidebar.session.status.permissionRequired": "Toestemming vereist",
   "sessions.sidebar.session.status.questionPending": "Openstaande vraag",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "Toestemming vereist. Opent de sessie die het vraagt",
+  "sessions.sidebar.session.status.questionPendingOpen": "Openstaande vraag. Opent de sessie die het vraagt",
   "sessions.sidebar.session.status.activeFor": "{duration} actief",
   "sessions.sidebar.session.status.lastTurnDuration": "Laatste beurt duurde {duration}",
   "sessions.sidebar.session.subsessions.collapse": "Subsessies inklappen",
@@ -1589,6 +1591,7 @@ const part1 = {
   "walkthrough.blocked.emptyDiff.description": "Er zijn in dit bereik nog geen wijzigingen.",
   "walkthrough.blocked.contextTooSmall.title": "Deze diff is te groot voor het huidige model",
   "walkthrough.blocked.contextTooSmall.description": "{model} past ongeveer {available}K tekens en deze diff heeft ongeveer {required}K nodig. Er wordt niets afgekapt — kies in plaats daarvan een model met een grotere context.",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "{model} heeft deze diff geweigerd omdat die te lang is. Kies een model met een grotere context of bekijk een smaller bereik.",
   "walkthrough.blocked.structuredOutput.title": "Dit model kan geen gestructureerde output leveren",
   "walkthrough.blocked.structuredOutput.description": "{model} ondersteunt de gestructureerde antwoorden die een rondleiding nodig heeft.",
   "walkthrough.blocked.chooseModel": "Kies het kleine model",
@@ -5086,8 +5089,8 @@ const part3 = {
   "settings.openchamber.sessionWork.field.enabled": "Sessies in uitvoering tonen",
   "settings.openchamber.sessionRetention.field.onlyArchived": "Alleen gearchiveerde sessies",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "Gebruikt Verwijderen en telt de bewaartermijn vanaf het archiveren. Niet-gearchiveerde sessies blijven behouden.",
-  "settings.openchamber.sessionRetention.archivedTooltip": "Verwijdert verlopen gearchiveerde sessies. Behoudt de 5 meest recent gearchiveerde sessies, de geopende sessie, lopende sessies en gedeelde sessies. Een bovenliggende sessie blijft behouden als verwijderen daarvan ook een beschermde subsessie zou verwijderen.",
-  "settings.openchamber.sessionRetention.tooltip": "Archiveert of verwijdert niet-gearchiveerde sessies op basis van de laatste activiteit. Behoudt de 5 meest recente sessies, de geopende sessie, lopende sessies en gedeelde sessies. Gearchiveerde sessies blijven behouden. Een bovenliggende sessie blijft behouden als verwijderen daarvan ook een beschermde subsessie zou verwijderen.",
+  "settings.openchamber.sessionRetention.archivedTooltip": "Verwijdert verlopen gearchiveerde sessies. Behoudt de 5 meest recent gearchiveerde sessies, de geopende sessie, lopende sessies en gedeelde sessies. Een bovenliggende sessie blijft behouden als verwijderen daarvan ook een beschermde subsessie zou verwijderen. Zolang automatisch opschonen aan staat, tellen dagen waarop OhPiChamber gesloten is of niet wordt gebruikt niet mee voor de bewaartermijn.",
+  "settings.openchamber.sessionRetention.tooltip": "Archiveert of verwijdert niet-gearchiveerde sessies op basis van de laatste activiteit. Behoudt de 5 meest recente sessies, de geopende sessie, lopende sessies en gedeelde sessies. Gearchiveerde sessies blijven behouden. Een bovenliggende sessie blijft behouden als verwijderen daarvan ook een beschermde subsessie zou verwijderen. Zolang automatisch opschonen aan staat, tellen dagen waarop OhPiChamber gesloten is of niet wordt gebruikt niet mee voor de bewaartermijn.",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "Automatisch opschonen aanzetten",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "Automatisch opschonen aanzetten",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "Bewaartermijn",

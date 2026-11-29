@@ -23,6 +23,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -163,6 +164,7 @@ export const dict = {
   ...usageStatsI18n.tr,
   ...webSearchI18n.tr,
   ...sessionWarmingI18n.tr,
+  ...sessionCostI18n.tr,
   ...connectionHeartbeatI18n.tr,
   ...compactionSettingsI18n.tr,
   ...heapSnapshotI18n.tr,
@@ -341,10 +343,6 @@ export const dict = {
   "mobile.menu.instances": "Instance'lar",
   "mobile.menu.settings": "Ayarlar",
   "mobile.sessions.newChatCta": "{project} içinde yeni sohbet",
-  "mobile.sessions.dateGroup.today": "Bugün",
-  "mobile.sessions.dateGroup.yesterday": "Dün",
-  "mobile.sessions.dateGroup.thisWeek": "Bu haftanın önceki günleri",
-  "mobile.sessions.dateGroup.older": "Daha eski",
   "mobile.sessions.section.worktrees": "Worktree'ler",
   "mobile.sessions.section.otherProjects": "Proje değiştir",
   "mobile.sessions.section.projects": "Projeler",
@@ -619,6 +617,7 @@ export const dict = {
   "sessions.sidebar.header.displayMode.label": "Görüntüleme modu",
   "sessions.sidebar.header.displayMode.default": "Varsayılan",
   "sessions.sidebar.header.displayMode.minimal": "Minimal",
+  "sessions.sidebar.header.displayMode.showSubagents": "Alt ajan oturumlarını göster",
   "sessions.sidebar.header.displayMode.showWork": "Devam eden bölümünü göster",
   "sessions.sidebar.header.displayMode.showPinned": "Sabitlenenler bölümünü göster",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "Ayrıntılı satırlar",
@@ -789,6 +788,8 @@ export const dict = {
   "sessions.sidebar.session.status.movingToWorktree": "Session yeni bir worktree'ye taşınıyor",
   "sessions.sidebar.session.status.permissionRequired": "İzin gerekiyor",
   "sessions.sidebar.session.status.questionPending": "Bekleyen soru",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "İzin gerekiyor. İsteyen oturumu açar",
+  "sessions.sidebar.session.status.questionPendingOpen": "Bekleyen soru. İsteyen oturumu açar",
   "sessions.sidebar.session.status.activeFor": "{duration} süredir aktif",
   "sessions.sidebar.session.status.lastTurnDuration": "Son tur {duration} sürdü",
   "sessions.sidebar.session.subsessions.collapse": "Alt session'ları daralt",
@@ -1470,6 +1471,7 @@ export const dict = {
   "walkthrough.blocked.emptyDiff.description": "Bu kapsamda henüz değişiklik yok.",
   "walkthrough.blocked.contextTooSmall.title": "Bu diff, geçerli model için çok büyük",
   "walkthrough.blocked.contextTooSmall.description": "{model} yaklaşık {available}K karakter alabiliyor; bu diff ise yaklaşık {required}K gerektiriyor. Hiçbir şey kırpılmaz — bunun yerine daha büyük bağlam alanı olan bir model seç.",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "{model}, çok uzun olduğu için bu diff'i reddetti. Daha büyük bağlam alanı olan bir model seç veya daha dar bir kapsamı incele.",
   "walkthrough.blocked.structuredOutput.title": "Bu model yapılandırılmış çıktı üretemiyor",
   "walkthrough.blocked.structuredOutput.description": "{model}, bir inceleme turunun ihtiyaç duyduğu yapılandırılmış yanıtları desteklemiyor.",
   "walkthrough.blocked.chooseModel": "Küçük modeli seç",
@@ -3525,6 +3527,7 @@ export const dict = {
   "settings.mcp.page.connection.hintCommand": "Bu makinede çalışır. Komutun tamamını yapıştır; her satıra bir argüman olacak şekilde bölünür.",
   "settings.mcp.page.connection.hintLink": "Başka birinin barındırdığı sunucuya bağlanır. Sunucunun https adresini yapıştır.",
   "sessions.sidebar.activity.chatsEmpty": "Henüz sohbet yok.",
+  "sessions.sidebar.timeline.noSessionsYet": "Henüz oturum yok",
   "diffView.scope.branch": "Branch",
   "diffView.branch.resolvingBase": "Base branch algılanıyor...",
   "diffView.branch.noBaseTitle": "Base branch yok",
@@ -5055,8 +5058,8 @@ export const dict = {
   "settings.openchamber.sessionWork.field.enabled": "Devam eden oturumları göster",
   "settings.openchamber.sessionRetention.field.onlyArchived": "Yalnızca arşivlenmiş oturumlar",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "Sil seçeneğini kullanır ve saklama süresini arşivleme tarihinden itibaren sayar. Arşivlenmemiş oturumlar korunur.",
-  "settings.openchamber.sessionRetention.archivedTooltip": "Saklama süresi dolan arşivlenmiş oturumları siler. En son arşivlenen 5 oturumu, açık oturumu, çalışan ve paylaşılan oturumları korur. Bir üst oturumun silinmesi korunan bir alt oturumu da silecekse üst oturum korunur.",
-  "settings.openchamber.sessionRetention.tooltip": "Arşivlenmemiş oturumları son etkinliğe göre arşivler veya siler. En yeni 5 oturumu, açık oturumu, çalışan ve paylaşılan oturumları korur. Arşivlenmiş oturumlar korunur. Bir üst oturumun silinmesi korunan bir alt oturumu da silecekse üst oturum korunur.",
+  "settings.openchamber.sessionRetention.archivedTooltip": "Saklama süresi dolan arşivlenmiş oturumları siler. En son arşivlenen 5 oturumu, açık oturumu, çalışan ve paylaşılan oturumları korur. Bir üst oturumun silinmesi korunan bir alt oturumu da silecekse üst oturum korunur. Otomatik temizleme açıkken OhPiChamber'ın kapalı olduğu veya kullanılmadığı günler süreye sayılmaz.",
+  "settings.openchamber.sessionRetention.tooltip": "Arşivlenmemiş oturumları son etkinliğe göre arşivler veya siler. En yeni 5 oturumu, açık oturumu, çalışan ve paylaşılan oturumları korur. Arşivlenmiş oturumlar korunur. Bir üst oturumun silinmesi korunan bir alt oturumu da silecekse üst oturum korunur. Otomatik temizleme açıkken OhPiChamber'ın kapalı olduğu veya kullanılmadığı günler süreye sayılmaz.",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "Otomatik temizlemeyi etkinleştir",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "Otomatik Temizlemeyi Etkinleştir",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "Saklama Süresi",

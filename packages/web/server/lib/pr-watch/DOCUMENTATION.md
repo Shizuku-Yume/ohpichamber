@@ -88,27 +88,21 @@ with its sessions, and a woken turn would run in a session on its way out.
 
 ## Wake
 
-A wake ends the watch: the item leaves the interest, and the agent calls
-`pr.watch` again when it needs to wait once more. The message waits until the
-session is not running and none of its subagents runs (a user may be talking
-to the agent), checked via `../canonical-session-state.ts` (`createCanonicalSessionState`);
-the session's next idle event re-arms it. An archived session is not woken,
-its watches end.
+`pr.watch` again when it needs to wait once more. The message is sent as soon as
+the watch fires, also while the session's turn runs: when `sessionService.send`
+refuses with `RUN_ACTIVE`, the Host immediately steers it via `sessionService.steer`
+into that running turn under a derived command key. An archived session is not
+woken, its watches end.
 
 A session's wakes are admitted one at a time: an attempt that comes up while
 another is in flight runs once that one is over, after the quiet delay
-(`QUIET_MS`, 500 ms). A second pull request's wake waits for the turn the
-first one started only when OpenCode already reports that turn as running at
-the next probe. A change to another pull request arms its attempt at once
-(`onStatesChanged`), and OpenCode may report the turn busy later than that, so
-the second message can be steered into the first wake's turn. Nothing is lost
-either way: each message keeps its own id and is admitted once, and the agent
-reads both, at worst in one turn. The message id is minted and saved before the first attempt,
-and OpenCode answering 409 to a second admission counts as delivered, so a
-crash or a lost response never wakes twice. A 404 ends the watch; other
+(`QUIET_MS`, 500 ms). A second pull request's wake is steered into the turn
+the first one started; each message keeps its own id and is admitted once,
+and the agent reads both, at worst in one turn. The message id is minted and saved before the first attempt,
+and a 404 on `send` (or a non-`RUN_NOT_FOUND` 404 on `steer`) ends the watch; other
 failures retry with backoff and are given up after eight attempts.
 
-The message is a `synthetic` admitted with `delivery: steer` and `resume: true`:
+The message is a `synthetic` admitted via `send` (or `steer` on `RUN_ACTIVE`):
 an `<openchamber-pull-request url number>` envelope naming what changed and
 telling the agent the watch ended, `description` `Pull request #N: …` and
 `metadata` with `source: "openchamber-pr-watch"`, `url`, `events`,
@@ -156,27 +150,16 @@ failure guards preserve arbitrary non-null messages and the existing
 `Number.isInteger` status rule, without requiring positive or safe integers.
 The object/function checks protect reads of unknown thrown values.
 
-### Why the route contract names only the methods it uses
+### Why a wake does not wait for the session to be idle
 
-The server has no installed Express declarations. The local route contract
-describes registration, request fields and JSON responses without adding a
-dependency. Tracked-item readers retain their inferred JavaScript contract;
-their summaries still pass through the existing snapshot and details schemas.
-The activity probe receives an explicit undefined signal because its inferred
-JavaScript options require the property even though its implementation accepts
-an absent signal.
-
-### Why only the session's own turn holds a wake, and not its subagents
-
-Delivery once also waited for the session's subagents and workflow agents.
-Agents often wait on a timer or a pull request precisely to check on work
-that runs under them, and that work can run for an hour: a 20-minute timer
-arrived when the workflow ended, with the row saying "waking the agent" all
-along. A wake into an idle session whose subagents still run starts a turn;
-a subagent's result arriving meanwhile is queued by OpenCode the way a
-user's message is, so nothing is lost. `../extension-waits` follows the same
-rule.
-
+Delivery once waited for the session's turn to end, and before that for its
+subagents and workflow agents too. Agents often wait on a timer or a pull
+request precisely to check on work that runs under them or beside them, and
+that work can run for an hour: a 20-minute timer arrived when the workflow
+ended, with the row saying "waking the agent" all along. The wake is one more
+message: steered into a running turn, the agent reads it at its next step;
+into an idle session, it starts a turn. Holding it back only made it late.
+`../extension-waits` follows the same rule.
 ### Why a source of `wait.*` and not a store merged into extension waits
 
 The agent sees one way to wait (`../openchamber-control/DOCUMENTATION.md`),

@@ -7,7 +7,7 @@ import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { getLegacyPins, useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
-import { migrateLegacyPins, toggleSessionPin } from './session-pins';
+import { migrateLegacyPins, setSessionPinList, toggleSessionPin } from './session-pins';
 
 const session = (id: string, metadata: SessionMetadata | null = null): Session => ({
   sessionId: id,
@@ -74,6 +74,27 @@ describe('toggleSessionPin', () => {
     await toggleSessionPin({ directory: '/repo', sessionId: 'a' });
     expect(isSessionPinnedInMetadata(useGlobalSessionsStore.getState().entityById.get('a'))).toBe(false);
     expect(pinned('a')).toBe(false);
+  });
+
+  test('pinning into a named list writes the list into the pinned metadata', async () => {
+    type Patch = Parameters<typeof canonicalClient.patchSessionMetadata>[1];
+    const patches: Patch[] = [];
+    spyOn(canonicalClient, 'patchSessionMetadata').mockImplementation(async (id, patch) => {
+      patches.push(patch);
+      const pinned = patch.changes.openchamber?.pinned;
+      return {
+        sessionId: id,
+        revision: '2',
+        metadata: pinned ? { isPinned: true, openchamber: { pinned } } : null,
+      };
+    });
+
+    await setSessionPinList({ directory: '/repo', sessionId: 'a' }, true, 'later');
+    expect(patches[0]?.changes.openchamber?.pinned?.list).toBe('later');
+
+    patches.length = 0;
+    await setSessionPinList({ directory: '/repo', sessionId: 'a' }, true, null);
+    expect(patches[0]?.changes.openchamber?.pinned?.list).toBeUndefined();
   });
 
   test('flips the row back when the server cannot store the pin', async () => {

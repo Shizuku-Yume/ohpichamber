@@ -28,7 +28,7 @@ import { LOCALES } from '@/lib/i18n/runtime';
 import { useI18nStore } from '@/lib/i18n/store';
 import { isInputHistoryLimit, isInputHistoryScope, type InputHistoryScope } from '@/lib/inputHistoryScope';
 import { normalizeMobileKeyboardMode } from '@/lib/mobileKeyboardMode';
-import { hiddenSidebarSectionsSchema, sidebarPinListsSchema, sidebarSectionsSchema, SIDEBAR_SESSION_BATCH_MIN, SIDEBAR_SESSION_BATCH_MAX } from '@/lib/sidebarSections';
+import { hiddenSidebarSectionsSchema, sidebarPageIdsSchema, sidebarPinListsSchema, sidebarSectionsSchema, SIDEBAR_SESSION_BATCH_MIN, SIDEBAR_SESSION_BATCH_MAX } from '@/lib/sidebarSections';
 import { isResponseStylePreset, type ResponseStylePreset } from '@/lib/responseStyle';
 import { isTerminalShell } from '@/lib/terminalShell';
 import { sanitizeWorkStatusHiddenSections, sanitizeWorkStatusSectionOrder } from '@/components/chat/work-status/sections';
@@ -36,6 +36,13 @@ import { useInputHistoryStore } from '@/stores/useInputHistoryStore';
 import { useMessageQueueStore } from '@/stores/messageQueueStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { STT_PROMPT_MAX_LENGTH, readTranscriptionPrompt, setTranscriptionPrompt } from '@/stores/useTranscriptionPromptStore';
+import {
+ DEFAULT_SESSION_COST_SETTINGS,
+ isUsableSessionCostPair,
+ readSessionCostSettings,
+ writeSessionCostSettings,
+ type SessionCostSettings,
+} from '@/stores/useSessionCostSettingsStore';
 import { useUIStore, type DocumentAttachBehavior, type FileEditorKeymap, type LargeTextPasteBehavior } from '@/stores/useUIStore';
 import { z } from 'zod';
 import {
@@ -64,6 +71,7 @@ import {
  parseNullableTrimmedString,
  parseOneOf,
  parsePositiveInteger,
+ parsePositiveNumber,
  parseProjects,
  parsePwaAppName,
  parseShortcutOverrides,
@@ -192,6 +200,24 @@ const sessionDisplayField = <K extends keyof SessionDisplayState>(
  autoSave: false,
 });
 
+const sessionCostField = <K extends keyof SessionCostSettings>(key: K): SettingsUiBinding<SessionCostSettings[K]> => ({
+ read: () => readSessionCostSettings()[key],
+ write: (value) => {
+  // SAFETY: a single-key patch built from the key it is typed by.
+  writeSessionCostSettings({ [key]: value } as Pick<SessionCostSettings, K>);
+ },
+ autoSave: false,
+});
+
+const parseSessionCostAmount: SettingsParser<number> = (value, raw) => {
+ const amount = parsePositiveNumber(value, raw);
+ if (amount === undefined) return undefined;
+ const amountOr = (key: 'sessionCostWarnThreshold' | 'sessionCostCriticalThreshold'): number => (
+  parsePositiveNumber(raw[key], raw) ?? DEFAULT_SESSION_COST_SETTINGS[key]
+ );
+ return isUsableSessionCostPair(amountOr('sessionCostWarnThreshold'), amountOr('sessionCostCriticalThreshold')) ? amount : undefined;
+};
+
 
 const parseTerminalShell: SettingsParser<TerminalShell> = parseGuarded(isTerminalShell);
 const parseUiFont: SettingsParser<UiFontOption> = parseGuarded(isUiFontOption);
@@ -252,6 +278,8 @@ export const SETTINGS_REGISTRY = {
  terminalOpenOnProjectAction: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: uiStore('terminalOpenOnProjectAction', (v) => useUIStore.getState().setTerminalOpenOnProjectAction(v)) }),
  agentBrowserSharesLogins: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: uiStore('agentBrowserSharesLogins', (v) => useUIStore.getState().setAgentBrowserSharesLogins(v)) }),
  agentTerminalToolEnabled: field({ scope: 'profile', effect: ['ui', 'server'], parse: parseBoolean, ui: uiStore('agentTerminalToolEnabled', (v) => useUIStore.getState().setAgentTerminalToolEnabled(v)) }),
+ agentActionsToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('agentActionsToolEnabled', (v) => useUIStore.getState().setAgentActionsToolEnabled(v)) }),
+ agentScriptWaitsEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('agentScriptWaitsEnabled', (v) => useUIStore.getState().setAgentScriptWaitsEnabled(v)) }),
  questionsInChat: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: uiStore('questionsInChat', (v) => useUIStore.getState().setQuestionsInChat(v)) }),
  savePastedImagesAsFiles: field({ scope: 'profile', effect: ['ui', 'server'], parse: parseBoolean, ui: uiStore('savePastedImagesAsFiles', (v) => useUIStore.getState().setSavePastedImagesAsFiles(v)) }),
  collapsedModelProviders: field({ scope: 'profile', effect: ['store'], parse: parseStringSet, ui: uiStore('collapsedModelProviders', setUi('collapsedModelProviders'), { autoSave: false }) }),
@@ -388,8 +416,8 @@ export const SETTINGS_REGISTRY = {
  sessionRetentionIncludeInWork: field({ scope: 'instance', effect: ['ui'], parse: parseBoolean, ui: uiStore('sessionRetentionIncludeInWork', (v) => useUIStore.getState().setSessionRetentionIncludeInWork(v)) }),
  sessionRetentionAction: field({ scope: 'instance', effect: ['store', 'ui'], parse: parseOneOf(['archive', 'delete']), ui: uiStore('sessionRetentionAction', (v) => useUIStore.getState().setSessionRetentionAction(v)) }),
  mergedWorktreeCleanupEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('mergedWorktreeCleanupEnabled', (v) => useUIStore.getState().setMergedWorktreeCleanupEnabled(v)) }),
- terminalShell: field({ scope: 'instance', effect: ['ui'], parse: parseTerminalShell, ui: uiStore('terminalShell', (v) => useUIStore.getState().setTerminalShell(v)) }),
- terminalLoginShells: field({ scope: 'instance', effect: ['ui'], parse: parseTerminalShells(isTerminalShell), ui: uiStore('terminalLoginShells', (v) => useUIStore.getState().setTerminalLoginShells(v)) }),
+ terminalShell: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseTerminalShell, ui: uiStore('terminalShell', (v) => useUIStore.getState().setTerminalShell(v)) }),
+ terminalLoginShells: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseTerminalShells(isTerminalShell), ui: uiStore('terminalLoginShells', (v) => useUIStore.getState().setTerminalLoginShells(v)) }),
  openInAppId: field({ scope: 'instance', effect: ['store'], parse: parseNonEmptyTrimmedString }),
  dictationEnabled: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseBoolean, ui: configField('dictationEnabled') }),
  dictationAutoSend: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseBoolean, ui: configField('dictationAutoSend') }),
@@ -422,18 +450,22 @@ export const SETTINGS_REGISTRY = {
  sidebarGrouping: field({ scope: 'profile', effect: ['store', 'ui'], perSurface: true, parse: parseOneOf(['project', 'time']), ui: sessionDisplayField('sidebarGrouping') }),
  sidebarKeepWorkInPlace: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseBoolean, ui: sessionDisplayField('keepWorkInPlace') }),
  sidebarKeepPinnedInPlace: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseBoolean, ui: sessionDisplayField('keepPinnedInPlace') }),
+ sessionWorkIncludesPinned: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseBoolean, ui: sessionDisplayField('pinnedInWork') }),
  sidebarSessionBatchSize: field<number | null>({ scope: 'profile', effect: ['ui'], perSurface: true, parse: (value, raw) => value === null ? null : parseIntegerInRange(SIDEBAR_SESSION_BATCH_MIN, SIDEBAR_SESSION_BATCH_MAX)(value, raw), ui: sessionDisplayField('sessionBatchSize') }),
  sidebarProjectSortOrder: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseOneOf(['manual', 'a-z', 'z-a', 'date-added', 'recent']), ui: sessionDisplayField('projectSortOrder') }),
- sidebarShowChatsSection: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseBoolean, ui: sessionDisplayField('showChatsSection') }),
+ sidebarShowChatsSection: field({ scope: 'profile', effect: ['store', 'ui'], perSurface: true, parse: parseBoolean, ui: sessionDisplayField('showChatsSection') }),
  sidebarShowWorkSection: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseBoolean, ui: sessionDisplayField('showWorkSection') }),
  sidebarShowPinnedSection: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseBoolean, ui: sessionDisplayField('showPinnedSection') }),
  sidebarDetailedZoneRows: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseBoolean, ui: sessionDisplayField('detailedZoneRows') }),
+ sidebarShowSubagentSessions: field({ scope: 'profile', effect: ['store', 'ui'], perSurface: true, parse: parseBoolean, ui: sessionDisplayField('showSubagentSessions') }),
  // The sections and pin lists are one arrangement for every surface; which of
  // the user's sections a surface shows is its own. They are written through the
  // store's setters, which record the instance they came from.
  sidebarSections: field({ scope: 'profile', effect: ['store', 'ui'], parse: fromSchema(sidebarSectionsSchema), ui: { read: () => useSessionDisplayStore.getState().sections, write: (value) => useSessionDisplayStore.getState().setSections(value), autoSave: false } }),
  sidebarPinLists: field({ scope: 'profile', effect: ['ui'], parse: fromSchema(sidebarPinListsSchema), ui: { read: () => useSessionDisplayStore.getState().pinLists, write: (value) => useSessionDisplayStore.getState().setPinLists(value), autoSave: false } }),
  sidebarHiddenSections: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: fromSchema(hiddenSidebarSectionsSchema), ui: { read: () => useSessionDisplayStore.getState().hiddenSections, write: (value) => useSessionDisplayStore.getState().setHiddenSections(value), autoSave: false } }),
+ sidebarPageOrder: field({ scope: 'profile', effect: ['store', 'ui'], parse: fromSchema(sidebarPageIdsSchema), ui: { field: 'pageOrder', read: () => useSessionDisplayStore.getState().pageOrder, write: (value) => useSessionDisplayStore.getState().setPageOrder(value), autoSave: false } }),
+ sidebarHiddenPages: field({ scope: 'profile', effect: ['store', 'ui'], parse: fromSchema(sidebarPageIdsSchema), ui: { field: 'hiddenPages', read: () => useSessionDisplayStore.getState().hiddenPages, write: (value) => useSessionDisplayStore.getState().setHiddenPages(value), autoSave: false } }),
 
  // ── Work status ──
  workStatusSectionOrder: field({
@@ -618,6 +650,9 @@ export const SETTINGS_REGISTRY = {
  sessionReviewOfferEnabled: field({ scope: 'profile', effect: ['server', 'ui'], surfaces: ['web', 'desktop', 'mobile'], parse: parseBoolean, ui: uiStore('sessionReviewOfferEnabled', (v) => useUIStore.getState().setSessionReviewOfferEnabled(v)) }),
  sessionGoalDefaultBudgetEnabled: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('sessionGoalDefaultBudgetEnabled', (v) => useUIStore.getState().setSessionGoalDefaultBudgetEnabled(v)) }),
  sessionGoalDefaultBudget: field({ scope: 'profile', effect: ['server', 'ui'], parse: parsePositiveInteger, ui: uiStore('sessionGoalDefaultBudget', (v) => useUIStore.getState().setSessionGoalDefaultBudget(v)) }),
+ sessionCostAlertsEnabled: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: sessionCostField('sessionCostAlertsEnabled') }),
+ sessionCostWarnThreshold: field({ scope: 'profile', effect: ['ui'], parse: parseSessionCostAmount, ui: sessionCostField('sessionCostWarnThreshold') }),
+ sessionCostCriticalThreshold: field({ scope: 'profile', effect: ['ui'], parse: parseSessionCostAmount, ui: sessionCostField('sessionCostCriticalThreshold') }),
  maxLastMessageLength: field({ scope: 'profile', effect: ['server'], parse: parseIntegerAtLeast(10), ui: uiStore('maxLastMessageLength', (v) => useUIStore.getState().setMaxLastMessageLength(v)) }),
  showDeletionDialog: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: uiStore('showDeletionDialog', (v) => useUIStore.getState().setShowDeletionDialog(v)) }),
  defaultSessionMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['main', 'plan', 'vibe', 'goal']), ui: uiStore('defaultSessionMode', (v) => useUIStore.getState().setDefaultSessionMode(v)) }),

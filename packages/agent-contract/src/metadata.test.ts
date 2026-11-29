@@ -135,10 +135,16 @@ test('workbench metadata pins a session, carries the unread watermark and the la
   // A cancelled turn is an outcome too.
   const cancelled = { openchamber: { workbench: { lastTurnOutcome: 'cancelled' } } };
   expect(SessionMetadataSchema.parse(cancelled)).toEqual(cancelled);
+  // A pin can name the list it sits in; the id bound matches the Host settings
+  // schema's 64 characters.
+  const listed = { openchamber: { pinned: { at: 1, list: 'a'.repeat(64) } } };
+  expect(SessionMetadataSchema.parse(listed)).toEqual(listed);
   for (const invalid of [
     { openchamber: { pinned: { at: -1 } } },
     { openchamber: { pinned: {} } },
     { openchamber: { pinned: 1_700 } },
+    { openchamber: { pinned: { at: 1, list: '' } } },
+    { openchamber: { pinned: { at: 1, list: 'a'.repeat(65) } } },
     { openchamber: { workbench: { lastTurnOutcome: 'aborted' } } },
     { openchamber: { workbench: { lastIdleAt: 1.5 } } },
     { openchamber: { workbench: { viewedAt: 'now' } } },
@@ -161,8 +167,11 @@ test('workbench patches advance a watermark, replace a pin and delete each field
   expect(SessionMetadataPatchSchema.parse(patch)).toEqual(patch);
   expect(SessionMetadataPatchSchema.parse({ changes: { openchamber: { workbench: { viewedAt: null } } } }))
     .toEqual({ changes: { openchamber: { workbench: { viewedAt: null } } } });
+  const pinListPatch = { changes: { openchamber: { pinned: { at: 1, list: 'b'.repeat(64) } } } };
+  expect(SessionMetadataPatchSchema.parse(pinListPatch)).toEqual(pinListPatch);
   for (const invalid of [
     { changes: { openchamber: { pinned: { at: 'now' } } } },
+    { changes: { openchamber: { pinned: { at: 1, list: 'b'.repeat(65) } } } },
     { changes: { openchamber: { workbench: { lastTurnOutcome: 'aborted' } } } },
     { changes: { openchamber: { workbench: { unknown: null } } } },
     { changes: { openchamber: { turn: { endedAt: 1 } } } },

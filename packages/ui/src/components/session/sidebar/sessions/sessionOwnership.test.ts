@@ -269,4 +269,90 @@ describe('createSessionOwnershipIndex', () => {
 
     expect(ownership.archivedSessionsByProject.get('workspace')?.map((record) => record.sessionId)).toEqual(['archived-parent']);
   });
+
+  test('places a nested repository checkout session under its verified project association', () => {
+    const session = ownershipSession('nested-worktree', {
+      projectId: 'pro_unrelated-canonical-id',
+      displayPath: '/tmp/lib-worktrees/feature',
+    });
+    const nestedSessionOwners = new Map([['nested-worktree', {
+      projectId: 'app',
+      projectRoot: '/projects/app',
+      directory: '/tmp/lib-worktrees/feature',
+    }]]);
+
+    const ownership = createSessionOwnershipIndex(
+      [session],
+      [{ id: 'app', normalizedPath: '/projects/app' }],
+      new Map(),
+      [],
+      [],
+      nestedSessionOwners,
+    );
+
+    expect(ownership.bySessionId.get('nested-worktree')).toEqual({
+      projectId: 'app',
+      projectRoot: '/projects/app',
+      scopeDirectory: '/projects/app',
+      kind: 'project',
+    });
+    expect(ownership.sessionsByProject.get('app')?.map((record) => record.sessionId)).toEqual(['nested-worktree']);
+  });
+
+  test('rejects an association for a moved session, a child, an archived row, or a reassigned project root', () => {
+    const associationFor = (id: string, directory: string) => new Map([[id, {
+      projectId: 'app',
+      projectRoot: '/projects/app',
+      directory,
+    }]]);
+    const projects = [{ id: 'app', normalizedPath: '/projects/app' }];
+
+    const moved = createSessionOwnershipIndex(
+      [ownershipSession('moved', { displayPath: '/tmp/other-checkout' })],
+      projects, new Map(), [], [],
+      associationFor('moved', '/tmp/lib-worktrees/feature'),
+    );
+    expect(moved.bySessionId.has('moved')).toBe(false);
+
+    const child = createSessionOwnershipIndex(
+      [{ ...ownershipSession('child', { displayPath: '/tmp/lib-worktrees/feature' }), parentSessionId: 'parent' }],
+      projects, new Map(), [], [],
+      associationFor('child', '/tmp/lib-worktrees/feature'),
+    );
+    expect(child.bySessionId.has('child')).toBe(false);
+
+    const archived = createSessionOwnershipIndex(
+      [{ ...ownershipSession('archived', { displayPath: '/tmp/lib-worktrees/feature' }), archivedAt: 2 }],
+      projects, new Map(), [], [],
+      associationFor('archived', '/tmp/lib-worktrees/feature'),
+    );
+    expect(archived.bySessionId.has('archived')).toBe(false);
+
+    const reassigned = createSessionOwnershipIndex(
+      [ownershipSession('reassigned', { displayPath: '/tmp/lib-worktrees/feature' })],
+      [{ id: 'different', normalizedPath: '/projects/app' }],
+      new Map(), [], [],
+      associationFor('reassigned', '/tmp/lib-worktrees/feature'),
+    );
+    expect(reassigned.bySessionId.has('reassigned')).toBe(false);
+  });
+
+  test('prefers exact topology over an association', () => {
+    const session = ownershipSession('nested-worktree', { displayPath: '/worktrees/app-feature' });
+    const ownership = createSessionOwnershipIndex(
+      [session],
+      [{ id: 'app', normalizedPath: '/projects/app' }],
+      new Map([['/projects/app', [{ path: '/worktrees/app-feature' }]]]),
+      [],
+      [],
+      new Map([['nested-worktree', {
+        projectId: 'app',
+        projectRoot: '/projects/app',
+        directory: '/worktrees/app-feature',
+      }]]),
+    );
+
+    expect(ownership.bySessionId.get('nested-worktree')?.kind).toBe('worktree');
+    expect(ownership.bySessionId.get('nested-worktree')?.scopeDirectory).toBe('/worktrees/app-feature');
+  });
 });

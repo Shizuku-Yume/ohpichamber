@@ -23,6 +23,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -218,6 +219,7 @@ const part1 = {
   ...usageStatsI18n.en,
   ...webSearchI18n.en,
   ...sessionWarmingI18n.en,
+  ...sessionCostI18n.en,
   ...connectionHeartbeatI18n.en,
   ...compactionSettingsI18n.en,
   ...heapSnapshotI18n.en,
@@ -411,10 +413,6 @@ const part1 = {
   "mobile.menu.instances": "Instances",
   "mobile.menu.settings": "Settings",
   "mobile.sessions.newChatCta": "New chat in {project}",
-  "mobile.sessions.dateGroup.today": "Today",
-  "mobile.sessions.dateGroup.yesterday": "Yesterday",
-  "mobile.sessions.dateGroup.thisWeek": "Earlier this week",
-  "mobile.sessions.dateGroup.older": "Older",
   "mobile.sessions.section.worktrees": "Worktrees",
   "mobile.sessions.section.otherProjects": "Switch project",
   "mobile.sessions.section.projects": "Projects",
@@ -689,6 +687,7 @@ const part1 = {
   "sessions.sidebar.header.displayMode.label": "Display mode",
   "sessions.sidebar.header.displayMode.default": "Default",
   "sessions.sidebar.header.displayMode.minimal": "Minimal",
+  "sessions.sidebar.header.displayMode.showSubagents": "Show subagent sessions",
   "sessions.sidebar.header.displayMode.showWork": "Show in work section",
   "sessions.sidebar.header.displayMode.showPinned": "Show pinned section",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "Detailed rows",
@@ -719,6 +718,7 @@ const part1 = {
   'sessions.sidebar.empty.noMatches.description': 'Try a different title or branch.',
   "sessions.sidebar.activity.chatsTitle": "Chats",
   "sessions.sidebar.activity.chatsEmpty": "No chats yet.",
+  "sessions.sidebar.timeline.noSessionsYet": "No sessions yet",
   "chat.chatInput.chooseProject": "Choose project",
   "sessions.sidebar.header.projectDisplay.label": "Show projects",
   "sessions.sidebar.header.projectDisplay.all": "All projects",
@@ -868,6 +868,8 @@ const part1 = {
   "sessions.sidebar.session.status.movingToWorktree": "Moving session to a new worktree",
   "sessions.sidebar.session.status.permissionRequired": "Permission required",
   "sessions.sidebar.session.status.questionPending": "Pending question",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "Permission required. Opens the session that asks",
+  "sessions.sidebar.session.status.questionPendingOpen": "Pending question. Opens the session that asks",
   "sessions.sidebar.session.status.activeFor": "Active for {duration}",
   "sessions.sidebar.session.status.lastTurnDuration": "Last turn took {duration}",
   "sessions.sidebar.session.subsessions.collapse": "Collapse subsessions",
@@ -1588,6 +1590,7 @@ const part1 = {
   "walkthrough.blocked.emptyDiff.description": "There are no changes in this scope yet.",
   "walkthrough.blocked.contextTooSmall.title": "This diff is too large for the current model",
   "walkthrough.blocked.contextTooSmall.description": "{model} fits about {available}K characters and this diff needs about {required}K. Nothing gets truncated — pick a model with a larger context instead.",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "{model} refused this diff because it is too long. Pick a model with a larger context, or review a narrower scope.",
   "walkthrough.blocked.structuredOutput.title": "This model cannot produce structured output",
   "walkthrough.blocked.structuredOutput.description": "{model} does not support the structured responses a walkthrough needs.",
   "walkthrough.blocked.chooseModel": "Choose the small model",
@@ -5084,8 +5087,8 @@ const part3 = {
   "settings.openchamber.sessionWork.field.enabled": "Show sessions in work",
   "settings.openchamber.sessionRetention.field.onlyArchived": "Only archived sessions",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "Uses Delete and counts the retention period from archiving. Unarchived sessions are kept.",
-  "settings.openchamber.sessionRetention.archivedTooltip": "Deletes expired archived sessions. Keeps the 5 most recently archived sessions, the open session, running sessions and shared sessions. A parent is kept if deleting it would also delete a protected child.",
-  "settings.openchamber.sessionRetention.tooltip": "Archives or deletes unarchived sessions based on last activity. Keeps the 5 most recent sessions, the open session, running sessions and shared sessions. Archived sessions are kept. A parent is kept if deleting it would also delete a protected child.",
+  "settings.openchamber.sessionRetention.archivedTooltip": "Deletes expired archived sessions. Keeps the 5 most recently archived sessions, the open session, running sessions and shared sessions. A parent is kept if deleting it would also delete a protected child. While automatic cleanup is on, days when OhPiChamber is closed or left untouched don't count toward the period.",
+  "settings.openchamber.sessionRetention.tooltip": "Archives or deletes unarchived sessions based on last activity. Keeps the 5 most recent sessions, the open session, running sessions and shared sessions. Archived sessions are kept. A parent is kept if deleting it would also delete a protected child. While automatic cleanup is on, days when OhPiChamber is closed or left untouched don't count toward the period.",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "Enable auto-cleanup",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "Enable Auto-Cleanup",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "Retention period",

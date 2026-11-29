@@ -15,7 +15,7 @@ import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { getWorktreeFirstSeenAt } from './worktreeFirstSeen';
 import { buildProjectWorktreeIndex, findPrefixWorktreeEntry } from '../worktreeIndex';
 import type { SpaceMark } from '@/lib/spaces/spaces-store';
-import { resolveSessionNestingParentId } from '@/lib/sessionWorkLineage';
+import { isSubagentSession, resolveSessionNestingParentId } from '@/lib/sessionWorkLineage';
 
 type Args = {
   homeDirectory: string | null;
@@ -27,6 +27,7 @@ type Args = {
   sessionById: ReadonlyMap<string, Session>;
   childrenMap: ReadonlyMap<string, readonly Session[]>;
   nestedSessionIds: ReadonlySet<string>;
+  showSubagentSessions?: boolean;
   sessionOwners?: ReadonlyMap<string, { scopeDirectory: string }>;
   spacesByProject?: ReadonlyMap<string, readonly SpaceMark[]>;
   runKeyBySessionId?: ReadonlyMap<string, string>;
@@ -47,6 +48,7 @@ const haveSameSessionScopes = (left: SessionScopeOwners, right: SessionScopeOwne
 
 export const useSessionGrouping = (args: Args) => {
   const { t } = useI18n();
+  const showSubagentSessions = args.showSubagentSessions ?? true;
   const gitBranchesRef = React.useRef(args.gitBranches);
   gitBranchesRef.current = args.gitBranches;
   const sessionOrderRanksRef = React.useRef(args.sessionOrderRanks);
@@ -120,7 +122,7 @@ export const useSessionGrouping = (args: Args) => {
 
       const rootCandidates = sortedProjectSessions.filter((session) => {
         if (isArchivedSession(session)) return !session.parentSessionId;
-        return !nestedSessionIdsRef.current.has(session.sessionId);
+        return !nestedSessionIdsRef.current.has(session.sessionId) && (showSubagentSessions || !isSubagentSession(session));
       });
 
       const isInNestingCycle = (session: Session): boolean => {
@@ -289,7 +291,7 @@ export const useSessionGrouping = (args: Args) => {
 
       return groups;
     },
-    [args.homeDirectory, args.worktreeMetadata, args.isVSCode, sessionOwners, args.spacesByProject, args.runKeyBySessionId, t],
+    [args.homeDirectory, args.worktreeMetadata, args.isVSCode, sessionOwners, args.spacesByProject, args.runKeyBySessionId, showSubagentSessions, t],
   );
 
   const getGroupingSessions = React.useCallback((projectSessions: readonly Session[]): Session[] => {

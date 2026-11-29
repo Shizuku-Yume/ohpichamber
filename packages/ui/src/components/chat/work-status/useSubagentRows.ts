@@ -22,7 +22,7 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useAllLiveSessions, useAllSessionStatuses, useDirectorySync } from '@/sync/sync-context';
 import type { State } from '@/sync/types';
 import { reportFirstLine } from './subagentActivity';
-import { computeRollup } from './useSubagentCostRollup';
+import { useSubagentCostRollup } from './useSubagentCostRollup';
 import { findSubagentReport, useSubagentReports, type SubagentReport } from './useSubagentReports';
 
 export type SubagentRow = {
@@ -458,7 +458,7 @@ export const useSubagentRows = (sessionId: string | null, directory: string | nu
 
   const liveSubagents = useParentSubagents(sessionId);
 
-  const { perChildCost } = React.useMemo(() => computeRollup(sessions, sessionId), [sessions, sessionId]);
+  const { perChildCost } = useSubagentCostRollup(sessionId);
 
   const permissions = useDirectorySync(React.useCallback((state: State) => state.permission, []));
   const forms = useDirectorySync(React.useCallback((state: State) => state.form, []));

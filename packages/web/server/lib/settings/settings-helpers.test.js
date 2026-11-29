@@ -904,6 +904,7 @@ describe('settings registry gate', () => {
     layoutAnimations: true, openLinksInBrowserPanel: false, liveBrowserTabLimit: 8,
     openTrackerLinksOnBoard: true, worktreeArchiveOnDoneEnabled: false,
     agentKnowledgeToolEnabled: false, agentRenderToolEnabled: false, agentWorkflowToolEnabled: false,
+    agentScheduleToolEnabled: false, agentUsageToolEnabled: false, agentSecretToolEnabled: false,
     mobileReturnKeySends: true, questionsInChat: true,
     responseStyleInstruction: 'Keep replies short.',
     responseStyleEnabled: true, responseStylePreset: 'concise', responseStyleCustomInstructions: 'Be brief.',

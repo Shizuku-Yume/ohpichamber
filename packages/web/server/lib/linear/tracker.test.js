@@ -75,7 +75,7 @@ const issueNode = {
   title: 'Broken login',
   priority: 1,
   state: { id: 'state-started', name: 'In Progress', type: 'started' },
-  assignee: { name: 'Ada', displayName: 'Ada Lovelace', avatarUrl: 'https://example.com/a.png' },
+  assignee: { name: 'Ada Lovelace', displayName: 'ada', avatarUrl: 'https://example.com/a.png' },
   labels: { nodes: [{ id: 'label-bug', name: 'Bug', color: 'EB5757' }] },
   parent: relatedNode('ENG-1', 'unstarted'),
   children: {
@@ -87,7 +87,7 @@ const issueNode = {
 const fullIssueNode = {
   ...issueNode,
   description: 'Users cannot sign in.',
-  comments: { nodes: [{ id: 'c-1', body: 'Still broken', createdAt: '2026-09-30T11:00:00.000Z', user: { name: 'Bob', displayName: null, avatarUrl: null } }] },
+  comments: { nodes: [{ id: 'c-1', body: 'Still broken', createdAt: '2026-09-30T11:00:00.000Z', user: { name: 'Bob Ross', displayName: 'bob', avatarUrl: null } }] },
   subIssues: {
     nodes: [
       { ...relatedNode('ENG-14', 'completed'), subIssueSortOrder: 2 },
@@ -134,10 +134,10 @@ describe('Linear tracker mapping rules', () => {
   it('turns workspaces into accounts without tokens or email', () => {
     const status = toTrackerAuthStatus({
       connected: true,
-      user: { id: 'u', name: 'Ada', displayName: 'Ada Lovelace', email: 'ada@example.com', avatarUrl: null },
+      user: { id: 'u', name: 'Ada Lovelace', displayName: 'ada', email: 'ada@example.com', avatarUrl: null },
       organization: { id: 'org-1', name: 'OpenChamber' },
       workspaces: [
-        { id: 'org-1', name: 'OpenChamber', urlKey: 'oc', current: true, user: { id: 'u', name: 'Ada', displayName: 'Ada Lovelace', email: 'ada@example.com', avatarUrl: null }, authorizedAt: 10 },
+        { id: 'org-1', name: 'OpenChamber', urlKey: 'oc', current: true, user: { id: 'u', name: 'Ada Lovelace', displayName: 'ada', email: 'ada@example.com', avatarUrl: null }, authorizedAt: 10 },
         { id: 'org-2', name: null, urlKey: null, current: false, user: null, authorizedAt: null },
       ],
     });
@@ -237,7 +237,7 @@ describe('Linear tracker over the Linear libraries', () => {
     const { connected, item } = await tracker.get('ENG-12');
     expect(connected).toBe(true);
     expect(item.description).toBe('Users cannot sign in.');
-    expect(item.comments).toEqual([{ id: 'c-1', body: 'Still broken', createdAt: '2026-09-30T11:00:00.000Z', author: { name: 'Bob', avatarUrl: null } }]);
+    expect(item.comments).toEqual([{ id: 'c-1', body: 'Still broken', createdAt: '2026-09-30T11:00:00.000Z', author: { name: 'Bob Ross', avatarUrl: null } }]);
     expect(item.children.map((child) => [child.identifier, child.state.category])).toEqual([['ENG-13', 'backlog'], ['ENG-14', 'done']]);
     expect(item.children[0]).not.toHaveProperty('labels');
     expect(item.childrenMore).toBe(false);
@@ -246,12 +246,18 @@ describe('Linear tracker over the Linear libraries', () => {
 
   it('lists workflow states in Linear order with categories', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
-      data: { team: { states: { nodes: [
-        { id: 's-done', name: 'Done', type: 'completed', position: 0 },
-        { id: 's-review', name: 'In Review', type: 'started', position: 2 },
-        { id: 's-progress', name: 'In Progress', type: 'started', position: 1 },
-        { id: 's-triage', name: 'Triage', type: 'triage', position: 0 },
-      ] } } },
+      data: {
+        team: {
+          states: {
+            nodes: [
+              { id: 's-done', name: 'Done', type: 'completed', position: 0 },
+              { id: 's-review', name: 'In Review', type: 'started', position: 2 },
+              { id: 's-progress', name: 'In Progress', type: 'started', position: 1 },
+              { id: 's-triage', name: 'Triage', type: 'triage', position: 0 },
+            ]
+          }
+        }
+      },
     })));
     expect(await tracker.states('team-eng')).toEqual({
       connected: true,
@@ -265,10 +271,12 @@ describe('Linear tracker over the Linear libraries', () => {
   });
 
   it('returns live summaries with the category and, for older clients, the Linear type', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ data: {
-      i0: { identifier: 'ENG-12', title: 'Broken login', state: { name: 'Done', type: 'completed' } },
-      i1: { identifier: 'ENG-13', title: 'Odd', state: { name: 'Mystery', type: 'unknown' } },
-    } })));
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+      data: {
+        i0: { identifier: 'ENG-12', title: 'Broken login', state: { name: 'Done', type: 'completed' } },
+        i1: { identifier: 'ENG-13', title: 'Odd', state: { name: 'Mystery', type: 'unknown' } },
+      }
+    })));
     expect(await tracker.liveSummaries(['ENG-12', 'ENG-13'])).toEqual({
       connected: true,
       items: [
@@ -290,10 +298,14 @@ describe('Linear tracker over the Linear libraries', () => {
   });
 
   it('stores the mapping under neutral names', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ data: { teams: {
-      nodes: [{ id: 'team-eng', key: 'ENG', name: 'Engineering' }],
-      pageInfo: { hasNextPage: false },
-    } } })));
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+      data: {
+        teams: {
+          nodes: [{ id: 'team-eng', key: 'ENG', name: 'Engineering' }],
+          pageInfo: { hasNextPage: false },
+        }
+      }
+    })));
     expect(await tracker.mapping.set({ defaultProjectPath: '/repo', containerProjectPaths: { 'team-eng': '/eng' } })).toEqual({
       connected: true,
       defaultProjectPath: '/repo',
@@ -374,5 +386,17 @@ describe('Linear tracker auth', () => {
     const tracker = createLinearTracker(libraries({ postLinearSessionStatus }));
     await tracker.sessionStatus.post({ kind: 'started', sessionId: 's', identifier: 'ENG-12', sessionOrigin: 'https://x.example.com' });
     expect(postLinearSessionStatus).toHaveBeenCalledWith({ kind: 'started', sessionId: 's', issueIdentifier: 'ENG-12', sessionOrigin: 'https://x.example.com' });
+  });
+
+  it('labels hostAccess account with full name rather than short handle', async () => {
+    const libs = libraries({
+      getLinearAuth: vi.fn(() => ({
+        accessToken: 'tok',
+        user: { id: 'u', name: 'Ada Lovelace', displayName: 'ada', email: null, avatarUrl: null },
+        organization: { id: 'org-1', name: 'OpenChamber' },
+      })),
+    });
+    const tracker = createLinearTracker(libs);
+    await expect(tracker.hostAccess.account()).resolves.toEqual({ connected: true, label: 'Ada Lovelace' });
   });
 });

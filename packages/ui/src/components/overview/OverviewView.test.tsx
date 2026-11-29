@@ -58,7 +58,7 @@ test('the page sums up, lists what waits first, and asks before marking everythi
   ], [], 'ready');
   useGlobalBlockingRequestsStore.setState({
     bySession: new Map([['asking', {
-      directory: '/repo', permissions: [],
+      directory: '/repo', permissions: [], pages: [],
       forms: [{ questionId: 'f', sessionId: 'asking', turnId: 't1', prompt: 'Which branch?', status: 'pending', version: '1', epoch: '1', workerGeneration: '1', requestedAt: NOW }],
     }]]),
   });

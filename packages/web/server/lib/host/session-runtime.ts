@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   EntityIdSchema,
   SessionSnapshotSchema,
@@ -73,9 +74,21 @@ export interface SessionStateSnapshotEntry {
   metadata: SessionStateMetadata;
 }
 
+export type WaitingPageRecord = { id: string; sessionId: string; title: string };
+
+export type WaitingPageChange =
+  | { type: 'waiting'; sessionId: string; callId: string; title: string }
+  | { type: 'settled'; sessionId: string; callId: string };
+
+const WaitingPageChangeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('waiting'), sessionId: z.string().min(1), callId: z.string().min(1), title: z.string() }),
+  z.object({ type: z.literal('settled'), sessionId: z.string().min(1), callId: z.string().min(1) }),
+]);
+
 interface PendingSessionRequests {
   approvals: Map<string, ApprovalRequest>;
   questions: Map<string, QuestionRequest>;
+  pages: Map<string, WaitingPageRecord>;
 }
 
 interface PhaseEntry {
@@ -147,17 +160,29 @@ export const createSessionRuntime = ({ broadcastEvent, now = Date.now }: Session
   const getPending = (sessionId: string): PendingSessionRequests => {
     let entry = pending.get(sessionId);
     if (!entry) {
-      entry = { approvals: new Map(), questions: new Map() };
+      entry = { approvals: new Map(), questions: new Map(), pages: new Map() };
       pending.set(sessionId, entry);
     }
     return entry;
   };
 
-  const settle = (sessionId: string, kind: 'approvals' | 'questions', requestId: string) => {
+  const settle = (sessionId: string, kind: 'approvals' | 'questions' | 'pages', requestId: string) => {
     const entry = pending.get(sessionId);
     if (!entry) return;
     entry[kind].delete(requestId);
-    if (entry.approvals.size === 0 && entry.questions.size === 0) pending.delete(sessionId);
+    if (entry.approvals.size === 0 && entry.questions.size === 0 && entry.pages.size === 0) pending.delete(sessionId);
+  };
+
+  const trackWaitingPage = (change: WaitingPageChange) => {
+    if (disposed) return;
+    const parsed = WaitingPageChangeSchema.safeParse(change);
+    if (!parsed.success) return;
+    const { sessionId, callId } = parsed.data;
+    if (parsed.data.type === 'waiting') {
+      getPending(sessionId).pages.set(callId, { id: callId, sessionId, title: parsed.data.title });
+      return;
+    }
+    settle(sessionId, 'pages', callId);
   };
 
   const removeSession = (sessionId: string) => {
@@ -185,7 +210,9 @@ export const createSessionRuntime = ({ broadcastEvent, now = Date.now }: Session
     if (session.projectId !== scope.projectId || session.workspaceId !== scope.workspaceId || session.rootSessionId !== scope.rootSessionId) {
       throw new Error('Host session scope mismatch');
     }
+    const pages = pending.get(session.sessionId)?.pages;
     pending.delete(session.sessionId);
+    if (pages && pages.size > 0) getPending(session.sessionId).pages = pages;
     for (const request of snapshot.approvals) {
       if (request.status === 'pending') getPending(session.sessionId).approvals.set(request.approvalId, request);
     }
@@ -243,8 +270,8 @@ export const createSessionRuntime = ({ broadcastEvent, now = Date.now }: Session
       .map(([id, state]) => [id, { status: state.status, activeRunId: state.activeRunId, lastUpdateAt: state.lastUpdateAt, metadata: state.metadata }]),
   );
 
-  const getPendingBlockingRequestsSnapshot = (): Record<string, { approvals: ApprovalRequest[]; questions: QuestionRequest[] }> => Object.fromEntries(
-    [...pending].map(([id, entry]) => [id, { approvals: [...entry.approvals.values()], questions: [...entry.questions.values()] }]),
+  const getPendingBlockingRequestsSnapshot = (): Record<string, { approvals: ApprovalRequest[]; questions: QuestionRequest[]; pages: WaitingPageRecord[] }> => Object.fromEntries(
+    [...pending].map(([id, entry]) => [id, { approvals: [...entry.approvals.values()], questions: [...entry.questions.values()], pages: [...entry.pages.values()] }]),
   );
 
   const cleanupInterval = setInterval(() => {
@@ -259,6 +286,7 @@ export const createSessionRuntime = ({ broadcastEvent, now = Date.now }: Session
     processCanonicalEvent,
     getSessionStateSnapshot,
     getPendingBlockingRequestsSnapshot,
+    trackWaitingPage,
     getSessionState: (sessionId: string) => states.get(sessionId) ?? null,
     getSessionActivitySnapshot: (): Record<string, { type: SessionActivityPhase }> => Object.fromEntries(
       [...phases].map(([id, entry]) => [id, { type: entry.phase }]),

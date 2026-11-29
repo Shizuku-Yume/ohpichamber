@@ -10,11 +10,15 @@ const fixture = () => {
   runtimes.push(runtime);
   return { runtime, events, process: (fields, sequence = 1) => runtime.processCanonicalEvent(event(sequence, fields), scope) };
 };
-const approval = (overrides = {}) => ({ approvalId: 'approval', sessionId: 'session', turnId: 'turn', toolCallId: 'call',
+const approval = (overrides = {}) => ({
+  approvalId: 'approval', sessionId: 'session', turnId: 'turn', toolCallId: 'call',
   epoch: 'epoch', workerGeneration: 'generation', version: '1', toolName: 'bash', actionType: 'bash_command',
-  commandSummary: 'Read an image', details: {}, status: 'pending', requestedAt: 1, ...overrides });
-const question = (overrides = {}) => ({ questionId: 'question', sessionId: 'session', turnId: 'turn', epoch: 'epoch',
-  workerGeneration: 'generation', version: '1', prompt: 'Choose a result', status: 'pending', requestedAt: 1, ...overrides });
+  commandSummary: 'Read an image', details: {}, status: 'pending', requestedAt: 1, ...overrides
+});
+const question = (overrides = {}) => ({
+  questionId: 'question', sessionId: 'session', turnId: 'turn', epoch: 'epoch',
+  workerGeneration: 'generation', version: '1', prompt: 'Choose a result', status: 'pending', requestedAt: 1, ...overrides
+});
 const activeSnapshot = () => ({
   ...snapshot([message({ messageId: 'user', role: 'user', createdAt: 1 })], [turn({ status: 'running', finishedAt: undefined, assistantMessageIds: [] })],
     { runtimeStatus: 'awaiting_approval', activeRunId: 'run', headSequence: '4' }),
@@ -27,7 +31,7 @@ describe('canonical Host session activity', () => {
     runtime.applySnapshot(activeSnapshot(), scope);
     expect(runtime.getActiveSessionCount()).toBe(1);
     expect(runtime.getSessionState('session')).toMatchObject({ status: 'awaiting_approval', activeRunId: 'run', lastEventId: 'epoch:4' });
-    expect(runtime.getPendingBlockingRequestsSnapshot()).toEqual({ session: { approvals: [approval()], questions: [question()] } });
+    expect(runtime.getPendingBlockingRequestsSnapshot()).toEqual({ session: { approvals: [approval()], questions: [question()], pages: [] } });
     runtime.applySnapshot({ ...activeSnapshot(), approvals: [], questions: [] }, scope);
     expect(runtime.getPendingBlockingRequestsSnapshot()).toEqual({});
     runtime.applySnapshot(snapshot([], [], { epoch: 'replacement' }), scope);
@@ -41,7 +45,7 @@ describe('canonical Host session activity', () => {
     f.process({ type: 'approval.requested', approval: approval({ approvalId: 'second' }) }, 3);
     f.process({ type: 'question.requested', question: question() }, 4);
     f.process({ type: 'approval.resolved', approval: approval({ version: '2', status: 'approved', resolvedAt: 5, resolution: { decision: 'approve' } }) }, 5);
-    expect(f.runtime.getPendingBlockingRequestsSnapshot()).toEqual({ session: { approvals: [approval({ approvalId: 'second' })], questions: [question()] } });
+    expect(f.runtime.getPendingBlockingRequestsSnapshot()).toEqual({ session: { approvals: [approval({ approvalId: 'second' })], questions: [question()], pages: [] } });
     f.process({ type: 'question.resolved', question: question({ version: '2', status: 'answered', response: 'A', answeredAt: 6, resolvedAt: 6 }) }, 6);
     f.process({ type: 'approval.resolved', approval: approval({ approvalId: 'second', version: '2', status: 'expired', resolvedAt: 7 }) }, 7);
     expect(f.runtime.getPendingBlockingRequestsSnapshot()).toEqual({});
@@ -87,6 +91,50 @@ describe('canonical Host session activity', () => {
     const count = f.events.length; vi.advanceTimersByTime(2000);
     expect(f.events).toHaveLength(count); expect(f.runtime.getActiveSessionCount()).toBe(0);
     expect(f.runtime.getSessionStateSnapshot()).toEqual({}); expect(f.runtime.getSessionActivitySnapshot()).toEqual({});
+    expect(f.runtime.getPendingBlockingRequestsSnapshot()).toEqual({});
+  });
+
+  it('tracks host-side page waits beside canonical requests and settles them by exact page id', () => {
+    const f = fixture();
+    f.process({ type: 'run.started', runId: 'run', createdAt: 1 });
+    f.runtime.trackWaitingPage({ type: 'waiting', sessionId: 'session', callId: 'call-1', title: 'Pick a layout' });
+    f.runtime.trackWaitingPage({ type: 'waiting', sessionId: 'session', callId: 'call-2', title: 'Enter the API token' });
+    expect(f.runtime.getPendingBlockingRequestsSnapshot()).toEqual({
+      session: {
+        approvals: [], questions: [],
+        pages: [{ id: 'call-1', sessionId: 'session', title: 'Pick a layout' }, { id: 'call-2', sessionId: 'session', title: 'Enter the API token' }],
+      },
+    });
+    f.runtime.trackWaitingPage({ type: 'settled', sessionId: 'session', callId: 'call-1' });
+    expect(f.runtime.getPendingBlockingRequestsSnapshot().session.pages).toEqual([{ id: 'call-2', sessionId: 'session', title: 'Enter the API token' }]);
+    // A page wait carries its title for the card, never answer data or secret values.
+    expect(JSON.stringify(f.runtime.getPendingBlockingRequestsSnapshot())).not.toContain('summary');
+    f.runtime.trackWaitingPage({ type: 'settled', sessionId: 'session', callId: 'call-2' });
+    expect(f.runtime.getPendingBlockingRequestsSnapshot()).toEqual({});
+  });
+
+  it('drops host-side page waits when the run ends or the session is deleted, but a snapshot preserves them', () => {
+    const f = fixture();
+    f.process({ type: 'run.started', runId: 'run', createdAt: 1 });
+    f.runtime.trackWaitingPage({ type: 'waiting', sessionId: 'session', callId: 'call-1', title: 'Pick' });
+    f.process({ type: 'run.completed', runId: 'run', finishedAt: 2 }, 2);
+    expect(f.runtime.getPendingBlockingRequestsSnapshot()).toEqual({});
+    f.process({ type: 'run.started', runId: 'run-2', createdAt: 3 }, 3);
+    f.runtime.trackWaitingPage({ type: 'waiting', sessionId: 'session', callId: 'call-3', title: 'Pick' });
+    // A canonical snapshot cannot carry a host-side wait, so reconnect recovery
+    // must not erase one that is still open.
+    f.runtime.applySnapshot(activeSnapshot(), scope);
+    expect(f.runtime.getPendingBlockingRequestsSnapshot().session.pages).toEqual([{ id: 'call-3', sessionId: 'session', title: 'Pick' }]);
+    f.runtime.trackWaitingPage({ type: 'waiting', sessionId: 'session', callId: 'call-4', title: 'Pick' });
+    f.process({ type: 'session.deleted', deletedSessionIds: ['session'] }, 4);
+    expect(f.runtime.getPendingBlockingRequestsSnapshot()).toEqual({});
+  });
+
+  it('ignores malformed page wait changes', () => {
+    const f = fixture();
+    f.runtime.trackWaitingPage({ type: 'waiting', sessionId: '', callId: 'call-1', title: 'x' });
+    f.runtime.trackWaitingPage({ type: 'waiting', sessionId: 'session', callId: '', title: 'x' });
+    f.runtime.trackWaitingPage(null);
     expect(f.runtime.getPendingBlockingRequestsSnapshot()).toEqual({});
   });
 

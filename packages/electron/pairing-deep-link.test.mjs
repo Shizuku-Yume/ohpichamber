@@ -41,3 +41,17 @@ test('rejects expired, secretless, and foreign links', () => {
   assert.equal(parsePairingDeepLink(pairing([relayCandidate]).replace('ohpichamber://', 'other://')), null);
   assert.equal(parsePairingDeepLink('ohpichamber://connect?v=2&p=not-json'), null);
 });
+
+test('refuses a link whose percent-encoded or duplicate keys name two payloads', () => {
+  const evil = linkFor({ v: 2, pairingId: 'pair_evil', secret: 'evil', label: 'Evil', candidates: [{ type: 'lan', url: 'http://10.0.0.9:4096' }] });
+  const evilP = evil.slice(evil.indexOf('p=') + 2);
+  const real = pairing([relayCandidate]);
+  const realP = real.slice(real.indexOf('p=') + 2);
+  for (const text of [
+    `ohpichamber://connect?v=2&%70=${evilP}&p=${realP}`,
+    `ohpichamber://connect?v=2&p=${realP}&%70=${evilP}`,
+    `ohpichamber://connect?v=2&p=${evilP}&p=${realP}`,
+  ]) {
+    assert.equal(parsePairingDeepLink(text), null);
+  }
+});

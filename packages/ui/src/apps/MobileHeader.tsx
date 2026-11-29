@@ -8,7 +8,7 @@ import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useGitStore, useIsGitRepo } from '@/stores/useGitStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import { useSession } from '@/sync/sync-context';
+import { useSessionSelector } from '@/sync/sync-context';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 
 
@@ -31,7 +31,11 @@ export const MobileHeader: React.FC<{
     React.useCallback((state) => (currentSessionId ? state.getDirectoryForSession(currentSessionId) : null), [currentSessionId]),
   );
   const effectiveDirectory = currentSessionDirectory || currentDirectory;
-  const currentSession = useSession(currentSessionId, effectiveDirectory || undefined);
+  const liveSessionTitle = useSessionSelector(
+    currentSessionId,
+    effectiveDirectory || undefined,
+    React.useCallback((session) => (session ? session.title?.trim() ?? '' : null), []),
+  );
   const isNewSessionDraftOpen = useSessionUIStore((state) => Boolean(state.newSessionDraft?.open));
   const isGitRepo = useIsGitRepo(effectiveDirectory || null);
   const hasUncommittedChanges = useGitStore((state) => {
@@ -42,10 +46,14 @@ export const MobileHeader: React.FC<{
 
   const runOverviewKey = useUIStore((state) => state.runOverviewKey);
   const runTitle = useMultiRunTitle(runOverviewKey);
-  const recordTitle = useGlobalSessionsStore((state) => (currentSessionId ? state.entityById.get(currentSessionId)?.title : undefined));
-  const sessionTitle = currentSession?.title?.trim() || recordTitle?.trim();
+  const globalSessionTitle = useGlobalSessionsStore((state) => (
+    currentSessionId && liveSessionTitle === null && !runOverviewKey
+      ? state.entityById.get(currentSessionId)?.title?.trim() || null
+      : null
+  ));
   const primaryLabel = (runOverviewKey ? runTitle : null)
-    || sessionTitle
+    || liveSessionTitle
+    || globalSessionTitle
     || (currentSessionId ? t('mobile.sessions.untitled') : t('sessions.switcher.draftTitle'));
 
   React.useEffect(() => {

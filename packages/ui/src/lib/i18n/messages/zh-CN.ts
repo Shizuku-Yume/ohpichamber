@@ -17,6 +17,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -59,6 +60,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -218,7 +220,7 @@ export const dict: Record<I18nKey, string> = {
   ...documentToolbarI18n['zh-CN'],
   ...uiBlocksI18n['zh-CN'],
   ...aboutReleaseNotesI18n['zh-CN'],
-  ...updateCheckErrorsI18n['zh-CN'],
+  ...updateCheckErrorsI18n['zh-CN'], ...updateIdleI18n['zh-CN'],
   ...secretRequestI18n['zh-CN'],
   ...questionsInChatI18n['zh-CN'],
   ...sessionNoticesI18n['zh-CN'],
@@ -260,6 +262,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n['zh-CN'],
   ...integrationsCatalogI18n['zh-CN'],
   ...diffFindI18n['zh-CN'],
+  ...contextWindowI18n['zh-CN'],
   ...markdownOutlineI18n['zh-CN'],
   ...markdownGithubI18n['zh-CN'],
   ...autocompleteScopeI18n['zh-CN'],
@@ -576,6 +579,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "上次运行",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "正在运行",
   "sessions.scheduledTasks.dialog.lastRun.never": "从未",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "正在等待项目文件夹——其驱动器或网络共享可能已离线。文件夹恢复响应后将运行该任务。",
   'sessions.scheduledTasks.dialog.lastRun.isolated': '独立 worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': '独立 worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': '搜索会话',
@@ -3080,6 +3084,11 @@ export const dict: Record<I18nKey, string> = {
   "openInApp.actions.copyPath": "复制路径",
   "openInApp.actions.refreshApps": "刷新应用",
   "openInApp.toast.pathCopied": "路径已复制到剪贴板",
+  'openInApp.toast.sshOpenFailed': '无法打开 {app}。请确认此电脑上已安装它。',
+  'openInApp.toast.sshInstanceChanged': '在 {app} 打开之前，此窗口已切换到另一个实例。请重试。',
+  'openInApp.toast.sshSettingsMismatch': '{app} 无法以此实例的方式连接：它的 SSH 命令设置了 {settings}，而 {app} 不会读取这些设置。请把它们移到 ~/.ssh/config 中该主机的条目里。',
+  'openInApp.toast.sshUnresolved': '无法读取此实例的 SSH 设置，因此未打开 {app}。请检查它的 SSH 命令。',
+  'openInApp.toast.sshUnsupported': '{app} 无法通过 SSH 打开此项目。',
   "projectActions.actions.addActionAria": "添加操作",
   "projectActions.actions.addAction": "添加操作",
   "projectActions.actions.addNewAction": "添加新操作",

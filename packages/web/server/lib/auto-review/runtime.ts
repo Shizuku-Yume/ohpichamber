@@ -174,6 +174,7 @@ export interface AutoReviewRuntime extends AutoReviewRoutesRuntime {
   isRunning: (sessionID: string) => boolean;
   speaksFor: (sessionID: string, turnEndedAt: number) => boolean;
   holdsDelivery: (sessionID: string) => boolean;
+  hasLiveWork: () => boolean;
   startupLoad: Promise<void>;
   processCanonicalEvent: (event: CanonicalEvent) => void;
   start: () => () => void;
@@ -751,6 +752,7 @@ export function createAutoReviewRuntime({
     isRunning,
     speaksFor,
     holdsDelivery: (sessionID: string) => !startupLoadSettled || isRunning(sessionID),
+    hasLiveWork: () => [...runs.values()].some((run) => run.status === 'running'),
     startupLoad,
     processCanonicalEvent,
     start: startRuntime,

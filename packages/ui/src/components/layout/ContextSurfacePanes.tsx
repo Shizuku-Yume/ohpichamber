@@ -440,7 +440,7 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
               )}
             </div>
           ) : null}
-          <EditorTreeColumn visible={contextEditorTreeVisible} fill={!showsEditor} side={fileTreeSide}>
+          <EditorTreeColumn visible={contextEditorTreeVisible} fill={!showsEditor} stretch={fileZone.zone === 'bottom' && !showsEditor} side={fileTreeSide}>
             <SidebarFilesTree visible={contextEditorTreeVisible && fileZone.isOpen && isFileTabActive} />
           </EditorTreeColumn>
         </ZonePane>

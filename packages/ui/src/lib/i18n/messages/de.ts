@@ -16,6 +16,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -58,6 +59,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -217,7 +219,7 @@ export const dict = {
   ...documentToolbarI18n.de,
   ...uiBlocksI18n.de,
   ...aboutReleaseNotesI18n.de,
-  ...updateCheckErrorsI18n.de,
+  ...updateCheckErrorsI18n.de, ...updateIdleI18n.de,
   ...secretRequestI18n.de,
   ...questionsInChatI18n.de,
   ...sessionNoticesI18n.de,
@@ -259,6 +261,7 @@ export const dict = {
   ...pluginsGridI18n.de,
   ...integrationsCatalogI18n['de'],
   ...diffFindI18n['de'],
+  ...contextWindowI18n['de'],
   ...markdownOutlineI18n['de'],
   ...markdownGithubI18n['de'],
   ...autocompleteScopeI18n['de'],
@@ -528,6 +531,7 @@ export const dict = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Letzte Ausführung",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "läuft gerade",
   "sessions.scheduledTasks.dialog.lastRun.never": "nie",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Warte auf den Projektordner — sein Laufwerk oder seine Netzwerkfreigabe ist möglicherweise offline. Die Aufgabe wird ausgeführt, sobald der Ordner antwortet.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'eigener Worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'eigener Worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Sitzungen suchen',
@@ -2827,6 +2831,11 @@ export const dict = {
   "openInApp.actions.copyPath": "Pfad kopieren",
   "openInApp.actions.refreshApps": "Apps aktualisieren",
   "openInApp.toast.pathCopied": "Pfad in die Zwischenablage kopiert",
+  'openInApp.toast.sshOpenFailed': '{app} konnte nicht geöffnet werden. Prüfe, ob es auf diesem Computer installiert ist.',
+  'openInApp.toast.sshInstanceChanged': 'Dieses Fenster ist zu einer anderen Instanz gewechselt, bevor {app} geöffnet wurde. Versuche es erneut.',
+  'openInApp.toast.sshSettingsMismatch': '{app} würde sich nicht so verbinden wie diese Instanz: Ihr SSH-Befehl setzt {settings}, was {app} nicht liest. Verschiebe diese Angaben in den Eintrag des Hosts in ~/.ssh/config.',
+  'openInApp.toast.sshUnresolved': 'Die SSH-Einstellungen dieser Instanz konnten nicht gelesen werden, daher wurde {app} nicht geöffnet. Prüfe ihren SSH-Befehl.',
+  'openInApp.toast.sshUnsupported': '{app} kann dieses Projekt nicht über SSH öffnen.',
   "projectActions.actions.addActionAria": "Aktion hinzufügen",
   "projectActions.actions.addAction": "Aktion hinzufügen",
   "projectActions.actions.addNewAction": "Neue Aktion hinzufügen",

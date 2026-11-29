@@ -34,6 +34,7 @@ import { getRuntimeKey, getRuntimeSwitchRevision } from "@/lib/runtime-switch"
 import { isRelayModeActive } from "@/lib/relay/runtime-tunnel"
 import { retireSessionIdentity } from "./session-rekey-registry"
 import { getErrorStatus, isAmbiguousSendFailure } from "./send-failure-classification"
+import { resendWhileUndelivered, stopPendingResends } from "./prompt-resend"
 import { reconcileInterruptedSend } from "./send-reconciliation"
 import { promoteRestoredSessionOrdering } from "./session-ordering"
 import { normalizePath } from "@/lib/pathNormalization"
@@ -43,7 +44,7 @@ import { recordSessionActionFailure } from "./session-action-failures"
 import { withoutSourceOwnedLinks } from "@/lib/sessionForkInheritance"
 import { canonicalClient, CanonicalApiError } from "@/api/canonicalClient"
 import { SessionMetadataSchema, SessionMetadataPatchSchema, PromptRequestSchema } from "@openchamber/agent-contract"
-import type { Session as CanonicalSession, Message as CanonicalMessage, SessionSnapshot, SessionBranchResult, SessionMetadataState, PromptRequest, ApprovalRequest as PermissionRequest, QuestionRequest as FormRequest, ApprovalReply, QuestionReply, JsonValue, JsonObject as Metadata, SessionMetadata, SessionCreateRequest, Run, Workspace } from "@openchamber/agent-contract"
+import type { Session as CanonicalSession, Message as CanonicalMessage, SessionSnapshot, SessionBranchResult, SessionMetadataState, PromptRequest, ApprovalRequest as PermissionRequest, QuestionRequest as FormRequest, ApprovalReply, QuestionReply, JsonValue, JsonObject as Metadata, SessionMetadata, SessionCreateRequest, Run, Workspace, SteerAck, FollowUpAck } from "@openchamber/agent-contract"
 import { installHostSession, installRuntimeRun, installSessionMetadata, installSessionSnapshot, type RunControlBaseline } from "./event-reducer"
 import { registerWorkspaceDirectory, resolveWorkspaceDirectory } from "@/stores/globalSessions"
 import type { State } from "./types"
@@ -196,6 +197,23 @@ function adoptAmbiguousSend(input: {
  return adopted
 }
 
+const pendingSessionSends = new Map<string, { isCurrent: () => boolean; settled: Promise<void> }>()
+
+async function inSessionSendOrder<T>(sessionId: string, isCurrent: () => boolean, run: () => Promise<T>): Promise<T> {
+ const earlier = pendingSessionSends.get(sessionId)
+ const task = (async () => {
+  if (earlier?.isCurrent()) await earlier.settled
+  return run()
+ })()
+ const entry = { isCurrent, settled: task.then(() => undefined, () => undefined) }
+ pendingSessionSends.set(sessionId, entry)
+ try {
+  return await task
+ } finally {
+  if (pendingSessionSends.get(sessionId) === entry) pendingSessionSends.delete(sessionId)
+ }
+}
+
 /**
  * Native delivery never generates a message ID or retries an ambiguous send.
  * Returns the accepted outer run for the default mode so callers can correlate
@@ -211,27 +229,34 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
  if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
 
  const commandId = input.commandId ?? globalThis.crypto.randomUUID()
- if (input.mode === "steer" || input.mode === "follow-up") {
-  const steerDirectory = input.directory ?? getSessionDirectory(input.sessionId)
-  try {
-   const result = input.mode === "steer"
-    ? await canonicalClient.steer(input.sessionId, request, commandId)
-    : await canonicalClient.followUp(input.sessionId, request, commandId)
-   if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
-   if (result.sessionId !== input.sessionId) throw new Error("Delivery acknowledgement identified another session")
-   return null
-  } catch (error) {
-   if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw error
-   if (isAmbiguousSendFailure(error)) {
-    throw adoptAmbiguousSend({
-     runtimeKey, runtimeRevision, sessionId: input.sessionId, directory: steerDirectory,
-     correlationId: commandId, content: request.input.text, error,
-     removePendingEcho: null, reconcileAccepted: null,
-    })
+ const isCurrentRuntime = () => !isStaleRuntime(runtimeKey) && runtimeRevision === getRuntimeSwitchRevision()
+ const assertCanSend = () => {
+  if (!isCurrentRuntime()) throw new Error("runtime changed")
+ }
+ return inSessionSendOrder(input.sessionId, isCurrentRuntime, async () => {
+  if (input.mode === "steer" || input.mode === "follow-up") {
+   const steerDirectory = input.directory ?? getSessionDirectory(input.sessionId)
+   try {
+    const deliver = (): Promise<SteerAck | FollowUpAck> => input.mode === "steer"
+     ? canonicalClient.steer(input.sessionId, request, commandId)
+     : canonicalClient.followUp(input.sessionId, request, commandId)
+    const result = await resendWhileUndelivered(input.sessionId, deliver, assertCanSend)
+    if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
+    if (result.sessionId !== input.sessionId) throw new Error("Delivery acknowledgement identified another session")
+    return null
+   } catch (error) {
+    if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw error
+    if (isAmbiguousSendFailure(error)) {
+     throw adoptAmbiguousSend({
+      runtimeKey, runtimeRevision, sessionId: input.sessionId, directory: steerDirectory,
+      correlationId: commandId, content: request.input.text, error,
+      removePendingEcho: null, reconcileAccepted: null,
+     })
+    }
+    throw error
    }
-   throw error
   }
- } else {
+  {
   const directory = input.directory ?? getSessionDirectory(input.sessionId)
   const snapshot = directory ? _childStores?.getChild(directory)?.getState().snapshot[input.sessionId] : undefined
   const refreshAfterAcceptance = !snapshot || snapshot.session.runtimeStatus === "unavailable"
@@ -273,7 +298,7 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
 
   try {
    const baselines = captureRunControlBaselines(input.sessionId)
-   const result = await canonicalClient.createRun(input.sessionId, request, commandId)
+   const result = await resendWhileUndelivered(input.sessionId, () => canonicalClient.createRun(input.sessionId, request, commandId), assertCanSend)
    if (result.run.sessionId !== input.sessionId) throw new Error("Run response identified another session")
    if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
    publishRuntimeRun(result.run, baselines)
@@ -326,7 +351,8 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
    }
    throw error
   }
- }
+  }
+ })
 }
 
 type RunControlBaselines = ReadonlyMap<string, RunControlBaseline>
@@ -1984,6 +2010,7 @@ export async function optimisticSend(input: {
 
 
 export async function abortCurrentOperation(sessionId: string): Promise<void> {
+ stopPendingResends(sessionId)
  const runtimeKey = getRuntimeKey()
  const snapshot = await canonicalClient.getSnapshot(sessionId)
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")

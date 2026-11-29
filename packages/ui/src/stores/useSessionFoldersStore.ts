@@ -1,3 +1,4 @@
+import { isServerOffline } from '@/lib/server-offline';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
@@ -432,7 +433,7 @@ type ServerResult =
   const scheduleRetry = (): void => {
     if (retryTimer) return;
     // Offline, the reconnecting event stream sends the changes once it is back.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (isServerOffline()) return;
     const delay = Math.min(1_000 * 2 ** retryAttempt, MAX_RETRY_DELAY_MS);
     retryAttempt += 1;
     retryTimer = setTimeout(() => {

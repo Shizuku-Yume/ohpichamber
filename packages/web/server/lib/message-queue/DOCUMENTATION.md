@@ -129,6 +129,12 @@ dispatch, because removing a blocked head can unblock the next item.
    fails explicitly.
 5. The next item goes out after the next busy → idle cycle.
 
+`hasLiveWork` counts queued items beside in-flight dispatches and armed
+timers, because a queued prompt waiting on session idleness is work a desktop
+update install would destroy: the restart would close the very session the
+item waits on. The count is the queue projection the runtime last published or
+listed, so it is free to read and never lies idle while items sit on disk.
+
 ## Routes
 
 Normal authenticated OpenChamber runtime routes; never on browser URL-token

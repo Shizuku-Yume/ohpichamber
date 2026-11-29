@@ -78,6 +78,8 @@ export interface CanonicalQueueRuntime {
   reorder: (scope: CanonicalQueueScope, request: QueueReorderRequest) => Promise<QueueState>;
   observe: (scope: CanonicalQueueScope, input: CanonicalEvent | JsonValue | undefined) => Promise<void>;
   setHold: (scope: CanonicalQueueScope, held: boolean, ttlMs?: number) => CanonicalQueueHoldResult;
+  load: () => Promise<void>;
+  hasLiveWork: () => boolean;
   start: () => Promise<PromptQueueListResult>;
   stop: () => Promise<void>;
 }
@@ -117,8 +119,10 @@ export function createCanonicalQueueRuntime({
   const shutdown = new AbortController();
   let stopped = false;
 
+  const queuedCounts = new Map<string, number>();
   const changed = (scope: PromptQueueScope, value: QueueState): QueueState => {
     const queue = QueueStateSchema.parse(value);
+    queuedCounts.set(scopeKey(scope), queue.items.length);
     publishQueue({ sessionId: scope.sessionId, queue });
     return queue;
   };
@@ -362,6 +366,11 @@ export function createCanonicalQueueRuntime({
       if (held) { const expiresAt = now() + Math.min(600_000, ttlMs); holds.set(key, expiresAt); schedule(scope, expiresAt - now()); return { held: true, expiresAt }; }
       holds.delete(key); schedule(scope); return { held: false, expiresAt: null };
     },
+    load: async () => {
+      const listed = await store.list();
+      for (const entry of listed.items) queuedCounts.set(scopeKey(entry.scope), entry.queue.items.length);
+    },
+    hasLiveWork: () => operations.size > 0 || timers.size > 0 || [...queuedCounts.values()].some((count) => count > 0),
     start: async () => {
       const listed = await store.list();
       for (const error of listed.errors) reportFailure(error);

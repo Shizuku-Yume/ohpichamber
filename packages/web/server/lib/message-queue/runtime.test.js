@@ -634,6 +634,78 @@ describe('canonical queue runtime', () => {
     await runtime.stop();
   });
 
+  describe('live work accounting', () => {
+    it('reports queued items as live work even when no dispatch is in flight', async () => {
+      const store = storeFor();
+      const service = createService();
+      const runtime = createCanonicalQueueRuntime({
+        store,
+        service,
+        resolveAttachments: async () => [],
+        publishQueue: () => { },
+        reportFailure: () => { },
+      });
+      try {
+        await runtime.load();
+        assert.equal(runtime.hasLiveWork(), false);
+        const busyService = {
+          request: async (pathname) => {
+            if (pathname === `/api/agent/v1/sessions/${SESSION}`) return response({ ...runtimeSession, runtimeStatus: 'running', activeRunId: 'run-busy' });
+            throw new Error(`Unexpected service path: ${pathname}`);
+          },
+        };
+        const busy = createCanonicalQueueRuntime({
+          store,
+          service: busyService,
+          resolveAttachments: async () => [],
+          publishQueue: () => { },
+          reportFailure: () => { },
+        });
+        try {
+          await busy.append(scope, randomUUID(), {
+            expectedRevision: '0',
+            content: 'queued while busy',
+            request: { input: { text: 'queued while busy', attachments: [], context: [] }, options },
+          });
+          await busy.dispatch(scope);
+          assert.equal((await busy.getState(scope)).items.length, 1);
+          assert.equal(busy.hasLiveWork(), true);
+        } finally {
+          await busy.stop();
+        }
+      } finally {
+        await runtime.stop();
+      }
+    });
+
+    it('sees items persisted before load as live work', async () => {
+      const store = storeFor();
+      await store.append(
+        { sessionId: SESSION, projectId: PROJECT, workspaceId: WORKSPACE },
+        randomUUID(),
+        {
+          expectedRevision: '0',
+          content: 'persisted',
+          request: { input: { text: 'persisted', attachments: [], context: [] }, options },
+        },
+      );
+      const runtime = createCanonicalQueueRuntime({
+        store,
+        service: createService(),
+        resolveAttachments: async () => [],
+        publishQueue: () => { },
+        reportFailure: () => { },
+      });
+      try {
+        assert.equal(runtime.hasLiveWork(), false);
+        await runtime.load();
+        assert.equal(runtime.hasLiveWork(), true);
+      } finally {
+        await runtime.stop();
+      }
+    });
+  });
+
   describe('canonical gateway queue take authorization', () => {
     const gateway = async ({ authenticate }) => {
       const { registerCanonicalHostRoutes } = await import('../host/canonical-routes.js');

@@ -12,6 +12,9 @@ import type { FileTabSelectionGuard } from '@/components/views/files/fileTabSele
 import { ZoneDropOverlay } from './ZoneDropOverlay';
 import { ZoneFitArbiter } from './ZoneFitArbiter';
 import { followZonePlacementOfOtherWindows } from './zoneSync';
+import { useContextWindowOwner } from '@/hooks/useContextWindowOwner';
+import { useContextWindowStore } from '@/lib/contextWindow/store';
+import { DetachedPanelRail } from './DetachedPanelRail';
 import { ContextPanelRail } from './ContextPanelRail';
 import { GuestHosts } from './GuestHosts';
 import { PluginPane } from './PluginPane';
@@ -129,6 +132,8 @@ export const MainLayout: React.FC = () => {
  // A move in another window (the desktop app and a browser on one host)
  // puts the surface in the same zone here.
  React.useEffect(() => followZonePlacementOfOtherWindows(), []);
+ useContextWindowOwner();
+ const contextPanelDetached = useContextWindowStore((state) => state.detached);
  const isSurfacePageOpen = isScheduledTasksPageOpen || isArchivePageOpen || isIntegrationsCatalogOpen || isUsageStatsPageOpen || isSourceBoardOpen || isOverviewOpen || Boolean(worktreesPageProjectId) || isSpacesPageOpen || isRunOverviewOpen || Boolean(guestPage);
  const mainRef = React.useRef<HTMLElement | null>(null);
  React.useEffect(() => {
@@ -195,7 +200,7 @@ export const MainLayout: React.FC = () => {
         <div className="relative flex flex-1 min-h-0 overflow-hidden bg-background" data-page-scroll-lock="true">
          <div className="relative flex flex-1 min-w-0 flex-col overflow-hidden border-t border-border bg-background" data-page-scroll-lock="true">
           <div className="flex flex-1 min-h-0 overflow-hidden" data-page-scroll-lock="true" data-workspace-row="true">
-           <ContextPanel zone="left" fileTabCloseGuard={fileTabCloseGuard} fileTabSelectionGuard={fileTabSelectionGuard} />
+           {contextPanelDetached ? null : <ContextPanel zone="left" fileTabCloseGuard={fileTabCloseGuard} fileTabSelectionGuard={fileTabSelectionGuard} />}
            <div className="relative flex flex-1 min-h-0 min-w-0 overflow-hidden" data-page-scroll-lock="true" data-chat-area="true">
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-workspace-chat="true">
              <main ref={mainRef} className="min-h-0 flex-1 overflow-hidden bg-background relative" data-page-scroll-lock="true">
@@ -220,17 +225,21 @@ export const MainLayout: React.FC = () => {
                 onDismiss={() => useUIStore.getState().setOpenGuestPage(null)} /></ErrorBoundary>
               </div>}
              </main>
-             <ContextPanel zone="bottom" fileTabCloseGuard={fileTabCloseGuard} fileTabSelectionGuard={fileTabSelectionGuard} />
+             {contextPanelDetached ? null : <ContextPanel zone="bottom" fileTabCloseGuard={fileTabCloseGuard} fileTabSelectionGuard={fileTabSelectionGuard} />}
             </div>
             <ContextPanel zone="right" fileTabCloseGuard={fileTabCloseGuard} fileTabSelectionGuard={fileTabSelectionGuard} />
-            <ContextSurfacePanes fileTabCloseGuard={fileTabCloseGuard} fileTabSelectionGuard={fileTabSelectionGuard} />
-            <ZoneDropOverlay />
-            <ZoneFitArbiter />
+            {contextPanelDetached ? null : (
+             <>
+              <ContextSurfacePanes fileTabCloseGuard={fileTabCloseGuard} fileTabSelectionGuard={fileTabSelectionGuard} />
+              <ZoneDropOverlay />
+              <ZoneFitArbiter />
+             </>
+            )}
            </div>
           </div>
          </div>
          <div className="border-t border-border" data-page-scroll-lock="true">
-          <ErrorBoundary><ContextPanelRail /></ErrorBoundary>
+          <ErrorBoundary>{contextPanelDetached ? <DetachedPanelRail /> : <ContextPanelRail />}</ErrorBoundary>
          </div>
          <ErrorBoundary><GuestHosts /></ErrorBoundary>
         </div>

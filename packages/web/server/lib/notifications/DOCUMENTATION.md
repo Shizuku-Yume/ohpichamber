@@ -10,7 +10,8 @@ This module provides notification message preparation utilities for the web serv
 ## Entrypoints and structure
 - `packages/web/server/lib/notifications/index.js`: public entrypoint imported by `packages/web/server/index.js`.
 - `packages/web/server/lib/notifications/routes.js`: route registration for push, visibility, and session status endpoints.
-- `packages/web/server/lib/notifications/emit-route.js`: the plugin notification route (`POST /api/notifications/emit`) and its emitter (`createPluginNotificationEmitter`, built in `packages/web/server/index.js`). Registered from `bootstrap-runtime.js`; validates title/body/tag/session/directory, rate-limits to 10 per 10 s per process, respects `nativeNotificationsEnabled`, and sends one desktop + UI notification with `kind: 'plugin'` (`requireHidden`, `showWhenFocused`).
+- `packages/web/server/lib/notifications/emit-route.js`: the plugin notification route (`POST /api/notifications/emit`) and its emitter (`createPluginNotificationEmitter`, built in `packages/web/server/index.js`). Registered from `bootstrap-runtime.js`; validates title/body/tag/session/directory, rate-limits to 10 per 10 s per process, respects `nativeNotificationsEnabled` for the pop-ups in open windows, sends one desktop + UI notification with `kind: 'plugin'` (`requireHidden`, `showWhenFocused`), and hands every accepted notice to the trigger runtime's `pushPluginNotification` for web push and the phones.
+- `packages/web/server/lib/notifications/plugin-push.js`: `createPluginPush`, the push half of plugin notifications: the caller-tag digest, the session verification against the canonical session service, and the fanout the finished turns use.
 - `packages/web/server/lib/notifications/push-runtime.js`: push subscription persistence, VAPID initialization, and UI visibility runtime.
 - `packages/web/server/lib/notifications/apns-runtime.js`: native APNs/FCM token persistence and delivery. Relay mode signs requests through the shared host `relayKeyStore`; it does not create a signing keypair in notification settings. Direct APNs delivery uses ES256 and HTTP/2 when `OPENCHAMBER_PUSH_RELAY_DISABLED=true`. Native delivery is not gated on UI visibility; iOS suppresses foreground banners. A registered device `pushKey` seals notification text, while legacy registrations receive generic text. See `APNS.md`.
 - `packages/web/server/lib/notifications/push-seal.js`: end-to-end sealing of native push text. A phone that registers with a `pushKey` (32 bytes, base64; made by the iOS shell in the App Group, by Android's `PushSealKey`) gets each notification as the generic scenario title, an empty body and `data.enc` = `v1.` + base64(nonce || AES-256-GCM ciphertext || tag) of `{ title, body }`. Each such device is its own relay send. The iOS Notification Service Extension and Android's `SealedPushMessagingService` open it; the relay sends a sealed push to Android as a data message (openchamber-website `apps/api/src/lib/fcm.ts`) so that service runs in the background. The sealed text is richer than the clear one: `runtime.js` passes `sealed` = the session name as title and what happened as body (the agent's reply; `Question:`, `Wants to run:` / `Wants to edit:` / `Wants permission:`, `Error:` or the goal title before the detail). The detail goes through the 250-character message cap before the prefix is added. When there is no such text, the phone opens the generic text. Phones without a key keep getting the generic text in the clear. Enterprise mode sends no `sealed` text and strips the session name, so the phone shows only the scenario title.
@@ -21,13 +22,22 @@ This module provides notification message preparation utilities for the web serv
   the context snapshot and session-view/message-sent clearing callbacks. Remote
   client push admission authenticates bearer tokens against the paired-client
   store before deciding whether the client is local-only.
-- `push-tags-store.ts` atomically persists pending native tags under the Host data
-  directory, including the exact native tag and its owning session, never message
-  bodies. Restoration precedes mutation; writes are serialized. Entries expire
-  after seven days and are bounded to 500. Invalid entries are skipped with a
-  warning; failed whole-file reads disable persistence rather than overwrite
-  unreadable state. Delivery continues on write errors with a warning. Session
-  viewing clears restored tags as well as live ones and updates the badge.
+- `push-tags-store.ts` atomically persists pending push tags under the Host data
+  directory: the exact native tag, its owning session and the id (`nid`) of the
+  newest push delivered under it, plus the 20 most recently cleared `tag@nid`
+  entries, never message bodies. Every delivery mints a fresh time-rising `nid`,
+  which the web push carries in `data.nid` and the phones in `data.nid` (iOS
+  `userInfo.nid`, Android's `openchamber.nid` extra), so a clearing that names
+  `tag@nid` never removes a newer push under the same tag, and the phone-side
+  plugins (`PushBanners`) match removals by it. Restoration precedes mutation;
+  writes are serialized. Entries expire after seven days and are bounded to
+  500; plugin tags are further bounded to 10 per session and 100 in all so a
+  busy agent cannot evict another kind's claim. Invalid entries are skipped
+  with a warning; failed whole-file reads disable persistence rather than
+  overwrite unreadable state. Delivery continues on write errors with a
+  warning. Session viewing clears restored tags as well as live ones and
+  updates the badge; every later push repeats the recently cleared entries
+  (`clear`) for the phones and browsers that missed the clearing push.
 - `packages/web/server/lib/notifications/template-runtime.js`: notification template variables and session text/title enrichment over the canonical session service, including the session's project, worktree, branch and Host title.
 - `packages/web/server/lib/notifications/template-locales.js`: the notification text OpenChamber writes itself, per interface language. An empty template field means "no custom text", so the notification uses these defaults. The server keeps its own list because it cannot import `packages/ui`; an unknown tag falls back to English.
 - `packages/web/server/lib/notifications/message.js`: helper implementation module.
@@ -38,7 +48,27 @@ This module provides notification message preparation utilities for the web serv
 `POST /api/notifications/emit`. The emitter is created in `packages/web/server/index.js`
 (`createPluginNotificationEmitter`) from the same desktop/UI emitters the trigger
 runtime uses, so plugin notifications behave like native ones and are not a second
-delivery path.
+delivery path. The same emitter backs the agent's `notify` tool (`notifyUser` in
+`packages/web/server/runtime.ts`), so a notification an agent sends reaches the
+same devices as one a guest plugin sends.
+
+Every accepted notice also goes to web push and the phones through the trigger
+runtime's `pushPluginNotification`, whatever `nativeNotificationsEnabled` says:
+the switch covers the pop-ups in open windows only, and push follows the
+subscription, as it does for a finished turn. The push tag is `plugin-` plus a
+digest of the caller's `tag`, so a repeated tag replaces the earlier banner, as
+on the desktop; without a tag it is `plugin-` plus a random id, so the notices
+stack, one per `notify.send`. The caller's `sessionId` is free-form input, so it
+reaches the push metadata and deep link only once the canonical session service
+actually opens that session; a forged or stale id goes out as a sessionless
+notice and is never stored under a session it does not belong to. The focus
+gate matches the other kinds: while the desktop window is focused outside
+`always` mode nothing is pushed. The answer never waits for the push, since a
+relay send can take seconds. A plugin push carries the `nid` the fanout mints
+for it like every other kind, so a clear matches it by the exact
+`tag@delivery-id` the phone got; viewing the session or sending a message in
+it clears them (`clearSession`), while a new turn never makes the agent's own
+message stale.
 
 ## Public exports
 
@@ -84,6 +114,7 @@ A pushed notification is removed from the phones and browsers once its cause is 
 | `ready-<sessionId>`, `error-<sessionId>`, `goal-<sessionId>`, `review-<sessionId>`, `share-<sessionId>` | the session's next turn starts (`session.status` busy with `turnStartedAt`, which only `session.execution.started` carries), or the session is viewed or sent a message from any OpenChamber client (`POST /api/sessions/:id/view`, `/message-sent`) |
 | `question-<sessionId>` | the form it shows settles (`form.settled`) or the page it shows stops waiting (`openchamber:page-settled`), or as above |
 | `permission-<sessionId>` | the request it shows is replied to (`permission.replied`), or as above |
+| `plugin-<digest>` | the session is viewed or sent a message from any OpenChamber client, when the notice names a session; a turn start leaves it, and a sessionless notice stays until dismissed |
 
 A `share-` tag survives the turn its own answer woke (`skipTurnStart`, see `notifyShareAnswer`). Pull request notifications have no cause the server can see handled, and stay until dismissed.
 
@@ -370,9 +401,13 @@ An auto-accepted permission's reply can take longer than the debounce, so the se
 
 Their intermediate turns are loop progress, so their settlement owns the completion notice; unreadable goal metadata falls through to normal notification behavior. The review check captures the turn-end time before awaiting reads so a review that settles during those reads remains distinguishable from a later turn. A user-stopped review stays quiet because the user already handled it.
 
-### Why pull-request tags use a digest and not a repository reference
+### Why pull-request and plugin tags use a digest and not the reference they name
 
-Tags reach every delivery channel even when enterprise mode strips the body. A digest prevents the tag itself from exposing the repository and pull-request reference.
+Tags reach every delivery channel even when enterprise mode strips the body. A digest prevents the tag itself from exposing the repository and pull-request reference, or whatever text a plugin put in its `tag`.
+
+### Why a plugin notification pushes while notifications are off
+
+Each notification switch means the same for every event: "Enable notifications" (`nativeNotificationsEnabled`) controls only the pop-ups in open OpenChamber windows, and web push and the phones follow the push subscription and the per-event toggles. A finished turn has always pushed with the switch off, so an agent's notification does too.
 
 ### Why default text renders locally and not through the template runtime
 

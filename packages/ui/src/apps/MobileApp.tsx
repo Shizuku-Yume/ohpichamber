@@ -95,7 +95,8 @@ import { reconnectAppForTransportSwitch, resetAppForRuntimeEndpointChange } from
 import { retryNativeResumeConnection } from './mobileResumeRetry';
 import { useAppFontEffects } from './useAppFontEffects';
 import { useFontsReady } from './useFontsReady';
-import { useDeepLinkHandlers, useDeepLinkSource } from './deepLinkNavigation';
+import { useDeepLinkSource } from './deepLinkNavigation';
+import { useMobileDeepLinkHandlers } from './useMobileDeepLinkHandlers';
 import { useMobilePairingConfirmation } from './useMobilePairingConfirmation';
 import { useEdgeSwipe } from './useEdgeSwipe';
 import { useNativeShellIntegration } from './useNativeShellIntegration';
@@ -164,7 +165,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
   React.useEffect(() => {
     if (openGuestPageId && !guestPage) closeGuestPage();
   }, [closeGuestPage, guestPage, openGuestPageId]);
-  const setSettingsPage = useUIStore((state) => state.setSettingsPage);
   const showCapacitorOnlyFeatures = React.useMemo(() => isCapacitorMobileApp(), []);
 
   const closeSurface = React.useCallback(() => {
@@ -329,35 +329,21 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
     [openChangesSurface, openFilesSurface, openSettingsSurface, openSurface],
   );
 
-  const deepLinkHandlers = React.useMemo(
-    () => ({
-      openSessions: () => {
-        if (isTabletLayout) setSidebarOpen(true);
-        else setSessionsSheetOpen(true);
-      },
-      openView: (target: 'files' | 'mcp' | 'instances') => {
-        if (target === 'files') {
-          openFilesSurface();
-          return;
-        }
-        if (target === 'mcp') {
-          setWorkspaceTab('status');
-          setWorkspaceOpen(true);
-          return;
-        }
-        openSurface(target);
-      },
-      openChanges: ({ path, staged }: { path?: string; staged?: boolean } = {}) => {
-        openChangesSurface(path ? { path, staged: staged === true } : null);
-      },
-      openSettings: (section?: string) => {
-        if (section) setSettingsPage(section as Parameters<typeof setSettingsPage>[0]);
-        openSettingsSurface(section ? 'page-content' : 'nav');
-      },
-    }),
-    [isTabletLayout, openChangesSurface, openFilesSurface, openSettingsSurface, openSurface, setSettingsPage],
-  );
-  useDeepLinkHandlers(deepLinkHandlers);
+  useMobileDeepLinkHandlers({
+    isTabletLayout,
+    setSidebarOpen,
+    setSessionsSheetOpen,
+    setWorkspaceTab,
+    setWorkspaceOpen,
+    setOpenReceivedPage,
+    openSurface,
+    openFilesSurface,
+    openChangesSurface,
+    openSettingsSurface,
+    closeSurface,
+    closeGuestPage,
+    closeWorkspace,
+  });
 
   const chatMainRef = React.useRef<HTMLElement>(null);
   useEdgeSwipe(chatMainRef, {
@@ -583,6 +569,7 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
             <ErrorBoundary>
               <MobileWorkspaceDrawer
                 open={workspaceOpen}
+                closing={!workspaceOpen}
                 onClose={closeWorkspace}
                 registerBackHandler={registerWorkspaceBackHandler}
                 tab={workspaceTab}

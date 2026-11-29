@@ -44,6 +44,7 @@ export type ScheduledTask = {
     lastRunIsolated?: boolean;
     lastRunBranch?: string;
     nextRunAt?: number;
+    waitingForFolder?: number;
   };
 };
 

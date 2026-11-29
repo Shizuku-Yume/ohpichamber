@@ -6,6 +6,8 @@ import {
   restartToApplyUpdate,
   isElectronShell,
 } from '@/lib/desktop';
+import type { IdleDesktopUpdate } from '@/lib/idle-desktop-update';
+import { cancelIdleDesktopUpdate, queueIdleDesktopUpdate } from '@/lib/idle-desktop-update';
 import { formatMessage, useI18nStore } from '@/lib/i18n/store';
 import { getUpdateInstallErrorMessage } from '@/lib/updateInstallError';
 import { getUpdateCheckErrorMessage } from '@/lib/updateCheckError';
@@ -16,6 +18,9 @@ type UpdateState = {
   downloading: boolean;
   downloaded: boolean;
   installing: boolean;
+  idlePhase: IdleDesktopUpdate['phase'];
+  idleReason: string | null;
+  idleRemainingMs: number;
   info: UpdateInfo | null;
   progress: UpdateProgress | null;
   error: string | null;
@@ -28,6 +33,10 @@ interface UpdateStore extends UpdateState {
   checkForUpdates: () => Promise<void>;
   downloadUpdate: () => Promise<void>;
   restartToUpdate: () => Promise<void>;
+  queueIdleInstall: () => Promise<boolean>;
+  cancelIdleInstall: () => Promise<void>;
+  applyIdleUpdate: (status: IdleDesktopUpdate) => void;
+  markDownloaded: (version: string) => void;
   dismiss: () => void;
   reset: () => void;
 }
@@ -38,6 +47,9 @@ const initialState: UpdateState = {
   downloading: false,
   downloaded: false,
   installing: false,
+  idlePhase: 'idle',
+  idleReason: null,
+  idleRemainingMs: 0,
   info: null,
   progress: null,
   error: null,
@@ -69,15 +81,17 @@ export const useUpdateStore = create<UpdateStore>()((set, get) => ({
         previousVersion !== null &&
         offeredVersion !== null &&
         previousVersion !== offeredVersion;
-      set({
+      const next: Partial<UpdateState> = {
         checking: false,
         available: info.available,
         info,
         lastChecked: Date.now(),
-        ...(!info.available || versionChanged
-          ? { downloaded: false, progress: null }
-          : {}),
-      });
+        downloaded: info.available && (info.downloaded ?? (!versionChanged && get().downloaded)),
+      };
+      if (!info.available || versionChanged) {
+        next.progress = null;
+      }
+      set(next);
     } catch (error) {
       set({
         checking: false,
@@ -147,8 +161,61 @@ export const useUpdateStore = create<UpdateStore>()((set, get) => ({
     }
   },
 
+  applyIdleUpdate: (status) => {
+    const current = get();
+    let installing = current.installing;
+    let error = current.error;
+    if (status.phase === 'installing') {
+      installing = true;
+      error = null;
+    }
+    if (status.reason === 'install-failed') installing = false;
+    set({
+      runtimeType: 'desktop',
+      idlePhase: status.phase,
+      idleReason: status.reason,
+      idleRemainingMs: status.remainingMs,
+      installing,
+      error,
+    });
+  },
+
+  queueIdleInstall: async () => {
+    const { downloaded, installing, runtimeType, idlePhase } = get();
+    if (runtimeType !== 'desktop' || !downloaded || installing) return false;
+    if (idlePhase === 'waiting' || idlePhase === 'counting' || idlePhase === 'installing') return false;
+    set({ error: null });
+    try {
+      const status = await queueIdleDesktopUpdate();
+      if (!status) {
+        throw new Error(formatMessage(useI18nStore.getState().dictionary, 'updateDialog.error.restartUnavailable'));
+      }
+      get().applyIdleUpdate(status);
+      return status.phase === 'waiting' || status.phase === 'counting';
+    } catch (error) {
+      set({ error: getUpdateInstallErrorMessage(error instanceof Error ? error : new Error(String(error))) });
+      return false;
+    }
+  },
+
+  cancelIdleInstall: async () => {
+    if (get().runtimeType !== 'desktop' || get().idlePhase === 'installing') return;
+    try {
+      const status = await cancelIdleDesktopUpdate();
+      if (status) get().applyIdleUpdate(status);
+    } catch (error) {
+      set({ error: getUpdateInstallErrorMessage(error instanceof Error ? error : new Error(String(error))) });
+    }
+  },
+
+  markDownloaded: (version) => {
+    const current = get();
+    if (!current.available || current.info?.version !== version) return;
+    if (!current.downloaded) set({ downloaded: true, downloading: false });
+  },
+
   dismiss: () => {
-    set({ available: false, downloaded: false, installing: false, info: null });
+    set({ available: false, downloaded: false, installing: false, idlePhase: 'idle', idleReason: null, idleRemainingMs: 0, info: null });
   },
 
   reset: () => {

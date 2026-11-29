@@ -14,7 +14,8 @@ import updaterPkg from 'electron-updater';
 import { z } from 'zod';
 import { ElectronSshManager } from './ssh-manager.mjs';
 import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
-import { persistMainWindowState } from './window-state.mjs';
+import { persistMainWindowState, getWindowStateSnapshot } from './window-state.mjs';
+import { createContextWindowController } from './context-window-controller.mjs';
 import { createWindowGeometryState } from './window-geometry-state.mjs';
 import { attachWindowEvents, isNativeWindowVisible } from './window-events.mjs';
 import { createTrayController, createTrayLocaleRouter } from './tray.mjs';
@@ -66,6 +67,7 @@ import {
   takeEarlyWindow,
   usesFramelessChrome,
   wasEarlyWindowClosed,
+  clampWindowBoundsToVisibleWorkArea,
 } from './early-startup.mjs';
 import { sanitizeRuntimeRequestHeaders } from './runtime-request-headers.mjs';
 import {
@@ -77,7 +79,10 @@ import {
 } from './desktop-hosts-storage.mjs';
 import { isRemoteSafeCommand, parseTrayLocale, isSplashColor, redactHostsConfigForRemote } from './remote-page-policy.mjs';
 import { connectDefaultSshInstanceAtStartup, resolveDefaultSshInstanceId } from './startup-ssh.mjs';
-import { findReusableHostWindowIndex, normalizeNotificationInput, readTrimmedString, resolveHostEntryForRuntimeKey, resolveSenderHostId, runtimeKeyForDeepLinkHost, stampForwardedNotification } from './notification-host-routing.mjs';
+import { findReusableHostWindowIndex, normalizeNotificationInput, readTrimmedString, resolveHostEntryForRuntimeKey, resolveWindowHostId, runtimeKeyForDeepLinkHost, stampForwardedNotification } from './notification-host-routing.mjs';
+import { openWindowProjectInSshEditor } from './ssh-editor-url.mjs';
+import { createDesktopIdleUpdate } from './idle-update-window.mjs';
+import { handleDesktopUpdatePreferenceCommand, readAutoUpdateEnabled } from './auto-update.mjs';
 import { isPackagedUiRuntimeRequest } from './packaged-ui-routing.mjs';
 import { RUNTIME_CONFIG_SCRIPT, RUNTIME_CONFIG_SCRIPT_PATHNAME, createRuntimeConfigGate, injectRuntimeConfig, isRuntimeConfigFrame } from './packaged-runtime-config.mjs';
 import { settleMainProcessCompileCache } from './compile-cache.mjs';
@@ -399,7 +404,7 @@ const shouldHideMainWindowToTray = (browserWindow) => {
   if (process.platform !== 'win32' && process.platform !== 'linux') return false;
   if (!state.trayController) return false;
   if (!browserWindow || browserWindow.isDestroyed()) return false;
-  if (browserWindow.__ocMiniChat === true) return false;
+  if (browserWindow.__ocMiniChat === true || browserWindow.__ocContextWindowOwnerId) return false;
   return readSettingsRoot().desktopMinimizeToTrayEnabled === true;
 };
 
@@ -503,6 +508,7 @@ const flushRendererStorage = async () => {
 };
 
 const prepareForQuit = () => {
+  void idleUpdateController.stop();
   state.quitRequested = true;
   state.quitConfirmed = true;
   state.installingUpdate = false;
@@ -2343,7 +2349,7 @@ const readDesktopQuakeModeStatus = () => {
 // bring the window back, so close behaves as if Quake were off.
 const shouldHideMainWindowToQuake = (browserWindow) => {
   if (!browserWindow || browserWindow.isDestroyed()) return false;
-  if (browserWindow.__ocMiniChat === true) return false;
+  if (browserWindow.__ocMiniChat === true || browserWindow.__ocContextWindowOwnerId) return false;
   if (registeredQuakeModeAccelerator === null) return false;
   return readSettingsRoot()[QUAKE_MODE_ENABLED_KEY] === true;
 };
@@ -2630,7 +2636,7 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
 
     if (process.platform === 'darwin' && !state.quitRequested) {
       const remainingVisible = BrowserWindow.getAllWindows().filter(
-        (window) => !window.isDestroyed() && window.isVisible() && !isBrowserPanelPopup(window),
+        (window) => !window.isDestroyed() && window.isVisible() && !window.__ocIdleUpdate && !isBrowserPanelPopup(window) && !window.__ocContextWindowOwnerId,
       ).length;
 
       if (remainingVisible <= 1) {
@@ -2651,7 +2657,7 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
       mainWindowSessionLinkGate.documentReplaced();
       state.mainWindow = null;
     }
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (BrowserWindow.getAllWindows().every((window) => window.__ocIdleUpdate)) {
       if (process.platform !== 'darwin') {
         if (state.updateInstallPending) {
           log.info('[electron] last window closed while an update install is pending; leaving the exit to the installer');
@@ -2994,6 +3000,12 @@ const findConfiguredHostForUrl = (raw) => {
 // pick the transport (direct first, E2EE tunnel fallback) via the injected
 // relay host id — a fixed apiBaseUrl would strand the window when the direct
 // leg is unreachable.
+const hostRoutingContext = () => ({
+  hosts: readDesktopHostsConfig()?.hosts || [],
+  localUrl: state.sidecarUrl || null,
+  localClientToken: readDesktopLocalClientToken(),
+});
+
 const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = {}) => {
   // A link to a host already open in a window lands in that window: brought
   // to the front and moved to the session there, instead of one more window
@@ -3614,6 +3626,11 @@ const setupAutoUpdater = () => {
     log.info(`[electron] update-downloaded version=${info?.version || 'unknown'}`);
     setTaskbarProgress(-1);
     markDesktopUpdateDownloaded(state.pendingUpdate, info);
+    if (state.pendingUpdate?.downloaded && state.pendingUpdate.version === info?.version) {
+      const release = { version: state.pendingUpdate.version, channel: 'stable' };
+      void idleUpdateController.noteRelease(release);
+      emitToAllWindows('openchamber:update-downloaded', release);
+    }
   });
 
   autoUpdater.on('error', (err) => {
@@ -3753,6 +3770,14 @@ const installDownloadedUpdate = ({ automatic = false, relaunch = true } = {}) =>
       clearTimeout(shutdownTimer);
     }
   });
+});
+
+const idleUpdateController = createDesktopIdleUpdate({
+  state,
+  emitToAllWindows,
+  isLocalRuntimeUrl,
+  install: () => installDownloadedUpdate(),
+  locale: () => appMenuLocale,
 });
 
 const parseRelevantChangelogNotes = (fromVersion, toVersion) => fetchUpdateNotes(fromVersion, toVersion, compareVersions);
@@ -4103,7 +4128,26 @@ const closeAllDevTunnels = () => {
 
 const trayLocaleRouter = createTrayLocaleRouter((locale) => state.trayController?.setLocale(locale));
 
+const contextWindowController = createContextWindowController({
+  BrowserWindow,
+  createBrowserWindow,
+  nextWindowLabel,
+  resolveRuntimeConfig: resolveMiniChatRuntimeConfig,
+  mutateSettingsRoot,
+  readSettingsRoot,
+  emitToWindow,
+  isQuitting: () => state.quitRequested,
+  isMainWindow: (browserWindow) => browserWindow === state.mainWindow,
+  isBrowserPanelPopup,
+  getWindowStateSnapshot,
+  clampWindowBoundsToVisibleWorkArea,
+  log,
+});
+
 const handleInvoke = async (browserWindow, command, args = {}) => {
+  if (contextWindowController.handles(command)) {
+    return contextWindowController.invoke(browserWindow, command, args);
+  }
   switch (command) {
     // The page says whether Cmd/Ctrl+W has a tab of its own to close (a file
     // open in Files). The menu decides in this process, so a page that never
@@ -4610,17 +4654,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     case 'desktop_notify': {
       // Stamp the forwarding window's own host identity: the renderer of a
       // direct host window cannot name its host (it sees only the API URL).
-      const senderHostId = browserWindow && !browserWindow.isDestroyed()
-        ? resolveSenderHostId(
-          { runtimeKey: browserWindow.__ocRuntimeKey, hostWindowId: browserWindow.__ocHostWindowId },
-          {
-            hosts: readDesktopHostsConfig()?.hosts || [],
-            localUrl: state.sidecarUrl || null,
-            localClientToken: readDesktopLocalClientToken(),
-          },
-        )
-        : null;
-      return maybeShowNativeNotification(stampForwardedNotification(args, senderHostId));
+      return maybeShowNativeNotification(stampForwardedNotification(args, resolveWindowHostId(browserWindow, hostRoutingContext())));
     }
 
     case 'desktop_set_window_runtime_key': {
@@ -4758,6 +4792,16 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       shell.showItemInFolder(validated.path);
       return null;
     }
+
+    case 'desktop_open_in_app_over_ssh':
+      return await openWindowProjectInSshEditor(args, {
+        window: browserWindow,
+        context: hostRoutingContext(),
+        liveConnection: (id) => sshManager.connectedSshParsed(id),
+        resolveSsh: (destination, sshArgs) => sshManager.dumpSshConfig(destination, sshArgs),
+        openExternal: (url) => shell.openExternal(url),
+        log: (step, error) => log.warn(`[electron] open in editor over SSH: ${step} failed`, error instanceof Error ? error.message : error),
+      });
 
     case 'desktop_open_in_app': {
       const projectPath = typeof args.projectPath === 'string' ? args.projectPath.trim() : '';
@@ -5018,8 +5062,13 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       const body =
         (typeof updateInfo?.releaseNotes === 'string' && updateInfo.releaseNotes.trim() ? updateInfo.releaseNotes : null) ||
         await parseRelevantChangelogNotes(currentVersion, nextVersion);
+      void idleUpdateController.noteRelease(state.pendingUpdate?.downloaded ? {
+        version: state.pendingUpdate.version,
+        channel: 'stable',
+      } : null);
       return {
         available,
+        downloaded: state.pendingUpdate?.downloaded === true,
         currentVersion,
         version: available ? nextVersion : null,
         body: body || null,
@@ -5052,6 +5101,32 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       } finally {
         setTaskbarProgress(-1);
       }
+
+    case 'desktop_get_auto_update':
+    case 'desktop_set_auto_update':
+      return handleDesktopUpdatePreferenceCommand({
+        command,
+        args,
+        readAutoUpdateEnabled: () => readAutoUpdateEnabled(readSettingsRoot),
+        isSupported: () => supportsAutomaticDesktopUpdates(),
+        mutateSettingsRoot,
+        onAutoUpdateEnabled: () => void checkForAutomaticDesktopUpdate(),
+      });
+
+    case 'desktop_get_idle_update':
+      return idleUpdateController.snapshot();
+
+    case 'desktop_queue_idle_update': {
+      assertUpdaterCapability({ packaged: app.isPackaged });
+      if (!state.pendingUpdate?.downloaded) throw new Error('No downloaded update');
+      if (process.platform === 'darwin' && typeof app.isInApplicationsFolder === 'function' && !app.isInApplicationsFolder()) {
+        throw new Error('Desktop update requires OhPiChamber.app to be installed in /Applications');
+      }
+      return await idleUpdateController.queue({ version: state.pendingUpdate.version, channel: 'stable' });
+    }
+
+    case 'desktop_cancel_idle_update':
+      return await idleUpdateController.cancel();
 
     case 'desktop_restart': {
       const applyUpdate = Boolean(state.pendingUpdate?.downloaded && app.isPackaged
@@ -5092,7 +5167,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
           } catch {
           }
         }
-        return await installDownloadedUpdate();
+        return await idleUpdateController.beginInstall();
       }
       // Defer so the IPC reply flushes before the app starts shutting down.
       // Without this, relaunch can race with the renderer's pending invoke and
@@ -5292,9 +5367,9 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     case 'desktop_set_locale': {
       if (typeof args.locale === 'string') {
         contextMenuLocale = normalizeMenuLocale(args.locale);
+        appMenuLocale = normalizeMenuLocale(args.locale);
         setContextMenuLocale(args.locale);
         if (process.platform === 'darwin') {
-          appMenuLocale = normalizeMenuLocale(args.locale);
           applyApplicationMenu();
         }
       }
@@ -6082,6 +6157,7 @@ const dispatchTrayAction = async (action) => {
 };
 
 app.on('window-all-closed', () => {
+  if (idleUpdateController.isClosingCountdown()) return;
   if (process.platform === 'darwin' && !state.quitRequested) {
     return;
   }
@@ -6303,8 +6379,12 @@ app.whenReady().then(async () => {
 
   // Notify renderer on OS wake-from-sleep so the SSE event pipeline can
   // reconnect immediately instead of waiting for the heartbeat watchdog.
+  powerMonitor.on('suspend', () => {
+    void idleUpdateController.noteSuspend();
+  });
   powerMonitor.on('resume', () => {
     emitToAllWindows('openchamber:system-resume', { timestamp: Date.now() });
+    void idleUpdateController.noteResume();
   });
 }).catch((error) => {
   if (state.quitInProgress) return;

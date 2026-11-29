@@ -181,14 +181,20 @@ export const encodePairingConnectionPayload = (payload: PairingConnectionPayload
   return `ohpichamber://connect?${params.toString()}`;
 };
 
+const stripTransferNoise = (value: string): string => value.replace(/[\s\p{Cc}\p{Cf}]+/gu, '');
+
+const trimTransferNoise = (value: string): string => value.replace(/^[\s\p{Cc}\p{Cf}]+|[\s\p{Cc}\p{Cf}]+$/gu, '');
+
 export const parsePairingConnectionPayload = (value: string): PairingConnectionPayload | null => {
-  const trimmed = value.trim();
+  const trimmed = trimTransferNoise(value);
   if (!trimmed || trimmed.length > MAX_PAIRING_PAYLOAD_LENGTH) return null;
   try {
     const url = new URL(trimmed);
     if (url.protocol !== 'ohpichamber:' || url.hostname !== 'connect') return null;
     if (url.searchParams.get('v') !== '2') return null;
-    const encoded = url.searchParams.get('p') || '';
+    const effectiveKeys = [...url.searchParams.keys()].filter((key) => key === 'v' || key === 'p');
+    if (new Set(effectiveKeys).size !== effectiveKeys.length) return null;
+    const encoded = stripTransferNoise(url.searchParams.get('p') || '');
     if (!encoded || encoded.length > MAX_PAIRING_PAYLOAD_LENGTH) return null;
     const decoded = base64UrlDecode(encoded);
     if (!decoded || decoded.length > MAX_PAIRING_PAYLOAD_LENGTH) return null;
@@ -199,20 +205,31 @@ export const parsePairingConnectionPayload = (value: string): PairingConnectionP
 };
 
 export const parsePairingConnectionPayloadString = (value: string): PairingConnectionPayload | null => {
-  const trimmed = value.trim();
+  const trimmed = trimTransferNoise(value);
   if (!trimmed || trimmed.length > MAX_PAIRING_PAYLOAD_LENGTH) return null;
   const question = trimmed.indexOf('?');
   if (question === -1 || !/^ohpichamber:\/\/connect\/?$/i.test(trimmed.slice(0, question))) return null;
   let version: string | null = null;
   let encoded: string | null = null;
+  let ambiguous = false;
   for (const part of trimmed.slice(question + 1).split('&')) {
     const eq = part.indexOf('=');
     if (eq === -1) continue;
-    const key = part.slice(0, eq);
+    let key: string | null = null;
+    try {
+      key = decodeURIComponent(part.slice(0, eq).replace(/\+/g, '%20'));
+    } catch {
+      key = null;
+    }
+    if (key !== 'v' && key !== 'p') continue;
     const value_ = part.slice(eq + 1);
-    if (key === 'v') version = value_;
-    else if (key === 'p') encoded = value_;
+    if (key === 'v') {
+      if (version !== null) ambiguous = true;
+      else version = value_;
+    } else if (encoded !== null) ambiguous = true;
+    else encoded = stripTransferNoise(value_);
   }
+  if (ambiguous) return null;
   if (version !== '2' || !encoded || encoded.length > MAX_PAIRING_PAYLOAD_LENGTH) return null;
   const decoded = base64UrlDecode(encoded);
   if (!decoded || decoded.length > MAX_PAIRING_PAYLOAD_LENGTH) return null;

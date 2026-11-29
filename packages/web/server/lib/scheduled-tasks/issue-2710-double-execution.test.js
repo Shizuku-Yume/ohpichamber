@@ -87,6 +87,7 @@ const createSharedProjectConfigRuntime = (initialTask) => {
 };
 
 const createRuntimeDeps = (projectConfigRuntime) => ({
+ isFolderUnreachable: async () => false,
  projectConfigRuntime,
  messageQueueRuntime: { hasScheduledTask: async () => false, getState: async () => ({ revision: '0', items: [] }), append: async () => { }, cancelScheduledTask: async () => { } },
  listProjects: vi.fn(async () => [{ id: 'p1', path: '/repo' }]),

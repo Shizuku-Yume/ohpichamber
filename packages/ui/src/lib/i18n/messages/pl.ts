@@ -17,6 +17,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -59,6 +60,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -218,7 +220,7 @@ export const dict: Record<I18nKey, string> = {
   ...documentToolbarI18n.pl,
   ...uiBlocksI18n.pl,
   ...aboutReleaseNotesI18n.pl,
-  ...updateCheckErrorsI18n.pl,
+  ...updateCheckErrorsI18n.pl, ...updateIdleI18n.pl,
   ...secretRequestI18n.pl,
   ...questionsInChatI18n.pl,
   ...sessionNoticesI18n.pl,
@@ -260,6 +262,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n.pl,
   ...integrationsCatalogI18n['pl'],
   ...diffFindI18n['pl'],
+  ...contextWindowI18n['pl'],
   ...markdownOutlineI18n['pl'],
   ...markdownGithubI18n['pl'],
   ...autocompleteScopeI18n['pl'],
@@ -752,6 +755,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Ostatnie uruchomienie",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "uruchomione teraz",
   "sessions.scheduledTasks.dialog.lastRun.never": "nigdy",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Oczekiwanie na folder projektu — jego dysk lub udział sieciowy może być offline. Zadanie zostanie uruchomione, gdy folder odpowie.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'własny worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'własny worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Szukaj sesji',
@@ -3103,6 +3107,11 @@ export const dict: Record<I18nKey, string> = {
   "openInApp.actions.openInAria": "Otwórz w {app}",
   "openInApp.actions.refreshApps": "Odśwież aplikacje",
   "openInApp.toast.pathCopied": "Ścieżka skopiowana do schowka",
+  'openInApp.toast.sshOpenFailed': 'Nie udało się otworzyć {app}. Sprawdź, czy jest zainstalowany na tym komputerze.',
+  'openInApp.toast.sshInstanceChanged': 'To okno przełączyło się na inną instancję, zanim otworzył się {app}. Spróbuj ponownie.',
+  'openInApp.toast.sshSettingsMismatch': '{app} nie połączyłby się tak jak ta instancja: jej polecenie SSH ustawia {settings}, a {app} tego nie odczytuje. Przenieś te ustawienia do wpisu hosta w ~/.ssh/config.',
+  'openInApp.toast.sshUnresolved': 'Nie udało się odczytać ustawień SSH tej instancji, więc {app} nie został otwarty. Sprawdź jej polecenie SSH.',
+  'openInApp.toast.sshUnsupported': '{app} nie może otworzyć tego projektu przez SSH.',
   "planView.actions.copyPlanContents": "Kopiuj treść planu",
   "planView.actions.implement": "Wdróż",
   "planView.actions.improve": "Ulepsz",

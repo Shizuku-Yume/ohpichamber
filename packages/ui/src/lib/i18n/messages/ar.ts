@@ -17,6 +17,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -59,6 +60,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -498,6 +500,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "آخر تشغيل",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "قيد التشغيل الآن",
   "sessions.scheduledTasks.dialog.lastRun.never": "أبدًا",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "في انتظار استجابة مجلد المشروع — قد يكون محرك الأقراص أو المشاركة الشبكية غير متصل. تُنفَّذ المهمة عندما يستجيب المجلد.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'شجرة عمل خاصة',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'شجرة عمل خاصة · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'البحث في الجلسات',
@@ -3010,6 +3013,11 @@ export const dict: Record<I18nKey, string> = {
   "openInApp.actions.copyPath": "نسخ المسار",
   "openInApp.actions.refreshApps": "تحديث التطبيقات",
   "openInApp.toast.pathCopied": "تم نسخ المسار إلى الحافظة",
+  'openInApp.toast.sshOpenFailed': 'تعذّر فتح {app}. تأكد من أنه مثبّت على هذا الكمبيوتر.',
+  'openInApp.toast.sshInstanceChanged': 'انتقلت هذه النافذة إلى مثيل آخر قبل فتح {app}. حاول مرة أخرى.',
+  'openInApp.toast.sshSettingsMismatch': 'لن يتصل {app} بالطريقة التي يتصل بها هذا المثيل: أمر SSH الخاص به يضبط {settings}، ولا يقرأها {app}. انقلها إلى إدخال المضيف في ~/.ssh/config.',
+  'openInApp.toast.sshUnresolved': 'تعذّرت قراءة إعدادات SSH لهذا المثيل، لذلك لم يُفتح {app}. تحقق من أمر SSH الخاص به.',
+  'openInApp.toast.sshUnsupported': 'لا يستطيع {app} فتح هذا المشروع عبر SSH.',
   "projectActions.actions.addActionAria": "إضافة إجراء",
   "projectActions.actions.addAction": "إضافة إجراء",
   "projectActions.actions.addNewAction": "إضافة إجراء جديد",
@@ -3880,7 +3888,7 @@ export const dict: Record<I18nKey, string> = {
   ...documentToolbarI18n.ar,
   ...uiBlocksI18n.ar,
   ...aboutReleaseNotesI18n.ar,
-  ...updateCheckErrorsI18n.ar,
+  ...updateCheckErrorsI18n.ar, ...updateIdleI18n.ar,
   ...secretRequestI18n.ar,
   ...questionsInChatI18n.ar,
   ...sessionNoticesI18n.ar,
@@ -3922,6 +3930,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n.ar,
   ...integrationsCatalogI18n['ar'],
   ...diffFindI18n['ar'],
+  ...contextWindowI18n['ar'],
   ...markdownOutlineI18n['ar'],
   ...markdownGithubI18n['ar'],
   ...autocompleteScopeI18n['ar'],

@@ -1,6 +1,6 @@
 import React from 'react';
 import { z } from 'zod';
-import { reportSkippedSharedFiles, type RejectedSharedFile } from '@/lib/nativeSharedFiles';
+import { reportSkippedSharedFiles, subscribeToNativeSharedFiles, type RejectedSharedFile } from '@/lib/nativeSharedFiles';
 import { subscribeToNativeShortcutRequests } from '@/lib/nativeShortcutRequests';
 import { keepWorkDraftOwnSlot } from '@/lib/chatDraftPersistence';
 import { useProjectsStore } from '@/stores/useProjectsStore';
@@ -18,6 +18,7 @@ import type { SavedInstanceSwitchOutcome } from './mobileConnections';
 
 
 interface DeepLinkHandlers {
+  showChat?: () => void;
   openSessions?: (filter?: SessionsFilter) => void;
   openView?: (target: ViewTarget) => void;
   openChanges?: (options?: { path?: string; staged?: boolean }) => void;
@@ -29,15 +30,18 @@ type InstanceSwitcher = (serverId: string) => Promise<SavedInstanceSwitchOutcome
 type SharedFilesIntent = { type: 'shared-files'; files: File[]; text: string | null; rejected: RejectedSharedFile[]; accept?: () => void };
 type NavigationIntent = Exclude<DeepLinkIntent, { type: 'pairing' }> | ShortcutNewSessionIntent;
 
-type ShortcutNewSessionIntent = { type: 'shortcut-new-session'; projectId?: string; text?: string };
+type ShortcutNewSessionIntent = { type: 'shortcut-new-session'; projectId?: string; text?: string; dictate?: boolean };
 
-const openShortcutSession = (intent: ShortcutNewSessionIntent): boolean => {
+export const openShortcutSession = (intent: ShortcutNewSessionIntent): boolean => {
   const projects = useProjectsStore.getState();
   const project = intent.projectId
     ? projects.projects.find((entry) => entry.id === intent.projectId) ?? null
     : null;
   if (intent.projectId && !project && !projects.hasServerSnapshot && !projects.serverSnapshotFailed) return false;
   useSessionUIStore.getState().openNewSessionDraft(project ? { selectedProjectId: project.id } : undefined);
+  if (intent.dictate) {
+    useInputStore.getState().requestDraftDictation(useSessionUIStore.getState().newSessionDraft.draftId);
+  }
   const text = intent.text?.trim();
   if (!text) return true;
   if (intent.projectId && !project) {
@@ -70,6 +74,8 @@ export const openSharedFilesSession = (intent: SharedFilesIntent): boolean => {
 const execute = (intent: NavigationIntent): boolean => {
   switch (intent.type) {
     case 'shortcut-new-session':
+      if (!handlers.showChat) return false;
+      handlers.showChat();
       return openShortcutSession(intent);
 
     case 'session':
@@ -253,7 +259,11 @@ export const useDeepLinkSource = ({ ready: isReady, onPairing, switchToServer }:
     const cleanup: Array<() => void> = [];
 
     cleanup.push(subscribeToNativeShortcutRequests((request) => {
-      applyDeepLinkIntent({ type: 'shortcut-new-session', projectId: request.projectId, text: request.text });
+      applyDeepLinkIntent({ type: 'shortcut-new-session', projectId: request.projectId, text: request.text, dictate: request.dictate });
+    }));
+
+    cleanup.push(subscribeToNativeSharedFiles((payload, accept) => {
+      void shareQueue.apply({ type: 'shared-files', files: payload.files, text: payload.text, rejected: payload.rejected, accept });
     }));
 
     void import('@capacitor/app')

@@ -120,6 +120,16 @@ it imports.
 - Session lineage is learned from translated creation events, metadata changes
   and records already read. User takeover can change a child's parent status;
   bounded eviction returns it to unknown, so stale ancestry is not permanent.
+- `getUpdateIdleStatus` answers whether a desktop update may restart this
+  process. It reads in-memory session state (live statuses, busy or cooldown
+  activity phases, and pending approvals and questions), live terminals,
+  scheduled tasks that are running or already queued, and live workflow,
+  message-queue and review work. It loads the work catalogs before sampling
+  live state. A failed or unfinished read, including an agent service that has
+  not reached its ready phase, is `unknown` rather than idle. It does not scan
+  session history. A future scheduled task that is not yet due does not count.
+  A running interactive terminal counts, because nothing shows that it is at
+  a prompt.
 
 ## Enterprise policy invariants
 
@@ -466,6 +476,14 @@ literals because `cmd.exe` parses the joined command string. Bun and every POSIX
 probe keep argument-array spawning without a shell. The install command itself
 is a shell string on every platform and still names the manager by its bare
 name.
+
+### Why an unfinished idle read stays unknown
+
+The message queue and review catalogs keep an empty catalog until `load()` finishes. Reading that catalog early would look idle while work is still on disk. A thrown read is the same answer: unknown, so the desktop update keeps waiting. The wire status is only idle, busy, or unknown; identifying a particular blocking activity is unnecessary for the waiting UI.
+
+### Why a running interactive terminal blocks a desktop update
+
+A restart would close the shell. Nothing on the terminal says it is sitting at a prompt, so a running interactive terminal stays busy. A scheduled task that is only due later does not.
 
 ### Why update channels belong to the installed runtime and not every client
 

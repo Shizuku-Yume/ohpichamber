@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { registerGitStatusBatchRoute } from './status-batch.js';
+import { whileReachable } from '../directory-reachability/while-reachable.js';
+import { DIRECTORY_UNREACHABLE } from '../directory-reachability/index.js';
+import { readProjects } from './project-batch.js';
 import { registerGitRangeRoutes } from './range-routes.js';
 import { isBoolean, isPlainObject, isString } from '../shared/guards.js';
 import { createGitRedactor, redactGitText } from './redaction.js';
@@ -179,8 +182,8 @@ export function registerGitRoutes(app: Application, {
   };
 
   const isNonRepoGitError = <Cause>(error: Cause) => /not a git repository/i.test(extractGitErrorText(error));
-  const isUnreadableRepositoryError = <Cause>(error: Cause) => errorFields(error)?.code === 'GIT_REPOSITORY_UNREADABLE';
-  const unreadableRepositoryBody = <Cause>(error: Cause) => ({ error: messageOf(error), code: errorFields(error)?.code });
+  const isUnreadableRepositoryError = <Cause>(error: Cause) => ['GIT_REPOSITORY_UNREADABLE', DIRECTORY_UNREACHABLE].some((code) => errorFields(error)?.code === code);
+  const unreadableRepositoryBody = <Cause>(error: Cause) => ({ error: messageOf(error), code: 'GIT_REPOSITORY_UNREADABLE' });
   const probeOptions = { failOnGitError: true };
 
 
@@ -622,7 +625,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   const PROJECT_BATCH_MAX_DIRECTORIES = 200;
-  const PROJECT_BATCH_CONCURRENCY = 4;
 
   const resolveBatchDirectories = <Body>(body: Body) => {
     if (!isPlainObject(body) || !Array.isArray(body.directories)) return null;
@@ -638,7 +640,7 @@ export function registerGitRoutes(app: Application, {
     return directories;
   };
 
-  const readProjectBatch = async <Entry>(req: Request, res: Response, readDirectory: (directory: string) => Promise<Entry>) => {
+  const readProjectBatch = async <Entry>(req: Request, res: Response, readDirectory: (directory: string) => Promise<Entry>, failedDirectory: (directory: string, message: string) => Entry) => {
     const directories = resolveBatchDirectories(req.body);
     if (!directories || directories.length === 0) {
       return res.status(400).json({ error: 'directories array is required' });
@@ -647,19 +649,7 @@ export function registerGitRoutes(app: Application, {
       return res.status(400).json({ error: `At most ${PROJECT_BATCH_MAX_DIRECTORIES} directories may be read at once` });
     }
 
-    const projects: Entry[] = [];
-    let nextIndex = 0;
-    const worker = async () => {
-      for (; ;) {
-        const index = nextIndex;
-        nextIndex += 1;
-        if (index >= directories.length) return;
-        const directory = directories[index];
-        if (directory !== undefined) projects[index] = await readDirectory(directory);
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(PROJECT_BATCH_CONCURRENCY, directories.length) }, worker));
-    return res.json({ projects });
+    return res.json({ projects: await readProjects(directories, readDirectory, failedDirectory) });
   };
 
   app.post('/api/git/projects', async (req, res) => {
@@ -668,7 +658,7 @@ export function registerGitRoutes(app: Application, {
     const fields: unknown[] = Array.isArray(requestedFields) ? requestedFields : [];
     const wantsStatus = fields.includes('status');
     const wantsRoot = fields.includes('root');
-    type ProjectEntry = { directory: string; isGitRepository: boolean; status?: unknown; root?: string | null; errors?: string[] };
+    type ProjectEntry = { directory: string; isGitRepository?: boolean; status?: unknown; root?: string | null; errors?: string[]; error?: string; code?: string };
     const nonRepoEntry = (directory: string) => {
       const entry: ProjectEntry = { directory, isGitRepository: false };
       if (wantsStatus) entry.status = nonRepoStatusPayload();
@@ -719,7 +709,7 @@ export function registerGitRoutes(app: Application, {
         console.error('Failed to read git project overview:', directory, error);
         return { directory, error: 'Failed to read project repository' };
       }
-    });
+    }, (directory, error) => ({ directory, error }));
   });
 
   app.post('/api/git/project-worktrees', async (req, res) => {
@@ -733,7 +723,7 @@ export function registerGitRoutes(app: Application, {
         console.error('Git project worktree batch failed:', error);
         return { directory, worktrees: null, errors: ['worktrees'] };
       }
-    });
+    }, (directory) => ({ directory, worktrees: null, errors: ['worktrees'] }));
   });
 
   app.post('/api/git/init', userAction(async (req, res) => {
@@ -848,7 +838,7 @@ export function registerGitRoutes(app: Application, {
     }
   });
 
-  registerGitStatusBatchRoute(app, async (directory, mode) => {
+  registerGitStatusBatchRoute(app, (directory, mode) => whileReachable(directory, async () => {
     const { getStatus, isGitRepository, observeWorktreeTopology } = await getGitLibraries();
     const isRepo = await isGitRepository(directory, probeOptions);
     if (!isRepo) return {
@@ -857,7 +847,7 @@ export function registerGitRoutes(app: Application, {
     };
     void observeWorktreeTopology(directory);
     return { isGitRepository: true, status: await getStatus(directory, { mode }) };
-  });
+  }));
 
   app.get('/api/git/status', async (req, res) => {
     const { getStatus, isGitRepository, observeWorktreeTopology } = await getGitLibraries();

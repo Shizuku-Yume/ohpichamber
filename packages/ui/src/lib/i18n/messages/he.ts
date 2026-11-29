@@ -16,6 +16,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -58,6 +59,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -497,6 +499,7 @@ const part1 = {
   "sessions.scheduledTasks.dialog.lastRun.label": "הרצה אחרונה",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "פועלת עכשיו",
   "sessions.scheduledTasks.dialog.lastRun.never": "אף פעם",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "ממתין לתיקיית הפרויקט — ייתכן שהכונן או שיתוף הרשת אינם מקוונים. המשימה תופעל כשהתיקייה תגיב.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'worktree פרטי',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'worktree פרטי · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'חיפוש הפעלות',
@@ -3012,6 +3015,11 @@ const part2 = {
   "openInApp.actions.copyPath": "העתק נתיב",
   "openInApp.actions.refreshApps": "רענן יישומים",
   "openInApp.toast.pathCopied": "הנתיב הועתק ללוח",
+  'openInApp.toast.sshOpenFailed': 'לא ניתן לפתוח את {app}. ודאו שהוא מותקן במחשב הזה.',
+  'openInApp.toast.sshInstanceChanged': 'החלון הזה עבר למופע אחר לפני ש-{app} נפתח. נסו שוב.',
+  'openInApp.toast.sshSettingsMismatch': '{app} לא יתחבר כמו המופע הזה: פקודת ה-SSH שלו מגדירה {settings}, ש-{app} לא קורא. העבירו אותן לרשומת המארח ב-~/.ssh/config.',
+  'openInApp.toast.sshUnresolved': 'לא ניתן לקרוא את הגדרות ה-SSH של המופע הזה, לכן {app} לא נפתח. בדקו את פקודת ה-SSH שלו.',
+  'openInApp.toast.sshUnsupported': '{app} לא יכול לפתוח את הפרויקט הזה דרך SSH.',
   "projectActions.actions.addActionAria": "הוסף פעולה",
   "projectActions.actions.addAction": "הוסף פעולה",
   "projectActions.actions.addNewAction": "הוסף פעולה חדשה",
@@ -3882,7 +3890,7 @@ const part2 = {
   ...documentToolbarI18n.he,
   ...uiBlocksI18n.he,
   ...aboutReleaseNotesI18n.he,
-  ...updateCheckErrorsI18n.he,
+  ...updateCheckErrorsI18n.he, ...updateIdleI18n.he,
   ...secretRequestI18n.he,
   ...questionsInChatI18n.he,
   ...sessionNoticesI18n.he,
@@ -3924,6 +3932,7 @@ const part2 = {
   ...pluginsGridI18n.he,
   ...integrationsCatalogI18n['he'],
   ...diffFindI18n['he'],
+  ...contextWindowI18n['he'],
   ...markdownOutlineI18n['he'],
   ...markdownGithubI18n['he'],
   ...autocompleteScopeI18n['he'],

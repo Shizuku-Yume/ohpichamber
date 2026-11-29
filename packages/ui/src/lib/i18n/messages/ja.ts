@@ -17,6 +17,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -59,6 +60,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -218,7 +220,7 @@ export const dict: Record<I18nKey, string> = {
   ...documentToolbarI18n.ja,
   ...uiBlocksI18n.ja,
   ...aboutReleaseNotesI18n.ja,
-  ...updateCheckErrorsI18n.ja,
+  ...updateCheckErrorsI18n.ja, ...updateIdleI18n.ja,
   ...secretRequestI18n.ja,
   ...questionsInChatI18n.ja,
   ...sessionNoticesI18n.ja,
@@ -260,6 +262,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n.ja,
   ...integrationsCatalogI18n['ja'],
   ...diffFindI18n['ja'],
+  ...contextWindowI18n['ja'],
   ...markdownOutlineI18n['ja'],
   ...markdownGithubI18n['ja'],
   ...autocompleteScopeI18n['ja'],
@@ -576,6 +579,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "最終実行",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "実行中",
   "sessions.scheduledTasks.dialog.lastRun.never": "なし",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "プロジェクトのフォルダーを待っています — ドライブまたはネットワーク共有がオフラインの可能性があります。フォルダーが応答するとタスクが実行されます。",
   'sessions.scheduledTasks.dialog.lastRun.isolated': '専用ワークツリー',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': '専用ワークツリー · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'セッションを検索',
@@ -3115,6 +3119,11 @@ export const dict: Record<I18nKey, string> = {
   "openInApp.actions.copyPath": "パスをコピー",
   "openInApp.actions.refreshApps": "アプリを更新",
   "openInApp.toast.pathCopied": "パスをクリップボードにコピーしました",
+  'openInApp.toast.sshOpenFailed': '{app} を開けませんでした。このコンピュータにインストールされているか確認してください。',
+  'openInApp.toast.sshInstanceChanged': '{app} が開く前に、このウィンドウは別のインスタンスに切り替わりました。もう一度お試しください。',
+  'openInApp.toast.sshSettingsMismatch': '{app} はこのインスタンスと同じ方法で接続できません。SSH コマンドで {settings} が指定されていますが、{app} はそれを読み取りません。~/.ssh/config のホストのエントリに移してください。',
+  'openInApp.toast.sshUnresolved': 'このインスタンスの SSH 設定を読み取れなかったため、{app} を開きませんでした。SSH コマンドを確認してください。',
+  'openInApp.toast.sshUnsupported': '{app} はこのプロジェクトを SSH で開けません。',
   "projectActions.actions.addActionAria": "アクションを追加",
   "projectActions.actions.addAction": "アクションを追加",
   "projectActions.actions.addNewAction": "新しいアクションを追加",

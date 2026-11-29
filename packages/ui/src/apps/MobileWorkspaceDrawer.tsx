@@ -49,6 +49,7 @@ const DRAWER_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 export const MobileWorkspaceDrawer: React.FC<{
   open: boolean;
+  closing?: boolean;
   onClose: () => void;
   registerBackHandler?: (handler: (() => boolean) | null) => void;
   tab: MobileWorkspaceTab;
@@ -60,7 +61,7 @@ export const MobileWorkspaceDrawer: React.FC<{
   onOpenReceivedPage: (page: { receivedId: string; title: string }) => void;
   variant?: 'drawer' | 'panel';
   reconnectBanner?: React.ReactNode;
-}> = ({ open, onClose, registerBackHandler, tab, onTabChange, registerPreviewBackHandler, pendingChangesDiff, pendingChangesCommit, onOpenPlan, onOpenReceivedPage, variant = 'drawer', reconnectBanner }) => {
+}> = ({ open, closing, onClose, registerBackHandler, tab, onTabChange, registerPreviewBackHandler, pendingChangesDiff, pendingChangesCommit, onOpenPlan, onOpenReceivedPage, variant = 'drawer', reconnectBanner }) => {
   const { t, direction } = useI18n();
   const knowledgeProject = useProjectContextOwner(useSessionUIStore((state) => state.currentSessionDirectory));
   useFieldPanelOpen(knowledgeProject ? knowledgePanelKey(knowledgeProject.path) : null, open);
@@ -79,6 +80,9 @@ export const MobileWorkspaceDrawer: React.FC<{
   const extensionTabs = usePhoneGuestPanelModes();
   const receivedPagesShown = hasReceivedPages(useReceivedPages());
   const guests = useGuestsStore((state) => state.guests);
+  const guestCatalogUnavailable = useGuestsStore(
+    (state) => state.status === 'error' || (state.status === 'loading' && state.failure !== null),
+  );
   const guestBadges = useGuestBadgeStore((state) => state.countByGuest);
   const [statusSectionsOpen, setStatusSectionsOpen] = React.useState(false);
   const tabRef = React.useRef(tab);
@@ -262,6 +266,13 @@ export const MobileWorkspaceDrawer: React.FC<{
         </button>
       </div>
       {reconnectBanner}
+      <div role="status" className="shrink-0">
+        {guestCatalogUnavailable ? (
+          <p className="mx-3 mb-2 rounded-lg bg-[var(--status-error-background)] px-3 py-2 typography-meta text-[var(--status-error-text)]">
+            {t('settings.extensions.toast.loadFailed')}
+          </p>
+        ) : null}
+      </div>
       <div className="min-h-0 flex-1 overflow-hidden">
         {visitedTabs.has('status') ? (
           <div className={cn('h-full', tab !== 'status' && 'hidden')}>
@@ -283,6 +294,7 @@ export const MobileWorkspaceDrawer: React.FC<{
             <ErrorBoundary>
               <MobileChangesSurface
                 visible={open && tab === 'changes'}
+                closing={closing}
                 registerBackHandler={registerBackHandler}
                 initialDiff={pendingChangesDiff}
                 initialCommit={pendingChangesCommit}

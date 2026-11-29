@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { NotificationPayload } from './contracts.js';
+import { hasErrorMessage } from './inputs.js';
+import type { PluginNotice } from './plugin-push.js';
 import type { Application, ExpressFactory, NextFunction, Request, RequestHandler, Response } from '../shared/http-contracts.js';
 
 export const NOTIFICATION_EMIT_PATH = '/api/notifications/emit';
@@ -26,6 +28,7 @@ export interface PluginNotificationEmitterDependencies {
   readSettingsFromDiskMigrated: () => Promise<PluginNotificationSettings>;
   emitDesktopNotification: (payload: NotificationPayload) => boolean;
   broadcastUiNotification: (payload: NotificationPayload, options: { desktopNotificationDelivered: boolean }) => void;
+  pushPluginNotification: (notice: PluginNotice) => Promise<void>;
   now?: () => number;
 }
 
@@ -44,7 +47,7 @@ export interface NotificationEmitRouteDependencies {
 }
 
 export const createPluginNotificationEmitter = (dependencies: PluginNotificationEmitterDependencies): PluginNotificationEmitter => {
-  const { readSettingsFromDiskMigrated, emitDesktopNotification, broadcastUiNotification, now = Date.now } = dependencies;
+  const { readSettingsFromDiskMigrated, emitDesktopNotification, broadcastUiNotification, pushPluginNotification, now = Date.now } = dependencies;
   let windowStartedAt = 0; let windowCount = 0;
   const takeRateSlot = () => {
     const current = now();
@@ -59,8 +62,7 @@ export const createPluginNotificationEmitter = (dependencies: PluginNotification
     const retryAfter = takeRateSlot();
     if (retryAfter > 0) return { status: 429, retryAfter, body: { error: 'too many notifications' } };
     const settings = await readSettingsFromDiskMigrated();
-    if (settings.nativeNotificationsEnabled === false) return { status: 200, body: { delivered: false, reason: 'notifications-disabled' } };
-    const payload: NotificationPayload = {
+    const payload: NotificationPayload & { title: string } = {
       title: parsed.data.title ?? 'OhPiChamber',
       body: parsed.data.body,
       tag: parsed.data.tag,
@@ -70,6 +72,12 @@ export const createPluginNotificationEmitter = (dependencies: PluginNotification
       requireHidden: true,
       showWhenFocused: parsed.data.showWhenFocused === true || settings.notificationMode === 'always',
     };
+    pushPluginNotification(payload).catch((error) => {
+      console.warn('[Notification] plugin push failed:', hasErrorMessage(error) ? error.message : error);
+    });
+    if (settings.nativeNotificationsEnabled === false) {
+      return { status: 200, body: { delivered: false, reason: 'notifications-disabled' } };
+    }
     const desktopNotificationDelivered = emitDesktopNotification(payload) === true;
     broadcastUiNotification(payload, { desktopNotificationDelivered });
     return { status: 200, body: { delivered: true } };

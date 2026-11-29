@@ -460,6 +460,7 @@ describe('createAutoReviewRuntime', () => {
       },
     };
     const service = {
+      getState: () => ({ phase: 'ready' }),
       request: vi.fn(async (pathname, init = {}) => {
         requests.push({ pathname, method: init.method ?? 'GET', body: init.body, headers: init.headers });
         if (pathname.includes('/reopen')) {

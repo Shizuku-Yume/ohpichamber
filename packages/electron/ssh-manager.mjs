@@ -91,7 +91,7 @@ const writeJsonRoot = async (settingsFilePath, root) => {
     await fsp.writeFile(tmp, JSON.stringify(root, null, 2));
     await replaceFileWithRetry(tmp, settingsFilePath);
   } catch (error) {
-    await fsp.rm(tmp, { force: true }).catch(() => {});
+    await fsp.rm(tmp, { force: true }).catch(() => { });
     throw error;
   }
 };
@@ -884,8 +884,8 @@ export class ElectronSshManager {
     const seen = new Set();
     const portForwards = Array.isArray(instance?.portForwards)
       ? instance.portForwards
-          .map((forward) => this.sanitizeForward(forward))
-          .filter((forward) => forward && !seen.has(forward.id) && seen.add(forward.id))
+        .map((forward) => this.sanitizeForward(forward))
+        .filter((forward) => forward && !seen.has(forward.id) && seen.add(forward.id))
       : [];
 
     return {
@@ -1009,11 +1009,16 @@ export class ElectronSshManager {
     await writeJsonRoot(this.settingsFilePath, root);
   }
 
-  async resolveSshConfig(parsed) {
-    const { code, stdout, stderr } = await this.runSshOutput(parsed, ['-G']);
+  async dumpSshConfig(destination, args) {
+    const { code, stdout, stderr } = await this.runSshOutput({ destination, args }, ['-G']);
     if (code !== 0) {
       throw new Error(stderr.trim() || 'Failed to resolve SSH config');
     }
+    return stdout;
+  }
+
+  async resolveSshConfig(parsed) {
+    const stdout = await this.dumpSshConfig(parsed.destination, parsed.args);
     const map = new Map();
     for (const line of stdout.split(/\r?\n/)) {
       const trimmed = line.trim();
@@ -1023,6 +1028,10 @@ export class ElectronSshManager {
       map.set(key.toLowerCase(), rest.join(' ').trim());
     }
     return map;
+  }
+
+  connectedSshParsed(id) {
+    return this.sessions.get(id)?.parsed ?? null;
   }
 
   ensureSessionDir(id) {
@@ -1464,7 +1473,7 @@ export class ElectronSshManager {
     this.setStatus(id, 'auth_check', 'Checking SSH connectivity');
     const sessionDir = this.ensureSessionDir(id);
     const controlPath = this.controlPathForInstance(id);
-    try { await fsp.rm(controlPath, { force: true }); } catch {}
+    try { await fsp.rm(controlPath, { force: true }); } catch { }
     const { askpassPath, cleanupPaths: askpassCleanupPaths } = await this.writeAskpassFiles(sessionDir);
     const sshPassword = instance.auth?.sshPassword?.enabled ? instance.auth.sshPassword.value?.trim() : null;
     this.sshAuth.set(parsed, { askpassPath, sshPassword, children: new Set() });

@@ -155,7 +155,8 @@ mock.module('@/lib/desktop', () => ({ ...desktop, isDesktopShell: () => false })
 mock.module('@/stores/useUIStore', () => ({ useUIStore: useUiStoreMock }));
 mock.module('@/contexts/useThemeSystem', () => ({ useThemeSystem: () => ({ currentTheme: { metadata: { variant: 'dark' }, colors: { surface: { background: '#000' }, syntax: { base: { foreground: '#fff' } } } } }) }));
 mock.module('@/stores/useDesktopSshStore', () => ({ useDesktopSshStore: useDesktopSshStoreMock }));
-mock.module('@/lib/url', () => ({ openExternalUrl: async (url: string) => { openExternalCalls.push(url); } }));
+const realUrl = await import('@/lib/url');
+mock.module('@/lib/url', () => ({ ...realUrl, openExternalUrl: async (url: string) => { openExternalCalls.push(url); } }));
 const openchamberConfig = await import('@/lib/openchamberConfig');
 mock.module('@/lib/openchamberConfig', () => ({
   ...openchamberConfig,
@@ -163,16 +164,16 @@ mock.module('@/lib/openchamberConfig', () => ({
   getProjectSetup: async (projectRef: { id: string; path: string }) => {
     projectSetupReads.push(projectRef);
     return {
-    trust: mockedActionsState.actions.some((action) => action.source === 'shared')
-      ? { hash: 'sha256:shared', trusted: false }
-      : { hash: null, trusted: true },
-    setupWorktree: [],
-    setupWorktreeWait: false,
-    projectActions: mockedActionsState.actions.map((action) => ({ ...action, source: action.source ?? 'personal' })),
-    projectActionsPrimaryId: null,
-    draftStarters: [],
-    shared: { status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null, projectActions: mockedActionsState.actions.filter((action) => action.source === 'shared'), draftStarters: [], plansDir: null },
-    personal: { setupWorktree: [], setupWorktreeWait: null, setupWorktreeMode: 'append', projectActions: mockedActionsState.actions.filter((action) => action.source !== 'shared'), projectActionsPrimaryId: null, draftStarters: [], hiddenSharedActionIds: [], sharedTrust: null },
+      trust: mockedActionsState.actions.some((action) => action.source === 'shared')
+        ? { hash: 'sha256:shared', trusted: false }
+        : { hash: null, trusted: true },
+      setupWorktree: [],
+      setupWorktreeWait: false,
+      projectActions: mockedActionsState.actions.map((action) => ({ ...action, source: action.source ?? 'personal' })),
+      projectActionsPrimaryId: null,
+      draftStarters: [],
+      shared: { status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null, projectActions: mockedActionsState.actions.filter((action) => action.source === 'shared'), draftStarters: [], plansDir: null },
+      personal: { setupWorktree: [], setupWorktreeWait: null, setupWorktreeMode: 'append', projectActions: mockedActionsState.actions.filter((action) => action.source !== 'shared'), projectActionsPrimaryId: null, draftStarters: [], hiddenSharedActionIds: [], sharedTrust: null },
     };
   },
   updateProjectSetup: async () => true,
@@ -389,10 +390,12 @@ describe('HeaderProjectAction lifecycle', () => {
   test('adopting a saved URL action does not auto-open a different output URL', async () => {
     mockedActionsState.actions = [{ id: 'build', name: 'Build', command: 'echo hello', autoOpenUrl: true, openUrl: 'http://localhost:4000' }];
     const originalList = terminal.listSessions;
-    Object.assign(terminal, { listSessions: async () => [{
-      sessionId: 'peer-run', cwd: '/repo', status: 'running', createdAt: 1, mode: 'command',
-      purpose: { type: 'project-action', actionId: 'build', executionId: 'peer-execution' },
-    }] });
+    Object.assign(terminal, {
+      listSessions: async () => [{
+        sessionId: 'peer-run', cwd: '/repo', status: 'running', createdAt: 1, mode: 'command',
+        purpose: { type: 'project-action', actionId: 'build', executionId: 'peer-execution' },
+      }]
+    });
     try {
       await renderButton();
       await act(async () => { emitToSession('peer-run', { type: 'snapshot', sequence: 1, status: 'running', data: 'Local: http://localhost:5173/\n' }); });
@@ -402,10 +405,12 @@ describe('HeaderProjectAction lifecycle', () => {
 
   test('a second run keeps its tab and displays fresh output under a new terminal ID', async () => {
     const originalCreate = terminal.createSession;
-    Object.assign(terminal, { createSession: async (options: CreateTerminalOptions) => {
-      createCalls.push(options);
-      return { sessionId: options.sessionId, cols: 80, rows: 24, status: 'running', mode: 'command', purpose: options.purpose };
-    } });
+    Object.assign(terminal, {
+      createSession: async (options: CreateTerminalOptions) => {
+        createCalls.push(options);
+        return { sessionId: options.sessionId, cols: 80, rows: 24, status: 'running', mode: 'command', purpose: options.purpose };
+      }
+    });
     try {
       await renderButton();
       const button = runButton();

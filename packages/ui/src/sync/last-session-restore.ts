@@ -3,6 +3,7 @@ import { getRuntimeKey } from '@/lib/runtime-switch';
 import { ensureGlobalSessionsLoaded, refreshGlobalSessions, resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useSessionUIStore } from './session-ui-store';
 import { clearLastActiveSession, readLastActiveSession } from './last-session-cache';
+import { isContextWindow } from '@/lib/contextWindow/role';
 
 export type LastSessionRestoreResult =
     | 'restored'
@@ -87,6 +88,7 @@ export const beginLastSessionRestore = (options: {
     readonly selectNow: boolean;
     readonly refresh: boolean;
 }): (() => Promise<LastSessionRestoreResult>) => {
+    if (isContextWindow()) return async () => 'none';
     const reopened = options.selectNow ? reopenLastActiveSession() : null;
     return reopened
         ? () => confirmReopenedSession(reopened, options.refresh)

@@ -11,6 +11,7 @@ import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
  */
 export type UpdateInfo = {
  available: boolean;
+ downloaded?: boolean;
  version?: string;
  currentVersion: string;
  body?: string;
@@ -63,7 +64,7 @@ const getElectronRuntime = (): ElectronRuntimeGlobal | null => {
  return (window as unknown as { __OPENCHAMBER_ELECTRON__?: ElectronRuntimeGlobal }).__OPENCHAMBER_ELECTRON__ ?? null;
 };
 
-const getDesktopBridge = (): DesktopBridgeGlobal | null => {
+export const getDesktopBridge = (): DesktopBridgeGlobal | null => {
  if (typeof window === 'undefined') return null;
  return (window as unknown as { __OPENCHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OPENCHAMBER_DESKTOP__ ?? null;
 };

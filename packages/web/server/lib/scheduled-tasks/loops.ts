@@ -8,7 +8,11 @@ import { asNonEmptyString } from '../shared/guards.js';
 import { parseMdFile, writeMdFile, getAncestors, findWorktreeRoot } from '../host/shared.js';
 import type { ParsedMarkdownFile } from '../host/shared.js';
 import { MAX_TASK_NAME_LENGTH } from '../projects/task-text-limits.js';
+import { directoryReachability } from '../directory-reachability/index.js';
 import type { DiscoveredLoop, LoopDefinition } from '../projects/contracts.js';
+const hasFsErrorCode = (error: unknown, code: string): error is Error & { code: string } => (
+  error instanceof Error && 'code' in error && error.code === code
+);
 
 const LOOP_DIR_NAME = 'loops';
 const USER_LOOP_ROOT = (): string => path.join(os.homedir(), '.agents', LOOP_DIR_NAME);
@@ -111,7 +115,7 @@ export const setLoopFileEnabled = (filePath: string, enabled: boolean): boolean 
 };
 
 const walkLoopMdFiles = (rootDir: string): string[] => {
-  if (!rootDir || !fs.existsSync(rootDir)) {
+  if (!rootDir) {
     return [];
   }
   try {
@@ -119,8 +123,9 @@ const walkLoopMdFiles = (rootDir: string): string[] => {
       .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
       .map((entry) => path.join(rootDir, entry.name))
       .sort();
-  } catch {
-    return [];
+  } catch (error) {
+    if (hasFsErrorCode(error, 'ENOENT') || hasFsErrorCode(error, 'ENOTDIR')) return [];
+    throw error;
   }
 };
 
@@ -162,4 +167,24 @@ export const discoverLoops = (projectPath: string | null | undefined): Discovere
     loops.push(entry);
   }
   return loops;
+};
+
+export interface ScheduledTasksLoopLogger {
+  warn: (message: string, meta: { projectPath: string; error: string }) => void;
+}
+
+export const readProjectLoops = async (projectPath: string, logger: ScheduledTasksLoopLogger): Promise<DiscoveredLoop[] | null> => {
+  if (await directoryReachability.isUnreachable(projectPath)) return null;
+  const worktreeRoot = findWorktreeRoot(projectPath) || path.resolve(projectPath);
+  const roots = [USER_LOOP_ROOT(), ...getAncestors(projectPath, worktreeRoot).map((folder) => path.join(folder, '.agents', LOOP_DIR_NAME))];
+  if ((await Promise.all(roots.map((root) => directoryReachability.isUnreachable(root)))).includes(true)) return null;
+  try {
+    return discoverLoops(projectPath);
+  } catch (error) {
+    logger.warn('[ScheduledTasks] kept the saved loop tasks: their folder could not be read', {
+      projectPath,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
 };

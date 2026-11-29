@@ -1,3 +1,5 @@
+import { directoryReachability, type Reachability } from '../directory-reachability/index.js';
+import { GIT_LAUNCH_DIRECTORY, launchesFrom } from '../git/git-launch.js';
 import path from 'node:path';
 import { HistoryPageSchema, SessionSnapshotSchema } from '@openchamber/agent-contract';
 import type { CanonicalEvent, HistoryPage, SessionSnapshot } from '@openchamber/agent-contract';
@@ -40,6 +42,7 @@ export interface NotificationTemplateDependencies {
   resolveSessionScope: (sessionId: string) => Promise<TemplateScope | null>;
   readSettingsFromDisk: () => Promise<{ projects?: Array<{ id?: string; label?: string }> }>;
   resolveGitBinaryForSpawn?: () => string;
+  checkDirectory?: (directory: string) => Promise<Reachability>;
 }
 
 const isCallable = (value: unknown): value is (...args: never[]) => void => typeof value === 'function';
@@ -50,7 +53,7 @@ const textFromParts = (parts: readonly TemplateMessagePart[] | undefined, maxLen
 };
 
 export const createNotificationTemplateRuntime = ({
-  sessionService, resolveSessionScope, readSettingsFromDisk, resolveGitBinaryForSpawn,
+  sessionService, resolveSessionScope, readSettingsFromDisk, resolveGitBinaryForSpawn, checkDirectory = directoryReachability.check,
 }: NotificationTemplateDependencies) => {
   if (!isCallable(sessionService?.open) || !isCallable(sessionService?.history)
     || !isCallable(resolveSessionScope)) {
@@ -103,11 +106,13 @@ export const createNotificationTemplateRuntime = ({
     const settings = await readSettingsFromDisk();
     const project = settings.projects?.find((entry) => entry.id === resolved.projectId);
     let branch = '';
-    try {
-      const { simpleGit } = await import('simple-git');
-      const git = simpleGit({ baseDir: resolved.cwd, spawnOptions: { windowsHide: true }, binary: resolveGitBinaryForSpawn?.() ?? 'git', timeout: { block: 3000 } });
-      branch = (await git.revparse(['--abbrev-ref', 'HEAD'])).trim();
-    } catch { void 0; }
+    if (await checkDirectory(resolved.cwd) === 'available') {
+      try {
+        const { simpleGit } = await import('simple-git');
+        const git = launchesFrom(simpleGit({ baseDir: GIT_LAUNCH_DIRECTORY, spawnOptions: { windowsHide: true }, binary: resolveGitBinaryForSpawn?.() ?? 'git', timeout: { block: 3000 } }), resolved.cwd);
+        branch = (await git.revparse(['--abbrev-ref', 'HEAD'])).trim();
+      } catch { void 0; }
+    }
     return {
       project_name: project?.label?.trim() || path.basename(resolved.cwd),
       worktree: snapshot.session.displayPath,

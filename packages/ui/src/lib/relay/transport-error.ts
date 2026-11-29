@@ -3,6 +3,11 @@ const definiteRejections = new WeakSet<Error>();
 
 export const isDefiniteTransportFailure = (error: Error): boolean => definiteRejections.has(error);
 
+export const markUndeliveredTransportFailure = <T extends Error>(error: T): T => {
+  definiteRejections.add(error);
+  return error;
+};
+
 export const markAmbiguousTransportFailure = <T extends Error>(error: T): T => {
   Object.defineProperty(error, AMBIGUOUS_TRANSPORT_FLAG, {
     value: true,

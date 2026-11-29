@@ -5,10 +5,18 @@
 Whether a folder's disk answers at all. A disconnected SMB mapping, a stale NFS
 mount or a sleeping NAS makes each file call wait for the operating system's
 timeout (17 to 22 seconds on Windows, over a minute on macOS). This module
-answers `available`, `missing` or `unreachable` without that wait, for
-`../git/` worktree registry and checkout operations.
+answers `available`, `missing` or `unreachable` without that wait, for every
+server feature that touches a project's disk. What a feature does with the
+answer belongs to the feature.
 
 - `index.ts` holds the answers, `probe-process.ts` the helper process.
+- `gate.ts` refuses requests that name an unreachable folder with 503 and
+  `DIRECTORY_UNREACHABLE`, for the routes that touch the project's disk.
+- `while-reachable.ts` ends a task whose folder stops answering, for requests
+  that cover several projects.
+- `thread-pool.ts` widens libuv's pool at start.
+
+`../git/service.ts` checks before it starts git.
 
 ## Invariants
 
@@ -30,6 +38,13 @@ answers `available`, `missing` or `unreachable` without that wait, for
 
 ## Decisions
 
+### Why git gets `-C` through a private simple-git list
+
+simple-git starts git in `baseDir` and stats it synchronously, and has no public
+option that adds a global git argument. `launchesFrom` appends to its internal
+`spawn.args` plugins and throws when they are gone, so an upgrade that removes
+them fails every git test instead of silently bringing the freeze back.
+
 ### Why a helper process and not the server's own pool
 
 libuv's pool is shared by the whole server, and a hung call keeps its thread. At
@@ -46,3 +61,9 @@ server went silent, so `stat` let git start in a dead folder and froze the
 thread. Opening and reading the directory asks the disk. The handle is closed in
 a `finally`, because a handle left to the garbage collector is closed on the
 main thread and blocks it.
+
+### Why the pool is 32 threads
+
+Calls that passed the check moments before the share died still hang. With four
+threads, four of them stop every other file call, settings included. The variable
+is set only until the pool exists, so terminals and git never inherit it.

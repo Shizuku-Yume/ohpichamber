@@ -273,6 +273,7 @@ export interface WorkflowRuntime {
     error: string | undefined;
   }>;
   start: () => Promise<void>;
+  hasLiveRun: () => boolean;
   deliverPending: () => Promise<void>;
   shutdown: () => void;
 }
@@ -991,5 +992,5 @@ export const createWorkflowRuntime = ({
     }
   };
 
-  return { executeAction, approve, decline, stop, resume, remove, list, listByDirectory, listSaved, startSaved, detail, agentDetail, start, deliverPending, shutdown };
+  return { executeAction, approve, decline, stop, resume, remove, list, listByDirectory, listSaved, startSaved, detail, agentDetail, start, deliverPending, hasLiveRun: () => active.size > 0, shutdown };
 };

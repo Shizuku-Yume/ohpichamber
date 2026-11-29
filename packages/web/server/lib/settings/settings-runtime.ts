@@ -27,6 +27,8 @@ import { createSettingsFileState, SettingsWriteConflict } from './settings-file-
 import { createExclusiveSettingsSave } from './settings-exclusive-save.js';
 import { createRuntimeSettingsApplier } from './settings-reconciliation.js';
 import { createMigratedSettingsReader } from './settings-migrated-reader.js';
+import { directoryReachability } from '../directory-reachability/index.js';
+import { createProjectValidation } from './project-validation.js';
 
 type SettingsHelpers = ReturnType<typeof createSettingsHelpers>;
 type SettingsNormalization = ReturnType<typeof createSettingsNormalizationRuntime>;
@@ -42,6 +44,7 @@ export interface SettingsRuntimeDependencies {
   sanitizeSettingsUpdate: SettingsHelpers['sanitizeSettingsUpdate'];
   mergePersistedSettings: SettingsHelpers['mergePersistedSettings'];
   normalizeSettingsPaths: SettingsNormalization['normalizeSettingsPaths'];
+  refreshCanonicalPaths?: (...documents: SettingsDocument[]) => Promise<void>;
   normalizeStringArray: SettingsNormalization['normalizeStringArray'];
   formatSettingsResponse: SettingsHelpers['formatSettingsResponse'];
   resolveDirectoryCandidate: ProjectDirectory['resolveDirectoryCandidate'];
@@ -109,6 +112,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     sanitizeSettingsUpdate,
     mergePersistedSettings,
     normalizeSettingsPaths,
+    refreshCanonicalPaths = async () => {},
     normalizeStringArray,
     formatSettingsResponse,
     resolveDirectoryCandidate,
@@ -756,34 +760,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     if (published.status !== 'ok' || settingsFileState.hasUnreportedChanges('settings')) throw new SettingsWriteConflict('settings.json changed during publication');
   };
 
-  const validateProjectEntries = async (projects: SettingsDocument[string][]): Promise<SettingsDocument[string][]> => {
-    if (!Array.isArray(projects)) {
-      return [];
-    }
-
-    const validations = projects.map(async (project) => {
-      if (!isObjectLike(project) || !isString(project.path) || project.path.length === 0) {
-        console.warn('[validateProjectEntries] Dropping project entry with missing or empty path');
-        return null;
-      }
-      try {
-        const stats = await fsPromises.stat(project.path);
-        if (!stats.isDirectory()) {
-          console.warn(`[validateProjectEntries] Dropping project — path is not a directory: ${project.path}`);
-          return null;
-        }
-        return project;
-      } catch (error) {
-        if (hasErrorCode(error) && error.code === 'ENOENT') {
-          console.warn(`[validateProjectEntries] Dropping project — directory no longer exists: ${project.path}`);
-          return null;
-        }
-        return project;
-      }
-    });
-
-    return (await Promise.all(validations)).filter((p) => p !== null);
-  };
+  const validateProjectEntries = createProjectValidation(fsPromises);
 
   const migrateSettingsFromLegacyLastDirectory = async (current: SettingsDocument) => {
     const settings: SettingsDocument = isObjectLike(current) ? current : {};
@@ -798,7 +775,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       const legacy = isString(settings.lastDirectory) ? settings.lastDirectory.trim() : '';
       const candidate = legacy ? resolveDirectoryCandidate(legacy) : null;
 
-      if (candidate) {
+      if (candidate && !await directoryReachability.isUnreachable(candidate)) {
         try {
           const stats = await fsPromises.stat(candidate);
           if (stats.isDirectory() && !await isManagedChatDirectory(candidate)) {
@@ -1015,6 +992,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
 
   const readMigratedSettings = async ({ surface = null }: { surface?: SettingsDocument[string] } = {}): Promise<{ settings: SettingsDocument; writable: boolean }> => {
     const current = await readSettingsFromDisk({ surface });
+    await refreshCanonicalPaths(current);
     const migration1 = await migrateSettingsFromLegacyLastDirectory(current);
     const migration2 = await migrateSettingsFromLegacyThemePreferences(migration1.settings);
     const migration3 = await migrateSettingsFromLegacyCollapsedProjects(migration2.settings);
@@ -1050,6 +1028,8 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     preserveProjectIcons: boolean,
   ) => {
     const { settings: current, profileUnreadable } = await readSettingsWithStatus({ surface });
+    const pathsIn = isCallable(resolveChanges) ? {} : resolveChanges;
+    await refreshCanonicalPaths(current, pathsIn);
     const changes = isCallable(resolveChanges) ? resolveChanges(current) : resolveChanges;
     console.log('[persistSettings] Updating fields:', Object.keys(changes || {}).join(', ') || '(none)');
     const sanitized = sanitizeSettingsUpdate(changes);

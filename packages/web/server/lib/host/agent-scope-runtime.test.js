@@ -16,7 +16,13 @@ import { SessionReferences } from '../../../../agent-service/src/sessions/refere
 
 const fixtures = [];
 const normalization = createSettingsNormalizationRuntime({
-  os, path, processLike: process, realpathSync: fs.realpathSync, readdirSync: fs.readdirSync,
+  os, path, processLike: process,
+  canonicalPaths: {
+    of: (value) => {
+      try { return fs.realpathSync(value); } catch { return value; }
+    },
+    refresh: async () => {},
+  },
 });
 const fixture = async ({ managedChats = false } = {}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-scope-authority-'));

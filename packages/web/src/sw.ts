@@ -87,7 +87,7 @@ async function closeHandledNotifications(entries: string[] | undefined): Promise
     const upTo = covered.get(notification.tag) ?? null;
 
     const shownId = Number(notification.data?.nid);
-    if (upTo === null || Number.isNaN(upTo) || Number.isNaN(shownId) || shownId <= upTo) notification.close();
+    if (upTo === null || Number.isNaN(shownId) || shownId <= upTo) notification.close();
   }
 }
 

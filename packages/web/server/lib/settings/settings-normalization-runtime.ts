@@ -16,8 +16,7 @@ export interface SettingsNormalizationDependencies {
   os: Pick<typeof nodeOs, 'homedir'>;
   path: Pick<typeof nodePath, 'delimiter' | 'join' | 'resolve'>;
   processLike: Pick<NodeJS.Process, 'platform'>;
-  realpathSync?: (path: string) => string;
-  readdirSync?: (path: string) => string[];
+  canonicalPaths?: { of: (value: string) => string; refresh: (values: Iterable<string>) => Promise<void> };
   tunnelBootstrapTtlDefaultMs: number;
   tunnelBootstrapTtlMinMs: number;
   tunnelBootstrapTtlMaxMs: number;
@@ -81,8 +80,7 @@ export const createSettingsNormalizationRuntime = (dependencies: SettingsNormali
     os,
     path,
     processLike,
-    realpathSync,
-    readdirSync,
+    canonicalPaths = { of: (value: string) => value, refresh: async () => {} },
     tunnelBootstrapTtlDefaultMs,
     tunnelBootstrapTtlMinMs,
     tunnelBootstrapTtlMaxMs,
@@ -119,68 +117,32 @@ export const createSettingsNormalizationRuntime = (dependencies: SettingsNormali
     return trimmed;
   }
 
-  const CASE_INSENSITIVE_PLATFORMS = new Set<NodeJS.Platform>(['win32', 'darwin']);
+  const uppercaseDriveLetter = (value: string): string => (
+    processLike.platform === 'win32'
+      ? value.replace(/^([a-z]):/, (_match: string, letter: string) => `${letter.toUpperCase()}:`)
+      : value
+  );
 
-  const rootLengthOf = (value: string) => {
-    const drive = /^[a-zA-Z]:[\\/]/.exec(value);
-    if (drive) return 3;
-    return value.startsWith('/') ? 1 : 0;
+  const persistedPathKey = (value: RawValue): string => (
+    isString(value) ? uppercaseDriveLetter(normalizeDirectoryPath(value).trim()) : ''
+  );
+
+  const projectPathKey = (value: RawValue): string => {
+    const rawPath = isString(value) ? value.trim() : '';
+    return rawPath ? path.resolve(normalizeDirectoryPath(rawPath)) : '';
   };
 
-  const canonicalizePathCase = (value: string, listings?: Map<string, string[] | null>): string => {
-    if (!readdirSync || !value) return value;
-    if (!CASE_INSENSITIVE_PLATFORMS.has(processLike?.platform)) return value;
-
-    let result = value;
-    try {
-      const rootLength = rootLengthOf(value);
-      if (rootLength === 0) return value;
-      const root = value.slice(0, rootLength);
-      const separator = processLike.platform === 'win32' ? /[\\/]+/ : /\/+/;
-      const segments = value.slice(rootLength).split(separator).filter(Boolean);
-      let current = root;
-      for (const segment of segments) {
-        let entries = listings?.get(current);
-        if (entries === undefined) {
-          try {
-            entries = readdirSync(current);
-          } catch {
-            entries = null;
-          }
-          listings?.set(current, entries);
-        }
-        if (!entries) return value;
-        let next: string | undefined = segment;
-        if (!entries.includes(segment)) {
-          next = entries.find((entry) => entry.toLowerCase() === segment.toLowerCase());
-          if (!next) return value;
-        }
-        current = path.join(current, next);
-      }
-      result = current;
-    } catch {
-      return value;
-    }
-    return result;
+  const listSettingsPaths = (input: RawValue): string[] => {
+    const settings: RawDocument = isObjectLike(input) ? input : {};
+    const pinned: unknown[] = Array.isArray(settings.pinnedDirectories) ? settings.pinnedDirectories : [];
+    const projects: unknown[] = Array.isArray(settings.projects) ? settings.projects : [];
+    return [
+      ...[settings.lastDirectory, settings.homeDirectory, ...pinned].map(persistedPathKey),
+      ...projects.map((entry) => (isObjectLike(entry) ? projectPathKey(entry.path) : '')),
+    ].filter((entry) => entry.length > 0);
   };
 
-  function safeRealpathSync(value: string, listings?: Map<string, string[] | null>): string;
-  function safeRealpathSync<Value>(value: Value, listings?: Map<string, string[] | null>): Value extends string ? string : Value;
-  function safeRealpathSync<Value>(value: Value, listings?: Map<string, string[] | null>): string | Value {
-    if (!isString(value) || !value) {
-      return value;
-    }
-    if (!realpathSync) {
-      return canonicalizePathCase(value, listings);
-    }
-    let resolved: string;
-    try {
-      resolved = realpathSync(value);
-    } catch {
-      return value;
-    }
-    return canonicalizePathCase(resolved, listings);
-  }
+  const refreshCanonicalPaths = (...documents: RawValue[]): Promise<void> => canonicalPaths.refresh(documents.flatMap(listSettingsPaths));
 
   function normalizePathForPersistence(value: string, options?: { resolveRealpath?: boolean }): string;
   function normalizePathForPersistence<Value>(value: Value, options?: { resolveRealpath?: boolean }): Value extends string ? string : Value;
@@ -199,22 +161,10 @@ export const createSettingsNormalizationRuntime = (dependencies: SettingsNormali
       return trimmed;
     }
 
-    const uppercaseDriveLetter = (p: string) =>
-      p.replace(/^([a-z]):/, (_, letter: string) => letter.toUpperCase() + ':');
-
-    const isWindows = processLike.platform === 'win32';
-    const caseNormalized = isWindows ? uppercaseDriveLetter(trimmed) : trimmed;
-    const resolved = options.resolveRealpath === false ? caseNormalized : safeRealpathSync(caseNormalized);
-
-    const finalResolved = isWindows && isString(resolved)
-      ? uppercaseDriveLetter(resolved)
-      : resolved;
-
-    if (!isWindows) {
-      return finalResolved;
-    }
-
-    return finalResolved.replace(/\//g, '\\');
+    const caseNormalized = uppercaseDriveLetter(trimmed);
+    const resolved = options.resolveRealpath === false ? caseNormalized : canonicalPaths.of(caseNormalized);
+    const finalResolved = uppercaseDriveLetter(resolved);
+    return processLike.platform === 'win32' ? finalResolved.replace(/\//g, '\\') : finalResolved;
   }
 
   const areStringArraysEqual = (a: string[], b: RawValue) => {
@@ -263,15 +213,13 @@ export const createSettingsNormalizationRuntime = (dependencies: SettingsNormali
     const result: NormalizedProject[] = [];
     const seenIds = new Set<string>();
     const seenPaths = new Set<string>();
-    const listings = new Map<string, string[] | null>();
 
     for (const entry of input) {
       if (!isObjectLike(entry)) continue;
 
       const candidate = entry;
       const id = isString(candidate.id) ? candidate.id.trim() : '';
-      const rawPath = isString(candidate.path) ? candidate.path.trim() : '';
-      const resolvedPath = rawPath ? safeRealpathSync(path.resolve(normalizeDirectoryPath(rawPath)), listings) : '';
+      const resolvedPath = canonicalPaths.of(projectPathKey(candidate.path));
       const normalizedPath = resolvedPath ? normalizePathForPersistence(resolvedPath, { resolveRealpath: false }) : '';
       const label = isString(candidate.label) ? candidate.label.trim() : '';
       const labelSource = candidate.labelSource === 'manual' || candidate.labelSource === 'auto'
@@ -566,6 +514,7 @@ export const createSettingsNormalizationRuntime = (dependencies: SettingsNormali
     normalizeDirectoryPath,
     normalizePathForPersistence,
     normalizeSettingsPaths,
+    refreshCanonicalPaths,
     normalizeTunnelBootstrapTtlMs,
     normalizeTunnelSessionTtlMs,
     normalizeManagedRemoteTunnelHostname,

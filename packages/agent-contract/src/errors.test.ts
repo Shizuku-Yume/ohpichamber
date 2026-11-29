@@ -15,7 +15,7 @@ const codes = [
   'CREDENTIAL_WRITE_FAILED', 'SHELL_NOT_FOUND', 'SHELL_OUTPUT_UNAVAILABLE', 'SHELL_STOP_TIMEOUT',
   'SESSION_TOO_SMALL',
   'MARKETPLACE_SOURCE_MISSING', 'MARKETPLACE_SOURCE_EXISTS', 'MARKETPLACE_INVALID_SOURCE', 'MARKETPLACE_NETWORK_ERROR',
-  'MCP_CONFIG_READ_FAILED', 'MCP_CREDENTIAL_UNAVAILABLE', 'WORKER_GENERATION_CONFLICT',
+  'MCP_CONFIG_READ_FAILED', 'MCP_CREDENTIAL_UNAVAILABLE', 'WORKER_GENERATION_CONFLICT', 'AGENT_UNREACHABLE',
   'MCP_OAUTH_FAILED', 'MCP_OAUTH_CANCELLED', 'MCP_OAUTH_NOT_FOUND',
   'MCP_OAUTH_IN_PROGRESS', 'MCP_OAUTH_CLIENT_REGISTRATION_REJECTED',
 ];
@@ -26,7 +26,7 @@ const statusFor = (code: typeof codes[number]): number => {
   if (code === 'MCP_OAUTH_NOT_FOUND') return 404;
   if (['MCP_CREDENTIAL_UNAVAILABLE', 'MCP_OAUTH_FAILED', 'MCP_OAUTH_CLIENT_REGISTRATION_REJECTED'].includes(code)) return 422;
   if (code === 'SESSION_TOO_SMALL') return 422;
-  if (code === 'MCP_CONFIG_READ_FAILED') return 503;
+  if (code === 'MCP_CONFIG_READ_FAILED' || code === 'AGENT_UNREACHABLE') return 503;
   if (['APPROVAL_EXPIRED', 'QUESTION_EXPIRED', 'RESYNC_REQUIRED'].includes(code)) return 410;
   if (['INVALID_CURSOR', 'IDEMPOTENCY_CONFLICT'].includes(code)) return 400;
   if (code === 'APPROVAL_POLICY_WRITE_FAILED') return 503;
@@ -57,7 +57,7 @@ describe('error schemas', () => {
     }
   });
   test('OAuth upstream failures and owner conflicts retain their actual HTTP status', () => {
-    for (const [code, status] of [['MCP_OAUTH_FAILED', 422], ['MCP_OAUTH_FAILED', 502], ['MCP_OAUTH_CANCELLED', 409], ['MCP_OAUTH_IN_PROGRESS', 409], ['MCP_OAUTH_CLIENT_REGISTRATION_REJECTED', 422], ['MCP_OAUTH_CLIENT_REGISTRATION_REJECTED', 403], ['WORKER_GENERATION_CONFLICT', 409], ['MCP_OAUTH_NOT_FOUND', 404], ['MCP_CREDENTIAL_UNAVAILABLE', 422], ['MCP_CONFIG_READ_FAILED', 503]] as const) {
+    for (const [code, status] of [['MCP_OAUTH_FAILED', 422], ['MCP_OAUTH_FAILED', 502], ['MCP_OAUTH_CANCELLED', 409], ['MCP_OAUTH_IN_PROGRESS', 409], ['MCP_OAUTH_CLIENT_REGISTRATION_REJECTED', 422], ['MCP_OAUTH_CLIENT_REGISTRATION_REJECTED', 403], ['WORKER_GENERATION_CONFLICT', 409], ['MCP_OAUTH_NOT_FOUND', 404], ['MCP_CREDENTIAL_UNAVAILABLE', 422], ['MCP_CONFIG_READ_FAILED', 503], ['AGENT_UNREACHABLE', 503]] as const) {
       const problem = { type: `urn:ohpichamber:problem:${code}`, title: 'OAuth operation refused', detail: 'Operation unavailable', code, status, retryable: status >= 500 };
       expect(ProblemDetailsSchema.parse(problem)).toEqual(problem);
       expect(ProblemDetailsSchema.safeParse({ ...problem, status: 500 }).success).toBe(false);

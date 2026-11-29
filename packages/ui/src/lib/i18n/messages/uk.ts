@@ -17,6 +17,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -59,6 +60,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -228,7 +230,7 @@ export const dict: Record<I18nKey, string> = {
   ...documentToolbarI18n.uk,
   ...uiBlocksI18n.uk,
   ...aboutReleaseNotesI18n.uk,
-  ...updateCheckErrorsI18n.uk,
+  ...updateCheckErrorsI18n.uk, ...updateIdleI18n.uk,
   ...secretRequestI18n.uk,
   ...questionsInChatI18n.uk,
   ...sessionNoticesI18n.uk,
@@ -270,6 +272,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n.uk,
   ...integrationsCatalogI18n['uk'],
   ...diffFindI18n['uk'],
+  ...contextWindowI18n['uk'],
   ...markdownOutlineI18n['uk'],
   ...markdownGithubI18n['uk'],
   ...autocompleteScopeI18n['uk'],
@@ -585,6 +588,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Останній запуск",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "виконується зараз",
   "sessions.scheduledTasks.dialog.lastRun.never": "ніколи",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Очікування на теку проєкту — її диск або мережне спільне сховище може бути офлайн. Завдання буде виконано, коли тека відповість.",
   "sessions.scheduledTasks.dialog.lastRun.isolated": "власний worktree",
   "sessions.scheduledTasks.dialog.lastRun.isolatedBranch": "власний worktree · {branch}",
   "sessions.scheduledTasks.dialog.taskToggle.enableAria": "Увімкнути {taskName}",
@@ -3070,6 +3074,11 @@ export const dict: Record<I18nKey, string> = {
   "openInApp.actions.copyPath": "Копіювати шлях",
   "openInApp.actions.refreshApps": "Оновити застосунки",
   "openInApp.toast.pathCopied": "Шлях скопійовано в буфер обміну",
+  'openInApp.toast.sshOpenFailed': 'Не вдалося відкрити {app}. Перевірте, чи його встановлено на цьому комп’ютері.',
+  'openInApp.toast.sshInstanceChanged': 'Це вікно перемкнулося на інший інстанс, перш ніж {app} відкрився. Спробуйте ще раз.',
+  'openInApp.toast.sshSettingsMismatch': '{app} не під’єднається так, як цей інстанс: його SSH-команда задає {settings}, а {app} цього не читає. Перенесіть ці налаштування в запис хоста в ~/.ssh/config.',
+  'openInApp.toast.sshUnresolved': 'Не вдалося прочитати SSH-налаштування цього інстансу, тому {app} не відкрито. Перевірте його SSH-команду.',
+  'openInApp.toast.sshUnsupported': '{app} не може відкрити цей проєкт через SSH.',
   "projectActions.actions.addActionAria": "Додати дію",
   "projectActions.actions.addAction": "Додати дію",
   "projectActions.actions.addNewAction": "Додати нову дію",

@@ -30,8 +30,9 @@ import { resolveWorktreeDirectory } from './worktree-directory.js';
 import { normalizeGitOutputPath } from './output-path.js';
 
 import { overlayEnvironment } from '../environment/variables.js';
-import { DIRECTORY_UNREACHABLE, directoryReachability } from '../directory-reachability/index.js';
+import { DIRECTORY_UNREACHABLE, directoryReachability, directoryUnreachableError } from '../directory-reachability/index.js';
 import { assertLinkedRepositoryReachable, assertPathReachable, assertRepositoryReachable, directoryExists, execFileAsync, realpathOf } from './reachable-disk.js';
+import { GIT_LAUNCH_DIRECTORY, gitArgsIn, launchesFrom } from './git-launch.js';
 import { readWorktreeTopologyFingerprint } from './worktree-fingerprint.js';
 import { createWorktreeRegistry } from './worktree-registry.js';
 
@@ -127,7 +128,7 @@ const toCanonicalBootstrapStateKey = async (directory: string) => {
   if (!key) {
     return '';
   }
-  const realPath = await fsp.realpath(key).catch(() => key);
+  const realPath = await realpathOf(key).catch(() => key);
   const normalized = path.normalize(realPath);
   return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
 };
@@ -401,7 +402,7 @@ const resolveExplicitGitBinary = () => {
   for (const candidate of explicit) {
     const normalized = normalizeGitExecutableCandidate(candidate);
     if (isExecutableFile(normalized)) {
-      return normalized;
+      return /[\\/]/.test(normalized) && !path.win32.isAbsolute(normalized) ? path.resolve(normalized) : normalized;
     }
   }
   return null;
@@ -536,6 +537,7 @@ const simpleGitEnvOptions = (env: NodeJS.ProcessEnv) => {
 };
 
 const createGit = async (directory: string, { stallTimeoutMs = 0, optionalLocks = true, extraEnv }: GitOptions = {}) => {
+  await directoryReachability.assertReachable(directory);
   const env = { ...(await buildGitEnv(directory)), ...extraEnv };
   if (!optionalLocks) {
     env.GIT_OPTIONAL_LOCKS = '0';
@@ -553,14 +555,14 @@ const createGit = async (directory: string, { stallTimeoutMs = 0, optionalLocks 
     throw new Error('Git directory is required');
   }
   const options: GitFactoryOptions = {
-    baseDir,
+    baseDir: GIT_LAUNCH_DIRECTORY,
     spawnOptions,
     binary,
     unsafe,
     allowEnvironment,
   };
   if (timeout) options.timeout = timeout;
-  return createSimpleGit(options).env(env);
+  return launchesFrom(createSimpleGit(options), baseDir).env(env);
 };
 
 const createGitForGlobalConfig = async () => createGit(os.homedir());
@@ -1123,6 +1125,7 @@ const isMissingDirectoryError = <Failure>(error: Failure) => {
 
 const runGitCommand = async (cwd: string, args: string[], { env: envOverride, timeoutMs = 0 }: GitCommandOptions = {}): Promise<GitCommandResult> => {
   try {
+    await directoryReachability.assertReachable(cwd);
     const options: import('node:child_process').ExecFileOptionsWithStringEncoding = {
       cwd,
       env: envOverride || await buildGitEnv(cwd),
@@ -1613,6 +1616,7 @@ export async function getIntegrateConflictDetails<Path>(tmpDir: Path) {
 export async function isIntegrateInProgress<Path>(tmpDir: Path) {
   const target = normalizeIntegratePath(tmpDir, 'tempWorktreePath');
   const head = await runGitCommand(target, ['rev-parse', '--verify', '--quiet', 'CHERRY_PICK_HEAD']);
+  if (!head.success) await assertRepositoryReachable(target);
   return { inProgress: head.success };
 }
 
@@ -1831,6 +1835,7 @@ const runWorktreeStartCommand = async (directory: string, command: string | unde
     return { success: true };
   }
   const env = { ...(await buildGitEnv(directory)), ...extraEnv };
+  if (await directoryReachability.isUnreachable(directory)) return { success: false, message: directoryUnreachableError(directory).message };
   if (signal?.aborted) {
     return { success: false, message: `${text} was cancelled` };
   }
@@ -2356,15 +2361,18 @@ const probeFailureMessage = (result: GitCommandResult) => {
 
 const probeRepository = async (directoryPath: string, { strict = false, failOnGitError = strict }: { strict?: boolean; failOnGitError?: boolean } = {}) => {
   const notRepository = { isRepository: false, repoRoot: null };
-  if (!directoryPath || !fs.existsSync(directoryPath)) {
+  if (!directoryPath || !await directoryExists(directoryPath)) {
+    if (directoryPath) await assertPathReachable(path.resolve(directoryPath));
     if (strict) throw new Error('Project directory does not exist or is inaccessible');
     return notRepository;
   }
 
+  await assertLinkedRepositoryReachable(directoryPath);
   const options: GitCommandOptions = { timeoutMs: GIT_PROBE_TIMEOUT_MS };
   if (failOnGitError) options.env = { ...await buildGitEnv(directoryPath), LC_ALL: 'C' };
   const result = await runGitCommand(directoryPath, ['rev-parse', '--git-dir', '--show-toplevel'], options);
   const [gitDir = '', topLevel = ''] = result.stdout.split(/\r?\n/).map((line) => line.trim());
+  if (!gitDir) await assertRepositoryReachable(directoryPath);
   if (failOnGitError && !result.success) {
     if (result.exitCode === 128 && !gitDir && /^fatal: not a git repository \(or any (?:of the parent directories\):|parent up to mount point [^\r\n]+\))/i.test(result.stderr.trim())) {
       return notRepository;
@@ -2373,6 +2381,7 @@ const probeRepository = async (directoryPath: string, { strict = false, failOnGi
       throw Object.assign(new Error(probeFailureMessage(result)), { code: 'GIT_REPOSITORY_UNREADABLE' });
     }
   }
+  if (!gitDir && result.timedOut) throw Object.assign(new Error(probeFailureMessage(result)), { code: 'GIT_REPOSITORY_UNREADABLE' });
   if (!gitDir) return notRepository;
   if (!result.success) return { isRepository: true, repoRoot: null };
 
@@ -2604,9 +2613,10 @@ const killProcessTree = (child: ChildProcess) => {
 
 const listUntrackedFilesBounded = async (repoRoot: string, dirPath: string, limit: number) => {
   const env = await buildGitEnv(repoRoot);
+  await directoryReachability.assertReachable(repoRoot);
   return new Promise<{ paths: string[]; truncated: boolean }>((resolve, reject) => {
-    const child = spawn(getGitBinary(), ['ls-files', '--others', '--exclude-standard', '-z', '--', dirPath], {
-      cwd: repoRoot,
+    const child = spawn(getGitBinary(), gitArgsIn(repoRoot, ['ls-files', '--others', '--exclude-standard', '-z', '--', dirPath]), {
+      cwd: GIT_LAUNCH_DIRECTORY,
       env,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -2732,7 +2742,10 @@ export async function getCheckedOutBranch(directory: string) {
   }
   const head = await runGitCommand(normalizedDirectory, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
   if (head.success) return head.stdout.trim();
-  if ((head.exitCode === 1 && !head.stderr.trim()) || isNotGitRepositoryError(head.message)) return '';
+  if ((head.exitCode === 1 && !head.stderr.trim()) || isNotGitRepositoryError(head.message)) {
+    await assertRepositoryReachable(normalizedDirectory);
+    return '';
+  }
   throw new Error(head.message || 'Failed to read the checked-out branch');
 }
 

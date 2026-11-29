@@ -11,7 +11,7 @@ Client against a Host Gateway serving `/api/agent/v1`. The native app runs insid
 Android WebView, uses fetch-based SSE event streaming and native header-bearing terminal WebSockets,
 and embeds neither the Host server nor the OMP Agent Service. Guest SDK iframes and Guest extension
 services are not mounted on mobile (`loadGuestCatalog` marks the mobile surface `unsupported`). Native
-capabilities are added via Capacitor plugins and two iOS app extensions.
+capabilities are added via Capacitor plugins and three iOS app extensions.
 
 - App id / package: `dev.ohpichamber.app`; app name `OhPiChamber`.
 - Capacitor config: `capacitor.config.json`. It is JSON because the Capacitor CLI reads a
@@ -148,6 +148,25 @@ iOS Simulator helpers: `mobile:sim:{boot,install,launch,run,serve,list,kill}` (s
   stuck in a provider at once; past that a file is refused without asking its provider. Items
   past the eight-file cap cost no provider call. Logcat carries counts and reasons, never a
   file name or URI.
+  iOS: the `OhPiChamberShare` share extension (`dev.ohpichamber.app.OhPiChamberShare`) is offered
+  for text, a link, and images or files (up to 32; past the eighth each is refused by name, like
+  Android). It has no screen: it copies the share into the App Group inbox
+  (`OhPiChamberShare/ShareInbox.swift`, group `group.dev.ohpichamber.app`) under the same limits
+  and reasons as Android (15 s per item, 30 s per share, no file read into memory), then posts a
+  local notification "Tap to open the draft in OhPiChamber" in the phone's language and shows
+  "Saved to OhPiChamber" for a second (a Focus can hold the banner back). iOS gives a share
+  extension no supported way to open its app, so the tap is what brings the app forward; with
+  notifications off the extension shows a short "Saved to OhPiChamber" alert with an OK button. The
+  share waits in the inbox until the page takes it, however the app becomes active next (the
+  notification, the icon, the app switcher, a cold launch). The app-local `SharedFiles` plugin
+  (`App/SharedFiles.swift`) hands shares to the same page code as Android, oldest first, one at a
+  time; the one whose notification was tapped goes last so its draft is the one on screen. A
+  share is deleted, and its notification taken down, only when the page accepts it. The page
+  side is identical: a draft of its own per share, nothing sent or written to a server before
+  Send, the Office choice, one localized toast naming every refused item. See
+  `DOCUMENTATION.md` ("iOS share extension") for the reasons. `xcrun simctl` cannot drive the
+  share sheet, so extension runs on the simulator are manual (share from Photos, Files or Safari);
+  `scripts/share-inbox.test.mjs` covers the inbox and strings on macOS.
 - **Android share-intake tests** — `SharedPayloadTest` (JVM, `./gradlew :app:testDebugUnitTest`)
   covers the accept/refuse decision and the handoff lifecycle: a queued share is neither read
   twice nor done, a share taken but not accepted is handed over again, a share the process
@@ -193,9 +212,11 @@ iOS Simulator helpers: `mobile:sim:{boot,install,launch,run,serve,list,kill}` (s
 
 ### iOS (`ios/App`)
 
-- Extensions: `OpenChamberWidget` (WidgetKit, deployment 17.0) and `OpenChamberNotificationService`
-  (NSE, 15.5), both hand-wired into `App.xcodeproj/project.pbxproj` and embedded via a copy phase.
-- App Group `group.dev.ohpichamber.app` in all three targets' entitlements (app + widget + NSE).
+- Extensions: `OpenChamberWidget` (WidgetKit, deployment 17.0), `OpenChamberNotificationService`
+  (NSE, 15.5) and `OhPiChamberShare` (share extension, 16.0), all hand-wired into
+  `App.xcodeproj/project.pbxproj` and embedded via a copy phase.
+- App Group `group.dev.ohpichamber.app` in all four targets' entitlements (app + widget + NSE +
+  share extension).
 - `Info.plist`: `CFBundleURLTypes` scheme `ohpichamber`, `NSCameraUsageDescription`.
 - Push entitlement (aps-environment) required.
 - APNs `mutable-content: 1` (set server/relay side) wakes the NSE to refresh widgets.
@@ -293,9 +314,12 @@ Remaining work:
   Android APK on a device, pair with a Host, stream canonical `/api/agent/v1` chat, verify reconnects
   and approvals, and emit unsigned/ad-hoc iOS `.ipa` artifacts cleanly.
 - **Optional store distribution** (only if publishing to TestFlight / App Store / Google Play):
-  - **iOS**: Apple Developer account; App IDs for the app **and** both extensions (`dev.ohpichamber.app`,
-    `.OpenChamberWidget`, `.OpenChamberNotificationService`), each enabled for the **App Group** and
-    (app) **Push**; signing certificate + provisioning profiles for all three targets; App Store Connect
+  - **iOS**: Apple Developer account; App IDs for the app **and** the three extensions
+    (`dev.ohpichamber.app`, `.OpenChamberWidget`, `.OpenChamberNotificationService`,
+    `.OhPiChamberShare`), each enabled for the **App Group** and (app) **Push**; distribution needs
+    the share extension's own App Store profile, which `mobile-release.yml` reads from the
+    `IOS_SHARE_PROFILE_BASE64` and `IOS_SHARE_PROFILE_NAME` secrets like the widget's and the NSE's;
+    signing certificate + provisioning profiles for all four targets; App Store Connect
     API key secrets for TestFlight upload.
   - **Android**: Release keystore secrets (`ANDROID_KEYSTORE_BASE64`, passwords, alias) for signed AAB
     uploads to Google Play (`google-services.json` is committed, so FCM builds without extra setup).
@@ -333,4 +357,7 @@ quality. Done in-repo vs. to-do at release time:
   needs a reachable test instance (App Store 2.1 / Play).
 - **Guideline 4.2 (minimum functionality)** — WebView-wrapper apps can be scrutinized; cite the
   native features (push, widgets, Control Center, QR pairing) in the review notes.
-- Signing/upload as covered in the CI section above (all three iOS targets; signed Android AAB).
+- Signing/upload as covered in the CI section above (all four iOS targets; signed Android AAB).
+- **Share extension review note**: the extension opens nothing by itself; the app comes forward
+  from the user's tap on its notification. Mention share-to-draft in the review notes with the
+  other native features.

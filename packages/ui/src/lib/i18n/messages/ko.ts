@@ -17,6 +17,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -59,6 +60,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -218,7 +220,7 @@ export const dict: Record<I18nKey, string> = {
   ...documentToolbarI18n.ko,
   ...uiBlocksI18n.ko,
   ...aboutReleaseNotesI18n.ko,
-  ...updateCheckErrorsI18n.ko,
+  ...updateCheckErrorsI18n.ko, ...updateIdleI18n.ko,
   ...secretRequestI18n.ko,
   ...questionsInChatI18n.ko,
   ...sessionNoticesI18n.ko,
@@ -260,6 +262,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n.ko,
   ...integrationsCatalogI18n['ko'],
   ...diffFindI18n['ko'],
+  ...contextWindowI18n['ko'],
   ...markdownOutlineI18n['ko'],
   ...markdownGithubI18n['ko'],
   ...autocompleteScopeI18n['ko'],
@@ -576,6 +579,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "마지막 실행",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "지금 실행 중",
   "sessions.scheduledTasks.dialog.lastRun.never": "없음",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "프로젝트 폴더를 기다리는 중 — 드라이브나 네트워크 공유가 오프라인일 수 있습니다. 폴더가 응답하면 작업이 실행됩니다.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': '자체 워크트리',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': '자체 워크트리 · {branch}',
   'sessions.scheduledTasks.editor.target.search': '세션 검색',
@@ -3115,6 +3119,11 @@ export const dict: Record<I18nKey, string> = {
   "openInApp.actions.copyPath": "경로 복사",
   "openInApp.actions.refreshApps": "앱 새로고침",
   "openInApp.toast.pathCopied": "경로를 클립보드에 복사했습니다",
+  'openInApp.toast.sshOpenFailed': '{app}을(를) 열 수 없습니다. 이 컴퓨터에 설치되어 있는지 확인하세요.',
+  'openInApp.toast.sshInstanceChanged': '{app}이(가) 열리기 전에 이 창이 다른 인스턴스로 전환되었습니다. 다시 시도하세요.',
+  'openInApp.toast.sshSettingsMismatch': '{app}은(는) 이 인스턴스와 같은 방식으로 연결하지 않습니다. SSH 명령이 {settings}을(를) 설정하지만 {app}은(는) 이를 읽지 않습니다. ~/.ssh/config의 호스트 항목으로 옮기세요.',
+  'openInApp.toast.sshUnresolved': '이 인스턴스의 SSH 설정을 읽을 수 없어 {app}을(를) 열지 않았습니다. SSH 명령을 확인하세요.',
+  'openInApp.toast.sshUnsupported': '{app}은(는) 이 프로젝트를 SSH로 열 수 없습니다.',
   "projectActions.actions.addActionAria": "작업 추가",
   "projectActions.actions.addAction": "작업 추가",
   "projectActions.actions.addNewAction": "새 작업 추가",

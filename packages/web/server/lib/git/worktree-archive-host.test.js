@@ -85,7 +85,7 @@ describe('Host-owned worktree archive capture', () => {
     await register(project);
     let runtime;
     const createService = () => createOpenChamberSessionService({
-      service: { request: async (url) => {
+      service: { getState: () => ({ phase: 'ready' }), request: async (url) => {
         const workspaceId = new URL(url, 'http://host').searchParams.get('workspaceId');
         const sessions = await Promise.all(['restore', 'control'].map((id) => owner.agentScopeStore.getSession(id)));
         return Response.json({ items: sessions.filter((session) => session?.workspaceId === workspaceId).map((session) => ({
@@ -208,7 +208,7 @@ describe('Host-owned worktree archive capture', () => {
     store.releaseSessionDelete(deleting);
     const scopes = new Map([[pathKey(project), projectScope], [pathKey(checkout), checkoutScope], [pathKey(nested), nestedScope]]);
     const service = createOpenChamberSessionService({
-      service: { request: async (url) => {
+      service: { getState: () => ({ phase: 'ready' }), request: async (url) => {
         const id = /^\/api\/agent\/v1\/sessions\/(restore-[^/]+)$/.exec(new URL(url, 'http://host').pathname)?.[1];
         if (!id) throw new Error('Unexpected native runtime request');
         const scope = await store.getSession(id);

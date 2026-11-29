@@ -16,7 +16,7 @@ const fixture = (settings = {}, overrides = {}) => {
   };
   const readSettingsFromDisk = async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', projects: [], ...settings });
   const template = createNotificationTemplateRuntime({ sessionService, resolveSessionScope: async () => scope,
-    readSettingsFromDisk, resolveGitBinaryForSpawn: () => 'git' });
+    readSettingsFromDisk, resolveGitBinaryForSpawn: () => 'git', checkDirectory: async () => 'missing' });
   const runtime = createNotificationTriggerRuntime({ sessionService, resolveSessionScope: async () => scope,
     readSettingsFromDisk, ...template, prepareNotificationLastMessage,
     emitDesktopNotification: (payload) => { desktop.push(payload); return true; }, broadcastUiNotification: (payload) => ui.push(payload),
@@ -41,7 +41,9 @@ describe('canonical notification triggers', () => {
     const clearApnsNotifications = vi.fn(async () => {});
     const restored = fixture({}, { openPushTagsStore: store, clearApnsNotifications });
     await restored.runtime.clearSessionPushNotifications('session');
-    expect(clearApnsNotifications).toHaveBeenCalledWith({ tags: ['ready-session'], badge: 0 });
+    expect(clearApnsNotifications.mock.calls[0][0].tags).toHaveLength(1);
+    expect(clearApnsNotifications.mock.calls[0][0].tags[0]).toMatch(/^ready-session@\d+$/);
+    expect(clearApnsNotifications.mock.calls[0][0].badge).toBe(0);
     expect(saved.tags).toEqual([]);
     await restored.runtime.clearSessionPushNotifications('session');
     expect(clearApnsNotifications).toHaveBeenCalledTimes(1);

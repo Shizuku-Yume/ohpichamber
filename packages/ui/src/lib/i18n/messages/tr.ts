@@ -16,6 +16,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -58,6 +59,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -156,7 +158,7 @@ export const dict = {
   ...documentToolbarI18n.tr,
   ...uiBlocksI18n.tr,
   ...aboutReleaseNotesI18n.tr,
-  ...updateCheckErrorsI18n.tr,
+  ...updateCheckErrorsI18n.tr, ...updateIdleI18n.tr,
   ...secretRequestI18n.tr,
   ...questionsInChatI18n.tr,
   ...sessionNoticesI18n.tr,
@@ -198,6 +200,7 @@ export const dict = {
   ...pluginsGridI18n.tr,
   ...integrationsCatalogI18n['tr'],
   ...diffFindI18n['tr'],
+  ...contextWindowI18n['tr'],
   ...markdownOutlineI18n['tr'],
   ...markdownGithubI18n['tr'],
   ...autocompleteScopeI18n['tr'],
@@ -499,6 +502,7 @@ export const dict = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Son çalıştırma",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "şimdi çalışıyor",
   "sessions.scheduledTasks.dialog.lastRun.never": "hiç",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Proje klasörü bekleniyor — sürücüsü veya ağ paylaşımı çevrimdışı olabilir. Klasör yanıt verdiğinde görev çalışır.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'kendi worktree\'si',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'kendi worktree\'si · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Oturum ara',
@@ -2932,6 +2936,11 @@ export const dict = {
   "openInApp.actions.copyPath": "Yolu Kopyala",
   "openInApp.actions.refreshApps": "Uygulamaları Yenile",
   "openInApp.toast.pathCopied": "Yol panoya kopyalandı",
+  'openInApp.toast.sshOpenFailed': '{app} açılamadı. Bu bilgisayarda yüklü olduğundan emin olun.',
+  'openInApp.toast.sshInstanceChanged': '{app} açılmadan önce bu pencere başka bir örneğe geçti. Tekrar deneyin.',
+  'openInApp.toast.sshSettingsMismatch': '{app} bu örnekle aynı şekilde bağlanmaz: SSH komutu {settings} ayarlıyor ve {app} bunları okumuyor. Bunları ~/.ssh/config içindeki ana bilgisayar girdisine taşıyın.',
+  'openInApp.toast.sshUnresolved': 'Bu örneğin SSH ayarları okunamadı, bu yüzden {app} açılmadı. SSH komutunu kontrol edin.',
+  'openInApp.toast.sshUnsupported': '{app} bu projeyi SSH üzerinden açamıyor.',
   "projectActions.actions.addActionAria": "Eylem ekle",
   "projectActions.actions.addAction": "Eylem ekle",
   "projectActions.actions.addNewAction": "Yeni eylem ekle",

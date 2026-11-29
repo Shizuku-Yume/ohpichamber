@@ -1,5 +1,6 @@
 import React from 'react';
 import { defaultRangeExtractor, measureElement, useVirtualizer, type Range } from '@tanstack/react-virtual';
+import { measureShownRow } from '@/lib/measure-shown-row';
 
 import { buildFileTreeRows, withPinnedRowIndexes } from '../fileTreeRows';
 import type { FileNode } from './fileNode';
@@ -106,10 +107,7 @@ export const useVirtualFileTree = ({
     estimateSize: (index) => (treeRows[index]?.kind === 'node' ? measuredRowHeightRef.current : null) ?? FILE_TREE_ROW_ESTIMATE_PX,
     measureElement: (element, entry, instance) => {
       const size = measureElement(element, entry, instance);
-      if (size === 0) {
-        const index = instance.indexFromElement(element);
-        return instance.itemSizeCache.get(instance.options.getItemKey(index)) ?? instance.options.estimateSize(index);
-      }
+      if (size === 0) return measureShownRow(element, entry, instance);
       if (element.dataset.treeRowPath) measuredRowHeightRef.current = size;
       if (entry) recordTreeRowWidth(element, entry.borderBoxSize?.[0]?.inlineSize ?? element.getBoundingClientRect().width);
       return size;

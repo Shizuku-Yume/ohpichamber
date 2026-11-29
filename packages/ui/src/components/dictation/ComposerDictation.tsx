@@ -199,8 +199,9 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
   if (!shown) return;
   const marker = composerMarkerRef.current;
   const onToggle = (event: Event) => {
-   // SAFETY: openchamber:dictation-toggle event detail carries optional composer target form
-   const requestedForm = (event as CustomEvent<{ composer?: HTMLFormElement }>).detail?.composer;
+   // SAFETY: openchamber:dictation-toggle event detail carries optional composer target form and startOnly flag
+   const detail = (event as CustomEvent<{ composer?: HTMLFormElement; startOnly?: boolean }>).detail;
+   const requestedForm = detail?.composer;
    if (requestedForm && (!marker || !requestedForm.contains(marker))) return;
    const targetForm = requestedForm
     ?? document.activeElement?.closest('form')
@@ -210,7 +211,7 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
    event.stopImmediatePropagation();
    if (statusRef.current === 'idle') {
     startRecording();
-   } else if (statusRef.current === 'recording') {
+   } else if (statusRef.current === 'recording' && !detail?.startOnly) {
     confirmWith(dictationAutoSend ? 'send' : 'insert');
    }
   };

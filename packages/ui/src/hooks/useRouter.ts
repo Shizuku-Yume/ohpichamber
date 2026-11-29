@@ -9,6 +9,7 @@ import { openSessionLink } from '@/lib/router/openSessionFromRoute';
 import { listenForNotificationNavigation } from '@/lib/router/notificationNavigation';
 import type { RouteState, AppRouteState } from '@/lib/router';
 import { resolveSettingsSlug } from '@/lib/settings/metadata';
+import { isContextWindow } from '@/lib/contextWindow/role';
 
 /**
  * Takes the context surface a deep link is holding for a session whose
@@ -26,6 +27,7 @@ export const takeHeldContextSurface = (
 };
 
 export function useRouter(): void {
+ const panelWindow = React.useMemo(() => isContextWindow(), []);
  // Track initialization to avoid duplicate applies
  const initializedRef = React.useRef(false);
  const isApplyingRouteRef = React.useRef(false);
@@ -126,7 +128,7 @@ export function useRouter(): void {
     // Back/Forward can supersede a route while the session list loads.
     // Only the latest applied request may normalize the current entry.
     // Message targets live in the route, not in the serialized app state.
-    if (request.normalize && !request.route.messageId && !pendingRouteRef.current) {
+    if (!panelWindow && request.normalize && !request.route.messageId && !pendingRouteRef.current) {
      const state = getCurrentAppState();
      updateBrowserURL(request.initial ? {
       ...state,
@@ -138,21 +140,21 @@ export function useRouter(): void {
   } finally {
    isApplyingRouteRef.current = false;
   }
- }, [applyRouteState, getCurrentAppState]);
+ }, [applyRouteState, getCurrentAppState, panelWindow]);
 
  /**
   * Sync current app state to URL.
   */
  const syncURLFromState = React.useCallback(
   (options: { replace?: boolean } = {}) => {
-   if (isApplyingRouteRef.current) {
+   if (panelWindow || isApplyingRouteRef.current) {
     return;
    }
 
    const state = getCurrentAppState();
    updateBrowserURL(state, options);
   },
-  [getCurrentAppState]
+  [getCurrentAppState, panelWindow]
  );
 
  // Initialize: parse URL and apply route on mount
@@ -191,7 +193,7 @@ export function useRouter(): void {
    });
    return true;
   });
- }, [applyRoute]);
+ }, [applyRoute, panelWindow]);
 
  // Subscribe to session changes
  React.useEffect(() => {
@@ -252,7 +254,7 @@ export function useRouter(): void {
 
  // Listen for browser back/forward navigation
  React.useEffect(() => {
-  if (typeof window === 'undefined') {
+  if (panelWindow || typeof window === 'undefined') {
    return;
   }
 
@@ -269,5 +271,5 @@ export function useRouter(): void {
   return () => {
    window.removeEventListener('popstate', handlePopState);
   };
- }, [applyRoute]);
+ }, [applyRoute, panelWindow]);
 }

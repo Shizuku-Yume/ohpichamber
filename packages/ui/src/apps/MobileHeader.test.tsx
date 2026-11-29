@@ -10,7 +10,7 @@ mock.module('@/stores/useDirectoryStore', () => ({ useDirectoryStore: () => null
 mock.module('@/stores/useUIStore', () => ({ useUIStore: () => null }));
 mock.module('@/stores/useGitStore', () => ({ useGitStore: () => false, useIsGitRepo: () => false }));
 mock.module('@/sync/session-ui-store', () => ({ useSessionUIStore: () => null }));
-mock.module('@/sync/sync-context', () => ({ useSession: () => null }));
+mock.module('@/sync/sync-context', () => ({ useSessionSelector: () => null }));
 mock.module('@/stores/useGlobalSessionsStore', () => ({ useGlobalSessionsStore: () => undefined }));
 mock.module('./MobileSessionMetadata', () => ({ MobileSessionMetadataButton: () => null }));
 mock.module('./MobileSessionSwitcher', () => ({ MobileSessionSwitcher: () => null }));

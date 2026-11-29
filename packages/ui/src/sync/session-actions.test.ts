@@ -27,6 +27,7 @@ import {
   unarchiveSession, unarchiveSessions, updateSessionTitle, setLinkedIssue, addLinkedIssues, AmbiguousSendAdoptedError,
 } from "./session-actions"
 import { resetSendReconciliationForTests, sendReconciliationOutcome, setSendReconciliationTestClock } from "./send-reconciliation"
+import { isAmbiguousSendFailure } from "./send-failure-classification"
 import type { LinkedIssue } from "@/lib/linkedIssues"
 
 const originalRuntime = getRuntimeKey()
@@ -1780,4 +1781,181 @@ describe("linking items through the server", () => {
     await expect(setLinkedIssue("session-a", directory, issue, true))
       .rejects.toThrow("session link update failed")
   })
+})
+
+describe("prompt resend recovery from brief network drops", () => {
+  const request: PromptRequest = {
+    input: { text: "Hello", attachments: [], context: [] },
+    options: { providerId: "provider-a", modelId: "model-a", agentId: "agent-a", variant: null, reasoningEffort: null },
+  }
+  const run: Run = { runId: "run-a", sessionId: "session-a", status: "running", origin: "host", createdAt: 1 }
+  const unreachable = () => new CanonicalApiError({
+    type: "urn:ohpichamber:problem:AGENT_UNREACHABLE",
+    title: "Agent Service unavailable", status: 503,
+    detail: "The Agent Service is not ready, so the command never reached the agent runtime.",
+    code: "AGENT_UNREACHABLE", retryable: true,
+  })
+  const settle = async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve() }
+
+  test("resends a prompt the Host proves it never received, with the same command identity", async () => {
+    seed()
+    const ids: Array<string | undefined> = []
+    spyOn(canonicalClient, "createRun")
+      .mockRejectedValueOnce(unreachable())
+      .mockImplementation(async (_sessionId, _request, commandId) => { ids.push(commandId); return { run } })
+    const sendPromise = sendMessage({ sessionId: "session-a", directory, request, commandId: "command-a" })
+    // The first resend waits 500ms; run real timers in small steps until it lands.
+    const start = Date.now()
+    while (ids.length === 0 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 20))
+    const result = await sendPromise
+    expect(result?.runId).toBe("run-a")
+    expect(ids).toEqual(["command-a"])
+  })
+
+  test("a lost response is never resent: one attempt, then ambiguous adoption", async () => {
+    seed()
+    const create = spyOn(canonicalClient, "createRun").mockRejectedValue(new TypeError("Failed to fetch"))
+    const [outcome] = await Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request })])
+    expect(outcome.status).toBe("rejected")
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  test("a resend whose response is lost ends the resends with that unknown outcome", async () => {
+    seed()
+    // Adoption needs the optimistic echo the composer path carries; a bare
+    // transport failure on a non-optimistic send propagates without retry or
+    // reconciliation either way.
+    const optimisticLoader = new SessionMessageLoader(manager, { runtimeKey: "actions", client: nativeClient() })
+    loader = optimisticLoader
+    setImperativeSessionMessageLoader(optimisticLoader)
+    setOptimisticRefs(
+      (input) => optimisticLoader.optimisticAdd({ ...input, directory: input.directory || directory }),
+      (input) => optimisticLoader.optimisticRemove({ ...input, directory: input.directory || directory }),
+      (input) => optimisticLoader.optimisticConfirm({ ...input, directory: input.directory || directory }),
+    )
+    const create = spyOn(canonicalClient, "createRun")
+      .mockRejectedValueOnce(unreachable())
+      .mockRejectedValue(new TypeError("Failed to fetch"))
+    const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request, optimistic: true })])
+    const start = Date.now()
+    while (create.mock.calls.length < 2 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 20))
+    const [outcome] = await sending
+    expect(outcome.status).toBe("rejected")
+    expect(create).toHaveBeenCalledTimes(2)
+    if (outcome.status === "rejected") {
+      expect(outcome.reason).toBeInstanceOf(AmbiguousSendAdoptedError)
+    }
+  })
+
+  test("a definite refusal on a resend ends the resends with that refusal", async () => {
+    seed()
+    const refusal = new CanonicalApiError({
+      type: "urn:ohpichamber:problem:SESSION_NOT_FOUND", title: "Unavailable", status: 404,
+      detail: "No longer available", code: "SESSION_NOT_FOUND", retryable: false,
+    })
+    const create = spyOn(canonicalClient, "createRun")
+      .mockRejectedValueOnce(unreachable())
+      .mockRejectedValue(refusal)
+    const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request })])
+    const start = Date.now()
+    while (create.mock.calls.length < 2 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 20))
+    const [outcome] = await sending
+    expect(outcome.status === "rejected" && outcome.reason).toBe(refusal)
+    expect(create).toHaveBeenCalledTimes(2)
+  })
+
+  test("after the resend budget the send fails as not delivered instead of reconciling", async () => {
+    seed()
+    const create = spyOn(canonicalClient, "createRun").mockRejectedValue(unreachable())
+    const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request })])
+    const start = Date.now()
+    while (Date.now() - start < 12000) {
+      if (create.mock.calls.length >= 5) break
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    const [outcome] = await sending
+    expect(outcome.status).toBe("rejected")
+    // The original plus at most four resends, then a definite undelivered failure.
+    expect(create.mock.calls.length).toBeLessThanOrEqual(5)
+    expect(create.mock.calls.length).toBeGreaterThan(1)
+    if (outcome.status === "rejected") {
+      expect(outcome.reason).not.toBeInstanceOf(AmbiguousSendAdoptedError)
+      expect(isAmbiguousSendFailure(outcome.reason)).toBe(false)
+    }
+  }, 20000)
+
+  test("steer resends with the same command identity and admits once the service recovers", async () => {
+    seed()
+    const ids: Array<string | undefined> = []
+    spyOn(canonicalClient, "steer")
+      .mockRejectedValueOnce(unreachable())
+      .mockImplementation(async (_sessionId, _request, commandId) => { ids.push(commandId); return { sessionId: "session-a", runId: "run-a", acceptedAt: 2 } })
+    const sending = sendMessage({ sessionId: "session-a", directory, request, mode: "steer", commandId: "steer-a" })
+    const start = Date.now()
+    while (ids.length === 0 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 20))
+    await sending
+    expect(ids).toEqual(["steer-a"])
+  })
+
+  test("Stop while a resend waits keeps the prompt from going out", async () => {
+    seed()
+    const create = spyOn(canonicalClient, "createRun").mockRejectedValue(unreachable())
+    const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request })])
+    const start = Date.now()
+    while (create.mock.calls.length < 1 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 10))
+    // The user stops the session while the first resend is on its backoff timer.
+    const idle = nativeSnapshot("session-a", [])
+    spyOn(canonicalClient, "getSnapshot").mockResolvedValue(idle)
+    await abortCurrentOperation("session-a")
+    const [outcome] = await sending
+    expect(outcome.status).toBe("rejected")
+    const calls = create.mock.calls.length
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    expect(create.mock.calls.length).toBe(calls)
+    expect(calls).toBeLessThanOrEqual(2)
+  })
+
+  test("a runtime switch during the resend window stops the resends with the switch error", async () => {
+    seed()
+    const create = spyOn(canonicalClient, "createRun").mockRejectedValue(unreachable())
+    const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request })])
+    const start = Date.now()
+    while (create.mock.calls.length < 1 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 10))
+    changeRuntime()
+    const [outcome] = await sending
+    expect(outcome.status).toBe("rejected")
+    if (outcome.status === "rejected") expect(String(outcome.reason)).toContain("runtime changed")
+    const calls = create.mock.calls.length
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    expect(create.mock.calls.length).toBe(calls)
+  })
+
+  test("a later send to the same session waits for the earlier resend, a send to another does not", async () => {
+    seed([session("session-a"), session("session-b")])
+    const first = deferred<{ run: Run }>()
+    let firstCalls = 0
+    const create = spyOn(canonicalClient, "createRun").mockImplementation(async (sessionId) => {
+      if (sessionId === "session-a") {
+        firstCalls += 1
+        if (firstCalls === 1) throw unreachable()
+        return first.promise
+      }
+      return { run: { ...run, runId: "run-b", sessionId } }
+    })
+    const sendingFirst = sendMessage({ sessionId: "session-a", directory, request })
+    const start = Date.now()
+    while (firstCalls < 1 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 10))
+    // The same-session send queues behind the first; the other-session send does not.
+    const sendingSecond = sendMessage({ sessionId: "session-a", directory, request })
+    const sendingOther = sendMessage({ sessionId: "session-b", directory, request })
+    await settle()
+    expect((await sendingOther)?.runId).toBe("run-b")
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(firstCalls).toBeLessThanOrEqual(2)
+    first.resolve({ run })
+    await sendingFirst
+    await sendingSecond
+    const sessions = create.mock.calls.map(call => call[0])
+    expect(sessions.filter(id => id === "session-a").length).toBeGreaterThanOrEqual(3)
+  }, 15000)
 })

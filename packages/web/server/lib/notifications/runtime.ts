@@ -10,6 +10,7 @@ import { hasErrorMessage, isString } from './inputs.js';
 import { genericNotificationTitle, truncateNotificationText } from './message.js';
 import { pullRequestNotificationTitle } from './pull-request-locales.js';
 import type { PullRequestNotificationEvent } from './pull-request-locales.js';
+import { createPluginPush } from './plugin-push.js';
 import { createPushTagTracker } from './push-tags-store.js';
 import type { PushTagsStore } from './push-tags-store.js';
 import type { createNotificationTemplateRuntime } from './template-runtime.js';
@@ -89,17 +90,27 @@ interface WebPushPayload {
   title: string;
   body: string;
   tag: string;
+  clear?: string[];
+  nid?: string;
   data: {
     url: string;
     sessionId?: string | undefined;
     sessionName?: string;
     type: string;
+    nid?: string;
   };
 }
 
 interface FanoutPushInput extends WebPushPayload {
   phoneBody: string;
   apnsTag?: string;
+}
+
+interface ApnsFanoutData {
+  sessionId?: string | undefined;
+  tag: string;
+  nid?: string;
+  clear?: string;
 }
 
 interface PendingTriggerEntry {
@@ -216,22 +227,49 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     ['file_write', 'Wants to edit'],
   ]);
 
-  const fanoutPush = async ({ phoneBody, apnsTag, ...payload }: FanoutPushInput) => {
-    const type = payload.data.type;
+  const fanoutPush = async ({ phoneBody, apnsTag, ...input }: FanoutPushInput) => {
+    const type = input.data.type;
     const generic = TITLE_BY_TYPE.get(type) ?? 'Agent update';
     const enterprise = isEnterpriseMode();
-    const web: WebPushPayload = enterprise ? { ...payload, title: generic, body: '', data: { url: payload.data.url, sessionId: payload.data.sessionId, type } } : payload;
     const visible = isAnyInteractiveClientVisible?.() === true;
-    const badge = visible ? undefined : await pushTags.add(payload.tag, apnsTag ?? payload.tag, payload.data.sessionId ?? null);
+    const delivery = visible ? null : await pushTags.add(input.tag, apnsTag ?? input.tag, input.data.sessionId ?? null);
+    const clear = pushTags.clearEntriesFor(input.tag);
+    const payload: WebPushPayload = { ...input };
+    if (delivery) {
+      payload.nid = delivery.nid;
+      payload.data = { ...input.data, nid: delivery.nid };
+    }
+    if (clear.length > 0) payload.clear = clear;
+    let web = payload;
+    if (enterprise) {
+      const stripped: WebPushPayload = {
+        title: generic,
+        body: '',
+        tag: payload.tag,
+        data: { url: payload.data.url, sessionId: payload.data.sessionId, type },
+      };
+      if (payload.clear) stripped.clear = payload.clear;
+      if (payload.nid) stripped.nid = payload.nid;
+      if (payload.data.nid) stripped.data.nid = payload.data.nid;
+      web = stripped;
+    }
     const knownSessionName = isString(payload.data.sessionName) ? payload.data.sessionName.trim() : '';
     const sealed = phoneBody && !enterprise
       ? { title: knownSessionName || generic, body: phoneBody }
       : undefined;
+    const apnsData: ApnsFanoutData = {
+      sessionId: payload.data.sessionId,
+      tag: payload.tag,
+    };
+    if (delivery) apnsData.nid = delivery.nid;
+    if (clear.length > 0) apnsData.clear = clear.join(',');
     await Promise.all([
       Promise.resolve().then(() => sendPushToAllUiSessions?.(web, { requireNoSse: true })).catch(() => console.warn('Web push delivery failed')),
       visible ? Promise.resolve() : Promise.resolve().then(() => sendApnsToAllUiSessions?.({
-        title: generic, body: enterprise ? '' : (knownSessionName || 'Session'), sealed, badge,
-        tag: apnsTag ?? payload.tag, data: { sessionId: payload.data.sessionId },
+        title: generic,
+        body: enterprise ? '' : (knownSessionName || (type === 'pull-request' || type === 'plugin' ? '' : 'Session')),
+        sealed, badge: delivery?.badge,
+        tag: apnsTag ?? payload.tag, data: apnsData,
       }, { requireNoSse: true })).catch(() => console.warn('Native push delivery failed')),
     ]);
   };
@@ -448,8 +486,9 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     const claim = shareClaims.get(sessionId);
     if (!claim) return;
     shareClaims.delete(sessionId);
+    const delivery = pushTags.latestDelivery(`share-${sessionId}`);
     await pushTags.remove(`share-${sessionId}`);
-    await deps.clearApnsNotifications?.({ tags: [claim.tag] });
+    await deps.clearApnsNotifications?.({ tags: [delivery ? `${claim.tag}@${delivery.nid}` : claim.tag] });
   };
   const pruneShareBatch = (keep: (answer: QueuedShareAnswer) => boolean) => {
     if (!shareAnswerBatch) return;
@@ -525,14 +564,40 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     batch.timer.unref?.();
   };
 
+  const readSessionSummary = async (sessionId: string): Promise<{ found: boolean; name: string }> => {
+    try {
+      const snapshot = SessionSnapshotSchema.parse(await sessionService.open(sessionId));
+      if (snapshot.session.sessionId !== sessionId) return { found: false, name: '' };
+      return { found: true, name: snapshot.session.title?.trim() ?? '' };
+    } catch {
+      return { found: false, name: '' };
+    }
+  };
+
+  const pushPluginNotification = createPluginPush({
+    fanoutPush,
+    isPushSuppressed: async () => {
+      const settings = await readSettingsFromDisk();
+      return settings.notificationMode !== 'always' && getIsWindowFocused?.() === true;
+    },
+    readSessionSummary,
+    phoneBodyOf,
+    deepLink,
+  });
+
   return {
     notifyShareAnswer,
+    pushPluginNotification,
     async clearSessionPushNotifications(sessionId: string) {
       pruneShareBatch((answer) => answer.sessionId !== sessionId);
       const claim = shareClaims.get(sessionId);
       shareClaims.delete(sessionId);
+      const shareDelivery = pushTags.latestDelivery(`share-${sessionId}`);
       const cleared = await pushTags.clearSession(sessionId);
-      if (claim && !cleared.tags.includes(claim.tag)) cleared.tags.push(claim.tag);
+      if (claim) {
+        const shareEntry = shareDelivery ? `${claim.tag}@${shareDelivery.nid}` : claim.tag;
+        if (!cleared.tags.some((entry) => entry.startsWith(`${claim.tag}@`))) cleared.tags.push(shareEntry);
+      }
       if (cleared.tags.length > 0) await deps.clearApnsNotifications?.(cleared);
     },
     processCanonicalEvent,

@@ -17,6 +17,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -59,6 +60,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -218,7 +220,7 @@ export const dict: Record<I18nKey, string> = {
   ...documentToolbarI18n['zh-TW'],
   ...uiBlocksI18n['zh-TW'],
   ...aboutReleaseNotesI18n['zh-TW'],
-  ...updateCheckErrorsI18n['zh-TW'],
+  ...updateCheckErrorsI18n['zh-TW'], ...updateIdleI18n['zh-TW'],
   ...secretRequestI18n['zh-TW'],
   ...questionsInChatI18n['zh-TW'],
   ...sessionNoticesI18n['zh-TW'],
@@ -260,6 +262,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n['zh-TW'],
   ...integrationsCatalogI18n['zh-TW'],
   ...diffFindI18n['zh-TW'],
+  ...contextWindowI18n['zh-TW'],
   ...markdownOutlineI18n['zh-TW'],
   ...markdownGithubI18n['zh-TW'],
   ...autocompleteScopeI18n['zh-TW'],
@@ -588,6 +591,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "上次執行",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "正在執行",
   "sessions.scheduledTasks.dialog.lastRun.never": "從未",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "正在等待專案資料夾——其磁碟機或網路共用可能已離線。資料夾回應後將執行此任務。",
   'sessions.scheduledTasks.dialog.lastRun.isolated': '獨立 worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': '獨立 worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': '搜尋會話',
@@ -3085,6 +3089,11 @@ export const dict: Record<I18nKey, string> = {
   "openInApp.actions.copyPath": "複製路徑",
   "openInApp.actions.refreshApps": "重新整理應用程式",
   "openInApp.toast.pathCopied": "路徑已複製到剪貼簿",
+  'openInApp.toast.sshOpenFailed': '無法開啟 {app}。請確認這台電腦上已安裝它。',
+  'openInApp.toast.sshInstanceChanged': '在 {app} 開啟之前，此視窗已切換到另一個實例。請再試一次。',
+  'openInApp.toast.sshSettingsMismatch': '{app} 無法以此實例的方式連線：它的 SSH 指令設定了 {settings}，而 {app} 不會讀取這些設定。請把它們移到 ~/.ssh/config 中該主機的項目裡。',
+  'openInApp.toast.sshUnresolved': '無法讀取此實例的 SSH 設定，因此未開啟 {app}。請檢查它的 SSH 指令。',
+  'openInApp.toast.sshUnsupported': '{app} 無法透過 SSH 開啟此專案。',
   "projectActions.actions.addActionAria": "新增操作",
   "projectActions.actions.addAction": "新增操作",
   "projectActions.actions.addNewAction": "新增新操作",

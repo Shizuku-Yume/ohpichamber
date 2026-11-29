@@ -8,9 +8,10 @@ import { clampContextEditorTreeWidth, useUIStore } from '@/stores/useUIStore';
 export const EditorTreeColumn: React.FC<{
   visible: boolean;
   fill?: boolean;
+  stretch?: boolean;
   side: 'left' | 'right';
   children: React.ReactNode;
-}> = ({ visible, fill = false, side, children }) => {
+}> = ({ visible, fill = false, stretch = false, side, children }) => {
   const { t } = useI18n();
   const width = useUIStore((state) => state.contextEditorTreeWidth);
   const setWidth = useUIStore((state) => state.setContextEditorTreeWidth);
@@ -88,7 +89,7 @@ export const EditorTreeColumn: React.FC<{
         fill && (side === 'left' ? 'me-auto' : 'ms-auto'),
       )}
       style={{
-        width: `${isResizing ? (liveWidthRef.current ?? appliedWidth) : appliedWidth}px`,
+        width: stretch && visible ? '100%' : `${isResizing ? (liveWidthRef.current ?? appliedWidth) : appliedWidth}px`,
         maxWidth: fill ? '100%' : undefined,
         // SAFETY: a CSS custom property, which `CSSProperties` has no key for.
         ['--oc-editor-tree-width' as string]: `${isResizing ? (liveWidthRef.current ?? width) : width}px`,

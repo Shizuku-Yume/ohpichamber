@@ -5321,7 +5321,7 @@ describe('worktree archives', () => {
   };
   await register(repo);
   const service = createOpenChamberSessionService({
-   service: { request: async () => { throw new Error('Unexpected native session operation'); } }, agentScopeStore: owner.agentScopeStore,
+   service: { getState: () => ({ phase: 'ready' }), request: async () => { throw new Error('Unexpected native session operation'); } }, agentScopeStore: owner.agentScopeStore,
    resolveWorkspaceDirectory: async (cwd) => { try { return scopes.get(pathKey(fs.realpathSync(cwd))) ?? null; } catch { return scopes.get(pathKey(cwd)) ?? null; } },
    resolveWorkspaceScope: (id) => owner.agentScopeStore.getWorkspace(id),
    resolveSessionScope: (id) => owner.agentScopeStore.getSession(id), resolveHostSessionScope: (id) => owner.agentScopeStore.getSession(id),

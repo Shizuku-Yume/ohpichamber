@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import { Readable, Writable } from 'node:stream';
 import path from 'path';
-import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import * as nativeFs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -2745,6 +2745,7 @@ describe('fs stat directory error handling', () => {
       await mkdir(path.join(directory, 'fs'));
       await mkdir(path.join(directory, 'git'));
       await mkdir(path.join(directory, 'shared'));
+      await mkdir(path.join(directory, 'directory-reachability'));
       const helpers = ['routes', 'canonical-path', 'workspace-target', 'byte-range', 'preview-bridge', 'workspace-file-names', 'content-search', 'search', 'windows-shell-open', 'exec-jobs', 'exec-output', 'exec-command'];
       const require = createRequire(import.meta.url);
       const compiler = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin/tsc');
@@ -2754,10 +2755,13 @@ describe('fs stat directory error handling', () => {
         '--outDir', directory,
         ...helpers.map((name) => fileURLToPath(new URL(`./${name}.ts`, import.meta.url))),
         fileURLToPath(new URL('../git/redaction.ts', import.meta.url)),
+        fileURLToPath(new URL('../git/git-launch.ts', import.meta.url)),
         fileURLToPath(new URL('../shared/object-guards.ts', import.meta.url)),
         fileURLToPath(new URL('../path-realpath-cache.ts', import.meta.url)),
+        ...['index', 'probe-process', 'while-reachable'].map((name) => fileURLToPath(new URL(`../directory-reachability/${name}.ts`, import.meta.url))),
       ], { cwd: directory, stdio: 'pipe' });
       await copyFile(new URL('../shared/guards.ts', import.meta.url), path.join(directory, 'shared/guards.js'));
+      await symlink(fileURLToPath(new URL('../../../../../node_modules', import.meta.url)), path.join(directory, 'node_modules'), 'junction');
       expect(() => execFileSync('node', [
         '--input-type=module',
         '--eval',
@@ -3535,7 +3539,7 @@ describe('GET /api/fs/search', () => {
   it('reads Git ignores once per repository and preserves nested rules and tracked files', async () => {
     const { spawn } = await import('node:child_process');
     const gitReads = [];
-    const ask = await register({ spawn: (...args) => { gitReads.push(args[2].cwd); return spawn(...args); } });
+    const ask = await register({ spawn: (...args) => { gitReads.push(args[1][1]); return spawn(...args); } });
     for (let index = 0; index < 12; index++) {
       const directory = path.join(repo, `dir-${index}`);
       await mkdir(directory);

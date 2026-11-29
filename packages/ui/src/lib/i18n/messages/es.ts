@@ -17,6 +17,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -59,6 +60,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -228,7 +230,7 @@ export const dict: Record<I18nKey, string> = {
   ...documentToolbarI18n.es,
   ...uiBlocksI18n.es,
   ...aboutReleaseNotesI18n.es,
-  ...updateCheckErrorsI18n.es,
+  ...updateCheckErrorsI18n.es, ...updateIdleI18n.es,
   ...secretRequestI18n.es,
   ...questionsInChatI18n.es,
   ...sessionNoticesI18n.es,
@@ -270,6 +272,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n.es,
   ...integrationsCatalogI18n['es'],
   ...diffFindI18n['es'],
+  ...contextWindowI18n['es'],
   ...markdownOutlineI18n['es'],
   ...markdownGithubI18n['es'],
   ...autocompleteScopeI18n['es'],
@@ -585,6 +588,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Última ejecución",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "ejecutándose ahora",
   "sessions.scheduledTasks.dialog.lastRun.never": "nunca",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Esperando a la carpeta del proyecto: su unidad o recurso compartido de red puede estar sin conexión. La tarea se ejecutará cuando la carpeta responda.",
   "sessions.scheduledTasks.dialog.lastRun.isolated": "worktree propio",
   "sessions.scheduledTasks.dialog.lastRun.isolatedBranch": "worktree propio · {branch}",
   "sessions.scheduledTasks.dialog.taskToggle.enableAria": "Habilitar {taskName}",
@@ -3070,6 +3074,11 @@ export const dict: Record<I18nKey, string> = {
   "openInApp.actions.copyPath": "Copiar ruta",
   "openInApp.actions.refreshApps": "Actualizar aplicaciones",
   "openInApp.toast.pathCopied": "Ruta copiada al portapapeles",
+  'openInApp.toast.sshOpenFailed': 'No se pudo abrir {app}. Comprueba que esté instalado en este equipo.',
+  'openInApp.toast.sshInstanceChanged': 'Esta ventana cambió a otra instancia antes de que se abriera {app}. Inténtalo de nuevo.',
+  'openInApp.toast.sshSettingsMismatch': '{app} no se conectaría como lo hace esta instancia: su comando SSH define {settings}, que {app} no lee. Muévelos a la entrada del host en ~/.ssh/config.',
+  'openInApp.toast.sshUnresolved': 'No se pudo leer la configuración SSH de esta instancia, así que {app} no se abrió. Revisa su comando SSH.',
+  'openInApp.toast.sshUnsupported': '{app} no puede abrir este proyecto por SSH.',
   "projectActions.actions.addActionAria": "Añadir acción",
   "projectActions.actions.addAction": "Añadir acción",
   "projectActions.actions.addNewAction": "Añadir nueva acción",

@@ -11,6 +11,8 @@ import type { JsonObject, JsonValue } from '../magic-prompts/runtime.js';
 import type { StorageSwitch } from '../project-context/contracts.js';
 import type { DiscoveredLoop, LoopDefinition, ScheduledTask, ScheduledTaskExecution, ScheduledTaskInput, ScheduledTaskSchedule, ScheduledTaskState, ScheduledTaskStatePatch, ScheduledTaskStatus, ScheduledWorktreeCleanup, SharedProjectDocument, SharedProjectRead } from './contracts.js';
 
+import { whileReachable } from '../directory-reachability/while-reachable.js';
+import { DIRECTORY_UNREACHABLE } from '../directory-reachability/index.js';
 import { projectConfigFileStemOf, projectPathFromId } from './project-id.js';
 import { MAX_TASK_NAME_LENGTH, MAX_TASK_PROMPT_LENGTH, assertTaskTextWithinLimits } from './task-text-limits.js';
 import {
@@ -35,6 +37,10 @@ const PROJECT_CONFIG_VERSION = 1;
 const MAX_CRON_LENGTH = 200;
 const MAX_BRANCH_LENGTH = 200;
 const MAX_LAST_ERROR_LENGTH = 2_000;
+
+const isErrorWithCode = (error: unknown, code: string): error is Error & { code: string } => (
+  error instanceof Error && 'code' in error && error.code === code
+);
 const worktreeCleanupSchema = z.object({
   projectID: z.string().regex(/^[a-zA-Z0-9._:-]+$/),
   projectDirectory: z.string().min(1),
@@ -332,6 +338,9 @@ const normalizeState = (value: ScheduledTaskInput['state'], fallback: ScheduledT
   const lastScheduledFor = isFiniteNumber(source.lastScheduledFor)
     ? Math.max(0, Math.round(source.lastScheduledFor))
     : undefined;
+  const waitingForFolder = isFiniteNumber(source.waitingForFolder)
+    ? Math.max(0, Math.round(source.waitingForFolder))
+    : undefined;
   const lastSessionId = asNonEmptyString(source.lastSessionId);
   const lastErrorRaw = asNonEmptyString(source.lastError);
   const lastError = lastErrorRaw ? clampLength(lastErrorRaw, MAX_LAST_ERROR_LENGTH) : undefined;
@@ -352,6 +361,7 @@ const normalizeState = (value: ScheduledTaskInput['state'], fallback: ScheduledT
   if (lastDurationMs !== undefined) state.lastDurationMs = lastDurationMs;
   if (nextRunAt !== undefined) state.nextRunAt = nextRunAt;
   if (lastScheduledFor !== undefined) state.lastScheduledFor = lastScheduledFor;
+  if (waitingForFolder !== undefined) state.waitingForFolder = waitingForFolder;
   if (lastSessionId) state.lastSessionId = lastSessionId;
   if (lastError) state.lastError = lastError;
   state.lastRunIsolated = lastRunIsolated || undefined;
@@ -744,6 +754,9 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
         existingTask,
         allowCreate: true,
       });
+      if (existingTask?.state.waitingForFolder !== undefined) {
+        normalizedTask.state.waitingForFolder = existingTask.state.waitingForFolder;
+      }
 
       const nextTasks = current.scheduledTasks.slice();
       const created = !existingTask;
@@ -1047,12 +1060,18 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
   const readSharedProjectFile = async (projectPath: string): Promise<SharedProjectRead<JsonObject>> => {
     let handle: FileHandle | undefined;
     try {
-      const checked = await checkedSharedProjectPath(projectPath);
-      if (!checked.fileExists) return { status: 'missing' };
-      handle = await fsPromises.open(checked.file, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
-      return parseSharedProjectConfig(await handle.readFile('utf8'));
+      return await whileReachable(projectPath, async () => {
+        const checked = await checkedSharedProjectPath(projectPath);
+        if (!checked.fileExists) return { status: 'missing' };
+        handle = await fsPromises.open(checked.file, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+        return parseSharedProjectConfig(await handle.readFile('utf8'));
+      });
     } catch (error) {
-      return { status: 'invalid', reason: error instanceof Error ? error.message : String(error) };
+      const unreachable = isErrorWithCode(error, DIRECTORY_UNREACHABLE);
+      const reason = error instanceof Error ? error.message : String(error);
+      return unreachable
+        ? { status: 'invalid', unread: true, reason }
+        : { status: 'invalid', reason };
     } finally {
       await handle?.close();
     }
@@ -1067,7 +1086,7 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
   const assertProjectCheckout = async (projectPath: string) => {
     if (!projectPath) throw new Error('project checkout not found');
     try {
-      if (!(await fsPromises.stat(projectPath)).isDirectory()) throw new Error('project checkout not found');
+      if (!(await whileReachable(projectPath, () => fsPromises.stat(projectPath))).isDirectory()) throw new Error('project checkout not found');
     } catch {
       throw new Error('project checkout not found');
     }
@@ -1228,6 +1247,7 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
       const projectPath = projectPathOf(projectID, personalRaw);
       await assertProjectCheckout(projectPath);
       const currentRead = await readSharedProjectConfig(projectID, personalRaw);
+      if (currentRead.status === 'invalid' && currentRead.unread) throw new Error(currentRead.reason);
       const current = currentRead.status === 'ok' ? currentRead.config : EMPTY_SHARED_PROJECT_CONFIG;
       const document = currentRead.document ?? {};
       const next = applySharedProjectSetupPatch(current, patch);

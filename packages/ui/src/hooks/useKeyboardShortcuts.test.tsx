@@ -292,3 +292,92 @@ test('Escape on a fullscreen diagram control over Settings leaves Settings open'
     await dom.happyDOM.close();
   }
 });
+
+test('a chord started in a field that is gone completes unless another editable is pressed', async () => {
+  const dom = new Window({ url: 'http://shortcut.test' });
+  const directory = '/workspace/shortcut-chord-test';
+  const fetchResponse = async (request: Request | URL | string) => {
+    const path = new URL(request instanceof Request ? request.url : request.toString()).pathname;
+    if (path.endsWith('/event')) {
+      return new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } });
+    }
+    return Response.json(path.endsWith('/location')
+      ? { directory, project: { id: 'project', directory, canonical: directory } }
+        : { data: [] });
+  };
+  const originals = new Map<string, PropertyDescriptor | undefined>();
+  for (const [name, value] of Object.entries({
+    window: dom, document: dom.document, navigator: dom.navigator, localStorage: dom.localStorage,
+    Element: dom.Element, HTMLElement: dom.HTMLElement, HTMLInputElement: dom.HTMLInputElement,
+    HTMLTextAreaElement: dom.HTMLTextAreaElement, Node: dom.Node, Event: dom.Event,
+    PointerEvent: dom.PointerEvent ?? dom.MouseEvent,
+    KeyboardEvent: dom.KeyboardEvent, CustomEvent: dom.CustomEvent,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    fetch: fetchResponse,
+  })) {
+    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const previousOverrides = useUIStore.getState().shortcutOverrides;
+  const composer = document.createElement('textarea');
+  document.body.append(composer);
+
+  function ShortcutOwner() {
+    useKeyboardShortcuts();
+    return null;
+  }
+
+  const pressLeaderInPalette = async () => {
+    const palette = document.createElement('input');
+    document.body.append(palette);
+    const leader = new KeyboardEvent('keydown', { key: 'l', code: 'KeyL', ctrlKey: true, bubbles: true, cancelable: true });
+    await act(async () => { palette.dispatchEvent(leader); });
+    palette.remove();
+    return leader;
+  };
+  const typeCompletion = async () => {
+    const completion = new KeyboardEvent('keydown', { key: 'i', code: 'KeyI', bubbles: true, cancelable: true });
+    await act(async () => { composer.dispatchEvent(completion); });
+    return completion;
+  };
+
+  try {
+    useUIStore.setState({
+      shortcutOverrides: { ...previousOverrides, focus_input: 'mod+l i' },
+    });
+    await act(async () => root.render(
+      <ThemeSystemProvider>
+        <SyncProvider directory={directory}><ShortcutOwner /></SyncProvider>
+      </ThemeSystemProvider>,
+    ));
+
+    // Pointer-pressing another editable cancels the pending chord: the second
+    // key types into the composer instead of completing.
+    await pressLeaderInPalette();
+    await act(async () => {
+      composer.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    });
+    const cancelled = await typeCompletion();
+    expect(cancelled.defaultPrevented).toBe(false);
+
+    // When the leader's field is gone — a closing palette gave focus back —
+    // the chord finishes instead of typing the second key into the composer.
+    await pressLeaderInPalette();
+    const completed = await typeCompletion();
+    expect(completed.defaultPrevented).toBe(true);
+  } finally {
+    await act(async () => root.unmount());
+    useUIStore.setState({ shortcutOverrides: previousOverrides });
+    host.remove();
+    composer.remove();
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+    await dom.happyDOM.close();
+  }
+});

@@ -45,7 +45,7 @@ import { readSessionCostSettings } from "@/stores/useSessionCostSettingsStore"
 import { setActionRefs, setOptimisticRefs } from "./session-actions"
 import { aggregateLiveSessions, aggregateLiveSessionStatuses, areSessionListsEquivalent, areStatusMapsEquivalent, findLiveSession } from "./live-aggregate"
 import { applyGlobalSessionStatusEvents, applyGlobalSessionStatusSnapshot, setSessionParentResolver } from "./global-session-status"
-import { applyGlobalBlockingRequestEvents, replaceGlobalBlockingRequestSnapshot, useGlobalBlockingRequestsStore } from "./global-blocking-requests"
+import { applyGlobalBlockingRequestEvents, replaceGlobalBlockingRequestSnapshot, settleSeededBlockingRequestsForSettledSessions, useGlobalBlockingRequestsStore } from "./global-blocking-requests"
 import { applyBackgroundShellEvents } from "./background-shells"
 import { collectScopedBlockingRequests, areRequestArraysReferentiallyEqual } from "./scoped-blocking-requests"
 import { appendErrorNotification } from "./notification-store"
@@ -417,6 +417,9 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
       const unchangedStatuses = Object.keys(previousStatuses).length === Object.keys(statuses).length && Object.entries(statuses).every(([id, status]) => previousStatuses[id] === status)
       store.setState({ session_status: unchangedStatuses ? previousStatuses : statuses, sessionStatusReady: true })
       applyGlobalSessionStatusSnapshot(directory, statuses, committed.session.map((item) => item.sessionId), activeRunIds)
+      settleSeededBlockingRequestsForSettledSessions(directory, committed.session
+        .filter((item) => statuses[item.sessionId] !== "awaiting_approval" && statuses[item.sessionId] !== "awaiting_input" && statuses[item.sessionId] !== "unavailable")
+        .map((item) => item.sessionId))
     }).finally(() => { if (sessionListInflight.current.get(directory) === request) sessionListInflight.current.delete(directory) })
     sessionListInflight.current.set(directory, request)
     return request

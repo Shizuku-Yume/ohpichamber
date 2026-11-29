@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { EntityIdSchema, PromptRequestSchema, QueueAppendRequestSchema, SessionSnapshotSchema } from '@openchamber/agent-contract';
 import type { PromptRequest, QueueAppendRequest, QueueState, RuntimeSession, SessionSnapshot } from '@openchamber/agent-contract';
 import { OpenChamberControlError } from '../openchamber-control/error.js';
+import { sameSchedule } from './next-run.js';
 import { asNonEmptyString } from '../shared/guards.js';
 import { parseJsonObject } from '../shared/json-values.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -214,13 +215,13 @@ export const createExistingSessionTasks = ({
         const claim = await projectConfigRuntime.updateScheduledTaskStateIf(
           projectId,
           task.id,
-          (candidate) => candidate.enabled && (
+          (candidate) => candidate.enabled && (task.schedule.kind !== 'once' || sameSchedule(candidate, task)) && (
             scheduledFor === undefined
             || candidate.state?.lastScheduledFor === undefined
             || !Number.isFinite(candidate.state.lastScheduledFor)
             || Math.abs(candidate.state.lastScheduledFor - scheduledFor) > 5_000
           ),
-          { lastScheduledFor: scheduledFor, nextRunAt: nextRunAt ?? undefined },
+          { lastScheduledFor: scheduledFor, waitingForFolder: undefined, nextRunAt: nextRunAt ?? undefined },
         );
         if (!claim.updated) return { ok: false, skipped: true };
       }

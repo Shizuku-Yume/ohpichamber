@@ -16,6 +16,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -58,6 +59,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
@@ -217,7 +219,7 @@ const part1 = {
   ...documentToolbarI18n.nl,
   ...uiBlocksI18n.nl,
   ...aboutReleaseNotesI18n.nl,
-  ...updateCheckErrorsI18n.nl,
+  ...updateCheckErrorsI18n.nl, ...updateIdleI18n.nl,
   ...secretRequestI18n.nl,
   ...questionsInChatI18n.nl,
   ...sessionNoticesI18n.nl,
@@ -259,6 +261,7 @@ const part1 = {
   ...pluginsGridI18n.nl,
   ...integrationsCatalogI18n['nl'],
   ...diffFindI18n['nl'],
+  ...contextWindowI18n['nl'],
   ...markdownOutlineI18n['nl'],
   ...markdownGithubI18n['nl'],
   ...autocompleteScopeI18n['nl'],
@@ -575,6 +578,7 @@ const part1 = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Laatste uitvoering",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "loopt nu",
   "sessions.scheduledTasks.dialog.lastRun.never": "nooit",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Wachten op de projectmap — de schijf of netwerkshare is mogelijk offline. De taak wordt uitgevoerd zodra de map reageert.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'eigen worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'eigen worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Sessies zoeken',
@@ -3117,6 +3121,11 @@ const part2 = {
   "openInApp.actions.copyPath": "Pad kopiëren",
   "openInApp.actions.refreshApps": "Apps vernieuwen",
   "openInApp.toast.pathCopied": "Pad naar het klembord gekopieerd",
+  'openInApp.toast.sshOpenFailed': 'Kan {app} niet openen. Controleer of het op deze computer is geïnstalleerd.',
+  'openInApp.toast.sshInstanceChanged': 'Dit venster is naar een andere instantie overgeschakeld voordat {app} openging. Probeer het opnieuw.',
+  'openInApp.toast.sshSettingsMismatch': '{app} zou niet verbinden zoals deze instantie: het SSH-commando stelt {settings} in, en {app} leest die niet. Verplaats ze naar de vermelding van de host in ~/.ssh/config.',
+  'openInApp.toast.sshUnresolved': 'De SSH-instellingen van deze instantie konden niet worden gelezen, dus {app} is niet geopend. Controleer het SSH-commando.',
+  'openInApp.toast.sshUnsupported': '{app} kan dit project niet via SSH openen.',
   "projectActions.actions.addActionAria": "Actie toevoegen",
   "projectActions.actions.addAction": "Actie toevoegen",
   "projectActions.actions.addNewAction": "Nieuwe actie toevoegen",

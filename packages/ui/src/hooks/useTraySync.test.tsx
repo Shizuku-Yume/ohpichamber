@@ -32,7 +32,7 @@ describe('Dock badge with the macOS menu bar disabled', () => {
     if (args?.dockBadgeCount !== undefined) counts.push(args.dockBadgeCount);
     return null;
   };
-  const listen = async () => { listenerCount += 1; return () => {}; };
+  const listen = async (event: string) => { if (event === 'openchamber:tray-action') listenerCount += 1; return () => {}; };
   const intervals = () => { intervalCount += 1; return 1; };
   // Unread state lives on the session's metadata now: an idle turn whose
   // viewed watermark never caught up is what raises the badge.

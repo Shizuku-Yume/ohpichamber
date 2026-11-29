@@ -12,6 +12,7 @@ import {
   SettingsFieldRow,
   SETTINGS_SPACE_ROW_CLASS,
 } from '@/components/sections/shared/SettingsSection';
+import { DesktopAutoUpdateRow } from './DesktopAutoUpdateRow';
 
 const valueRow = { alignEnd: false, controlClassName: 'min-h-8 flex-wrap @xl:flex-initial' } as const;
 
@@ -28,9 +29,14 @@ export const AboutUpdatesSection: React.FC = () => {
     progress: s.progress,
     error: s.error,
     lastChecked: s.lastChecked,
+    idlePhase: s.idlePhase,
+    idleReason: s.idleReason,
+    idleRemainingMs: s.idleRemainingMs,
     checkForUpdates: s.checkForUpdates,
     downloadUpdate: s.downloadUpdate,
     restartToUpdate: s.restartToUpdate,
+    queueIdleInstall: s.queueIdleInstall,
+    cancelIdleInstall: s.cancelIdleInstall,
   })));
   const [dialogOpen, setDialogOpen] = React.useState(false);
 
@@ -79,7 +85,7 @@ export const AboutUpdatesSection: React.FC = () => {
       <div>
         <SettingsFieldRow label={t('settings.openchamber.about.updates.field.status')} {...valueRow}>
           <span className="typography-meta text-muted-foreground">{statusText}</span>
-          {(update.available || update.downloaded) && !update.checking ? (
+          {(update.available || update.downloaded || update.idlePhase === 'waiting' || update.idlePhase === 'counting') && !update.checking ? (
             <Button size="sm" variant="default" onClick={() => setDialogOpen(true)}>
               {t('settings.openchamber.about.updates.actions.update')}
             </Button>
@@ -88,6 +94,7 @@ export const AboutUpdatesSection: React.FC = () => {
         <SettingsFieldRow label={t('settings.openchamber.about.updates.field.lastChecked')} {...valueRow}>
           <span className="typography-meta font-mono text-muted-foreground">{lastCheckedText}</span>
         </SettingsFieldRow>
+        <DesktopAutoUpdateRow enabled onEnabled={() => void update.checkForUpdates()} />
       </div>
 
       <UpdateDialog
@@ -101,6 +108,11 @@ export const AboutUpdatesSection: React.FC = () => {
         error={update.error}
         onDownload={update.downloadUpdate}
         onRestart={update.restartToUpdate}
+        onInstallWhenIdle={update.queueIdleInstall}
+        onCancelIdleInstall={() => void update.cancelIdleInstall()}
+        idlePhase={update.idlePhase}
+        idleReason={update.idleReason}
+        idleRemainingMs={update.idleRemainingMs}
       />
     </SettingsSection>
   );

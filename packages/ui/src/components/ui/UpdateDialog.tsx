@@ -26,6 +26,11 @@ interface UpdateDialogProps {
   error: string | null;
   onDownload: () => void;
   onRestart: () => void;
+  onInstallWhenIdle?: () => Promise<boolean>;
+  onCancelIdleInstall?: () => void;
+  idlePhase?: 'idle' | 'waiting' | 'counting' | 'installing';
+  idleReason?: string | null;
+  idleRemainingMs?: number;
 }
 
 const GITHUB_RELEASES_URL = 'https://github.com/Shizuku-Yume/ohpichamber/releases';
@@ -92,12 +97,22 @@ export const UpdateDialog: React.FC<UpdateDialogProps> = ({
   error,
   onDownload,
   onRestart,
+  onInstallWhenIdle,
+  onCancelIdleInstall,
+  idlePhase = 'idle',
+  idleReason = null,
+  idleRemainingMs = 0,
 }) => {
   const { t } = useI18n();
 
   const releaseUrl = info?.version ? (info.releaseUrl || `${GITHUB_RELEASES_URL}/tag/v${info.version}`) : GITHUB_RELEASES_URL;
 
   const progressPercent = updateProgressPercent(progress);
+  const idleQueued = idlePhase === 'waiting' || idlePhase === 'counting';
+  const idleSeconds = Math.max(0, Math.ceil(idleRemainingMs / 1000));
+  const idleFailure = !idleQueued && idleReason === 'install-failed'
+    ? t('updateDialog.idle.reason.install-failed')
+    : null;
 
   const handleOpenExternal = useCallback(async (url: string) => {
     await openExternalUrl(url);
@@ -238,9 +253,9 @@ export const UpdateDialog: React.FC<UpdateDialogProps> = ({
             </div>
           )}
 
-          {error && (
+          {(error || idleFailure) && (
             <div className="p-3 mt-4 bg-[var(--status-error-background)] border border-[var(--status-error-border)] rounded-lg">
-              <p className="text-sm text-[var(--status-error)]">{error}</p>
+              <p className="text-sm text-[var(--status-error)]">{error || idleFailure}</p>
             </div>
           )}
         </div>
@@ -256,8 +271,8 @@ export const UpdateDialog: React.FC<UpdateDialogProps> = ({
             GitHub
           </a>
 
-          <div className="flex-1 flex justify-end">
-            {!downloaded && !downloading && (
+          <div className="flex-1 flex flex-wrap items-center justify-end gap-2">
+            {!downloaded && !downloading && !idleQueued && (
               <button
                 onClick={onDownload}
                 className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium bg-[var(--primary-base)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
@@ -287,7 +302,34 @@ export const UpdateDialog: React.FC<UpdateDialogProps> = ({
               </button>
             )}
 
-            {downloaded && !installing && (
+            {idleQueued && !installing && (
+              <div className="flex items-center justify-end gap-3">
+                <p className="text-sm text-muted-foreground text-end">
+                  {idlePhase === 'counting'
+                    ? t(idleSeconds === 1 ? 'updateDialog.idle.countingOne' : 'updateDialog.idle.counting', { seconds: idleSeconds })
+                    : t('updateDialog.idle.waiting')}
+                </p>
+                <button
+                  onClick={onCancelIdleInstall}
+                  className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium border border-[var(--border)] text-foreground hover:bg-[var(--interactive-hover)] transition-colors"
+                >
+                  {t('updateDialog.actions.cancelIdleInstall')}
+                </button>
+              </div>
+            )}
+
+            {downloaded && !installing && !idleQueued && onInstallWhenIdle && (
+              <button
+                onClick={() => {
+                  void onInstallWhenIdle().then((queued) => { if (queued) onOpenChange(false); });
+                }}
+                className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium border border-[var(--border)] text-foreground hover:bg-[var(--interactive-hover)] transition-colors"
+              >
+                {t('updateDialog.actions.installWhenIdle')}
+              </button>
+            )}
+
+            {downloaded && !installing && !idleQueued && (
               <button
                 onClick={onRestart}
                 className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium bg-[var(--status-success)] text-[var(--status-success-foreground)] hover:opacity-90 transition-opacity"

@@ -560,6 +560,10 @@ describe('settings registry effects', () => {
   const isPlumbing = (relativePath: string): boolean =>
     PLUMBING.has(relativePath)
     || relativePath.startsWith('packages/ui/src/lib/i18n/messages/')
+    // Locale/markup template files collide with settings identifiers as bare
+    // words inside CSS or copy (idle-update-locales carries `padding` as a CSS
+    // property in its <style> block); they consume no setting.
+    || relativePath === 'packages/electron/idle-update-locales.mjs'
     || /\.(test|spec)\.(ts|tsx|js|jsx)$/.test(relativePath)
     || relativePath.endsWith('settings-registry.json');
 

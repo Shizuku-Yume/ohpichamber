@@ -131,7 +131,12 @@
       "extendInfo": {
         "CFBundleIconName": "AppIcon",
         "NSLocalNetworkUsageDescription": "OhPiChamber needs access to devices and services on your local network.",
-        "NSAppleEventsUsageDescription": "Lets commands that you or an agent run in OhPiChamber control other apps."
+        "NSAppleEventsUsageDescription": "Lets commands that you or an agent run in OhPiChamber control other apps.",
+        "NSCalendarsUsageDescription": "Lets commands that you or an agent run in OhPiChamber use your calendars.",
+        "NSCalendarsFullAccessUsageDescription": "Lets commands that you or an agent run in OhPiChamber use your calendars.",
+        "NSCalendarsWriteOnlyAccessUsageDescription": "Lets commands that you or an agent run in OhPiChamber add events to your calendars.",
+        "NSRemindersUsageDescription": "Lets commands that you or an agent run in OhPiChamber use your reminders.",
+        "NSRemindersFullAccessUsageDescription": "Lets commands that you or an agent run in OhPiChamber use your reminders."
       },
       "hardenedRuntime": true,
       "gatekeeperAssess": false,

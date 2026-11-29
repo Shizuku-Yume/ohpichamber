@@ -16,6 +16,7 @@ import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
@@ -210,7 +211,7 @@ const part1 = {
   ...documentToolbarI18n.en,
   ...uiBlocksI18n.en,
   ...aboutReleaseNotesI18n.en,
-  ...updateCheckErrorsI18n.en,
+  ...updateCheckErrorsI18n.en, ...updateIdleI18n.en,
   ...secretRequestI18n.en,
   ...questionsInChatI18n.en,
   ...sessionNoticesI18n.en,

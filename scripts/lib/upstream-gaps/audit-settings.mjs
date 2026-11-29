@@ -623,6 +623,89 @@ function extractSettingsSanitizer(ref) {
         }
       }
     }
+
+    // Extracted sibling-module delegates. `sanitizeSettingsUpdate` may hand the
+    // candidate/result pair to an imported sanitizer (`sanitizeX(candidate, result)`
+    // or `Object.assign(result, sanitizeX(candidate))`) instead of branching on
+    // every key itself, and `formatSettingsResponse` may spread response fields
+    // computed by an imported helper (`...xResponseFields(sanitized)`). The keys
+    // those delegates read or write are exactly the sanitizer's coverage, so the
+    // audit follows the import into the owning module and scans the exported
+    // function body with the same property-access rules. Zod-schema lookups
+    // inside the delegate (`schema.parse(candidate)` with the fields destructured
+    // from the parsed record) are covered by reading `record.<key>` accesses and
+    // object-literal keys the delegate returns.
+    const importBindings = new Map();
+    for (const match of src.matchAll(/\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+      for (const specifier of match[1].split(',')) {
+        const parts = specifier.trim().match(/^(?:type\s+)?([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
+        if (!parts) continue;
+        importBindings.set(parts[2] ?? parts[1], { imported: parts[1], specifier: match[2] });
+      }
+    }
+    const resolveDelegateFile = (specifier) => {
+      if (!specifier.startsWith('.')) return null;
+      const base = path.posix.normalize(path.posix.join(path.posix.dirname(helpersPath), specifier)).replace(/\.[cm]?js$/, '');
+      return [base, `${base}.ts`, `${base}.js`, `${base}/index.ts`]
+        .find((candidate) => /\.[jt]s$/.test(candidate) && readFileAt(ref, candidate)) ?? null;
+    };
+    const scanDelegate = (name, branchCandidates, branchResult) => {
+      const binding = importBindings.get(name);
+      if (!binding) return;
+      const delegateFile = resolveDelegateFile(binding.specifier);
+      if (!delegateFile) return;
+      const delegateRaw = readFileAt(ref, delegateFile);
+      if (!delegateRaw) return;
+      const delegateSrc = stripComments(delegateRaw);
+      const declaration = new RegExp(`\\b${binding.imported}\\s*=\\s*\\(`).exec(delegateSrc);
+      if (!declaration) return;
+      const parameterEnd = findMatching(delegateSrc, declaration.index + declaration[0].length - 1, '(', ')');
+      if (parameterEnd === -1) return;
+      const arrow = delegateSrc.indexOf('=>', parameterEnd);
+      const bodyStart = arrow === -1 ? -1 : delegateSrc.indexOf('{', arrow + 2);
+      if (bodyStart === -1) return;
+      const bodyEnd = findMatching(delegateSrc, bodyStart, '{', '}');
+      if (bodyEnd <= bodyStart) return;
+      const body = delegateSrc.slice(bodyStart, bodyEnd);
+      // candidate.<key> reads and result.<key> writes inside the delegate.
+      const propRe = /\b(candidate|result|sanitized)\s*\??\.\s*([A-Za-z_$][\w$]*)\b/g;
+      let pm;
+      while ((pm = propRe.exec(body)) !== null) {
+        if (['trim', 'length', 'filter', 'map', 'hasOwnProperty', 'toString', 'keys', 'entries'].includes(pm[2])) continue;
+        addSanKey(pm[2], pm[1] === 'candidate' ? branchCandidates : branchResult, delegateFile, lineAt(delegateSrc, bodyStart + pm.index));
+      }
+      // `const { keyA, keyB } = schema.parse(candidate)` destructuring: the keys
+      // the delegate reads out of the parsed candidate are its reads.
+      const destructRe = /\b(?:const|let)\s*\{([^}]*)\}\s*=\s*[\w$]+\.parse\(/g;
+      let dm;
+      while ((dm = destructRe.exec(body)) !== null) {
+        for (const piece of dm[1].split(',')) {
+          const key = piece.trim().match(/^([A-Za-z_$][\w$]*)/)?.[1];
+          if (key) addSanKey(key, branchCandidates, delegateFile, lineAt(delegateSrc, bodyStart + dm.index));
+        }
+      }
+    };
+    if (sanitizer) {
+      const sanitizerBody = src.slice(sanitizer.start, sanitizer.end);
+      const delegateCallRe = /\b(?:Object\.assign\(\s*result\s*,\s*)?([A-Za-z_$][\w$]*)\(\s*candidate\b/g;
+      let dc;
+      while ((dc = delegateCallRe.exec(sanitizerBody)) !== null) {
+        scanDelegate(dc[1], 'sanitizeSettingsUpdate:candidate', 'sanitizeSettingsUpdate:result');
+      }
+    }
+    const fmtForDelegates = src.match(/\bformatSettingsResponse\s*=\s*\([^)]*\)\s*=>\s*\{/);
+    if (fmtForDelegates) {
+      const bodyStart = fmtForDelegates.index + fmtForDelegates[0].length - 1;
+      const bodyEnd = findMatching(src, bodyStart, '{', '}');
+      if (bodyEnd > bodyStart) {
+        const body = src.slice(bodyStart, bodyEnd);
+        const spreadDelegateRe = /\.\.\.\s*([A-Za-z_$][\w$]*)\(\s*sanitized\s*\)/g;
+        let sd;
+        while ((sd = spreadDelegateRe.exec(body)) !== null) {
+          scanDelegate(sd[1], 'formatSettingsResponse:settings', 'formatSettingsResponse:settings');
+        }
+      }
+    }
   }
 
   if (normRaw) {
@@ -811,6 +894,83 @@ function extractStoreMembers(ref) {
 // ---------------------------------------------------------------------------
 // 5. settings-search extractor
 // ---------------------------------------------------------------------------
+// Extract literal `{ id: ... }` entries from one array body, following `...SPREAD`
+// entries into the array declaration they name — a local `const X = [` in the
+// same module or a binding imported from a relative sibling module. Extraction
+// modules legitimately group search entries by owner; the audit's job is the
+// inventory, not the file layout, so a spread that resolves to a literal array
+// counts exactly as if its entries were inline. Dynamic arrays (function calls,
+// template-literal ids, `.map` results) stay out: their ids are computed, and
+// the comparison keys on literal ids only.
+function extractSearchEntriesFromArray(ref, items, file, src, arrayStart, arrayEnd, visited) {
+  const body = src.slice(arrayStart + 1, arrayEnd);
+  const importsByName = new Map();
+  for (const match of src.matchAll(/\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+    for (const specifier of match[1].split(',')) {
+      const parts = specifier.trim().match(/^(?:type\s+)?([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
+      if (!parts) continue;
+      importsByName.set(parts[2] ?? parts[1], { imported: parts[1], specifier: match[2] });
+    }
+  }
+  const resolveImportFile = (specifier) => {
+    if (!specifier.startsWith('.')) return null;
+    const base = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)).replace(/\.[cm]?js$/, '');
+    return [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}/index.ts`]
+      .find((candidate) => /\.[jt]sx?$/.test(candidate) && readFileAt(ref, candidate)) ?? null;
+  };
+  const spreadArrayOf = (name) => {
+    // Local declaration: `const NAME = [` or `export const NAME = [` possibly
+    // with a type annotation between the name and `=`.
+    const local = new RegExp(`\\b${name}(?:\\s*:\\s*[^=;]+?)?\\s*=\\s*\\[`, '').exec(src);
+    if (local) {
+      const localStart = local.index + local[0].length - 1;
+      const localEnd = findMatching(src, localStart, '[', ']');
+      if (localEnd > localStart) return { file, src, start: localStart, end: localEnd };
+    }
+    const binding = importsByName.get(name);
+    if (!binding) return null;
+    const importFile = resolveImportFile(binding.specifier);
+    if (!importFile) return null;
+    const importRaw = readFileAt(ref, importFile);
+    if (!importRaw) return null;
+    const importSrc = stripComments(importRaw);
+    const imported = new RegExp(`\\b${binding.imported}(?:\\s*:\\s*[^=;]+?)?\\s*=\\s*\\[`, '').exec(importSrc);
+    if (!imported) return null;
+    const start = imported.index + imported[0].length - 1;
+    const end = findMatching(importSrc, start, '[', ']');
+    if (end <= start) return null;
+    return { file: importFile, src: importSrc, start, end };
+  };
+  const readEntry = (entry) => {
+    const trimmed = entry.text.trim();
+    const spread = /^\.\.\.([A-Za-z_$][\w$]*)$/.exec(trimmed);
+    if (spread) {
+      const resolved = spreadArrayOf(spread[1]);
+      if (!resolved) return;
+      const key = `${resolved.file}:${resolved.start}`;
+      if (visited.has(key)) return;
+      visited.add(key);
+      extractSearchEntriesFromArray(ref, items, resolved.file, resolved.src, resolved.start, resolved.end, visited);
+      return;
+    }
+    if (!trimmed.startsWith('{')) return;
+    const ln = lineAt(src, arrayStart + 1 + entry.offset + entry.text.search(/\S/));
+    const id = trimmed.match(/\bid\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
+    const page = trimmed.match(/\bpage\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
+    const titleKey = trimmed.match(/\btitleKey\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
+    const descriptionKey = trimmed.match(/\bdescriptionKey\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
+    const hasIsAvailable = /\bisAvailable\s*[:(]/.test(trimmed);
+    const kwMatch = trimmed.match(/\bkeywords\s*:\s*\[([^\]]*)\]/);
+    const keywords = kwMatch ? extractQuotedLiterals(kwMatch[1]) : [];
+    if (id) {
+      items.set(id, { id, page, titleKey, descriptionKey, keywords, hasIsAvailable, file, line: ln });
+    }
+  };
+  for (const entry of splitTopLevel(body, [','])) {
+    readEntry(entry);
+  }
+}
+
 function extractSettingsSearch(ref) {
   const file = 'packages/ui/src/lib/settings/search.ts';
   const raw = readFileAt(ref, file);
@@ -822,22 +982,7 @@ function extractSettingsSearch(ref) {
   const start = m.index + m[0].length - 1;
   const end = findMatching(src, start, '[', ']');
   if (end <= start) return items;
-  const body = src.slice(start + 1, end);
-  for (const entry of splitTopLevel(body, [','])) {
-    const trimmed = entry.text.trim();
-    if (!trimmed.startsWith('{')) continue;
-    const ln = lineAt(src, start + 1 + entry.offset + entry.text.search(/\S/));
-    const id = trimmed.match(/\bid\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
-    const page = trimmed.match(/\bpage\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
-    const titleKey = trimmed.match(/\btitleKey\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
-    const descriptionKey = trimmed.match(/\bdescriptionKey\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
-    const hasIsAvailable = /\bisAvailable\s*[:(]/.test(trimmed);
-    const kwMatch = trimmed.match(/\bkeywords\s*:\s*\[([^\]]*)\]/);
-    const keywords = kwMatch ? extractQuotedLiterals(kwMatch[1]) : [];
-    if (id) {
-      items.set(id, { id, page, titleKey, descriptionKey, keywords, hasIsAvailable, file, line: ln });
-    }
-  }
+  extractSearchEntriesFromArray(ref, items, file, src, start, end, new Set([`${file}:${start}`]));
   return items;
 }
 

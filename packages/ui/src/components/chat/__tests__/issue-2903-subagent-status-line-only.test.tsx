@@ -36,6 +36,7 @@ mock.module('@/stores/useConfigStore', () => ({
   selectCatalogLoadedForDirectory: () => false,
   selectConfigAgentsForDirectory: () => [],
   invalidateConfigAgentsLoad: () => undefined,
+  selectModelsForDirectory: () => [],
   useConfigStore: {
     getState: () => ({ isConnected: true, hasEverConnected: true }),
     setState: () => undefined,

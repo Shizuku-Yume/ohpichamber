@@ -124,6 +124,7 @@ const OPENCHAMBER_FILE_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
   'SessionRetentionSettings.tsx': 'sessions',
   'MergedWorktreeCleanupSettings.tsx': 'sessions',
   'SessionWorkSettings.tsx': 'sessions',
+  'SessionCostSettings.tsx': 'sessions',
   'GeneralWorkspaceSettings.tsx': 'general',
   'MobileWorkspaceTabsSettings.tsx': 'general',
   'AppLinkSecuritySettings.tsx': 'general',

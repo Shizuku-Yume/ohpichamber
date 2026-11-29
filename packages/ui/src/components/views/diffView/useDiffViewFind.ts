@@ -3,7 +3,6 @@ import { type GitPathDiffBatchEntry } from '@/lib/api/types';
 import { GitPathUnavailableError } from '@/lib/api/git-path-diff';
 import { hasFileVersionsDiff } from '@/lib/toolHelpers';
 import { type FileDiffMetadata } from '@pierre/diffs';
-import { type DiffFindMatch } from '@/lib/diff/diffFind';
 import { resolveFindDiff, useDiffFind, type DiffFindLayout, type DiffFindNestedSources, type DiffFindSource } from '../diffFind/useDiffFind';
 import { useDiffFindSurface } from '../diffFind/useDiffFindSurface';
 import { createFindDiffBatchReader } from '../diffFind/findDiffBatch';
@@ -40,6 +39,7 @@ interface DiffViewFindOptions {
     cancelScrollHold: () => void;
     isTreeMode: boolean;
     visible: boolean;
+    comparisonKey?: string | null;
     findKeyOf?: (file: FileEntry) => string;
 }
 
@@ -50,7 +50,7 @@ export function useDiffViewFind({
     loadFullComparisonDiff, fetchComparisonDiffEntry, getLayoutForFile, changedFiles, workingTreeRevision,
     fileDiffRefreshNonce, isTreeMode, displayFile, setDisplayFile, setDisplayFileStaged, expandStackedFile, scrollToFile,
     cancelScrollHold,
-    visible, diffRootRef, comparisonRangeKey, comparisonPathRevisions, findKeyOf = pathAsFindKey,
+    visible, diffRootRef, comparisonKey, comparisonRangeKey, comparisonPathRevisions, findKeyOf = pathAsFindKey,
 }: DiffViewFindOptions) {
     const filesByKey = React.useMemo(
         () => new Map(changedFiles.map((file) => [findKeyOf(file), file])),
@@ -199,10 +199,9 @@ export function useDiffViewFind({
     const [findReveal, setFindReveal] = React.useState<DiffFindReveal | null>(null);
     const changedFilesRef = React.useRef(changedFiles);
     changedFilesRef.current = changedFiles;
-    const revealFindMatch = React.useCallback((match: DiffFindMatch) => {
-        const rowFile = changedFilesRef.current.find((file) => isFindRevealFor(findKeyOf(file), match.filePath));
-        const rowPath = rowFile ? findKeyOf(rowFile) : match.filePath;
-        setFindReveal((previous) => ({ key: match.filePath, nonce: (previous?.nonce ?? 0) + 1 }));
+    const revealLocation = React.useCallback((target: { filePath: string }) => {
+        const rowFile = changedFilesRef.current.find((file) => isFindRevealFor(findKeyOf(file), target.filePath));
+        const rowPath = rowFile ? findKeyOf(rowFile) : target.filePath;
         if (isTreeMode && rowPath !== displayFile) {
             setDisplayFile(rowPath);
             setDisplayFileStaged(activeDiffScope === 'staged');
@@ -211,13 +210,19 @@ export function useDiffViewFind({
         expandStackedFile(rowPath);
         scrollToFile(rowPath);
     }, [activeDiffScope, cancelScrollHold, displayFile, expandStackedFile, findKeyOf, isTreeMode, scrollToFile, setDisplayFile, setDisplayFileStaged]);
+    const revealFindMatch = React.useCallback((match: { filePath: string }) => {
+        setFindReveal((previous) => ({ key: match.filePath, nonce: (previous?.nonce ?? 0) + 1 }));
+        revealLocation(match);
+    }, [revealLocation]);
 
-    const { registerViewer: registerViewerRef, openOnWord: handleFindWordRequest, focusNonce: findFocusNonce } = useDiffFindSurface({
+    const { registerViewer: registerViewerRef, openOnWord: handleFindWordRequest, scrollToLocation, focusNonce: findFocusNonce } = useDiffFindSurface({
         find: diffFind,
         visible,
         rootRef: diffRootRef,
         reveal: revealFindMatch,
+        revealLocation,
+        scopeKey: JSON.stringify([activeDiffScope, comparisonKey ?? null, effectiveDirectory ?? null]),
     });
 
-    return { handleFullContextChange, diffFind, findReveal, registerViewerRef, handleFindWordRequest, findFocusNonce };
+    return { handleFullContextChange, diffFind, findReveal, registerViewerRef, handleFindWordRequest, scrollToLocation, findFocusNonce };
 }

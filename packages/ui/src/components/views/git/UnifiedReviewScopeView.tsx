@@ -30,6 +30,7 @@ import { useStackedLiveRows } from '@/hooks/useStackedLiveRows';
 import { useReviewScopeDiffNavigation } from './useReviewScopeDiffNavigation';
 import { GitDiffFindBar } from './GitDiffFindBar';
 import { EMPTY_COMPARISON_DIFF } from '../diffView/diffData';
+import { useAnswerCommentJump, useCommentJumpComparison } from '@/hooks/useReviewScopeCommentJump';
 import type { DiffData, DiffScope, FileEntry } from '../diffView/types';
 import { CommitActionsDropdown, CommitListPanel } from './CommitListPanel';
 import { GitSidebarColumn } from './GitSidebarColumn';
@@ -157,11 +158,19 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
     if (resolved !== 'all') onScopeChange(resolved);
   }, [activeDiffScope, onScopeChange]);
 
+  const commentJump = useCommentJumpComparison({
+    takeFrom: rootDirectory,
+    visible,
+    scope: activeDiffScope,
+    directory: effectiveDirectory,
+    branch: status?.current ?? null,
+  });
+
   const {
     turnFileCount, turnDiffSettled, turnDiffError, retryTurnDiff, turnDiffUnsupported, turnDiffHasIncompleteRows, lastTurnDiffData, lastTurnDiffs,
     stagedFileCount, currentBranch, prComparison, pullRequestContext, selectedPr,
-    prChangeRequestTerm, commitComparison, selectedCommitHash, branches, setBaseOverride, clearBaseOverride,
-    qualifiedBranchBase, branchBaseSource, isBranchBaseResolved, showBranchOption, setComparisonRetryRevision,
+    prChangeRequestTerm, commitComparison, selectedCommitHash, chooseCommit, branches, setBaseOverride, clearBaseOverride,
+    qualifiedBranchBase, branchBaseSource, isBranchBaseResolved, shownBaseMissing, showBranchOption, setComparisonRetryRevision,
     commentOrigin, changeRequestReview, reviewProvider, comparison, commitFiles, commitFilesError, branchFiles,
     branchFilesError, fetchComparisonDiffEntry, loadFullComparisonDiff, comparisonDiffData, comparisonRangeKey, branchFileCount,
     comparisonPathRevisions, changedFiles,
@@ -185,6 +194,7 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
     liveStackedFiles: isWide ? undefined : liveRows,
     t,
     commitLimit,
+    commentJump,
   });
 
   const prDescriptor = useSourceControlProvider(prComparison.provider);
@@ -320,7 +330,7 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
     }
     return changedFiles[0]?.path ?? null;
   }, [changedFiles, selectedFilePath]);
-  const { rootRef: findRootRef, diffFind, findReveal, findFocusNonce, findPropsFor } = useReviewScopeDiffNavigation({
+  const { rootRef: findRootRef, diffFind, findReveal, findFocusNonce, findPropsFor, scrollToLocation } = useReviewScopeDiffNavigation({
     directory: effectiveDirectory ?? undefined,
     git,
     visible,
@@ -340,6 +350,30 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
     comparisonPathRevisions,
     loadFullComparisonDiff,
     fetchComparisonDiffEntry,
+    comparisonKey: comparisonRangeKey,
+  });
+
+  const showsWholeFile = useAnswerCommentJump({
+    commentJump,
+    scope: activeDiffScope,
+    directory: effectiveDirectory,
+    branch: currentBranch,
+    branchBaseMissing: shownBaseMissing,
+    statusLoaded: status != null,
+    hideWhitespace: diffHideWhitespace,
+    commentOrigin,
+    pullRequestContext,
+    comparison: { key: comparisonRangeKey, files: comparison.files, error: comparison.error },
+    withheldPullRequest: prComparison.diffUnavailable ? selectedPr?.number ?? null : null,
+    changedFiles,
+    filesShown,
+    comparisonEntry: (path) => comparisonDiffData.get(path),
+    openComparison: (origin) => {
+      if (origin.kind === 'change-request') setPrDrilled(true);
+      if (origin.kind === 'commit') setDrilledCommit(commitDrillKey(origin.hash));
+    },
+    revealFile: revealTurnFile,
+    scrollToLocation,
   });
 
 
@@ -405,6 +439,7 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
         commentOrigin={activeDiffScope === 'turn' ? turnOrigin : commentOrigin}
         onRetryComparisonDiff={isComparison ? handleRetryComparisonDiff : undefined}
         loadFullComparisonDiff={isComparison ? loadFullComparisonDiff : undefined}
+        fullContext={isComparison && showsWholeFile(file.path)}
         readOnlyActions
         hunkActionsEnabled={false}
         {...findPropsFor(file.path)}
@@ -625,7 +660,8 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
       loading={commitComparison.loading}
       error={commitComparison.error}
       onSelectCommit={(commit) => {
-        commitComparison.select(commit);
+        chooseCommit(commit);
+        commentJump.done();
         setDrilledCommit(commitDrillKey(commit.hash));
         setFocusTarget('drill');
       }}
@@ -644,6 +680,7 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
       comparison={prComparison}
       onSelect={(pr) => {
         prComparison.select(pr);
+        commentJump.done();
         setPrDrilled(true);
         setFocusTarget('drill');
       }}
@@ -752,9 +789,11 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
               base={qualifiedBranchBase}
               automatic={branchBaseSource !== 'chosen'}
               onSelect={(base) => {
+                commentJump.leave();
                 if (effectiveDirectory && currentBranch) setBaseOverride(effectiveDirectory, currentBranch, base);
               }}
               onSelectAutomatic={() => {
+                commentJump.leave();
                 if (effectiveDirectory && currentBranch) clearBaseOverride(effectiveDirectory, currentBranch);
               }}
             />

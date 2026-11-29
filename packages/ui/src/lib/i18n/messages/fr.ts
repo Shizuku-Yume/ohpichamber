@@ -1762,6 +1762,7 @@ const part1 = {
   "diffView.state.loadingChanges": "Chargement des modifications...",
   "diffView.state.largeDiff": "Diff volumineux ({count} lignes modifiées)",
   "diffView.state.largeDiffLongLines": "Diff volumineux (lignes très longues)",
+  "diffView.state.largeFile": "Fichier volumineux",
   "diffView.state.largeDiffDescription": "Le rendu peut être lent. Vous pouvez tout de même afficher le diff avec le bouton ci-dessous.",
   "diffView.summary.changedFilesSingle": "Le fichier {count} a été modifié",
   "diffView.summary.changedFilesPlural": "Fichiers {count} modifiés",

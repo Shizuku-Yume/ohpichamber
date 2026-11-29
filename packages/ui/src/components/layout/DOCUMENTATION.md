@@ -108,6 +108,16 @@ so it survives the sidebar closing and reopening. A folder change remounts the t
   card. Card eligibility is calculated while the panel is closed too, so opening
   has its final destination immediately. Gutters belong to card margins and
   disappear when the slot closes; the slot establishes its own stacking context.
+- The context panel can live in a window of its own. `useContextPanelDetach`
+  says whether the detach control shows (never on mobile), `ContextPanel`
+  receives `variant` (`center` fills its column without a resize handle,
+  expansion or a top gutter), and the rail's window button detaches the zones
+  or brings them back. `DetachedPanelRail` replaces the rail in the main
+  window while the panel lives elsewhere. The window itself is
+  `ContextWindowLayout.tsx`, mounted by `WindowLayout.tsx` when the URL says
+  this is a context window (`lib/contextWindow/role.ts`). Ownership, the
+  panel window and the store channel live in `lib/contextWindow` (see its
+  DOCUMENTATION.md).
 - Full-page surfaces hide the chat, its floating controls, the work-status card
   and the bottom zone. Selecting a session or draft closes the page, including
   switching between drafts whose open boolean stays true. Desktop Close acts
@@ -325,6 +335,19 @@ height directly so sidebar animation does not force layout reads.
 Portalled toolbars sit in the header DOM while their React events follow a
 different ancestry. Native listeners cover the header's empty drag regions
 without taking buttons, fields or strips that already own their gestures.
+
+### Why one native no-drag region for the session tabs
+
+Electron can count a tab's no-drag rectangle even where the scroller clips it.
+While the tabs overflow (`data-tabs-overflow`), the scroller supplies one
+bounded native region so hidden tabs cannot block window dragging in the
+sidebar, and every gap that lies inside the viewport (`data-gap-in-view` on the
+slot after it, set on scroll and resize) gets a full-height drag region of its
+own, the slot's `::after`, apart from the separator's `::before`. Gaps move the
+window at the start and after scrolling, next to a clipped tab too. A strip
+that fits keeps per-tab regions and its gaps drag through the header. Tab
+controls keep their no-drag class for the header's gesture handler; open
+dialogs and menus turn the gap regions off like the header's.
 
 ### Why grouped hidden settings and not a visible allowlist
 

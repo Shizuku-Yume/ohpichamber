@@ -13,7 +13,7 @@ import { useI18n } from '@/lib/i18n';
 import { showRuntimeStatus } from '@/lib/runtimeStatus';
 import { addSelectionToChat } from '@/lib/addSelectionToChat';
 import { navigateSessionHistory } from '@/lib/sessionNavigationHistory';
-import { getZoneView, resolveZoneActiveTabId, shownContextModes, zoneOfMode } from '@/lib/workspace/zones';
+import { shownContextModes, zoneOfMode } from '@/lib/workspace/zones';
 import { useUpdateStore } from '@/stores/useUpdateStore';
 import { handleNativeHistoryMenu } from '@/lib/codemirror/focusedHistory';
 
@@ -209,20 +209,7 @@ export const useMenuActions = (
         case 'toggle-right-sidebar': {
           const directory = useDirectoryStore.getState().currentDirectory;
           if (!directory) break;
-          const uiState = useUIStore.getState();
-          const directoryKey = normalizeContextPanelDirectoryKey(directory);
-          const panelState = uiState.contextPanelByDirectory[directoryKey];
-          // The right zone only: it is the panel this menu item always meant.
-          const rightTabId = panelState
-            ? resolveZoneActiveTabId(panelState.tabs, uiState.contextSurfaceZones, 'right', getZoneView(panelState, 'right').activeTabId)
-            : null;
-          if (panelState?.isOpen) {
-            uiState.closeContextPanel(directoryKey);
-          } else if (rightTabId) {
-            uiState.setActiveContextPanelTab(directoryKey, rightTabId);
-          } else {
-            uiState.openContextSurface(directoryKey, 'git');
-          }
+          useUIStore.getState().toggleContextPanel(normalizeContextPanelDirectoryKey(directory));
           break;
         }
 

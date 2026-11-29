@@ -1,7 +1,7 @@
 import React from 'react';
 import { AppStartupOverlay } from '@/components/ui/AppStartupOverlay';
 import { LegacyDataNotice } from '@/components/onboarding/LegacyDataNotice';
-import { MainLayout } from '@/components/layout/MainLayout';
+import { WindowLayout } from '@/components/layout/WindowLayout';
 import { AppLinkConfirmDialog } from '@/components/chat/AppLinkConfirmDialog';
 import { GlobalQuestionDialogs } from '@/components/layout/GlobalQuestionDialogs';
 import { FireworksProvider } from '@/contexts/FireworksContext';
@@ -792,7 +792,7 @@ function App({ apis }: AppProps) {
             <TooltipProvider delayDuration={300} skipDelayDuration={150}>
               <div className={isDesktopRuntime ? 'h-full text-foreground bg-transparent' : 'h-full text-foreground bg-background'}>
                 <SyncAppEffects backgroundWorkEnabled />
-                <MainLayout />
+                <WindowLayout />
                 <LegacyDataNotice />
                 {/* Unmounted, not faded: the shell under it is ready, and a
                       fade only delays the moment it is seen. */}

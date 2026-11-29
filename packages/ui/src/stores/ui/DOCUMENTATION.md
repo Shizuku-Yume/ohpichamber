@@ -28,6 +28,7 @@ Neighbouring stores still own terminal state and the files view's open paths.
   and same-version persisted-layout sanitization live in these owners too.
 - Runtime status dialog state is transient; no OpenCode updater preference is
   initialized or persisted.
+- In a context panel window the store is wrapped by `withContextWindowRouting` (`../../lib/contextWindow/routing.ts`): the routed context actions forward to the owning main window over the panel channel instead of applying locally. Persistence switches to `contextWindowPersistOptions` (`../../lib/contextWindow/storage.ts`): shared preferences merge back field by field while zone placement and open tabs persist in the context-window record, so the panel window never moves surfaces in the main window.
 - Expanded chat sizes and goal turn caps ignore non-finite updates before
   rounding or clamping, so live state cannot acquire `NaN` or infinity.
 

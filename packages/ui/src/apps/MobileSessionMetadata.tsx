@@ -309,7 +309,7 @@ export const MobileSessionMetadataButton = React.memo(function MobileSessionMeta
   isNewSessionDraftOpen,
 }: {
   open: boolean;
-  onOpenChange: (open: boolean | ((open: boolean) => boolean)) => void;
+  onOpenChange: (open: boolean) => void;
   currentSessionId: string | null;
   effectiveDirectory: string | null;
   isNewSessionDraftOpen: boolean;
@@ -396,7 +396,7 @@ export const MobileSessionMetadataButton = React.memo(function MobileSessionMeta
         className={MOBILE_HEADER_BUTTON_CLASS}
         aria-label={t('mobile.header.openMetadataAria')}
         aria-expanded={open}
-        onClick={() => onOpenChange((currentOpen) => !currentOpen)}
+        onClick={() => onOpenChange(!open)}
         style={{ touchAction: 'manipulation' }}
       >
         <ContextProgressIcon

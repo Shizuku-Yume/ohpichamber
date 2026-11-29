@@ -2437,7 +2437,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
       prChecks={prChipStatus?.ci?.summary ?? prChipStatus?.checks ?? null}
       pullRequestStack={prChipStatus?.stack ?? null}
       onOpenPullRequest={
-       // The branch's own tab of the Tracker, in the panel this view is in.
        gitDirectory ? () => openContextPanelTab(panelDirectory ?? gitDirectory, { mode: 'pr' }) : undefined
       }
       repositoryOptions={repositoryOptions ?? undefined}
@@ -2452,7 +2451,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
 
      <GitOperationStatus className="mx-4 mt-3" entry={operationRecovery.entry} onRefresh={() => void operationRecovery.refresh()} onCancel={() => void operationRecovery.cancel()} />
 
-     {/* In-progress operation banner */}
      {currentDirectory && (
       (status?.mergeInProgress?.head) ||
       (status?.rebaseInProgress?.headName || status?.rebaseInProgress?.onto)

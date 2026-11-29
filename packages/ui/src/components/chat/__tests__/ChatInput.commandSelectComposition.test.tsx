@@ -83,9 +83,9 @@ const { useCommandsStore } = await import('@/stores/useCommandsStore');
 const runtimeAPIs = { runtime: { platform: 'web', isDesktop: false }, sourceControl: {} } as RuntimeAPIs;
 
 const settle = async () => {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  setTimeout(resolve, 0);
-  await act(async () => { await promise; });
+  await act(async () => {
+    for (let turn = 0; turn < 60; turn += 1) await Promise.resolve();
+  });
 };
 
 test('a command tapped while the keyboard still composes the typed word replaces it', async () => {
@@ -108,56 +108,59 @@ test('a command tapped while the keyboard still composes the typed word replaces
   const root = createRoot(container);
   try {
     await act(async () => {
-        root.render(
-          <RuntimeAPIContext.Provider value={runtimeAPIs}>
-            <ThemeSystemProvider>
-              <I18nProvider>
-                <SyncProvider directory={DIRECTORY}>
-                  <ChatInput />
-                </SyncProvider>
-              </I18nProvider>
-            </ThemeSystemProvider>
-          </RuntimeAPIContext.Provider>,
-        );
+      root.render(
+        <RuntimeAPIContext.Provider value={runtimeAPIs}>
+          <ThemeSystemProvider>
+            <I18nProvider>
+              <SyncProvider directory={DIRECTORY}>
+                <ChatInput />
+              </SyncProvider>
+            </I18nProvider>
+          </ThemeSystemProvider>
+        </RuntimeAPIContext.Provider>,
+      );
+    });
+    await act(async () => {
+      useProjectsStore.getState().synchronizeFromSettings({
+        projects: [{ id: 'project', path: DIRECTORY, label: 'Workspace' }],
+        activeProjectId: 'project',
       });
-      for (let index = 0; index < 50 && useProjectsStore.getState().projects.length === 0; index += 1) {
-        await act(async () => { await new Promise((done) => setTimeout(done, 10)); });
-      }
-      const content = container.querySelector<HTMLElement>('.cm-content');
-      const view = content ? EditorView.findFromDOM(content) : null;
-      if (!view) throw new Error('The composer editor did not mount');
+    });
+    const content = container.querySelector<HTMLElement>('.cm-content');
+    const view = content ? EditorView.findFromDOM(content) : null;
+    if (!view) throw new Error('The composer editor did not mount');
 
-      const type = async (text: string) => {
-        await act(async () => {
-          view.dispatch({ changes: { from: view.state.doc.length, insert: text }, userEvent: 'input.type' });
-        });
-      };
-      await type('/summ');
-      const rows = () => [...container.querySelectorAll<HTMLElement>('div')]
-        .filter((el) => el.className.includes('cursor-pointer') && el.textContent?.includes('/'));
-      for (let index = 0; index < 30 && rows().length === 0; index += 1) {
-        await settle();
-      }
-      const row = rows().find((option) => option.textContent?.includes('/summary'));
-      if (!row) throw new Error('No /summary autocomplete row; catalog did not load');
-
-      // Mid-IME composition: the keyboard is still composing the typed word.
-      view.focus();
-      await act(async () => view.contentDOM.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })));
-      expect(view.compositionStarted).toBe(true);
-
-      for (const name of ['pointerdown', 'pointerup']) {
-        await act(async () => row.dispatchEvent(new PointerEvent(name, { pointerType: 'touch', bubbles: true, cancelable: true })));
-      }
+    const type = async (text: string) => {
+      await act(async () => {
+        view.dispatch({ changes: { from: view.state.doc.length, insert: text }, userEvent: 'input.type' });
+      });
+    };
+    await type('/summ');
+    const rows = () => [...container.querySelectorAll<HTMLElement>('div')]
+      .filter((el) => el.className.includes('cursor-pointer') && el.textContent?.includes('/'));
+    for (let index = 0; index < 30 && rows().length === 0; index += 1) {
       await settle();
-      await settle();
-      expect(view.state.doc.toString()).toBe('/summary ');
-      expect(view.state.selection.main.head).toBe('/summary '.length);
+    }
+    const row = rows().find((option) => option.textContent?.includes('/summary'));
+    if (!row) throw new Error('No /summary autocomplete row; catalog did not load');
 
-      await act(async () => view.contentDOM.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })));
-      await settle();
-      await type('arg');
-      expect(view.state.doc.toString()).toBe('/summary arg');
+    // Mid-IME composition: the keyboard is still composing the typed word.
+    view.focus();
+    await act(async () => view.contentDOM.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })));
+    expect(view.compositionStarted).toBe(true);
+
+    for (const name of ['pointerdown', 'pointerup']) {
+      await act(async () => row.dispatchEvent(new PointerEvent(name, { pointerType: 'touch', bubbles: true, cancelable: true })));
+    }
+    await settle();
+    await settle();
+    expect(view.state.doc.toString()).toBe('/summary ');
+    expect(view.state.selection.main.head).toBe('/summary '.length);
+
+    await act(async () => view.contentDOM.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })));
+    await settle();
+    await type('arg');
+    expect(view.state.doc.toString()).toBe('/summary arg');
   } finally {
     await act(async () => root.unmount());
     container.remove();

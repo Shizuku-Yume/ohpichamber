@@ -83,6 +83,12 @@ const openTabs = () => (useUIStore.getState().contextPanelByDirectory[ROOT]?.tab
   .filter((tab) => tab.mode === 'file')
   .map((tab) => tab.targetPath);
 
+const flushAsync = async () => {
+  await act(async () => {
+    for (let turn = 0; turn < 30; turn += 1) await Promise.resolve();
+  });
+};
+
 beforeEach(() => {
   dom = new Window({ url: 'http://localhost/' });
   const globals = {
@@ -128,7 +134,7 @@ afterEach(async () => {
 test('a missed chip inside the session folder opens the file and brings Files forward', async () => {
   filesForTest = presentFile('note\n');
   await renderProbe(missedRequest());
-  await act(async () => { await new Promise((done) => setTimeout(done, 10)); });
+  await flushAsync();
   expect(openTabs()).toEqual([CHIP]);
   expect(filesOpened).toBe(1);
   expect(cleared).toBe(1);
@@ -142,7 +148,7 @@ test('a file the open refuses ends on the working list without Files', async () 
     readFile: async (path) => ({ content: '', path }),
   });
   await renderProbe(missedRequest());
-  await act(async () => { await new Promise((done) => setTimeout(done, 10)); });
+  await flushAsync();
   expect(openTabs()).toEqual([]);
   expect(filesOpened).toBe(0);
   expect(cleared).toBe(0);
@@ -153,7 +159,7 @@ test('a file the open refuses ends on the working list without Files', async () 
 test('a file outside the session folder ends on the working list without a read', async () => {
   filesForTest = presentFile('note\n');
   await renderProbe(missedRequest({ file: '../../outside/idea.md' }));
-  await act(async () => { await new Promise((done) => setTimeout(done, 10)); });
+  await flushAsync();
   expect(openTabs()).toEqual([]);
   expect(filesOpened).toBe(0);
   expect(workingListShown).toBe(1);
@@ -170,7 +176,7 @@ test('a read ending after the surface hid opens nothing', async () => {
   // The drawer closes while the read is in flight.
   await renderProbe(missedRequest(), false);
   await act(async () => { resolveRead({ content: 'note\n', path: CHIP }); });
-  await act(async () => { await new Promise((done) => setTimeout(done, 10)); });
+  await flushAsync();
   expect(openTabs()).toEqual([]);
   expect(filesOpened).toBe(0);
   expect(toastError).not.toHaveBeenCalled();
@@ -180,7 +186,7 @@ test('a request the lists still own (not missed) opens nothing', async () => {
   filesForTest = presentFile('note\n');
   const unmissed = { ...missedRequest(), missed: undefined };
   await renderProbe(unmissed);
-  await act(async () => { await new Promise((done) => setTimeout(done, 10)); });
+  await flushAsync();
   expect(openTabs()).toEqual([]);
   expect(filesOpened).toBe(0);
 });

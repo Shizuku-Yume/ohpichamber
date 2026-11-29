@@ -27,6 +27,7 @@ import {
   unarchiveSession, unarchiveSessions, updateSessionTitle, setLinkedIssue, addLinkedIssues, AmbiguousSendAdoptedError,
 } from "./session-actions"
 import { resetSendReconciliationForTests, sendReconciliationOutcome, setSendReconciliationTestClock } from "./send-reconciliation"
+import { setPromptResendTestClock } from "./prompt-resend"
 import { isAmbiguousSendFailure } from "./send-failure-classification"
 import type { LinkedIssue } from "@/lib/linkedIssues"
 
@@ -1797,6 +1798,33 @@ describe("prompt resend recovery from brief network drops", () => {
   })
   const settle = async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve() }
 
+  let virtualNow = 0
+  let sleepQueue: Array<{ ms: number; release: () => void }> = []
+  const flushResend = async () => { for (let turn = 0; turn < 80; turn += 1) await Promise.resolve() }
+  const advanceSleeps = async (rounds = 20) => {
+    for (let round = 0; round < rounds; round += 1) {
+      await flushResend()
+      const pending = sleepQueue.splice(0)
+      if (pending.length === 0) return
+      for (const sleep of pending) sleep.release()
+    }
+    await flushResend()
+  }
+  beforeEach(() => {
+    virtualNow = 0
+    sleepQueue = []
+    setPromptResendTestClock({
+      sleep: (ms) => new Promise((resolve) => {
+        sleepQueue.push({ ms, release: () => { virtualNow += ms; resolve() } })
+      }),
+      now: () => virtualNow,
+    })
+  })
+  afterEach(() => {
+    for (const sleep of sleepQueue.splice(0)) sleep.release()
+    setPromptResendTestClock(null)
+  })
+
   test("resends a prompt the Host proves it never received, with the same command identity", async () => {
     seed()
     const ids: Array<string | undefined> = []
@@ -1804,9 +1832,7 @@ describe("prompt resend recovery from brief network drops", () => {
       .mockRejectedValueOnce(unreachable())
       .mockImplementation(async (_sessionId, _request, commandId) => { ids.push(commandId); return { run } })
     const sendPromise = sendMessage({ sessionId: "session-a", directory, request, commandId: "command-a" })
-    // The first resend waits 500ms; run real timers in small steps until it lands.
-    const start = Date.now()
-    while (ids.length === 0 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 20))
+    await advanceSleeps()
     const result = await sendPromise
     expect(result?.runId).toBe("run-a")
     expect(ids).toEqual(["command-a"])
@@ -1837,8 +1863,7 @@ describe("prompt resend recovery from brief network drops", () => {
       .mockRejectedValueOnce(unreachable())
       .mockRejectedValue(new TypeError("Failed to fetch"))
     const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request, optimistic: true })])
-    const start = Date.now()
-    while (create.mock.calls.length < 2 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 20))
+    await advanceSleeps()
     const [outcome] = await sending
     expect(outcome.status).toBe("rejected")
     expect(create).toHaveBeenCalledTimes(2)
@@ -1857,8 +1882,7 @@ describe("prompt resend recovery from brief network drops", () => {
       .mockRejectedValueOnce(unreachable())
       .mockRejectedValue(refusal)
     const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request })])
-    const start = Date.now()
-    while (create.mock.calls.length < 2 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 20))
+    await advanceSleeps()
     const [outcome] = await sending
     expect(outcome.status === "rejected" && outcome.reason).toBe(refusal)
     expect(create).toHaveBeenCalledTimes(2)
@@ -1868,11 +1892,7 @@ describe("prompt resend recovery from brief network drops", () => {
     seed()
     const create = spyOn(canonicalClient, "createRun").mockRejectedValue(unreachable())
     const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request })])
-    const start = Date.now()
-    while (Date.now() - start < 12000) {
-      if (create.mock.calls.length >= 5) break
-      await new Promise(resolve => setTimeout(resolve, 50))
-    }
+    await advanceSleeps()
     const [outcome] = await sending
     expect(outcome.status).toBe("rejected")
     // The original plus at most four resends, then a definite undelivered failure.
@@ -1891,8 +1911,7 @@ describe("prompt resend recovery from brief network drops", () => {
       .mockRejectedValueOnce(unreachable())
       .mockImplementation(async (_sessionId, _request, commandId) => { ids.push(commandId); return { sessionId: "session-a", runId: "run-a", acceptedAt: 2, messageId: commandId ?? "steer-a", queuedAt: 2 } })
     const sending = sendMessage({ sessionId: "session-a", directory, request, mode: "steer", commandId: "steer-a" })
-    const start = Date.now()
-    while (ids.length === 0 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 20))
+    await advanceSleeps()
     await sending
     expect(ids).toEqual(["steer-a"])
   })
@@ -1901,33 +1920,30 @@ describe("prompt resend recovery from brief network drops", () => {
     seed()
     const create = spyOn(canonicalClient, "createRun").mockRejectedValue(unreachable())
     const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request })])
-    const start = Date.now()
-    while (create.mock.calls.length < 1 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 10))
+    await flushResend()
+    expect(create.mock.calls.length).toBe(1)
     // The user stops the session while the first resend is on its backoff timer.
     const idle = nativeSnapshot("session-a", [])
     spyOn(canonicalClient, "getSnapshot").mockResolvedValue(idle)
     await abortCurrentOperation("session-a")
+    await advanceSleeps()
     const [outcome] = await sending
     expect(outcome.status).toBe("rejected")
-    const calls = create.mock.calls.length
-    await new Promise(resolve => setTimeout(resolve, 1200))
-    expect(create.mock.calls.length).toBe(calls)
-    expect(calls).toBeLessThanOrEqual(2)
+    expect(create.mock.calls.length).toBe(1)
   })
 
   test("a runtime switch during the resend window stops the resends with the switch error", async () => {
     seed()
     const create = spyOn(canonicalClient, "createRun").mockRejectedValue(unreachable())
     const sending = Promise.allSettled([sendMessage({ sessionId: "session-a", directory, request })])
-    const start = Date.now()
-    while (create.mock.calls.length < 1 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 10))
+    await flushResend()
+    expect(create.mock.calls.length).toBe(1)
     changeRuntime()
+    await advanceSleeps()
     const [outcome] = await sending
     expect(outcome.status).toBe("rejected")
     if (outcome.status === "rejected") expect(String(outcome.reason)).toContain("runtime changed")
-    const calls = create.mock.calls.length
-    await new Promise(resolve => setTimeout(resolve, 1200))
-    expect(create.mock.calls.length).toBe(calls)
+    expect(create.mock.calls.length).toBe(1)
   })
 
   test("a later send to the same session waits for the earlier resend, a send to another does not", async () => {
@@ -1943,15 +1959,15 @@ describe("prompt resend recovery from brief network drops", () => {
       return { run: { ...run, runId: "run-b", sessionId } }
     })
     const sendingFirst = sendMessage({ sessionId: "session-a", directory, request })
-    const start = Date.now()
-    while (firstCalls < 1 && Date.now() - start < 3000) await new Promise(resolve => setTimeout(resolve, 10))
+    await flushResend()
+    expect(firstCalls).toBe(1)
     // The same-session send queues behind the first; the other-session send does not.
     const sendingSecond = sendMessage({ sessionId: "session-a", directory, request })
     const sendingOther = sendMessage({ sessionId: "session-b", directory, request })
     await settle()
     expect((await sendingOther)?.runId).toBe("run-b")
-    await new Promise(resolve => setTimeout(resolve, 30))
-    expect(firstCalls).toBeLessThanOrEqual(2)
+    await advanceSleeps()
+    expect(firstCalls).toBe(2)
     first.resolve({ run })
     await sendingFirst
     await sendingSecond

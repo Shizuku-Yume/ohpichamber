@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, test, spyOn } from 'bun:test';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
@@ -43,9 +43,6 @@ const useUiStoreMock = Object.assign(
   <T,>(selector: (state: typeof uiState) => T): T => selector(uiState),
   { getState: () => uiState },
 );
-
-const desktopSshState = { instances: [], load: async () => undefined };
-const useDesktopSshStoreMock = <T,>(selector: (state: typeof desktopSshState) => T): T => selector(desktopSshState);
 
 type SubscriptionRecord = {
   sessionId: string;
@@ -154,30 +151,33 @@ const desktop = await import('@/lib/desktop');
 mock.module('@/lib/desktop', () => ({ ...desktop, isDesktopShell: () => false }));
 mock.module('@/stores/useUIStore', () => ({ useUIStore: useUiStoreMock }));
 mock.module('@/contexts/useThemeSystem', () => ({ useThemeSystem: () => ({ currentTheme: { metadata: { variant: 'dark' }, colors: { surface: { background: '#000' }, syntax: { base: { foreground: '#fff' } } } } }) }));
-mock.module('@/stores/useDesktopSshStore', () => ({ useDesktopSshStore: useDesktopSshStoreMock }));
-const realUrl = await import('@/lib/url');
-mock.module('@/lib/url', () => ({ ...realUrl, openExternalUrl: async (url: string) => { openExternalCalls.push(url); } }));
-const openchamberConfig = await import('@/lib/openchamberConfig');
-mock.module('@/lib/openchamberConfig', () => ({
-  ...openchamberConfig,
-  getProjectActionsState: async () => mockedActionsState,
-  getProjectSetup: async (projectRef: { id: string; path: string }) => {
-    projectSetupReads.push(projectRef);
-    return {
-      trust: mockedActionsState.actions.some((action) => action.source === 'shared')
-        ? { hash: 'sha256:shared', trusted: false }
-        : { hash: null, trusted: true },
-      setupWorktree: [],
-      setupWorktreeWait: false,
-      projectActions: mockedActionsState.actions.map((action) => ({ ...action, source: action.source ?? 'personal' })),
-      projectActionsPrimaryId: null,
-      draftStarters: [],
-      shared: { status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null, projectActions: mockedActionsState.actions.filter((action) => action.source === 'shared'), draftStarters: [], plansDir: null },
-      personal: { setupWorktree: [], setupWorktreeWait: null, setupWorktreeMode: 'append', projectActions: mockedActionsState.actions.filter((action) => action.source !== 'shared'), projectActionsPrimaryId: null, draftStarters: [], hiddenSharedActionIds: [], sharedTrust: null },
-    };
-  },
-  updateProjectSetup: async () => true,
-}));
+const projectSetupResponse = () => ({
+  trust: mockedActionsState.actions.some((action) => action.source === 'shared')
+    ? { hash: 'sha256:shared', trusted: false }
+    : { hash: null, trusted: true },
+  setupWorktree: [],
+  setupWorktreeWait: false,
+  teardownWorktree: [],
+  projectActions: mockedActionsState.actions.map((action) => ({ ...action, source: action.source ?? 'personal' })),
+  projectActionsPrimaryId: null,
+  draftStarters: [],
+  shared: { status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null, teardownWorktree: [], projectActions: mockedActionsState.actions.filter((action) => action.source === 'shared'), draftStarters: [], plansDir: null },
+  personal: { setupWorktree: [], setupWorktreeWait: null, setupWorktreeMode: 'append', worktreeDirectory: null, teardownWorktree: [], createWorktreeCommand: '', projectActions: mockedActionsState.actions.filter((action) => action.source !== 'shared'), projectActionsPrimaryId: null, draftStarters: [], hiddenSharedActionIds: [], sharedTrust: null },
+});
+const realFetch = globalThis.fetch;
+spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost/');
+  if (/\/api\/projects\/[^/]+\/config$/.test(url.pathname)) {
+    if (!init?.method || init.method === 'GET') {
+      const rawId = decodeURIComponent(url.pathname.split('/')[3] ?? '');
+      projectSetupReads.push({ id: 'project-1', path: '/repo' });
+      void rawId;
+      return Response.json(projectSetupResponse());
+    }
+    if (init.method === 'PUT') return Response.json(projectSetupResponse());
+  }
+  return realFetch(input, init);
+});
 mock.module('@/lib/browser/announcedServers', () => ({ setAnnouncedDevServers: () => undefined }));
 mock.module('@/hooks/useEffectiveDirectory', () => ({ useEffectiveDirectory: () => effectiveDirectory }));
 mock.module('@/lib/detectDevServer', () => ({
@@ -210,6 +210,9 @@ describe('HeaderProjectAction lifecycle', () => {
 
   beforeEach(() => {
     windowInstance = new Window({ url: 'http://localhost/' });
+    const captureOpen = (url?: string | URL) => { openExternalCalls.push(String(url ?? '')); return null; };
+    // happy-dom's window.open only navigates in-process; the tests record the URL instead of opening it.
+    Object.defineProperty(windowInstance, 'open', { configurable: true, writable: true, value: captureOpen });
     scheduledWindowTimeouts.clear();
     const originalSetTimeout = windowInstance.setTimeout.bind(windowInstance);
     const originalClearTimeout = windowInstance.clearTimeout.bind(windowInstance);

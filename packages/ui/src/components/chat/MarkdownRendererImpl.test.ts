@@ -34,18 +34,42 @@ mock.module('@/lib/url', () => ({
   openExternalUrl: async (href: string) => { openedLinks.push(href); return true; },
 }));
 let currentTheme = getDefaultTheme(false);
-mock.module('@/contexts/useThemeSystem', () => ({ useOptionalThemeSystem: () => ({ currentTheme }), useThemeSystem: () => ({ currentTheme }) }));
-mock.module('./message/FadeInOnReveal', () => ({ FadeInOnReveal: ({ children }: { children: React.ReactNode }) => children }));
 
 let Renderer: typeof import('./MarkdownRendererImpl');
 let getMarkdownProcessingOptions: typeof GetProcessingOptions;
-let I18nProvider: typeof import('@/lib/i18n')['I18nProvider'];
+let I18nProvider: React.FC<{ children?: React.ReactNode }>;
 let root: Root;
 const host = document.createElement('div');
 beforeAll(async () => {
   Renderer = await import('./MarkdownRendererImpl');
   getMarkdownProcessingOptions = (await import('./markdown/streamdownPlugins')).getMarkdownProcessingOptions;
-  I18nProvider = (await import('@/lib/i18n')).I18nProvider;
+  const RealI18nProvider = (await import('@/lib/i18n')).I18nProvider;
+  const { ThemeSystemContext } = await import('@/contexts/theme-system-context');
+  I18nProvider = ({ children }: { children?: React.ReactNode }) => React.createElement(
+    RealI18nProvider,
+    null,
+    React.createElement(ThemeSystemContext.Provider, {
+      value: {
+        currentTheme,
+        availableThemes: [currentTheme],
+        customThemeIds: [],
+        setTheme: () => undefined,
+        customThemesLoading: false,
+        reloadCustomThemes: async () => undefined,
+        importTheme: async () => currentTheme,
+        deleteImportedTheme: async () => undefined,
+        isSystemPreference: false,
+        setSystemPreference: () => undefined,
+        themeMode: 'dark',
+        setThemeMode: () => undefined,
+        lightThemeId: '',
+        darkThemeId: '',
+        setLightThemePreference: () => undefined,
+        setDarkThemePreference: () => undefined,
+      },
+      children,
+    }),
+  );
   document.body.append(host);
   root = createRoot(host);
 });

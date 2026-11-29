@@ -5,7 +5,18 @@ import { delay } from "@/lib/timing/delay"
 const UNDELIVERED_RESEND_DELAYS_MS = [500, 1_000, 2_000, 4_000]
 const UNDELIVERED_RESEND_WINDOW_MS = 10_000
 
-const isUndeliveredPromptFailure = (error: unknown): error is CanonicalApiError =>
+type PromptResendClock = {
+ sleep?: (ms: number) => Promise<void>
+ now?: () => number
+}
+
+let testClock: PromptResendClock | null = null
+
+export function setPromptResendTestClock(clock: PromptResendClock | null): void {
+ testClock = clock
+}
+
+const isUndeliveredPromptFailure = (error: Error): error is CanonicalApiError =>
  error instanceof CanonicalApiError && error.problem.code === "AGENT_UNREACHABLE"
 
 const asUndeliveredSendFailure = (error: CanonicalApiError): CanonicalApiError =>
@@ -36,27 +47,30 @@ export async function resendWhileUndelivered<T>(
   if (entry.live <= 0 && pendingResends.get(sessionId) === entry) pendingResends.delete(sessionId)
  }
  const stopGeneration = entry.generation
- const deadline = Date.now() + UNDELIVERED_RESEND_WINDOW_MS
+ const sleep = testClock?.sleep ?? delay
+ const now = testClock?.now ?? (() => Date.now())
+ const deadline = now() + UNDELIVERED_RESEND_WINDOW_MS
  try {
   try {
    return await send()
-  } catch (error) {
-   if (!isUndeliveredPromptFailure(error)) throw error
-   let lastError = error
+  } catch (thrown) {
+   if (!(thrown instanceof Error)) throw thrown
+   if (!isUndeliveredPromptFailure(thrown)) throw thrown
+   let lastError: CanonicalApiError = thrown
    for (const delayMs of UNDELIVERED_RESEND_DELAYS_MS) {
-    if (Date.now() + delayMs > deadline) break
-    await delay(delayMs)
+    if (now() + delayMs > deadline) break
+    await sleep(delayMs)
     assertCanSend()
     if (stopGenerationOf(sessionId) !== stopGeneration) break
     try {
      return await send()
     } catch (resendError) {
+     if (!(resendError instanceof Error)) throw resendError
      if (!isUndeliveredPromptFailure(resendError)) throw resendError
      lastError = resendError
     }
    }
-   if (lastError instanceof CanonicalApiError) throw asUndeliveredSendFailure(lastError)
-   throw lastError
+   throw asUndeliveredSendFailure(lastError)
   }
  } finally {
   release()

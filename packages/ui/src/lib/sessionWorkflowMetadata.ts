@@ -9,7 +9,7 @@ const workflowAgentLinkSchema = z.object({
   openchamber: z.object({ kind: z.literal('workflow-agent'), parentID: z.string().min(1) }),
 });
 
-export const workflowAgentParentId = (metadata: unknown): string | undefined => (
+export const workflowAgentParentId = (metadata: Session['metadata']): string | undefined => (
   parseMetadata(workflowAgentLinkSchema, metadata).data?.openchamber.parentID
 );
 

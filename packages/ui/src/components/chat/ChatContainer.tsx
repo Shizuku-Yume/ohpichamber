@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useGlobalSyncStore } from '@/sync/global-sync-store';
+import { useSessionRecordRefresh } from '@/sync/use-sync';
+import { isDraftSessionId } from '@/lib/sessionIdentity';
 import { usePlanDetection } from '@/hooks/usePlanDetection';
 import { useDropSettledFormDrafts } from '@/hooks/useDropSettledFormDrafts';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
@@ -159,6 +161,13 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         effectiveSessionDirectory,
         columnRootRef,
     });
+    const sessionBeingCreated = Boolean(currentSessionId && isDraftSessionId(currentSessionId));
+    useSessionRecordRefresh({
+        sessionID: currentSessionId ?? null,
+        directory: effectiveSessionDirectory ?? null,
+        ownsContextSources: active && !pinned && chatSurfaceMode !== 'mini-chat',
+        hasRenderableSnapshot: hasRenderableSessionSnapshot && !sessionBeingCreated,
+    }, sync.refreshSessionRecord);
     const messageListRef = React.useRef<MessageListHandle | null>(null);
 
     const hideReturnToParent = pinned && currentSessionId === pinnedOrigin?.sessionId;
@@ -191,6 +200,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         checkLinkedMessage,
         handleLinkedMessageMissing,
         onManualNavigation,
+        takeViewport,
         restoreSnapshot,
     } = useColumnTimelineScroll({
         pinned,
@@ -405,6 +415,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                                     sessionId={currentSessionId}
                                     scrollNode={scrollNode}
                                     focusRequest={chatSearch.focusRequest}
+                                    onTakeViewport={takeViewport}
                                     onClose={closeChatSearch}
                                 />
                             </div>

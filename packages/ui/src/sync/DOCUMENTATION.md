@@ -111,6 +111,28 @@ Discovery failures are scoped. `client.listSessions(workspaceId)` returns `{ ite
 
 Web, PWA, and Electron use the retained Host owner. Hosted mobile and Capacitor use the active Host through shared runtime transport. VS Code is retired and receives no new support.
 
+### Why a shown session's record is read again instead of waiting for events
+
+A session's operational metadata (`metadata`, `metadataRevision`, including linked
+threads) arrives on `openchamber:session-metadata`, while runtime fields (`title`,
+`mode`, `runtimeStatus`) arrive on per-session SSE `session.updated` events and
+directory discovery (`listSessions`). An event can be missed during a stream
+gap, offline period, or offscreen park, and a persisted snapshot may hold older
+metadata. A warm switch skips `syncSession` when messages are already cached, so
+stale Context sources remained visible until reload.
+
+The read follows what is on screen. Context sources in Work Status (both the
+desktop panel/overlay and mobile Status pane via `WorkStatusSectionList`)
+register demand (`useSessionRecordDemand`) while visible and enabled in the
+layout. The main chat column (`useSessionRecordRefresh` in `ChatContainer`)
+reads the session's canonical snapshot and Host metadata (`getSession` and
+`getSessionMetadata` in `refreshSessionRecord`) once per visit, and re-reads on
+network or control-stream reconnect (`online`, `isConnected` false-to-true, or
+subsequent `event-stream-ready`) while Context sources remain shown. Pinned
+columns and mini chat have no Work Status and never read. A cold open leaves the
+read to `syncSession` (`loadHostState`). Reconciled reads preserve live edits
+made while the request was in flight and never restore archived or missing rows.
+
 ### Workbench metadata: pins, unread marks and turn length
 
 Pins, unread marks and the last turn's length are Host workbench state in the same operational record, not device preferences: they outlive a page, so every client of one Host must see the same sidebar row. The contract (`packages/agent-contract/src/metadata.ts`) types them as `openchamber.pinned = { at }`, `openchamber.workbench = { lastIdleAt?, viewedAt?, lastTurnOutcome? }` and `openchamber.turn = { endedAt, durationMs }`.
@@ -579,6 +601,8 @@ Session actions live in `session-actions.ts` (Slice C) and execute mutations thr
 Restoring a top-level session brings its archived subsessions back with it. A subsession under an archived or unknown parent comes back only with that parent, and its id alone fails. A subsession archived on its own while its parent stays active restores alone and brings its own archived subsessions; `isRestorableOnItsOwn` (`session-restore-rule.ts`) is the one rule, shared with the Archive page and the chat header's session menu. `undo` still puts back exactly what an archive just moved.
 
 Bulk restore sends one `/api/openchamber/sessions/unarchive` batch for the whole expanded selection (chunked at the Host's 500-id cap) rather than one request per session; the server's per-id outcome is authoritative even when a parent fails. Post-restore commits update the global store in one mutation pass and re-read live statuses with bounded concurrency (4 lanes). Restore is a metadata/scope move only: no step boots a worker, and a restored session stays cold until the user opens it. Bulk delete runs the per-session deletes with bounded concurrency (4 lanes), keeps per-item failure isolation, stops dispatching on a runtime switch, and re-checks shared chat-directory cleanup against the settled state because concurrent lanes cannot see each other's in-flight removals. The pre-delete review-metadata read is skipped when a held session record already carries the Host metadata projection; it remains for sessions no store holds.
+
+OMP branch navigation (`selectSessionBranch`) rewinds only the transcript tree and never modifies files on disk. `revertAndReportFiles` in `revert-outcome.ts` therefore warns via `chat.revert.toast.filesUnchanged` on every revert; `/undo` displays that warning in place of `chat.revert.toast.undo`, while `/redo` retains `chat.revert.toast.redo`.
 
 ### Deletion and archive runtime guards
 

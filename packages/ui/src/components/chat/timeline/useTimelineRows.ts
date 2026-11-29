@@ -18,7 +18,8 @@ export const useTimelineRows = (
         showReasoningTraces: boolean;
         stickyUserHeader: boolean;
         defaultActivityExpanded: boolean;
-        keepActivityText: boolean;
+        groupedActivity: boolean;
+        sessionIsWorking: boolean;
         turnExpansion: Map<string, boolean>;
         chatRenderMode?: 'live' | 'sorted';
     },
@@ -28,7 +29,8 @@ export const useTimelineRows = (
         showReasoningTraces,
         stickyUserHeader,
         defaultActivityExpanded,
-        keepActivityText,
+        groupedActivity,
+        sessionIsWorking,
         turnExpansion,
         chatRenderMode = 'live',
     } = options;
@@ -107,14 +109,15 @@ export const useTimelineRows = (
     const previousRowsRef = React.useRef<RenderRow[]>([]);
     const rows = React.useMemo(() => streamPerfMeasure('ui.message_list.render_rows_ms', () => {
         const next = buildTimelineRows(allEntries, {
-            collapsedActivity: chatRenderMode === 'live' && !defaultActivityExpanded,
-            keepActivityText: chatRenderMode === 'live' && keepActivityText,
+            collapsedActivity: chatRenderMode === 'live' && !defaultActivityExpanded && !groupedActivity,
+            groupedActivity: chatRenderMode === 'live' && groupedActivity,
+            working: sessionIsWorking,
             expandedTurns: turnExpansion,
             showReasoningTraces,
         }, previousRowsRef.current);
         previousRowsRef.current = next;
         return next;
-    }), [allEntries, chatRenderMode, defaultActivityExpanded, keepActivityText, showReasoningTraces, turnExpansion]);
+    }), [allEntries, chatRenderMode, defaultActivityExpanded, groupedActivity, sessionIsWorking, showReasoningTraces, turnExpansion]);
 
     const stickyRowIndices = React.useMemo(() => {
         if (!stickyUserHeader) return undefined;

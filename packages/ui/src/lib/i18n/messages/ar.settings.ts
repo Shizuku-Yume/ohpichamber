@@ -2445,7 +2445,7 @@ export const settingsDict = {
   'chat.message.userText.promptedByUnknown': 'من جلسة أخرى',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.label': 'مطوي',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.description': 'إبقاء النشاط مطويًا افتراضيًا.',
-  'settings.openchamber.visual.option.activityRenderMode.text.label': 'إظهار الملاحظات',
+  'settings.openchamber.visual.option.activityRenderMode.grouped.label': 'مجمّع',
   'settings.openchamber.visual.option.activityRenderMode.summary.label': 'موسّع',
   'settings.openchamber.visual.option.activityRenderMode.summary.description': 'توسيع النشاط افتراضيًا.',
   'settings.openchamber.visual.option.timeFormat.auto.label': 'تلقائي',

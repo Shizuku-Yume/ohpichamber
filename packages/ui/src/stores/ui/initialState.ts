@@ -48,6 +48,7 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'pendingDiffStaged'
   | 'pendingDiffScope'
   | 'pendingTurnDiffFile'
+  | 'pendingCommentLocation'
   | 'pendingFileNavigation'
   | 'pendingFileFocusPath'
   | 'isMobile'
@@ -277,6 +278,7 @@ export const createInitialUIState = (): Pick<UIStore,
   pendingDiffStaged: false,
   pendingDiffScope: null,
   pendingTurnDiffFile: null,
+  pendingCommentLocation: null,
   pendingFileNavigation: null,
   pendingFileFocusPath: null,
   isMobile: false,
@@ -325,7 +327,7 @@ export const createInitialUIState = (): Pick<UIStore,
   sessionGoalDefaultBudget: 200_000,
   collapsibleThinkingBlocks: true,
   expandReasoningWhileStreaming: false,
-  activityRenderMode: 'summary',
+  activityRenderMode: 'grouped',
   showDeletionDialog: true,
   autoDeleteEnabled: false,
   autoSaveEnabled: true,

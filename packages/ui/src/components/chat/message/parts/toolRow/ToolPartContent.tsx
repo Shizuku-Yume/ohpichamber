@@ -370,7 +370,7 @@ export const ToolPartContent: React.FC<ToolPartProps> = ({
     return (
         <div ref={rowRef}>
             <div
-                className="group/tool flex gap-1.5 pe-2 ps-px py-1.5 rounded-xl items-center cursor-pointer"
+                className="group/tool flex gap-1.5 pe-2 ps-px py-1.5 sm:py-1 rounded-xl items-center cursor-pointer"
                 onClick={handleMainRowClick}
                 onKeyDown={handleMainKeyDown}
                 role="button"

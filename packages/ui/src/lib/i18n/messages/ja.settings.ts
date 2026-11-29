@@ -2454,7 +2454,7 @@ export const settingsDict = {
   'chat.message.userText.promptedByUnknown': '別のセッションから',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.label': '折りたたみ',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.description': 'アクティビティをデフォルトで折りたたみ。',
-  'settings.openchamber.visual.option.activityRenderMode.text.label': 'メモを表示',
+  'settings.openchamber.visual.option.activityRenderMode.grouped.label': 'グループ化',
   'settings.openchamber.visual.option.activityRenderMode.summary.label': '展開',
   'settings.openchamber.visual.option.activityRenderMode.summary.description': 'アクティビティをデフォルトで展開。',
   'settings.openchamber.visual.option.timeFormat.auto.label': '自動',

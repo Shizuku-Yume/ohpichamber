@@ -50,33 +50,18 @@ height estimates.
   text containing a UI block remain visible in chronological order; the final
   answer's text remains the answer. An `openui-lang literal` fence stays a code
   sample.
-- Show notes (`activityRenderMode: 'text'`) keeps every visible text before
-  the final answer in view the same way, in the order it was written: below the
-  latest rows while the turn runs, between the Activity header and the answer
-  once it settles, with the answer divider after it. Opening the fold returns
-  each text to the step that wrote it, so an open fold reads as the steps ran.
-  The latest-rows window counts only rows it draws; a part shown below the
-  window takes no slot in it.
-  Kept text never splits the steps around it the way a page does, and neither
-  does the answered-summary line of a form kept after it: only what Collapsed
-  would show splits them, so a turn that stops without an answer leaves no tool
-  row outside its closed fold.
-- Kept text streams as long as the message that wrote it streams (the phase
-  `ChatMessage` gives that message, `ShownPartStreamPhaseContext`); the part's
-  own end time only finishes it earlier. A finished step's part can lack an end
-  time, and a short note read as still streaming draws nothing.
-- Text shown outside the message that wrote it, kept text and text holding a
-  UI block alike, carries that message's id and a quote root of its own. A
-  selection in it is quoted and commented as that message's text, also while
-  it is drawn inside the answer's body, and the comment resolves again when
-  the text returns to its step. A quote root's stream leaves out the quote
-  roots nested in it, so the answer's stream is the same with the fold closed
-  and open. Kept text is drawn one root per part, so its roots are pieces of
-  the message's stream with the step's tool rows missing between them: a quote
-  taken there reads context only inside its own piece, a selection across two
-  pieces takes no anchor, and a quote resolved there compares context only as
-  far as its piece reaches, the match nearest where it was taken winning
-  (`lib/chatQuoteAnchor.ts`).
+- Grouped (`activityRenderMode: 'grouped'`, the default) cuts a turn's
+  visible parts into phases (`activityGroups.ts`): runs of one kind of call
+  (explore, edit, run) fold behind one phase line with its counts and file
+  changes; thoughts join the work they precede; a small run of lookups before
+  or after an edit is absorbed into it; text, questions, shown pages and
+  standalone calls break a group and draw in chronological order. A tool
+  result shares its call's row and never breaks a group. A closed group draws
+  no rows except the live tail of a running group (the latest seven live rows;
+  rows of completed steps draw in full) and the piece the turn ends on, so a
+  turn never ends silent. Opening the group draws its rows indented one level
+  (`NestedRow`), and the expansion state keys on the group's first part id, so
+  it survives live updates as the group grows.
 - With no message in the viewport (a prompt stuck to the top edge or a message
   mounted below it does not count), kept text is the scroll anchor, named by
   the row that draws it and its part (`MessageViewportAnchor.kept`), so leaving
@@ -143,15 +128,17 @@ A top-level patch describes the whole call, so adding its counts to per-file
 numbers double-counts edits. Its counts belong to a single file only when the
 call touches one file; multi-file calls retain unknown per-file numbers.
 
-### Why Show notes hoists the text and not folds the tools in groups
+### Why Grouped folds runs of calls behind one phase line
 
-Readers opened Activity to look for what the agent wrote between its steps.
-Keeping that text in view reuses the path shown pages already take through a
-fold, so the turn keeps one Activity header, one expansion state and the row
-shapes navigation, holds and size estimates rely on. A fold per run of tools
-between two texts would show which steps each text followed, but Collapsed
-deliberately has no tool subgroups, and it needs a second row model for the
-same turn. The order is one click away in the open fold.
+Grouped replaced Show notes: what readers opened Activity for was what the
+agent did between its steps, and a run of twenty reads reads better as one
+"12 files explored" line than as twenty rows or as hoisted prose cut out of
+its context. Keeping the text in chronological order instead of hoisting it
+out of its steps removes the second reading order Show notes needed. The
+phase kinds come from what the calls did, not the tools' names, so an edit
+phase reads as the files it changed and a run phase as its commands. A lone
+call draws in place without a group line, because a fold of one row costs a
+click to return what it hides.
 
 ### Why Activity yields while the reader acts on it, and not the other way round
 

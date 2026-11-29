@@ -39,9 +39,9 @@ import { DOCUMENT_ATTACH_BEHAVIOR_OPTIONS, LARGE_TEXT_PASTE_BEHAVIOR_OPTIONS } f
 
 type ChipOption<T extends string> = { id: T; labelKey: I18nKey };
 
-const ACTIVITY_RENDER_MODE_OPTIONS: ChipOption<'collapsed' | 'text' | 'summary'>[] = [
+const ACTIVITY_RENDER_MODE_OPTIONS: ChipOption<'collapsed' | 'grouped' | 'summary'>[] = [
   { id: 'collapsed', labelKey: 'settings.openchamber.visual.option.activityRenderMode.collapsed.label' },
-  { id: 'text', labelKey: 'settings.openchamber.visual.option.activityRenderMode.text.label' },
+  { id: 'grouped', labelKey: 'settings.openchamber.visual.option.activityRenderMode.grouped.label' },
   { id: 'summary', labelKey: 'settings.openchamber.visual.option.activityRenderMode.summary.label' },
 ];
 
@@ -157,7 +157,7 @@ const MessagesTab: React.FC = () => {
   const diffLayoutOptions = useChipOptions(DIFF_LAYOUT_OPTIONS);
   const chatWidthOptions = useChipOptions(CHAT_WIDTH_OPTIONS);
 
-  const handleActivityRenderModeChange = (mode: 'collapsed' | 'text' | 'summary') => {
+  const handleActivityRenderModeChange = (mode: 'collapsed' | 'grouped' | 'summary') => {
     setActivityRenderMode(mode);
     void updateDesktopSettings({ activityRenderMode: mode, chatRenderMode: 'live' });
   };

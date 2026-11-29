@@ -304,7 +304,7 @@ export const useAssistantRenderedParts = ({
                         />
                     ))
                     : [];
-                const lead = liveFinalActivity?.keepText ? [...pages, divider] : [divider, ...pages];
+                const lead = [divider, ...pages];
                 for (const node of lead) {
                     if (node) rendered.push(node);
                 }

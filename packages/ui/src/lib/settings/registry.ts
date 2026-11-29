@@ -509,7 +509,7 @@ export const SETTINGS_REGISTRY = {
  expandReasoningWhileStreaming: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: uiStore('expandReasoningWhileStreaming', (v) => useUIStore.getState().setExpandReasoningWhileStreaming(v)) }),
  showTextJustificationActivity: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean }),
  chatRenderMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['sorted', 'live']), ui: uiStore('chatRenderMode', (v) => useUIStore.getState().setChatRenderMode(v)) }),
- activityRenderMode: field({ scope: 'profile', effect: ['ui'], parse: parseActivityRenderMode, ui: uiStore('activityRenderMode', (v) => useUIStore.getState().setActivityRenderMode(v)) }),
+ activityRenderMode: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseActivityRenderMode, ui: uiStore('activityRenderMode', (v) => useUIStore.getState().setActivityRenderMode(v)) }),
  mermaidRenderingMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['svg', 'ascii']), ui: uiStore('mermaidRenderingMode', (v) => useUIStore.getState().setMermaidRenderingMode(v)) }),
  userMessageRenderingMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['markdown', 'plain']), ui: uiStore('userMessageRenderingMode', (v) => useUIStore.getState().setUserMessageRenderingMode(v)) }),
  collapsibleUserMessages: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: uiStore('collapsibleUserMessages', (v) => useUIStore.getState().setCollapsibleUserMessages(v)) }),

@@ -2321,7 +2321,7 @@ export const settingsDict = {
   'chat.message.userText.promptedByUnknown': 'Başka bir oturumdan',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.label': 'Daraltılmış',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.description': 'Activity\'yi varsayılan olarak daraltılmış tut.',
-  'settings.openchamber.visual.option.activityRenderMode.text.label': 'Notları göster',
+  'settings.openchamber.visual.option.activityRenderMode.grouped.label': 'Gruplu',
   'settings.openchamber.visual.option.activityRenderMode.summary.label': 'Genişletilmiş',
   'settings.openchamber.visual.option.activityRenderMode.summary.description': 'Activity\'yi varsayılan olarak genişlet.',
   'settings.openchamber.visual.option.timeFormat.auto.label': 'Otomatik',

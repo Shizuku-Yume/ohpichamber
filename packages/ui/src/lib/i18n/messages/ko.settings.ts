@@ -2421,7 +2421,7 @@ export const settingsDict = {
   'chat.message.userText.promptedByUnknown': '다른 세션에서',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.label': '접힘',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.description': 'Activity를 기본으로 접어 둡니다.',
-  'settings.openchamber.visual.option.activityRenderMode.text.label': '메모 표시',
+  'settings.openchamber.visual.option.activityRenderMode.grouped.label': '그룹화',
   'settings.openchamber.visual.option.activityRenderMode.summary.label': '펼침',
   'settings.openchamber.visual.option.activityRenderMode.summary.description': 'Activity를 기본으로 펼칩니다.',
   'settings.openchamber.visual.option.timeFormat.auto.label': '자동',

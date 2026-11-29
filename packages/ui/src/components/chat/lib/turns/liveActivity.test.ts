@@ -78,11 +78,9 @@ describe('live activity projection', () => {
 });
 
 
-test('Notes keeps ordinary intermediate Canonical text without duplicating the final answer', () => {
+test('ordinary intermediate text is not a shown page; only UI blocks and shown-in-place calls are', () => {
   const intermediate = assistant('notes', [text('Checking the cache')]);
   const final = assistant('answer', [text('Done')]);
   expect(getShownPages([intermediate, final], final)).toEqual([]);
-  expect(getShownPages([intermediate, final], final, true)).toEqual(intermediate.parts);
-  expect(getShownPages([], undefined, true)).toEqual([]);
-  expect(getShownPages([assistant('blank', [text('  ')])], undefined, true)).toEqual([]);
+  expect(getShownPages([], undefined)).toEqual([]);
 });

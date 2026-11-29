@@ -361,9 +361,10 @@ export const parseChatWidth: SettingsParser<'default' | 'wider' | 'full'> = (val
   return legacy.data ? 'full' : 'default';
 };
 
-const activityRenderModeSchema = trimmed.pipe(z.enum(['collapsed', 'text', 'summary']));
+const activityRenderModeSchema = trimmed.pipe(z.enum(['collapsed', 'text', 'grouped', 'summary'])
+  .transform((mode) => (mode === 'text' ? 'grouped' : mode)));
 
-export const parseActivityRenderMode: SettingsParser<'collapsed' | 'text' | 'summary'> = (value, raw) => {
+export const parseActivityRenderMode: SettingsParser<'collapsed' | 'grouped' | 'summary'> = (value, raw) => {
   if (raw.chatRenderMode === 'sorted') return 'collapsed';
   const direct = activityRenderModeSchema.safeParse(value);
   return direct.success ? direct.data : undefined;

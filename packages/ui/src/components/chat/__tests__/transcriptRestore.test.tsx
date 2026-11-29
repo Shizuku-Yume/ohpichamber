@@ -230,7 +230,6 @@ describe('restored transcript composition', () => {
             }, []);
             const rows = buildTimelineRows([entry], {
                 collapsedActivity: true,
-                keepActivityText: false,
                 expandedTurns: turnExpansion,
                 showReasoningTraces: true,
             }, []);

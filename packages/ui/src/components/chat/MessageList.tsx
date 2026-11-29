@@ -13,6 +13,8 @@ import { TimelineList } from './timeline/TimelineList';
 import { useStableEvent } from './timeline/useStableEvent';
 import { useTurnExpansion } from './timeline/useTurnExpansion';
 import { useDisplayMessages } from './timeline/useDisplayMessages';
+import { useFoldMotion } from '@/hooks/useFoldMotion';
+import { RowsSnapshot } from './timeline/RowsSnapshot';
 import { useTimelineRows } from './timeline/useTimelineRows';
 import { useApprovalFooter } from './timeline/useApprovalFooter';
 import { useUserSendAnimation } from './timeline/useUserSendAnimation';
@@ -96,7 +98,8 @@ const MessageList = React.forwardRef<MessageListHandle, MessageListProps>(({
         showReasoningTraces,
         stickyUserHeader,
         defaultActivityExpanded,
-        keepActivityText: activityRenderMode === 'text',
+        groupedActivity: activityRenderMode === 'grouped',
+        sessionIsWorking,
         turnExpansion,
         chatRenderMode,
     });
@@ -110,6 +113,7 @@ const MessageList = React.forwardRef<MessageListHandle, MessageListProps>(({
         stableTimelineDataChange,
         stableListMetricsChange,
     } = useTimelineListBinding({ registerList, onIsAtEndChange, onTimelineDataChange, onListMetricsChange });
+    const { toggle: toggleWithMotion, captureSelfClosing } = useFoldMotion(listRef, sessionKey, rows, turnExpansion, toggleTurnActivity);
     const { shouldAnimateUserMessage, onUserAnimationConsumed } = useUserSendAnimation(sessionKey, messages);
 
     const indexes = useTimelineRowIndexes(rows, allEntries);
@@ -126,7 +130,7 @@ const MessageList = React.forwardRef<MessageListHandle, MessageListProps>(({
     const rowContext = React.useMemo(() => ({
         scrollToBottom: stableScrollToBottom,
         turnExpansion,
-        onToggleTurnActivity: toggleTurnActivity,
+        onToggleTurnActivity: toggleWithMotion,
         shouldAnimateUserMessage,
         onUserAnimationConsumed,
         reviewTransferDirection,
@@ -150,7 +154,7 @@ const MessageList = React.forwardRef<MessageListHandle, MessageListProps>(({
         shouldAnimateUserMessage,
         showTurnChangedFiles,
         stableScrollToBottom,
-        toggleTurnActivity,
+        toggleWithMotion,
         trailingStreamingEntry?.key,
         turnExpansion,
     ]);
@@ -165,6 +169,7 @@ const MessageList = React.forwardRef<MessageListHandle, MessageListProps>(({
                 showTextJustificationActivity={chatRenderMode === 'sorted'}
                 store={liveTail}
             />
+            <RowsSnapshot rows={rows} onBeforeChange={captureSelfClosing} />
             <TimelineList
                 key={sessionKey}
                 rows={rows}

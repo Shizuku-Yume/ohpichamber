@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { AsyncJobManager, type AsyncJob } from '@oh-my-pi/pi-coding-agent/async/job-manager';
 import type { AgentRegistryApi } from '@oh-my-pi/pi-coding-agent/registry/agent-registry';
 import type { PipeStreams } from '@oh-my-pi/pi-natives';
-import type { UnitSnapshot } from '@oh-my-pi/pi-tui/tools/daemon';
+import type { UnitSnapshot } from '@oh-my-pi/pi-coding-agent/daemon/daemon-types';
 import type { RunningShell } from '@openchamber/agent-contract';
 import { WorkerShell } from './shell.ts';
 

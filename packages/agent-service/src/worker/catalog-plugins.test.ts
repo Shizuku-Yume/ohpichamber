@@ -1,6 +1,4 @@
 import { expect, spyOn, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import * as fs from 'node:fs/promises';
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
@@ -469,55 +467,32 @@ nativeTest('workspace overrides do not create a new registry root inside a Git w
   } finally { await context.cleanup(); }
 });
 
-for (const caseBehavior of ['case-sensitive', 'case-insensitive', 'ambiguous'] as const) {
-  nativeTest(`workspace overrides handle differently cased registry roots in a ${caseBehavior} workspace`, async () => {
-    const configDir = '.OMP';
-    const context = await fixture(configDir);
-    try {
-      await mkdir(join(context.cwd, '.git'));
-      const cwd = join(context.cwd, 'nested');
-      await mkdir(cwd);
-      const root = await fs.realpath(cwd);
-      const entry = 'local.md';
-      const alias = join(root, 'Local.md');
-      const entries = caseBehavior === 'ambiguous' ? [] : [entry];
-      if (entries.length > 0) await writeFile(join(cwd, entry), '');
-      if (caseBehavior === 'case-sensitive' && existsSync(alias)) return;
-      const target = { kind: 'package' as const, name: '@native-proof/plugin' };
-      await new PluginManager(cwd).link(context.packageDirectory);
-      const nested = new NativePlugins({ cwd, worker, agentDirectory: context.agentDirectory, settings: context.settings, extensionRoots: nativeExtensionRoots(context.settings) });
-      const registry = join(context.cwd, configDir, 'plugins', 'installed_plugins.json');
-      expect(await resolveOrDefaultProjectRegistryPath(cwd)).toBe(registry);
-      const lstat = fs.lstat;
-      const probe = caseBehavior === 'case-insensitive'
-        ? spyOn(fs, 'lstat').mockImplementation((path, options) => lstat(path === alias ? join(root, entry) : path, options))
-        : null;
-      try {
-        const lifecycle = await nested.operation({ type: 'plugins.lifecycle' }, '0');
-        const write = () => nested.operation({
-          type: 'plugins.configure', request: { expectedRevision: '0', target, settingsScope: 'workspace', enabledFeatures: ['preview'] }
-        }, '1');
-        if (caseBehavior !== 'case-sensitive') {
-          expect(lifecycle).toMatchObject({
-            type: 'plugins.lifecycle', result: { projectWritable: false, projectWriteBlock: 'registry-root-change', plugins: [{ target, workspaceWritable: false }] }
-          });
-          await expect(write()).rejects.toMatchObject({ status: 403, details: { projectWriteBlock: 'registry-root-change' } });
-          expect(await readdir(cwd)).toEqual(entries);
-        } else {
-          expect(lifecycle).toMatchObject({
-            type: 'plugins.lifecycle', result: { projectWritable: true, plugins: [{ target, workspaceWritable: true }] }
-          });
-          await write();
-          expect(await Bun.file(getProjectPluginOverridesPath(cwd)).json()).toEqual({ features: { [target.name]: ['preview'] } });
-          expect(await getEnabledPlugins(cwd)).toContainEqual(expect.objectContaining({ name: target.name, enabledFeatures: ['preview'] }));
-        }
-        expect(await resolveOrDefaultProjectRegistryPath(cwd)).toBe(registry);
-      } finally { probe?.mockRestore(); }
-    } finally { await context.cleanup(); }
-  });
-}
+nativeTest('workspace overrides guard differently cased PI_CONFIG_DIR and legacy project registries in nested Git workspaces', async () => {
+  const configDir = '.OMP';
+  const context = await fixture(configDir);
+  try {
+    await mkdir(join(context.cwd, '.git'));
+    const cwd = join(context.cwd, 'nested');
+    await mkdir(cwd);
+    const target = { kind: 'package' as const, name: '@native-proof/plugin' };
+    await new PluginManager(cwd).link(context.packageDirectory);
+    const nested = new NativePlugins({ cwd, worker, agentDirectory: context.agentDirectory, settings: context.settings, extensionRoots: nativeExtensionRoots(context.settings) });
+    // OMP 19.2.1 relocated project plugin registries to `<root>/.omp` unless `<root>/<PI_CONFIG_DIR>` already holds install state.
+    const registry = join(context.cwd, '.omp', 'plugins', 'installed_plugins.json');
+    expect(await resolveOrDefaultProjectRegistryPath(cwd)).toBe(registry);
+    const lifecycle = await nested.operation({ type: 'plugins.lifecycle' }, '0');
+    expect(lifecycle).toMatchObject({
+      type: 'plugins.lifecycle', result: { projectWritable: false, projectWriteBlock: 'registry-root-change', plugins: [{ target, workspaceWritable: false }] }
+    });
+    await expect(nested.operation({
+      type: 'plugins.configure', request: { expectedRevision: '0', target, settingsScope: 'workspace', enabledFeatures: ['preview'] }
+    }, '1')).rejects.toMatchObject({ status: 403, details: { projectWriteBlock: 'registry-root-change' } });
+    expect(await readdir(cwd)).toEqual([]);
+    expect(await resolveOrDefaultProjectRegistryPath(cwd)).toBe(registry);
+  } finally { await context.cleanup(); }
+});
 
-nativeTest('workspace overrides do not change registry discovery under a custom native config directory', async () => {
+nativeTest('workspace overrides guard nested workspaces and keep root legacy registries under a custom PI_CONFIG_DIR', async () => {
   const configDir = '.custom-omp';
   const context = await fixture(configDir);
   try {
@@ -527,19 +502,39 @@ nativeTest('workspace overrides do not change registry discovery under a custom 
     const target = { kind: 'package' as const, name: '@native-proof/plugin' };
     await new PluginManager(cwd).link(context.packageDirectory);
     const nested = new NativePlugins({ cwd, worker, agentDirectory: context.agentDirectory, settings: context.settings, extensionRoots: nativeExtensionRoots(context.settings) });
-    const registry = join(context.cwd, configDir, 'plugins', 'installed_plugins.json');
-    expect(await resolveOrDefaultProjectRegistryPath(cwd)).toBe(registry);
-    expect(await Bun.file(registry).exists()).toBe(false);
+    // OMP 19.2.1 anchors project registries on `<root>/.omp` unless `<root>/<PI_CONFIG_DIR>` already holds install state.
+    const relocatedRegistry = join(context.cwd, '.omp', 'plugins', 'installed_plugins.json');
+    expect(await resolveOrDefaultProjectRegistryPath(cwd)).toBe(relocatedRegistry);
+    expect(await Bun.file(relocatedRegistry).exists()).toBe(false);
     expect(getProjectPluginOverridesPath(cwd)).toBe(join(cwd, '.omp', 'plugin-overrides.json'));
     expect(await nested.operation({ type: 'plugins.lifecycle' }, '0')).toMatchObject({
+      type: 'plugins.lifecycle', result: { projectWritable: false, projectWriteBlock: 'registry-root-change', plugins: [{ target, workspaceWritable: false }] }
+    });
+    await expect(nested.operation({
+      type: 'plugins.configure', request: { expectedRevision: '0', target, settingsScope: 'workspace', enabledFeatures: ['preview'] }
+    }, '1')).rejects.toMatchObject({ status: 403, details: { projectWriteBlock: 'registry-root-change' } });
+    expect(await resolveOrDefaultProjectRegistryPath(cwd)).toBe(relocatedRegistry);
+
+    // When the workspace root already holds legacy install state under PI_CONFIG_DIR,
+    // writing `.omp/plugin-overrides.json` at that root keeps the legacy registry active,
+    // while the nested directory remains blocked from shadowing it.
+    const legacyRegistry = join(context.cwd, configDir, 'plugins', 'installed_plugins.json');
+    await mkdir(join(context.cwd, configDir, 'plugins'), { recursive: true });
+    await writeFile(legacyRegistry, JSON.stringify({ version: 2, plugins: {} }));
+    expect(await resolveOrDefaultProjectRegistryPath(cwd)).toBe(legacyRegistry);
+    expect(await resolveOrDefaultProjectRegistryPath(context.cwd)).toBe(legacyRegistry);
+    await expect(nested.operation({
+      type: 'plugins.configure', request: { expectedRevision: '0', target, settingsScope: 'workspace', enabledFeatures: ['preview'] }
+    }, '1')).rejects.toMatchObject({ status: 403, details: { projectWriteBlock: 'registry-root-change' } });
+    expect(await context.plugins.operation({ type: 'plugins.lifecycle' }, '0')).toMatchObject({
       type: 'plugins.lifecycle', result: { projectWritable: true, plugins: [{ target, workspaceWritable: true }] }
     });
-    await nested.operation({
+    await context.plugins.operation({
       type: 'plugins.configure', request: { expectedRevision: '0', target, settingsScope: 'workspace', enabledFeatures: ['preview'] }
     }, '1');
-    expect(await Bun.file(getProjectPluginOverridesPath(cwd)).json()).toEqual({ features: { [target.name]: ['preview'] } });
-    expect(await getEnabledPlugins(cwd)).toContainEqual(expect.objectContaining({ name: target.name, enabledFeatures: ['preview'] }));
-    expect(await resolveOrDefaultProjectRegistryPath(cwd)).toBe(registry);
+    expect(await Bun.file(getProjectPluginOverridesPath(context.cwd)).json()).toEqual({ features: { [target.name]: ['preview'] } });
+    expect(await getEnabledPlugins(context.cwd)).toContainEqual(expect.objectContaining({ name: target.name, enabledFeatures: ['preview'] }));
+    expect(await resolveOrDefaultProjectRegistryPath(context.cwd)).toBe(legacyRegistry);
   } finally { await context.cleanup(); }
 });
 
@@ -614,10 +609,14 @@ nativeTest('only the active copy of a package can change shared workspace featur
       type: 'plugins.configure', request: { expectedRevision: '3', target: project, settingsScope: 'workspace', enabled: false, enabledFeatures: [] }
     }, '4')).rejects.toMatchObject({ status: 400 });
     expect(await active()).toMatchObject({ scope: 'project', version: '2.0.0', enabledFeatures: ['stable', 'project-only'] });
-    expect(lifecycle).toMatchObject({ type: 'plugins.lifecycle', result: { plugins: [
-      { target: global, globalFeaturesWritable: true, workspaceWritable: false },
-      { target: project, workspaceWritable: true }
-    ] } });
+    expect(lifecycle).toMatchObject({
+      type: 'plugins.lifecycle', result: {
+        plugins: [
+          { target: global, globalFeaturesWritable: true, workspaceWritable: false },
+          { target: project, workspaceWritable: true }
+        ]
+      }
+    });
   } finally { await context.cleanup(); }
 });
 

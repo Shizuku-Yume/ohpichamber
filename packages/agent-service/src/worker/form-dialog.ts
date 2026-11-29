@@ -1,7 +1,7 @@
 import { AskAnswerSchema, AskRequestSchema, type AskQuestion, type JsonObject, JsonObjectSchema } from '@openchamber/agent-contract';
 import type { ExtensionFormDialogResult } from '@oh-my-pi/pi-coding-agent/sdk';
-import { parseHtmlForm, spansText, type FormBlock, type HtmlForm } from '@oh-my-pi/pi-tui/html-form/parse';
-import { choiceValue, defaultFormData, fieldContexts, fieldError, fieldQuestions, textValue } from '@oh-my-pi/pi-tui/html-form/data';
+import { parseHtmlForm, spansText, type FormBlock, type HtmlForm } from '@oh-my-pi/pi-coding-agent/tools/html-form/parse';
+import { choiceValue, defaultFormData, fieldContexts, fieldError, fieldQuestions, textValue } from '@oh-my-pi/pi-coding-agent/tools/html-form/data';
 
 function mediaMarkdown(block: FormBlock): string {
   if (block.kind === 'svg') {

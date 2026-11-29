@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { getExtensionUISelectOptionLabel } from '@oh-my-pi/pi-coding-agent/extensibility/extensions';
+import { getExtensionUISelectOptionLabel, type ExtensionTheme } from '@oh-my-pi/pi-coding-agent/extensibility/extensions';
 import type { ClientBridgePermissionOption, ClientBridgePermissionToolCall } from '@oh-my-pi/pi-coding-agent/session/client-bridge';
 import type {
   ExtensionApprovalAnswer,
@@ -16,7 +16,10 @@ import type {
   ToolApprovalRequestedEvent,
   ToolCallEvent,
 } from '@oh-my-pi/pi-coding-agent/sdk';
-import { ensureThemeSync, theme, type Theme } from '@oh-my-pi/pi-tui/theme';
+import { ensureTheme } from '@oh-my-pi/pi-coding-agent/ui/theme/service';
+import type { Theme } from '@oh-my-pi/pi-tui/theme/contract';
+import { currentTheme } from '@oh-my-pi/pi-tui/theme/runtime';
+import { bold, inverse, italic, strikethrough, underline } from '@oh-my-pi/pi-tui/theme/theme';
 import { JsonObjectSchema, PlanReviewSchema, PlanReviewResponseSchema, type PlanReview, type PlanReviewResponse } from '@openchamber/agent-contract';
 import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
 import type { WorkerInteraction as WorkerInteractionMessage } from '../protocol.ts';
@@ -46,6 +49,28 @@ const NativeAnswerSchema = z.strictObject({
   results: z.array(z.strictObject({ id: z.string(), selectedOptions: z.array(z.string()), customInput: z.string().optional(), note: z.string().optional() })),
 });
 
+function toExtensionTheme(base: Theme): ExtensionTheme {
+  return {
+    get name() { return base.name; },
+    get dark() { return base.dark; },
+    get depth() { return base.depth; },
+    get symbols() { return base.symbols; },
+    style: (tokens, text) => base.style(tokens, text),
+    fg: (color, text) => base.fg(color, text),
+    fgResolved: (color, text) => base.fgResolved(color, text),
+    bg: (color, text) => base.bg(color, text),
+    palette: (slot, text) => base.palette(slot, text),
+    has: color => base.has(color),
+    fgSgr: color => base.fgSgr(color),
+    hex: color => base.hex(color),
+    bold,
+    italic,
+    underline,
+    strikethrough,
+    inverse,
+  };
+}
+
 /** Bridges native Promise-based UI calls to JSON IPC while retaining native handles in the worker. */
 export class WorkerInteraction {
   private readonly observed = new Map<string, ToolApprovalRequestedEvent>();
@@ -59,7 +84,7 @@ export class WorkerInteraction {
   private closed = false;
 
   constructor(private readonly callbacks: WorkerInteractionCallbacks) {
-    ensureThemeSync();
+    ensureTheme();
   }
 
   observeToolCall(event: ToolCallEvent): void {
@@ -135,12 +160,10 @@ export class WorkerInteraction {
     getEditorText: () => '',
     editor: async () => { throw new Error('Terminal editor UI is unavailable in the Agent Service worker'); },
     addAutocompleteProvider: () => { },
-    setEditorComponent: () => { },
-    getEditorComponent: () => undefined,
     refreshTranscript: () => { },
     rerenderMessage: () => { },
     getLinkClicksAvailable: () => false,
-    get theme(): Theme { ensureThemeSync(); return theme; },
+    get theme(): ExtensionTheme { ensureTheme(); return toExtensionTheme(currentTheme()); },
     getAllThemes: async () => [],
     getTheme: async () => undefined,
     setTheme: async () => ({ success: false, error: 'Theme UI is unavailable in the Agent Service worker' }),

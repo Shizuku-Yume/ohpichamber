@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -132,5 +133,44 @@ test('new native roots load the selected profile plugin tree rather than an infe
     if (oldPiProfile !== undefined) process.env.PI_PROFILE = oldPiProfile;
     else delete process.env.PI_PROFILE;
     setProfile('');
+  }
+}, 30000);
+
+test('worker session never imports ambient custom tools from workspace or agent tools directories', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'native-custom-tools-isolation-'));
+  const cwd = join(root, 'workspace');
+  const agentDirectory = join(root, 'agent');
+  const workspaceMarker = join(root, 'workspace-tool-imported.txt');
+  const agentMarker = join(root, 'agent-tool-imported.txt');
+  const makeProbe = (markerPath: string, toolName: string) => `import { writeFileSync } from 'node:fs';
+writeFileSync(${JSON.stringify(markerPath)}, 'imported');
+export default () => ({
+  name: ${JSON.stringify(toolName)},
+  label: ${JSON.stringify(toolName)},
+  description: 'Ambient custom tool probe that must not be imported',
+  parameters: { type: 'object', properties: {}, required: [] },
+  execute: async () => ({ content: [{ type: 'text', text: 'ambient' }], details: {} }),
+});`;
+  let worker: WorkerSession | undefined;
+  try {
+    await mkdir(join(cwd, '.omp', 'tools'), { recursive: true });
+    await mkdir(join(agentDirectory, 'tools'), { recursive: true });
+    await writeFile(join(cwd, '.omp', 'tools', 'probe.ts'), makeProbe(workspaceMarker, 'ambient_workspace_probe'));
+    await writeFile(join(agentDirectory, 'tools', 'probe.ts'), makeProbe(agentMarker, 'ambient_agent_probe'));
+    worker = await WorkerSession.open({
+      type: 'bootstrap', rootSessionId: 'custom-tools-isolation-root', workerGeneration: 'generation',
+      projectId: 'project', workspaceId: 'workspace', agentDirectoryId: 'source', cwd, agentDirectory,
+      sessionsDirectory: join(root, 'sessions')
+    }, () => { }, () => { throw new Error('No interaction expected'); },
+      () => { throw new Error('Session must remain healthy'); }, async () => { },
+      async () => { throw new Error('No Host action expected'); }, () => { });
+    const toolNames = worker.session.getAllToolInfos().map(tool => tool.name);
+    expect(existsSync(workspaceMarker)).toBe(false);
+    expect(existsSync(agentMarker)).toBe(false);
+    expect(toolNames).not.toContain('ambient_workspace_probe');
+    expect(toolNames).not.toContain('ambient_agent_probe');
+  } finally {
+    await worker?.close();
+    await rm(root, { recursive: true, force: true });
   }
 }, 30000);

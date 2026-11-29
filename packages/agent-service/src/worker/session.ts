@@ -25,7 +25,7 @@ import { createModelJobCaptionWriter } from '@oh-my-pi/pi-coding-agent/job-widge
 import { listServicesTolerant, sendService, serviceLogs, stopService } from '@oh-my-pi/pi-coding-agent/launch/services';
 import { cfgAsyncWidgets, cfgTasksTodoClearDelay, cfgToolsIntentTracing } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { createTodoHudStateData, getTodoHudVisibility, TODO_HUD_STATE_CUSTOM_TYPE } from '@oh-my-pi/pi-coding-agent/tools/todo';
-import { isClosedTodo } from '@oh-my-pi/pi-tui/tools/todo';
+import { isClosedTodo } from '@oh-my-pi/pi-coding-agent/tools/details/todo';
 import type { ToolSession } from '@oh-my-pi/pi-coding-agent/tools';
 import { resolveToolTier } from '@oh-my-pi/pi-coding-agent/tools/approval';
 import { initializeExtensions } from '@oh-my-pi/pi-coding-agent/modes/runtime-init';
@@ -33,9 +33,9 @@ import { executeAcpBuiltinSlashCommand, isAllowedBuiltinCommand, isReadOnlyBuilt
 import type { SlashCommandRuntime } from '@oh-my-pi/pi-coding-agent/slash-commands/types';
 import { RpcBtwController } from '@oh-my-pi/pi-coding-agent/modes/rpc/rpc-btw';
 import { MAGIC_KEYWORDS, type MagicKeywordContext } from '@oh-my-pi/pi-coding-agent/modes/magic-keywords';
-import { containsMagicKeyword } from '@oh-my-pi/pi-tui/prompt/magic-keywords';
+import { containsMagicKeyword } from '@oh-my-pi/pi-coding-agent/session/magic-keywords';
 import { parseTurnBudget } from '@oh-my-pi/pi-coding-agent/modes/turn-budget';
-import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-tui/thinking';
+import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-coding-agent/thinking/levels';
 import { JsonObjectSchema, MCPOAuthPublicConfigurationSchema, SessionBranchRequestSchema, type AdvisorNote, type Agent, type CapturedSendOptions, type JsonObject, type LoopState, type Run, type RunOrigin, type SessionBranchRequest, type Subagent } from '@openchamber/agent-contract';
 import { parseLoopArgs } from '@oh-my-pi/pi-coding-agent/modes/loop-limit';
 import { evaluateLoopCondition, describeLoopCondition } from '@oh-my-pi/pi-coding-agent/modes/loop-condition';
@@ -47,7 +47,7 @@ import { createPersistedSubagentReviverFactory } from '@oh-my-pi/pi-coding-agent
 import { registerPersistedSubagents, sessionFileBelongsToRoot } from '@oh-my-pi/pi-coding-agent/registry/persisted-agents';
 import { agentTranscriptSource } from '@oh-my-pi/pi-coding-agent/modes/agent-hub-runtime';
 import { MAIN_AGENT_ID, type AgentRef } from '@oh-my-pi/pi-coding-agent/registry/agent-registry';
-import { SessionObserverRegistry } from '@oh-my-pi/pi-tui/overlays/session-observer-registry';
+import { SessionObserverRegistry } from '@oh-my-pi/pi-coding-agent/task/session-observer-registry';
 import type { SubagentTranscriptEntry, SubagentTranscriptResponse, TurnDiff } from '@openchamber/agent-contract';
 import { settleUsageSession } from './usage.ts';
 import type { WorkerBootstrapMessage, WorkerInteraction, WorkerOperation, WorkerOperationResult } from '../protocol.ts';
@@ -77,7 +77,8 @@ import { createNativeBashAuthorizer } from './native-bash-policy.ts';
 import { resolveDeclaredTier } from './tool-tier.ts';
 import { NativePermissionBridge } from './native-permission-bridge.ts';
 import { BashTool } from '@oh-my-pi/pi-coding-agent/tools/bash';
-import { cfgTaskPerCallModel, cfgTaskWorkerThreads } from '@oh-my-pi/pi-coding-agent/task/settings';
+import { cfgBashReapBackground } from '@oh-my-pi/pi-coding-agent/exec/settings';
+import { cfgTaskCrossInstance, cfgTaskPerCallModel, cfgTaskWorkerThreads } from '@oh-my-pi/pi-coding-agent/task/settings';
 import { nativePluginExtensionPaths } from './native-plugin-loader.ts';
 import { NativeCacheWarming } from './catalog-warming.ts';
 import { SuggestionDriver } from './suggestion.ts';
@@ -223,6 +224,7 @@ export class WorkerSession {
       start => this.startWorkerRun('goal', start),
       () => this.publishContinuationPending(),
       mode => this.emit([{ timestamp: Date.now(), event: { type: 'session.updated', mode } }]),
+      () => Boolean(this.admission.profile && this.admission.profile.allowedTools !== null && !this.admission.profile.allowedTools.includes('goal')),
     );
     this.subagentProjector = new SubagentProjector(this._sessionId, this.liveSubagents, this.pendingSubagentEvents, this.toolCallToSubagentId, inputs => this.emit(inputs), inputs => this.publish(inputs), payload => this.onSubagent(payload));
     this.projection = new WorkerProjection(session.sessionManager, this._sessionId, [], () => session.getTodoPhases(), sanitizeProviderError);
@@ -648,6 +650,8 @@ export class WorkerSession {
       cfgTitleRefreshOnReplan.override(settings, false);
       cfgTaskPerCallModel.override(settings, 'on');
       cfgTaskWorkerThreads.override(settings, 0);
+      cfgBashReapBackground.override(settings, false);
+      cfgTaskCrossInstance.override(settings, false);
       if (!cfgToolsIntentTracing.isConfigured(settings)) cfgToolsIntentTracing.override(settings, true);
       const initialHostTools = normalizeHostToolEnablement(input.hostTools);
       const hostToolsController = createHostToolController({
@@ -2003,6 +2007,7 @@ export class WorkerSession {
               cacheWarming: 'off',
               agentId: cloneId,
               agentDisplayName: 'tan',
+              tanFork: true,
             });
             const subagent: Subagent = {
               subagentId: cloneId,

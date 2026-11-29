@@ -3,7 +3,7 @@ import type {
   ShellJobIdentity, ShellOutput, ShellSnapshot, ShellStartRequest, ShellStdinRequest,
   ShellStdinResult, ShellStopRequest, ShellStopResult, ShellStreamRequest, ShellStreamResponse, ShellTermination,
 } from '@openchamber/agent-contract';
-import type { UnitSnapshot } from '@oh-my-pi/pi-tui/tools/daemon';
+import type { UnitSnapshot } from '@oh-my-pi/pi-coding-agent/daemon/daemon-types';
 import type { JobWidgets } from '@oh-my-pi/pi-coding-agent/job-widgets/registry';
 import { type AsyncJob, type AsyncJobManagerApi } from '@oh-my-pi/pi-coding-agent/async/job-manager';
 import type { BashJobEvent } from '@oh-my-pi/pi-coding-agent/ohpichamber/bash-job-events';

@@ -6,7 +6,7 @@ describe('resolveOmpSdkVersion', () => {
     const version = resolveOmpSdkVersion();
     expect(version).toBeTypeOf('string');
     expect(version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(version).toBe('19.1.0');
+    expect(version).toBe('19.2.1');
   });
 
   test('returns undefined when the SDK package cannot be resolved', () => {
@@ -20,7 +20,7 @@ describe('resolveOmpSdkVersion', () => {
   test('walks up from a nested module file to the owning package.json', () => {
     // Resolving a deep subpath must still land on the same package version.
     const deep = resolveOmpSdkVersion(() => import.meta.resolve('@oh-my-pi/pi-coding-agent/sdk'));
-    expect(deep).toBe('19.1.0');
+    expect(deep).toBe('19.2.1');
   });
 
   test('the process-level cache agrees with a fresh resolution', () => {

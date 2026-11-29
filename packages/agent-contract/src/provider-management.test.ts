@@ -223,6 +223,18 @@ test('OMP provider and model config contracts enforce all 19.0.0 APIs, refinemen
     providerId: 'p1',
     discovery: { type: 'openai-models-list', injectV1: true, advertisedReasoning: true },
   }).success).toBe(true);
+  expect(OmpProviderConfigWriteSchema.safeParse({
+    providerId: 'p1',
+    discovery: { type: 'openrouter' },
+  }).success).toBe(true);
+  expect(OmpProviderConfigWriteSchema.safeParse({
+    providerId: 'p1',
+    discovery: { type: 'openrouter', injectV1: true },
+  }).success).toBe(false);
+  expect(OmpProviderConfigWriteSchema.safeParse({
+    providerId: 'p1',
+    discovery: { type: 'openrouter', advertisedReasoning: true },
+  }).success).toBe(false);
 
   // ProviderConfigureRequest accepts native-only and rejects mismatched IDs or empty requests.
   expect(ProviderConfigureRequestSchema.safeParse({

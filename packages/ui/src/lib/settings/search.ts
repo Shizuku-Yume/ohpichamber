@@ -119,7 +119,7 @@ const OMP_PAGE_SETTINGS: ReadonlyArray<readonly [page: SettingsPageSlug, setting
     'out.enabled', 'browser.enabled',
     'todo.reminders', 'todo.remindersMax', 'todo.eager', 'tasks.todoClearDelay',
     'grep.contextBefore', 'grep.contextAfter',
-    'computer.display', 'computer.maxWidth', 'computer.maxHeight', 'computer.backgroundFallback',
+    'computer.display', 'computer.maxWidth', 'computer.maxHeight', 'computer.takeover',
     'github.cache.enabled', 'github.cache.softTtlSec', 'github.cache.hardTtlSec',
     'browser.headless', 'browser.cmux', 'browser.tern', 'browser.freezeOnTurnEnd', 'browser.idleCloseSec',
   ]],

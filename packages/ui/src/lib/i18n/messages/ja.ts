@@ -24,6 +24,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -220,6 +221,7 @@ export const dict: Record<I18nKey, string> = {
   ...usageStatsI18n.ja,
   ...webSearchI18n.ja,
   ...sessionWarmingI18n.ja,
+  ...sessionCostI18n.ja,
   ...connectionHeartbeatI18n.ja,
   ...compactionSettingsI18n.ja,
   ...heapSnapshotI18n.ja,
@@ -412,10 +414,6 @@ export const dict: Record<I18nKey, string> = {
   "mobile.menu.terminal": "ターミナル",
   "mobile.menu.settings": "設定",
   "mobile.sessions.newChatCta": "{project}で新しいチャット",
-  "mobile.sessions.dateGroup.today": "今日",
-  "mobile.sessions.dateGroup.yesterday": "昨日",
-  "mobile.sessions.dateGroup.thisWeek": "今週",
-  "mobile.sessions.dateGroup.older": "以前",
   "mobile.sessions.section.worktrees": "ワークツリー",
   "mobile.sessions.section.otherProjects": "プロジェクトを切り替え",
   "mobile.sessions.section.projects": "プロジェクト",
@@ -690,6 +688,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.header.displayMode.label": "表示モード",
   "sessions.sidebar.header.displayMode.default": "デフォルト",
   "sessions.sidebar.header.displayMode.minimal": "ミニマル",
+  "sessions.sidebar.header.displayMode.showSubagents": "サブエージェントのセッションを表示",
   "sessions.sidebar.header.displayMode.showWork": "作業中セクションを表示",
   "sessions.sidebar.header.displayMode.showPinned": "ピン留めセクションを表示",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "詳細な行",
@@ -720,6 +719,7 @@ export const dict: Record<I18nKey, string> = {
   'sessions.sidebar.empty.noMatches.description': '別のタイトルまたはブランチをお試しください。',
   "sessions.sidebar.activity.chatsTitle": "チャット",
   "sessions.sidebar.activity.chatsEmpty": "まだチャットはありません。",
+  "sessions.sidebar.timeline.noSessionsYet": "まだセッションがありません",
   "chat.chatInput.chooseProject": "プロジェクトを選択",
   "sessions.sidebar.header.projectDisplay.label": "プロジェクト表示",
   "sessions.sidebar.header.projectDisplay.all": "すべてのプロジェクト",
@@ -869,6 +869,8 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.session.status.movingToWorktree": "セッションを新しいworktreeへ移動中",
   "sessions.sidebar.session.status.permissionRequired": "権限が必要です",
   "sessions.sidebar.session.status.questionPending": "保留中の質問",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "権限が必要です。要求しているセッションを開きます",
+  "sessions.sidebar.session.status.questionPendingOpen": "保留中の質問。要求しているセッションを開きます",
   "sessions.sidebar.session.status.activeFor": "アクティブ時間 {duration}",
   "sessions.sidebar.session.status.lastTurnDuration": "前回のターンの所要時間 {duration}",
   "sessions.sidebar.session.subsessions.collapse": "サブセッションを折りたたむ",
@@ -1584,6 +1586,7 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.blocked.emptyDiff.description": "この範囲にはまだ変更がありません。",
   "walkthrough.blocked.contextTooSmall.title": "この差分は現在のモデルには大きすぎます",
   "walkthrough.blocked.contextTooSmall.description": "{model} が扱えるのは約 {available} 千文字ですが、この差分には約 {required} 千文字が必要です。切り詰めは行いません。コンテキストの大きいモデルを選んでください。",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "この差分は長すぎるため、{model} に拒否されました。コンテキストの大きいモデルを選ぶか、対象範囲を絞ってください。",
   "walkthrough.blocked.structuredOutput.title": "このモデルは構造化出力に対応していません",
   "walkthrough.blocked.structuredOutput.description": "{model} はウォークスルーに必要な構造化応答をサポートしていません。",
   "walkthrough.blocked.chooseModel": "スモールモデルを選択",
@@ -5065,8 +5068,8 @@ export const dict: Record<I18nKey, string> = {
   "settings.openchamber.sessionWork.field.enabled": "作業中のセッションを表示",
   "settings.openchamber.sessionRetention.field.onlyArchived": "アーカイブ済みのセッションのみ",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "削除を選択し、アーカイブ時点から保持期間を数えます。未アーカイブのセッションは保持されます。",
-  "settings.openchamber.sessionRetention.archivedTooltip": "保持期間を過ぎたアーカイブ済みのセッションを削除します。最後にアーカイブされた5件、開いているセッション、実行中および共有中のセッションは保持されます。保護された子セッションまで削除される場合、親セッションは削除されません。",
-  "settings.openchamber.sessionRetention.tooltip": "最終アクティビティに基づいて未アーカイブのセッションをアーカイブまたは削除します。最新5件、開いているセッション、実行中および共有中のセッションは保持されます。アーカイブ済みのセッションも保持されます。保護された子セッションまで削除される場合、親セッションは削除されません。",
+  "settings.openchamber.sessionRetention.archivedTooltip": "保持期間を過ぎたアーカイブ済みのセッションを削除します。最後にアーカイブされた5件、開いているセッション、実行中および共有中のセッションは保持されます。保護された子セッションまで削除される場合、親セッションは削除されません。自動クリーンアップがオンの間、OhPiChamber を閉じている日や使っていない日は保持期間に数えません。",
+  "settings.openchamber.sessionRetention.tooltip": "最終アクティビティに基づいて未アーカイブのセッションをアーカイブまたは削除します。最新5件、開いているセッション、実行中および共有中のセッションは保持されます。アーカイブ済みのセッションも保持されます。保護された子セッションまで削除される場合、親セッションは削除されません。自動クリーンアップがオンの間、OhPiChamber を閉じている日や使っていない日は保持期間に数えません。",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "自動クリーンアップを有効化",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "自動クリーンアップを有効化",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "保持期間",

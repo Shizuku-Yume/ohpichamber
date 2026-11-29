@@ -23,6 +23,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -335,10 +336,6 @@ const part1 = {
   "mobile.menu.instances": "מופעים",
   "mobile.menu.settings": "הגדרות",
   "mobile.sessions.newChatCta": "צ'אט חדש ב-{project}",
-  "mobile.sessions.dateGroup.today": "היום",
-  "mobile.sessions.dateGroup.yesterday": "אתמול",
-  "mobile.sessions.dateGroup.thisWeek": "מוקדם יותר השבוע",
-  "mobile.sessions.dateGroup.older": "ישנים יותר",
   "mobile.sessions.section.worktrees": "עצי עבודה",
   "mobile.sessions.section.otherProjects": "החלף פרויקט",
   "mobile.sessions.section.projects": "פרויקטים",
@@ -613,6 +610,7 @@ const part1 = {
   "sessions.sidebar.header.displayMode.label": "מצב תצוגה",
   "sessions.sidebar.header.displayMode.default": "ברירת מחדל",
   "sessions.sidebar.header.displayMode.minimal": "מינימלי",
+  "sessions.sidebar.header.displayMode.showSubagents": "הצג הפעלות של סוכני משנה",
   'sessions.sidebar.header.displayMode.worktreeNameByBranch': 'שם worktree לפי הענף',
   "sessions.sidebar.activity.pinnedTitle": "מוצמדות",
   "sessions.sidebar.header.displayMode.showArchived": "הצג הפעלות בארכיון",
@@ -640,6 +638,7 @@ const part1 = {
   'sessions.sidebar.empty.noMatches.description': 'אפשר לנסות כותרת או ענף אחרים.',
   "sessions.sidebar.activity.chatsTitle": "צ'אטים",
   "sessions.sidebar.activity.chatsEmpty": "אין עדיין צ'אטים.",
+  "sessions.sidebar.timeline.noSessionsYet": "אין עדיין הפעלות",
   "chat.chatInput.chooseProject": "בחר פרויקט",
   "sessions.sidebar.header.projectDisplay.label": "הצג פרויקטים",
   "sessions.sidebar.header.projectDisplay.all": "כל הפרויקטים",
@@ -786,6 +785,8 @@ const part1 = {
   "sessions.sidebar.session.status.movingToWorktree": "ההפעלה מועברת לעץ עבודה חדש",
   "sessions.sidebar.session.status.permissionRequired": "נדרשת הרשאה",
   "sessions.sidebar.session.status.questionPending": "שאלה ממתינה",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "נדרשת הרשאה. פותח את ההפעלה שמבקשת",
+  "sessions.sidebar.session.status.questionPendingOpen": "שאלה ממתינה. פותח את ההפעלה שמבקשת",
   "sessions.sidebar.session.status.activeFor": "פעילה כבר {duration}",
   "sessions.sidebar.session.status.lastTurnDuration": "התור האחרון נמשך {duration}",
   "sessions.sidebar.session.subsessions.collapse": "כווץ הפעלות משנה",
@@ -1504,6 +1505,7 @@ const part1 = {
   "walkthrough.blocked.emptyDiff.description": "עדיין אין שינויים בטווח הזה.",
   "walkthrough.blocked.contextTooSmall.title": "ההבדלים גדולים מדי עבור המודל הנוכחי",
   "walkthrough.blocked.contextTooSmall.description": "{model} מכיל כ-{available}K תווים וההבדלים האלה דורשים כ-{required}K. שום דבר לא נחתך — במקום זאת יש לבחור מודל עם הקשר גדול יותר.",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "{model} דחה את ההבדלים האלה כי הם ארוכים מדי. יש לבחור מודל עם הקשר גדול יותר או לסקור טווח מצומצם יותר.",
   "walkthrough.blocked.structuredOutput.title": "המודל הזה לא יכול להפיק פלט מובנה",
   "walkthrough.blocked.structuredOutput.description": "{model} לא תומך בתגובות המובנות שסיור מודרך צריך.",
   "walkthrough.blocked.chooseModel": "בחר את המודל הקטן",
@@ -3875,6 +3877,7 @@ const part2 = {
   ...usageStatsI18n.he,
   ...webSearchI18n.he,
   ...sessionWarmingI18n.he,
+  ...sessionCostI18n.he,
   ...connectionHeartbeatI18n.he,
   ...compactionSettingsI18n.he,
   ...heapSnapshotI18n.he,
@@ -5163,8 +5166,8 @@ const part3 = {
   "settings.openchamber.sessionWork.field.enabled": "הצג הפעלות בעבודה",
   "settings.openchamber.sessionRetention.field.onlyArchived": "רק הפעלות בארכיון",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "משתמש במחיקה וסופר את תקופת השמירה מרגע ההעברה לארכיון. הפעלות שלא בארכיון נשמרות.",
-  "settings.openchamber.sessionRetention.archivedTooltip": "מוחק הפעלות בארכיון שפג תוקפן. שומר את 5 ההפעלות שהועברו לארכיון לאחרונה, את ההפעלה הפתוחה, הפעלות שרצות והפעלות משותפות. הפעלת אב נשמרת אם מחיקתה תמחק גם הפעלת צאצא מוגנת.",
-  "settings.openchamber.sessionRetention.tooltip": "מעביר לארכיון או מוחק הפעלות שלא בארכיון לפי הפעילות האחרונה. שומר את 5 ההפעלות האחרונות, את ההפעלה הפתוחה, הפעלות שרצות והפעלות משותפות. הפעלות בארכיון נשמרות. הפעלת אב נשמרת אם מחיקתה תמחק גם הפעלת צאצא מוגנת.",
+  "settings.openchamber.sessionRetention.archivedTooltip": "מוחק הפעלות בארכיון שפג תוקפן. שומר את 5 ההפעלות שהועברו לארכיון לאחרונה, את ההפעלה הפתוחה, הפעלות שרצות והפעלות משותפות. הפעלת אב נשמרת אם מחיקתה תמחק גם הפעלת צאצא מוגנת. כשהניקוי האוטומטי פועל, ימים שבהם OhPiChamber סגור או לא בשימוש אינם נספרים בתקופה.",
+  "settings.openchamber.sessionRetention.tooltip": "מעביר לארכיון או מוחק הפעלות שלא בארכיון לפי הפעילות האחרונה. שומר את 5 ההפעלות האחרונות, את ההפעלה הפתוחה, הפעלות שרצות והפעלות משותפות. הפעלות בארכיון נשמרות. הפעלת אב נשמרת אם מחיקתה תמחק גם הפעלת צאצא מוגנת. כשהניקוי האוטומטי פועל, ימים שבהם OhPiChamber סגור או לא בשימוש אינם נספרים בתקופה.",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "הפעל ניקוי אוטומטי",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "הפעל ניקוי אוטומטי",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "תקופת שמירה",

@@ -24,6 +24,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -220,6 +221,7 @@ export const dict: Record<I18nKey, string> = {
   ...usageStatsI18n.pl,
   ...webSearchI18n.pl,
   ...sessionWarmingI18n.pl,
+  ...sessionCostI18n.pl,
   ...connectionHeartbeatI18n.pl,
   ...compactionSettingsI18n.pl,
   ...heapSnapshotI18n.pl,
@@ -412,10 +414,6 @@ export const dict: Record<I18nKey, string> = {
   "mobile.menu.instances": "Instancje",
   "mobile.menu.settings": "Ustawienia",
   "mobile.sessions.newChatCta": "Nowy czat w {project}",
-  "mobile.sessions.dateGroup.today": "Dzisiaj",
-  "mobile.sessions.dateGroup.yesterday": "Wczoraj",
-  "mobile.sessions.dateGroup.thisWeek": "Wcześniej w tym tygodniu",
-  "mobile.sessions.dateGroup.older": "Starsze",
   "mobile.sessions.section.worktrees": "Worktrees",
   "mobile.sessions.section.otherProjects": "Zmień projekt",
   "mobile.sessions.section.projects": "Projekty",
@@ -521,6 +519,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.header.displayMode.label": "Tryb wyświetlania",
   "sessions.sidebar.header.displayMode.default": "Domyślny",
   "sessions.sidebar.header.displayMode.minimal": "Minimalny",
+  "sessions.sidebar.header.displayMode.showSubagents": "Pokaż sesje podagentów",
   "sessions.sidebar.header.displayMode.showWork": "Pokaż sekcję W toku",
   "sessions.sidebar.header.displayMode.showPinned": "Pokaż sekcję Przypięte",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "Szczegółowe wiersze",
@@ -551,6 +550,7 @@ export const dict: Record<I18nKey, string> = {
   'sessions.sidebar.empty.noMatches.description': 'Spróbuj innego tytułu lub gałęzi.',
   "sessions.sidebar.activity.chatsTitle": "czaty",
   "sessions.sidebar.activity.chatsEmpty": "Nie ma jeszcze czatów.",
+  "sessions.sidebar.timeline.noSessionsYet": "Brak sesji",
   "chat.chatInput.chooseProject": "Wybierz projekt",
   "sessions.sidebar.header.projectDisplay.label": "Wyświetlanie projektów",
   "sessions.sidebar.header.projectDisplay.all": "Wszystkie projekty",
@@ -868,6 +868,8 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.session.status.movingToWorktree": "Przenoszenie sesji do nowego worktree",
   "sessions.sidebar.session.status.permissionRequired": "Wymagane uprawnienie",
   "sessions.sidebar.session.status.questionPending": "Oczekujące pytanie",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "Wymagane uprawnienie. Otwiera sesję, która o to prosi",
+  "sessions.sidebar.session.status.questionPendingOpen": "Oczekujące pytanie. Otwiera sesję, która o to prosi",
   "sessions.sidebar.session.status.activeFor": "Aktywna od {duration}",
   "sessions.sidebar.session.status.lastTurnDuration": "Ostatnia tura trwała {duration}",
   "sessions.sidebar.session.subsessions.collapse": "Zwiń pod-sesje",
@@ -1919,6 +1921,7 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.blocked.emptyDiff.description": "W tym zakresie nie ma jeszcze zmian.",
   "walkthrough.blocked.contextTooSmall.title": "Te różnice są za duże dla bieżącego modelu",
   "walkthrough.blocked.contextTooSmall.description": "{model} mieści około {available} tys. znaków, a te różnice potrzebują około {required} tys. Nic nie jest obcinane — wybierz model z większym kontekstem.",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "{model} odrzucił te różnice, bo są za długie. Wybierz model z większym kontekstem albo węższy zakres przeglądu.",
   "walkthrough.blocked.structuredOutput.title": "Ten model nie tworzy ustrukturyzowanych odpowiedzi",
   "walkthrough.blocked.structuredOutput.description": "{model} nie obsługuje ustrukturyzowanych odpowiedzi wymaganych przez przewodnik.",
   "walkthrough.blocked.chooseModel": "Wybierz mały model",
@@ -4987,14 +4990,14 @@ export const dict: Record<I18nKey, string> = {
   "settings.openchamber.sessionWork.field.enabled": "Pokazuj sesje w toku",
   "settings.openchamber.sessionRetention.field.onlyArchived": "Tylko zarchiwizowane sesje",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "Używa opcji Usuń i liczy okres przechowywania od archiwizacji. Niezarchiwizowane sesje pozostają zachowane.",
-  "settings.openchamber.sessionRetention.archivedTooltip": "Usuwa zarchiwizowane sesje po upływie okresu przechowywania. Zachowuje 5 ostatnio zarchiwizowanych sesji, otwartą sesję oraz sesje działające i udostępnione. Sesja nadrzędna pozostaje, jeśli jej usunięcie usunęłoby też chronioną sesję podrzędną.",
+  "settings.openchamber.sessionRetention.archivedTooltip": "Usuwa zarchiwizowane sesje po upływie okresu przechowywania. Zachowuje 5 ostatnio zarchiwizowanych sesji, otwartą sesję oraz sesje działające i udostępnione. Sesja nadrzędna pozostaje, jeśli jej usunięcie usunęłoby też chronioną sesję podrzędną. Gdy automatyczne czyszczenie jest włączone, dni, w których OhPiChamber jest zamknięty lub nieużywany, nie wliczają się do okresu przechowywania.",
   "settings.openchamber.sessionRetention.toast.archivedCount": "Zarchiwizowano {count} sesji",
   "settings.openchamber.sessionRetention.toast.deletedCount": "Usunięto {count} sesji",
   "settings.openchamber.sessionRetention.toast.failedArchiveCount": "Nie udało się zarchiwizować {count} sesji",
   "settings.openchamber.sessionRetention.toast.failedDeleteCount": "Nie udało się usunąć {count} sesji",
   "settings.openchamber.sessionRetention.toast.noneEligibleArchive": "Brak sesji kwalifikujących się do archiwizacji",
   "settings.openchamber.sessionRetention.toast.noneEligibleDelete": "Brak sesji kwalifikujących się do usunięcia",
-  "settings.openchamber.sessionRetention.tooltip": "Archiwizuje lub usuwa niezarchiwizowane sesje na podstawie ostatniej aktywności. Zachowuje 5 najnowszych sesji, otwartą sesję oraz sesje działające i udostępnione. Sesje zarchiwizowane pozostają zachowane. Sesja nadrzędna pozostaje, jeśli jej usunięcie usunęłoby też chronioną sesję podrzędną.",
+  "settings.openchamber.sessionRetention.tooltip": "Archiwizuje lub usuwa niezarchiwizowane sesje na podstawie ostatniej aktywności. Zachowuje 5 najnowszych sesji, otwartą sesję oraz sesje działające i udostępnione. Sesje zarchiwizowane pozostają zachowane. Sesja nadrzędna pozostaje, jeśli jej usunięcie usunęłoby też chronioną sesję podrzędną. Gdy automatyczne czyszczenie jest włączone, dni, w których OhPiChamber jest zamknięty lub nieużywany, nie wliczają się do okresu przechowywania.",
   "settings.openchamber.tunnel.actions.browseConfigFileAria": "Przeglądaj plik konfiguracyjny",
   "settings.openchamber.tunnel.actions.clearConfigFileAria": "Wyczyść plik konfiguracyjny",
   "settings.openchamber.tunnel.actions.copied": "Skopiowano",

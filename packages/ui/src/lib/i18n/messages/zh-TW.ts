@@ -24,6 +24,7 @@ import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
 import { webSearchI18n } from './websearch.i18n';
 import { sessionWarmingI18n } from './session-warming.i18n';
+import { sessionCostI18n } from './session-cost.i18n';
 import { connectionHeartbeatI18n } from './connection-heartbeat.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
@@ -220,6 +221,7 @@ export const dict: Record<I18nKey, string> = {
   ...usageStatsI18n['zh-TW'],
   ...webSearchI18n['zh-TW'],
   ...sessionWarmingI18n['zh-TW'],
+  ...sessionCostI18n['zh-TW'],
   ...connectionHeartbeatI18n['zh-TW'],
   ...compactionSettingsI18n['zh-TW'],
   ...heapSnapshotI18n['zh-TW'],
@@ -412,10 +414,6 @@ export const dict: Record<I18nKey, string> = {
   "mobile.menu.instances": "執行個體",
   "mobile.menu.settings": "設定",
   "mobile.sessions.newChatCta": "在 {project} 中新增聊天",
-  "mobile.sessions.dateGroup.today": "今天",
-  "mobile.sessions.dateGroup.yesterday": "昨天",
-  "mobile.sessions.dateGroup.thisWeek": "本週稍早",
-  "mobile.sessions.dateGroup.older": "更早",
   "mobile.sessions.section.worktrees": "工作樹",
   "mobile.sessions.section.otherProjects": "切換專案",
   "mobile.sessions.section.projects": "專案",
@@ -702,6 +700,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.header.displayMode.label": "顯示模式",
   "sessions.sidebar.header.displayMode.default": "預設",
   "sessions.sidebar.header.displayMode.minimal": "精簡",
+  "sessions.sidebar.header.displayMode.showSubagents": "顯示子代理工作階段",
   "sessions.sidebar.header.displayMode.showWork": "顯示進行中部分",
   "sessions.sidebar.header.displayMode.showPinned": "顯示已釘選部分",
   "sessions.sidebar.header.displayMode.detailedZoneRows": "詳細列",
@@ -732,6 +731,7 @@ export const dict: Record<I18nKey, string> = {
   'sessions.sidebar.empty.noMatches.description': '請嘗試其他標題或分支。',
   "sessions.sidebar.activity.chatsTitle": "聊天",
   "sessions.sidebar.activity.chatsEmpty": "尚無聊天。",
+  "sessions.sidebar.timeline.noSessionsYet": "暫無會話",
   "chat.chatInput.chooseProject": "選擇專案",
   "sessions.sidebar.header.projectDisplay.label": "顯示專案",
   "sessions.sidebar.header.projectDisplay.all": "所有專案",
@@ -876,6 +876,8 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.session.status.movingToWorktree": "正在將會話移至新工作樹",
   "sessions.sidebar.session.status.permissionRequired": "需要權限",
   "sessions.sidebar.session.status.questionPending": "待回答問題",
+  "sessions.sidebar.session.status.permissionRequiredOpen": "需要權限。開啟發出請求的工作階段",
+  "sessions.sidebar.session.status.questionPendingOpen": "待回答問題。開啟發出請求的工作階段",
   "sessions.sidebar.session.status.activeFor": "已活動 {duration}",
   "sessions.sidebar.session.status.lastTurnDuration": "上一輪耗時 {duration}",
   "sessions.sidebar.session.subsessions.collapse": "摺疊子會話",
@@ -1594,6 +1596,7 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.blocked.emptyDiff.description": "此範圍目前沒有變更。",
   "walkthrough.blocked.contextTooSmall.title": "目前模型無法容納這份差異",
   "walkthrough.blocked.contextTooSmall.description": "{model} 大約可容納 {available} 千字元，而這份差異約需 {required} 千字元。我們不會截斷內容，請改選上下文更大的模型。",
+  "walkthrough.blocked.contextTooSmall.descriptionRefused": "這份差異過長，遭到 {model} 拒絕。請選擇上下文更大的模型，或縮小審閱範圍。",
   "walkthrough.blocked.structuredOutput.title": "此模型不支援結構化輸出",
   "walkthrough.blocked.structuredOutput.description": "{model} 不支援導讀所需的結構化回應。",
   "walkthrough.blocked.chooseModel": "選擇小模型",
@@ -5021,8 +5024,8 @@ export const dict: Record<I18nKey, string> = {
   "settings.openchamber.sessionWork.field.enabled": "顯示進行中的工作階段",
   "settings.openchamber.sessionRetention.field.onlyArchived": "僅已封存的工作階段",
   "settings.openchamber.sessionRetention.field.onlyArchivedDescription": "使用刪除操作，並從封存時開始計算保留期限。未封存的工作階段會保留。",
-  "settings.openchamber.sessionRetention.archivedTooltip": "刪除超過保留期限的已封存工作階段。保留最近封存的 5 個工作階段、目前開啟的工作階段、執行中的工作階段及已分享的工作階段。如果刪除父工作階段會同時刪除受保護的子工作階段，則保留父工作階段。",
-  "settings.openchamber.sessionRetention.tooltip": "根據最後活動時間封存或刪除未封存的工作階段。保留最近 5 個工作階段、目前開啟的工作階段、執行中的工作階段及已分享的工作階段。已封存的工作階段會保留。如果刪除父工作階段會同時刪除受保護的子工作階段，則保留父工作階段。",
+  "settings.openchamber.sessionRetention.archivedTooltip": "刪除超過保留期限的已封存工作階段。保留最近封存的 5 個工作階段、目前開啟的工作階段、執行中的工作階段及已分享的工作階段。如果刪除父工作階段會同時刪除受保護的子工作階段，則保留父工作階段。開啟自動清理時，OhPiChamber 關閉或未使用的日子不計入保留期限。",
+  "settings.openchamber.sessionRetention.tooltip": "根據最後活動時間封存或刪除未封存的工作階段。保留最近 5 個工作階段、目前開啟的工作階段、執行中的工作階段及已分享的工作階段。已封存的工作階段會保留。如果刪除父工作階段會同時刪除受保護的子工作階段，則保留父工作階段。開啟自動清理時，OhPiChamber 關閉或未使用的日子不計入保留期限。",
   "settings.openchamber.sessionRetention.field.enableAutoCleanupAria": "啟用自動清理",
   "settings.openchamber.sessionRetention.field.enableAutoCleanup": "啟用自動清理",
   "settings.openchamber.sessionRetention.field.retentionPeriod": "保留時長",

@@ -2,9 +2,8 @@ import React from 'react';
 import type { ApprovalRequest } from '@openchamber/agent-contract';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
-import { useSessions } from '@/sync/sync-context';
 import * as sessionActions from '@/sync/session-actions';
-import { useChatColumnActions, useChatSessionSelection } from './chatColumnSession';
+import { useChatColumnActions } from './chatColumnSession';
 import { problemMessage } from '@/lib/problemMessage';
 
 export type PermissionResponse = 'once' | 'always' | 'reject';
@@ -20,17 +19,6 @@ const activePermissionCards: ActivePermissionCard[] = [];
 const columnOfEvent = (event: KeyboardEvent): ColumnKind => (
     event.target instanceof Element && event.target.closest('[data-chat-column="pinned"]') ? 'pinned' : 'main'
 );
-
-/** The request was raised by a child of the session the user is looking at. */
-export const usePermissionFromSubagent = (permission: ApprovalRequest): boolean => {
-    const { sessionId: currentSessionId, directory } = useChatSessionSelection();
-    const sessions = useSessions(directory ?? undefined);
-    return React.useMemo(() => {
-        if (!currentSessionId || permission.sessionId === currentSessionId) return false;
-        const sourceSession = sessions.find((session) => session.sessionId === permission.sessionId);
-        return Boolean(sourceSession?.parentSessionId && sourceSession.parentSessionId === currentSessionId);
-    }, [currentSessionId, permission.sessionId, sessions]);
-};
 
 export const usePermissionResponse = (
     permission: ApprovalRequest,

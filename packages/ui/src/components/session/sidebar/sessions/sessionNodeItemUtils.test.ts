@@ -114,6 +114,39 @@ describe('selectBlockingBadgeSessionScopes', () => {
     ]);
   });
 
+  test('an expanded row keeps aggregating a hidden subagent, which has no row while subagent sessions are hidden', () => {
+    const subagentNode = withDirectory({ session: session('subagent', 'Subagent'), children: [], worktree: null }, '/repo');
+    const subagent = { ...subagentNode, session: { ...subagentNode.session, parentSessionId: 'root' } };
+    const child = withDirectory({ session: session('child', 'Child'), children: [], worktree: null }, '/repo');
+    const root = withDirectory({ session: session('root', 'Root'), children: [subagent, child], worktree: null }, '/repo');
+
+    expect(selectBlockingBadgeSessionScopes(root, true, '/repo', false)).toEqual([
+      { directory: '/repo', sessionIDs: ['root', 'subagent'] },
+    ]);
+    expect(selectBlockingBadgeSessionScopes(root, true, '/repo', true)).toEqual([
+      { directory: '/repo', sessionIDs: ['root'] },
+    ]);
+  });
+
+  test('a review child of an expanded row still reports itself while subagent sessions are hidden', () => {
+    // SAFETY: the fixture stands in for a server record the sidebar's own parser reads.
+    const reviewBase = withDirectory({
+      session: {
+        ...session('review', 'Review'),
+        metadata: { openchamber: { kind: 'review', originalSessionID: 'root' } } as unknown as Session['metadata'],
+        metadataRevision: '1',
+      },
+      children: [],
+      worktree: null,
+    }, '/repo');
+    const review = { ...reviewBase, session: { ...reviewBase.session, parentSessionId: 'root' } };
+    const root = withDirectory({ session: session('root', 'Root'), children: [review], worktree: null }, '/repo');
+
+    expect(selectBlockingBadgeSessionScopes(root, true, '/repo', false)).toEqual([
+      { directory: '/repo', sessionIDs: ['root'] },
+    ]);
+  });
+
   test('falls back to the group directory when the session has none', () => {
     const root: SessionNode = { session: session('root', 'Root', {}, null), children: [], worktree: null };
 

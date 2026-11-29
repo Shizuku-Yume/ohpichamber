@@ -9,6 +9,7 @@ import type { Session } from '@openchamber/agent-contract';
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { SessionNode } from '../types';
 import { isWorkflowAgentSession } from '@/lib/sessionWorkflowMetadata';
+import { isSubagentSession } from '@/lib/sessionWorkLineage';
 
 export type SessionNodeChildRenderExtras = {
   subtreeContainsEditing: Set<string>;
@@ -79,8 +80,8 @@ export const canShowSessionWorktreeMenu = ({
   isVSCode: boolean;
   sessionDirectory: string | null;
 }): boolean => !isSubtaskSession
-  && !archivedBucket
-  && !isVSCode
+&& !archivedBucket
+&& !isVSCode
   && !isChatDirectoryPath(sessionDirectory);
 
 export const getSessionWorktreeMenuDisabled = ({
@@ -93,29 +94,64 @@ export const getSessionWorktreeMenuDisabled = ({
   isMovingToWorktree: boolean;
 }): boolean => !sessionDirectory || isStreaming || isMovingToWorktree;
 
-export const selectBlockingBadgeSessionScopes = (
+const collectRowBadgeNodes = (
   node: SessionNode,
   isExpanded: boolean,
-  fallbackDirectory: string | null,
-): BlockingBadgeSessionScope[] => {
-  const sessionIDsByDirectory = new Map<string, string[]>();
+  showSubagentSessions: boolean,
+): SessionNode[] => {
+  const out: SessionNode[] = [];
   const visit = (current: SessionNode): void => {
-    const directory = resolveGlobalSessionDirectory(current.session)
-      ?? normalizePath(current.worktree?.path)
-      ?? fallbackDirectory;
-    if (directory) {
-      const sessionIDs = sessionIDsByDirectory.get(directory) ?? [];
-      sessionIDs.push(current.session.sessionId);
-      sessionIDsByDirectory.set(directory, sessionIDs);
-    }
+    out.push(current);
     for (const child of current.children) {
-      if (current === node && isExpanded && !isWorkflowAgentSession(child.session)) continue;
+      if (current === node && isExpanded) {
+        if (!isWorkflowAgentSession(child.session) && (showSubagentSessions || !isSubagentSession(child.session))) continue;
+      }
       visit(child);
     }
   };
   visit(node);
+  return out;
+};
+
+type BlockingBadgeSession = {
+  sessionID: string;
+  directory: string;
+};
+
+export const selectBlockingBadgeSessions = (
+  node: SessionNode,
+  isExpanded: boolean,
+  fallbackDirectory: string | null,
+  showSubagentSessions = true,
+): BlockingBadgeSession[] => collectRowBadgeNodes(node, isExpanded, showSubagentSessions).flatMap((current) => {
+  const directory = resolveGlobalSessionDirectory(current.session)
+    ?? normalizePath(current.worktree?.path)
+    ?? fallbackDirectory;
+  return directory ? [{ sessionID: current.session.sessionId, directory }] : [];
+});
+
+export const selectBlockingBadgeSessionScopes = (
+  node: SessionNode,
+  isExpanded: boolean,
+  fallbackDirectory: string | null,
+  showSubagentSessions = true,
+): BlockingBadgeSessionScope[] => {
+  const sessionIDsByDirectory = new Map<string, string[]>();
+  for (const { sessionID, directory } of selectBlockingBadgeSessions(node, isExpanded, fallbackDirectory, showSubagentSessions)) {
+    const sessionIDs = sessionIDsByDirectory.get(directory) ?? [];
+    sessionIDs.push(sessionID);
+    sessionIDsByDirectory.set(directory, sessionIDs);
+  }
   return [...sessionIDsByDirectory].map(([directory, sessionIDs]) => ({ directory, sessionIDs }));
 };
+
+export const collectHiddenRowSessionIds = (
+  node: SessionNode,
+  isExpanded: boolean,
+  showSubagentSessions = true,
+): ReadonlySet<string> => new Set(
+  collectRowBadgeNodes(node, isExpanded, showSubagentSessions).slice(1).map((current) => current.session.sessionId),
+);
 
 export const selectFolderRootNodes = (
   sessionIds: string[],
@@ -137,7 +173,7 @@ export const selectFolderRootNodes = (
         parentSessionId = parentNode?.session.parentSessionId ?? null;
       }
       return true;
-  });
+    });
 };
 
 type FolderHierarchyEntry = {

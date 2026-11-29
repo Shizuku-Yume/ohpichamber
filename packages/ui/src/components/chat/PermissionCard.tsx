@@ -1,4 +1,5 @@
-import { usePermissionFromSubagent, usePermissionResponse, type PermissionResponse } from './usePermissionResponse';
+import { usePermissionResponse, type PermissionResponse } from './usePermissionResponse';
+import { useIsRequestFromSubagent } from './requestSource';
 import React from 'react';
 import { z } from 'zod';
 import type { ApprovalRequest } from '@openchamber/agent-contract';
@@ -131,7 +132,7 @@ interface PermissionCardProps {
 export const PermissionCard: React.FC<PermissionCardProps> = ({ permission, onResponse }) => {
     const { t } = useI18n();
     const { isResponding, hasResponded, respond } = usePermissionResponse(permission, onResponse);
-    const isFromSubagent = usePermissionFromSubagent(permission);
+    const isFromSubagent = useIsRequestFromSubagent(permission.sessionId);
     const tool = getApprovalPresentation(permission);
 
     if (hasResponded) {

@@ -7,6 +7,7 @@ import { nativeApproval, nativeClient, nativeQuestion } from './session-message-
 import { SyncProvider, useDirectoryStore, useSessionBlockingRequestCounts } from './sync-context'
 import type { DirectoryStore } from './child-store'
 import { installHookTestDom } from '../components/session/sidebar/test-utils/testDom'
+import { resetGlobalBlockingRequests, seedGlobalBlockingRequests } from './global-blocking-requests'
 
 // The provider has no current directory to bootstrap; the two scoped stores
 // receive only the live bucket writes made by these tests.
@@ -123,5 +124,35 @@ describe('useSessionBlockingRequestCounts', () => {
 
       expect(renderedCounts).toEqual({ permissionCount: 1, formCount: 2 })
     })
+  })
+
+  test('an unbootstrapped directory reads the cross-directory index, and a completed one does not count its entries twice', async () => {
+    resetGlobalBlockingRequests()
+    await withProbe(true, async () => {
+      // The host seed filled the index at load; neither directory has bootstrapped.
+      await act(async () => seedGlobalBlockingRequests([
+        { sessionId: 'child', directory: CHILD_DIR, permissions: [permission('seeded-permission', 'child')], forms: [] },
+      ]))
+      expect(renderedCounts?.permissionCount).toBe(1)
+
+      // A live event delivers the same request to the store: still one count.
+      await act(async () => {
+        stores!.child.setState({ permission: { child: [permission('seeded-permission', 'child')] } })
+      })
+      expect(renderedCounts?.permissionCount).toBe(1)
+
+      // A second request only the store knows adds to it.
+      await act(async () => {
+        stores!.child.setState({ permission: { child: [permission('seeded-permission', 'child'), permission('live-permission', 'child')] } })
+      })
+      expect(renderedCounts?.permissionCount).toBe(2)
+
+      // Once the store completes, it answers alone.
+      await act(async () => {
+        stores!.child.setState({ status: 'complete', permission: { child: [permission('live-permission', 'child')] } })
+      })
+      expect(renderedCounts?.permissionCount).toBe(1)
+    })
+    resetGlobalBlockingRequests()
   })
 })

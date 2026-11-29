@@ -205,6 +205,11 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
     error: s.error,
     downloadUpdate: s.downloadUpdate,
     restartToUpdate: s.restartToUpdate,
+    idlePhase: s.idlePhase,
+    idleReason: s.idleReason,
+    idleRemainingMs: s.idleRemainingMs,
+    queueIdleInstall: s.queueIdleInstall,
+    cancelIdleInstall: s.cancelIdleInstall,
   })));
 
   const runtimeKey = getRuntimeKey();
@@ -314,10 +319,12 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
         return;
       }
       setUnresolvedWorktreeProjectPaths(unresolvedProjectPaths);
-      useSessionUIStore.setState({ worktreeDiscoveryByProject: new Map(projectEntries.map((project) => {
-        const path = normalizePath(project.path) ?? project.path;
-        return [path, unresolvedProjectPaths.has(path) ? 'error' : 'ready'];
-      })) });
+      useSessionUIStore.setState({
+        worktreeDiscoveryByProject: new Map(projectEntries.map((project) => {
+          const path = normalizePath(project.path) ?? project.path;
+          return [path, unresolvedProjectPaths.has(path) ? 'error' : 'ready'];
+        }))
+      });
       setResolvedWorktreeTopologyKey(projectWorktreeDiscoveryKey);
       if (unresolvedProjectPaths.size > 0 && !connectedAtStart && useConfigStore.getState().isConnected) {
         requestWorktreeDiscovery();
@@ -385,7 +392,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
 
   const handleOpenUpdateDialog = React.useCallback(() => {
     const current = useUpdateStore.getState();
-    if (current.available && current.info) {
+    if ((current.available && current.info) || current.idlePhase === 'waiting' || current.idlePhase === 'counting') {
       setUpdateDialogOpen(true);
       return;
     }
@@ -412,7 +419,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
   }, [mobileVariant, setSessionSwitcherOpen, setSettingsDialogOpen]);
 
   // The desktop app's own update is the only one offered in the sidebar.
-  const showSidebarUpdateButton = updateStore.available;
+  const showSidebarUpdateButton = updateStore.available || updateStore.idlePhase === 'waiting' || updateStore.idlePhase === 'counting';
 
 
   const normalizedProjects = React.useMemo(() => {
@@ -707,7 +714,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
         projectView: projectView.state,
         onSearchMatchCountChange: setSearchMatchCount,
         onSearchStatusChange: phone?.onSearchStatusChange ?? setSearchStatus,
-      renderList: phone?.renderList,
+        renderList: phone?.renderList,
       }}
       actions={{
         rowActions: {
@@ -733,85 +740,90 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       }}
     />
   );
-  if (phone) return <div className="flex min-h-0 flex-1 flex-col">{collection}</div>;
+  if (phone) return <div className="flex min-h-0 flex-1 flex-col">{collection}<NewPinListDialog /><MobilePinToSheet /></div>;
 
   return (
     <TooltipProvider delay={400} closeDelay={0} timeout={300}>
-    <div
-      className={cn(
-        'relative flex h-full flex-col text-foreground overflow-x-hidden',
-        mobileVariant ? '' : 'bg-transparent',
-      )}
-    >
-      <SidebarHeader
-        hideDirectoryControls={hideDirectoryControls}
-        showProjectDisplayControls={!isVSCode}
-        showSectionControls={!isVSCode}
-        showPagesSection={!mobileVariant && !isVSCode}
-        headerActionIconClass={headerActionIconClass}
-        headerActionButtonClass={headerActionButtonClass}
-        listControlsSlot={listControlsSlot}
-        closeSessionSearch={resetSessionSearch}
-        sessionSearchInputRef={sessionSearchInputRef}
-        sessionSearchQuery={sessionSearchText}
-        setSessionSearchQuery={applySessionSearchText}
-        searchScope={sessionSearchScope}
-        setSearchScope={setSessionSearchScope}
-        searchStatus={hasSessionSearchQuery ? searchStatus : IDLE_SEARCH_STATUS}
-        searchMatchCount={hasSessionSearchQuery ? searchMatchCount : null}
-        collapseAll={projectView.actions.collapseAll}
-        expandAll={projectView.actions.expandAll}
-      />
+      <div
+        className={cn(
+          'relative flex h-full flex-col text-foreground overflow-x-hidden',
+          mobileVariant ? '' : 'bg-transparent',
+        )}
+      >
+        <SidebarHeader
+          hideDirectoryControls={hideDirectoryControls}
+          showProjectDisplayControls={!isVSCode}
+          showSectionControls={!isVSCode}
+          showPagesSection={!mobileVariant && !isVSCode}
+          headerActionIconClass={headerActionIconClass}
+          headerActionButtonClass={headerActionButtonClass}
+          listControlsSlot={listControlsSlot}
+          closeSessionSearch={resetSessionSearch}
+          sessionSearchInputRef={sessionSearchInputRef}
+          sessionSearchQuery={sessionSearchText}
+          setSessionSearchQuery={applySessionSearchText}
+          searchScope={sessionSearchScope}
+          setSearchScope={setSessionSearchScope}
+          searchStatus={hasSessionSearchQuery ? searchStatus : IDLE_SEARCH_STATUS}
+          searchMatchCount={hasSessionSearchQuery ? searchMatchCount : null}
+          collapseAll={projectView.actions.collapseAll}
+          expandAll={projectView.actions.expandAll}
+        />
 
-      {collection}
+        {collection}
 
-      <SidebarFooter
-        onOpenSettings={handleOpenSettings}
-        onOpenUpdate={handleOpenUpdateDialog}
-        showUpdateButton={showSidebarUpdateButton}
-      />
+        <SidebarFooter
+          onOpenSettings={handleOpenSettings}
+          onOpenUpdate={handleOpenUpdateDialog}
+          showUpdateButton={showSidebarUpdateButton}
+        />
 
-      <UpdateDialog
-        open={updateDialogOpen}
-        onOpenChange={setUpdateDialogOpen}
-        info={updateStore.info}
-        downloading={updateStore.downloading}
-        downloaded={updateStore.downloaded}
-        installing={updateStore.installing}
-        progress={updateStore.progress}
-        error={updateStore.error}
-        onDownload={updateStore.downloadUpdate}
-        onRestart={updateStore.restartToUpdate}
-      />
+        <UpdateDialog
+          open={updateDialogOpen}
+          onOpenChange={setUpdateDialogOpen}
+          info={updateStore.info}
+          downloading={updateStore.downloading}
+          downloaded={updateStore.downloaded}
+          installing={updateStore.installing}
+          progress={updateStore.progress}
+          error={updateStore.error}
+          onDownload={updateStore.downloadUpdate}
+          onRestart={updateStore.restartToUpdate}
+          onInstallWhenIdle={updateStore.queueIdleInstall}
+          onCancelIdleInstall={() => void updateStore.cancelIdleInstall()}
+          idlePhase={updateStore.idlePhase}
+          idleReason={updateStore.idleReason}
+          idleRemainingMs={updateStore.idleRemainingMs}
+        />
 
-      <ProjectEditDialog
-        open={Boolean(editingProject)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setEditingProjectDialogId(null);
-          }
-        }}
-        project={editingProject}
-        onSave={handleSaveProjectEdit}
-      />
+        <ProjectEditDialog
+          open={Boolean(editingProject)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setEditingProjectDialogId(null);
+            }
+          }}
+          project={editingProject}
+          onSave={handleSaveProjectEdit}
+        />
 
-      <NewWorktreeDialog
-        open={newWorktreeDialogOpen}
-        onOpenChange={setNewWorktreeDialogOpen}
-        onWorktreeCreated={(worktreePath) => {
-          useUIStore.getState().closeMainSurfaces();
-          if (mobileVariant) {
-            setSessionSwitcherOpen(false);
-          }
-          openNewSessionDraft({ directoryOverride: worktreePath, preserveDirectoryOverride: true });
-        }}
-      />
+        <NewWorktreeDialog
+          open={newWorktreeDialogOpen}
+          onOpenChange={setNewWorktreeDialogOpen}
+          onWorktreeCreated={(worktreePath) => {
+            useUIStore.getState().closeMainSurfaces();
+            if (mobileVariant) {
+              setSessionSwitcherOpen(false);
+            }
+            openNewSessionDraft({ directoryOverride: worktreePath, preserveDirectoryOverride: true });
+          }}
+        />
 
-      <NewPinListDialog />
-      <NewFolderDialog />
-      {mobileVariant ? <MobilePinToSheet /> : null}
+        <NewPinListDialog />
+        <NewFolderDialog />
+        {mobileVariant ? <MobilePinToSheet /> : null}
 
-    </div>
+      </div>
     </TooltipProvider>
   );
 };

@@ -1,5 +1,6 @@
 import React from 'react';
 import { defaultRangeExtractor, measureElement, useVirtualizer, type VirtualItem, type Virtualizer } from '@tanstack/react-virtual';
+import { measureShownRow } from '@/lib/measure-shown-row';
 import type { SessionSidebarRow, SessionSidebarRowModel } from './sessionSidebarRowModel';
 import { SessionTreeGuides } from './sessions/SessionTreeGuides';
 import { SESSION_TREE_BASE_PADDING_PX } from './sessions/sessionTreeGeometry';
@@ -85,16 +86,17 @@ export function SessionSidebarRows({
     entry: ResizeObserverEntry | undefined,
     instance: Virtualizer<HTMLElement, HTMLDivElement>,
   ) => {
-    const size = measureElement(element, entry, instance);
+    const measured = measureElement(element, entry, instance);
     const index = instance.indexFromElement(element);
     const row = rows[index];
+    if (measured === 0) return measureShownRow(element, entry, instance);
     if (row) {
       const spacing = sectionSpacingAfter(row, rows[index + 1]);
       const gap = spacing ? Number.parseFloat(getComputedStyle(element).paddingBottom) || 0 : 0;
       if (spacing) measuredGapBySpacingRef.current.set(spacing, gap);
-      measuredHeightByKeyRef.current.set(sessionSidebarRowSizeKey(row), size - gap);
+      measuredHeightByKeyRef.current.set(sessionSidebarRowSizeKey(row), measured - gap);
     }
-    return size;
+    return measured;
   }, [rows]);
   const getItemKey = React.useCallback((index: number) => {
     const row = rows[index];

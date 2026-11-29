@@ -10,7 +10,7 @@ import { useConfigStore } from "@/stores/useConfigStore"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { isSessionPinned, useSessionPinnedStore } from "@/stores/useSessionPinnedStore"
 import { ChildStoreManager } from "./child-store"
-import { applyDirectoryEvent } from "./event-reducer"
+import { applyDirectoryEvent, installSessionSnapshot } from "./event-reducer"
 import { replaceGlobalSessionStatusById } from "./global-session-status"
 import { resetSessionActionFailures, takeSessionActionFailure } from "./session-action-failures"
 import { SessionMessageLoader, setImperativeSessionMessageLoader } from "./session-message-loader"
@@ -1229,6 +1229,13 @@ describe("native selected-branch forks", () => {
 })
 
 describe("review-flow optimistic send", () => {
+  type StreamedEventPayload =
+    | { type: "run.started"; runId: string; createdAt: number }
+    | { type: "turn.started"; turnId: string; runId: string; userMessageId: string }
+    | { type: "message.created"; messageId: string; turnId: string; role: "user" | "assistant" | "system" }
+    | { type: "part.started"; messageId: string; part: { type: "text"; partId: string; content: string } }
+    | { type: "part.completed"; part: { type: "text"; partId: string; content: string } }
+
   function canonicalUserMessage(sessionId: string, messageId: string, content: string, createdAt = 10): Message {
     return {
       messageId, sessionId, turnId: `turn-${messageId}`, role: "user", createdAt,
@@ -1698,6 +1705,135 @@ describe("review-flow optimistic send", () => {
     await expect(sendMessage({ sessionId: "session-a", directory, request: promptRequest, mode: "steer" })).rejects.toBeInstanceOf(CanonicalApiError)
     for (let turn = 0; turn < 10; turn += 1) await Promise.resolve()
     expect(receiptQuery).not.toHaveBeenCalled()
+  })
+
+  test("reconciles a first send whose host-origin turn names a random user message id once the canonical message streams in", async () => {
+    seed()
+    const run: Run = { runId: "run-host-origin", sessionId: "session-a", status: "running", origin: "host", createdAt: 1 }
+    spyOn(canonicalClient, "createRun").mockResolvedValue({ run })
+    const promptRequest: PromptRequest = {
+      input: { text: "Host-origin first prompt", attachments: [], context: [] },
+      options: { providerId: "provider-a", modelId: "model-a", agentId: null, variant: null, reasoningEffort: null },
+    }
+    const initialSnapshot = nativeSnapshot("session-a", [])
+    useOptimisticLoader(async () => initialSnapshot)
+
+    const store = manager.ensureChild(directory, { bootstrap: false })
+    store.setState((state) => installSessionSnapshot(state, initialSnapshot))
+
+    await sendMessage({ sessionId: "session-a", directory, request: promptRequest, optimistic: true })
+    const pendingEcho = store.getState().message["session-a"] ?? []
+    expect(pendingEcho).toHaveLength(1)
+    const echo = pendingEcho[0]!
+    expect(echo.role).toBe("user")
+
+    const turnId = globalThis.crypto.randomUUID()
+    const turnAllocatedUserMessageId = globalThis.crypto.randomUUID()
+    const canonicalMessageId = globalThis.crypto.randomUUID()
+    expect(turnAllocatedUserMessageId).not.toBe(canonicalMessageId)
+    expect(turnAllocatedUserMessageId).not.toBe(echo.messageId)
+    expect(canonicalMessageId).not.toBe(echo.messageId)
+    const partId = globalThis.crypto.randomUUID()
+    const streamEvent = (sequence: number, event: StreamedEventPayload) => {
+      const applied = applyDirectoryEvent(store.getState(), CanonicalEventSchema.parse({
+        sessionId: "session-a", epoch: "epoch-a", sequence: String(sequence), timestamp: 10 + sequence, ...event,
+      }))
+      expect(applied.kind).toBe("applied")
+      store.setState(applied.state)
+    }
+
+    streamEvent(5, { type: "run.started", runId: run.runId, createdAt: 15 })
+    expect(store.getState().message["session-a"]).toEqual([echo])
+
+    streamEvent(6, { type: "turn.started", turnId, runId: run.runId, userMessageId: turnAllocatedUserMessageId })
+    streamEvent(7, { type: "message.created", messageId: canonicalMessageId, turnId, role: "user" })
+    expect(store.getState().message["session-a"]).toEqual([echo, expect.objectContaining({ messageId: canonicalMessageId })])
+
+    streamEvent(8, { type: "part.started", messageId: canonicalMessageId, part: { type: "text", partId, content: "Host-origin first prompt" } })
+    streamEvent(9, { type: "part.completed", part: { type: "text", partId, content: "Host-origin first prompt" } })
+
+    const messages = store.getState().message["session-a"] ?? []
+    expect(messages).toHaveLength(1)
+    expect(messages[0]?.messageId).toBe(canonicalMessageId)
+    expect(messages[0]?.parts).toEqual([{ type: "text", partId, content: "Host-origin first prompt" }])
+  })
+
+  test("keeps the echo of a host-origin send until the canonical user message carries the sent text", async () => {
+    seed()
+    const run: Run = { runId: "run-host-origin-empty", sessionId: "session-a", status: "running", origin: "host", createdAt: 1 }
+    spyOn(canonicalClient, "createRun").mockResolvedValue({ run })
+    const promptRequest: PromptRequest = {
+      input: { text: "Prompt still materializing", attachments: [], context: [] },
+      options: { providerId: "provider-a", modelId: "model-a", agentId: null, variant: null, reasoningEffort: null },
+    }
+    const initialSnapshot = nativeSnapshot("session-a", [])
+    useOptimisticLoader(async () => initialSnapshot)
+
+    const store = manager.ensureChild(directory, { bootstrap: false })
+    store.setState((state) => installSessionSnapshot(state, initialSnapshot))
+
+    await sendMessage({ sessionId: "session-a", directory, request: promptRequest, optimistic: true })
+    const echo = (store.getState().message["session-a"] ?? [])[0]!
+    expect(echo.role).toBe("user")
+
+    const turnId = globalThis.crypto.randomUUID()
+    const canonicalMessageId = globalThis.crypto.randomUUID()
+    const streamEvent = (sequence: number, event: StreamedEventPayload) => {
+      const applied = applyDirectoryEvent(store.getState(), CanonicalEventSchema.parse({
+        sessionId: "session-a", epoch: "epoch-a", sequence: String(sequence), timestamp: 10 + sequence, ...event,
+      }))
+      store.setState(applied.state)
+    }
+
+    streamEvent(5, { type: "run.started", runId: run.runId, createdAt: 15 })
+    streamEvent(6, { type: "turn.started", turnId, runId: run.runId, userMessageId: globalThis.crypto.randomUUID() })
+    streamEvent(7, { type: "message.created", messageId: canonicalMessageId, turnId, role: "user" })
+
+    const messages = store.getState().message["session-a"] ?? []
+    expect(messages.map((message) => message.messageId)).toEqual([echo.messageId, canonicalMessageId])
+  })
+
+  test("never removes an echo its run's turn promotes by the send's own correlation id", async () => {
+    seed()
+    const run: Run = { runId: "run-steer-promoted", sessionId: "session-a", status: "running", origin: "host", createdAt: 1 }
+    spyOn(canonicalClient, "createRun").mockResolvedValue({ run })
+    const promptRequest: PromptRequest = {
+      input: { text: "Promoted prompt echo", attachments: [], context: [] },
+      options: { providerId: "provider-a", modelId: "model-a", agentId: null, variant: null, reasoningEffort: null },
+    }
+    const initialSnapshot = nativeSnapshot("session-a", [])
+    useOptimisticLoader(async () => initialSnapshot)
+
+    const store = manager.ensureChild(directory, { bootstrap: false })
+    store.setState((state) => installSessionSnapshot(state, initialSnapshot))
+
+    await sendMessage({ sessionId: "session-a", directory, request: promptRequest, optimistic: true })
+    const echo = (store.getState().message["session-a"] ?? [])[0]!
+    expect(echo.role).toBe("user")
+
+    const turnId = globalThis.crypto.randomUUID()
+    const streamEvent = (sequence: number, event: StreamedEventPayload) => {
+      const applied = applyDirectoryEvent(store.getState(), CanonicalEventSchema.parse({
+        sessionId: "session-a", epoch: "epoch-a", sequence: String(sequence), timestamp: 10 + sequence, ...event,
+      }))
+      expect(applied.kind).toBe("applied")
+      store.setState(applied.state)
+    }
+
+    streamEvent(5, { type: "run.started", runId: run.runId, createdAt: 15 })
+    streamEvent(6, { type: "turn.started", turnId, runId: run.runId, userMessageId: echo.messageId })
+    streamEvent(7, { type: "message.created", messageId: echo.messageId, turnId, role: "user" })
+    const partId = globalThis.crypto.randomUUID()
+    streamEvent(8, { type: "part.started", messageId: echo.messageId, part: { type: "text", partId, content: "Promoted prompt echo" } })
+    streamEvent(9, { type: "part.completed", part: { type: "text", partId, content: "Promoted prompt echo" } })
+
+    const messages = store.getState().message["session-a"] ?? []
+    expect(messages).toHaveLength(1)
+    expect(messages[0]?.messageId).toBe(echo.messageId)
+    expect(messages[0]?.parts).toEqual([
+      { type: "text", partId: echo.parts[0]!.partId, content: "Promoted prompt echo" },
+      { type: "text", partId, content: "Promoted prompt echo" },
+    ])
   })
 })
 

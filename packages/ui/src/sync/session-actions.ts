@@ -1929,11 +1929,13 @@ const isUserMessageWithText = (message: CanonicalMessage, content: string): bool
  * Forget an accepted send's pending record once the native transcript owns that
  * message. Native message IDs are allocated by the Agent Service, so the
  * canonical record arrives with a different ID. The accepted run identifies
- * this send's turn, and the turn names the canonical user message; without a
- * run (a caller that does not return one), only a user message that was absent
- * from the pre-send transcript and repeats this content can be its counterpart.
- * In both cases the pending record is removed only after the canonical message
- * is visible, so the two cannot both render.
+ * this send's turn. When the turn names a visible canonical user message that
+ * message is the counterpart; when it does not — host-origin prompt turns never
+ * name the canonical user message — the same content match applies as for a
+ * send without a run: only a user message that was absent from the pre-send
+ * transcript and repeats this content can be the counterpart. In every case the
+ * pending record is removed only after the canonical message is visible, so the
+ * two cannot both render.
  */
 function reconcileAcceptedSend(input: {
  runtimeKey: string
@@ -1962,7 +1964,7 @@ function reconcileAcceptedSend(input: {
    const canonicalId = state.snapshot[input.sessionId]?.turns
     .find((turn) => turn.runId === input.runId)?.userMessageId
    if (canonicalId === messageId) return false
-   return Boolean(canonicalId && messages.some((message) => message.messageId === canonicalId))
+   if (canonicalId && messages.some((message) => message.messageId === canonicalId)) return true
   }
   return messages.some((message) => (
    message.messageId !== messageId

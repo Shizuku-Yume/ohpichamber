@@ -13,7 +13,8 @@ const EMPTY_FORMS: readonly QuestionRequest[] = [];
 export const useGlobalBlockingRequestsStore: UseBoundStore<StoreApi<GlobalBlockingRequestsState>> = create<GlobalBlockingRequestsState>(() => ({ bySession: new Map() }));
 const snapshots = new Map<string, { epoch: string; sequence: string }>();
 const requests = new Map<string, Map<string, ApprovalRequest | QuestionRequest>>();
-export const resetGlobalBlockingRequests = (): void => { snapshots.clear(); requests.clear(); useGlobalBlockingRequestsStore.setState({ bySession: new Map() }); };
+const seedOnly = new Set<string>();
+export const resetGlobalBlockingRequests = (): void => { snapshots.clear(); requests.clear(); seedOnly.clear(); useGlobalBlockingRequestsStore.setState({ bySession: new Map() }); };
 const upsertRequest = <T extends { approvalId?: string; questionId?: string }>(list: readonly T[], request: T): readonly T[] | null => {
   const id = request.approvalId ?? request.questionId;
   if (!id) return null;
@@ -78,6 +79,7 @@ export const applyGlobalBlockingRequestEvents = (rawDirectory: string, payloads:
   for (const event of payloads) {
     const snapshot = snapshots.get(event.sessionId);
     if (snapshot && snapshot.epoch !== event.epoch) continue;
+    seedOnly.delete(event.sessionId);
     switch (event.type) {
       case 'approval.requested':
       case 'approval.resolved':
@@ -91,7 +93,7 @@ export const applyGlobalBlockingRequestEvents = (rawDirectory: string, payloads:
         if (event.question.status === 'pending') reducer.ask(rawDirectory, event.question);
         else reducer.settle('forms', event.sessionId, event.question.questionId);
         break;
-      case 'session.deleted': for (const id of event.deletedSessionIds) { reducer.remove(id); requests.delete(id); snapshots.delete(id); } break;
+      case 'session.deleted': for (const id of event.deletedSessionIds) { reducer.remove(id); requests.delete(id); snapshots.delete(id); seedOnly.delete(id); } break;
       default: break;
     }
   }
@@ -105,6 +107,7 @@ export const seedGlobalBlockingRequests = (entries: ReadonlyArray<{ sessionId: s
     const forms = entry.forms.filter((request) => request.sessionId === entry.sessionId && request.status === 'pending');
     for (const request of [...permissions, ...forms]) reducer.observe(request);
     reducer.write(entry.sessionId, { directory: entry.directory, permissions, forms });
+    if (permissions.length > 0 || forms.length > 0) seedOnly.add(entry.sessionId);
   }
   reducer.publish();
 };
@@ -114,11 +117,27 @@ export const replaceGlobalBlockingRequestSnapshot = (directory: string, snapshot
   if (previous?.epoch === epoch && compareCounters(headSequence, previous.sequence) < 0) return;
   snapshots.set(sessionId, { epoch, sequence: headSequence });
   requests.delete(sessionId);
+  seedOnly.delete(sessionId);
   const reducer = new Reducer(useGlobalBlockingRequestsStore.getState());
   const approvals = snapshot.approvals.filter((request): request is ApprovalRequest => request.sessionId === sessionId && request.epoch === epoch && request.status === 'pending');
   const questions = snapshot.questions.filter((request): request is QuestionRequest => request.sessionId === sessionId && request.epoch === epoch && request.status === 'pending');
   for (const request of approvals) reducer.observe(request);
   for (const request of questions) reducer.observe(request);
   reducer.write(sessionId, { directory, permissions: approvals, forms: questions });
+  reducer.publish();
+};
+
+export const settleSeededBlockingRequestsForSettledSessions = (directory: string, sessionIds: readonly string[]): void => {
+  if (sessionIds.length === 0) return;
+  const reducer = new Reducer(useGlobalBlockingRequestsStore.getState());
+  for (const sessionId of sessionIds) {
+    if (!seedOnly.has(sessionId)) continue;
+    const existing = reducer.current(sessionId);
+    if (!existing || existing.directory !== directory) continue;
+    if (existing.permissions.length === 0 && existing.forms.length === 0) continue;
+    reducer.write(sessionId, { ...existing, permissions: [], forms: [] });
+    requests.delete(sessionId);
+    seedOnly.delete(sessionId);
+  }
   reducer.publish();
 };

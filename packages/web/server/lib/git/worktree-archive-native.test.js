@@ -45,7 +45,7 @@ it('archives and restores real native sessions through the registered Host Git r
     await register(project); await register(checkout); const nestedScope = await register(nested);
     let loseDeleteReply = false;
     let refused = [];
-    const transport = { request: async (pathname, init) => {
+    const transport = { getState: () => ({ phase: 'ready' }), request: async (pathname, init) => {
       const response = await native.request(pathname, init);
       if (loseDeleteReply && pathname.endsWith('/worktree-archive-delete') && response.ok) {
         loseDeleteReply = false;

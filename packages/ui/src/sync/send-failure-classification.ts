@@ -16,6 +16,7 @@ export function getErrorStatus(error: unknown): number | null {
 
 export function isAmbiguousSendFailure(error: unknown): boolean {
   if (error instanceof CanonicalApiError) {
+    if (error.problem.code === "AGENT_UNREACHABLE") return false
     if (error.problem.code === "COMMAND_IN_FLIGHT" || error.problem.retryable) return true
     return false
   }

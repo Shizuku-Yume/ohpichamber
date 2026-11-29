@@ -3,6 +3,7 @@ import { JsonObjectSchema } from './primitives.ts';
 
 export const ProblemCodeSchema = z.enum([
   'SERVICE_UNAVAILABLE', 'UNAUTHORIZED', 'INTERNAL_ERROR', 'INVALID_ORIGIN', 'enterprise_mode',
+  'AGENT_UNREACHABLE',
   'UNSUPPORTED_MEDIA_TYPE', 'INVALID_REQUEST', 'NOT_IMPLEMENTED',
   'SESSION_NOT_FOUND', 'RUN_ACTIVE', 'RUN_NOT_FOUND', 'APPROVAL_NOT_FOUND', 'QUESTION_NOT_FOUND',
   'APPROVAL_CONFLICT', 'QUESTION_CONFLICT', 'APPROVAL_EXPIRED', 'QUESTION_EXPIRED',
@@ -38,7 +39,7 @@ export const ProblemDetailsSchema = z.strictObject({
     case 'MCP_CREDENTIAL_UNAVAILABLE': case 'SESSION_TOO_SMALL': return problem.status === 422;
     case 'MCP_OAUTH_FAILED': return problem.status === 422 || problem.status === 502;
     case 'MCP_OAUTH_CLIENT_REGISTRATION_REJECTED': return problem.status === 403 || problem.status === 422;
-    case 'MCP_CONFIG_READ_FAILED': return problem.status === 503;
+    case 'MCP_CONFIG_READ_FAILED': case 'AGENT_UNREACHABLE': return problem.status === 503;
     case 'APPROVAL_EXPIRED': case 'QUESTION_EXPIRED': case 'RESYNC_REQUIRED': return problem.status === 410;
     case 'INVALID_CURSOR': case 'IDEMPOTENCY_CONFLICT': return problem.status === 400;
     case 'APPROVAL_POLICY_WRITE_FAILED': return problem.status === 503;

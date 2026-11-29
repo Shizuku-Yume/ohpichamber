@@ -53,6 +53,19 @@ checkout creation, bootstrap and removal.
   admission never accepted the command. Transport loss and uncertain failures
   leave the row pending as `COMMAND_IN_FLIGHT`; an accepted row is never
   released.
+- The canonical prompt routes (`POST /sessions/:id/runs`, `/steer`,
+  `/follow-up`) refuse with 503 `AGENT_UNREACHABLE` while the Agent Service
+  supervisor phase is not `ready`. The phase check runs before every forwarding
+  step of the route — scope capture, admission claim, reopen, dispatch — so
+  the refusal proves the command never moved toward the runtime, and a client
+  resend with the same `Idempotency-Key` cannot duplicate an admitted command.
+  That proof is exactly what licenses the UI's bounded resend recovery
+  (`packages/ui/src/sync/DOCUMENTATION.md`, *Send reconciliation*), and it is
+  why these routes carry the distinct problem code instead of the generic
+  `SERVICE_UNAVAILABLE`, whose outcome is unknown. Readiness is read at
+  request time, so the route recovers on its own when the service comes up;
+  every other route and every failure past the forwarding boundary keeps the
+  generic shape.
 
 ## Domain boundaries
 

@@ -100,7 +100,7 @@ const fixture = async () => {
   };
   const registrations = [];
   const makeService = (state = owner) => createOpenChamberSessionService({
-    service: { request }, agentScopeStore: state.agentScopeStore, resolveHostRelocationScope: (id) => state.agentScopeStore.getSession(id),
+    service: { request, getState: () => ({ phase: 'ready' }) }, agentScopeStore: state.agentScopeStore, resolveHostRelocationScope: (id) => state.agentScopeStore.getSession(id),
     resolveSessionScope: (id) => state.agentScopeStore.getSession(id), resolveHostSessionScope: (id) => state.agentScopeStore.getSession(id),
     resolveWorkspaceScope: async (id) => { const scope = await state.agentScopeStore.getWorkspace(id); return scope && { ...scope, displayPath: '.' }; }, registerSessionScope: async (session) => { registrations.push(session.sessionId); return true; },
     listWorkspaceScopes: async () => ({ items: [{ workspaceId: source.workspaceId }], errors: {} }),

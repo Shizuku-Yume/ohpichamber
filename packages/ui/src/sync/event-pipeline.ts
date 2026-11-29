@@ -1,3 +1,4 @@
+import { isServerOffline } from "@/lib/server-offline"
 import type { CanonicalEvent, SessionRuntimeStatus, SessionSnapshot } from "@openchamber/agent-contract"
 import type { CanonicalClient } from "@/api/canonicalClient"
 import type { SessionMessageTarget } from "./session-message-loader"
@@ -68,7 +69,7 @@ export function createEventPipeline(input: EventPipelineInput): EventPipeline {
       input.onDisconnect?.(stream.target, error)
     }
     if (stream.timer !== undefined) return
-    const offline = typeof navigator !== "undefined" && navigator.onLine === false
+    const offline = isServerOffline()
     const background = typeof document !== "undefined" && document.visibilityState !== "visible"
     const problemValue = typeof error === "object" && error !== null && "problem" in error ? error.problem : undefined
     const problem = typeof problemValue === "object" && problemValue !== null && "status" in problemValue && "code" in problemValue ? problemValue : undefined

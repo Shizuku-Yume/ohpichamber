@@ -39,7 +39,7 @@ const createApp = (overrides = {}) => {
   const app = express(); const archiveStore = overrides.archiveStore ?? createMemoryArchiveStore(); const sessionMetadataStore = overrides.sessionMetadataStore ?? createMemorySessionMetadataStore();
   const { registerOpenChamberSessionRoutes } = overrides.routes;
   const dependencies = {
-    service: { request: vi.fn() },
+    service: { getState: () => ({ phase: 'ready' }), request: vi.fn(), getState: () => ({ phase: 'ready' }) },
     agentScopeStore: overrides.agentScopeStore ?? routeFixture.agentScopeStore,
     resolveWorkspaceScope: async () => validScope('workspace'),
     resolveSessionScope: async id => validScope(id),
@@ -104,6 +104,7 @@ describe('canonical session route contracts', () => {
       createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
     });
     const service = {
+      getState: () => ({ phase: 'ready' }),
       request: async (pathname, init = {}) => {
         calls.push(pathname);
         const id = decodeURIComponent(pathname.split('/').at(-2));
@@ -162,6 +163,7 @@ describe('canonical session route contracts', () => {
       createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
     });
     const service = {
+      getState: () => ({ phase: 'ready' }),
       request: async (pathname, init = {}) => {
         if (pathname.endsWith('/reopen')) {
           capturedReopenBody = JSON.parse(init.body);
@@ -212,6 +214,7 @@ describe('canonical session route contracts', () => {
       createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
     });
     const service = {
+      getState: () => ({ phase: 'ready' }),
       request: async (pathname, init = {}) => {
         calls.push(pathname);
         const id = decodeURIComponent(pathname.split('/').at(-2));
@@ -280,6 +283,7 @@ describe('canonical session route contracts', () => {
         createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
       });
       const service = {
+        getState: () => ({ phase: 'ready' }),
         request: async (pathname, init = {}) => {
           calls.push(pathname);
           if (pathname.endsWith('/reopen')) return Response.json(runtime('ses_admitted'));
@@ -331,6 +335,7 @@ describe('canonical session route contracts', () => {
     });
     let mode = 'refuse';
     const service = {
+      getState: () => ({ phase: 'ready' }),
       request: async (pathname, init = {}) => {
         if (pathname.endsWith('/reopen')) return Response.json(runtime('ses_admitted'));
         if (pathname.endsWith('/runs')) {
@@ -390,6 +395,7 @@ describe('canonical session route contracts', () => {
       createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
     });
     const service = {
+      getState: () => ({ phase: 'ready' }),
       request: async (pathname, init = {}) => {
         const id = decodeURIComponent(pathname.split('/').at(-2));
         if (pathname.endsWith('/reopen')) return Response.json(runtime(id));
@@ -444,6 +450,7 @@ describe('canonical session route contracts', () => {
     });
     const problem = (code, status, detail) => Response.json({ type: `urn:ohpichamber:problem:${code}`, title: 'Refused', status, code, detail, retryable: true }, { status });
     const service = {
+      getState: () => ({ phase: 'ready' }),
       request: async (pathname, init = {}) => {
         const id = decodeURIComponent(pathname.split('/').at(-2));
         if (pathname.endsWith('/reopen')) {
@@ -515,6 +522,7 @@ describe('canonical session route contracts', () => {
       createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
     });
     const service = {
+      getState: () => ({ phase: 'ready' }),
       request: async (pathname, init = {}) => {
         const id = decodeURIComponent(pathname.split('/').at(-2));
         if (pathname.endsWith('/reopen')) { workerLive = true; return Response.json(runtime(id)); }
@@ -556,6 +564,7 @@ describe('canonical session route contracts', () => {
   it('enforces Host admission invariant: rejects cold send when agentScopeStore is missing instead of bypassing admission', async () => {
     const calls = [];
     const service = {
+      getState: () => ({ phase: 'ready' }),
       request: async (pathname) => {
         calls.push(pathname);
         return Response.json({});
@@ -839,6 +848,7 @@ describe('canonical session route contracts', () => {
         projectDirectory: testWorkspaceDirectory, workspaceDirectory: testWorkspaceDirectory, agentDirectory: testAgentDirectory, name: 'Project',
       });
       const service = {
+        getState: () => ({ phase: 'ready' }),
         request: vi.fn(async (path, init) => {
           if (path === '/internal/sessions') {
             const body = JSON.parse(init.body);
@@ -895,6 +905,7 @@ describe('canonical session route contracts', () => {
         createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
       });
       const service = {
+        getState: () => ({ phase: 'ready' }),
         request: async (pathname, init = {}) => {
           calls.push(pathname);
           const id = decodeURIComponent(pathname.split('/').at(-2));
@@ -963,6 +974,7 @@ describe('canonical session route contracts', () => {
         createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
       });
       const service = {
+        getState: () => ({ phase: 'ready' }),
         request: async (pathname, init = {}) => {
           calls.push(pathname);
           if (pathname === '/internal/sessions' && init.method === 'POST') {
@@ -1046,6 +1058,7 @@ describe('canonical session route contracts', () => {
 
     it('creates session with initial multi-run metadata having sessionID: null and binds returned sessionID on follow-up', async () => {
       const service = {
+        getState: () => ({ phase: 'ready' }),
         request: vi.fn(async (path, init) => {
           if (path === '/internal/sessions') {
             const body = JSON.parse(init.body);
@@ -1107,6 +1120,7 @@ describe('canonical session route contracts', () => {
 
     it('creates session with multi-run metadata when sessionID is omitted', async () => {
       const service = {
+        getState: () => ({ phase: 'ready' }),
         request: vi.fn(async (path, init) => {
           if (path === '/internal/sessions') {
             const body = JSON.parse(init.body);
@@ -1175,6 +1189,7 @@ describe('canonical session route contracts', () => {
       };
       const service = createOpenChamberSessionService({
         service: {
+          getState: () => ({ phase: 'ready' }),
           request: async (pathname) => {
             calls.push(pathname);
             return Response.json(accepted);
@@ -1224,6 +1239,7 @@ describe('canonical session route contracts', () => {
     for (const receiptOutcome of Object.values(receiptOutcomes)) {
       let payload = receiptOutcome;
       const service = {
+        getState: () => ({ phase: 'ready' }),
         request: async () => Response.json(payload),
       };
       const { createOpenChamberSessionService, registerCanonicalSessionRoutes } = routes;
@@ -1272,6 +1288,7 @@ describe('canonical session route contracts', () => {
         createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
       });
       const service = {
+        getState: () => ({ phase: 'ready' }),
         request: async (pathname, init = {}) => {
           const id = decodeURIComponent(pathname.split('/').at(-2));
           if (pathname.endsWith('/reopen')) return Response.json(runtime(id));
@@ -1326,7 +1343,7 @@ describe('canonical session list persistence', () => {
     const directory = path.dirname(state.databasePath);
     const workspace = await state.agentScopeStore.ensureWorkspace({ hostProjectId: 'project', projectId: 'project', workspaceId: 'workspace', projectDirectory: directory, workspaceDirectory: directory, agentDirectory: directory, name: 'Project' });
     return createOpenChamberSessionService({
-      service: { request: async () => Response.json({ items: sessions, errors: [] }) },
+      service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({ items: sessions, errors: [] }) },
       agentScopeStore: state.agentScopeStore,
       resolveWorkspaceScope: async () => workspace,
       resolveSessionScope: async id => validScope(id),
@@ -1351,6 +1368,7 @@ describe('canonical session list persistence', () => {
       const { createOpenChamberSessionService } = await import('./routes.js');
       const service = createOpenChamberSessionService({
         service: {
+          getState: () => ({ phase: 'ready' }),
           request: async (pathname, init) => {
             calls.push({ pathname, body: init?.body });
             return Response.json(runtimeSession({ title: 'Renamed' }));
@@ -1386,6 +1404,7 @@ describe('canonical session list persistence', () => {
       const { createOpenChamberSessionService } = await import('./routes.js');
       const service = createOpenChamberSessionService({
         service: {
+          getState: () => ({ phase: 'ready' }),
           request: async (pathname) => {
             calls.push(pathname);
             if (pathname.endsWith('/snapshot')) return Response.json(snapshotFixture());
@@ -1480,7 +1499,7 @@ describe('canonical session list persistence', () => {
 
       const { createOpenChamberSessionService } = await import('./routes.js');
       const service = createOpenChamberSessionService({
-        service: { request: async () => Response.json({ items: [], errors: [] }) },
+        service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({ items: [], errors: [] }) },
         agentScopeStore: state.agentScopeStore,
         resolveWorkspaceDirectory: async (dir) => (dir === directory ? { hostProjectId: 'project', projectId: 'project' } : null),
         resolveWorkspaceScope: async () => anchor,
@@ -1522,7 +1541,7 @@ describe('POST /api/agent/v1/sessions/:sessionId/move-to-worktree', () => {
     const express = (await import('express')).default;
     const { createOpenChamberSessionService, registerCanonicalSessionRoutes } = await import('./routes.js');
     const service = createOpenChamberSessionService({
-      service: { request: async () => Response.json({}) },
+      service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({}) },
       resolveWorkspaceScope: async () => null,
       resolveSessionScope: async () => scope(),
       resolveHostSessionScope: async () => scope(),
@@ -1597,7 +1616,7 @@ describe('session.moveToWorktree', () => {
     const calls = [];
     const scopes = new Map();
     const service = createOpenChamberSessionService({
-      service: { request: async () => Response.json({}) },
+      service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({}) },
       resolveWorkspaceScope: async () => null,
       resolveSessionScope: async id => validScope(id),
       resolveHostSessionScope: async id => validScope(id),
@@ -1777,7 +1796,7 @@ describe('speculative session preparation', () => {
     const { createOpenChamberSessionService, registerCanonicalSessionRoutes } = routes;
     const sessionService = createOpenChamberSessionService({
       agentScopeStore: prepState.agentScopeStore,
-      service: { request: serviceRequest },
+      service: { getState: () => ({ phase: 'ready' }), request: serviceRequest },
       resolveWorkspaceScope: async (id) => (id === workspace.workspaceId ? workspace : null),
       resolveSessionScope: async (id) => {
         const bound = await prepState.agentScopeStore.getSession(id);
@@ -2176,5 +2195,139 @@ describe('speculative session preparation', () => {
     } finally {
       await sessionService.close?.();
     }
+  });
+});
+
+describe('canonical prompt routes while the Agent Service is not ready', () => {
+  let notReadyDataDir;
+  let notReadyState;
+
+  beforeAll(async () => {
+    notReadyDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'routes-notready-'));
+    notReadyState = createHostSessionState({ dataDir: notReadyDataDir });
+    await notReadyState.initialize();
+    const appDir = path.join(notReadyDataDir, 'app');
+    fs.mkdirSync(path.join(appDir, '.agents'), { recursive: true });
+    await notReadyState.agentScopeStore.ensureWorkspace({
+      hostProjectId: 'proj_1',
+      projectId: 'proj_1',
+      workspaceId: 'ws_1',
+      projectDirectory: appDir,
+      workspaceDirectory: appDir,
+      agentDirectory: path.join(appDir, '.agents'),
+      name: 'Project',
+    });
+  });
+
+  afterAll(async () => {
+    await notReadyState.close();
+    fs.rmSync(notReadyDataDir, { recursive: true, force: true });
+  });
+
+  const notReadyApp = (phase) => {
+    const { createOpenChamberSessionService, registerCanonicalSessionRoutes } = routes;
+    const service = {
+      getState: () => ({ phase }),
+      request: async () => { throw new Error('Nothing may be forwarded while the service is not ready'); },
+    };
+    const sessionService = createOpenChamberSessionService({
+      agentScopeStore: notReadyState.agentScopeStore,
+      service,
+      resolveWorkspaceScope: async () => validScope('workspace'),
+      resolveSessionScope: async id => validScope(id),
+      resolveHostSessionScope: async id => validScope(id),
+      registerSessionScope: async () => true,
+      resolveAttachments: async () => [],
+      capturePrompt: async (_scope, body) => body,
+      beforeDispatch: async () => { },
+      onPromptAccepted: async () => { },
+      directCommandAdmissionStore: notReadyState.directCommandAdmissionStore,
+      archiveStore: createMemoryArchiveStore(),
+      sessionMetadataStore: createMemorySessionMetadataStore(),
+    });
+    const app = express();
+    const router = express.Router();
+    registerCanonicalSessionRoutes(router, sessionService);
+    app.use('/api/agent/v1/sessions', router);
+    return app;
+  };
+
+  it.each([
+    ['post', '/api/agent/v1/sessions/ses_admitted/runs'],
+    ['post', '/api/agent/v1/sessions/ses_admitted/steer'],
+    ['post', '/api/agent/v1/sessions/ses_admitted/follow-up'],
+  ])('answers %s %s with the undelivered AGENT_UNREACHABLE problem document', async (method, route) => {
+    const response = await request(notReadyApp('starting'))[method](route).send({ input: { text: 'hi', attachments: [], context: [] } });
+    expect(response.status).toBe(503);
+    expect(response.headers['content-type']).toContain('application/problem+json');
+    expect(response.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:AGENT_UNREACHABLE',
+      code: 'AGENT_UNREACHABLE',
+      status: 503,
+      retryable: true,
+    });
+  });
+
+  it('admits the same prompt routes once the Agent Service is ready', async () => {
+    // Readiness is read at request time, so the same mounted service recovers
+    // without rewiring: the refusal above is proof of nondelivery, not state.
+    const { createOpenChamberSessionService, registerCanonicalSessionRoutes } = routes;
+    let phase = 'starting';
+    const live = new Set();
+    const service = {
+      getState: () => ({ phase }),
+      request: async (pathname, init = {}) => {
+        const id = decodeURIComponent(pathname.split('/').at(-2));
+        if (pathname.endsWith('/reopen')) {
+          live.add(id);
+          return Response.json({
+            sessionId: id, rootSessionId: id, projectId: 'proj_1', workspaceId: 'ws_1', displayPath: 'app',
+            createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
+          });
+        }
+        if (pathname.endsWith('/runs')) {
+          const body = JSON.parse(init.body);
+          return Response.json({ run: { runId: body.runId, sessionId: id, status: 'running', origin: 'host', createdAt: 1 } });
+        }
+        throw new Error(`Unexpected service request ${pathname}`);
+      },
+    };
+    const sessionService = createOpenChamberSessionService({
+      agentScopeStore: notReadyState.agentScopeStore,
+      service,
+      resolveWorkspaceScope: async () => validScope('workspace'),
+      resolveSessionScope: async id => validScope(id),
+      resolveHostSessionScope: async id => validScope(id),
+      registerSessionScope: async () => true,
+      resolveAttachments: async () => [],
+      capturePrompt: async (_scope, body) => body,
+      beforeDispatch: async () => { },
+      onPromptAccepted: async () => { },
+      directCommandAdmissionStore: notReadyState.directCommandAdmissionStore,
+      archiveStore: createMemoryArchiveStore(),
+      sessionMetadataStore: createMemorySessionMetadataStore(),
+    });
+    const app = express();
+    const router = express.Router();
+    registerCanonicalSessionRoutes(router, sessionService);
+    app.use('/api/agent/v1/sessions', router);
+    const prompt = {
+      input: { text: 'hello', attachments: [], context: [] },
+      options: { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null },
+    };
+    const refused = await request(app).post('/api/agent/v1/sessions/ses_admitted/runs').send(prompt);
+    expect(refused.status).toBe(503);
+    expect(refused.body.code).toBe('AGENT_UNREACHABLE');
+    phase = 'ready';
+    const admitted = await request(app).post('/api/agent/v1/sessions/ses_admitted/runs').send(prompt);
+    expect(admitted.status).toBe(200);
+    expect(admitted.body.run).toMatchObject({ sessionId: 'ses_admitted', status: 'running' });
+  });
+
+  it('keeps the generic SERVICE_UNAVAILABLE shape off the prompt routes for non-prompt operations', async () => {
+    const response = await request(notReadyApp('starting')).get('/api/agent/v1/sessions/ses_admitted/history');
+    // History reads forward to the service and fail differently; what matters
+    // is that no non-prompt route answers AGENT_UNREACHABLE.
+    expect(response.body?.code).not.toBe('AGENT_UNREACHABLE');
   });
 });

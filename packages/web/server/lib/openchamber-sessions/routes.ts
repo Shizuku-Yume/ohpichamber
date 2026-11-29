@@ -102,7 +102,23 @@ export interface HostSessionScope extends HostWorkspaceScope {
 
 export interface AgentServiceClient {
   request: (pathname: string, init?: RequestInit) => Promise<globalThis.Response>;
+  getState: () => { phase: string };
 }
+
+const AGENT_NOT_READY = {
+  status: 503,
+  code: 'AGENT_UNREACHABLE' as const,
+  detail: 'The Agent Service is not ready, so the command never reached the agent runtime.',
+};
+const promptAdmissionNotReady = (res: HttpResponse): HttpResponse =>
+  res.status(AGENT_NOT_READY.status).type('application/problem+json').json(ProblemDetailsSchema.parse({
+    type: `urn:ohpichamber:problem:${AGENT_NOT_READY.code}`,
+    title: 'Agent Service unavailable',
+    status: AGENT_NOT_READY.status,
+    code: AGENT_NOT_READY.code,
+    detail: AGENT_NOT_READY.detail,
+    retryable: true,
+  }));
 
 export interface SessionRelocationIntent {
   rootSessionId: string;
@@ -2558,6 +2574,7 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
   };
 
   return {
+    getAgentServicePhase: () => service.getState().phase,
     create,
     prepare,
     discardPrepared,
@@ -2849,6 +2866,7 @@ export const registerCanonicalSessionRoutes = (router: Router, service: OpenCham
   router.get('/:sessionId/prompt-receipts/:correlationId', (req, res) =>
     call(res, () => service.promptReceipt(req.params.sessionId ?? '', req.params.correlationId ?? ''), 'Failed to read prompt receipt'));
   router.post<JsonValue>('/:sessionId/runs', express.json({ limit: '1mb' }), (req, res) => {
+    if (service.getAgentServicePhase() !== 'ready') return promptAdmissionNotReady(res);
     const idempotencyKey = req.get('Idempotency-Key');
     return call(
       res,
@@ -2857,6 +2875,7 @@ export const registerCanonicalSessionRoutes = (router: Router, service: OpenCham
     );
   });
   router.post<JsonValue>('/:sessionId/steer', express.json({ limit: '1mb' }), (req, res) => {
+    if (service.getAgentServicePhase() !== 'ready') return promptAdmissionNotReady(res);
     const idempotencyKey = req.get('Idempotency-Key');
     return call(
       res,
@@ -2865,6 +2884,7 @@ export const registerCanonicalSessionRoutes = (router: Router, service: OpenCham
     );
   });
   router.post<JsonValue>('/:sessionId/follow-up', express.json({ limit: '1mb' }), (req, res) => {
+    if (service.getAgentServicePhase() !== 'ready') return promptAdmissionNotReady(res);
     const idempotencyKey = req.get('Idempotency-Key');
     return call(
       res,

@@ -297,6 +297,8 @@ export interface UIStore {
   agentNotifyToolEnabled: boolean;
   agentUsageToolEnabled: boolean;
   agentTerminalToolEnabled: boolean;
+  agentActionsToolEnabled: boolean;
+  agentScriptWaitsEnabled: boolean;
   agentImageToolEnabled: boolean;
   agentImageModel: string;
   agentMemoryDreamingEnabled: boolean;
@@ -570,6 +572,8 @@ export interface UIStore {
   setAgentNotifyToolEnabled: (value: boolean) => void;
   setAgentUsageToolEnabled: (value: boolean) => void;
   setAgentTerminalToolEnabled: (value: boolean) => void;
+  setAgentActionsToolEnabled: (value: boolean) => void;
+  setAgentScriptWaitsEnabled: (value: boolean) => void;
   setAgentImageToolEnabled: (value: boolean) => void;
   setAgentImageModel: (value: string) => void;
   setAgentMemoryDreamingEnabled: (value: boolean) => void;
@@ -640,7 +644,6 @@ export interface UIStore {
 
   setRuntimeStatusDialogOpen: (open: boolean) => void;
 
-/** Keep the subagent task tool available while Plan mode is active. */
   planModeAllowAgents: boolean;
 
   setDefaultSessionMode: (mode: 'main' | 'plan' | 'vibe' | 'goal') => void;
@@ -648,7 +651,6 @@ export interface UIStore {
   defaultSessionMode: 'main' | 'plan' | 'vibe' | 'goal';
 
   suggestionGenerator: 'session' | 'small' | 'off';
-/** The "In work" sidebar block, the Track / Done actions, and sessions going in on a sent message. */
 
   sessionWorkAutoOpen: boolean;
 

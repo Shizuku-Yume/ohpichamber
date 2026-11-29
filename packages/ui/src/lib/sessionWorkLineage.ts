@@ -14,14 +14,18 @@ const getSessionOriginId = (session: Session): string | null => {
 };
 
 const isMultiRunLane = (session: Session): boolean => Object.hasOwn(
-  parseMetadata(openchamberNamespaceSchema, session.metadata).data?.openchamber ?? {},
-  'multirun',
+ parseMetadata(openchamberNamespaceSchema, session.metadata).data?.openchamber ?? {},
+ 'multirun',
 );
 
 const sameFolder = (left: Session, right: Session): boolean => {
  const leftDirectory = normalizePath(left.displayPath ?? null);
  return leftDirectory !== null && leftDirectory === normalizePath(right.displayPath ?? null);
 };
+
+export const isSubagentSession = (session: Session): boolean => Boolean(
+ session.parentSessionId && !isReviewSession(session),
+);
 
 export const resolveSessionNestingParentId = (
  session: Session,

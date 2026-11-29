@@ -22,7 +22,7 @@ const historyPage = (sessionId, pending = true) => {
 const makeRuntime = ({ ask, session = rootSession, sessionScope = { ...scope, sessionId: session.sessionId }, pending = true,
   classifierEndpoint = async (workspaceId) => { expect(workspaceId).toBe(scope.workspaceId); return endpoint; },
   updateMetadata = async () => ({ changed: true, metadata: {} }), isWorktreePinned = async () => false,
-  readMetadata = async () => ({}), activityProbe = null, now = Date.now, getSettings = () => ({ enabled: true, autoOpen: true, reviewOffer: false }) } = {}) => createSessionWorkRuntime({
+  readMetadata = async () => ({}), activityProbe = null, now = Date.now, getSettings = () => ({ enabled: true, autoOpen: true, pinnedInWork: false, reviewOffer: false }) } = {}) => createSessionWorkRuntime({
     sessionService: {
       open: async () => ({ session }),
       history: async () => historyPage(session.sessionId, pending),
@@ -76,7 +76,7 @@ describe('session-work canonical consumer', () => {
 
   it('suppresses next-step suggestions even when no classifier questions are needed', async () => {
     const runtime = makeRuntime({ pending: false,
-      getSettings: () => ({ enabled: false, reviewOffer: false }),
+      getSettings: () => ({ enabled: false, pinnedInWork: false, reviewOffer: false }),
       activityProbe: { fetchRunningBackgroundJobs: async () => [{ kind: 'async', startedAt: 0 }] },
       ask: async () => { throw new Error('No classifier call expected'); },
     });
@@ -105,6 +105,22 @@ describe('session-work canonical consumer', () => {
     runtime.processCanonicalEvent(userEvent(), scope);
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect({ asks, writes }).toEqual({ asks: 0, writes: 0 });
+    runtime.stop();
+  });
+  it('classifies and opens work in a pinned worktree while pinned ones may be in work', async () => {
+    let asks = 0;
+    const writes = [];
+    const runtime = makeRuntime({
+      getSettings: () => ({ enabled: true, autoOpen: true, pinnedInWork: true, reviewOffer: false }),
+      isWorktreePinned: async () => true,
+      readMetadata: async () => ({ openchamber: { pinned: { at: 1 } } }),
+      ask: async () => { asks += 1; return { answers: { change: { noul: 1 } } }; },
+      updateMetadata: async (_id, decide) => { writes.push(decide({ openchamber: { pinned: { at: 1 } } })); return { changed: true }; },
+    });
+    runtime.processCanonicalEvent(userEvent(), scope);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(asks).toBe(1);
+    expect(writes).toEqual([{ openchamber: { work: { state: 'open', openedAt: expect.any(Number), openedBy: 'jev', doneAt: null, suggestDoneAt: null } } }]);
     runtime.stop();
   });
   it('opens work only from a canonical user message and a workspace-scoped positive classifier answer', async () => {

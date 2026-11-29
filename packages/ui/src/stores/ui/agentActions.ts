@@ -14,6 +14,8 @@ export const createAgentActions: UIStoreSlice<
   | 'setAgentNotifyToolEnabled'
   | 'setAgentUsageToolEnabled'
   | 'setAgentTerminalToolEnabled'
+  | 'setAgentActionsToolEnabled'
+  | 'setAgentScriptWaitsEnabled'
   | 'setAgentImageToolEnabled'
   | 'setAgentImageModel'
   | 'setAgentMemoryDreamingEnabled'
@@ -81,6 +83,14 @@ export const createAgentActions: UIStoreSlice<
 
   setAgentTerminalToolEnabled: (value) => {
     set({ agentTerminalToolEnabled: value });
+  },
+
+  setAgentActionsToolEnabled: (value) => {
+    set({ agentActionsToolEnabled: value });
+  },
+
+  setAgentScriptWaitsEnabled: (value) => {
+    set({ agentScriptWaitsEnabled: value });
   },
 
   setAgentImageToolEnabled: (value) => {

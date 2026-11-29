@@ -20,8 +20,8 @@ import {
 } from "@/lib/sessionReviewMetadata"
 import { withContextObligatoryMessage, type ContextObligatoryMessage } from "@/lib/contextObligatoryMessages"
 import type { LinkedIssue } from "@/lib/linkedIssues"
-import { withSessionWorkState, type SessionWork } from "@/lib/sessionWorkMetadata"
-import { withSessionPinned } from "@/lib/sessionPins"
+import { type SessionWork } from "@/lib/sessionWorkMetadata"
+import { closesWorkOnPin, withSessionPinChange, withUserWorkState } from "@/lib/pinnedInWork"
 import { getImperativeSessionMessageLoader } from "./session-message-loader"
 import { clearSessionPrefetch } from "./session-prefetch-cache"
 import { dropSessionCaches } from "./session-cache"
@@ -1071,7 +1071,7 @@ export async function setSessionWorkState(
  const runtimeKeyAtClick = getRuntimeKey()
  try {
   return await patchSessionMetadata(sessionId, directory, (metadata) =>
-   withSessionWorkState(metadata, state, Date.now()), runtimeKeyAtClick)
+   withUserWorkState(metadata, state, Date.now()), runtimeKeyAtClick)
  } catch (error) {
   if (isStaleRuntime(runtimeKeyAtClick)) return null
   throw error
@@ -1082,11 +1082,14 @@ export async function setSessionPinned(
  sessionId: string,
  directory: string | null | undefined,
  pinned: boolean,
+ list: string | null = null,
 ): Promise<CanonicalSession | null> {
  const runtimeKeyAtClick = getRuntimeKey()
  try {
+  const closesWork = pinned && await closesWorkOnPin(getGlobalSessionSnapshot(sessionId))
+  if (isStaleRuntime(runtimeKeyAtClick)) return null
   return await patchSessionMetadata(sessionId, directory, (metadata) =>
-   withSessionPinned(metadata, pinned, Date.now()), runtimeKeyAtClick)
+   withSessionPinChange(metadata, { pinned, list, closesWork, now: Date.now() }), runtimeKeyAtClick)
  } catch (error) {
   if (isStaleRuntime(runtimeKeyAtClick)) return null
   throw error

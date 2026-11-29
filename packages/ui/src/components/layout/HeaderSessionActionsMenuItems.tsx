@@ -15,6 +15,7 @@ import { isSessionPinnedInMetadata } from '@/lib/sessionPins';
 import { useSidebarSpaces } from '@/lib/spaces/spaces-store';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
+import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useGlobalSyncStore } from '@/sync/global-sync-store';
 import { isRestorableOnItsOwn } from '@/sync/session-restore-rule';
@@ -53,6 +54,7 @@ export function HeaderSessionActionsMenuItems({
   const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
   const worktreeMetadata = useSessionUIStore((state) => state.worktreeMetadata);
   const sessionWorkEnabled = useUIStore((state) => state.sessionWorkEnabled);
+  const pinnedInWork = useSessionDisplayStore((state) => state.pinnedInWork);
   const projects = useProjectsStore((state) => state.projects);
   const authoritativeProjects = useGlobalSyncStore((state) => state.projects);
   const spaces = useSidebarSpaces(!isVSCode);
@@ -73,8 +75,11 @@ export function HeaderSessionActionsMenuItems({
 
   const archived = session.archivedAt !== undefined;
   const directory = normalizePath(resolveGlobalSessionDirectory(session) ?? null);
-  const canTrackWork = sessionWorkEnabled && placement.ownsWork && !archived && !session.parentSessionId
+  const pinned = isSessionPinnedInMetadata(session);
+  const ownsTrackableWork = sessionWorkEnabled && placement.ownsWork && !archived && !session.parentSessionId
     && !isChatDirectoryPath(resolveGlobalSessionDirectory(session));
+  const pinBlocksWork = ownsTrackableWork && pinned && !pinnedInWork;
+  const canTrackWork = ownsTrackableWork && !pinBlocksWork;
   const workSessionsInWork = canTrackWork ? collectNestedWorkInWork(session, activeSessions) : [];
 
   const restore = async () => {
@@ -90,11 +95,11 @@ export function HeaderSessionActionsMenuItems({
       open={open}
       slots={slots}
       archived={archived}
-      pinned={isSessionPinnedInMetadata(session)}
+      pinned={pinned}
       work={canTrackWork ? {
         inWork: workSessionsInWork.length > 0,
         toggle: () => { void toggleSessionWork(session.sessionId, directory, workSessionsInWork, t); },
-      } : null}
+      } : pinBlocksWork ? 'blocked-by-pin' : null}
       projectId={placement.projectId}
       currentWorktree={useSessionUIStore.getState().getWorktreeMetadata(session.sessionId) ?? null}
       descendants={[]}

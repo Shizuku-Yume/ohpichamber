@@ -1,3 +1,4 @@
+import { renderActivity } from './activity.js';
 import { excerpt } from './context.js';
 import type { AssistTargets, AssistTurn } from './contracts.js';
 
@@ -13,11 +14,13 @@ function renderTurn(
   index: number,
   userText = turn.user.text,
   answerText = turn.assistant?.text ?? '',
+  activity = renderActivity(turn.activity),
 ): string {
   return [
     `Turn ${index + 1}${turn.complete ? '' : ' (interrupted before a final response)'}`,
     'User message with attached context:', userText,
     turn.complete ? 'Assistant final response:' : 'Assistant progress before interruption:', answerText,
+    'What actually ran in this turn, from the session record:', activity,
   ].join('\n');
 }
 
@@ -39,11 +42,12 @@ export function buildAssistPrompt(turns: AssistTurn[], targets: AssistTargets, c
   if (body.length > available) {
     const turn = kept[0];
     if (!turn) return null;
-    const textBudget = available - renderTurn(turn, 0, '', '').length;
+    const activity = renderActivity(turn.activity, Math.floor(available / 4));
+    const textBudget = available - renderTurn(turn, 0, '', '', activity).length;
     if (textBudget < 128) return null;
     const answer = turn.assistant?.text ?? '';
     const userBudget = Math.min(turn.user.text.length, Math.max(Math.floor(textBudget / 3), textBudget - answer.length));
-    body = renderTurn(turn, 0, excerpt(turn.user.text, userBudget), excerpt(answer, textBudget - userBudget));
+    body = renderTurn(turn, 0, excerpt(turn.user.text, userBudget), excerpt(answer, textBudget - userBudget), activity);
   }
   return { text: header + body + footer, language };
 }

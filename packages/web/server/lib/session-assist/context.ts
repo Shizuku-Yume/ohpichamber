@@ -1,16 +1,13 @@
 import { isString } from '../shared/guards.js';
-import type { AssistContext, AssistMessage, AssistTurn } from './contracts.js';
+import { readActivity, readBackgroundResults, STARTED, type AssistSourcePart } from './activity.js';
+import type { AssistContext, AssistMessage, AssistTurn, BackgroundResult } from './contracts.js';
+export type { AssistAsyncJobNotice, AssistEditPreviewFile, AssistSourcePart } from './activity.js';
 
 const TURN_LIMIT = 3;
 const PAGE_SIZE = 50;
 const MAX_PAGES = 8;
 const USER_CHAR_LIMIT = 8_000;
 const ANSWER_CHAR_LIMIT = 16_000;
-
-export interface AssistSourcePart {
-  type: string;
-  content?: string | undefined;
-}
 
 export interface AssistSourceMessage {
   messageId: string;
@@ -83,6 +80,8 @@ function readMessage(message: AssistSourceMessage, completedTurnIds: Set<string>
     .join('\n\n')
     .trim();
   const complete = role === 'assistant' && completedTurnIds.has(message.turnId);
+  const activity = role === 'assistant' ? readActivity(message.parts) : [];
+  const backgroundResults = readBackgroundResults(message.parts);
   return {
     id: message.messageId,
     role,
@@ -91,25 +90,40 @@ function readMessage(message: AssistSourceMessage, completedTurnIds: Set<string>
     providerId: message.providerId,
     modelId: message.modelId,
     complete,
+    activity,
+    backgroundResults,
     text: excerpt(text, role === 'user' ? USER_CHAR_LIMIT : ANSWER_CHAR_LIMIT),
     authored: role === 'user' ? excerpt(text, USER_CHAR_LIMIT) : '',
   };
+}
+
+function settleJob(turns: AssistTurn[], { jobID, outcome }: BackgroundResult): void {
+  for (const turn of turns) {
+    for (const entry of turn.activity) {
+      if (entry.jobID === jobID && entry.outcome === STARTED) entry.outcome = outcome;
+    }
+  }
 }
 
 function collectTurns(messages: AssistMessage[], limit = TURN_LIMIT): AssistTurn[] {
   const turns: AssistTurn[] = [];
   let active: AssistTurn | null = null;
   for (const message of messages) {
+    for (const result of message.backgroundResults) settleJob(turns, result);
     if (message.transparent) continue;
     if (message.role === 'user') {
+      if (message.backgroundResults.length > 0 && !message.text) continue;
       if (!message.text) continue;
-      active = { user: message, assistant: null, complete: false };
+      active = { user: message, assistant: null, complete: false, activity: [] };
       turns.push(active);
       continue;
     }
     if (!active || message.role !== 'assistant') continue;
-    if (message.text) active.assistant = message;
-    active.complete = message.complete && Boolean(message.text);
+    active.activity.push(...message.activity);
+    if (message.text || (message.complete && active.activity.length > 0)) {
+      active.assistant = message;
+    }
+    active.complete = message.complete && (Boolean(message.text) || active.activity.length > 0);
   }
   return turns.slice(-limit);
 }
@@ -175,7 +189,7 @@ export async function loadAssistContext({ readPage, signal }: LoadAssistContextO
     const last = messages.findLast((message) => !message.transparent);
     if (!last) {
       if (!next || pageNumber === MAX_PAGES - 1) return null;
-    } else if (!last.complete || !last.text) {
+    } else if (!last.complete || (!last.text && last.activity.length === 0)) {
       if (!next || pageNumber === MAX_PAGES - 1) return null;
     } else {
       const turns = collectTurns(messages);

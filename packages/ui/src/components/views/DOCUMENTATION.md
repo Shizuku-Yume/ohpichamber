@@ -514,6 +514,28 @@ not promise historical content or a turn comparison. Existing tool file-change
 cards remain unchanged. Working, staged, branch, commit and published pull
 request comparisons continue to use their existing Git-backed sources.
 
+### The phone's changed-file fallback chain
+
+A changed-file chip tap on the phone (`apps/MobileChangesSurface.tsx`,
+`hooks/useMobileChangedFileOpen.ts`, `hooks/useTurnFileRequestRouting.ts`)
+resolves in order:
+
+1. The settled turn diff holds the file: the turn file detail opens.
+2. The file lives in a nested repository other than the selected one
+   (`findFileRepository` over the surface's repository options): the surface
+   switches to that repository once (`repicked` guards against a loop) and the
+   working list settles there before the chain resumes, so a file with working
+   changes opens its live diff rather than the raw file.
+3. The working list of the selected repository holds the file: its working
+   diff opens.
+4. Both lists settled without the file (a committed change, an older collapsed
+   turn): the request is `missed`, and the phone opens the file itself in the
+   Files surface scoped to its session folder. The open stats first and
+   refuses deleted, binary or oversized files with the usual toast; a refused
+   open, a file outside the session folder, or a tap superseded before the
+   read ends stays on the working-tree Changes list. Only a successful open
+   clears the request and brings Files forward.
+
 ### Why the changes list shares one tooltip and not a Tooltip per button
 
 The changes list is not virtualized below 1000 rows and keeps its stage,

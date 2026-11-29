@@ -10,6 +10,7 @@ export interface TurnFileRequestState {
     panelSessionId: string | null;
     turnId?: string;
     missed?: boolean;
+    repicked?: boolean;
 }
 
 export interface TurnFileRouteTarget {

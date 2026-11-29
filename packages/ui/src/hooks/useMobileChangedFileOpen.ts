@@ -4,6 +4,7 @@ import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import type { TurnFileRequestState } from './useTurnFileRequestRouting';
 import type { TurnDiff } from '@openchamber/agent-contract';
 import { findRepoFile, toAbsoluteFilePath, isFilePathWithinDirectory } from '@/lib/path-utils';
+import { findFileRepository } from '@/lib/nestedRepositories';
 import {
   beginChangedFileOpen,
   createLatestRequestGate,
@@ -90,6 +91,8 @@ export const useTurnFileMissedDetection = ({
   currentDirectory,
   changeEntries,
   setRequest,
+  repositoryOptions,
+  selectRepository,
   openWorkingDiff,
 }: {
   request: TurnFileRequestState | null;
@@ -106,17 +109,37 @@ export const useTurnFileMissedDetection = ({
   statusReady: boolean;
   currentDirectory: string | undefined;
   changeEntries: readonly { path: string }[];
+  repositoryOptions: readonly string[] | null;
+  selectRepository: (repository: string) => void;
   setRequest: (request: TurnFileRequestState | null) => void;
   openWorkingDiff: (path: string) => void;
 }): void => {
   React.useEffect(() => {
     if (!request || request.missed || !visible) return;
-    if (mode !== 'turn' || routeType !== 'list' || navigationOwnerKey !== ownerKey) return;
-    if (!turnDiffSettled || turnDiff?.state !== 'ready') return;
+    if (routeType !== 'list' || navigationOwnerKey !== ownerKey) return;
+    // After a repository repick the surface is in working mode under the
+    // file's repository: the working list settles there and the chain resumes.
+    // Before it the request routes only out of turn mode.
+    const continuingRepick = mode === 'working' && request.repicked === true;
+    if (!continuingRepick && mode !== 'turn') return;
     const file = toAbsoluteFilePath(request.directory || rootDirectory, request.file);
-    const inTurn = findRepoFile(file, turnDirectory, turnFiles.map((entry) => entry.path));
-    if (inTurn) return;
+    if (!continuingRepick) {
+      if (!turnDiffSettled || turnDiff?.state !== 'ready') return;
+      const inTurn = findRepoFile(file, turnDirectory, turnFiles.map((entry) => entry.path));
+      if (inTurn) return;
+    }
     if (!statusReady) return;
+    // A file whose working entry lives in a nested repository is invisible to
+    // the list while another repository is selected: route the surface to its
+    // repository once instead of opening the raw file over its live diff.
+    if (!continuingRepick && repositoryOptions && repositoryOptions.length > 0 && currentDirectory) {
+      const holder = findFileRepository(file, repositoryOptions);
+      if (holder && holder !== currentDirectory && !request.repicked) {
+        selectRepository(holder);
+        setRequest({ ...request, repicked: true });
+        return;
+      }
+    }
     const listed = findRepoFile(file, currentDirectory ?? '', changeEntries.map((entry) => entry.path));
     if (listed) {
       setRequest(null);
@@ -124,5 +147,5 @@ export const useTurnFileMissedDetection = ({
       return;
     }
     setRequest({ ...request, missed: true });
-  }, [request, visible, mode, routeType, navigationOwnerKey, ownerKey, turnDiffSettled, turnDiff, turnDirectory, turnFiles, rootDirectory, statusReady, currentDirectory, changeEntries, setRequest, openWorkingDiff]);
+  }, [request, visible, mode, routeType, navigationOwnerKey, ownerKey, turnDiffSettled, turnDiff, turnDirectory, turnFiles, rootDirectory, statusReady, currentDirectory, changeEntries, repositoryOptions, selectRepository, setRequest, openWorkingDiff]);
 };

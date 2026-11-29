@@ -571,6 +571,10 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
  const openWorkingDiffRoute = React.useCallback((path: string) => {
   setNavigation({ ownerKey: ownerKeyRef.current, mode: 'working', route: { type: 'diff', path, staged: false } });
  }, []);
+ const selectRepositoryForFile = React.useCallback((repository: string) => {
+  usePullRequestSelectionStore.getState().clearChangesRepository(rootDirectory);
+  selectNestedRepo(rootDirectory, repository);
+ }, [rootDirectory, selectNestedRepo]);
  useTurnFileMissedDetection({
   request: turnFileRequest,
   visible,
@@ -586,6 +590,8 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
   statusReady: Boolean(status),
   currentDirectory,
   changeEntries,
+  repositoryOptions: repository.repositoryOptions,
+  selectRepository: selectRepositoryForFile,
   setRequest: setTurnFileRequest,
   openWorkingDiff: openWorkingDiffRoute,
  });

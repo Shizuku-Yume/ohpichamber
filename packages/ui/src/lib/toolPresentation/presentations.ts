@@ -342,6 +342,88 @@ const mcpProgressSchema = z.object({
     }).optional(),
 });
 
+const initExperimentDetailsSchema = z.object({
+    state: z.object({
+        name: z.string().optional(),
+        metricName: z.string().optional(),
+    }).optional(),
+});
+
+const runExperimentDetailsSchema = z.object({
+    phase: z.string().optional(),
+    elapsed: z.string().optional(),
+    runNumber: z.number().optional(),
+    exitCode: z.number().nullable().optional(),
+    durationSeconds: z.number().optional(),
+    passed: z.boolean().optional(),
+    crashed: z.boolean().optional(),
+    timedOut: z.boolean().optional(),
+    parsedPrimary: z.number().nullable().optional(),
+    metricName: z.string().optional(),
+    metricUnit: z.string().optional(),
+});
+
+const logExperimentDetailsSchema = z.object({
+    experiment: z.object({
+        status: z.string().optional(),
+        description: z.string().optional(),
+        metric: z.number().nullable().optional(),
+    }).optional(),
+    state: z.object({
+        metricName: z.string().optional(),
+        metricUnit: z.string().optional(),
+    }).optional(),
+});
+
+const initExperimentSummary: ToolPresentation['describeResult'] = (result) => {
+    const parsed = initExperimentDetailsSchema.safeParse(result).data;
+    if (!parsed?.state) return null;
+    const parts = [text(parsed.state.name), text(parsed.state.metricName)].filter(Boolean);
+    return parts.length > 0 ? parts.join(' · ') : null;
+};
+
+const runExperimentSummary: ToolPresentation['describeResult'] = (result) => {
+    const parsed = runExperimentDetailsSchema.safeParse(result).data;
+    if (!parsed) return null;
+    if (parsed.phase === 'running') {
+        return [parsed.phase, text(parsed.elapsed)].filter(Boolean).join(' · ');
+    }
+    if (
+        parsed.runNumber === undefined
+        && parsed.passed === undefined
+        && parsed.crashed === undefined
+        && parsed.timedOut === undefined
+    ) {
+        return null;
+    }
+    const status = parsed.timedOut
+        ? tt('chat.toolPart.summary.timedOut')
+        : parsed.passed
+            ? 'passed'
+            : parsed.crashed
+                ? 'crashed'
+                : 'failed';
+    const exitPart = !parsed.passed && !parsed.timedOut && parsed.exitCode !== undefined && parsed.exitCode !== null
+        ? `exit ${parsed.exitCode}`
+        : null;
+    const durationPart = parsed.durationSeconds !== undefined ? `${parsed.durationSeconds.toFixed(1)}s` : null;
+    const metricPart = parsed.passed && parsed.parsedPrimary !== undefined && parsed.parsedPrimary !== null
+        ? `${parsed.metricName ?? 'metric'}=${parsed.parsedPrimary}${parsed.metricUnit ?? ''}`
+        : null;
+    return [status, exitPart, durationPart, metricPart].filter(Boolean).join(' · ');
+};
+
+const logExperimentSummary: ToolPresentation['describeResult'] = (result) => {
+    const parsed = logExperimentDetailsSchema.safeParse(result).data;
+    const experiment = parsed?.experiment;
+    if (!experiment) return null;
+    const status = text(experiment.status);
+    const metricPart = experiment.metric !== undefined && experiment.metric !== null
+        ? `${parsed.state?.metricName ?? 'metric'}=${experiment.metric}${parsed.state?.metricUnit ?? ''}`
+        : null;
+    const parts = [status, metricPart].filter(Boolean);
+    return parts.length > 0 ? parts.join(' · ') : text(experiment.description);
+};
 const formatMcpToolLabel = (toolName: string, details?: JsonValue): string | null => {
     const parsedDetails = mcpDetailsSchema.safeParse(details).data;
     if (parsedDetails) {
@@ -522,6 +604,34 @@ export const TOOL_PRESENTATIONS = {
         label: 'Manage skill', icon: 'book-open', group: 'call', outputLanguage: 'text',
         describeCall: (input) => inputText(input, 'action', 'name'),
         describeResult: (result) => detailText(result, 'name'),
+    },
+    init_experiment: {
+        label: 'Init experiment', icon: 'flask', group: 'call', outputLanguage: 'text',
+        describeCall: (input) => inputText(input, 'name', 'primary_metric', 'goal'),
+        describeResult: initExperimentSummary,
+    },
+    run_experiment: {
+        label: 'Run experiment', icon: 'test-tube', group: 'call', outputLanguage: 'text',
+        describeCall: (input) => {
+            const command = inputText(input, 'command');
+            if (command) return command;
+            const timeout = z.number().safeParse(input.timeout_seconds).data;
+            return timeout !== undefined ? `${timeout}s` : null;
+        },
+        describeResult: runExperimentSummary,
+    },
+    log_experiment: {
+        label: 'Log experiment', icon: 'line-chart', group: 'call', outputLanguage: 'text',
+        describeCall: (input) => {
+            const parts = [inputText(input, 'status'), inputText(input, 'description')].filter(Boolean);
+            return parts.length > 0 ? parts.join(' · ') : null;
+        },
+        describeResult: logExperimentSummary,
+    },
+    update_notes: {
+        label: 'Update notes', icon: 'sticky-note', group: 'call', outputLanguage: 'text',
+        describeCall: (input) => inputText(input, 'append_idea', 'body'),
+        describeResult: (result) => detailText(result, 'notes'),
     },
     openchamber: {
         label: 'OhPiChamber', icon: 'openchamber', group: 'call', outputLanguage: 'text',

@@ -27,15 +27,21 @@ const known = (name: string): boolean => (KNOWN_TOOL_NAMES as readonly string[])
  */
 const REPO_ROOT = new URL('../../../../../', import.meta.url);
 
-const tarball = (name: '@oh-my-pi/pi-coding-agent' | '@oh-my-pi/pi-tui'): string => {
+const tarball = (name: '@oh-my-pi/pi-coding-agent'): string => {
     const pin = overrides[name];
     if (!pin.startsWith('file:vendor/omp/')) throw new Error(`No vendored tarball pin for ${name}`);
     return fileURLToPath(new URL(pin.slice('file:'.length), REPO_ROOT));
 };
 
-const readMember = (archive: string, member: string): string => {
-    const result = spawnSync('tar', ['-xOzf', archive, member], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-    if (result.status !== 0) throw new Error(`tar failed for ${member}: ${result.stderr}`);
+const listMembers = (archive: string, prefix: string): string[] => {
+    const result = spawnSync('tar', ['-tzf', archive, prefix], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+    if (result.status !== 0) throw new Error(`tar list failed for ${prefix}: ${result.stderr}`);
+    return result.stdout.split('\n').map((line) => line.trim()).filter(Boolean);
+};
+
+const readMembers = (archive: string, members: readonly string[]): string => {
+    const result = spawnSync('tar', ['-xOzf', archive, ...members], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+    if (result.status !== 0) throw new Error(`tar failed for ${members.join(', ')}: ${result.stderr}`);
     return result.stdout;
 };
 
@@ -48,20 +54,48 @@ const nameList = (source: string, constant: string): string[] => {
     return [...source.slice(start, end).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? '');
 };
 
-/** The keys of OMP's pi-tui renderer registry. */
-const rendererNames = (source: string): string[] => {
-    const start = source.indexOf('export const toolRenderers');
-    const end = source.indexOf('};', start);
-    return [...source.slice(start, end).matchAll(/^\t([a-z_]+):/gm)].map((match) => match[1] ?? '');
+const presenterModules = (indexSource: string, availableMembers: readonly string[]): string[] => {
+    const memberSet = new Set(availableMembers);
+    const modules = [...indexSource.matchAll(/import\s+["']\.\/([^"']+)["']/g)].map((match) => match[1] ?? '');
+    expect(modules.length).toBeGreaterThan(15);
+    return modules.map((spec) => {
+        const candidates = [
+            `package/src/ui/tools/${spec}.tsx`,
+            `package/src/ui/tools/${spec}.ts`,
+            `package/src/ui/tools/${spec}/index.tsx`,
+            `package/src/ui/tools/${spec}/index.ts`,
+        ];
+        const resolved = candidates.find((candidate) => memberSet.has(candidate));
+        if (!resolved) {
+            throw new Error(`Could not resolve presenter module ./${spec} in @oh-my-pi/pi-coding-agent`);
+        }
+        return resolved;
+    });
 };
 
-const ompNames = (): { builtin: string[]; hidden: string[]; renderers: string[] } => {
-    const codingAgent = readMember(tarball('@oh-my-pi/pi-coding-agent'), 'package/src/tools/builtin-names.ts');
-    const tui = readMember(tarball('@oh-my-pi/pi-tui'), 'package/src/tools/index.ts');
+/** The tool names registered in OMP's pi-coding-agent UI presenter modules. */
+const presenterNames = (source: string): string[] =>
+    [...source.matchAll(/\bregisterToolPresenter\(\s*["']([^"']+)["']/g)].map((match) => match[1] ?? '');
+
+interface OmpToolNames {
+    builtin: string[];
+    hidden: string[];
+    presenters: string[];
+}
+
+const ompNames = (): OmpToolNames => {
+    const archive = tarball('@oh-my-pi/pi-coding-agent');
+    const codingAgent = readMembers(archive, ['package/src/tools/builtin-names.ts']);
+    const registry = readMembers(archive, ['package/src/ui/tools/registry.ts']);
+    expect(registry).toContain('export function registerToolPresenter');
+    const uiToolsIndex = readMembers(archive, ['package/src/ui/tools/index.ts']);
+    const uiToolFiles = listMembers(archive, 'package/src/ui/tools');
+    const modules = presenterModules(uiToolsIndex, uiToolFiles);
+    const presenterSources = readMembers(archive, modules);
     return {
         builtin: nameList(codingAgent, 'BUILTIN_TOOL_NAMES'),
         hidden: nameList(codingAgent, 'HIDDEN_TOOL_NAMES'),
-        renderers: rendererNames(tui),
+        presenters: presenterNames(presenterSources),
     };
 };
 
@@ -96,10 +130,10 @@ describe('OMP tool presentation coverage', () => {
         }
     });
 
-    test('every tool pi-tui renders has a registry entry', () => {
-        const { renderers } = ompNames();
-        expect(renderers.length).toBeGreaterThan(20);
-        for (const name of renderers) {
+    test('every tool pi-coding-agent registers a UI presenter for has a registry entry', () => {
+        const { presenters } = ompNames();
+        expect(presenters.length).toBeGreaterThan(20);
+        for (const name of presenters) {
             expect(`${name}: ${known(name)}`).toBe(`${name}: true`);
         }
     });
@@ -415,5 +449,58 @@ describe('OMP tool presentation coverage', () => {
         expect(flatScalarInputRows({ nested: { a: 1 } })).toBeNull();
         expect(flatScalarInputRows({ list: ['a'] })).toBeNull();
         expect(flatScalarInputRows({})).toBeNull();
+    });
+
+    test('autoresearch tools describe 19.2.1 inputs, details, and permission groups', () => {
+        const initExp = toolPresentation('init_experiment');
+        expect(initExp.label).toBe('Init experiment');
+        expect(initExp.icon).toBe('flask');
+        expect(initExp.describeCall({ name: 'Parser speed', primary_metric: 'latency' })).toBe('Parser speed');
+        expect(initExp.describeResult({ state: { name: 'Parser speed', metricName: 'latency' } })).toBe('Parser speed · latency');
+        expect(categorizeTool('init_experiment')).toBe('planning_and_memory');
+        expect(getToolOneLineDescription('init_experiment')).toBe('Initialize or reconfigure an autoresearch experiment session');
+
+        const runExp = toolPresentation('run_experiment');
+        expect(runExp.label).toBe('Run experiment');
+        expect(runExp.icon).toBe('test-tube');
+        expect(runExp.describeCall({ timeout_seconds: 120 })).toBe('120s');
+        expect(runExp.describeResult({ phase: 'running', elapsed: '4s' })).toBe('running · 4s');
+        expect(runExp.describeResult({
+            runNumber: 3,
+            passed: true,
+            crashed: false,
+            timedOut: false,
+            durationSeconds: 1.25,
+            parsedPrimary: 12.5,
+            metricName: 'latency',
+            metricUnit: 'ms',
+        })).toBe('passed · 1.3s · latency=12.5ms');
+        expect(runExp.describeResult({
+            runNumber: 4,
+            passed: false,
+            crashed: true,
+            timedOut: false,
+            exitCode: 2,
+            durationSeconds: 0.4,
+        })).toBe('crashed · exit 2 · 0.4s');
+        expect(runExp.describeResult({ runNumber: 5, passed: false, crashed: true, timedOut: true, durationSeconds: 600 })).toBe('timed out · 600.0s');
+        expect(categorizeTool('run_experiment')).toBe('execution');
+
+        const logExp = toolPresentation('log_experiment');
+        expect(logExp.label).toBe('Log experiment');
+        expect(logExp.icon).toBe('line-chart');
+        expect(logExp.describeCall({ status: 'keep', description: 'Inline hot loop' })).toBe('keep · Inline hot loop');
+        expect(logExp.describeResult({
+            experiment: { status: 'keep', description: 'Inline hot loop', metric: 10.2 },
+            state: { metricName: 'latency', metricUnit: 'ms' },
+        })).toBe('keep · latency=10.2ms');
+        expect(categorizeTool('log_experiment')).toBe('planning_and_memory');
+
+        const updateNotes = toolPresentation('update_notes');
+        expect(updateNotes.label).toBe('Update notes');
+        expect(updateNotes.icon).toBe('sticky-note');
+        expect(updateNotes.describeCall({ append_idea: 'Try SIMD scanning' })).toBe('Try SIMD scanning');
+        expect(updateNotes.describeResult({ notes: '## Ideas\n- Try SIMD scanning' })).toBe('## Ideas');
+        expect(categorizeTool('update_notes')).toBe('planning_and_memory');
     });
 });

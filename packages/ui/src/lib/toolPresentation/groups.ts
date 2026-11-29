@@ -29,7 +29,7 @@ export function categorizeTool(name: string): ToolPermissionGroupKey {
   ) {
     return 'files_and_search';
   }
-  if (['bash', 'eval', 'debug', 'lsp', 'ida', 'ask', 'security_scan', 'tts'].includes(name)) {
+  if (['bash', 'eval', 'debug', 'lsp', 'ida', 'ask', 'security_scan', 'tts', 'run_experiment'].includes(name)) {
     return 'execution';
   }
   if (['web_search', 'web', 'github'].includes(name)) {
@@ -51,6 +51,9 @@ export function categorizeTool(name: string): ToolPermissionGroupKey {
       'context_notes',
       'new_context',
       'manage_skill',
+      'init_experiment',
+      'log_experiment',
+      'update_notes',
     ].includes(name) ||
     name.startsWith('memory_')
   ) {
@@ -96,6 +99,10 @@ const TOOL_ONE_LINE_DESCRIPTIONS = {
   reflect: 'Synthesize insights across stored memories',
   learn: 'Record a reusable lesson from recent experience',
   manage_skill: 'Install, update, or remove agent skills',
+  init_experiment: 'Initialize or reconfigure an autoresearch experiment session',
+  run_experiment: 'Run the autoresearch benchmark harness and collect metrics',
+  log_experiment: 'Log an experiment outcome and commit or revert changes',
+  update_notes: 'Update the durable autoresearch notes and ideas backlog',
   notify: 'Display desktop and in-app notifications',
   openchamber: 'Execute host workspace control actions',
   openchamber_render: 'Render interactive UI components and views',

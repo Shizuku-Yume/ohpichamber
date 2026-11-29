@@ -73,7 +73,7 @@ describe('plugin notifications on devices away from OpenChamber', () => {
     const nativeTag = f.native[0].tag;
     await f.runtime.clearSessionPushNotifications('ses_1');
     expect(clearApnsNotifications).toHaveBeenCalledTimes(1);
-    expect(clearApnsNotifications.mock.calls[0][0].tags).toEqual([nativeTag]);
+    expect(clearApnsNotifications.mock.calls[0][0].tags).toEqual([`${nativeTag}@${f.native[0].data.nid}`]);
   });
 
   it('sends a session the service does not know as a generic notice without the forged id', async () => {
@@ -135,5 +135,52 @@ describe('plugin notifications on devices away from OpenChamber', () => {
     expect(f.web).toHaveLength(1);
     expect(f.native).toHaveLength(1);
     expect(f.native[0].tag.startsWith(`${f.web[0].tag}@`)).toBe(true);
+  });
+});
+
+describe('push delivery identity and clearing', () => {
+  it('carries a rising per-delivery nid in every web and phone payload so phones can match removals', async () => {
+    const f = fixture();
+    f.sessionService.add('ses_1', 'Release check');
+    await f.runtime.pushPluginNotification({ title: 'One', sessionId: 'ses_1' });
+    await f.runtime.pushPluginNotification({ title: 'Two', sessionId: 'ses_1' });
+    expect(f.web[0].data.nid).toMatch(/^\d+$/);
+    expect(Number(f.native[0].data.nid)).toBeLessThan(Number(f.native[1].data.nid));
+    expect(f.native[0].data.nid).toBe(f.web[0].data.nid);
+    expect(f.native[0].data.tag).toBe(f.web[0].tag);
+  });
+
+  it('clears session banners by exact tag@nid entries and repeats them on later pushes', async () => {
+    const clearApnsNotifications = vi.fn(async () => { });
+    const f = fixture({ overrides: { clearApnsNotifications } });
+    f.sessionService.add('ses_1', 'Release check');
+    f.sessionService.add('ses_2', 'Other work');
+    await f.runtime.pushPluginNotification({ title: 'One', sessionId: 'ses_1' });
+    const nid = f.native[0].data.nid;
+    const expectedEntry = `${f.native[0].tag}@${nid}`;
+    await f.runtime.clearSessionPushNotifications('ses_1');
+    expect(clearApnsNotifications).toHaveBeenCalledTimes(1);
+    expect(clearApnsNotifications.mock.calls[0][0].tags).toEqual([expectedEntry]);
+    expect(Number(nid) > 0).toBe(true);
+    await f.runtime.pushPluginNotification({ title: 'Two', sessionId: 'ses_2' });
+    const latest = f.web.at(-1);
+    expect(latest.clear).toContain(expectedEntry);
+    expect(f.native.at(-1).data.clear.split(',')).toContain(expectedEntry);
+    expect(f.native.at(-1).data.clear.split(',').some((entry) => entry.startsWith(f.web.at(-1).tag))).toBe(false);
+  });
+
+  it('bounds plugin claims to ten per session and keeps other kinds deliverable', async () => {
+    const clearApnsNotifications = vi.fn(async () => { });
+    const f = fixture({ overrides: { clearApnsNotifications } });
+    f.sessionService.add('ses_1', 'Release check');
+    for (let n = 0; n < 12; n += 1) await f.runtime.pushPluginNotification({ title: `Note ${n}`, sessionId: 'ses_1' });
+    expect(f.web).toHaveLength(12);
+    await f.runtime.clearSessionPushNotifications('ses_1');
+    expect(clearApnsNotifications).toHaveBeenCalledTimes(1);
+    expect(clearApnsNotifications.mock.calls[0][0].tags.length).toBeLessThanOrEqual(10);
+    expect(clearApnsNotifications.mock.calls[0][0].tags.length).toBeGreaterThan(0);
+    for (const entry of clearApnsNotifications.mock.calls[0][0].tags) {
+      expect(entry).toMatch(/^plugin-[0-9a-f]{16}@[0-9a-f-]+@\d+$/);
+    }
   });
 });

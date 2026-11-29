@@ -119,8 +119,10 @@ export function createCanonicalQueueRuntime({
   const shutdown = new AbortController();
   let stopped = false;
 
+  const queuedCounts = new Map<string, number>();
   const changed = (scope: PromptQueueScope, value: QueueState): QueueState => {
     const queue = QueueStateSchema.parse(value);
+    queuedCounts.set(scopeKey(scope), queue.items.length);
     publishQueue({ sessionId: scope.sessionId, queue });
     return queue;
   };
@@ -365,9 +367,10 @@ export function createCanonicalQueueRuntime({
       holds.delete(key); schedule(scope); return { held: false, expiresAt: null };
     },
     load: async () => {
-      await store.list();
+      const listed = await store.list();
+      for (const entry of listed.items) queuedCounts.set(scopeKey(entry.scope), entry.queue.items.length);
     },
-    hasLiveWork: () => operations.size > 0 || timers.size > 0,
+    hasLiveWork: () => operations.size > 0 || timers.size > 0 || [...queuedCounts.values()].some((count) => count > 0),
     start: async () => {
       const listed = await store.list();
       for (const error of listed.errors) reportFailure(error);

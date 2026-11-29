@@ -62,7 +62,7 @@ export const createPluginNotificationEmitter = (dependencies: PluginNotification
     const retryAfter = takeRateSlot();
     if (retryAfter > 0) return { status: 429, retryAfter, body: { error: 'too many notifications' } };
     const settings = await readSettingsFromDiskMigrated();
-    const payload: NotificationPayload = {
+    const payload: NotificationPayload & { title: string } = {
       title: parsed.data.title ?? 'OhPiChamber',
       body: parsed.data.body,
       tag: parsed.data.tag,

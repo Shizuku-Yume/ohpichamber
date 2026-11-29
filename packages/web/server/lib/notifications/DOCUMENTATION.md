@@ -22,13 +22,22 @@ This module provides notification message preparation utilities for the web serv
   the context snapshot and session-view/message-sent clearing callbacks. Remote
   client push admission authenticates bearer tokens against the paired-client
   store before deciding whether the client is local-only.
-- `push-tags-store.ts` atomically persists pending native tags under the Host data
-  directory, including the exact native tag and its owning session, never message
-  bodies. Restoration precedes mutation; writes are serialized. Entries expire
-  after seven days and are bounded to 500. Invalid entries are skipped with a
-  warning; failed whole-file reads disable persistence rather than overwrite
-  unreadable state. Delivery continues on write errors with a warning. Session
-  viewing clears restored tags as well as live ones and updates the badge.
+- `push-tags-store.ts` atomically persists pending push tags under the Host data
+  directory: the exact native tag, its owning session and the id (`nid`) of the
+  newest push delivered under it, plus the 20 most recently cleared `tag@nid`
+  entries, never message bodies. Every delivery mints a fresh time-rising `nid`,
+  which the web push carries in `data.nid` and the phones in `data.nid` (iOS
+  `userInfo.nid`, Android's `openchamber.nid` extra), so a clearing that names
+  `tag@nid` never removes a newer push under the same tag, and the phone-side
+  plugins (`PushBanners`) match removals by it. Restoration precedes mutation;
+  writes are serialized. Entries expire after seven days and are bounded to
+  500; plugin tags are further bounded to 10 per session and 100 in all so a
+  busy agent cannot evict another kind's claim. Invalid entries are skipped
+  with a warning; failed whole-file reads disable persistence rather than
+  overwrite unreadable state. Delivery continues on write errors with a
+  warning. Session viewing clears restored tags as well as live ones and
+  updates the badge; every later push repeats the recently cleared entries
+  (`clear`) for the phones and browsers that missed the clearing push.
 - `packages/web/server/lib/notifications/template-runtime.js`: notification template variables and session text/title enrichment over the canonical session service, including the session's project, worktree, branch and Host title.
 - `packages/web/server/lib/notifications/template-locales.js`: the notification text OpenChamber writes itself, per interface language. An empty template field means "no custom text", so the notification uses these defaults. The server keeps its own list because it cannot import `packages/ui`; an unknown tag falls back to English.
 - `packages/web/server/lib/notifications/message.js`: helper implementation module.
@@ -55,10 +64,11 @@ actually opens that session; a forged or stale id goes out as a sessionless
 notice and is never stored under a session it does not belong to. The focus
 gate matches the other kinds: while the desktop window is focused outside
 `always` mode nothing is pushed. The answer never waits for the push, since a
-relay send can take seconds. Plugin pushes carry no `nid` of their own, so a
-clear matches them by the exact `tag@delivery-id` the phone got; viewing the
-session or sending a message in it clears them (`clearSession`), while a new
-turn never makes the agent's own message stale.
+relay send can take seconds. A plugin push carries the `nid` the fanout mints
+for it like every other kind, so a clear matches it by the exact
+`tag@delivery-id` the phone got; viewing the session or sending a message in
+it clears them (`clearSession`), while a new turn never makes the agent's own
+message stale.
 
 ## Public exports
 

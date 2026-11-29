@@ -41,7 +41,9 @@ describe('canonical notification triggers', () => {
     const clearApnsNotifications = vi.fn(async () => {});
     const restored = fixture({}, { openPushTagsStore: store, clearApnsNotifications });
     await restored.runtime.clearSessionPushNotifications('session');
-    expect(clearApnsNotifications).toHaveBeenCalledWith({ tags: ['ready-session'], badge: 0 });
+    expect(clearApnsNotifications.mock.calls[0][0].tags).toHaveLength(1);
+    expect(clearApnsNotifications.mock.calls[0][0].tags[0]).toMatch(/^ready-session@\d+$/);
+    expect(clearApnsNotifications.mock.calls[0][0].badge).toBe(0);
     expect(saved.tags).toEqual([]);
     await restored.runtime.clearSessionPushNotifications('session');
     expect(clearApnsNotifications).toHaveBeenCalledTimes(1);

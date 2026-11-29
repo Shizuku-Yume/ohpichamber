@@ -65,6 +65,8 @@ export const parsePairingDeepLink = (raw, { protocol = 'ohpichamber', now = Date
     return null;
   }
   if (url.protocol !== `${protocol}:` || url.hostname !== 'connect' || url.searchParams.get('v') !== '2') return null;
+  const effectiveKeys = [...url.searchParams.keys()].filter((key) => key === 'v' || key === 'p');
+  if (new Set(effectiveKeys).size !== effectiveKeys.length) return null;
   const payload = decodePayload(readText(url.searchParams.get('p')));
   if (!payload || payload.v !== 2) return null;
   if (!readText(payload.pairingId) || !readText(payload.secret)) return null;

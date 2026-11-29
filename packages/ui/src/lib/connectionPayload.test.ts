@@ -190,6 +190,34 @@ describe('a link damaged on the way between two machines', () => {
     }
   });
 
+  test('a percent-encoded or duplicate payload key refuses the link in both parsers', () => {
+    // `%70` decodes to `p`, so this link carries two effective `p` keys naming
+    // different servers. Whichever one a parser picks, the desktop dialog and
+    // the app must never disagree, so both parsers refuse the link.
+    const other = encodePairingConnectionPayload(buildPairingConnectionPayload({
+      pairingId: 'pair_other',
+      secret: 'other-secret',
+      candidates: [{ type: 'lan', url: 'http://10.0.0.9:4096', priority: 10 }],
+    }));
+    const otherP = other.slice(other.indexOf('p=') + 2);
+    const p = encoded.slice(encoded.indexOf('p=') + 2);
+    for (const text of [
+      `ohpichamber://connect?v=2&%70=${otherP}&p=${p}`,
+      `ohpichamber://connect?v=2&p=${p}&%70=${otherP}`,
+      `ohpichamber://connect?v=2&p=${otherP}&p=${p}`,
+      `ohpichamber://connect?v=2&p=${p}&p=${otherP}`,
+    ]) {
+      expect(asBrowser(() => parsePairingConnectionPayload(text))).toBeNull();
+      expect(asBrowser(() => parsePairingConnectionPayloadString(text))).toBeNull();
+    }
+  });
+
+  test('the fallback parser reads accepted links exactly as the URL parser', () => {
+    for (const text of [encoded, breaks(2, ' '), every(40, ZERO_WIDTH_SPACE)]) {
+      expect(asBrowser(() => parsePairingConnectionPayloadString(text))).toEqual(asBrowser(() => parsePairingConnectionPayload(text)));
+    }
+  });
+
   test('still refuses a link that lost or changed characters', () => {
     expect(asBrowser(() => parsePairingConnectionPayload(encoded.slice(0, -1)))).toBeNull();
     expect(asBrowser(() => parsePairingConnectionPayload(encoded.slice(0, encoded.length / 2)))).toBeNull();

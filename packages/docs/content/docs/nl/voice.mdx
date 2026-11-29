@@ -13,7 +13,7 @@ Kies hoe tekst wordt uitgesproken:
 
 - **browser** gebruikt de stemmen die beschikbaar zijn in uw browser. Installeer op Linux-desktop `speech-dispatcher`, de clientbibliotheek `libspeechd` en een spraakengine zoals `espeak-ng`. Schakel de speech-dispatcher-service in als uw distributie die niet automatisch start en herstart OpenChamber.
 - **OpenAI:** stemmen van OpenAI; plak uw API-sleutel en kies een stem
-- **OpenAI-compatibel:** een dienst die het OpenAI-formaat ondersteunt; geef de URL en eventueel een API-sleutel op
+- **OpenAI-compatibel:** een dienst die het OpenAI-formaat ondersteunt; geef de URL op en kies de stem bij **Stem**. Als de dienst zijn stemmen vermeldt, is **Stem** een keuzelijst die eindigt met **Aangepast…** voor elke andere stemnaam; anders typt u de naam. Als de stemmenlijst niet kan worden geladen, verschijnt naast het veld een foutmelding met een knop **Opnieuw proberen** — het veld behoudt de stem die u al had, en u kunt de naam nog steeds typen. Als de dienst zijn spraakendpoint anders noemt, zet u dat pad in **Eindpuntpad**; laat u het leeg, dan blijft `/audio/speech` gelden
 - **macOS say:** de ingebouwde opdracht `say`, op Macs waarop die beschikbaar is
 
 Na het inschakelen verschijnt bij berichten een afspeelknop om ze te laten voorlezen.
@@ -37,7 +37,9 @@ De Whisper- en Qwen3-ASR-modellen herkennen de taal zelf en kunnen bij een korte
 
 Zet **Verkeerd verstane woorden verbeteren** aan om uw Small Model (Instellingen → Sessies → Small Model) de tekst te laten nalopen nadat u stopt. Het vervangt woorden die het spraakmodel verkeerd verstond en haalt stopklanken zoals "eh" weg. De tekst gaat dan naar de provider van het Small Model en verschijnt een of twee seconden later. Zonder Small Model wordt de tekst ingevoegd zoals hij is verstaan.
 
-API-sleutels die u voor deze diensten invoert, bewaart de OhPiChamber-server, niet uw browser. Typ een sleutel en druk op Enter om hem op te slaan; daarna toont het veld dat er een sleutel is opgeslagen, en het kruisje verwijdert hem.
+API-sleutels die u voor transcriptie invoert, bewaart de OhPiChamber-server, niet uw browser. Typ een sleutel en druk op Enter om hem op te slaan; daarna toont het veld dat er een sleutel is opgeslagen, en het kruisje verwijdert hem.
+
+Voor een eigen spraakserver typt u helemaal geen sleutel. **Provider-inloggegevens** laat de server de inloggegevens gebruiken van een provider die u al hebt verbonden in **Instellingen → Providers** — bijvoorbeeld de gateway wiens API deze spraakserver spreekt. De keuzelijst biedt elke geconfigureerde provider aan, en de sleutel wordt alleen verstuurd als het eigen endpoint van de provider precies het serveradres hierboven is: OhPiChamber kiest alleen zelf een provider als precies één geconfigureerde provider datzelfde adres heeft; hebben er twee dat adres, of geen enkele, dan wordt er niets gekozen. Kies een provider, of **Geen**, om zelf te beslissen. De sleutel zelf bereikt uw browser nooit: de OhPiChamber-server leest hem wanneer hij nodig is en stuurt hem alleen naar het eigen endpoint van die provider. Met **Geen** — of wanneer niets is gekozen — wordt de server zonder enige inloggegevens bevraagd, wat past bij servers die geen sleutel nodig hebben.
 
 ## Op uw telefoon
 

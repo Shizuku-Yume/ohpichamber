@@ -13,7 +13,7 @@ Elige cómo se pronuncian las respuestas:
 
 - **browser** usa las voces disponibles en tu navegador. En Linux de escritorio, instala `speech-dispatcher`, su biblioteca cliente `libspeechd` y un motor de voz como `espeak-ng`. Activa el servicio speech-dispatcher si tu distribución no lo inicia automáticamente y reinicia OpenChamber.
 - **OpenAI** — las voces de OpenAI; pega tu clave de API y elige una voz
-- **compatible con OpenAI** — cualquier servicio que hable el formato de OpenAI; introduce su URL y, si la necesita, una clave de API
+- **compatible con OpenAI** — cualquier servicio que hable el formato de OpenAI; introduce su URL y elige la voz en **Voz**. Si el servicio publica la lista de sus voces, **Voz** es un desplegable que termina en **Personalizada…** para cualquier otro nombre de voz; si no, escribe el nombre. Si la lista de voces no se puede cargar, aparece un error junto al campo con un botón **Reintentar** — el campo conserva la voz que ya tenías y puedes seguir escribiendo el nombre. Si el servicio nombra su endpoint de voz de otra forma, pon esa ruta en **Ruta del endpoint**; dejarlo vacío mantiene `/audio/speech`
 - **macOS say** — el comando `say` integrado, en los Mac que lo tienen
 
 Una vez activado, obtienes un botón de reproducción en los mensajes para escucharlos en voz alta.
@@ -37,7 +37,9 @@ Los modelos Whisper y Qwen3-ASR detectan el idioma por su cuenta, y con una fras
 
 Activa **Corregir palabras mal entendidas** para que tu Small Model (Configuración → Sesiones → Small Model) repase el texto cuando terminas de dictar. Sustituye las palabras que el modelo de voz entendió mal y quita muletillas como "eh". Después el texto va al proveedor del Small Model y aparece uno o dos segundos más tarde. Sin Small Model, el texto se inserta tal como se oyó.
 
-Las API keys que introduces para estos servicios las guarda el servidor de OhPiChamber, no tu navegador. Escribe una clave y pulsa Enter para guardarla; después el campo indica que hay una clave guardada, y la cruz la elimina.
+Las API keys que introduces para la transcripción las guarda el servidor de OhPiChamber, no tu navegador. Escribe una clave y pulsa Enter para guardarla; después el campo indica que hay una clave guardada, y la cruz la elimina.
+
+Para un servidor de voz personalizado no escribes ninguna clave. **Credencial de proveedor** permite que el servicio use la credencial de un proveedor que ya conectaste en **Settings → Providers** — por ejemplo, la puerta de enlace cuya API habla este servidor de voz. El selector ofrece todos los proveedores configurados, y la clave solo se envía cuando el propio endpoint del proveedor es exactamente la dirección del servidor de arriba: OhPiChamber elige un proveedor por ti solo cuando exactamente un proveedor configurado tiene esa misma dirección; si la tienen dos, o ninguno, no se elige nada. Elige un proveedor, o **Ninguna**, para decidir tú. La clave nunca llega a tu navegador: el servidor de OhPiChamber la lee cuando la necesita y solo la envía al propio endpoint de ese proveedor. Con **Ninguna** — o cuando no se elige nada — el servidor se consulta sin ninguna credencial, lo que sirve para servidores que no necesitan clave.
 
 ## Una nota para teléfonos
 

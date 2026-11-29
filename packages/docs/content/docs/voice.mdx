@@ -13,7 +13,7 @@ Pick how replies are spoken:
 
 - **browser** uses the voices available to your browser. On Linux desktop, install `speech-dispatcher`, its `libspeechd` client library, and a voice engine such as `espeak-ng`. Enable the speech-dispatcher service if your distribution does not start it automatically, then restart OpenChamber.
 - **OpenAI** — OpenAI's voices; paste your API key and pick a voice
-- **OpenAI-compatible** — any service that speaks the OpenAI format; enter its URL and, if it needs one, an API key. If the service names its speech endpoint differently, put that path in **Endpoint path**; leaving it empty keeps `/audio/speech`
+- **OpenAI-compatible** — any service that speaks the OpenAI format; enter its URL and pick the voice in **Voice**. If the service lists its voices, **Voice** is a dropdown that ends in **Custom…** for any other voice name; otherwise type the name. If the voice list fails to load, an error appears next to the field with a **Retry** button — the field keeps the voice you already had, and you can still type the name. If the service names its speech endpoint differently, put that path in **Endpoint path**; leaving it empty keeps `/audio/speech`
 - **macOS say** — the built-in `say` command, on Macs that have it
 
 Once on, you get a play button on messages to hear them read aloud.
@@ -37,7 +37,9 @@ The Whisper and Qwen3-ASR models detect the language on their own, and on a shor
 
 Turn on **Fix misheard words** to have your Small Model (Settings → Sessions → Small Model) go over the text after you stop. It replaces words the speech model misheard and drops filler sounds such as "uh". The text then goes to the Small Model's provider and appears a second or two later. Without a Small Model the text is inserted as heard.
 
-API keys you enter for these services are kept by the OhPiChamber server, not in your browser. Type a key and press Enter to save it; the field then shows that a key is saved, and the cross removes it.
+API keys you enter for transcription are kept by the OhPiChamber server, not in your browser. Type a key and press Enter to save it; the field then shows that a key is saved, and the cross removes it.
+
+For a custom speech server you don't type a key at all. **Provider credential** lets the server use the credential of a provider you already connected in **Settings → Providers** — for example the gateway whose API this speech server speaks. The selector offers every configured provider, and the key is sent only when the provider's own endpoint is exactly the server address above: OhPiChamber selects a provider for you only when exactly one configured provider has that same address; if two do, or none does, nothing is selected. Pick a provider, or **None**, to decide yourself. The key itself never reaches your browser: the OhPiChamber server reads it when it needs it and sends it only to that provider's own endpoint. With **None** — or when nothing is selected — the server is asked without any credential, which suits servers that need no key.
 
 ## A note for phones
 

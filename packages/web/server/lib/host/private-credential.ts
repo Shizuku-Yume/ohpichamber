@@ -36,9 +36,9 @@ export interface QuotaCredentialSelection extends WorkspaceCredentialScope {
 }
 
 export interface TtsCredentialSelection extends WorkspaceCredentialScope {
-  providerId: string;
-  credentialRef: string;
-  baseURL: string;
+  providerId?: string | undefined;
+  credentialRef?: string | undefined;
+  baseURL: string | null;
 }
 
 export interface QuotaProvidersRegistry {
@@ -250,7 +250,6 @@ interface QuotaProviderRelation {
 const QUOTA_PROVIDER_RELATIONS = {
   claude: { providers: ['anthropic'], methods: ['oauth'] },
   codex: { providers: ['openai-codex'], methods: ['oauth'] },
-  google: { providers: ['google-gemini-cli', 'google-antigravity'], methods: ['oauth'] },
   'github-copilot-addon': { providers: ['github-copilot'] },
   hyper: { providers: ['charm-hyper'] },
   'zai-coding-plan': { providers: ['zai'] },
@@ -288,7 +287,7 @@ interface ParsedCatalogSelectionRequest {
 
 const SELECTION_FIELD_KEYS = ['workspaceId', 'agentDirectoryId', 'providerId', 'credentialRef'] as const;
 
-function catalogSelectionRequest(req: CatalogSelectionRequest, requireProvider = false): ParsedCatalogSelectionRequest {
+function catalogSelectionRequest(req: CatalogSelectionRequest, requireProvider = true): ParsedCatalogSelectionRequest {
   const queryFields = SelectionFieldsPresenceSchema.safeParse(req?.query);
   const bodyFields = SelectionFieldsPresenceSchema.safeParse(req?.body);
   const selection: Partial<ParsedCatalogSelectionRequest> = {};
@@ -392,7 +391,11 @@ export function createCatalogCredentialSelections({
       return quotaSelections(await readCatalog(req));
     },
     async resolveTtsSelection(req) {
-      const { request, scope, catalog } = await readCatalog(req, true);
+      const { request, scope, catalog } = await readCatalog(req, false);
+      if (!request.providerId) {
+        if (request.credentialRef) throw credentialFailure('INVALID_REQUEST', 400);
+        return { ...scope, providerId: undefined, credentialRef: undefined, baseURL: null };
+      }
       const provider = catalog.providers.find((candidate) => candidate.providerId === request.providerId);
       const endpoint = provider?.endpoint;
       if (!provider || provider.auth.status !== 'configured' || provider.auth.method !== 'api-key'

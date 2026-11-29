@@ -13,7 +13,7 @@ Yanıtların nasıl seslendirileceğini seçin:
 
 - **browser**, tarayıcınızda kullanılabilen sesleri kullanır. Linux masaüstünde `speech-dispatcher`, istemci kitaplığı `libspeechd` ve `espeak-ng` gibi bir ses motoru yükleyin. Dağıtımınız speech-dispatcher hizmetini otomatik başlatmıyorsa hizmeti etkinleştirin, ardından OpenChamber'ı yeniden başlatın.
 - **OpenAI** — OpenAI'nın sesleri; API anahtarınızı yapıştırın ve bir ses seçin
-- **OpenAI-compatible** — OpenAI biçimini konuşan herhangi bir servis; URL'sini ve gerekiyorsa API anahtarını girin
+- **OpenAI-compatible** — OpenAI biçimini konuşan herhangi bir servis; URL'sini girin ve sesi **Ses** alanından seçin. Servis seslerini listeliyorsa **Ses**, başka bir ses adı için **Özel…** ile biten bir açılır listedir; listelemiyorsa adı yazın. Ses listesi yüklenemezse alanın yanında bir hata ve **Yeniden dene** düğmesi görünür — alan zaten sahip olduğunuz sesi korur ve adı yine de yazabilirsiniz. Servis konuşma uç noktasını farklı adlandırıyorsa o yolu **Uç nokta yolu** alanına girin; boş bırakmak `/audio/speech` olarak kalmasını sağlar
 - **macOS say** — yerleşik `say` komutu, bunu destekleyen Mac'lerde
 
 Açtıktan sonra, mesajların üzerinde onları sesli dinlemek için bir oynat düğmesi görünür.
@@ -37,7 +37,9 @@ Whisper ve Qwen3-ASR modelleri dili kendileri algılar ve kısa bir ifadede yanl
 
 **Yanlış duyulan kelimeleri düzelt** seçeneğini açarsanız, dikteyi durdurduktan sonra Small Model'iniz (Ayarlar → Oturumlar → Small Model) metni gözden geçirir. Konuşma modelinin yanlış duyduğu kelimeleri değiştirir ve "ee" gibi dolgu seslerini çıkarır. Metin bu sırada Small Model'in sağlayıcısına gider ve bir iki saniye sonra görünür. Small Model yoksa metin duyulduğu gibi eklenir.
 
-Bu servisler için girdiğiniz API anahtarlarını tarayıcınız değil OhPiChamber sunucusu saklar. Bir anahtar yazıp Enter'a basarak kaydedin; ardından alan bir anahtarın kayıtlı olduğunu gösterir, çarpı işareti onu kaldırır.
+Transkripsiyon için girdiğiniz API anahtarlarını tarayıcınız değil OhPiChamber sunucusu saklar. Bir anahtar yazıp Enter'a basarak kaydedin; ardından alan bir anahtarın kayıtlı olduğunu gösterir, çarpı işareti onu kaldırır.
+
+Özel bir konuşma sunucusu için hiç anahtar yazmazsınız. **Sağlayıcı kimlik bilgisi**, sunucunun **Settings → Providers** bölümünde zaten bağladığınız bir sağlayıcının kimlik bilgisini kullanmasını sağlar — örneğin bu konuşma sunucusunun konuştuğu API'nin ağ geçidi. Seçici, yapılandırılmış her sağlayıcıyı sunar ve anahtar yalnızca sağlayıcının kendi uç noktası yukarıdaki sunucu adresiyle tamamen aynıysa gönderilir: OhPiChamber, sizin için yalnızca aynı adrese sahip tam olarak bir yapılandırılmış sağlayıcı varsa sağlayıcı seçer; ikisi aynı adrese sahipse ya da hiçbiri değilse hiçbir şey seçilmez. Kendiniz karar vermek için bir sağlayıcı ya da **Yok** seçin. Anahtarın kendisi tarayıcınıza asla ulaşmaz: OhPiChamber sunucusu onu gerektiğinde okur ve yalnızca o sağlayıcının kendi uç noktasına gönderir. **Yok** seçildiğinde — veya hiçbir şey seçilmediğinde — sunucuya hiçbir kimlik bilgisi olmadan istek yapılır; bu, anahtar gerektirmeyen sunuculara uygundur.
 
 ## Telefonlar için not
 

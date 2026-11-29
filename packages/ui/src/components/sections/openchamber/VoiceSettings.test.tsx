@@ -269,4 +269,44 @@ describe('VoiceSettings endpoint paths', () => {
     expect(filterInput?.getAttribute('data-slot')).toBe('input');
     expect(filterInput?.className).toContain('h-7');
   });
+
+  test('the custom server preview authenticates with the single endpoint-matching provider, never the chat provider', async () => {
+    const posted: Array<{ path: string; body: { providerId?: string } }> = [];
+    spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes('/api/tts/speak') && init?.method === 'POST') {
+        posted.push({ path: url, body: JSON.parse(String(init.body)) });
+        return Promise.resolve(new Response(new Blob(['audio'], { type: 'audio/mpeg' }), { status: 200 }));
+      }
+      if (url.includes('/api/tts/voices')) return Promise.resolve(Response.json({ voices: [] }));
+      return Promise.resolve(Response.json({ available: false }));
+    });
+    useConfigStore.setState({
+      voiceProvider: 'openai-compatible',
+      showMessageTTSButtons: true,
+      autoReadAloudEnabled: false,
+      openaiCompatibleUrl: 'http://127.0.0.1:9/v1',
+      openaiCompatibleKeyProvider: '',
+      currentProviderId: 'chat-provider',
+      providers: [
+        {
+          providerId: 'voice-provider', name: 'Voice', endpoint: 'http://127.0.0.1:9/v1', protocol: 'chat-completions',
+          authMethods: ['api-key'], auth: { status: 'configured', method: 'api-key', credentialRef: 'credential_1', source: 'stored-credential' }, models: [],
+        },
+        {
+          providerId: 'chat-provider', name: 'Chat', endpoint: 'https://chat.example/v1', protocol: 'chat-completions',
+          authMethods: ['api-key'], auth: { status: 'configured', method: 'api-key', credentialRef: 'credential_1', source: 'stored-credential' }, models: [],
+        },
+      ],
+    });
+    await act(async () => root.render(<I18nProvider><VoiceSettings /></I18nProvider>));
+
+    const previewButton = host.querySelector<HTMLButtonElement>(`button[aria-label="${enDict['settings.voice.page.actions.preview']}"]`);
+    expect(previewButton).not.toBeNull();
+    await act(async () => { previewButton!.click(); });
+    await act(async () => { await Promise.resolve(); });
+
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.body.providerId).toBe('voice-provider');
+  });
 });

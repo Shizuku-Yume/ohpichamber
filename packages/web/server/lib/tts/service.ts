@@ -49,7 +49,8 @@ export interface GeneratedSpeechStream {
   contentType: string;
 }
 
-const selectedApiKey = async (resolveCredential: SelectedCredentialResolver, options: TTSSelectionOptions): Promise<string> => {
+const selectedApiKey = async (resolveCredential: SelectedCredentialResolver, options: TTSSelectionOptions, required: boolean): Promise<string | null> => {
+  if (!required && !options.providerId) return null;
   const credential = await requireSelectedCredential({
     workspaceId: options.workspaceId,
     agentDirectoryId: options.agentDirectoryId,
@@ -62,6 +63,9 @@ const selectedApiKey = async (resolveCredential: SelectedCredentialResolver, opt
   if (!parsedKey?.success) throw new Error('TTS requires a selected API-key credential');
   return parsedKey.data;
 };
+
+const KEYLESS_CUSTOM_SERVER_KEY = 'not-required';
+
 
 export class TTSService {
   resolveCredential: SelectedCredentialResolver;
@@ -82,7 +86,9 @@ export class TTSService {
   ): Promise<OpenAI> {
     if (normalized.error) throw new Error(normalized.error);
     const endpoint = this._endpointPath(endpointPath, normalized);
-    const apiKey = await selectedApiKey(this.resolveCredential, options);
+    const keylessCustomServer = Boolean(normalized.value && !normalized.official && !options.providerId);
+    const resolvedKey = await selectedApiKey(this.resolveCredential, options, !keylessCustomServer);
+    const apiKey = resolvedKey ?? KEYLESS_CUSTOM_SERVER_KEY;
     if (normalized.value && !normalized.official) {
       const OpenAIClient = await loadOpenAI();
       const clientOptions: ClientOptions = {
@@ -119,6 +125,15 @@ export class TTSService {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  async resolveSpeechKey(options: TTSSelectionOptions): Promise<string | null> {
+    try {
+      if (!options.providerId) return null;
+      return await selectedApiKey(this.resolveCredential, options, true);
+    } catch {
+      return null;
     }
   }
 

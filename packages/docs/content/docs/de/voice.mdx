@@ -13,7 +13,7 @@ Wähle aus, wie Antworten gesprochen werden:
 
 - **Browser** nutzt die Stimmen, die deinem Browser zur Verfügung stehen. Installiere unter Linux Desktop `speech-dispatcher`, die Client-Bibliothek `libspeechd` und eine Sprachengine wie `espeak-ng`. Aktiviere den speech-dispatcher-Dienst, falls deine Distribution ihn nicht automatisch startet, und starte OpenChamber neu.
 - **OpenAI** — die Stimmen von OpenAI; füge deinen API-Schlüssel ein und wähle eine Stimme
-- **OpenAI-kompatibel** — jeder Dienst, der das OpenAI-Format unterstützt; gib seine URL und, falls nötig, einen API-Schlüssel an
+- **OpenAI-kompatibel** — jeder Dienst, der das OpenAI-Format unterstützt; gib seine URL an und wähle die Stimme unter **Stimme**. Listet der Dienst seine Stimmen auf, ist **Stimme** eine Auswahlliste, die mit **Benutzerdefiniert…** für jeden anderen Stimmennamen endet; sonst gib den Namen ein. Lässt sich die Stimmenliste nicht laden, erscheint neben dem Feld ein Fehler mit der Schaltfläche **Erneut versuchen** — das Feld behält die Stimme, die du schon hattest, und du kannst den Namen weiterhin eintippen. Nennt der Dienst seinen Sprach-Endpunkt anders, trage diesen Pfad unter **Endpunkt-Pfad** ein; lässt du das Feld leer, bleibt es bei `/audio/speech`
 - **macOS say** — der eingebaute `say`-Befehl, auf Macs mit dieser Funktion
 
 Sobald es aktiviert ist, erscheint bei Nachrichten eine Abspieltaste, mit der du sie vorlesen lassen kannst.
@@ -37,7 +37,9 @@ Die Whisper- und Qwen3-ASR-Modelle erkennen die Sprache selbst und können bei e
 
 Schalte **Falsch verstandene Wörter korrigieren** ein, damit dein Small Model (Einstellungen → Sessions → Small Model) den Text überarbeitet, nachdem du aufhörst. Es ersetzt Wörter, die das Sprachmodell falsch verstanden hat, und entfernt Füllwörter wie "äh". Der Text geht dann an den Anbieter des Small Model und erscheint ein bis zwei Sekunden später. Ohne Small Model wird der Text so eingefügt, wie er erkannt wurde.
 
-API-Schlüssel für diese Dienste speichert der OhPiChamber-Server, nicht dein Browser. Gib einen Schlüssel ein und drücke Enter, um ihn zu speichern; danach zeigt das Feld, dass ein Schlüssel gespeichert ist, und das Kreuz entfernt ihn.
+API-Schlüssel, die du für die Transkription eingibst, speichert der OhPiChamber-Server, nicht dein Browser. Gib einen Schlüssel ein und drücke Enter, um ihn zu speichern; danach zeigt das Feld, dass ein Schlüssel gespeichert ist, und das Kreuz entfernt ihn.
+
+Für einen eigenen Sprachserver tippst du gar keinen Schlüssel ein. **Provider-Zugangsdaten** lässt den Server die Zugangsdaten eines Providers verwenden, den du bereits unter **Einstellungen → Provider** verbunden hast — zum Beispiel das Gateway, dessen API dieser Sprachserver spricht. Die Auswahl bietet jeden konfigurierten Provider an, und der Schlüssel wird nur gesendet, wenn der eigene Endpunkt des Providers genau die oben stehende Serveradresse ist: OhPiChamber wählt nur dann selbst einen Provider aus, wenn genau ein konfigurierter Provider dieselbe Adresse hat; haben zwei diese Adresse oder keiner, wird nichts gewählt. Wähle einen Provider oder **Keine**, um selbst zu entscheiden. Der Schlüssel selbst erreicht deinen Browser nie: Der OhPiChamber-Server liest ihn, wenn er benötigt wird, und sendet ihn nur an den eigenen Endpunkt dieses Providers. Mit **Keine** — oder wenn nichts gewählt ist — wird der Server ganz ohne Zugangsdaten angesprochen, was zu Servern passt, die keinen Schlüssel brauchen.
 
 ## Hinweis für Telefone
 

@@ -25,7 +25,7 @@ let refreshedBaseUrl = '';
 let refreshUrlAuth = async (baseUrl: string) => { refreshedBaseUrl = baseUrl; return 'url-token'; };
 let relayHandler: ((event: RelayEvent) => void) | null = null;
 const relayPosts: Array<{ connectionId: string; message: { type: string; data?: ArrayBuffer } }> = [];
-const relaySocket: RelaySocketFixture = { binaryType: 'arraybuffer', onopen: null, onmessage: null, onerror: null, onclose: null, send: mock(() => {}), close: mock(() => {}), readyState: 0 };
+const relaySocket: RelaySocketFixture = { binaryType: 'arraybuffer', onopen: null, onmessage: null, onerror: null, onclose: null, send: mock(() => { }), close: mock(() => { }), readyState: 0 };
 let mobilePort = 49218;
 let mobileTunnelPath = '';
 let mobileOpens = 0;
@@ -38,7 +38,7 @@ mock.module('./mobileDevTunnel', () => ({
     if (mobilePort <= 0) throw new Error('native listener unavailable');
     return mobilePort;
   },
-  closeMobileDevTunnels: () => {},
+  closeMobileDevTunnels: () => { },
 }));
 mock.module('@/lib/desktopNative', () => ({
   invokeDesktopCommand: mock(async (_command: string, args?: DesktopTunnelArgs) => {
@@ -64,7 +64,7 @@ mock.module('@/lib/runtime-switch', () => ({
   getRuntimeApiBaseUrl: () => apiBaseUrl,
   getRuntimeKey: () => relayActive ? 'host:exe' : `url:${apiBaseUrl}`,
   isSshForwardedRuntime: () => sshForwarded,
-  subscribeRuntimeEndpointChanged: () => () => {},
+  subscribeRuntimeEndpointChanged: () => () => { },
 }));
 
 const {
@@ -207,7 +207,7 @@ describe('loopback navigations against a remote instance', () => {
   test('a local disconnect during auth does not leave an orphan relay socket', async () => {
     relayActive = true;
     apiBaseUrl = 'openchamber-ui://app';
-    let finishAuth = () => {};
+    let finishAuth = () => { };
     refreshUrlAuth = () => new Promise<string>((resolve) => { finishAuth = () => resolve('url-token'); });
 
     relayHandler?.({ connectionId: 'connection-cancelled', remotePort: 4322, spaceId: null, message: { type: 'connect' } });
@@ -350,5 +350,13 @@ describe('loopback navigations against a remote instance', () => {
 
     expect(isRemoteWebLoopbackUrl('https://example.test/docs/')).toBe(false);
     expect(resolveIframeBrowserUrl('https://example.test/docs/')).toBe('https://example.test/docs/');
+  });
+
+  test('a web search loads in the frame, which Google allows only when asked', () => {
+    asDesktop(false);
+
+    expect(resolveIframeBrowserUrl('https://www.google.com/search?q=react%20hooks'))
+      .toBe('https://www.google.com/search?q=react+hooks&igu=1');
+    expect(resolveIframeBrowserUrl('https://www.google.com/maps')).toBe('https://www.google.com/maps');
   });
 });

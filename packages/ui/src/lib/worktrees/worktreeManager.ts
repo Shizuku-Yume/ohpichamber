@@ -16,6 +16,9 @@ import {
 } from '@/lib/worktrees/worktreeBootstrap';
 import { invalidateResolvedProjectRootCache, resolveProjectRoot } from '@/lib/worktrees/worktreeStatus';
 import { clearWorktreeRemoval, markWorktreeRemoving } from '@/lib/worktrees/worktreeRemovalState';
+import { clearIntegrateCheckouts } from '@/lib/worktrees/integrateCheckouts';
+import { addIntegrateCheckout, publishProjectIntegrateCheckouts } from '@/lib/worktrees/integrateTopology';
+import { toProjectWorktreeListing, type ProjectWorktreeListing } from '@/lib/worktrees/worktreeListing';
 import { checkoutHoldsDirectory, checkoutHoldsSubfolder } from '@/lib/worktrees/worktreePaths';
 import { GitWorktreeRequestError } from '@/lib/api/types';
 import type {
@@ -31,38 +34,6 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { generatedBranchPrefix } from '@/lib/git/branchNameGenerator';
-
-type WorktreeListEntry = {
-  path?: string;
-  branch?: string;
-  head?: string;
-  name?: string;
-  prunable?: boolean;
-  title?: string;
-  provenance?: WorktreeMetadata['provenance'];
-};
-
-const deriveHeadStateFromWorktreeEntry = (entry: WorktreeListEntry): 'branch' | 'detached' | 'unborn' => {
-  const branch = (entry.branch || '').trim();
-  const head = (entry.head || '').trim();
-  if (!branch) {
-    if (!head) return 'unborn';
-    return 'detached';
-  }
-  return 'branch';
-};
-
-const deriveCanonicalWorktreeFields = (
-  entry: WorktreeListEntry,
-  worktreePath: string,
-): Pick<WorktreeMetadata, 'worktreeRoot' | 'worktreeStatus' | 'headState' | 'worktreeSource'> => {
-  return {
-    worktreeRoot: worktreePath,
-    worktreeStatus: entry.prunable === true ? 'missing' : 'ready',
-    headState: deriveHeadStateFromWorktreeEntry(entry),
-    worktreeSource: 'existing',
-  };
-};
 
 export type ProjectRef = { id: string; path: string };
 
@@ -198,11 +169,6 @@ const getWorktreeStatusFromBootstrap = (status?: GitWorktreeBootstrapStatus): Wo
   return status?.status === 'failed' ? 'invalid' : 'ready';
 };
 
-const deriveSdkWorktreeNameFromDirectory = (directory: string): string => {
-  const normalized = normalizePath(directory);
-  const parts = normalized.split('/').filter(Boolean);
-  return parts[parts.length - 1] ?? normalized;
-};
 
 const joinWorktreeCommands = (args: {
   projectDirectory: string;
@@ -396,9 +362,9 @@ export const replaceRepositoryWorktrees = (
   )?.projectDirectory;
   const repositoryRoot = normalizePath(
     refreshedRepositoryRoot
-      ?? existingRepositoryRoot
-      ?? fallbackRepositoryRoot
-      ?? normalizedProjectPath,
+    ?? existingRepositoryRoot
+    ?? fallbackRepositoryRoot
+    ?? normalizedProjectPath,
   );
 
   const next = new Map(worktreesByProject);
@@ -473,48 +439,19 @@ subscribeRuntimeEndpointChanged(() => {
   const directories = new Set([..._worktreeListGeneration.keys(), ..._worktreeListCache.keys(), ..._worktreeListInflight.keys()]);
   for (const directory of directories) invalidateWorktreeList(directory);
   _worktreeListInflight.clear();
+  clearIntegrateCheckouts();
   invalidateResolvedProjectRootCache();
 });
 
-const readProjectWorktrees = async (projectDirectory: string, isCurrent: () => boolean): Promise<WorktreeMetadata[]> => {
-  const metadataProjectDirectory = await resolveProjectRoot(projectDirectory).catch(() => projectDirectory);
+export const recordIntegrateCheckout = (project: ProjectRef, repositoryRoot: string, checkout: string): void => {
+  const projectPath = normalizePath(project.path);
+  if (addIntegrateCheckout(projectPath, repositoryRoot, checkout)) invalidateWorktreeList(projectPath);
+};
+
+const readProjectWorktrees = async (projectDirectory: string, isCurrent: () => boolean): Promise<ProjectWorktreeListing> => {
+  const repositoryRoot = await resolveProjectRoot(projectDirectory).catch(() => projectDirectory);
   if (!isCurrent()) throw new Error('Runtime instance changed');
-  const normalizedProjectDirectory = normalizePath(projectDirectory);
-
-  const worktrees = await git.worktree.list(projectDirectory);
-  const results: WorktreeMetadata[] = worktrees
-    .filter((entry) => typeof entry.path === 'string' && entry.path.trim().length > 0)
-    .map((entry) => {
-      const worktreePath = normalizePath(entry.path);
-      const branch = (entry.branch || '').replace(/^refs\/heads\//, '').trim();
-      const name = (entry.name || '').trim();
-
-      const canonical = deriveCanonicalWorktreeFields(entry, worktreePath);
-
-      return {
-        source: 'sdk' as const,
-        name: name || deriveSdkWorktreeNameFromDirectory(worktreePath),
-        path: worktreePath,
-        projectDirectory: metadataProjectDirectory,
-        branch: branch,
-        label: branch || name || deriveSdkWorktreeNameFromDirectory(worktreePath),
-        worktreeRoot: canonical.worktreeRoot,
-        worktreeStatus: canonical.worktreeStatus,
-        headState: canonical.headState,
-        worktreeSource: canonical.worktreeSource,
-        title: entry.title?.trim() || undefined,
-        pinnedAt: (entry.pinnedAt ?? 0) > 0 ? entry.pinnedAt : undefined,
-        pinList: (entry.pinnedAt ?? 0) > 0 ? entry.pinList || undefined : undefined,
-        ...(entry.provenance ? { provenance: entry.provenance } : {}),
-      };
-    })
-    .filter((entry) => normalizePath(entry.path) !== normalizedProjectDirectory);
-
-  return results.sort((a, b) => {
-    const aLabel = (a.label || a.branch || a.path).toLowerCase();
-    const bLabel = (b.label || b.branch || b.path).toLowerCase();
-    return aLabel.localeCompare(bLabel);
-  });
+  return toProjectWorktreeListing(await git.worktree.list(projectDirectory), projectDirectory, repositoryRoot);
 };
 
 const readStableProjectWorktrees = async (
@@ -524,11 +461,12 @@ const readStableProjectWorktrees = async (
   const isCurrent = captureRuntimeInstance();
   for (let attempt = 0; attempt < WORKTREE_LIST_MAX_CONVERGENCE_ATTEMPTS; attempt += 1) {
     const generation = getWorktreeListGeneration(projectDirectory);
-    const worktrees = await readProjectWorktrees(projectDirectory, isCurrent);
+    const { repositoryRoot, worktrees, integrateCheckouts } = await readProjectWorktrees(projectDirectory, isCurrent);
     if (!isCurrent()) throw new Error('Runtime instance changed');
 
     if (generation >= minimumGeneration && generation === getWorktreeListGeneration(projectDirectory)) {
       _worktreeListCache.set(projectDirectory, { value: worktrees, at: Date.now() });
+      publishProjectIntegrateCheckouts(projectDirectory, repositoryRoot, integrateCheckouts);
       return worktrees;
     }
   }
@@ -603,98 +541,98 @@ export async function createWorktree(project: ProjectRef, args: CreateWorktreeAr
   const unsubscribe = subscribeRuntimeEndpointChanged(() => { cancelled = true; });
   const assertCurrent = () => { if (cancelled || getRuntimeKey() !== runtime) throw new Error('Server changed during worktree creation'); };
   try {
-  const projectDirectory = normalizePath(project.path);
-  const metadataProjectDirectory = await resolveProjectRoot(projectDirectory).catch(() => projectDirectory);
-  assertCurrent();
-  const payload = toCreatePayload(args, projectDirectory);
-  const createCommand = await getWorktreeCreateCommand(project);
-  assertCurrent();
-  if (createCommand) payload.createCommand = createCommand;
+    const projectDirectory = normalizePath(project.path);
+    const metadataProjectDirectory = await resolveProjectRoot(projectDirectory).catch(() => projectDirectory);
+    assertCurrent();
+    const payload = toCreatePayload(args, projectDirectory);
+    const createCommand = await getWorktreeCreateCommand(project);
+    assertCurrent();
+    if (createCommand) payload.createCommand = createCommand;
 
-  const created = await git.worktree.create(projectDirectory, payload);
-  assertCurrent();
-  if (created?.sourceFetchFailed) {
-    toast.warning(formatMessage(
-      useI18nStore.getState().dictionary,
-      created.sourceFetchReason === 'access' ? 'session.newWorktree.toast.fetchSourceAccess' : 'session.newWorktree.toast.fetchSourceFailed',
-    ));
-  }
-  if (created?.branchBackup) {
-    toast.info(formatMessage(
-      useI18nStore.getState().dictionary,
-      'session.newWorktree.toast.branchBackup',
-      { branch: created.branch, backup: created.branchBackup },
-    ));
-  }
-  const returnedName = typeof created?.name === 'string' ? created.name : '';
-  const returnedBranch = typeof created?.branch === 'string' ? created.branch : '';
-  const returnedPath = typeof created?.path === 'string' ? created.path : '';
-
-  if (!returnedName || !returnedPath) {
-    throw new Error('Worktree create missing name/path');
-  }
-
-  const metadata: WorktreeMetadata = {
-    source: 'sdk',
-    name: returnedName,
-    path: normalizePath(returnedPath),
-    projectDirectory: metadataProjectDirectory,
-    branch: returnedBranch,
-    label: returnedBranch || returnedName,
-    worktreeRoot: normalizePath(returnedPath),
-    worktreeStatus: getWorktreeStatusFromBootstrap(created?.bootstrapStatus),
-    headState: returnedBranch ? 'branch' : 'unborn',
-    worktreeSource: 'created-for-session',
-    provenance: created.provenance,
-  };
-
-  if (created?.bootstrapStatus) {
-    setWorktreeBootstrapState(metadata.path, created.bootstrapStatus);
-  } else if (created?.directoryCreated) {
-    markWorktreeBootstrapPending(metadata.path);
-  }
-  const shouldWatchBootstrap = created?.bootstrapStatus?.status === 'pending'
-    || (!created?.bootstrapStatus && created?.directoryCreated === true);
-  if (shouldWatchBootstrap) {
-    startWorktreeBootstrapWatcher(metadata.path, {
-      onFailed: () => setStoredWorktreeStatus(metadata.path, 'invalid'),
-      onReady: () => setStoredWorktreeStatus(metadata.path, 'ready'),
-    });
-  }
-
-  invalidateWorktreeList(projectDirectory);
-  invalidateResolvedProjectRootCache();
-
-  useSessionUIStore.setState((state) => {
-    const updatedByProject = new Map(state.availableWorktreesByProject);
-    const createdWorktreePath = normalizePath(metadata.path);
-    let ownerProjectPath = projectDirectory;
-    for (const [candidateProjectPath, worktrees] of updatedByProject) {
-      const remaining = worktrees.filter((worktree) => normalizePath(worktree.path) !== createdWorktreePath);
-      if (remaining.length !== worktrees.length) {
-        ownerProjectPath = candidateProjectPath;
-      }
-      if (remaining.length === 0) {
-        updatedByProject.delete(candidateProjectPath);
-      } else {
-        updatedByProject.set(candidateProjectPath, remaining);
-      }
+    const created = await git.worktree.create(projectDirectory, payload);
+    assertCurrent();
+    if (created?.sourceFetchFailed) {
+      toast.warning(formatMessage(
+        useI18nStore.getState().dictionary,
+        created.sourceFetchReason === 'access' ? 'session.newWorktree.toast.fetchSourceAccess' : 'session.newWorktree.toast.fetchSourceFailed',
+      ));
     }
-    const existing = updatedByProject.get(ownerProjectPath) ?? [];
-    updatedByProject.set(ownerProjectPath, [
-      ...existing.filter((worktree) => normalizePath(worktree.path) !== createdWorktreePath),
-      metadata,
-    ]);
-    return {
-      availableWorktreesByProject: updatedByProject,
-      availableWorktrees: [
-        ...state.availableWorktrees.filter((worktree) => normalizePath(worktree.path) !== createdWorktreePath),
-        metadata,
-      ],
-    };
-  });
+    if (created?.branchBackup) {
+      toast.info(formatMessage(
+        useI18nStore.getState().dictionary,
+        'session.newWorktree.toast.branchBackup',
+        { branch: created.branch, backup: created.branchBackup },
+      ));
+    }
+    const returnedName = typeof created?.name === 'string' ? created.name : '';
+    const returnedBranch = typeof created?.branch === 'string' ? created.branch : '';
+    const returnedPath = typeof created?.path === 'string' ? created.path : '';
 
-  return metadata;
+    if (!returnedName || !returnedPath) {
+      throw new Error('Worktree create missing name/path');
+    }
+
+    const metadata: WorktreeMetadata = {
+      source: 'sdk',
+      name: returnedName,
+      path: normalizePath(returnedPath),
+      projectDirectory: metadataProjectDirectory,
+      branch: returnedBranch,
+      label: returnedBranch || returnedName,
+      worktreeRoot: normalizePath(returnedPath),
+      worktreeStatus: getWorktreeStatusFromBootstrap(created?.bootstrapStatus),
+      headState: returnedBranch ? 'branch' : 'unborn',
+      worktreeSource: 'created-for-session',
+      provenance: created.provenance,
+    };
+
+    if (created?.bootstrapStatus) {
+      setWorktreeBootstrapState(metadata.path, created.bootstrapStatus);
+    } else if (created?.directoryCreated) {
+      markWorktreeBootstrapPending(metadata.path);
+    }
+    const shouldWatchBootstrap = created?.bootstrapStatus?.status === 'pending'
+      || (!created?.bootstrapStatus && created?.directoryCreated === true);
+    if (shouldWatchBootstrap) {
+      startWorktreeBootstrapWatcher(metadata.path, {
+        onFailed: () => setStoredWorktreeStatus(metadata.path, 'invalid'),
+        onReady: () => setStoredWorktreeStatus(metadata.path, 'ready'),
+      });
+    }
+
+    invalidateWorktreeList(projectDirectory);
+    invalidateResolvedProjectRootCache();
+
+    useSessionUIStore.setState((state) => {
+      const updatedByProject = new Map(state.availableWorktreesByProject);
+      const createdWorktreePath = normalizePath(metadata.path);
+      let ownerProjectPath = projectDirectory;
+      for (const [candidateProjectPath, worktrees] of updatedByProject) {
+        const remaining = worktrees.filter((worktree) => normalizePath(worktree.path) !== createdWorktreePath);
+        if (remaining.length !== worktrees.length) {
+          ownerProjectPath = candidateProjectPath;
+        }
+        if (remaining.length === 0) {
+          updatedByProject.delete(candidateProjectPath);
+        } else {
+          updatedByProject.set(candidateProjectPath, remaining);
+        }
+      }
+      const existing = updatedByProject.get(ownerProjectPath) ?? [];
+      updatedByProject.set(ownerProjectPath, [
+        ...existing.filter((worktree) => normalizePath(worktree.path) !== createdWorktreePath),
+        metadata,
+      ]);
+      return {
+        availableWorktreesByProject: updatedByProject,
+        availableWorktrees: [
+          ...state.availableWorktrees.filter((worktree) => normalizePath(worktree.path) !== createdWorktreePath),
+          metadata,
+        ],
+      };
+    });
+
+    return metadata;
   } finally {
     unsubscribe();
   }

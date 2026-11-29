@@ -1,4 +1,8 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { createSessionOwnershipIndex } from '@/components/session/sidebar/sessions/sessionOwnership';
+import { buildKnownSessionDirectories } from '@/components/session/sidebar/list/sessionListDirectories';
+import { registerWorkspaceDirectory } from '@/stores/globalSessions';
+import { clearIntegrateCheckouts, publishIntegrateCheckouts } from './worktrees/integrateCheckouts';
 import { resolveProjectForSessionDirectory } from './projectResolution';
 import { useSpacesStore } from './spaces/spaces-store';
 
@@ -56,5 +60,51 @@ describe('resolveProjectForSessionDirectory', () => {
     } finally {
       useSpacesStore.setState(initial, true);
     }
+  });
+});
+
+describe('a checkout integration opened', () => {
+  const home = { id: 'home', path: '/Users/elfy' };
+  const app = { id: 'app', path: '/Users/elfy/app' };
+  const checkout = '/Users/elfy/.config/ohpichamber/tmp/oc-integrate-x';
+
+  afterEach(clearIntegrateCheckouts);
+
+  test('belongs to its repository\'s project and is not a listed worktree', () => {
+    publishIntegrateCheckouts(app.path, app.path, [checkout]);
+
+    expect(resolveProjectForSessionDirectory([home, app], new Map(), `${checkout}/src`)).toEqual(app);
+    expect(buildKnownSessionDirectories([home, app], new Map()).has(checkout)).toBe(true);
+    registerWorkspaceDirectory('wsp_resolver', checkout);
+    const ownership = createSessionOwnershipIndex(
+      [{
+        sessionId: 'resolver',
+        rootSessionId: 'resolver',
+        projectId: 'x',
+        workspaceId: 'wsp_resolver',
+        displayPath: checkout,
+        createdAt: 1,
+        updatedAt: 1,
+        epoch: '1',
+        headSequence: '0',
+        runtimeStatus: 'idle',
+        activeRunId: null,
+        mode: { kind: 'main' },
+        metadata: null,
+        metadataRevision: '0',
+        archiveRevision: '0',
+      }],
+      [home, app].map(({ id, path }) => ({ id, normalizedPath: path })), new Map(),
+    );
+    expect(ownership.bySessionId.get('resolver')).toMatchObject({ projectId: 'app', scopeDirectory: app.path, kind: 'project' });
+
+    publishIntegrateCheckouts(app.path, app.path, []);
+    expect(resolveProjectForSessionDirectory([home, app], new Map(), checkout)).toEqual(home);
+  });
+
+  test('belongs to a project opened on a folder of the repository', () => {
+    const folder = { id: 'folder', path: '/Users/elfy/app/packages/ui' };
+    publishIntegrateCheckouts(folder.path, app.path, [checkout]);
+    expect(resolveProjectForSessionDirectory([folder], new Map(), checkout)).toEqual(folder);
   });
 });

@@ -89,6 +89,7 @@ import { createBootstrapRuntime } from './lib/server-frame/bootstrap-runtime.js'
 import { createGracefulShutdownRuntime } from './lib/server-frame/shutdown-runtime.js';
 import { runCliEntryIfMain } from './lib/server-frame/cli-entry-runtime.js';
 import { configureAgentService } from './lib/small-model/client.js';
+import { configureIntegrateSessions, isInside, readProjectPaths, type IntegrateSessionInfo } from './lib/git/integrate-sessions.js';
 import { createSessionAssistRuntime } from './lib/session-assist/runtime.js';
 import { createChatDirectoryCleanupRuntime } from './lib/chat-directories/runtime.js';
 import { createContextObligatoryRuntime } from './lib/context-obligatory/runtime.js';
@@ -2319,6 +2320,39 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   startAgentService: async () => {
    try {
     await startAgentService();
+    configureIntegrateSessions({
+     listSessionsInWorkspaces: async (roots, signal) => {
+      const { items: workspaces } = await agentScopeStore.listWorkspaces();
+      const matching = workspaces.filter((workspace) => roots.some((root) => isInside(root, workspace.cwd)));
+      const found: IntegrateSessionInfo[] = [];
+      for (const workspace of matching) {
+       const { items, errors } = await openChamberSessionService.list(workspace.workspaceId, signal === undefined ? {} : { signal });
+       if (Object.keys(errors).length > 0) {
+        throw new Error(`Unable to inspect sessions in ${workspace.cwd}`);
+       }
+       for (const session of items) {
+        found.push({
+         sessionId: session.sessionId,
+         rootSessionId: session.rootSessionId,
+         directory: workspace.cwd,
+         activeRunId: session.activeRunId,
+        });
+       }
+      }
+      return found;
+     },
+     abortRun: async (sessionId, runId) => {
+      await openChamberSessionService.control(sessionId, { type: 'abort', runId });
+     },
+     relocateSession: async (rootSessionId, destinationDirectory) => {
+      const destination = await agentScopeRuntime.resolveWorkspaceDirectory(destinationDirectory);
+      if (!destination) {
+       throw new Error(`Destination workspace was not found for ${destinationDirectory}`);
+      }
+      await openChamberSessionService.relocate(rootSessionId, { workspaceId: destination.workspaceId });
+     },
+     listProjects: readProjectPaths(() => readSettingsFromDiskMigrated()),
+    });
    } catch (error) {
     console.error('Agent Service startup failed:', error instanceof Error ? error.message : String(error));
    }

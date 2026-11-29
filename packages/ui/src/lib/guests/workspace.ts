@@ -12,6 +12,7 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { getAllSyncSessionMap, getDirectoryState, getSyncChildStores } from '@/sync/sync-refs';
 import { getLinkedIssues, isLinkedChange } from '@/lib/linkedIssues';
 import { checkoutHoldsDirectory, checkoutHoldsSubfolder } from '@/lib/worktrees/worktreePaths';
+import { listIntegrateCheckouts } from '@/lib/worktrees/integrateCheckouts';
 import { normalizePath } from '@/lib/pathNormalization';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { useUIStore } from '@/stores/useUIStore';
@@ -44,6 +45,9 @@ export const guestProjectDirectories = (projectId: string): ReadonlySet<string> 
   for (const worktree of guestProjectWorktrees(project.path)) {
     const directory = normalizePath(worktree.path);
     if (directory) directories.add(directory);
+  }
+  for (const checkout of listIntegrateCheckouts()) {
+    if (checkout.projectPaths.includes(root ?? project.path)) directories.add(checkout.path);
   }
   return directories;
 };
@@ -117,8 +121,8 @@ const projectSession = (session: CanonicalSession, directory: string, projectId:
     const childReady = child?.sessionStatusReady === true && child.sessionStatusInvalidated?.[id] !== true;
     activity = liveStatus === 'running' || session.runtimeStatus === 'running' && liveStatus === undefined ? 'running'
       : liveStatus === 'awaiting_approval' || session.runtimeStatus === 'awaiting_approval' && liveStatus === undefined ? 'waiting-permission'
-      : liveStatus === 'awaiting_input' || session.runtimeStatus === 'awaiting_input' && liveStatus === undefined ? 'waiting-question'
-      : childReady || observed ? 'idle' : 'unknown';
+        : liveStatus === 'awaiting_input' || session.runtimeStatus === 'awaiting_input' && liveStatus === undefined ? 'waiting-question'
+          : childReady || observed ? 'idle' : 'unknown';
     if (child?.permission[id]?.length) activity = 'waiting-permission';
     else if (child?.form[id]?.length) activity = 'waiting-question';
   }
@@ -180,7 +184,7 @@ export const observeGuestWorkspace = (query: GuestWorkspaceQuery, guestId: strin
   let observer = observers.get(key);
   if (!observer) {
     const listeners = new Set<(snapshot: GuestWorkspaceSnapshot) => void>();
-    const current: Observer = { listeners, snapshot: readGuestWorkspace(query, guestId), dispose: () => {} };
+    const current: Observer = { listeners, snapshot: readGuestWorkspace(query, guestId), dispose: () => { } };
     let queued = false;
     let disposed = false;
     let serialized = JSON.stringify(current.snapshot);

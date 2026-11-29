@@ -24,6 +24,7 @@ const state = {
     refreshVoiceApiKeys: async () => { },
 };
 mock.module('@/stores/useConfigStore', () => ({
+    selectModelsForDirectory: () => [],
     useConfigStore: Object.assign((select: (value: typeof state) => unknown) => select(state), { getState: () => state }),
 }));
 mock.module('@/lib/device', () => ({ useDeviceInfo: () => ({ isMobile: false }) }));

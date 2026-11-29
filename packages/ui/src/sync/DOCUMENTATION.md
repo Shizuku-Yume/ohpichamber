@@ -406,6 +406,7 @@ export interface RequestCAS {
 ### Blocking request coordination
 - `scoped-blocking-requests.ts`: aggregates pending approvals and questions for a session and its subagent descendants, filtering by `status === 'pending'`.
 - `global-blocking-requests.ts`: maintains cross-directory pending counts and items. `replaceGlobalBlockingRequestSnapshot` replaces the pending set authoritatively when a snapshot lands, expiring prior epoch requests without clearing items on failed reads.
+- Seed-only requests (no stream event, no snapshot ever seen) are the one residue neither authority covers; `settleSeededBlockingRequestsForSettledSessions` clears them when a directory's committed session list reports that session non-waiting (`unavailable` excluded — a disconnected session keeps its badge). Because the snapshot read behind a seed crosses the user's answer when the reply lands on another client, `host-session-status-seed.ts` re-reads the applied global status before seeding: a session already non-waiting is never seeded, since no later list pass may come to settle it.
 
 ## Catalog changes apply live
 

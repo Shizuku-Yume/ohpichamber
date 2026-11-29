@@ -73,6 +73,12 @@ export const seedGlobalSessionStatusFromHost = (): Promise<void> => {
             if (!isCurrent() || resolveWorkspaceDirectory(session.workspaceId) !== directory) return;
             if (snapshot.session.sessionId !== session.sessionId || snapshot.session.workspaceId !== session.workspaceId || snapshot.session.epoch !== session.epoch) return;
             if (alreadyObserved) return;
+            const applied = useGlobalSessionStatusStore.getState().statusById.get(session.sessionId);
+            // A snapshot read crosses the answer when the user replies from
+            // another client: the list already applied the non-waiting status,
+            // so a pending snapshot read afterwards is stale evidence and no
+            // later list pass may come to settle it.
+            if (applied && applied.status !== 'awaiting_approval' && applied.status !== 'awaiting_input') return;
             seedGlobalBlockingRequests([{
               sessionId: session.sessionId, directory,
               permissions: snapshot.approvals.filter((item) => item.epoch === snapshot.session.epoch),

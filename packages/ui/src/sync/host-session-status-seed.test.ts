@@ -63,11 +63,13 @@ describe('native host status seed projection', () => {
     // No client-clock age window: `updatedAt` is the native file mtime, so an
     // old-looking record is not evidence that the native run stopped.
     const fresh = session('fresh', 'running', { updatedAt: NOW - 30 * 60_000 });
-    const result = buildHostStatusSeedSnapshots({ items: [
-      fresh, session('known'),
-      session('failed'), session('scope-failed', 'running', { workspaceId: 'failed-workspace' }),
-      session('unplaced', 'running', { workspaceId: 'unknown' }), session('archived', 'running', { archivedAt: 0 }),
-    ], errors: { failed: 'SESSION_UNAVAILABLE', 'failed-workspace': 'WORKSPACE_UNAVAILABLE' } }, {
+    const result = buildHostStatusSeedSnapshots({
+      items: [
+        fresh, session('known'),
+        session('failed'), session('scope-failed', 'running', { workspaceId: 'failed-workspace' }),
+        session('unplaced', 'running', { workspaceId: 'unknown' }), session('archived', 'running', { archivedAt: 0 }),
+      ], errors: { failed: 'SESSION_UNAVAILABLE', 'failed-workspace': 'WORKSPACE_UNAVAILABLE' }
+    }, {
       isKnown: (id) => id === 'known', resolveDirectory: (id) => id === 'unknown' ? null : '/repo',
     });
     expect(result.get('/repo')).toEqual([fresh]);
@@ -162,4 +164,33 @@ describe('seedGlobalSessionStatusFromHost', () => {
     expect(useGlobalBlockingRequestsStore.getState().bySession.size).toBe(0);
     expect(list).toHaveBeenCalledTimes(3);
   });
+  test('a snapshot completing after the session stopped waiting never seeds its stale pending requests', async () => {
+    spyOn(canonicalClient, 'listSessions').mockResolvedValue({ items: [session('answered', 'awaiting_approval')], errors: {} });
+    const response = deferred<SessionSnapshot>();
+    spyOn(canonicalClient, 'getSnapshot').mockReturnValue(response.promise);
+    const seed = seedGlobalSessionStatusFromHost();
+    // The user answers from another client while the snapshot read is in
+    // flight: the next list generation applies the non-waiting status first.
+    await Promise.resolve();
+    liveStatus('answered', 'running');
+    const snapshot = nativeSnapshot('answered', []);
+    snapshot.approvals = [nativeApproval('answered')];
+    response.resolve(snapshot);
+    await seed;
+    expect(useGlobalBlockingRequestsStore.getState().bySession.has('answered')).toBe(false);
+  });
+
+  test('a snapshot completing while the session still waits seeds its pending requests', async () => {
+    spyOn(canonicalClient, 'listSessions').mockResolvedValue({ items: [session('blocked', 'awaiting_input')], errors: {} });
+    const response = deferred<SessionSnapshot>();
+    spyOn(canonicalClient, 'getSnapshot').mockReturnValue(response.promise);
+    const seed = seedGlobalSessionStatusFromHost();
+    await Promise.resolve();
+    const snapshot = nativeSnapshot('blocked', []);
+    snapshot.questions = [nativeQuestion('blocked')];
+    response.resolve(snapshot);
+    await seed;
+    expect(useGlobalBlockingRequestsStore.getState().bySession.get('blocked')?.forms.map((item) => item.questionId)).toEqual(['question-a']);
+  });
+
 });

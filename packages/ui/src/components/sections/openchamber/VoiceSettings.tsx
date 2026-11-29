@@ -45,6 +45,10 @@ import { AgentSpeechSettings } from './AgentSpeechSettings';
 import { toast } from '@/components/ui';
 import type { VoiceApiKeyKind } from '@/lib/voiceKeysApi';
 import { Spinner } from '@/components/ui/spinner';
+import { CompatibleKeyProviderField } from './KeyProviderField';
+import { CompatibleVoiceField } from './CompatibleVoiceField';
+import { useCustomServerAddress } from '@/hooks/useCustomServerAddress';
+import { autoSelectedKeyProvider, voiceKeyProvidersFor } from '@/hooks/useVoiceKeyProviders';
 
 const LOCAL_STT_MODELS = [
     {
@@ -659,7 +663,6 @@ export const VoiceSettings: React.FC = () => {
     const openaiCompatibleUrl = useConfigStore((state) => state.openaiCompatibleUrl);
     const setOpenaiCompatibleUrl = useConfigStore((state) => state.setOpenaiCompatibleUrl);
     const openaiCompatibleVoice = useConfigStore((state) => state.openaiCompatibleVoice);
-    const setOpenaiCompatibleVoice = useConfigStore((state) => state.setOpenaiCompatibleVoice);
     const openaiCompatibleTtsModel = useConfigStore((state) => state.openaiCompatibleTtsModel);
     const setOpenaiCompatibleTtsModel = useConfigStore((state) => state.setOpenaiCompatibleTtsModel);
     const openaiCompatibleTtsEndpointPath = useConfigStore((state) => state.openaiCompatibleTtsEndpointPath);
@@ -699,6 +702,7 @@ export const VoiceSettings: React.FC = () => {
     const [isOpenAIPreviewPlaying, setIsOpenAIPreviewPlaying] = useState(false);
 
     const [isCompatiblePreviewPlaying, setIsCompatiblePreviewPlaying] = useState(false);
+    const { committedUrl: committedCompatibleUrl, commitUrl: setCommittedCompatibleUrl } = useCustomServerAddress(openaiCompatibleUrl);
 
     const [browserVoices, setBrowserVoices] = useState<SpeechSynthesisVoice[]>([]);
     const [isBrowserPreviewPlaying, setIsBrowserPreviewPlaying] = useState(false);
@@ -907,6 +911,7 @@ export const VoiceSettings: React.FC = () => {
             return;
         }
         if (!openaiCompatibleUrl.trim()) return;
+        const { workspaceId, openaiCompatibleKeyProvider, providers } = useConfigStore.getState();
         void playAudioPreview('/api/tts/speak', {
             text: t('settings.voice.page.preview.customServerLine'),
             voice: openaiCompatibleVoice,
@@ -914,6 +919,8 @@ export const VoiceSettings: React.FC = () => {
             speed: speechRate,
             baseURL: openaiCompatibleUrl,
             endpointPath: openaiCompatibleTtsEndpointPath || undefined,
+            workspaceId: workspaceId || undefined,
+            providerId: openaiCompatibleKeyProvider || autoSelectedKeyProvider(voiceKeyProvidersFor(providers, openaiCompatibleUrl))?.providerId || undefined,
         }, setIsCompatiblePreviewPlaying);
     }, [isCompatiblePreviewPlaying, playAudioPreview, openaiCompatibleUrl, openaiCompatibleVoice, openaiCompatibleTtsModel, openaiCompatibleTtsEndpointPath, speechRate, t]);
 
@@ -1156,6 +1163,8 @@ export const VoiceSettings: React.FC = () => {
                                             inputSize="compact"
                                             value={openaiCompatibleUrl}
                                             onChange={(e) => setOpenaiCompatibleUrl(e.target.value)}
+                                            onBlur={(e) => { if (document.activeElement !== e.currentTarget) setCommittedCompatibleUrl(openaiCompatibleUrl); }}
+                                            onKeyDown={(e) => { if (e.key === 'Enter') setCommittedCompatibleUrl(openaiCompatibleUrl); }}
                                             placeholder="http://localhost:8880/v1"
                                             aria-label={t('settings.voice.page.field.serverUrl')}
                                             className={openaiCompatibleUrl ? 'pe-8' : undefined}
@@ -1165,7 +1174,7 @@ export const VoiceSettings: React.FC = () => {
                                                 type="button"
                                                 variant="ghost"
                                                 size="icon"
-                                                onClick={() => setOpenaiCompatibleUrl('')}
+                                                onClick={() => { setOpenaiCompatibleUrl(''); setCommittedCompatibleUrl(''); }}
                                                 aria-label={t('settings.common.actions.clear')}
                                                 title={t('settings.common.actions.clear')}
                                                 className={cn(SETTINGS_ICON_BUTTON_CLASS, 'absolute inset-e-0 top-1/2 -translate-y-1/2')}
@@ -1175,6 +1184,7 @@ export const VoiceSettings: React.FC = () => {
                                         )}
                                     </div>
                                 </SettingsFieldRow>
+                                <CompatibleKeyProviderField />
                                 <SettingsFieldRow label={t('settings.voice.page.field.model')}>
                                     <Input
                                         type="text"
@@ -1202,23 +1212,11 @@ export const VoiceSettings: React.FC = () => {
                                         className={SETTINGS_WIDTH_SHORT_TEXT_CLASS}
                                     />
                                 </SettingsFieldRow>
-                                <SettingsFieldRow
-                                    label={t('settings.voice.page.field.voice')}
-                                    info={t('settings.voice.page.field.voiceIdentifierHint')}
-                                >
-                                    <Input
-                                        type="text"
-                                        inputSize="compact"
-                                        value={openaiCompatibleVoice}
-                                        onChange={(e) => setOpenaiCompatibleVoice(e.target.value)}
-                                        placeholder="af_sky"
-                                        aria-label={t('settings.voice.page.field.voice')}
-                                        className={SETTINGS_WIDTH_SHORT_TEXT_CLASS}
-                                    />
+                                <CompatibleVoiceField committedUrl={committedCompatibleUrl}>
                                     <Button size="sm" variant="ghost" className={SETTINGS_ICON_BUTTON_CLASS} onClick={previewCompatibleVoice} title={t('settings.voice.page.actions.preview')} aria-label={t('settings.voice.page.actions.preview')} disabled={!openaiCompatibleUrl.trim()}>
                                         {previewIcon(isCompatiblePreviewPlaying)}
                                     </Button>
-                                </SettingsFieldRow>
+                                </CompatibleVoiceField>
                             </div>
                         )}
 

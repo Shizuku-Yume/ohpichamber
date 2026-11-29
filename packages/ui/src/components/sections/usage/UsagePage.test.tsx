@@ -80,7 +80,7 @@ describe('Usage page quota cards', () => {
                     amount: { unit: 'percent', remainingFraction: 0.6 },
                   }, {
                     id: 'balance', label: 'Credit balance', scope: { provider: 'anthropic' },
-                    amount: { unit: 'credits', remaining: 17.25 },
+                    amount: { unit: 'credits', used: 2.75, limit: 20, remaining: 17.25 },
                   }],
                 },
               ],
@@ -96,7 +96,7 @@ describe('Usage page quota cards', () => {
     expect(html).toContain('Available reset credits: 2');
     expect(html).toContain('Quota limit reached');
     expect(html).toContain('Native weekly quota');
-    expect(html).toMatch(/Credit balance.*>17\.25</);
+    expect(html).toMatch(/Credit balance.*>2\.8 \/ 20</);
     expect(html).toContain('Guest quota window');
     expect(html).toContain('Show in work status');
     expect(html).toContain('Other quota window');
@@ -105,12 +105,12 @@ describe('Usage page quota cards', () => {
 
   test('a model-only quota plan shows its model windows instead of being hidden', () => {
     Object.assign(quotaServer, {
-      results: [configuredResult('google', 'Google', {
+      results: [configuredResult('openrouter', 'OpenRouter', {
         usage: { windows: {}, models: { 'gemini-3': { windows: { weekly: usageWindow } } } },
       })],
     });
     const html = render();
-    expect(html).toContain('Google');
+    expect(html).toContain('OpenRouter');
     expect(html).toContain('Weekly');
     expect(html).not.toContain('No quota windows reported');
   });

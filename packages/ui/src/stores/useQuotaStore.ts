@@ -349,11 +349,10 @@ export const useQuotaStore = create<QuotaStore>()(
             ? requestedIds.filter(providerId => !get().results.some(result => result.providerId === providerId))
             : requestedIds;
           if (providerIds.length === 0) {
-            // An authoritatively empty selection (every provider unchecked) is
-            // an answer, not a read that never happened: leaving the phase
-            // `unknown` would say "usage has not loaded" forever.
             if (generation !== quotaGeneration) return;
-            set({ loadedRuntimeKey: runtimeKey, loadedWorkspaceId: config.workspaceId, phase: 'ready' });
+            if (!missingProvidersOnly) {
+              set({ loadedRuntimeKey: runtimeKey, loadedWorkspaceId: config.workspaceId, phase: 'ready', lastUpdated: Date.now() });
+            }
             return;
           }
           const answered = await fetchQuotas(providerIds);

@@ -1,4 +1,5 @@
 import { applySessionLiveWorkEvents, resetSessionLiveWork } from '@/sync/session-live-work';
+import { applyWaitingPageEvent, resetGlobalBlockingRequests } from '@/sync/global-blocking-requests';
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import type { Session } from '@openchamber/agent-contract';
 import { useProjectsStore } from '@/stores/useProjectsStore';
@@ -50,6 +51,7 @@ beforeEach(() => {
 afterEach(() => {
   manager.disposeAll();
   resetSessionLiveWork();
+  resetGlobalBlockingRequests();
 });
 const readB = () => {
   const snapshot = readGuestWorkspace({ kind: 'sessions', projectId: 'path_/b' }, 'board');
@@ -245,6 +247,46 @@ describe('extension workspace projection', () => {
     child.setState({ permission: {}, form: { 'b-session': [{ questionId: 'form', sessionId: 'b-session', turnId: 'turn-1', prompt: 'Pick one', schema: { type: 'boolean' }, status: 'pending', requestedAt: 1, version: '1', epoch: 'epoch-1', workerGeneration: 'worker-1' }] } });
     expect(readB().sessions[0].activity).toBe('waiting-question');
     expect('messages' in readB().sessions[0]).toBe(false);
+  });
+  test('a turn held by an awaitAnswer page or secret card reads as waiting-question until it settles, and publishes', async () => {
+    useConfigStore.setState({ isConnected: true });
+    applyGlobalSessionStatusEvent('/b-tree', { type: 'session.status', sessionId: 'b-session', epoch: 'epoch-1', sequence: '7', timestamp: 7, runtimeStatus: 'running', activeRunId: 'run-5' });
+    const seen: string[] = [];
+    const stop = observeGuestWorkspace({ kind: 'sessions', projectId: 'path_/b' }, 'board', (next) => {
+      if (next.kind === 'sessions') seen.push(next.sessions[0].activity);
+    });
+    try {
+      // An awaitAnswer page holds the turn host-side: the canonical session stays
+      // running, but the guest snapshot must read the wait as waiting on the user.
+      applyWaitingPageEvent({ type: 'waiting', sessionId: 'b-session', pageId: 'call_1', title: 'Pick a layout' });
+      await Promise.resolve();
+      expect(readB().sessions[0].activity).toBe('waiting-question');
+      // A secret card is the same wait through the same Host announcement.
+      applyWaitingPageEvent({ type: 'waiting', sessionId: 'b-session', pageId: 'call_2', title: 'Enter the API token' });
+      await Promise.resolve();
+      expect(readB().sessions[0].activity).toBe('waiting-question');
+      applyWaitingPageEvent({ type: 'settled', sessionId: 'b-session', pageId: 'call_1' });
+      await Promise.resolve();
+      expect(readB().sessions[0].activity).toBe('waiting-question');
+      applyWaitingPageEvent({ type: 'settled', sessionId: 'b-session', pageId: 'call_2' });
+      await Promise.resolve();
+      expect(readB().sessions[0].activity).toBe('running');
+      expect(seen).toEqual(['running', 'waiting-question', 'running']);
+    } finally { stop(); }
+  });
+  test('a permission still outranks a waiting page, and an answerLater-style absence of a wait never blocks', () => {
+    useConfigStore.setState({ isConnected: true });
+    const child = manager.ensureChild('/b-tree', { bootstrap: false });
+    applyGlobalSessionStatusEvent('/b-tree', { type: 'session.status', sessionId: 'b-session', epoch: 'epoch-1', sequence: '8', timestamp: 8, runtimeStatus: 'running', activeRunId: 'run-6' });
+    applyWaitingPageEvent({ type: 'waiting', sessionId: 'b-session', pageId: 'call_1', title: 'Pick a layout' });
+    child.setState({ permission: { 'b-session': [{ approvalId: 'permission', sessionId: 'b-session', turnId: 'turn-1', toolCallId: 'tool-1', toolName: 'bash', actionType: 'bash_command', commandSummary: 'echo', details: {}, status: 'pending', requestedAt: 1, version: '1', epoch: 'epoch-1', workerGeneration: 'worker-1' }] } });
+    expect(readB().sessions[0].activity).toBe('waiting-permission');
+    child.setState({ permission: {} });
+    expect(readB().sessions[0].activity).toBe('waiting-question');
+    // Without any announced wait the running session stays running: an answerLater
+    // page never holds the turn, and the Host announces nothing for it.
+    applyWaitingPageEvent({ type: 'settled', sessionId: 'b-session', pageId: 'call_1' });
+    expect(readB().sessions[0].activity).toBe('running');
   });
   test('the running tool shows its path relative to the session, only while the session runs, and publishes', async () => {
     const call = (id: string, name: string, input: Record<string, string>) => {

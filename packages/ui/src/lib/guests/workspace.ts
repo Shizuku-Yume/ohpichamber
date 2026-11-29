@@ -1,6 +1,7 @@
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 import { isSessionUnread } from '@/sync/session-unread';
 import { currentLiveTool, useSessionLiveWorkStore } from '@/sync/session-live-work';
+import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests';
 import { findAnsweringModelKey, findSessionModelKey, limitsForAnsweringModel } from '@/lib/routing/contextWindowLimits';
 import { HostRequestError, type GuestLoadState, type GuestSessionRecord, type GuestWorkspaceQuery, type GuestWorkspaceSnapshot, type GuestWorktree } from 'ohpichamber-sdk';
 import type { Session as CanonicalSession } from '@openchamber/agent-contract';
@@ -123,8 +124,9 @@ const projectSession = (session: CanonicalSession, directory: string, projectId:
       : liveStatus === 'awaiting_approval' || session.runtimeStatus === 'awaiting_approval' && liveStatus === undefined ? 'waiting-permission'
         : liveStatus === 'awaiting_input' || session.runtimeStatus === 'awaiting_input' && liveStatus === undefined ? 'waiting-question'
           : childReady || observed ? 'idle' : 'unknown';
+    const pendingPageCount = useGlobalBlockingRequestsStore.getState().bySession.get(id)?.pages.length ?? 0;
     if (child?.permission[id]?.length) activity = 'waiting-permission';
-    else if (child?.form[id]?.length) activity = 'waiting-question';
+    else if (child?.form[id]?.length || pendingPageCount > 0) activity = 'waiting-question';
   }
   // The guest SDK has no cancelled outcome; do not label cancellation a failure.
   const outcome = observed?.outcome;
@@ -217,6 +219,7 @@ export const observeGuestWorkspace = (query: GuestWorkspaceQuery, guestId: strin
         manager.subscribeAllSelected((state) => state.snapshot, update),
         useConfigStore.subscribe((state, previous) => { if (state.isConnected !== previous.isConnected || state.providers !== previous.providers) update(); }),
         useSessionLiveWorkStore.subscribe(update),
+        useGlobalBlockingRequestsStore.subscribe(update),
         useUIStore.subscribe((state, previous) => { if (state.sessionWorkEnabled !== previous.sessionWorkEnabled) update(); }),
         manager.subscribeBootstrap(update),
         manager.subscribeAllSelected((state) => state.session, update),

@@ -9,7 +9,7 @@ import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useDraftSpaceTarget } from '@/lib/spaces/useDraftSpaceTarget';
 import { panelContentDirectory } from '@/lib/spaces/space-creation-requests';
 import { useFilesViewTabsStore } from '@/stores/useFilesViewTabsStore';
-import { useUIStore } from '@/stores/useUIStore';
+import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
 import { useGitStatus, useGitStore } from '@/stores/useGitStore';
 import { useFileTreeUpload } from '@/components/views/files/useFileTreeUpload';
 import { useFileContentSearch } from '@/components/views/files/useFileContentSearch';
@@ -82,7 +82,7 @@ const SidebarFilesTreeContent: React.FC<{ visible: boolean; currentDirectory: st
   const selectedPath = useFilesViewTabsStore((state) => (root ? (state.byRoot[root]?.selectedPath ?? null) : null));
   const expandPath = useFilesViewTabsStore((state) => state.expandPath);
   const collapseAllExpandedPaths = useFilesViewTabsStore((state) => state.collapseAllExpandedPaths);
-  const contextTabs = useUIStore((state) => (panelRoot ? (state.contextPanelByDirectory[panelRoot]?.tabs ?? EMPTY_CONTEXT_TABS) : EMPTY_CONTEXT_TABS));
+  const contextTabs = useUIStore((state) => (panelRoot ? (state.contextPanelByDirectory[normalizeContextPanelDirectoryKey(panelRoot)]?.tabs ?? EMPTY_CONTEXT_TABS) : EMPTY_CONTEXT_TABS));
   const openContextFilePaths = React.useMemo(() => new Set(
     contextTabs
       .map((tab) => (tab.mode === 'file' ? tab.targetPath : null))
@@ -281,35 +281,35 @@ const SidebarFilesTreeContent: React.FC<{ visible: boolean; currentDirectory: st
             onOpenFile={handleOpenFile}
             onRefreshRoot={refreshRoot}
           />
-        {showsTree ? (
-          <ul
-            ref={attachTreeList}
-            className="relative min-w-[max(100%,var(--oc-file-tree-width,0px))]"
-            style={{ height: totalSize }}
-            onFocus={handleTreeFocus}
-            onBlur={handleTreeBlur}
-          >
-            {virtualRows.map((item) => {
-              const row = treeRows[item.index];
-              if (!row) return null;
-              const path = row.kind === 'node' ? row.node.path : undefined;
-              return (
-                <li
-                  key={item.key}
-                  ref={measureRow}
-                  data-index={item.index}
-                  data-tree-row-path={path}
-                  data-tree-disclosure-path={row.kind === 'node' ? path : `${row.directory}/`}
-                  data-file-tree-path={row.kind === 'node' && row.node.type === 'file' ? path : undefined}
-                  className={cn('absolute inset-x-0 top-0', row.kind === 'node' && 'min-w-max')}
-                  style={{ transform: `translateY(${item.start - treeListOffset}px)` }}
-                >
-                  {renderTreeRow(row)}
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
+          {showsTree ? (
+            <ul
+              ref={attachTreeList}
+              className="relative min-w-[max(100%,var(--oc-file-tree-width,0px))]"
+              style={{ height: totalSize }}
+              onFocus={handleTreeFocus}
+              onBlur={handleTreeBlur}
+            >
+              {virtualRows.map((item) => {
+                const row = treeRows[item.index];
+                if (!row) return null;
+                const path = row.kind === 'node' ? row.node.path : undefined;
+                return (
+                  <li
+                    key={item.key}
+                    ref={measureRow}
+                    data-index={item.index}
+                    data-tree-row-path={path}
+                    data-tree-disclosure-path={row.kind === 'node' ? path : `${row.directory}/`}
+                    data-file-tree-path={row.kind === 'node' && row.node.type === 'file' ? path : undefined}
+                    className={cn('absolute inset-x-0 top-0', row.kind === 'node' && 'min-w-max')}
+                    style={{ transform: `translateY(${item.start - treeListOffset}px)` }}
+                  >
+                    {renderTreeRow(row)}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </ScrollableOverlay>
         <FileTreeDropIndicator
           uploadTarget={dropIndicatorTarget}

@@ -41,7 +41,7 @@ const makeStore = ({ writeSettingsToDisk } = {}) => {
     dataDir,
     readSettingsFromDiskMigrated: async () => readSettingsStrict().catch(() => ({})),
     readSettingsStrict,
-    ...createSettingsWriteQueue(readSettingsStrict, writeSettingsToDisk ?? (async (next) => writeJson(settingsPath(), next))),
+    ...createSettingsWriteQueue(readSettingsStrict, writeSettingsToDisk ?? (async (next) => writeJson(settingsPath(), next)), (save) => save()),
     logger: { warn: () => {} },
   });
 };

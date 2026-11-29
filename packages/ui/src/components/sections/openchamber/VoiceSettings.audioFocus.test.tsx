@@ -16,12 +16,17 @@ const state = {
     openaiCompatibleUrl: 'https://voice.example.test/v1',
     openaiCompatibleVoice: 'test-voice',
     openaiCompatibleTtsModel: 'test-model',
+    openaiCompatibleKeyProvider: '',
+    workspaceId: 'workspace_1',
+    providers: [],
     showMessageTTSButtons: true,
     speechRate: 1,
     speechPitch: 1,
     speechVolume: 1,
     voiceApiKeys: {},
     refreshVoiceApiKeys: async () => { },
+    setOpenaiCompatibleVoice: (voice: string) => { state.openaiCompatibleVoice = voice; },
+    setOpenaiCompatibleKeyProvider: (providerId: string) => { state.openaiCompatibleKeyProvider = providerId; },
 };
 mock.module('@/stores/useConfigStore', () => ({
     selectModelsForDirectory: () => [],
@@ -43,7 +48,7 @@ mock.module('@/components/ui', () => ({ toast: { error: () => { } } }));
 mock.module('@/components/icon/Icon', () => ({ Icon: ({ name }: { name: string }) => <span data-icon={name} /> }));
 mock.module('@/components/ui/select', () => ({
     Select: () => null, SelectContent: () => null, SelectItem: () => null,
-    SelectTrigger: () => null, SelectValue: () => null,
+    SelectTrigger: () => null, SelectValue: () => null, SelectSeparator: () => null,
 }));
 const Wrapper = ({ children }: PropsWithChildren) => <div>{children}</div>;
 mock.module('@/components/sections/shared/SettingsSection', () => ({
@@ -86,6 +91,7 @@ mock.module('@/lib/runtime-fetch', () => ({
     ...runtimeFetchModule,
     runtimeFetch: (path: string, options?: RequestInit) => {
         if (options?.method !== 'POST') return Promise.resolve(Response.json({ available: true }));
+        if (path === '/api/tts/voices') return Promise.resolve(Response.json({ voices: ['test-voice'] }));
         requests.push({ path, method: options.method });
         return response.promise;
     },

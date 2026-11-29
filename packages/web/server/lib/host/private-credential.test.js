@@ -200,13 +200,12 @@ describe('Host-owned public catalog credential selections', () => {
     await expect(owner.resolveQuotaSelection(catalogRequest({ credentialRef: 'old-ref' }), 'codex')).rejects.toMatchObject({ code: 'CREDENTIAL_UNAVAILABLE' });
     await expect(owner.resolveQuotaSelection(catalogRequest(), 'claude')).rejects.toMatchObject({ code: 'CREDENTIAL_UNAVAILABLE' });
   });
-  it('requires an explicit native provider when a logical quota product has multiple configured native owners', async () => {
+  it('never exposes Google sign-ins as quota selections after the scraper removal', async () => {
     const owner = catalogFixture([publicProvider('google-gemini-cli', { method: 'oauth', protocol: 'generate-content' }),
     publicProvider('google-antigravity', { method: 'oauth', protocol: 'generate-content' })]);
-    await expect(owner.resolveQuotaSelection(catalogRequest(), 'google')).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
-    expect(await owner.resolveQuotaSelection(catalogRequest({ providerId: 'google-antigravity' }), 'google')).toMatchObject({
-      providerId: 'google-antigravity', credentialRef: 'credential_google-antigravity',
-    });
+    expect(await owner.listQuotaSelections(catalogRequest())).toEqual([]);
+    await expect(owner.resolveQuotaSelection(catalogRequest(), 'google')).rejects.toMatchObject({ code: 'CREDENTIAL_UNAVAILABLE' });
+    await expect(owner.resolveQuotaSelection(catalogRequest({ providerId: 'google-antigravity' }), 'google')).rejects.toMatchObject({ code: 'CREDENTIAL_UNAVAILABLE' });
   });
   it('does not convert catalog/service/registry failures into a successful empty selection list', async () => {
     const owner = catalogFixture([]);
@@ -234,7 +233,10 @@ describe('Host-owned public catalog credential selections', () => {
       providerId: 'proxy', credentialRef: 'credential_proxy', baseURL: 'https://selected.example/v1'
     });
     expect(await owner.resolveTtsSelection(catalogRequest({ providerId: 'openai' }))).toMatchObject({ baseURL: 'https://api.openai.com/v1' });
-    await expect(owner.resolveTtsSelection(catalogRequest())).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
+    expect(await owner.resolveTtsSelection(catalogRequest())).toEqual({
+      workspaceId: 'workspace_1', agentDirectoryId: 'agent_1', providerId: undefined, credentialRef: undefined, baseURL: null,
+    });
+    await expect(owner.resolveTtsSelection(catalogRequest({ credentialRef: 'credential_proxy' }))).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
     for (const providerId of ['openai-codex', 'anthropic', 'missing-endpoint', 'sibling'])
       await expect(owner.resolveTtsSelection(catalogRequest({ providerId }))).rejects.toMatchObject({ status: 422, code: 'CREDENTIAL_UNAVAILABLE' });
     await expect(owner.resolveTtsSelection(catalogRequest({ providerId: 'proxy', credentialRef: 'old-ref' }))).rejects.toMatchObject({ code: 'CREDENTIAL_UNAVAILABLE' });

@@ -3,12 +3,42 @@ import { describe, expect, test } from 'bun:test';
 import { buildTTSRequestBody, runChunkedTTSPlayback, splitSentencesForTTS } from './useServerTTS';
 
 describe('buildTTSRequestBody', () => {
-  const config = { currentProviderId: 'provider', currentModelId: 'model' };
+  const config = { currentProviderId: 'provider', currentModelId: 'model', workspaceId: 'workspace_1', keyProviderId: '', providers: [] };
 
   test('adds the endpoint path only when one is given', () => {
     expect(buildTTSRequestBody('Hello', { baseURL: 'http://127.0.0.1:9/v1' }, config).endpointPath).toBeUndefined();
     expect(buildTTSRequestBody('Hello', { baseURL: 'http://127.0.0.1:9/v1', endpointPath: '/custom/speech' }, config).endpointPath)
       .toBe('/custom/speech');
+  });
+
+  test('a custom server authenticates with the picked provider credential, never the chat provider', () => {
+    const keyed = { ...config, keyProviderId: 'voice-provider' };
+    expect(buildTTSRequestBody('Hello', { baseURL: 'http://127.0.0.1:9/v1' }, keyed).providerId).toBe('voice-provider');
+    expect(buildTTSRequestBody('Hello', { baseURL: 'http://127.0.0.1:9/v1' }, config).providerId).toBeUndefined();
+    expect(buildTTSRequestBody('Hello', undefined, keyed).providerId).toBe('provider');
+  });
+
+  test('falls back to the single provider whose endpoint is the custom server', () => {
+    const catalog = [
+      { providerId: 'voice-provider', name: 'Voice', endpoint: 'http://127.0.0.1:9/v1', auth: { status: 'configured', method: 'api-key' } },
+      { providerId: 'other', name: 'Other', endpoint: 'https://other.example/v1', auth: { status: 'configured', method: 'api-key' } },
+    ];
+    expect(buildTTSRequestBody('Hello', { baseURL: 'http://127.0.0.1:9/v1' }, { ...config, providers: catalog }).providerId).toBe('voice-provider');
+    expect(buildTTSRequestBody('Hello', { baseURL: 'http://127.0.0.1:9/other' }, { ...config, providers: catalog }).providerId).toBeUndefined();
+    expect(buildTTSRequestBody('Hello', { baseURL: 'http://127.0.0.1:9/v1' }, { ...config, providers: catalog, keyProviderId: 'picked' }).providerId).toBe('picked');
+  });
+
+  test('an unconfigured or oauth-only provider never auto-selects', () => {
+    const catalog = [
+      { providerId: 'oauth-only', name: 'Oauth', endpoint: 'http://127.0.0.1:9/v1', auth: { status: 'configured', method: 'oauth' } },
+      { providerId: 'missing', name: 'Missing', endpoint: 'http://127.0.0.1:9/v1', auth: { status: 'missing' } },
+    ];
+    expect(buildTTSRequestBody('Hello', { baseURL: 'http://127.0.0.1:9/v1' }, { ...config, providers: catalog }).providerId).toBeUndefined();
+  });
+
+  test('carries the workspace the credential resolution needs', () => {
+    expect(buildTTSRequestBody('Hello', undefined, config).workspaceId).toBe('workspace_1');
+    expect(buildTTSRequestBody('Hello', undefined, { ...config, workspaceId: '' }).workspaceId).toBeUndefined();
   });
 });
 

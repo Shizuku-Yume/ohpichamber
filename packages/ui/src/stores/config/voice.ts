@@ -22,6 +22,7 @@ export const createVoiceSettings: ConfigSlice<
     | 'openaiCompatibleVoice'
     | 'openaiCompatibleTtsModel'
     | 'openaiCompatibleTtsEndpointPath'
+    | 'openaiCompatibleKeyProvider'
     | 'dictationEnabled'
     | 'dictationAutoSend'
     | 'sttProvider'
@@ -55,6 +56,7 @@ export const createVoiceSettings: ConfigSlice<
     | 'setOpenaiCompatibleVoice'
     | 'setOpenaiCompatibleTtsModel'
     | 'setOpenaiCompatibleTtsEndpointPath'
+    | 'setOpenaiCompatibleKeyProvider'
     | 'setDictationEnabled'
     | 'setSttCorrectTranscript'
     | 'setDictationAutoSend'
@@ -179,6 +181,7 @@ export const createVoiceSettings: ConfigSlice<
         return 'kokoro';
     })(),
     openaiCompatibleTtsEndpointPath: getSafeStorage().getItem('openaiCompatibleTtsEndpointPath') ?? '',
+    openaiCompatibleKeyProvider: getSafeStorage().getItem('openaiCompatibleKeyProvider') ?? '',
     dictationEnabled: (() => {
         if (typeof window !== 'undefined') {
             const saved = localStorage.getItem('dictationEnabled');
@@ -415,6 +418,11 @@ export const createVoiceSettings: ConfigSlice<
         getSafeStorage().setItem('openaiCompatibleTtsEndpointPath', path);
     },
 
+    setOpenaiCompatibleKeyProvider: (providerId: string) => {
+        set({ openaiCompatibleKeyProvider: providerId });
+        getSafeStorage().setItem('openaiCompatibleKeyProvider', providerId);
+    },
+
     setDictationEnabled: (enabled: boolean) => {
         set({ dictationEnabled: enabled });
         if (typeof window !== 'undefined') {
@@ -465,6 +473,7 @@ export const createVoiceSettings: ConfigSlice<
         getSafeStorage().setItem('sttEndpointPath', path);
         updateDesktopSettings({ sttEndpointPath: path }).catch(() => {});
     },
+
 
     setSttLocalModel: (model: string) => {
         set({ sttLocalModel: model });

@@ -43,6 +43,35 @@ const LOGO_ALIAS = new Map<string, string>([
     ['wafer', 'wafer.ai'],
     ['copilot', 'github-copilot'],
 ]);
+const BRAND_LOGO_ALIAS = new Map<string, string>([
+    ['glm', 'zhipuai-coding-plan'],
+    ['zhipu-ai', 'zhipuai-coding-plan'],
+    ['grok', 'xai'],
+    ['x-ai', 'xai'],
+    ['kimi', 'kimi-for-coding'],
+    ['moonshotai', 'kimi-for-coding'],
+    ['moonshot-ai', 'kimi-for-coding'],
+    ['minimax', 'minimax-coding-plan'],
+    ['minimax-cn', 'minimax-cn-coding-plan'],
+    ['bailian', 'bailian-coding-plan'],
+    ['z-ai', 'zai'],
+    ['lm-studio', 'lmstudio'],
+    ['open-router', 'openrouter'],
+    ['mistral-ai', 'mistral'],
+    ['perplexity-ai', 'perplexity'],
+    ['together-ai', 'togetherai'],
+    ['hugging-face', 'huggingface'],
+    ['fireworks', 'fireworks-ai'],
+    ['deepseek-ai', 'deepseek'],
+    ['cohere-ai', 'cohere'],
+]);
+
+const REMOTE_LOGO_ALIAS = new Map<string, string>([
+    ['kimi-for-coding', 'moonshotai'],
+]);
+
+const aliasOf = (id: string, withBrands: boolean) => LOGO_ALIAS.get(id) ?? (withBrands ? BRAND_LOGO_ALIAS.get(id) : undefined);
+
 
 // Whether the models.dev catalog carries this provider, read from the catalog
 // the app already holds (its metadata map is keyed `<providerId>/<modelId>`).
@@ -68,6 +97,7 @@ const isKnownProviderLogo = (
     catalogCarries: boolean,
 ): boolean =>
     LOGO_ALIAS.has(providerId)
+    || BRAND_LOGO_ALIAS.has(providerId)
     || candidates.some((candidate) => LOCAL_PROVIDER_LOGO_MAP.has(candidate))
     || catalogCarries;
 
@@ -80,7 +110,7 @@ const normalizeProviderId = (providerId: string | null | undefined) => {
         .replace(/\s+/g, '-');
 };
 
-const buildLogoCandidates = (providerId: string | null | undefined) => {
+const buildLogoCandidates = (providerId: string | null | undefined, withBrands = true) => {
     const normalized = normalizeProviderId(providerId);
     if (!normalized) {
         return [] as string[];
@@ -89,13 +119,13 @@ const buildLogoCandidates = (providerId: string | null | undefined) => {
     const compact = normalized.replace(/[^a-z0-9_\-./:]/g, '');
     const primary = compact.split(/[/:]/)[0] || compact;
     const prefixAlias = compact.startsWith('exe-') ? 'exe-dev' : undefined;
-    const candidates = [prefixAlias, LOGO_ALIAS.get(compact), LOGO_ALIAS.get(primary), compact, primary]
+    const candidates = [prefixAlias, aliasOf(compact, withBrands), aliasOf(primary, withBrands), compact, primary]
         .filter((value): value is string => Boolean(value && value.length > 0));
 
     return [...new Set(candidates)];
 };
 
-export const providerLogoIds = (providerId: string): string[] => [providerId, ...buildLogoCandidates(providerId)];
+export const providerLogoIds = (providerId: string): string[] => [providerId, ...buildLogoCandidates(providerId, false)];
 
 /**
  * The remote logo URL for a provider the catalog knows, or null. This is the
@@ -108,7 +138,8 @@ const remoteProviderLogoSrc = (
     candidates: readonly string[],
     catalogCarries: boolean,
 ): string | null => {
-    const remoteResolvedId = candidates[0] ?? null;
+    const first = candidates[0];
+    const remoteResolvedId = first ? REMOTE_LOGO_ALIAS.get(first) ?? first : null;
     if (!remoteResolvedId) return null;
     return isKnownProviderLogo(normalizeProviderId(providerId), candidates, catalogCarries)
         ? `https://models.dev/logos/${remoteResolvedId}.svg`

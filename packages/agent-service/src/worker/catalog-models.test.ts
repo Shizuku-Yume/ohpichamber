@@ -406,6 +406,40 @@ for (const protocol of ['chat-completions', 'responses', 'messages', 'generate-c
   });
 }
 
+test('gateway discovery reads published context_length and max_completion_tokens limits', async () => {
+  const server = Bun.serve({
+    hostname: '127.0.0.1', port: 0, fetch() {
+      return Response.json({
+        data: [
+          { id: 'gateway-vision', name: 'Gateway Vision', context_length: 1_000_000, max_completion_tokens: 131_072 },
+          { id: 'gateway-window', context_window: 200_000, max_output_tokens: 32_000 },
+          { id: 'gateway-both', context_length: 128_000, context_window: 64_000, max_completion_tokens: 16_000, max_output_tokens: 8_000 },
+          { id: 'gateway-limit-object', limit: { context: 300_000, output: 24_000 }, context_window: 64_000, max_output_tokens: 8_000 },
+          { id: 'gateway-camel', contextWindow: 150_000, maxOutputTokens: 12_000, context_length: 99_000, max_completion_tokens: 9_000 },
+          { id: 'gateway-input-tokens', max_input_tokens: 90_000 },
+        ]
+      });
+    }
+  });
+  const fixture = await openCatalogFixture();
+  try {
+    const discovered = await fixture.reader.models.discoverProviderModels({
+      endpoint: `http://127.0.0.1:${server.port}/v1`, protocol: 'chat-completions', apiKey: 'write-only-secret'
+    });
+    expect(discovered).toEqual({
+      models: [
+        { modelId: 'gateway-vision', name: 'Gateway Vision', contextWindow: 1_000_000, maxOutputTokens: 131_072 },
+        { modelId: 'gateway-window', name: 'gateway-window', contextWindow: 200_000, maxOutputTokens: 32_000 },
+        { modelId: 'gateway-both', name: 'gateway-both', contextWindow: 64_000, maxOutputTokens: 8_000 },
+        { modelId: 'gateway-limit-object', name: 'gateway-limit-object', contextWindow: 300_000, maxOutputTokens: 24_000 },
+        { modelId: 'gateway-camel', name: 'gateway-camel', contextWindow: 150_000, maxOutputTokens: 9_000 },
+        { modelId: 'gateway-input-tokens', name: 'gateway-input-tokens', contextWindow: 90_000 },
+      ]
+    });
+  } finally { server.stop(true); await fixture.close(); }
+});
+
+
 test('selected stored account survives reopen and changes the actual native credential binding', async () => {
   const fixture = await openCatalogFixture();
   try {

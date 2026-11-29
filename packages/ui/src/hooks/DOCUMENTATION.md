@@ -187,6 +187,10 @@ React keeps content that replaces a fallback hidden for at least 300 ms. Loading
 
 Vite rewrites `import.meta.glob` at build time; a runtime without that transform, such as the Bun test runner, throws on the call. Keeping the call failable lets the hook fall back to the remote logo URL.
 
+### Why provider brand names alias to bundled plan artwork but stay out of `providerLogoIds`
+
+Brand names users give custom providers (`GLM`, `Grok`, `Kimi`) pick the app's own artwork for the provider behind the brand through `BRAND_LOGO_ALIAS`. They stay out of `providerLogoIds`, so an extension's logo for `glm` is not replaced by one it ships for `zhipuai`. The remote lookup adds `REMOTE_LOGO_ALIAS` because models.dev names some artwork after the provider rather than the plan the bundled file is named for.
+
 ### Why old worktree archive failures retry quietly
 
 One toast per failing worktree is enough. A background pass also never opens the trust prompt, which belongs to a foreground action.
@@ -210,3 +214,23 @@ An empty list reads as "nothing available" and leaves a restored walkthrough pic
 ### Why one clock drives every live readout
 
 Each indicator with its own timer drew on its own schedule, and a page with many indicators produced a frame for each. One clock puts them in the same frames: a spinner beat every 250 ms, and one second for counters and blinks.
+
+### Model routing settings
+
+`useFallbackPrefill` fills an empty routing fallback once from the first loaded
+server config so the picker shows the current model as a starting point. Its
+picker handler saves a cleared pick as `fallback: null` rather than an empty
+provider/model pair, and once the user unsets the fallback the prefill is
+consumed — a later config load must not resurrect it.
+
+### External settings file edits
+
+`useSettingsFileSync` subscribes to the control stream for the host's
+reconciled `settings-files-changed` announcements (and for stream reconnects),
+invalidates the settings cache as each event arrives and re-syncs with theme
+adoption. Runs are coalesced: a change arriving mid-sync triggers exactly one
+follow-up read. The invalidation must happen at event arrival, not at the
+follow-up run's start: each invalidation advances the settings read revision,
+which is what stops the outstanding read from committing its older document —
+a second invalidation after that read committed would discard a save echo
+that races the events.

@@ -155,6 +155,7 @@ export interface ConfigStore {
     openaiCompatibleTtsModel: string;
     /** Optional resource path for the OpenAI-compatible speech endpoint. */
     openaiCompatibleTtsEndpointPath: string;
+    openaiCompatibleKeyProvider: string;
     // STT (dictation) settings
     dictationEnabled: boolean;
     dictationAutoSend: boolean;
@@ -196,6 +197,7 @@ export interface ConfigStore {
     setOpenaiCompatibleVoice: (voice: string) => void;
     setOpenaiCompatibleTtsModel: (model: string) => void;
     setOpenaiCompatibleTtsEndpointPath: (path: string) => void;
+    setOpenaiCompatibleKeyProvider: (providerId: string) => void;
     setDictationEnabled: (enabled: boolean) => void;
     setDictationAutoSend: (enabled: boolean) => void;
     setSttProvider: (provider: 'local' | 'openai-compatible') => void;

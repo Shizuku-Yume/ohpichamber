@@ -1,9 +1,32 @@
+import { z } from 'zod';
 import type { Session } from '@openchamber/agent-contract';
 import { canonicalClient, type SessionList } from '@/api/canonicalClient';
+import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { isSessionDiscoveryFailed, resolveWorkspaceDirectory } from '@/stores/globalSessions';
 import { applyGlobalSessionStatusSnapshot, useGlobalSessionStatusStore } from './global-session-status';
-import { seedGlobalBlockingRequests } from './global-blocking-requests';
+import { applyGlobalPendingPages, captureGlobalPendingPagesRevisions, seedGlobalBlockingRequests, type BlockingPageRequest, type PendingPagesRevisions } from './global-blocking-requests';
+
+type HostPending = ReadonlyMap<string, BlockingPageRequest[]>;
+
+const hostPendingEntrySchema = z.object({
+  pages: z.array(z.object({ id: z.string().min(1), sessionId: z.string().min(1), title: z.string() })),
+});
+const hostSessionsStatusSchema = z.object({ pending: z.record(z.string(), hostPendingEntrySchema) });
+const fetchHostPendingPages = async (): Promise<HostPending | null> => {
+  try {
+    const response = await runtimeFetch('/api/sessions/status');
+    if (!response.ok) return null;
+    const parsed = hostSessionsStatusSchema.safeParse(await response.json());
+    if (!parsed.success) return null;
+    return new Map(Object.entries(parsed.data.pending).map(([sessionId, entry]) => [
+      sessionId,
+      entry.pages.filter((page) => page.sessionId === sessionId),
+    ]));
+  } catch {
+    return null;
+  }
+};
 
 // All retained surfaces use the active Host's canonical discovery. This seed is
 // additive, never proof that a missing session settled, and never a live event.
@@ -53,8 +76,13 @@ export const seedGlobalSessionStatusFromHost = (): Promise<void> => {
   });
   const isCurrent = () => !request.stale && getRuntimeKey() === runtimeKey;
   request.promise = (async () => {
+    const pageRevisions: PendingPagesRevisions = captureGlobalPendingPagesRevisions();
     let listed: SessionList;
-    try { listed = await canonicalClient.listSessions(); } catch { return; }
+    let hostPending: HostPending | null;
+    try {
+      const results = await Promise.all([canonicalClient.listSessions(), fetchHostPendingPages()]);
+      [listed, hostPending] = results;
+    } catch { return; }
     if (!isCurrent()) return;
     const seeds = buildHostStatusSeedSnapshots(listed, { isKnown, resolveDirectory: resolveWorkspaceDirectory });
     const pending: Promise<void>[] = [];
@@ -83,6 +111,9 @@ export const seedGlobalSessionStatusFromHost = (): Promise<void> => {
       }
     }
     await Promise.all(pending);
+    if (hostPending !== null && isCurrent()) {
+      applyGlobalPendingPages(hostPending, pageRevisions);
+    }
   })().finally(() => {
     unsubscribe();
     if (inFlight === request) inFlight = null;

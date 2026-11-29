@@ -7,7 +7,12 @@ import { isIMECompositionEvent } from '@/lib/ime';
 
 import { Icon } from '@/components/icon/Icon';
 import { ProjectContextPanel } from '@/components/layout/RightSidebarTabs';
+import { knowledgePanelKey } from '@/hooks/useKnowledgeDraft';
+import { useProjectContextOwner } from '@/hooks/useProjectContextOwner';
+import { useFieldPanelOpen } from '@/lib/dictation/fieldDictation';
+import { useSessionUIStore } from '@/sync/session-ui-store';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { PauseClock } from '@/components/ui/pause-clock';
 import { SortableTabsStrip, type SortableTabsStripItem } from '@/components/ui/sortable-tabs-strip';
 import { TerminalView } from '@/components/views/TerminalView';
 import { useI18n } from '@/lib/i18n';
@@ -57,6 +62,8 @@ export const MobileWorkspaceDrawer: React.FC<{
   reconnectBanner?: React.ReactNode;
 }> = ({ open, onClose, registerBackHandler, tab, onTabChange, registerPreviewBackHandler, pendingChangesDiff, pendingChangesCommit, onOpenPlan, onOpenReceivedPage, variant = 'drawer', reconnectBanner }) => {
   const { t, direction } = useI18n();
+  const knowledgeProject = useProjectContextOwner(useSessionUIStore((state) => state.currentSessionDirectory));
+  useFieldPanelOpen(knowledgeProject ? knowledgePanelKey(knowledgeProject.path) : null, open);
   const rootRef = React.useRef<HTMLElement | null>(null);
   const drawerRef = React.useRef<HTMLElement>(null);
   useMobileDrawerFocus(drawerRef, open && variant === 'drawer');
@@ -308,7 +315,9 @@ export const MobileWorkspaceDrawer: React.FC<{
           <div className={cn('relative h-full min-h-0 overflow-hidden', tab !== 'preview' && 'hidden')}>
             <ErrorBoundary>
               <React.Suspense fallback={null}>
-                <MobileBrowserSurface visible={open && tab === 'preview'} registerBackHandler={registerPreviewBackHandler} />
+                <PauseClock paused={!open || tab !== 'preview'}>
+                  <MobileBrowserSurface visible={open && tab === 'preview'} registerBackHandler={registerPreviewBackHandler} />
+                </PauseClock>
               </React.Suspense>
             </ErrorBoundary>
           </div>

@@ -25,10 +25,9 @@ import { reportSettingsSaveState } from '@/lib/persistence';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import type { RoutingCategory, RoutingConfig } from '@/lib/routing/routingApi';
 import { useConfigStore } from '@/stores/useConfigStore';
-import { parseModelSelector } from '@openchamber/agent-contract';
-import { isAutoModel } from '@/lib/routing/autoModel';
 import { useRoutingStore } from '@/stores/useRoutingStore';
 import { JevAccessNote } from '@/components/sections/classification/JevAccessNote';
+import { useFallbackPrefill } from '@/hooks/useFallbackPrefill';
 import {
   CreateRoutingCategoryDialog,
   type CreateRoutingCategoryInput,
@@ -123,7 +122,7 @@ const CategoryRow: React.FC<{
           <ModelSelector
             providerId={category.model?.providerID ?? ''}
             modelId={category.model?.modelID ?? ''}
-            onChange={(providerID, modelID) => onChange({ model: { providerID, modelID }, variant: null })}
+            onChange={(providerID, modelID) => onChange({ model: providerID && modelID ? { providerID, modelID } : null, variant: null })}
             className={cn(SETTINGS_CUSTOM_TRIGGER_CLASS, 'w-full')}
             placeholder={t('settings.routing.model.useFallback')}
           />
@@ -235,18 +234,6 @@ export const RoutingPage: React.FC = () => {
   }, [flush]);
 
   const settingsDefaultModel = useConfigStore((state) => state.settingsDefaultModel);
-  const prefilledRef = React.useRef(false);
-  React.useEffect(() => {
-    if (prefilledRef.current || !loaded || !serverConfig || serverConfig.fallback) return;
-    const parsed = parseModelSelector(settingsDefaultModel);
-    if (!parsed || isAutoModel(parsed.providerId, parsed.modelId)) return;
-    prefilledRef.current = true;
-    update((config) => (config.fallback ? config : {
-      ...config,
-      fallback: { model: { providerID: parsed.providerId, modelID: parsed.modelId }, variant: null },
-    }));
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, serverConfig, settingsDefaultModel]);
 
   const update = React.useCallback((mutate: (config: RoutingConfig) => RoutingConfig) => {
     setDraft((current) => {
@@ -258,6 +245,8 @@ export const RoutingPage: React.FC = () => {
       return next;
     });
   }, [flush]);
+
+  const chooseFallback = useFallbackPrefill(loaded, serverConfig, settingsDefaultModel, null, update);
 
   const updateCategory = React.useCallback((id: string, patch: Partial<RoutingCategory>) => {
     update((config) => ({ ...config, categories: config.categories.map((category) => (category.id === id ? { ...category, ...patch } : category)) }));
@@ -381,7 +370,7 @@ export const RoutingPage: React.FC = () => {
                 <ModelSelector
                   providerId={draft.fallback?.model.providerID ?? ''}
                   modelId={draft.fallback?.model.modelID ?? ''}
-                  onChange={(providerID, modelID) => update((config) => ({ ...config, fallback: { model: { providerID, modelID }, variant: null } }))}
+                  onChange={chooseFallback}
                   className={SETTINGS_CUSTOM_TRIGGER_CLASS}
                   placeholder={t('settings.routing.model.placeholder')}
                 />

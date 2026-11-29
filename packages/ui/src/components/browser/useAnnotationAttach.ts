@@ -5,7 +5,7 @@ import { useMobileCommentComposerController } from '@/components/chat/composer/c
 import { createChatDraftIdentity } from '@/lib/chatDraftPersistence';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
-import { createInlineCommentDraftId, useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
+import { createInlineCommentDraftId, useInlineCommentDraftStore, type InlineCommentDraftTarget } from '@/stores/useInlineCommentDraftStore';
 import { useInputStore } from '@/sync/input-store';
 import { runNextTask } from '@/lib/timing/runNextTask';
 import { readComposerAddress } from '@/hooks/useComposerAddress';
@@ -22,7 +22,7 @@ export const useAnnotationAttach = (directory: string, intro?: string) => {
   const addInlineCommentDraft = useInlineCommentDraftStore((state) => state.addDraft);
   const addAttachedFile = useInputStore((state) => state.addAttachedFile);
 
-  return React.useCallback(async (result: AnnotationSessionResult): Promise<boolean> => {
+  return React.useCallback(async (result: AnnotationSessionResult, wanted: () => boolean = () => true): Promise<boolean> => {
     const scope = pinned ? composer?.getScope() : null;
     const { inline: target, attachments } = pinned
       ? { inline: scope ?? null, attachments: scope ? createChatDraftIdentity(scope.runtimeKey, scope.directory, scope.sessionKey) : null }
@@ -57,6 +57,7 @@ export const useAnnotationAttach = (directory: string, intro?: string) => {
     const draftId = createInlineCommentDraftId();
     if (attachedScreenshot) await saveAnnotationScreenshot(draftId, attachedScreenshot);
 
+    if (!wanted()) return false;
     addInlineCommentDraft(target, {
       id: draftId,
       source: 'preview-annotation',
@@ -77,6 +78,33 @@ export const useAnnotationAttach = (directory: string, intro?: string) => {
     runNextTask(focusInput);
     return true;
   }, [addAttachedFile, addInlineCommentDraft, composer, directory, focusInput, intro, pinned, t]);
+};
+
+export const useAnnotationTextKeeper = () => {
+  const { t } = useI18n();
+  const addInlineCommentDraft = useInlineCommentDraftStore((state) => state.addDraft);
+
+  return React.useCallback((target: InlineCommentDraftTarget, spoken: { text: string; url: string }): boolean => {
+    const kept = addInlineCommentDraft(target, {
+      source: 'preview-annotation',
+      fileLabel: spoken.url || 'browser',
+      startLine: 1,
+      endLine: 1,
+      code: formatBrowserAnnotationPrompt({
+        payload: {
+          id: 'dictated', pageUrl: spoken.url, pageTitle: '',
+          viewport: { width: window.innerWidth, height: window.innerHeight }, devicePixelRatio: window.devicePixelRatio,
+          comment: '', elements: [], regions: [], strokes: [],
+        },
+        screenshotAttached: false,
+        intro: t('contextPanel.browser.annotate.intro'),
+      }),
+      language: 'markdown',
+      text: spoken.text.trim(),
+    }, { written: true });
+    if (kept) toast.success(t('contextPanel.browser.annotate.attached'));
+    return kept !== null;
+  }, [addInlineCommentDraft, t]);
 };
 
 export const useAnnotationOverlayLabels = (): BrowserAnnotationOverlayLabels => {

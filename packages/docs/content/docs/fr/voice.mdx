@@ -13,7 +13,7 @@ Choisissez comment les réponses sont lues :
 
 - **browser** utilise les voix disponibles dans votre navigateur. Sur Linux de bureau, installez `speech-dispatcher`, sa bibliothèque cliente `libspeechd` et un moteur vocal comme `espeak-ng`. Activez le service speech-dispatcher si votre distribution ne le démarre pas automatiquement, puis redémarrez OpenChamber.
 - **OpenAI** — les voix d’OpenAI ; collez votre clé API et choisissez une voix
-- **OpenAI-compatible** — tout service qui parle le format OpenAI ; saisissez son URL et, s’il en demande une, une clé API
+- **OpenAI-compatible** — tout service qui parle le format OpenAI ; saisissez son URL et choisissez la voix dans **Voix**. Si le service fournit la liste de ses voix, **Voix** est une liste déroulante qui se termine par **Personnalisée…** pour tout autre nom de voix ; sinon, saisissez le nom. Si la liste des voix ne se charge pas, une erreur apparaît à côté du champ avec un bouton **Réessayer** — le champ garde la voix que vous aviez déjà, et vous pouvez toujours taper le nom. Si le service nomme son endpoint de synthèse vocale différemment, mettez ce chemin dans **Chemin de l'endpoint** ; le laisser vide conserve `/audio/speech`
 - **macOS say** — la commande intégrée `say`, sur les Mac qui l’ont
 
 Une fois activé, un bouton de lecture apparaît sur les messages pour les écouter à voix haute.
@@ -37,7 +37,9 @@ Les modèles Whisper et Qwen3-ASR détectent la langue eux-mêmes et, sur une ph
 
 Activez **Corriger les mots mal compris** pour que votre Small Model (Paramètres → Sessions → Small Model) relise le texte quand vous arrêtez de dicter. Il remplace les mots que le modèle vocal a mal compris et retire les hésitations comme "euh". Le texte part alors chez le fournisseur du Small Model et apparaît une ou deux secondes plus tard. Sans Small Model, le texte est inséré tel qu’il a été entendu.
 
-Les clés API saisies pour ces services sont conservées par le serveur OhPiChamber, pas par votre navigateur. Tapez une clé et appuyez sur Entrée pour l’enregistrer ; le champ indique ensuite qu’une clé est enregistrée, et la croix la supprime.
+Les clés API saisies pour la transcription sont conservées par le serveur OhPiChamber, pas par votre navigateur. Tapez une clé et appuyez sur Entrée pour l’enregistrer ; le champ indique ensuite qu’une clé est enregistrée, et la croix la supprime.
+
+Pour un serveur vocal personnalisé, vous ne tapez aucune clé. **Identifiants du fournisseur** permet au service d’utiliser les identifiants d’un fournisseur que vous avez déjà connecté dans **Paramètres → Fournisseurs** — par exemple la passerelle dont ce serveur vocal parle l’API. Le sélecteur propose chaque fournisseur configuré, et la clé n’est envoyée que lorsque le propre endpoint du fournisseur est exactement l’adresse du serveur ci-dessus : OhPiChamber ne choisit un fournisseur pour vous que si un seul fournisseur configuré a cette même adresse ; si deux l’ont, ou aucun, rien n’est choisi. Choisissez un fournisseur, ou **Aucun**, pour décider vous-même. La clé n’atteint jamais votre navigateur : le serveur OhPiChamber la lit quand il en a besoin et ne l’envoie qu’au propre endpoint de ce fournisseur. Avec **Aucun** — ou quand rien n’est choisi — le serveur est interrogé sans aucun identifiant, ce qui convient aux serveurs qui n’ont pas besoin de clé.
 
 ## Note pour les téléphones
 

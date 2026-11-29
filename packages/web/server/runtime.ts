@@ -81,6 +81,8 @@ import { registerOpenChamberRoutes } from './lib/self-update/openchamber-routes.
 import { createStaticRoutesRuntime } from './lib/server-frame/static-routes-runtime.js';
 import { listPwaSessions } from './lib/host/pwa-session-shortcuts.js';
 import { createSettingsRuntime } from './lib/settings/settings-runtime.js';
+import { createSettingsFolderWatch } from './lib/server-frame/feature-folder-watches.js';
+import { preferencesFilePathFor } from './lib/settings/settings-files.js';
 import { registerSettingsRoutes } from './lib/host/settings-routes.js';
 import { createSessionRuntime } from './lib/host/session-runtime.js';
 import { createServerUtilsRuntime } from './lib/server-frame/server-utils-runtime.js';
@@ -1606,6 +1608,20 @@ const openChamberControlService = createOpenChamberControlService({
   createError: (message, status) => new OpenChamberControlError(message, status),
  }),
  isSecretToolEnabled: async () => (await readSettingsFromDiskMigrated())?.agentSecretToolEnabled !== false,
+ onPageWaitChange: (change) => {
+  sessionRuntime.trackWaitingPage(change);
+  if (change.type === 'waiting') {
+   broadcastOpenChamberUiEvent({
+    type: 'openchamber:page-waiting',
+    properties: { sessionId: change.sessionId, page: { id: change.callId, title: change.title } },
+   });
+   return;
+  }
+  broadcastOpenChamberUiEvent({
+   type: 'openchamber:page-settled',
+   properties: { sessionId: change.sessionId, pageId: change.callId },
+  });
+ },
  hasUnreadChat: async (sessionId) => {
   const scope = await hostAgentRuntime.resolveSessionScope(sessionId);
   if (!scope) throw new OpenChamberControlError('Session scope is unavailable', 404);
@@ -1703,7 +1719,11 @@ const gracefulShutdownRuntime = createGracefulShutdownRuntime({
  getSpacesHost: () => spacesHost,
 });
 
+let settingsFolderWatch: { stop: () => void } | null = null;
+
 const gracefulShutdown: typeof gracefulShutdownRuntime.gracefulShutdown = (...args) => {
+ settingsFolderWatch?.stop();
+ settingsFolderWatch = null;
  featureRoutesRuntime.dispose();
  return gracefulShutdownRuntime.gracefulShutdown(...args);
 };
@@ -2213,6 +2233,22 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   },
  });
 
+ const emitSettingsChanged = (change: { source: string; changedKeys: string[] }) => {
+  for (const client of uiOpenChamberEventClients) {
+   try {
+    writeSseEvent(client, { type: 'openchamber:settings-changed', properties: { source: change.source, changedKeys: change.changedKeys } });
+   } catch {
+    uiOpenChamberEventClients.delete(client);
+   }
+  }
+ };
+ settingsFolderWatch = createSettingsFolderWatch({
+  settingsFilePath: SETTINGS_FILE_PATH,
+  preferencesFilePath: preferencesFilePathFor(SETTINGS_FILE_PATH, path),
+  emitSettingsChanged,
+  reconcileExternalSettings: settingsRuntime.reconcileExternalSettings,
+  subscribeTakenInSettings: settingsRuntime.subscribeTakenInSettings,
+ });
  await featureRoutesRuntime.registerRoutes(app, {
   extensionNotificationChannels,
   autoReviewRuntime,

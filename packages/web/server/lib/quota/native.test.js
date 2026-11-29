@@ -62,12 +62,13 @@ describe('nativeReportsToProviderResult', () => {
     expect(window.valueLabel).toBe('250 / 1,000 tokens');
   });
 
-  it('labels credit windows with their used and total credits', () => {
+  it('labels credit windows and carries their structured credit amounts', () => {
     const result = nativeReportsToProviderResult(
-      [report({ limits: [limit({ used: 65, total: 12000, unit: 'credits' })] })],
+      [report({ limits: [limit({ used: 65, total: 12000, remaining: 11934, unit: 'credits' })] })],
       spec,
     );
     expect(result.usage.windows['5h'].valueLabel).toBe('65 / 12,000 credits');
+    expect(result.usage.windows['5h'].credits).toEqual({ used: 65, limit: 12000, remaining: 11934 });
   });
 
   it('projects spend units into the spend value shape', () => {

@@ -42,9 +42,11 @@ const installedPanel = async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-frame-grant-')); roots.push(root);
   const packageRoot = path.join(root, 'package');
   await fs.mkdir(path.join(packageRoot, 'data'), { recursive: true });
-  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'frame-test', version: '1.0.0', openchamber: {
-    apiVersion: 1, contributes: { panel: { id: 'frame-test', name: 'Frame Test', icon: 'apps', entry: 'index.html' } },
-  } }));
+  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({
+    name: 'frame-test', version: '1.0.0', openchamber: {
+      apiVersion: 1, contributes: { panel: { id: 'frame-test', name: 'Frame Test', icon: 'apps', entry: 'index.html' } },
+    }
+  }));
   await fs.writeFile(path.join(packageRoot, 'index.html'), '<script src="main.js"></script>');
   await fs.writeFile(path.join(packageRoot, 'main.js'), "fetch('data/items.json');");
   await fs.writeFile(path.join(packageRoot, 'data', 'items.json'), '[]');
@@ -62,7 +64,8 @@ describe('extension files by grant', () => {
 
     const html = await request(app).get(`/api/guest-files/${grant}/index.html`).set('Host', 'oc.example.com').expect(200);
     expect(html.headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none';/);
-    expect(html.headers['content-security-policy']).toContain(`connect-src oc.example.com/api/guest-files/${grant}/`);
+    expect(html.headers['content-security-policy']).toContain(`connect-src http://oc.example.com/api/guest-files/${grant}/`);
+    expect(html.headers['content-security-policy']).toContain(`script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' 'self' http://oc.example.com/api/guest-files/${grant}/ data: blob:`);
     expect(html.headers['access-control-allow-origin']).toBe('null');
     // Nothing is appended: relative URLs resolve under the grant on their own.
     expect(html.text).toContain('src="main.js"');

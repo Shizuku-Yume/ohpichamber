@@ -102,7 +102,7 @@ export const createSettingsAccessors = ({ fsPromises, path, dataDir, settingsFil
     }
   };
 
-  const { enqueue, updateSettingsFromDisk } = createSettingsWriteQueue(readSettingsStrict, persistSettingsToDisk);
+  const { enqueue, updateSettingsFromDisk } = createSettingsWriteQueue(readSettingsStrict, persistSettingsToDisk, (save) => save());
   const writeSettingsToDisk = (settings: JsonValue | RelayLegacySettings) => enqueue(() => persistSettingsToDisk(settings));
   return { readSettingsFromDiskMigrated, readSettingsStrict, writeSettingsToDisk, updateSettingsFromDisk };
 };

@@ -1184,6 +1184,8 @@ export const registerCommonRequestMiddleware = (app: Application, dependencies: 
       express.json({ limit: '1mb' })(req, res, next);
     } else if (req.path.startsWith('/api/source-control')) {
       express.json({ limit: '256kb' })(req, res, next);
+    } else if (req.path === '/api/tts/speak' || req.path === '/api/tts/voices') {
+      express.json({ limit: '16kb' })(req, res, next);
     } else if (
       req.path.startsWith('/api/config/agents') ||
       req.path.startsWith('/api/config/settings') ||

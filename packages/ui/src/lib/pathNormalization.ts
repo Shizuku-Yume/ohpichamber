@@ -41,3 +41,4 @@ export const getNormalizedParentDirectory = (directory: string): string | null =
 };
 
 export const normalizeTerminalDirectory = (value: string): string => normalizePath(value) ?? '';
+

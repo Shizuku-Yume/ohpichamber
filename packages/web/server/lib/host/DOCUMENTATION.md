@@ -355,7 +355,8 @@ After the access routes mount their `/api` gate, `registerFreePortRoute` registe
   - `processCanonicalEvent(event)`: Ingests canonical stream events, transitioning status, attention flags, and busy/cooldown/idle activity phases.
   - `getSessionState(sessionId)`: Returns current status, run ID, and metadata for a session.
   - `getSessionStateSnapshot()`: Returns map of all tracked session states.
-  - `getPendingBlockingRequestsSnapshot()`: Returns map of pending approvals and questions by session ID.
+  - `getPendingBlockingRequestsSnapshot()`: Returns map of pending approvals, questions and host-side page waits (`pages`) by session ID.
+  - `trackWaitingPage(change)`: Records or settles a host-side page wait (an `awaitAnswer` page or secret card blocking a Host tool call). These waits never enter the canonical journal — OMP knows nothing of them — so the control service announces them here instead. A page wait ends only on its own settle, the session's deletion, or a run end (which clears all pending). `applySnapshot` deliberately preserves open pages: a canonical snapshot cannot carry them, so reconnect recovery must not erase a wait that is still open. The record carries only `{ id, sessionId, title }`, never answer data or secret values, and the broadcast `openchamber:page-waiting` envelope exposes no session directory — clients key waits by sessionId alone.
   - `getSessionActivitySnapshot()`: Returns map of session activity phases.
   - `getActiveSessionCount()`: Returns count of sessions currently in `busy` phase in O(1).
   - `getSessionAttentionSnapshot()`: Returns map of session attention states.

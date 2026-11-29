@@ -1,3 +1,4 @@
+import { normalizePath } from '@/components/views/files/view/fileViewPaths';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { isContextPanelMode } from '@/lib/surfaces/modes';
 import type { ContextPanelMode } from '@/lib/surfaces/modes';
@@ -19,24 +20,7 @@ const CONTEXT_PANEL_MAX_LABEL_LENGTH = 120;
 
 export const normalizeContextPanelDirectoryKey = (value: string): string => normalizeDirectoryPath(value);
 
-export const normalizeDirectoryPath = (value: string): string => {
-  if (!value) return '';
-
-  const raw = value.replace(/\\/g, '/');
-  const hadUncPrefix = raw.startsWith('//');
-  let normalized = raw.replace(/\/+$/g, '');
-  normalized = normalized.replace(/\/+/g, '/');
-
-  if (hadUncPrefix && !normalized.startsWith('//')) {
-    normalized = `/${normalized}`;
-  }
-
-  if (normalized === '') {
-    return raw.startsWith('/') ? '/' : '';
-  }
-
-  return normalized;
-};
+export const normalizeDirectoryPath = (value: string): string => normalizePath(value);
 
 const clampContextPanelWidth = (width: number): number => {
   if (!Number.isFinite(width)) {

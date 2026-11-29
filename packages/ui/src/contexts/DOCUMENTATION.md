@@ -10,11 +10,12 @@ This module owns React providers for runtime APIs, cached file reads, theme pref
 - Malformed or partial scoped theme entries are failures. They allow the caller to use the legacy seed or retain current preferences without treating corruption as a valid default.
 - Cross-window adoption preserves current preferences when values already match, preventing adoption loops. Storage events for another runtime leave the current theme unchanged.
 - Boot uses the scoped theme entry or seeds it from legacy global keys, preserving the last-known theme on the first scoped write. An endpoint switch uses the destination's stored theme when available and otherwise preserves the current object until authoritative settings arrive.
-- Only bootstrap-grade settings syncs with `adoptTheme` apply theme values. Mid-session save echoes can contain another window's theme, defaults, or stale values. Absent theme fields independently retain current preferences; the incoming settings document is already sanitized, and unknown IDs receive a rendering fallback.
+- Only settings syncs with `adoptTheme` apply theme values: the bootstrap read, and the live refresh that follows a settings-file change or a control-stream reconnect (`../hooks/useSettingsFileSync.ts`). Mid-session save echoes never set `adoptTheme`, because they can contain another window's theme, defaults, or stale values. Absent theme fields independently retain current preferences; the incoming settings document is already sanitized.
+- An adopted selection whose palette is not loaded yet keeps the current theme on screen and stays pending while custom themes reload; it applies when the palette arrives, and a local pick, another window's selection, a newer settings read or a runtime switch cancels it. A save echo leaves it pending. With system following off, a recognized `themeId` selects its actual variant even when the saved `themeVariant` is stale.
 - Only explicit UI theme changes authorize server writes. Mounting, runtime switches, OS mode changes, and adopting synchronized preferences must not write a default or adopted theme back to the server.
 - Global theme keys remain cosmetic last-writer-wins hints for pre-React splash pages and the Android status bar, plus a migration seed. Scoped preferences and per-instance server settings own the app's theme. Desktop startup colors go directly to the shell because they belong to that installation.
 - Custom themes take precedence over built-ins with the same ID. Development theme events apply validated built-in edits without reloading the page.
-- Theme reloads run after event-stream reconnection because folder-change events can be missed. A missing selection triggers one fetch per runtime and missing-ID set so another window's import can appear without endless polling for deleted or invalid IDs. The UI auth gate owns prompting after a 401; theme loading adds no retry loop.
+- Theme reloads run on `themes-changed` announcements and after event-stream reconnection because folder-change events can be missed. A missing selection triggers one fetch per runtime and missing-ID set so another window's import can appear without endless polling for deleted or invalid IDs. The UI auth gate owns prompting after a 401; theme loading adds no retry loop.
 - The root's inline `color-scheme` follows theme changes after the splash. A stale scheme leaves native controls in the previous mode and can make extension frames paint an opaque canvas when their scheme differs from the page.
 - A successful theme import invalidates older reloads so they cannot erase the saved item. A selection or newer import made during an upload takes precedence over that upload's activation.
 - Disposed file-cache owners reject reads. Endpoint changes invalidate cached content and advance its generation while keeping the owner active because `apis.files` usually retains its identity across switches.
@@ -38,3 +39,16 @@ Static Pierre runtime imports pull Highlights and fallback Shiki into the eager 
 ### Why highlight small inputs on the main thread and not send every input to a worker
 
 The 64 KiB threshold lets small files and diffs paint highlighted in their first frame: Highlights tokenizes that amount in about a millisecond, less than a worker round trip. Shiki is slower, so the threshold remains small.
+
+### External theme adoption
+
+`ThemeSystemContext` owns selection readiness: `applySyncedTheme` resolves the
+variant the window will actually render (checking the current OS preference
+under system following, since a forced-light window can run on a dark OS) and
+verifies the target palette is loaded before adopting. When it is not, the
+detail stays in `pendingSettingsThemeRef` keyed by runtime and settings read
+revision; the effect retries it whenever the available palettes or the variant
+change, and `useSettingsFileSync`'s invalidations retire it when a newer read
+supersedes the file edit. `resolveThemePreferencesFromSettingsSync` then maps
+the adopted document into the palette slots, letting a recognized explicit
+`themeId` decide the variant from its own metadata.

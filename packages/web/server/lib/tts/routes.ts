@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { normalizeCustomOpenAIBaseURL, normalizeSelectedOpenAIBaseURL } from './base-url.js';
 import { summarizeText, sanitizeForTTS, sanitizeForNote } from '../text/summarization.js';
 import { detectTextLanguage, languageOfLocale, pickVoiceForLanguage } from './language-detect.js';
+import { listCustomServerVoices } from './voices.js';
 import { ENTERPRISE_MODE_ERROR, isEnterpriseMode } from '../enterprise-mode.js';
 import { describeVoiceKeys, readVoiceKey, updateVoiceKeys, voiceKeysPatchSchema } from './voice-keys.js';
 import { isRecord } from '../shared/guards.js';
@@ -12,7 +13,7 @@ import type { TTSSelectionOptions, TTSService } from './service.js';
 
 export interface TtsRoutesDependencies {
   sayTTSCapability: Promise<SayTtsCapability> | SayTtsCapability | null;
-  ttsService: Pick<TTSService, 'isAvailable' | 'generateSpeechStream'>;
+  ttsService: Pick<TTSService, 'isAvailable' | 'generateSpeechStream' | 'resolveSpeechKey'>;
   resolveTtsSelection: (req: Request) => Promise<TTSSelectionOptions>;
 }
 
@@ -53,6 +54,12 @@ const sttHeadersSchema = z.object({
   'x-endpoint-path': z.unknown().optional(),
   authorization: optionalText,
 }).catch({});
+
+const voicesBodySchema = z.object({
+  baseURL: z.unknown().optional(),
+}).catch({});
+
+
 
 const bodyOf = <Body>(body: Body): Body | Record<string, never> => body || {};
 
@@ -102,17 +109,47 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
       const requested = normalizeCustomOpenAIBaseURL(baseURL);
       if (requested.error) return res.status(400).json({ error: requested.error });
       const selection = await selectionFor(req);
-      const normalized = normalizeSelectedOpenAIBaseURL(selection.baseURL);
-      if (normalized.error) return res.status(isEnterpriseMode() ? 403 : 503).json({ error: isEnterpriseMode() ? ENTERPRISE_MODE_ERROR : 'Selected TTS provider unavailable' });
-      if (requested.value && requested.value !== normalized.value) return res.status(400).json({ error: 'TTS endpoint must match the selected provider' });
+      const normalized = normalizeSelectedOpenAIBaseURL(selection.baseURL ?? undefined);
+      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return res.status(isEnterpriseMode() ? 403 : 503).json({ error: isEnterpriseMode() ? ENTERPRISE_MODE_ERROR : 'Selected TTS provider unavailable' });
+      if (requested.value && selection.providerId !== undefined && requested.value !== normalized.value) return res.status(400).json({ error: 'TTS endpoint must match the selected provider' });
       if (isEnterpriseMode() && !normalized.value) return res.status(403).json({ error: ENTERPRISE_MODE_ERROR });
-      const result = await ttsService.generateSpeechStream({ ...selection, text: text.trim(), voice, model, speed, instructions, baseURL: normalized.value });
+      const result = await ttsService.generateSpeechStream({ ...selection, text: text.trim(), voice, model, speed, instructions, baseURL: normalized.value ?? requested.value });
       res.setHeader('Content-Type', result.contentType);
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Content-Length', result.buffer.length);
       return res.send(result.buffer);
     } catch {
       if (!res.headersSent) return res.status(503).json({ error: 'TTS service unavailable' });
+      return undefined;
+    }
+  });
+
+  app.post('/api/tts/voices', async (req, res) => {
+    if (!req.is('application/json')) {
+      return res.status(415).json({ error: 'Send the voice list request as JSON' });
+    }
+    try {
+      const { baseURL } = voicesBodySchema.parse(bodyOf(req.body));
+      const requested = normalizeCustomOpenAIBaseURL(baseURL);
+      if (requested.error) {
+        const code = isEnterpriseMode() ? 'enterprise_mode' : 'invalid_base_url';
+        return res.status(isEnterpriseMode() ? 403 : 400).json({ error: requested.error, code });
+      }
+      if (!requested.value) return res.status(400).json({ error: 'A custom server URL is required', code: 'invalid_base_url' });
+      const selection = await selectionFor(req);
+      const normalized = normalizeSelectedOpenAIBaseURL(selection.baseURL ?? undefined);
+      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return res.status(isEnterpriseMode() ? 403 : 503).json({ error: isEnterpriseMode() ? ENTERPRISE_MODE_ERROR : 'Selected TTS provider unavailable', code: 'upstream_error' });
+      if (selection.providerId !== undefined && requested.value !== normalized.value) return res.status(400).json({ error: 'TTS endpoint must match the selected provider', code: 'invalid_base_url' });
+      const apiKey = await ttsService.resolveSpeechKey(selection) ?? undefined;
+      const result = await listCustomServerVoices(requested.value, apiKey);
+      if (result.code) return res.status(502).json({ code: result.code });
+      return res.json({ voices: result.voices });
+    } catch (error) {
+      const failure = z.object({ code: z.string().optional(), status: z.number().optional() }).safeParse(error);
+      if (!res.headersSent && failure.success && failure.data.code === 'CREDENTIAL_UNAVAILABLE' && failure.data.status === 422) {
+        return res.status(422).json({ code: 'credential_unavailable', error: 'The selected provider credential is unavailable' });
+      }
+      if (!res.headersSent) return res.status(503).json({ code: 'upstream_error', error: 'TTS service unavailable' });
       return undefined;
     }
   });

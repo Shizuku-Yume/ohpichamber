@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import type { ReadingPlayback } from '@/lib/voice/readingAudioFocus';
+import { autoSelectedKeyProvider, voiceKeyProvidersFor, type VoiceKeyProviderSource } from '@/hooks/useVoiceKeyProviders';
 
 interface ServerTTSStatusCache {
   available: boolean;
@@ -154,6 +155,9 @@ export function splitSentencesForTTS(text: string): string[] {
 interface TTSRequestConfig {
   currentProviderId: string;
   currentModelId: string;
+  workspaceId: string;
+  keyProviderId: string;
+  providers: readonly VoiceKeyProviderSource[];
 }
 
 export function buildTTSRequestBody(
@@ -161,6 +165,11 @@ export function buildTTSRequestBody(
   options: SpeakOptions | undefined,
   config: TTSRequestConfig,
 ) {
+  const customServer = (options?.baseURL ?? '').trim() !== '';
+  const autoProvider = customServer ? autoSelectedKeyProvider(voiceKeyProvidersFor(config.providers, options?.baseURL ?? '')) : null;
+  const providerId = customServer
+    ? (config.keyProviderId || autoProvider?.providerId || undefined)
+    : (options?.providerId || config.currentProviderId || undefined);
   return {
     text,
     voice: options?.voice || 'nova',
@@ -168,8 +177,9 @@ export function buildTTSRequestBody(
     speed: options?.speed || 0.9,
     instructions: options?.instructions,
     summarize: false,
-    providerId: options?.providerId || config.currentProviderId || undefined,
+    providerId,
     modelId: options?.modelId || config.currentModelId || undefined,
+    workspaceId: config.workspaceId || undefined,
     baseURL: options?.baseURL || undefined,
     endpointPath: options?.endpointPath || undefined,
   };
@@ -420,35 +430,39 @@ export function useServerTTS(
 
   const speak = useCallback(
     async (text: string, options?: SpeakOptions): Promise<void> => {
-    stop();
+      stop();
 
-    if (!text.trim()) {
-      setError('No text to speak');
-      options?.onError?.('No text to speak');
-      return;
-    }
-
-    setError(null);
-
-    try {
-      const ctx = getAudioContext();
-      if (ctx.state === 'suspended') {
-        await ctx.resume();
-        console.log('[useServerTTS] AudioContext resumed');
+      if (!text.trim()) {
+        setError('No text to speak');
+        options?.onError?.('No text to speak');
+        return;
       }
 
-      const silentBuffer = ctx.createBuffer(1, 1, 22050);
-      const silentSource = ctx.createBufferSource();
-      silentSource.buffer = silentBuffer;
-      silentSource.connect(ctx.destination);
-      silentSource.start(0);
+      setError(null);
+
+      try {
+        const ctx = getAudioContext();
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+          console.log('[useServerTTS] AudioContext resumed');
+        }
+
+        const silentBuffer = ctx.createBuffer(1, 1, 22050);
+        const silentSource = ctx.createBufferSource();
+        silentSource.buffer = silentBuffer;
+        silentSource.connect(ctx.destination);
+        silentSource.start(0);
 
         const controller = new AbortController();
         abortControllerRef.current = controller;
 
+        const { workspaceId, openaiCompatibleKeyProvider, providers } = useConfigStore.getState();
         const config = {
           currentProviderId,
           currentModelId,
+          workspaceId,
+          keyProviderId: openaiCompatibleKeyProvider,
+          providers,
         };
         console.log(
           '[useServerTTS] Speaking with voice:',
@@ -457,7 +471,7 @@ export function useServerTTS(
           options,
         );
 
-      const chunks = ttsChunkedMode ? splitSentencesForTTS(text) : [text.trim()];
+        const chunks = ttsChunkedMode ? splitSentencesForTTS(text) : [text.trim()];
 
         if (chunks.length <= 1) {
           const audioBuffer = await fetchTTSAudioChunk(
@@ -473,18 +487,18 @@ export function useServerTTS(
 
           audioSourcesRef.current = [source];
 
-      source.onended = () => {
-        console.log('[useServerTTS] Audio playback ended');
-        setIsPlaying(false);
+          source.onended = () => {
+            console.log('[useServerTTS] Audio playback ended');
+            setIsPlaying(false);
             audioSourcesRef.current = [];
-        options?.onEnd?.();
-      };
+            options?.onEnd?.();
+          };
 
           console.log(
             '[useServerTTS] Starting audio playback via Web Audio API...',
           );
-      setIsPlaying(true);
-      options?.onStart?.();
+          setIsPlaying(true);
+          options?.onStart?.();
           return;
         }
 
@@ -543,17 +557,18 @@ export function useServerTTS(
           setIsPlaying(false);
           return;
         }
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') {
-        return;
-      }
+      } catch (err) {
+        // SAFETY: DOM aborts surface as a DOMException or Error named AbortError; a catch value carries no typed evidence, so the name check is the boundary parse. `err` stays `unknown` for the branches below.
+        if ((err as Error).name === 'AbortError') {
+          return;
+        }
 
-      const errorMsg = err instanceof Error ? err.message : 'Failed to speak';
-      console.error('[useServerTTS] Error:', errorMsg);
-      setError(errorMsg);
-      options?.onError?.(errorMsg);
-      setIsPlaying(false);
-    }
+        const errorMsg = err instanceof Error ? err.message : 'Failed to speak';
+        console.error('[useServerTTS] Error:', errorMsg);
+        setError(errorMsg);
+        options?.onError?.(errorMsg);
+        setIsPlaying(false);
+      }
     },
     [
       stop,

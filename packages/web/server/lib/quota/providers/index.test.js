@@ -31,15 +31,25 @@ describe('selected quota dispatcher', () => {
   it('lists public selections without secret resolution', async () => {
     expect(await listConfiguredQuotaProviders({ selections: [{ providerId: 'deepseek' }, { providerId: 'cursor' }, { providerId: 'not-supported' }] })).toEqual(['deepseek', 'cursor']);
   });
-  it('lists one logical product for multiple explicit native owners and rejects inherited registry keys', async () => {
+  it('lists explicit native selections and rejects inherited registry keys', async () => {
     expect(await listConfiguredQuotaProviders({
       selections: [
-        { quotaProviderId: 'google', providerId: 'google-gemini-cli' },
-        { quotaProviderId: 'google', providerId: 'google-antigravity' },
         { providerId: 'constructor' }, { providerId: 'github-copilot' },
         { quotaProviderId: 'github-copilot-addon', providerId: 'github-copilot' },
       ]
-    })).toEqual(['google', 'github-copilot', 'github-copilot-addon']);
+    })).toEqual(['github-copilot', 'github-copilot-addon']);
+  });
+  it('never lists or requests Google or Antigravity quota, whatever the sign-in', async () => {
+    const configured = await listConfiguredQuotaProviders({
+      selections: [
+        { quotaProviderId: 'google', providerId: 'google-gemini-cli' },
+        { quotaProviderId: 'google', providerId: 'google-antigravity' },
+      ],
+    });
+    expect(configured).toEqual([]);
+    for (const providerId of ['google', 'antigravity']) {
+      await expect(fetchQuotaForProvider(providerId)).resolves.toMatchObject({ ok: false, configured: false, error: 'Unsupported provider' });
+    }
   });
   it('passes only the exact selected ownership and quota purpose to the resolver', async () => {
     const resolveCredential = vi.fn(async () => ({ type: 'api_key', key: 'selected-key' }));
@@ -83,7 +93,7 @@ describe('selected quota dispatcher', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it.each(['claude', 'cline-pass', 'codex', 'cursor', 'deepinfra', 'deepseek', 'exe-dev', 'google', 'hyper', 'zai-coding-plan', 'zhipuai-coding-plan', 'kimi-for-coding', 'openrouter', 'nano-gpt', 'github-copilot', 'github-copilot-addon', 'minimax-coding-plan', 'minimax-cn-coding-plan', 'ollama-cloud', 'wafer', 'neuralwatt', 'kilo', 'zenmux', 'xai'])('never projects thrown upstream secrets for %s', async (providerId) => {
+  it.each(['claude', 'cline-pass', 'codex', 'cursor', 'deepinfra', 'deepseek', 'exe-dev', 'hyper', 'zai-coding-plan', 'zhipuai-coding-plan', 'kimi-for-coding', 'openrouter', 'nano-gpt', 'github-copilot', 'github-copilot-addon', 'minimax-coding-plan', 'minimax-cn-coding-plan', 'ollama-cloud', 'wafer', 'neuralwatt', 'kilo', 'zenmux', 'xai'])('never projects thrown upstream secrets for %s', async (providerId) => {
     const credential = { type: 'oauth', access: 'selected-access', refresh: 'selected-refresh', expires: Date.now() + 3600000 };
     const original = structuredClone(credential);
     const fail = async () => { throw new Error('selected-access selected-refresh'); };
@@ -168,9 +178,9 @@ describe('native-backed quota providers', () => {
 // scraper-backed providers share one registry. `github-copilot-addon` is a
 // configured-list entry that the Usage page excludes from its cards.
 describe('quota provider coverage', () => {
-  it('lists exactly the providers registered before the native cutover, minus the dead antigravity id', () => {
+  it('lists exactly the supported Usage page providers after the Google removal', () => {
     expect(listUsagePageProviders().map(({ providerId }) => providerId).sort()).toEqual([
-      'claude', 'cline-pass', 'codex', 'cursor', 'deepinfra', 'deepseek', 'exe-dev', 'google', 'hyper',
+      'claude', 'cline-pass', 'codex', 'cursor', 'deepinfra', 'deepseek', 'exe-dev', 'hyper',
       'zai-coding-plan', 'zhipuai-coding-plan', 'kimi-for-coding', 'openrouter', 'nano-gpt', 'github-copilot',
       'minimax-coding-plan', 'minimax-cn-coding-plan', 'ollama-cloud', 'wafer', 'neuralwatt', 'kilo', 'zenmux',
       'xai', 'mistral',

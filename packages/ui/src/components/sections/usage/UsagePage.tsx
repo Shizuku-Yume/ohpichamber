@@ -10,7 +10,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import type { UsageWindow, UsageWindows, QuotaProviderId } from '@/types';
-import { getAllModelFamilies, getDisplayModelName, sortModelFamilies, groupModelsByFamilyWithGetter } from '@/lib/quota/model-families';
+import { getAllModelFamilies, sortModelFamilies, groupModelsByFamilyWithGetter } from '@/lib/quota/model-families';
 import { Icon } from '@/components/icon/Icon';
 import { getCurrentIntlLocale, useI18n } from '@/lib/i18n';
 import { formatTimeForPreference } from '@/lib/timeFormat';
@@ -46,7 +46,7 @@ function nativeUsageWindow(limit: UsageAuthLimit): UsageWindow {
   else if (remainingFraction !== undefined) usedPercent = Math.max(0, 1 - remainingFraction) * 100;
   const remainingPercent = remainingFraction !== undefined ? remainingFraction * 100
     : usedPercent === null ? null : Math.max(0, 100 - usedPercent);
-  return {
+  const window: UsageWindow = {
     usedPercent,
     remainingPercent,
     windowSeconds: limit.window?.durationMs === undefined ? null : limit.window.durationMs / 1000,
@@ -60,6 +60,12 @@ function nativeUsageWindow(limit: UsageAuthLimit): UsageWindow {
     value: unit === 'usd' ? { kind: 'spend', spent: used ?? null, limit: total ?? null }
       : unit === 'requests' && used !== undefined ? { kind: 'requests', count: used } : undefined,
   };
+  if (unit === 'credits' && used !== undefined && total !== undefined && used >= 0 && total > 0) {
+    window.credits = remaining !== undefined && remaining >= 0
+      ? { used, limit: total, remaining }
+      : { used, limit: total };
+  }
+  return window;
 }
 
 const NativeAccountUsage: React.FC<{ accounts: UsageAccounts; settingsItem?: string }> = ({ accounts, settingsItem }) => {
@@ -190,7 +196,7 @@ const ProviderQuota: React.FC<{ providerId: QuotaProviderId; settingsItem?: stri
       <UsageCard
         key={model.name}
         title={label}
-        subtitle={getDisplayModelName(model.name)}
+        subtitle={model.name}
         window={window}
         showToggle
         toggleEnabled={providerSelectedModels.includes(model.name)}

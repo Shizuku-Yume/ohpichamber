@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import type { Session, SessionRuntimeStatus, SessionSnapshot } from '@openchamber/agent-contract';
 import { canonicalClient, type SessionList } from '@/api/canonicalClient';
+import * as transport from '@/lib/runtime-fetch';
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
+import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { applyGlobalSessionStatusEvent, replaceGlobalSessionStatusById, useGlobalSessionStatusStore } from './global-session-status';
 import { resetGlobalBlockingRequests, useGlobalBlockingRequestsStore } from './global-blocking-requests';
 import { buildHostStatusSeedSnapshots, seedGlobalSessionStatusFromHost } from './host-session-status-seed';
@@ -34,6 +36,7 @@ beforeEach(() => {
   registerWorkspaceDirectory('workspace-a', '/repo');
   replaceGlobalSessionStatusById(new Map());
   resetGlobalBlockingRequests();
+  useGlobalSessionsStore.getState().applySnapshot([], [], 'ready');
   resetSessionOrdering();
   resetSessionActivityTiming();
   spyOn(Date, 'now').mockReturnValue(NOW);
@@ -161,5 +164,69 @@ describe('seedGlobalSessionStatusFromHost', () => {
     await seed;
     expect(useGlobalBlockingRequestsStore.getState().bySession.size).toBe(0);
     expect(list).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('host pending pages seeding', () => {
+  type PendingFixture = Record<string, { approvals: readonly unknown[]; questions: readonly unknown[]; pages: ReadonlyArray<{ id: string; sessionId: string; title: string }> }>;
+  const pendingStatus = (pending: PendingFixture) => Response.json({ sessions: {}, pending, context: {}, serverTime: NOW });
+  const page = (sessionId: string, id: string, title = 'Pick a layout') => ({ id, sessionId, title });
+
+  test('the host pending snapshot seeds a page wait for a session that blocked before this client connected', async () => {
+    const blocked = session('blocked', 'awaiting_input');
+    useGlobalSessionsStore.getState().applySnapshot([blocked], [], 'ready');
+    spyOn(canonicalClient, 'listSessions').mockResolvedValue({ items: [blocked], errors: {} });
+    spyOn(canonicalClient, 'getSnapshot').mockResolvedValue(nativeSnapshot('blocked', []));
+    spyOn(transport, 'runtimeFetch').mockImplementation(async (input) => {
+      if (String(input).includes('/api/sessions/status')) return pendingStatus({ blocked: { approvals: [], questions: [], pages: [page('blocked', 'call-1')] } });
+      throw new Error(`unexpected fetch ${String(input)}`);
+    });
+    await seedGlobalSessionStatusFromHost();
+    const requests = useGlobalBlockingRequestsStore.getState().bySession.get('blocked');
+    expect(requests?.pages).toEqual([{ id: 'call-1', sessionId: 'blocked', title: 'Pick a layout' }]);
+    expect(requests?.directory).toBe('/repo');
+  });
+
+  test('an authoritative snapshot that lacks the session clears its stale pages while keeping canonical blockers', async () => {
+    const blocked = session('blocked', 'awaiting_input');
+    useGlobalSessionsStore.getState().applySnapshot([blocked], [], 'ready');
+    spyOn(canonicalClient, 'listSessions').mockResolvedValue({ items: [blocked], errors: {} });
+    const snapshot = nativeSnapshot('blocked', []);
+    snapshot.questions = [nativeQuestion('blocked')];
+    spyOn(canonicalClient, 'getSnapshot').mockResolvedValue(snapshot);
+    const fetcher = spyOn(transport, 'runtimeFetch').mockImplementation(async (input) => {
+      if (String(input).includes('/api/sessions/status')) return pendingStatus({ blocked: { approvals: [], questions: [], pages: [page('blocked', 'call-1')] } });
+      throw new Error(`unexpected fetch ${String(input)}`);
+    });
+    await seedGlobalSessionStatusFromHost();
+    expect(useGlobalBlockingRequestsStore.getState().bySession.get('blocked')?.pages).toHaveLength(1);
+    // The host answered again and the wait is gone: the stale page clears, the pending question stays.
+    fetcher.mockImplementation(async (input) => {
+      if (String(input).includes('/api/sessions/status')) return pendingStatus({});
+      throw new Error(`unexpected fetch ${String(input)}`);
+    });
+    await seedGlobalSessionStatusFromHost();
+    const requests = useGlobalBlockingRequestsStore.getState().bySession.get('blocked');
+    expect(requests?.pages).toEqual([]);
+    expect(requests?.forms.map((item) => item.questionId)).toEqual(['question-a']);
+  });
+
+  test('a failed status fetch is not an empty snapshot: prior pages survive', async () => {
+    const blocked = session('blocked', 'awaiting_input');
+    useGlobalSessionsStore.getState().applySnapshot([blocked], [], 'ready');
+    spyOn(canonicalClient, 'listSessions').mockResolvedValue({ items: [blocked], errors: {} });
+    spyOn(canonicalClient, 'getSnapshot').mockResolvedValue(nativeSnapshot('blocked', []));
+    const fetcher = spyOn(transport, 'runtimeFetch').mockImplementation(async (input) => {
+      if (String(input).includes('/api/sessions/status')) return pendingStatus({ blocked: { approvals: [], questions: [], pages: [page('blocked', 'call-1')] } });
+      throw new Error(`unexpected fetch ${String(input)}`);
+    });
+    await seedGlobalSessionStatusFromHost();
+    expect(useGlobalBlockingRequestsStore.getState().bySession.get('blocked')?.pages).toHaveLength(1);
+    fetcher.mockRejectedValue(new Error('offline'));
+    await seedGlobalSessionStatusFromHost();
+    expect(useGlobalBlockingRequestsStore.getState().bySession.get('blocked')?.pages).toHaveLength(1);
+    fetcher.mockImplementation(async () => new Response('broken', { status: 502 }));
+    await seedGlobalSessionStatusFromHost();
+    expect(useGlobalBlockingRequestsStore.getState().bySession.get('blocked')?.pages).toHaveLength(1);
   });
 });

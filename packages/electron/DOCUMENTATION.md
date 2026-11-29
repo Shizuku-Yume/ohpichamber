@@ -6,6 +6,7 @@ Electron owns native windows, privileged IPC, desktop host credentials, browser-
 
 ## Invariants
 
+- Settings mutations (`mutateSettingsRoot`, SSH instance writes) read `settings.json` fail-closed through `readJsonObjectForUpdate`: a locked, half-written or non-object file is retried through the Windows retry ladder and otherwise throws before anything is written, so an unreadable file never wipes saved projects or shell state. Display-only reads stay lenient because they write nothing.
 - Native notification IPC reports handoff only on Electron's `show` event.
   Unsupported notifications, native failure, or five seconds without confirmation
   report failure, without a browser fallback. Electron 45 exposes no notification

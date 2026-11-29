@@ -99,6 +99,7 @@ describe('affectedDirectories', () => {
     expect(affectedDirectories({ directory: '/repo', paths: ['/repo/src/a.ts', '/repo/src/b.ts', '/repo/top.ts', '/other/x.ts'] }, '/repo'))
       .toEqual(['/repo/src', '/repo']);
     expect(affectedDirectories({ directory: '/repo', paths: ['/repo-other/x.ts'] }, '/repo')).toEqual([]);
+    expect(affectedDirectories({ directory: 'C:/', paths: ['C:/top.ts', 'C:/Users/a.ts'] }, 'C:/')).toEqual(['C:/', 'C:/Users']);
   });
   test('unknown changes cover overlapping trees only', () => {
     expect(affectedDirectories({ directory: '/repo' }, '/repo/src')).toBeNull();

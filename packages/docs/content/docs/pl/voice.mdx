@@ -13,7 +13,7 @@ Wybierz, jak odpowiedzi są wymawiane:
 
 - **browser** korzysta z głosów dostępnych w przeglądarce. Na pulpicie Linux zainstaluj `speech-dispatcher`, jego bibliotekę kliencką `libspeechd` i silnik mowy, np. `espeak-ng`. Włącz usługę speech-dispatcher, jeśli dystrybucja nie uruchamia jej automatycznie, a następnie uruchom ponownie OpenChamber.
 - **OpenAI** — głosy OpenAI; wklej swój klucz API i wybierz głos
-- **OpenAI-compatible** — dowolna usługa mówiąca w formacie OpenAI; wprowadź jej adres URL oraz, jeśli go potrzebuje, klucz API
+- **OpenAI-compatible** — dowolna usługa mówiąca w formacie OpenAI; wprowadź jej adres URL i wybierz głos w polu **Głos**. Jeśli usługa podaje listę głosów, **Głos** jest listą rozwijaną zakończoną pozycją **Niestandardowy…** dla dowolnej innej nazwy głosu; w przeciwnym razie wpisz nazwę. Jeśli listy głosów nie uda się załadować, obok pola pojawia się błąd z przyciskiem **Spróbuj ponownie** — pole zachowuje głos, który już miałeś, a nazwę nadal można wpisać. Jeśli usługa inaczej nazywa swój endpoint mowy, wpisz tę ścieżkę w polu **Ścieżka endpointu**; pozostawienie go pustym zachowuje `/audio/speech`
 - **macOS say** — wbudowane polecenie `say`, na Macach, które je mają
 
 Po włączeniu na wiadomościach pojawia się przycisk odtwarzania, aby je odsłuchać.
@@ -37,7 +37,9 @@ Modele Whisper i Qwen3-ASR same rozpoznają język i przy krótkiej frazie mogą
 
 Włącz **Poprawiaj źle usłyszane słowa**, a Twój Small Model (Ustawienia → Sesje → Small Model) przejrzy tekst po zakończeniu dyktowania. Zastępuje słowa, które model mowy źle usłyszał, i usuwa wtrącenia takie jak "yyy". Tekst trafia wtedy do dostawcy Small Model i pojawia się sekundę lub dwie później. Bez Small Model tekst jest wstawiany tak, jak został usłyszany.
 
-Klucze API wpisane dla tych usług przechowuje serwer OhPiChamber, a nie przeglądarka. Wpisz klucz i naciśnij Enter, aby go zapisać; pole pokaże potem, że klucz jest zapisany, a krzyżyk go usuwa.
+Klucze API wpisane dla transkrypcji przechowuje serwer OhPiChamber, a nie przeglądarka. Wpisz klucz i naciśnij Enter, aby go zapisać; pole pokaże potem, że klucz jest zapisany, a krzyżyk go usuwa.
+
+Dla własnego serwera mowy nie wpisujesz żadnego klucza. **Dane uwierzytelniające dostawcy** pozwalają serwerowi użyć danych uwierzytelniających dostawcy, którego połączyłeś już w **Settings → Providers** — na przykład bramy, której API mówi ten serwer mowy. Lista wyboru oferuje każdego skonfigurowanego dostawcę, a klucz jest wysyłany tylko wtedy, gdy własny endpoint dostawcy jest dokładnie adresem serwera powyżej: OhPiChamber wybiera dostawcę za Ciebie tylko wtedy, gdy dokładnie jeden skonfigurowany dostawca ma ten sam adres; jeśli mają go dwaj albo żaden, nic nie jest wybierane. Wybierz dostawcę albo **Brak**, aby zdecydować samodzielnie. Sam klucz nigdy nie trafia do Twojej przeglądarki: serwer OhPiChamber odczytuje go, gdy jest potrzebny, i wysyła wyłącznie do własnego punktu końcowego tego dostawcy. Przy wyborze **Brak** — lub gdy nic nie jest wybrane — serwer jest odpytywany bez żadnych poświadczeń, co pasuje do serwerów, które nie wymagają klucza.
 
 ## Uwaga dla telefonów
 

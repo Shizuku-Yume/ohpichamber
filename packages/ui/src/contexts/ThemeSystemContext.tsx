@@ -10,7 +10,7 @@ import type { Theme, ThemeMode } from '@/types/theme';
 import { isDesktopLocalOriginActive, isDesktopShell as detectDesktopShell } from '@/lib/desktop';
 import { setDesktopWindowTheme } from '@/lib/desktopNative';
 import { CSSVariableGenerator } from '@/lib/theme/cssGenerator';
-import { type SettingsSyncedDetail, updateDesktopSettings } from '@/lib/persistence';
+import { type SettingsSyncedDetail, getSettingsReadRevision, updateDesktopSettings } from '@/lib/persistence';
 import {
   themes,
   getThemeById,
@@ -24,6 +24,7 @@ import { runtimeFetch } from '@/lib/runtime-fetch';
 import { themeSchema, themeListSchema, type ThemeDefinition } from '@/lib/theme/definition';
 import { ThemeImportError } from '@/lib/theme/importErrors';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
+import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
 import {
   adoptThemePreferencesForRuntime,
   resolveThemePreferencesForRuntime,
@@ -121,6 +122,8 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
   const themeRuntimeGenerationRef = useRef(0);
   const missingThemeReloadRef = useRef('');
   const themeWriteIntentRef = useRef(false);
+  const currentThemeRef = useRef<{ metadata: { id: string; variant: string } } | null>(null);
+  const pendingSettingsThemeRef = useRef<{ runtimeKey: string; readRevision: number; detail: SettingsSyncedDetail } | null>(null);
 
   const availableThemes = useMemo(() => {
     const merged: Theme[] = [];
@@ -233,6 +236,10 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
     void reloadCustomThemes();
   }, [reloadCustomThemes]);
 
+  useEffect(() => subscribeOpenchamberEvents((event) => {
+    if (event.type === 'themes-changed' || event.type === 'event-stream-ready') void reloadCustomThemes();
+  }), [reloadCustomThemes]);
+
   useEffect(() => {
     if (customThemesLoading) return;
     const missing = [preferences.lightThemeId, preferences.darkThemeId]
@@ -250,6 +257,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
   useEffect(() => subscribeRuntimeEndpointChanged((detail) => {
     if (detail.runtimeKey === detail.previousRuntimeKey) return;
     themeWriteIntentRef.current = false;
+    pendingSettingsThemeRef.current = null;
     customThemesRequestRef.current += 1;
     themeRuntimeGenerationRef.current += 1;
     setCustomThemes([]);
@@ -295,6 +303,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
       return;
     }
     const restoreTransitions = suppressTransitionsForThemeSwitch();
+    currentThemeRef.current = currentTheme;
     cssGenerator.apply(currentTheme);
     updateBrowserChrome(currentTheme);
 
@@ -361,7 +370,11 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
         return;
       }
 
-      setPreferences((prev) => resolveThemePreferencesFromStorageEvent(event.key, getRuntimeKey(), prev) ?? prev);
+      setPreferences((prev) => {
+        const next = resolveThemePreferencesFromStorageEvent(event.key, getRuntimeKey(), prev);
+        if (next) pendingSettingsThemeRef.current = null;
+        return next ?? prev;
+      });
     };
 
     window.addEventListener('storage', handleStorage);
@@ -400,6 +413,39 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
     })();
   }, [currentTheme.metadata.variant, ensureThemeById, isDesktopShell, preferences.themeMode, preferences.lightThemeId, preferences.darkThemeId]);
 
+  const applySyncedTheme = useCallback((detail: SettingsSyncedDetail): boolean => {
+    if (!detail.adoptTheme) return true;
+    const selectedTheme = availableThemes.find((theme) => theme.metadata.id === detail.settings.themeId);
+    const followsSystem = detail.settings.useSystemTheme ?? (preferences.themeMode === 'system');
+    const variant = followsSystem
+      ? getInitialSystemPreference() ? 'dark' : 'light'
+      : detail.settings.useSystemTheme === false
+        ? selectedTheme?.metadata.variant ?? detail.settings.themeVariant ?? currentTheme.metadata.variant
+        : currentTheme.metadata.variant;
+    const targetId = (detail.settings.useSystemTheme === false ? detail.settings.themeId : undefined)
+      ?? detail.settings[`${variant}ThemeId`];
+    if (targetId && !availableThemes.some((theme) => theme.metadata.id === targetId)) {
+      pendingSettingsThemeRef.current = { runtimeKey: getRuntimeKey(), readRevision: getSettingsReadRevision(), detail };
+      return false;
+    }
+    pendingSettingsThemeRef.current = null;
+    if (followsSystem) setSystemPrefersDark(variant === 'dark');
+    setPreferences((prev) => resolveThemePreferencesFromSettingsSync(detail, prev, {
+      selectedTheme, activeVariant: variant,
+    }) ?? prev);
+    return true;
+  }, [availableThemes, currentTheme.metadata.variant, preferences.themeMode]);
+
+  useEffect(() => {
+    const pending = pendingSettingsThemeRef.current;
+    if (!pending || pending.runtimeKey !== getRuntimeKey()) return;
+    if (pending.readRevision !== getSettingsReadRevision()) {
+      pendingSettingsThemeRef.current = null;
+      return;
+    }
+    applySyncedTheme(pending.detail);
+  }, [applySyncedTheme]);
+
   useEffect(() => {
     if (typeof window === 'undefined') {
       return;
@@ -412,12 +458,15 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
         return;
       }
 
-      setPreferences((prev) => resolveThemePreferencesFromSettingsSync(detail, prev) ?? prev);
+      if (!applySyncedTheme(detail)) {
+        console.warn('Settings selected an unavailable theme; retaining the current theme until its file loads.');
+        void reloadCustomThemes();
+      }
     };
 
     window.addEventListener('openchamber:settings-synced', handleSettingsSynced);
     return () => window.removeEventListener('openchamber:settings-synced', handleSettingsSynced);
-  }, []);
+  }, [applySyncedTheme, reloadCustomThemes]);
 
   const setTheme = useCallback(
     (themeId: string) => {
@@ -425,6 +474,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
       if (!theme) {
         return;
       }
+      pendingSettingsThemeRef.current = null;
 
       setPreferences((prev) => {
         if (theme.metadata.variant === 'dark') {
@@ -455,6 +505,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
   );
 
   const setThemeModeHandler = useCallback((mode: ThemeMode) => {
+    pendingSettingsThemeRef.current = null;
     if (preferences.themeMode === mode) {
       return;
     }
@@ -468,6 +519,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
 
   const setSystemPreferenceHandler = useCallback(
     (use: boolean) => {
+      pendingSettingsThemeRef.current = null;
       if (use) {
         setPreferences((prev) => {
           if (prev.themeMode === 'system') {
@@ -508,6 +560,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
         return;
       }
 
+      pendingSettingsThemeRef.current = null;
       setPreferences((prev) => {
         if (prev.lightThemeId === theme.metadata.id) {
           return prev;
@@ -532,6 +585,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
         return;
       }
 
+      pendingSettingsThemeRef.current = null;
       setPreferences((prev) => {
         if (prev.darkThemeId === theme.metadata.id) {
           return prev;
@@ -573,6 +627,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
     setPreferences((current) => {
       if (!activate || current !== initialPreferences || importRequest !== themeImportRequestRef.current) return current;
       themeWriteIntentRef.current = true;
+      pendingSettingsThemeRef.current = null;
       return {
         ...current,
         themeMode: theme.metadata.variant,
@@ -596,6 +651,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
     setPreferences((current) => {
       if (current.lightThemeId !== themeId && current.darkThemeId !== themeId) return current;
       themeWriteIntentRef.current = true;
+      pendingSettingsThemeRef.current = null;
       return {
         ...current,
         lightThemeId: current.lightThemeId === themeId ? fallbackThemeForVariant('light').metadata.id : current.lightThemeId,

@@ -19,7 +19,7 @@ interface FolderWatcher {
 interface FolderChangeWatchOptions {
   root: string;
   fingerprint: () => Promise<string>;
-  onChange: () => void;
+  onChange: () => void | Promise<void>;
   pollMs: number;
   recursive?: boolean;
   fsWatch?: ((root: string, options: { recursive: boolean; persistent: boolean }, listener: () => void) => FolderWatcher) | undefined;
@@ -70,8 +70,10 @@ const watchFolder = <Timer extends FolderWatchTimer>({
         seen = current;
         if (!settled) schedule();
         else if (current !== reported) {
-          reported = current;
-          onChange();
+          await onChange();
+          if (!stopped) {
+            reported = current;
+          }
         }
       } catch (error) {
         logger.warn('Failed to check a watched folder:', (hasWatchErrorMessage(error) ? error.message : undefined) ?? error);

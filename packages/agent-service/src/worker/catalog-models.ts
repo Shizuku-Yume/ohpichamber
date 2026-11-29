@@ -1037,16 +1037,22 @@ export class NativeModels {
     for (const entry of rows) {
      const row = z.object({
       id: z.string().optional(), name: z.string().optional(), display_name: z.string().optional(),
-      displayName: z.string().optional(), context_window: z.number().int().positive().optional(),
-      max_output_tokens: z.number().int().positive().optional(), inputTokenLimit: z.number().int().positive().optional(),
+      displayName: z.string().optional(),
+      limit: z.object({
+       context: z.number().int().positive().optional(), output: z.number().int().positive().optional()
+      }).optional(),
+      context_window: z.number().int().positive().optional(), contextWindow: z.number().int().positive().optional(),
+      context_length: z.number().int().positive().optional(), max_input_tokens: z.number().int().positive().optional(),
+      max_output_tokens: z.number().int().positive().optional(), max_completion_tokens: z.number().int().positive().optional(),
+      maxOutputTokens: z.number().int().positive().optional(), inputTokenLimit: z.number().int().positive().optional(),
       outputTokenLimit: z.number().int().positive().optional()
      }).parse(entry);
      const modelId = protocol === 'generate-content' ? row.name?.replace(/^models\//, '') : row.id;
      if (!modelId) throw new Error('Invalid model identity');
      if (seen.has(modelId)) continue;
      seen.add(modelId);
-     const contextWindow = row.inputTokenLimit ?? row.context_window;
-     const maxOutputTokens = row.outputTokenLimit ?? row.max_output_tokens;
+     const contextWindow = row.limit?.context ?? row.context_window ?? row.contextWindow ?? row.context_length ?? row.max_input_tokens ?? row.inputTokenLimit;
+     const maxOutputTokens = row.limit?.output ?? row.max_output_tokens ?? row.max_completion_tokens ?? row.maxOutputTokens ?? row.outputTokenLimit;
      const discoveredModel: ProviderModelDiscoveryResult['models'][number] = {
       modelId,
       name: row.displayName ?? row.display_name ?? row.name ?? modelId

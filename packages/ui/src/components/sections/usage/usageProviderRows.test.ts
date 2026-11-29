@@ -39,10 +39,10 @@ describe('buildUsageProviderRows', () => {
     const rows = buildUsageProviderRows({
       configProviders: [],
       statsProviders: [],
-      results: [quotaResult('google', 'Google')],
+      results: [quotaResult('openrouter', 'OpenRouter')],
       nativeToLogical,
     });
-    expect(rows).toEqual([{ quotaProviderId: 'google', statsProviderId: 'google', name: 'Google' }]);
+    expect(rows).toEqual([{ quotaProviderId: 'openrouter', statsProviderId: 'openrouter', name: 'OpenRouter' }]);
   });
 
   test('an unconfigured quota result adds no row', () => {
@@ -89,14 +89,14 @@ describe('hasQuotaData', () => {
 });
 
 describe('quotaCardProviderIds', () => {
-  const providers = [{ id: 'claude' as const }, { id: 'google' as const }, { id: 'codex' as const }];
+  const providers = [{ id: 'claude' as const }, { id: 'openrouter' as const }, { id: 'codex' as const }];
 
   test('a model-only quota plan keeps its card', () => {
-    const googleResult: ProviderResult = {
-      ...quotaResult('google', 'Google'),
+    const openrouterResult: ProviderResult = {
+      ...quotaResult('openrouter', 'OpenRouter'),
       usage: { windows: {}, models: { 'gemini-3': { windows: { daily: usageWindow } } } },
     };
-    expect(quotaCardProviderIds(providers, [googleResult], {})).toEqual(['google']);
+    expect(quotaCardProviderIds(providers, [openrouterResult], {})).toEqual(['openrouter']);
   });
 
   test('a configured provider whose fetch failed keeps its card with the error', () => {

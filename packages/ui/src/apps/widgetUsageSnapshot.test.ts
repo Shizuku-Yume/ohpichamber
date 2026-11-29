@@ -97,24 +97,37 @@ describe('Android Usage widgets from built-in quota state', () => {
     expect(used.providers[0]?.windows[0]).toMatchObject({ percent: 32, tone: 'safe' });
   });
 
+  test('metered credits follow the widget display mode and compact in the narrow row', () => {
+    const copilot = provider('github-copilot', 'GitHub Copilot', {
+      premium_interactions: {
+        ...quotaWindow(20.4, 79.6, '4,074.9 / 20,000 used'),
+        credits: { used: 4074.9, limit: 20000 },
+      },
+    });
+    const remaining = snapshotOf({ ...data, dropdownProviderIds: ['github-copilot'], results: [copilot] });
+    const used = snapshotOf({ ...data, displayMode: 'usage', dropdownProviderIds: ['github-copilot'], results: [copilot] });
+    expect(used.providers[0]?.windows[0]?.value).toBe('4.1K / 20K');
+    expect(remaining.providers[0]?.windows[0]?.value).toBe('15.9K / 20K');
+  });
+
   test('honors hidden providers and selected models for model-scoped windows', () => {
-    const google = provider('google', 'Google', {});
-    google.usage = {
+    const claude = provider('claude', 'Claude', {});
+    claude.usage = {
       windows: {},
       models: {
-        'gemini/flash': { windows: { '5h': quotaWindow(4, 96) } },
-        'gemini/pro': { windows: { weekly: quotaWindow(5, 95) } },
+        'claude-sonnet': { windows: { '5h': quotaWindow(4, 96) } },
+        'claude-opus': { windows: { weekly: quotaWindow(5, 95) } },
       },
     };
     const snapshot = snapshotOf({
       ...data,
-      dropdownProviderIds: ['google'],
-      selectedModels: { google: ['gemini/pro'] },
-      results: [google],
+      dropdownProviderIds: ['claude'],
+      selectedModels: { claude: ['claude-opus'] },
+      results: [claude],
     });
     expect(snapshot.providers).toHaveLength(1);
     expect(snapshot.providers[0]?.windows).toHaveLength(1);
-    expect(snapshot.providers[0]?.windows[0]?.label).toContain('gemini/pro');
+    expect(snapshot.providers[0]?.windows[0]?.label).toContain('claude-opus');
   });
 
   test('a monthly spending total keeps its money with no percent or warning tone', () => {

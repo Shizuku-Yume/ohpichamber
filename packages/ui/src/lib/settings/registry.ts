@@ -305,11 +305,11 @@ export const SETTINGS_REGISTRY = {
  mobileReturnKeySends: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, ui: uiStore('mobileReturnKeySends', (v) => useUIStore.getState().setMobileReturnKeySends(v)) }),
 
  // ── Theme (profile, per surface; ThemeSystemContext owns the live copy) ──
- themeId: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseNonEmptyString }),
- useSystemTheme: field({ scope: 'profile', effect: ['shell', 'ui'], perSurface: true, parse: parseBoolean }),
+ themeId: field({ scope: 'profile', effect: ['server', 'ui'], perSurface: true, parse: parseNonEmptyString }),
+ useSystemTheme: field({ scope: 'profile', effect: ['server', 'shell', 'ui'], perSurface: true, parse: parseBoolean }),
  themeVariant: field({ scope: 'profile', effect: ['server', 'shell', 'ui'], derived: true, parse: parseOneOf(['light', 'dark']) }),
- lightThemeId: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseNonEmptyString }),
- darkThemeId: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseNonEmptyString }),
+ lightThemeId: field({ scope: 'profile', effect: ['server', 'ui'], perSurface: true, parse: parseNonEmptyString }),
+ darkThemeId: field({ scope: 'profile', effect: ['server', 'ui'], perSurface: true, parse: parseNonEmptyString }),
  sttPrompt: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseTextUpTo(STT_PROMPT_MAX_LENGTH), ui: { read: readTranscriptionPrompt, write: setTranscriptionPrompt, autoSave: false } }),
 
  // ── Interface language (profile; the i18n store owns the live copy and keeps
@@ -568,7 +568,7 @@ export const SETTINGS_REGISTRY = {
  selectionApprovalText: field({ scope: 'profile', effect: ['ui'], parse: parseTextUpTo(1000), ui: uiStore('selectionApprovalText', (v) => useUIStore.getState().setSelectionApprovalText(v)) }),
  followUpBehavior: field({
   scope: 'profile',
-  effect: ['store', 'ui'],
+  effect: ['server', 'store', 'ui'],
   parse: parseFollowUpBehavior,
   ui: {
    read: () => useMessageQueueStore.getState().followUpBehavior,
@@ -577,7 +577,7 @@ export const SETTINGS_REGISTRY = {
   },
  }),
  /** Legacy boolean that `followUpBehavior` absorbs at parse time. */
- queueModeEnabled: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseBoolean }),
+ queueModeEnabled: field({ scope: 'profile', effect: ['server', 'store', 'ui'], parse: parseBoolean }),
  inputHistoryScope: field({
   scope: 'profile',
   effect: ['store', 'ui'],

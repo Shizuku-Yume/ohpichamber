@@ -16,10 +16,11 @@ Window keys, ordering and failure semantics of the native conversion:
 - The reader fails the whole read when any requested provider read fails, even if a sibling read returned reports: a partial answer presented as complete would mask one provider's outage behind another's empty success.
 - z.ai gift resets are not part of OMP's report, so the native-backed zai provider enriches a successful answer afterwards: it resolves the selected credential, reads `customer-package-reset/list` through `providers/zai-gift-reset.ts` and merges the discovered gift onto one window per reset type — the token-metered window preferred deterministically, since one consumable gift must not render duplicate buttons. A list failure or empty list leaves the quota answer intact — the reset button simply does not render. This is the one Host-side vendor read a native-backed provider keeps, recorded in `.workflow/decisions.md`.
 
+Google and Antigravity quota scraping is deliberately absent. Their former reads used Google-internal `cloudcode-pa.googleapis.com/v1internal` endpoints with the Antigravity OAuth client, a third-party use prohibited by the Google Antigravity Additional Terms of Service. Native Google sign-ins may still exist for model use, but they never become quota selections and `/api/quota/google` answers `Unsupported provider`.
+
 Deliberate non-native providers a probe exists for (verified against vendored OMP probe sources):
 
 - `kimi-for-coding` keeps its scraper: the `kimi-code` probe is OAuth-only, while the scraper also covers API-key accounts through the coding usages endpoint and the Moonshot pay-as-you-go balance fallback. Native backing would strip every API-key user's quota.
-- `google` keeps its scraper: the `google-antigravity` probe covers only antigravity accounts; the card also serves `google-gemini-cli` accounts, for which no probe exists.
 - `ollama-cloud` stays an explicit no-op: the `ollama-cloud` probe always reports empty limits because Ollama exposes no standalone quota API, so native backing would replace the honest "unsupported" signal with a misleading configured failure.
 
 Node server entrypoints apply `../network-defaults.js` before serving requests, including the daemon launched through `server/index.js`. Connection attempts receive 5 seconds without changing address-family selection.
@@ -29,7 +30,6 @@ Node server entrypoints apply `../network-defaults.js` before serving requests, 
 - `packages/web/server/lib/quota/providers/index.js`: provider registry, configured-provider filter, and coalescing dispatcher.
 - `packages/web/server/lib/quota/native.ts`: native OMP usage report reader (`createNativeUsageReader`), the report-to-quota conversion (`nativeReportsToProviderResult`), the native-backed registry entry factory (`createNativeQuotaProvider`), and the logical-to-native provider coverage map (`NATIVE_QUOTA_PROVIDERS`).
 - `packages/web/server/lib/quota/providers/selected-credential.ts`: credential extraction (`credentialAccessToken`, `credentialRefreshToken`, `credentialExpiresAt`) and required context validation (`requireSelectedCredential`).
-- `packages/web/server/lib/quota/providers/google/`: Google-specific auth, API, and transform modules.
 - `packages/web/server/lib/quota/providers/zai-gift-reset.ts`: the z.ai gift-reset activation flow and the gift-reset list read, neither of which OMP implements.
 - `packages/web/server/lib/quota/utils/`: shared formatting and transform helpers.
 
@@ -50,7 +50,6 @@ Live quota fetches resolve provider credentials dynamically from the selected wo
    Host `private-credential.ts` (`createCatalogCredentialSelections`) validates the workspace scope via Host `resolveWorkspaceScope`, queries the workspace provider catalog from Agent Service (`GET /api/agent/v1/workspaces/:workspaceId/providers`), and maps native provider IDs to logical quota IDs using `QUOTA_PROVIDER_RELATIONS`:
    - `anthropic` (method `oauth`) -> `claude`
    - `openai-codex` (method `oauth`) -> `codex`
-   - `google-gemini-cli` / `google-antigravity` (method `oauth`) -> `google`
    - `github-copilot` -> `github-copilot-addon` (and `github-copilot` directly)
    - `charm-hyper` -> `hyper`
    - `zai` -> `zai-coding-plan`
@@ -89,7 +88,6 @@ These provider IDs are registered in `packages/web/server/lib/quota/providers/in
 | `deepinfra` | DeepInfra | `providers/deepinfra.js` | Selected API key via Agent Service `AuthStorage`. |
 | `deepseek` | DeepSeek | `providers/deepseek.js` | Selected API key via Agent Service `AuthStorage`. |
 | `exe-dev` | exe.dev | `providers/exe-dev.js` | Unsupported for selected credential quota (`isConfigured: () => false`). |
-| `google` | Google | `providers/google/index.js` | Native provider `google-gemini-cli` or `google-antigravity`, OAuth method in Agent Service `AuthStorage`. Requires `projectId`. |
 | `hyper` | Charm Hyper | native (`charm-hyper` probe) | Native-backed: canonical usage report for native provider `charm-hyper`. |
 | `zai-coding-plan` | z.ai | native (`zai` probe) + `providers/zai-gift-reset.ts` | Native-backed: canonical usage report for native provider `zai`. Gift reset activation stays Host-only. |
 | `zhipuai-coding-plan` | Zhipu AI Coding Plan | `providers/zhipuai-coding-plan.js` | Native provider `zhipu-coding-plan`, API key via Agent Service `AuthStorage`. |
@@ -128,8 +126,14 @@ Provider modules return standardized results via shared helpers:
 - An unconfigured provider returns `ok: false`, `configured: false`, `usage: null` and no `error`.
 - A configured provider failure returns `ok: false`, `configured: true` and a sanitized `error`; the last successful sample is not replaced by the failure.
 - `usage.windows` contains window records keyed by window identifier (such as `5h`, `weekly`, `monthly`, `credits_balance`).
-- Optional provider-specific data is exposed under `usage.models` (for example, Google and Claude).
+- Optional provider-specific data is exposed under `usage.models` (for example, Claude). Credit-metered windows carry structured `credits: { used, limit, remaining? }` beside their compatibility `valueLabel`; clients use the structured field for used/remaining display modes and keep the label only for older consumers.
 - Concurrent requests for the same provider and credential options are coalesced by `fetchQuotaForProvider` via `pendingFetches`.
+
+### Structured metered credits
+
+Credit-metered windows carry `credits: { used, limit, remaining? }` beside their legacy fixed `valueLabel`. Native OMP credit-unit limits project this shape in `native.ts`; the Zhipu scraper projects it directly and preserves the provider's reported `remaining` when valid, because that count can differ from `limit - used`. Shared UI formats the structured numbers itself so the figure follows the used/remaining display preference without an axis word. The fixed label stays on the wire for clients built before `credits` existed.
+
+This is an additive optional field rather than a new `value` kind because `value` is a closed discriminated union in older clients: an unknown kind would reject their whole quota response, while an optional sibling field is stripped by their schema.
 
 ## Provider-specific semantics
 
@@ -142,10 +146,6 @@ The international plan (`minimax-coding-plan`) is native-backed; the China endpo
 - **Model selection:** Selects chat model candidate from `model_remains` matching `MiniMax-M*`, then `general`/`chat`/`text`, then percentage candidates.
 - **Status check:** Window status `3` (`WINDOW_STATUS_INACTIVE`) indicates the window is not applicable for the current plan tier and is omitted.
 
-### Google
-Evaluates Google Cloud quota buckets and models:
-- **Modules:** Split across `providers/google/index.js`, `auth.js`, `api.js`, and `transforms.js`.
-- **Authentication:** Requires an OAuth credential with `projectId` for native `google-gemini-cli` or `google-antigravity`. Checks token expiration before calling Google Cloud APIs.
 
 
 

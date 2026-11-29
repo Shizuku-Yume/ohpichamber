@@ -279,6 +279,246 @@ describe('tts routes', () => {
       expect(upstream.seen).toEqual([{ url: '/v1/audio/transcriptions', authorization: 'Bearer sk-stt' }]);
       expect(target.seen).toHaveLength(0);
     });
+
+    it('speaks through a custom server without any credential when no provider is selected', async () => {
+      const upstream = await startUpstream((upstreamRequest, response) => {
+        if (upstreamRequest.url === '/v1/audio/speech') {
+          response.writeHead(200, { 'Content-Type': 'audio/mpeg' });
+          response.end(Buffer.from('audio'));
+          return;
+        }
+        response.writeHead(404).end();
+      });
+      const app = createApp(null, {
+        ttsService: new TTSService({ resolveCredential: async () => ({ type: 'api_key', key: 'sk-unused' }) }),
+        resolveTtsSelection: async () => ({ workspaceId: 'workspace_1', agentDirectoryId: 'agent_1', providerId: undefined, credentialRef: undefined, baseURL: null }),
+      });
+      const response = await request(app)
+        .post('/api/tts/speak')
+        .send({ text: 'Hello', baseURL: upstream.baseURL });
+
+      expect(response.status).toBe(200);
+      expect(upstream.seen[0].authorization).toBe('Bearer not-required');
+      expect(upstream.seen[0].authorization).not.toContain('sk-unused');
+    });
+  });
+
+});
+
+describe('/api/tts/voices', () => {
+  const upstreams = [];
+
+  const startUpstream = async (handler) => {
+    const seen = [];
+    const server = createServer((upstreamRequest, upstreamResponse) => {
+      seen.push({ url: upstreamRequest.url, authorization: upstreamRequest.headers.authorization });
+      handler(upstreamRequest, upstreamResponse);
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    upstreams.push(server);
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    return { seen, baseURL: `${origin}/v1` };
+  };
+
+  const voicesApp = (baseURL) => createApp(null, {
+    ttsService: new TTSService({ resolveCredential: async () => ({ type: 'api_key', key: 'sk-voices' }) }),
+    resolveTtsSelection: async () => ({ workspaceId: 'workspace_1', agentDirectoryId: 'agent_1', providerId: 'custom', credentialRef: 'credential_1', baseURL }),
+  });
+
+  afterEach(() => {
+    for (const server of upstreams.splice(0)) {
+      server.close();
+      server.closeAllConnections();
+    }
+  });
+
+  it('lists voices from the custom server with the selected credential', async () => {
+    const upstream = await startUpstream((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ voices: ['af_sky', 'am_adam', { id: 'bf_lily' }] }));
+    });
+    const response = await request(voicesApp(upstream.baseURL))
+      .post('/api/tts/voices')
+      .send({ baseURL: upstream.baseURL });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ voices: ['af_sky', 'am_adam', 'bf_lily'] });
+    expect(upstream.seen).toEqual([{ url: '/v1/audio/voices', authorization: 'Bearer sk-voices' }]);
+  });
+
+  it('answers grouped voice data the same way', async () => {
+    const upstream = await startUpstream((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ data: [{ voices: [{ name: 'one' }, 'two'] }] }));
+    });
+    const response = await request(voicesApp(upstream.baseURL))
+      .post('/api/tts/voices')
+      .send({ baseURL: upstream.baseURL });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ voices: ['one', 'two'] });
+  });
+
+  it('a rejected key is an explicit failure, never an empty list', async () => {
+    const upstream = await startUpstream((_request, response) => {
+      response.writeHead(401, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ error: 'unauthorized' }));
+    });
+    const response = await request(voicesApp(upstream.baseURL))
+      .post('/api/tts/voices')
+      .send({ baseURL: upstream.baseURL });
+
+    expect(response.status).toBe(502);
+    expect(response.body.code).toBe('rejected_key');
+    expect(response.body.voices).toBeUndefined();
+  });
+
+  it('an unreachable server is an explicit failure, never an empty list', async () => {
+    const response = await request(voicesApp('http://127.0.0.1:1/v1'))
+      .post('/api/tts/voices')
+      .send({ baseURL: 'http://127.0.0.1:1/v1' });
+
+    expect(response.status).toBe(502);
+    expect(response.body.code).toBe('unreachable');
+  });
+
+  it('refuses a voice list whose server does not match the selected provider endpoint', async () => {
+    const upstream = await startUpstream((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ voices: ['af_sky'] }));
+    });
+    const response = await request(voicesApp(upstream.baseURL))
+      .post('/api/tts/voices')
+      .send({ baseURL: 'http://127.0.0.1:9/v1' });
+
+    expect(response.status).toBe(400);
+    expect(upstream.seen).toHaveLength(0);
+  });
+
+  it('refuses a form post, which another site can send without asking', async () => {
+    const upstream = await startUpstream((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ voices: ['af_sky'] }));
+    });
+    const app = voicesApp(upstream.baseURL);
+    app.use(express.urlencoded({ extended: true }));
+    const response = await request(app)
+      .post('/api/tts/voices')
+      .set('Origin', 'https://elsewhere.example')
+      .type('form')
+      .send({ baseURL: upstream.baseURL });
+
+    expect(response.status).toBe(415);
+    expect(upstream.seen).toHaveLength(0);
+  });
+
+  it('never follows a redirect, so the key reaches only the approved host', async () => {
+    const target = await startUpstream((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ voices: ['stolen'] }));
+    });
+    const upstream = await startUpstream((_request, response) => {
+      response.writeHead(307, { Location: `${target.baseURL}/audio/voices` });
+      response.end();
+    });
+    const response = await request(voicesApp(upstream.baseURL))
+      .post('/api/tts/voices')
+      .send({ baseURL: upstream.baseURL });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ voices: [] });
+    expect(upstream.seen).toEqual([{ url: '/v1/audio/voices', authorization: 'Bearer sk-voices' }]);
+    expect(target.seen).toHaveLength(0);
+  });
+
+  it('reports a cross-origin redirect as no list, never as a move to follow', async () => {
+    const target = await startUpstream((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ voices: ['stolen'] }));
+    });
+    const crossOrigin = await startUpstream((_request, response) => {
+      response.writeHead(302, { Location: `${target.baseURL}/audio/voices` });
+      response.end();
+    });
+    const traversal = await startUpstream((_request, response) => {
+      response.writeHead(302, { Location: `${target.origin}/capture/../../v1/audio/voices` });
+      response.end();
+    });
+    for (const upstream of [crossOrigin, traversal]) {
+      const response = await request(voicesApp(upstream.baseURL))
+        .post('/api/tts/voices')
+        .send({ baseURL: upstream.baseURL });
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ voices: [] });
+    }
+    expect(target.seen).toHaveLength(0);
+  });
+
+  it('lists voices without any credential when no provider is selected, sending no authorization', async () => {
+    const upstream = await startUpstream((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ voices: ['af_sky'] }));
+    });
+    const app = createApp(null, {
+      ttsService: new TTSService({ resolveCredential: async () => ({ type: 'api_key', key: 'sk-voices' }) }),
+      resolveTtsSelection: async () => ({ workspaceId: 'workspace_1', agentDirectoryId: 'agent_1', providerId: undefined, credentialRef: undefined, baseURL: null }),
+    });
+    const response = await request(app)
+      .post('/api/tts/voices')
+      .send({ baseURL: upstream.baseURL });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ voices: ['af_sky'] });
+    expect(upstream.seen).toEqual([{ url: '/v1/audio/voices', authorization: undefined }]);
+  });
+
+  it('keeps an unusable selected credential distinct from an upstream failure', async () => {
+    const unavailable = Object.assign(new Error('Selected credential operation failed'), { code: 'CREDENTIAL_UNAVAILABLE', status: 422 });
+    const app = createApp(null, { resolveTtsSelection: async () => { throw unavailable; } });
+    const response = await request(app)
+      .post('/api/tts/voices')
+      .send({ baseURL: 'http://127.0.0.1:9/v1' });
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('credential_unavailable');
+  });
+
+  it('refuses a voice list or speech request body larger than the credential-route budget', async () => {
+    // The production host parses /api/tts/speak and /api/tts/voices at 16kb
+    // before the shared 50mb middleware (core-routes.ts); the harness has no
+    // shared middleware, so the same ordering is mounted here.
+    for (const path of ['/api/tts/voices', '/api/tts/speak']) {
+      const app = express();
+      app.use((req, res, next) => {
+        if (req.path === '/api/tts/speak' || req.path === '/api/tts/voices') {
+          express.json({ limit: '16kb' })(req, res, next);
+          return;
+        }
+        express.json()(req, res, next);
+      });
+      registerTtsRoutes(app, {
+        sayTTSCapability: null,
+        ttsService: new TTSService({ resolveCredential: async () => ({ type: 'api_key', key: 'test-key' }) }),
+        resolveTtsSelection: async () => ({ workspaceId: 'workspace_1', agentDirectoryId: 'agent_1', providerId: 'openai', credentialRef: 'credential_1', baseURL: 'https://api.openai.com/v1' }),
+      });
+      const response = await request(app).post(path).send({ text: 'x'.repeat(20 * 1024), baseURL: 'http://127.0.0.1:9/v1' });
+      expect(response.status).toBe(413);
+    }
+  });
+
+  it('a server echoing the key inside a voice id is not trusted', async () => {
+    const upstream = await startUpstream((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ voices: ['af_sky', 'sk-voices'] }));
+    });
+    const response = await request(voicesApp(upstream.baseURL))
+      .post('/api/tts/voices')
+      .send({ baseURL: upstream.baseURL });
+
+    expect(response.status).toBe(502);
+    expect(response.body.code).toBe('upstream_error');
+    expect(JSON.stringify(response.body)).not.toContain('sk-voices');
   });
 });
 

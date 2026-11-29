@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { isPlainObject, readEnv, readFiniteNumber, readTrimmedString } from './parse.js';
+import { readSettingsFileForUpdateSync } from '../settings/settings-update-read.js';
 
 export interface LinearUser {
   id: string;
@@ -280,7 +281,7 @@ function readSettings(): LinearSettings {
   return readJsonFile(settingsFile()) || {};
 }
 
-function writeSettings(settings: LinearSettings) {
+function writeSettings(settings: import('../settings/settings-helpers.js').SettingsDocument) {
   writeJsonFile(settingsFile(), settings);
 }
 
@@ -511,7 +512,7 @@ export function getLinearSessionCommentsEnabled() {
 
 export function setLinearSessionCommentsEnabled(enabled: boolean) {
   const next = enabled === true;
-  const settings = readSettings();
+  const settings = readSettingsFileForUpdateSync(settingsFile());
   settings[SESSION_COMMENTS_SETTING_KEY] = next;
   writeSettings(settings);
   return next;

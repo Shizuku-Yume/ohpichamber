@@ -18,7 +18,6 @@ import type { ReadNativeReports } from '../native.js';
 import * as deepinfra from './deepinfra.js';
 import * as deepseek from './deepseek.js';
 import * as exeDev from './exe-dev.js';
-import * as google from './google/index.js';
 import * as kimi from './kimi.js';
 import * as mistral from './mistral.js';
 import * as nanogpt from './nanogpt.js';
@@ -149,12 +148,6 @@ const registry = {
     providerName: exeDev.providerName,
     isConfigured: exeDev.isConfigured,
     fetchQuota: exeDev.fetchQuota
-  },
-  google: {
-    providerId: google.providerId,
-    providerName: google.providerName,
-    isConfigured: google.isConfigured,
-    fetchQuota: google.fetchGoogleQuota
   },
   hyper: nativeQuotaProvider('hyper'),
   'zai-coding-plan': nativeQuotaProvider('zai-coding-plan'),
@@ -311,7 +304,6 @@ export const fetchQuotaForProvider = (
 };
 
 export const fetchOpenaiQuota = openai.fetchQuota;
-export const fetchGoogleQuota = google.fetchGoogleQuota;
 export const fetchDeepinfraQuota = deepinfra.fetchQuota;
 export const fetchDeepseekQuota = deepseek.fetchQuota;
 export const fetchKimiQuota = kimi.fetchQuota;

@@ -43,7 +43,6 @@ beforeEach(() => {
       'kilo-code': 'kilo',
       'claude-agent': 'claude',
       'claude-code': 'claude',
-      'google-gemini-cli': 'google',
       zai: 'zai-coding-plan',
     },
   });

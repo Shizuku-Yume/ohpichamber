@@ -16,7 +16,7 @@ const fixture = (settings = {}, overrides = {}) => {
   };
   const readSettingsFromDisk = async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', projects: [], ...settings });
   const template = createNotificationTemplateRuntime({ sessionService, resolveSessionScope: async () => scope,
-    readSettingsFromDisk, resolveGitBinaryForSpawn: () => 'git' });
+    readSettingsFromDisk, resolveGitBinaryForSpawn: () => 'git', checkDirectory: async () => 'missing' });
   const runtime = createNotificationTriggerRuntime({ sessionService, resolveSessionScope: async () => scope,
     readSettingsFromDisk, ...template, prepareNotificationLastMessage,
     emitDesktopNotification: (payload) => { desktop.push(payload); return true; }, broadcastUiNotification: (payload) => ui.push(payload),

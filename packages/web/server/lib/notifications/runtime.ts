@@ -10,6 +10,7 @@ import { hasErrorMessage, isString } from './inputs.js';
 import { genericNotificationTitle, truncateNotificationText } from './message.js';
 import { pullRequestNotificationTitle } from './pull-request-locales.js';
 import type { PullRequestNotificationEvent } from './pull-request-locales.js';
+import { createPluginPush } from './plugin-push.js';
 import { createPushTagTracker } from './push-tags-store.js';
 import type { PushTagsStore } from './push-tags-store.js';
 import type { createNotificationTemplateRuntime } from './template-runtime.js';
@@ -230,7 +231,9 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     await Promise.all([
       Promise.resolve().then(() => sendPushToAllUiSessions?.(web, { requireNoSse: true })).catch(() => console.warn('Web push delivery failed')),
       visible ? Promise.resolve() : Promise.resolve().then(() => sendApnsToAllUiSessions?.({
-        title: generic, body: enterprise ? '' : (knownSessionName || 'Session'), sealed, badge,
+        title: generic,
+        body: enterprise ? '' : (knownSessionName || (type === 'pull-request' || type === 'plugin' ? '' : 'Session')),
+        sealed, badge,
         tag: apnsTag ?? payload.tag, data: { sessionId: payload.data.sessionId },
       }, { requireNoSse: true })).catch(() => console.warn('Native push delivery failed')),
     ]);
@@ -525,8 +528,30 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     batch.timer.unref?.();
   };
 
+  const readSessionSummary = async (sessionId: string): Promise<{ found: boolean; name: string }> => {
+    try {
+      const snapshot = SessionSnapshotSchema.parse(await sessionService.open(sessionId));
+      if (snapshot.session.sessionId !== sessionId) return { found: false, name: '' };
+      return { found: true, name: snapshot.session.title?.trim() ?? '' };
+    } catch {
+      return { found: false, name: '' };
+    }
+  };
+
+  const pushPluginNotification = createPluginPush({
+    fanoutPush,
+    isPushSuppressed: async () => {
+      const settings = await readSettingsFromDisk();
+      return settings.notificationMode !== 'always' && getIsWindowFocused?.() === true;
+    },
+    readSessionSummary,
+    phoneBodyOf,
+    deepLink,
+  });
+
   return {
     notifyShareAnswer,
+    pushPluginNotification,
     async clearSessionPushNotifications(sessionId: string) {
       pruneShareBatch((answer) => answer.sessionId !== sessionId);
       const claim = shareClaims.get(sessionId);

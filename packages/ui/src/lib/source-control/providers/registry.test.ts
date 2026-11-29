@@ -259,4 +259,61 @@ describe('source-control provider registry', () => {
     expect(reloaded.getState()).toMatchObject({ status: 'ready' });
     expect(reloaded.getState().ordered).toBe(remembered);
   });
+
+  test('a refresh mirrors its list into the lookup, and a switch to an empty runtime clears it', async () => {
+    // Module-loading boundary: the registry re-export reads the same lookup
+    // instance the registry writes, however often the module is reloaded.
+    const registryModule = await import(`./registry?mirror-${Date.now()}`);
+    const registry = registryModule.useSourceControlProviderRegistry;
+    const readMirrored = registryModule.readSourceControlProvider;
+    registry.getState().resetForRuntimeSwitch(connectTo('runtime-a'));
+    await registry.getState().refresh({ providers: async () => [gitlabLikeDescriptor()] });
+    expect(registry.getState().status).toBe('ready');
+    expect(readMirrored('gitlab').label).toBe('GitLab');
+
+    // The empty runtime has no remembered list: its mirror must be written
+    // empty, or the lookup keeps answering the previous runtime's terminology.
+    registry.getState().resetForRuntimeSwitch(connectTo('runtime-b'));
+    expect(registry.getState()).toMatchObject({ status: 'idle', holdsList: false });
+    expect(readMirrored('gitlab').label).toBe('gitlab');
+    expect(readMirrored('gitlab').terminology.promptNoun).toBe('pull request');
+
+    await registry.getState().refresh({ providers: async () => [githubLikeDescriptor()] });
+    expect(readMirrored('github').label).toBe('GitHub');
+    expect(readMirrored('gitlab').label).toBe('gitlab');
+  });
+
+  test('a reset that finds no list for the same runtime key re-mirrors it empty', async () => {
+    // Module-loading boundary: same reloaded-instance reasoning as above.
+    const registryModule = await import(`./registry?mirror-same-${Date.now()}`);
+    const registry = registryModule.useSourceControlProviderRegistry;
+    const readMirrored = registryModule.readSourceControlProvider;
+    const keyA = connectTo('runtime-a');
+    registry.getState().resetForRuntimeSwitch(keyA);
+    await registry.getState().refresh({ providers: async () => [gitlabLikeDescriptor()] });
+    expect(readMirrored('gitlab').label).toBe('GitLab');
+
+    // The snapshot corrupts after the mirror was written; resetting the same
+    // runtime must not keep answering terminology the server never confirmed
+    // for this boot — the runtime key is unchanged, so only the empty mirror
+    // write can clear it.
+    store.set(STORAGE_KEY, '{corrupt');
+    registry.getState().resetForRuntimeSwitch(keyA);
+    expect(registry.getState()).toMatchObject({ status: 'idle', holdsList: false });
+    expect(readMirrored('gitlab').label).toBe('gitlab');
+    expect(readMirrored('gitlab').terminology.promptNoun).toBe('pull request');
+  });
+  test('a direct setState seed mirrors into the lookup like any other write', async () => {
+    // Module-loading boundary: same reloaded-instance reasoning as above.
+    const registryModule = await import(`./registry?mirror-seed-${Date.now()}`);
+    const registry = registryModule.useSourceControlProviderRegistry;
+    const readMirrored = registryModule.readSourceControlProvider;
+    registry.getState().resetForRuntimeSwitch(connectTo('runtime-a'));
+    const providers = [gitlabLikeDescriptor()];
+    registry.setState({ ordered: providers, byId: new Map(providers.map((entry) => [entry.id, entry])), status: 'ready', holdsList: true });
+    expect(readMirrored('gitlab').label).toBe('GitLab');
+
+    registry.setState({ ordered: [], byId: new Map(), status: 'idle', holdsList: false });
+    expect(readMirrored('gitlab').label).toBe('gitlab');
+  });
 });

@@ -1,10 +1,8 @@
 
 import { z } from 'zod';
-import { readSourceControlProvider } from '@/lib/source-control/providers/registry';
+import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
 import type { SourceControlProvider } from '@/lib/source-control/types';
 import type { WalkthroughSource, WalkthroughTarget } from '@/lib/walkthrough/types';
-
-const sourceControlProviderIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 
 export const diffCommentOriginSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('working-tree'), staged: z.boolean().optional() }),
@@ -23,7 +21,7 @@ export const diffCommentOriginSchema = z.discriminatedUnion('kind', [
 
 export type DiffCommentOrigin = z.infer<typeof diffCommentOriginSchema>;
 
-const shortHash = (hash: string) => hash.slice(0, 10);
+export const shortHash = (hash: string) => hash.slice(0, 10);
 
 export const shortRef = (ref: string) => ref.replace(/^refs\/(?:heads|remotes)\//, '');
 
@@ -126,28 +124,6 @@ function diffCommentOriginLabel(origin: DiffCommentOrigin): string | null {
             return origin.headRef;
         case 'change-request':
             return changeRequestReference(origin);
-    }
-}
-
-export function describeDiffCommentOrigin(origin: DiffCommentOrigin): string {
-    switch (origin.kind) {
-        case 'working-tree':
-            return origin.staged
-                ? 'in the staged changes, not committed yet'
-                : 'in the uncommitted changes in the working tree';
-        case 'turn':
-            return 'in the changes an agent turn made, as recorded for that turn (the files may have changed since)';
-        case 'commit':
-            return `in commit ${shortHash(origin.hash)}`;
-        case 'branch':
-            return `in the changes of branch \`${origin.headRef}\` compared with \`${origin.baseRef}\``;
-        case 'change-request': {
-            const descriptor = origin.provider ? readSourceControlProvider(origin.provider) : null;
-            const noun = descriptor ? `${descriptor.label} ${descriptor.terminology.promptNoun}` : 'pull request';
-            const repository = origin.repository ? ` in ${origin.repository}` : '';
-            const revision = origin.revision ? ` at commit ${shortHash(origin.revision)}` : '';
-            return `in ${noun} ${changeRequestReference(origin)}${repository}${revision}`;
-        }
     }
 }
 

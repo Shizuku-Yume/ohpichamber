@@ -2,8 +2,9 @@ import { describe, expect, test } from 'bun:test';
 
 import { pullRequestSourceOf } from './commentLocation';
 import {
-    changeRequestMoved, describeDiffCommentOrigin, diffCommentOriginFromSource, diffCommentOriginKey, fileWithDiffCommentOrigin, sameCommentOrigin,
+    changeRequestMoved, diffCommentOriginFromSource, diffCommentOriginKey, fileWithDiffCommentOrigin, sameCommentOrigin,
 } from './diffCommentOrigin';
+import { describeDiffCommentOrigin } from './diffCommentOriginDescription';
 
 describe('diff comment origin', () => {
     test('uncommitted and staged changes tell the agent the lines are not committed', () => {

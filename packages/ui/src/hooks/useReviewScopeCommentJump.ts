@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { commentComparisonScope, commentRepository, pullRequestSourceOf, type CommentLocationRequest } from '@/lib/commentLocation';
+import { readSourceControlProvider } from '@/lib/source-control/providerLookup';
 import { changeRequestMoved, sameCommentOrigin, shortRef, type DiffCommentOrigin } from '@/lib/diffCommentOrigin';
 import { normalizePath } from '@/lib/pathNormalization';
 
@@ -30,7 +31,12 @@ const isOnBranch = (request: CommentLocationRequest, branch: string | null): boo
 
 export function requestCommentPullRequest(directory: string, request: CommentLocationRequest, context: SourceControlReadContext | null): void {
   if (request.origin.kind !== 'change-request' || !context) return;
-  usePullRequestSelectionStore.getState().requestDiff(directory, pullRequestSourceOf(request.origin), context);
+  const source = pullRequestSourceOf(request.origin);
+  if (request.origin.revision && request.origin.provider
+    && readSourceControlProvider(request.origin.provider).features.revisions) {
+    source.revision = request.origin.revision;
+  }
+  usePullRequestSelectionStore.getState().requestDiff(directory, source, context);
 }
 
 export function useCommentJumpComparison(options: {

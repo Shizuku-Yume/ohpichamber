@@ -1,13 +1,12 @@
-import React from 'react';
 import { create } from 'zustand';
 import type { SourceControlAPI } from '@/lib/api/types';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import {
   sourceControlProviderListSchema,
-  unknownProviderDescriptor,
-  type ChangeRequestTerm,
   type SourceControlProviderDescriptor,
 } from './descriptor';
+import { unknownProviderDescriptor } from '../unknownProvider';
+import { writeSourceControlProviderLookup } from '../providerLookup';
 import { createRuntimeListSnapshot, listRetryDelayMs, sameList } from './runtimeList';
 
 type SourceControlProviderRegistryStatus = 'idle' | 'loading' | 'ready' | 'stale' | 'error';
@@ -24,18 +23,19 @@ interface SourceControlProviderRegistryState {
 
 const snapshot = createRuntimeListSnapshot('openchamber.sourceControlProviders.v1', sourceControlProviderListSchema);
 
-const listState = (descriptors: readonly SourceControlProviderDescriptor[]) => ({
+const listState = (runtimeKey: string, descriptors: readonly SourceControlProviderDescriptor[]) => ({
   ordered: descriptors,
   byId: new Map(descriptors.map((descriptor) => [descriptor.id, descriptor])),
 });
 
-const EMPTY_LIST = listState([]);
+const EMPTY_LIST = { ordered: [], byId: new Map() };
 
 const rememberedState = (runtimeKey: string) => {
   const remembered = snapshot.read(runtimeKey);
-  return remembered
-    ? { runtimeKey, ...listState(remembered), status: 'stale' as const, holdsList: true }
-    : { runtimeKey, ...EMPTY_LIST, status: 'idle' as const, holdsList: false };
+  if (remembered) {
+    return { runtimeKey, ...listState(runtimeKey, remembered), status: 'stale' as const, holdsList: true };
+  }
+  return { runtimeKey, ...EMPTY_LIST, status: 'idle' as const, holdsList: false };
 };
 
 let generation = 0;
@@ -88,7 +88,7 @@ export const useSourceControlProviderRegistry = create<SourceControlProviderRegi
           snapshot.remember(runtimeKey, descriptors);
           set(holdsList && sameList(held, descriptors)
             ? { status: 'ready' }
-            : { ...listState(descriptors), status: 'ready', holdsList: true });
+            : { ...listState(runtimeKey, descriptors), status: 'ready', holdsList: true });
         } catch {
           if (requestGeneration !== generation) return;
           if (holdsList) {
@@ -113,11 +113,24 @@ export const useSourceControlProviderRegistry = create<SourceControlProviderRegi
   };
 });
 
+const mirrorLookup = (state: SourceControlProviderRegistryState): void => {
+  writeSourceControlProviderLookup(state.runtimeKey, state.holdsList ? state.ordered : []);
+};
+
+mirrorLookup(useSourceControlProviderRegistry.getState());
+useSourceControlProviderRegistry.subscribe((state, previous) => {
+  if (state.ordered !== previous.ordered || state.runtimeKey !== previous.runtimeKey || state.holdsList !== previous.holdsList) {
+    mirrorLookup(state);
+  }
+});
+
 queueMicrotask(() => {
   const state = useSourceControlProviderRegistry.getState();
   const runtimeKey = getRuntimeKey();
   if (state.status === 'idle' && runtimeKey !== state.runtimeKey) state.resetForRuntimeSwitch(runtimeKey);
 });
+
+export { readSourceControlProvider, useChangeRequestTerm, useSourceControlDescriptorOf } from '../providerLookup';
 
 export const useSourceControlProviders = (): readonly SourceControlProviderDescriptor[] => (
   useSourceControlProviderRegistry((state) => state.ordered)
@@ -127,10 +140,6 @@ export const useSourceControlProvider = (id: string | null | undefined): SourceC
   const descriptor = useSourceControlProviderRegistry((state) => (id ? state.byId.get(id) : undefined));
   return descriptor ?? unknownProviderDescriptor(id ?? '');
 };
-
-export const useChangeRequestTerm = (id: string | null | undefined): ChangeRequestTerm => (
-  useSourceControlProvider(id).terminology.changeRequest
-);
 
 type SourceControlProviderServing = 'served' | 'not-served' | 'unknown';
 /**
@@ -147,18 +156,3 @@ export const useChangeRequestDiffServing = (id: string | null | undefined): Sour
   })
 );
 
-/**
- * A lookup from provider id to descriptor, for surfaces that name several
- * providers in one render (rows of different hosts). An id the registry does
- * not hold reads as the generic fallback. One function while the list stays.
- */
-type SourceControlDescriptorOf = (id: string | null | undefined) => SourceControlProviderDescriptor;
-
-export const useSourceControlDescriptorOf = (): SourceControlDescriptorOf => {
-  const byId = useSourceControlProviderRegistry((state) => state.byId);
-  return React.useCallback((id) => (id ? byId.get(id) : undefined) ?? unknownProviderDescriptor(id ?? ''), [byId]);
-};
-
-export const readSourceControlProvider = (id: string | null | undefined): SourceControlProviderDescriptor => (
-  (id ? useSourceControlProviderRegistry.getState().byId.get(id) : undefined) ?? unknownProviderDescriptor(id ?? '')
-);

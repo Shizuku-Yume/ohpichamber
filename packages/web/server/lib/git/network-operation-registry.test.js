@@ -139,16 +139,22 @@ describe('Git network operation registry', () => {
     registry.register(plans('git_hydration'));
     const hydration = {
       status: 'succeeded',
-      submodules: [{ path: 'vendor/module', status: 'succeeded' }],
+      submodules: [{
+        path: 'vendor/module',
+        status: 'succeeded',
+        endpoint: { displayUrl: 'https://dev.azure.com/org/CRM%202.0/_git/CRM%20Module', fingerprint: 'module' },
+      }],
       lfs: [],
     };
     expect(() => registry.finish('git_hydration', {
       state: 'succeeded', hydration: { ...hydration, submodules: [{ ...hydration.submodules[0], path: '/private/module' }] },
     })).toThrow(expect.objectContaining({ code: 'INVALID_GIT_NETWORK_OPERATION_COMPLETION' }));
     expect(() => registry.finish('git_hydration', {
-      state: 'succeeded', hydration: { ...hydration, submodules: [{
-        ...hydration.submodules[0], endpoint: { displayUrl: 'https://token@example.com/module.git', fingerprint: 'module' },
-      }] },
+      state: 'succeeded', hydration: {
+        ...hydration, submodules: [{
+          ...hydration.submodules[0], endpoint: { displayUrl: 'https://token@example.com/module.git', fingerprint: 'module' },
+        }]
+      },
     })).toThrow(expect.objectContaining({ code: 'INVALID_GIT_NETWORK_OPERATION_COMPLETION' }));
     expect(() => registry.finish('git_hydration', {
       state: 'succeeded',
@@ -216,7 +222,7 @@ describe('Git network operation registry', () => {
     let timestamp = 1;
     const registry = createNetworkOperationRegistry({ maxEntries: 2, now: () => timestamp });
     registry.register(plans('git_running'));
-    registry.start('git_running', () => new Promise(() => {}));
+    registry.start('git_running', () => new Promise(() => { }));
     registry.register(plans('git_terminal'));
     registry.finish('git_terminal', { state: 'succeeded' });
     timestamp += 1;

@@ -31,13 +31,22 @@ describe('Git credential resolver', () => {
       expect(parseGitCredentialReference(createHttpsCredentialReference(value))).toEqual({ version: 2, transport: 'https', ...value });
     }
     for (const patch of [{ instance: 'https://forge.example\n' }, { credentialId: 'credential\n' },
-      { providerUserId: `${account.instance}#${'x'.repeat(257)}` }]) {
+    { providerUserId: `${account.instance}#${'x'.repeat(257)}` }]) {
       expect(() => createHttpsCredentialReference({ ...account, providerUserId: `${account.instance}#alice`, ...patch })).toThrow();
     }
   });
   it('derives the git-lfs repository-path alias only from /info/lfs endpoints', () => {
-    expect(gitLfsCredentialEndpointAliases({ protocol: 'https', host: 'github.com', port: 443, path: 'owner/repo.git/info/lfs' }))
-      .toEqual([{ protocol: 'https', host: 'github.com', port: 443, path: 'owner/repo.git' }]);
+    const endpoint = { protocol: 'https', host: 'github.com', port: 443, path: 'owner/repo.git/info/lfs' };
+    const withGit = { protocol: 'https', host: 'github.com', port: 443, path: 'owner/repo.git' };
+    const withoutGit = { protocol: 'https', host: 'github.com', port: 443, path: 'owner/repo' };
+    expect(gitLfsCredentialEndpointAliases(endpoint)).toEqual([withGit]);
+    // Only the remote the endpoint was derived from, the address git-lfs asks credentials for, adds the path without .git.
+    expect(gitLfsCredentialEndpointAliases(endpoint, 'https://github.com/owner/repo')).toEqual([withGit, withoutGit]);
+    expect(gitLfsCredentialEndpointAliases(endpoint, 'https://alice@github.com/owner/repo/')).toEqual([withGit, withoutGit]);
+    expect(gitLfsCredentialEndpointAliases(endpoint, 'https://github.com/owner/repo.git')).toEqual([withGit]);
+    expect(gitLfsCredentialEndpointAliases(endpoint, 'https://github.com/owner/other')).toEqual([withGit]);
+    expect(gitLfsCredentialEndpointAliases(endpoint, 'https://gitlab.com/owner/repo')).toEqual([withGit]);
+    expect(gitLfsCredentialEndpointAliases(endpoint, 'git@github.com:owner/repo')).toEqual([withGit]);
     expect(gitLfsCredentialEndpointAliases({ protocol: 'https', host: 'lfs.example.com', port: 443, path: 'storage' })).toEqual([]);
     expect(gitLfsCredentialEndpointAliases({ protocol: 'https', host: 'lfs.example.com', port: 443, path: '/info/lfs' })).toEqual([]);
   });
@@ -49,7 +58,7 @@ describe('Git credential resolver', () => {
     const input = { mode: 'anonymous', endpoint: normalizeGitRemoteEndpoint('https://example.com/repo.git') };
     expect(await resolver.resolve(input)).toEqual({ mode: 'anonymous' });
     for (const extra of [{ credentialId: 'secret' }, { credentialId: undefined }, { credentialAccount: {} },
-      { unverifiedConfirmed: true }, { endpoint: normalizeGitRemoteEndpoint('git@example.com:repo.git') }]) {
+    { unverifiedConfirmed: true }, { endpoint: normalizeGitRemoteEndpoint('git@example.com:repo.git') }]) {
       await expect(resolver.resolve({ ...input, ...extra })).rejects.toThrow();
     }
     expect(readTransportCredential).not.toHaveBeenCalled();
@@ -303,21 +312,25 @@ describe('Git credential resolver', () => {
     const lookupManagedSshKey = vi.fn(async () => ({ id: 'only-key', privateKeyPath: '/keys/selected', fingerprint: `SHA256:${'s'.repeat(43)}` }));
     const sourceStats = { dev: 1n, ino: 2n, size: 64n, mode: 0o600n, mtimeNs: 3n, ctimeNs: 4n, isFile: () => true };
     const snapshotStats = { dev: 5, ino: 6 };
-    const sourceHandle = { stat: vi.fn(async () => sourceStats), readFile: vi.fn(async () => Buffer.from('-----BEGIN OPENSSH PRIVATE KEY-----\nfixture')),
-      close: vi.fn(async () => {}) };
-    const snapshotHandle = { writeFile: vi.fn(async () => {}), stat: vi.fn(async () => snapshotStats), chmod: vi.fn(async () => {}),
-      close: vi.fn(async () => {}) };
+    const sourceHandle = {
+      stat: vi.fn(async () => sourceStats), readFile: vi.fn(async () => Buffer.from('-----BEGIN OPENSSH PRIVATE KEY-----\nfixture')),
+      close: vi.fn(async () => { })
+    };
+    const snapshotHandle = {
+      writeFile: vi.fn(async () => { }), stat: vi.fn(async () => snapshotStats), chmod: vi.fn(async () => { }),
+      close: vi.fn(async () => { })
+    };
     const resolver = createGitCredentialResolver({
       lookupManagedSshKey,
       realpath: async (value) => value,
       executeFile,
       fsImpl: {
-        mkdir: vi.fn(async () => {}),
-        chmod: vi.fn(async () => {}),
+        mkdir: vi.fn(async () => { }),
+        chmod: vi.fn(async () => { }),
         lstat: vi.fn(async () => ({ isDirectory: () => true, isSymbolicLink: () => false })),
         open: vi.fn(async (filePath) => filePath === '/keys/selected' ? sourceHandle : snapshotHandle),
         stat: vi.fn(async () => snapshotStats),
-        rm: vi.fn(async () => {}),
+        rm: vi.fn(async () => { }),
       },
       snapshotRoot: '/snapshots',
     });
@@ -338,15 +351,15 @@ describe('Git credential resolver', () => {
   });
 
   it('removes an owned SSH snapshot when mode hardening fails', async () => {
-    const rm = vi.fn(async () => {});
+    const rm = vi.fn(async () => { });
     const sourceHandle = {
       stat: vi.fn(async () => ({ dev: 1n, ino: 2n, size: 64n, mode: 0o600n, mtimeNs: 3n, ctimeNs: 4n, isFile: () => true })),
       readFile: vi.fn(async () => Buffer.from('-----BEGIN OPENSSH PRIVATE KEY-----\nfixture')),
-      close: vi.fn(async () => {}),
+      close: vi.fn(async () => { }),
     };
     const snapshotHandle = {
-      writeFile: vi.fn(async () => {}), stat: vi.fn(async () => ({ dev: 3, ino: 4 })),
-      chmod: vi.fn(async () => { throw new Error('chmod failed'); }), close: vi.fn(async () => {}),
+      writeFile: vi.fn(async () => { }), stat: vi.fn(async () => ({ dev: 3, ino: 4 })),
+      chmod: vi.fn(async () => { throw new Error('chmod failed'); }), close: vi.fn(async () => { }),
     };
     const resolver = createGitCredentialResolver({
       lookupManagedSshKey: async () => ({
@@ -354,9 +367,9 @@ describe('Git credential resolver', () => {
       }),
       realpath: async (value) => value,
       fsImpl: {
-        mkdir: vi.fn(async () => {}),
+        mkdir: vi.fn(async () => { }),
         lstat: vi.fn(async () => ({ isDirectory: () => true, isSymbolicLink: () => false })),
-        chmod: vi.fn(async () => {}),
+        chmod: vi.fn(async () => { }),
         open: vi.fn(async (filePath) => filePath === '/keys/source' ? sourceHandle : snapshotHandle),
         stat: vi.fn(async () => ({ dev: 3, ino: 4 })),
         rm,

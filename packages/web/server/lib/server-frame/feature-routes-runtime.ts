@@ -74,6 +74,7 @@ import type { createDevServerScanner } from '../dev-servers/routes.js';
 import type { NormalizedSkillCatalog, RawValue } from '../settings/settings-normalization-runtime.js';
 import type { WorktreeSetupInput } from '../projects/contracts.js';
 import { createSourceControlAuthStore } from '../source-control/auth-storage.js';
+import type { HydrationRequirement, TransportAuthority } from '../git/network-plan-contracts.js';
 import { createSourceControlProviders } from '../source-control/provider-registry.js';
 import type { createSettingsRuntime } from '../settings/settings-runtime.js';
 import type { createSettingsNormalizationRuntime } from '../settings/settings-normalization-runtime.js';
@@ -104,6 +105,7 @@ import { createManagedSshCredentialStore } from '../git/ssh-credential-storage.j
 import { createManagedSshInventory } from '../git/credentials.js';
 import { createContributorProvenanceStore } from '../git/contributor-provenance-storage.js';
 import { createGitNetworkOperationStore } from '../git/network-operation-storage.js';
+import { createWithPlannedRemote, hydrateFollowingPlannedRemotes } from '../git/planned-remotes.js';
 import { readEffectiveGitTransportRevision } from '../git/transport-config.js';
 import {
   completeWorktreeCheckoutHydration, configureRepositoryTransport,
@@ -623,18 +625,15 @@ export const createFeatureRoutesRuntime = () => {
       runtimeIdentity: gitRuntimeIdentity,
       providers: sourceControlProviders,
       readTransportAccount: resolveSourceControlAccount,
-      resolveCheckoutAuxiliary: async ({ directory, parentEndpoint, parentRemoteName, kind, path: checkoutPath }: {
+      resolveCheckoutAuxiliary: async ({ directory, parentEndpoint, parentRemoteName, kind, path: checkoutPath }: Pick<HydrationRequirement, 'kind' | 'path'> & {
         directory: string;
-        parentEndpoint: string;
+        parentEndpoint: TransportAuthority['endpoint'];
         parentRemoteName: string;
-        kind: string;
-        path: string;
       }) => {
-        if (!(networkOperations?.inspectCheckoutHydration instanceof Function)) return null;
-        const inspection = await networkOperations.inspectCheckoutHydration({
-          directory, parentEndpoint, parentRemoteName,
+        if (!(networkOperations?.inspectCheckoutAuxiliary instanceof Function)) return null;
+        return networkOperations.inspectCheckoutAuxiliary({
+          directory, parentEndpoint, parentRemoteName, kind, path: checkoutPath,
         });
-        return inspection.requirements.find((entry: { kind: string; path: string }) => entry.kind === kind && entry.path === checkoutPath) ?? null;
       },
     });
     registerWalkthroughRoutes(app, {
@@ -891,7 +890,17 @@ export const createFeatureRoutesRuntime = () => {
       fillSessionWorktreeMoveBridge(routeDependencies.sessionWorktreeMoveBridge, {
         createWorktree: gitWorktreeCreation?.createWorktree,
         removeWorktree: removeWorktreeService,
-        hydrateCheckout: networkOperations.hydrateBoundCheckout,
+        hydrateCheckout: async ({ directory, parentDirectory, parentRemoteName }: {
+          directory: string; parentDirectory: string; parentRemoteName: string;
+        }) => {
+          if (!networkOperations || !walkthroughBindingService) return null;
+          const { get: readBinding } = walkthroughBindingService;
+          const { hydrateBoundCheckout: hydrate } = networkOperations;
+          return createWithPlannedRemote({
+            directory: parentDirectory, remote: undefined, serialize: false, readBinding,
+            create: (pinned) => hydrateFollowingPlannedRemotes(pinned, (repositoryAuthority) => hydrate({ directory, parentRemoteName, repositoryAuthority })),
+          });
+        },
         waitForWorktreeReady: async (directory: string) => {
           await waitForActiveWorktreeBootstrap(directory);
           const status = await getWorktreeBootstrapStatus(directory, { bootstrapStore: worktreeBootstrapStore });

@@ -2,12 +2,12 @@ import * as React from "react";
 
 function attachRef<T>(ref: React.Ref<T> | undefined, node: T | null): () => void {
   if (!ref) return () => { };
-  if (typeof ref === "function") {
-    const cleanup = ref(node);
-    return typeof cleanup === "function" ? cleanup : () => { ref(null); };
+  if ("current" in ref) {
+    ref.current = node;
+    return () => { ref.current = null; };
   }
-  ref.current = node;
-  return () => { ref.current = null; };
+  const cleanup = ref(node);
+  return cleanup ?? (() => { ref(null); });
 }
 
 export function usePopupScrollerRef<T extends HTMLElement>(ref: React.Ref<T> | undefined) {

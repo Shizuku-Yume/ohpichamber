@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { TurnDiff } from '@openchamber/agent-contract';
+import { TurnDiffSchema, type TurnDiff } from '@openchamber/agent-contract';
 
 import { useTurnFileMissedDetection } from './useMobileChangedFileOpen';
 import type { TurnFileRequestState } from './useTurnFileRequestRouting';
@@ -15,7 +15,20 @@ let restoreGlobals: () => void;
 let root: Root | null = null;
 let host: HTMLElement;
 
-const readyTurnDiff = { state: 'ready', files: [] } as unknown as TurnDiff;
+const readyTurnDiff: TurnDiff = TurnDiffSchema.parse({
+  sessionId: 'session_1',
+  turnId: 'turn_1',
+  state: 'ready',
+  files: [{
+    path: 'src/unrelated.ts',
+    status: 'modified',
+    additions: 1,
+    deletions: 0,
+    provenance: [{ tool: 'edit', agent: 'session', at: 1000 }],
+    truncated: false,
+    incomplete: false,
+  }],
+});
 
 type ProbeState = {
   request: TurnFileRequestState | null;

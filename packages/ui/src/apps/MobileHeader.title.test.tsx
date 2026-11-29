@@ -24,24 +24,27 @@ import { MobileHeader } from './MobileHeader';
 const DIR = '/workspace';
 const ID = 'ses_selected';
 
-const session = (title: string | undefined, id = ID, directory = DIR): Session => ({
-  sessionId: id,
-  projectId: 'proj_1',
-  workspaceId: directory,
-  displayPath: directory,
-  rootSessionId: id,
-  createdAt: 1,
-  updatedAt: 1,
-  epoch: 'epoch_1',
-  headSequence: '1',
-  runtimeStatus: 'idle',
-  activeRunId: null,
-  mode: { kind: 'main' },
-  metadata: null,
-  metadataRevision: '0',
-  archiveRevision: '1',
-  ...(title === undefined ? {} : { title }),
-});
+const session = (title: string | undefined, id = ID, directory = DIR): Session => {
+  const base: Session = {
+    sessionId: id,
+    projectId: 'proj_1',
+    workspaceId: directory,
+    displayPath: directory,
+    rootSessionId: id,
+    createdAt: 1,
+    updatedAt: 1,
+    epoch: 'epoch_1',
+    headSequence: '1',
+    runtimeStatus: 'idle',
+    activeRunId: null,
+    mode: { kind: 'main' },
+    metadata: null,
+    metadataRevision: '0',
+    archiveRevision: '1',
+  };
+  if (title !== undefined) base.title = title;
+  return base;
+};
 
 let dom: Window;
 let root: Root;

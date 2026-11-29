@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 
 import { installHookTestDom } from '@/components/session/sidebar/test-utils/testDom';
 import { canonicalSession } from '@/components/session/sidebar/test-utils/canonicalSession';
+import type { Session } from '@openchamber/agent-contract';
 
 // Run the real session actions on Android through the real Capacitor plugin
 // proxy, against an in-memory native bridge and notification shade. This file
@@ -77,10 +78,10 @@ Object.defineProperty(globalThis, 'window', {
 const viewRequests: string[] = [];
 globalThis.fetch = Object.assign((input: string | URL | Request) => {
   const url = input instanceof Request ? input.url : String(input);
-  if (!url.endsWith('/view')) return new Promise<Response>(() => {});
+  if (!url.endsWith('/view')) return new Promise<Response>(() => { });
   viewRequests.push(url);
   return Promise.reject(new TypeError('fetch failed'));
-}, { preconnect: () => {} });
+}, { preconnect: () => { } });
 
 storage.set('openchamber.mobile.connections.v1', JSON.stringify([
   { id: 'a', label: 'A', candidates: [{ kind: 'direct', url: 'https://a.example' }], serverId: 'srv_a', lastUsedAt: 2 },
@@ -104,7 +105,7 @@ afterAll(() => {
   else Reflect.deleteProperty(globalThis, 'Capacitor');
 });
 
-const session = (id: string, extra: Record<string, unknown> = {}) => canonicalSession(id, '/repo', extra);
+const session = (id: string, extra: Partial<Session> = {}) => canonicalSession(id, '/repo', extra);
 // SAFETY: workflow-agent/operator-child parentage predates the strict operational schema;
 // the store rows a paired server synced still carry it, and the clear resolves it as a superset.
 const linked = (id: string, kind: 'workflow-agent' | 'operator-child', parentID: string) => canonicalSession(id, '/repo', { metadata: { openchamber: { kind, parentID } } as never });

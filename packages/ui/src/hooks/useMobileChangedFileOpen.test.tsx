@@ -68,6 +68,7 @@ const Probe: React.FC<{ request: HarnessOptions['request']; visible: boolean }> 
 const renderProbe = async (request: HarnessOptions['request'], visible = true) => {
   await act(async () => {
     root?.render(
+      // SAFETY: the probe only reads the files API; no other runtime method is reachable from this surface.
       <RuntimeAPIContext.Provider value={{ files: filesForTest } as RuntimeAPIs}>
         <DedicatedMobileAppProvider actions={actions}>
           <Probe request={request} visible={visible} />

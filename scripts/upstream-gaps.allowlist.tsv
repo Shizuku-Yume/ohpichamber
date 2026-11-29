@@ -284,7 +284,6 @@ route-deps	createOpenChamberControlService.getOpenCodeAuthHeaders	## 2026-11-11 
 route-deps	createOpenChamberControlService.waitForOpenCodeReady	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired or superseded in OMP architecture
 route-deps	createOpenChamberControlService.isOpenCodeDirectoryTrusted	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired or superseded in OMP architecture
 route-deps	createOpenChamberControlService.isRenderToolEnabled	## 2026-10-27 - Host tools are essential callable tools, not xd:// devices	Retired or superseded in OMP architecture
-route-deps	createOpenChamberControlService.onPageWaitChange	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 route-deps	createOpenChamberControlService.workNaming	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 unused-route-fn	createDeltaCoalescer	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 unused-route-fn	createGuestAgentContext	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture

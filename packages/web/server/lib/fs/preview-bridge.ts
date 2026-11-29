@@ -32,18 +32,61 @@ const BRIDGE_SOURCE = `(function () {
   });
 })();`;
 
-const BRIDGE_TAG = `<script data-openchamber-preview-bridge>${BRIDGE_SOURCE}</script>`;
+const STORAGE_SOURCE = `(function () {
+  var make = function () {
+    var items = new Map();
+    var own = function (key) { return typeof key === 'string' && items.has(key); };
+    var api = {
+      getItem: function (key) { key = String(key); return items.has(key) ? items.get(key) : null; },
+      setItem: function (key, value) { items.set(String(key), String(value)); },
+      removeItem: function (key) { items.delete(String(key)); },
+      clear: function () { items.clear(); },
+      key: function (index) { var keys = Array.from(items.keys()); return index in keys ? keys[index] : null; }
+    };
+    Object.defineProperty(api, 'length', { get: function () { return items.size; } });
+    return new Proxy(Object.create(api), {
+      get: function (target, key) { return key in target ? target[key] : own(key) ? items.get(key) : undefined; },
+      set: function (target, key, value) { items.set(String(key), String(value)); return true; },
+      has: function (target, key) { return key in target || own(key); },
+      deleteProperty: function (target, key) { items.delete(String(key)); return true; },
+      ownKeys: function () { return Array.from(items.keys()); },
+      getOwnPropertyDescriptor: function (target, key) {
+        return own(key) ? { value: items.get(key), writable: true, enumerable: true, configurable: true } : undefined;
+      }
+    });
+  };
+  ['localStorage', 'sessionStorage'].forEach(function (name) {
+    try {
+      void window[name];
+    } catch (error) {
+      Object.defineProperty(window, name, { value: make(), enumerable: true, configurable: true });
+    }
+  });
+  try {
+    void document.cookie;
+  } catch (error) {
+    Object.defineProperty(document, 'cookie', { get: function () { return ''; }, set: function () {}, configurable: true });
+  }
+})();`;
+
+const BRIDGE_TAG = `<script data-openchamber-preview-bridge>${STORAGE_SOURCE}${BRIDGE_SOURCE}</script>`;
 
 const UTF8_BOM = [0xef, 0xbb, 0xbf];
 
 const startsWithBytes = (content: Buffer, bytes: number[]) => bytes.every((byte, index) => content[index] === byte);
+
+const blankNonMarkup = (html: string): string => html.replace(
+  /<!--[\s\S]*?(?:-->|$)|<(script|style|textarea|title|template|noscript)\b[\s\S]*?(?:<\/\1\s*>|$)/gi,
+  (match) => ' '.repeat(match.length),
+);
 
 export const injectPreviewBridge = (content: Buffer) => {
   if (startsWithBytes(content, [0xfe, 0xff]) || startsWithBytes(content, [0xff, 0xfe])) {
     return content;
   }
   const text = content.toString('latin1');
-  const anchor = /<head\b[^>]*>/i.exec(text) ?? /<html\b[^>]*>/i.exec(text) ?? /<!doctype\b[^>]*>/i.exec(text);
+  const scan = blankNonMarkup(text);
+  const anchor = /<head\b[^>]*>/i.exec(scan) ?? /<html\b[^>]*>/i.exec(scan) ?? /<!doctype\b[^>]*>/i.exec(scan);
   const at = anchor
     ? anchor.index + anchor[0].length
     : (startsWithBytes(content, UTF8_BOM) ? UTF8_BOM.length : 0);

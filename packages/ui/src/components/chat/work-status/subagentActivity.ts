@@ -1,7 +1,7 @@
 import type { Message, SessionRuntimeStatus, Subagent, ToolCallPart } from '@openchamber/agent-contract';
 import type { I18nKey, I18nParams, Locale } from '@/lib/i18n';
 import { formatRetryCountdown } from '@/lib/retryCountdown';
-import { describeToolCall, isReadTool, isShellTool, isWriteTool, isEditTool, toolPresentation } from '@/lib/toolPresentation';
+import { commandPreview, describeToolCall, isEditTool, isEvalTool, isReadTool, isShellTool, isWriteTool, PANEL_COMMAND_LENGTH, toolPresentation } from '@/lib/toolPresentation';
 
 export const SUBAGENT_SILENCE_MS = 90_000;
 
@@ -26,8 +26,12 @@ const describeTool = (part: ToolCallPart): ToolCall => {
   const cached = callsByPart.get(part);
   if (cached) return cached;
   const description = describeToolCall(part.input, part.toolName);
+  const isCommand = isShellTool(part.toolName) || isEvalTool(part.toolName);
   const detail = description && (isReadTool(part.toolName) || isWriteTool(part.toolName) || isEditTool(part.toolName))
-    ? baseName(description) : description?.split('\n')[0] ?? null;
+    ? baseName(description)
+    : description && isCommand
+      ? commandPreview(description, PANEL_COMMAND_LENGTH)
+      : description?.split('\n')[0] ?? null;
   const call = isShellTool(part.toolName) && detail ? { tool: null, detail } : { tool: toolPresentation(part.toolName).label, detail };
   callsByPart.set(part, call);
   return call;

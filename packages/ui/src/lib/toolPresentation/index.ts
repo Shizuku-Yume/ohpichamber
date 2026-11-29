@@ -16,6 +16,7 @@ export {
     TOOL_PERMISSION_GROUPS,
     getToolOneLineDescription,
 } from './groups';
+export { commandPreview, PANEL_COMMAND_LENGTH } from './helpers';
 export { useEvalView, splitEvalOutput, evalResultSummary } from './toolView';
 export type { EvalTableColumn, EvalStatusEvent, EvalCellView } from './toolView';
 

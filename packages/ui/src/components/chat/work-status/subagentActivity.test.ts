@@ -29,6 +29,19 @@ describe('readSubagentActivity', () => {
     expect(readSubagentActivity([step('s1')], parts, 'running')).toEqual({ kind: 'tool', tool: null, detail: 'bun test relay', since: null });
   });
 
+  test('a long command or script keeps a short preview so the timer and agent still fit', () => {
+    expect(readSubagentActivity([step('s1')], { s1: [tool('t1', 'bash', { command: 'b'.repeat(500) }, 'running')] }, 'running')).toEqual({
+      kind: 'tool',
+      tool: null,
+      detail: 'b'.repeat(100),
+      since: null,
+    });
+    expect(readSubagentActivity([step('s1')], { s1: [tool('t1', 'eval', { code: `${'y'.repeat(99)}😀 tail` }, 'running')] }, 'running')).toMatchObject({
+      kind: 'tool',
+      detail: 'y'.repeat(99),
+    });
+  });
+
   test('a long-running call stays a tool rather than a silent wait', () => {
     const parts = { s1: [tool('t0', 'read', { path: 'a.ts' }, 'completed'), tool('t1', 'bash', { command: 'sleep 600' })] };
     expect(readSubagentActivity([step('s1')], parts, 'running')?.kind).toBe('tool');

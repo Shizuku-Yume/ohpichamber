@@ -11,7 +11,7 @@ import Foundation
 
 /// Holds the latest request; the newest one wins, like a deep link. Main thread only.
 enum ShortcutRequestInbox {
-    static let pendingNotification = Notification.Name("OpenChamberShortcutRequestPending")
+    static let pendingNotification = Notification.Name("OhPiChamberShortcutRequestPending")
     private static var pending: [String: Any]?
 
     static func deliver(projectId: String?, text: String?) {

@@ -30,6 +30,7 @@ import { axisTicks } from './axisTicks';
 import { ExtensionBlockFrame } from './ExtensionBlockFrame';
 import { useExtensionBlocks } from './useExtensionBlocks';
 import { dispatchTabStep } from '../lib/scroll/timelineScrollIntent';
+import { localizedProblem } from './strayQuote';
 import {
  answeringFrame,
  NO_EXTENSION_BLOCKS, type ExtensionBlocks, blockDecisions, blockFields, cardDecision, choiceOption, DEFAULT_TIME, decisionOf, decisionTitles, blockName, blockNode, blockPath, blockProps, noteSlot, parseUiBlock, sliderStart, type BlockName, type BlockPath, type BlockValue, tones,
@@ -1325,7 +1326,7 @@ function NotDrawn({ source, errors, partial = false, showSourceInitially = false
  const [open, setOpen] = React.useState(showSourceInitially);
  const panelId = React.useId();
  // An agent's block outlives the extension that drew it; the parser's wording is for the agent.
- const shown = errors.map((error) => (/Unknown component "[A-Z]/.test(error) ? t('chat.uiBlocks.extensionBlock.unavailable') : error));
+ const shown = errors.map((error) => localizedProblem(error, t));
  return (
   <div className="flex flex-col gap-1 typography-meta">
    <div className={partial ? 'text-muted-foreground' : 'text-[var(--status-error)]'}>{t(partial ? 'chat.uiBlock.partial' : 'chat.uiBlock.invalid')}</div>

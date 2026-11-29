@@ -500,12 +500,8 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
     return (
         <div ref={blockRef} className="group/html-render my-2" data-waiting-page={waiting ? partId : undefined}>
             {isMobile ? null : (
-                // A row of its own above the page: over the page the buttons
-                // covered its own controls in the top corner. The row keeps its
-                // height while the buttons fade in, so hovering moves nothing.
                 <div className={cn(
                     'flex h-6 items-center justify-end gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/html-render:opacity-100 pointer-coarse:opacity-100',
-                    // The way out of annotation stays in view while it runs.
                     annotation.isAnnotating && 'opacity-100',
                 )}>
                     {canAnnotate ? (

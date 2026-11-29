@@ -1,15 +1,8 @@
 import React, { act } from 'react';
-import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import type { Session } from '@openchamber/agent-contract';
-
-// The header's own chrome is not under test; the stores are real.
-mock.module('@/components/icon/Icon', () => ({ Icon: () => null }));
-mock.module('@/lib/multirun/useMultiRuns', () => ({ useMultiRunTitle: () => null }));
-mock.module('@/stores/useGitStore', () => ({ useGitStore: () => false, useIsGitRepo: () => false }));
-mock.module('./MobileSessionMetadata', () => ({ MobileSessionMetadataButton: () => null }));
-mock.module('./MobileSessionSwitcher', () => ({ MobileSessionSwitcher: () => null }));
 
 import { I18nProvider } from '@/lib/i18n';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -23,6 +16,14 @@ import { MobileHeader } from './MobileHeader';
 
 const DIR = '/workspace';
 const ID = 'ses_selected';
+
+const HeaderIcon = () => null;
+const noRunTitle = () => null;
+const neverGitRepo = () => false;
+// SAFETY: the header's selector reads only `state.directories`; the fake hands it an empty map, so the unprovided rest of the git store state is never observed.
+const noGitChanges: NonNullable<Parameters<typeof MobileHeader>[0]['useGitChanges']> = (selector) => selector({ directories: new Map() } as Parameters<typeof selector>[0]);
+const NoMetadataButton = () => null;
+const NoSessionSwitcher = () => null;
 
 const session = (title: string | undefined, id = ID, directory = DIR): Session => {
   const base: Session = {
@@ -57,7 +58,16 @@ const renderHeader = async () => {
     root.render(
       <I18nProvider>
         <SyncRuntimeContext.Provider value={runtime}>
-          <MobileHeader onOpenSessions={() => { }} onOpenWorkspace={() => { }} />
+          <MobileHeader
+            onOpenSessions={() => { }}
+            onOpenWorkspace={() => { }}
+            IconComponent={HeaderIcon}
+            useRunTitle={noRunTitle}
+            useGitRepoStatus={neverGitRepo}
+            useGitChanges={noGitChanges}
+            MetadataButton={NoMetadataButton}
+            SessionSwitcher={NoSessionSwitcher}
+          />
         </SyncRuntimeContext.Provider>
       </I18nProvider>,
     );
@@ -69,7 +79,6 @@ const seedLive = (records: Session[], directory = DIR) => {
   store.setState({ session: records });
 };
 
-/** The title the header's session button shows. */
 const visibleTitle = () => {
   const button = host.querySelector<HTMLButtonElement>('header button[aria-haspopup="dialog"]');
   return button?.textContent?.trim() ?? null;
@@ -120,13 +129,9 @@ afterEach(async () => {
 
 test('uses the global title while the directory record is missing, then the live record wins', async () => {
   await renderHeader();
-  // No records anywhere: untitled.
   expect(visibleTitle()).toBe('Untitled session');
-  // The global entity arrives first (the switcher already reads it): the
-  // header shows it instead of flickering to the fallback.
   await act(async () => useGlobalSessionsStore.getState().upsertSession(session('  Global title  ')));
   expect(visibleTitle()).toBe('Global title');
-  // Once the directory's live record exists, it owns the title.
   await act(async () => seedLive([session('Live rename')]));
   expect(visibleTitle()).toBe('Live rename');
 });

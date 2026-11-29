@@ -120,7 +120,7 @@ describe('one-time tasks whose folder does not answer', () => {
     await witness();
     state.offline = true;
     await start();
-    await new Promise((resolve) => { setTimeout(resolve, 120); });
+    await expect.poll(() => state.checks, { timeout: 5000 }).toBeGreaterThan(1);
     expect(state.witnessed).toBe(0);
     state.offline = false;
     await witnessRan();

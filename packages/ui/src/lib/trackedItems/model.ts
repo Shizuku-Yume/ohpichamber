@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sourceControlProviderIdSchema } from '@/lib/source-control/providers/descriptor';
+import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
 import type { DiscussionLiveSummary, IssueLiveSummary, ChangeRequestLiveSummary, TrackerLiveSummary } from '@/lib/api/types';
 import { trackerProviderIdSchema } from '@/lib/trackers/descriptor';
 import { linearStateCategory } from '@/lib/trackers/legacyLinear';

@@ -254,7 +254,7 @@ export function useRouter(): void {
 
  // Listen for browser back/forward navigation
  React.useEffect(() => {
-  if (panelWindow || typeof window === 'undefined') {
+  if (panelWindow) {
    return;
   }
 

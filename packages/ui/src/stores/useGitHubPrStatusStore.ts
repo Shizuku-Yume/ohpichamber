@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { runBackgroundNetworkTask } from '@/lib/background-network';
 import { persist } from 'zustand/middleware';
 import { z } from 'zod';
-import { sourceControlProviderIdSchema } from '@/lib/source-control/providers/descriptor';
+import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
 import type {
   ChangeRequest,
   ChangeRequestStatus,

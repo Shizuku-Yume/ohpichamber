@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { SHARED_RESERVED_PROVIDER_IDS } from '@/lib/source-control/providers/descriptor';
+import { SHARED_RESERVED_PROVIDER_IDS } from '@/lib/source-control/providerId';
 import type { TrackerAuthMethod, TrackerDescriptor } from './types';
 
 const RESERVED_TRACKER_IDS: ReadonlySet<string> = new Set(SHARED_RESERVED_PROVIDER_IDS);

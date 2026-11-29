@@ -19,22 +19,15 @@ import { toast } from '@/components/ui';
 import { Icon } from "@/components/icon/Icon";
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { rankByQuery } from '@/lib/search/fuzzySearch';
-import { getGitCommitSummaries } from '@/lib/gitApi';
 import {
   computeIntegratePlan,
   integrateWorktreeCommits,
   type IntegrateConflict,
-  type IntegratePlan,
 } from '@/lib/git/integrateWorktreeCommits';
+import { useIntegratePlanState } from '@/hooks/useIntegratePlanState';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { useI18n } from '@/lib/i18n';
 import { ButtonTooltip } from '@/components/ui/action-toolbar';
-
-type IntegrateUiState =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | { kind: 'ready'; plan: IntegratePlan }
-  | { kind: 'running'; plan: IntegratePlan };
 
 export const IntegrateCommitsSection: React.FC<{
   repoRoot: string;
@@ -63,7 +56,6 @@ export const IntegrateCommitsSection: React.FC<{
     const currentSessionId = useSessionUIStore((s) => s.currentSessionId);
     const [branchDropdownOpen, setBranchDropdownOpen] = React.useState(false);
     const [branchSearch, setBranchSearch] = React.useState('');
-    const searchInputRef = React.useRef<HTMLInputElement>(null);
 
     const filteredBranches = React.useMemo(
       () => rankByQuery(localBranches, branchSearch, (branch) => [branch]),
@@ -71,62 +63,25 @@ export const IntegrateCommitsSection: React.FC<{
     );
 
     const [targetBranch, setTargetBranch] = React.useState<string>(defaultTargetBranch);
-    React.useEffect(() => {
+    const [previousDefaultTarget, setPreviousDefaultTarget] = React.useState(defaultTargetBranch);
+    if (!Object.is(defaultTargetBranch, previousDefaultTarget)) {
+      setPreviousDefaultTarget(defaultTargetBranch);
       setTargetBranch(defaultTargetBranch);
-    }, [defaultTargetBranch]);
+    }
 
-    React.useEffect(() => {
-      if (branchDropdownOpen) {
-        const timer = setTimeout(() => {
-          searchInputRef.current?.focus();
-        }, 0);
-        return () => clearTimeout(timer);
-      }
-    }, [branchDropdownOpen]);
 
     const isEligible = Boolean(
       repoRoot && sourceBranch && targetBranch && targetBranch !== 'HEAD' && sourceBranch !== targetBranch
     );
 
-    const [ui, setUi] = React.useState<IntegrateUiState>({ kind: 'idle' });
-    const [showAllCommits, setShowAllCommits] = React.useState(false);
-    const [commitSummaries, setCommitSummaries] = React.useState<Array<{ sha: string; short: string; subject: string }>>([]);
-
-    React.useEffect(() => {
-      if (!isEligible) {
-        setUi({ kind: 'idle' });
-        return;
-      }
-      let cancelled = false;
-      setUi({ kind: 'loading' });
-      void (async () => {
-        try {
-          const plan = await computeIntegratePlan({ repoRoot, sourceBranch, targetBranch });
-          if (cancelled) return;
-          setUi({ kind: 'ready', plan });
-
-          if (plan.commits.length > 0) {
-            const max = 50;
-            const subset = plan.commits.slice(-max).reverse();
-            const parsed = await getGitCommitSummaries(repoRoot, subset);
-            if (!cancelled) {
-              setCommitSummaries(parsed);
-              setShowAllCommits(false);
-            }
-          } else {
-            if (!cancelled) {
-              setCommitSummaries([]);
-              setShowAllCommits(false);
-            }
-          }
-        } catch {
-          if (!cancelled) setUi({ kind: 'idle' });
-        }
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }, [isEligible, repoRoot, sourceBranch, targetBranch, refreshKey, openConflicts.length]);
+    const { ui, setUi, commitSummaries, showAllCommits, setShowAllCommits } = useIntegratePlanState({
+      isEligible,
+      repoRoot,
+      sourceBranch,
+      targetBranch,
+      refreshKey,
+      openConflictCount: openConflicts.length,
+    });
 
     const persistTarget = React.useCallback(
       (branch: string) => {
@@ -178,7 +133,7 @@ export const IntegrateCommitsSection: React.FC<{
         if (next) setUi({ kind: 'ready', plan: next });
         else setUi({ kind: 'idle' });
       }
-    }, [ui, onRefresh, repoRoot, sourceBranch, targetBranch, onConflict, t]);
+    }, [ui, setUi, onRefresh, repoRoot, sourceBranch, targetBranch, onConflict, t]);
 
     if (!repoRoot || !sourceBranch) {
       return null;
@@ -240,7 +195,7 @@ export const IntegrateCommitsSection: React.FC<{
                 {/* external: https://github.com/dip/cmdk#command-commandmenu Disable cmdk filtering to preserve rankByQuery's ordering. */}
                 <Command className="h-full min-h-0" shouldFilter={false}>
                   <CommandInput
-                    ref={searchInputRef}
+                    autoFocus
                     placeholder={t('gitView.branch.searchPlaceholder')}
                     value={branchSearch}
                     onValueChange={setBranchSearch}

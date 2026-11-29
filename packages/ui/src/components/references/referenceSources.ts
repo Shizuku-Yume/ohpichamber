@@ -22,7 +22,8 @@ import type {
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { runBackgroundNetworkTask } from '@/lib/background-network';
 import { defaultSourceControlIdentities, gitRemoteOf, resolveSourceControlIdentity } from '@/lib/source-control/identity';
-import { unknownProviderDescriptor, type SourceControlProviderDescriptor } from '@/lib/source-control/providers/descriptor';
+import type { SourceControlProviderDescriptor } from '@/lib/source-control/providers/descriptor';
+import { unknownProviderDescriptor } from '@/lib/source-control/unknownProvider';
 import { useSourceControlProvider, useSourceControlProviderRegistry, useSourceControlProviders } from '@/lib/source-control/providers/registry';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { getSourceControlAuthKey, useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';

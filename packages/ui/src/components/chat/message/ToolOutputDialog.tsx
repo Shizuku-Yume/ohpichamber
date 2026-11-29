@@ -1045,7 +1045,6 @@ const ToolOutputDialog: React.FC<ToolOutputDialogProps> = ({ popup, onOpenChange
                                         return renderWebSearchOutput(popup.toolResult?.output, { unstyled: true });
                                     }
 
-                                    // JSON tree viewer for generic JSON outputs
                                     const jsonResult = tryParseJsonOutput(popup.content);
                                     if (jsonResult.isJson) {
                                         return (

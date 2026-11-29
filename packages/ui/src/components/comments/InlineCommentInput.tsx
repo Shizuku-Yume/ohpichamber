@@ -286,7 +286,7 @@ export function InlineCommentInput({
                   path: fileLabel,
                   startLine: lineRange.start,
                   endLine: lineRange.end,
-                  ...(lineRange.side ? { side: lineRange.side } : {}),
+                  side: lineRange.side,
                 }, t);
                 return isMobile ? (
                   <Button key={`${entry.guest.id}:${entry.action.id}`} type="button" variant="ghost" size="sm" className="min-w-0 shrink gap-1.5 px-1.5 text-muted-foreground" onClick={runLineAction}>

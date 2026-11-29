@@ -2,7 +2,6 @@ import type { PullRequestSource } from '@/lib/diff/pullRequestDiff';
 import type { DiffCommentOrigin } from '@/lib/diffCommentOrigin';
 import { normalizePath } from '@/lib/pathNormalization';
 import { splitProjectPath } from '@/lib/source-control/projectPath';
-import { readSourceControlProvider } from '@/lib/source-control/providers/registry';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
 export type ComparisonCommentOrigin = Extract<DiffCommentOrigin, { kind: 'commit' | 'branch' | 'change-request' }>;
@@ -24,9 +23,6 @@ export const commentComparisonScope = (origin: ComparisonCommentOrigin): Comment
 export const pullRequestSourceOf = (origin: Extract<ComparisonCommentOrigin, { kind: 'change-request' }>): PullRequestSource => {
   const source: PullRequestSource = { kind: 'pr', number: origin.number };
   if (origin.repository) source.sourceRepo = splitProjectPath(origin.repository);
-  if (origin.revision && origin.provider && readSourceControlProvider(origin.provider).features.revisions) {
-    source.revision = origin.revision;
-  }
   return source;
 };
 

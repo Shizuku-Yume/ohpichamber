@@ -1,6 +1,7 @@
 import type { SourceControlIdentity, SourceControlProvider } from '@/lib/api/types';
 import { getSourceControlBaseUrl, resolveSourceControlIdentity, type AliasedGitRemote } from './identity';
-import { unknownProviderDescriptor, type SourceControlProviderDescriptor } from './providers/descriptor';
+import type { SourceControlProviderDescriptor } from './providers/descriptor';
+import { unknownProviderDescriptor } from './unknownProvider';
 
 type RepositoryLink = { provider: SourceControlProvider; url: string };
 

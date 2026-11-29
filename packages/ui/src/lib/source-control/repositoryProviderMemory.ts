@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sourceControlProviderIdSchema } from '@/lib/source-control/providers/descriptor';
+import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
 import type { SourceControlProvider } from '@/lib/api/types';
 
 const STORAGE_KEY = 'openchamber.repositoryProvider.v1';

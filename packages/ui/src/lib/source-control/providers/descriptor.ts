@@ -1,16 +1,11 @@
 import { z } from 'zod';
 import { sourceControlServiceLoginSchema } from 'ohpichamber-sdk/schemas';
 
+import { sourceControlProviderIdSchema } from '../providerId';
 
-export const SHARED_RESERVED_PROVIDER_IDS: readonly string[] = ['guest', 'link', 'external', 'repository'];
-
-const RESERVED_PROVIDER_IDS: ReadonlySet<string> = new Set([...SHARED_RESERVED_PROVIDER_IDS, 'linear']);
-
-export const sourceControlProviderIdSchema = z.string()
-  .regex(/^[a-z][a-z0-9-]{0,31}$/)
-  .refine((id) => !RESERVED_PROVIDER_IDS.has(id), { message: 'Reserved provider id' });
-
-export type SourceControlProviderId = z.output<typeof sourceControlProviderIdSchema>;
+export { unknownProviderDescriptor } from '../unknownProvider';
+export { sourceControlProviderIdSchema } from '../providerId';
+export type { SourceControlProviderId } from '../providerId';
 
 export type ChangeRequestTerm = 'pullRequest' | 'mergeRequest' | 'change';
 const changeRequestTermSchema = z.enum(['pullRequest', 'mergeRequest', 'change']);
@@ -150,37 +145,3 @@ export const sourceControlProviderListSchema = z.array(descriptorSchema.nullable
   return descriptors.sort(byOrder);
 });
 
-const unknownDescriptors = new Map<string, SourceControlProviderDescriptor>();
-
-export const unknownProviderDescriptor = (id: string): SourceControlProviderDescriptor => {
-  const cached = unknownDescriptors.get(id);
-  if (cached) return cached;
-  const descriptor: SourceControlProviderDescriptor = {
-    id,
-    label: id,
-    order: Number.MAX_SAFE_INTEGER,
-    terminology: {
-      changeRequest: 'pullRequest', changeRequestPrefix: '#', issuePrefix: '#',
-      sharedNumberSpace: true, abbreviation: 'PR', promptNoun: 'pull request', ci: 'checks',
-    },
-    icon: { sprite: 'git-branch' },
-    repository: { nestedNamespaces: false },
-    instances: {
-      format: 'origin', defaultInstance: null, multiple: false, allowLoopbackHttp: false,
-      allowPort: false, reserved: [], placeholder: '',
-    },
-    auth: { methods: [], cliTransport: false },
-    settings: { fields: [] },
-    urls: { changeRequest: [], issue: [], discussion: [], commit: [], user: [] },
-    features: {
-      referenceSearch: false, referenceDetail: false, listStatuses: false, referencesAcross: false,
-      startThread: false, reviewDrafts: false, reviewDraftFileComments: false, reviews: false, authorCanReview: false, projectUploads: false, absoluteProjectUploads: false, issueCloseReason: false,
-      issueEdit: false, issueAssignees: false, issueCloseReasonWrite: false, changeRequestEdit: false,
-      baseChange: false, updateBranch: false, rebase: false,
-      changeRequestTemplates: [], changeRequestPatch: false, reviewModel: 'verdict', revisions: false,
-      submitRequirements: false, createByPush: false, branchHeads: true, discussions: false, advancedSearch: false, commentEdit: false,
-    },
-  };
-  unknownDescriptors.set(id, descriptor);
-  return descriptor;
-};

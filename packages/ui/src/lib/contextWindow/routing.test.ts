@@ -54,3 +54,4 @@ describe('withContextWindowRouting', () => {
     expect(wrapped.openContextSurface).not.toBe(state.openContextSurface);
   });
 });
+

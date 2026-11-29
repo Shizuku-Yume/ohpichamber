@@ -23,8 +23,6 @@ const REMOTE_SAFE_COMMANDS = new Set([
   'desktop_capture_page_rect',
   'desktop_tray_update',
   'desktop_set_tray_locale',
-  // The panel window and its owner both drive it; a renderer reaching it over a
-  // remote page sees the panel of its own host's desktop only.
   'desktop_open_context_window',
   'desktop_reveal_context_window',
   'desktop_take_context_window_restore',

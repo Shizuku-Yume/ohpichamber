@@ -10,20 +10,46 @@ import { useGitStore, useIsGitRepo } from '@/stores/useGitStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionSelector } from '@/sync/sync-context';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
+import { useHeaderPanels } from '@/hooks/useHeaderPanels';
 
 
 import { MobileSessionMetadataButton } from './MobileSessionMetadata';
 import { MobileSessionSwitcher } from './MobileSessionSwitcher';
+import { resolveMobileHeaderLabel } from './mobileHeaderTitle';
 import { MOBILE_HEADER_BUTTON_CLASS } from '@/components/ui/mobileHeader';
 
 export const MobileHeader: React.FC<{
   onOpenSessions: () => void;
   onOpenWorkspace: () => void;
   compactTitle?: boolean;
-}> = ({ onOpenSessions, onOpenWorkspace, compactTitle = false }) => {
+  IconComponent?: React.ComponentType<{ name: string; className?: string }>;
+  useRunTitle?: (runKey: string | null) => string | null;
+  useGitRepoStatus?: (directory: string | null) => boolean | null;
+  useGitChanges?: <T>(selector: (state: Parameters<Parameters<typeof useGitStore>[0]>[0]) => T) => T;
+  MetadataButton?: React.ComponentType<{
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    currentSessionId: string | null;
+    effectiveDirectory: string | null;
+    isNewSessionDraftOpen: boolean;
+  }>;
+  SessionSwitcher?: React.ComponentType<{
+    open: boolean;
+    onClose: () => void;
+    anchorRef: React.RefObject<HTMLElement | null>;
+  }>;
+}> = ({
+  onOpenSessions,
+  onOpenWorkspace,
+  compactTitle = false,
+  IconComponent = Icon,
+  useRunTitle = useMultiRunTitle,
+  useGitRepoStatus = useIsGitRepo,
+  useGitChanges = useGitStore,
+  MetadataButton = MobileSessionMetadataButton,
+  SessionSwitcher = MobileSessionSwitcher,
+}) => {
   const { t } = useI18n();
-  const [metadataOpen, setMetadataOpen] = React.useState(false);
-  const [switcherOpen, setSwitcherOpen] = React.useState(false);
   const titleRef = React.useRef<HTMLButtonElement>(null);
   const currentDirectory = useDirectoryStore((state) => state.currentDirectory);
   const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
@@ -31,58 +57,59 @@ export const MobileHeader: React.FC<{
     React.useCallback((state) => (currentSessionId ? state.getDirectoryForSession(currentSessionId) : null), [currentSessionId]),
   );
   const effectiveDirectory = currentSessionDirectory || currentDirectory;
+  const { metadataOpen, switcherOpen, openPanel, closePanel, closeAll, togglePanel } = useHeaderPanels(currentSessionId, effectiveDirectory);
   const liveSessionTitle = useSessionSelector(
     currentSessionId,
     effectiveDirectory || undefined,
     React.useCallback((session) => (session ? session.title?.trim() ?? '' : null), []),
   );
   const isNewSessionDraftOpen = useSessionUIStore((state) => Boolean(state.newSessionDraft?.open));
-  const isGitRepo = useIsGitRepo(effectiveDirectory || null);
-  const hasUncommittedChanges = useGitStore((state) => {
+  const isGitRepo = useGitRepoStatus(effectiveDirectory || null);
+  const hasUncommittedChanges = useGitChanges((state) => {
     if (!effectiveDirectory || isGitRepo !== true) return false;
     const status = state.directories.get(effectiveDirectory)?.status;
     return Boolean(status && !status.isClean);
   });
 
   const runOverviewKey = useUIStore((state) => state.runOverviewKey);
-  const runTitle = useMultiRunTitle(runOverviewKey);
+  const runTitle = useRunTitle(runOverviewKey);
   const globalSessionTitle = useGlobalSessionsStore((state) => (
     currentSessionId && liveSessionTitle === null && !runOverviewKey
       ? state.entityById.get(currentSessionId)?.title?.trim() || null
       : null
   ));
-  const primaryLabel = (runOverviewKey ? runTitle : null)
-    || liveSessionTitle
-    || globalSessionTitle
-    || (currentSessionId ? t('mobile.sessions.untitled') : t('sessions.switcher.draftTitle'));
-
-  React.useEffect(() => {
-    setMetadataOpen(false);
-    setSwitcherOpen(false);
-  }, [currentSessionId, effectiveDirectory]);
+  const primaryLabel = resolveMobileHeaderLabel({
+    runOverviewKey,
+    runTitle,
+    liveSessionTitle,
+    globalSessionTitle,
+    currentSessionId,
+    untitledLabel: t('mobile.sessions.untitled'),
+    draftLabel: t('sessions.switcher.draftTitle'),
+  });
 
   const handleOpenSessions = React.useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     event.currentTarget.focus({ preventScroll: true });
-    setMetadataOpen(false);
-    setSwitcherOpen(false);
+    closeAll();
     onOpenSessions();
-  }, [onOpenSessions]);
+  }, [onOpenSessions, closeAll]);
 
-  const handleMetadataOpenChange = React.useCallback((value: boolean | ((open: boolean) => boolean)) => {
-    setMetadataOpen((current) => {
-      const next = typeof value === 'function' ? value(current) : value;
-      if (next) setSwitcherOpen(false);
-      return next;
-    });
-  }, []);
+  const handleMetadataOpenChange = React.useCallback((open: boolean) => {
+    if (open) openPanel('metadata');
+    else closePanel('metadata');
+  }, [openPanel, closePanel]);
 
   const toggleSwitcher = React.useCallback(() => {
-    setSwitcherOpen((current) => {
-      const next = !current;
-      if (next) setMetadataOpen(false);
-      return next;
-    });
-  }, []);
+    togglePanel('switcher');
+  }, [togglePanel]);
+
+  const handleOpenWorkspace = React.useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.focus({ preventScroll: true });
+    closeAll();
+    onOpenWorkspace();
+  }, [onOpenWorkspace, closeAll]);
+
+  const closeSwitcher = React.useCallback(() => closePanel('switcher'), [closePanel]);
 
   return (
     <>
@@ -98,7 +125,7 @@ export const MobileHeader: React.FC<{
             onClick={handleOpenSessions}
             style={{ touchAction: 'manipulation' }}
           >
-            <Icon name="list-unordered" className="size-5" />
+            <IconComponent name="list-unordered" className="size-5" />
           </button>
 
           <button
@@ -116,7 +143,7 @@ export const MobileHeader: React.FC<{
           >
             <span className="flex min-w-0 items-center gap-1">
               <span dir="auto" className="block min-w-0 truncate oc-ui-start-align typography-ui-label font-medium text-foreground">{primaryLabel}</span>
-              <Icon
+              <IconComponent
                 name="arrow-down-s"
                 className={cn(
                   'size-4 shrink-0 text-muted-foreground transition-transform duration-150',
@@ -129,7 +156,7 @@ export const MobileHeader: React.FC<{
           {compactTitle ? <div className="min-w-0 flex-1" /> : null}
 
           {runOverviewKey ? null : (
-            <MobileSessionMetadataButton
+            <MetadataButton
               open={metadataOpen}
               onOpenChange={handleMetadataOpenChange}
               currentSessionId={currentSessionId}
@@ -144,15 +171,10 @@ export const MobileHeader: React.FC<{
             aria-label={hasUncommittedChanges
               ? t('mobile.header.openWorkspaceWithChangesAria')
               : t('mobile.header.openWorkspaceAria')}
-            onClick={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
-              setMetadataOpen(false);
-              setSwitcherOpen(false);
-              onOpenWorkspace();
-            }}
+            onClick={handleOpenWorkspace}
             style={{ touchAction: 'manipulation' }}
           >
-            <Icon name="pencil-ruler-2" className="size-5" />
+            <IconComponent name="pencil-ruler-2" className="size-5" />
             {hasUncommittedChanges ? (
               <span
                 className="absolute inset-e-1.5 top-1.5 size-2.5 rounded-full border-2 border-[var(--background)] bg-[var(--status-warning)]"
@@ -162,9 +184,9 @@ export const MobileHeader: React.FC<{
           </button>
         </div>
       </header>
-      <MobileSessionSwitcher
+      <SessionSwitcher
         open={switcherOpen}
-        onClose={() => setSwitcherOpen(false)}
+        onClose={closeSwitcher}
         anchorRef={titleRef}
       />
     </>

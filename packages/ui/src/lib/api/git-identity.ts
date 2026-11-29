@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sourceControlProviderIdSchema } from '@/lib/source-control/providers/descriptor';
+import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
 
 export const gitIdentityProfileIdSchema = z.string().trim().min(1).max(200);
 const profileTextSchema = z.string().trim().min(1).max(512);

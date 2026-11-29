@@ -1,7 +1,7 @@
 import type { SourceControlProvider } from '@/lib/source-control/types';
 import { create } from 'zustand';
 import { z } from 'zod';
-import { sourceControlProviderIdSchema } from '@/lib/source-control/providers/descriptor';
+import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
 import { devtools, persist, type PersistStorage } from 'zustand/middleware';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { normalizePath } from '@/lib/pathNormalization';

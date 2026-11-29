@@ -393,6 +393,32 @@ turn it into links, labels and marks. React code reads it through
 `useChangeRequestTerm(id)`; non-React code receives descriptors as a parameter
 and never reads the store itself.
 
+Leaf modules never import `registry.ts` or `descriptor.ts` at runtime: the
+descriptor module parses against `ohpichamber-sdk/schemas`, so one runtime edge
+pulls the SDK into every consumer of the importing store. The provider id
+schema lives in `providerId.ts`, the unknown-provider fallback factory in
+`unknownProvider.ts`, and `providerLookup.ts` holds the descriptor lookup the
+registry mirrors into (`writeSourceControlProviderLookup` under the runtime the
+list belongs to). The mirror is driven by a subscription on the registry store,
+so every write path — refresh answers, runtime-switch resets including the
+empty mirror of a runtime with no remembered list, and direct `setState` seeds
+in tests — mirrors the same way, and a read after a switch never answers the
+previous runtime's descriptor. A `setState` seed must set `holdsList: true`
+alongside its list: the subscription mirrors the empty list while `holdsList`
+is false, matching the registry's own no-list states. `descriptor.ts`
+re-exports the id schema and the fallback factory, so consumers that already parse descriptors keep one import
+site; pure helpers import the leaves instead. Pure helpers read
+`readSourceControlProvider` and React rows read `useSourceControlDescriptorOf`
+or `useChangeRequestTerm` from there; the mirror names its runtime, so a read
+across a runtime switch answers the generic fallback until the registry shows
+the new runtime's list. `registry.ts` re-exports the three readers, so existing
+consumers of the registry keep one import site. The tracker registry
+(`lib/trackers/descriptor.ts`) follows the same leaf rule: it imports the
+shared reserved-id constant from `providerId.ts` directly, so
+`lib/settings/registry.ts` — which reaches tracker descriptors through the
+settings graph — never reaches `providers/descriptor` or
+`ohpichamber-sdk/schemas` at runtime.
+
 Invariants:
 
 - Service-login metadata reuses the SDK's `sourceControlServiceLoginSchema` from `ohpichamber-sdk/schemas`. The UI preserves the server's hint and ignores unknown keys; manifest normalization and strictness stay in the SDK manifest parser.

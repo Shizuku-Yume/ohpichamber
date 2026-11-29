@@ -23,6 +23,8 @@ import type { PreferenceFields } from './settings-files.js';
 import type { SettingsDocument, createSettingsHelpers } from './settings-helpers.js';
 import type { ManagedRemoteTunnelPreset, NormalizedProject, createSettingsNormalizationRuntime } from './settings-normalization-runtime.js';
 import { createSettingsWriteQueue } from './settings-write-queue.js';
+import { directoryReachability } from '../directory-reachability/index.js';
+import { createProjectValidation } from './project-validation.js';
 
 type SettingsHelpers = ReturnType<typeof createSettingsHelpers>;
 type SettingsNormalization = ReturnType<typeof createSettingsNormalizationRuntime>;
@@ -38,6 +40,7 @@ export interface SettingsRuntimeDependencies {
   sanitizeSettingsUpdate: SettingsHelpers['sanitizeSettingsUpdate'];
   mergePersistedSettings: SettingsHelpers['mergePersistedSettings'];
   normalizeSettingsPaths: SettingsNormalization['normalizeSettingsPaths'];
+  refreshCanonicalPaths?: (...documents: SettingsDocument[]) => Promise<void>;
   normalizeStringArray: SettingsNormalization['normalizeStringArray'];
   formatSettingsResponse: SettingsHelpers['formatSettingsResponse'];
   resolveDirectoryCandidate: ProjectDirectory['resolveDirectoryCandidate'];
@@ -110,6 +113,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     sanitizeSettingsUpdate,
     mergePersistedSettings,
     normalizeSettingsPaths,
+    refreshCanonicalPaths = async () => {},
     normalizeStringArray,
     formatSettingsResponse,
     resolveDirectoryCandidate,
@@ -762,34 +766,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     await writePreferencesToDisk(nextFields);
   };
 
-  const validateProjectEntries = async (projects: SettingsDocument[string][]): Promise<SettingsDocument[string][]> => {
-    if (!Array.isArray(projects)) {
-      return [];
-    }
-
-    const validations = projects.map(async (project) => {
-      if (!isObjectLike(project) || !isString(project.path) || project.path.length === 0) {
-        console.warn('[validateProjectEntries] Dropping project entry with missing or empty path');
-        return null;
-      }
-      try {
-        const stats = await fsPromises.stat(project.path);
-        if (!stats.isDirectory()) {
-          console.warn(`[validateProjectEntries] Dropping project — path is not a directory: ${project.path}`);
-          return null;
-        }
-        return project;
-      } catch (error) {
-        if (hasErrorCode(error) && error.code === 'ENOENT') {
-          console.warn(`[validateProjectEntries] Dropping project — directory no longer exists: ${project.path}`);
-          return null;
-        }
-        return project;
-      }
-    });
-
-    return (await Promise.all(validations)).filter((p) => p !== null);
-  };
+  const validateProjectEntries = createProjectValidation(fsPromises);
 
   const migrateSettingsFromLegacyLastDirectory = async (current: SettingsDocument) => {
     const settings: SettingsDocument = isObjectLike(current) ? current : {};
@@ -804,7 +781,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       const legacy = isString(settings.lastDirectory) ? settings.lastDirectory.trim() : '';
       const candidate = legacy ? resolveDirectoryCandidate(legacy) : null;
 
-      if (candidate) {
+      if (candidate && !await directoryReachability.isUnreachable(candidate)) {
         try {
           const stats = await fsPromises.stat(candidate);
           if (stats.isDirectory() && !await isManagedChatDirectory(candidate)) {
@@ -1026,6 +1003,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       hasCleanedOrphanedTempFiles = true;
       await cleanupOrphanedSettingsTempFiles(path.dirname(SETTINGS_FILE_PATH));
     }
+    await refreshCanonicalPaths(await readSettingsFromDisk());
     const current = await readSettingsFromDisk();
     const migration1 = await migrateSettingsFromLegacyLastDirectory(current);
     const migration2 = await migrateSettingsFromLegacyThemePreferences(migration1.settings);
@@ -1048,6 +1026,8 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     { surface = null, preserveProjectIcons = false }: { surface?: SettingsDocument[string]; preserveProjectIcons?: boolean } = {},
   ) => {
     return enqueue(async () => {
+      const pathsIn = isCallable(resolveChanges) ? {} : resolveChanges;
+      await refreshCanonicalPaths(await readSettingsFromDisk({ surface }), pathsIn);
       const current = await readSettingsFromDisk({ surface });
       const changes = isCallable(resolveChanges) ? resolveChanges(current) : resolveChanges;
       console.log('[persistSettings] Updating fields:', Object.keys(changes || {}).join(', ') || '(none)');

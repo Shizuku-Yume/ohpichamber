@@ -5,11 +5,13 @@ import os from 'os';
 import path from 'path';
 import { createProjectIdFromPath, projectConfigFileStemOf } from '../projects/project-id.js';
 import { createSettingsRuntime } from './settings-runtime.js';
+import { directoryReachability } from '../directory-reachability/index.js';
 
 const createRuntime = async ({
   mergePersistedSettings = (_current, changes) => changes,
   existingRoot,
   fs = fsPromises,
+  refreshCanonicalPaths,
 } = {}) => {
   const tempRoot = existingRoot ?? await fsPromises.mkdtemp(path.join(os.tmpdir(), 'oc-settings-runtime-'));
   const settingsFilePath = path.join(tempRoot, 'settings.json');
@@ -32,6 +34,7 @@ const createRuntime = async ({
     normalizeManagedRemoteTunnelPresetTokens: (value) => value,
     syncManagedRemoteTunnelConfigWithPresets: async () => {},
     upsertManagedRemoteTunnelToken: async () => {},
+    refreshCanonicalPaths,
   });
 
   return {
@@ -103,6 +106,47 @@ describe('settings runtime', () => {
       expect((await runtime.readSettingsFromDiskMigrated()).projects).toEqual([]);
     } finally {
       await cleanup();
+    }
+  });
+
+  it('does not migrate a legacy last directory whose folder does not answer', async () => {
+    const { runtime, tempRoot, cleanup } = await createRuntime();
+    const spy = vi.spyOn(directoryReachability, 'isUnreachable').mockImplementation(async (directory) => directory.startsWith('/offline'));
+    try {
+      await runtime.writeSettingsToDisk({ projects: [], lastDirectory: '/offline/share/project' });
+      const migrated = await runtime.readSettingsFromDiskMigrated();
+      expect(migrated.projects).toEqual([]);
+      expect(migrated.lastDirectory).toBe('/offline/share/project');
+    } finally {
+      spy.mockRestore();
+      await cleanup();
+    }
+  });
+
+  it('keeps a project added outside while folders are checked at startup', async () => {
+    // A canonical-path refresh can run while another machine or process adds a
+    // project: the migration must re-read the file after the refresh instead of
+    // clobbering the addition with its pre-refresh copy.
+    let outside;
+    let injected = false;
+    let harness;
+    const refreshCanonicalPaths = async () => {
+      if (injected) return;
+      injected = true;
+      const current = JSON.parse(await fsPromises.readFile(harness.settingsFilePath, 'utf8'));
+      await harness.runtime.writeSettingsToDisk({ ...current, projects: [{ id: 'outside', path: outside, addedAt: 1, lastOpenedAt: 1 }] });
+    };
+    harness = await createRuntime({ refreshCanonicalPaths });
+    try {
+      outside = path.join(harness.tempRoot, 'outside-project');
+      await fsPromises.mkdir(outside, { recursive: true });
+      await harness.runtime.writeSettingsToDisk({ projects: [], lastDirectory: '' });
+      await harness.runtime.readSettingsFromDiskMigrated();
+      const saved = JSON.parse(await fsPromises.readFile(harness.settingsFilePath, 'utf8'));
+      expect(saved.projects).toEqual([expect.objectContaining({ path: outside })]);
+      expect(saved.projects).toHaveLength(1);
+    } finally {
+      await harness.cleanup();
     }
   });
 

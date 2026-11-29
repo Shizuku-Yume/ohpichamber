@@ -1,5 +1,6 @@
 import type { registerNotificationRoutes as RegisterNotificationRoutes, NotificationRouteDependencies } from '../notifications/routes.js';
 import type { NotificationEmitRouteDependencies } from '../notifications/emit-route.js';
+import { directoryGate } from '../directory-reachability/gate.js';
 import { registerNotificationEmitRoutes } from '../notifications/emit-route.js';
 import type { registerOpenChamberRoutes as RegisterOpenChamberRoutes } from '../self-update/openchamber-routes.js';
 import type { registerTtsRoutes as RegisterTtsRoutes, TtsRoutesDependencies } from '../tts/routes.js';
@@ -188,6 +189,8 @@ export const createBootstrapRuntime = (dependencies: BootstrapDependencies) => {
     });
 
     const requireApiAuth = authResult?.requireApiAuth ?? createApiAuthGate({ tunnelAuthController, uiAuthController });
+    app.use('/api', directoryGate);
+
     notificationEmitRoutes.registerApiRoute(requireApiAuth);
     registerFreePortRoute({ app, requireAuth: requireApiAuth });
     registerTtsRoutes(app, { sayTTSCapability, ttsService, resolveTtsSelection });

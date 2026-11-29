@@ -445,7 +445,7 @@ export const createFeatureRoutesRuntime = () => {
 
 
 
-    const { getProfile, getGlobalIdentity, resolveRepositoryGitPaths } = await import('../git/index.js');
+    const { getProfile, getGlobalIdentity, resolveRepositoryGitPaths, spawnOutsideProjects } = await import('../git/index.js');
 
     const extensionQuotaGuests = () => listInstalledGuests({ persistPath: extensionsPersistPath(openchamberDataDir) });
     const readExtensionCredential: NonNullable<QuotaRoutesDependencies<InstalledGuest>['readExtensionCredential']> = async (req, _guest, nativeProviderId) => {
@@ -746,7 +746,7 @@ export const createFeatureRoutesRuntime = () => {
       onCheckoutHydrated: (directory: string) => completeWorktreeCheckoutHydration(directory, {
         bootstrapStore: worktreeBootstrapStore,
       }),
-      spawnImpl: spawn,
+      spawnImpl: spawnOutsideProjects(gitBinary, spawn),
       fsImpl: fsPromises,
       pathImpl: path,
       gitBinary,

@@ -78,6 +78,8 @@ export interface CanonicalQueueRuntime {
   reorder: (scope: CanonicalQueueScope, request: QueueReorderRequest) => Promise<QueueState>;
   observe: (scope: CanonicalQueueScope, input: CanonicalEvent | JsonValue | undefined) => Promise<void>;
   setHold: (scope: CanonicalQueueScope, held: boolean, ttlMs?: number) => CanonicalQueueHoldResult;
+  load: () => Promise<void>;
+  hasLiveWork: () => boolean;
   start: () => Promise<PromptQueueListResult>;
   stop: () => Promise<void>;
 }
@@ -362,6 +364,10 @@ export function createCanonicalQueueRuntime({
       if (held) { const expiresAt = now() + Math.min(600_000, ttlMs); holds.set(key, expiresAt); schedule(scope, expiresAt - now()); return { held: true, expiresAt }; }
       holds.delete(key); schedule(scope); return { held: false, expiresAt: null };
     },
+    load: async () => {
+      await store.list();
+    },
+    hasLiveWork: () => operations.size > 0 || timers.size > 0,
     start: async () => {
       const listed = await store.list();
       for (const error of listed.errors) reportFailure(error);

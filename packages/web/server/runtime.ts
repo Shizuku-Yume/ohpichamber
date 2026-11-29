@@ -67,6 +67,7 @@ import {
 } from './lib/event-stream/index.js';
 import { createFsSearchRuntime as createFsSearchRuntimeFactory } from './lib/fs/search.js';
 import { createProjectDirectoryRuntime } from './lib/projects/project-directory-runtime.js';
+import { createServerCanonicalPaths } from './lib/settings/canonical-paths.js';
 import { createSettingsNormalizationRuntime } from './lib/settings/settings-normalization-runtime.js';
 import { createSettingsHelpers } from './lib/settings/settings-helpers.js';
 import { createThemeRuntime } from './lib/appearance/theme-runtime.js';
@@ -201,6 +202,7 @@ import { createExtensionNotificationChannels } from './lib/notifications/extensi
 import { NOTIFICATIONS_OUTBOUND_PATH } from 'ohpichamber-sdk';
 import { createAutoReviewRuntime } from './lib/auto-review/runtime.js';
 import { createPrWatchRuntime } from './lib/pr-watch/runtime.js';
+import { collectDesktopUpdateIdle } from './lib/desktop-update-idle-status.js';
 import { createExtensionWaitsRuntime } from './lib/extension-waits/runtime.js';
 import { createClientPushAccess } from './lib/notifications/client-push-access.js';
 import { proxyGuestServiceRequest } from './lib/guests/service.js';
@@ -224,6 +226,7 @@ export interface WebUiServerController {
  getAgentServiceState: () => ReturnType<typeof hostAgentRuntime.service.getState>;
  getTunnelUrl: () => string | null;
  getQuitRiskStatus: () => QuitRiskStatus;
+ getUpdateIdleStatus: () => Promise<{ state: 'idle' | 'busy' | 'unknown' }>;
  stop: (options?: { exitProcess?: boolean }) => Promise<void>;
 }
 
@@ -405,8 +408,7 @@ const settingsNormalizationRuntime = createSettingsNormalizationRuntime({
  os,
  path,
  processLike: process,
- realpathSync: fs.realpathSync,
- readdirSync: fs.readdirSync,
+ canonicalPaths: createServerCanonicalPaths(),
  tunnelBootstrapTtlDefaultMs: TUNNEL_BOOTSTRAP_TTL_DEFAULT_MS,
  tunnelBootstrapTtlMinMs: TUNNEL_BOOTSTRAP_TTL_MIN_MS,
  tunnelBootstrapTtlMaxMs: TUNNEL_BOOTSTRAP_TTL_MAX_MS,
@@ -428,6 +430,7 @@ const {
  sanitizeModelRefs,
  sanitizeSkillCatalogs,
  sanitizeProjects,
+ refreshCanonicalPaths,
 } = settingsNormalizationRuntime;
 
 const OPENCHAMBER_DEFAULT_CONFIG_ROOT = path.join(os.homedir(), '.config', 'ohpichamber');
@@ -533,6 +536,7 @@ const settingsRuntime = createSettingsRuntime({
  sanitizeSettingsUpdate,
  mergePersistedSettings,
  normalizeSettingsPaths,
+ refreshCanonicalPaths,
  normalizeStringArray,
  formatSettingsResponse,
  resolveDirectoryCandidate,
@@ -1537,6 +1541,7 @@ const pluginNotificationEmitter = createPluginNotificationEmitter({
  readSettingsFromDiskMigrated,
  emitDesktopNotification,
  broadcastUiNotification,
+ pushPluginNotification: notificationTriggerRuntime.pushPluginNotification,
 });
 
 const browserUploads = createUploadStore();
@@ -2433,6 +2438,15 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
     active: Boolean(tunnelService.getPublicUrl()),
    },
    scheduledTasks: scheduledTasksRuntime.getStatus(),
+  }),
+  getUpdateIdleStatus: () => collectDesktopUpdateIdle({
+   canReadSessions: () => hostAgentRuntime.service.getState().phase === 'ready',
+   sessionRuntime,
+   terminalRuntime,
+   scheduledTasksRuntime,
+   workflowRuntime: workflowsModule.workflowRuntime ?? null,
+   messageQueueRuntime,
+   autoReviewRuntime,
   }),
   stop: (shutdownOptions = {}) => gracefulShutdown({ exitProcess: shutdownOptions.exitProcess ?? false }),
  };

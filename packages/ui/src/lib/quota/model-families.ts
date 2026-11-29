@@ -1,4 +1,3 @@
-import { parseModelString } from '@openchamber/agent-contract';
 import type { QuotaProviderId } from '@/types';
 import type { I18nKey } from '@/lib/i18n';
 
@@ -10,46 +9,7 @@ export interface ModelFamily {
   order: number;
 }
 
-export function getDisplayModelName(modelName: string): string {
-  // The split is the selector grammar's: a quota id is `provider/model`.
-  const parsed = parseModelString(modelName);
-  if (!parsed) return modelName;
-  return parsed.providerId === 'gemini' || parsed.providerId === 'antigravity' ? parsed.modelId : modelName;
-}
-
-const GOOGLE_MODEL_FAMILIES: ModelFamily[] = [
-  {
-    id: 'gemini-auth',
-    label: 'Gemini',
-    matcher: (modelName) => modelName.startsWith('gemini/'),
-    order: 1,
-  },
-];
-
-const ANTIGRAVITY_MODEL_FAMILIES: ModelFamily[] = [
-  {
-    id: 'antigravity-gemini',
-    label: 'Gemini Models',
-    matcher: (modelName) => {
-      const name = getDisplayModelName(modelName).toLowerCase();
-      return name.startsWith('gemini');
-    },
-    order: 1,
-  },
-  {
-    id: 'antigravity-3p',
-    label: 'Claude & Third-Party Models',
-    matcher: (modelName) => {
-      const name = getDisplayModelName(modelName).toLowerCase();
-      return name.startsWith('claude') || name.startsWith('gpt');
-    },
-    order: 2,
-  },
-];
-
-const PROVIDER_MODEL_FAMILIES: Partial<Record<QuotaProviderId, ModelFamily[]>> = {
-  google: [...GOOGLE_MODEL_FAMILIES, ...ANTIGRAVITY_MODEL_FAMILIES],
-};
+const PROVIDER_MODEL_FAMILIES: Partial<Record<QuotaProviderId, ModelFamily[]>> = {};
 
 function getModelFamily(modelName: string, providerId: QuotaProviderId): ModelFamily | null {
   const families = PROVIDER_MODEL_FAMILIES[providerId] ?? [];
@@ -98,8 +58,8 @@ export function getDefaultModels(
 ): string[] {
   return availableModels.filter((model) => {
     if (providerId === 'claude') return true;
-    // A quota row may name its auth source as a `provider/model` prefix.
-    const modelName = getDisplayModelName(model).toLowerCase();
+    const lower = model.toLowerCase();
+    const modelName = lower.includes('/') ? lower.split('/')[1] : lower;
     // Gemini 3.x, including the dotted (gemini-3.6-flash) and hyphenated
     // (gemini-3-6-flash) minor versions
     if (GEMINI_3_MODEL.test(modelName)) return true;

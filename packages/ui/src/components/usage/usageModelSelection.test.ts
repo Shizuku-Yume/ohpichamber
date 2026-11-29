@@ -15,7 +15,7 @@ describe('selectVisibleModelEntries', () => {
 
   test('keeps a stale selection filtered', () => {
     expect(selectVisibleModelEntries('claude', entries, ['removed-model'])).toEqual([]);
-    expect(selectVisibleModelEntries('google', entries, ['removed-model'])).toEqual([]);
+    expect(selectVisibleModelEntries('openrouter', entries, ['removed-model'])).toEqual([]);
   });
 
   test('keeps an empty list empty', () => {
@@ -27,7 +27,7 @@ describe('toggleVisibleModel', () => {
   const names = ['alpha', 'beta', 'gamma'];
 
   test('hiding one model with nothing saved keeps every other model shown', () => {
-    expect(toggleVisibleModel('google', names, [], 'beta')).toEqual(['alpha', 'gamma']);
+    expect(toggleVisibleModel('openrouter', names, [], 'beta')).toEqual(['alpha', 'gamma']);
   });
 
   test('showing a hidden model adds it to the shown ones', () => {

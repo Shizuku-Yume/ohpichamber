@@ -5,7 +5,6 @@ export {
   buildUnconfiguredQuotaResult,
   fetchQuotaForProvider,
   fetchOpenaiQuota,
-  fetchGoogleQuota,
   fetchDeepinfraQuota,
   fetchDeepseekQuota,
   fetchKimiQuota,

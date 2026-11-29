@@ -60,6 +60,8 @@ const { useQuotaStore } = await import("./useQuotaStore")
 // The store's own loaders, restored after a test that stubs them.
 const realLoadSettings = useQuotaStore.getState().loadSettings
 const realLoadExtensionProviders = useQuotaStore.getState().loadExtensionProviders
+// Dynamic imports are deliberate in this module-loading test: mocks must be installed before the store and persistence modules initialize.
+const { invalidateSettingsCache } = await import("@/lib/persistence")
 
 describe("Usage quotas are loaded once per ready instance", () => {
   beforeEach(() => {
@@ -70,6 +72,7 @@ describe("Usage quotas are loaded once per ready instance", () => {
     savedDropdown = ["claude"]
     configuredProviders = ["claude"]
     useQuotaStore.getState().resetForRuntimeSwitch()
+    invalidateSettingsCache()
   })
 
   test("nothing is fetched while the instance has not reported itself initialised", async () => {
@@ -109,9 +112,22 @@ describe("Usage quotas are loaded once per ready instance", () => {
     const state = useQuotaStore.getState()
     expect(state.phase).toBe("ready")
     expect(state.loadedRuntimeKey).toBe(runtimeKey)
+    expect(state.lastUpdated).not.toBeNull()
     expect(state.results).toEqual([])
     // Nothing to ask for means no provider was asked about.
     expect(fetched.some((path) => path === "/api/quota/claude")).toBe(false)
+  })
+
+  test("a saved selection naming only removed providers resolves empty and counts as answered", async () => {
+    savedDropdown = ["google", "antigravity"]
+    await useQuotaStore.getState().ensureLoadedForRuntime({ refresh: true })
+
+    const state = useQuotaStore.getState()
+    expect(state.dropdownProviderIds).toEqual([])
+    expect(state.phase).toBe("ready")
+    expect(state.loadedRuntimeKey).toBe(runtimeKey)
+    expect(state.lastUpdated).not.toBeNull()
+    expect(fetched.filter((path) => path.startsWith("/api/quota/") && path !== "/api/quota/extensions")).toEqual([])
   })
 
   test("a second ask for the same instance does not refetch", async () => {
@@ -255,7 +271,7 @@ describe("Quotas are requested only for providers with a credential", () => {
   })
 
   test("overlapping loads share one list read and show as loading while it runs", async () => {
-    let release = () => {}
+    let release = () => { }
     listGate = new Promise((resolve) => { release = resolve })
     const load = useQuotaStore.getState().fetchAllQuotas()
     const second = useQuotaStore.getState().fetchAllQuotas()
@@ -334,7 +350,7 @@ describe("A provider-account switch re-reads the trackers", () => {
     // The stub resolves synchronously, so the in-flight request is stood in for
     // with one that has not answered yet. What matters is that the switch does
     // not hand back that request's promise.
-    let release = (): void => {}
+    let release = (): void => { }
     const gate = new Promise<void>((resolve) => { release = resolve })
     const realFetch = runtimeFetchModule.runtimeFetch
     mock.module("@/lib/runtime-fetch", () => ({

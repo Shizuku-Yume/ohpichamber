@@ -1,12 +1,10 @@
 import { z } from 'zod';
 import { createWindowGeometryState } from './window-geometry-state.mjs';
-import { createWindowRestoreChannel } from './context-window.mjs';
 import { showWindow } from './window-hide.mjs';
 
 const PANEL_WINDOW_WIDTH = 980;
 const PANEL_WINDOW_HEIGHT = 720;
-
-const eventDetails = (detail) => detail ?? null;
+const OWNER_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 
 const boundsSchema = z.object({
   x: z.number().optional(),
@@ -20,16 +18,7 @@ const openArgsSchema = z.object({
   ownerId: z.string().optional(),
 }).loose();
 
-const takeArgsSchema = z.object({
-  ownerId: z.string().min(1),
-  timeoutMs: z.number().finite().optional(),
-}).loose();
-
-const saveArgsSchema = z.object({
-  ownerId: z.string().min(1),
-  version: z.number().optional(),
-  state: z.unknown().optional(),
-}).loose();
+const ownerIdsSchema = z.array(z.string().regex(OWNER_ID_PATTERN));
 
 export const createContextWindowController = ({
   BrowserWindow,
@@ -46,7 +35,23 @@ export const createContextWindowController = ({
   clampWindowBoundsToVisibleWorkArea,
   log,
 }) => {
-  const restoreChannel = createWindowRestoreChannel();
+  let restoreTaken = false;
+
+  const persistOwners = (ownerIds) => {
+    void mutateSettingsRoot((root) => {
+      root.desktopContextWindowOwners = [...new Set(ownerIds)];
+    }).catch((error) => log.warn('[context-window] could not save the panel window owners', error));
+  };
+
+  const readSavedOwners = () => {
+    try {
+      const parsed = ownerIdsSchema.safeParse(readSettingsRoot()?.desktopContextWindowOwners);
+      return parsed.success ? parsed.data : [];
+    } catch {
+      return [];
+    }
+  };
+
   const persistPanelGeometry = async (panel) => {
     if (!panel || panel.isDestroyed()) return;
     const windowState = getWindowStateSnapshot(panel, { minWidth: 400, minHeight: 300 });
@@ -70,6 +75,20 @@ export const createContextWindowController = ({
   };
 
   const panelsByOwner = new Map();
+
+  const livePanelOwnerIds = () => {
+    const ownerIds = [];
+    for (const panel of panelsByOwner.values()) {
+      if (panel.isDestroyed()) continue;
+      const parsed = z.string().regex(OWNER_ID_PATTERN).safeParse(panel.__ocContextWindowOwnerId);
+      if (parsed.success) ownerIds.push(parsed.data);
+    }
+    return ownerIds;
+  };
+
+  const persistOpenOwners = () => {
+    persistOwners(livePanelOwnerIds());
+  };
 
   const ownerOfPanel = (panel) => {
     for (const [ownerId, candidate] of panelsByOwner) {
@@ -96,7 +115,7 @@ export const createContextWindowController = ({
     const existing = panelsByOwner.get(owner.id);
     if (existing && !existing.isDestroyed()) return existing;
     const runtimeConfig = resolveRuntimeConfig(owner, {});
-    const ownerId = requestedOwnerId && /^[A-Za-z0-9-]{8,64}$/.test(requestedOwnerId) ? requestedOwnerId : `owner-window-${owner.id}`;
+    const ownerId = requestedOwnerId && OWNER_ID_PATTERN.test(requestedOwnerId) ? requestedOwnerId : `owner-window-${owner.id}`;
     const ownerUrl = (() => {
       try {
         return new URL(owner.webContents.getURL());
@@ -140,12 +159,14 @@ export const createContextWindowController = ({
     panel.on('closed', () => {
       const ownerIdNow = ownerOfPanel(panel);
       panelsByOwner.delete(owner.id);
+      if (!isQuitting()) persistOpenOwners();
       if (ownerIdNow) {
         emitToWindow(panel, 'ohpichamber:context-window-closed', { ownerId: ownerIdNow });
         if (!isQuitting()) notifyOwner(owner.id, { ownerId: ownerIdNow });
       }
     });
     panelsByOwner.set(owner.id, panel);
+    persistOpenOwners();
     return panel;
   };
 
@@ -168,22 +189,16 @@ export const createContextWindowController = ({
         return { ok: true };
       }
       case 'desktop_take_context_window_restore': {
-        const parsed = takeArgsSchema.safeParse(args);
-        if (!parsed.success) return null;
-        return restoreChannel.take(parsed.data.ownerId, { timeoutMs: parsed.data.timeoutMs ?? 4000 });
-      }
-      case 'desktop_save_context_window_restore': {
-        const parsed = saveArgsSchema.safeParse(args);
-        if (!parsed.success) return { ok: false };
-        const state = eventDetails(parsed.data.state);
-        return { ok: restoreChannel.saveUnlessNewer(parsed.data.ownerId, parsed.data.version ?? 0, state) };
+        if (restoreTaken || !browserWindow || browserWindow.isDestroyed() || !isMainWindow(browserWindow)) return [];
+        restoreTaken = true;
+        return readSavedOwners();
       }
       default:
         return undefined;
     }
   };
 
-  const handledCommands = new Set(['desktop_open_context_window', 'desktop_reveal_context_window', 'desktop_take_context_window_restore', 'desktop_save_context_window_restore']);
+  const handledCommands = new Set(['desktop_open_context_window', 'desktop_reveal_context_window', 'desktop_take_context_window_restore']);
   const handles = (command) => handledCommands.has(command);
 
   const detachPanelWindow = (owner) => {
@@ -200,7 +215,6 @@ export const createContextWindowController = ({
     notifyOwner,
     ownerOfPanel,
     detachPanelWindow,
-    restoreChannel,
     isPanelWindow: (browserWindow) => Boolean(browserWindow?.__ocContextWindowOwnerId),
     isBrowserPanelPopup,
   };

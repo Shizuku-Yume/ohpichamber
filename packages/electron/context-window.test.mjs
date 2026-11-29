@@ -1,43 +1,132 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWindowRestoreChannel } from './context-window.mjs';
+import { createContextWindowController } from './context-window-controller.mjs';
 
-describe('window restore channel', () => {
-  it('hands a saved state to the taker and deletes it', async () => {
-    const channel = createWindowRestoreChannel();
-    channel.save('owner', { tab: 'git' });
-    const taken = await channel.take('owner');
-    assert.deepEqual(taken, { version: 0, state: { tab: 'git' } });
-    assert.equal(await channel.take('owner', { timeoutMs: 30 }), null);
+const OWNER_A = 'owner-aaaa-1111';
+const OWNER_B = 'owner-bbbb-2222';
+
+const makeWindow = (id, { url = 'http://127.0.0.1:4096/index.html', destroyed = false } = {}) => {
+  const listeners = new Map();
+  return {
+    id,
+    __ocContextWindowOwnerId: undefined,
+    webContents: { getURL: () => url },
+    isDestroyed: () => destroyed,
+    on: (event, fn) => listeners.set(event, fn),
+    emit: (event) => listeners.get(event)?.(),
+    setBounds: () => { },
+    show: () => { },
+    isVisible: () => false,
+    isFocused: () => false,
+    getBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+    isMinimized: () => false,
+    isMaximized: () => false,
+    isFullScreen: () => false,
+  };
+};
+
+const harness = ({ settings = {}, mainWindowId = 1 } = {}) => {
+  const root = JSON.parse(JSON.stringify(settings));
+  const windows = new Map();
+  const mutations = [];
+  const created = [];
+  const controller = createContextWindowController({
+    BrowserWindow: { fromId: (id) => windows.get(id) ?? null },
+    createBrowserWindow: ({ url }) => {
+      const win = makeWindow(100 + created.length, { url });
+      created.push(win);
+      windows.set(win.id, win);
+      return win;
+    },
+    nextWindowLabel: () => 'panel',
+    resolveRuntimeConfig: () => ({}),
+    mutateSettingsRoot: async (mutator) => {
+      mutations.push('mutate');
+      await mutator(root);
+    },
+    readSettingsRoot: () => root,
+    emitToWindow: () => { },
+    isQuitting: () => false,
+    isMainWindow: (win) => win.id === mainWindowId,
+    isBrowserPanelPopup: () => false,
+    getWindowStateSnapshot: () => null,
+    clampWindowBoundsToVisibleWorkArea: (bounds) => bounds,
+    log: { warn: () => { } },
+  });
+  return { controller, root, windows, mutations, created };
+};
+
+describe('context window restore list', () => {
+  it('opens a panel keyed by the invoking window and hands back the persisted owner once', async () => {
+    const { controller, root } = harness({ settings: { desktopContextWindowOwners: [OWNER_A] } });
+    const main = makeWindow(1);
+    assert.deepEqual(await controller.invoke(main, 'desktop_take_context_window_restore'), [OWNER_A]);
+    assert.deepEqual(await controller.invoke(main, 'desktop_take_context_window_restore'), []);
+    root.desktopContextWindowOwners = [OWNER_B];
+    assert.deepEqual(await controller.invoke(main, 'desktop_take_context_window_restore'), []);
   });
 
-  it('wakes a waiting taker when the save lands', async () => {
-    const channel = createWindowRestoreChannel();
-    const pending = channel.take('owner');
-    channel.save('owner', { tab: 'files' });
-    const taken = await pending;
-    assert.deepEqual(taken, { version: 0, state: { tab: 'files' } });
+  it('answers a non-main window with an empty list without consuming the restore', async () => {
+    const { controller } = harness({ settings: { desktopContextWindowOwners: [OWNER_A] }, mainWindowId: 1 });
+    const secondary = makeWindow(2);
+    assert.deepEqual(await controller.invoke(secondary, 'desktop_take_context_window_restore'), []);
+    const main = makeWindow(1);
+    assert.deepEqual(await controller.invoke(main, 'desktop_take_context_window_restore'), [OWNER_A]);
   });
 
-  it('times a waiter out when nothing gets saved', async () => {
-    const channel = createWindowRestoreChannel();
-    assert.equal(await channel.take('owner', { timeoutMs: 20 }), null);
+  it('persists open panel owner ids and forgets them when the panel closes outside quit', async () => {
+    const { controller, root, created } = harness();
+    const main = makeWindow(1);
+    const opened = await controller.invoke(main, 'desktop_open_context_window', { ownerId: OWNER_A });
+    assert.equal(opened.ok, true);
+    assert.deepEqual(root.desktopContextWindowOwners, [OWNER_A]);
+    created[0].emit('closed');
+    assert.deepEqual(root.desktopContextWindowOwners, []);
   });
 
-  it('saveUnlessNewer keeps the newer save and wins ties', async () => {
-    const channel = createWindowRestoreChannel();
-    channel.save('owner', { first: true });
-    channel.save('owner', { second: true });
-    assert.equal(channel.saveUnlessNewer('owner', 0, { stale: true }), false);
-    assert.equal(channel.saveUnlessNewer('owner', 1, { fresh: true }), true);
-    assert.equal(channel.peek('owner')?.state?.fresh, true);
+  it('keeps the owners list when the panel closes during quit', async () => {
+    let quitting = false;
+    const root = {};
+    const created = [];
+    const controller = createContextWindowController({
+      BrowserWindow: { fromId: () => null },
+      createBrowserWindow: () => {
+        const win = makeWindow(100 + created.length);
+        created.push(win);
+        return win;
+      },
+      nextWindowLabel: () => 'panel',
+      resolveRuntimeConfig: () => ({}),
+      mutateSettingsRoot: async (mutator) => { await mutator(root); },
+      readSettingsRoot: () => root,
+      emitToWindow: () => { },
+      isQuitting: () => quitting,
+      isMainWindow: () => true,
+      isBrowserPanelPopup: () => false,
+      getWindowStateSnapshot: () => null,
+      clampWindowBoundsToVisibleWorkArea: (bounds) => bounds,
+      log: { warn: () => { } },
+    });
+    const main = makeWindow(1);
+    await controller.invoke(main, 'desktop_open_context_window', { ownerId: OWNER_A });
+    assert.deepEqual(root.desktopContextWindowOwners, [OWNER_A]);
+    quitting = true;
+    created[0].emit('closed');
+    assert.deepEqual(root.desktopContextWindowOwners, [OWNER_A]);
   });
 
-  it('version counts every save', async () => {
-    const channel = createWindowRestoreChannel();
-    channel.save('owner', { a: 1 });
-    channel.save('owner', { a: 2 });
-    channel.save('owner', { a: 3 });
-    assert.equal(channel.peek('owner')?.version, 2);
+  it('ignores malformed persisted owner lists', async () => {
+    const { controller } = harness({ settings: { desktopContextWindowOwners: ['x', null, 42] } });
+    const main = makeWindow(1);
+    assert.deepEqual(await controller.invoke(main, 'desktop_take_context_window_restore'), []);
+  });
+
+  it('has no save command and no caller-keyed restore store', async () => {
+    const { controller } = harness({ settings: { desktopContextWindowOwners: [OWNER_A] } });
+    assert.equal(controller.handles('desktop_save_context_window_restore'), false);
+    assert.equal('restoreChannel' in controller, false);
+    const main = makeWindow(1);
+    assert.equal(await controller.invoke(main, 'desktop_save_context_window_restore', { ownerId: OWNER_B, state: { planted: true } }), undefined);
+    assert.deepEqual(await controller.invoke(main, 'desktop_take_context_window_restore'), [OWNER_A]);
   });
 });

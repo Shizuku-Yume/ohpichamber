@@ -28,7 +28,6 @@ const REMOTE_SAFE_COMMANDS = new Set([
   'desktop_open_context_window',
   'desktop_reveal_context_window',
   'desktop_take_context_window_restore',
-  'desktop_save_context_window_restore',
 ]);
 
 export const isRemoteSafeCommand = (command) => REMOTE_SAFE_COMMANDS.has(command);

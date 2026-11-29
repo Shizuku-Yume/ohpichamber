@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { CLOSED_ZONE_VIEW, isZoneShown, resolveZoneActiveTab } from '@/lib/workspace/zones';
 import type { ContextPanelDirectoryState, ContextPanelTab } from '@/stores/ui/types';
-import { carryShownSurfaces, explicitPanelWindowPlacement, panelWindowPlacement } from './layoutState';
+import { carryShownSurfaces, explicitPanelWindowPlacement, latestPanelOwner, panelWindowPlacement } from './layoutState';
 
 const tab = (id: string, mode: ContextPanelTab['mode']): ContextPanelTab => ({
   id,
@@ -85,5 +85,27 @@ describe('carryShownSurfaces', () => {
     expect(isZoneShown(carried, panelPlacement, 'right')).toBe(false);
     expect(resolveZoneActiveTab(carried, panelPlacement, 'bottom')?.id).toBe('git');
     expect(carried.tabs.map((entry) => entry.id)).toEqual(['git', 'file', 'notes']);
+  });
+});
+
+describe('latestPanelOwner', () => {
+  const record = {
+    placement: {},
+    sizes: {},
+    panels: {
+      'owner-older': { byDirectory: {}, placement: {}, touchedAt: 10 },
+      'owner-newer': { byDirectory: {}, placement: {}, touchedAt: 30 },
+      'owner-middle': { byDirectory: {}, placement: {}, touchedAt: 20 },
+    },
+  };
+
+  test('picks the most recently touched panel among the restored owner ids', () => {
+    expect(latestPanelOwner(record, new Set(['owner-older', 'owner-newer', 'owner-middle']))).toBe('owner-newer');
+  });
+
+  test('ignores panels the shell did not restore', () => {
+    expect(latestPanelOwner(record, new Set(['owner-older']))).toBe('owner-older');
+    expect(latestPanelOwner(record, new Set(['owner-unknown']))).toBeNull();
+    expect(latestPanelOwner(record, new Set())).toBeNull();
   });
 });

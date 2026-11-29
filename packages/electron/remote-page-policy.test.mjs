@@ -60,6 +60,13 @@ describe('remote tray commands', () => {
     expect(isRemoteSafeCommand('desktop_set_locale')).toBe(false);
   });
 
+  test('exposes only the read-only context window commands to remote pages', () => {
+    expect(isRemoteSafeCommand('desktop_open_context_window')).toBe(true);
+    expect(isRemoteSafeCommand('desktop_reveal_context_window')).toBe(true);
+    expect(isRemoteSafeCommand('desktop_take_context_window_restore')).toBe(true);
+    expect(isRemoteSafeCommand('desktop_save_context_window_restore')).toBe(false);
+  });
+
   test('keeps update install and preference commands local-only', () => {
     expect(isRemoteSafeCommand('desktop_queue_idle_update')).toBe(false);
     expect(isRemoteSafeCommand('desktop_cancel_idle_update')).toBe(false);

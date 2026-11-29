@@ -46,8 +46,10 @@ window's split persistence.
   no reading, no writing, no popstate handling, no notification deep links.
 - Closing the panel returns the panel to the owner (Electron asks first via
   `desktop_*_context_window`; on the web the owner hears `gone` and reopens
-  the zones in place). The restore roundtrip is versioned so a stale save can
-  never overwrite a newer live state.
+  the zones in place). After a desktop restart the shell answers which owner
+  ids had a panel open at quit (`desktop_take_context_window_restore`, a
+  one-shot read); the layout record itself never leaves the page's storage,
+  and the most recently touched matching entry is the one restored.
 - Layout in the panel window is physical: the center zone answers to the
   bottom zone id everywhere except presentation (labels, icons), so persisted
   placement survives moves between the main window and the panel window.

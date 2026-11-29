@@ -27,12 +27,16 @@ describe('parseManifest', () => {
     ];
     const result = parseManifestJson(JSON.stringify({ ...validBlock, contributes: { ...validBlock.contributes, actions } }));
     expect(result).toMatchObject({ ok: true, manifest: { contributes: { actions } } });
-    expect(parseManifestJson(JSON.stringify({ ...validBlock, contributes: {
-      ...validBlock.contributes, actions: [{ ...actions[0], mode: 'silent' }],
-    } }))).toMatchObject({ ok: false, code: 'invalid-actions' });
-    expect(parseManifestJson(JSON.stringify({ ...validBlock, contributes: {
-      panel: { id: 'toast', name: 'Toast', icon: 'window' }, actions,
-    } }))).toMatchObject({ ok: false, code: 'invalid-panel' });
+    expect(parseManifestJson(JSON.stringify({
+      ...validBlock, contributes: {
+        ...validBlock.contributes, actions: [{ ...actions[0], mode: 'silent' }],
+      }
+    }))).toMatchObject({ ok: false, code: 'invalid-actions' });
+    expect(parseManifestJson(JSON.stringify({
+      ...validBlock, contributes: {
+        panel: { id: 'toast', name: 'Toast', icon: 'window' }, actions,
+      }
+    }))).toMatchObject({ ok: false, code: 'invalid-panel' });
   });
 
   test('reads a bare manifest block', () => {
@@ -65,9 +69,15 @@ describe('parseManifest', () => {
         },
       },
     });
-    expect(result).toMatchObject({ ok: true, manifest: { contributes: { statusSection: {
-      entry: 'status/index.html', defaultExpanded: false, requiresProject: true,
-    } } } });
+    expect(result).toMatchObject({
+      ok: true, manifest: {
+        contributes: {
+          statusSection: {
+            entry: 'status/index.html', defaultExpanded: false, requiresProject: true,
+          }
+        }
+      }
+    });
     expect(parseManifest({ ...validBlock, contributes: { ...validBlock.contributes, statusSection: { entry: 'status/index.html', defaultExpanded: 'no' } } })).toMatchObject({ ok: false, code: 'invalid-status-section' });
   });
 
@@ -1217,7 +1227,7 @@ describe('page-less extensions', () => {
 
   test('background entries must be package-local HTML', () => {
     for (const background of [{}, { entry: '' }, { entry: '../index.html' }, { entry: '/index.html' },
-      { entry: 'https://example.com/index.html' }, { entry: 'background/main.js' }, { entry: 'a\\b.html' }]) {
+    { entry: 'https://example.com/index.html' }, { entry: 'background/main.js' }, { entry: 'a\\b.html' }]) {
       expect(parseManifestJson(JSON.stringify({ apiVersion: 1, contributes: { panel: pageless, background } })))
         .toMatchObject({ ok: false, code: 'invalid-background' });
     }
@@ -1413,7 +1423,7 @@ describe('contributes.statusSection', () => {
       .toMatchObject({ ok: false, code: 'invalid-status-section' });
     const service = { entry: 'service/main.js', runtime: 'host' };
     for (const source of [{ path: 'status' }, { path: '/../x' }, { path: 'https://x.dev/s' }, { path: '/s', interval: 500 },
-      { path: '/s', interval: 120_000 }, { path: '/s', interval: 1500.5 }, { path: '/s', every: 2000 }]) {
+    { path: '/s', interval: 120_000 }, { path: '/s', interval: 1500.5 }, { path: '/s', every: 2000 }]) {
       expect(parse({ panel: pageless, statusSection: { source }, service })).toMatchObject({ ok: false, code: 'invalid-status-section' });
     }
   });
@@ -1504,10 +1514,28 @@ describe('contributes.sourceControl', () => {
     expect(parsed?.capabilities).toEqual({
       projects: true, issues: true, changeRequests: true, draftChangeRequests: false, merge: { methods: ['merge'] },
       ci: false, comments: false, commentEdit: false, reviews: false, state: false, labels: false, reviewers: false,
+      reviewThreads: { reply: false, resolve: false },
       changeRequestPatch: false, liveSummaries: true,
     });
-    expect(parsed?.presentation.features).toEqual({ authorCanReview: false, issueCloseReason: false });
+    expect(parsed?.presentation.features).toEqual({ authorCanReview: false, issueCloseReason: false, issueAssignees: false, baseChange: false, updateBranch: false, rebase: false });
     expect(parsed && toPublicSourceControl(parsed)).toEqual({ label: 'Teahouse', defaultInstances: ['https://tea.example.com'], custom: true });
+  });
+
+  test('issueAssignees is off unless declared, and a non-boolean reads as off', () => {
+    const declared = withSourceControl({
+      presentation: { ...sourceControl.presentation, features: { issueAssignees: true } },
+    });
+    expect(declared.ok).toBe(true);
+    if (declared.ok) {
+      expect(declared.manifest.contributes.sourceControl?.presentation.features).toMatchObject({ issueAssignees: true });
+    }
+    const degraded = withSourceControl({
+      presentation: { ...sourceControl.presentation, features: { issueAssignees: 'yes' } },
+    });
+    expect(degraded.ok).toBe(true);
+    if (degraded.ok) {
+      expect(degraded.manifest.contributes.sourceControl?.presentation.features).toMatchObject({ issueAssignees: false });
+    }
   });
 
   test('the role and the contribution come together', () => {
@@ -1547,7 +1575,7 @@ describe('contributes.sourceControl', () => {
     expect(token({ header: 'authorization', scheme: 'none' })).toMatchObject({ ok: false, code: 'invalid-service' });
     expect(withSourceControl({ capabilities: { ...sourceControl.capabilities, uploads: true } })).toMatchObject({ ok: false, code: 'invalid-service' });
     expect(withSourceControl({ trackedItems: { batchLimit: 51 } })).toMatchObject({ ok: false, code: 'invalid-service' });
-    // Review threads stay off for an extension's Git host, so the flag is not declarable.
+    // Threads are declared through `capabilities.reviewThreads`; this presentation flag is not declarable.
     expect(withSourceControl({ presentation: { ...sourceControl.presentation, features: { startThread: true } } }))
       .toMatchObject({ ok: false, code: 'invalid-service' });
     expect(withSourceControl({ presentation: { ...sourceControl.presentation, iconPath: '"/><script>' } }))
@@ -1571,7 +1599,7 @@ describe('contributes.sourceControl', () => {
     expect(parsed?.terminology.changeRequest).toBe('change');
     expect(parsed?.capabilities).toMatchObject({ merge: { methods: ['submit'] }, reviewModel: 'votes', revisions: true });
     expect(parsed?.token).toMatchObject({ scheme: 'basic', username: true });
-    expect(parsed?.presentation.features).toEqual({ authorCanReview: false, issueCloseReason: false, submitRequirements: true });
+    expect(parsed?.presentation.features).toEqual({ authorCanReview: false, issueCloseReason: false, issueAssignees: false, baseChange: false, updateBranch: false, rebase: false, submitRequirements: true });
     expect(withSourceControl({ capabilities: { ...sourceControl.capabilities, reviewModel: 'stars' } })).toMatchObject({ ok: false, code: 'invalid-service' });
     expect(withSourceControl({ terminology: { changeRequest: 'patch', ci: 'checks' } })).toMatchObject({ ok: false, code: 'invalid-service' });
   });
@@ -1586,6 +1614,62 @@ describe('contributes.sourceControl', () => {
       .toMatchObject({ issueEdit: true, changeRequestEdit: true });
     expect(withSourceControl({ presentation: { ...sourceControl.presentation, features: { issueEdit: 'yes' } } }))
       .toMatchObject({ ok: false, code: 'invalid-service' });
+  });
+
+  test('a host declares baseChange and updateBranch, and a non-boolean reads as off', () => {
+    const declared = withSourceControl({
+      presentation: { ...sourceControl.presentation, features: { baseChange: true, updateBranch: true } },
+    });
+    expect(declared.ok).toBe(true);
+    if (declared.ok) {
+      expect(declared.manifest.contributes.sourceControl?.presentation.features)
+        .toMatchObject({ baseChange: true, updateBranch: true });
+    }
+    const degraded = withSourceControl({
+      presentation: { ...sourceControl.presentation, features: { baseChange: 'yes', updateBranch: 1 } },
+    });
+    expect(degraded.ok).toBe(true);
+    if (degraded.ok) {
+      expect(degraded.manifest.contributes.sourceControl?.presentation.features)
+        .toMatchObject({ baseChange: false, updateBranch: false });
+    }
+  });
+
+  test('declares replying to and resolving review threads, and degrades a bad value', () => {
+    const threads = withSourceControl({
+      capabilities: { ...sourceControl.capabilities, reviewThreads: { reply: true } },
+    });
+    expect(threads).toMatchObject({
+      ok: true,
+      manifest: { contributes: { sourceControl: { capabilities: { reviewThreads: { reply: true, resolve: false } } } } },
+    });
+    const degradedThread = withSourceControl({
+      capabilities: { ...sourceControl.capabilities, reviewThreads: { reply: 'yes', resolve: true } },
+    });
+    if (!degradedThread.ok) throw new Error(degradedThread.message);
+    expect(degradedThread.manifest.contributes.sourceControl?.capabilities.reviewThreads)
+      .toEqual({ reply: false, resolve: true });
+    // Starting a thread is not declarable.
+    expect(withSourceControl({
+      capabilities: { ...sourceControl.capabilities, reviewThreads: { start: true, reply: true } },
+    })).toMatchObject({ ok: false, code: 'invalid-service' });
+  });
+
+  test('declares review dismissal and degrades a bad value', () => {
+    expect(withSourceControl({ capabilities: { ...sourceControl.capabilities, reviewDismiss: 'others' } }))
+      .toMatchObject({ ok: true, manifest: { contributes: { sourceControl: { capabilities: { reviewDismiss: 'others' } } } } });
+    const degradedDismiss = withSourceControl({ capabilities: { ...sourceControl.capabilities, reviewDismiss: 'mine' } });
+    if (!degradedDismiss.ok) throw new Error(degradedDismiss.message);
+    expect(degradedDismiss.manifest.contributes.sourceControl?.capabilities.reviewDismiss).toBeUndefined();
+  });
+  test('declares reviewDrafts with its file-comments half, and degrades a non-object to absent', () => {
+    expect(withSourceControl({ capabilities: { ...sourceControl.capabilities, reviewDrafts: { fileComments: true } } }))
+      .toMatchObject({ ok: true, manifest: { contributes: { sourceControl: { capabilities: { reviewDrafts: { fileComments: true } } } } } });
+    expect(withSourceControl({ capabilities: { ...sourceControl.capabilities, reviewDrafts: {} } }))
+      .toMatchObject({ ok: true, manifest: { contributes: { sourceControl: { capabilities: { reviewDrafts: { fileComments: false } } } } } });
+    const degradedDrafts = withSourceControl({ capabilities: { ...sourceControl.capabilities, reviewDrafts: 'yes' } });
+    if (!degradedDrafts.ok) throw new Error(degradedDrafts.message);
+    expect(degradedDrafts.manifest.contributes.sourceControl?.capabilities.reviewDrafts).toBeUndefined();
   });
 
   test('submit is the only merge method when present', () => {

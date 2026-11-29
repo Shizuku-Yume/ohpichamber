@@ -2,6 +2,8 @@
 export const prReviewI18n = {
   en: {
     'review.fileMark.one': '{count} open comment',
+    'review.card.outdated': 'Outdated',
+    'review.threadsUnavailable': 'Threads are unavailable; what you see may be missing them.',
     'review.fileMark.other': '{count} open comments',
     'review.action.attach': 'Attach',
     'review.action.addToReview': 'Add to review',
@@ -38,6 +40,8 @@ export const prReviewI18n = {
   },
   de: {
     'review.fileMark.one': '{count} offener Kommentar',
+    'review.card.outdated': 'Veraltet',
+    'review.threadsUnavailable': 'Threads sind nicht verfügbar; in der Anzeige können sie fehlen.',
     'review.fileMark.other': '{count} offene Kommentare',
     'review.action.attach': 'Anhängen',
     'review.action.addToReview': 'Zum Review hinzufügen',
@@ -74,6 +78,8 @@ export const prReviewI18n = {
   },
   fr: {
     'review.fileMark.one': '{count} commentaire ouvert',
+    'review.card.outdated': 'Obsolète',
+    'review.threadsUnavailable': 'Les fils sont indisponibles ; certains peuvent manquer ici.',
     'review.fileMark.other': '{count} commentaires ouverts',
     'review.action.attach': 'Joindre',
     'review.action.addToReview': 'Ajouter à la revue',
@@ -110,6 +116,8 @@ export const prReviewI18n = {
   },
   nl: {
     'review.fileMark.one': '{count} open opmerking',
+    'review.card.outdated': 'Verouderd',
+    'review.threadsUnavailable': 'Threads zijn niet beschikbaar; ze kunnen hier ontbreken.',
     'review.fileMark.other': '{count} open opmerkingen',
     'review.action.attach': 'Bijvoegen',
     'review.action.addToReview': 'Aan review toevoegen',
@@ -146,6 +154,8 @@ export const prReviewI18n = {
   },
   es: {
     'review.fileMark.one': '{count} comentario abierto',
+    'review.card.outdated': 'Desactualizada',
+    'review.threadsUnavailable': 'Los hilos no están disponibles; puede que falten en esta vista.',
     'review.fileMark.other': '{count} comentarios abiertos',
     'review.action.attach': 'Adjuntar',
     'review.action.addToReview': 'Añadir a la revisión',
@@ -182,6 +192,8 @@ export const prReviewI18n = {
   },
   ja: {
     'review.fileMark.one': '未解決のコメント {count} 件',
+    'review.card.outdated': '古い',
+    'review.threadsUnavailable': 'スレッドを取得できません。表示に含まれていない可能性があります。',
     'review.fileMark.other': '未解決のコメント {count} 件',
     'review.action.attach': '添付',
     'review.action.addToReview': 'レビューに追加',
@@ -218,6 +230,8 @@ export const prReviewI18n = {
   },
   'pt-BR': {
     'review.fileMark.one': '{count} comentário aberto',
+    'review.card.outdated': 'Desatualizada',
+    'review.threadsUnavailable': 'Os threads não estão disponíveis; podem faltar nesta visualização.',
     'review.fileMark.other': '{count} comentários abertos',
     'review.action.attach': 'Anexar',
     'review.action.addToReview': 'Adicionar à revisão',
@@ -254,6 +268,8 @@ export const prReviewI18n = {
   },
   uk: {
     'review.fileMark.one': '{count} відкритий коментар',
+    'review.card.outdated': 'Застаріле',
+    'review.threadsUnavailable': 'Гілки недоступні; у цьому поданні їх може бракувати.',
     'review.fileMark.other': 'Відкритих коментарів: {count}',
     'review.action.attach': 'Прикріпити',
     'review.action.addToReview': 'Додати в ревʼю',
@@ -290,6 +306,8 @@ export const prReviewI18n = {
   },
   ko: {
     'review.fileMark.one': '열린 댓글 {count}개',
+    'review.card.outdated': '오래됨',
+    'review.threadsUnavailable': '스레드를 사용할 수 없습니다. 이 화면에 일부가 빠져 있을 수 있습니다.',
     'review.fileMark.other': '열린 댓글 {count}개',
     'review.action.attach': '첨부',
     'review.action.addToReview': '리뷰에 추가',
@@ -326,6 +344,8 @@ export const prReviewI18n = {
   },
   pl: {
     'review.fileMark.one': '{count} otwarty komentarz',
+    'review.card.outdated': 'Nieaktualne',
+    'review.threadsUnavailable': 'Wątki są niedostępne; może ich tu brakować.',
     'review.fileMark.other': 'Otwarte komentarze: {count}',
     'review.action.attach': 'Załącz',
     'review.action.addToReview': 'Dodaj do recenzji',
@@ -362,6 +382,8 @@ export const prReviewI18n = {
   },
   'zh-CN': {
     'review.fileMark.one': '{count} 条未解决的评论',
+    'review.card.outdated': '已过时',
+    'review.threadsUnavailable': '无法获取线程，此处可能缺少它们。',
     'review.fileMark.other': '{count} 条未解决的评论',
     'review.action.attach': '附加',
     'review.action.addToReview': '添加到评审',
@@ -398,6 +420,8 @@ export const prReviewI18n = {
   },
   'zh-TW': {
     'review.fileMark.one': '{count} 則未解決的留言',
+    'review.card.outdated': '已過時',
+    'review.threadsUnavailable': '無法取得討論串，此處可能缺少它們。',
     'review.fileMark.other': '{count} 則未解決的留言',
     'review.action.attach': '附加',
     'review.action.addToReview': '加入審查',
@@ -434,6 +458,8 @@ export const prReviewI18n = {
   },
   tr: {
     'review.fileMark.one': '{count} açık yorum',
+    'review.card.outdated': 'Güncel değil',
+    'review.threadsUnavailable': 'Konular kullanılamıyor; burada eksik olabilirler.',
     'review.fileMark.other': '{count} açık yorum',
     'review.action.attach': 'Ekle',
     'review.action.addToReview': 'İncelemeye ekle',
@@ -470,6 +496,8 @@ export const prReviewI18n = {
   },
   ar: {
     'review.fileMark.one': '{count} تعليق مفتوح',
+    'review.card.outdated': 'قديمة',
+    'review.threadsUnavailable': 'المواضيع غير متاحة؛ قد تكون مفقودة هنا.',
     'review.fileMark.other': 'التعليقات المفتوحة: {count}',
     'review.action.attach': 'إرفاق',
     'review.action.addToReview': 'إضافة إلى المراجعة',
@@ -506,6 +534,8 @@ export const prReviewI18n = {
   },
   he: {
     'review.fileMark.one': 'תגובה פתוחה {count}',
+    'review.card.outdated': 'מיושנת',
+    'review.threadsUnavailable': 'השרשורים אינם זמינים; ייתכן שהם חסרים כאן.',
     'review.fileMark.other': '{count} תגובות פתוחות',
     'review.action.attach': 'צירוף',
     'review.action.addToReview': 'הוספה לסקירה',

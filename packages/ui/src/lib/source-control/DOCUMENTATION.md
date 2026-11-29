@@ -61,6 +61,10 @@ its own entry.
 Parsed descriptor lists contain only a handful of entries, so JSON comparison
 provides a cheap exact equality check. Keeping equal held objects prevents
 selector updates on a no-op refresh without a separate field-by-field comparator.
+The comparison is byte order-sensitive, so every list that enters the registry —
+the fresh answer and the persisted snapshot alike — is parsed through the zod
+list schema first: the schema emits object keys in declaration order regardless
+of the publisher's order, giving equal lists one serialization.
 
 ### Why blocked coloring requires a failure or conflict
 

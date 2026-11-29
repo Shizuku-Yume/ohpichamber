@@ -1218,6 +1218,7 @@ describe('createWebSourceControlAPI', () => {
       .mockResolvedValueOnce(Response.json(mutationReceipt()))
       .mockResolvedValueOnce(Response.json(mutationReceipt({ commented: 'yes' })))
       .mockResolvedValueOnce(Response.json(mutationReceipt({ state: 'closed' })))
+      .mockResolvedValueOnce(Response.json(mutationReceipt({ state: 'closed' })))
       .mockResolvedValueOnce(Response.json(mutationReceipt({ state: 'merged' })));
 
     await expect(api.changeRequestComment({ ...mutationContext, body: 'Looks good' })).resolves.toMatchObject({ result: {} });
@@ -1226,6 +1227,7 @@ describe('createWebSourceControlAPI', () => {
     await api.issueComment({ ...mutationContext, body: 'On it' });
     await expect(api.changeRequestReview({ ...mutationContext, verdict: 'approve' })).rejects.toThrow('invalid review result');
     await expect(api.issueSetState({ ...mutationContext, state: 'closed' })).resolves.toMatchObject({ result: { state: 'closed' } });
+    await expect(api.issueSetState({ ...mutationContext, state: 'closed', reason: 'not_planned' })).resolves.toMatchObject({ result: { state: 'closed' } });
     await expect(api.changeRequestSetState({ ...mutationContext, state: 'open' })).rejects.toThrow('invalid state result');
 
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(1, '/api/source-control/github/pr/comment', expect.objectContaining({
@@ -1238,7 +1240,10 @@ describe('createWebSourceControlAPI', () => {
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(5, '/api/source-control/github/issues/state', expect.objectContaining({
       body: expect.stringContaining('"state":"closed"'),
     }));
-    expect(runtimeFetchMock).toHaveBeenNthCalledWith(6, '/api/source-control/github/pr/state', expect.anything());
+    expect(runtimeFetchMock).toHaveBeenLastCalledWith('/api/source-control/github/pr/state', expect.anything());
+    expect(runtimeFetchMock).toHaveBeenNthCalledWith(6, '/api/source-control/github/issues/state', expect.objectContaining({
+      body: expect.stringContaining('"state":"closed","reason":"not_planned"'),
+    }));
   });
 
   it('posts thread replies, resolutions and new threads to their routes', async () => {
@@ -1287,6 +1292,22 @@ describe('createWebSourceControlAPI', () => {
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(4, '/api/source-control/github/references/labels', expect.objectContaining({
       query: expect.objectContaining({ toString: expect.any(Function) }),
     }));
+  });
+
+  it('sets issue assignees and asks for assignable people with role=assignee', async () => {
+    const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
+    runtimeFetchMock
+      .mockResolvedValueOnce(Response.json(mutationReceipt()))
+      .mockResolvedValueOnce(Response.json({ connected: true, items: [{ id: 'octo', login: 'octo', avatarUrl: 'https://avatars/octo' }] }));
+    const project = { owner: 'openchamber', repo: 'openchamber' };
+
+    await api.issueSetAssignees({ ...mutationContext, assignees: ['octo'] });
+    await expect(api.referenceReviewers(readContext, project, 'assignee')).resolves.toEqual([{ id: 'octo', login: 'octo', avatarUrl: 'https://avatars/octo' }]);
+
+    expect(runtimeFetchMock).toHaveBeenNthCalledWith(1, '/api/source-control/github/issues/assignees', expect.objectContaining({
+      body: expect.stringContaining('"assignees":["octo"]'),
+    }));
+    expect(runtimeFetchMock.mock.calls[1]?.[1]?.query?.toString()).toContain('role=assignee');
   });
 
   it('keeps credential authority separate from provider actor metadata', async () => {
@@ -1847,5 +1868,30 @@ describe('GitHub Enterprise (GHE) auth flows', () => {
 
     runtimeFetchMock.mockResolvedValueOnce(Response.json(receipt('github.com#7')));
     await expect(api.changeRequestReady(gheMutation)).rejects.toThrow('invalid mutation receipt');
+  });
+
+  it('carries whether the reader may write the branch, and refuses a value that is not a boolean', async () => {
+    const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
+    const readContext = {
+      provider: 'github', instance: 'github.com', directory: '/repo', repositoryId: 'repo_one',
+      accountId: 'github.com#7', bindingRevision: 4, primaryRemote: 'origin',
+    };
+    const contextPayload = () => ({
+      identity: { provider: 'github', instance: 'github.com' },
+      project: { provider: 'github', instance: 'github.com', id: 'acme/app', owner: 'acme', name: 'app', url: 'https://github.com/acme/app' },
+      changeRequest: null,
+      issueComments: [],
+      reviewComments: [],
+      files: [],
+      diff: '',
+      ci: null,
+      fetchedAt: 1,
+    });
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ ...contextPayload(), branchWriteAccess: false }));
+    expect((await api.changeRequestContext(readContext, 4321)).branchWriteAccess).toBe(false);
+    runtimeFetchMock.mockResolvedValueOnce(Response.json(contextPayload()));
+    expect('branchWriteAccess' in await api.changeRequestContext(readContext, 4321)).toBe(false);
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ ...contextPayload(), branchWriteAccess: 'no' }));
+    await expect(api.changeRequestContext(readContext, 4321)).rejects.toThrow('invalid branch write access');
   });
 });

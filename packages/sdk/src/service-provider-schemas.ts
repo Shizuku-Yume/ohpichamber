@@ -35,6 +35,11 @@ import {
   type TrackerProviderStatesData,
 } from './service-providers.ts';
 import { SESSION_EVENT_ERROR_MAX, type GuestSessionEventResult } from './session-events.ts';
+import { SOURCE_CONTROL_REVIEW_STATES } from './source-control-reviews.ts';
+import {
+  commitSha, forgeUserSchema, optionalText, positiveInteger, projectRef,
+  referenceUrlSchema, reviewStateSchema, stringUserId, text,
+} from './source-control-draft-schemas.ts';
 
 export const browserProviderResultSchema = z.union([
   z.object({ ok: z.literal(true), data: z.object({}).passthrough() }),
@@ -54,16 +59,7 @@ void assertSessionEventResultParsed; void assertSessionEventResultContract;
 export const browserControlActionSchema = z.enum(BROWSER_CONTROL_ACTIONS);
 
 
-const text = z.string().min(1).max(1_024);
-const optionalText = z.string().max(1_024).optional();
-const positiveInteger = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
-const stringUserId = z.string().min(1).max(256);
-const forgeUserIdSchema = z.union([positiveInteger, stringUserId]);
 const nonNegativeInteger = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-const commitSha = z.string().regex(/^[0-9a-fA-F]{40}$/).transform((sha) => sha.toLowerCase());
-
-const projectRef = z.object({ id: text, owner: text, name: text }).strict();
-
 const errorSchema = z.object({
   message: z.string().min(1).max(SOURCE_CONTROL_PROVIDER_ERROR_MESSAGE_MAX),
   status: z.number().int().min(400).max(599).optional(),
@@ -74,15 +70,6 @@ const envelopeSchema = z.union([
   z.object({ ok: z.literal(true), data: z.json() }).strict(),
   z.object({ ok: z.literal(false), error: errorSchema }).strict(),
 ]);
-
-const forgeUserSchema = z.object({
-  id: forgeUserIdSchema,
-  login: z.string().min(1).max(256),
-  name: optionalText,
-  email: optionalText,
-  avatarUrl: z.string().max(2_048).optional(),
-});
-
 const verifySchema = z.object({ user: forgeUserSchema });
 
 const probeSchema = z.object({
@@ -187,9 +174,6 @@ const reviewerStateSchema = z.object({
   state: z.enum(['pending', 'approved', 'changes_requested', 'commented', 'dismissed']),
 }).passthrough();
 
-const referenceUrlSchema = z.string().min(1).max(2_048).refine(
-  (value) => /^https?:\/\//i.test(value) && URL.canParse(value), { message: 'must be an http(s) URL' },
-);
 
 const referenceAuthorSchema = z.object({
   login: z.string().min(1).max(256),
@@ -221,21 +205,43 @@ const referencesCarrierSchema = jsonObject.refine(
   { message: 'answer is larger than the response cap' },
 ).transform(withValidReferences);
 
+const SOURCE_CONTROL_REVIEW_LIST_MAX = 1_000;
+
+const changeRequestReviewSchema = z.object({
+  id: z.string().min(1).max(256),
+  state: z.enum(SOURCE_CONTROL_REVIEW_STATES),
+  author: z.object({
+    login: z.string().min(1).max(256),
+    avatarUrl: z.string().max(2_048).optional(),
+  }).passthrough().nullable().optional(),
+  submittedAt: z.string().max(64).nullable().optional(),
+}).passthrough();
+
 const changeRequestContextSchema = z.object({
   reviewerStates: z.unknown().optional(),
-}).passthrough().refine(
-  (value) => JSON.stringify(value).length <= SOURCE_CONTROL_PROVIDER_RESPONSE_MAX,
-  { message: 'answer is larger than the response cap' },
-).transform(({ reviewerStates, ...rest }) => {
+  reviews: z.unknown().optional(),
+}).passthrough().transform(({ reviewerStates, reviews, ...rest }) => {
   const states = Array.isArray(reviewerStates)
     ? reviewerStates.flatMap((entry) => {
       const parsed = reviewerStateSchema.safeParse(entry);
       return parsed.success ? [parsed.data] : [];
     })
     : [];
+  const parsedReviews = !Array.isArray(reviews) || reviews.length > SOURCE_CONTROL_REVIEW_LIST_MAX
+    ? undefined
+    : reviews.flatMap((entry) => {
+      const parsed = changeRequestReviewSchema.safeParse(entry);
+      return parsed.success ? [parsed.data] : [];
+    });
   const context = withValidReferences(rest);
-  return states.length > 0 ? { ...context, reviewerStates: states } : context;
-});
+  const withStates = states.length > 0 ? { ...context, reviewerStates: states } : context;
+  if (parsedReviews === undefined) return withStates;
+  if (parsedReviews.length > 0) return { ...withStates, reviews: parsedReviews };
+  return Array.isArray(reviews) && reviews.length === 0 ? { ...withStates, reviews: [] } : withStates;
+}).refine(
+  (value) => JSON.stringify(value).length <= SOURCE_CONTROL_PROVIDER_RESPONSE_MAX,
+  { message: 'answer is larger than the response cap' },
+);
 
 const STACK_LAYERS_MAX = 50;
 
@@ -296,6 +302,7 @@ const dataSchemas = {
   changeRequestStatus: changeRequestStatusSchema,
   listChangeRequests: passThroughSchema,
   changeRequestContext: changeRequestContextSchema,
+  reviewState: reviewStateSchema,
   listIssues: passThroughSchema,
   getIssue: referencesCarrierSchema,
   issueComments: passThroughSchema,
@@ -334,6 +341,7 @@ export const sourceControlProviderSchemasV1 = {
   reconcile: reconcileSchema,
   liveSummaries: liveSummariesSchema,
   changeRequestStatus: changeRequestStatusSchema,
+  reviewState: reviewStateSchema,
   passThrough: passThroughSchema,
   outboundRequest: outboundRequestSchema,
   data: dataSchemas,

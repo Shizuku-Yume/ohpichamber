@@ -137,6 +137,7 @@ const REGISTRY_BOOLEAN_SETTINGS = [
       'agentKnowledgeToolEnabled', 'agentRenderToolEnabled', 'agentWorkflowToolEnabled', 'mobileReturnKeySends', 'questionsInChat',
       'generateCommitMessages', 'commitMessageReasoning', 'commitMessageNotes', 'commitMessageChangeId',
       'sidebarShowSubagentSessions',
+      'referencePreviewNewestFirst', 'referencePreviewCollapseDescription',
 ] as const;
 
 const LIVE_BROWSER_TABS_MIN = 1;
@@ -189,7 +190,7 @@ type BooleanSettingsKey =
       | 'showReasoningTraces' | 'streamingAutoFollowEnabled' | 'expandReasoningWhileStreaming'
       | 'codeBlockLineWrap' | 'tableCellWrap' | 'copyMessagesAsPlainText' | 'autoSaveEnabled' | 'fileEditorWrapLines'
       | 'confirmFileTreeMove' | 'layoutAnimations' | 'openLinksInBrowserPanel' | 'agentBrowserSharesLogins'
-      | 'openTrackerLinksOnBoard' | 'diffWrapLines' | 'diffHideWhitespace' | 'allowPromptingSubagentSessions'
+      | 'openTrackerLinksOnBoard' | 'diffWrapLines' | 'diffHideWhitespace' | 'allowPromptingSubagentSessions' | 'referencePreviewNewestFirst' | 'referencePreviewCollapseDescription'
       | 'savePastedImagesAsFiles' | 'showOpenCodeRestartConfirm' | 'sessionTabsEnabled' | 'sessionTabsPerWorkspace'
       | 'terminalCloseOnExit' | 'terminalOpenOnProjectAction' | 'sessionRecapEnabled' | 'sessionSuggestionEnabled'
       | 'sessionWorkEnabled' | 'sessionWorkIncludesPinned' | 'sessionReviewOfferEnabled' | 'sessionGoalEnabled' | 'sessionGoalDefaultBudgetEnabled' | 'sessionCostAlertsEnabled'

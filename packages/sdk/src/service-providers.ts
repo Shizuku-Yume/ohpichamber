@@ -1,3 +1,4 @@
+export type { SourceControlReviewState, SourceControlReviewSummary } from './source-control-reviews.ts';
 
 export const BROWSER_PROVIDER_PATH = '/browser-control';
 
@@ -220,6 +221,7 @@ export const SOURCE_CONTROL_PROVIDER_METHODS = [
   'changeRequestStatus',
   'listChangeRequests',
   'changeRequestContext',
+  'reviewState',
   'listIssues',
   'getIssue',
   'issueComments',
@@ -323,13 +325,14 @@ export type SourceControlProviderInputs = {
   changeRequestContext: ReadInput & RevisionInput & {
     number: number; project?: SourceControlProjectSelector; includeDiff: boolean; includeCIDetails: boolean; includeTimeline: boolean; includeReferences?: boolean;
   };
+  reviewState: ReadInput & { number: number; project?: SourceControlProjectSelector };
   listIssues: ListInput;
   getIssue: ReadInput & { number: number; project?: SourceControlProjectSelector; includeReferences?: boolean };
   issueComments: ReadInput & { number: number; project?: SourceControlProjectSelector };
   projectUpstream: ReadInput;
   projectBranches: ReadInput & { project: SourceControlProjectSelector };
   listLabels: ReadInput & { project: SourceControlProjectSelector };
-  listReviewerCandidates: ReadInput & { project: SourceControlProjectSelector };
+  listReviewerCandidates: ReadInput & { project: SourceControlProjectSelector; role?: 'assignee' | 'reviewer' };
   readChangeRequestPatch: ReadInput & RevisionInput & { number: number; sourceRepo?: { owner: string; repo: string } };
   readChangeRequestFile: ReadInput & RevisionInput & {
     number: number; sourceRepo?: { owner: string; repo: string }; path: string; previousPath?: string; status?: string;

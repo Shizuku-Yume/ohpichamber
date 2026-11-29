@@ -621,9 +621,15 @@ describe('canonical GitHub mutations', () => {
           autoMergeRequest = null;
           return jsonResponse({ data: { disablePullRequestAutoMerge: { pullRequest: { autoMergeRequest } } } });
         }
-        return jsonResponse({ data: { repository: { mergeQueue: null, pullRequest: {
-          id: 'PR_7', state: 'OPEN', headRefOid: 'abc123', mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED', isInMergeQueue: false, autoMergeRequest,
-        } } } });
+        return jsonResponse({
+          data: {
+            repository: {
+              mergeQueue: null, pullRequest: {
+                id: 'PR_7', state: 'OPEN', headRefOid: 'abc123', mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED', isInMergeQueue: false, autoMergeRequest,
+              }
+            }
+          }
+        });
       }
       if (options.method === 'PUT') return jsonResponse({ status: 'failed', details: { message: 'Required checks have not passed' } });
       return jsonResponse(pullRequest());
@@ -749,6 +755,169 @@ describe('canonical GitHub mutations', () => {
       .send({ ...body, idempotencyKey: 'request-two' }).expect(200);
     expect(again.body.result).toEqual({ draft: true });
     expect(requests.filter((entry) => entry.path === '/graphql')).toHaveLength(1);
+  });
+
+  it('retargets a pull request base and verifies the base GitHub answered with', async () => {
+    const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+    const requests = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, options) => {
+      const entry = { method: options.method, path: new URL(String(url)).pathname, body: options.body ? JSON.parse(options.body) : null };
+      requests.push(entry);
+      if (entry.method === 'GET') return jsonResponse(pullRequest({ head: { ...pullRequest().head, sha: 'a'.repeat(40) } }));
+      return jsonResponse(pullRequest({ head: { ...pullRequest().head, sha: 'a'.repeat(40) }, base: { ...pullRequest().base, ref: 'develop' } }));
+    }));
+    const { app } = makeApp();
+    const body = context(account.accountId, {
+      target: { project: { owner: 'acme', name: 'app' }, number: 7, head: 'feature', base: 'main', headSha: 'a'.repeat(40) },
+    });
+
+    await request(app).post('/api/source-control/github/pr/base').send({ ...body, base: 'develop' }).expect(200);
+    expect(requests.at(-1)).toEqual({ method: 'PATCH', path: '/repos/acme/app/pulls/7', body: { base: 'develop' } });
+  });
+
+  it('refuses a base change when someone else retargeted the pull request after the picker opened', async () => {
+    const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+    const requests = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, options) => {
+      requests.push({ method: options.method, path: new URL(String(url)).pathname });
+      return jsonResponse(pullRequest({ base: { ...pullRequest().base, ref: 'release' } }));
+    }));
+    const { app } = makeApp();
+    const body = context(account.accountId, {
+      target: { project: { owner: 'acme', name: 'app' }, number: 7, head: 'feature', base: 'main' },
+    });
+
+    await request(app).post('/api/source-control/github/pr/base').send({ ...body, base: 'develop' }).expect(409);
+    expect(requests.filter((entry) => entry.method !== 'GET')).toEqual([]);
+  });
+
+  it('updates a branch with the head it must still be on', async () => {
+    const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+    const headSha = 'a'.repeat(40);
+    const requests = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, options) => {
+      const entry = { method: options.method, path: new URL(String(url)).pathname, body: options.body ? JSON.parse(options.body) : null };
+      requests.push(entry);
+      if (entry.method === 'GET') return jsonResponse(pullRequest({ head: { ...pullRequest().head, sha: headSha } }));
+      return jsonResponse({ message: 'Updating pull request branch.' }, 202);
+    }));
+    const { app } = makeApp();
+    const body = context(account.accountId, {
+      target: { project: { owner: 'acme', name: 'app' }, number: 7, head: 'feature', base: 'main', headSha },
+    });
+
+    await request(app).post('/api/source-control/github/pr/update-branch')
+      .send({ ...body, expectedHeadSha: headSha }).expect(200);
+    expect(requests.at(-1)).toEqual({ method: 'PUT', path: '/repos/acme/app/pulls/7/update-branch', body: { expected_head_sha: headSha } });
+  });
+
+  it.each(['/pr/update-branch', '/pr/rebase'])('refuses a client-contradiction %s whose expected head does not match its target before calling the provider', async (route) => {
+    const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const { app } = makeApp();
+    const body = context(account.accountId, {
+      target: { project: { owner: 'acme', name: 'app' }, number: 7, head: 'feature', base: 'main', headSha: 'b'.repeat(40) },
+    });
+
+    const response = await request(app).post(`/api/source-control/github${route}`)
+      .send({ ...body, expectedHeadSha: 'a'.repeat(40) }).expect(400);
+    expect(response.body.code).toBe('INVALID_SOURCE_CONTROL_MUTATION_CONTEXT');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('records the provider refusing a stale expected head as a definite failure', async () => {
+    const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+    const headSha = 'a'.repeat(40);
+    vi.stubGlobal('fetch', vi.fn(async (_url, options) => (
+      options?.method === 'GET'
+        ? jsonResponse(pullRequest({ head: { ...pullRequest().head, sha: headSha } }))
+        : jsonResponse({ message: 'expected_head_sha does not match the head of the pull request' }, 422)
+    )));
+    const { app, store } = makeApp();
+    const body = context(account.accountId, {
+      target: { project: { owner: 'acme', name: 'app' }, number: 7, head: 'feature', base: 'main', headSha },
+    });
+
+    const response = await request(app).post('/api/source-control/github/pr/update-branch')
+      .send({ ...body, expectedHeadSha: headSha });
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).not.toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(store.records.get('request-one').state).toBe('failed');
+  });
+
+  it('refuses a rebase of a pull request retargeted since the confirmation, even with the head unchanged, before writing', async () => {
+    const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+    const headSha = 'a'.repeat(40);
+    const requests = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, options) => {
+      requests.push({ method: options.method, path: new URL(String(url)).pathname });
+      return jsonResponse(pullRequest({ head: { ...pullRequest().head, sha: headSha }, base: { ...pullRequest().base, ref: 'release' } }));
+    }));
+    const { app, store } = makeApp();
+    const body = context(account.accountId, {
+      target: { project: { owner: 'acme', name: 'app' }, number: 7, base: 'main', headSha },
+    });
+
+    const response = await request(app).post('/api/source-control/github/pr/rebase').send({ ...body, expectedHeadSha: headSha }).expect(409);
+    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_CHANGED');
+    expect(requests.every((entry) => entry.method === 'GET')).toBe(true);
+    expect(store.records.size).toBe(0);
+  });
+
+  it('rebases a pull request through the GraphQL branch update', async () => {
+    const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+    const headSha = 'a'.repeat(40);
+    const requests = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, options) => {
+      const entry = { method: options.method, path: new URL(String(url)).pathname, body: options.body ? JSON.parse(options.body) : null };
+      requests.push(entry);
+      if (entry.method === 'GET') return jsonResponse(pullRequest({ head: { ...pullRequest().head, sha: headSha } }));
+      return jsonResponse({ data: { updatePullRequestBranch: { clientMutationId: null } } });
+    }));
+    const { app } = makeApp();
+    const body = context(account.accountId, {
+      target: { project: { owner: 'acme', name: 'app' }, number: 7, head: 'feature', base: 'main', headSha },
+    });
+
+    await request(app).post('/api/source-control/github/pr/rebase')
+      .send({ ...body, expectedHeadSha: headSha }).expect(200);
+
+    const mutation = requests.at(-1);
+    expect(mutation.path).toBe('/graphql');
+    expect(mutation.body.query).toContain('updatePullRequestBranch');
+    expect(mutation.body.variables).toEqual({
+      input: { pullRequestId: 'PR_node', expectedHeadOid: headSha, updateMethod: 'REBASE' },
+    });
+  });
+
+  it.each([
+    ['the head moved', 'b'.repeat(40)],
+    ['the head stayed', 'a'.repeat(40)],
+  ])('leaves an interrupted rebase outcome-unknown when %s', async (_label, providerSha) => {
+    const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+    const expectedHeadSha = 'a'.repeat(40);
+    const target = {
+      repositoryId: 'repo-one', bindingRevision: 3, primaryRemote: 'origin',
+      project: { id: 'acme/app', owner: 'acme', name: 'app' }, number: 7, head: 'feature', base: 'main', headSha: expectedHeadSha,
+    };
+    const actor = { provider: 'github', instance: 'github.com', accountId: account.accountId };
+    const input = { kind: 'rebase', actor, credential: credentialFor(account), target, expectedHeadSha };
+    const record = { key: 'request-one', inputDigest: digestMutationInput(input), kind: 'change-request-rebase', actor, target, state: 'running' };
+    const store = makeStore([record]);
+    const fetch = vi.fn(async () => jsonResponse(pullRequest({ head: { ...pullRequest().head, sha: providerSha } })));
+    vi.stubGlobal('fetch', fetch);
+    const { app } = makeApp({ store });
+    const body = context(account.accountId, {
+      target: { project: { owner: 'acme', name: 'app' }, number: 7, head: 'feature', base: 'main', headSha: expectedHeadSha },
+    });
+
+    const response = await request(app).post('/api/source-control/github/pr/rebase')
+      .send({ ...body, expectedHeadSha }).expect(409);
+    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls.every(([, options]) => options.method === 'GET')).toBe(true);
   });
 
   it.each([
@@ -920,10 +1089,14 @@ describe('canonical GitHub mutations', () => {
           if (query.includes('deleteDiscussionComment')) {
             return jsonResponse({ data: { deleteDiscussionComment: { clientMutationId: null } } });
           }
-          return jsonResponse({ data: { node: {
-            __typename: 'DiscussionComment', isAnswer: false, body: 'Old text', replyTo: null,
-            discussion: { number: 5, repository: { name: 'app', owner: { login: 'acme' } } },
-          } } });
+          return jsonResponse({
+            data: {
+              node: {
+                __typename: 'DiscussionComment', isAnswer: false, body: 'Old text', replyTo: null,
+                discussion: { number: 5, repository: { name: 'app', owner: { login: 'acme' } } },
+              }
+            }
+          });
         });
         const { app, store } = makeApp();
 
@@ -990,10 +1163,14 @@ describe('canonical GitHub mutations', () => {
 
         const discussionRequests = recordRequests((entry) => (entry.body.query.includes('discussion(number:')
           ? jsonResponse({ data: { repository: { discussion: { id: 'D_five', number: 5, closed: false, labels: { nodes: [] } } } } })
-          : jsonResponse({ data: { node: {
-            __typename: 'DiscussionComment', isAnswer: false, replyTo: null,
-            discussion: { number: 6, repository: { name: 'app', owner: { login: 'acme' } } },
-          } } })));
+          : jsonResponse({
+            data: {
+              node: {
+                __typename: 'DiscussionComment', isAnswer: false, replyTo: null,
+                discussion: { number: 6, repository: { name: 'app', owner: { login: 'acme' } } },
+              }
+            }
+          })));
         const { app: discussionApp } = makeApp();
         const refusedDiscussion = await request(discussionApp).post('/api/source-control/github/discussions/comment/delete')
           .send({ ...context(account.accountId, { target: discussionTarget }), commentId: 'DC_other' }).expect(409);
@@ -1172,10 +1349,12 @@ describe('canonical GitHub mutations', () => {
       const reviewed = { ...pullTarget, headSha: 'abc123' };
       const pendingReview = (id, commit = pullRequest().head.sha) => ({ data: { repository: { pullRequest: { reviews: { nodes: id ? [{ id, viewerDidAuthor: true, commit: { oid: commit } }] : [] } } } } });
       const pendingComment = (overrides = {}) => ({
-        data: { node: {
-          __typename: 'PullRequestReviewComment', state: 'PENDING', viewerDidAuthor: true,
-          pullRequest: { number: 7, repository: { name: 'app', owner: { login: 'acme' } } }, ...overrides,
-        } },
+        data: {
+          node: {
+            __typename: 'PullRequestReviewComment', state: 'PENDING', viewerDidAuthor: true,
+            pullRequest: { number: 7, repository: { name: 'app', owner: { login: 'acme' } } }, ...overrides,
+          }
+        },
       });
       const respondWith = (answers) => (entry) => {
         if (entry.method === 'GET') return jsonResponse({ ...pullRequest(), node_id: 'PR_node' });
@@ -1397,6 +1576,72 @@ describe('canonical GitHub mutations', () => {
       expect(requests.some((entry) => entry.method === 'POST' && /mutation/.test(entry.body.query))).toBe(false);
     });
 
+    describe('review dismissal', () => {
+      const review = (overrides = {}) => ({ id: 5, state: 'APPROVED', user: { id: 2, login: 'reviewer' }, ...overrides });
+
+      it('dismisses a review with its id and a message', async () => {
+        const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+        const requests = recordRequests((entry) => {
+          if (entry.path === '/repos/acme/app/pulls/7/reviews/5') return jsonResponse(review());
+          if (entry.method === 'GET') return jsonResponse(pullRequest());
+          return jsonResponse(review({ state: 'DISMISSED' }));
+        });
+        const { app, store } = makeApp();
+
+        const response = await request(app).post('/api/source-control/github/pr/review/dismiss')
+          .send({ ...context(account.accountId, { target: pullTarget }), reviewId: 5, message: 'Off topic' }).expect(200);
+
+        expect(response.body.status).toBe('succeeded');
+        expect(requests.at(-1)).toMatchObject({
+          method: 'PUT', path: '/repos/acme/app/pulls/7/reviews/5/dismissals', body: { message: 'Off topic' },
+        });
+        expect(store.records.get('request-one')).toMatchObject({ kind: 'change-request-review-dismiss', state: 'succeeded' });
+      });
+
+      it('requires a review id and a message, and offers no undismiss', async () => {
+        const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+        const requests = recordRequests(() => jsonResponse(pullRequest()));
+        const { app } = makeApp();
+
+        await request(app).post('/api/source-control/github/pr/review/dismiss')
+          .send({ ...context(account.accountId, { target: pullTarget }), message: 'Off topic' }).expect(400);
+        await request(app).post('/api/source-control/github/pr/review/dismiss')
+          .send({ ...context(account.accountId, { target: pullTarget, idempotencyKey: 'request-two' }), reviewId: 5 }).expect(400);
+        await request(app).post('/api/source-control/github/pr/review/dismiss')
+          .send({ ...context(account.accountId, { target: pullTarget, idempotencyKey: 'request-three' }), reviewId: 5, message: 'Off topic', dismissed: false }).expect(400);
+
+        expect(requests).toEqual([]);
+      });
+
+      it.each([
+        ['DISMISSED', 200, 'succeeded'],
+        ['APPROVED', 409, 'SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN'],
+      ])('reconciles a running dismissal from the review itself reading %s', async (state, status, code) => {
+        const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+        const target = {
+          repositoryId: 'repo-one', bindingRevision: 3, primaryRemote: 'origin',
+          project: { id: 'acme/app', owner: 'acme', name: 'app' }, number: 7, head: 'feature', base: 'main', headSha: 'abc123',
+        };
+        const actor = { provider: 'github', instance: 'github.com', accountId: account.accountId };
+        const input = { kind: 'review-dismiss', actor, credential: credentialFor(account), target, reviewId: 5, message: 'Off topic' };
+        const record = { key: 'request-one', inputDigest: digestMutationInput(input), kind: 'change-request-review-dismiss', actor, target, state: 'running' };
+        // Review 5 can be older than any page of the pull request's reviews; the read names it directly.
+        const fetch = vi.fn(async () => jsonResponse({ id: 5, state, user: { id: 2, login: 'reviewer' } }));
+        vi.stubGlobal('fetch', fetch);
+        const { app } = makeApp({ store: makeStore([record]) });
+
+        const response = await request(app).post('/api/source-control/github/pr/review/dismiss')
+          .send({ ...context(account.accountId, { target: pullTarget }), reviewId: 5, message: 'Off topic' });
+
+        expect(response.status).toBe(status);
+        if (code === 'succeeded') expect(response.body).toMatchObject({ replayed: true, status: 'succeeded' });
+        else expect(response.body.code).toBe(code);
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(fetch.mock.calls[0][1].method).toBe('GET');
+        expect(new URL(String(fetch.mock.calls[0][0])).pathname).toBe('/repos/acme/app/pulls/7/reviews/5');
+      });
+    });
+
     describe('discussions', () => {
       const discussionTarget = { project: { owner: 'acme', name: 'app' }, number: 5 };
       const discussionNode = (overrides = {}) => ({
@@ -1411,8 +1656,12 @@ describe('canonical GitHub mutations', () => {
         if (/^mutation/.test(query.trim())) return jsonResponse({ data: writes(query, entry.body.variables) });
         if (query.includes('discussion(number:')) return jsonResponse({ data: { repository: { discussion } } });
         if (query.includes('label(name:')) {
-          return jsonResponse({ data: { repository: Object.fromEntries(Object.entries(entry.body.variables)
-            .filter(([key]) => /^l\d+$/.test(key)).map(([key, name]) => [key, labels[name] ? { id: labels[name], name } : null])) } });
+          return jsonResponse({
+            data: {
+              repository: Object.fromEntries(Object.entries(entry.body.variables)
+                .filter(([key]) => /^l\d+$/.test(key)).map(([key, name]) => [key, labels[name] ? { id: labels[name], name } : null]))
+            }
+          });
         }
         return jsonResponse({ data: { node: comment } });
       });
@@ -1850,6 +2099,91 @@ describe('canonical GitHub mutations', () => {
 
       expect(store.records.get('request-one').state).toBe(outcome);
       expect(fetch).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['completed', 'completed', 'succeeded'],
+      ['not_planned', 'not_planned', 'succeeded'],
+      ['not_planned', 'duplicate', 'succeeded'],
+      ['not_planned', 'completed', 'outcome-unknown'],
+      ['completed', null, 'outcome-unknown'],
+    ])('closes an issue as %s and, GitHub answering %s, records %s', async (reason, answered, outcome) => {
+      const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+      const requests = recordRequests((entry) => (entry.method === 'GET'
+        ? jsonResponse({ number: 5, state: 'open' })
+        : jsonResponse({ number: 5, state: 'closed', state_reason: answered })));
+      const { app, store } = makeApp();
+
+      const response = await request(app).post('/api/source-control/github/issues/state')
+        .send({ ...context(account.accountId, { target: { project: pullTarget.project, number: 5 } }), state: 'closed', reason });
+
+      expect(response.ok).toBe(outcome === 'succeeded');
+      expect(store.records.get('request-one').state).toBe(outcome);
+      expect(requests.filter((entry) => entry.method === 'PATCH')).toEqual([
+        { method: 'PATCH', path: '/repos/acme/app/issues/5', body: { state: 'closed', state_reason: reason } },
+      ]);
+    });
+
+    it.each([
+      ['not_planned', 'not_planned', 'succeeded'],
+      ['not_planned', 'duplicate', 'succeeded'],
+      ['not_planned', 'completed', 'outcome-unknown'],
+    ])('reconciles an interrupted close as %s from the stored reason %s', async (reason, stored, outcome) => {
+      const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+      const target = {
+        repositoryId: 'repo-one', bindingRevision: 3, primaryRemote: 'origin',
+        project: { id: 'acme/app', owner: 'acme', name: 'app' }, number: 5,
+      };
+      const actor = { provider: 'github', instance: 'github.com', accountId: account.accountId };
+      const input = { kind: 'issue-state', actor, credential: credentialFor(account), target, state: 'closed', reason };
+      const store = makeStore([{ key: 'request-one', inputDigest: digestMutationInput(input), kind: 'issue-state', actor, target, state: 'running' }]);
+      const fetch = vi.fn(async () => jsonResponse({ number: 5, state: 'closed', state_reason: stored }));
+      vi.stubGlobal('fetch', fetch);
+      const { app } = makeApp({ store });
+
+      const response = await request(app).post('/api/source-control/github/issues/state')
+        .send({ ...context(account.accountId, { target: { project: pullTarget.project, number: 5 } }), state: 'closed', reason });
+
+      expect(response.ok).toBe(outcome === 'succeeded');
+      expect(store.records.get('request-one').state).toBe(outcome);
+      expect(fetch).toHaveBeenCalledOnce();
+    });
+
+    it('refuses to close a pull request number as an issue, or to take a reason where there is none, without writing', async () => {
+      const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+      const requests = recordRequests(() => jsonResponse({ number: 7, state: 'open', pull_request: {} }));
+      const { app } = makeApp();
+      const issueTarget = { project: pullTarget.project, number: 7 };
+      const send = (route, key, target, body) => request(app).post(`/api/source-control/github${route}`)
+        .send({ ...context(account.accountId, { target, idempotencyKey: key }), ...body });
+
+      await send('/issues/state', 'request-one', issueTarget, { state: 'closed', reason: 'completed' }).expect(409);
+      await send('/issues/state', 'request-two', issueTarget, { state: 'open', reason: 'completed' }).expect(400);
+      await send('/issues/state', 'request-three', issueTarget, { state: 'closed', reason: 'duplicate' }).expect(400);
+      await send('/pr/state', 'request-four', pullTarget, { state: 'closed', reason: 'completed' }).expect(400);
+      expect(requests.filter((entry) => entry.method !== 'GET')).toEqual([]);
+    });
+
+    it('sets issue assignees as one sorted set, reconciles interrupted writes, and refuses pull requests', async () => {
+      const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+      const requests = recordRequests((entry) => {
+        if (entry.method === 'PATCH') return jsonResponse({ number: 5, assignees: entry.body.assignees.map((login) => ({ login })) });
+        return entry.path.endsWith('/7') ? jsonResponse({ number: 7, state: 'open', pull_request: {} }) : jsonResponse({ number: 5, state: 'open' });
+      });
+      const { app, store } = makeApp();
+
+      await request(app).post('/api/source-control/github/issues/assignees')
+        .send({ ...context(account.accountId, { target: { project: pullTarget.project, number: 5 } }), assignees: ['grace', 'ada', 'grace'] }).expect(200);
+      await request(app).post('/api/source-control/github/issues/assignees')
+        .send({ ...context(account.accountId, { target: { project: pullTarget.project, number: 5 }, idempotencyKey: 'request-two' }), assignees: [] }).expect(200);
+      await request(app).post('/api/source-control/github/issues/assignees')
+        .send({ ...context(account.accountId, { target: { project: pullTarget.project, number: 7 }, idempotencyKey: 'request-three' }), assignees: ['ada'] }).expect(409);
+
+      expect(requests.filter((entry) => entry.method === 'PATCH')).toEqual([
+        { method: 'PATCH', path: '/repos/acme/app/issues/5', body: { assignees: ['ada', 'grace'] } },
+        { method: 'PATCH', path: '/repos/acme/app/issues/5', body: { assignees: [] } },
+      ]);
+      expect(store.records.get('request-one').kind).toBe('issue-assignees');
     });
 
     it('sets labels as one sorted set on pull requests and issues', async () => {

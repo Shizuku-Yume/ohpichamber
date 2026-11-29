@@ -1,6 +1,7 @@
 import type { SourceControlProviderId } from './providers/descriptor.js';
 import type { ChangeRequestReviewerState } from './review-types';
 import type { SourceControlReferenceLink } from './references.js';
+import type { RepositoryReferenceReview } from './reviewSummary';
 
 export type { ChangeRequestReviewerState, ReviewerStateValue } from './review-types';
 export type { SourceControlReferenceLink } from './references.js';
@@ -295,6 +296,7 @@ export interface Issue extends SourceControlIdentity {
   state: 'open' | 'closed';
   author?: SourceControlUser | null;
   assignees?: SourceControlUser[];
+  writeAccess?: boolean;
   labels?: Label[];
   createdAt?: string;
   updatedAt?: string;
@@ -318,6 +320,7 @@ export interface CommentThreadRef {
   resolved: boolean;
   resolvable: boolean;
   first: boolean;
+  outdated?: boolean;
   canResolve?: boolean;
   canReply?: boolean;
 }
@@ -521,6 +524,8 @@ export interface ChangeRequestContext {
   commits?: ChangeRequestCommit[];
   commitsComplete?: boolean;
   verdicts?: ChangeRequestVerdict[];
+  reviews?: RepositoryReferenceReview[];
+  canDismissReviews?: boolean;
   reviewers?: SourceControlUser[];
   reviewerStates?: ChangeRequestReviewerState[];
   references?: SourceControlReferenceLink[];
@@ -528,6 +533,7 @@ export interface ChangeRequestContext {
   voteLabels?: ChangeRequestVoteLabel[];
   submitRequirements?: ChangeRequestSubmitRequirement[];
   revisions?: ChangeRequestRevision[];
+  branchWriteAccess?: boolean;
 }
 
 export interface ChangeRequestStatus {
@@ -714,6 +720,12 @@ export interface ReviewCommentDeleteInput extends SourceControlMutationContext<S
 
 export type ReviewDiscardInput = SourceControlMutationContext<SourceControlExistingMutationTarget>;
 
+export interface ReviewDismissInput extends SourceControlMutationContext<SourceControlExistingMutationTarget> {
+  reviewId?: string;
+  message?: string;
+  dismissed?: boolean;
+}
+
 export interface ReviewPerson {
   login: string;
   avatarUrl?: string;
@@ -744,6 +756,7 @@ export interface ReviewThread {
   line: number | null;
   startLine: number | null;
   resolved: boolean;
+  outdated?: boolean;
   canReply: boolean;
   canResolve: boolean;
   comments: ReviewThreadComment[];

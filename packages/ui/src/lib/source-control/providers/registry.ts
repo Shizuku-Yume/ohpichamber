@@ -82,7 +82,7 @@ export const useSourceControlProviderRegistry = create<SourceControlProviderRegi
       set({ status: 'loading' });
       const read = async () => {
         try {
-          const descriptors = await sourceControl.providers();
+          const descriptors = sourceControlProviderListSchema.parse(await sourceControl.providers());
           if (requestGeneration !== generation) return;
           failures = 0;
           snapshot.remember(runtimeKey, descriptors);

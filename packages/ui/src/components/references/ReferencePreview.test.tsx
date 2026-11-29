@@ -10,6 +10,12 @@ import { useSourceControlProviderRegistry } from '@/lib/source-control/providers
 import { linearLikeTrackerDescriptor } from '@/lib/trackers/descriptor.fixture';
 import { useTrackerRegistry } from '@/lib/trackers/registry';
 import { createWebAPIs } from '../../../../web/src/api';
+import { loadMarkdownRendererModule } from '@/components/chat/markdownRendererLoader';
+import { getRuntimeKey } from '@/lib/runtime-switch';
+import { ChildStoreManager } from '@/sync/child-store';
+import { SessionMessageLoader } from '@/sync/session-message-loader';
+import { nativeClient } from '@/sync/session-message-loader-test-fixtures';
+import { SyncRuntimeContext } from '@/sync/sync-runtime-context';
 import { ReferencePreview } from './ReferencePreview';
 import type { CachedValue } from './referenceCache';
 import type { ReferencePickerItem } from './referencePickerItems';
@@ -46,6 +52,19 @@ Object.assign(useSourceControlProviderRegistry.getInitialState(), { ordered: [gi
 const linear = linearLikeTrackerDescriptor();
 Object.assign(useTrackerRegistry.getInitialState(), { ordered: [linear], byId: new Map([[linear.id, linear]]), status: 'ready', holdsList: true });
 
+const createTestSyncRuntime = () => {
+    const childStores = new ChildStoreManager();
+    const client = nativeClient();
+    const runtimeKey = getRuntimeKey();
+    return {
+        childStores,
+        client,
+        runtimeKey,
+        messageLoader: new SessionMessageLoader(childStores, { client, runtimeKey }),
+        currentDirectory: { get: () => '', subscribe: () => () => { } },
+    };
+};
+
 function renderPreview(item: ReferencePickerItem, pinned: boolean, status: 'ready' | 'loading' | 'error' = 'ready', customFooter = true) {
     const pending = status === 'error' ? { status, error: 'Host unavailable' } as const : { status: 'loading' } as const;
     const github: CachedValue<RepositoryReferenceDetail> = status === 'ready' ? { status, value: repositoryDetail } : pending;
@@ -53,19 +72,21 @@ function renderPreview(item: ReferencePickerItem, pinned: boolean, status: 'read
     const dom = new Window();
     const container = dom.document.createElement('div');
     container.innerHTML = renderToStaticMarkup(
-        <RuntimeAPIContext.Provider value={apis}>
-            <I18nProvider>
-                <ReferencePreview
-                    item={item} directory={null} pinned={pinned} purpose="attach" now={0}
-                    pullStatus={{ status: 'idle' }} repositoryDetail={github} trackerDetail={tracker}
-                    includeDiff onIncludeDiffChange={() => undefined}
-                    footer={customFooter ? <button data-footer>Attach</button> : undefined}
-                    labelsControl={<button>Edit labels</button>}
-                    reviewersControl={<button>Edit reviewers</button>}
-                    onOpenChecks={() => undefined} onRefresh={async () => undefined}
-                />
-            </I18nProvider>
-        </RuntimeAPIContext.Provider>,
+        <SyncRuntimeContext.Provider value={createTestSyncRuntime()}>
+            <RuntimeAPIContext.Provider value={apis}>
+                <I18nProvider>
+                    <ReferencePreview
+                        item={item} directory={null} pinned={pinned} purpose="attach" now={0}
+                        pullStatus={{ status: 'idle' }} repositoryDetail={github} trackerDetail={tracker}
+                        includeDiff onIncludeDiffChange={() => undefined}
+                        footer={customFooter ? <button data-footer>Attach</button> : undefined}
+                        labelsControl={<button>Edit labels</button>}
+                        reviewersControl={<button>Edit reviewers</button>}
+                        onOpenChecks={() => undefined} onRefresh={async () => undefined}
+                    />
+                </I18nProvider>
+            </RuntimeAPIContext.Provider>
+        </SyncRuntimeContext.Provider>,
     );
     return container;
 }
@@ -94,6 +115,7 @@ describe('ReferencePreview layout', () => {
                 expect(header?.querySelector('a')?.textContent).toBe(item.source === 'repository' ? 'GitHub' : 'Linear');
                 expect(header?.parentElement?.classList.contains('shrink-0')).toBe(true);
                 expect(header?.parentElement?.classList.contains('border-b')).toBe(true);
+                expect(header?.querySelector('button[aria-label="Refresh"]')).not.toBeNull();
                 expect(header?.parentElement?.querySelector('dl')).toBeNull();
                 expect(scroller?.contains(footer)).toBe(false);
                 expect(footer?.parentElement?.classList.contains('shrink-0')).toBe(true);
@@ -104,7 +126,6 @@ describe('ReferencePreview layout', () => {
                     expect(meta?.textContent).toContain('feature');
                     expect(meta?.textContent).toContain('Edit labels');
                     expect(meta?.textContent).toContain('Edit reviewers');
-                    expect(header?.querySelector('button[aria-label="Refresh"]')).not.toBeNull();
                     if (status === 'ready') expect(meta?.textContent).toContain('All passed');
                 } else {
                     expect(meta?.textContent).toContain('Alex');
@@ -132,5 +153,95 @@ describe('ReferencePreview layout', () => {
         if (!checkbox) throw new Error('Expected picker diff checkbox');
         expect(checkbox?.closest('.overlay-scrollbar-container')).toBeNull();
         expect(container.lastElementChild?.lastElementChild?.contains(checkbox)).toBe(true);
+    });
+
+    test('folds +++ sections inside a tracker description into closed details', async () => {
+        await loadMarkdownRendererModule();
+        const childStores = new ChildStoreManager();
+        const client = nativeClient();
+        const runtimeKey = getRuntimeKey();
+        const sync = {
+            childStores,
+            client,
+            runtimeKey,
+            messageLoader: new SessionMessageLoader(childStores, { client, runtimeKey }),
+            currentDirectory: { get: () => '', subscribe: () => () => { } },
+        };
+        const collapsibleIssue: TrackerItem = {
+            ...issue,
+            description: 'Intro.\n\n+++ Agent notes\n\nSecret details.\n\n+++',
+        };
+        const dom = new Window();
+        const container = dom.document.createElement('div');
+        container.innerHTML = renderToStaticMarkup(
+            <SyncRuntimeContext.Provider value={sync}>
+                <RuntimeAPIContext.Provider value={apis}>
+                    <I18nProvider>
+                        <ReferencePreview
+                            item={{ source: 'tracker', provider: 'linear', item: collapsibleIssue }}
+                            directory={null} pinned={false} purpose="attach" now={0}
+                            pullStatus={{ status: 'idle' }}
+                            repositoryDetail={{ status: 'idle' }}
+                            trackerDetail={{ status: 'ready', value: collapsibleIssue }}
+                            includeDiff={false} onIncludeDiffChange={() => undefined}
+                            onRefresh={async () => undefined}
+                        />
+                    </I18nProvider>
+                </RuntimeAPIContext.Provider>
+            </SyncRuntimeContext.Provider>,
+        );
+        const details = container.querySelector('details');
+        expect(details).not.toBeNull();
+        expect(details?.hasAttribute('open')).toBe(false);
+        expect(details?.querySelector('summary')?.textContent).toBe('Agent notes');
+    });
+
+    test('offers the activity filter on pull requests with entries and omits it on issues', () => {
+        const prWithComment: RepositoryReferenceDetail = {
+            ...repositoryDetail,
+            comments: [{
+                author: { login: 'ada' }, body: 'Needs a test', createdAt: '2026-10-01T10:00:00Z',
+                url: 'https://github.com/acme/app/pull/12#c1', id: 'c1', canUpdate: false, canDelete: false,
+                path: null, line: null, review: null,
+            }],
+            commentTotal: 1,
+        };
+        const childStores = new ChildStoreManager();
+        const client = nativeClient();
+        const runtimeKey = getRuntimeKey();
+        const sync = {
+            childStores,
+            client,
+            runtimeKey,
+            messageLoader: new SessionMessageLoader(childStores, { client, runtimeKey }),
+            currentDirectory: { get: () => '', subscribe: () => () => { } },
+        };
+        const dom = new Window();
+        const prContainer = dom.document.createElement('div');
+        prContainer.innerHTML = renderToStaticMarkup(
+            <SyncRuntimeContext.Provider value={sync}>
+                <RuntimeAPIContext.Provider value={apis}>
+                    <I18nProvider>
+                        <ReferencePreview
+                            item={{ source: 'repository', reference: pull }}
+                            directory={null} pinned={false} purpose="attach" now={0}
+                            pullStatus={{ status: 'idle' }}
+                            repositoryDetail={{ status: 'ready', value: prWithComment }}
+                            trackerDetail={{ status: 'idle' }}
+                            includeDiff={false} onIncludeDiffChange={() => undefined}
+                        />
+                    </I18nProvider>
+                </RuntimeAPIContext.Provider>
+            </SyncRuntimeContext.Provider>,
+        );
+        expect(prContainer.querySelector('button[aria-label^="Filter activity:"]')).not.toBeNull();
+        expect(prContainer.querySelector('button[aria-label="Display options"]')).not.toBeNull();
+    });
+
+    test('keeps a long description expanded by default', () => {
+        const longPull = { ...pull, body: 'A long description. '.repeat(40) };
+        const container = renderPreview({ source: 'repository', reference: longPull }, false);
+        expect(container.querySelector('[data-collapsed-body]')).toBeNull();
+        expect([...container.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Expand')).toBe(false);
     });
 });

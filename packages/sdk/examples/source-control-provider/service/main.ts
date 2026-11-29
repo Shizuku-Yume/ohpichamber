@@ -3,6 +3,7 @@ import http from 'node:http';
 import type { GiteaPerson, GiteaReview, ReviewerStatesApi } from './reviewer-states.ts';
 import type { DiffApi } from './diff.ts';
 import type { ReferenceEvent, ReferencesApi } from './references.ts';
+import type { ReviewDraftsApi } from './review-drafts.ts';
 import {
   SOURCE_CONTROL_PROVIDER_ERROR_MESSAGE_MAX,
   SOURCE_CONTROL_PROVIDER_PATH,
@@ -28,11 +29,13 @@ import {
 } from 'ohpichamber-sdk';
 
 const reviewerStatesPath = `./reviewer-states${'.js'}`;
-const { readReviews, withReviewerStates }: ReviewerStatesApi = await import(reviewerStatesPath);
+const { readReviews, reviewDismissal, withReviewerStates }: ReviewerStatesApi = await import(reviewerStatesPath);
 const referencesPath = `./references${'.js'}`;
 const { readReferences, withReferences }: ReferencesApi = await import(referencesPath);
 const diffPath = `./diff${'.js'}`;
 const { mapChangedFile, splitUnifiedDiff }: DiffApi = await import(diffPath);
+const reviewDraftsPath = `./review-drafts${'.js'}`;
+const { createReviewDrafts }: ReviewDraftsApi = await import(reviewDraftsPath);
 
 const port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
 const serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
@@ -49,7 +52,7 @@ const STATUS_SCAN_PAGES = 5;
 type GiteaUser = { id: number; login: string; full_name?: string; email?: string; avatar_url?: string };
 type GiteaRepo = {
   id: number; name: string; owner: { login: string }; html_url: string; clone_url?: string; default_branch?: string;
-  fork?: boolean; parent?: GiteaRepo | null;
+  fork?: boolean; parent?: GiteaRepo | null; permissions?: { admin?: boolean };
 };
 type GiteaBranchRef = { ref: string; sha: string; repo_id?: number; repo?: GiteaRepo };
 type GiteaIssue = {
@@ -417,7 +420,7 @@ const handlers = {
   },
 
   changeRequestContext: async (call, input) => {
-    const { project } = await resolveRepo(call, text(input, 'directory'), text(input, 'remote'), selectorOf(input, 'project'));
+    const { raw: repoRaw, project } = await resolveRepo(call, text(input, 'directory'), text(input, 'remote'), selectorOf(input, 'project'));
     const number = integer(input, 'number'), repo = repoPath(project), includeDiff = input.includeDiff === true;
     const [raw, { data: comments }, diff, changed, reviews, references] = await Promise.all([
       readPull(call, project, number),
@@ -443,8 +446,14 @@ const handlers = {
       files,
       diff,
       ci: null,
-    }, reviews, raw.requested_reviewers ?? []);
+    }, reviews, raw.requested_reviewers ?? [], repoRaw.permissions?.admin === true && pull.state === 'open');
     return withReferences(context, references);
+  },
+
+  reviewState: async (call, input) => {
+    const { project } = await resolveRepo(call, text(input, 'directory'), text(input, 'remote'), selectorOf(input, 'project'));
+    const reviewInput = { ...input, project: { owner: project.owner, name: project.name } };
+    return createReviewDrafts(api, CallError, readPull).reviewState(call, reviewInput);
   },
 
   listIssues: async (call, input) => {
@@ -755,8 +764,10 @@ const perform = async (call: Call, input: Input): Promise<SourceControlMutationR
       if (data.state !== state) throw new CallError('The forge did not change the state', 502);
       return { state };
     }
-    default:
-      throw new CallError(`${kind} is not something this Git host offers`, 501, 'UNSUPPORTED');
+    default: {
+      if (kind === 'change-request-review-dismiss') return reviewDismissal(api, CallError).perform(call, kind, normalized, providerTarget);
+      return createReviewDrafts(api, CallError, readPull).perform(call, kind, normalized, { ...providerTarget, headSha: text(target, 'headSha') || undefined });
+    }
   }
 };
 
@@ -795,8 +806,10 @@ const reconcile = async (call: Call, input: Input): Promise<SourceControlReconci
       const { data } = await api<GiteaIssue>(call, 'GET', `${repo}/issues/${providerTarget.number}`);
       return data.state === text(normalized, 'state') ? { state: 'succeeded', result: { state: data.state } } : NOT_APPLIED;
     }
-    default:
-      return { state: 'outcome-unknown' };
+    default: {
+      if (kind === 'change-request-review-dismiss') return reviewDismissal(api, CallError).reconcile(call, kind, normalized, providerTarget);
+      return createReviewDrafts(api, CallError, readPull).reconcile(call, kind, providerTarget);
+    }
   }
 };
 

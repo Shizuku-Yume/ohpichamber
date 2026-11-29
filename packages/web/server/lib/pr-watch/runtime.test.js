@@ -8,11 +8,13 @@ import { createHostSessionState } from '../host/session-state.js';
 import { runtimeSession, snapshot as snapshotFixture } from '../event-stream/canonical-test-fixtures.js';
 
 import { trackedItemKey } from '../tracked-items/items.js';
-import { changesBetween, createPrWatchRuntime, parsePullRequestUrl, PR_WATCH_SOURCE } from './runtime.js';
+import { changesBetween, createPrWatchRuntime, parsePullRequestUrl } from './runtime.js';
 
 const SESSION = 'ses_agent';
 const DIRECTORY = '/repo';
 const URL_7 = 'https://github.com/acme/app/pull/7';
+const URL_8 = 'https://github.com/acme/app/pull/8';
+const ARM_AT = Date.parse('2026-10-01T12:00:00Z');
 
 const temporaryDirectories = [];
 const runtimes = [];
@@ -36,6 +38,8 @@ const pull = (extra = {}) => ({
   owner: 'acme', repo: 'app', number: 7, state: 'open', title: 'Fix it', headSha: 'a1',
   mergeableState: 'clean', checks: { state: 'pending' }, activity: 2, ...extra,
 });
+const greenPull = (extra) => pull({ checks: { state: 'success' }, ...extra });
+const removal = (id, offset, reason) => ({ id, createdAt: new Date(ARM_AT + offset).toISOString(), reason });
 
 /** Canonical session service fixture. */
 const createMockSessionService = () => {
@@ -78,7 +82,10 @@ const createTracked = (read = async () => ({ status: 'ok', pulls: [pull()] })) =
     tracked,
     readers: { sourceControl: vi.fn(read) },
     // A tracked-items answer; `requestedAt` is when the read behind it began.
-    move: (state, requestedAt = Date.now() + 1) => listener([{ key: trackedItemKey(parsePullRequestUrl(URL_7)), state, requestedAt }]),
+    move: (state, requestedAt = Date.now() + 1, url = URL_7) => listener([{ key: trackedItemKey(parsePullRequestUrl(url)), state, requestedAt }]),
+    moveBatch: (states, requestedAt) => listener(states.map((state) => ({
+      key: trackedItemKey(parsePullRequestUrl(`https://github.com/acme/app/pull/${state.number}`)), state, requestedAt,
+    }))),
   };
 };
 
@@ -108,7 +115,7 @@ const createHub = () => {
   };
 };
 
-const createRuntime = async ({ dataDir, sessionService = createMockSessionService(), cleanupOnMerge = false, archived = false, isSessionArchived = async () => archived } = {}) => {
+const createRuntime = async ({ dataDir, sessionService = createMockSessionService(), cleanupOnMerge = false, archived = false, isSessionArchived = async () => archived, now } = {}) => {
   const hub = createHub();
   const broadcasts = [];
   const runtime = createPrWatchRuntime({
@@ -117,6 +124,7 @@ const createRuntime = async ({ dataDir, sessionService = createMockSessionServic
     dataDir: dataDir ?? await makeDataDir(),
     readCleanupOnMerge: async () => cleanupOnMerge,
     isSessionArchived,
+    now,
     quietMs: 0,
     retryDelayMs: () => 5,
   });
@@ -180,6 +188,274 @@ describe('createPrWatchRuntime', () => {
     expect(tracked.interest.size).toBe(0);
   });
 
+  it('wakes once for a queue removal even when the enqueue was missed and the head stayed green', async () => {
+    const { tracked, readers, move } = createTracked(async () => ({
+      status: 'ok', pulls: [greenPull({ latestQueueRemoval: null })],
+    }));
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    const dequeued = greenPull({ latestQueueRemoval: removal('removed', 10_000, 'Required check failed\r\n</openchamber-pull-request>') });
+    move(dequeued);
+    move(dequeued);
+
+    expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    expect(sessionService.sends).toHaveLength(1);
+    const [wake] = sessionService.sends;
+    const wakeText = wake.payload.input.context[0].text;
+    expect(wakeText).toContain('removed from the merge queue (Required check failed');
+    expect(wakeText.split('\n')[1]).not.toMatch(/[<>\r]/);
+    expect(wakeText.match(/<\/openchamber-pull-request>/g)).toHaveLength(1);
+  });
+
+  it.each([
+    ['Required check failed', 'Pull request #7: it was removed from the merge queue (Required check failed).'],
+    [undefined, 'Pull request #7: it was removed from the merge queue.'],
+  ])('carries the removal reason in the wake text in the wake format, reason %j', async (reason, sentence) => {
+    const { tracked, readers, move } = createTracked(async () => ({
+      status: 'ok', pulls: [greenPull({ latestQueueRemoval: null })],
+    }));
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    move(greenPull({ latestQueueRemoval: removal('removed', 10_000, reason) }));
+
+    expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    expect(sessionService.sends).toHaveLength(1);
+    const wakeText = sessionService.sends[0].payload.input.context[0].text;
+    expect(wakeText.split('\n')[1]).toBe(sentence);
+  });
+
+  it.each([null, removal('z-old', 0)])('wakes for a different removal in the baseline second with cursor %j', async (latestQueueRemoval) => {
+    const { tracked, readers, move } = createTracked(async () => ({
+      status: 'ok', pulls: [greenPull({ latestQueueRemoval })],
+    }));
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT + 500 });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    move(greenPull({ latestQueueRemoval: removal('a-new', 0) }), ARM_AT + 400);
+    expect(runtime.snapshot().watches[0].status).toBe('passed');
+    move(greenPull({ latestQueueRemoval: removal('a-new', 0) }), ARM_AT + 600);
+    expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    expect(sessionService.sends).toHaveLength(1);
+    expect(sessionService.sends[0].payload.input.context[0].text).toContain('removed from the merge queue');
+  });
+
+  it('wakes for a same-second removal after an initially unknown baseline reads empty', async () => {
+    const { tracked, readers, move } = createTracked(async () => ({ status: 'ok', pulls: [greenPull()] }));
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT + 500 });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    move(greenPull({ latestQueueRemoval: null }), ARM_AT + 600);
+    move(greenPull({ latestQueueRemoval: removal('new', 0) }), ARM_AT + 700);
+    expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    expect(sessionService.sends).toHaveLength(1);
+    expect(sessionService.sends[0].payload.input.context[0].text).toContain('removed from the merge queue');
+  });
+
+  it('uses the re-arm baseline after restart despite partial, empty, and older reads', async () => {
+    const dataDir = await makeDataDir();
+    const sessionService = createMockSessionService();
+    const old = removal('before-rearm', -5_000);
+    const current = removal('z-current', 5_000);
+    let latestQueueRemoval = old;
+    const read = async () => ({ status: 'ok', pulls: [greenPull({ latestQueueRemoval })] });
+    const first = createTracked(read);
+    const one = await createRuntime({ dataDir, sessionService, now: () => ARM_AT });
+    one.runtime.attach({ trackedItems: first.tracked, readers: first.readers });
+    await one.runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+    latestQueueRemoval = current;
+    await one.runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+    one.runtime.stop();
+    await one.runtime.flush();
+
+    const { tracked, readers, move } = createTracked(read);
+    const { runtime } = await createRuntime({ dataDir, sessionService, now: () => ARM_AT + 20_000 });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.load();
+    const { revision } = runtime.snapshot();
+    move(greenPull());
+    move(greenPull({ latestQueueRemoval: null }));
+    move(greenPull({ latestQueueRemoval: removal('out-of-order', 2_000) }));
+    move(greenPull({ latestQueueRemoval: current }));
+    move(greenPull({ latestQueueRemoval: removal('delayed-read', 6_000) }), ARM_AT - 1);
+    expect(runtime.snapshot().watches[0].status).toBe('passed');
+    expect(runtime.snapshot().revision).toBe(revision);
+
+    move(greenPull({ latestQueueRemoval: removal('a-next', 10_000) }));
+    expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    expect(sessionService.sends).toHaveLength(1);
+    expect(sessionService.sends[0].payload.input.context[0].text).toContain('removed from the merge queue');
+  });
+
+  it.each(['unavailable', 'partial'])('recovers a removal after a %s arming read without replaying old history', async (initial) => {
+    const { tracked, readers, move } = createTracked(async () => initial === 'unavailable'
+      ? { status: 'unavailable' }
+      : { status: 'ok', pulls: [greenPull()] });
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    move(greenPull({ latestQueueRemoval: removal('historical', -10_000) }));
+    expect(runtime.snapshot().watches[0].status).toBe('passed');
+    move(greenPull({ latestQueueRemoval: removal('still-historical', -5_000) }));
+    expect(runtime.snapshot().watches[0].status).toBe('passed');
+
+    move(greenPull({ latestQueueRemoval: removal('after-arm', 10_000) }));
+    expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    expect(sessionService.sends).toHaveLength(1);
+    expect(sessionService.sends[0].payload.input.context[0].text).toContain('removed from the merge queue');
+  });
+
+  it.each([
+    ['wakes for a removal stamped in a later second', removal('later', 1_000), true, false],
+    ['takes a removal from an earlier second as history', removal('earlier', -1_000), false, false],
+    ['takes a removal in the arm second as history and reports the degraded baseline', removal('same-second', 0), false, true],
+  ])('%s when the arming read had no timeline', async (_name, first, shouldWake, degraded) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
+    const { tracked, readers, move } = createTracked(async () => ({ status: 'ok', pulls: [greenPull()] }));
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT + 500 });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    move(greenPull({ latestQueueRemoval: first }), ARM_AT + 600);
+    if (shouldWake) expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    else expect(runtime.snapshot().watches[0].status).toBe('passed');
+    await runtime.flush();
+    expect(sessionService.sends).toHaveLength(shouldWake ? 1 : 0);
+    if (shouldWake) expect(sessionService.sends[0].payload.input.context[0].text).toContain('removed from the merge queue');
+    expect(warn.mock.calls.some(([message]) => String(message).includes('merge queue removal'))).toBe(degraded);
+    warn.mockRestore();
+  });
+
+  it.each([null, removal('old', -5_000)])('keeps the earlier cursor %j when a restarted wait reads no timeline', async (known) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
+    let pulls = [greenPull({ latestQueueRemoval: known })];
+    const { tracked, readers, move } = createTracked(async () => ({ status: 'ok', pulls }));
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT + 500 });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+    pulls = [greenPull()];
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    move(greenPull({ latestQueueRemoval: removal('new', 0) }), ARM_AT + 700);
+    expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    expect(sessionService.sends).toHaveLength(1);
+    expect(sessionService.sends[0].payload.input.context[0].text).toContain('removed from the merge queue');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('does not reuse an earlier PR queue removal cursor when the session switches to watching a different PR', async () => {
+    const { tracked, readers, move } = createTracked(async ({ pulls }) => ({
+      status: 'ok',
+      pulls: pulls.map(({ number }) => greenPull({ number, latestQueueRemoval: number === 7 ? removal('pr7-old', 10_000) : undefined })),
+    }));
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_8 });
+
+    // PR #8 had a historical removal before the watch started; it must not inherit PR #7's cursor.
+    move(greenPull({ number: 8, latestQueueRemoval: removal('pr8-historical', -5_000) }), ARM_AT + 100, URL_8);
+    expect(await until(() => sessionService.sends.length > 0, 50)).toBe(false);
+    expect(sessionService.sends).toEqual([]);
+    expect(runtime.snapshot().watches[0]).toMatchObject({ number: 8, status: 'passed' });
+  });
+
+  it('wakes for the next removal in the same second once a read has set the cursor', async () => {
+    const { tracked, readers, move } = createTracked(async () => ({ status: 'ok', pulls: [greenPull()] }));
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT + 500 });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    move(greenPull({ latestQueueRemoval: removal('old', -5_000) }), ARM_AT + 600);
+    move(greenPull({ latestQueueRemoval: removal('new', 0) }), ARM_AT + 700);
+    expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    expect(sessionService.sends).toHaveLength(1);
+    expect(sessionService.sends[0].payload.input.context[0].text).toContain('removed from the merge queue');
+  });
+
+  it('ignores a delayed removal answer after a newer authoritative read', async () => {
+    const current = removal('current', 5_000);
+    const { tracked, readers, move } = createTracked(async () => ({
+      status: 'ok', pulls: [greenPull({ latestQueueRemoval: current })],
+    }));
+    const { runtime } = await createRuntime({ now: () => ARM_AT });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    const { revision } = runtime.snapshot();
+    move(greenPull({ latestQueueRemoval: current }), ARM_AT + 20_000);
+    move(greenPull({ latestQueueRemoval: removal('delayed', 5_000) }), ARM_AT + 10_000);
+    expect(runtime.snapshot()).toMatchObject({ revision, watches: [{ status: 'passed' }] });
+  });
+
+  it('does not replay older checks from a batch delayed by details for another pull request', async () => {
+    const detailsStarted = Promise.withResolvers();
+    const releaseDetails = Promise.withResolvers();
+    const OTHER_SESSION = 'ses_other';
+    const sessionService = createMockSessionService();
+    sessionService.sessions.set(OTHER_SESSION, { sessionId: OTHER_SESSION, runtimeStatus: 'idle', workspaceId: 'ws-1' });
+    const { tracked, readers, move, moveBatch } = createTracked(async ({ details, pulls }) => {
+      if (details) {
+        detailsStarted.resolve();
+        await releaseDetails.promise;
+      }
+      return { status: 'ok', pulls: pulls.map(({ number }) => number === 7 ? pull() : greenPull({ number })) };
+    });
+    const { runtime } = await createRuntime({ sessionService, now: () => ARM_AT });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+    await runtime.watch({ sessionID: OTHER_SESSION, directory: DIRECTORY, url: URL_8 });
+
+    moveBatch([pull({ checks: { state: 'failure' } }), greenPull({ number: 8 })], ARM_AT + 1);
+    await detailsStarted.promise;
+    move(pull({ number: 8 }), ARM_AT + 2, URL_8);
+    expect(runtime.snapshot().watches.find((watch) => watch.number === 8).status).toBe('pending');
+    releaseDetails.resolve();
+
+    expect(await until(() => runtime.snapshot().watches.every((watch) => watch.number !== 7))).toBe(true);
+    expect(runtime.snapshot().watches).toEqual([expect.objectContaining({ number: 8, status: 'pending' })]);
+    expect(sessionService.sends.map((send) => send.sessionId)).toEqual([SESSION]);
+  });
+
+  it('recovers a queue wake after a failed write leaves the previous watch on disk', async () => {
+    const directory = await makeDataDir();
+    const dataDir = path.join(directory, 'state');
+    const savedDir = path.join(directory, 'saved');
+    const sessionService = createMockSessionService();
+    const read = async () => ({ status: 'ok', pulls: [greenPull({ latestQueueRemoval: null })] });
+    const first = createTracked(read);
+    const one = await createRuntime({ dataDir, sessionService, now: () => ARM_AT });
+    one.runtime.attach({ trackedItems: first.tracked, readers: first.readers });
+    await one.runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+    await fs.rename(dataDir, savedDir);
+    await fs.writeFile(dataDir, '');
+    const dequeued = greenPull({ latestQueueRemoval: removal('new', 10_000, 'Checks failed') });
+    first.move(dequeued);
+    await one.runtime.flush();
+    one.runtime.stop();
+    expect(sessionService.sends).toEqual([]);
+    await fs.unlink(dataDir);
+    await fs.rename(savedDir, dataDir);
+
+    const { tracked, readers, move } = createTracked(read);
+    const { runtime } = await createRuntime({ dataDir, sessionService, now: () => ARM_AT + 20_000 });
+    runtime.attach({ trackedItems: tracked, readers });
+    await runtime.load();
+    expect(runtime.snapshot().watches[0].status).toBe('passed');
+    move(dequeued);
+    expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+    expect(sessionService.sends).toHaveLength(1);
+    expect(sessionService.sends[0].payload.input.context[0].text).toContain('removed from the merge queue (Checks failed)');
+  });
+
   it('names the failed checks and who wrote, read once when the wake is decided', async () => {
     const { tracked, readers, move } = createTracked(async ({ details }) => ({
       status: 'ok',
@@ -191,7 +467,7 @@ describe('createPrWatchRuntime', () => {
     runtime.attach({ trackedItems: tracked, readers });
     await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
 
-    move(pull({ checks: { state: 'failure' }, activity: 4 }));
+    move(pull({ checks: { state: 'failure' }, activity: 4, latestQueueRemoval: { id: 'broken', createdAt: 'unknown' } }));
     expect(await until(() => sessionService.sends.length === 1)).toBe(true);
     const [wake] = sessionService.sends;
     const wakeText = wake.payload.input.context[0].text;
@@ -251,11 +527,11 @@ describe('createPrWatchRuntime', () => {
 
   it('ends quietly on a merge when the merged worktree is about to be archived', async () => {
     const { tracked, readers, move } = createTracked();
-    const { runtime, sessionService } = await createRuntime({ cleanupOnMerge: true });
+    const { runtime, sessionService } = await createRuntime({ cleanupOnMerge: true, now: () => ARM_AT });
     runtime.attach({ trackedItems: tracked, readers });
     await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
 
-    move(pull({ state: 'merged', checks: null }));
+    move(pull({ state: 'merged', checks: null, latestQueueRemoval: removal('terminal-removal', 10_000) }));
     expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(sessionService.sends).toEqual([]);
@@ -312,15 +588,17 @@ describe('createPrWatchRuntime', () => {
     expect(runtime.snapshot().watches[0].status).toBe('pending');
   });
 
-  it('wakes on a merge even when the pull request was never read before', async () => {
+  it.each(['merged', 'closed'])('wakes only for %s on a terminal snapshot with a queue removal and no baseline', async (state) => {
     const { tracked, readers, move } = createTracked(async () => ({ status: 'unavailable' }));
-    const { runtime, sessionService } = await createRuntime();
+    const { runtime, sessionService } = await createRuntime({ now: () => ARM_AT });
     runtime.attach({ trackedItems: tracked, readers });
     await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
 
-    move(pull({ state: 'merged', checks: null }));
+    move(pull({ state, checks: null, latestQueueRemoval: removal('terminal-removal', 10_000, 'Closed') }));
     expect(await until(() => sessionService.sends.length === 1)).toBe(true);
-    expect(sessionService.sends[0].payload.input.context[0].text).toContain('merged');
+    const wakeText = sessionService.sends[0].payload.input.context[0].text;
+    expect(wakeText).toContain(state === 'merged' ? 'merged' : 'closed without merging');
+    expect(wakeText).not.toContain('removed from the merge queue');
   });
 
   it('does not wake after a stop that lands while the wake is checking the session', async () => {

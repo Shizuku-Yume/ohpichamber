@@ -118,7 +118,7 @@ test('the mounted sync composition re-reads the tracker list on tracker-provider
     providers: async () => { providerReads += 1; return served; },
     authStatus: async () => ({ connected: false }),
     authStart: unexpected, authConnectToken: unexpected, authSaveOAuthClient: unexpected, authDisconnect: unexpected, authActivate: unexpected,
-    list: unexpected, refreshListReads: unexpected, get: unexpected, states: unexpected, updateState: unexpected,
+    list: unexpected, refreshListReads: unexpected, refreshItemReads: unexpected, get: unexpected, states: unexpected, updateState: unexpected,
     mappingGet: unexpected, mappingSet: unexpected, sessionStatusPost: unexpected, preferencesGet: unexpected, preferencesSet: unexpected,
   };
   // The quota and guest-marks siblings read their own endpoints through

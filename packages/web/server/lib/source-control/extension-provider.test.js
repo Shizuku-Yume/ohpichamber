@@ -42,10 +42,12 @@ const fail = (error) => ({ ok: false, error });
 
 /** The service answers with `service(request)`; `forge(status)` inside it sends one request through the handle. */
 const setup = (descriptor = buildExtensionDescriptor({ guestId: 'forge', contribution, guest })) => {
-  handles = createOutboundHandles({ fetch: async (_url, init) => {
-    forgeHeaders.push(init.headers);
-    return new Response('{}', { status: forgeStatuses.shift() ?? 200 });
-  } });
+  handles = createOutboundHandles({
+    fetch: async (_url, init) => {
+      forgeHeaders.push(init.headers);
+      return new Response('{}', { status: forgeStatuses.shift() ?? 200 });
+    }
+  });
   const authStore = createSourceControlAuthStore({ filePath: path.join(dir, 'source-control-auth.json') });
   store = authStore.section(descriptor.id);
   events = createAccountEvents();
@@ -89,9 +91,11 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 describe('an extension provider', () => {
   describe('service-owned login', () => {
-    const serviceDescriptor = () => buildExtensionDescriptor({ guestId: 'forge', guest, contribution: {
-      ...contribution, token: undefined, login: { kind: 'service', hint: 'Run forge auth login on the server' },
-    } });
+    const serviceDescriptor = () => buildExtensionDescriptor({
+      guestId: 'forge', guest, contribution: {
+        ...contribution, token: undefined, login: { kind: 'service', hint: 'Run forge auth login on the server' },
+      }
+    });
     const accountId = `${INSTANCE}#cli:7`;
 
     it('rechecks a tokenless CLI account for status and reads, without storing it or granting forge access', async () => {
@@ -174,9 +178,11 @@ describe('an extension provider', () => {
     });
 
     it('never falls back to a stored PAT when the selected service login is unknown', async () => {
-      const descriptor = buildExtensionDescriptor({ guestId: 'forge', guest, contribution: {
-        ...contribution, login: { kind: 'service', hint: 'Run forge auth login' },
-      } });
+      const descriptor = buildExtensionDescriptor({
+        guestId: 'forge', guest, contribution: {
+          ...contribution, login: { kind: 'service', hint: 'Run forge auth login' },
+        }
+      });
       setup(descriptor);
       await connect();
       service = async () => ok({ user: USER });
@@ -226,6 +232,14 @@ describe('an extension provider', () => {
       method: 'listIssues', session: { instance: INSTANCE, user: USER }, input: { directory: '/repo', remote: 'origin', page: 1 },
     });
     expect(calls.at(-1).input).not.toHaveProperty('session');
+  });
+
+  it('tells the service which people a picker asks for, and nothing more than reviewers by default', async () => {
+    const session = await connect();
+    service = async ({ input }) => ok(input.role === 'assignee' ? [USER] : []);
+    await expect(provider.resources.listReviewerCandidates({ session, ...readInput({ project, role: 'assignee' }) })).resolves.toEqual([USER]);
+    await expect(provider.resources.listReviewerCandidates({ session, ...readInput({ project }) })).resolves.toEqual([]);
+    expect(calls.at(-1).input).not.toHaveProperty('role');
   });
 
   it('keeps an issue and a change request when one of their cross-references is malformed', async () => {
@@ -289,7 +303,7 @@ describe('an extension provider', () => {
   it('maps a service that could not answer to the shell failure kinds', async () => {
     const session = await connect();
     for (const [code, kind] of [['SERVICE_FAILED', 'temporarily-unavailable'], ['NO_SERVICE', 'temporarily-unavailable'],
-      ['DISABLED', 'temporarily-unavailable'], ['REQUEST_FAILED', 'unreachable'], ['RESPONSE_TOO_LARGE', 'provider-error']]) {
+    ['DISABLED', 'temporarily-unavailable'], ['REQUEST_FAILED', 'unreachable'], ['RESPONSE_TOO_LARGE', 'provider-error']]) {
       service = async () => { throw new GuestServiceError('down', code); };
       const error = await provider.resources.getIssue({ session, ...readInput({ number: 1 }) }).catch((caught) => caught);
       expect(provider.classifyFailure(error)).toBe(kind);
@@ -356,6 +370,40 @@ describe('an extension provider', () => {
       await expect(provider.mutations.resolveTarget({
         session, context, kind: 'change-request-merge', input: {}, replayOf: { target: { ...target, headSha: 'c'.repeat(40) } },
       })).rejects.toMatchObject({ status: 409, code: 'SOURCE_CONTROL_MUTATION_CONFLICT' });
+    });
+  });
+
+  describe('branch writes', () => {
+    const context = {
+      provider: 'ext-forge', instance: INSTANCE, repositoryId: 'r', bindingRevision: 1, primaryRemote: 'origin',
+      directory: '/repo', target: { project: { owner: 'mona', name: 'teapot' }, number: 2 },
+    };
+    const target = { repositoryId: 'r', bindingRevision: 1, primaryRemote: 'origin', project, number: 2, head: 'feature', base: 'main', headSha: SHA };
+    const declaring = (features) => buildExtensionDescriptor({
+      guestId: 'forge', guest, contribution: {
+        ...contribution, presentation: { ...contribution.presentation, features: { ...contribution.presentation?.features, ...features } },
+      }
+    });
+
+    it('has no base, update-branch or rebase route unless the manifest declares it', () => {
+      expect(provider.mutations.routes).not.toContain('/pr/base');
+      expect(provider.mutations.routes).not.toContain('/pr/update-branch');
+      expect(provider.mutations.routes).not.toContain('/pr/rebase');
+      setup(declaring({ baseChange: true, updateBranch: true, rebase: true }));
+      expect(provider.mutations.routes).toEqual(expect.arrayContaining(['/pr/base', '/pr/update-branch', '/pr/rebase']));
+    });
+
+    it('refuses a head that moved since the reader saw it before the write is forwarded', async () => {
+      setup(declaring({ updateBranch: true }));
+      const session = await connect();
+      service = async () => ok({ providerTarget: {}, target: { ...target, headSha: 'c'.repeat(40) } });
+      await expect(provider.mutations.resolveTarget({ session, context, kind: 'change-request-update-branch', input: { expectedHeadSha: SHA } }))
+        .rejects.toMatchObject({ status: 409, code: 'SOURCE_CONTROL_MUTATION_TARGET_MISMATCH' });
+      expect(calls.map((call) => call.method)).not.toContain('mutation.perform');
+
+      service = async () => ok({ providerTarget: {}, target });
+      await expect(provider.mutations.resolveTarget({ session, context, kind: 'change-request-update-branch', input: { expectedHeadSha: SHA } }))
+        .resolves.toMatchObject({ target });
     });
   });
 
@@ -623,5 +671,59 @@ describe('an extension provider', () => {
         .rejects.toMatchObject({ code: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' });
       expect((await store.readInstance(INSTANCE)).accounts[0].status).toBe('valid');
     });
+  });
+});
+
+describe('extension review drafts', () => {
+  const reviewState = {
+    connected: true, viewerIsAuthor: false, headSha: SHA,
+    draft: null, threads: [], truncated: false,
+  };
+  const resolved = { providerTarget: {}, target: { repositoryId: 'r', bindingRevision: 1, primaryRemote: 'origin', project, number: 2, headSha: SHA } };
+
+  it('forwards the review state read to a guest that declares review drafts', async () => {
+    const session = await connect();
+    service = async (request) => (request.method === 'reviewState' ? ok(reviewState) : ok({}));
+    const answer = await provider.resources.reviewState({ session, ...readInput({ number: 2, project }) });
+    expect(answer).toEqual(reviewState);
+    expect(calls.at(-1)).toMatchObject({ method: 'reviewState', input: { number: 2, project: { owner: 'mona', name: 'teapot' } } });
+  });
+
+  it('stamps canReply and canResolve from the thread capabilities the manifest declares', async () => {
+    const thread = {
+      id: 't1', path: 'README.md', side: 'new', line: 2, startLine: null, resolved: false,
+      canReply: true, canResolve: true, comments: [],
+    };
+    const session = await connect();
+    service = async (request) => (request.method === 'reviewState' ? ok({ ...reviewState, threads: [thread] }) : ok({}));
+    const state = await provider.resources.reviewState({ session, ...readInput({ number: 2, project }) });
+    // The example manifest declares no thread reply/resolve: a thread the guest marks writable reads back as not writable.
+    expect(state.threads).toEqual([{ ...thread, canReply: false, canResolve: false }]);
+  });
+
+  it.each([
+    ['/pr/review/comment', { position: { path: 'README.md', side: 'new', line: 2 }, body: 'Draft one', digest: {} }],
+    ['/pr/review/comment/update', { commentId: '501', body: 'Draft edited', digest: {} }],
+    ['/pr/review/comment/delete', { commentId: '501', digest: {} }],
+    ['/pr/review/discard', { digest: {} }],
+  ])('forwards a normalized %s write to the guest', async (route, input) => {
+    const session = await connect();
+    service = async () => ok({});
+    await provider.mutations.perform({ session, route, kind: `change-request-review${route === '/pr/review/discard' ? '-discard' : '-comment'}`, input, resolved });
+    const forwarded = calls.at(-1);
+    expect(forwarded.method).toBe('mutation.perform');
+    expect(forwarded.input.route).toBe(route);
+    if (route === '/pr/review/comment') expect(forwarded.input.input.position).toEqual({ path: 'README.md', side: 'new', line: 2 });
+  });
+
+  it('reports a guest refusal of a draft write with its reason and status', async () => {
+    const session = await connect();
+    service = async (request) => (request.method === 'mutation.perform'
+      ? fail({ message: 'This forge cannot remove one review comment; discard the review instead', status: 422 })
+      : ok({}));
+    const error = await provider.mutations.perform({
+      session, route: '/pr/review/comment/delete', kind: 'change-request-review-comment-delete', input: { commentId: '501', digest: {} }, resolved,
+    }).catch((caught) => caught);
+    expect(error.message).toContain('cannot remove one review comment');
   });
 });

@@ -40,7 +40,7 @@ const trackers: TrackerAPI = {
     return { connected: false };
   },
   authStart: unexpected, authConnectToken: unexpected, authSaveOAuthClient: unexpected, authDisconnect: unexpected, authActivate: unexpected, list: unexpected,
-  refreshListReads: unexpected, get: unexpected, states: unexpected, updateState: unexpected,
+  refreshListReads: unexpected, refreshItemReads: unexpected, get: unexpected, states: unexpected, updateState: unexpected,
   mappingGet: unexpected, mappingSet: unexpected, sessionStatusPost: unexpected,
   preferencesGet: unexpected, preferencesSet: unexpected,
 };
@@ -82,7 +82,7 @@ describe('a tracker no UI code names', () => {
       requestAnimationFrame: dom.requestAnimationFrame.bind(dom),
       cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom), IS_REACT_ACT_ENVIRONMENT: true,
       // App stores that load on import never get an answer.
-      fetch: () => new Promise<Response>(() => {}),
+      fetch: () => new Promise<Response>(() => { }),
     };
     for (const [key, value] of Object.entries(values)) {
       globals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -183,9 +183,9 @@ describe('a tracker no UI code names', () => {
         checked={null}
         diffIncluded={false}
         now={Date.now()}
-        onHighlight={() => {}}
-        onToggle={() => {}}
-        onActivate={() => {}}
+        onHighlight={() => { }}
+        onToggle={() => { }}
+        onActivate={() => { }}
       />,
     );
     expect(container.textContent).toContain('PLN-3');
@@ -208,8 +208,8 @@ describe('a tracker no UI code names', () => {
           provider="plane"
           containers={[{ id: 'project-1', key: 'PLN', name: 'Platform' }]}
           selectedContainerId="project-1"
-          onSelectContainer={() => {}}
-          onAccountSwitched={() => {}}
+          onSelectContainer={() => { }}
+          onAccountSwitched={() => { }}
         />
       </RuntimeAPIContext.Provider>,
     );

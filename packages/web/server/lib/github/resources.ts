@@ -38,10 +38,12 @@ import {
   searchGitHubReferencesAcross,
 } from './reference-search.js';
 import { createContextCache } from './context-cache.js';
+import { readAssignablePeople } from './people.js';
 import { fetchPullStack } from './pull-stack.js';
 import { referencesField } from './references.js';
 import { parseReferenceLink } from './reference-links.js';
 import { fetchReviewState } from './review-draft.js';
+import { readReviewContext, type ContextReviewFields } from './review-summaries.js';
 import type { Octokit, RestEndpointMethodTypes } from '@octokit/rest';
 import type { ProviderImplementation, ProviderSession } from '../source-control/provider-contract.js';
 import type { ContributorProvenanceRead } from '../git/contributor-provenance-storage.js';
@@ -88,7 +90,7 @@ export interface ContextScope {
   primaryRemote: string;
   number: number | undefined;
 }
-export interface PullContext {
+export interface PullContext extends ContextReviewFields {
   identity: Identity;
   fetchedAt: number;
   project: ReturnType<typeof mapProject>;
@@ -480,6 +482,7 @@ export function createGitHubResources({
       const route = { owner: repo.owner, repo: repo.repo };
       const projectDTO = mapProject(repo, identity);
       const prData = requireGitHubPullRequest((await octokit.rest.pulls.get({ ...route, pull_number: number }))?.data, 'GitHub returned an invalid pull request');
+      const reviewContextRead = readReviewContext(octokit, route, number, prData.requested_reviewers, identity);
       const issueComments = requireProviderArray<Rest['issues']['listComments']['response']['data'][number]>(
         (await octokit.rest.issues.listComments({ ...route, issue_number: number, per_page: 100 }))?.data,
         'GitHub returned an invalid issue comment list',
@@ -526,6 +529,7 @@ export function createGitHubResources({
         reviewComments,
         files,
         ci,
+        ...await reviewContextRead,
       };
       if (diff) result.diff = diff;
       if (isPlainObject(prData.stack)) {
@@ -682,17 +686,11 @@ export function createGitHubResources({
       });
     },
 
-    listReviewerCandidates: async ({ session, directory, project, remote }: ResourceInput<'listReviewerCandidates'>) => {
+    listReviewerCandidates: async ({ session, directory, project, remote, role }: ResourceInput<'listReviewerCandidates'>) => {
       const { octokit } = accountOf(session);
       const repo = await resolveRepoForRequest(octokit, directory, { owner: project.owner, repo: project.name }, remote);
       if (!repo) throw notInProject();
-      const response = await octokit.rest.issues.listAssignees({ owner: repo.owner, repo: repo.repo, per_page: 100 });
-      return requireProviderArray<Rest['issues']['listAssignees']['response']['data'][number]>(response?.data, 'GitHub returned an invalid user list').flatMap((user) => {
-        if (!isProviderString(user?.login) || !user.login) return [];
-        return [isProviderString(user.avatar_url) && user.avatar_url
-          ? { id: user.login, login: user.login, avatarUrl: user.avatar_url }
-          : { id: user.login, login: user.login }];
-      });
+      return readAssignablePeople(octokit, repo, role === 'assignee');
     },
 
     references: ({ session, context, directory, remote, kind, state, people, query, labels = [], cursor }: ResourceInput<'references'> & { labels?: string[] }) => pickerRead(async () => {

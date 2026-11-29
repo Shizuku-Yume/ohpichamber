@@ -41,6 +41,7 @@ import { ProviderGrid } from './ProviderGrid';
 import { ProviderConnectPicker } from './ProviderConnectPicker';
 import { ProviderAccounts } from './ProviderAccounts';
 import { ProviderApiKeyForm } from './ProviderApiKeyForm';
+import { ProviderAuthMethodsLoading } from './ProviderAuthMethodsLoading';
 import { ProviderOAuthMethods } from './ProviderOAuthMethods';
 import { CustomProviderForm } from './CustomProviderForm';
 import { listConnectableProviders, listProvidersAcceptingKey } from './connectableProviders';
@@ -421,9 +422,7 @@ function ProviderDetail({
         ) : null}
 
         {!showAuthPanel || enterprise ? null : methodsLoading ? (
-          <div className="py-1.5 typography-meta text-muted-foreground">
-            {t('settings.providers.page.auth.loadingMethods')}
-          </div>
+          <ProviderAuthMethodsLoading reserveApiKey={provider.authMethods.includes('api-key')} />
         ) : (
           <div className={SETTINGS_SPACE_ROW_CLASS}>
             {provider.authMethods.includes('api-key') ? (
@@ -992,9 +991,7 @@ export const ProvidersPage: React.FC = () => {
             contentClassName={SETTINGS_SPACE_ROW_CLASS}
           >
             {methods === null && !methodsFailed ? (
-              <p className="typography-meta text-muted-foreground">
-                {t('settings.providers.page.auth.loadingMethods')}
-              </p>
+              <ProviderAuthMethodsLoading reserveApiKey={candidateSupportsApiKey} />
             ) : (
               <>
                 {candidateSupportsApiKey ? (

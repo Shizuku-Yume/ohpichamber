@@ -1,7 +1,7 @@
 # FS module documentation
 
 ## Purpose
-Own filesystem API behavior for the web server runtime, including workspace-bound file operations, directory listing, reveal, and background command execution jobs.
+Own filesystem API behavior for the web server runtime, including workspace-bound file operations, directory listing, reveal, and command execution.
 
 ## Mutation containment
 
@@ -14,12 +14,30 @@ Own filesystem API behavior for the web server runtime, including workspace-boun
 - `packages/web/server/lib/fs/content-search.ts`: find in files, run by ripgrep (`GET /api/fs/find-in-files`).
 - `packages/web/server/lib/fs/ripgrep.ts`: where the ripgrep binary comes from.
 - `folder-change-watch.ts` owns signal-driven fingerprint/settle scheduling for extension packages and custom themes. Each root has one watcher, one 30-second safety interval and at most one pending fast check. Its first fingerprint starts at creation; stop closes the watcher, cancels timers and suppresses in-flight results.
+- `packages/web/server/lib/fs/exec-command.ts`: runs one command in a workspace directory for `POST /api/fs/exec`. The timeout always answers and closes both output pipes; it signals the command's process group on POSIX and attempts a tree kill on Windows, falling back to the shell alone.
+
+### Why a timed-out command answers from the timer
+
+The timeout kills the command and then answers from the timer instead of waiting for the child's `close` event. A command the shell started inherits the stdout pipe and can outlive the shell, so `close` may never arrive and the request would hang for as long as that command runs. Do not simplify this back to a `close`-only answer.
+
+A timed-out result carries `success: false`, the timeout error and the output captured until then, within the job's output limit. It has no exit code and no signal name, because the timer answers before the killed process reports either.
+
+### How the timeout stops the command's processes
+
+The shell is only the parent of what it runs. On POSIX the shell is spawned `detached`, so it leads its own process group and the kill can signal that group as a whole. A descendant that moves to a process group of its own (`setsid`, a daemonizing command) is outside it and survives; on Windows the kill runs `%SystemRoot%\System32\taskkill.exe` with `/T /F`. A pid that is missing, not an integer, 0 or 1 kills the shell alone: `kill(-0)` would signal the server's own process group and `kill(-1)` every process the server may signal.
+
+On Windows the tree kill is best effort. When `taskkill.exe` cannot start, or exits nonzero, only the shell is killed, and a command it started can outlive the timeout. The answer never waits for that cleanup.
+
+`detached` also means a signal aimed at the server's group no longer reaches an in-flight command. The module therefore tracks every running command, and graceful shutdown (`../server-frame/shutdown-runtime.ts`) first closes command admission, so a later command in a running batch or a request still resolving its workspace is answered `Server is shutting down` without starting, then kills every running command the same way the timeout does and waits for that, on Windows until `taskkill.exe` and its fallback finish, at most 5 seconds. A hard kill of the server skips this, and an in-flight command then runs until it exits on its own.
 
 ### Why folder change checks retain a safety interval
 
 The interval reopens the watcher before checking, so Linux/Windows folder deletion and recreation recovers even when the old watcher emits nothing. A failed, errored or closed watcher uses the caller's fast cadence until a safety tick restores it; healthy roots read files only on signals, settling checks and safety ticks.
 
 ## Public exports
+- `runCommandInDirectory({ shell, shellFlag, command, resolvedCwd, maxOutputBytes, spawn, execEnv, commandTimeoutMs })` from `exec-command.js` runs one command and always settles, with at most `maxOutputBytes` of captured output.
+- `stopActiveCommands()` from `exec-command.js` refuses every later command, kills every running command as the timeout does and resolves when the kills finish; graceful shutdown calls it.
+- `killCommandTree(child, spawn, options)` from `exec-command.js` signals the command's POSIX process group, or on Windows runs `taskkill /T /F` with a shell-only fallback, and resolves when that is done. `platform`, `kill` and `systemRoot` are injectable for tests; the async `killProcessTree` in the spaces runner is a separate implementation with its own wait.
 - `registerFsRoutes(app, dependencies)` from `routes.js`
   - Registers all filesystem routes:
     - `GET /api/fs/home`
@@ -69,7 +87,7 @@ The interval reopens the watcher before checking, so Linux/Windows folder deleti
       a discovered repository is the one a surface works in; junk directories are skipped;
       symlinked directories are followed, each real directory walked once,
       and repositories are reported under the link path)
-  - Owns exec job queue state (`execJobs`) and lifecycle/TTL pruning.
+  - Returns completed command results on POST and retains recent results for GET by job ID. Background execution is refused.
   - Exec commands run with the terminal's PATH plus the user's and the project's environment variables for their directory (`environmentRuntime`, see `../environment`).
   - Enforces workspace boundary checks with active project + worktree fallback support.
   - Directory-scoped requests name the project in the `directory` query, which the project-directory gate reads before any last-directory fallback. The `x-opencode-directory` header remains accepted for the SDK and legacy clients.
@@ -188,6 +206,8 @@ twelve children. Workspace search applies the same timeout and fallback to its
 - Watch signals request fingerprint checks. A changed fingerprint is reported only after 2 consecutive equal checks, so callers observe settled changes.
 - An aborted workspace search never publishes results. A killed Git ignore read yields no ignored paths, so publishing that walk could expose an unfiltered answer.
 - Repository discovery skips unreadable descendants while root failures reach the route's shared error mapping. A bad subtree cannot hide other discoverable repositories.
+- An exec job captures at most 1 MiB of raw output across stdout, stderr and all commands. Each result that loses output reports `outputTruncated: true` in both POST and GET. The marker leaves the command's exit status unchanged.
+- Completed exec results expire after 30 idle minutes, even without more requests. The store holds at most 64 results and 16 MiB of encoded response data. It evicts the least recently completed or read result first. The store keeps the JSON body POST sent, encoded once, so the bytes it counts are the bytes on the wire and GET returns the same body. A response too large for the store is returned by POST only.
 
 ## Decisions
 
@@ -248,6 +268,14 @@ Project probes use the same JavaScript `fs.realpath` as settings. Native realpat
 
 Repository path metadata stays effectively static during a short TTL, so a shared read absorbs repeated client initialization requests. Only successful allowlisted, side-effect-free `rev-parse` queries enter the cache; transient failures remain retryable, LRU hits preserve the original expiry, and entry-count and byte bounds limit growth in long-lived deployments.
 
+### Why exec keeps draining output after the capture limit
+
+Leaving a pipe unread can block the command on a write. The runner discards bytes beyond the limit and retains each stream's valid UTF-8 prefix. Settling the command ends capture even if a pipe stays open. Completed Git reads enter the cache only if their output is complete, and a hit must fit the remaining budget. In-flight reads share only when their budgets match.
+
+### Why exec result reads also check wall time
+
+The expiry timer releases output when no client reads it. A host can sleep past the wall-clock deadline before that timer fires. GET checks the deadline before refreshing an entry, so it cannot revive an expired result.
+
 ### Why repeated Git reads reuse environment state and not refresh commands
 
 Automatic Git path queries reuse the directory's environment variables without rerunning its environment command. Other exec commands may refresh that state while retaining the terminal's augmented PATH.
@@ -282,7 +310,11 @@ Git startup and Windows untracked-file walks make repeated name lookups expensiv
 
 ### Why Windows folder reveal uses the default handler and not Explorer selection
 
-Opening a folder through its default handler respects replacement file managers. File selection inside a folder remains Explorer-specific.
+Opening a folder through its default handler respects replacement file managers. File selection inside a folder remains Explorer-specific. `windows-shell-open.ts` runs both through PowerShell `Start-Process`, and the desktop app's project header button imports the same helper so every way to open a project folder lands in the same file manager.
+
+### Why the Windows reveal path travels in an environment variable and not in the command text
+
+PowerShell ends a single-quoted string at `'` and also at the typographic quotes U+2018 to U+201B, which folder names carry after autocorrect. With the path inside the command, `Bob’s app` failed to open, and a folder named `x’;calc;’` ran `calc`. Read from `$env:` the path is never parsed as code, so no escaping rule has to keep up with PowerShell's quote set.
 
 ## Legacy clone route
 
@@ -308,6 +340,6 @@ The Git service validates a selected commit identity before planning or spawning
 - Read, raw and stat preserve whitespace in absolute file targets. These paths are already resolved filenames; applying pasted-directory cleanup would read a different file. Relative and tilde inputs keep directory normalization, and workspace and symlink authorization remain unchanged.
 - `GET /api/fs/stat?optional=true` answers `{ path, exists: false }` without error logging for `ENOENT`, `ENOTDIR`, `EINVAL`, and `ENAMETOOLONG` from the target's `realpath` or `stat`. Chat-token probes can produce invalid paths or invalid ASAR names, so these expected misses stay quiet. Unexpected failures such as `EIO`, `EMFILE`, and internal errors still log and return `500`; OS permission errors remain `403`. Without `optional=true`, a missing path returns `404` and other non-permission failures log and return `500`. VS Code's local filesystem proxy is unchanged and retains its own error mapping.
 - If adding new `/api/fs/*` endpoints, add them in `routes.js` and extend this document.
-- `routes.js` and the sibling modules it imports (`byte-range.js`, `workspace-file-names.js`, `content-search.js`, `../shared/guards.js`, `../git/redaction.js`, `../path-realpath-cache.js`) load with Node built-ins only: `routes.test.js` imports a copy of them in a bare Node process without `node_modules`, the way a packaged desktop build once failed to load them. A new sibling module goes into that test's copy list and takes its value guards from `../shared/guards.js` rather than from a dependency.
+- `routes.js` and the sibling modules it imports load with Node built-ins only: `routes.test.js` imports a copy of them in a bare Node process without `node_modules`, the way a packaged desktop build once failed to load them. A new sibling module goes into that test's copy list and takes its value guards from `../shared/guards.js` rather than from a dependency.
 - `GET /api/fs/list` may resolve symlinks with `realpath` to read directory contents, but the response `path` and each entry `path` must stay in the caller's requested path space (`path.join(requestedPath, name)`). Returning real paths breaks file-tree expansion for directories reached through workspace symlinks.
 - `POST /api/fs/upload` accepts one `application/octet-stream` body with `path` and optional `overwrite=true` query parameters. The body streams into a same-directory temp file with a 100 MiB default cap configurable through `OPENCHAMBER_FS_UPLOAD_MAX_BYTES`; failed and oversized uploads clean up that temp file. An oversized body is rejected with `413` carrying `reason: 'too-large'` and the effective `maxBytes`, so a client can name the limit it hit. A path that resolves outside the workspace is rejected with `403` carrying `reason: 'outside-workspace'`. New files commit through an atomic no-replace link, existing files return `409` unless overwrite is explicit, directory targets are rejected, and the destination parent resolves before writing so uploads cannot escape through workspace symlinks.

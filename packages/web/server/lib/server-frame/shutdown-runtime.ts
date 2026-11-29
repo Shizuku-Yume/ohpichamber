@@ -7,6 +7,7 @@ import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { createUiAuth } from '../ui-auth/ui-auth.js';
 import type { TunnelController } from '../tunnels/contracts.js';
 import type { createTunnelAuth } from '../tunnels/tunnel-auth.js';
+import { stopActiveCommands } from '../fs/exec-command.js';
 
 interface Stoppable {
   stop: () => void | Promise<void> | null;
@@ -65,6 +66,7 @@ export interface GracefulShutdownDependencies {
   getRelayService: () => Stoppable | null;
   getRelayReconcileTimer: () => ReturnType<typeof setInterval> | null;
   getSpacesHost?: () => Closeable | null;
+  stopExecCommands?: () => void | Promise<void>;
 }
 
 export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDependencies) => {
@@ -109,6 +111,7 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
     getRelayService,
     getRelayReconcileTimer,
     getSpacesHost = () => null,
+    stopExecCommands = stopActiveCommands,
   } = dependencies;
 
   let shutdownPromise: Promise<void> | null = null;
@@ -138,6 +141,7 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
     const exitProcess = options.exitProcess ?? getExitOnShutdown();
 
     const cleanupOperations: Array<() => void | Promise<void> | null | undefined> = [
+      stopExecCommands,
       () => {
         const timer = getRelayReconcileTimer();
         if (timer) clearInterval(timer);

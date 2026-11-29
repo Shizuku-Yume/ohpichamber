@@ -40,9 +40,12 @@ preferences are inputs to these owners.
   steal search focus; pinned chats focus only when already being worked in.
 - Input handlers read the live document even before React renders the previous
   key. IME composition bypasses autocomplete interception, including WebKit's
-  keyCode 229 fallback. Enter submits directly when the typed command already
-  equals the highlighted command row, while Tab and partial matches keep
-  completing.
+  keyCode 229 fallback. A picked command goes into the editor directly: command
+  rows select on the touch `pointerup` and keep editor focus, so a keyboard
+  that composes the typed word is still composing then, and the controlled
+  writeback skips every write during composition. Enter submits directly when
+  the typed command already equals the highlighted command row, while Tab and
+  partial matches keep completing.
 - Shell-mode entry consumes its trigger in the same transaction, including
   mobile keyboard and paste paths, so a later caret write cannot use stale text.
 - Empty-composer recall edits the last queued message through the same atomic

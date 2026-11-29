@@ -169,7 +169,7 @@ export type ComposerAddress = {
  attachments: ChatDraftIdentity | null
 }
 
-type InputState = {
+export type InputState = {
  pendingComposerRestore: {
   target: ChatDraftIdentity
   text: string
@@ -205,6 +205,9 @@ type InputState = {
  pendingDraftContents: Map<number, { content: PendingDraftContent; isCurrent: () => boolean }>
  requestDraftContent: (draftId: number, content: Omit<PendingDraftContent, 'draftId'>) => void
  consumePendingDraftContent: (draftId: number) => PendingDraftContent | null
+ pendingDraftDictation: { draftId: number } | null
+ requestDraftDictation: (draftId: number) => void
+ consumePendingDraftDictation: (draftId: number) => boolean
  pendingBtwComposerRequest: PendingBtwComposerRequest | null
  attachedFiles: AttachedFile[]
  attachmentDraftKey: string | null
@@ -285,6 +288,13 @@ export const useInputStore = create<InputState>()((set, get) => ({
  pendingDraftSubmit: null,
  pendingGuestIssue: null,
  pendingDraftContents: new Map(),
+ pendingDraftDictation: null,
+ requestDraftDictation: (draftId) => set({ pendingDraftDictation: { draftId } }),
+ consumePendingDraftDictation: (draftId) => {
+  if (get().pendingDraftDictation?.draftId !== draftId) return false
+  set({ pendingDraftDictation: null })
+  return true
+ },
  requestDraftContent: (draftId, content) => {
   const pending = new Map([...get().pendingDraftContents].filter(([, entry]) => entry.isCurrent()))
   const { files, text, rejected, accept } = content

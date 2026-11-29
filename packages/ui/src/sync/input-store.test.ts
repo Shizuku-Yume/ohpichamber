@@ -635,3 +635,24 @@ describe("input-store pinned composer addressing", () => {
     expect(useInputStore.getState().attachmentDrafts.get(getChatDraftIdentityKey(pinned))?.map((entry) => entry.id)).toEqual(["b"])
   })
 })
+
+describe("input-store draft dictation", () => {
+  beforeEach(() => {
+    useInputStore.setState({ pendingDraftDictation: null })
+  })
+
+  test("the requested draft starts recording once", () => {
+    useInputStore.getState().requestDraftDictation(7)
+
+    expect(useInputStore.getState().consumePendingDraftDictation(7)).toBe(true)
+    expect(useInputStore.getState().consumePendingDraftDictation(7)).toBe(false)
+  })
+
+  test("another draft leaves the request for the draft it was made for", () => {
+    useInputStore.getState().requestDraftDictation(7)
+
+    expect(useInputStore.getState().consumePendingDraftDictation(8)).toBe(false)
+    expect(useInputStore.getState().pendingDraftDictation).toEqual({ draftId: 7 })
+    expect(useInputStore.getState().consumePendingDraftDictation(7)).toBe(true)
+  })
+})

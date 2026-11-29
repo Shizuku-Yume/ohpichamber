@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { closeTopmostBackLayer, isTopmostBackLayer, registerBackLayer } from './mobileBackLayers';
+import { closeAllBackLayers, closeTopmostBackLayer, isTopmostBackLayer, registerBackLayer } from './mobileBackLayers';
 
 describe('mobile back layers', () => {
   const cleanups: Array<() => void> = [];
@@ -59,5 +59,15 @@ describe('mobile back layers', () => {
     expect(closeTopmostBackLayer()).toBe(true);
     expect(keys).toEqual(['Escape']);
     expect(closed).toEqual([]);
+  });
+
+  test('closing all back layers closes every open sheet, topmost first', () => {
+    const closed: string[] = [];
+    cleanups.push(registerBackLayer(() => closed.push('attach sheet')));
+    cleanups.push(registerBackLayer(() => closed.push('dialog')));
+
+    closeAllBackLayers();
+
+    expect(closed).toEqual(['dialog', 'attach sheet']);
   });
 });

@@ -39,7 +39,7 @@ function setup({ readers = {}, persistence = null } = {}) {
     send: (id, event) => { if (!open.has(id)) return false; sent.push({ id, event }); return true; },
     isConnectionOpen: (id) => open.has(id),
     persistence,
-    log: { warn: () => {} },
+    log: { warn: () => { } },
   });
   return { service, sent, calls, open };
 }
@@ -123,9 +123,36 @@ describe('tracked items service', () => {
     expect(heard).toEqual(['pending', 'success']);
     expect(sent).toEqual([]);
 
+    // A restarted wait can have an older baseline than the tracked-items cache.
+    // It must see a fresh answer even when GitHub confirms that cache exactly.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(heard).toEqual(['pending', 'success', 'success']);
+    expect(sent).toEqual([]);
+
     service.setServerInterest('pr-watch', new Map());
     await vi.advanceTimersByTimeAsync(10 * 60_000);
-    expect(calls.github).toHaveLength(2);
+    expect(calls.github).toHaveLength(3);
+  });
+
+  it('asks for the merge queue removal only of the pull requests a PR wait follows', async () => {
+    const { service, calls } = setup();
+    service.setInterest('c1', itemsOf(githubPull(1)));
+    service.setServerInterest('merge-follow', itemsOf(githubPull(2)));
+    service.setServerInterest('pr-watch', itemsOf(githubPull(5)), { queueRemovals: true });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(calls.github).toHaveLength(1);
+    expect(calls.github[0].pulls.toSorted((left, right) => left.number - right.number)).toEqual([
+      { owner: 'acme', repo: 'app', number: 1 },
+      { owner: 'acme', repo: 'app', number: 2 },
+      { owner: 'acme', repo: 'app', number: 5, queueRemoval: true },
+    ]);
+
+    service.setServerInterest('pr-watch', new Map());
+    service.setInterest('c1', itemsOf(githubPull(1), githubPull(5)));
+    service.refresh([githubPull(5)]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.github.at(-1).pulls).toEqual([{ owner: 'acme', repo: 'app', number: 5 }]);
   });
 
   it('keeps the last known state through a failed read and backs off before asking again', async () => {
@@ -169,7 +196,7 @@ describe('tracked items service', () => {
 
   it('starts from persisted state and refreshes open items after an agent turn settles', async () => {
     const saved = [{ key: trackedItemKey(githubPull(1)), item: githubPull(1), state: pullSummary({ owner: 'acme', repo: 'app', number: 1 }), fetchedAt: Date.now() - 1000 }];
-    const persistence = { load: vi.fn(async () => saved), save: vi.fn(async () => {}) };
+    const persistence = { load: vi.fn(async () => saved), save: vi.fn(async () => { }) };
     const { service, calls } = setup({ persistence });
     await service.ready();
     const known = service.setInterest('c1', itemsOf(githubPull(1)));

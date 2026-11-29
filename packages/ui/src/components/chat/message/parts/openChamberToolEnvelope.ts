@@ -124,6 +124,49 @@ export const sessionsListedSchema = z.object({
   }).transform(({ location, ...session }) => ({ ...session, directory: session.directory ?? location?.directory }))),
 });
 
+const projectActionRunStateSchema = z.object({
+  status: text,
+  startedBy: text,
+  startedAt: z.number().nullable().optional().catch(undefined),
+});
+
+export const actionsListedSchema = z.object({
+  platform: text,
+  actions: z.array(z.object({
+    id: z.string().min(1),
+    name: text,
+    command: text,
+    directory: text,
+    url: text,
+    needsTrust: z.boolean().optional().catch(undefined),
+    run: projectActionRunStateSchema.nullable().optional().catch(undefined),
+  })),
+});
+
+export const actionRunSchema = z.object({
+  started: z.boolean(),
+  id: text,
+  directory: text,
+  url: text,
+  startedBy: text,
+  note: text,
+});
+
+export const actionLogsSchema = z.object({
+  id: z.string().min(1),
+  status: text,
+  exitCode: z.number().nullable().optional().catch(undefined),
+  startedBy: text,
+  text: z.string().optional().catch(undefined),
+  truncated: z.boolean().optional().catch(undefined),
+});
+
+export const actionStoppedSchema = z.object({
+  stopped: z.boolean(),
+  id: text,
+  note: text,
+});
+
 const modelRefSchema = z.object({ providerID: z.string(), modelID: z.string() });
 
 export const modelPreferencesSchema = z.object({
@@ -431,6 +474,10 @@ const VIEW_SCHEMAS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>(
   ['workflow.resume', workflowStoppedSchema],
   ['workflow.save', workflowSavedSchema],
   ['secret.run', secretRunSchema],
+  ['actions.list', actionsListedSchema],
+  ['actions.run', actionRunSchema],
+  ['actions.logs', actionLogsSchema],
+  ['actions.stop', actionStoppedSchema],
 ]);
 
 /**
@@ -501,6 +548,10 @@ export const OPENCHAMBER_ACTION_VERB_KEYS = {
   'workflow.resume': 'chat.toolPart.openchamber.action.workflowResume',
   'workflow.save': 'chat.toolPart.openchamber.action.workflowSave',
   'workflow.list': 'chat.toolPart.openchamber.action.workflowList',
+  'actions.list': 'chat.toolPart.openchamber.action.actionsList',
+  'actions.run': 'chat.toolPart.openchamber.action.actionsRun',
+  'actions.logs': 'chat.toolPart.openchamber.action.actionsLogs',
+  'actions.stop': 'chat.toolPart.openchamber.action.actionsStop',
 } as const;
 /** What the views read from a call's input, inside `parameters` or beside `action`, as the plugin reads it. */
 const callFields = z.object({

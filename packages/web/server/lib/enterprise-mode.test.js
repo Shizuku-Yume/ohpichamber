@@ -61,6 +61,7 @@ describe('enterprise policy', () => {
       allowedExtensions: [],
       allowLocalExtensions: false,
       hideBuiltinSkillCatalogs: false,
+      allowScriptWaits: false,
     });
   });
 
@@ -90,6 +91,7 @@ describe('enterprise policy', () => {
       allowedExtensions: [],
       allowLocalExtensions: false,
       hideBuiltinSkillCatalogs: false,
+      allowScriptWaits: false,
     });
   });
 
@@ -109,6 +111,21 @@ describe('enterprise policy', () => {
     it('hides them when the file is broken', () => {
       expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"hideBuiltinSkillCatalogs": "yes"}' })).hideBuiltinSkillCatalogs).toBe(true);
     });
+  });
+
+  it('pins script waits off in enterprise mode unless the administrator allows them', () => {
+    // File turns the mode on: only the file decides.
+    expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"enterpriseMode": true}' })).allowScriptWaits).toBe(false);
+    expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"enterpriseMode": true, "allowScriptWaits": true}' })).allowScriptWaits).toBe(true);
+    // The environment cannot widen what the file pins.
+    expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"enterpriseMode": true}' }, { env: { OPENCHAMBER_ALLOW_SCRIPT_WAITS: '1' } })).allowScriptWaits).toBe(false);
+    // Without a file, the environment decides both the mode and the pin.
+    expect(readEnterprisePolicy(machine({}, { env: { OPENCHAMBER_ENTERPRISE_MODE: '1' } })).allowScriptWaits).toBe(false);
+    expect(readEnterprisePolicy(machine({}, { env: { OPENCHAMBER_ENTERPRISE_MODE: '1', OPENCHAMBER_ALLOW_SCRIPT_WAITS: '1' } })).allowScriptWaits).toBe(true);
+    // Outside enterprise mode the flag still reads through, and the consumer ignores it.
+    expect(readEnterprisePolicy(machine({}, { env: { OPENCHAMBER_ALLOW_SCRIPT_WAITS: '1' } })).allowScriptWaits).toBe(true);
+    // A broken file fails closed.
+    expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{nope' })).allowScriptWaits).toBe(false);
   });
 
   it('ignores the environment\'s pins and network allowance once the file turns enterprise mode on', () => {

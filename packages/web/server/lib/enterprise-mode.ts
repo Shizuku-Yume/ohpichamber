@@ -26,6 +26,7 @@ export interface EnterprisePolicy {
  allowedExtensions: string[];
  allowLocalExtensions: boolean;
  hideBuiltinSkillCatalogs: boolean;
+ allowScriptWaits: boolean;
 }
 
 export interface PublicEnterprisePolicy {
@@ -45,6 +46,7 @@ interface ParsedPolicyFile {
  allowLocalExtensions: boolean | undefined;
  jev: JevPolicy | undefined;
  hideBuiltinSkillCatalogs: boolean;
+ allowScriptWaits: boolean | undefined;
 }
 
 type PolicyFileReadResult =
@@ -82,6 +84,7 @@ const policyFileSchema = z.object({
  allowLocalExtensions: z.boolean().optional(),
  jev: z.object({ url: optionalText, model: optionalText, apiKey: optionalText }).optional(),
  hideBuiltinSkillCatalogs: z.boolean().optional(),
+ allowScriptWaits: z.boolean().optional(),
 }).refine((policy) => !policy.jev || policy.jev.url || (!policy.jev.model && !policy.jev.apiKey), {
  message: '"jev" needs a "url"',
  path: ['jev'],
@@ -103,7 +106,7 @@ const parsePolicyFile = (text: string): ParsedPolicyFile => {
   const field = issue.path.length > 0 ? `"${issue.path.join('.')}": ` : '';
   throw new Error(`${field}${issue.message}`);
  }
- const { enterpriseMode, organization, relayUrl, allowNetworkAccess, allowedExtensions, allowLocalExtensions, jev, hideBuiltinSkillCatalogs } = parsed.data;
+ const { enterpriseMode, organization, relayUrl, allowNetworkAccess, allowedExtensions, allowLocalExtensions, jev, hideBuiltinSkillCatalogs, allowScriptWaits } = parsed.data;
  return {
   enterpriseMode: enterpriseMode === true,
   organization: organization ?? null,
@@ -113,6 +116,7 @@ const parsePolicyFile = (text: string): ParsedPolicyFile => {
   allowLocalExtensions,
   jev: jev?.url ? { url: jev.url, model: jev.model ?? null, apiKey: jev.apiKey ?? null } : undefined,
   hideBuiltinSkillCatalogs: hideBuiltinSkillCatalogs === true,
+  allowScriptWaits,
  };
 };
 
@@ -194,6 +198,7 @@ export const readEnterprisePolicy = (options: EnterprisePolicyOptions = {}): Ent
    allowedExtensions: [],
    allowLocalExtensions: false,
    hideBuiltinSkillCatalogs: true,
+   allowScriptWaits: false,
   };
  }
 
@@ -213,6 +218,8 @@ export const readEnterprisePolicy = (options: EnterprisePolicyOptions = {}): Ent
   ?? (fileGoverns ? [] : envList(env, 'OPENCHAMBER_ALLOWED_EXTENSIONS'));
  const allowLocalExtensions = fromFile?.allowLocalExtensions
   ?? (fileGoverns ? false : envFlag(env, 'OPENCHAMBER_ALLOW_LOCAL_EXTENSIONS'));
+ const allowScriptWaits = fromFile?.allowScriptWaits
+  ?? (fileGoverns ? false : envFlag(env, 'OPENCHAMBER_ALLOW_SCRIPT_WAITS'));
 
  return {
   enterpriseMode,
@@ -225,6 +232,7 @@ export const readEnterprisePolicy = (options: EnterprisePolicyOptions = {}): Ent
   allowedExtensions,
   allowLocalExtensions,
   hideBuiltinSkillCatalogs: fromFile?.hideBuiltinSkillCatalogs === true,
+  allowScriptWaits,
  };
 };
 

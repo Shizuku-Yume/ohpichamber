@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus, SteerAck } from '@openchamber/agent-contract';
 import { escapeAttribute } from '../dispatch-results/runtime.js';
-import { createCanonicalSessionState, retainSessions } from '../canonical-session-state.js';
+import { retainSessions } from '../canonical-session-state.js';
 import { isTrackedItemInput, parseTrackedItem, threadInstance, trackedItemKey } from '../tracked-items/items.js';
 import type { ServerTrackedItemState, TrackedItem, TrackedItemReaders, TrackedThread } from '../tracked-items/contracts.js';
 import { controlErrorFields } from '../openchamber-control/error.js';
@@ -17,7 +17,7 @@ const FILE_VERSION = 1;
 const INTEREST_OWNER = 'pr-watch';
 const MAX_WATCHES = 200;
 const QUIET_MS = 500;
-const SUBAGENT_RECHECK_MS = 5_000;
+const BUSY_RECHECK_MS = 5_000;
 const RETRY_BASE_DELAY_MS = 2_000;
 const RETRY_MAX_DELAY_MS = 60_000;
 const MAX_DELIVERY_FAILURES = 8;
@@ -112,13 +112,14 @@ export interface PrWatchEventHub {
 }
 
 export interface PrWatchSessionService {
-  open: (sessionId: string) => Promise<{
+  open?: (sessionId: string) => Promise<{
     session?: { sessionId: string; runtimeStatus: SessionRuntimeStatus | string; workspaceId: string } | null;
   }>;
-  list: (workspaceId?: string) => Promise<{
+  list?: (workspaceId?: string) => Promise<{
     items: Array<{ sessionId: string; parentSessionId?: string | null | undefined; runtimeStatus: SessionRuntimeStatus | string }>;
   }>;
   send: (sessionId: string, request: PromptRequest, commandKey?: string) => Promise<{ run: Run } | { ok: boolean } | void>;
+  steer?: (sessionId: string, payload: { request: PromptRequest }, commandId?: string) => Promise<SteerAck>;
 }
 
 export interface PrWatchTrackedItemsService {
@@ -157,7 +158,6 @@ export interface PrWatchDependencies {
   now?: () => number;
   quietMs?: number;
   retryDelayMs?: (failures: number) => number;
-  subagentRecheckMs?: number;
 }
 
 export interface PrWatchRoutesRuntime {
@@ -175,6 +175,7 @@ export interface PrWatchRuntime extends PrWatchRoutesRuntime {
   flush: () => Promise<void>;
 }
 
+const runActiveRefusalSchema = z.object({ code: z.literal('RUN_ACTIVE') });
 const parse = <S extends z.ZodType>(schema: S, value: Parameters<S['safeParse']>[0]): z.output<S> | null => {
   const parsed = schema.safeParse(value);
   return parsed.success ? parsed.data : null;
@@ -307,7 +308,6 @@ export function createPrWatchRuntime({
   now = Date.now,
   quietMs = QUIET_MS,
   retryDelayMs = retryDelay,
-  subagentRecheckMs = SUBAGENT_RECHECK_MS,
 }: PrWatchDependencies): PrWatchRuntime {
   const filePath = path.join(dataDir, FILE_NAME);
   const watches = new Map<string, PrWatchRecord>();
@@ -403,7 +403,6 @@ export function createPrWatchRuntime({
     trackedItems.setServerInterest(INTEREST_OWNER, items);
   };
 
-  const sessionState = createCanonicalSessionState({ sessionService });
 
   let eventHub: PrWatchEventHub | null = null;
   const observed = new Map<string, () => Promise<void>>();
@@ -492,12 +491,6 @@ export function createPrWatchRuntime({
     const wake = watch.wake;
     if (!wake) return;
     observe(sessionID);
-    const state = await sessionState.read(sessionID);
-    if (!isCurrent(watch)) return;
-    if (state === null) return retry(watch, 'the session could not be read');
-    if (state.kind === 'deleted') return drop(watch);
-    if (state.kind === 'running') return;
-    if (state.kind === 'subagents') return arm(sessionID, subagentRecheckMs);
     const archived = await Promise.resolve(isSessionArchived(sessionID)).catch(() => false) === true;
     if (!isCurrent(watch)) return;
     if (archived) return drop(watch);
@@ -506,12 +499,31 @@ export function createPrWatchRuntime({
       await persist();
       if (!isCurrent(watch)) return;
     }
+    const request: PromptRequest = {
+      input: { text: '', attachments: [], context: [{ kind: 'synthetic', text: buildWakeMessage(watch, wake) }] },
+      options: KEEP_SESSION_MODEL,
+    };
     try {
-      await sessionService.send(sessionID, {
-        input: { text: '', attachments: [], context: [{ kind: 'synthetic', text: buildWakeMessage(watch, wake) }] },
-        options: KEEP_SESSION_MODEL,
-      }, wake.commandKey);
+      await sessionService.send(sessionID, request, wake.commandKey);
     } catch (error) {
+      if (runActiveRefusalSchema.safeParse(error).success) {
+        if (sessionService.steer) {
+          const steerCommandId = createHash('sha256').update(`pr-watch-steer:${wake.commandKey}`).digest('hex');
+          try {
+            await sessionService.steer(sessionID, { request }, steerCommandId);
+            return drop(watch);
+          } catch (steerError) {
+            const steerStatus = httpStatusOf(steerError);
+            const steerCode = parse(errorCodeSchema, steerError)?.code;
+            if (steerStatus === 404 && steerCode !== 'RUN_NOT_FOUND') return drop(watch);
+            if (steerCode !== 'RUN_NOT_FOUND') return retry(watch, errorMessageOf(steerError) ?? String(steerError));
+          }
+        }
+        wake.commandKey = null;
+        await persist().catch(() => undefined);
+        arm(sessionID, BUSY_RECHECK_MS);
+        return undefined;
+      }
       if (httpStatusOf(error) !== 404) return retry(watch, errorMessageOf(error) ?? String(error));
     }
     return drop(watch);

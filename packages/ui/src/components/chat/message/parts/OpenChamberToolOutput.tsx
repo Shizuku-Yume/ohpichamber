@@ -52,6 +52,10 @@ import {
     tightestWindow,
     readOpenChamberCallInput,
     usageSchema,
+    actionsListedSchema,
+    actionRunSchema,
+    actionLogsSchema,
+    actionStoppedSchema,
     type OpenChamberCallInput,
     type OpenChamberEnvelope,
 } from './openChamberToolEnvelope';
@@ -747,6 +751,99 @@ const WorkflowSavedBody: React.FC<{ data: unknown }> = ({ data }) => {
     );
 };
 
+const actionRunOwner = (startedBy: string | undefined, t: ReturnType<typeof useI18n>['t']): string | undefined => {
+    if (startedBy === 'you') return t('chat.toolPart.openchamber.actions.owner.you');
+    if (startedBy === 'the user') return t('chat.toolPart.openchamber.actions.owner.user');
+    if (startedBy === 'another session') return t('chat.toolPart.openchamber.actions.owner.otherSession');
+    return undefined;
+};
+
+const ActionsListedBody: React.FC<{ data: unknown }> = ({ data }) => {
+    const { t } = useI18n();
+    const parsed = actionsListedSchema.safeParse(data);
+    if (!parsed.success) return null;
+    const { actions } = parsed.data;
+    return (
+        <>
+            <List count={actions.length}>
+                {actions.map((action) => {
+                    const running = action.run?.status === 'running';
+                    const owner = actionRunOwner(action.run?.startedBy, t);
+                    const state = running
+                        ? owner ? t('chat.toolPart.openchamber.actions.runningBy', { owner }) : t('chat.toolPart.openchamber.actions.running')
+                        : undefined;
+                    return (
+                        <ListRow
+                            key={action.id}
+                            primary={action.name ?? action.id}
+                            secondary={[state, action.directory].filter(Boolean).join(' · ') || undefined}
+                        />
+                    );
+                })}
+            </List>
+            <Actions />
+        </>
+    );
+};
+
+const ActionRanBody: React.FC<{ data: unknown }> = ({ data }) => {
+    const { t } = useI18n();
+    const parsed = actionRunSchema.safeParse(data);
+    if (!parsed.success) return null;
+    const run = parsed.data;
+    return (
+        <>
+            {run.started
+                ? <div className="typography-meta">{t('chat.toolPart.openchamber.actions.started', { name: run.id ?? '' })}</div>
+                : (
+                    <div className="typography-meta">
+                        {t('chat.toolPart.openchamber.actions.alreadyRunning', { owner: actionRunOwner(run.startedBy, t) ?? run.startedBy ?? '' })}
+                    </div>
+                )}
+            {run.directory ? <Field label={t('chat.toolPart.openchamber.field.folder')}>{run.directory}</Field> : null}
+            {run.url ? <WebLinkRow url={run.url} icon="global" primary={run.url} /> : null}
+            <Actions />
+        </>
+    );
+};
+
+const ActionLogsBody: React.FC<{ data: unknown }> = ({ data }) => {
+    const { t } = useI18n();
+    const parsed = actionLogsSchema.safeParse(data);
+    if (!parsed.success) return null;
+    const logs = parsed.data;
+    const state = [
+        logs.status,
+        logs.exitCode !== null && logs.exitCode !== undefined ? t('chat.toolPart.openchamber.actions.exitCode', { code: logs.exitCode }) : undefined,
+        actionRunOwner(logs.startedBy, t),
+    ].filter(Boolean).join(' · ');
+    return (
+        <>
+            {state ? <Field label={t('chat.toolPart.openchamber.field.state')}>{state}</Field> : null}
+            {logs.text ? <pre className="whitespace-pre-wrap break-words typography-meta">{logs.text}</pre> : null}
+            {logs.truncated ? <div className="typography-meta text-muted-foreground">{t('chat.toolPart.openchamber.actions.truncated')}</div> : null}
+            <Actions />
+        </>
+    );
+};
+
+const ActionStoppedBody: React.FC<{ data: unknown }> = ({ data }) => {
+    const { t } = useI18n();
+    const parsed = actionStoppedSchema.safeParse(data);
+    if (!parsed.success) return null;
+    const result = parsed.data;
+    return (
+        <>
+            <div className="typography-meta">
+                {result.stopped
+                    ? t('chat.toolPart.openchamber.actions.stopped', { name: result.id ?? '' })
+                    : (result.note ?? t('chat.toolPart.openchamber.actions.notRunning', { name: result.id ?? '' }))}
+            </div>
+            <Actions />
+        </>
+    );
+};
+
 /**
  * What one of OpenChamber's own tools did, in its own terms: the pull
  * request it linked, the session it started, the note it saved. `null`
@@ -858,6 +955,10 @@ const OpenChamberView: React.FC<{
         case 'schedule.update': return <ScheduledBody data={data} call={call} directory={directory} isMobile={isMobile} />;
         case 'notify.send': return <NotifiedBody call={call} />;
         case 'usage.read': return <UsageBody data={data} />;
+        case 'actions.list': return <ActionsListedBody data={data} />;
+        case 'actions.run': return <ActionRanBody data={data} />;
+        case 'actions.logs': return <ActionLogsBody data={data} />;
+        case 'actions.stop': return <ActionStoppedBody data={data} />;
         default: return null;
     }
 };

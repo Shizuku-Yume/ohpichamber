@@ -162,7 +162,7 @@ export const createBrowserPanelDriver = () => {
       const childId = params.sessionId;
       if (params.targetInfo?.type !== 'iframe') return;
       state.sessions.set(childId, { sessionId: childId, parentSessionId: fromSession });
-      void prepareSession(state, childId).catch(() => {});
+      void prepareSession(state, childId).catch(() => { });
       return;
     }
     if (method === 'Target.detachedFromTarget') {
@@ -212,7 +212,7 @@ export const createBrowserPanelDriver = () => {
     /** @type {AnnotationChannel} */
     const annotation = { sessionId, contextId: null, messages: [], waiters: new Set() };
     state.annotation = annotation;
-    let ended = () => {};
+    let ended = () => { };
     state.annotationEnded = new Promise((resolve) => { ended = resolve; });
     try {
       const [top] = await listFrames(state);
@@ -243,8 +243,8 @@ export const createBrowserPanelDriver = () => {
     } finally {
       state.annotation = null;
       for (const waiter of [...annotation.waiters]) waiter(null);
-      await send(state, 'Runtime.removeBinding', { name: ANNOTATION_BINDING }).catch(() => {});
-      await send(state, 'Runtime.disable').catch(() => {});
+      await send(state, 'Runtime.removeBinding', { name: ANNOTATION_BINDING }).catch(() => { });
+      await send(state, 'Runtime.disable').catch(() => { });
       ended();
     }
   };
@@ -270,9 +270,10 @@ export const createBrowserPanelDriver = () => {
   const sendAnnotationMessage = async (state, message) => {
     const annotation = state.annotation;
     if (!annotation?.contextId) return { delivered: false };
-    const reply = await send(state, 'Runtime.evaluate', {
-      expression: `(function (message) { var receive = window[${JSON.stringify(ANNOTATION_RECEIVER)}]; if (typeof receive === 'function') receive(message); })(${JSON.stringify(message)})`,
-      contextId: annotation.contextId,
+    const reply = await send(state, 'Runtime.callFunctionOn', {
+      functionDeclaration: `function (message) { var receive = window[${JSON.stringify(ANNOTATION_RECEIVER)}]; if (typeof receive === 'function') receive(message); }`,
+      executionContextId: annotation.contextId,
+      arguments: [{ value: message }],
       returnByValue: true,
     }).catch(() => null);
     return { delivered: Boolean(reply && !reply.exceptionDetails) };
@@ -285,7 +286,7 @@ export const createBrowserPanelDriver = () => {
     const type = String(params.type || 'alert');
     const answer = { accept };
     if (accept && type === 'prompt') answer.promptText = String(params.defaultPrompt || '');
-    void send(state, 'Page.handleJavaScriptDialog', answer, sessionId).catch(() => {});
+    void send(state, 'Page.handleJavaScriptDialog', answer, sessionId).catch(() => { });
     if (state.answered.length < MAX_ANSWERED_DIALOGS) {
       state.answered.push({ type, message: String(params.message || ''), url: String(params.url || ''), answer: accept ? 'accepted' : 'dismissed' });
     }
@@ -305,7 +306,7 @@ export const createBrowserPanelDriver = () => {
         if (states.get(contents) === created) states.delete(contents);
       });
       state.ready = prepareSession(state, undefined);
-      state.ready.catch(() => {});
+      state.ready.catch(() => { });
       return state;
     })();
     states.set(contents, created);
@@ -383,7 +384,7 @@ export const createBrowserPanelDriver = () => {
       }, parent.sessionId);
       return reply.result.value;
     } finally {
-      void send(state, 'Runtime.releaseObject', { objectId: resolved.object.objectId }, parent.sessionId).catch(() => {});
+      void send(state, 'Runtime.releaseObject', { objectId: resolved.object.objectId }, parent.sessionId).catch(() => { });
     }
   };
 
@@ -518,7 +519,7 @@ export const createBrowserPanelDriver = () => {
         try {
           await send(state, 'DOM.setFileInputFiles', { objectId: handle.objectId, files }, frame.sessionId);
         } finally {
-          void send(state, 'Runtime.releaseObject', { objectId: handle.objectId }, frame.sessionId).catch(() => {});
+          void send(state, 'Runtime.releaseObject', { objectId: handle.objectId }, frame.sessionId).catch(() => { });
         }
         return { files: files.length };
       }

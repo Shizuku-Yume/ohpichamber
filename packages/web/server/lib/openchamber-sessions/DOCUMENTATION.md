@@ -29,6 +29,14 @@ checkout creation, bootstrap and removal.
 - `archive-store.js` preserves archive state independently of worker
   execution, checks session write authority and participates in the shared
   Host lifecycle.
+- Archive and deletion are session retirements: after a successful
+  `archiveStore.archive` and after a successful delete (the root id plus every
+  deleted family id), the service calls its optional `onSessionsRetired`
+  dependency once. `runtime.ts` wires it to end project-action runs the retired
+  session owns (`../openchamber-control/project-actions.ts`), so a run never
+  outlives the session whose agent started it. Unarchive is not a retirement.
+  The callback is synchronous-fire-and-forget by contract: it must not block
+  or fail the archive/delete answer.
 
 ## Admission and liveness lifecycle
 

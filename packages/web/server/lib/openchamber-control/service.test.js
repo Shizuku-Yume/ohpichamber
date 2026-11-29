@@ -142,6 +142,20 @@ describe('OhPiChamber control service canonical consumers', () => {
     expect(writes).toBe(1);
   });
 
+  it('tracks a pinned session once the user allows pinned ones in work', async () => {
+    const patches = [];
+    const settings = { agentControlToolEnabled: true, sessionWorkIncludesPinned: true };
+    const { control, sessionService } = createHarness(settings, {
+      now: () => 100,
+      isWorktreePinned: async () => true,
+      updateSessionMetadata: async (id, decide, options) => { patches.push(decide({ openchamber: { pinned: { at: 1 } } })); return { changed: true }; },
+    });
+    sessionService.open = async () => ({ session: { sessionId: 'session-1', rootSessionId: 'session-1' } });
+    sessionService.getMetadata = async () => ({ metadata: { openchamber: { pinned: { at: 1 } } } });
+    await expect(control.execute('session.track', { sessionId: 'session-1' })).resolves.toMatchObject({ sessionId: 'session-1', inWork: true, changed: true });
+    expect(patches).toEqual([{ openchamber: { work: { state: 'open', openedAt: 100, openedBy: 'user', doneAt: null, suggestDoneAt: null } } }]);
+  });
+
   it('refuses missing, child, out-of-scope and unreadable sessions before any work write', async () => {
     const { control, sessionService } = createHarness({}, { updateSessionMetadata: async () => { throw new Error('Unexpected write'); } });
     await expect(control.execute('session.track')).rejects.toMatchObject({ statusCode: 400 });
@@ -228,6 +242,27 @@ describe('OhPiChamber control service canonical consumers', () => {
     const call = { sessionId: 'session-1', toolName: 'openchamber', action: 'terminal.list' };
     await expect(createHarness().control.invokeHostAction(scope, call)).resolves.toMatchObject({ ok: false, status: 403 });
     await expect(createHarness({ agentTerminalToolEnabled: true }).control.invokeHostAction(scope, call)).resolves.toMatchObject({ ok: false, status: 503 });
+  });
+
+  it('refuses project actions at the Host dispatch boundary while the setting is off', async () => {
+    const scope = { rootSessionId: 'session-1', ...scopeForWorkspace };
+    const projectActions = {
+      readSettings: async () => ({ agentActionsToolEnabled: true, projects: [{ id: 'project-1', path: '/repo/app' }] }),
+      projectPathFor: async () => '/repo/app',
+      readProjectSetup: async () => ({ projectActions: [{ id: 'dev', name: 'Dev', command: 'bun run dev' }], trust: { trusted: true } }),
+    };
+    const invoke = (control) => control.invokeHostAction(scope, { sessionId: 'session-1', toolName: 'openchamber_actions', action: 'actions.list', input: {} });
+    // The disabled refusal comes from the boundary before scope resolution,
+    // so the executor never runs — even though its own dependency settings
+    // would allow the call.
+    const disabled = createHarness({}, { projectActions, getTerminalRuntime: () => null });
+    await expect(invoke(disabled.control)).resolves.toMatchObject({ ok: false, status: 403, detail: expect.stringContaining('turned off') });
+    const disabledExplicit = createHarness({ agentActionsToolEnabled: false }, { projectActions, getTerminalRuntime: () => null });
+    await expect(invoke(disabledExplicit.control)).resolves.toMatchObject({ ok: false, status: 403 });
+    // Enabled at the boundary: dispatch reaches the executor, which answers
+    // 503 here because no terminal runtime is wired in this harness.
+    const enabled = createHarness({ agentActionsToolEnabled: true }, { projectActions, getTerminalRuntime: () => null });
+    await expect(invoke(enabled.control)).resolves.toMatchObject({ ok: false, status: 503 });
   });
   it('gates schedule actions on the schedule tool setting, on by default', async () => {
     const scope = { rootSessionId: 'session-1', ...scopeForWorkspace };

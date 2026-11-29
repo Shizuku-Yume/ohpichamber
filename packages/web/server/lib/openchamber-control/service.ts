@@ -26,6 +26,7 @@ import {
   OPENCHAMBER_RENDER_ACTIONS,
   OPENCHAMBER_USAGE_ACTIONS,
   OPENCHAMBER_SECRET_ACTIONS,
+  OPENCHAMBER_PROJECT_ACTIONS_ACTIONS,
   OPENCHAMBER_WORKFLOW_ACTIONS,
 } from './actions.js';
 import { createProjectKnowledgeActions } from './project-knowledge.js';
@@ -39,10 +40,11 @@ import { createPageAnswers, createRenderPageAction } from './render-page.js';
 import type { PageAnswerInput, PageAnswersOptions, RenderPageDependencies } from './render-page.js';
 import { createSecretRequests } from './secret-request.js';
 import { createTerminalReadAction } from './terminal-read.js';
-import type { TerminalReadDependencies } from './terminal-read.js';
+import { createProjectActionsTool, type ProjectActionsDependencies, type ProjectActionsTerminalRuntime } from './project-actions.js';
 import { createUsageReadAction } from './usage-read.js';
 import type { UsageReadDependencies } from './usage-read.js';
 import { isPinnedMetadata, userStatePatch } from '../session-work/state.js';
+import { readWorkSettings } from '../session-work/settings.js';
 import { redactGitText } from '../git/redaction.js';
 import type { ControlInput, ControlOptions, PublicSessionStatus, SessionActionResult, SessionReadAction, SessionReadResults, TextMessage } from './contracts.js';
 import type { WorkflowRuntime } from '../workflows/runtime.js';
@@ -65,6 +67,7 @@ const TOOL_ACTIONS = new Map<string, Set<string>>([
   ['openchamber_usage', new Set(OPENCHAMBER_USAGE_ACTIONS)],
   ['openchamber_secret', new Set(OPENCHAMBER_SECRET_ACTIONS)],
   ['openchamber_workflow', new Set(OPENCHAMBER_WORKFLOW_ACTIONS)],
+  ['openchamber_actions', new Set(OPENCHAMBER_PROJECT_ACTIONS_ACTIONS)],
 ]);
 const SCHEDULE_TASK_ID_ACTIONS = new Set([
   'schedule.update',
@@ -401,6 +404,7 @@ export interface ControlScope {
 export interface ControlSettings {
   agentTerminalToolEnabled?: JsonValue;
   agentUsageToolEnabled?: JsonValue;
+  agentActionsToolEnabled?: JsonValue;
   agentScheduleToolEnabled?: JsonValue;
   sessionWorkEnabled?: JsonValue;
   sessionGoalDefaultBudgetEnabled?: JsonValue;
@@ -545,7 +549,8 @@ export interface OpenChamberControlDependencies {
   scheduledTaskService: ControlScheduledTaskService;
   browserControl?: Pick<ReturnType<typeof createBrowserControlRouter>, 'request'> | null;
   browserUploads?: Pick<ReturnType<typeof createUploadStore>, 'put'> | null;
-  getTerminalRuntime?: TerminalReadDependencies['getTerminalRuntime'];
+  getTerminalRuntime?: (() => ProjectActionsTerminalRuntime | null) | null;
+  projectActions?: Omit<ProjectActionsDependencies, 'getTerminalRuntime'> | null;
   loadQuota?: ((scope: ControlScope) => ReturnType<UsageReadDependencies['loadQuota']>) | null;
   updateSessionMetadata?: ((
     sessionId: string,
@@ -786,8 +791,8 @@ export const createOpenChamberControlService = (dependencies: OpenChamberControl
     state: 'open' | 'done',
   ) => {
     if (!updateSessionMetadata) throw new OpenChamberControlError('Changing In work is not available on this server', 503);
-    const settings = await readSettingsFromDiskMigrated();
-    if (settings?.sessionWorkEnabled === false) throw new OpenChamberControlError('In work is turned off in Settings', 409);
+    const { enabled: sessionWorkOn, pinnedInWork } = readWorkSettings(await readSettingsFromDiskMigrated());
+    if (!sessionWorkOn) throw new OpenChamberControlError('In work is turned off in Settings', 409);
     const sessionId = asNonEmptyString(input.sessionId) || asNonEmptyString(contextSessionId);
     if (!sessionId) throw new OpenChamberControlError('sessionId is required', 400);
     const scope = await resolveReadScope(input, contextDirectory, contextSessionId, sessionId);
@@ -802,13 +807,13 @@ export const createOpenChamberControlService = (dependencies: OpenChamberControl
         throw new OpenChamberControlError('Only root project sessions can be In work', 400);
       }
       if (await archivedAt(sessionId)) throw new OpenChamberControlError('Archived sessions cannot be In work', 409);
-      if (isPinnedMetadata(metadata) || await isWorktreePinned(scope.cwd)) {
-        throw new OpenChamberControlError('Pinned sessions and worktrees cannot be In work', 409);
+      if (!pinnedInWork && (isPinnedMetadata(metadata) || await isWorktreePinned(scope.cwd))) {
+        throw new OpenChamberControlError('Pinned sessions and worktrees are kept out of In work by the sidebar setting', 409);
       }
     }
     const { changed } = await updateSessionMetadata(
       sessionId,
-      (current) => userStatePatch(current, { state, now: now() }),
+      (current) => userStatePatch(current, { state, now: now(), pinnedInWork }),
       { directory: scope.cwd },
     );
     return { sessionId, directory: scope.cwd, title: asNonEmptyString(session?.title), inWork: state === 'open', changed };
@@ -820,6 +825,9 @@ export const createOpenChamberControlService = (dependencies: OpenChamberControl
     readSettings: async () => (await readSettingsFromDiskMigrated()) ?? null,
     getTerminalRuntime,
   });
+  const projectActionsTool = dependencies.projectActions
+    ? createProjectActionsTool({ ...dependencies.projectActions, getTerminalRuntime: getTerminalRuntime ?? (() => null) })
+    : null;
   const renderPage = createRenderPageAction({
     isEnabled: isRenderToolEnabled,
     pageAnswers,
@@ -1397,6 +1405,13 @@ export const createOpenChamberControlService = (dependencies: OpenChamberControl
       if (OPENCHAMBER_KNOWLEDGE_ACTIONS.includes(action)) {
         return await knowledgeActions.execute(action, input, contextDirectory, options.contextSessionId);
       }
+      if (OPENCHAMBER_PROJECT_ACTIONS_ACTIONS.includes(action)) {
+        if (!projectActionsTool) throw new OpenChamberControlError('Project actions are not available on this server', 503);
+        return await projectActionsTool.execute(action, input, {
+          directory: asNonEmptyString(contextDirectory) ?? null,
+          sessionId: asNonEmptyString(options.contextSessionId) ?? null,
+        });
+      }
       if (action === 'terminal.list' || action === 'terminal.read') {
         const scope = await resolveReadScope(input, contextDirectory, options.contextSessionId, options.contextSessionId ?? undefined);
         const result = await readTerminal(action, { ...input, directory: scope.cwd }, scope.cwd);
@@ -1625,6 +1640,12 @@ export const createOpenChamberControlService = (dependencies: OpenChamberControl
     if (!actions || !actions.has(action)) {
       return { code: 'INVALID_REQUEST' as const, status: 400, detail: `Unsupported ${toolName} action: ${action}` };
     }
+    if (toolName === 'openchamber_actions') {
+      const settings = await readSettingsFromDiskMigrated().catch(() => null);
+      if (settings?.agentActionsToolEnabled !== true) {
+        return { code: 'UNAUTHORIZED' as const, status: 403, detail: 'The project actions tool is turned off in OhPiChamber settings' };
+      }
+    }
     return null;
   };
 
@@ -1708,6 +1729,7 @@ export const createOpenChamberControlService = (dependencies: OpenChamberControl
   return {
     execute,
     invokeHostAction,
+    stopProjectActionRuns: (sessionId: string) => projectActionsTool?.stopSessionRuns(sessionId) ?? Promise.resolve(0),
     resolveSessionDirectory,
     answerPage,
     answerSecret: secretRequests.answer,

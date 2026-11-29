@@ -421,6 +421,36 @@ describe('Host-owned native descriptor authority', () => {
   });
 });
 
+describe('Host tool authorization for openchamber_actions', () => {
+  it('requires an authoritative approval grant or honors exact deny for openchamber_actions', async () => {
+    const harness = await nativeHarness();
+    try {
+      const input = { action: 'actions.run', input: { name: 'dev' } };
+      const request = { type: 'tool', toolName: 'openchamber_actions', approvalId: 'approval-1', toolCallId: 'call-1', input };
+      const descriptor = { toolName: 'openchamber_actions', sourcePaths: [], destinationPaths: [], fileOps: [], declaredTier: 'exec' };
+      expect(await harness.authorize(harness.scope, request, descriptor)).toMatchObject({ allowed: false, approvalRequired: true, status: 403 });
+      const grantedDescriptor = {
+        ...descriptor,
+        approvalGrant: {
+          approvalId: 'approval-1', toolCallId: 'call-1',
+          rootSessionId: harness.scope.rootSessionId, workerGeneration: harness.scope.workerGeneration, epoch: 'epoch',
+          toolName: 'openchamber_actions',
+        },
+      };
+      expect(await harness.authorize(harness.scope, request, grantedDescriptor)).toEqual({ allowed: true });
+
+      const deniedHarness = await nativeHarness([{
+        id: 'deny-actions', scope: 'session', decision: 'deny',
+        target: { toolName: 'openchamber_actions', pattern: JSON.stringify(input) },
+        createdAt: 1,
+      }]);
+      try {
+        expect(await deniedHarness.authorize(deniedHarness.scope, request, grantedDescriptor)).toMatchObject({ allowed: false, code: 'UNAUTHORIZED', status: 403 });
+      } finally { await deniedHarness.close(); }
+    } finally { await harness.close(); }
+  });
+});
+
 describe('proposed-state authorization', () => {
   it('C1/C2/C6 authorize the MCP server a persist operation introduces', async () => {
     const harness = await nativeHarness();

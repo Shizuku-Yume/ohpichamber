@@ -35,7 +35,7 @@ afterAll(() => window.close());
 const HOST_TOOL_KEYS = [
   'agentControlToolEnabled', 'agentScheduleToolEnabled', 'agentWebToolEnabled', 'browserProvider',
   'agentBrowserSharesLogins', 'agentKnowledgeToolEnabled', 'agentNotifyToolEnabled', 'agentUsageToolEnabled',
-  'agentTerminalToolEnabled', 'agentRenderToolEnabled', 'agentSecretToolEnabled', 'agentWorkflowToolEnabled',
+  'agentTerminalToolEnabled', 'agentActionsToolEnabled', 'agentScriptWaitsEnabled', 'agentRenderToolEnabled', 'agentSecretToolEnabled', 'agentWorkflowToolEnabled',
   'agentWorkflowFeatureAvailable',
 ] as const;
 
@@ -106,7 +106,7 @@ describe('OpenChamberToolsSettings', () => {
     useUIStore.setState({
       agentControlToolEnabled: true, agentScheduleToolEnabled: true, agentWebToolEnabled: true,
       agentBrowserSharesLogins: false, agentKnowledgeToolEnabled: true, agentNotifyToolEnabled: false,
-      agentUsageToolEnabled: false, agentTerminalToolEnabled: false, agentRenderToolEnabled: true,
+      agentUsageToolEnabled: false, agentTerminalToolEnabled: false, agentActionsToolEnabled: false, agentScriptWaitsEnabled: false, agentRenderToolEnabled: true,
       agentSecretToolEnabled: true, agentWorkflowToolEnabled: true, agentWorkflowFeatureAvailable: true,
     });
     mockOmp(baseOmpState());
@@ -139,6 +139,7 @@ describe('OpenChamberToolsSettings', () => {
     for (const id of [
       'sessions.agent-control-tool', 'sessions.agent-workflow-tool', 'sessions.agent-schedule-tool',
       'sessions.agent-web-tool', 'sessions.browser-provider', 'sessions.agent-terminal-tool',
+      'sessions.agent-actions-tool', 'sessions.agent-script-waits',
       'sessions.agent-render-tool', 'sessions.agent-image-tool', 'sessions.agent-secret-tool',
       'sessions.agent-notify-tool', 'sessions.agent-memory-tool', 'sessions.agent-knowledge-tool',
       'sessions.agent-usage-tool',
@@ -154,6 +155,20 @@ describe('OpenChamberToolsSettings', () => {
     await flipSwitch('sessions.agent-schedule-tool');
     expect(useUIStore.getState().agentScheduleToolEnabled).toBe(false);
     expect(persistence.updateDesktopSettings).toHaveBeenCalledWith({ agentScheduleToolEnabled: false });
+  });
+
+  test('project actions toggle persists through updateDesktopSettings', async () => {
+    await act(async () => root.render(<I18nProvider><OpenChamberToolsSettings /></I18nProvider>));
+    await flipSwitch('sessions.agent-actions-tool');
+    expect(useUIStore.getState().agentActionsToolEnabled).toBe(true);
+    expect(persistence.updateDesktopSettings).toHaveBeenCalledWith({ agentActionsToolEnabled: true });
+  });
+
+  test('script waits toggle persists through updateDesktopSettings', async () => {
+    await act(async () => root.render(<I18nProvider><OpenChamberToolsSettings /></I18nProvider>));
+    await flipSwitch('sessions.agent-script-waits');
+    expect(useUIStore.getState().agentScriptWaitsEnabled).toBe(true);
+    expect(persistence.updateDesktopSettings).toHaveBeenCalledWith({ agentScriptWaitsEnabled: true });
   });
 
   test('image tool toggle writes OMP generate_image.enabled', async () => {

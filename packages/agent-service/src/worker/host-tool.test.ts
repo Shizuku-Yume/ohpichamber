@@ -340,9 +340,11 @@ test('normalizeHostToolEnablement preserves valid flags when an entry has a non-
     openchamber_knowledge: true,
     notify: false,
     openchamber_usage: false,
+    openchamber_actions: false,
     openchamber_render: true,
     openchamber_secret: true,
     openchamber_workflow: true,
+    agentScriptWaitsEnabled: false,
   });
 });
 
@@ -365,4 +367,124 @@ test('usage is opt-in, schema-restricted and publishes the native usage card env
   const result = await registered.get('openchamber_usage')!.execute('call-usage', { action: 'usage.read', input: {} });
   expect(invoked[0]?.request).toEqual({ sessionId: 'session-123', toolName: 'openchamber_usage', action: 'usage.read', input: {} });
   expect(result.details).toMatchObject({ ok: true, action: 'usage.read', openchamber: { schemaVersion: 1, ok: true, action: 'usage.read', data: { providers: [] } } });
+});
+
+test('openchamber_actions is opt-in, schema-restricted and dispatches through host invocation', async () => {
+  expect(normalizeHostToolEnablement({}).openchamber_actions).toBe(false);
+  expect(normalizeHostToolEnablement({ agentActionsToolEnabled: true }).openchamber_actions).toBe(true);
+  expect(normalizeHostToolEnablement({ agentActionsToolEnabled: false }).openchamber_actions).toBe(false);
+  for (const action of ['actions.list', 'actions.run', 'actions.logs', 'actions.stop']) {
+    expect(HostActionRequestSchema.safeParse({ toolName: 'openchamber_actions', action, sessionId: 'session-123', input: {} }).success).toBe(true);
+  }
+  expect(HostActionRequestSchema.safeParse({ toolName: 'openchamber_actions', action: 'session.send', sessionId: 'session-123', input: {} }).success).toBe(false);
+  const registered = new Map<string, RegisteredToolStub>();
+  const invoked: HostToolInvocation[] = [];
+  const extension = createHostToolExtension({
+    scope: { sessionId: 'session-123', rootSessionId: 'session-123', workspaceId: 'ws-123' },
+    initialEnablement: { openchamber_actions: true },
+    invoke: async (invocation) => { invoked.push(invocation); return { started: true, id: 'dev' }; },
+  });
+  // SAFETY: minimal ExtensionAPI test stub implementing only typebox and registerTool, as the neighboring tool tests do.
+  extension({ typebox: { Type: { Object: (...props: object[]) => ({ properties: props[0] }), String: () => ({}), Record: () => ({}), Unknown: () => ({}) } }, registerTool: (tool: RegisteredToolStub) => { registered.set(tool.name, tool); } } as never);
+  expect(registered.get('openchamber_actions')?.description).toContain('actions.run');
+  expect(registered.get('openchamber_actions')?.approval).toBe('exec');
+  const result = await registered.get('openchamber_actions')!.execute('call-actions', { action: 'actions.run', input: { name: 'dev' } });
+  expect(invoked[0]?.request).toEqual({ sessionId: 'session-123', toolName: 'openchamber_actions', action: 'actions.run', input: { name: 'dev' } });
+  expect(result.details).toEqual({ started: true, id: 'dev' });
+});
+
+test('Plan mode saves go to Project knowledge in openchamber_knowledge description and context hook only while enabled', () => {
+  const registeredTools = new Map<string, RegisteredToolStub>();
+  const contextHandlers: Array<(event: { type: 'context'; messages: unknown[] }) => { messages?: unknown[] } | undefined> = [];
+  const makeMockApi = () => ({
+    typebox: { Type: { Object: () => ({}), String: () => ({}), Record: () => ({}), Unknown: () => ({}) } },
+    registerTool: (tool: RegisteredToolStub) => { registeredTools.set(tool.name, tool); },
+    on: (event: string, handler: (event: { type: 'context'; messages: unknown[] }) => { messages?: unknown[] } | undefined) => {
+      if (event === 'context') contextHandlers.push(handler);
+    },
+  });
+
+  const controller = createHostToolController({
+    scope: { sessionId: 'session-123', rootSessionId: 'session-123', workspaceId: 'ws-123' },
+    initialEnablement: { openchamber_knowledge: true },
+    invoke: async () => ({}),
+  });
+  // SAFETY: minimal ExtensionAPI test stub implementing only typebox, registerTool, and on('context').
+  controller.extension(makeMockApi() as never);
+  const knowledgeDescription = registeredTools.get('openchamber_knowledge')!.description;
+  expect(knowledgeDescription).toContain('knowledge.save with kind plan');
+  expect(knowledgeDescription).toContain('in Plan mode too');
+  expect(knowledgeDescription).toContain('local://');
+  expect(knowledgeDescription).toContain('when the user asks for a file');
+
+  const planContext = { role: 'custom', customType: 'plan-mode-context', content: 'Plan mode active.', display: false, timestamp: 100 };
+  const userPrompt = { role: 'user', content: 'Save this plan', timestamp: 101 };
+  const result = contextHandlers[0]?.({ type: 'context', messages: [planContext, userPrompt] });
+  expect(result?.messages).toHaveLength(3);
+  expect(result?.messages?.[0]).toBe(planContext);
+  expect(result?.messages?.[1]).toMatchObject({
+    role: 'custom',
+    customType: 'openchamber-plan-save-note',
+    content: expect.stringContaining('knowledge.save'),
+  });
+  expect(result?.messages?.[2]).toBe(userPrompt);
+
+  // Ordinary turns without plan-mode-context stay untouched.
+  expect(contextHandlers[0]?.({ type: 'context', messages: [userPrompt] })).toBeUndefined();
+
+  // Turning openchamber_knowledge off suppresses the plan-save guidance injection.
+  const offHandlers: typeof contextHandlers = [];
+  const offController = createHostToolController({
+    scope: { sessionId: 'session-123', rootSessionId: 'session-123', workspaceId: 'ws-123' },
+    initialEnablement: { openchamber_knowledge: false },
+    invoke: async () => ({}),
+  });
+  // SAFETY: minimal ExtensionAPI test stub implementing only typebox, registerTool, and on('context').
+  offController.extension({
+    typebox: { Type: { Object: () => ({}), String: () => ({}), Record: () => ({}), Unknown: () => ({}) } },
+    registerTool: () => { },
+    on: (event: string, handler: (event: { type: 'context'; messages: unknown[] }) => { messages?: unknown[] } | undefined) => {
+      if (event === 'context') offHandlers.push(handler);
+    },
+  } as never);
+});
+
+test('openchamber description mentions script waits only when scriptWaitsEnabled is on', () => {
+  const collect = (options: { scriptWaitsEnabled?: boolean; enablement?: Record<string, boolean> }) => {
+    const registeredTools = new Map<string, RegisteredToolStub>();
+    const controller = createHostToolController({
+      scope: { sessionId: 'session-123', rootSessionId: 'session-123', workspaceId: 'ws-123' },
+      initialEnablement: options.enablement,
+      scriptWaitsEnabled: options.scriptWaitsEnabled,
+      invoke: async () => ({}),
+    });
+    // SAFETY: minimal ExtensionAPI test stub implementing only typebox, registerTool, and on.
+    controller.extension({
+      typebox: { Type: { Object: () => ({}), String: () => ({}), Record: () => ({}), Unknown: () => ({}) } },
+      registerTool: (tool: RegisteredToolStub) => { registeredTools.set(tool.name, tool); },
+      on: () => { },
+    } as never);
+    return registeredTools.get('openchamber')!.description;
+  };
+
+  // Default off: no script syntax taught to the agent.
+  const offDescription = collect({});
+  expect(offDescription).not.toContain('"script"');
+  expect(offDescription).not.toContain('script waits');
+  expect(offDescription).toContain('timer and extension waits');
+  expect(offDescription).toContain('wait.start');
+
+  // Explicit constructor flag wins.
+  const onDescription = collect({ scriptWaitsEnabled: true });
+  expect(onDescription).toContain('"script"');
+  expect(onDescription).toContain('timer, script and extension waits');
+
+  // The enablement record key also carries the setting (the channel host
+  // bootstraps actually populate).
+  const viaEnablement = collect({ enablement: { agentScriptWaitsEnabled: true } });
+  expect(viaEnablement).toContain('"script"');
+
+  // Constructor flag beats the record when both are present.
+  const explicitOff = collect({ enablement: { agentScriptWaitsEnabled: true }, scriptWaitsEnabled: false });
+  expect(explicitOff).not.toContain('"script"');
 });

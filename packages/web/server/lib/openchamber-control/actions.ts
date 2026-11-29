@@ -24,9 +24,9 @@ const OPENCHAMBER_CONTROL_ACTION_DEFINITIONS: readonly ControlActionDefinition[]
   { action: 'session.link', title: 'Link a change or issue to a session', description: 'Link a change under review (pull or merge request) or an issue, on any service, to a session; requires link, sessionId defaults to the current session. Each link is added beside the others; linking one that is already there updates its title instead of adding it twice. Links are only added; the user removes them' },
   { action: 'pr.watch', title: 'Wait for a pull request', description: 'Watch the pull request or merge request at url for a session. A message arrives in the session when a check fails, every check passes, someone comments or reviews, its branch conflicts or falls behind, or it is merged or closed. Replaces the watch the session had; sessionId defaults to this session' },
   { action: 'pr.unwatch', title: 'Stop waiting for a pull request', description: 'Stop the pull request watch of sessionId, which defaults to this session; the session is not woken' },
-  { action: 'wait.list', title: 'List waits and available sources', description: 'List this session’s timer and extension waits, and the sources and arguments it can wait on' },
-  { action: 'wait.start', title: 'Start a timer or extension wait', description: 'Requires source and args: "timer" with { "minutes": N } (1 to 1440), or a source and arguments from wait.list. The wait wakes this session when it fires' },
-  { action: 'wait.stop', title: 'Stop a timer or extension wait', description: 'Stop waitId, or all timer and extension waits of this session when waitId is omitted, without waking it' },
+  { action: 'wait.list', title: 'List waits and available sources', description: 'List this session’s timer, script and extension waits, and the sources and arguments it can wait on' },
+  { action: 'wait.start', title: 'Start a timer, script or extension wait', description: 'Requires source and args: "timer" with { "minutes": N } (1 to 1440); "script" with { "code": "<JavaScript>", "minutes": N, "hours"?: N }, which runs the script every N minutes without a model for up to hours (24 by default, at most 168) and wakes the session when it returns a non-empty string or { wake }, keeping { state } between runs; or a source and arguments from wait.list. The wait wakes this session when it fires' },
+  { action: 'wait.stop', title: 'Stop a timer, script or extension wait', description: 'Stop waitId, or all timer, script and extension waits of this session when waitId is omitted, without waking it' },
   { action: 'schedule.status', title: 'Check scheduler status', description: 'Check scheduler status; no parameters', agentExposed: false },
   { action: 'schedule.list', title: 'List scheduled tasks', description: 'List tasks and scheduler status; scope with projectId or directory' },
   { action: 'schedule.create', title: 'Create a scheduled task', description: 'Create task; requires name, prompt, one schedule selector, and model unless targetSessionId is set. targetSessionId reuses a session; without model it keeps that session selection' },
@@ -67,7 +67,7 @@ export const OPENCHAMBER_WEB_ACTIONS: readonly string[] = Object.freeze(
 
 const OPENCHAMBER_KNOWLEDGE_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
   { action: 'knowledge.list', title: 'List project knowledge', description: 'Notes with text, todos with state and links, plans with their file paths and session. Optional planId and ready filters. List before adding, to avoid duplicates' },
-  { action: 'knowledge.save', title: 'Save project knowledge', description: 'Requires kind and body; with id it replaces. A plan body is the whole markdown, and the answer gives its path. An update may send only the fields it changes: completed, planId or dependsOn; sessionId on a plan, without body' },
+  { action: 'knowledge.save', title: 'Save project knowledge', description: 'Requires kind and body; with id it replaces. A plan body is the whole markdown, and the answer gives its path. A new plan the user asks to save uses this with kind plan, in Plan mode too (the Project knowledge panel does not show session-local local:// plan files). An update may send only the fields it changes: completed, planId or dependsOn; sessionId on a plan, without body' },
   { action: 'knowledge.delete', title: 'Delete project knowledge', description: 'Requires kind and id' },
   { action: 'knowledge.show', title: 'Show a plan to the user', description: 'Open a plan for the user to read, comment on and send to a session; requires kind plan and id' },
 ]);
@@ -100,6 +100,17 @@ export const OPENCHAMBER_USAGE_ACTION_DEFINITIONS: readonly ControlActionDefinit
 
 export const OPENCHAMBER_USAGE_ACTIONS: readonly string[] = Object.freeze(
   OPENCHAMBER_USAGE_ACTION_DEFINITIONS.map(({ action }) => action),
+);
+
+export const OPENCHAMBER_PROJECT_ACTIONS_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
+  { action: 'actions.list', title: 'List project actions', description: "This project's actions for this computer: id, name, command, the folder it runs in, url when set, and its current or last run with who started it" },
+  { action: 'actions.run', title: 'Run a project action', description: 'Start the action name in its folder, as the actions menu does. When the action already runs, nothing starts a second copy and the answer says whose run it is' },
+  { action: 'actions.logs', title: 'Read project action output', description: 'The end of the current or last run of the action name as plain text; maxBytes caps it' },
+  { action: 'actions.stop', title: 'Stop a project action', description: 'Stop the action name, only a run you started' },
+]);
+
+export const OPENCHAMBER_PROJECT_ACTIONS_ACTIONS: readonly string[] = Object.freeze(
+  OPENCHAMBER_PROJECT_ACTIONS_ACTION_DEFINITIONS.map(({ action }) => action),
 );
 
 const OPENCHAMBER_WORKFLOW_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
@@ -145,6 +156,7 @@ export const OPENCHAMBER_ALL_ACTIONS: readonly string[] = Object.freeze([
   ...OPENCHAMBER_NOTIFY_ACTIONS,
   ...OPENCHAMBER_RENDER_ACTIONS,
   ...OPENCHAMBER_SECRET_ACTIONS,
+  ...OPENCHAMBER_PROJECT_ACTIONS_ACTIONS,
   ...OPENCHAMBER_WORKFLOW_ACTIONS,
   ...OPENCHAMBER_WORKFLOW_ANSWER_ACTIONS,
 ]);
@@ -158,6 +170,7 @@ const ACTIONS_BY_TOOL = new Map<string, readonly string[]>([
   ['openchamber_render', OPENCHAMBER_RENDER_ACTIONS],
   ['openchamber_secret', OPENCHAMBER_SECRET_ACTIONS],
   ['openchamber_workflow', OPENCHAMBER_WORKFLOW_ACTIONS],
+  ['openchamber_actions', OPENCHAMBER_PROJECT_ACTIONS_ACTIONS],
   [WORKFLOW_ANSWER_TOOL, OPENCHAMBER_WORKFLOW_ANSWER_ACTIONS],
 ]);
 

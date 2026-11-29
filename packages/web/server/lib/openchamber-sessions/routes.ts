@@ -400,6 +400,7 @@ export interface OpenChamberSessionServiceDependencies {
   ) => Promise<SessionMetadataMutationResult>;
   broadcastGlobalUiEvent?: (event: SessionUiEvent) => void;
   onArchiveDeleted?: (scope: HostSessionScope, ack: SessionDeleteAck) => Promise<void> | void;
+  onSessionsRetired?: (sessionIds: readonly string[]) => void;
   resolveHostTools?: () => Promise<Record<string, boolean> | undefined>;
   readSettings?: () => Promise<z.infer<typeof SettingsToolsSchema> | null>;
   worktreeMove?: { [Key in keyof Omit<WorktreeMoverDependencies, 'resolveStartDirectory' | 'moveSession' | 'resolveWorktreeSetup'>]?: WorktreeMoverDependencies[Key] | undefined };
@@ -707,6 +708,7 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     updateSessionMetadata,
     broadcastGlobalUiEvent,
     onArchiveDeleted,
+    onSessionsRetired,
     agentScopeStore,
     resolveHostRelocationScope,
   } = dependencies;
@@ -1656,7 +1658,11 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     if (!parsed.ok) throw new OpenChamberControlError(parsed.error, 400);
     const scopes = await Promise.all(parsed.ids.map((id) => hostScopeFor(id)));
     scopes.forEach(assertWritableScope);
-    return archiveStore.archive(parsed.ids, parsed.archivedAt);
+    const archived = await archiveStore.archive(parsed.ids, parsed.archivedAt);
+    try {
+      onSessionsRetired?.(parsed.ids);
+    } catch { void 0; }
+    return archived;
   };
 
   const unarchive = async (payload: JsonValue | undefined = {}): Promise<SessionUnarchiveResult> => {
@@ -2346,6 +2352,9 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
       }
       if (scope.workspaceId.startsWith('archive_')) await onArchiveDeleted?.(scope, ack);
       else await agentScopeStore.removeSessionFamily(scope.rootSessionId);
+      try {
+        onSessionsRetired?.([id, ...(ack.deletedSessionIds ?? [])]);
+      } catch { void 0; }
       return ack;
     } finally {
       forgetLive(scope.rootSessionId);

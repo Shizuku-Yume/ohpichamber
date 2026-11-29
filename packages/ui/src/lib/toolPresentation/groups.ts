@@ -102,6 +102,7 @@ const TOOL_ONE_LINE_DESCRIPTIONS = {
   openchamber_knowledge: 'Query project documentation and knowledge context',
   openchamber_workflow: 'Run and manage OhPiChamber workflows',
   openchamber_usage: 'Read provider usage limits in this workspace',
+  openchamber_actions: 'Run, read and stop the project\'s saved actions',
   vibe_spawn: 'Start a persistent fast or good worker session',
   vibe_send: 'Message or steer a vibe worker session',
   vibe_wait: 'Wait for running vibe worker sessions to finish a turn',

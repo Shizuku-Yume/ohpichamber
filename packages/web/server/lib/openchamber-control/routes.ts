@@ -1,4 +1,5 @@
 import express from 'express';
+import { OPENCHAMBER_PROJECT_ACTIONS_ACTIONS } from './actions.js';
 import { asControlError } from './error.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { parseJsonObject } from '../shared/json-values.js';
@@ -35,6 +36,10 @@ export interface OpenChamberControlRoutesDependencies {
   controlService: ControlRouteService;
   laterPages?: Pick<ReturnType<typeof createLaterPages>, 'load' | 'snapshot'> | null;
 }
+
+const AGENT_TOOL_ONLY_ACTIONS = new Map<string, string>([
+  ...OPENCHAMBER_PROJECT_ACTIONS_ACTIONS.map((action): [string, string] => [action, 'openchamber_actions']),
+]);
 export const registerOpenChamberControlRoutes = (
   app: Application,
   { controlService, laterPages = null }: OpenChamberControlRoutesDependencies,
@@ -49,6 +54,10 @@ export const registerOpenChamberControlRoutes = (
     try {
       const body = parseJsonObject(req.body) ?? {};
       const action = isString(body.action) ? body.action : '';
+      const agentTool = AGENT_TOOL_ONLY_ACTIONS.get(action);
+      if (agentTool) {
+        return res.status(403).json({ error: `${action} is available only to agents through the ${agentTool} tool` });
+      }
       const input: ControlInput = parseJsonObject(body.input) ?? {};
       const data = await controlService.execute(action, input, body.contextDirectory, { signal: controller.signal });
       return res.json(data);

@@ -751,6 +751,8 @@ export type {
   SourceControlProviderSession,
   SourceControlProviderUser,
   SourceControlReconcileData, SourceControlReviewerState,
+  SourceControlReviewState,
+  SourceControlReviewSummary,
   SourceControlResourceMethod,
   SourceControlVerifyData,
   SourceControlStatusData,

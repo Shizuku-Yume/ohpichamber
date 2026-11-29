@@ -9,7 +9,11 @@ export const FAKE_FORGE_STRANGER = { owner: 'mona', name: 'kettle' };
 
 type ForgeComment = { id: number; body: string; created_at: string };
 type ForgePerson = { id: number; login: string; full_name?: string; email?: string; avatar_url?: string };
-type ForgeReview = { user: ForgePerson; state: string; stale?: boolean; dismissed?: boolean };
+type ForgeDraftComment = { id: number; path: string; old_position?: number; new_position?: number; body: string; created_at: string; user?: { id: number; login: string } };
+type ForgeReview = {
+  id: number; user: ForgePerson; state: string; body?: string; html_url?: string; submitted_at?: string;
+  stale?: boolean; dismissed?: boolean; comments?: ForgeDraftComment[];
+};
 type ForgeItem = {
   number: number;
   title: string;
@@ -81,6 +85,8 @@ const textOf = (value: RequestBody[string]): string => (String(value) === value 
 
 export const startFakeForge = async (): Promise<FakeForge> => {
   const refused = new Set<string>();
+  let reviewSeq = 600;
+  let draftCommentSeq = 500;
   const writes: FakeForgeWrite[] = [];
   const branches = new Map<string, string>([['main', SHA_A], ['feature', SHA_B], ['docs', 'c'.repeat(40)]]);
   const forkBranches = new Map<string, string>([['fork-feature', 'e'.repeat(40)]]);
@@ -93,14 +99,14 @@ export const startFakeForge = async (): Promise<FakeForge> => {
       pull: {
         head: 'feature', headRepo: 1, base: 'main', sha: SHA_B, merged: false,
         requestedReviewers: [{ id: 11, login: 'cid' }],
-        reviews: [
-          { user: { id: 9, login: 'ann' }, state: 'APPROVED' },
-          { user: { id: 10, login: 'bob' }, state: 'REQUEST_CHANGES', stale: true },
-          { user: { id: 12, login: 'dee' }, state: 'APPROVED' },
-          ...Array.from({ length: 50 }, () => ({ user: { id: 11, login: 'cid' }, state: 'REQUEST_REVIEW' })),
-          { user: { id: 12, login: 'dee' }, state: 'APPROVED', dismissed: true },
-          { user: { id: 9, login: 'ann' }, state: 'PENDING' },
-        ],
+        reviews: ([
+          { id: 401, user: { id: 9, login: 'ann' }, state: 'APPROVED' },
+          { id: 402, user: { id: 10, login: 'bob' }, state: 'REQUEST_CHANGES', stale: true },
+          { id: 403, user: { id: 12, login: 'dee' }, state: 'APPROVED' },
+          ...Array.from({ length: 50 }, (_, index) => ({ id: 500 + index, user: { id: 11, login: 'cid' }, state: 'REQUEST_REVIEW' })),
+          { id: 404, user: { id: 12, login: 'dee' }, state: 'APPROVED', dismissed: true },
+          { id: 405, user: { id: 9, login: 'ann' }, state: 'PENDING' },
+        ] satisfies ForgeReview[]).map((review, index) => ({ ...review, submitted_at: `2026-10-01T10:${String(index).padStart(2, '0')}:00Z` })),
       },
     },
   ];
@@ -111,7 +117,7 @@ export const startFakeForge = async (): Promise<FakeForge> => {
   const octo = { ...FAKE_FORGE_USER, id: 9, login: 'octo', avatar_url: 'https://avatars.example.com/octo.png' };
   type RepoJson = {
     id: number; name: string; full_name: string; owner: { id: number; login: string }; html_url: string; clone_url: string;
-    default_branch: string; fork: boolean; parent: RepoJson | null;
+    default_branch: string; fork: boolean; parent: RepoJson | null; permissions: { admin: boolean; push: boolean; pull: boolean };
   };
   const repoJson = (id: number, owner: string, name: string, parent: RepoJson | null = null): RepoJson => ({
     id,
@@ -122,6 +128,7 @@ export const startFakeForge = async (): Promise<FakeForge> => {
     clone_url: `${origin}/${owner}/${name}.git`,
     default_branch: 'main',
     fork: parent !== null,
+    permissions: { admin: owner === FAKE_FORGE_OWNER, push: owner === FAKE_FORGE_OWNER, pull: true },
     parent,
   });
   const repo = () => repoJson(1, FAKE_FORGE_OWNER, FAKE_FORGE_REPO);
@@ -277,15 +284,112 @@ export const startFakeForge = async (): Promise<FakeForge> => {
       const item = byNumber(number);
       if (!item?.pull) return notFound;
       if (method === 'GET' && action === 'reviews' && rest.length === 3) return { status: 200, body: page(item.pull.reviews ?? [], url, response) };
+      if (method === 'POST' && action === 'reviews' && rest.length === 3) {
+        const body = await readBody(request);
+        const rawEvent = textOf(body.event) || 'COMMENT';
+        const state = rawEvent === 'PENDING' ? 'PENDING' : rawEvent;
+        const rawComments: RequestBody[] = Array.isArray(body.comments) ? body.comments.filter((entry): entry is RequestBody => Object(entry) === entry) : [];
+        draftCommentSeq += 1;
+        const firstId = draftCommentSeq;
+        const comments: ForgeDraftComment[] = rawComments.map((entry, idx) => {
+          const comment: ForgeDraftComment = {
+            id: firstId + idx,
+            path: textOf(entry.path),
+            body: textOf(entry.body),
+            created_at: '2026-10-03T10:00:00Z',
+            user: { id: user.id, login: user.login },
+          };
+          if (Number.isSafeInteger(entry.old_position)) comment.old_position = Number(entry.old_position);
+          if (Number.isSafeInteger(entry.new_position)) comment.new_position = Number(entry.new_position);
+          return comment;
+        });
+        draftCommentSeq += comments.length - 1;
+        const pending = state === 'PENDING'
+          ? (item.pull.reviews ?? []).find((entry) => entry.state === 'PENDING' && entry.user.login === user.login)
+          : undefined;
+        if (pending) {
+          pending.comments = [...(pending.comments ?? []), ...comments];
+          writes.push({ method, path });
+          return { status: 200, body: pending };
+        }
+        reviewSeq += 1;
+        const created: ForgeReview = {
+          id: reviewSeq,
+          user,
+          state,
+          body: textOf(body.body),
+          html_url: `${issueJson(item).html_url}#issuecomment-${reviewSeq}`,
+          submitted_at: '2026-10-03T10:00:00Z',
+          comments,
+        };
+        item.pull.reviews = [...(item.pull.reviews ?? []), created];
+        writes.push({ method, path });
+        return { status: 201, body: created };
+      }
+      if (action === 'reviews' && rest.length >= 4) {
+        const review = (item.pull.reviews ?? []).find((entry) => entry.id === Number(rest[3]));
+        if (!review) return notFound;
+        if (method === 'GET' && rest.length === 4) return { status: 200, body: review };
+        if (method === 'DELETE' && rest.length === 4) {
+          if (review.state !== 'PENDING') return { status: 422, body: { message: 'only a pending review is discarded' } };
+          item.pull.reviews = (item.pull.reviews ?? []).filter((entry) => entry.id !== review.id);
+          writes.push({ method, path });
+          return { status: 204, body: null };
+        }
+        if (method === 'POST' && rest.length === 4) {
+          const body = await readBody(request);
+          review.state = textOf(body.event) || 'COMMENT';
+          review.body = textOf(body.body);
+          writes.push({ method, path });
+          return { status: 200, body: review };
+        }
+        if (rest[4] === 'comments') {
+          if (method === 'GET' && rest.length === 5) return { status: 200, body: review.comments ?? [] };
+          if (method === 'POST' && rest.length === 5) {
+            const body = await readBody(request);
+            draftCommentSeq += 1;
+            const comment: ForgeDraftComment = {
+              id: draftCommentSeq,
+              path: textOf(body.path),
+              body: textOf(body.body),
+              created_at: '2026-10-03T10:00:00Z',
+              user: { id: user.id, login: user.login },
+            };
+            if (Number.isSafeInteger(body.old_position)) comment.old_position = Number(body.old_position);
+            if (Number.isSafeInteger(body.new_position)) comment.new_position = Number(body.new_position);
+            review.comments = [...(review.comments ?? []), comment];
+            writes.push({ method, path });
+            return { status: 201, body: comment };
+          }
+          if (method === 'DELETE' && rest.length === 6) {
+            const targetId = Number(rest[5]);
+            review.comments = (review.comments ?? []).filter((entry) => entry.id !== targetId);
+            writes.push({ method, path });
+            return { status: 204, body: null };
+          }
+          return notFound;
+        }
+        const dismissal = rest[4];
+        if (method === 'POST' && rest.length === 5 && (dismissal === 'dismissals' || dismissal === 'undismissals')) {
+          if (item.state !== 'open') return { status: 422, body: { message: 'pull request is closed' } };
+          if (dismissal === 'dismissals' && !textOf((await readBody(request)).message).trim()) return { status: 422, body: { message: 'message is required' } };
+          review.dismissed = dismissal === 'dismissals';
+          writes.push({ method, path });
+          return { status: 200, body: review };
+        }
+        return notFound;
+      }
       if (method === 'GET' && rest.length === 2) return { status: 200, body: pullJson(item) };
       if (method === 'GET' && action === 'files' && rest.length === 3) {
         const base = treeAt(MERGE_BASE);
         const head = treeAt(item.pull.sha);
-        return { status: 200, body: page(changedPaths(base, head).map((path) => {
-          const additions = linesOf(head.get(path) ?? '').length;
-          const deletions = linesOf(base.get(path) ?? '').length;
-          return { filename: path, status: 'changed', additions, deletions, changes: additions + deletions };
-        }), url, response) };
+        return {
+          status: 200, body: page(changedPaths(base, head).map((path) => {
+            const additions = linesOf(head.get(path) ?? '').length;
+            const deletions = linesOf(base.get(path) ?? '').length;
+            return { filename: path, status: 'changed', additions, deletions, changes: additions + deletions };
+          }), url, response)
+        };
       }
       if (method === 'PATCH' && rest.length === 2) {
         const body = await readBody(request);
@@ -316,17 +420,25 @@ export const startFakeForge = async (): Promise<FakeForge> => {
       if (number === 'comments' && rest.length === 3) {
         const owner = items.find((entry) => entry.comments.some((comment) => String(comment.id) === action));
         const index = owner ? owner.comments.findIndex((comment) => String(comment.id) === action) : -1;
-        if (!owner || index < 0) return notFound;
-        if (method === 'GET') return { status: 200, body: commentJson(owner, owner.comments[index]) };
+        const reviewOwner = owner ? undefined : items.find((entry) => (entry.pull?.reviews ?? [])
+          .some((review) => (review.comments ?? []).some((comment) => String(comment.id) === action)));
+        const review = reviewOwner?.pull?.reviews?.find((entry) => (entry.comments ?? []).some((comment) => String(comment.id) === action));
+        const draftIndex = review ? review.comments?.findIndex((comment) => String(comment.id) === action) ?? -1 : -1;
+        if ((!owner || index < 0) && (!review || draftIndex < 0)) return notFound;
+        if (method === 'GET') {
+          return { status: 200, body: owner ? commentJson(owner, owner.comments[index]) : review?.comments?.[draftIndex] };
+        }
         if (method === 'PATCH') {
           const text = textOf((await readBody(request)).body);
           if (!text) return { status: 422, body: { message: 'body is required' } };
-          owner.comments[index].body = text;
+          if (owner) owner.comments[index].body = text;
+          else if (review?.comments) review.comments[draftIndex].body = text;
           writes.push({ method, path });
-          return { status: 200, body: commentJson(owner, owner.comments[index]) };
+          return { status: 200, body: owner ? commentJson(owner, owner.comments[index]) : review?.comments?.[draftIndex] };
         }
         if (method === 'DELETE') {
-          owner.comments.splice(index, 1);
+          if (owner) owner.comments.splice(index, 1);
+          else review?.comments?.splice(draftIndex, 1);
           writes.push({ method, path });
           return { status: 204, body: null };
         }
@@ -361,6 +473,7 @@ export const startFakeForge = async (): Promise<FakeForge> => {
           return { status: 201, body: commentJson(item, comment) };
         }
       }
+      return notFound;
     }
     return notFound;
   };

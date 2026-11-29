@@ -106,9 +106,9 @@ describe('source-control provider contract', () => {
     expect(readSourceControlProviderRequest(call({ session: { ...session, handle: '' } }))).toBeNull();
   });
 
-  test('forwards the auth hooks, the fifteen reads and the three mutation steps, each with its deadline', () => {
-    expect(SOURCE_CONTROL_PROVIDER_METHODS.filter((method) => !method.includes('.'))).toHaveLength(15);
-    expect(SOURCE_CONTROL_PROVIDER_METHODS).toHaveLength(21);
+  test('forwards the auth hooks, the sixteen reads and the three mutation steps, each with its deadline', () => {
+    expect(SOURCE_CONTROL_PROVIDER_METHODS.filter((method) => !method.includes('.'))).toHaveLength(16);
+    expect(SOURCE_CONTROL_PROVIDER_METHODS).toHaveLength(22);
     expect(isSourceControlProviderMethod('mutation.perform')).toBe(true);
     expect(isSourceControlProviderMethod('references')).toBe(false);
     expect(sourceControlProviderTimeoutMs('changeRequestStatus')).toBe(12_000);
@@ -250,6 +250,35 @@ describe('source-control provider contract', () => {
     }).success).toBe(true);
   });
 
+  test('a change request context checks each review and keeps its siblings', () => {
+    const review = { id: '301', state: 'approved', author: { login: 'octo' }, submittedAt: '2026-10-03T10:00:00Z' };
+    const context = { issueComments: [{ id: '1', body: 'Still here' }] };
+    const { changeRequestContext } = schemas.data;
+    expect(changeRequestContext.parse({ ...context, reviews: [review] })).toEqual({ ...context, reviews: [review] });
+    // Fields OpenChamber does not read still pass, including extra ones in an entry.
+    const extra = { ...review, id: '302', extra: 1 };
+    expect(changeRequestContext.parse({ ...context, reviews: [extra], voteLabels: [] })).toEqual({ ...context, reviews: [extra], voteLabels: [] });
+
+    const malformed = [
+      { ...review, state: 'pendingish' },
+      { ...review, id: '' },
+      { ...review, author: 'octo' },
+    ];
+    const sibling = { ...review, id: '303' };
+    expect(changeRequestContext.parse({ ...context, reviews: [...malformed, sibling] })).toEqual({ ...context, reviews: [sibling] });
+
+    const none = changeRequestContext.parse({ ...context, reviews: malformed });
+    expect(none).toEqual(context);
+    expect(Object.hasOwn(none, 'reviews')).toBe(false);
+    expect(changeRequestContext.parse({ ...context, reviews: [] })).toEqual({ ...context, reviews: [] });
+    // A roster that is not a list, or longer than the cap, is unknown; the comments beside it still answer.
+    for (const reviews of ['none', { id: '301' }, Array.from({ length: 1_001 }, () => review)]) {
+      const unknown = changeRequestContext.parse({ ...context, reviews });
+      expect(unknown).toEqual(context);
+      expect(Object.hasOwn(unknown, 'reviews')).toBe(false);
+    }
+  });
+
   test('invalid reviewer states do not discard comments or references', () => {
     const context = {
       issueComments: [{ id: '1', body: 'Still here' }],
@@ -270,6 +299,28 @@ describe('source-control provider contract', () => {
     expect(schemas.data.projectBranches.safeParse(['main']).success).toBe(true);
     expect(schemas.data.listIssues.safeParse('items').success).toBe(false);
     expect(schemas.data.listIssues.safeParse(null).success).toBe(false);
+  });
+
+  test('a review state is checked strictly, with bounded threads, comments and a lowercase head SHA', () => {
+    const comment = { id: 'c-1', path: 'README.md', side: 'new', line: 3, startLine: null, body: 'Note', author: null };
+    const thread = {
+      id: 't-1', path: 'README.md', side: 'old', line: 4, startLine: null, resolved: false, canReply: true, canResolve: true,
+      comments: [{ id: 'tc-1', body: 'Thread note', createdAt: '2026-10-03T10:00:00Z', url: 'https://tea.example.com/mona/tea/pulls/2#tc-1', author: { login: 'mona' } }],
+    };
+    const state = {
+      connected: true, viewerIsAuthor: false, headSha: 'A' + '0'.repeat(39),
+      draft: { id: 'r-1', body: 'Overall', comments: [comment] },
+      threads: [thread],
+      truncated: false,
+    };
+    const parsed = schemas.data.reviewState.parse(state);
+    expect(parsed.headSha).toBe('a' + '0'.repeat(39));
+    expect(parsed.draft?.comments).toEqual([comment]);
+    expect(parsed.threads).toEqual([thread]);
+    expect(schemas.data.reviewState.parse({ ...state, draft: null }).draft).toBeNull();
+    expect(schemas.data.reviewState.safeParse({ ...state, connected: false }).success).toBe(false);
+    expect(schemas.data.reviewState.safeParse({ ...state, draft: { id: 'r-1', body: 'x', comments: [{ ...comment, side: 'both' }] } }).success).toBe(false);
+    expect(schemas.data.reviewState.safeParse({ ...state, headSha: 'xyz' }).success).toBe(false);
   });
 
   test('a timeline reference is checked entry by entry and stays absent when the host did not answer', () => {

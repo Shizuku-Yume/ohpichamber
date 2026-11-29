@@ -233,6 +233,7 @@ var SOURCE_CONTROL_PROVIDER_METHODS = [
   "changeRequestStatus",
   "listChangeRequests",
   "changeRequestContext",
+  "reviewState",
   "listIssues",
   "getIssue",
   "issueComments",
@@ -368,11 +369,13 @@ var SURFACE_CONTROLLERS = ["none", "agent", "user"];
 var CONTROLLERS = new Set(SURFACE_CONTROLLERS);
 // packages/sdk/examples/source-control-provider/service/main.ts
 var reviewerStatesPath = `./reviewer-states${".js"}`;
-var { readReviews, withReviewerStates } = await import(reviewerStatesPath);
+var { readReviews, reviewDismissal, withReviewerStates } = await import(reviewerStatesPath);
 var referencesPath = "./references.js";
 var { readReferences, withReferences } = await import(referencesPath);
 var diffPath = "./diff.js";
 var { mapChangedFile, splitUnifiedDiff } = await import(diffPath);
+var reviewDraftsPath = "./review-drafts.js";
+var { createReviewDrafts } = await import(reviewDraftsPath);
 var port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
 var serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
 if (!port || !serviceToken) {
@@ -689,7 +692,7 @@ var handlers = {
     return { items, page, hasMore: hasMore(page, data.length, total) };
   },
   changeRequestContext: async (call, input) => {
-    const { project } = await resolveRepo(call, text(input, "directory"), text(input, "remote"), selectorOf(input, "project"));
+    const { raw: repoRaw, project } = await resolveRepo(call, text(input, "directory"), text(input, "remote"), selectorOf(input, "project"));
     const number = integer(input, "number"), repo = repoPath(project), includeDiff = input.includeDiff === true;
     const [raw, { data: comments }, diff, changed, reviews, references] = await Promise.all([
       readPull(call, project, number),
@@ -715,8 +718,13 @@ var handlers = {
       files,
       diff,
       ci: null
-    }, reviews, raw.requested_reviewers ?? []);
+    }, reviews, raw.requested_reviewers ?? [], repoRaw.permissions?.admin === true && pull.state === "open");
     return withReferences(context, references);
+  },
+  reviewState: async (call, input) => {
+    const { project } = await resolveRepo(call, text(input, "directory"), text(input, "remote"), selectorOf(input, "project"));
+    const reviewInput = { ...input, project: { owner: project.owner, name: project.name } };
+    return createReviewDrafts(api, CallError, readPull).reviewState(call, reviewInput);
   },
   listIssues: async (call, input) => {
     const { project } = await resolveRepo(call, text(input, "directory"), text(input, "remote"));
@@ -1019,8 +1027,11 @@ var perform = async (call, input) => {
         throw new CallError("The forge did not change the state", 502);
       return { state };
     }
-    default:
-      throw new CallError(`${kind} is not something this Git host offers`, 501, "UNSUPPORTED");
+    default: {
+      if (kind === "change-request-review-dismiss")
+        return reviewDismissal(api, CallError).perform(call, kind, normalized, providerTarget);
+      return createReviewDrafts(api, CallError, readPull).perform(call, kind, normalized, { ...providerTarget, headSha: text(target, "headSha") || undefined });
+    }
   }
 };
 var NOT_APPLIED = { state: "failed", result: { failureStatus: 409, failureCode: "SOURCE_CONTROL_MUTATION_NOT_APPLIED" } };
@@ -1055,8 +1066,11 @@ var reconcile = async (call, input) => {
       const { data } = await api(call, "GET", `${repo}/issues/${providerTarget.number}`);
       return data.state === text(normalized, "state") ? { state: "succeeded", result: { state: data.state } } : NOT_APPLIED;
     }
-    default:
-      return { state: "outcome-unknown" };
+    default: {
+      if (kind === "change-request-review-dismiss")
+        return reviewDismissal(api, CallError).reconcile(call, kind, normalized, providerTarget);
+      return createReviewDrafts(api, CallError, readPull).reconcile(call, kind, providerTarget);
+    }
   }
 };
 var failureOf = (error) => {

@@ -58,7 +58,12 @@
           },
           "changeRequestPatch": true,
           "liveSummaries": true,
-          "commentEdit": true
+          "commentEdit": true,
+          "reviewDismiss": "others",
+          "reviewDrafts": {
+            "fileComments": false
+          },
+          "reviewUndismiss": true
         },
         "token": {
           "header": "authorization",

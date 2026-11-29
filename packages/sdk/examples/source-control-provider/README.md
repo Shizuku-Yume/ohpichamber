@@ -27,6 +27,14 @@ the built-in Gitea host does. A file's old side is read at the pull request's
 `merge_base` and its new side at the head commit, both from the target
 repository through `/raw/{path}?ref=`.
 
+A pull request's context with the timeline lists its reviews with their Gitea
+ids, and the manifest opts in to `reviewDismiss: "others"` and
+`reviewUndismiss`: a repository admin can dismiss someone's review with a
+reason and restore it, on an open pull request (`canDismissReviews`). The
+service checks the review is on that pull request before writing, posts to
+`/reviews/{id}/dismissals` or `/undismissals`, and reconciles by reading the
+review back.
+
 ## What stays in OhPiChamber
 
 The service never sees a token. OhPiChamber keeps the accounts, checks a new

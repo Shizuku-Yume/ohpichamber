@@ -25,8 +25,8 @@ test('Ctrl+L adds a selection outside chat and yields to a sequence without one'
     const data = path.endsWith('/location')
       ? { directory, project: { id: 'project', directory, canonical: directory } }
       : path.endsWith('/vcs') ? { data: { branch: { current: 'main', default: 'main' } } }
-      : path.endsWith('/session/active') ? { data: {} }
-      : path.endsWith('/config') || path.endsWith('/project') ? [] : { data: [] };
+        : path.endsWith('/session/active') ? { data: {} }
+          : path.endsWith('/config') || path.endsWith('/project') ? [] : { data: [] };
     return Response.json(data);
   };
   const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -125,8 +125,8 @@ test('switch_context_surface digit shortcut indexes subagents when the active se
     const data = path.endsWith('/location')
       ? { directory, project: { id: 'project', directory, canonical: directory } }
       : path.endsWith('/vcs') ? { data: { branch: { current: 'main', default: 'main' } } }
-      : path.endsWith('/session/active') ? { data: {} }
-      : path.endsWith('/config') || path.endsWith('/project') ? [] : { data: [] };
+        : path.endsWith('/session/active') ? { data: {} }
+          : path.endsWith('/config') || path.endsWith('/project') ? [] : { data: [] };
     return Response.json(data);
   };
   const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -219,6 +219,72 @@ test('switch_context_surface digit shortcut indexes subagents when the active se
       contextPanelByDirectory: previousPanels,
     });
     host.remove();
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+    await dom.happyDOM.close();
+  }
+});
+
+test('Escape on a fullscreen diagram control over Settings leaves Settings open', async () => {
+  const dom = new Window({ url: 'http://shortcut.test' });
+  const directory = '/workspace/shortcut-diagram-test';
+  const fetchResponse = async (request: Request | URL | string) => {
+    const path = new URL(request instanceof Request ? request.url : request.toString()).pathname;
+    if (path.endsWith('/event')) {
+      return new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } });
+    }
+    return Response.json(path.endsWith('/location')
+      ? { directory, project: { id: 'project', directory, canonical: directory } }
+      : { data: [] });
+  };
+  const originals = new Map<string, PropertyDescriptor | undefined>();
+  for (const [name, value] of Object.entries({
+    window: dom, document: dom.document, navigator: dom.navigator, localStorage: dom.localStorage,
+    Element: dom.Element, HTMLElement: dom.HTMLElement, Node: dom.Node, Event: dom.Event,
+    KeyboardEvent: dom.KeyboardEvent, CustomEvent: dom.CustomEvent,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    fetch: fetchResponse,
+  })) {
+    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const zoom = document.createElement('button');
+  document.body.append(zoom);
+  const previousUI = useUIStore.getState();
+
+  function ShortcutOwner() {
+    useKeyboardShortcuts();
+    return null;
+  }
+
+  try {
+    useUIStore.setState({ isSettingsDialogOpen: true, isImagePreviewOpen: true });
+    await act(async () => root.render(
+      <ThemeSystemProvider>
+        <SyncProvider directory={directory}><ShortcutOwner /></SyncProvider>
+      </ThemeSystemProvider>,
+    ));
+    const press = async () => {
+      await act(async () => {
+        zoom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      });
+    };
+    await press();
+    expect(useUIStore.getState().isSettingsDialogOpen).toBe(true);
+    useUIStore.setState({ isImagePreviewOpen: false });
+    await press();
+    expect(useUIStore.getState().isSettingsDialogOpen).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+    useUIStore.setState(previousUI, true);
+    host.remove();
+    zoom.remove();
     for (const [name, descriptor] of originals) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
       else Reflect.deleteProperty(globalThis, name);

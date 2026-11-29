@@ -17,9 +17,14 @@ This module owns the rendered browser panel, its navigation lifecycle, agent-act
 - Only the current annotation run changes panel state or attaches its result. Cancellation also reaches an overlay still starting, and leaving the tab clears overlays and live style overrides.
 - Annotation dictation ends with its annotation. Transcript delivery precedes the idle-state message; a failed recording preserves partial text and leaves a waiting submit unsent for review. Model-download status appears in the overlay while recording continues.
 - A frame annotation captures only the visible area clipped by the window and scrolling ancestors, after overlay teardown and repaint. Hosts without desktop capture attach the annotation without an image.
+- A rendered page in a pinned chat attaches its comment and screenshot to that column's composer and returns focus there. The main chat and standalone panels use the published main composer address, including its expanded `/btw` fork.
 - Iframe tunnel resolutions are generation-scoped. A later navigation, return to discovery or teardown invalidates an older resolution so it cannot replace the selected page.
 
 ## Decisions
+
+### Why a pinned chat's annotation reads the column's comment-composer scope
+
+A pinned column never publishes its composer address (`useComposerInlineContext` skips it), so the published address always belongs to the main chat or its `/btw` fork. A rendered page in a pinned chat therefore reads the scope its column's comment composer registers, at attach time, and builds the screenshot's draft identity from the same runtime, directory and session the pinned composer uses. A read-only pinned chat has no composer, so it has no scope and the annotation is refused before the overlay starts.
 
 ### Why the iframe exposes fewer controls than the webview
 

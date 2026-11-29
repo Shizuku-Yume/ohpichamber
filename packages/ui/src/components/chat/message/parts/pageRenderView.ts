@@ -29,6 +29,7 @@ const openChamberCallAwaits = z
     .object({
         action: z.string().optional().catch(undefined),
         awaitAnswer: booleanish,
+        input: z.object({ awaitAnswer: booleanish }).optional().catch(undefined),
         parameters: z.object({ awaitAnswer: booleanish }).optional().catch(undefined),
     })
     .catch({});
@@ -41,7 +42,10 @@ const renderPageFields = z.object({
 });
 
 const renderPageInputSchema = renderPageFields
-    .extend({ parameters: renderPageFields.optional().catch(undefined) })
+    .extend({
+        input: renderPageFields.optional().catch(undefined),
+        parameters: renderPageFields.optional().catch(undefined),
+    })
     .catch({});
 
 const secretRequestFields = z.object({
@@ -78,12 +82,14 @@ const pageAnswerSchema = z.object({
     reason: z.string().optional().catch(undefined),
 });
 
+const openChamberEnvelopeSchema = z.object({
+    ok: z.boolean().optional().catch(undefined),
+    answer: pageAnswerSchema.optional().catch(undefined),
+}).catch({});
+
 const openChamberResultSchema = z
     .object({
-        openchamber: z.object({
-            ok: z.boolean().optional().catch(undefined),
-            answer: pageAnswerSchema.optional().catch(undefined),
-        }).optional().catch(undefined),
+        openchamber: openChamberEnvelopeSchema.optional().catch(undefined),
     })
     .catch({});
 
@@ -131,17 +137,18 @@ export const renderedPage = (view: CanonicalToolView): ({ html: string; ui?: str
     if (view.tool !== OPENCHAMBER_RENDER_TOOL) return null;
     const state = view.state;
     const parsed = renderPageInputSchema.parse(state.input ?? {});
-    const html = parsed.parameters?.html ?? parsed.html ?? '';
-    const ui = parsed.parameters?.ui ?? parsed.ui;
+    const html = parsed.input?.html ?? parsed.parameters?.html ?? parsed.html ?? '';
+    const ui = parsed.input?.ui ?? parsed.parameters?.ui ?? parsed.ui;
     const page = ui?.trim() ? { html: '', ui } : html.trim() ? { html } : null;
     if (!page) return null;
-    const title = (parsed.parameters?.title ?? parsed.title)?.trim() || pageTitleFromHtml(html);
-    if ((parsed.parameters?.awaitAnswer ?? parsed.awaitAnswer) === true) {
+    const title = (parsed.input?.title ?? parsed.parameters?.title ?? parsed.title)?.trim() || pageTitleFromHtml(html);
+    if ((parsed.input?.awaitAnswer ?? parsed.parameters?.awaitAnswer ?? parsed.awaitAnswer) === true) {
         if (state.status === 'running') return { ...page, title, ask: { kind: 'waiting' } };
         if (state.status === 'error') return { ...page, title, ask: { kind: 'unanswered' } };
     }
     if (state.status !== 'completed') return null;
-    const envelope = openChamberResultSchema.parse(resultEnvelope(state, 'openchamber') ?? {}).openchamber;
+    const rawEnvelope = resultEnvelope(state, 'openchamber');
+    const envelope = openChamberResultSchema.parse(rawEnvelope ?? {}).openchamber ?? openChamberEnvelopeSchema.parse(rawEnvelope ?? {});
     if (envelope?.ok !== true) return null;
     const answer = envelope.answer;
     if (answer?.answered === true) {
@@ -253,7 +260,7 @@ export const isSettledAsk = (view: CanonicalToolView): boolean => (
     && (view.tool === OPENCHAMBER_RENDER_TOOL || view.tool === OPENCHAMBER_SECRET_TOOL)
     && (() => {
         const parsed = openChamberCallAwaits.parse(view.state.input ?? {});
-        return (parsed.parameters?.awaitAnswer ?? parsed.awaitAnswer) === true;
+        return (parsed.input?.awaitAnswer ?? parsed.parameters?.awaitAnswer ?? parsed.awaitAnswer) === true;
     })()
 );
 

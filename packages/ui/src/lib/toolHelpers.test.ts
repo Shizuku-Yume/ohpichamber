@@ -38,6 +38,12 @@ describe('native tool helpers', () => {
   test('describes a call from its own input, never a neighbouring result', () => {
     expect(describeToolCall(call.input, call.toolName)).toBe('git status');
     expect(describeToolCall({}, 'mcp__server_custom')).toBeNull();
+    const longCommand = `ls -la ${'a'.repeat(210)}`;
+    expect(describeToolCall({ command: longCommand }, 'bash')).toBe(longCommand);
+    expect(describeToolCall({ command: 'b'.repeat(500) }, 'bash')).toBe('b'.repeat(400));
+    expect(describeToolCall({ command: `${'c'.repeat(399)}😀 tail` }, 'bash')).toBe('c'.repeat(399));
+    expect(describeToolCall({ code: 'x'.repeat(500) }, 'eval')).toBe('x'.repeat(400));
+    expect(describeToolCall({ code: `${'y'.repeat(399)}😀 tail` }, 'eval')).toBe('y'.repeat(399));
   });
 
   test('keeps native structured input and uses only native paths', () => {

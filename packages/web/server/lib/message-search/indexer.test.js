@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadSqliteOpener } from './sqlite.js';
-import { openMessageSearchStore, toMatchExpression } from './store.js';
+import { countMatches, openMessageSearchStore, toMatchExpression } from './store.js';
 import { createMessageSearchIndexer } from './indexer.js';
 import { deferred, event, history, message, runtimeSession, scope, snapshot, turn } from '../event-stream/canonical-test-fixtures.js';
 
@@ -12,8 +12,10 @@ const fixture = ({ records = [message()], turns = [turn()], includeReasoning = (
     open: async () => snapshot(records, turns, { title: 'Host title' }), history: async () => history(records, turns),
     list: async () => ({ items: [{ ...runtimeSession(), metadata: null, metadataRevision: '0', archiveRevision: '0' }], errors: {} }),
   };
-  const indexer = createMessageSearchIndexer({ store, sessionService: service, resolveSessionScope: async () => scope,
-    includeReasoning, liveDebounceMs: 0, backfillPauseMs: 0, logger: { warn() {} } });
+  const indexer = createMessageSearchIndexer({
+    store, sessionService: service, resolveSessionScope: async () => scope,
+    includeReasoning, liveDebounceMs: 0, backfillPauseMs: 0, logger: { warn() { } }
+  });
   cleanups.push(() => { indexer.stop(); store.close(); });
   const search = (query, options = {}) => store.search({ match: toMatchExpression(query), limit: 100, ...options });
   return { indexer, store, service, search };
@@ -23,8 +25,10 @@ describe('canonical search indexing', () => {
   it('indexes settled user/reply/reasoning text without tools, system context or active assistant text', async () => {
     const records = [
       message({ messageId: 'user', role: 'user', createdAt: 1, parts: [{ type: 'text', partId: 'u', content: 'User needle\n<terminal_context>\nnotindexed\n</terminal_context>' }] }),
-      message({ parts: [{ type: 'reasoning', partId: 'r', content: 'Reasoning needle' }, { type: 'text', partId: 't', content: 'Reply needle' },
-        { type: 'tool_result', partId: 'tool', toolCallId: 'call', toolName: 'bash', output: 'notindexed', isError: false }] }),
+      message({
+        parts: [{ type: 'reasoning', partId: 'r', content: 'Reasoning needle' }, { type: 'text', partId: 't', content: 'Reply needle' },
+        { type: 'tool_result', partId: 'tool', toolCallId: 'call', toolName: 'bash', output: 'notindexed', isError: false }]
+      }),
       message({ messageId: 'system', role: 'system', parts: [{ type: 'text', partId: 'sys', content: 'notindexed' }] }),
       message({ messageId: 'active', turnId: 'active-turn', parts: [{ type: 'text', partId: 'a', content: 'notindexed' }] }),
     ];
@@ -77,5 +81,12 @@ describe('canonical search indexing', () => {
     await f.indexer.onConnected(); expect(f.search('searchable')).toHaveLength(1);
     f.service.list = async () => ({ items: [], errors: {} });
     await f.indexer.onConnected(); await f.indexer.idle(); expect(f.search('searchable')).toEqual([]);
+  });
+});
+
+describe('match counts', () => {
+  it('counts each word of the query in any case, the way the chat paints matches', () => {
+    expect(countMatches('Git rebase onto github, then GIT push', ['git', 'rebase'])).toBe(4);
+    expect(countMatches('aaaa', ['aaa'])).toBe(1);
   });
 });

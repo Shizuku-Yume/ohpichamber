@@ -323,12 +323,16 @@ describe('useAssistantStatus live compaction state', () => {
             );
         });
 
-        const initial = nativeSnapshot(SESSION_ID, []);
+        const initial = nativeSnapshot(SESSION_ID, [
+            userMessage('user_1'),
+            assistantMessage('assistant_1', 'anthropic', 'claude-opus-4-1'),
+        ]);
         await act(async () => {
             directoryStore!.setState((prev) => installSessionSnapshot(prev, initial));
         });
         expect(latestStatus?.working.isWorking).toBe(false);
         expect(latestStatus?.working.status).toBeNull();
+        expect(latestStatus?.activeModel).toEqual({ providerId: 'anthropic', modelId: 'claude-opus-4-1' });
 
         await act(async () => {
             directoryStore!.setState((prev) => applyDirectoryEvent(prev, {
@@ -342,6 +346,7 @@ describe('useAssistantStatus live compaction state', () => {
         });
         expect(latestStatus?.working.isWorking).toBe(true);
         expect(latestStatus?.working.status).toEqual({ key: 'chat.agentStatus.compacting' });
+        expect(latestStatus?.activeModel).toBeNull();
 
         await act(async () => {
             directoryStore!.setState((prev) => applyDirectoryEvent(prev, {
@@ -355,5 +360,6 @@ describe('useAssistantStatus live compaction state', () => {
         });
         expect(latestStatus?.working.isWorking).toBe(false);
         expect(latestStatus?.working.status).toBeNull();
+        expect(latestStatus?.activeModel).toEqual({ providerId: 'anthropic', modelId: 'claude-opus-4-1' });
     });
 });

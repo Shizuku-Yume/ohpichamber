@@ -15,6 +15,7 @@ import { renderGlobOutput, renderGrepOutput, renderWebSearchOutput, tryParseJson
 import type { ToolPopupContent, DiffViewMode } from './types';
 import { DiffViewToggle } from './DiffViewToggle';
 import { useDefaultDiffViewMode } from './useDefaultDiffViewMode';
+import { usePreviewDismissLayer } from '@/hooks/usePreviewDismissLayer';
 import { JsonTreeView } from '@/components/ui/JsonTreeView';
 import { Icon } from "@/components/icon/Icon";
 import { getToolIcon } from './parts/toolPresentation';
@@ -320,8 +321,8 @@ const MediaPreviewDialog: React.FC<{
         : popup.image;
     const titleFallback = mediaKind === 'image' ? 'Image preview'
         : mediaKind === 'pdf' ? 'PDF preview'
-        : mediaKind === 'audio' ? 'Audio preview'
-        : 'Video preview';
+            : mediaKind === 'audio' ? 'Audio preview'
+                : 'Video preview';
     const mediaTitle = currentMedia?.filename || popup.title || titleFallback;
     const hasMultipleImages = mediaKind === 'image' && gallery.length > 1;
     const mediaSizeLabel = formatFileSize(currentMedia?.size);
@@ -723,22 +724,7 @@ const MermaidPreviewDialog: React.FC<{
         void loadMermaidSource();
     }, [loadMermaidSource, popup.mermaid, popup.open]);
 
-    React.useEffect(() => {
-        if (!popup.open) {
-            return;
-        }
-
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
-                onOpenChange(false);
-            }
-        };
-
-        window.addEventListener('keydown', onKeyDown);
-        return () => {
-            window.removeEventListener('keydown', onKeyDown);
-        };
-    }, [onOpenChange, popup.open]);
+    usePreviewDismissLayer(popup.open, onOpenChange);
 
     React.useEffect(() => {
         if (!popup.open || status !== 'ready') {
@@ -826,7 +812,7 @@ const MermaidPreviewDialog: React.FC<{
     }
 
     const content = (
-        <div className={cn('fixed inset-0 z-50', popup.open ? 'pointer-events-auto' : 'pointer-events-none')}>
+        <div className={cn('fixed inset-0 z-[70]', popup.open ? 'pointer-events-auto' : 'pointer-events-none')}>
             <div
                 aria-hidden="true"
                 className={cn(
@@ -1022,72 +1008,72 @@ const ToolOutputDialog: React.FC<ToolOutputDialogProps> = ({ popup, onOpenChange
                                 pierreThemeConfig={pierreThemeConfig}
                             />
                         ) : popup.content ? (
-                        <div className="p-4">
-                            <div className="mb-2 typography-ui-label font-medium text-muted-foreground">
-                                {t('chat.toolPart.output')}
-                            </div>
-                            {(() => {
-                                if (popupToolName && isGrepTool(popupToolName)) {
-                                    return renderGrepOutput(popup.content, isMobile, t) ?? (
-                                        <HighlightedCode
-                                            language={popup.language || 'text'}
-                                            code={popup.content}
-                                            style={toolDisplayStyles.getPopupContainerStyles()}
-                                            codeStyle={DIALOG_CODE_TAG_PROPS.style}
-                                            wrap
-                                        />
-                                    );
-                                }
+                            <div className="p-4">
+                                <div className="mb-2 typography-ui-label font-medium text-muted-foreground">
+                                    {t('chat.toolPart.output')}
+                                </div>
+                                {(() => {
+                                    if (popupToolName && isGrepTool(popupToolName)) {
+                                        return renderGrepOutput(popup.content, isMobile, t) ?? (
+                                            <HighlightedCode
+                                                language={popup.language || 'text'}
+                                                code={popup.content}
+                                                style={toolDisplayStyles.getPopupContainerStyles()}
+                                                codeStyle={DIALOG_CODE_TAG_PROPS.style}
+                                                wrap
+                                            />
+                                        );
+                                    }
 
-                                if (popupToolName && isGlobTool(popupToolName)) {
-                                    return renderGlobOutput(popup.content, isMobile, t) ?? (
-                                        <HighlightedCode
-                                            language={popup.language || 'text'}
-                                            code={popup.content}
-                                            style={toolDisplayStyles.getPopupContainerStyles()}
-                                            codeStyle={DIALOG_CODE_TAG_PROPS.style}
-                                            wrap
-                                        />
-                                    );
-                                }
+                                    if (popupToolName && isGlobTool(popupToolName)) {
+                                        return renderGlobOutput(popup.content, isMobile, t) ?? (
+                                            <HighlightedCode
+                                                language={popup.language || 'text'}
+                                                code={popup.content}
+                                                style={toolDisplayStyles.getPopupContainerStyles()}
+                                                codeStyle={DIALOG_CODE_TAG_PROPS.style}
+                                                wrap
+                                            />
+                                        );
+                                    }
 
-                                if (popupToolName && (isSubagentTool(popupToolName) || isQuestionTool(popupToolName))) {
-                                    return <SimpleMarkdownRenderer content={popup.content} variant="tool" />;
-                                }
+                                    if (popupToolName && (isSubagentTool(popupToolName) || isQuestionTool(popupToolName))) {
+                                        return <SimpleMarkdownRenderer content={popup.content} variant="tool" />;
+                                    }
 
-                                if (popupToolName && isWebSearchTool(popupToolName)) {
-                                    return renderWebSearchOutput(popup.toolResult?.output, { unstyled: true });
-                                }
+                                    if (popupToolName && isWebSearchTool(popupToolName)) {
+                                        return renderWebSearchOutput(popup.toolResult?.output, { unstyled: true });
+                                    }
 
-                                // JSON tree viewer for generic JSON outputs
-                                const jsonResult = tryParseJsonOutput(popup.content);
-                                if (jsonResult.isJson) {
+                                    // JSON tree viewer for generic JSON outputs
+                                    const jsonResult = tryParseJsonOutput(popup.content);
+                                    if (jsonResult.isJson) {
+                                        return (
+                                            <JsonTreeView
+                                                jsonString={popup.content}
+                                                initiallyExpandedDepth={3}
+                                                maxHeight="70vh"
+                                            />
+                                        );
+                                    }
+
                                     return (
-                                        <JsonTreeView
-                                            jsonString={popup.content}
-                                            initiallyExpandedDepth={3}
-                                            maxHeight="70vh"
+                                        <HighlightedCode
+                                            language={popup.language || 'text'}
+                                            code={popup.content}
+                                            style={toolDisplayStyles.getPopupContainerStyles()}
+                                            codeStyle={DIALOG_CODE_TAG_PROPS.style}
+                                            wrap
                                         />
                                     );
-                                }
-
-                                return (
-                                    <HighlightedCode
-                                        language={popup.language || 'text'}
-                                        code={popup.content}
-                                        style={toolDisplayStyles.getPopupContainerStyles()}
-                                        codeStyle={DIALOG_CODE_TAG_PROPS.style}
-                                        wrap
-                                    />
-                                );
-                            })()}
-                        </div>
-                    ) : (
-                        <div className="p-8 text-muted-foreground typography-ui-header">
-                            <div className="mb-2">{t('chat.toolOutputDialog.commandCompleted')}</div>
-                            <div className="typography-meta">{t('chat.toolOutputDialog.noOutputProduced')}</div>
-                        </div>
-                    )}
+                                })()}
+                            </div>
+                        ) : (
+                            <div className="p-8 text-muted-foreground typography-ui-header">
+                                <div className="mb-2">{t('chat.toolOutputDialog.commandCompleted')}</div>
+                                <div className="typography-meta">{t('chat.toolOutputDialog.noOutputProduced')}</div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </DialogContent>

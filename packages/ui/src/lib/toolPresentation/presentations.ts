@@ -6,6 +6,7 @@ import { evalResultSummary } from './toolView';
 import { parseEditInputPaths } from './editInputPaths';
 import { normalizeIntent } from './intent';
 import {
+    commandPreview,
     detailNumber,
     detailText,
     detailValue,
@@ -382,7 +383,7 @@ const readPresentation: ToolPresentation = {
 
 const bashPresentation: ToolPresentation = {
     label: 'Bash', icon: 'terminal-box', group: 'call', outputLanguage: 'text',
-    describeCall: (input) => inputText(input, 'command'),
+    describeCall: (input) => commandPreview(input.command),
     describeResult: bashSummary,
 };
 
@@ -427,7 +428,7 @@ export const TOOL_PRESENTATIONS = {
     ida: plainTool('IDA', 'bug', ['action', 'target']),
     eval: {
         label: 'Eval', icon: 'code', group: 'call', outputLanguage: 'text',
-        describeCall: (input) => inputText(input, 'title', 'language', 'code'),
+        describeCall: (input) => inputText(input, 'title', 'language') ?? commandPreview(input.code),
         describeResult: evalResultSummary,
     },
     glob: {

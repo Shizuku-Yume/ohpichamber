@@ -63,3 +63,5 @@ The app's webview policy excludes the PDF viewer frame and the blob URL read by 
 ### Why quote display text differs from the model's quote
 
 The model receives the original Markdown selection, while previews remove Markdown markers for readability. Single `*` and `_` characters remain in display text because they can belong to literal expressions and names.
+
+When a chat quote carries an anchor with surrounding `prefix` or `suffix` text, the expanded card (`UserContextPart.tsx`) and composer row (`ComposerContextRows.tsx`) show those 32-character slices muted around the highlighted quote (`ChatQuoteBody.tsx`) so the excerpt reads in context. Only the selected quote and user comment go into the prompt sent to the agent.

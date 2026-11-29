@@ -120,6 +120,18 @@ describe("input-store attachments", () => {
     expect(useInputStore.getState().attachedFiles).toEqual([])
   })
 
+  testWithMockFileReader("a file restored while another is being read keeps both", async () => {
+    const pasting = useInputStore.getState().addAttachedFile(new File([pngBytes], "pasted.png", { type: "image/png" }))
+    await waitForReaderCount(1)
+
+    const restored = { id: "restored-1", file: new File([pngBytes], "shot.jpg", { type: "image/jpeg" }), dataUrl: "data:image/jpeg;base64,AA==", mimeType: "image/jpeg", filename: "shot.jpg", size: pngBytes.length, source: "local" as const }
+    useInputStore.getState().restoreAttachedFiles([restored], null)
+    resolveReader(pendingReaders[0]!, "data:image/png;base64,iVBORw0KGgo=")
+
+    expect(await pasting).toBe(true)
+    expect(useInputStore.getState().attachedFiles.map((file) => file.filename).sort()).toEqual(["pasted.png", "shot.jpg"])
+  })
+
   testWithMockFileReader("rejects pending local file reads after switching drafts, even after returning", async () => {
     const source = { runtimeKey: "runtime", directory: "/repo", sessionId: "source" }
     const input = useInputStore.getState()
@@ -165,6 +177,74 @@ describe("input-store attachments", () => {
     expect(await Promise.all([first, second])).toEqual([false, true])
     expect(useInputStore.getState().attachedFiles.map((attachment) => attachment.filename)).toEqual(["code.ts"])
     input.selectAttachmentDraft(source)
+    expect(useInputStore.getState().attachedFiles).toEqual([])
+  })
+
+  testWithMockFileReader("keeps a shared target read alive when another draft is selected mid-read", async () => {
+    const pinned = { runtimeKey: "runtime", directory: "/repo", sessionId: "pinned" }
+    const main = { runtimeKey: "runtime", directory: "/repo", sessionId: "main" }
+    const input = useInputStore.getState()
+    const file = new File(["hello"], "annotation.png", { type: "image/png" })
+    const pending = input.addAttachedFile(file, pinned, undefined, { shared: true })
+    expect(pendingReaders).toHaveLength(1)
+    input.selectAttachmentDraft(main)
+    resolveReader(pendingReaders[0], "data:image/png;base64,aGVsbG8=")
+    expect(await pending).toBe(true)
+    expect(input.getAttachedFiles(pinned).map((attachment) => attachment.filename)).toEqual(["annotation.png"])
+    expect(input.getAttachedFiles(main)).toEqual([])
+  })
+
+  testWithMockFileReader("attaches a saveOnSend reference file to the composer", async () => {
+    const input = useInputStore.getState()
+    const pending = input.addAttachedFile(
+      new File(["contract text"], "contract.pdf", { type: "application/pdf" }),
+      undefined,
+      undefined,
+      { saveOnSend: "reference" },
+    )
+    await waitForReaderCount(1)
+    resolveReader(pendingReaders[0], "data:application/pdf;base64,Y29udHJhY3QgdGV4dA==")
+
+    expect(await pending).toBe(true)
+    const files = useInputStore.getState().attachedFiles
+    expect(files).toHaveLength(1)
+    expect(files[0].filename).toBe("contract.pdf")
+    expect(files[0].saveOnSend).toBe(true)
+    expect(files[0].mimeType).toBe("application/pdf")
+  })
+
+  testWithMockFileReader("attaches a shared-target reference read even when another draft is selected mid-read", async () => {
+    const pinned = { runtimeKey: "runtime", directory: "/repo", sessionId: "pinned" }
+    const main = { runtimeKey: "runtime", directory: "/repo", sessionId: "main" }
+    const input = useInputStore.getState()
+    const pending = input.addAttachedFile(
+      new File(["contract text"], "contract.pdf", { type: "application/pdf" }),
+      pinned,
+      undefined,
+      { shared: true, saveOnSend: "reference" },
+    )
+    await waitForReaderCount(1)
+    input.selectAttachmentDraft(main)
+    resolveReader(pendingReaders[0], "data:application/pdf;base64,Y29udHJhY3QgdGV4dA==")
+
+    expect(await pending).toBe(true)
+    expect(input.getAttachedFiles(pinned).map((attachment) => attachment.filename)).toEqual(["contract.pdf"])
+    expect(input.getAttachedFiles(main)).toEqual([])
+  })
+
+  testWithMockFileReader("drops a non-shared reference read when attachments are replaced mid-read", async () => {
+    const input = useInputStore.getState()
+    const pending = input.addAttachedFile(
+      new File(["contract text"], "contract.pdf", { type: "application/pdf" }),
+      undefined,
+      undefined,
+      { saveOnSend: "reference" },
+    )
+    await waitForReaderCount(1)
+    useInputStore.getState().setAttachedFiles([])
+    resolveReader(pendingReaders[0], "data:application/pdf;base64,Y29udHJhY3QgdGV4dA==")
+
+    expect(await pending).toBe(false)
     expect(useInputStore.getState().attachedFiles).toEqual([])
   })
 

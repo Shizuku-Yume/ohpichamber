@@ -36,7 +36,7 @@ export type ReferencePickerItem =
     | { source: 'tracker'; provider: string; item: TrackerItemSummary };
 
 export type ReferencePickerSelection =
-    | { source: 'repository'; reference: RepositoryReference; includeDiff: boolean }
+    | { source: 'repository'; reference: RepositoryReference; includeDiff: boolean; directory?: string }
     | { source: 'tracker'; provider: string; item: TrackerItemSummary };
 
 export type TrackerReferenceFilter = {
@@ -216,11 +216,11 @@ type RelativeTime =
     | { key: 'common.relative.justNow' }
     | {
         key:
-            | 'common.relative.minutesAgoShort'
-            | 'common.relative.hoursAgoShort'
-            | 'common.relative.daysAgoShort'
-            | 'common.relative.weeksAgoShort'
-            | 'common.relative.yearsAgoShort';
+        | 'common.relative.minutesAgoShort'
+        | 'common.relative.hoursAgoShort'
+        | 'common.relative.daysAgoShort'
+        | 'common.relative.weeksAgoShort'
+        | 'common.relative.yearsAgoShort';
         count: number;
     };
 

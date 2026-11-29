@@ -403,6 +403,43 @@ describe('ModelControls native selection and effort restore', () => {
     expect(document.body.querySelector('[role="dialog"][aria-label="Effort"]')).toBeNull();
     expect(dom.container.querySelector('button[aria-label^="Thinking"]')?.getAttribute('aria-label')).toBe('Thinking: High');
   });
+
+  test('clicking the model trigger before the catalog loads opens the menu once models arrive', async () => {
+    useConfigStore.setState({
+      providers: [],
+      providersLoaded: false,
+      directoryScoped: {
+        [DIRECTORY]: {
+          providers: [], models: [], providersLoaded: false, currentProviderId: PROVIDER_ID, currentModelId: MODEL_ID,
+          currentVariant: undefined, currentVariantSelection: { override: undefined, inherited: undefined },
+          currentAgentName: AGENT_ID, selectedProviderId: PROVIDER_ID, agentModelSelections: {}, defaultProviders: {},
+          selectionSource: 'auto', agentSelectionSource: 'auto',
+        },
+      },
+    });
+    await render();
+    expect(useUIStore.getState().isModelSelectorOpen).toBe(false);
+    await act(async () => {
+      trigger('model').click();
+    });
+    expect(useUIStore.getState().isModelSelectorOpen).toBe(false);
+    await act(async () => {
+      useConfigStore.setState({
+        providers: [provider],
+        providersLoaded: true,
+        directoryScoped: {
+          [DIRECTORY]: {
+            providers: [provider], models: [], providersLoaded: true, currentProviderId: PROVIDER_ID, currentModelId: MODEL_ID,
+            currentVariant: undefined, currentVariantSelection: { override: undefined, inherited: undefined },
+            currentAgentName: AGENT_ID, selectedProviderId: PROVIDER_ID, agentModelSelections: {}, defaultProviders: {},
+            selectionSource: 'auto', agentSelectionSource: 'auto',
+          },
+        },
+      });
+    });
+    expect(useUIStore.getState().isModelSelectorOpen).toBe(true);
+    expect(document.body.querySelector('input[placeholder="Search models"]')).not.toBeNull();
+  });
 });
 
 describe('ModelControls active-run and draft-promotion model label', () => {

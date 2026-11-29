@@ -7,7 +7,7 @@ import { createMessageSearchIndexer } from './indexer.js';
 import type { IndexerSessionScope, IndexerSessionService, IndexerStatus, MessageSearchIndexer } from './indexer.js';
 import { loadSqliteOpener } from './sqlite.js';
 import type { SqliteOpener } from './sqlite.js';
-import { buildSnippet, openMessageSearchStore, toMatchExpression, toSearchTerms } from './store.js';
+import { buildSnippet, countMatches, openMessageSearchStore, toMatchExpression, toSearchTerms } from './store.js';
 import type { ArchiveSnapshot, MessageSearchStore, SessionSearchTotals } from './store.js';
 import type { MessageCursor, SearchOptions, SessionCursor, SessionSearchOptions } from './contracts.js';
 import { controlErrorFields } from '../openchamber-control/error.js';
@@ -293,6 +293,7 @@ export const createMessageSearchRuntime = ({
           directory: hit.directory,
           archived: hit.archivedAt !== null,
           snippet: buildSnippet(hit.text, terms),
+          matchCount: countMatches(hit.text, terms),
         })),
         next: hits.length > size && last ? { createdAt: last.createdAt, id: last.rowId } : null,
         index: engine.indexer.status(),

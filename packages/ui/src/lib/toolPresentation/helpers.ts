@@ -7,12 +7,24 @@ import type { ToolGroup, ToolPresentation } from './types';
 export const tt = (key: I18nKey, params?: I18nParams): string =>
     formatMessage(useI18nStore.getState().dictionary, key, params);
 
+const MAX_COMMAND_LENGTH = 400;
+export const PANEL_COMMAND_LENGTH = 100;
+
+const slicePreview = (line: string, max: number): string => {
+    if (line.length <= max) return line;
+    const last = line.charCodeAt(max - 1);
+    return line.slice(0, last >= 0xd800 && last <= 0xdbff ? max - 1 : max);
+};
+
 export const text = (value: JsonValue | undefined, max = 160): string | null => {
     const parsed = z.string().safeParse(value).data?.trim();
     if (!parsed) return null;
     const line = parsed.split('\n')[0]?.trim() ?? '';
-    return line ? line.slice(0, max) : null;
+    return line ? slicePreview(line, max) : null;
 };
+
+export const commandPreview = (value: JsonValue | undefined, max = MAX_COMMAND_LENGTH): string | null =>
+    text(value, max);
 
 export const inputText = (input: JsonObject, ...keys: readonly string[]): string | null => {
     for (const key of keys) {

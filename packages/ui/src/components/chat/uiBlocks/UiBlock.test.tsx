@@ -12,14 +12,17 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = async () => new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
 const browser = new Window({ url: 'http://localhost/' });
 browser.document.write('<!doctype html><html><head></head><body></body></html>');
-Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator,
+Object.assign(globalThis, {
+  window: browser, document: browser.document, navigator: browser.navigator,
   localStorage: browser.localStorage, sessionStorage: browser.sessionStorage, HTMLElement: browser.HTMLElement,
   Element: browser.Element, Node: browser.Node, Text: browser.Text, SVGElement: browser.SVGElement,
   customElements: browser.customElements, MutationObserver: browser.MutationObserver, DOMParser: browser.DOMParser, CustomEvent: browser.CustomEvent,
   ResizeObserver: browser.ResizeObserver, IntersectionObserver: browser.IntersectionObserver,
-  requestAnimationFrame: browser.requestAnimationFrame, cancelAnimationFrame: browser.cancelAnimationFrame });
+  requestAnimationFrame: browser.requestAnimationFrame, cancelAnimationFrame: browser.cancelAnimationFrame
+});
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 const { UiBlock } = await import('./UiBlock');
+const { STRAY_QUOTE_ERROR } = await import('./strayQuote');
 const { onTabStep } = await import('../lib/scroll/timelineScrollIntent');
 const { I18nProvider } = await import('@/lib/i18n');
 const { ThemeSystemContext } = await import('@/contexts/theme-system-context');
@@ -70,7 +73,7 @@ test('a waiting form without buttons gets one that sends its fields', async () =
 });
 
 test('a form with its own button gets no second one', async () => {
-  await draw('root = Stack([scope, go])\nscope = Choice("scope", ["API"])\ngo = Button("Go")', async () => {});
+  await draw('root = Stack([scope, go])\nscope = Choice("scope", ["API"])\ngo = Button("Go")', async () => { });
   expect(buttons()).toContain('Go');
   expect(buttons()).not.toContain('Send');
 });
@@ -101,14 +104,14 @@ describe('a form in a reply without buttons', () => {
   });
 
   test('a block that lost a part draws the rest and says what it lost', async () => {
-    await drawReply('root = Stack([state, note])\nstate = Badge("Done")\nnote = Callout()', async () => {});
+    await drawReply('root = Stack([state, note])\nstate = Badge("Done")\nnote = Callout()', async () => { });
     expect(host.textContent).toContain('Done');
     expect(host.textContent).toContain('Part of this block could not be drawn.');
     expect(host.textContent).toContain('missing required field');
   });
 
   test('a fold with nothing inside draws nothing and says nothing', async () => {
-    await drawReply('root = Stack([state, a, b])\nstate = Badge("Done")\na = Details("Method notes")\nb = Details("Sources", [])', async () => {});
+    await drawReply('root = Stack([state, a, b])\nstate = Badge("Done")\na = Details("Method notes")\nb = Details("Sources", [])', async () => { });
     expect(host.textContent).toContain('Done');
     expect(host.textContent).not.toContain('Method notes');
     expect(host.textContent).not.toContain('Sources');
@@ -116,20 +119,49 @@ describe('a form in a reply without buttons', () => {
   });
 
   test('a block with no fields gets no button', async () => {
-    await drawReply('root = Stack([state])\nstate = Badge("Done")', async () => {});
+    await drawReply('root = Stack([state])\nstate = Badge("Done")', async () => { });
     expect(host.textContent).toContain('Done');
     expect(buttons()).not.toContain('Send');
   });
 });
 
 test('a block that cannot be drawn says why and folds its source', async () => {
-  await draw('root = Stack([question])\nquestion = Choice("approach", ["A"])\nConfirm = Button("Go")', async () => {});
+  await draw('root = Stack([question])\nquestion = Choice("approach", ["A"])\nConfirm = Button("Go")', async () => { });
   expect(host.textContent).toContain('Defined but never used: Confirm');
   const source = host.querySelector('pre');
   expect(source?.hidden).toBe(true);
   const toggle = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Source');
   await act(async () => toggle?.click());
   expect(source?.hidden).toBe(false);
+});
+
+test('a quote hint is drawn in the interface language with a literal escape, and the agent gets it in English', async () => {
+  const reported: string[][] = [];
+  const { I18nContext } = await import('@/lib/i18n/react-context');
+  const { useI18n } = await import('@/lib/i18n');
+  const { SHARE_DOCUMENT_MESSAGES } = await import('@/share-document/messages.generated');
+  const hint = SHARE_DOCUMENT_MESSAGES.uk['chat.uiBlock.strayQuote'];
+  function Ukrainian({ children }: { children: React.ReactNode }) {
+    const i18n = useI18n();
+    return <I18nContext.Provider value={{ ...i18n, t: (key, params) => (key === 'chat.uiBlock.strayQuote' ? hint : i18n.t(key, params)) }}>{children}</I18nContext.Provider>;
+  }
+  const show = (key: string, source: string, blockHost: React.ComponentProps<typeof UiBlock>['host']) => act(() => root.render(
+    <I18nProvider>
+      <Ukrainian>
+        <ThemeSystemContext.Provider value={themeSystem}>
+          <UiBlock key={key} source={source} complete host={blockHost} onNotDrawn={(errors) => { reported.push(errors); }} />
+        </ThemeSystemContext.Provider>
+      </Ukrainian>
+    </I18nProvider>,
+  ));
+  await show('page', 'root = Stack([a])\na = Text("ein „X". Das war so.")', { kind: 'page', submit: null, answered: null });
+  expect(host.textContent).toContain(hint);
+  expect(hint).toContain('\\"');
+  expect(reported).toEqual([[STRAY_QUOTE_ERROR]]);
+  await show('reply', 'root = Stack([Text("Press "Save" now"), Badge("draft", "info")])', { kind: 'reply', submit: null, answered: null });
+  expect(host.textContent).toContain('draft');
+  expect(host.textContent).toContain(hint);
+  expect(host.textContent).not.toContain(STRAY_QUOTE_ERROR);
 });
 
 const tabbedForm = 'root = Stack([tabs])\ntabs = Tabs([Tab("Editor", [Choice("editor", ["Zed"])]), Tab("Why", [Input("why", "Why?")])])';
@@ -167,7 +199,7 @@ test('the host\'s controls stay under the block on every tab', async () => {
   await act(() => root.render(
     <I18nProvider>
       <ThemeSystemContext.Provider value={themeSystem}>
-        <UiBlock key={++drawn} source={tabbedForm} complete host={{ kind: 'page', submit: async () => {}, answered: null }} actions={<button type="button">Decline</button>} />
+        <UiBlock key={++drawn} source={tabbedForm} complete host={{ kind: 'page', submit: async () => { }, answered: null }} actions={<button type="button">Decline</button>} />
       </ThemeSystemContext.Provider>
     </I18nProvider>,
   ));
@@ -182,7 +214,7 @@ test('the host\'s controls stay under the block on every tab', async () => {
 });
 
 test('a tab with buttons of its own takes Next on their line', async () => {
-  await draw('root = Stack([tabs])\ntabs = Tabs([Tab("A", [Choice("a", ["x"]), Button("Send A", "primary", "a")]), Tab("B", [Input("b")])])', async () => {});
+  await draw('root = Stack([tabs])\ntabs = Tabs([Tab("A", [Choice("a", ["x"]), Button("Send A", "primary", "a")]), Tab("B", [Input("b")])])', async () => { });
   const row = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Next')?.parentElement;
   expect([...row?.querySelectorAll('button') ?? []].map((button) => button.textContent)).toEqual(['Send A', 'Next']);
 });
@@ -217,18 +249,18 @@ test("a reply's form without buttons gets one that sends its fields", async () =
 });
 
 test("a reply's form with its own button gets no second one", async () => {
-  await drawReply('root = Stack([scope, go])\nscope = Choice("scope", ["API"])\ngo = Button("Go")', async () => {});
+  await drawReply('root = Stack([scope, go])\nscope = Choice("scope", ["API"])\ngo = Button("Go")', async () => { });
   expect(buttons()).toContain('Go');
   expect(buttons()).not.toContain('Send');
 });
 
 test("a reply's block without fields or buttons gets no Send", async () => {
-  await drawReply('root = Stack([badge])\nbadge = Badge("status")', async () => {});
+  await drawReply('root = Stack([badge])\nbadge = Badge("status")', async () => { });
   expect(buttons()).not.toContain('Send');
 });
 
 test("a reply's field-only form offers Send once a field has a value", async () => {
-  await drawReply('root = Stack([scope])\nscope = Choice("scope", ["API", "Links"])', async () => {});
+  await drawReply('root = Stack([scope])\nscope = Choice("scope", ["API", "Links"])', async () => { });
   expect(send()?.disabled).toBe(true);
   const pick = option('API');
   if (!pick) throw new Error(`Expected an option, got ${buttons().join(', ')}`);
@@ -301,7 +333,7 @@ describe('a Steps block', () => {
     .find((element) => element.textContent === String(index) && classOf(element).includes('rounded-full'));
 
   test('a static flow reads at normal contrast instead of looking pending', async () => {
-    await drawReply('root = Stack([flow])\nflow = Steps([{title: "Sender"}, {title: "Router"}], "row")', async () => {});
+    await drawReply('root = Stack([flow])\nflow = Steps([{title: "Sender"}, {title: "Router"}], "row")', async () => { });
     expect(host.textContent).toContain('Sender');
     const title = classOf(titleOf('Sender'));
     expect(title).not.toContain('text-muted-foreground');
@@ -311,7 +343,7 @@ describe('a Steps block', () => {
   });
 
   test('an explicit todo step still reads as not started', async () => {
-    await drawReply('root = Stack([flow])\nflow = Steps([{title: "Sender", status: "done"}, {title: "Router", status: "todo"}], "row")', async () => {});
+    await drawReply('root = Stack([flow])\nflow = Steps([{title: "Sender", status: "done"}, {title: "Router", status: "todo"}], "row")', async () => { });
     expect(classOf(titleOf('Router'))).toContain('text-muted-foreground');
     expect(classOf(markOf(2))).toContain('text-muted-foreground');
   });

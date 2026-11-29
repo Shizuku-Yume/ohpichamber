@@ -155,6 +155,8 @@ const ANSWERED_NOTE = "The user answered on the page. summary is their choice in
 export const RENDER_PAGE_CLOSED_IN_CHAT_NOTE = "The user did not answer on the page and wrote in the chat instead; their message follows this result. Continue from that message and don't ask the same question on a page again unless they want it.";
 
 const UI_NOT_DRAWN_NOTE = "The chat could not draw this ui, so the user saw its source instead of fields. Fix the program from the errors below and call again.";
+const PAGE_SCRIPT_FAILED_NOTE = "The page's script threw before the page showed anything to answer with, so the user saw an empty page. Fix the script from the errors below and call again.";
+
 
 const DECLINED_NOTE = "The user declined to answer on the page. Don't choose for them and don't ask the same question again. Stop here: say in one short line that you left it, and wait for their next message.";
 
@@ -203,7 +205,7 @@ export const readPageAnswer = (input: PageAnswerInput = {}): ReadPageAnswerResul
   return { sessionId, callId, answer: { answered: true, summary, data } };
 };
 
-export const createPageAnswers = ({ onWaitChange = () => {} }: PageAnswersOptions = {}) => {
+export const createPageAnswers = ({ onWaitChange = () => { } }: PageAnswersOptions = {}) => {
   const waiting = new Map<string, (answer: PageAnswer) => void>();
 
   const announce = (change: PageWaitChange) => {
@@ -328,7 +330,7 @@ export const createRenderPageAction = ({ isEnabled, pageAnswers, hasUnreadChat =
     if (!laterPages) {
       throw new OpenChamberControlError('This server cannot keep a page open for a later answer; ask in text', 503);
     }
-    await laterPages.open({ sessionId, callId, title, ...renderPageQuestion(field, content), directory });
+    await laterPages.open({ sessionId, callId, title, field, ...renderPageQuestion(field, content), directory });
     return withHidden({ shown: true, title, answerLater: true }, LATER_NOTE);
   }
   if (input.awaitAnswer !== true) {
@@ -342,7 +344,8 @@ export const createRenderPageAction = ({ isEnabled, pageAnswers, hasUnreadChat =
   }
   const answer = await pageAnswers.wait({ sessionId, callId, title, directory, signal });
   if (answer.reason === 'ui-not-drawn') {
-    return { title, answer: { answered: false, reason: 'ui-not-drawn' }, note: [UI_NOT_DRAWN_NOTE, ...answer.errors].join('\n') };
+    const note = field === 'html' ? PAGE_SCRIPT_FAILED_NOTE : UI_NOT_DRAWN_NOTE;
+    return { title, answer: { answered: false, reason: 'ui-not-drawn' }, note: [note, ...answer.errors].join('\n') };
   }
   if (answer.reason === 'declined') {
     return { title, answer, note: DECLINED_NOTE };

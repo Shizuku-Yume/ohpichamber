@@ -793,12 +793,12 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
         const planSubstance = resolvedPath
           ? instructionsText
           : [
-              instructionsText,
-              '',
-              'The plan is not stored as a file in the repository and has no file path. Its full current contents follow below this note and are the source of truth for the plan. Where the instructions above refer to the plan file, treat the plan as stored in OhPiChamber project knowledge (it is edited through the OhPiChamber UI): propose plan revisions as plan text in the chat rather than editing a file.',
-              '',
-              content,
-            ].join('\n');
+            instructionsText,
+            '',
+            'The plan is not stored as a file in the repository and has no file path. Its full current contents follow below this note and are the source of truth for the plan. Where the instructions above refer to the plan file, treat the plan as stored in OhPiChamber project knowledge (it is edited through the OhPiChamber UI): propose plan revisions as plan text in the chat rather than editing a file.',
+            '',
+            content,
+          ].join('\n');
         const syntheticParts = [{ synthetic: true as const, text: planSubstance }];
 
         const selectionState = useSelectionStore.getState();
@@ -811,13 +811,13 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
         // prompt carries the plan text or points to its source file.
         const goalObjective = execution.runAsGoal === true
           ? [
-              `Implement the plan "${sendPromptTitle}" end-to-end${resolvedPath ? ` (plan file: ${resolvedPath})` : ' (the full plan follows)'}.`,
-              resolvedPath
-                ? 'Re-read that file for full details — it is the source of truth.'
-                : 'The full plan follows in this message and is the source of truth.',
-              '',
-              content,
-            ].join('\n')
+            `Implement the plan "${sendPromptTitle}" end-to-end${resolvedPath ? ` (plan file: ${resolvedPath})` : ' (the full plan follows)'}.`,
+            resolvedPath
+              ? 'Re-read that file for full details — it is the source of truth.'
+              : 'The full plan follows in this message and is the source of truth.',
+            '',
+            content,
+          ].join('\n')
           : null
         useSessionGoalArmStore.getState().setArmed(execution.runAsGoal === true, goalObjective, true);
         await sendMessage(
@@ -1041,7 +1041,7 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
                         </div>
                       }
                     >
-                      <SimpleMarkdownRenderer content={previewContent} className="typography-markdown-body" enableFileReferences={false} />
+                      <SimpleMarkdownRenderer content={previewContent} className="typography-markdown-body" enableFileReferences={false} hostsDiagramPreview />
                     </ErrorBoundary>
                   </div>
                 ) : (
@@ -1125,9 +1125,9 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
                             return false;
                           },
                         },
-                    }}
-                  />
-                </div>
+                      }}
+                    />
+                  </div>
                 )}
               </div>
             </div>

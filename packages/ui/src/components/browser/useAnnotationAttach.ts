@@ -1,43 +1,64 @@
 import React from 'react';
 
-import { focusChatInput } from '@/components/chat/composer/editor/dom';
+import { useChatColumnActions } from '@/components/chat/chatColumnSession';
+import { useMobileCommentComposerController } from '@/components/chat/composer/comment/MobileCommentComposerContext';
+import { createChatDraftIdentity } from '@/lib/chatDraftPersistence';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
-import { useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
+import { createInlineCommentDraftId, useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
 import { useInputStore } from '@/sync/input-store';
+import { runNextTask } from '@/lib/timing/runNextTask';
 import { readComposerAddress } from '@/hooks/useComposerAddress';
 import { formatBrowserAnnotationPrompt } from '@/lib/browser/annotationPrompt';
+import { saveAnnotationScreenshot } from '@/lib/browser/annotationScreenshotStore';
+import type { AttachedFile } from '@/stores/types/sessionTypes';
 import type { AnnotationSessionResult } from '@/lib/browser/annotationSession';
 import type { BrowserAnnotationOverlayLabels } from '@/lib/browser/annotationOverlay';
 
 export const useAnnotationAttach = (directory: string, intro?: string) => {
   const { t } = useI18n();
+  const { pinned, focusInput } = useChatColumnActions();
+  const composer = useMobileCommentComposerController();
   const addInlineCommentDraft = useInlineCommentDraftStore((state) => state.addDraft);
   const addAttachedFile = useInputStore((state) => state.addAttachedFile);
 
-  return React.useCallback(async (result: AnnotationSessionResult): Promise<void> => {
-    const { inline: target, attachments } = readComposerAddress(directory);
+  return React.useCallback(async (result: AnnotationSessionResult): Promise<boolean> => {
+    const scope = pinned ? composer?.getScope() : null;
+    const { inline: target, attachments } = pinned
+      ? { inline: scope ?? null, attachments: scope ? createChatDraftIdentity(scope.runtimeKey, scope.directory, scope.sessionKey) : null }
+      : readComposerAddress(directory);
     if (!target) {
-      toast.error(t('contextPanel.browser.annotate.noSession'));
-      return;
+      toast.error(t(pinned ? 'contextPanel.browser.annotate.readOnly' : 'contextPanel.browser.annotate.noSession'));
+      return false;
     }
 
-    let screenshot: string | undefined;
-    let screenshotAttached = false;
+    let attachedScreenshot: AttachedFile | undefined;
     if (result.screenshot) {
       try {
         const existing = new Set(useInputStore.getState().getAttachedFiles(attachments).map((file) => file.id));
-        screenshotAttached = await addAttachedFile(result.screenshot, attachments);
-        if (screenshotAttached) {
+        const addedOk = await addAttachedFile(
+          result.screenshot,
+          attachments,
+          ([landed]) => {
+            if (landed) attachedScreenshot = landed;
+          },
+          pinned ? { shared: true } : undefined,
+        );
+        if (addedOk && !attachedScreenshot) {
           const added = useInputStore.getState().getAttachedFiles(attachments).filter((file) => !existing.has(file.id));
-          if (added.length === 1) screenshot = added[0].filename;
+          if (added.length === 1) attachedScreenshot = added[0];
         }
       } catch {
-        screenshot = undefined;
+        attachedScreenshot = undefined;
       }
     }
+    const screenshot = attachedScreenshot?.filename;
+    const screenshotAttached = screenshot !== undefined;
+    const draftId = createInlineCommentDraftId();
+    if (attachedScreenshot) await saveAnnotationScreenshot(draftId, attachedScreenshot);
 
     addInlineCommentDraft(target, {
+      id: draftId,
       source: 'preview-annotation',
       fileLabel: result.payload.pageUrl || result.payload.pageTitle || 'browser',
       startLine: 1,
@@ -53,8 +74,9 @@ export const useAnnotationAttach = (directory: string, intro?: string) => {
     }, { written: true });
 
     toast.success(t('contextPanel.browser.annotate.attached'));
-    requestAnimationFrame(focusChatInput);
-  }, [addAttachedFile, addInlineCommentDraft, directory, intro, t]);
+    runNextTask(focusInput);
+    return true;
+  }, [addAttachedFile, addInlineCommentDraft, composer, directory, focusInput, intro, pinned, t]);
 };
 
 export const useAnnotationOverlayLabels = (): BrowserAnnotationOverlayLabels => {

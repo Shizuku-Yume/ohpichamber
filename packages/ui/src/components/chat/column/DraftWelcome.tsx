@@ -1,5 +1,5 @@
 import React from 'react';
-import { DraftProjectName } from '@/components/chat/DraftProjectName';
+import { renderDraftTitle } from '../composer/input/ComposerDraftTitle';
 import { DraftPresetChips } from '../DraftPresetChips';
 import { useInputStore } from '@/sync/input-store';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -12,19 +12,6 @@ const getProjectDisplayLabel = (project: { label?: string; path: string }): stri
     return label || formatDirectoryName(project.path);
 };
 
-const renderDraftTitle = (title: string, projectLabel: string | null): React.ReactNode => {
-    if (!projectLabel) return title;
-    const projectIndex = title.indexOf(projectLabel);
-    if (projectIndex === -1) return title;
-
-    return (
-        <>
-            {title.slice(0, projectIndex)}
-            <DraftProjectName label={projectLabel} />
-            {title.slice(projectIndex + projectLabel.length)}
-        </>
-    );
-};
 
 export const DraftWelcome: React.FC<{ exiting?: boolean }> = ({ exiting = false }) => {
     const draftTarget = useSessionUIStore((state) => state.newSessionDraft.target);
@@ -37,7 +24,7 @@ export const DraftWelcome: React.FC<{ exiting?: boolean }> = ({ exiting = false 
             : null) ?? state.projects[0] ?? null;
         return project ? getProjectDisplayLabel(project) : null;
     }, [draftTarget, selectedProjectId]));
-    const draftHeading = useDraftHeading(projectLabel);
+    const draftHeading = useDraftHeading(projectLabel, 'template');
 
     return (
         <div className={cn(
@@ -45,7 +32,7 @@ export const DraftWelcome: React.FC<{ exiting?: boolean }> = ({ exiting = false 
             exiting && 'pointer-events-none opacity-0',
         )}>
             <div className="my-auto flex w-full shrink-0 flex-col items-center py-6">
-                <h1 className="text-balance text-3xl font-normal tracking-tight text-foreground">
+                <h1 className="w-full wrap-anywhere text-balance text-3xl font-normal tracking-tight text-foreground">
                     {renderDraftTitle(draftHeading, projectLabel)}
                 </h1>
                 <DraftPresetChips

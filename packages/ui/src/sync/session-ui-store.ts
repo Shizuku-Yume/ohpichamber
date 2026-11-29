@@ -72,15 +72,14 @@ import {
   forkFromMessage as forkFromMessageAction,
   forkAfterMessage as forkAfterMessageAction,
   fetchMessagesForSession,
-  refetchSessionMessages,
   retireRekeyedSession,
-  revertToMessage as revertToMessageAction,
   clearStagedRevert,
   type ArchiveSessionsOptions,
   type DeleteSessionOptions,
   type DeleteSessionsOptions,
   type UnarchiveSessionsOptions,
 } from "./session-actions"
+import { revertAndReportFiles } from "./revert-outcome"
 import { useInputStore, type SyntheticContextPart } from "./input-store"
 import { useSessionGoalArmStore } from "@/stores/useSessionGoalArmStore"
 import { useUIStore } from "@/stores/useUIStore"
@@ -524,7 +523,7 @@ export type SessionUIState = {
   unarchiveSession: (sessionId: string) => Promise<boolean>
   unarchiveSessions: (sessionIds: string[], options?: UnarchiveSessionsOptions) => Promise<{ restoredIds: string[]; failedIds: string[] }>
   updateSessionTitle: (sessionId: string, title: string) => Promise<void>
-  revertToMessage: (sessionId: string, messageId: string, options?: { skipRedoPush?: boolean }) => Promise<void>
+  revertToMessage: (sessionId: string, messageId: string) => Promise<{ filesUnchanged: boolean }>
   handleSlashUndo: (sessionId: string) => Promise<void>
   handleSlashRedo: (sessionId: string) => Promise<void>
   forkFromMessage: (sessionId: string, messageId: string) => Promise<void>
@@ -2087,13 +2086,7 @@ export const useSessionUIStore: UseBoundStore<StoreApi<SessionUIState>> = create
     await updateSessionTitleAction(sessionId, title)
   },
 
-  revertToMessage: async (sessionId, messageId) => {
-    const runtimeKey = getRuntimeKey()
-    await refetchSessionMessages(sessionId)
-    assertSendRuntime(runtimeKey)
-    await revertToMessageAction(sessionId, messageId)
-    assertSendRuntime(runtimeKey)
-  },
+  revertToMessage: (sessionId, messageId) => revertAndReportFiles(sessionId, messageId),
 
   handleSlashUndo: async (sessionId) => {
     const runtimeKey = getRuntimeKey()
@@ -2106,8 +2099,9 @@ export const useSessionUIStore: UseBoundStore<StoreApi<SessionUIState>> = create
     const preview = textPart?.type === "text"
       ? textPart.content.slice(0, 50) + (textPart.content.length > 50 ? "..." : "")
       : "[No text]"
-    await get().revertToMessage(sessionId, targetMessage.messageId)
+    const { filesUnchanged } = await get().revertToMessage(sessionId, targetMessage.messageId)
     assertSendRuntime(runtimeKey)
+    if (filesUnchanged) return
     const { toast } = await import("sonner")
     assertSendRuntime(runtimeKey)
     const { useI18nStore, formatMessage } = await import("@/lib/i18n/store")

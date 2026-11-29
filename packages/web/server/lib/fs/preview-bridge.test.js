@@ -24,6 +24,17 @@ describe('injectPreviewBridge', () => {
     expect(page.startsWith(BRIDGE_START)).toBe(true);
   });
 
+  it('ignores a <head> inside a comment, a script string or raw-text elements', () => {
+    const commented = inject('<!-- <head> --><head><meta charset="utf-8"></head>');
+    expect(commented.startsWith(`<!-- <head> --><head>${BRIDGE_START}`)).toBe(true);
+
+    const scripted = inject('<script>var tag = "<head>";</script><head><title>x</title></head>');
+    expect(scripted.startsWith(`<script>var tag = "<head>";</script><head>${BRIDGE_START}`)).toBe(true);
+
+    const inTextarea = inject('<textarea><head></textarea><head></head>');
+    expect(inTextarea.startsWith(`<textarea><head></textarea><head>${BRIDGE_START}`)).toBe(true);
+  });
+
   it('keeps the page bytes in any ASCII-compatible encoding', () => {
     const cp1251 = Buffer.from([0x3c, 0x68, 0x65, 0x61, 0x64, 0x3e, 0xcf, 0xf0, 0xe8, 0xe2, 0xb3, 0xf2]);
     const result = injectPreviewBridge(cp1251);
@@ -37,5 +48,41 @@ describe('injectPreviewBridge', () => {
 
     const utf16 = Buffer.from([0xff, 0xfe, 0x3c, 0x00]);
     expect(injectPreviewBridge(utf16)).toBe(utf16);
+  });
+});
+
+describe('storage in a page without an origin', () => {
+  const run = (page) => {
+    const script = /<script data-openchamber-preview-bridge>([\s\S]*?)<\/script>/.exec(inject('<p>x</p>'))[1];
+    page.window.parent = page.window;
+    new Function('window', 'document', script)(page.window, page.document);
+    return page;
+  };
+  const denied = (target, name) => Object.defineProperty(target, name, {
+    get() { throw new Error('SecurityError'); }, configurable: true,
+  });
+
+  it('works in memory where the browser denies it', () => {
+    const { window, document } = run({
+      window: denied(denied({}, 'localStorage'), 'sessionStorage'), document: denied({}, 'cookie'),
+    });
+    const storage = window.localStorage;
+    expect(storage.getItem('theme')).toBeNull();
+    storage.setItem('theme', 1);
+    storage.size = 'big';
+    expect([storage.theme, storage.getItem('size'), storage.length, storage.key(0)]).toEqual(['1', 'big', 2, 'theme']);
+    expect(Object.keys(storage)).toEqual(['theme', 'size']);
+    delete storage.size;
+    expect('size' in storage).toBe(false);
+    expect(window.sessionStorage.length).toBe(0);
+    storage.clear();
+    expect(storage.length).toBe(0);
+    document.cookie = 'a=1';
+    expect(document.cookie).toBe('');
+  });
+
+  it('leaves working storage alone', () => {
+    const real = {};
+    expect(run({ window: { localStorage: real, sessionStorage: real }, document: { cookie: 'a=1' } }).window.localStorage).toBe(real);
   });
 });

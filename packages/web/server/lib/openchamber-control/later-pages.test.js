@@ -74,7 +74,7 @@ const createPages = (dataDir, { statuses = [], otherwise = 200, broadcastUiEvent
     timers,
     retryDelayMs: () => 0,
     slowRetryMs: 300_000,
-    warn: () => {},
+    warn: () => { },
   });
   return { pages, posts, run: async (limit) => { await run(limit); await pages.flush(); }, delays, broadcastUiEvent };
 };
@@ -88,7 +88,7 @@ const deliveredFields = (text) => {
   return JSON.parse(lines[2]);
 };
 
-const open = { sessionId: 'ses_1', callId: 'call_1', title: 'Pick a layout', question: 'Which layout?', directory: '/repo' };
+const open = { sessionId: 'ses_1', callId: 'call_1', title: 'Pick a layout', field: 'ui', question: 'Which layout?', directory: '/repo' };
 
 describe('later pages', () => {
   it('delivers an answer once, as a steer that starts a turn when the session is idle', async () => {
@@ -162,6 +162,22 @@ describe('later pages', () => {
     expect(third.posts).toHaveLength(0);
   });
 
+  it('tells the agent an html page threw, also when it reports after a restart', async () => {
+    const dataDir = await tempDir();
+    const first = createPages(dataDir);
+    await first.pages.open({ ...open, field: 'html' });
+
+    const second = createPages(dataDir);
+    await second.pages.load();
+    await second.pages.answer({ sessionId: 'ses_1', callId: 'call_1', notDrawn: ['Uncaught ReferenceError: draw is not defined'] });
+    await second.run();
+
+    const { text } = second.posts[0].body;
+    expect(text).toContain('The script of a page you showed earlier');
+    expect(text).not.toContain('saw its source');
+    expect(deliveredFields(text)).toEqual({ title: 'Pick a layout', page: 'Which layout?', errors: ['Uncaught ReferenceError: draw is not defined'] });
+  });
+
   it('forgets the pages of a deleted session', async () => {
     const dataDir = await tempDir();
     const { pages } = createPages(dataDir);
@@ -214,7 +230,7 @@ describe('later pages', () => {
   it.each([
     ['a failed read', () => async () => 'unknown'],
     ['a read that throws', () => async () => { throw new Error('The Agent Service is down'); }],
-    ['a read that never settles', () => () => new Promise(() => {})],
+    ['a read that never settles', () => () => new Promise(() => { })],
   ])('sends nothing while the archive state is unknown (%s), and shows the answer as not delivered', async (_name, makeRead) => {
     const dataDir = await tempDir();
     let read = makeRead();

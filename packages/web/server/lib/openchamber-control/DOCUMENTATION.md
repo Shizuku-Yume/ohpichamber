@@ -28,16 +28,19 @@ queue read does not admit a wait as if the queue were empty.
   (`agentRenderToolEnabled`), and with `awaitAnswer` waits for the user's
   answer keyed by session and tool call id (`pageAnswers`). Every inner host
   action request for `openchamber_render` carries that `toolCallId`, so an
-  answer reaches the call that showed the page.
+  answer reaches the call that showed the page. A `ui` program that cannot be
+  drawn, or an `html` page whose own script threw before showing anything to
+  answer with, answers the wait with `notDrawn` errors, and the agent gets a
+  note naming the UI program or the script failure respectively.
   Operator-child eligibility reads the Host metadata through the Canonical
   session metadata service, not the SDK transcript or a second session store.
   An unavailable metadata read fails the waiting action rather than treating
   the child as a human-facing session.
   With `answerLater` the call returns at once and `later-pages.js` keeps the
-  page, across restarts, in `render-later-pages.json`; `GET
-  /api/openchamber/render/later` serves its snapshot and the answer route
-  falls back to it when no call waits. With `share` the page goes to
-  `../share-pages/runtime.js` (see its DOCUMENTATION.md).
+  page, across restarts, in `render-later-pages.json` (recording its `field`:
+  `'html' | 'ui'`); `GET /api/openchamber/render/later` serves its snapshot and
+  the answer route falls back to it when no call waits. With `share` the page
+  goes to `../share-pages/runtime.js` (see its DOCUMENTATION.md).
 - `synthetic-delivery.js` posts a later or shared page's answer into the
   author's session as synthetic context through the canonical session
   service: a send keyed by the answer's message id when the session is idle, a

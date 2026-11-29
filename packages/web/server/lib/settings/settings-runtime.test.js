@@ -62,6 +62,204 @@ describe('settings runtime', () => {
     } finally { await cleanup(); }
   });
 
+  it("takes a save's profile status from its own read, not a read running beside it", async () => {
+    // Contract: writeSettingsToDisk must honor the profile status the caller's own
+    // read produced, not the shared flag a racing read can flip afterwards. Here
+    // the flag is unreadable (a racing read saw a broken file) while the save's own
+    // read saw the file healthy: the profile key must still reach preferences.json.
+    const { runtime, tempRoot, cleanup } = await createRuntime({ mergePersistedSettings: (current, changes) => ({ ...current, ...changes }) });
+    const preferencesPath = path.join(tempRoot, 'preferences.json');
+    try {
+      await runtime.persistSettings({ lightThemeId: 'healthy' });
+      expect(JSON.parse(await fsPromises.readFile(preferencesPath, 'utf8')).fields.lightThemeId.value).toBe('healthy');
+
+      // A racing read observes a broken preferences file; the file is then repaired.
+      const valid = await fsPromises.readFile(preferencesPath, 'utf8');
+      await fsPromises.writeFile(preferencesPath, '{broken');
+      await runtime.readSettingsFromDisk().catch(() => {});
+      await fsPromises.writeFile(preferencesPath, valid);
+
+      // The save writes through the status its own read takes: with the file healthy
+      // again, the write is a healthy-profile write even though the racing read left
+      // the shared flag unreadable. writeSettingsToDisk re-reads the file for the
+      // merge either way; the fixed contract keys the unreadable decision off the
+      // save's own snapshot, which the surface argument threads through.
+      const settings = await runtime.readSettingsFromDisk();
+      await runtime.writeSettingsToDisk({ ...settings, darkThemeId: 'saved' }, { profileUnreadable: false });
+      const fields = JSON.parse(await fsPromises.readFile(preferencesPath, 'utf8')).fields;
+      expect(fields.darkThemeId?.value).toBe('saved');
+
+      // And the mirrored contract: a save whose own read saw the file broken must not
+      // publish profile keys into it even if a repair lands before its write entry.
+      await fsPromises.writeFile(preferencesPath, '{broken');
+      await runtime.readSettingsFromDisk().catch(() => {});
+      await runtime.writeSettingsToDisk({ ...settings, darkThemeId: 'dropped' }, { profileUnreadable: true });
+      expect(await fsPromises.readFile(preferencesPath, 'utf8')).toBe('{broken');
+    } finally { await cleanup(); }
+  });
+
+  describe('external settings file edits', () => {
+    const merging = (options = {}) => createRuntime({ mergePersistedSettings: (current, changes) => ({ ...current, ...changes }), ...options });
+    const readJson = async (file) => JSON.parse(await fsPromises.readFile(file, 'utf8'));
+
+    it('takes an outside edit into a save instead of wiping it, and the user key wins', async () => {
+      const { runtime, settingsFilePath, tempRoot, cleanup } = await merging();
+      const preferencesFile = path.join(tempRoot, 'preferences.json');
+      try {
+        await runtime.persistSettings({ lightThemeId: 'old', lastDirectory: '/kept' });
+        // An editor outside the app changes both files directly.
+        const preferences = await readJson(preferencesFile);
+        preferences.fields.lightThemeId = { value: 'outside-light', updatedAt: 2 };
+        await fsPromises.writeFile(preferencesFile, JSON.stringify(preferences));
+        await fsPromises.writeFile(settingsFilePath, JSON.stringify({ ...await readJson(settingsFilePath), desktopLocalPort: 4321 }));
+        await runtime.persistSettings({ fontSize: 120, lightThemeId: 'mine' });
+        const settings = await runtime.readSettingsFromDisk();
+        expect(settings.fontSize).toBe(120);
+        expect(settings.lightThemeId).toBe('mine');
+        expect(settings.desktopLocalPort).toBe(4321);
+      } finally { await cleanup(); }
+    });
+
+    it('never wipes projects when settings.json is torn mid-write outside', async () => {
+      const { runtime, settingsFilePath, tempRoot, cleanup } = await merging();
+      const projectDir = path.join(tempRoot, 'work');
+      await fsPromises.mkdir(projectDir);
+      try {
+        await runtime.persistSettings({ projects: [{ id: 'p1', path: projectDir }], lastDirectory: projectDir });
+        const before = await readJson(settingsFilePath);
+        expect(before.projects).toHaveLength(1);
+        // A torn file stands in for one another program holds open mid-replace.
+        await fsPromises.writeFile(settingsFilePath, '{"projects":[{"id":"p1"');
+        // Saves must fail rather than replace the file with a partial read.
+        await expect(runtime.persistSettings({ fontSize: 120 })).rejects.toThrow();
+        expect(await fsPromises.readFile(settingsFilePath, 'utf8')).toBe('{"projects":[{"id":"p1"');
+        // Reads serve the last valid snapshot: the project list survives.
+        const settings = await runtime.readSettingsFromDisk();
+        expect(settings.projects).toEqual([expect.objectContaining({ path: projectDir })]);
+      } finally { await cleanup(); }
+    });
+
+    it('restores a missing preferences.json from its last valid content on the next save', async () => {
+      const { runtime, tempRoot, cleanup } = await merging();
+      const preferencesFile = path.join(tempRoot, 'preferences.json');
+      try {
+        await runtime.persistSettings({ lightThemeId: 'kept' });
+        await fsPromises.rm(preferencesFile);
+        await runtime.persistSettings({ darkThemeId: 'mine' });
+        const fields = (await readJson(preferencesFile)).fields;
+        expect(fields.lightThemeId.value).toBe('kept');
+        expect(fields.darkThemeId.value).toBe('mine');
+      } finally { await cleanup(); }
+    });
+
+    it('reconciles a legacy mirror profile edit into preferences and reports the changed keys', async () => {
+      const { runtime, settingsFilePath, tempRoot, cleanup } = await merging();
+      try {
+        await runtime.persistSettings({ lightThemeId: 'old' });
+        await fsPromises.writeFile(settingsFilePath, JSON.stringify({ ...await readJson(settingsFilePath), darkThemeId: 'outside-dark' }));
+        const changes = await runtime.reconcileExternalSettings({ source: 'settings', changedKeys: ['darkThemeId'] });
+        expect(changes).toEqual(expect.arrayContaining([
+          expect.objectContaining({ source: 'settings', changedKeys: ['darkThemeId'] }),
+        ]));
+        expect((await runtime.readSettingsFromDisk()).darkThemeId).toBe('outside-dark');
+        const fields = (await readJson(path.join(tempRoot, 'preferences.json'))).fields;
+        expect(fields.darkThemeId?.value).toBe('outside-dark');
+      } finally { await cleanup(); }
+    });
+
+    it('takes an edit in when the reconcile runs after the save in the queue', async () => {
+      const { runtime, tempRoot, cleanup } = await merging();
+      const preferencesFile = path.join(tempRoot, 'preferences.json');
+      try {
+        await runtime.persistSettings({ lightThemeId: 'orig' });
+        // The save goes first in the queue; the outside edit lands while it writes.
+        const save = runtime.persistSettings({ darkThemeId: 'user-pick' });
+        const preferences = JSON.parse(await fsPromises.readFile(preferencesFile, 'utf8'));
+        preferences.fields.lightThemeId = { value: 'outside', updatedAt: 5000 };
+        await fsPromises.writeFile(preferencesFile, JSON.stringify(preferences));
+        await save;
+        // The watcher now fires and reconciliation runs AFTER the save.
+        await runtime.reconcileExternalSettings({ source: 'preferences', changedKeys: ['lightThemeId'] });
+        const after = await runtime.readSettingsFromDisk();
+        expect(after.darkThemeId).toBe('user-pick');
+        expect(after.lightThemeId).toBe('outside');
+      } finally { await cleanup(); }
+    });
+
+    it('saves the user key when an outside edit lands just before the save', async () => {
+      const { runtime, tempRoot, cleanup } = await merging();
+      const preferencesFile = path.join(tempRoot, 'preferences.json');
+      try {
+        await runtime.persistSettings({ lightThemeId: 'orig' });
+        const preferences = JSON.parse(await fsPromises.readFile(preferencesFile, 'utf8'));
+        preferences.fields.lightThemeId = { value: 'outside', updatedAt: 5000 };
+        await fsPromises.writeFile(preferencesFile, JSON.stringify(preferences));
+        await runtime.persistSettings({ darkThemeId: 'user-pick' });
+        const after = await runtime.readSettingsFromDisk();
+        expect(after.darkThemeId).toBe('user-pick');
+        expect(after.lightThemeId).toBe('outside');
+      } finally { await cleanup(); }
+    });
+
+    it('keeps the user key when the outside edit lands mid-write and the reconcile follows', async () => {
+      // Mirror of the observed live-server loss: the edit lands after the save's
+      // read but before publication; the conflict retry and the following
+      // reconcile must still end with both keys on disk.
+      let armed = true;
+      const fs = { ...fsPromises, writeFile: async (file, text, options) => {
+        await fsPromises.writeFile(file, text, options);
+        if (armed && path.basename(file).startsWith('settings.json.tmp-')) {
+          armed = false;
+          const preferencesFile = path.join(path.dirname(file), 'preferences.json');
+          const preferences = JSON.parse(await fsPromises.readFile(preferencesFile, 'utf8'));
+          preferences.fields.lightThemeId = { value: 'outside', updatedAt: 5000 };
+          await fsPromises.writeFile(preferencesFile, JSON.stringify(preferences));
+        }
+      } };
+      const { runtime, cleanup } = await merging({ fs });
+      try {
+        await runtime.persistSettings({ lightThemeId: 'orig' });
+        armed = true;
+        await runtime.persistSettings({ darkThemeId: 'user-pick' });
+        await runtime.reconcileExternalSettings({ source: 'preferences', changedKeys: ['lightThemeId'] });
+        const after = await runtime.readSettingsFromDisk();
+        expect(after.darkThemeId).toBe('user-pick');
+        expect(after.lightThemeId).toBe('outside');
+      } finally { await cleanup(); }
+    });
+
+    it('keeps a save made while a read is writing a migration', async () => {
+      let hold = false;
+      let release;
+      const released = new Promise((resolve) => { release = resolve; });
+      let reached;
+      const held = new Promise((resolve) => { reached = resolve; });
+      const fs = { ...fsPromises, rename: async (from, to) => {
+        if (hold && path.basename(to) === 'settings.json') {
+          hold = false;
+          reached();
+          await released;
+        }
+        return fsPromises.rename(from, to);
+      } };
+      const { runtime, settingsFilePath, cleanup } = await merging({ fs });
+      try {
+        await fsPromises.writeFile(settingsFilePath, JSON.stringify({ approvedDirectories: ['/old'] }));
+        hold = true;
+        const read = runtime.readSettingsFromDiskMigrated();
+        await held;
+        const save = runtime.persistSettings({ lightThemeId: 'saved' });
+        for (let turn = 0; turn < 30; turn += 1) await runtime.readSettingsFromDisk();
+        release();
+        await read;
+        await expect(save).resolves.toMatchObject({ lightThemeId: 'saved' });
+        const after = await runtime.readSettingsFromDisk();
+        expect(after.lightThemeId).toBe('saved');
+        expect(after).not.toHaveProperty('approvedDirectories');
+      } finally { release(); await cleanup(); }
+    });
+  });
+
   it('reads the latest document for each feature write and recovers from a failed mutation', async () => {
     const { runtime, cleanup } = await createRuntime();
     try {

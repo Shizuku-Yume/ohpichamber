@@ -1,3 +1,4 @@
+import type { JsonValue } from 'ohpichamber-sdk';
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import type { QueueState } from '@openchamber/agent-contract';
 import { adoptRelayTunnel, deactivateRelayTunnel } from './relay/runtime-tunnel';
@@ -57,6 +58,71 @@ describe('openchamber events', () => {
       expect(events).toEqual([
         { type: 'guest-service-event', guestId: 'desk', topic: 'refresh', data: { count: 1 } },
         { type: 'guest-service-event', guestId: 'desk', topic: 'empty', data: null },
+      ]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  test('delivers custom theme folder change announcements', async () => {
+    const { subscribeOpenchamberEvents } = await import('./openchamberEvents');
+    const events: unknown[] = [];
+    const unsubscribe = subscribeOpenchamberEvents((event) => {
+      if (event.type === 'themes-changed') events.push(event);
+    });
+    try {
+      const source = MockEventSource.instances.at(-1)!;
+      source.onmessage?.({ data: JSON.stringify({ type: 'openchamber:themes-changed', properties: {} }) });
+      expect(events).toEqual([{ type: 'themes-changed' }]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  test('delivers settings file change announcements and rejects malformed envelopes', async () => {
+    const { subscribeOpenchamberEvents } = await import('./openchamberEvents');
+    const events: unknown[] = [];
+    const unsubscribe = subscribeOpenchamberEvents((event) => {
+      if (event.type === 'settings-files-changed') events.push(event);
+    });
+    try {
+      const source = MockEventSource.instances.at(-1)!;
+      const send = (properties: JsonValue) => source.onmessage?.({ data: JSON.stringify({ type: 'openchamber:settings-changed', properties }) });
+      send({ source: 'preferences', changedKeys: ['lightThemeId'] });
+      send({ source: 'settings', changedKeys: ['fontSize', 'darkThemeId'] });
+      send({ source: 'elsewhere', changedKeys: ['x'] });
+      send({ source: 'preferences', changedKeys: [] });
+      send({ source: 'preferences' });
+      send(null);
+      expect(events).toEqual([
+        { type: 'settings-files-changed', source: 'preferences', changedKeys: ['lightThemeId'] },
+        { type: 'settings-files-changed', source: 'settings', changedKeys: ['fontSize', 'darkThemeId'] },
+      ]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  test('delivers page wait events and rejects malformed envelopes', async () => {
+    const { subscribeOpenchamberEvents } = await import('./openchamberEvents');
+    const events: unknown[] = [];
+    const unsubscribe = subscribeOpenchamberEvents((event) => {
+      if (event.type === 'page-waiting' || event.type === 'page-settled') events.push(event);
+    });
+    try {
+      const source = MockEventSource.instances.at(-1)!;
+      const send = (type: string, properties: JsonValue) => source.onmessage?.({ data: JSON.stringify({ type, properties }) });
+      send('openchamber:page-waiting', { sessionId: 'session-1', page: { id: 'call-1', title: 'Pick a layout' } });
+      send('openchamber:page-settled', { sessionId: 'session-1', pageId: 'call-1' });
+      send('openchamber:page-waiting', { sessionId: '', page: { id: 'call-1', title: 'x' } });
+      send('openchamber:page-waiting', { sessionId: 'session-1' });
+      send('openchamber:page-waiting', { sessionId: 'session-1', page: { id: '', title: 'x' } });
+      send('openchamber:page-settled', { sessionId: 'session-1' });
+      send('openchamber:page-settled', { sessionId: 'session-1', pageId: 42 });
+      send('openchamber:page-settled', null);
+      expect(events).toEqual([
+        { type: 'page-waiting', sessionId: 'session-1', page: { id: 'call-1', title: 'Pick a layout' } },
+        { type: 'page-settled', sessionId: 'session-1', pageId: 'call-1' },
       ]);
     } finally {
       unsubscribe();

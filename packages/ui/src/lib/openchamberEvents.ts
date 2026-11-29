@@ -12,6 +12,7 @@ import { prWatchUpdatedEventSchema, type PrWatchUpdatedEvent } from '@/sync/pr-w
 import { extensionWaitsUpdatedEventSchema, type ExtensionWaitsUpdatedEvent } from '@/sync/extension-waits';
 import { autoReviewUpdatedEventSchema, type AutoReviewUpdatedEvent } from '@/stores/useAutoReviewStore';
 import { z } from 'zod';
+import { parseAppearanceChangedEvent } from './appearanceEvents';
 import { trackedItemRecordsSchema } from './trackedItems/model';
 import { workflowRunSchema, type WorkflowRun } from './workflows/model';
 import { SessionMetadataStateSchema, type SessionMetadataState } from '@openchamber/agent-contract';
@@ -201,6 +202,7 @@ const notificationPropertiesSchema = z.object({
 export type HostNotification = z.infer<typeof notificationPropertiesSchema>;
 
 type SessionMetadataEvent = { type: 'session-metadata'; state: SessionMetadataState };
+type SettingsFilesChangedEvent = { type: 'settings-files-changed'; source: 'settings' | 'preferences'; changedKeys: string[] };
 type OpenChamberEvent =
  | { type: 'notification'; payload: z.infer<typeof notificationPropertiesSchema> }
  | { type: 'quota-providers-changed'; providerId: QuotaProvidersChangedProperties['providerId'] }
@@ -245,7 +247,11 @@ type OpenChamberEvent =
  | ProjectContextChangedEvent
  | SessionFoldersChangedEvent
  | SessionDraftsChangedEvent
- | SessionMetadataEvent;
+ | { type: 'page-waiting'; sessionId: string; page: { id: string; title: string } }
+ | { type: 'page-settled'; sessionId: string; pageId: string }
+ | SessionMetadataEvent
+ | SettingsFilesChangedEvent
+ | { type: 'themes-changed' };
 type Listener = (event: OpenChamberEvent) => void;
 
 const worktreeChangedPropertiesSchema = z.object({
@@ -462,6 +468,13 @@ const getEventProperties = (properties: unknown): Record<string, unknown> | null
 };
 
 const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) => {
+ if (envelope.type === 'openchamber:settings-changed' || envelope.type === 'openchamber:themes-changed') {
+  const parsed = parseAppearanceChangedEvent(envelope);
+  if (parsed) {
+   for (const listener of listeners) listener(parsed);
+  }
+  return;
+ }
  if (envelope.type === 'openchamber:session-metadata') {
   const raw = getEventProperties(envelope.properties);
   if (!raw) return;
@@ -478,6 +491,23 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   });
   if (parsed.success) {
    for (const listener of listeners) listener({ type: 'session-metadata', state: parsed.data });
+  }
+  return;
+ }
+ if (envelope.type === 'openchamber:page-waiting') {
+  const parsed = z.object({
+   sessionId: z.string().min(1),
+   page: z.object({ id: z.string().min(1), title: z.string().catch('') }),
+  }).safeParse(envelope.properties);
+  if (parsed.success) {
+   for (const listener of listeners) listener({ type: 'page-waiting', sessionId: parsed.data.sessionId, page: parsed.data.page });
+  }
+  return;
+ }
+ if (envelope.type === 'openchamber:page-settled') {
+  const parsed = z.object({ sessionId: z.string().min(1), pageId: z.string().min(1) }).safeParse(envelope.properties);
+  if (parsed.success) {
+   for (const listener of listeners) listener({ type: 'page-settled', sessionId: parsed.data.sessionId, pageId: parsed.data.pageId });
   }
   return;
  }

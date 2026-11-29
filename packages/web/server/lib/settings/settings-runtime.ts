@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type * as nodeCrypto from 'node:crypto';
 import type * as nodeFsPromises from 'node:fs/promises';
 import type * as nodePath from 'node:path';
@@ -7,22 +8,25 @@ import { isBoolean, isString } from '../shared/object-guards.js';
 import type { createManagedTunnelConfigRuntime } from '../tunnels/managed-config.js';
 import {
   buildPreferencesFields,
+  isAbandonedSettingsTempFile,
   flattenPreferences,
   instancePartOf,
   isDeviceSettingsKey,
   isProfileSettingsKey,
   legacySettingsDocumentOf,
   normalizeSettingsSurface,
-  parsePreferencesDocument,
   preferencesFilePathFor,
   profilePartOf,
   seedPreferencesFrom,
   serializePreferencesDocument,
 } from './settings-files.js';
-import type { PreferenceFields } from './settings-files.js';
+import type { PreferenceReadResult } from './settings-files.js';
 import type { SettingsDocument, createSettingsHelpers } from './settings-helpers.js';
 import type { ManagedRemoteTunnelPreset, NormalizedProject, createSettingsNormalizationRuntime } from './settings-normalization-runtime.js';
-import { createSettingsWriteQueue } from './settings-write-queue.js';
+import { createSettingsFileState, SettingsWriteConflict } from './settings-file-state.js';
+import { createExclusiveSettingsSave } from './settings-exclusive-save.js';
+import { createRuntimeSettingsApplier } from './settings-reconciliation.js';
+import { createMigratedSettingsReader } from './settings-migrated-reader.js';
 
 type SettingsHelpers = ReturnType<typeof createSettingsHelpers>;
 type SettingsNormalization = ReturnType<typeof createSettingsNormalizationRuntime>;
@@ -63,11 +67,6 @@ interface OrphanProjectFile {
   filePath: string;
   content: SettingsDocument;
 }
-
-type PreferenceReadResult =
-  | { status: 'missing' }
-  | { status: 'failed' }
-  | { status: 'ok'; fields: PreferenceFields };
 
 const NOTIFICATION_EVENT_KEYS = ['completion', 'error', 'question', 'subtask'] as const;
 const DEFAULT_NOTIFICATION_TEMPLATES = {
@@ -125,7 +124,10 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
 
   const PREFERENCES_FILE_PATH = preferencesFilePathFor(SETTINGS_FILE_PATH, path);
   let preferencesUnavailable = false;
-  let preferencesFailureLogged = false;
+  const settingsFileState = createSettingsFileState({
+    fsPromises, path, settingsFilePath: SETTINGS_FILE_PATH, preferencesFilePath: PREFERENCES_FILE_PATH,
+    sanitizeSettingsUpdate,
+  });
   let orphanRecoveryDone = false;
 
   const PROJECTS_ROOT_DIR = path.join(path.dirname(SETTINGS_FILE_PATH), 'projects');
@@ -593,47 +595,13 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     };
   };
 
-  const readInstanceSettingsFromDisk = async (): Promise<SettingsDocument> => {
-    try {
-      const raw = await fsPromises.readFile(SETTINGS_FILE_PATH, 'utf8');
-      const parsed: unknown = JSON.parse(raw);
-      if (isObjectLike(parsed)) {
-        return parsed;
-      }
-      return {};
-    } catch (error) {
-      if (hasErrorCode(error) && error.code === 'ENOENT') {
-        return {};
-      }
-      console.warn('Failed to read settings file:', error);
-      return {};
-    }
-  };
+  const readInstanceSettingsFromDisk = async (): Promise<SettingsDocument> => (await settingsFileState.read('settings')).document ?? {};
 
   const readPreferenceFields = async (): Promise<PreferenceReadResult> => {
-    let raw: string;
-    try {
-      raw = await fsPromises.readFile(PREFERENCES_FILE_PATH, 'utf8');
-    } catch (error) {
-      if (hasErrorCode(error) && error.code === 'ENOENT') {
-        return { status: 'missing' };
-      }
-      if (!preferencesFailureLogged) {
-        preferencesFailureLogged = true;
-        console.warn('Failed to read preferences file:', error);
-      }
-      return { status: 'failed' };
-    }
-    const parsed = parsePreferencesDocument(raw);
-    if (!parsed.ok) {
-      if (!preferencesFailureLogged) {
-        preferencesFailureLogged = true;
-        console.warn(`Preferences file is unreadable (${parsed.reason}); profile writes are paused until it is fixed or removed.`);
-      }
-      return { status: 'failed' };
-    }
-    preferencesFailureLogged = false;
-    return { status: 'ok', fields: parsed.fields };
+    const result = await settingsFileState.readForWrite('preferences');
+    if (result.status === 'missing') return { status: 'missing' };
+    if (result.status === 'failed') return { status: 'failed', fields: result.document };
+    return { status: 'ok', fields: result.document, revision: result.revision, missing: result.missing };
   };
 
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -673,7 +641,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     try {
       const entries = await fsPromises.readdir(directory, { withFileTypes: true });
       const cleanupTasks = entries
-        .filter((entry) => entry.isFile() && (entry.name.startsWith('settings.json.tmp-') || entry.name.startsWith('preferences.json.tmp-')))
+        .filter((entry) => entry.isFile() && isAbandonedSettingsTempFile(entry.name, Date.now()))
         .map((entry) => fsPromises.rm(path.join(directory, entry.name), { force: true }).catch(() => { }));
       await Promise.all(cleanupTasks);
     } catch {
@@ -681,7 +649,21 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     }
   };
 
-  const writeJsonFileAtomic = async (filePath: string, text: string) => {
+  const writeJsonFileAtomic = async (filePath: string, text: string, { acknowledge = true, expectedRevision = null }: {
+    acknowledge?: boolean;
+    expectedRevision?: number | null;
+  } = {}) => {
+    const source = filePath === SETTINGS_FILE_PATH ? 'settings' : filePath === PREFERENCES_FILE_PATH ? 'preferences' : null;
+    if (source && (await settingsFileState.readForWrite(source)).status === 'failed') {
+      throw new SettingsWriteConflict(`Cannot replace unreadable ${path.basename(filePath)}`);
+    }
+    if (source && acknowledge && settingsFileState.hasUnreportedChanges(source)) {
+      throw new SettingsWriteConflict(`Cannot replace an external ${path.basename(filePath)} update before reconciliation`);
+    }
+    const publicationRevision = source ? expectedRevision ?? settingsFileState.getRevision(source) : null;
+    if (source && settingsFileState.getRevision(source) !== publicationRevision) {
+      throw new SettingsWriteConflict(`${path.basename(filePath)} changed before publication`);
+    }
     const directory = path.dirname(filePath);
     const created = await fsPromises.mkdir(directory, { recursive: true, mode: 0o700 });
     if (created && process.platform !== 'win32') await fsPromises.chmod(directory, 0o700);
@@ -689,7 +671,14 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     try {
       await fsPromises.writeFile(tmp, text, { encoding: 'utf8', mode: 0o600 });
       if (process.platform !== 'win32') await fsPromises.chmod(tmp, 0o600);
+      if (source) {
+        const latest = await settingsFileState.readForWrite(source);
+        if (latest.status === 'failed' || settingsFileState.getRevision(source) !== publicationRevision) {
+          throw new SettingsWriteConflict(`${path.basename(filePath)} changed during publication`);
+        }
+      }
       await replaceFile(tmp, filePath);
+      if (source && acknowledge) settingsFileState.acknowledge(filePath, text, { expectedRevision: publicationRevision });
       if (process.platform !== 'win32') await fsPromises.chmod(filePath, 0o600);
     } catch (error) {
       await fsPromises.rm(tmp, { force: true }).catch(() => { });
@@ -698,29 +687,28 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     }
   };
 
-  const writePreferencesToDisk = async (fields: PreferenceFields) => {
-    await writeJsonFileAtomic(PREFERENCES_FILE_PATH, serializePreferencesDocument(fields));
-  };
-
-  const readSettingsFromDisk = async ({ surface = null }: { surface?: SettingsDocument[string] } = {}): Promise<SettingsDocument> => {
+  const readSettingsWithStatus = async ({ surface = null }: { surface?: SettingsDocument[string] } = {}): Promise<{ settings: SettingsDocument; profileUnreadable: boolean }> => {
     const instance = await readInstanceSettingsFromDisk();
     const preferences = await readPreferenceFields();
     if (preferences.status === 'failed') {
       preferencesUnavailable = true;
-      return instance;
+      return { profileUnreadable: true, settings: instance };
     }
     preferencesUnavailable = false;
     if (preferences.status === 'missing') {
+      if (settingsFileState.isUnreadable('settings')) return { profileUnreadable: false, settings: instance };
       const seeded = seedPreferencesFrom(instance, Date.now());
       try {
-        await writePreferencesToDisk(seeded);
+        await writeJsonFileAtomic(PREFERENCES_FILE_PATH, serializePreferencesDocument(seeded), { expectedRevision: preferences.revision ?? 0 });
       } catch (error) {
         console.warn('Failed to seed preferences file:', error);
       }
-      return instance;
+      return { profileUnreadable: false, settings: instance };
     }
-    return { ...instance, ...flattenPreferences(preferences.fields, normalizeSettingsSurface(surface)) };
+    return { profileUnreadable: false, settings: { ...instance, ...flattenPreferences(preferences.fields, normalizeSettingsSurface(surface)) } };
   };
+
+  const readSettingsFromDisk = async (options: { surface?: SettingsDocument[string] } = {}): Promise<SettingsDocument> => (await readSettingsWithStatus(options)).settings;
 
   const readSettingsFromDiskStrict = async (): Promise<SettingsDocument> => {
     let raw: string;
@@ -741,16 +729,19 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
 
   const writeSettingsToDisk = async (
     settings: SettingsDocument,
-    { surface = null, changedKeys = null }: { surface?: SettingsDocument[string]; changedKeys?: Iterable<string> | null } = {},
+    { surface = null, changedKeys = null, profileUnreadable = preferencesUnavailable }: { surface?: SettingsDocument[string]; changedKeys?: Iterable<string> | null; profileUnreadable?: boolean } = {},
   ) => {
-    const current = preferencesUnavailable ? { status: 'failed' as const } : await readPreferenceFields();
+    const instanceSnapshot = await settingsFileState.readForWrite('settings');
+    const current: PreferenceReadResult = profileUnreadable ? { status: 'failed' } : await readPreferenceFields();
+    if (settingsFileState.hasUnreportedChanges('settings') || (current.status === 'ok' && settingsFileState.hasUnreportedChanges('preferences'))) {
+      throw new SettingsWriteConflict('Cannot replace external settings updates before reconciliation');
+    }
     if (current.status === 'failed') {
+      if (!profileUnreadable) throw new SettingsWriteConflict('Cannot replace unreadable preferences.json');
       preferencesUnavailable = true;
-      const onDisk = await readInstanceSettingsFromDisk();
-      await writeJsonFileAtomic(SETTINGS_FILE_PATH, JSON.stringify({
-        ...instancePartOf(settings),
-        ...profilePartOf(onDisk),
-      }, null, 2));
+      const committed = (await settingsFileState.read('preferences')).document;
+      const profile = committed ? flattenPreferences(committed) : profilePartOf(await readInstanceSettingsFromDisk());
+      await writeJsonFileAtomic(SETTINGS_FILE_PATH, JSON.stringify({ ...instancePartOf(settings), ...profile }, null, 2));
       return;
     }
     const previousFields = current.status === 'ok' ? current.fields : {};
@@ -758,8 +749,11 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       surface: normalizeSettingsSurface(surface),
       changedKeys,
     });
-    await writeJsonFileAtomic(SETTINGS_FILE_PATH, JSON.stringify(legacySettingsDocumentOf(settings, nextFields), null, 2));
-    await writePreferencesToDisk(nextFields);
+    await writeJsonFileAtomic(SETTINGS_FILE_PATH, JSON.stringify(legacySettingsDocumentOf(settings, nextFields), null, 2), { expectedRevision: instanceSnapshot.revision ?? 0 });
+    if (current.status === 'ok' && !current.missing && isDeepStrictEqual(nextFields, previousFields)) return;
+    await writeJsonFileAtomic(PREFERENCES_FILE_PATH, serializePreferencesDocument(nextFields), { expectedRevision: current.revision ?? 0 });
+    const published = await settingsFileState.read('settings');
+    if (published.status !== 'ok' || settingsFileState.hasUnreportedChanges('settings')) throw new SettingsWriteConflict('settings.json changed during publication');
   };
 
   const validateProjectEntries = async (projects: SettingsDocument[string][]): Promise<SettingsDocument[string][]> => {
@@ -1019,14 +1013,8 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     return { settings: next, changed: true };
   };
 
-  let hasCleanedOrphanedTempFiles = false;
-
-  const readSettingsFromDiskMigrated = async ({ surface = null }: { surface?: SettingsDocument[string] } = {}): Promise<SettingsDocument> => {
-    if (!hasCleanedOrphanedTempFiles) {
-      hasCleanedOrphanedTempFiles = true;
-      await cleanupOrphanedSettingsTempFiles(path.dirname(SETTINGS_FILE_PATH));
-    }
-    const current = await readSettingsFromDisk();
+  const readMigratedSettings = async ({ surface = null }: { surface?: SettingsDocument[string] } = {}): Promise<{ settings: SettingsDocument; writable: boolean }> => {
+    const current = await readSettingsFromDisk({ surface });
     const migration1 = await migrateSettingsFromLegacyLastDirectory(current);
     const migration2 = await migrateSettingsFromLegacyThemePreferences(migration1.settings);
     const migration3 = await migrateSettingsFromLegacyCollapsedProjects(migration2.settings);
@@ -1035,23 +1023,37 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     const migration6 = normalizeSettingsPaths(migration5.settings);
     const migration7 = await migrateSettingsToDeterministicProjectIds(migration6.settings);
     const migration8 = migrateSettingsRemoveApprovedDirectories(migration7.settings);
-    if (migration1.changed || migration2.changed || migration3.changed || migration4.changed || migration5.changed || migration6.changed || migration7.changed || migration8.changed) {
-      await writeSettingsToDisk(migration8.settings);
-    }
-    return normalizeSettingsSurface(surface) ? readSettingsFromDisk({ surface }) : migration8.settings;
+    const migrated = migration1.changed || migration2.changed || migration3.changed || migration4.changed || migration5.changed || migration6.changed || migration7.changed || migration8.changed;
+    const sourceUnreadable = settingsFileState.isUnreadable('settings') || settingsFileState.isUnreadable('preferences');
+    const externalPending = settingsFileState.hasUnreportedChanges('settings') || settingsFileState.hasUnreportedChanges('preferences');
+    return { settings: migration8.settings, writable: migrated && !sourceUnreadable && !externalPending };
   };
 
-  const { enqueue, updateSettingsFromDisk } = createSettingsWriteQueue(readSettingsFromDiskMigrated, writeSettingsToDisk);
+  const applyRuntimeSettings = createRuntimeSettingsApplier({
+    onMessageSearchEnabledChanged,
+    onMessageSearchReasoningChanged,
+  });
 
-  const persistResolvedSettings = async (
+  const exclusive = createExclusiveSettingsSave({
+    settingsFileState, sanitizeSettingsUpdate, writeJsonFileAtomic, applyRuntimeSettings,
+    settingsFilePath: SETTINGS_FILE_PATH, preferencesFilePath: PREFERENCES_FILE_PATH,
+  });
+
+  const { readSettingsFromDiskMigrated, enqueue, updateSettingsFromDisk } = createMigratedSettingsReader({
+    cleanupTempFiles: () => cleanupOrphanedSettingsTempFiles(path.dirname(SETTINGS_FILE_PATH)),
+    readSettings: readSettingsFromDisk, readMigratedSettings, writeSettings: writeSettingsToDisk, exclusive,
+  });
+
+  const applyChanges = async (
     resolveChanges: SettingsDocument | ((current: SettingsDocument) => SettingsDocument),
-    { surface = null, preserveProjectIcons = false }: { surface?: SettingsDocument[string]; preserveProjectIcons?: boolean } = {},
+    surface: SettingsDocument[string],
+    preserveProjectIcons: boolean,
   ) => {
-    return enqueue(async () => {
-      const current = await readSettingsFromDisk({ surface });
-      const changes = isCallable(resolveChanges) ? resolveChanges(current) : resolveChanges;
-      console.log('[persistSettings] Updating fields:', Object.keys(changes || {}).join(', ') || '(none)');
-      const sanitized = sanitizeSettingsUpdate(changes);
+    const { settings: current, profileUnreadable } = await readSettingsWithStatus({ surface });
+    const changes = isCallable(resolveChanges) ? resolveChanges(current) : resolveChanges;
+    console.log('[persistSettings] Updating fields:', Object.keys(changes || {}).join(', ') || '(none)');
+    const sanitized = sanitizeSettingsUpdate(changes);
+    {
       if (preserveProjectIcons && Array.isArray(sanitized.projects)) {
         const iconsByPath = new Map(sanitizeProjects(current.projects)?.map((project) => [project.path, project.iconImage]));
         sanitized.projects = sanitized.projects.map(({ iconImage: _clientIcon, ...project }) => {
@@ -1062,7 +1064,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       for (const key of Object.keys(sanitized)) {
         if (isDeviceSettingsKey(key)) {
           Reflect.deleteProperty(sanitized, key);
-        } else if (preferencesUnavailable && isProfileSettingsKey(key)) {
+        } else if (profileUnreadable && isProfileSettingsKey(key)) {
           console.warn(`[persistSettings] Dropping ${key}: preferences file is unreadable`);
           Reflect.deleteProperty(sanitized, key);
         }
@@ -1134,13 +1136,21 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       }
 
       const changedKeys = Object.keys(sanitized);
-      await writeSettingsToDisk(next, { surface, changedKeys });
-      if (changedKeys.includes('messageSearchEnabled')) {
-        onMessageSearchEnabledChanged(next.messageSearchEnabled === true);
-      }
-      if (changedKeys.includes('messageSearchReasoningEnabled')) {
-        onMessageSearchReasoningChanged(next.messageSearchReasoningEnabled === true);
-      }
+      await writeSettingsToDisk(next, { surface, changedKeys, profileUnreadable });
+      return { current, next, changedKeys };
+    }
+  };
+
+  const persistResolvedSettings = async (
+    resolveChanges: SettingsDocument | ((current: SettingsDocument) => SettingsDocument),
+    { surface = null, preserveProjectIcons = false }: { surface?: SettingsDocument[string]; preserveProjectIcons?: boolean } = {},
+  ) => {
+    return enqueue(async () => {
+      const { next, changedKeys, current, retried } = await exclusive.exclusiveSave(async (attempt) => ({
+        ...await applyChanges(resolveChanges, surface, preserveProjectIcons),
+        retried: attempt > 1,
+      }));
+      await applyRuntimeSettings(retried ? {} : current, next, changedKeys);
       return formatSettingsResponse(next);
     });
   };
@@ -1158,5 +1168,8 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     persistSettings,
     persistResolvedSettings,
     updateSettingsFromDisk,
+    watchSettingsFiles: settingsFileState.watch,
+    reconcileExternalSettings: exclusive.createReconcile(enqueue),
+    subscribeTakenInSettings: exclusive.subscribeTakenIn,
   };
 };

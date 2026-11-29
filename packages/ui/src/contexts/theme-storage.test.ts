@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 
-import { DEFAULT_DARK_THEME_ID, DEFAULT_LIGHT_THEME_ID } from '@/lib/theme/themes';
+import { DEFAULT_DARK_THEME_ID, DEFAULT_LIGHT_THEME_ID, getThemeById } from '@/lib/theme/themes';
 
 import {
   adoptThemePreferencesForRuntime,
@@ -324,5 +324,63 @@ describe('settings sync resolution', () => {
         current,
       ),
     ).toBeNull();
+  });
+});
+
+describe('resolveThemePreferencesFromSettingsSync', () => {
+  const base = { themeMode: 'system' as const, lightThemeId: 'light-a', darkThemeId: 'dark-a' };
+
+  test('ignores syncs that do not adopt the theme', () => {
+    expect(resolveThemePreferencesFromSettingsSync({ adoptTheme: false, settings: { themeId: 'x' } }, base)).toBeNull();
+  });
+
+  test('adopts palette slot edits', () => {
+    const next = resolveThemePreferencesFromSettingsSync(
+      { adoptTheme: true, settings: { lightThemeId: 'light-b' } },
+      base,
+    );
+    expect(next).toEqual({ themeMode: 'system', lightThemeId: 'light-b', darkThemeId: 'dark-a' });
+  });
+
+  test('a recognized explicit themeId selects its actual variant despite a stale saved variant', () => {
+    const next = resolveThemePreferencesFromSettingsSync(
+      { adoptTheme: true, settings: { themeId: 'catppuccin-dark', useSystemTheme: false, themeVariant: 'light' } },
+      base,
+    );
+    expect(next).toEqual({ themeMode: 'dark', lightThemeId: 'light-a', darkThemeId: 'catppuccin-dark' });
+  });
+
+  test('an explicit selection through the caller-supplied theme object uses its metadata', () => {
+    const selected = getThemeById('catppuccin-light');
+    if (!selected) throw new Error('catppuccin-light must be a built-in theme for this fixture');
+    const next = resolveThemePreferencesFromSettingsSync(
+      { adoptTheme: true, settings: { themeId: 'catppuccin-light', useSystemTheme: false, themeVariant: 'dark' } },
+      base,
+      { selectedTheme: selected },
+    );
+    expect(next).toEqual({ themeMode: 'light', lightThemeId: 'catppuccin-light', darkThemeId: 'dark-a' });
+  });
+
+  test('turning off system following can freeze the active variant without a selected theme', () => {
+    const next = resolveThemePreferencesFromSettingsSync(
+      { adoptTheme: true, settings: { useSystemTheme: false } },
+      base,
+      { activeVariant: 'light' },
+    );
+    expect(next).toEqual({ themeMode: 'light', lightThemeId: 'light-a', darkThemeId: 'dark-a' });
+  });
+
+  test('an unrecognized explicit themeId falls back to the saved variant and cannot select it', () => {
+    // Pending adoption for not-yet-loaded custom themes lives in
+    // ThemeSystemContext; the resolver only sees recognized palettes.
+    const next = resolveThemePreferencesFromSettingsSync(
+      { adoptTheme: true, settings: { themeId: 'not-loaded-custom', useSystemTheme: false, themeVariant: 'dark' } },
+      base,
+    );
+    expect(next).toEqual({ themeMode: 'dark', lightThemeId: 'light-a', darkThemeId: 'dark-a' });
+  });
+
+  test('returns null when nothing changed', () => {
+    expect(resolveThemePreferencesFromSettingsSync({ adoptTheme: true, settings: {} }, base)).toBeNull();
   });
 });

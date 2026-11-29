@@ -60,6 +60,18 @@
 
 ## Decisions
 
+### Server consumption of profile preferences
+
+`effect` declares every class of code that reads a key, including the server.
+The reconciliation lane in `settings-reconciliation.ts` is a server consumer,
+not plumbing: it moves outside edits of the instance file into the preferences
+document and back, and it reads the theme selection keys (`themeId`,
+`useSystemTheme`, `lightThemeId`, `darkThemeId`) to keep the legacy and palette
+forms of the selection in step. `settings-file-state.ts` reads `queueModeEnabled`
+and `followUpBehavior` because the one absorbs the other across files. A new
+server reader of a key therefore adds `'server'` to that key's effect list; the
+consumer audit fails otherwise, which is the point of the audit.
+
 ### Reserved persisted preferences
 
 `cornerRadius` and `pinnedDirectories` retain their existing profile and instance

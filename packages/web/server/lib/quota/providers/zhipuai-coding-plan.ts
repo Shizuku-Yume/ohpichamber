@@ -24,6 +24,7 @@ interface CodingPlanLimitFields extends TokenWindowLimit {
   type?: unknown;
   currentValue?: unknown;
   usage?: unknown;
+  remaining?: unknown;
   percentage?: unknown;
   nextResetTime?: unknown;
 }
@@ -48,6 +49,14 @@ export const formatCreditValueLabel = (limit: CodingPlanLimitFields) => {
   const total = toNumber(limit?.usage);
   if (used === null || total === null) return null;
   return `${formatCreditAmount(used)} / ${formatCreditAmount(total)} credits`;
+};
+
+export const creditAmounts = (limit: CodingPlanLimitFields) => {
+  const used = toNumber(limit?.currentValue);
+  const total = toNumber(limit?.usage);
+  const remaining = toNumber(limit?.remaining);
+  if (used === null || total === null || used < 0 || total <= 0) return undefined;
+  return remaining === null || remaining < 0 ? { used, limit: total } : { used, limit: total, remaining };
 };
 
 const resolveUsedPercent = (limit: CodingPlanLimitFields) => {
@@ -132,7 +141,8 @@ export const fetchQuota = async ({ credential }: { credential?: CredentialJson }
         usedPercent: resolveUsedPercent(limit),
         windowSeconds,
         resetAt,
-        valueLabel: formatCreditValueLabel(limit)
+        valueLabel: formatCreditValueLabel(limit),
+        credits: creditAmounts(limit)
       });
     }
 

@@ -28,6 +28,31 @@ test('quota transport preserves structured values for windows and models', async
   expect(result.usage?.models?.test?.windows.monthly?.value).toEqual({ kind: 'requests', count: 42 });
 });
 
+test('preserves structured metered credits through the quota response parser', async () => {
+  const window = {
+    usedPercent: 20,
+    remainingPercent: 80,
+    windowSeconds: null,
+    resetAfterSeconds: null,
+    resetAt: null,
+    resetAtFormatted: null,
+    resetAfterFormatted: null,
+    valueLabel: '4,074.9 / 20,000 used',
+    credits: { used: 4074.9, limit: 20000, remaining: 15925.1 },
+  };
+  responsePayload = {
+    providerId: 'github-copilot',
+    providerName: 'GitHub Copilot',
+    ok: true,
+    configured: true,
+    usage: { windows: { premium_interactions: window } },
+    fetchedAt: 1,
+  };
+
+  const result = await fetchQuota('github-copilot');
+  expect(result.usage?.windows.premium_interactions?.credits).toEqual({ used: 4074.9, limit: 20000, remaining: 15925.1 });
+});
+
 test('preserves semantic credits-used data through the quota response parser', async () => {
   const window = {
     usedPercent: null,

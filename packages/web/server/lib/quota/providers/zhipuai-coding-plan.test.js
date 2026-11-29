@@ -42,6 +42,7 @@ describe('Zhipu AI Coding Plan quota provider', () => {
       resetAt: 1797930060000,
       valueLabel: '900 / 2k credits',
     });
+    expect(windows['5h'].credits).toEqual({ used: 900, limit: 2000, remaining: 1100 });
     expect(windows.weekly).toMatchObject({
       usedPercent: 60,
       remainingPercent: 40,
@@ -49,6 +50,7 @@ describe('Zhipu AI Coding Plan quota provider', () => {
       resetAt: 1798425600000,
       valueLabel: '6k / 10k credits',
     });
+    expect(windows.weekly.credits).toEqual({ used: 6000, limit: 10000, remaining: 4000 });
     expect(windows['MCP Tools']).toMatchObject({
       usedPercent: 5,
       windowSeconds: 30 * 24 * 60 * 60,

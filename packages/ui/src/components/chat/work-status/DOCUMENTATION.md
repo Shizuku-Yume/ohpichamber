@@ -265,7 +265,7 @@ which requests only providers enabled for this panel.
 | PR + checks | `useFreshestPrVisualSummaryForBranch` | **read-only**; follows the freshest remote-keyed entry for the branch |
 | Subagents | `useSubagentRows`: canonical `Subagent` records (`useSubagentsStore.byParent`, hydrated via `listSubagents` so settled subagents stay after child sessions park) merged with child `Session`s by `childSessionId`; per-row cost prefers the record's `treeCost`/`cost`, else `useSubagentCostRollup`'s `perChildCost` | rows render through the shared `SubagentStatusRow` |
 | Subagent blockers | directory `permission` / `question` maps — child-keyed buckets plus root-keyed requests the service stamps with `subagentId`/`childSessionId`, or that match the row's `activeToolCallId` | one subscription covers every child; a child approval attributed to the parent still flags its row blocked |
-| Usage | `components/usage/usageGroups.ts` over `useQuotaStore` | grouping shared with the mobile popover; presentation is not |
+| Usage | `components/usage/usageGroups.ts` over `useQuotaStore` | grouping shared with the mobile popover; presentation is not: rows compact counts (`compactQuotaValueLabel`) while full figures stay in row tooltips; the collapsed headline compacts the same way and truncates its label before its value |
 | Linked threads | `lib/linkedIssues.ts` over session metadata | written by the flows that attach an issue or PR |
 | Turn stats | `telemetry.ts` over `useSessionMessageRecords` | computed only while expanded and authoritatively idle; either rate above 5,000 tok/s is reported as unknown (see the two-rate description below) |
 | Goal | `useSessionGoal` | respects the Settings toggle |

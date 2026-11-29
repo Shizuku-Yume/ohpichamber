@@ -63,7 +63,7 @@ const windowKeyOf = (limit: UsageAuthLimit, bucket: Record<string, UsageWindow<n
 };
 
 const toHostWindow = (limit: UsageAuthLimit): UsageWindow<number | null | undefined, number | null> => {
-  const { used, limit: total, unit } = limit.amount;
+  const { used, limit: total, remaining, unit } = limit.amount;
   const usedPercent = resolveUsedPercent(limit);
   const input: UsageWindowInput<number | null, number | null> = {
     usedPercent,
@@ -72,6 +72,11 @@ const toHostWindow = (limit: UsageAuthLimit): UsageWindow<number | null | undefi
   };
   if (unit === 'credits' && used !== undefined && total !== undefined) {
     input.valueLabel = `${formatAmount(used)} / ${formatAmount(total)} credits`;
+    if (used >= 0 && total > 0) {
+      input.credits = remaining !== undefined && remaining >= 0
+        ? { used, limit: total, remaining }
+        : { used, limit: total };
+    }
   } else if (unit === 'tokens' && used !== undefined && total !== undefined) {
     input.valueLabel = `${formatAmount(used)} / ${formatAmount(total)} tokens`;
   }

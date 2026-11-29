@@ -25,7 +25,7 @@ const isFinitePercent = (value: number | null): boolean => value !== null && Num
 
 const hasMetric = (row: UsageLimitRow): boolean => {
   const { window } = row;
-  return Boolean(window.value) || window.creditsUsed !== undefined || (window.valueLabel ?? null) !== null
+  return Boolean(window.value) || window.creditsUsed !== undefined || window.credits !== undefined || (window.valueLabel ?? null) !== null
     || isFinitePercent(window.usedPercent) || isFinitePercent(window.remainingPercent);
 };
 

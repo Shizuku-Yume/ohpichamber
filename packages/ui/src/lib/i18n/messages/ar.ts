@@ -503,6 +503,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "آخر تشغيل",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "قيد التشغيل الآن",
   "sessions.scheduledTasks.dialog.lastRun.never": "أبدًا",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "في انتظار استجابة مجلد المشروع — قد يكون محرك الأقراص أو المشاركة الشبكية غير متصل. تُنفَّذ المهمة عندما يستجيب المجلد.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'شجرة عمل خاصة',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'شجرة عمل خاصة · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'البحث في الجلسات',

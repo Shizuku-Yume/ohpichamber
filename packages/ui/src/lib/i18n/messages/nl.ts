@@ -580,6 +580,7 @@ const part1 = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Laatste uitvoering",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "loopt nu",
   "sessions.scheduledTasks.dialog.lastRun.never": "nooit",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Wachten op de projectmap — de schijf of netwerkshare is mogelijk offline. De taak wordt uitgevoerd zodra de map reageert.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'eigen worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'eigen worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Sessies zoeken',

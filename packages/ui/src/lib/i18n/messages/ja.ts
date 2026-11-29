@@ -581,6 +581,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "最終実行",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "実行中",
   "sessions.scheduledTasks.dialog.lastRun.never": "なし",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "プロジェクトのフォルダーを待っています — ドライブまたはネットワーク共有がオフラインの可能性があります。フォルダーが応答するとタスクが実行されます。",
   'sessions.scheduledTasks.dialog.lastRun.isolated': '専用ワークツリー',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': '専用ワークツリー · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'セッションを検索',

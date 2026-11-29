@@ -574,6 +574,7 @@ const part1 = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Last run",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "running now",
   "sessions.scheduledTasks.dialog.lastRun.never": "never",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Waiting for the project folder — its drive or network share may be offline. The task runs when the folder answers.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'own worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'own worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Search sessions',

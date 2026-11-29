@@ -593,6 +593,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "上次執行",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "正在執行",
   "sessions.scheduledTasks.dialog.lastRun.never": "從未",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "正在等待專案資料夾——其磁碟機或網路共用可能已離線。資料夾回應後將執行此任務。",
   'sessions.scheduledTasks.dialog.lastRun.isolated': '獨立 worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': '獨立 worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': '搜尋會話',

@@ -502,6 +502,7 @@ const part1 = {
   "sessions.scheduledTasks.dialog.lastRun.label": "הרצה אחרונה",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "פועלת עכשיו",
   "sessions.scheduledTasks.dialog.lastRun.never": "אף פעם",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "ממתין לתיקיית הפרויקט — ייתכן שהכונן או שיתוף הרשת אינם מקוונים. המשימה תופעל כשהתיקייה תגיב.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'worktree פרטי',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'worktree פרטי · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'חיפוש הפעלות',

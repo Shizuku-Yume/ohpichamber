@@ -533,6 +533,7 @@ export const dict = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Letzte Ausführung",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "läuft gerade",
   "sessions.scheduledTasks.dialog.lastRun.never": "nie",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Warte auf den Projektordner — sein Laufwerk oder seine Netzwerkfreigabe ist möglicherweise offline. Die Aufgabe wird ausgeführt, sobald der Ordner antwortet.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'eigener Worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'eigener Worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Sitzungen suchen',

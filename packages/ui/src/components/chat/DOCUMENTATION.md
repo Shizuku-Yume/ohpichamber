@@ -201,7 +201,10 @@ Host capabilities use `RuntimeAPIs` and `runtimeFetch`.
   resolution reads the complete literal path and has no such limitation.
 - Stat requests carry the session's directory header because the server's last
   browsed directory can differ. Directory-qualified cache keys use NUL to avoid
-  path collisions; ambiguous basename matches remain plain text.
+  path collisions; ambiguous basename matches remain plain text. A 5xx answer
+  or a dropped connection evicts the cache entry instead of resolving into it:
+  an unreachable share is not a missing file, and caching the failure would
+  keep the chip reading "deleted" after the share returns.
 - Saved image citations use plain Markdown links because a leading `!` enters
   shell mode. Windows paths use forward slashes, and spaces and parentheses
   require angle-bracket destinations. Unconvertible HEIC stays a linked file

@@ -504,6 +504,7 @@ export const dict = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Son çalıştırma",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "şimdi çalışıyor",
   "sessions.scheduledTasks.dialog.lastRun.never": "hiç",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Proje klasörü bekleniyor — sürücüsü veya ağ paylaşımı çevrimdışı olabilir. Klasör yanıt verdiğinde görev çalışır.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'kendi worktree\'si',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'kendi worktree\'si · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Oturum ara',

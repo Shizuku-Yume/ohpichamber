@@ -581,6 +581,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "上次运行",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "正在运行",
   "sessions.scheduledTasks.dialog.lastRun.never": "从未",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "正在等待项目文件夹——其驱动器或网络共享可能已离线。文件夹恢复响应后将运行该任务。",
   'sessions.scheduledTasks.dialog.lastRun.isolated': '独立 worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': '独立 worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': '搜索会话',

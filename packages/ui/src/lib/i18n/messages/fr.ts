@@ -415,6 +415,7 @@ const part1 = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Dernière exécution",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "en cours d’exécution",
   "sessions.scheduledTasks.dialog.lastRun.never": "jamais",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "En attente du dossier du projet — son lecteur ou son partage réseau est peut-être hors ligne. La tâche s’exécutera lorsque le dossier répondra.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'worktree personnel',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'worktree personnel · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Rechercher des sessions',

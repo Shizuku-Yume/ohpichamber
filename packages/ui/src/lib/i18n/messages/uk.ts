@@ -590,6 +590,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Останній запуск",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "виконується зараз",
   "sessions.scheduledTasks.dialog.lastRun.never": "ніколи",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Очікування на теку проєкту — її диск або мережне спільне сховище може бути офлайн. Завдання буде виконано, коли тека відповість.",
   "sessions.scheduledTasks.dialog.lastRun.isolated": "власний worktree",
   "sessions.scheduledTasks.dialog.lastRun.isolatedBranch": "власний worktree · {branch}",
   "sessions.scheduledTasks.dialog.taskToggle.enableAria": "Увімкнути {taskName}",

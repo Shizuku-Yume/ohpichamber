@@ -581,6 +581,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "마지막 실행",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "지금 실행 중",
   "sessions.scheduledTasks.dialog.lastRun.never": "없음",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "프로젝트 폴더를 기다리는 중 — 드라이브나 네트워크 공유가 오프라인일 수 있습니다. 폴더가 응답하면 작업이 실행됩니다.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': '자체 워크트리',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': '자체 워크트리 · {branch}',
   'sessions.scheduledTasks.editor.target.search': '세션 검색',

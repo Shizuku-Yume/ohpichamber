@@ -590,6 +590,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Última ejecución",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "ejecutándose ahora",
   "sessions.scheduledTasks.dialog.lastRun.never": "nunca",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Esperando a la carpeta del proyecto: su unidad o recurso compartido de red puede estar sin conexión. La tarea se ejecutará cuando la carpeta responda.",
   "sessions.scheduledTasks.dialog.lastRun.isolated": "worktree propio",
   "sessions.scheduledTasks.dialog.lastRun.isolatedBranch": "worktree propio · {branch}",
   "sessions.scheduledTasks.dialog.taskToggle.enableAria": "Habilitar {taskName}",

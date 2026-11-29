@@ -66,6 +66,48 @@ describe('fileReferenceExists directory scoping (issue 3019)', () => {
     expect(calls).toHaveLength(2);
   });
 
+  test('evicts a 503 answer so the probe runs again when the share returns', async () => {
+    let unreachable = true;
+    stubFetchWith(() => {
+      if (unreachable) return new Response(JSON.stringify({ error: { code: 'DIRECTORY_UNREACHABLE' } }), { status: 503 });
+      return new Response(JSON.stringify({ path: '/share-eject/eject-lib.ts', isFile: true, size: 4 }), { status: 200 });
+    });
+
+    const whileDown = await fileReferenceExists('/share-eject/eject-lib.ts', '/share-eject');
+    unreachable = false;
+    const afterReturn = await fileReferenceExists('/share-eject/eject-lib.ts', '/share-eject');
+
+    expect(whileDown).toBe(false);
+    expect(afterReturn).toBe(true);
+    expect(calls).toHaveLength(2);
+  });
+
+  test('evicts a dropped connection so the next probe retries instead of caching missing', async () => {
+    let drop = true;
+    stubFetchWith(() => {
+      if (drop) throw new TypeError('fetch failed');
+      return new Response(JSON.stringify({ path: '/share-drop/drop-lib.ts', isFile: true, size: 4 }), { status: 200 });
+    });
+
+    const whileDown = await fileReferenceExists('/share-drop/drop-lib.ts', '/share-drop');
+    drop = false;
+    const afterReturn = await fileReferenceExists('/share-drop/drop-lib.ts', '/share-drop');
+
+    expect(whileDown).toBe(false);
+    expect(afterReturn).toBe(true);
+    expect(calls).toHaveLength(2);
+  });
+
+  test('keeps caching a definitive missing answer', async () => {
+    stubFetchWith(() => new Response(JSON.stringify({ exists: false }), { status: 200 }));
+
+    await fileReferenceExists('/share/gone.ts', '/share');
+    const again = await fileReferenceExists('/share/gone.ts', '/share');
+
+    expect(again).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+
   test('serves a repeated probe under the same directory from the cache', async () => {
     stubFetchWith(() => new Response(JSON.stringify({ path: '/repo-c/lib.ts', isFile: true, size: 4 }), { status: 200 }));
 

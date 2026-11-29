@@ -29,6 +29,7 @@ import {
  type ScheduledTask,
  type ScheduledTaskStatus,
 } from '@/lib/scheduledTasksApi';
+import { ScheduledTaskNote } from './ScheduledTaskNote';
 import { ScheduledTaskEditorDialog } from './ScheduledTaskEditorDialog';
 import { canonicalizeTimezone } from '@/lib/timezones';
 import { formatRelativeTime } from './scheduledTasksRelativeTime';
@@ -159,17 +160,6 @@ const LoopApprovalMark: React.FC<{ reason: NonNullable<ScheduledTask['loopApprov
    <Icon name={reason === 'outdated' ? 'file-edit' : 'git-branch'} className="size-3.5" />
   </span>
  );
-};
-
-const toneStyle = (tone: StatusTone): React.CSSProperties => {
- if (tone === 'muted') {
-  return {};
- }
- return {
-  color: `var(--status-${tone})`,
-  backgroundColor: `var(--status-${tone}-background)`,
-  borderColor: `var(--status-${tone}-border)`,
- };
 };
 
 export type ScheduledTasksLeaveReason = 'session' | 'file';
@@ -579,7 +569,7 @@ export function ScheduledTasksView({ layout, onLeave }: {
             <Icon name="loader-4" className="size-3.5 animate-spin" />
             {t('sessions.scheduledTasks.dialog.lastRun.runningNow')}
            </span>
-          ) : lastAt ? (
+          ) : lastAt || status === 'queued' ? (
            <>
             {meta.tone !== 'muted' ? (
              <span
@@ -590,8 +580,12 @@ export function ScheduledTasksView({ layout, onLeave }: {
               {statusLabel}
              </span>
             ) : null}
-            <span className="text-muted-foreground/50">·</span>
-            <span>{formatRelativeTime(lastAt, t)}</span>
+            {lastAt ? (
+             <>
+              <span className="text-muted-foreground/50">·</span>
+              <span>{formatRelativeTime(lastAt, t)}</span>
+             </>
+            ) : null}
            </>
           ) : (
            <span>{t('sessions.scheduledTasks.dialog.lastRun.never')}</span>
@@ -599,14 +593,10 @@ export function ScheduledTasksView({ layout, onLeave }: {
          </span>
         </div>
 
-        {task.state?.lastError ? (
-         <div
-          className={cn('mt-3 flex items-start gap-2 rounded-md border p-2 typography-micro', !task.enabled && 'opacity-60')}
-          style={toneStyle('error')}
-         >
-          <Icon name="error-warning" className="mt-0.5 size-3.5 shrink-0" />
-          <span className="min-w-0 break-words">{task.state.lastError}</span>
-         </div>
+        {task.state?.waitingForFolder !== undefined ? (
+         <ScheduledTaskNote message={t('sessions.scheduledTasks.dialog.lastRun.waitingForFolder')} tone="warning" dimmed={!task.enabled} />
+        ) : task.state?.lastError ? (
+         <ScheduledTaskNote message={task.state.lastError} tone={status === 'queued' ? 'warning' : 'error'} dimmed={!task.enabled} />
         ) : null}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">

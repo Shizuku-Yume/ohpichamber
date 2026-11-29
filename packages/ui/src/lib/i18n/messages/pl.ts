@@ -755,6 +755,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.scheduledTasks.dialog.lastRun.label": "Ostatnie uruchomienie",
   "sessions.scheduledTasks.dialog.lastRun.runningNow": "uruchomione teraz",
   "sessions.scheduledTasks.dialog.lastRun.never": "nigdy",
+  "sessions.scheduledTasks.dialog.lastRun.waitingForFolder": "Oczekiwanie na folder projektu — jego dysk lub udział sieciowy może być offline. Zadanie zostanie uruchomione, gdy folder odpowie.",
   'sessions.scheduledTasks.dialog.lastRun.isolated': 'własny worktree',
   'sessions.scheduledTasks.dialog.lastRun.isolatedBranch': 'własny worktree · {branch}',
   'sessions.scheduledTasks.editor.target.search': 'Szukaj sesji',

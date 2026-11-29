@@ -10,6 +10,7 @@ import {
     ANCHOR_HOLD_MAX_FRAMES,
     ANCHOR_HOLD_STABLE_FRAMES,
     captureMessageViewportAnchor,
+    messageLinkOffsetTop,
     type MessageViewportAnchor,
     type ViewportAnchorAlignment,
 } from '@/components/chat/lib/scroll/messageViewportAnchor';
@@ -112,6 +113,7 @@ interface UseChatTimelineScrollResult {
     onIsAtEndChange: (isAtEnd: boolean) => void;
     onListMetricsChange: (metrics: { readonly headerSize: number; readonly footerSize: number }) => void;
     onManualNavigation: () => void;
+    takeViewport: () => void;
     onTimelineDataChange: () => void;
     showScrollButton: boolean;
     userOwnsScroll: boolean;
@@ -126,7 +128,6 @@ const SHOW_SCROLL_BUTTON_DELAY_MS = 150;
 const ANIMATION_END_CORRECTION_MAX_PX = 64;
 const REMEMBERED_POSITION_REVEAL_WAIT_MS = 800;
 const REMEMBERED_POSITION_HISTORY_BATCHES = 3;
-const MESSAGE_LINK_GAP_PX = 12;
 const MESSAGE_LINK_HIGHLIGHT_MS = 1200;
 const SEND_GLIDE_WINDOW_MS = 2000;
 const TURN_END_GLIDE_WINDOW_MS = 1000;
@@ -149,10 +150,6 @@ const drawsScrollInWholePixels = (): boolean => (
     globalThis.CSS?.supports?.('-webkit-touch-callout', 'none') === true
 );
 
-const messageLinkOffsetTop = (node: HTMLElement): number => {
-    const fade = Number.parseFloat(getComputedStyle(node).getPropertyValue('--scroll-shadow-size'));
-    return (Number.isFinite(fade) ? fade : 0) + MESSAGE_LINK_GAP_PX;
-};
 
 type PositionTarget =
     | { readonly kind: 'remembered'; readonly anchor: MessageViewportAnchor }
@@ -367,6 +364,8 @@ export const useChatTimelineScroll = ({
             }, delay));
         }
     }, [clearGoToBottomReasserts, resumeFollow]);
+
+    const takeViewport = React.useCallback(() => { restoreRef.current?.cancel(); onManualNavigation(); }, [onManualNavigation]);
 
     const goToBottom = React.useCallback((mode: 'instant' | 'smooth' = 'instant') => {
         jumpToEnd(mode, !isLiveFollowActive());
@@ -1368,6 +1367,7 @@ export const useChatTimelineScroll = ({
         onIsAtEndChange,
         onListMetricsChange,
         onManualNavigation,
+        takeViewport,
         onTimelineDataChange,
         showScrollButton,
         userOwnsScroll,

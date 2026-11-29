@@ -225,6 +225,17 @@ export const buildSnippet = (text: string, terms: string[], radius = SNIPPET_RAD
   return out.replace(/\s+/g, ' ');
 };
 
+export const countMatches = (text: SQLOutputValue | undefined, terms: readonly string[]): number => {
+  if (!isString(text)) return 0;
+  const lower = text.toLowerCase();
+  let count = 0;
+  for (const term of terms) {
+    const needle = term.toLowerCase();
+    for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, at + needle.length)) count += 1;
+  }
+  return count;
+};
+
 export const openMessageSearchStore = (connection: SqliteConnection): MessageSearchStore => {
   const version = (() => {
     try {

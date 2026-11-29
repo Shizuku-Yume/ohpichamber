@@ -28,7 +28,7 @@ const reviewOfferFields = { at: TimestampSchema };
 const reviewOfferSchema = z.strictObject(reviewOfferFields);
 // A pin is OpenChamber workbench state, not an agent runtime fact: the Host
 // keeps it so every device sees the same sidebar. `at` is when it was pinned.
-const pinnedFields = { at: TimestampSchema };
+const pinnedFields = { at: TimestampSchema, list: z.string().min(1).max(64).optional() };
 const pinnedSchema = z.strictObject(pinnedFields);
 // Unread marks and the last finished turn's length live beside each other.
 // `lastIdleAt` is when a turn last ended; `viewedAt` is the newest ending a

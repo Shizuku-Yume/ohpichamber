@@ -46,12 +46,16 @@ with its named pin lists. How the rows are drawn stays with the row model
   replace on updates and a sidebar can contain thousands of them. Subagent work
   state does not count as the user's work state.
 - A section of the user's own lists every work that matches its filter, so one
-  work can show in several. Its one choice is about projects: with "Also show
+  work can show in several. In work lists what no shown section of the user's
+  own lists, so it holds what is not sorted yet; the work stays in work
+  everywhere else. A section filtered by state (`states`) takes nothing from
+  In work, nor does a group of projects. Hidden sections take nothing, and the
+  order does not matter. The section's one choice is about projects: with "Also show
   under projects" off (`claims`), its works leave their projects; on, they stay
   there too and leave them only during a search. Pinned and In work have the
   same choice (`keepPinnedInPlace`, on by default; `keepWorkInPlace`, off by
-  default). They never share a work, since a pinned work is never in work, so
-  their order decides nothing. Projects lists what no section took out and no group of
+  default). With "Also in work" on Pinned they can share a work; In work never
+  takes a pinned one out of its project, so their order decides nothing. Projects lists what no section took out and no group of
   projects took, wherever it stands in the order.
 - A group of projects (`grouping: 'project'`) takes whole projects, and only
   projects: its filter keeps `projectIds` alone, and it always takes them, so
@@ -75,8 +79,15 @@ with its named pin lists. How the rows are drawn stays with the row model
   one at the limit; the normalizer would otherwise drop one the user has.
 - Activity filters ("Today", "Last 7 days", "Idle 3+ days") compare against a
   clock that moves by the local hour while such a section is shown
-  (`useSidebarSectionsNow`), so "Today" turns over at local midnight in any
-  time zone.
+  (`useSidebarClocks`), so "Today" turns over at local midnight in any
+  time zone. The same clock runs while the list is grouped by time, which
+  reads only its local day; the filters see a fixed time while none is shown.
+  By project and custom time sections (`anchors`) take the gaps between root
+  sessions, and worktrees in the same gap keep the project's order. The list
+  by time (`timelineAnchors`) takes the gaps between top-level rows, so a
+  subagent shown at the top level because its parent is not loaded counts as
+  one and a nested one does not, and worktrees in the same gap keep the order
+  of their archived sessions, newest first.
 - The Folder condition asks for folders of a project's root by id, across
   projects. A session is in a folder when it is filed there, a worktree or a
   space likewise. Chats and folders inside a worktree are not offered, as
@@ -107,6 +118,16 @@ with its named pin lists. How the rows are drawn stays with the row model
   the built-in ones through the show toggles they always had
   (`sidebarShowChatsSection`, `sidebarShowPinnedSection`, `sidebarShowWorkSection`),
   which older clients still read. Projects is always shown.
+- Each page of Pages has its own switch and drag order in the manager's page
+  list, opened from the Pages row's edit button as a custom section opens its
+  editor. The order (`sidebarPageOrder`) and the hidden pages
+  (`sidebarHiddenPages`) are one choice for every surface. Both are lists of
+  page ids (`overview`, `archive`, `guest:<extension id>`), belong to the
+  instance as the sections do, and keep ids this client does not have: a page
+  another surface lists keeps its place and its hidden state. A page the stored order does not name,
+  a new built-in page or a newly installed extension, shows after the page it
+  follows by default (`pages/sidebarPageOrder.ts`), so it appears and never
+  goes missing. With every page hidden, Pages draws nothing.
 - Sections, pin lists and hidden sections belong to the instance they came
   from (`sectionsOwner` in the display store, stamped by every write). The local
   copy is a startup cache: switching to another instance, or starting on one,
@@ -136,6 +157,15 @@ with its named pin lists. How the rows are drawn stays with the row model
 
 ## Decisions
 
+### Why a section takes its works out of In work by rule and not by a switch
+
+A work in a user's section stood in In work too, so sections did not cut the
+noise and what was not sorted yet could not be seen (upstream #6220; ported
+2026-11-29). A switch per section would look like "Also in work" on Pinned
+and mean something else, and first match by order would make dragging a
+section change what others list. State sections are excluded because their
+rows come and go with every turn.
+
 ### Why sections are filters over works and not a second list of sessions
 
 Pinned and In work were already filters with a fixed place: pinned works, works
@@ -152,6 +182,19 @@ switch did two things, and the second depended on the order the user drags,
 so "the sections below" read as noise (maintainer, 2026-10-31). Now a section
 shows every work that matches, and its switch only says whether the work also
 stays in its project.
+
+Pinned Chats appear in sections whose Pins condition matches their list; every
+other filter keeps its project scope and never lists a Chat. A pinned Chat
+follows the same switch as a pinned project work: it leaves Chats only when
+its section takes works out of their projects (maintainer, 2026-11-26).
+Pin sections read a Chat's list from its saved metadata; the pin write carries
+the list (`withSessionPinned` keeps the first pin's `at` when the list changes),
+so a session pinned into a named list never appears under the default Pinned
+list, and a session pinned without a list reads as the default one. A pinned
+Chat qualifies as a pin root by being a listed root and pinned, nothing more:
+`isPinnedRoot` must not gate on the project-scoped root set, since a Chat never
+enters it (the collection's root sessions are project sessions only) yet is
+still a listed root that pin sections can claim.
 
 ### Why the user's sections leave works in their projects by default
 
@@ -176,6 +219,34 @@ survives, and its hidden state does too, since the hidden list keeps ids the
 client does not know. Only a profile that never had a built-in gets it at its
 default place, from the UI normalizer. The server's cap on stored entries counts every
 built-in section, so adding one never cuts the user's last section.
+
+### Why pages are kept in fields of their own and not in the section lists
+
+Pages are rows of one section, not sections, so their hidden ids and order go
+to `sidebarHiddenPages` and `sidebarPageOrder` instead of `sidebarHiddenSections`
+and `sidebarSections`. An older client never writes the new fields, so it
+cannot drop what a newer one stored, and extension page ids (up to 70
+characters) do not have to fit the 64-character section id. Storing the order
+as a full list instead of moves keeps it readable, and a page missing from it
+is placed by the default order instead of hidden, which is what lets a new
+extension show up without a migration.
+
+### Why the hidden pages are shared by every surface
+
+The user's sections are hidden per surface, but Pages shows only in the
+desktop layout (web and desktop), so a per-surface list would separate little.
+A per-surface value is stored under its surface alone, and a build that does
+not know the field drops it when it saves anything; a shared value reaches
+such a build as a plain field and is written back. A shared list therefore
+survives an older desktop app saving its settings.
+
+### Why the pages are arranged in a view of their own
+
+The first version listed them under the Pages row, expanded in place. The row
+then dragged as one tall block: its center decided where it dropped, so it
+landed a section further than the pointer, and a block taller than the panel
+could not move at all. The page list replaces the section list the way the
+section editor does, and the Pages row stays one line.
 
 ### Why the editor shows only the conditions the section asks for
 

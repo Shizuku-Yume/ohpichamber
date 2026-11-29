@@ -42,6 +42,7 @@ import { useIsTextTruncated } from '@/hooks/useIsTextTruncated';
 import { formatEffortLabel, type MobileControlsPanel } from './mobileControlsUtils';
 import { getCurrentIntlLocale, useI18n } from '@/lib/i18n';
 import { useCatalogReadiness } from '@/hooks/useCatalogReadiness';
+import { useOpenWhenReady } from '@/hooks/useOpenWhenReady';
 import { markStartupTrace } from '@/lib/startupTrace';
 import { AUTO_MODEL_ID, AUTO_PROVIDER_ID, isAutoModel } from '@/lib/routing/autoModel';
 import { selectAutoReady, useRoutingStore } from '@/stores/useRoutingStore';
@@ -455,6 +456,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
     // Use global state for model selector (allows Ctrl+M shortcut)
     const agentMenuOpen = isModelSelectorOpen;
     const setAgentMenuOpen = selection ? setLocalModelSelectorOpen : setModelSelectorOpen;
+    const handleModelMenuOpenChange = useOpenWhenReady(controlledSessionId ?? currentSessionId, isReady, isUnavailable, setAgentMenuOpen);
     const openAddProviderSettings = React.useCallback(() => {
         requestProviderConnect(true);
         setSettingsPage('providers');
@@ -2112,10 +2114,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
             handleProviderAndModelChange(entry.providerId, entry.modelId, { agentName: effectiveAgentName });
         };
 
-        const handleModelMenuOpenChange = (nextOpen: boolean) => {
-            setAgentMenuOpen(nextOpen);
-        };
-
         const modelPickerLabels = {
             searchPlaceholder: t('chat.modelControls.searchModels'),
             list: t('chat.modelControls.modelListAria'),
@@ -2137,7 +2135,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
         return (
             <Tooltip delayDuration={600}>
                 {!isCompact ? (
-                    <DropdownMenu open={isReady && agentMenuOpen} onOpenChange={isReady ? handleModelMenuOpenChange : undefined}>
+                    <DropdownMenu open={isReady && agentMenuOpen} onOpenChange={handleModelMenuOpenChange}>
                         <TooltipTrigger asChild>
                             <DropdownMenuTrigger asChild nativeButton>
                                 <button

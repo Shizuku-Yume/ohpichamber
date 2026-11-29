@@ -170,6 +170,93 @@ describe("adoptAuthoritativeSessionDirectory", () => {
     }
   })
 
+  test("keeps a nested-checkout session selected through its verified association without adopting a project", () => {
+    const previousProjects = useProjectsStore.getState().projects
+    useProjectsStore.setState({ projects: [{ id: "app", path: "/projects/app", addedAt: 1 }] })
+    useGlobalSessionsStore.getState().resetForRuntimeSwitch()
+    registerWorkspaceDirectory("workspace-nested", "/tmp/lib-worktrees/feature")
+    useGlobalSessionsStore.getState().applySnapshot([session(SESSION_ID, "workspace-nested")], [], "ready")
+    useSessionUIStore.setState({
+      nestedSessionOwners: new Map([[SESSION_ID, {
+        projectId: "app",
+        projectRoot: "/projects/app",
+        directory: "/tmp/lib-worktrees/feature",
+      }]]),
+    })
+    useSessionUIStore.getState().setCurrentSession(SESSION_ID, "/tmp/lib-worktrees/feature")
+
+    const unsubscribe = subscribeSessionAdmission()
+    try {
+      // The association admits the selection in place: no new project appears
+      // for the checkout, and the selection is never parked.
+      expect(useSessionUIStore.getState().currentSessionId).toBe(SESSION_ID)
+      expect(useSessionUIStore.getState().currentSessionDirectory).toBe("/tmp/lib-worktrees/feature")
+      expect(useProjectsStore.getState().projects).toHaveLength(1)
+    } finally {
+      unsubscribe()
+      useProjectsStore.setState({ projects: previousProjects })
+      useGlobalSessionsStore.getState().resetForRuntimeSwitch()
+      useSessionUIStore.setState({ nestedSessionOwners: new Map() })
+    }
+  })
+
+  test("parks the selection again when the association drops and nothing else admits the directory", () => {
+    const previousProjects = useProjectsStore.getState().projects
+    useProjectsStore.setState({ projects: [{ id: "app", path: "/projects/app", addedAt: 1 }] })
+    useGlobalSessionsStore.getState().resetForRuntimeSwitch()
+    registerWorkspaceDirectory("workspace-nested", "/tmp/lib-worktrees/feature")
+    useGlobalSessionsStore.getState().applySnapshot([session(SESSION_ID, "workspace-nested")], [], "ready")
+    useSessionUIStore.setState({
+      nestedSessionOwners: new Map([[SESSION_ID, {
+        projectId: "app",
+        projectRoot: "/projects/app",
+        directory: "/tmp/lib-worktrees/feature",
+      }]]),
+    })
+    useSessionUIStore.getState().setCurrentSession(SESSION_ID, "/tmp/lib-worktrees/feature")
+
+    const unsubscribe = subscribeSessionAdmission()
+    try {
+      expect(useSessionUIStore.getState().currentSessionId).toBe(SESSION_ID)
+
+      // A successful relisting that omits the checkout empties the map; the
+      // session leaves the selection as a removed checkout's would.
+      useSessionUIStore.setState({ nestedSessionOwners: new Map() })
+      expect(useSessionUIStore.getState().currentSessionId).toBeNull()
+    } finally {
+      unsubscribe()
+      useProjectsStore.setState({ projects: previousProjects })
+      useGlobalSessionsStore.getState().resetForRuntimeSwitch()
+      useSessionUIStore.setState({ nestedSessionOwners: new Map() })
+    }
+  })
+
+  test("an association for a different recorded directory admits nothing", () => {
+    const previousProjects = useProjectsStore.getState().projects
+    useProjectsStore.setState({ projects: [{ id: "app", path: "/projects/app", addedAt: 1 }] })
+    useGlobalSessionsStore.getState().resetForRuntimeSwitch()
+    registerWorkspaceDirectory("workspace-nested", "/tmp/lib-worktrees/feature")
+    useGlobalSessionsStore.getState().applySnapshot([session(SESSION_ID, "workspace-nested")], [], "ready")
+    useSessionUIStore.setState({
+      nestedSessionOwners: new Map([[SESSION_ID, {
+        projectId: "app",
+        projectRoot: "/projects/app",
+        directory: "/tmp/stale-checkout-path",
+      }]]),
+    })
+    useSessionUIStore.getState().setCurrentSession(SESSION_ID, "/tmp/lib-worktrees/feature")
+
+    const unsubscribe = subscribeSessionAdmission()
+    try {
+      expect(useSessionUIStore.getState().currentSessionId).toBeNull()
+    } finally {
+      unsubscribe()
+      useProjectsStore.setState({ projects: previousProjects })
+      useGlobalSessionsStore.getState().resetForRuntimeSwitch()
+      useSessionUIStore.setState({ nestedSessionOwners: new Map() })
+    }
+  })
+
   test("keeps an archived session selected when its removed worktree is no longer admitted", () => {
     const previousProjects = useProjectsStore.getState().projects
     useProjectsStore.setState({ projects: [] })

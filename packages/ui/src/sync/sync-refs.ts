@@ -79,6 +79,18 @@ export function getSyncSessions(directory?: string): State["session"] {
   return getDirectoryState(directory)?.session ?? []
 }
 
+export function getSyncSessionSlices(): Array<readonly [string, State["session"]]> {
+  const stores = _childStores
+  if (!stores || boundRuntimeKey !== getRuntimeKey()) return []
+  return Array.from(stores.children, ([directory, store]) => [directory, store.getState().session] as const)
+}
+
+export function getSyncMessageSlices(): Array<readonly [string, State["message"]]> {
+  const stores = _childStores
+  if (!stores || boundRuntimeKey !== getRuntimeKey()) return []
+  return Array.from(stores.children, ([directory, store]) => [directory, store.getState().message] as const)
+}
+
 /** Read sessions across all initialized child stores */
 export function getAllSyncSessions(): State["session"] {
   return Array.from(getAllSyncSessionMap().values())

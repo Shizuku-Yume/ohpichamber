@@ -10,8 +10,24 @@ import { ensureChatsRootDirectory } from '@/lib/chatDirectories';
 const isSessionAdmitted = (directory: string | null | undefined): boolean => isSessionDirectoryAdmitted(
   directory, useProjectsStore.getState().projects, useSessionUIStore.getState().availableWorktreesByProject,
 );
+
+const nestedSessionProject = (sessionId: string, directory: string | null | undefined) => {
+  const normalized = normalizePath(directory);
+  if (!normalized) return null;
+  const owner = useSessionUIStore.getState().nestedSessionOwners.get(sessionId);
+  if (!owner || owner.directory !== normalized) return null;
+  const session = useGlobalSessionsStore.getState().entityById.get(sessionId);
+  if (!session || session.parentSessionId || session.archivedAt !== undefined) return null;
+  if (normalizePath(resolveGlobalSessionDirectory(session)) !== owner.directory) return null;
+  return useProjectsStore.getState().projects.find(
+    (project) => project.id === owner.projectId && normalizePath(project.path) === owner.projectRoot,
+  ) ?? null;
+};
+
 const admittedLineageDirectory = (sessionId: string): string | null => resolveAdmittedLineageDirectory(
-  sessionId, useGlobalSessionsStore.getState().entityById, isSessionAdmitted,
+  sessionId,
+  useGlobalSessionsStore.getState().entityById,
+  (directory, ancestorId) => isSessionAdmitted(directory) || Boolean(directory && ancestorId && nestedSessionProject(ancestorId, directory)),
 );
 
 
@@ -76,7 +92,7 @@ const tryAdmitSession = (sessionId: string, directory: string): Promise<string |
     if (!currentSession()) return null;
     const currentId = currentSession();
     if (!currentId) return null;
-    if (isSessionAdmitted(normalized)) return normalized;
+    if (isSessionAdmitted(normalized) || nestedSessionProject(currentId, normalized)) return normalized;
     const adopted = await useProjectsStore.getState().adoptSessionProject(currentId, normalized, () => currentSession() !== null);
     if (!adopted) return null;
     const confirmed = normalized;
@@ -134,7 +150,7 @@ export const subscribeSessionAdmission = (): (() => void) => {
       // Any navigation since replaces the parked session; keep waiting while
       // cold discovery has not yet indexed it or resolved its directory.
       if (ui.currentSessionId || parked.revision !== getAdmissionNavigationRevision()) parked = null;
-      else if (directory && (isSessionAdmitted(directory) || record?.archivedAt)) {
+      else if (directory && (isSessionAdmitted(directory) || nestedSessionProject(parked.id, directory) || record?.archivedAt)) {
         const { id } = parked;
         parked = null;
         void ui.setCurrentSession(id, directory);
@@ -145,7 +161,7 @@ export const subscribeSessionAdmission = (): (() => void) => {
     }
     const selectedRecord = ui.currentSessionId ? records.get(ui.currentSessionId) : null;
     const selectedDirectory = selectedRecord ? resolveGlobalSessionDirectory(selectedRecord) : ui.currentSessionDirectory;
-    if (ui.currentSessionId && selectedDirectory && !selectedRecord?.archivedAt && !isSessionAdmitted(selectedDirectory) && !admittedLineageDirectory(ui.currentSessionId)) {
+    if (ui.currentSessionId && selectedDirectory && !selectedRecord?.archivedAt && !isSessionAdmitted(selectedDirectory) && !nestedSessionProject(ui.currentSessionId, selectedDirectory) && !admittedLineageDirectory(ui.currentSessionId)) {
       const id = ui.currentSessionId;
       ui.setCurrentSession(null);
       parked = { id, revision: getAdmissionNavigationRevision() };
@@ -156,7 +172,7 @@ export const subscribeSessionAdmission = (): (() => void) => {
   });
   const stopProjects = useProjectsStore.subscribe((state, previous) => { if (state.projects !== previous.projects) gateSelection(); });
   const stopUI = useSessionUIStore.subscribe((state, previous) => {
-    if (state.currentSessionId !== previous.currentSessionId || state.currentSessionDirectory !== previous.currentSessionDirectory || state.availableWorktreesByProject !== previous.availableWorktreesByProject) gateSelection();
+    if (state.currentSessionId !== previous.currentSessionId || state.currentSessionDirectory !== previous.currentSessionDirectory || state.availableWorktreesByProject !== previous.availableWorktreesByProject || state.nestedSessionOwners !== previous.nestedSessionOwners) gateSelection();
   });
   gateSelection();
   return () => {

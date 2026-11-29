@@ -22,6 +22,7 @@ This module owns worktree topology, creation and bootstrap, archive recovery, re
 - Root and listing caches reduce repeated Git calls. Creation and removal invalidate root resolutions because topology changes can change a directory's primary root. Invalidation retires in-flight root entries and prevents their results from reseeding the cache; recency updates retain the original expiry time.
 - A known branch can answer a root-branch lookup only when the project directory is the primary root. A linked checkout can have a different branch.
 - A newly created session's directory proves project ownership only through an exact registered root or known worktree. Mere containment can conceal an undiscovered checkout belonging to another project and requires full discovery.
+- For a root session in an external checkout of a repository nested inside a registered project (`nestedSessionAssociation.ts`), the repository's own Git worktree list is the only proof of the relationship: the primary row must lead the listing unpruned and match the repository, and the session's exact recorded directory must appear as a non-prunable linked checkout. A failed read grants nothing new but retains previously confirmed associations; a successful listing that omits the checkout removes them. The result is read-only placement and never enters the manageable worktree list.
 
 ### Creation and directories
 

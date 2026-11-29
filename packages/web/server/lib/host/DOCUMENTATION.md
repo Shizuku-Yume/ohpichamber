@@ -283,7 +283,8 @@ The reverse direction is a Host-initiated `POST /internal/sessions/:sessionId/pe
     7. TTS routes (`registerTtsRoutes`)
     8. Notification subscription and delivery routes (`registerNotificationRoutes`)
     9. OpenChamber release-notes and model catalog routes (`registerOpenChamberRoutes`)
-  - Returns `{ uiAuthController }`.
+
+After the access routes mount their `/api` gate, `registerFreePortRoute` registers `GET /api/system/free-port` with that same returned gate (`requireApiAuth`) — not through middleware ordering — so the request's credentials are read once.
 
 ### cli-options.js
 - `parseServeCliOptions({ argv, env, defaultPort, cloudflareProvider, managedLocalMode })`: Parses command-line arguments and environment overrides into a normalized options object:
@@ -299,12 +300,11 @@ The reverse direction is a Host-initiated `POST /internal/sessions/:sessionId/pe
 ### core-routes.js
 - `isRequestAuthorized(req, res, { tunnelAuthController, uiAuthController })`: Returns a boolean indicating if a request carries credentials accepted by `/api`, without rejecting unauthorized calls.
 - `registerServerStatusRoutes(app, dependencies)`:
-  - `GET /health`: Health snapshot, uptime, version, runtime name, compatibility capabilities, and server ID.
+  - `GET /health`: open without a session so the CLI, Electron, and paired clients can read liveness. Only a direct loopback caller carrying no forwarding headers (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`) gets the full internal snapshot; remote, tunnel, and reverse-proxied callers get an allowlisted public answer with liveness fields (`status`, `timestamp`, `openchamberVersion`, `runtime`, `compatibility`) and the server ID.
   - `GET /api/version`: Basic version and server start metadata.
   - `POST /api/system/shutdown`: Authenticated graceful server shutdown (`exitProcess: true`).
   - `POST /api/system/dev-shutdown`: Development escape hatch; terminates dev process group and loopback preview ports when `OPENCHAMBER_DEV_SHUTDOWN=true`. It passes the same shutdown authentication as `POST /api/system/shutdown` (tunnel session for tunnel-scoped requests, otherwise the UI session or client bearer token); with no auth controller configured the request is refused for every peer, loopback included.
   - `GET /api/system/info`: Process ID, runtime name, version, and start time; includes active port and tunnel URL when request is authorized.
-  - `GET /api/system/free-port`: Allocates a best-effort free loopback TCP port hint.
 - `registerAuthAndAccessRoutes(app, dependencies)`:
   - Session auth: `GET /auth/session`, `POST /auth/session`, `POST /auth/url-token`
   - Passkeys: `GET /auth/passkey/status`, `POST /auth/passkey/authenticate/options`, `POST /auth/passkey/authenticate/verify`, `POST /auth/passkey/register/options`, `POST /auth/passkey/register/verify`, `GET /api/passkeys`, `DELETE /api/passkeys/:id`

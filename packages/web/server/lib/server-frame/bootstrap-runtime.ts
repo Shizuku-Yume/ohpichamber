@@ -9,6 +9,7 @@ import { registerCanonicalHostRoutes, type CanonicalHostRoutesOptions } from '..
 import type { Application, ExpressFactory } from '../shared/http-contracts.js';
 import type { RequestOriginChecker } from '../security/request-security.js';
 import { createApiAuthGate } from './api-auth-gate.js';
+import { registerFreePortRoute } from './free-port-route.js';
 import type {
   AuthAndAccessRouteDependencies,
   CommonRequestMiddlewareDependencies,
@@ -169,7 +170,7 @@ export const createBootstrapRuntime = (dependencies: BootstrapDependencies) => {
       emitter: pluginNotificationEmitter,
     });
 
-    registerAuthAndAccessRoutes(app, {
+    const authResult = registerAuthAndAccessRoutes(app, {
       express,
       tunnelAuthController,
       uiAuthController,
@@ -186,8 +187,9 @@ export const createBootstrapRuntime = (dependencies: BootstrapDependencies) => {
       normalizeTunnelSessionTtlMs,
     });
 
-    notificationEmitRoutes.registerApiRoute(createApiAuthGate({ tunnelAuthController, uiAuthController }));
-
+    const requireApiAuth = authResult?.requireApiAuth ?? createApiAuthGate({ tunnelAuthController, uiAuthController });
+    notificationEmitRoutes.registerApiRoute(requireApiAuth);
+    registerFreePortRoute({ app, requireAuth: requireApiAuth });
     registerTtsRoutes(app, { sayTTSCapability, ttsService, resolveTtsSelection });
 
     registerNotificationRoutes(app, {

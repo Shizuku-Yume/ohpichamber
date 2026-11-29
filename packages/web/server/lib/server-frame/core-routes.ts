@@ -15,6 +15,7 @@ import { isBoolean, isRecord, isString } from '../shared/object-guards.js';
 import { parseJsonObject } from '../shared/json-values.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { isRouteGatedApiRequest } from './api-auth-gate.js';
+import { registerHealthRoute, type HealthSnapshot } from './health-route.js';
 import type { RelayPairingCandidate } from '../relay/service.js';
 
 export type RequestScope = ReturnType<ReturnType<typeof createTunnelAuth>['classifyRequestScope']>;
@@ -46,17 +47,7 @@ export interface UiAuthControllerContract {
   handleResetAuth: (req: Request, res: Response) => Promise<void | Response> | void | Response;
 }
 
-export interface HealthSnapshot {
-  agentService?: {
-    ompVersion?: string | null;
-    phase?: string;
-    ready?: boolean;
-    status?: string;
-  };
-  desktopNotifyEnabled?: boolean;
-  planModeExperimentalEnabled?: boolean;
-  apiOnly?: boolean;
-}
+export type { HealthSnapshot };
 
 export interface ServerStatusRouteDependencies {
   express: Pick<ExpressFactory, 'json'>;
@@ -211,29 +202,6 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
     return cachedServerId;
   };
 
-  const allocateLoopbackPort = async () => {
-    const net = await import('node:net');
-    return await new Promise<number>((resolve, reject) => {
-      const server = net.createServer();
-      server.on('error', reject);
-      server.listen(0, '127.0.0.1', () => {
-        try {
-          const parsedAddress = z.object({ port: z.number() }).safeParse(server.address());
-          const port = parsedAddress.success ? parsedAddress.data.port : 0;
-          server.close(() => {
-            resolve(port);
-          });
-        } catch (error) {
-          try {
-            server.close();
-          } catch {
-            void 0;
-          }
-          reject(error);
-        }
-      });
-    });
-  };
 
   const compatibility = {
     apiVersion: 1,
@@ -355,33 +323,24 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
     }
   };
 
-  app.get('/health', async (_req, res) => {
-    const serverId = await resolveServerId();
-    interface HealthResponse extends HealthSnapshot {
-      status: string;
-      timestamp: string;
-      openchamberVersion: string;
-      runtime: string;
-      compatibility: typeof compatibility;
-      serverId?: string;
-    }
-    const body: HealthResponse = {
-      status: 'ok',
-      timestamp: new Date().toISOString(),
-      openchamberVersion,
-      runtime: runtimeName,
-      compatibility,
-      ...getHealthSnapshot(),
-    };
-    if (serverId) body.serverId = serverId;
-    res.json(body);
+  const hasForwardingHeaders = (req: Request) => Object.entries(req.headers ?? {}).some(([name, value]) => {
+    if (value === undefined) return false;
+    const lower = name.toLowerCase();
+    return lower === 'forwarded' || lower === 'x-real-ip' || lower.startsWith('x-forwarded-');
   });
 
-  const requireLocalDiagnostics = (req: Request, res: Response, next: NextFunction) => {
+  const isLocalPeer = (req: Request) => {
     const remoteAddress = req.socket?.remoteAddress;
-    if (!remoteAddress || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress)
-      || req.headers['x-openchamber-relay-connection']
-      || (tunnelAuthController?.classifyRequestScope && tunnelAuthController.classifyRequestScope(req) !== 'local')) {
+    return Boolean(remoteAddress && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress))
+      && !req.headers['x-openchamber-relay-connection']
+      && !hasForwardingHeaders(req)
+      && (!tunnelAuthController?.classifyRequestScope || tunnelAuthController.classifyRequestScope(req) === 'local');
+  };
+
+  registerHealthRoute({ app, getHealthSnapshot, resolveServerId, openchamberVersion, runtimeName, compatibility, isLocalPeer });
+
+  const requireLocalDiagnostics = (req: Request, res: Response, next: NextFunction) => {
+    if (!isLocalPeer(req)) {
       res.status(403).json({ error: 'Local diagnostics require a loopback connection' });
       return;
     }
@@ -554,19 +513,6 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
       info.tunnelUrl = getTunnelUrl();
     }
     res.json(info);
-  });
-
-  app.get('/api/system/free-port', async (_req, res) => {
-    try {
-      const port = await allocateLoopbackPort();
-      if (!Number.isFinite(port) || port <= 0) {
-        return res.status(500).json({ error: 'Failed to allocate port' });
-      }
-      return res.json({ port });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : errorDetailsSchema.safeParse(error).data?.message;
-      return res.status(500).json({ error: message || 'Failed to allocate port' });
-    }
   });
 
 };
@@ -1177,6 +1123,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
       next(err);
     }
   });
+  return { requireApiAuth };
 };
 
 export const registerSettingsUtilityRoutes = (app: Application, dependencies: SettingsUtilityRouteDependencies) => {

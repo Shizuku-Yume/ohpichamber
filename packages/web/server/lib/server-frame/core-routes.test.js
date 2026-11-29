@@ -3,11 +3,15 @@ import express from 'express';
 import request from 'supertest';
 import { createTunnelAuth } from '../tunnels/tunnel-auth.js';
 import { isString } from '../shared/object-guards.js';
+import { createUiAuth } from '../ui-auth/ui-auth.js';
+import { createBootstrapRuntime } from './bootstrap-runtime.js';
 import { registerAuthAndAccessRoutes, registerCommonRequestMiddleware, registerServerStatusRoutes } from './core-routes.js';
+const disposers = [];
 
 describe('core-routes', () => {
   afterEach(() => {
     vi.useRealTimers();
+    while (disposers.length > 0) disposers.pop()();
   });
 
   it('should call gracefulShutdown with exitProcess: true on /api/system/shutdown', async () => {
@@ -1323,5 +1327,134 @@ describe('client auth routes', () => {
     expect(response.body.pid).toBe(process.pid);
     expect(response.body).not.toHaveProperty('port');
     expect(response.body).not.toHaveProperty('tunnelUrl');
+  });
+
+  it('gates GET /api/system/free-port behind API auth in bootstrap wiring', async () => {
+    const app = express();
+    const uiAuth = createUiAuth({ password: 'secret' });
+    disposers.push(() => uiAuth.dispose());
+    createBootstrapRuntime({
+      express,
+      createUiAuth: () => uiAuth,
+      registerServerStatusRoutes,
+      registerCommonRequestMiddleware,
+      registerAuthAndAccessRoutes,
+      registerTtsRoutes: vi.fn(),
+      registerNotificationRoutes: vi.fn(),
+      registerOpenChamberRoutes: vi.fn(),
+    }).setupBaseRoutes(app, {
+      process,
+      openchamberVersion: '1.0.0',
+      runtimeName: 'web',
+      serverStartedAt: '2026-01-01T00:00:00.000Z',
+      gracefulShutdown: vi.fn(async () => { }),
+      getHealthSnapshot: () => ({ agentService: { phase: 'ready', pid: 123, port: 4567, ompVersion: '19.2.1' } }),
+      uiPassword: 'secret',
+      tunnelAuthController: createTunnelAuth(),
+      readSettingsFromDiskMigrated: async () => ({}),
+      normalizeTunnelSessionTtlMs: (value) => value,
+      isRequestOriginAllowed: () => true,
+      pluginNotificationEmitter: { emit: vi.fn() },
+      canonicalAgentRoutes: {
+        service: { request: async () => new Response('{}'), getState: () => ({ phase: 'ready', pid: 123, port: 4567, ompVersion: '19.2.1' }) },
+        resolveWorkspaceScope: async () => null,
+        resolveWorkspaceDirectory: async () => null,
+        resolveSessionScope: async () => null,
+        resolveHostSessionScope: async () => null,
+        listProjects: async () => ({ projects: [] }),
+        listWorkspaces: async () => ({ workspaces: [] }),
+        resolveCredentialHandoff: async () => ({ ok: false }),
+        queueRoutes: vi.fn(),
+        sessionRoutes: vi.fn(),
+        attachmentRoutes: vi.fn(),
+      },
+      sessionRuntime: {
+        getSessionActivitySnapshot: () => ({}),
+        getSessionStateSnapshot: () => ({}),
+        getPendingBlockingRequestsSnapshot: () => ({}),
+        getSessionState: () => null,
+      },
+    });
+
+    await request(app).get('/api/system/free-port').expect(401);
+
+    const server = await new Promise((resolve) => {
+      const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+    });
+    disposers.push(() => server.close());
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const login = await request(origin).post('/auth/session').send({ password: 'secret' }).expect(200);
+    const cookie = login.headers['set-cookie'].map((entry) => entry.split(';', 1)[0]).join('; ');
+    const authorized = await request(origin).get('/api/system/free-port').set('Cookie', cookie).expect(200);
+    expect(authorized.body.port).toBeGreaterThan(0);
+  });
+
+  it('answers /health with Agent Service details only to a direct loopback caller and blocks proxied local diagnostics', async () => {
+    const createApp = (remoteAddress) => {
+      const app = express();
+      if (remoteAddress) {
+        app.use((req, _res, next) => {
+          Object.defineProperty(req.socket, 'remoteAddress', { configurable: true, value: remoteAddress });
+          next();
+        });
+      }
+      registerServerStatusRoutes(app, {
+        express,
+        process,
+        openchamberVersion: '1.2.3',
+        runtimeName: 'web',
+        serverStartedAt: '2026-01-01T00:00:00.000Z',
+        getHealthSnapshot: () => ({
+          agentService: { phase: 'ready', pid: 4242, port: 4321, ompVersion: '19.2.1' },
+          desktopNotifyEnabled: true,
+          planModeExperimentalEnabled: false,
+          apiOnly: false,
+        }),
+        getServerId: async () => 'srv-1',
+        gracefulShutdown: vi.fn(),
+        tunnelAuthController: createTunnelAuth(),
+        uiAuthController: { requireAuth: (_req, _res, next) => next() },
+      });
+      return app;
+    };
+
+    const direct = await request(createApp()).get('/health').expect(200);
+    expect(direct.body).toMatchObject({
+      status: 'ok',
+      serverId: 'srv-1',
+      agentService: { phase: 'ready', pid: 4242, port: 4321, ompVersion: '19.2.1' },
+      desktopNotifyEnabled: true,
+      planModeExperimentalEnabled: false,
+      apiOnly: false,
+    });
+
+    const lan = await request(createApp('192.168.1.20')).get('/health').expect(200);
+    const proxied = await request(createApp()).get('/health')
+      .set('Host', 'chamber.example.com')
+      .set('X-Real-IP', '203.0.113.7')
+      .set('X-Forwarded-For', '203.0.113.7')
+      .set('X-Forwarded-Proto', 'https')
+      .set('X-Forwarded-Host', 'chamber.example.com')
+      .expect(200);
+    const forwardedHeader = await request(createApp()).get('/health').set('Forwarded', 'for=203.0.113.7').expect(200);
+    const relayed = await request(createApp()).get('/health').set('x-openchamber-relay-connection', 'conn-1').expect(200);
+    for (const response of [lan, proxied, forwardedHeader, relayed]) {
+      expect(response.body).toMatchObject({
+        status: 'ok',
+        openchamberVersion: '1.2.3',
+        runtime: 'web',
+        serverId: 'srv-1',
+      });
+      expect(response.body).not.toHaveProperty('agentService');
+      expect(response.body).not.toHaveProperty('desktopNotifyEnabled');
+      expect(response.body).not.toHaveProperty('planModeExperimentalEnabled');
+      expect(response.body).not.toHaveProperty('apiOnly');
+      expect(JSON.stringify(response.body)).not.toMatch(/4242|4321|19\.2\.1/);
+    }
+
+    await request(createApp()).get('/api/diagnostics/local-files').set('X-Forwarded-For', '127.0.0.1').expect(403);
+    await request(createApp()).get('/api/diagnostics/local-files').set('Forwarded', 'for=127.0.0.1').expect(403);
+    await request(createApp()).get('/api/diagnostics/local-files').set('X-Real-IP', '127.0.0.1').expect(403);
+    await request(createApp()).get('/api/diagnostics/local-files').set('X-Forwarded-Host', 'chamber.example.com').expect(403);
   });
 });

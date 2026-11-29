@@ -13,6 +13,7 @@ test('the native external URL command opens a confirmed application link', async
     tryParseExternalUrl,
     findConfiguredHostForUrl: () => null,
     shell: { openExternal: async (url) => { opened.push(url); } },
+    contextWindowController: { handles: () => false, invoke: async () => null },
   });
   const url = 'vscode://file/tmp/project/index.ts:10';
   await invoke(null, 'desktop_open_external_url', { url });

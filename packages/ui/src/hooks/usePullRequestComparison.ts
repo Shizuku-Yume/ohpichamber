@@ -6,7 +6,8 @@ import { mergeIncompleteSourceControlPage, sourceControlReadContextParts } from 
 import type { PageResult } from '@/lib/source-control/types';
 import { useI18n } from '@/lib/i18n';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
-import { useChangeRequestDiffServing, useChangeRequestTerm } from '@/lib/source-control/providers/registry';
+import { useChangeRequestDiffServing, useChangeRequestTerm, useSourceControlProvider } from '@/lib/source-control/providers/registry';
+import { stateQualifierIn } from '@/components/references/referencePickerItems';
 import { useRepositoryHost } from '@/components/references/referenceSources';
 import { useGitStore } from '@/stores/useGitStore';
 import { usePullRequestSelectionStore } from '@/stores/usePullRequestSelectionStore';
@@ -16,6 +17,9 @@ import {
   getSourceControlStatusKey,
   useGitHubPrStatusStore,
 } from '@/stores/useGitHubPrStatusStore';
+import {
+  DEFAULT_PULL_REQUEST_FILTER, filterPullRequests, pullRequestListState, type PullRequestFilter,
+} from '@/components/views/git/pullRequestFilter';
 import { useRuntimeAPIs } from './useRuntimeAPIs';
 import { useDebouncedValue } from './useDebouncedValue';
 
@@ -62,13 +66,37 @@ export const mergePullRequestPage = (
   return { prs: [...merged.values()], incompleteProjectIds: result.incompleteProjectIds ?? [] };
 };
 
+export interface PullRequestComparison {
+  enabled: boolean;
+  readContext: SourceControlReadContext | null;
+  provider: string | null;
+  diffUnavailable: boolean;
+  selectedSource: PullRequestSource | null;
+  prs: ChangeRequest[];
+  visiblePrs: ChangeRequest[];
+  query: string;
+  setQuery: (query: string) => void;
+  filter: PullRequestFilter;
+  setFilter: (filter: PullRequestFilter) => void;
+  stateQualifier: string | null;
+  loading: boolean;
+  loadingMore: boolean;
+  hasMore: boolean;
+  incompleteProjectIds: string[];
+  error: string | null;
+  refresh: () => Promise<void>;
+  revalidate: () => Promise<void>;
+  loadMore: () => Promise<void>;
+  select: (pr: ChangeRequest) => void;
+}
+
 export function usePullRequestComparison(
   directory: string | null,
   branch: string | null,
   readContext: SourceControlReadContext | null,
   enabled: boolean,
   preferredSource?: PullRequestSource,
-) {
+): PullRequestComparison {
   const { sourceControl } = useRuntimeAPIs();
   const { t } = useI18n();
   const runtimeKey = useGitStore((state) => state.runtimeKey);
@@ -79,6 +107,7 @@ export function usePullRequestComparison(
   const context = latestContext;
   const hostProvider = useRepositoryHost(directory)?.provider;
   const provider = context?.provider ?? hostProvider ?? null;
+  const { advancedSearch } = useSourceControlProvider(provider).features;
   const changeRequestTerm = useChangeRequestTerm(provider);
   // A served host may list its change requests and still not serve their diff.
   const diffServing = useChangeRequestDiffServing(provider);
@@ -93,7 +122,17 @@ export function usePullRequestComparison(
     ? preferredSource : null;
   const [query, setQuery] = useState('');
   const search = useDebouncedValue(query, 350).trim();
-  const key = JSON.stringify([selectionKey, search, contextKey]);
+  const [filterEntry, setFilterEntry] = useState({ selectionKey, filter: DEFAULT_PULL_REQUEST_FILTER });
+  const [enabledBefore, setEnabledBefore] = useState(enabled);
+  if (enabledBefore !== enabled) {
+    setEnabledBefore(enabled);
+    if (!enabled) setFilterEntry({ selectionKey, filter: DEFAULT_PULL_REQUEST_FILTER });
+  }
+  const filter = filterEntry.selectionKey === selectionKey ? filterEntry.filter : DEFAULT_PULL_REQUEST_FILTER;
+  const setFilter = useCallback((next: PullRequestFilter) => setFilterEntry({ selectionKey, filter: next }), [selectionKey]);
+  const stateQualifier = advancedSearch ? stateQualifierIn(search) : null;
+  const listState = pullRequestListState(filter.status);
+  const key = JSON.stringify([selectionKey, search, contextKey, listState]);
   const [list, setList] = useState<PullRequestList | null>(() => sharedLists.get(key)?.list ?? null);
   const listRef = useRef(list);
   listRef.current = list;
@@ -132,8 +171,10 @@ export function usePullRequestComparison(
   const branchProject = branchStatus?.project ?? null;
   useEffect(() => {
     if (!enabled || !auth.connected || !branchPr || !branchProject || usePullRequestSelectionStore.getState().selections.has(selectionKey)) return;
-    saveSelection(selectionKey, { kind: 'pr', number: branchPr.number,
-      sourceRepo: { owner: branchProject.owner, repo: branchProject.name } });
+    saveSelection(selectionKey, {
+      kind: 'pr', number: branchPr.number,
+      sourceRepo: { owner: branchProject.owner, repo: branchProject.name }
+    });
   }, [auth.connected, branchPr, branchProject, enabled, saveSelection, selectionKey]);
 
   useEffect(() => {
@@ -157,7 +198,7 @@ export function usePullRequestComparison(
       if (!sourceControl) throw new Error(t(changeRequestCopy('session.githubPrPicker.error.runtimeUnavailable', changeRequestTerm)));
       if (!context || !auth.connected) throw new Error(t(changeRequestCopy('session.githubPrPicker.empty.notConnected', changeRequestTerm)));
       const page = previous ? previous.page + 1 : 1;
-      const result = await sourceControl.changeRequestsList(context, { page, query: search || undefined });
+      const result = await sourceControl.changeRequestsList(context, { page, query: search || undefined, state: listState });
       if (requestId.current !== id || getRuntimeKey() !== runtime || owner.current.key !== key || !owner.current.enabled) return;
       const merged = mergePullRequestPage(shown, result, Boolean(previous));
       const ready: ReadyList = { key, status: 'ready', ...merged, page, hasMore: result.hasMore, error: null };
@@ -171,7 +212,7 @@ export function usePullRequestComparison(
     } finally {
       if (requestId.current === id) setLoadingMore(false);
     }
-  }, [auth.connected, changeRequestTerm, directory, enabled, key, search, sourceControl, t]);
+  }, [auth.connected, changeRequestTerm, directory, enabled, key, listState, search, sourceControl, t]);
 
   const revalidate = useCallback(() => {
     const shared = sharedLists.get(key);
@@ -182,17 +223,23 @@ export function usePullRequestComparison(
 
   useEffect(() => {
     if (listRef.current?.key !== key || listRef.current.status !== 'ready' || sharedLists.has(key)) void revalidate();
-    return () => { requestId.current += 1; };
+    return () => {
+      requestId.current += 1;
+      setLoadingMore(false);
+    };
   }, [key, revalidate]);
   const current = list?.key === key ? list : null;
+  const prs = current?.status === 'ready' ? current.prs : NO_PULL_REQUESTS;
   return {
     enabled,
     readContext: context,
     provider,
     diffUnavailable,
     selectedSource: pendingPreference ?? selectedSource,
-    prs: current?.status === 'ready' ? current.prs : NO_PULL_REQUESTS,
+    prs,
+    visiblePrs: filterPullRequests(prs, stateQualifier ? { ...filter, status: 'all' } : filter),
     query, setQuery,
+    filter, setFilter, stateQualifier,
     loading: enabled && (!current || current.status === 'loading' || search !== query.trim()),
     loadingMore,
     hasMore: current?.status === 'ready' && current.hasMore,

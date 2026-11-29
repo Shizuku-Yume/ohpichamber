@@ -32,7 +32,7 @@ function setup() {
   const runtime = createDictationRuntime({
     app,
     server,
-    express: { json: () => () => {} },
+    express: { json: () => () => { } },
     isRequestOriginAllowed: () => false,
     rejectWebSocketUpgrade,
     modelsDir,
@@ -123,7 +123,7 @@ class FakeSttSession extends EventEmitter {
     this.segmentCounter = 0;
   }
 
-  appendPcm16() {}
+  appendPcm16() { }
 
   commit() {
     const segmentId = `seg-${this.segmentCounter}`;
@@ -135,7 +135,7 @@ class FakeSttSession extends EventEmitter {
     });
   }
 
-  clear() {}
+  clear() { }
 
   close() {
     this.closed = true;
@@ -151,7 +151,7 @@ const fakeService = {
     sessions.push(session);
     return { session };
   },
-  shutdown: () => {},
+  shutdown: () => { },
 };
 
 function loudChunkBase64(samples = 1600, amplitude = 8000) {
@@ -282,6 +282,68 @@ describe('dictation runtime', () => {
 
     send(socket, { type: 'cancel', dictationId: 'd4' });
     socket.close();
+  });
+
+  it('tells a client that its stream is gone, on whichever socket asks', async () => {
+    const { socket, messages } = await connect(url);
+    const released = () => messages.filter((m) => m.reasonCode === 'stream_released').length;
+    send(socket, { type: 'finish', dictationId: 'gone', finalSeq: 0 });
+    await vi.waitFor(() => expect(released()).toBe(1));
+    send(socket, { type: 'chunk', dictationId: 'gone', seq: 0, audio: loudChunkBase64() });
+    await vi.waitFor(() => expect(released()).toBe(2));
+    socket.close();
+  });
+
+  it('refuses a finish or cancel from a different socket while the owner is live', async () => {
+    const owner = await connect(url);
+    await vi.waitFor(() => expect(owner.messages.some((m) => m.type === 'ready')).toBe(true));
+    send(owner.socket, { type: 'start', dictationId: 'owned', format: FORMAT, options: { provider: 'local' } });
+    await vi.waitFor(() => expect(owner.messages.some((m) => m.type === 'ack')).toBe(true));
+    const creationsBefore = sessionCreations;
+
+    const intruder = await connect(url);
+    await vi.waitFor(() => expect(intruder.messages.some((m) => m.type === 'ready')).toBe(true));
+    send(intruder.socket, { type: 'cancel', dictationId: 'owned' });
+    send(intruder.socket, { type: 'finish', dictationId: 'owned', finalSeq: 0 });
+    send(intruder.socket, { type: 'chunk', dictationId: 'owned', seq: 0, audio: loudChunkBase64() });
+    // A guessed start must not re-point output routing at the intruder either.
+    send(intruder.socket, { type: 'start', dictationId: 'owned', format: FORMAT, options: { provider: 'local' } });
+    // The server answers a ping in order, so its pong proves the refused
+    // messages above were all processed; refused work answers nothing.
+    send(intruder.socket, { type: 'ping' });
+    await vi.waitFor(() => expect(intruder.messages.some((m) => m.type === 'pong')).toBe(true));
+
+    // The stream survived: the owner can still finish it and receives the final itself.
+    send(owner.socket, { type: 'chunk', dictationId: 'owned', seq: 0, audio: loudChunkBase64() });
+    send(owner.socket, { type: 'finish', dictationId: 'owned', finalSeq: 0 });
+    await vi.waitFor(() => expect(owner.messages.some((m) => m.type === 'final')).toBe(true));
+    expect(owner.messages.find((m) => m.type === 'final').text).toBe('hello world');
+    expect(sessionCreations).toBe(creationsBefore);
+    expect(intruder.messages.some((m) => m.type === 'final' || m.type === 'partial')).toBe(false);
+
+    intruder.socket.close();
+    owner.socket.close();
+  });
+
+  it('lets a client re-adopt its stream from a new socket after the owner socket closed', async () => {
+    const owner = await connect(url);
+    await vi.waitFor(() => expect(owner.messages.some((m) => m.type === 'ready')).toBe(true));
+    send(owner.socket, { type: 'start', dictationId: 'resumable', format: FORMAT, options: { provider: 'local' } });
+    await vi.waitFor(() => expect(owner.messages.some((m) => m.type === 'ack')).toBe(true));
+    send(owner.socket, { type: 'chunk', dictationId: 'resumable', seq: 0, audio: loudChunkBase64() });
+
+    const closed = once(owner.socket, 'close');
+    owner.socket.terminate();
+    await closed;
+
+    const reconnected = await connect(url);
+    send(reconnected.socket, { type: 'start', dictationId: 'resumable', format: FORMAT, options: { provider: 'local' } });
+    await vi.waitFor(() => expect(reconnected.messages.some((m) => m.type === 'ack')).toBe(true));
+    send(reconnected.socket, { type: 'finish', dictationId: 'resumable', finalSeq: 0 });
+    await vi.waitFor(() => expect(reconnected.messages.some((m) => m.type === 'final')).toBe(true));
+    expect(reconnected.messages.find((m) => m.type === 'final').text).toBe('hello world');
+
+    reconnected.socket.close();
   });
 
   // Last: it shuts the runtime down.

@@ -255,6 +255,9 @@ export function createDictationRuntime({
       if (socket) {
         sendToSocket(socket, { type, ...payload });
       }
+      if (type === 'error' && payload.reasonCode === 'stream_released') {
+        socketByDictationId.delete(payload.dictationId);
+      }
       if (type === 'final' && 'text' in payload) {
         rememberFinal(payload.dictationId, payload.text);
         clearDetachTimer(payload.dictationId);
@@ -268,6 +271,23 @@ export function createDictationRuntime({
   const attachDictation = (dictationId: string, socket: WebSocket) => {
     clearDetachTimer(dictationId);
     socketByDictationId.set(dictationId, socket);
+  };
+
+  const answerUnknownTo = (dictationId: string, socket: WebSocket) => {
+    if (!manager.streams.has(dictationId)) {
+      socketByDictationId.set(dictationId, socket);
+    }
+  };
+
+  const ownsStream = (dictationId: string, socket: WebSocket): boolean => {
+    if (!manager.streams.has(dictationId) && !manager.starting.has(dictationId)) {
+      return true;
+    }
+    const owner = socketByDictationId.get(dictationId);
+    if (owner === undefined || owner === socket) {
+      return true;
+    }
+    return owner.readyState !== 1;
   };
 
   const detachSocket = (socket: WebSocket) => {
@@ -329,6 +349,9 @@ export function createDictationRuntime({
             send({ type: 'final', dictationId: message.dictationId, text: finishedText });
             return;
           }
+          if (!ownsStream(message.dictationId, socket)) {
+            return;
+          }
           attachDictation(message.dictationId, socket);
           void manager.handleStart(message.dictationId, message.format, options);
           return;
@@ -341,6 +364,10 @@ export function createDictationRuntime({
           ) {
             return;
           }
+          if (!ownsStream(message.dictationId, socket)) {
+            return;
+          }
+          answerUnknownTo(message.dictationId, socket);
           manager.handleChunk({
             dictationId: message.dictationId,
             seq: message.seq,
@@ -352,11 +379,18 @@ export function createDictationRuntime({
           if (!isString(message.dictationId) || !isNumber(message.finalSeq)) {
             return;
           }
+          if (!ownsStream(message.dictationId, socket)) {
+            return;
+          }
+          answerUnknownTo(message.dictationId, socket);
           manager.handleFinish(message.dictationId, message.finalSeq);
           return;
         }
         case 'cancel': {
           if (!isString(message.dictationId)) {
+            return;
+          }
+          if (!ownsStream(message.dictationId, socket)) {
             return;
           }
           clearDetachTimer(message.dictationId);

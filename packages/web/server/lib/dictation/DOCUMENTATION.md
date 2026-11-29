@@ -121,6 +121,31 @@ from a small cache: the runtime keeps the last `final` texts for
 timer). A `start` naming such an id gets `final` with the same text and no new
 stream, so the text is not lost to a reconnect that came too late.
 
+### Stream ownership across sockets
+
+A stream belongs to the socket that started it. A `start`, `chunk`, `finish`
+or `cancel` naming a live stream from a different socket is ignored while its
+owning socket is still open: an id is a bearer secret only inside one
+connection, not a capability any connected client can exercise. Because ids
+are `crypto.randomUUID()`-based (`dic_<uuid>`) on the client, they carry 122
+bits of entropy and no timestamp, so they are not enumerable in the first
+place. Once the owning socket is gone — closed, or no longer open at the
+transport level — the stream is adoptable again, which is exactly the
+legitimate reconnect path above: the same client re-`start`s the id within
+the grace window and the new socket becomes its owner. A repeated `start`
+that merely resumes never re-points output routing at a stranger, because the
+ownership check runs before the attach.
+
+### Release of an abandoned stream
+
+A stream that receives no `start`, `chunk` or `finish` for 5 minutes
+(`DEFAULT_IDLE_RELEASE_MS`) is closed even while its socket lives, with a
+retryable `error` whose `reasonCode` is `stream_released`. A `chunk` naming a
+stream the server does not hold gets the same reason. The client opens a
+stream under a new id when the microphone delivers or the user confirms, and
+replays all of its buffered audio into it. The new id keeps late replies about
+the released stream from touching its replacement. After `finish` the finalization timeout bounds the stream instead.
+
 ## Segmentation
 
 A dictation is one segment unless it runs long. Past `segmentMinSeconds`
@@ -152,6 +177,10 @@ user is still speaking, so only the tail is left to transcribe on stop.
   Whisper-style providers do not hallucinate on silence.
 - Model files live under `~/.config/ohpichamber/speech-models`.
 - Model installation verifies required files in a staging directory before promotion. Extraction failures remove the staging directory and cached archive.
+- An open stream keeps its worker session, and any open session keeps the
+  worker and about 1 GB of model alive. Closing a session never starts a
+  worker, and a session whose worker is gone fails before a new worker starts,
+  so neither holds the next worker past its idle TTL.
 
 ## Decisions
 
@@ -284,6 +313,15 @@ The native addon depends on shared libraries in its platform package, so the
 loader prepends that directory to the platform's dynamic-loader search path
 before requiring the addon. Finding the addon alone does not make its shared
 libraries discoverable.
+
+### Why idleness is counted in chunks and not in speech
+
+A live recording sends a chunk every second, silence included, so a pause in
+speech of any length keeps the stream. No chunks for 5 minutes means the
+client lost the stream or the system suspended its microphone. The first has
+nobody to notify; the second loses nothing, because the client keeps every
+segment until the final text. Requiring speech instead would cut off someone
+who stopped to think.
 
 ### Why the worker shuts down while idle and not only on server exit
 

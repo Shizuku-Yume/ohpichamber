@@ -28,7 +28,7 @@ type PersistedChatDraftEnvelope = {
   drafts: Record<string, PersistedChatDraft>;
 };
 
-const STORAGE_KEY = 'openchamber.chatDrafts.v2';
+export const CHAT_DRAFTS_STORAGE_KEY = 'openchamber.chatDrafts.v2';
 const MAX_DRAFTS = 50;
 const storage = getDeferredSafeStorage();
 const deletionListeners = new Set<(identity: ChatDraftIdentity) => void>();
@@ -53,7 +53,7 @@ export const getChatDraftIdentityKey = (identity: ChatDraftIdentity): string =>
   JSON.stringify([identity.runtimeKey, identity.directory, identity.sessionId]);
 
 const readEnvelope = (): PersistedChatDraftEnvelope => {
-  const raw = storage.getItem(STORAGE_KEY);
+  const raw = storage.getItem(CHAT_DRAFTS_STORAGE_KEY);
   if (raw === cachedRawEnvelope && cachedEnvelope) return cachedEnvelope;
   try {
     const parsed = JSON.parse(raw ?? '') as Partial<PersistedChatDraftEnvelope>;
@@ -77,7 +77,7 @@ const readEnvelope = (): PersistedChatDraftEnvelope => {
     cachedEnvelope = { version: 2, drafts };
     return cachedEnvelope;
   } catch {
-    storage.removeItem(STORAGE_KEY);
+    storage.removeItem(CHAT_DRAFTS_STORAGE_KEY);
     cachedRawEnvelope = null;
     cachedEnvelope = { version: 2, drafts: {} };
     return cachedEnvelope;
@@ -89,7 +89,7 @@ const writeEnvelope = (envelope: PersistedChatDraftEnvelope): void => {
   cachedRawEnvelope = serialized;
   cachedEnvelope = envelope;
   countSyncPersistenceSerialization(serialized);
-  storage.setItem(STORAGE_KEY, serialized);
+  storage.setItem(CHAT_DRAFTS_STORAGE_KEY, serialized);
 };
 
 export const readChatDraft = (identity: ChatDraftIdentity | null): ChatDraftSnapshot => {

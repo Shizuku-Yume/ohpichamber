@@ -1,6 +1,8 @@
 import React from 'react';
+import { FieldDictationHost } from '@/components/dictation/FieldDictationHost';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { usePwaManifestSync } from '@/hooks/usePwaManifestSync';
+import { useSettingsFileSync } from '../hooks/useSettingsFileSync';
 import { useMessageQueueHoldSync } from '@/hooks/useMessageQueueHoldSync';
 import { useSessionAutoCleanup } from '@/hooks/useSessionAutoCleanup';
 import { useMergedWorktreeCleanup } from '@/hooks/useMergedWorktreeCleanup';
@@ -71,6 +73,7 @@ export function SyncRuntimeEffects({ backgroundWorkEnabled }: {
   useMergedWorktreeCleanup({ enabled: backgroundWorkEnabled });
   useMessageQueueHoldSync();
   useSessionWarmingSync();
+  useSettingsFileSync();
 
   return <SyncOptimisticBridge />;
 }
@@ -86,6 +89,7 @@ export function SyncAppEffects({ backgroundWorkEnabled }: {
     <>
       <SyncRuntimeEffects backgroundWorkEnabled={backgroundWorkEnabled} />
       <MiniChatPresenceBridge />
+      <FieldDictationHost />
     </>
   );
 }

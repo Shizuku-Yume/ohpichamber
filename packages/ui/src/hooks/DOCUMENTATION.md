@@ -43,6 +43,7 @@ renders the composition itself so removing a member fails the suite.
 - The queue re-reads its state at dispatch time instead of trusting the render-time snapshot, and keys in-flight sends by session rather than directory, so a session that moves mid-send cannot start a second send from its new directory.
 - A queued message is delivered as captured: mentions resolved, attachments kept, and the send configuration recorded at queue time. Legacy items without captured configuration retry until configuration hydration finishes instead of being stranded.
 - OpenCode v2 writes the provider and model on the assistant message, and a send switches the session record before the prompt goes out. The session record therefore names the next turn's model before any answer exists, and the composer's model only counts before the first answer.
+- A running compaction (`snapshot.compacting !== null`) names no model until it ends, because the compactor can differ from the thread's last assistant model.
 - A provider's rate-limit reset comes from the 429 body, top level or under `error`, as an ISO date or epoch seconds or milliseconds. OpenCode caps a retry at 15 minutes, so a limit that lifts later otherwise shows a retry bound to fail again. Reset headers stay inside OpenCode and never reach the client.
 - The tray merges status by session: a missing or idle entry from one store never overwrites a busy or retry entry from another. A session counts as active when either the synced child stores or the cross-project status map says so.
 

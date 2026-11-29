@@ -295,7 +295,7 @@ export function useAssistantStatus(): AssistantStatusSnapshot {
     }, [baseWorking, sessionPermissionRequests, formHoldsTurn]);
 
     return {
-        activeModel: activeAssistant.model,
+        activeModel: isCompacting ? null : activeAssistant.model,
         forming,
         working,
     };

@@ -289,7 +289,6 @@ route-deps	createOpenChamberControlService.workNaming	## 2026-11-10 - Merge upst
 unused-route-fn	createDeltaCoalescer	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 unused-route-fn	createGuestAgentContext	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 unused-route-fn	createServiceLifetime	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
-unused-route-fn	createRepositoryIdResolver	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 unused-route-fn	createLocalPlace	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired or superseded in OMP architecture
 unused-route-fn	createLiveDockerPlace	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired or superseded in OMP architecture
 unused-route-fn	createFakeDocker	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired or superseded in OMP architecture
@@ -641,3 +640,4 @@ route-deps	createNotificationTriggerRuntime.isInAutoReview	## 2026-11-11 - Keep 
 route-deps	createTerminalRuntime.express	## 2026-11-11 - Keep the remaining web modules on the fork Host and Canonical owners in the v2.7.0 merge	TerminalRuntime no longer accepts an unused express dependency.
 route-deps	createTerminalRuntime.TERMINAL_INPUT_WS_REBIND_WINDOW_MS	## 2026-11-11 - Keep the remaining web modules on the fork Host and Canonical owners in the v2.7.0 merge	TerminalRuntime owns its rebind window constant internally rather than taking TERMINAL_INPUT_WS_REBIND_WINDOW_MS.
 route-deps	createTerminalRuntime.TERMINAL_INPUT_WS_MAX_REBINDS_PER_WINDOW	## 2026-11-11 - Keep the remaining web modules on the fork Host and Canonical owners in the v2.7.0 merge	TerminalRuntime owns its max-rebinds constant internally rather than taking TERMINAL_INPUT_WS_MAX_REBINDS_PER_WINDOW.
+runtime-constructor	createIntegrateTempWorktree	OMP packages/web/server/lib/git/integrate-checkouts.ts	Upstream v2.8.1 itself deleted the v2.8.0 branch-checkout helper when C53 reworked integration onto detached temporary checkouts; the fork ports the v2.8.1 shape, whose temp-checkout creation lives in integrate-checkouts.ts, so no separate constructor exists to call.

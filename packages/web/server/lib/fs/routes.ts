@@ -1,7 +1,7 @@
 import { createRealpathCache } from '../path-realpath-cache.js';
 
 import { canonicalDirectoryPath } from './canonical-path.js';
-import { containedPath, containedRenamePaths, containedWritePath, isPathWithinRoot } from './workspace-target.js';
+import { containedPathOrChatFolder, containedRenamePaths, containedWritePath, isPathWithinRoot } from './workspace-target.js';
 
 import { redactGitText } from '../git/redaction.js';
 
@@ -404,6 +404,24 @@ const resolveWorkspacePathFromWorktrees = async ({ targetPath, baseDirectory, pa
   return { ok: false, error: 'Path is outside of active workspace' };
 };
 
+const resolveChatsPathWithoutProject = async ({ targetPath, chatsRoots, path, os, fsPromises, normalizeDirectoryPath }: Omit<WorkspaceContextOptions, 'req' | 'resolveProjectDirectory' | 'managedRoots'>): Promise<WorkspacePathResult | null> => {
+  const resolveIn = (baseDirectory: string) => resolveWorkspacePath({ targetPath, baseDirectory, path, os, normalizeDirectoryPath, managedRoots: [] });
+  for (const root of chatsRoots) {
+    const lexical = resolveIn(root);
+    if (lexical.ok) return lexical;
+    if (lexical.error !== 'Path is outside of active workspace') return null;
+  }
+  for (const root of chatsRoots) {
+    try {
+      const canonical = resolveIn(await canonicalDirectoryPath(root, fsPromises, path));
+      if (canonical.ok) return canonical;
+    } catch (error) {
+      console.warn('Failed to resolve chats root:', error);
+    }
+  }
+  return null;
+};
+
 const resolveWorkspacePathFromContext = async ({
   req,
   targetPath,
@@ -413,32 +431,54 @@ const resolveWorkspacePathFromContext = async ({
   fsPromises,
   normalizeDirectoryPath,
   managedRoots,
+  chatsRoots,
 }: WorkspaceContextOptions): Promise<WorkspacePathResult> => {
   const resolvedProject = await resolveProjectDirectory(req);
-  const bases = [resolvedProject.directory, ...managedRoots, resolvedProject.requestedDirectory];
-  for (const baseDirectory of bases) {
-    if (!baseDirectory) continue;
-    const resolved = resolveWorkspacePath({
-      targetPath, baseDirectory, path, os, normalizeDirectoryPath, managedRoots: [],
+  if (!resolvedProject.directory) {
+    const chatsPath = await resolveChatsPathWithoutProject({ targetPath, chatsRoots, path, os, fsPromises, normalizeDirectoryPath });
+    return chatsPath ?? { ok: false, error: resolvedProject.error || 'Active workspace is required' };
+  }
+
+  const resolved = resolveWorkspacePath({
+    targetPath,
+    baseDirectory: resolvedProject.directory,
+    path,
+    os,
+    normalizeDirectoryPath,
+    managedRoots,
+  });
+  if (resolved.ok || resolved.error !== 'Path is outside of active workspace') {
+    return resolved;
+  }
+
+  const requestedBase = resolvedProject.requestedDirectory;
+  if (requestedBase && requestedBase !== resolvedProject.directory) {
+    const lexical = resolveWorkspacePath({
+      targetPath,
+      baseDirectory: requestedBase,
+      path,
+      os,
+      normalizeDirectoryPath,
+      managedRoots,
     });
-    if (resolved.ok || resolved.error !== 'Path is outside of active workspace') return resolved;
+    if (lexical.ok) {
+      return lexical;
+    }
   }
 
   let resolutionError: unknown;
   for (const root of managedRoots) {
     try {
       const canonicalRoot = await canonicalDirectoryPath(root, fsPromises, path);
-      const resolvedPath = path.resolve(normalizeDirectoryPath(targetPath));
+      const normalizedTarget = normalizeDirectoryPath(targetPath);
+      if (!isStringInput(normalizedTarget)) return { ok: false, error: 'Path is required' };
+      const resolvedPath = path.resolve(normalizedTarget);
       if (isPathWithinRoot(resolvedPath, canonicalRoot, path, os)) {
         return { ok: true, base: canonicalRoot, resolved: resolvedPath };
       }
     } catch (error) {
       resolutionError ??= error;
     }
-  }
-  if (!resolvedProject.directory) {
-    if (resolutionError) throw resolutionError;
-    return { ok: false, error: resolvedProject.error || 'Active workspace is required' };
   }
   const worktree = await resolveWorkspacePathFromWorktrees({
     targetPath,
@@ -1676,7 +1716,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         return res.status(400).json({ error: resolved.error });
       }
 
-      const deletePath = await containedPath(resolved, { fsPromises, path, os });
+      const deletePath = await containedPathOrChatFolder(resolved, chatsRoots, { fsPromises, path, os });
       if (!deletePath) return res.status(403).json({ error: 'Access denied' });
       await fsPromises.rm(deletePath, { recursive: true, force: true });
       return res.json({ success: true, path: resolved.resolved });

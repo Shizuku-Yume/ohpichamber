@@ -8,6 +8,7 @@ import { useGuestsStore } from '@/lib/guests/store';
 import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
 import { normalizePath } from '@/lib/pathNormalization';
 import { useProjectsStore } from '@/stores/useProjectsStore';
+import { listIntegrateCheckouts } from '@/lib/worktrees/integrateCheckouts';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 
 const knownPlaces = (): GuestMarkPlace[] => {
@@ -26,6 +27,10 @@ const knownPlaces = (): GuestMarkPlace[] => {
       const path = normalizePath(worktree.path);
       if (path && !projectByPath.has(path)) places.push({ path, projectId });
     }
+  }
+  for (const checkout of listIntegrateCheckouts()) {
+    const projectId = checkout.projectPaths.flatMap((path) => projectByPath.get(path) ?? [])[0];
+    if (projectId) places.push({ path: checkout.path, projectId });
   }
   return places;
 };

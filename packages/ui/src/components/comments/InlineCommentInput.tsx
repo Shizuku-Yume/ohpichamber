@@ -103,9 +103,9 @@ export function InlineCommentInput({
   const rangeLabel = wholeFile
     ? t('inlineComment.range.wholeFile')
     : !displayRange ? null
-    : displayRange.start === displayRange.end
-      ? t('review.range.line', { line: displayRange.start })
-      : t('inlineComment.range.lines', { start: displayRange.start, end: displayRange.end });
+      : displayRange.start === displayRange.end
+        ? t('review.range.line', { line: displayRange.start })
+        : t('inlineComment.range.lines', { start: displayRange.start, end: displayRange.end });
   const ariaLabel = [
     fileLabel,
     displayRange ? t('inlineComment.range.lines', { start: displayRange.start, end: displayRange.end }) : null,
@@ -208,7 +208,7 @@ export function InlineCommentInput({
   return (
     <div
       className={cn(
-        'w-full max-w-[min(100%,calc(var(--oc-editor-width,var(--oc-context-panel-width,100vw))-var(--oc-editor-gutter-width,0px)))] font-sans',
+        'w-full max-w-[min(100%,calc(var(--oc-editor-width,100vw)-var(--oc-editor-gutter-width,0px)))] font-sans',
         !floating && band && 'oc-inline-comment-band px-3 py-2',
         className
       )}
@@ -278,73 +278,73 @@ export function InlineCommentInput({
           <div className="flex min-w-0 items-center gap-1.5 pb-1.5 pe-1.5 ps-3">
             {isMobile ? null : commentContext}
             <div className={isMobile ? 'flex flex-1 flex-wrap items-center justify-end gap-1.5' : 'contents'}>
-            {fileLabel && lineRange ? lineActions.map((entry) => {
-              const runLineAction = () => void runGuestAction(entry, {
-                kind: 'diff',
-                action: entry.action.id,
-                directory: resolveEffectiveDirectory() || null,
-                path: fileLabel,
-                startLine: lineRange.start,
-                endLine: lineRange.end,
-                ...(lineRange.side ? { side: lineRange.side } : {}),
-              }, t);
-              return isMobile ? (
-                <Button key={`${entry.guest.id}:${entry.action.id}`} type="button" variant="ghost" size="sm" className="min-w-0 shrink gap-1.5 px-1.5 text-muted-foreground" onClick={runLineAction}>
-                  <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="size-4 shrink-0" />
-                  <span className="truncate">{entry.action.label}</span>
+              {fileLabel && lineRange ? lineActions.map((entry) => {
+                const runLineAction = () => void runGuestAction(entry, {
+                  kind: 'diff',
+                  action: entry.action.id,
+                  directory: resolveEffectiveDirectory() || null,
+                  path: fileLabel,
+                  startLine: lineRange.start,
+                  endLine: lineRange.end,
+                  ...(lineRange.side ? { side: lineRange.side } : {}),
+                }, t);
+                return isMobile ? (
+                  <Button key={`${entry.guest.id}:${entry.action.id}`} type="button" variant="ghost" size="sm" className="min-w-0 shrink gap-1.5 px-1.5 text-muted-foreground" onClick={runLineAction}>
+                    <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="size-4 shrink-0" />
+                    <span className="truncate">{entry.action.label}</span>
+                  </Button>
+                ) : (
+                  <Tooltip key={`${entry.guest.id}:${entry.action.id}`}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 text-muted-foreground"
+                        aria-label={entry.action.label}
+                        onClick={runLineAction}
+                      >
+                        <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="size-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" sideOffset={6}>{entry.action.label}</TooltipContent>
+                  </Tooltip>
+                );
+              }) : null}
+              {suggestionCode && isMobile ? (
+                <Button type="button" variant="ghost" size="sm" className="me-auto shrink-0 px-0 text-muted-foreground" onClick={insertSuggestion}>
+                  {t('review.action.suggest')}
                 </Button>
-              ) : (
-                <Tooltip key={`${entry.guest.id}:${entry.action.id}`}>
+              ) : suggestionCode ? (
+                <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-7 shrink-0 text-muted-foreground"
-                      aria-label={entry.action.label}
-                      onClick={runLineAction}
-                    >
-                      <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="size-4" />
+                    <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0 text-muted-foreground" onClick={insertSuggestion} aria-label={t('review.action.suggest')}>
+                      <Icon name="code-box" className="size-4" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side="top" sideOffset={6}>{entry.action.label}</TooltipContent>
+                  <TooltipContent side="top" sideOffset={6}>{t('review.action.suggest')}</TooltipContent>
                 </Tooltip>
-              );
-            }) : null}
-            {suggestionCode && isMobile ? (
-              <Button type="button" variant="ghost" size="sm" className="me-auto shrink-0 px-0 text-muted-foreground" onClick={insertSuggestion}>
-                {t('review.action.suggest')}
+              ) : null}
+              {review ? (
+                <Button type="button" variant="outline" size={isMobile ? 'sm' : 'xs'} className="shrink-0" onClick={() => void addToReview()} disabled={!text.trim() || addingToReview}>
+                  {addingToReview ? <Spinner className="size-3.5" /> : null}
+                  {t('review.action.addToReview')}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size={compactAttach ? 'icon' : isMobile ? 'sm' : 'xs'}
+                className="shrink-0"
+                aria-label={saveLabel ?? t('review.action.attach')}
+                onClick={handleSaveClick}
+                onPointerDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                disabled={!text.trim() || saving}
+              >
+                {saving ? <Spinner className="size-3.5" /> : saveLabel ? null : <Icon name="attachment-2" className="size-3.5" />}
+                {compactAttach ? null : saveLabel ?? t('review.action.attach')}
+                {isMobile ? null : <span className="text-[0.6875rem] opacity-70">{saveShortcut}</span>}
               </Button>
-            ) : suggestionCode ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0 text-muted-foreground" onClick={insertSuggestion} aria-label={t('review.action.suggest')}>
-                    <Icon name="code-box" className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" sideOffset={6}>{t('review.action.suggest')}</TooltipContent>
-              </Tooltip>
-            ) : null}
-            {review ? (
-              <Button type="button" variant="outline" size={isMobile ? 'sm' : 'xs'} className="shrink-0" onClick={() => void addToReview()} disabled={!text.trim() || addingToReview}>
-                {addingToReview ? <Spinner className="size-3.5" /> : null}
-                {t('review.action.addToReview')}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              size={compactAttach ? 'icon' : isMobile ? 'sm' : 'xs'}
-              className="shrink-0"
-              aria-label={saveLabel ?? t('review.action.attach')}
-              onClick={handleSaveClick}
-              onPointerDown={(e) => e.stopPropagation()}
-              onTouchStart={(e) => e.stopPropagation()}
-              disabled={!text.trim() || saving}
-            >
-              {saving ? <Spinner className="size-3.5" /> : saveLabel ? null : <Icon name="attachment-2" className="size-3.5" />}
-              {compactAttach ? null : saveLabel ?? t('review.action.attach')}
-              {isMobile ? null : <span className="text-[0.6875rem] opacity-70">{saveShortcut}</span>}
-            </Button>
             </div>
           </div>
         )}

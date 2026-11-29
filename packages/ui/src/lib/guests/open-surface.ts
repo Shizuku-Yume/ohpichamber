@@ -61,9 +61,10 @@ export const openGuestSurface = ({ mode, directory, supported }: OpenGuestSurfac
   }
   const key = directory ? normalizeContextPanelDirectoryKey(directory) : '';
   if (!key) return { ok: false, code: 'NO_DIRECTORY', message: 'No chat or project is open.' };
-  if (isShown(key, mode)) return { ok: true };
-  useUIStore.getState().openContextSurface(key, mode);
-  return isShown(key, mode)
+  const targetMode: ContextPanelMode = mode === 'diff' ? 'git' : mode;
+  if (isShown(key, targetMode)) return { ok: true };
+  useUIStore.getState().openContextSurface(key, targetMode);
+  return isShown(key, targetMode)
     ? { ok: true }
     : { ok: false, code: 'UNSUPPORTED', message: 'That surface cannot open here.' };
 };

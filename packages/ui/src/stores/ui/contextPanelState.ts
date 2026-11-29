@@ -31,9 +31,10 @@ import {
   clampContextPanelTabs,
   sanitizeContextPanelTabs,
   resolveActiveContextPanelTabID,
+  migrateLegacyContextTabId,
 } from './contextTabs';
 
-export const sanitizeContextZoneSizes = (value: unknown): Partial<Record<ContextZone, number>> => {
+export const sanitizeContextZoneSizes = (value: unknown) => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const source = value as Partial<Record<ContextZone, unknown>>;
   const next: Partial<Record<ContextZone, number>> = {};
@@ -58,6 +59,15 @@ const persistedZoneSizesSchema = z.object({
   heightByMode: z.record(z.string(), persistedPixelsSchema).catch({}),
 });
 
+const migrateZoneViews = (zones: unknown, tabs: readonly ContextPanelTab[]) => {
+  const parsed = zoneViewsSchema.parse(zones);
+  const migrated = {
+    left: { ...parsed.left, activeTabId: migrateLegacyContextTabId(parsed.left.activeTabId, tabs) },
+    bottom: { ...parsed.bottom, activeTabId: migrateLegacyContextTabId(parsed.bottom.activeTabId, tabs) },
+  };
+  return keepZoneViewsOnTabs(migrated, new Set(tabs.map((tab) => tab.id)));
+};
+
 export const touchContextPanelState = (
   prev: ContextPanelDirectoryState | undefined,
   placement: ContextZonePlacement,
@@ -67,7 +77,8 @@ export const touchContextPanelState = (
     return settleZones({
       ...prev,
       tabs,
-      zones: keepZoneViewsOnTabs(zoneViewsSchema.parse(prev.zones), new Set(tabs.map((tab) => tab.id))),
+      activeTabId: migrateLegacyContextTabId(prev.activeTabId, tabs),
+      zones: migrateZoneViews(prev.zones, tabs),
       touchedAt: Date.now(),
     }, placement);
   }
@@ -100,9 +111,9 @@ export const upsertContextPanelTab = (
   const tabs = replacedPreviewIndex !== -1
     ? baseTabs.map((tab, index) => (index === replacedPreviewIndex ? nextTab : tab))
     : existingIndex === -1
-    ? [...baseTabs, nextTab]
-    : baseTabs.map((tab, index) => (index === existingIndex
-      ? {
+      ? [...baseTabs, nextTab]
+      : baseTabs.map((tab, index) => (index === existingIndex
+        ? {
           ...tab,
           mode: nextTab.mode,
           targetPath: descriptor.targetPath === null ? null : nextTab.targetPath || tab.targetPath,
@@ -116,7 +127,7 @@ export const upsertContextPanelTab = (
           preview: tab.preview && nextTab.preview,
           touchedAt: Date.now(),
         }
-      : tab));
+        : tab));
 
   const zone = zoneOfMode(placement, nextTab.mode);
   const view = getZoneView(current, zone);
@@ -295,11 +306,11 @@ export const sanitizeContextPanelByDirectory = (
     };
 
     let tabs = sanitizeContextPanelTabs(candidate.tabs);
-    let activeTabId = typeof candidate.activeTabId === 'string' ? candidate.activeTabId : null;
+    let activeTabId = migrateLegacyContextTabId(typeof candidate.activeTabId === 'string' ? candidate.activeTabId : null, tabs);
 
     if (tabs.length === 0 && (candidate.mode === 'diff' || candidate.mode === 'file' || candidate.mode === 'context' || candidate.mode === 'chat' || candidate.mode === 'terminal')) {
       tabs = [createContextPanelTab({
-        mode: candidate.mode,
+        mode: candidate.mode === 'diff' && !candidate.targetDirectory ? 'git' : candidate.mode,
         targetPath: typeof candidate.targetPath === 'string' ? candidate.targetPath : null,
         targetDirectory: candidate.targetDirectory,
         dedupeKey: typeof candidate.dedupeKey === 'string' ? candidate.dedupeKey : null,
@@ -312,7 +323,7 @@ export const sanitizeContextPanelByDirectory = (
     const clampedTabs = clampContextPanelTabs(tabs, CONTEXT_PANEL_MAX_TABS, resolvedActiveTabId);
 
     const resolvedTabId = resolveActiveContextPanelTabID(clampedTabs, resolvedActiveTabId);
-    const zones = keepZoneViewsOnTabs(zoneViewsSchema.parse(candidate.zones), new Set(clampedTabs.map((tab) => tab.id)));
+    const zones = migrateZoneViews(candidate.zones, clampedTabs);
     const touchedAt = typeof candidate.touchedAt === 'number' && Number.isFinite(candidate.touchedAt)
       ? candidate.touchedAt
       : Date.now();

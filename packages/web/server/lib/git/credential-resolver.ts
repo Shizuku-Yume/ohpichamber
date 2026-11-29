@@ -146,12 +146,19 @@ export function normalizeGitCredentialEndpoint<Endpoint>(endpoint: Endpoint) {
 
 const GIT_LFS_ENDPOINT_SUFFIX = '/info/lfs';
 
-export function gitLfsCredentialEndpointAliases<Endpoint>(endpoint: Endpoint) {
+export function gitLfsCredentialEndpointAliases<Endpoint>(endpoint: Endpoint, derivedFromRemote?: string) {
   const normalized = normalizeGitCredentialEndpoint(endpoint);
   if (!normalized.path.endsWith(GIT_LFS_ENDPOINT_SUFFIX)) return Object.freeze([]);
   const repositoryPath = normalized.path.slice(0, -GIT_LFS_ENDPOINT_SUFFIX.length);
   if (!repositoryPath) return Object.freeze([]);
-  return Object.freeze([Object.freeze({ ...normalized, path: repositoryPath })]);
+  const aliases = [Object.freeze({ ...normalized, path: repositoryPath })];
+  if (derivedFromRemote !== undefined && /^https:\/\//i.test(derivedFromRemote)) {
+    const parsed = new URL(derivedFromRemote);
+    const remote = normalizeGitCredentialEndpoint({ protocol: parsed.protocol, host: parsed.hostname, port: parsed.port, path: parsed.pathname });
+    if (remote.protocol === normalized.protocol && remote.host === normalized.host && remote.port === normalized.port
+      && `${remote.path}.git` === repositoryPath) aliases.push(Object.freeze({ ...normalized, path: remote.path }));
+  }
+  return Object.freeze(aliases);
 }
 
 export function normalizeGitRemoteEndpoint<RemoteUrl>(remoteUrl: RemoteUrl) {
@@ -179,8 +186,10 @@ export function normalizeGitRemoteEndpoint<RemoteUrl>(remoteUrl: RemoteUrl) {
 }
 
 const runFile: CredentialFileExecutor = (file: string, args: string[], { input = '', deadline = Date.now() + 30_000, controls, env }: CredentialFileOptions = {}) => new Promise<CredentialFileResult>((resolve, reject) => {
-  const child = spawn(file, args, { env: env ? { ...process.env, ...env } : process.env,
-    shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(file, args, {
+    env: env ? { ...process.env, ...env } : process.env,
+    shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']
+  });
   const stdout: Buffer[] = [];
   const stderr: Buffer[] = [];
   let inputError: Error | undefined;
@@ -289,7 +298,7 @@ export const snapshotSshPrivateKey = async ({
     if (hasGitCredentialErrorCode(error, ['SSH_KEY_CHANGED', 'SSH_KEY_NOT_PRIVATE', 'SSH_KEY_INSECURE_PERMISSIONS'])) throw error;
     throw Object.assign(new Error('Managed SSH key is unavailable'), { code: 'SSH_KEY_UNREADABLE' });
   } finally {
-    await sourceHandle?.close().catch(() => {});
+    await sourceHandle?.close().catch(() => { });
   }
 
   const safeOperationId = requiredString(operationId, 'operation ID').replace(/[^A-Za-z0-9_-]/g, '_');
@@ -324,14 +333,14 @@ export const snapshotSshPrivateKey = async ({
     if (snapshotCreated && !snapshotIdentity) {
       snapshotIdentity = await occupied(snapshotHandle).stat().then(fileIdentity, () => null);
     }
-    await snapshotHandle?.close().catch(() => {});
+    await snapshotHandle?.close().catch(() => { });
     snapshotHandle = null;
     if (snapshotCreated && (!snapshotIdentity || !await removeOwnedFile(snapshotPath, snapshotIdentity, fsImpl))) {
       throw new Error('Managed SSH key cleanup failed');
     }
     throw new Error('Managed SSH key snapshot failed', { cause: error });
   } finally {
-    await snapshotHandle?.close().catch(() => {});
+    await snapshotHandle?.close().catch(() => { });
     privateKey.fill(0);
   }
   try {
@@ -352,10 +361,12 @@ export const snapshotSshPrivateKey = async ({
         await helper.writeFile(script);
         await helper.chmod(0o700);
       } finally { await helper.close(); }
-      askpassEnv = { SSH_ASKPASS: windows
-        ? `"${path.join(windowsRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')}" -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${askpassPath}"`
-        : askpassPath, SSH_ASKPASS_REQUIRE: 'force', DISPLAY: ':0',
-        OPENCHAMBER_GIT_SSH_PASSPHRASE: passphrase };
+      askpassEnv = {
+        SSH_ASKPASS: windows
+          ? `"${path.join(windowsRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')}" -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${askpassPath}"`
+          : askpassPath, SSH_ASKPASS_REQUIRE: 'force', DISPLAY: ':0',
+        OPENCHAMBER_GIT_SSH_PASSPHRASE: passphrase
+      };
       if (windows) askpassEnv.OPENCHAMBER_GIT_SSH_EXECUTABLE = path.join(windowsRoot, 'System32', 'OpenSSH', 'ssh.exe');
       publicKey = (await execute(windows ? path.join(windowsRoot, 'System32', 'OpenSSH', 'ssh-keygen.exe') : 'ssh-keygen',
         ['-y', '-f', snapshotPath], { deadline, controls, env: askpassEnv })).stdout;
@@ -433,8 +444,10 @@ const hasExactRecord = <Value extends object>(value: Value, keys: string[]) => {
 export async function inspectManagedSshCredential(record: ManagedSshCredentialRecord, { snapshotRoot, fsImpl = fs, executeFile = runFile, deadline = Date.now() + 10_000, passphrases }: SshInspectionOptions = {}) {
   let key;
   try {
-    key = await verifiedSshKey({ record, realpath: fsImpl.realpath, execute: executeFile, fsImpl,
-      snapshotRoot, operationId: { value: `inventory_${randomUUID()}`, keyId: record.id }, deadline, controls: undefined, passphrases });
+    key = await verifiedSshKey({
+      record, realpath: fsImpl.realpath, execute: executeFile, fsImpl,
+      snapshotRoot, operationId: { value: `inventory_${randomUUID()}`, keyId: record.id }, deadline, controls: undefined, passphrases
+    });
   } catch (error) {
     if (errorCode(error) === 'SSH_KEY_UNREADABLE') return { status: 'unavailable', reason: 'unreadable' };
     if (errorCode(error) === 'SSH_KEY_UNVERIFIABLE') return { status: 'unavailable', reason: 'encrypted-or-unverifiable' };

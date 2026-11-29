@@ -63,6 +63,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -107,10 +108,14 @@ const part1 = {
   "sessions.aiRename.noSmallModel": "Needs a Small Model. Sign in to a model provider or pick one in Settings → Sessions.",
   "commitComparison.mode": "Commit",
   "pullRequestComparison.select": "Select pull request",
+  "pullRequestComparison.searchShort": "Search pull requests",
   "pullRequestComparison.pickAbove": "Pick a pull request above",
   "pullRequestComparison.diffUnavailable": "{provider} doesn't serve pull request diffs, so they can't be shown or walked through here",
   "pullRequestComparison.partial": "Some pull requests couldn't be loaded",
   "commitComparison.select": "Select commit",
+  "commitComparison.branchDividerSingle": "Above: the commit only in {branch}. Below: already in {base}.",
+  "commitComparison.branchDividerPlural": "Above: {count} commits only in {branch}. Below: already in {base}.",
+  "commitComparison.backToList": "Back to commits",
   "commitComparison.search": "Search commits...",
   "commitComparison.loadError": "Failed to load commits",
   "commitComparison.noCommits": "No commits found",
@@ -252,6 +257,7 @@ const part1 = {
   ...workflowsI18n['en'],
   ...subagentsI18n['en'],
   ...sessionReferencesI18n['en'],
+  ...integrateConflictI18n['en'],
   ...guestStatusViewI18n['en'],
   ...tooltipsDiffI18n['en'],
   ...tooltipsFilesI18n['en'],
@@ -1315,6 +1321,8 @@ const part1 = {
   "worktree.bootstrap.toast.invalidConfiguration": "Review the repository submodule and Git LFS configuration, then retry.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "The repository has too many files.",
   'worktree.bootstrap.toast.branchNameConflict': 'The branch name clashes with an existing branch: the same name, or one nested inside the other. Rename the branch and create the worktree again.',
+  'worktree.bootstrap.toast.submoduleSourceLocal': 'Submodules weren\'t fetched: OhPiChamber fetches them only through a network remote, and this worktree has none to use. The repository\'s remote is a folder on this computer, it has no remote, or its branch tracks none. Work in the repository folder itself, or start the worktree from a branch whose upstream is a network remote.',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'Git LFS files weren\'t fetched: OhPiChamber fetches them only through a network remote, and this worktree has none to use. The repository\'s remote is a folder on this computer, it has no remote, or its branch tracks none. Work in the repository folder itself, or start the worktree from a branch whose upstream is a network remote.',
   "worktree.bootstrap.toast.cancelled": "Worktree setup was cancelled. Retry when you are ready.",
   "worktree.bootstrap.toast.transportFailed": "Check repository access and network connectivity, then retry.",
   "worktree.bootstrap.toast.timeoutDescription": "The worktree was created, but background setup timed out.",
@@ -1981,6 +1989,7 @@ const part1 = {
   "diffView.state.loadingDiff": "Loading diff...",
   "diffView.state.loadingChanges": "Loading changes...",
   "diffView.state.largeDiff": "Large diff ({count} changed lines)",
+  "diffView.state.largeDiffLongLines": "Large diff (very long lines)",
   "diffView.state.largeDiffDescription": "Rendering may be slow. You can still view the diff by clicking below.",
   "diffView.summary.changedFilesSingle": "{count} file changed",
   "diffView.summary.changedFilesPlural": "{count} files changed",
@@ -2004,6 +2013,10 @@ const part1 = {
   "diffView.layout.sideBySide": "Side-by-side view",
   "diffView.actions.wrapLines": "Wrap lines",
   "diffView.actions.moreActions": "More actions",
+  "diffView.actions.viewOptions": "Diff view options",
+  "gitView.sidebar.resizeAria": "Resize Git sidebar",
+  "gitView.commit.stagedCountSummary": "{count} staged",
+  "gitView.commit.collapseAria": "Collapse commit form",
   "diffView.actions.openFileInEditorAtChange": "Open this file in editor at change",
   "diffView.actions.openFileAtFirstChangedLine": "Open this file at first changed line",
   "diffView.actions.reviewAria": "Review changes",

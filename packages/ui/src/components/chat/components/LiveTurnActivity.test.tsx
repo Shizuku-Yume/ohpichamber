@@ -12,6 +12,7 @@ import { I18nProvider, useI18nStore } from '@/lib/i18n';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import type { RuntimeAPIs } from '@/lib/api/types';
 import { SyncProvider } from '@/sync/sync-context';
+import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useUIStore } from '@/stores/useUIStore';
 import { DedicatedMobileAppProvider, type MobileAppActions } from '@/apps/mobileAppContext';
 import { ChatColumnSessionContext } from '../chatColumnSession';
@@ -197,6 +198,7 @@ describe('live Activity with the real message body', () => {
             contextPanelByDirectory: {}, pendingDiffFile: 'existing.ts', pendingDiffScope: 'working',
             pendingFileFocusPath: null, isMobile: false,
         });
+        useSessionUIStore.setState({ currentSessionId: null });
         useDirectoryStore.setState({ currentDirectory: '/project' });
         useI18nStore.getState().setLocale('en');
         MessageBody = (await import('../message/MessageBody')).default;
@@ -325,7 +327,7 @@ describe('live Activity with the real message body', () => {
         await act(async () => fileButton?.click());
         const state = useUIStore.getState();
         expect(state.pendingTurnDiffFile).toMatchObject({ file: 'src/c.ts', turnId: 'user' });
-        expect(state.contextPanelByDirectory['/project']?.tabs.some((tab) => tab.mode === 'diff' && tab.targetPath === 'src/c.ts')).toBe(true);
+        expect(state.contextPanelByDirectory['/project']?.tabs.some((tab) => tab.mode === 'git' && tab.targetPath === 'src/c.ts')).toBe(true);
         expect(state.contextPanelByDirectory['/project']?.tabs.some((tab) => tab.mode === 'file' && tab.targetPath === '/project/src/c.ts')).toBe(false);
         expect(state.pendingDiffScope).toBe('working');
         expect(state.pendingDiffFile).toBe('existing.ts');
@@ -360,7 +362,7 @@ describe('live Activity with the real message body', () => {
         expect(button).not.toBeNull();
         await act(async () => button?.click());
         expect(useUIStore.getState().pendingTurnDiffFile).toMatchObject({ file: 'src/older.ts', turnId: 'user', sessionId: 'pinned-session' });
-        expect(useUIStore.getState().contextPanelByDirectory['/column']?.tabs.some((tab) => tab.mode === 'diff' && tab.targetPath === 'src/older.ts')).toBe(true);
+        expect(useUIStore.getState().contextPanelByDirectory['/column']?.tabs.some((tab) => tab.mode === 'git' && tab.targetPath === 'src/older.ts')).toBe(true);
     });
 
     test('historical files stay hidden until completion and expand into the pinned turn diff', async () => {
@@ -374,7 +376,7 @@ describe('live Activity with the real message body', () => {
         expect(container.querySelectorAll('button[aria-label^="Open src/file-"]')).toHaveLength(5);
         await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Open src/file-4.ts"]')?.click());
         expect(useUIStore.getState().pendingTurnDiffFile).toMatchObject({ file: 'src/file-4.ts', turnId: 'user' });
-        expect(useUIStore.getState().contextPanelByDirectory['/project']?.tabs.some((tab) => tab.mode === 'diff' && tab.targetPath === 'src/file-4.ts')).toBe(true);
+        expect(useUIStore.getState().contextPanelByDirectory['/project']?.tabs.some((tab) => tab.mode === 'git' && tab.targetPath === 'src/file-4.ts')).toBe(true);
     });
 
     test('renders one operation card for matched, running and failed tool parts', async () => {

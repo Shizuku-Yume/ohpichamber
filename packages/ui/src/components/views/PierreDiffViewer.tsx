@@ -95,300 +95,300 @@ const PierreDiffViewerBody: React.FC<
   pendingContextExpansion = null,
   contextLoading = false,
   onFindWordRequest,
+  onUnsavedCommentChange,
   handleRef,
 }) => {
-  const themeContext = useOptionalThemeSystem();
-  const { t } = useI18n();
-  const showLinesBelowLabel = t('diffView.actions.showLinesBelow');
-  const requestTrailingExpansionRef = useRef<() => void>(() => {});
+    const themeContext = useOptionalThemeSystem();
+    const { t } = useI18n();
+    const showLinesBelowLabel = t('diffView.actions.showLinesBelow');
+    const requestTrailingExpansionRef = useRef<() => void>(() => { });
 
-  const isDark = themeContext?.currentTheme.metadata.variant === 'dark';
-  const lightTheme = themeContext?.availableThemes.find(t => t.metadata.id === themeContext.lightThemeId) ?? getDefaultTheme(false);
-  const darkTheme = themeContext?.availableThemes.find(t => t.metadata.id === themeContext.darkThemeId) ?? getDefaultTheme(true);
+    const isDark = themeContext?.currentTheme.metadata.variant === 'dark';
+    const lightTheme = themeContext?.availableThemes.find(t => t.metadata.id === themeContext.lightThemeId) ?? getDefaultTheme(false);
+    const darkTheme = themeContext?.availableThemes.find(t => t.metadata.id === themeContext.darkThemeId) ?? getDefaultTheme(true);
 
-  const { isMobile } = useDeviceInfo();
-  const editorCode = useEditorCodeMetrics();
-  const diffLineHeight = editorCode?.lineHeight ?? DEFAULT_DIFF_LINE_HEIGHT;
-  const {
-    hunkAnchors,
-    hoveredHunk,
-    hunkTargets,
-    handleHunkLineEnter,
-    handleHunkLineLeave,
-    captureHunkTargets,
-  } = useHunkActionTargets(hunkActions);
+    const { isMobile } = useDeviceInfo();
+    const editorCode = useEditorCodeMetrics();
+    const diffLineHeight = editorCode?.lineHeight ?? DEFAULT_DIFF_LINE_HEIGHT;
+    const {
+      hunkAnchors,
+      hoveredHunk,
+      hunkTargets,
+      handleHunkLineEnter,
+      handleHunkLineLeave,
+      captureHunkTargets,
+    } = useHunkActionTargets(hunkActions);
 
-  const diffRootRef = useRef<HTMLDivElement | null>(null);
-  const diffContainerRef = useRef<HTMLDivElement | null>(null);
-  const diffInstanceRef = useRef<PierreFileDiff<DiffAnnotation> | null>(null);
-  const sharedVirtualizerRef = useRef<SharedVirtualizer | null>(null);
-  const instanceVirtualizerRef = useRef<Virtualizer | null>(null);
+    const diffRootRef = useRef<HTMLDivElement | null>(null);
+    const diffContainerRef = useRef<HTMLDivElement | null>(null);
+    const diffInstanceRef = useRef<PierreFileDiff<DiffAnnotation> | null>(null);
+    const sharedVirtualizerRef = useRef<SharedVirtualizer | null>(null);
+    const instanceVirtualizerRef = useRef<Virtualizer | null>(null);
 
-  const {
-    selection,
-    setSelection,
-    commentText,
-    setCommentText,
-    editingDraftId,
-    startEdit,
-    deleteDraft,
-    fileDrafts,
-    review,
-    reviewItems,
-    reviewField,
-    excerptOf,
-    selectionRef,
-    editingDraftIdRef,
-    commentTextRef,
-    isApplyingSelectionRef,
-    lastAppliedSelectionRef,
-    handleSelectionChange,
-    handleCancelComment,
-    handleSaveComment,
-    paintSelection,
-    applySelection,
-  } = useDiffComments({
-    original,
-    modified,
-    incomingFileDiff,
-    fileName,
-    language,
-    commentOrigin,
-    enableComments,
-    isMobile,
-    diffInstanceRef,
-  });
+    const {
+      selection,
+      setSelection,
+      commentText,
+      setCommentText,
+      editingDraftId,
+      startEdit,
+      deleteDraft,
+      fileDrafts,
+      review,
+      reviewItems,
+      reviewField,
+      excerptOf,
+      selectionRef,
+      editingDraftIdRef,
+      commentTextRef,
+      isApplyingSelectionRef,
+      lastAppliedSelectionRef,
+      handleSelectionChange,
+      handleCancelComment,
+      handleSaveComment,
+      paintSelection,
+      applySelection,
+    } = useDiffComments({
+      original,
+      modified,
+      incomingFileDiff,
+      fileName,
+      language,
+      commentOrigin,
+      enableComments,
+      isMobile,
+      diffInstanceRef,
+      onUnsavedCommentChange,
+    });
 
-  const { commentHostsRef, typingFieldRef, holdTypingField, renderAnnotation } = useAnnotationRenderer({
-    diffContainerRef,
-    requestTrailingExpansionRef,
-    showLinesBelowLabel,
-  });
+    const { commentHostsRef, returnTypingField, holdTypingField, renderAnnotation } = useAnnotationRenderer({
+      diffContainerRef,
+      requestTrailingExpansionRef,
+      showLinesBelowLabel,
+    });
 
-  const { handleGutterUtilityClick, handleLineClick } = useLineSelectionGestures({
-    enableComments,
-    onFindWordRequest,
-    diffRootRef,
-    diffContainerRef,
-    diffInstanceRef,
-    selectionRef,
-    commentTextRef,
-    editingDraftIdRef,
-    isApplyingSelectionRef,
-    setSelection,
-    setCommentText,
-    applySelection,
-  });
+    const { handleGutterUtilityClick, handleLineClick } = useLineSelectionGestures({
+      enableComments,
+      onFindWordRequest,
+      diffRootRef,
+      diffContainerRef,
+      diffInstanceRef,
+      selectionRef,
+      commentTextRef,
+      editingDraftIdRef,
+      isApplyingSelectionRef,
+      setSelection,
+      setCommentText,
+      applySelection,
+    });
 
-  const lightThemeName = ensurePierreThemeRegistered(lightTheme);
-  const darkThemeName = ensurePierreThemeRegistered(darkTheme);
+    const lightThemeName = ensurePierreThemeRegistered(lightTheme);
+    const darkThemeName = ensurePierreThemeRegistered(darkTheme);
 
-  const diffThemeKey = `${lightThemeName}:${darkThemeName}:${isDark ? 'dark' : 'light'}`;
+    const diffThemeKey = `${lightThemeName}:${darkThemeName}:${isDark ? 'dark' : 'light'}`;
 
-  const isLargeContent = useMemo(() => {
-    if (incomingFileDiff) {
-      const deletionLength = incomingFileDiff.deletionLines.reduce((total, line) => total + line.length, 0);
-      const additionLength = incomingFileDiff.additionLines.reduce((total, line) => total + line.length, 0);
-      return Math.max(deletionLength, additionLength) > LARGE_CONTENT_BYTES;
+    const isLargeContent = useMemo(() => {
+      if (incomingFileDiff) {
+        const deletionLength = incomingFileDiff.deletionLines.reduce((total, line) => total + line.length, 0);
+        const additionLength = incomingFileDiff.additionLines.reduce((total, line) => total + line.length, 0);
+        return Math.max(deletionLength, additionLength) > LARGE_CONTENT_BYTES;
+      }
+
+      return Math.max(original.length, modified.length) > LARGE_CONTENT_BYTES;
+    }, [incomingFileDiff, modified.length, original.length]);
+
+    const { findMatchesRef, shadowObserverRef, scheduleShadowPassRef, applyFindHighlights, setFindHighlights } = useFindHighlights(diffContainerRef);
+
+    const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
+    const { status: workerPoolStatus, pool: workerPool } = useWorkerPoolState(
+      isLargeContent ? 'unified' : (renderSideBySide ? 'split' : 'unified'),
+    );
+    const fileDiff = useDiffSwapAfterHighlight(incomingFileDiff, workerPool);
+
+    const scrollToLine = useDiffScrollToLine({
+      fileDiff,
+      diffInstanceRef,
+      diffContainerRef,
+      instanceVirtualizerRef,
+      sharedVirtualizerRef,
+    });
+
+    React.useImperativeHandle(handleRef, () => ({ scrollToLine, setFindHighlights }), [scrollToLine, setFindHighlights]);
+    const expandOnDemand = Boolean(onExpandContextRequest) && fileDiff?.isPartial === true;
+    const expandLoading = expandOnDemand && (contextLoading || incomingFileDiff !== fileDiff);
+
+    const lightResolvedTheme = useMemo(() => getResolvedShikiTheme(lightTheme), [lightTheme]);
+    const darkResolvedTheme = useMemo(() => getResolvedShikiTheme(darkTheme), [darkTheme]);
+
+    useDiffThemeVars(diffRootRef, isDark, lightResolvedTheme, darkResolvedTheme, diffThemeKey);
+
+    const hasHunkAnchors = hunkAnchors.length > 0;
+    const handlePostRender = useCallback<NonNullable<FileDiffOptions<DiffAnnotation, undefined>['onPostRender']>>((node, instance, phase) => {
+      if (hasHunkAnchors) captureHunkTargets(node, instance, phase);
+      if (phase !== 'unmount' && findMatchesRef.current.length > 0) applyFindHighlights();
+      if (phase === 'unmount') return;
+      returnTypingField();
+    }, [applyFindHighlights, captureHunkTargets, findMatchesRef, hasHunkAnchors, returnTypingField]);
+
+    const options = useMemo<FileDiffOptions<DiffAnnotation, undefined>>(() => ({
+      theme: {
+        dark: darkThemeName,
+        light: lightThemeName,
+      },
+      themeType: isDark ? 'dark' : 'light',
+      preferredHighlighter: DIFFS_HIGHLIGHTER,
+      diffStyle: renderSideBySide ? 'split' : 'unified',
+      diffIndicators: 'none',
+      hunkSeparators: 'line-info-basic',
+      lineDiffType: 'none',
+      maxLineDiffLength: isLargeContent ? 0 : 1000,
+      maxLineLengthForHighlighting: isLargeContent ? 1 : 1000,
+      tokenizeMaxLineLength: isLargeContent ? 1 : 1000,
+      collapsedContextThreshold: 0,
+      expansionLineCount: 20,
+      overflow: wrapLines ? 'wrap' : 'scroll',
+      disableFileHeader: true,
+      enableLineSelection: enableComments,
+      enableGutterUtility: enableComments,
+      onGutterUtilityClick: enableComments ? handleGutterUtilityClick : undefined,
+      onLineClick: enableComments || onFindWordRequest ? handleLineClick : undefined,
+      onLineEnter: handleHunkLineEnter,
+      onLineLeave: handleHunkLineLeave,
+      onLineSelected: enableComments ? handleSelectionChange : undefined,
+      unsafeCSS: [
+        WEBKIT_SCROLL_FIX_CSS,
+        hunkAnchors.length > 0 ? HUNK_ACTION_OVERLAY_CSS : '',
+        layout === 'inline' ? HIDE_COLUMN_SCROLLBAR_CSS : '',
+      ].join('\n'),
+      renderAnnotation: enableComments || hunkAnchors.length > 0 || expandOnDemand ? renderAnnotation : undefined,
+      onPostRender: handlePostRender,
+    }), [handlePostRender, hunkAnchors.length, darkThemeName, enableComments, expandOnDemand, isDark, isLargeContent, layout, lightThemeName, renderSideBySide, wrapLines, handleSelectionChange, handleGutterUtilityClick, handleLineClick, handleHunkLineEnter, handleHunkLineLeave, onFindWordRequest, renderAnnotation]);
+
+    const { lineAnnotations, lineAnnotationsRef } = useLineAnnotations({
+      enableComments,
+      fileDrafts,
+      editingDraftId,
+      reviewItems,
+      hunkAnchors,
+      expandOnDemand,
+      fileDiff,
+      selection,
+      commentHostsRef,
+    });
+
+    useDiffInstance({
+      diffRootRef,
+      diffContainerRef,
+      diffInstanceRef,
+      sharedVirtualizerRef,
+      instanceVirtualizerRef,
+      workerPool,
+      workerPoolStatus,
+      fileDiff,
+      fileName,
+      language,
+      original,
+      modified,
+      options,
+      diffThemeKey,
+      diffLineHeight,
+      holdTypingField,
+      lineAnnotations,
+      lineAnnotationsRef,
+      selection,
+      selectionRef,
+      isApplyingSelectionRef,
+      lastAppliedSelectionRef,
+      paintSelection,
+      forceUpdate,
+    });
+
+    useShadowRootPass({
+      diffContainerRef,
+      forceUpdate,
+      applyFindHighlights,
+      findMatchesRef,
+      shadowObserverRef,
+      scheduleShadowPassRef,
+      diffThemeKey,
+      fileName,
+    });
+
+    useContextExpansion({
+      diffContainerRef,
+      diffInstanceRef,
+      requestTrailingExpansionRef,
+      fileDiff,
+      expandOnDemand,
+      expandLoading,
+      onExpandContextRequest,
+      pendingContextExpansion,
+    });
+
+    if (typeof window === 'undefined') {
+      return null;
     }
 
-    return Math.max(original.length, modified.length) > LARGE_CONTENT_BYTES;
-  }, [incomingFileDiff, modified.length, original.length]);
+    const commentOverlays = enableComments ? (
+      <PierreDiffCommentOverlays
+        diffRootRef={diffRootRef}
+        drafts={fileDrafts}
+        selection={selection}
+        editingDraftId={editingDraftId}
+        commentText={commentText}
+        onTextChange={setCommentText}
+        fileLabel={fileName ?? ''}
+        onSave={handleSaveComment}
+        onCancel={handleCancelComment}
+        review={review}
+        reviewItems={reviewItems}
+        reviewField={reviewField}
+        excerptOf={excerptOf}
+        onEdit={(draft) => {
+          applySelection({
+            start: draft.startLine,
+            end: draft.endLine,
+            side: draft.side === 'original' ? 'deletions' : 'additions',
+          });
+          startEdit(draft);
+        }}
+        onDelete={deleteDraft}
+      />
+    ) : null;
 
-  const { findMatchesRef, shadowObserverRef, scheduleShadowPassRef, applyFindHighlights, setFindHighlights } = useFindHighlights(diffContainerRef);
+    const hunkActionPortals = hunkActions && fileDiff && hunkTargets.fileDiff === fileDiff && hunkTargets.anchors === hunkAnchors
+      ? [...hunkTargets.targets].map(([index, target]) => createPortal(hunkActions.render(index, hoveredHunk === index), target, `hunk-${index}`))
+      : null;
 
-  const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
-  const { status: workerPoolStatus, pool: workerPool } = useWorkerPoolState(
-    isLargeContent ? 'unified' : (renderSideBySide ? 'split' : 'unified'),
-  );
-  const fileDiff = useDiffSwapAfterHighlight(incomingFileDiff, workerPool);
-
-  const scrollToLine = useDiffScrollToLine({
-    fileDiff,
-    diffInstanceRef,
-    diffContainerRef,
-    instanceVirtualizerRef,
-    sharedVirtualizerRef,
-  });
-
-  React.useImperativeHandle(handleRef, () => ({ scrollToLine, setFindHighlights }), [scrollToLine, setFindHighlights]);
-  const expandOnDemand = Boolean(onExpandContextRequest) && fileDiff?.isPartial === true;
-  const expandLoading = expandOnDemand && (contextLoading || incomingFileDiff !== fileDiff);
-
-  const lightResolvedTheme = useMemo(() => getResolvedShikiTheme(lightTheme), [lightTheme]);
-  const darkResolvedTheme = useMemo(() => getResolvedShikiTheme(darkTheme), [darkTheme]);
-
-  useDiffThemeVars(diffRootRef, isDark, lightResolvedTheme, darkResolvedTheme, diffThemeKey);
-
-  const hasHunkAnchors = hunkAnchors.length > 0;
-  const handlePostRender = useCallback<NonNullable<FileDiffOptions<DiffAnnotation, undefined>['onPostRender']>>((node, instance, phase) => {
-    if (hasHunkAnchors) captureHunkTargets(node, instance, phase);
-    if (phase !== 'unmount' && findMatchesRef.current.length > 0) applyFindHighlights();
-    if (phase === 'unmount') return;
-    const typing = typingFieldRef.current;
-    typingFieldRef.current = null;
-    if (typing?.isConnected && document.activeElement === document.body) typing.focus({ preventScroll: true });
-  }, [applyFindHighlights, captureHunkTargets, findMatchesRef, hasHunkAnchors, typingFieldRef]);
-
-  const options = useMemo<FileDiffOptions<DiffAnnotation, undefined>>(() => ({
-    theme: {
-      dark: darkThemeName,
-      light: lightThemeName,
-    },
-    themeType: isDark ? 'dark' : 'light',
-    preferredHighlighter: DIFFS_HIGHLIGHTER,
-    diffStyle: renderSideBySide ? 'split' : 'unified',
-    diffIndicators: 'none',
-    hunkSeparators: 'line-info-basic',
-    lineDiffType: 'none',
-    maxLineDiffLength: isLargeContent ? 0 : 1000,
-    maxLineLengthForHighlighting: isLargeContent ? 1 : 1000,
-    tokenizeMaxLineLength: isLargeContent ? 1 : 1000,
-    collapsedContextThreshold: 0,
-    expansionLineCount: 20,
-    overflow: wrapLines ? 'wrap' : 'scroll',
-    disableFileHeader: true,
-    enableLineSelection: enableComments,
-    enableGutterUtility: enableComments,
-    onGutterUtilityClick: enableComments ? handleGutterUtilityClick : undefined,
-    onLineClick: enableComments || onFindWordRequest ? handleLineClick : undefined,
-    onLineEnter: hunkAnchors.length > 0 ? handleHunkLineEnter : undefined,
-    onLineLeave: hunkAnchors.length > 0 ? handleHunkLineLeave : undefined,
-    onLineSelected: enableComments ? handleSelectionChange : undefined,
-    unsafeCSS: [
-      WEBKIT_SCROLL_FIX_CSS,
-      hunkAnchors.length > 0 ? HUNK_ACTION_OVERLAY_CSS : '',
-      layout === 'inline' ? HIDE_COLUMN_SCROLLBAR_CSS : '',
-    ].join('\n'),
-    renderAnnotation: enableComments || hunkAnchors.length > 0 || expandOnDemand ? renderAnnotation : undefined,
-    onPostRender: handlePostRender,
-  }), [handlePostRender, hunkAnchors.length, darkThemeName, enableComments, expandOnDemand, isDark, isLargeContent, layout, lightThemeName, renderSideBySide, wrapLines, handleSelectionChange, handleGutterUtilityClick, handleLineClick, handleHunkLineEnter, handleHunkLineLeave, onFindWordRequest, renderAnnotation]);
-
-  const { lineAnnotations, lineAnnotationsRef } = useLineAnnotations({
-    enableComments,
-    fileDrafts,
-    editingDraftId,
-    reviewItems,
-    hunkAnchors,
-    expandOnDemand,
-    fileDiff,
-    selection,
-    commentHostsRef,
-  });
-
-  useDiffInstance({
-    diffRootRef,
-    diffContainerRef,
-    diffInstanceRef,
-    sharedVirtualizerRef,
-    instanceVirtualizerRef,
-    workerPool,
-    workerPoolStatus,
-    fileDiff,
-    fileName,
-    language,
-    original,
-    modified,
-    options,
-    diffThemeKey,
-    diffLineHeight,
-    holdTypingField,
-    lineAnnotations,
-    lineAnnotationsRef,
-    selection,
-    selectionRef,
-    isApplyingSelectionRef,
-    lastAppliedSelectionRef,
-    paintSelection,
-    forceUpdate,
-  });
-
-  useShadowRootPass({
-    diffContainerRef,
-    forceUpdate,
-    applyFindHighlights,
-    findMatchesRef,
-    shadowObserverRef,
-    scheduleShadowPassRef,
-    diffThemeKey,
-    fileName,
-  });
-
-  useContextExpansion({
-    diffContainerRef,
-    diffInstanceRef,
-    requestTrailingExpansionRef,
-    fileDiff,
-    expandOnDemand,
-    expandLoading,
-    onExpandContextRequest,
-    pendingContextExpansion,
-  });
-
-  if (typeof window === 'undefined') {
-    return null;
-  }
-
-  const commentOverlays = enableComments ? (
-    <PierreDiffCommentOverlays
-      diffRootRef={diffRootRef}
-      drafts={fileDrafts}
-      selection={selection}
-      editingDraftId={editingDraftId}
-      commentText={commentText}
-      onTextChange={setCommentText}
-      fileLabel={fileName ?? ''}
-      onSave={handleSaveComment}
-      onCancel={handleCancelComment}
-      review={review}
-      reviewItems={reviewItems}
-      reviewField={reviewField}
-      excerptOf={excerptOf}
-      onEdit={(draft) => {
-        applySelection({
-          start: draft.startLine,
-          end: draft.endLine,
-          side: draft.side === 'original' ? 'deletions' : 'additions',
-        });
-        startEdit(draft);
-      }}
-      onDelete={deleteDraft}
-    />
-  ) : null;
-
-  const hunkActionPortals = hunkActions && fileDiff && hunkTargets.fileDiff === fileDiff && hunkTargets.anchors === hunkAnchors
-    ? [...hunkTargets.targets].map(([index, target]) => createPortal(hunkActions.render(index, hoveredHunk === index), target, `hunk-${index}`))
-    : null;
-
-  if (layout === 'fill') {
-    return (
-      <div className={cn("flex flex-col relative", "size-full")} style={editorCode?.style} data-diff-virtual-root>
-        <div className="flex-1 relative min-h-0">
-          <ScrollableOverlay
-            outerClassName="pierre-diff-wrapper size-full"
-            disableHorizontal={false}
-            fillContainer={true}
-            data-diff-virtual-content
-          >
-            <div ref={diffRootRef} className="size-full relative">
-              <div ref={diffContainerRef} className="size-full" />
-            </div>
-          </ScrollableOverlay>
-          {commentOverlays}
-          {hunkActionPortals}
+    if (layout === 'fill') {
+      return (
+        <div className={cn("flex flex-col relative", "size-full")} style={editorCode?.style} data-diff-virtual-root onPointerLeave={handleHunkLineLeave}>
+          <div className="flex-1 relative min-h-0">
+            <ScrollableOverlay
+              outerClassName="pierre-diff-wrapper size-full"
+              disableHorizontal={false}
+              fillContainer={true}
+              data-diff-virtual-content
+            >
+              <div ref={diffRootRef} className="size-full relative">
+                <div ref={diffContainerRef} className="size-full" />
+              </div>
+            </ScrollableOverlay>
+            {commentOverlays}
+            {hunkActionPortals}
+          </div>
         </div>
+      );
+    }
+
+    return (
+      <div className={cn("relative", "w-full")} onPointerLeave={handleHunkLineLeave}>
+        <div ref={diffRootRef} className="pierre-diff-wrapper w-full overflow-x-auto overflow-y-visible relative" style={editorCode?.style}>
+          <div ref={diffContainerRef} className="w-full" />
+        </div>
+        <DiffStickyScrollbar containerRef={diffContainerRef} />
+        {commentOverlays}
+        {hunkActionPortals}
       </div>
     );
-  }
-
-  return (
-    <div className={cn("relative", "w-full")}>
-      <div ref={diffRootRef} className="pierre-diff-wrapper w-full overflow-x-auto overflow-y-visible relative" style={editorCode?.style}>
-      <div ref={diffContainerRef} className="w-full" />
-    </div>
-    <DiffStickyScrollbar containerRef={diffContainerRef} />
-    {commentOverlays}
-    {hunkActionPortals}
-  </div>
-  );
-};
+  };

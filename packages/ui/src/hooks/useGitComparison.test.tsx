@@ -30,7 +30,7 @@ test.each(['github', 'ext-source-control-provider'])('comparison reads preserve 
     // Hold unrelated app-store bootstrap outside this fixture. Only explicitly
     // resolved comparison requests should publish data during these transitions.
     if (url.pathname === '/api/fs/home' || url.pathname === '/api/session-folders') {
-      return new Promise<Response>(() => {});
+      return new Promise<Response>(() => { });
     }
     return new Promise<Response>((resolve) => { requests.push({ url, resolve }); });
   }, originalFetch);
@@ -212,6 +212,74 @@ test.each(['github', 'ext-source-control-provider'])('comparison reads preserve 
     await finish(19, new Response(publishedPatch.replace('+published', '+latest push'), { headers: { 'content-type': 'text/plain' } }));
     await finish(18, new Response(publishedPatch.replace('+published', '+older push'), { headers: { 'content-type': 'text/plain' } }));
     expect((await current().fetchDiff('pr.ts')).diff).toContain('+latest push');
+  } finally {
+    await act(async () => root.unmount());
+    globalThis.fetch = originalFetch;
+    await dom.happyDOM.abort();
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  }
+});
+
+test('refreshes a remote base ref in the background and reloads when the OID moves', async () => {
+  const dom = new Window({ url: 'http://localhost' });
+  const originals = new Map<string, PropertyDescriptor | undefined>();
+  const globals = {
+    window: dom, document: dom.document, navigator: dom.navigator, location: dom.location,
+    localStorage: dom.localStorage,
+    Element: dom.Element, HTMLElement: dom.HTMLElement, Node: dom.Node,
+    customElements: dom.customElements, CSSStyleSheet: dom.CSSStyleSheet,
+    Event: dom.Event, CustomEvent: dom.CustomEvent,
+    requestAnimationFrame: dom.requestAnimationFrame.bind(dom),
+    cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom), IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  for (const [name, value] of Object.entries(globals)) {
+    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+  const originalFetch = globalThis.fetch;
+  const requests: Array<{ url: URL; init?: RequestInit; resolve: (response: Response) => void }> = [];
+  globalThis.fetch = Object.assign((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
+    if (url.pathname === '/api/fs/home' || url.pathname === '/api/session-folders') {
+      return new Promise<Response>(() => { });
+    }
+    return new Promise<Response>((resolve) => { requests.push({ url, init, resolve }); });
+  }, originalFetch);
+  const { createRoot } = await import('react-dom/client');
+  const { I18nProvider } = await import('@/lib/i18n');
+  const { useGitComparison } = await import('./useGitComparison');
+  type Capture = { current: ReturnType<typeof useGitComparison> | null };
+  const captured: Capture = { current: null };
+  const source: GitComparisonSource = { kind: 'branch', baseRef: 'origin/main', headRef: 'feature' };
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  function Harness() {
+    captured.current = useGitComparison('/repo-remote', source, true, '1');
+    return null;
+  }
+  const render = () => act(async () => { root.render(<I18nProvider><Harness /></I18nProvider>); });
+  const finish = (index: number, response: Response) => act(async () => { requests[index].resolve(response); });
+  try {
+    await render();
+    expect(requests.map((entry) => entry.url.pathname)).toEqual(['/api/git/refresh-remote-ref', '/api/git/range-files']);
+    expect(JSON.parse(String(requests[0].init?.body ?? '{}'))).toEqual({ ref: 'origin/main', force: false });
+
+    await finish(1, Response.json({ files: [{ path: 'upstream-stale.ts', status: 'M' }, { path: 'mine.ts', status: 'A' }] }));
+    expect(captured.current?.files?.map((file) => file.path)).toEqual(['upstream-stale.ts', 'mine.ts']);
+
+    await finish(0, Response.json({ updated: true, oid: 'a'.repeat(40) }));
+    expect(requests.map((entry) => entry.url.pathname)).toEqual([
+      '/api/git/refresh-remote-ref',
+      '/api/git/range-files',
+      '/api/git/range-files',
+    ]);
+
+    await finish(2, Response.json({ files: [{ path: 'mine.ts', status: 'A' }] }));
+    expect(captured.current?.files?.map((file) => file.path)).toEqual(['mine.ts']);
   } finally {
     await act(async () => root.unmount());
     globalThis.fetch = originalFetch;

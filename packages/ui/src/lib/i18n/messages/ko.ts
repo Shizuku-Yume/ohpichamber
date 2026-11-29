@@ -64,6 +64,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -114,10 +115,14 @@ export const dict: Record<I18nKey, string> = {
   "sessions.aiRename.noSmallModel": "Small Model이 필요합니다. 모델 제공자에 로그인하거나 설정 → 세션에서 선택하세요.",
   "commitComparison.mode": "커밋",
   "pullRequestComparison.select": "풀 리퀘스트 선택",
+  "pullRequestComparison.searchShort": "풀 리퀘스트 검색",
   "pullRequestComparison.pickAbove": "위에서 풀 리퀘스트를 선택하세요",
   "pullRequestComparison.diffUnavailable": "{provider}에서 풀 리퀘스트 diff를 제공하지 않아 여기서 표시하거나 둘러볼 수 없습니다",
   "pullRequestComparison.partial": "일부 풀 리퀘스트를 불러오지 못했습니다",
   "commitComparison.select": "커밋 선택",
+  "commitComparison.branchDividerSingle": "위: {branch}에만 있는 커밋. 아래: 이미 {base}에 있음.",
+  "commitComparison.branchDividerPlural": "위: {branch}에만 있는 커밋 {count}개. 아래: 이미 {base}에 있음.",
+  "commitComparison.backToList": "커밋 목록으로 돌아가기",
   "commitComparison.search": "커밋 검색...",
   "commitComparison.loadError": "커밋을 불러오지 못했습니다",
   "commitComparison.noCommits": "커밋을 찾을 수 없습니다",
@@ -259,6 +264,7 @@ export const dict: Record<I18nKey, string> = {
   ...workflowsI18n['ko'],
   ...subagentsI18n['ko'],
   ...sessionReferencesI18n['ko'],
+  ...integrateConflictI18n['ko'],
   ...guestStatusViewI18n['ko'],
   ...tooltipsDiffI18n['ko'],
   ...tooltipsFilesI18n['ko'],
@@ -1322,6 +1328,8 @@ export const dict: Record<I18nKey, string> = {
   "worktree.bootstrap.toast.invalidConfiguration": "저장소의 하위 모듈 및 Git LFS 설정을 검토한 후 다시 시도하세요.",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "저장소에 파일이 너무 많습니다.",
   'worktree.bootstrap.toast.branchNameConflict': '브랜치 이름이 기존 브랜치와 충돌합니다. 이름이 같거나 한쪽이 다른 쪽 안에 중첩되어 있습니다. 브랜치 이름을 바꾸고 워크트리를 다시 만드세요.',
+  'worktree.bootstrap.toast.submoduleSourceLocal': '서브모듈을 가져오지 않았습니다. OhPiChamber는 네트워크 원격을 통해서만 가져오는데, 이 worktree에는 사용할 원격이 없습니다. 저장소의 원격이 이 컴퓨터의 폴더이거나, 원격이 없거나, 브랜치가 아무것도 추적하지 않습니다. 저장소 폴더에서 직접 작업하거나, upstream이 네트워크 원격인 브랜치에서 worktree를 만드세요.',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'Git LFS 파일을 가져오지 않았습니다. OhPiChamber는 네트워크 원격을 통해서만 가져오는데, 이 worktree에는 사용할 원격이 없습니다. 저장소의 원격이 이 컴퓨터의 폴더이거나, 원격이 없거나, 브랜치가 아무것도 추적하지 않습니다. 저장소 폴더에서 직접 작업하거나, upstream이 네트워크 원격인 브랜치에서 worktree를 만드세요.',
   "worktree.bootstrap.toast.cancelled": "워크트리 설정이 취소되었습니다. 준비되면 다시 시도하세요.",
   "worktree.bootstrap.toast.transportFailed": "저장소 접근 권한과 네트워크 연결을 확인한 후 다시 시도하세요.",
   "worktree.bootstrap.toast.timeoutDescription": "워크트리는 생성되었지만 백그라운드 설정 시간이 초과되었습니다.",
@@ -1987,6 +1995,7 @@ export const dict: Record<I18nKey, string> = {
   "diffView.state.loadingDiff": "변경사항 불러오는 중…",
   "diffView.state.loadingChanges": "변경 사항 로드 중…",
   "diffView.state.largeDiff": "큰 diff({count}개 변경 줄)",
+  "diffView.state.largeDiffLongLines": "큰 diff(매우 긴 줄)",
   "diffView.state.largeDiffDescription": "렌더링이 느릴 수 있습니다. 아래 버튼으로 diff를 계속 볼 수 있습니다.",
   "diffView.summary.changedFilesSingle": "파일 {count}개 변경됨",
   "diffView.summary.changedFilesPlural": "파일 {count}개 변경됨",
@@ -2011,6 +2020,10 @@ export const dict: Record<I18nKey, string> = {
   "diffView.layout.sideBySide": "나란히 보기",
   "diffView.actions.wrapLines": "줄 바꿈",
   "diffView.actions.moreActions": "추가 작업",
+  "diffView.actions.viewOptions": "Diff 보기 옵션",
+  "gitView.sidebar.resizeAria": "Git 사이드바 크기 조절",
+  "gitView.commit.stagedCountSummary": "{count}개 스테이징됨",
+  "gitView.commit.collapseAria": "커밋 양식 접기",
   "diffView.actions.openFileInEditorAtChange": "변경 위치에서 이 파일을 에디터로 열기",
   "diffView.actions.openFileAtFirstChangedLine": "첫 변경 줄에서 이 파일 열기",
   "diffView.actions.reviewAria": "변경 사항 리뷰",

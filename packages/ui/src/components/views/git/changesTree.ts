@@ -15,18 +15,18 @@ export type ChangesTreeDirectoryNode<F extends TreeFile = GitStatus['files'][num
 
 export type FlattenedTreeRow<F extends TreeFile = GitStatus['files'][number]> =
   | {
-      key: string;
-      kind: 'directory';
-      depth: number;
-      label: string;
-      directory: ChangesTreeDirectoryNode<F>;
-    }
+    key: string;
+    kind: 'directory';
+    depth: number;
+    label: string;
+    directory: ChangesTreeDirectoryNode<F>;
+  }
   | {
-      key: string;
-      kind: 'file';
-      depth: number;
-      file: F;
-    };
+    key: string;
+    kind: 'file';
+    depth: number;
+    file: F;
+  };
 
 export const changedPathName = (path: string): string =>
   path.slice(path.lastIndexOf('/', path.length - 2) + 1);
@@ -96,7 +96,7 @@ export const compactDirectory = <F extends TreeFile>(
 
 export const flattenChangesTree = <F extends TreeFile>(
   root: ChangesTreeDirectoryNode<F>,
-  expandedDirectories: Set<string>,
+  isExpanded: (path: string) => boolean,
 ): FlattenedTreeRow<F>[] => {
   const rows: FlattenedTreeRow<F>[] = [];
 
@@ -112,7 +112,7 @@ export const flattenChangesTree = <F extends TreeFile>(
         directory,
       });
 
-      if (expandedDirectories.has(directory.path)) {
+      if (isExpanded(directory.path)) {
         walk(directory, depth + 1);
       }
     }

@@ -5,6 +5,7 @@ import {
   mapAnnotations,
   mapCheckRun,
   mapChangeRequest,
+  mapCommitStatus,
   mapCI,
   mapComment,
   mapFile,
@@ -55,6 +56,7 @@ type Pull = Rest['pulls']['get']['response']['data'];
 type ListedPull = Rest['pulls']['list']['response']['data'][number];
 type Issue = Rest['issues']['get']['response']['data'];
 type CheckRun = Rest['checks']['listForRef']['response']['data']['check_runs'][number];
+type CommitStatus = Rest['repos']['getCombinedStatusForRef']['response']['data']['statuses'][number];
 type Job = Rest['actions']['listJobsForWorkflowRun']['response']['data']['jobs'][number];
 type Annotation = Rest['checks']['listAnnotations']['response']['data'][number];
 type Identity = Pick<ReturnType<typeof mapProject>, 'provider' | 'instance'>;
@@ -211,25 +213,18 @@ export function createGitHubResources({
   };
 
   const readChecks = async (octokit: Octokit, repo: DiscoveryRepository, sha: string, { runs: keepRuns = false } = {}) => {
-    const { checks: { dedupeCheckRuns, summarizeCheckRuns, summarizeCombinedStatuses } } = await load();
-    let summary: ReturnType<GitHubResourceModules['checks']['summarizeCheckRuns']> | ReturnType<GitHubResourceModules['checks']['summarizeCombinedStatuses']> | null = null;
-    let checkRuns: CheckRun[] = [];
-    try {
-      const response = await octokit.rest.checks.listForRef({ owner: repo.owner, repo: repo.repo, ref: sha, per_page: 100 });
-      checkRuns = dedupeCheckRuns(requireGitHubCheckRuns(response?.data?.check_runs));
-      if (checkRuns.length > 0) summary = summarizeCheckRuns(checkRuns);
-    } catch {
-      checkRuns = [];
-    }
-    if (!summary) {
-      try {
-        const combined = await octokit.rest.repos.getCombinedStatusForRef({ owner: repo.owner, repo: repo.repo, ref: sha });
-        summary = summarizeCombinedStatuses(requireGitHubStatuses(combined?.data?.statuses));
-      } catch {
-        summary = null;
-      }
-    }
-    return { summary, checkRuns: keepRuns && summary && checkRuns.length > 0 ? checkRuns : [] };
+    const { checks: { dedupeCheckRuns, summarizeCheckRead } } = await load();
+    const ref = { owner: repo.owner, repo: repo.repo, ref: sha };
+    const [checkRuns, statuses]: [CheckRun[] | null, CommitStatus[] | null] = await Promise.all([
+      octokit.rest.checks.listForRef({ ...ref, per_page: 100 })
+        .then((response: Rest['checks']['listForRef']['response']): CheckRun[] => dedupeCheckRuns(requireGitHubCheckRuns(response?.data?.check_runs)))
+        .catch(() => null),
+      octokit.rest.repos.getCombinedStatusForRef({ ...ref, per_page: 100 })
+        .then((combined: Rest['repos']['getCombinedStatusForRef']['response']) => requireGitHubStatuses(combined?.data?.statuses))
+        .catch(() => null),
+    ]);
+    const summary = summarizeCheckRead(checkRuns, statuses);
+    return { summary, checkRuns: keepRuns ? checkRuns ?? [] : [], statuses: keepRuns ? statuses ?? [] : [] };
   };
 
   const readCheckDetails = async (octokit: Octokit, repo: DiscoveryRepository, checkRuns: CheckRun[]) => {
@@ -501,10 +496,13 @@ export function createGitHubResources({
       let ci: CI | null = null;
       const sha = prData.head?.sha;
       if (sha) {
-        const { summary, checkRuns } = await readChecks(octokit, repo, sha, { runs: true });
-        if (summary && checkRuns.length > 0) {
+        const { summary, checkRuns, statuses } = await readChecks(octokit, repo, sha, { runs: true });
+        if (summary && checkRuns.length + statuses.length > 0) {
           const details = includeCIDetails ? await readCheckDetails(octokit, repo, checkRuns) : () => ({});
-          ci = mapCI(summary, checkRuns.map((run) => mapCheckRun(run, details(run), identity)));
+          ci = mapCI(summary, [
+            ...checkRuns.map((run) => mapCheckRun(run, details(run), identity)),
+            ...statuses.map((status) => mapCommitStatus(status, identity)),
+          ]);
         } else {
           ci = mapCI(summary);
         }
@@ -547,7 +545,7 @@ export function createGitHubResources({
 
       if (query) {
         const q = [...repos.map((entry) => `repo:${entry.owner}/${entry.repo}`), query, 'type:issue state:open',
-          ...labelSearchQualifiers(labels, query)].join(' ');
+        ...labelSearchQualifiers(labels, query)].join(' ');
         const search = await octokit.rest.search.issuesAndPullRequests({ q, per_page: 50, page });
         const data = search?.data;
         if (!isPlainObject(data) || !Number.isSafeInteger(data.total_count) || data.total_count < 0) {
@@ -706,15 +704,17 @@ export function createGitHubResources({
       if (context?.linked) {
         const link = parseReferenceLink(query ?? '', repo.host || GITHUB_COM);
         if (!link) return { connected: true, repo, items: [], cursor: null, hasMore: false, total: 0 };
-        return { connected: true, repo, ...(await searchGitHubReferences({
-          octokit,
-          repos: [{ owner: retainedEntry([link.owner], 0), repo: retainedEntry([link.repo], 0), source: 'origin' }],
-          kind,
-          state: readReferenceState(state),
-          people: readReferencePeople(people),
-          text: `#${link.number}`,
-          cursor: null,
-        })) };
+        return {
+          connected: true, repo, ...(await searchGitHubReferences({
+            octokit,
+            repos: [{ owner: retainedEntry([link.owner], 0), repo: retainedEntry([link.repo], 0), source: 'origin' }],
+            kind,
+            state: readReferenceState(state),
+            people: readReferencePeople(people),
+            text: `#${link.number}`,
+            cursor: null,
+          }))
+        };
       }
       const network = requireGitHubRepoNetwork(await resolveNetwork(octokit, directory, remote, { strictErrors: true }), repo);
       const page = await searchGitHubReferences({

@@ -64,6 +64,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -114,10 +115,14 @@ export const dict: Record<I18nKey, string> = {
   "sessions.aiRename.noSmallModel": "需要 Small Model。請登入模型供應商，或在 設定 → 工作階段 中選擇一個。",
   "commitComparison.mode": "提交",
   "pullRequestComparison.select": "選擇拉取請求",
+  "pullRequestComparison.searchShort": "搜尋拉取請求",
   "pullRequestComparison.pickAbove": "請在上方選擇拉取請求",
   "pullRequestComparison.diffUnavailable": "{provider} 不提供拉取請求的差異，因此無法在此顯示或逐步講解",
   "pullRequestComparison.partial": "部分拉取請求無法載入",
   "commitComparison.select": "選擇提交",
+  "commitComparison.branchDividerSingle": "上方：僅在 {branch} 中的提交。下方：已在 {base} 中。",
+  "commitComparison.branchDividerPlural": "上方：僅在 {branch} 中的 {count} 個提交。下方：已在 {base} 中。",
+  "commitComparison.backToList": "返回提交列表",
   "commitComparison.search": "搜尋提交...",
   "commitComparison.loadError": "無法載入提交",
   "commitComparison.noCommits": "找不到提交",
@@ -259,6 +264,7 @@ export const dict: Record<I18nKey, string> = {
   ...workflowsI18n['zh-TW'],
   ...subagentsI18n['zh-TW'],
   ...sessionReferencesI18n['zh-TW'],
+  ...integrateConflictI18n['zh-TW'],
   ...guestStatusViewI18n['zh-TW'],
   ...tooltipsDiffI18n['zh-TW'],
   ...tooltipsFilesI18n['zh-TW'],
@@ -1329,6 +1335,8 @@ export const dict: Record<I18nKey, string> = {
   "worktree.bootstrap.toast.invalidConfiguration": "請檢查儲存庫的子模組與 Git LFS 設定，然後重試。",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "儲存庫中的檔案太多。",
   'worktree.bootstrap.toast.branchNameConflict': '分支名稱與現有分支衝突：名稱相同，或其中一個巢狀於另一個之下。請重新命名分支，然後重新建立 worktree。',
+  'worktree.bootstrap.toast.submoduleSourceLocal': '未取得子模組：OhPiChamber 只會透過網路遠端取得子模組，而這個 worktree 沒有可用的遠端。存放庫的遠端是這台電腦上的資料夾、沒有遠端，或分支沒有追蹤任何遠端。請直接在存放庫資料夾中工作，或從 upstream 為網路遠端的分支建立 worktree。',
+  'worktree.bootstrap.toast.lfsSourceLocal': '未取得 Git LFS 檔案：OhPiChamber 只會透過網路遠端取得這些檔案，而這個 worktree 沒有可用的遠端。存放庫的遠端是這台電腦上的資料夾、沒有遠端，或分支沒有追蹤任何遠端。請直接在存放庫資料夾中工作，或從 upstream 為網路遠端的分支建立 worktree。',
   "worktree.bootstrap.toast.cancelled": "worktree 設定已取消。準備好後請重試。",
   "worktree.bootstrap.toast.transportFailed": "請檢查儲存庫存取權限與網路連線，然後重試。",
   "worktree.bootstrap.toast.timeoutDescription": "worktree 已建立，但背景設定逾時。",
@@ -1957,6 +1965,7 @@ export const dict: Record<I18nKey, string> = {
   "diffView.state.loadingDiff": "正在載入差異...",
   "diffView.state.loadingChanges": "正在載入變更...",
   "diffView.state.largeDiff": "大型差異（{count} 行變更）",
+  "diffView.state.largeDiffLongLines": "大型差異（超長行）",
   "diffView.state.largeDiffDescription": "渲染可能較慢。你仍可點擊下方按鈕查看差異。",
   "diffView.summary.changedFilesSingle": "{count} 個檔案已變更",
   "diffView.summary.changedFilesPlural": "{count} 個檔案已變更",
@@ -1981,6 +1990,10 @@ export const dict: Record<I18nKey, string> = {
   "diffView.layout.sideBySide": "並排檢視",
   "diffView.actions.wrapLines": "自動換行",
   "diffView.actions.moreActions": "更多操作",
+  "diffView.actions.viewOptions": "差異檢視選項",
+  "gitView.sidebar.resizeAria": "調整 Git 側邊欄大小",
+  "gitView.commit.stagedCountSummary": "已暫存 {count} 項",
+  "gitView.commit.collapseAria": "折疊提交表單",
   "diffView.actions.openFileInEditorAtChange": "在編輯器中開啟此檔案並定位變更",
   "diffView.actions.openFileAtFirstChangedLine": "在首個變更行開啟此檔案",
   "diffView.actions.reviewAria": "Review changes",

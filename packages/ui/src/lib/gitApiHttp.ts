@@ -226,7 +226,7 @@ const isSafeDisplayEndpoint = (value: string): boolean => {
     return (url.protocol === 'https:' || url.protocol === 'ssh:')
       && !url.username && !url.password && !url.search && !url.hash
       && Boolean(url.hostname && url.pathname && url.pathname !== '/')
-      && !/[\0-\x20\x7f\\]/.test(pathname)
+      && /^[\x20-\x5b\x5d-\x7e\u0080-\uffff]*$/.test(pathname)
       && pathname.split('/').slice(1).every((part) => part && part !== '.' && part !== '..');
   } catch {
     return false;
@@ -371,29 +371,31 @@ const completedStepSchema = z.enum([
   'cleaned-up',
 ]);
 const operationErrorCodeSchema = z.enum([
-    'INVALID_REQUEST',
-    'NOT_FOUND',
-    'STALE_REPOSITORY',
-    'STALE_BINDING',
-    'STALE_CONFIG',
-    'REMOTE_CHANGED',
-    'REMOTE_URL_USERINFO',
-    'AUTHENTICATION_REQUIRED',
-    'DESTINATION_SELECTION_REQUIRED',
-    'CONTRIBUTOR_MANAGED_TRANSPORT_REQUIRED',
-    'AUTHENTICATION_FAILED',
-    'TRANSPORT_FAILED',
-    'CONFLICT',
-    'CANCELLED',
-    'TIMEOUT',
-    'OUTCOME_UNKNOWN',
-    'RUNTIME_UNSUPPORTED',
-    'GIT_LFS_CLIENT_MISSING',
-    'CHECKOUT_TOO_LARGE',
-    'PATH_LENGTH_LIMIT',
-    'BRANCH_NAME_CONFLICT',
-    'UNKNOWN',
-  ]);
+  'INVALID_REQUEST',
+  'NOT_FOUND',
+  'STALE_REPOSITORY',
+  'STALE_BINDING',
+  'STALE_CONFIG',
+  'REMOTE_CHANGED',
+  'REMOTE_URL_USERINFO',
+  'AUTHENTICATION_REQUIRED',
+  'DESTINATION_SELECTION_REQUIRED',
+  'CONTRIBUTOR_MANAGED_TRANSPORT_REQUIRED',
+  'AUTHENTICATION_FAILED',
+  'TRANSPORT_FAILED',
+  'CONFLICT',
+  'CANCELLED',
+  'TIMEOUT',
+  'OUTCOME_UNKNOWN',
+  'RUNTIME_UNSUPPORTED',
+  'GIT_LFS_CLIENT_MISSING',
+  'CHECKOUT_TOO_LARGE',
+  'PATH_LENGTH_LIMIT',
+  'BRANCH_NAME_CONFLICT',
+  'SUBMODULE_SOURCE_LOCAL',
+  'LFS_SOURCE_LOCAL',
+  'UNKNOWN',
+]);
 const operationErrorSchema = <const Code extends readonly [string, ...string[]]>(codes: Code) => z.object({
   code: z.enum(codes),
   message: boundedString(NETWORK_OPERATION_ERROR_MESSAGE_MAX_CHARS),

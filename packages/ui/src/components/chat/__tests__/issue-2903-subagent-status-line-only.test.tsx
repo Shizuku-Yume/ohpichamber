@@ -33,6 +33,7 @@ mock.module('@/stores/permissionStore', () => ({
 mock.module('@/stores/useConfigStore', () => ({
   markConfigCatalogStale: () => undefined,
   invalidateConfigCatalogsForReload: () => undefined,
+  selectModelsForDirectory: () => [],
   selectCatalogLoadedForDirectory: () => false,
   selectConfigAgentsForDirectory: () => [],
   invalidateConfigAgentsLoad: () => undefined,

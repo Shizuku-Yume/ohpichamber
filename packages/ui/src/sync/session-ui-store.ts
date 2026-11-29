@@ -34,6 +34,8 @@ import { CHAT_DRAFT_PROJECT_ID, createChatDirectory, deleteChatDirectory, getCha
 import { composeForkSessionMessage } from "@/lib/messages/executionMeta"
 import { noteDraftSendWaiting, waitForPendingDraftWorktreeRequest } from "@/lib/worktrees/pendingDraftWorktree"
 import { waitForWorktreeBootstrap } from "@/lib/worktrees/worktreeBootstrap"
+import { isCheckoutRoot } from "@/lib/worktrees/integrateCheckouts"
+import { resolveWorktreeStartDirectory } from "@/lib/worktrees/worktreeStartDirectory"
 import { isDirectoryInRemovingWorktree } from "@/lib/worktrees/worktreeRemovalState"
 import { getWorktreeSetupWaitEnabled } from "@/lib/openchamberConfig"
 import { createSessionDraftId } from "@/stores/useSessionDraftsStore"
@@ -879,6 +881,17 @@ const waitForWorktreeBootstrapIfConfigured = async (directory: string | null, pr
   }
 }
 
+const resolveDraftStartDirectory = async (directory: string | null, projectId?: string | null): Promise<string | null> => {
+  if (!directory) return directory
+  const target = normalizePath(directory)
+  if (!target) return directory
+  const isRoot = isCheckoutRoot(useSessionUIStore.getState().availableWorktreesByProject, target)
+  if (!isRoot) return directory
+  const project = resolveProjectRefForWorktreeDirectory(directory, projectId)
+  if (!project) return directory
+  return resolveWorktreeStartDirectory(project, directory)
+}
+
 const resolveActiveProjectDirectory = (draft: NewSessionDraftState): string | null => {
   const projectsState = useProjectsStore.getState()
   return normalizePath(
@@ -1094,6 +1107,8 @@ export async function materializeOpenDraftSession(selection: {
   }
 
   await waitForWorktreeBootstrapIfConfigured(draftDirectoryOverride, draftProjectId, runtimeKey, runtimeRevision)
+  assertSendRuntime(runtimeKey, runtimeRevision)
+  draftDirectoryOverride = await resolveDraftStartDirectory(draftDirectoryOverride, draftProjectId)
   assertSendRuntime(runtimeKey, runtimeRevision)
   pendingPreparationByDraft.delete(draft.draftId)
 

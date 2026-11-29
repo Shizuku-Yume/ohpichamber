@@ -126,6 +126,12 @@ stores own durable state and shared caches.
   fields even when detected worktree metadata disagrees.
 - Reintegrating commits applies to local scratch branches. Fork pull-request
   branches tracking a non-origin remote do not offer that operation.
+- Integration conflicts are server-shared state, not window-local draft state.
+  `hooks/useIntegrateConflicts.ts` reloads them on worktree topology events and
+  clears them on runtime switches; the conflict card acts by record revision and
+  shows the server-reported relocated-session result. A conflict whose finishing
+  state is still held by sessions shows that state instead of file-resolution
+  actions until Continue or the server sweep settles it.
 - Reverts use limited concurrency because the server serializes them per
   repository; extra POSTs would occupy browser connections needed for reads.
 - Mutation controls wait for fresh status before settling. Branch lists and
@@ -147,9 +153,13 @@ stores own durable state and shared caches.
 - Bounded metadata retries advance only on external request-state transitions.
   Attempt counters and inline starter functions cannot retrigger the effect;
   changing directories resets exhaustion in the first render.
-- Range-cache reservations prevent duplicate reads, release on cleanup and reject
-  stale completions. Range changes hide old values immediately with a stable
-  empty map; equivalent path revisions cannot cancel pending reads.
+- Range-cache reservations prevent duplicate reads, release when their path
+  leaves the request and reject stale completions by request identity. Range
+  changes hide old values immediately with a stable empty map; equivalent path
+  revisions cannot cancel pending reads. Completed entries whose path is no
+  longer requested are kept up to `RANGE_CACHE_IDLE_ENTRIES`, oldest dropped
+  first, so scrolling an expanded list does not retain every patch it read.
+  A hidden view requests nothing and keeps what it holds until it shows again.
 - Content polling confirms changed text with a second read before applying it,
   so a half-written file stays out of the editor. A failed read leaves the change
   pending for retry; metadata comparison tolerates sub-millisecond mtime jitter.
@@ -321,10 +331,11 @@ the base being resolved until the base is known; it moves to the working tree
 only once the branch is known to have no base, so the view never switches
 under the person a moment after opening (it used to open on the working tree
 and jump to Branch when the base arrived). The Git view and the pull request
-view take the same base for a new pull request and for updates
-(`useBranchPullRequestBase`): a base chosen for the branch, its open pull
-request's target, or the parent it was made on (a lower layer of a stack),
-and the worktree's own guess only when none of those answers. The Git view,
+view take the same base for a new pull request, for updates and for the
+target Re-integrate commits starts on (`useBranchPullRequestBase`): a base
+chosen for the branch, its open pull request's target, or the parent the
+server recorded or detected (a lower layer of a stack, the branch a restack
+landed on), and the worktree's own guess only when none of those answers. The Git view,
 Changes, mobile Changes and Walkthrough each ask for the branch's pull request
 themselves (`hooks/useBranchPullRequestRequest.ts`) while shown: the base
 prefers its target, and the Git header's pull request chip reads the same
@@ -842,15 +853,23 @@ A context zone opens, closes, expands and is dragged over an animation
 (`lib/layoutAnimation.ts`). Work a surface does inside it shows as dropped
 frames, so the heavy part waits for the end or is spread over frames.
 
-### Why the stacked diff list mounts a batch of entries per frame
+### Why the stacked diff list mounts entries in batches or near the viewport
 
-`DiffView` mounts the first `STACKED_ENTRIES_FIRST` file entries and then
-`STACKED_ENTRIES_PER_FRAME` more on each frame until the list is complete. All
-at once, the first open of an 88-file change was one 100 to 120 ms frame. A
-request to scroll to a file mounts every entry in that commit, because its
-entry may be past the limit and the alignment waits only 20 frames for it.
-Virtualizing the list was the alternative; it changes the scroller, the
-sticky headers and find, for a cost paid once per list.
+An 88-file change took a 100 to 120 ms frame when all entries mounted together.
+Smaller lists spread that one-time cost over frames. At 1,000 files and above,
+mounting every full entry can exhaust renderer memory even if every file is
+collapsed. The list keeps lightweight rows for scroll and keyboard navigation
+and mounts full entries near the viewport or while their state is in use.
+
+### Why the hovered line outlives its hunk anchors
+
+A refresh withdraws the anchors while the old diff stays on screen, then
+rebuilds the Pierre instance, which reports no line for a resting pointer. The
+viewer therefore listens for line hover without anchors too, keeps the line and
+matches it again when anchors arrive. Listening only while anchors exist lost
+a pointer that came to rest during the refresh: the buttons stayed hidden until
+it moved. The viewer's wrapper clears the line on pointer leave, because the
+rebuilt instance reports no leave for a line it never saw entered.
 
 ### Why a file that arrives mid-animation renders after it
 

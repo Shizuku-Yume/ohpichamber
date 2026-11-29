@@ -31,7 +31,7 @@ import { IdentityDropdown } from '@/components/views/git/GitHeader';
 import { useGitIdentitiesStore } from '@/stores/useGitIdentitiesStore';
 import { applyIdentityToRepository, identityApplicability } from '@/lib/source-control/applyIdentity';
 import {
- remoteTraits,
+ repositoryRemoteTraits,
  selectableIdentities,
  identityDisplayName,
  identityAccountConnected,
@@ -502,7 +502,7 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
     return { original, modified, fileDiff: parseDiffFromFile({ name: path, contents: original }, { name: path, contents: modified }) };
    }
    const { diff: patch } = await loadComparisonDiff(path, FULL_CONTEXT_DIFF_LINES);
-   return { original: '', modified: '', fileDiff: fileDiffFromPatch(path, patch) };
+   return { original: '', modified: '', fileDiff: fileDiffFromPatch(path, patch, { complete: true }) };
   };
   void (async () => {
    try {
@@ -1357,7 +1357,7 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
       onConfigure={() => setRepositoryConfigurationOpen(true)}
       applicability={(identity) => {
        const remote = binding.read?.repository.remotes.find((entry) => entry.name === bindingRemoteName);
-       return remote ? identityApplicability(identity, remoteTraits(remote.fetch.displayUrl)) : { applicable: true };
+       return remote ? identityApplicability(identity, repositoryRemoteTraits(remote)) : { applicable: true };
       }}
      />
      <SyncActions

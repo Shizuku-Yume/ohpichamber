@@ -72,6 +72,13 @@ describe('Git network operation storage', () => {
     await expect(store.claim(remote)).rejects.toMatchObject({ code: 'GIT_NETWORK_OPERATION_STORAGE_INVALID' });
   });
 
+  it('stores an operation whose endpoint path has percent-encoded spaces', async () => {
+    const { store } = await setup();
+    const azure = snapshot('git_azure');
+    azure.target.remote.endpoint.displayUrl = 'https://dev.azure.com/org/CRM%202.0/_git/CRM%20Example';
+    await expect(store.claim(azure)).resolves.toEqual(expect.objectContaining({ operationId: 'git_azure' }));
+  });
+
   it('recovers only operations whose owning process is gone', async () => {
     const { filePath, store } = await setup();
     for (const id of ['git_live', 'git_dead']) {
@@ -135,7 +142,7 @@ describe('Git network operation storage', () => {
   });
 
   it('keeps a record naming an operation this build does not know, and still refuses a malformed known one', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
     const { filePath, store } = await setup();
     await store.claim(snapshot('git_foreign'));
     const stored = JSON.parse(await fs.readFile(filePath, 'utf8'));
@@ -191,7 +198,7 @@ describe('Git network operation storage', () => {
   });
 
   it('keeps an arbitrary code inside a foreign target without printing it', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
     const { filePath, store } = await setup();
     await store.claim(snapshot('git_foreign_code'));
     const stored = JSON.parse(await fs.readFile(filePath, 'utf8'));
@@ -279,13 +286,15 @@ describe('Git network operation storage', () => {
     const plannedWrite = snapshot('git_foreign_part_write', 'checkout-hydration');
     plannedWrite.target = planned.target;
     await store.claim(plannedWrite);
-    await expect(store.update('git_foreign_part_write', { snapshot: {
-      ...plannedWrite,
-      state: 'failed',
-      completedSteps: ['validated'],
-      error: { code: 'TRANSPORT_FAILED', message: 'Git transport failed' },
-      hydration: { status: 'failed', submodules: [part], lfs: [] },
-    } })).rejects.toMatchObject({ code: 'GIT_NETWORK_OPERATION_STORAGE_INVALID' });
+    await expect(store.update('git_foreign_part_write', {
+      snapshot: {
+        ...plannedWrite,
+        state: 'failed',
+        completedSteps: ['validated'],
+        error: { code: 'TRANSPORT_FAILED', message: 'Git transport failed' },
+        hydration: { status: 'failed', submodules: [part], lfs: [] },
+      }
+    })).rejects.toMatchObject({ code: 'GIT_NETWORK_OPERATION_STORAGE_INVALID' });
   });
 
   it('uses mode 0600 atomic storage, omits private fields, and rejects cross-process ID collisions', async () => {
@@ -331,15 +340,17 @@ describe('Git network operation storage', () => {
     };
     await store.claim(planned);
     await store.update('git_hydration', { snapshot: { ...planned, state: 'running' } });
-    await expect(store.update('git_hydration', { snapshot: {
-      ...planned,
-      state: 'succeeded',
-      hydration: {
-        status: 'failed',
-        submodules: [{ path: 'vendor/module', status: 'failed', error: { code: 'TRANSPORT_FAILED', message: 'Failed' } }],
-        lfs: [],
-      },
-    } })).rejects.toMatchObject({ code: 'GIT_NETWORK_OPERATION_STORAGE_INVALID' });
+    await expect(store.update('git_hydration', {
+      snapshot: {
+        ...planned,
+        state: 'succeeded',
+        hydration: {
+          status: 'failed',
+          submodules: [{ path: 'vendor/module', status: 'failed', error: { code: 'TRANSPORT_FAILED', message: 'Failed' } }],
+          lfs: [],
+        },
+      }
+    })).rejects.toMatchObject({ code: 'GIT_NETWORK_OPERATION_STORAGE_INVALID' });
     const completed = {
       ...planned,
       state: 'succeeded',

@@ -64,6 +64,7 @@ import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 import { workflowsI18n } from './workflows.i18n';
 import { subagentsI18n } from './subagents.i18n';
 import { sessionReferencesI18n } from './session-references.i18n';
+import { integrateConflictI18n } from './integrate-conflict.i18n';
 import { guestStatusViewI18n } from './guest-status-view.i18n';
 import { tooltipsDiffI18n } from './tooltips-diff.i18n';
 import { tooltipsFilesI18n } from './tooltips-files.i18n';
@@ -114,10 +115,14 @@ export const dict: Record<I18nKey, string> = {
   "sessions.aiRename.noSmallModel": "Small Model が必要です。モデルプロバイダーにサインインするか、設定 → セッションで選択してください。",
   "commitComparison.mode": "コミット",
   "pullRequestComparison.select": "プルリクエストを選択",
+  "pullRequestComparison.searchShort": "プルリクエストを検索",
   "pullRequestComparison.pickAbove": "上でプルリクエストを選択してください",
   "pullRequestComparison.diffUnavailable": "{provider} はプルリクエストの差分を提供していないため、ここでは表示もウォークスルーもできません",
   "pullRequestComparison.partial": "一部のプルリクエストを読み込めませんでした",
   "commitComparison.select": "コミットを選択",
+  "commitComparison.branchDividerSingle": "上: {branch} にだけあるコミット。下: すでに {base} にあります。",
+  "commitComparison.branchDividerPlural": "上: {branch} にだけある {count} 件のコミット。下: すでに {base} にあります。",
+  "commitComparison.backToList": "コミット一覧に戻る",
   "commitComparison.search": "コミットを検索...",
   "commitComparison.loadError": "コミットを読み込めませんでした",
   "commitComparison.noCommits": "コミットが見つかりません",
@@ -259,6 +264,7 @@ export const dict: Record<I18nKey, string> = {
   ...workflowsI18n['ja'],
   ...subagentsI18n['ja'],
   ...sessionReferencesI18n['ja'],
+  ...integrateConflictI18n['ja'],
   ...guestStatusViewI18n['ja'],
   ...tooltipsDiffI18n['ja'],
   ...tooltipsFilesI18n['ja'],
@@ -1319,6 +1325,8 @@ export const dict: Record<I18nKey, string> = {
   "worktree.bootstrap.toast.invalidConfiguration": "リポジトリのサブモジュールと Git LFS の設定を確認してから、再試行してください。",
   "worktree.bootstrap.toast.repositoryTooManyFiles": "リポジトリのファイルが多すぎます。",
   'worktree.bootstrap.toast.branchNameConflict': 'ブランチ名が既存のブランチと衝突しています（同じ名前か、一方がもう一方の中に入れ子になっています）。ブランチ名を変更して、ワークツリーをもう一度作成してください。',
+  'worktree.bootstrap.toast.submoduleSourceLocal': 'サブモジュールは取得されませんでした。OhPiChamber はネットワーク上のリモート経由でのみ取得しますが、この worktree には使えるリモートがありません。リポジトリのリモートがこのコンピューター上のフォルダーか、リモートが存在しないか、ブランチが何も追跡していません。リポジトリのフォルダーで直接作業するか、upstream がネットワーク上のリモートであるブランチから worktree を作成してください。',
+  'worktree.bootstrap.toast.lfsSourceLocal': 'Git LFS ファイルは取得されませんでした。OhPiChamber はネットワーク上のリモート経由でのみ取得しますが、この worktree には使えるリモートがありません。リポジトリのリモートがこのコンピューター上のフォルダーか、リモートが存在しないか、ブランチが何も追跡していません。リポジトリのフォルダーで直接作業するか、upstream がネットワーク上のリモートであるブランチから worktree を作成してください。',
   "worktree.bootstrap.toast.cancelled": "ワークツリーのセットアップはキャンセルされました。準備ができたら再試行してください。",
   "worktree.bootstrap.toast.transportFailed": "リポジトリへのアクセスとネットワーク接続を確認してから、再試行してください。",
   "worktree.bootstrap.toast.timeoutDescription": "ワークツリーは作成されましたが、バックグラウンドセットアップがタイムアウトしました。",
@@ -1985,6 +1993,7 @@ export const dict: Record<I18nKey, string> = {
   "diffView.state.loadingDiff": "差分を読み込み中...",
   "diffView.state.loadingChanges": "変更を読み込み中...",
   "diffView.state.largeDiff": "大きな差分（{count}行変更）",
+  "diffView.state.largeDiffLongLines": "大きな差分（非常に長い行）",
   "diffView.state.largeDiffDescription": "レンダリングが遅くなる可能性があります。以下をクリックして差分を表示できます。",
   "diffView.summary.changedFilesSingle": "{count}ファイルが変更されました",
   "diffView.summary.changedFilesPlural": "{count}ファイルが変更されました",
@@ -2008,6 +2017,10 @@ export const dict: Record<I18nKey, string> = {
   "diffView.layout.sideBySide": "左右に並べた表示",
   "diffView.actions.wrapLines": "行の折り返し",
   "diffView.actions.moreActions": "その他の操作",
+  "diffView.actions.viewOptions": "差分表示オプション",
+  "gitView.sidebar.resizeAria": "Git サイドバーのサイズを変更",
+  "gitView.commit.stagedCountSummary": "{count}件ステージ済み",
+  "gitView.commit.collapseAria": "コミットフォームを折りたたむ",
   "diffView.actions.openFileInEditorAtChange": "変更箇所でファイルをエディターで開く",
   "diffView.actions.openFileAtFirstChangedLine": "最初の変更行でファイルを開く",
   "diffView.actions.reviewAria": "変更をレビュー",

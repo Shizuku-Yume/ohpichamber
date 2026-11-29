@@ -154,7 +154,7 @@ const createSpawn = (results = [], responder) => {
   return { spawnImpl, calls, children };
 };
 
-const setup = ({ mode = 'managed', transport = 'https', credentialId = 'opaque-credential', keyPath = '/keys/selected key', spawnResults, spawnResponder, env, timeoutMs, fsImpl, validateGitIdentity = async () => {}, validateManagedSshCredential, resolveSourceControlAccount = vi.fn(async () => CLONE_CREDENTIAL), applyGitIdentity, bindClonedRepository = async () => {}, inspectMergeState, enumerateManagedConfigKeys = vi.fn(async () => []), resolveChangeRequestSource, validateGitAuxiliaryContext, onCheckoutHydrated, auditStore, operationStore, authorityFor, trustedDirectoriesConfig, sourceControlProviders } = {}) => {
+const setup = ({ mode = 'managed', transport = 'https', credentialId = 'opaque-credential', keyPath = '/keys/selected key', spawnResults, spawnResponder, env, timeoutMs, fsImpl, validateGitIdentity = async () => { }, validateManagedSshCredential, resolveSourceControlAccount = vi.fn(async () => CLONE_CREDENTIAL), applyGitIdentity, bindClonedRepository = async () => { }, inspectMergeState, enumerateManagedConfigKeys = vi.fn(async () => []), resolveChangeRequestSource, validateGitAuxiliaryContext, onCheckoutHydrated, auditStore, operationStore, authorityFor, trustedDirectoriesConfig, sourceControlProviders } = {}) => {
   const authority = {
     endpoint: transport === 'ssh' ? 'git@example.com:owner/repository.git' : ENDPOINT,
     endpointFingerprint: fingerprintRemoteUrl(transport === 'ssh' ? 'git@example.com:owner/repository.git' : ENDPOINT),
@@ -174,7 +174,7 @@ const setup = ({ mode = 'managed', transport = 'https', credentialId = 'opaque-c
     };
   const credentialResolver = { resolve: vi.fn(async ({ mode: requestedMode }) => requestedMode === 'system' ? { mode: 'system' } : credential) };
   const credentialBroker = {
-    start: vi.fn(async () => {}),
+    start: vi.fn(async () => { }),
     issue: vi.fn(() => ({ gitConfigArgs: ['-c', 'credential.helper=!broker nonce'], revoke: vi.fn() })),
     revoke: vi.fn(),
   };
@@ -221,62 +221,73 @@ const setup = ({ mode = 'managed', transport = 'https', credentialId = 'opaque-c
 };
 
 const createLfsPublicationFixture = async ({ transport = 'https', timeoutMs, ordinary = false } = {}) => {
-    const fixture = await createLocalRepository();
-    const oid = 'd'.repeat(64);
-    const lfsEndpoint = 'https://media.example.net/storage';
-    await fs.writeFile(path.join(fixture.directory, 'asset.bin'), ordinary ? 'ordinary content' : `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize 12\n`);
-    await fs.writeFile(path.join(fixture.directory, '.lfsconfig'), `[lfs]\nurl = ${lfsEndpoint}\n`);
-    await fixture.git('add', '.');
-    await fixture.git('commit', '-m', 'pointer');
-    const pinned = await fixture.git('rev-parse', 'HEAD');
-    await fixture.git('branch', 'feature');
-    await fixture.git('reset', '--hard', 'HEAD^');
-    const calls = [];
-    const uploadResult = { code: 0 };
-    const refResult = { code: 0 };
-    const binaryResult = { code: 0, stdout: 'git-lfs/3.7.1\n' };
-    const transfers = createSpawn([], ({ args }) => args.includes('version') ? binaryResult : args.includes('lfs') ? uploadResult : args.includes('push') ? refResult : { code: 0 });
-    const parentEndpoint = transport === 'https' ? ENDPOINT : 'git@example.com:owner/repository.git';
-    const validateGitAuxiliaryContext = vi.fn(async ({ rawEndpoint }) => ({
-      endpoint: rawEndpoint, endpointFingerprint: fingerprintRemoteUrl(rawEndpoint),
-      transportMode: 'managed', credentialId: 'lfs-only', transportRevision: 'transport_one',
-    }));
-    const credentialResolver = { resolve: vi.fn(async ({ credentialId, endpoint }) => credentialId !== 'lfs-only' && transport === 'ssh'
+  const fixture = await createLocalRepository();
+  const oid = 'd'.repeat(64);
+  const lfsEndpoint = 'https://media.example.net/storage';
+  await fs.writeFile(path.join(fixture.directory, 'asset.bin'), ordinary ? 'ordinary content' : `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize 12\n`);
+  await fs.writeFile(path.join(fixture.directory, '.lfsconfig'), `[lfs]\nurl = ${lfsEndpoint}\n`);
+  await fixture.git('add', '.');
+  await fixture.git('commit', '-m', 'pointer');
+  const pinned = await fixture.git('rev-parse', 'HEAD');
+  await fixture.git('branch', 'feature');
+  await fixture.git('reset', '--hard', 'HEAD^');
+  const calls = [];
+  const uploadResult = { code: 0 };
+  const refResult = { code: 0 };
+  const binaryResult = { code: 0, stdout: 'git-lfs/3.7.1\n' };
+  const transfers = createSpawn([], ({ args }) => args.includes('version') ? binaryResult : args.includes('lfs') ? uploadResult : args.includes('push') ? refResult : { code: 0 });
+  const parentEndpoint = transport === 'https' ? ENDPOINT : 'git@example.com:owner/repository.git';
+  const validateGitAuxiliaryContext = vi.fn(async ({ rawEndpoint }) => ({
+    endpoint: rawEndpoint, endpointFingerprint: fingerprintRemoteUrl(rawEndpoint),
+    transportMode: 'managed', credentialId: 'lfs-only', transportRevision: 'transport_one',
+  }));
+  const credentialResolver = {
+    resolve: vi.fn(async ({ credentialId, endpoint }) => credentialId !== 'lfs-only' && transport === 'ssh'
       ? { mode: 'managed', transport: 'ssh', key: { privateKeyPath: '/private/parent-key', sourcePath: '/private/source-key', fingerprint: `SHA256:${'a'.repeat(43)}`, cleanup: vi.fn() } }
       : ({
-      mode: 'managed', transport: 'https', username: 'oauth2', password: credentialId === 'lfs-only' ? 'lfs-secret' : 'parent-secret',
-      actor: { provider: 'github', instance: 'github.com', accountId: credentialId, login: null },
-      allowedEndpoint: endpoint,
-    })) };
-    const broker = { start: vi.fn(async () => {}), issue: vi.fn(() => ({ gitConfigArgs: [], revoke: vi.fn() })), revoke: vi.fn() };
-    const auditStore = { plan: vi.fn(async (record) => ({ status: 'planned', record })), start: vi.fn(async () => {}), finish: vi.fn(async () => {}) };
-    const validateGitTransportContext = vi.fn(async () => ({ endpoint: parentEndpoint, endpointFingerprint: fingerprintRemoteUrl(parentEndpoint),
-      transportMode: 'managed', credentialId: 'opaque-credential', transportRevision: 'transport_one' }));
-    const service = createNetworkOperations({
-      validateGitTransportContext,
-      validateGitAuxiliaryContext, credentialResolver, credentialBroker: broker,
-      runtimeIdentity: { id: 'fixture', platform: 'web' }, inheritedEnv: fixture.env,
-      timeoutMs, auditStore,
-      spawnImpl: (binary, args, options) => {
-        calls.push({ args, options });
-        if (args.includes('lfs') || args.includes('push') || args.includes('fetch')) {
-          return transfers.spawnImpl(binary, args, options);
-        }
-        return spawn(binary, args, options);
-      },
-    });
-    const pushRequest = request('push', { directory: fixture.directory,
-      remote: { name: 'publish', endpoint: { displayUrl: parentEndpoint, fingerprint: fingerprintRemoteUrl(parentEndpoint) } } });
-    return { ...fixture, service, calls, oid, lfsEndpoint, pinned, parentEndpoint, pushRequest,
-      validateGitTransportContext, validateGitAuxiliaryContext, credentialResolver, broker, auditStore, uploadResult, refResult, binaryResult, transfers };
+        mode: 'managed', transport: 'https', username: 'oauth2', password: credentialId === 'lfs-only' ? 'lfs-secret' : 'parent-secret',
+        actor: { provider: 'github', instance: 'github.com', accountId: credentialId, login: null },
+        allowedEndpoint: endpoint,
+      }))
+  };
+  const broker = { start: vi.fn(async () => { }), issue: vi.fn(() => ({ gitConfigArgs: [], revoke: vi.fn() })), revoke: vi.fn() };
+  const auditStore = { plan: vi.fn(async (record) => ({ status: 'planned', record })), start: vi.fn(async () => { }), finish: vi.fn(async () => { }) };
+  const validateGitTransportContext = vi.fn(async () => ({
+    endpoint: parentEndpoint, endpointFingerprint: fingerprintRemoteUrl(parentEndpoint),
+    transportMode: 'managed', credentialId: 'opaque-credential', transportRevision: 'transport_one'
+  }));
+  const service = createNetworkOperations({
+    validateGitTransportContext,
+    validateGitAuxiliaryContext, credentialResolver, credentialBroker: broker,
+    runtimeIdentity: { id: 'fixture', platform: 'web' }, inheritedEnv: fixture.env,
+    timeoutMs, auditStore,
+    spawnImpl: (binary, args, options) => {
+      calls.push({ args, options });
+      if (args.includes('lfs') || args.includes('push') || args.includes('fetch')) {
+        return transfers.spawnImpl(binary, args, options);
+      }
+      return spawn(binary, args, options);
+    },
+  });
+  const pushRequest = request('push', {
+    directory: fixture.directory,
+    remote: { name: 'publish', endpoint: { displayUrl: parentEndpoint, fingerprint: fingerprintRemoteUrl(parentEndpoint) } }
+  });
+  return {
+    ...fixture, service, calls, oid, lfsEndpoint, pinned, parentEndpoint, pushRequest,
+    validateGitTransportContext, validateGitAuxiliaryContext, credentialResolver, broker, auditStore, uploadResult, refResult, binaryResult, transfers
+  };
 };
 
 describe('Git network operations', () => {
   it('executes anonymous fetch without resolver or broker and audits an anonymous marker', async () => {
-    const auditStore = { plan: vi.fn(async () => {}), start: vi.fn(async () => {}), finish: vi.fn(async () => {}) };
-    const operation = setup({ mode: 'anonymous', auditStore,
-      env: { PATH: '/bin', GIT_ASKPASS: '/ambient/askpass', SSH_AUTH_SOCK: '/ambient/agent',
-        GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.extraHeader', GIT_CONFIG_VALUE_0: 'Authorization: ambient', HTTPS_PROXY: 'ambient' },
+    const auditStore = { plan: vi.fn(async () => { }), start: vi.fn(async () => { }), finish: vi.fn(async () => { }) };
+    const operation = setup({
+      mode: 'anonymous', auditStore,
+      env: {
+        PATH: '/bin', GIT_ASKPASS: '/ambient/askpass', SSH_AUTH_SOCK: '/ambient/agent',
+        GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.extraHeader', GIT_CONFIG_VALUE_0: 'Authorization: ambient', HTTPS_PROXY: 'ambient'
+      },
       enumerateManagedConfigKeys: async () => ['http.https://example.com/owner/.extraheader', 'http.sslcert', 'http.cookiefile', 'credential.helper'],
     });
     const plan = await operation.service.plan(request('fetch', { transportMode: 'anonymous' }));
@@ -332,16 +343,20 @@ describe('Git network operations', () => {
   it.each([false, true])('does not reuse anonymous parent authority for a submodule, exact grant=%s', async (granted) => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-anonymous-submodule-'));
     temporaryDirectories.push(directory);
-    const operation = setup({ mode: 'anonymous', validateGitAuxiliaryContext: async ({ rawEndpoint }) => {
-      if (!granted) throw Object.assign(new Error('Missing exact grant'), { code: 'GIT_AUXILIARY_AUTHORIZATION_REQUIRED' });
-      return { endpoint: rawEndpoint, endpointFingerprint: fingerprintRemoteUrl(rawEndpoint), transportMode: 'anonymous', transportRevision: 'one' };
-    }, spawnResponder: ({ args }) => {
-      if (args.includes('HEAD:.gitmodules')) return { code: 0, stdout: 'submodule.child.path\nvendor/child\0submodule.child.url\n../child.git\0' };
-      if (args.includes('ls-tree')) return { code: 0, stdout: `160000 commit ${SHA}\tvendor/child\0` };
-      return { code: 0 };
-    } });
-    const result = await operation.service.hydrateBoundCheckout({ directory, parentRemoteName: 'publish',
-      repositoryAuthority: { repositoryId: 'repo_one', bindingRevision: 2, configRevision: 'config_one' } });
+    const operation = setup({
+      mode: 'anonymous', validateGitAuxiliaryContext: async ({ rawEndpoint }) => {
+        if (!granted) throw Object.assign(new Error('Missing exact grant'), { code: 'GIT_AUXILIARY_AUTHORIZATION_REQUIRED' });
+        return { endpoint: rawEndpoint, endpointFingerprint: fingerprintRemoteUrl(rawEndpoint), transportMode: 'anonymous', transportRevision: 'one' };
+      }, spawnResponder: ({ args }) => {
+        if (args.includes('HEAD:.gitmodules')) return { code: 0, stdout: 'submodule.child.path\nvendor/child\0submodule.child.url\n../child.git\0' };
+        if (args.includes('ls-tree')) return { code: 0, stdout: `160000 commit ${SHA}\tvendor/child\0` };
+        return { code: 0 };
+      }
+    });
+    const result = await operation.service.hydrateBoundCheckout({
+      directory, parentRemoteName: 'publish',
+      repositoryAuthority: { repositoryId: 'repo_one', bindingRevision: 2, configRevision: 'config_one' }
+    });
     expect(result.submodules[0]).toMatchObject(granted
       ? { status: 'succeeded' }
       : { status: 'authorization-required', error: { code: 'AUTHENTICATION_REQUIRED' } });
@@ -387,8 +402,10 @@ describe('Git network operations', () => {
         credentialResolver, bindClonedRepository: binding.bindClonedRepository,
         validateGitAuxiliaryContext: binding.validateGitAuxiliaryContext,
         runtimeIdentity: { id: 'public-https-test', platform: 'web' },
-        inheritedEnv: { ...fixture.env, HOME: fixture.parent, GIT_CONFIG_GLOBAL: globalConfig, GIT_ASKPASS: helper,
-          SSH_ASKPASS: helper, SSH_AUTH_SOCK: marker, HTTPS_PROXY: 'http://127.0.0.1:1', GIT_TRACE_CURL: marker },
+        inheritedEnv: {
+          ...fixture.env, HOME: fixture.parent, GIT_CONFIG_GLOBAL: globalConfig, GIT_ASKPASS: helper,
+          SSH_ASKPASS: helper, SSH_AUTH_SOCK: marker, HTTPS_PROXY: 'http://127.0.0.1:1', GIT_TRACE_CURL: marker
+        },
         // Only the fixture accepts its self-signed certificate. Production argv still enforces TLS.
         spawnImpl: (file, args, options) => spawn(file, args.some((arg) => ['fetch', 'clone'].includes(arg))
           ? ['-c', 'http.sslVerify=false', ...args.map((arg) => arg.endsWith('.sslVerify=true') || arg === 'http.sslVerify=true' ? arg.replace(/true$/, 'false') : arg)] : args, options),
@@ -451,8 +468,12 @@ describe('Git network operations', () => {
       ? [`${planned.operationId}:lfs-upload`, planned.operationId] : [`${planned.operationId}:lfs-upload`]);
     expect(auditStore.plan).toHaveBeenCalledWith(expect.objectContaining({
       id: `git:${planned.operationId}:lfs-upload`, transportReference: { kind: 'managed', credentialId: 'lfs-only' },
-      target: { kind: 'git-network', operation: 'push', remotes: [{ role: 'push', name: 'lfs-upload',
-        endpointFingerprint: fingerprintRemoteUrl(lfsEndpoint), sourceRef: 'refs/heads/feature' }] },
+      target: {
+        kind: 'git-network', operation: 'push', remotes: [{
+          role: 'push', name: 'lfs-upload',
+          endpointFingerprint: fingerprintRemoteUrl(lfsEndpoint), sourceRef: 'refs/heads/feature'
+        }]
+      },
     }));
     expect(JSON.stringify(auditStore.plan.mock.calls)).not.toMatch(/https:\/\/|lfs-secret|parent-secret/);
   });
@@ -474,9 +495,11 @@ describe('Git network operations', () => {
       const result = await fixture.service.inspectCheckoutHydration({
         directory: fixture.directory, parentEndpoint: ENDPOINT, parentRemoteName: 'publish',
       });
-      expect(result.requirements).toEqual([{ kind: 'lfs', path: '.', endpoint: {
-        displayUrl: fixture.lfsEndpoint, fingerprint: fingerprintRemoteUrl(fixture.lfsEndpoint),
-      } }]);
+      expect(result.requirements).toEqual([{
+        kind: 'lfs', path: '.', endpoint: {
+          displayUrl: fixture.lfsEndpoint, fingerprint: fingerprintRemoteUrl(fixture.lfsEndpoint),
+        }
+      }]);
       expect(fixture.transfers.calls.some((call) => call.args.includes('fetch') || call.args.includes('push') || call.args.includes('clone'))).toBe(false);
     } else {
       const plan = await fixture.service.plan(fixture.pushRequest);
@@ -527,8 +550,10 @@ describe('Git network operations', () => {
           const request = JSON.parse(Buffer.concat(chunks).toString());
           res.writeHead(200, { 'content-type': 'application/vnd.git-lfs+json' }).end(JSON.stringify({
             // No `authenticated` flag: like GitLab, the upload href needs the same Basic credential as the batch call.
-            transfer: 'basic', objects: request.objects.map((object) => ({ ...object,
-              actions: { upload: { href: `${endpoint}/upload/${object.oid}` } } })),
+            transfer: 'basic', objects: request.objects.map((object) => ({
+              ...object,
+              actions: { upload: { href: `${endpoint}/upload/${object.oid}` } }
+            })),
           }));
         } else if (req.url === `/storage/upload/${oid}`) {
           uploaded.push(Buffer.concat(chunks));
@@ -553,13 +578,17 @@ describe('Git network operations', () => {
       await fixture.git('config', 'url.https://ungranted.invalid/.insteadOf', endpoint);
       let refPublished = false;
       let uploadDirectory;
-      const credentialResolver = { resolve: vi.fn(async ({ endpoint: allowedEndpoint, credentialId }) => ({
-        mode: 'managed', transport: 'https', username: 'oauth2', password: credentialId === 'lfs-only' ? 'lfs-fixture-secret' : 'parent-fixture-secret', allowedEndpoint,
-      })) };
+      const credentialResolver = {
+        resolve: vi.fn(async ({ endpoint: allowedEndpoint, credentialId }) => ({
+          mode: 'managed', transport: 'https', username: 'oauth2', password: credentialId === 'lfs-only' ? 'lfs-fixture-secret' : 'parent-fixture-secret', allowedEndpoint,
+        }))
+      };
       const service = createNetworkOperations({
         credentialResolver, credentialBroker: broker,
-        validateGitTransportContext: async () => ({ endpoint: ENDPOINT, endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
-          transportMode: 'managed', credentialId: 'parent', transportRevision: 'transport_one' }),
+        validateGitTransportContext: async () => ({
+          endpoint: ENDPOINT, endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
+          transportMode: 'managed', credentialId: 'parent', transportRevision: 'transport_one'
+        }),
         validateGitAuxiliaryContext: async ({ rawEndpoint }) => {
           expect(rawEndpoint).toBe(endpoint);
           return { endpoint, endpointFingerprint: fingerprintRemoteUrl(endpoint), transportMode: 'managed', credentialId: 'lfs-only', transportRevision: 'transport_one' };
@@ -590,8 +619,10 @@ describe('Git network operations', () => {
       expect(requests.map((request) => request.path)).toEqual(['/storage/objects/batch', `/storage/upload/${oid}`]);
       expect(requests.every((request) => request.authorization === `Basic ${Buffer.from('oauth2:lfs-fixture-secret').toString('base64')}`)).toBe(true);
       expect(broker.snapshot().activeOperations).toBe(0);
-      expect(credentialResolver.resolve).toHaveBeenCalledWith(expect.objectContaining({ credentialId: 'lfs-only',
-        endpoint: { protocol: 'https', host: '127.0.0.1', port: server.address().port, path: 'storage' } }));
+      expect(credentialResolver.resolve).toHaveBeenCalledWith(expect.objectContaining({
+        credentialId: 'lfs-only',
+        endpoint: { protocol: 'https', host: '127.0.0.1', port: server.address().port, path: 'storage' }
+      }));
       await expect(fs.stat(uploadDirectory)).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await broker.close();
@@ -704,8 +735,10 @@ describe('Git network operations', () => {
       if (id.endsWith(':lfs-upload')) throw new Error('private audit failure');
     });
     const result = await fixture.service.execute(plan.operationId);
-    expect(result).toMatchObject({ state: failure === 'cancel-after-upload' ? 'cancelled' : 'failed',
-      error: { code: failure === 'cancel-after-upload' ? 'CANCELLED' : 'UNKNOWN' } });
+    expect(result).toMatchObject({
+      state: failure === 'cancel-after-upload' ? 'cancelled' : 'failed',
+      error: { code: failure === 'cancel-after-upload' ? 'CANCELLED' : 'UNKNOWN' }
+    });
     expect(fixture.calls.filter((call) => call.args.includes('push'))).toHaveLength(1);
     await expect(fs.stat(fixture.calls.find((call) => call.args.includes('--object-id')).options.cwd)).rejects.toMatchObject({ code: 'ENOENT' });
     expect(JSON.stringify(result)).not.toContain('private');
@@ -748,8 +781,10 @@ describe('Git network operations', () => {
       plan: vi.fn(async (record) => ({ status: 'planned', record: { ...record, state: 'planned' } })),
       start: vi.fn(async () => ({})), finish: vi.fn(async () => ({})),
     };
-    const operation = setup({ mode, auditStore, spawnResponder: ({ args }) => args[0] === 'config'
-      ? { code: 0, stdout: '+refs/heads/*:refs/remotes/publish/*\0' } : { code: 0 } });
+    const operation = setup({
+      mode, auditStore, spawnResponder: ({ args }) => args[0] === 'config'
+        ? { code: 0, stdout: '+refs/heads/*:refs/remotes/publish/*\0' } : { code: 0 }
+    });
     expect(operation.calls).toHaveLength(0);
     const planned = await operation.service.plan({ ...remoteFetchRequest(), transportMode: mode });
     expect(operation.calls.every((call) => call.args[0] === 'config')).toBe(true);
@@ -776,8 +811,12 @@ describe('Git network operations', () => {
 
   it.each([1, 2])('remote Fetch rejects mapping drift at execution validation %s before transfer', async (changeAt) => {
     let reads = 0;
-    const operation = setup({ mode: 'system', spawnResponder: () => ({ code: 0, stdout: reads++ >= changeAt
-      ? 'refs/heads/*:refs/remotes/publish/*\0' : '+refs/heads/*:refs/remotes/publish/*\0' }) });
+    const operation = setup({
+      mode: 'system', spawnResponder: () => ({
+        code: 0, stdout: reads++ >= changeAt
+          ? 'refs/heads/*:refs/remotes/publish/*\0' : '+refs/heads/*:refs/remotes/publish/*\0'
+      })
+    });
     const planned = await operation.service.plan({ ...remoteFetchRequest(), transportMode: 'system' });
     const result = await operation.service.execute(planned.operationId);
     expect(result).toMatchObject({ state: 'conflicted', error: { code: 'STALE_CONFIG' } });
@@ -1422,7 +1461,7 @@ process.exit(safe ? 0 : 1);
 `);
     await fs.chmod(fakeGit, 0o700);
     const credentialBroker = {
-      start: vi.fn(async () => {}),
+      start: vi.fn(async () => { }),
       issue: vi.fn(() => ({ gitConfigArgs: ['-c', 'credential.helper=!broker nonce'], revoke: vi.fn() })),
       revoke: vi.fn(),
     };
@@ -1437,10 +1476,12 @@ process.exit(safe ? 0 : 1);
       validateGitTransportContext: vi.fn(async () => authority),
       resolveRef: async () => SHA,
       resolveSymbolicRef: async () => 'refs/heads/published',
-      credentialResolver: { resolve: async () => ({
-        mode: 'managed', transport: 'https', username: 'oauth2', password: 'managed-secret',
-        allowedEndpoint: { protocol: 'https', host: 'example.com', port: 443, path: 'owner/repository.git' },
-      }) },
+      credentialResolver: {
+        resolve: async () => ({
+          mode: 'managed', transport: 'https', username: 'oauth2', password: 'managed-secret',
+          allowedEndpoint: { protocol: 'https', host: 'example.com', port: 443, path: 'owner/repository.git' },
+        })
+      },
       credentialBroker,
       runtimeIdentity: { id: 'runtime_one', platform: 'web' },
       idFactory: () => 'git_config_test',
@@ -1714,18 +1755,30 @@ process.exit(safe ? 0 : 1);
 
   it('forwards only the resolved SSH passphrase and redacts it from failed transfers', async () => {
     const passphrase = 'ssh-passphrase-canary';
-    const setupValue = setup({ transport: 'ssh', env: { OPENCHAMBER_GIT_SSH_PASSPHRASE: 'ambient-secret',
-      OPENCHAMBER_GIT_SSH_EXECUTABLE: '/ambient/ssh',
-      SSH_ASKPASS: '/ambient/helper' }, spawnResults: [{ code: 1, stderr: `Permission denied ${passphrase}` }] });
+    const setupValue = setup({
+      transport: 'ssh', env: {
+        OPENCHAMBER_GIT_SSH_PASSPHRASE: 'ambient-secret',
+        OPENCHAMBER_GIT_SSH_EXECUTABLE: '/ambient/ssh',
+        SSH_ASKPASS: '/ambient/helper'
+      }, spawnResults: [{ code: 1, stderr: `Permission denied ${passphrase}` }]
+    });
     const cleanup = vi.fn(async () => true);
-    const askpassEnv = { SSH_ASKPASS: '/owned/helper', SSH_ASKPASS_REQUIRE: 'force', DISPLAY: ':0',
-      OPENCHAMBER_GIT_SSH_PASSPHRASE: passphrase };
-    setupValue.credentialResolver.resolve.mockResolvedValue({ mode: 'managed', transport: 'ssh', key: {
-      privateKeyPath: '/owned/key', sourcePath: '/original/key', fingerprint: `SHA256:${'a'.repeat(43)}`,
-      askpassEnv, cleanup,
-    } });
-    const plan = await setupValue.service.plan(request('fetch', { remote: { name: 'publish',
-      endpoint: { displayUrl: 'git@example.com:owner/repository.git', fingerprint: setupValue.authority.endpointFingerprint } } }));
+    const askpassEnv = {
+      SSH_ASKPASS: '/owned/helper', SSH_ASKPASS_REQUIRE: 'force', DISPLAY: ':0',
+      OPENCHAMBER_GIT_SSH_PASSPHRASE: passphrase
+    };
+    setupValue.credentialResolver.resolve.mockResolvedValue({
+      mode: 'managed', transport: 'ssh', key: {
+        privateKeyPath: '/owned/key', sourcePath: '/original/key', fingerprint: `SHA256:${'a'.repeat(43)}`,
+        askpassEnv, cleanup,
+      }
+    });
+    const plan = await setupValue.service.plan(request('fetch', {
+      remote: {
+        name: 'publish',
+        endpoint: { displayUrl: 'git@example.com:owner/repository.git', fingerprint: setupValue.authority.endpointFingerprint }
+      }
+    }));
     const result = await setupValue.service.execute(plan.operationId);
     expect(setupValue.calls[0].options.env).toMatchObject(askpassEnv);
     expect(setupValue.calls[0].options.env).not.toHaveProperty('OPENCHAMBER_GIT_SSH_EXECUTABLE');
@@ -1750,10 +1803,10 @@ process.exit(safe ? 0 : 1);
   });
 
   it('runs checkout hydration as a pinned operation and marks retained setup ready only after success', async () => {
-    const onCheckoutHydrated = vi.fn(async () => {});
+    const onCheckoutHydrated = vi.fn(async () => { });
     const auditStore = {
       plan: vi.fn(async (record) => ({ status: 'planned', record })),
-      start: vi.fn(async () => {}), finish: vi.fn(async () => {}),
+      start: vi.fn(async () => { }), finish: vi.fn(async () => { }),
     };
     const setupValue = setup({
       onCheckoutHydrated,
@@ -1803,7 +1856,7 @@ process.exit(safe ? 0 : 1);
     }));
     const auditStore = {
       plan: vi.fn(async (record) => ({ status: 'planned', record })),
-      start: vi.fn(async () => {}), finish: vi.fn(async () => {}),
+      start: vi.fn(async () => { }), finish: vi.fn(async () => { }),
     };
     const operation = setup({
       credentialId: 'parent-credential-must-not-be-audited',
@@ -1832,13 +1885,17 @@ process.exit(safe ? 0 : 1);
     }]);
     expect(auditStore.plan).toHaveBeenCalledWith(expect.objectContaining({
       providerAccountId: null,
-      transportReference: { kind: 'auxiliary', entries: [{
-        kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(childEndpoint),
-        transport: { kind: 'managed', credentialId: childCredential },
-      }] },
-      target: { kind: 'git-network', operation: 'checkout-hydration', remotes: [], auxiliaries: [{
-        kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(childEndpoint),
-      }] },
+      transportReference: {
+        kind: 'auxiliary', entries: [{
+          kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(childEndpoint),
+          transport: { kind: 'managed', credentialId: childCredential },
+        }]
+      },
+      target: {
+        kind: 'git-network', operation: 'checkout-hydration', remotes: [], auxiliaries: [{
+          kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(childEndpoint),
+        }]
+      },
     }));
     expect(JSON.stringify(auditStore.plan.mock.calls)).not.toMatch(/parent-credential|modules\.example|vendor\/child/);
 
@@ -1883,7 +1940,7 @@ process.exit(safe ? 0 : 1);
   });
 
   it('keeps initial worktree hydration separate from retained-checkout repair completion', async () => {
-    const onCheckoutHydrated = vi.fn(async () => {});
+    const onCheckoutHydrated = vi.fn(async () => { });
     const snapshots = [];
     const operationStore = {
       recover: vi.fn(async () => []), read: vi.fn(async () => null),
@@ -1892,7 +1949,7 @@ process.exit(safe ? 0 : 1);
     };
     const auditStore = {
       plan: vi.fn(async (record) => ({ status: 'planned', record })),
-      start: vi.fn(async () => {}), finish: vi.fn(async () => {}),
+      start: vi.fn(async () => { }), finish: vi.fn(async () => { }),
     };
     const setupValue = setup({
       onCheckoutHydrated,
@@ -1993,9 +2050,11 @@ process.exit(safe ? 0 : 1);
 
     const result = await service.execute(plan.operationId);
 
-    expect(result).toMatchObject({ state: 'partial', hydration: {
-      status: 'invalid', submodules: [{ path: 'vendor/broken', status: 'invalid' }], lfs: [],
-    }, stepResults: [{ step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'failed' }, { step: 'push', status: 'skipped' }] });
+    expect(result).toMatchObject({
+      state: 'partial', hydration: {
+        status: 'invalid', submodules: [{ path: 'vendor/broken', status: 'invalid' }], lfs: [],
+      }, stepResults: [{ step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'failed' }, { step: 'push', status: 'skipped' }]
+    });
     expect(await git('rev-parse', 'HEAD')).toBe(incoming);
     const saved = Object.values(JSON.parse(await fs.readFile(filePath, 'utf8')).records)[0].snapshot;
     expect(saved.hydration.submodules[0]).toMatchObject({ path: 'vendor/broken', error: { message: 'Git operation input was invalid' } });
@@ -2027,7 +2086,7 @@ process.exit(safe ? 0 : 1);
     });
     const auditStore = {
       plan: vi.fn(async (record) => ({ status: 'planned', record })),
-      start: vi.fn(async () => {}), finish: vi.fn(async () => {}),
+      start: vi.fn(async () => { }), finish: vi.fn(async () => { }),
     };
     const setupValue = setup({
       validateGitAuxiliaryContext,
@@ -2070,14 +2129,18 @@ process.exit(safe ? 0 : 1);
     }));
     expect(auditStore.plan).toHaveBeenCalledWith(expect.objectContaining({
       repositoryId: 'repo_one', providerAccountId: null,
-      transportReference: { kind: 'auxiliary', entries: [{
-        kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(alphaEndpoint),
-        transport: { kind: 'managed', credentialId: 'alpha-endpoint-credential' },
-      }] },
-      target: { kind: 'git-network', operation: 'checkout-hydration', remotes: [], auxiliaries: [
-        { kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(alphaEndpoint) },
-        { kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(betaEndpoint) },
-      ] },
+      transportReference: {
+        kind: 'auxiliary', entries: [{
+          kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(alphaEndpoint),
+          transport: { kind: 'managed', credentialId: 'alpha-endpoint-credential' },
+        }]
+      },
+      target: {
+        kind: 'git-network', operation: 'checkout-hydration', remotes: [], auxiliaries: [
+          { kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(alphaEndpoint) },
+          { kind: 'submodule', endpointFingerprint: fingerprintRemoteUrl(betaEndpoint) },
+        ]
+      },
     }));
     expect(auditStore.finish).toHaveBeenCalledWith(expect.stringMatching(/^git:/), {
       state: 'failed', errorCode: 'AUTHENTICATION_REQUIRED', steps: ['validated', 'authenticated', 'transferred'],
@@ -2085,6 +2148,221 @@ process.exit(safe ? 0 : 1);
     expect(JSON.stringify(auditStore.plan.mock.calls)).not.toMatch(/example\.com\/owner|objects\.example|vendor\/|opaque-credential|top-secret/);
     await expect(fs.lstat(path.join(root, 'vendor', 'alpha'))).resolves.toMatchObject({});
     expect(JSON.stringify(result)).not.toContain('private grant detail');
+  });
+
+  const gitlinkCloneFixture = async (cloneHasGitlink, { fetchRefused = false, audit, emptyChild = false } = {}) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-submodule-gitlink-fetch-'));
+    temporaryDirectories.push(root);
+    if (emptyChild) await fs.mkdir(path.join(root, 'vendor', 'alpha'), { recursive: true });
+    const gitlink = 'b'.repeat(40);
+    const manifest = 'submodule.alpha.path\nvendor/alpha\0submodule.alpha.url\n../alpha.git\0';
+    let fetched = false;
+    let checkedOut = false;
+    let auditFails = audit === 'plan-fails' || audit === 'plan-fails-once';
+    const events = [];
+    const enumerateManagedConfigKeys = vi.fn(async () => []);
+    const validateGitAuxiliaryContext = vi.fn(async ({ rawEndpoint }) => ({
+      endpoint: rawEndpoint, endpointFingerprint: fingerprintRemoteUrl(rawEndpoint),
+      transportMode: 'managed', credentialId: 'child-credential', transportRevision: 'transport_one',
+    }));
+    const auditStore = audit && {
+      plan: vi.fn(async (record) => {
+        if (!record.id.includes(':auxiliary:')) return { status: 'planned', record };
+        events.push('audit-plan');
+        if (auditFails) {
+          if (audit === 'plan-fails-once') auditFails = false;
+          throw new Error('audit write failed');
+        }
+        return { status: 'planned', record };
+      }),
+      start: vi.fn(async (id) => { if (id.includes(':auxiliary:')) events.push('audit-start'); }),
+      finish: vi.fn(async () => { }),
+    };
+    const setupValue = setup({
+      auditStore,
+      enumerateManagedConfigKeys,
+      validateGitAuxiliaryContext,
+      spawnResponder: ({ args, options }) => {
+        const command = args.join(' ');
+        if (command.includes('config --blob HEAD:.gitmodules')) return options.cwd === root ? { code: 0, stdout: manifest } : { code: 1 };
+        if (command.includes('ls-tree -rz')) return options.cwd === root
+          ? { code: 0, stdout: `160000 commit ${gitlink}\tvendor/alpha\0` }
+          : { code: 0 };
+        if (args.includes('clone') && emptyChild) {
+          fsSync.mkdirSync(path.join(root, 'vendor', 'alpha', '.git'));
+          return { code: 0 };
+        }
+        if (command.includes('cat-file --batch-check')) {
+          return { code: 0, stdout: cloneHasGitlink || fetched ? `${gitlink} commit 240\n` : `${gitlink} missing\n` };
+        }
+        if (args.includes('fetch')) {
+          events.push('fetch');
+          if (fetchRefused) return { code: 128, stderr: `fatal: remote error: upload-pack: not our ref ${gitlink}` };
+          fetched = true;
+          return { code: 0 };
+        }
+        if (command.includes('checkout --force --detach')) {
+          if (!cloneHasGitlink && !fetched) return { code: 128, stderr: `fatal: unable to read tree (${gitlink})` };
+          checkedOut = true;
+          return { code: 0 };
+        }
+        // A clone that was never checked out sits on the remote's default branch, not on the gitlink.
+        if (command.includes('rev-parse --verify HEAD')) return { code: 0, stdout: !emptyChild || checkedOut ? gitlink : 'c'.repeat(40) };
+        if (command.includes('ls-files -z')) return { code: 0 };
+        if (command.includes('HEAD:.lfsconfig') || command.includes('config --includes')) return { code: 1 };
+        if (command.includes('lfs version')) return { code: 1 };
+        return { code: 0 };
+      },
+    });
+    const hydrate = () => setupValue.service.hydrateBoundCheckout({
+      directory: root, parentRemoteName: 'publish',
+      repositoryAuthority: { repositoryId: 'repo_one', bindingRevision: 2, configRevision: 'config_one' },
+    });
+    const result = await hydrate();
+    const step = (name) => setupValue.calls.findIndex((call) => call.args.includes(name));
+    return { root, gitlink, result, hydrate, setupValue, step, events, enumerateManagedConfigKeys, validateGitAuxiliaryContext, auditStore };
+  };
+
+  it('fetches a gitlink commit the fresh clone lacks, such as one only a tag reaches, before checking it out', async () => {
+    const { root, gitlink, result, setupValue, step, enumerateManagedConfigKeys, validateGitAuxiliaryContext } = await gitlinkCloneFixture(false);
+
+    expect(result).toMatchObject({ status: 'succeeded', submodules: [{ path: 'vendor/alpha', status: 'succeeded' }] });
+    const fetch = setupValue.calls[step('fetch')];
+    const childDirectory = path.join(root, 'vendor', 'alpha');
+    expect(fetch.args.slice(-5)).toEqual(['--no-tags', '--no-recurse-submodules', '--', 'https://example.com/owner/alpha.git', gitlink]);
+    expect(fetch.options.cwd).toBe(childDirectory);
+    // The fetch's transport reads the effective config of the child it runs in, not the parent's.
+    expect(enumerateManagedConfigKeys.mock.calls.map(([plan]) => plan.directory)).toEqual([root, childDirectory]);
+    expect(validateGitAuxiliaryContext.mock.calls.every(([input]) => input.directory === root)).toBe(true);
+    expect(step('clone')).toBeLessThan(step('fetch'));
+    expect(step('fetch')).toBeLessThan(step('checkout'));
+    const { issue } = setupValue.credentialBroker;
+    expect(setupValue.credentialResolver.resolve).toHaveBeenCalledTimes(2);
+    expect(issue).toHaveBeenCalledTimes(2);
+    const [cloneLease, fetchLease] = issue.mock.results.map((outcome) => outcome.value);
+    expect(cloneLease.revoke.mock.invocationCallOrder[0]).toBeLessThan(issue.mock.invocationCallOrder[1]);
+    expect(fetchLease.revoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks out a gitlink commit the fresh clone contains without another transfer', async () => {
+    const { result, setupValue, step } = await gitlinkCloneFixture(true);
+
+    expect(result).toMatchObject({ status: 'succeeded', submodules: [{ path: 'vendor/alpha', status: 'succeeded' }] });
+    expect(step('clone')).not.toBe(-1);
+    expect(step('fetch')).toBe(-1);
+    expect(setupValue.credentialBroker.issue).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the submodule failed when the host refuses the gitlink fetch, and revokes both leases and removes the child', async () => {
+    const { root, result, setupValue, step } = await gitlinkCloneFixture(false, { fetchRefused: true });
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      submodules: [{ path: 'vendor/alpha', status: 'failed', error: { code: 'TRANSPORT_FAILED' } }],
+    });
+    expect(step('checkout')).toBe(-1);
+    const [cloneLease, fetchLease] = setupValue.credentialBroker.issue.mock.results.map((outcome) => outcome.value);
+    expect(cloneLease.revoke).toHaveBeenCalledTimes(1);
+    expect(fetchLease.revoke).toHaveBeenCalledTimes(1);
+    await expect(fs.lstat(path.join(root, 'vendor', 'alpha'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('gives the gitlink fetch of a submodule known at planning its own audit record before the fetch starts', async () => {
+    const { result, events, auditStore } = await gitlinkCloneFixture(false, { audit: 'recorded' });
+
+    expect(result).toMatchObject({ status: 'succeeded', submodules: [{ path: 'vendor/alpha', status: 'succeeded' }] });
+    const auxiliaryRecords = auditStore.plan.mock.calls.map(([record]) => record).filter((record) => record.id.includes(':auxiliary:'));
+    const endpointFingerprint = fingerprintRemoteUrl('https://example.com/owner/alpha.git');
+    expect(auxiliaryRecords).toEqual([expect.objectContaining({
+      repositoryId: 'repo_one', providerAccountId: null,
+      target: { kind: 'git-network', operation: 'checkout-hydration', remotes: [], auxiliaries: [{ kind: 'submodule', endpointFingerprint }] },
+      transportReference: {
+        kind: 'auxiliary', entries: [{
+          kind: 'submodule', endpointFingerprint, transport: { kind: 'managed', credentialId: 'child-credential' },
+        }]
+      },
+    })]);
+    expect(events).toEqual(['audit-plan', 'audit-start', 'fetch']);
+    expect(auditStore.finish).toHaveBeenCalledWith(auxiliaryRecords[0].id, expect.objectContaining({ state: 'succeeded' }));
+  });
+
+  it('starts no gitlink fetch when its audit record cannot be written', async () => {
+    const { root, result, events, step } = await gitlinkCloneFixture(false, { audit: 'plan-fails' });
+
+    expect(result).toMatchObject({ status: 'failed', submodules: [{ path: 'vendor/alpha', status: 'failed' }] });
+    expect(events).toEqual(['audit-plan']);
+    expect(step('fetch')).toBe(-1);
+    expect(step('checkout')).toBe(-1);
+    await expect(fs.lstat(path.join(root, 'vendor', 'alpha'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('takes back the clone it made in the empty directory a worktree left, so a retry fetches the gitlink again', async () => {
+    const { root, gitlink, result, hydrate, setupValue } = await gitlinkCloneFixture(false, { audit: 'plan-fails-once', emptyChild: true });
+    const childDirectory = path.join(root, 'vendor', 'alpha');
+
+    expect(result).toMatchObject({ status: 'failed', submodules: [{ path: 'vendor/alpha', status: 'failed' }] });
+    expect(await fs.readdir(childDirectory)).toEqual([]);
+
+    const retry = await hydrate();
+    expect(retry).toMatchObject({ status: 'succeeded', submodules: [{ path: 'vendor/alpha', status: 'succeeded' }] });
+    const checkout = setupValue.calls.findLast((call) => call.args.includes('checkout'));
+    expect(checkout.args.at(-1)).toBe(gitlink);
+    expect(checkout.options.cwd).toBe(childDirectory);
+  });
+
+  it.each([
+    ['derived from the remote, also answers for the remote without .git', undefined, ['owner/repository.git', 'owner/repository']],
+    ['configured in .lfsconfig, answers only for its own repository path', 'https://example.com/owner/repository.git/info/lfs', ['owner/repository.git']],
+  ])('leases a private LFS endpoint of an HTTPS remote without .git that is %s', async (_name, configuredEndpoint, aliasPaths) => {
+    const remote = 'https://example.com/owner/repository';
+    const lfsEndpoint = 'https://example.com/owner/repository.git/info/lfs';
+    const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${'e'.repeat(64)}\nsize 12\n`;
+    const validateGitAuxiliaryContext = vi.fn(async ({ rawEndpoint }) => ({
+      endpoint: rawEndpoint, endpointFingerprint: fingerprintRemoteUrl(rawEndpoint),
+      transportMode: 'managed', credentialId: 'lfs-https-credential', transportRevision: 'transport_one',
+    }));
+    const setupValue = setup({
+      validateGitAuxiliaryContext,
+      authorityFor: (_input, authority) => ({ ...authority, endpoint: remote, endpointFingerprint: fingerprintRemoteUrl(remote) }),
+      spawnResponder: ({ args }) => {
+        const command = args.join(' ');
+        if (command.includes('config --blob HEAD:.gitmodules')) return { code: 1 };
+        if (command.includes('ls-tree -rz')) return { code: 0 };
+        if (command.includes('ls-files -z')) return { code: 0, stdout: 'asset.bin\0' };
+        if (command.includes('check-attr')) return { code: 0, stdout: 'asset.bin\0filter\0lfs\0' };
+        if (command.includes('cat-file --batch-check')) return { code: 0, stdout: `${SHA} blob ${Buffer.byteLength(pointer)}\n` };
+        if (command.includes('cat-file --batch')) return { code: 0, stdout: `${SHA} blob ${Buffer.byteLength(pointer)}\n${pointer}\n` };
+        if (command.includes('HEAD:.lfsconfig')) return configuredEndpoint ? { code: 0, stdout: `lfs.url\n${configuredEndpoint}\0` } : { code: 1 };
+        if (command.includes('config --includes')) return { code: 1 };
+        if (command.includes('lfs version')) return { code: 0, stdout: 'git-lfs/3.0' };
+        return { code: 0 };
+      },
+    });
+    setupValue.credentialResolver.resolve.mockImplementation(async ({ mode: requestedMode }) => requestedMode === 'system' ? { mode: 'system' } : {
+      mode: 'managed', transport: 'https', username: 'oauth2', password: 'lfs-secret',
+      actor: { provider: 'gitlab', instance: 'https://example.com', accountId: 'lfs-account', login: null },
+      allowedEndpoint: { protocol: 'https', host: 'example.com', port: 443, path: 'owner/repository.git/info/lfs' },
+    });
+
+    const result = await setupValue.service.hydrateBoundCheckout({
+      directory: '/repository', parentRemoteName: 'origin',
+      repositoryAuthority: { repositoryId: 'repo_one', bindingRevision: 2, configRevision: 'config_one' },
+    });
+
+    expect(result).toMatchObject({ status: 'succeeded', lfs: [{ status: 'succeeded', endpoint: { displayUrl: lfsEndpoint } }] });
+    expect(setupValue.credentialBroker.issue).toHaveBeenCalledWith(expect.objectContaining({
+      endpointAliases: aliasPaths.map((path) => ({ protocol: 'https', host: 'example.com', port: 443, path })),
+    }));
+    // Planning and every execution check tell the grant lookup which remote, if any, the endpoint came from.
+    expect(validateGitAuxiliaryContext.mock.calls.length).toBeGreaterThan(1);
+    for (const [input] of validateGitAuxiliaryContext.mock.calls) expect(input.derivedFromRemote).toBe(configuredEndpoint ? undefined : remote);
+    const editorTarget = await setupValue.service.inspectCheckoutAuxiliary({
+      directory: '/repository', parentEndpoint: remote, parentRemoteName: 'origin', kind: 'lfs', path: '.',
+    });
+    expect(editorTarget).toEqual({
+      kind: 'lfs', path: '.', endpoint: { displayUrl: lfsEndpoint, fingerprint: fingerprintRemoteUrl(lfsEndpoint) }, rawEndpoint: lfsEndpoint,
+      derivedFromRemote: configuredEndpoint ? undefined : remote,
+    });
   });
 
   it('fails a submodule whose checkout HEAD does not equal the gitlink', async () => {
@@ -2349,11 +2627,17 @@ process.exit(safe ? 0 : 1);
           const persisted = Object.values(JSON.parse(fsSync.readFileSync(auditPath, 'utf8')).records);
           expect(persisted).toContainEqual(expect.objectContaining({
             id: nestedAudits[0]?.id, state: 'running',
-            target: { kind: 'git-network', operation: 'checkout-hydration', remotes: [],
-              auxiliaries: [{ kind, endpointFingerprint: fingerprintRemoteUrl(childEndpoint) }] },
-            transportReference: { kind: 'auxiliary', entries: [{ kind, endpointFingerprint: fingerprintRemoteUrl(childEndpoint),
-              transport: mode === 'managed' ? { kind: 'managed', credentialId: 'nested-credential' }
-                : mode === 'anonymous' ? { kind: 'anonymous' } : { kind: 'system', marker: 'system-credentials' } }] },
+            target: {
+              kind: 'git-network', operation: 'checkout-hydration', remotes: [],
+              auxiliaries: [{ kind, endpointFingerprint: fingerprintRemoteUrl(childEndpoint) }]
+            },
+            transportReference: {
+              kind: 'auxiliary', entries: [{
+                kind, endpointFingerprint: fingerprintRemoteUrl(childEndpoint),
+                transport: mode === 'managed' ? { kind: 'managed', credentialId: 'nested-credential' }
+                  : mode === 'anonymous' ? { kind: 'anonymous' } : { kind: 'system', marker: 'system-credentials' }
+              }]
+            },
           }));
         }
         if (command.includes('config --blob HEAD:.gitmodules')) {
@@ -2523,9 +2807,11 @@ process.exit(safe ? 0 : 1);
     });
     const setupValue = setup({
       validateGitAuxiliaryContext,
-      fsImpl: { ...fs, lstat: vi.fn(async (target) => ['/repository/vendor', childDirectory, `${childDirectory}/.git`].includes(target)
-        ? directoryStats
-        : fs.lstat(target)) },
+      fsImpl: {
+        ...fs, lstat: vi.fn(async (target) => ['/repository/vendor', childDirectory, `${childDirectory}/.git`].includes(target)
+          ? directoryStats
+          : fs.lstat(target))
+      },
       spawnResponder: ({ args, options }) => {
         const command = args.join(' ');
         if (command.includes('config --blob HEAD:.gitmodules')) {
@@ -2562,9 +2848,11 @@ process.exit(safe ? 0 : 1);
     const childManifest = 'submodule.nested.path\nnested\0submodule.nested.url\n../nested.git\0';
     const directoryStats = { isDirectory: () => true, isSymbolicLink: () => false };
     const setupValue = setup({
-      fsImpl: { ...fs, lstat: vi.fn(async (target) => ['/repository/vendor', childDirectory, `${childDirectory}/.git`].includes(target)
-        ? directoryStats
-        : fs.lstat(target)) },
+      fsImpl: {
+        ...fs, lstat: vi.fn(async (target) => ['/repository/vendor', childDirectory, `${childDirectory}/.git`].includes(target)
+          ? directoryStats
+          : fs.lstat(target))
+      },
       spawnResponder: ({ args, options }) => {
         const command = args.join(' ');
         if (command.includes('rev-parse --verify HEAD')) {
@@ -2573,9 +2861,11 @@ process.exit(safe ? 0 : 1);
         if (command.includes('config --blob HEAD:.gitmodules')) {
           return { code: 0, stdout: options.cwd === childDirectory ? childManifest : rootManifest };
         }
-        if (command.includes('ls-tree -rz')) return { code: 0, stdout: options.cwd === childDirectory
-          ? `160000 commit ${'c'.repeat(40)}\tnested\0`
-          : `160000 commit ${'b'.repeat(40)}\tvendor/alpha\0` };
+        if (command.includes('ls-tree -rz')) return {
+          code: 0, stdout: options.cwd === childDirectory
+            ? `160000 commit ${'c'.repeat(40)}\tnested\0`
+            : `160000 commit ${'b'.repeat(40)}\tvendor/alpha\0`
+        };
         if (command.includes('ls-files -z')) return { code: 0 };
         return { code: 1 };
       },
@@ -2588,10 +2878,12 @@ process.exit(safe ? 0 : 1);
     expect(result).toEqual({
       headSha: SHA,
       requirements: [
-        { kind: 'submodule', path: 'vendor/alpha/nested', endpoint: {
-          displayUrl: 'https://example.com/owner/nested.git',
-          fingerprint: fingerprintRemoteUrl('https://example.com/owner/nested.git'),
-        } },
+        {
+          kind: 'submodule', path: 'vendor/alpha/nested', endpoint: {
+            displayUrl: 'https://example.com/owner/nested.git',
+            fingerprint: fingerprintRemoteUrl('https://example.com/owner/nested.git'),
+          }
+        },
       ],
     });
     expect(setupValue.calls.some((call) => call.args.includes('clone') || call.args.includes('fetch'))).toBe(false);
@@ -2855,8 +3147,8 @@ process.exit(safe ? 0 : 1);
     });
 
     expect(result).toMatchObject({
-      status: 'authorization-required',
-      submodules: [{ path: submodulePath, status: 'authorization-required' }],
+      status: 'invalid',
+      submodules: [{ path: submodulePath, status: 'invalid', error: { code: 'SUBMODULE_SOURCE_LOCAL' } }],
       lfs: [{ path: '.', status: 'not-needed' }],
     });
     expect(setupValue.calls.some((call) => call.args.includes('check-attr'))).toBe(false);
@@ -2906,18 +3198,21 @@ process.exit(safe ? 0 : 1);
         expect(result.phase).toBe('setup-ready');
         expect(await fs.readFile(path.join(created.path, 'README.md'), 'utf8')).toBe('ordinary content\n');
       } else {
-        expect(result).toMatchObject({ status: 'failed', phase: 'directory-created', errorCode: 'AUTHENTICATION_REQUIRED' });
+        const code = kind === 'lfs' ? 'LFS_SOURCE_LOCAL' : 'SUBMODULE_SOURCE_LOCAL';
+        expect(result).toMatchObject({ status: 'failed', phase: 'directory-created', errorCode: code, error: expect.stringContaining('start the worktree from a branch whose upstream is a network remote') });
         const entries = kind === 'lfs' ? result.hydration.lfs : result.hydration.submodules;
         expect(entries).toEqual([expect.objectContaining({
-          path: kind === 'lfs' ? '.' : 'vendor/child', status: 'authorization-required',
-          error: { code: 'AUTHENTICATION_REQUIRED', message: expect.stringContaining('exact parent fetch source') },
+          path: kind === 'lfs' ? '.' : 'vendor/child', status: 'invalid',
+          error: { code, message: expect.stringContaining('only through a network remote') },
         })]);
       }
       expect(validateGitTransportContext).not.toHaveBeenCalled();
       expect(credentialResolver.resolve).not.toHaveBeenCalled();
       expect(calls.some((args) => args.includes('fetch') || args.includes('clone') || args.includes('lfs'))).toBe(false);
-      console.info(JSON.stringify({ scenario: 'local-worktree-hydration', kind, commands: calls.length,
-        elapsedMs: Math.round(performance.now() - started), state: result.status, transfers: 0 }));
+      console.info(JSON.stringify({
+        scenario: 'local-worktree-hydration', kind, commands: calls.length,
+        elapsedMs: Math.round(performance.now() - started), state: result.status, transfers: 0
+      }));
     } finally {
       vi.unstubAllEnvs();
     }
@@ -2939,10 +3234,12 @@ process.exit(safe ? 0 : 1);
     }
     const calls = [];
     const operations = createNetworkOperations({
-      validateGitTransportContext: async () => ({ endpoint: ENDPOINT, endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
-        transportMode: 'system', transportRevision: 'one' }),
+      validateGitTransportContext: async () => ({
+        endpoint: ENDPOINT, endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
+        transportMode: 'system', transportRevision: 'one'
+      }),
       credentialResolver: { resolve: async () => { throw new Error('system transport needs no credential'); } },
-      credentialBroker: { start: vi.fn(async () => {}), issue: vi.fn(), revoke: vi.fn() },
+      credentialBroker: { start: vi.fn(async () => { }), issue: vi.fn(), revoke: vi.fn() },
       inheritedEnv: env,
       runtimeIdentity: { id: 'fixture', platform: 'web' },
       spawnImpl: (binary, args, options) => {
@@ -2961,9 +3258,11 @@ process.exit(safe ? 0 : 1);
     }));
     const result = await operations.execute(plan.operationId);
 
-    expect(result, JSON.stringify(result)).toMatchObject({ state: 'succeeded', stepResults: [
-      { step: 'fetch', status: 'succeeded' }, { step: 'pull', status: pullStatus }, { step: 'push', status: 'skipped' },
-    ] });
+    expect(result, JSON.stringify(result)).toMatchObject({
+      state: 'succeeded', stepResults: [
+        { step: 'fetch', status: 'succeeded' }, { step: 'pull', status: pullStatus }, { step: 'push', status: 'skipped' },
+      ]
+    });
     expect(await git('rev-parse', 'HEAD')).toBe(remoteHead);
     expect(calls.some((args) => args.includes('push'))).toBe(false);
   });
@@ -2997,11 +3296,13 @@ process.exit(safe ? 0 : 1);
     }
     const calls = [];
     const credentialBroker = {
-      start: vi.fn(async () => {}), issue: vi.fn(() => ({ gitConfigArgs: [], revoke: vi.fn() })), revoke: vi.fn(),
+      start: vi.fn(async () => { }), issue: vi.fn(() => ({ gitConfigArgs: [], revoke: vi.fn() })), revoke: vi.fn(),
     };
     const operations = createNetworkOperations({
-      validateGitTransportContext: async () => ({ endpoint: ENDPOINT, endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
-        transportMode: 'managed', transportRevision: 'one', credentialId: 'selected' }),
+      validateGitTransportContext: async () => ({
+        endpoint: ENDPOINT, endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
+        transportMode: 'managed', transportRevision: 'one', credentialId: 'selected'
+      }),
       credentialResolver: { resolve: async () => ({ transport: 'https', username: 'fixture', password: 'fixture' }) },
       credentialBroker, inheritedEnv: { ...env, GIT_ASKPASS: executable, SSH_AUTH_SOCK: '/ambient-agent' },
       runtimeIdentity: { id: 'fixture', platform: 'web' },
@@ -3021,9 +3322,11 @@ process.exit(safe ? 0 : 1);
       const plan = await operations.plan(syncRequest({ directory }));
       const started = performance.now();
       const result = await operations.execute(plan.operationId);
-      expect(result, JSON.stringify(result)).toMatchObject({ state: 'succeeded', stepResults: [
-        { step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'succeeded' }, { step: 'push', status: 'succeeded' },
-      ] });
+      expect(result, JSON.stringify(result)).toMatchObject({
+        state: 'succeeded', stepResults: [
+          { step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'succeeded' }, { step: 'push', status: 'succeeded' },
+        ]
+      });
       // Local work is replayed on the incoming commit: linear history, no merge commit.
       await git('merge-base', '--is-ancestor', incomingSha, 'HEAD');
       expect(await git('rev-list', '--merges', `${oldHead}..HEAD`)).toBe('');
@@ -3036,8 +3339,10 @@ process.exit(safe ? 0 : 1);
       expect(calls.find((call) => call.args.includes('push')).args.at(-1)).toBe(`${await git('rev-parse', 'HEAD')}:refs/heads/published`);
       expect(requests).toEqual([]);
       await expect(fs.stat(marker)).rejects.toMatchObject({ code: 'ENOENT' });
-      console.info(JSON.stringify({ scenario: 'managed-sync-local-boundary', filter, commands: calls.length,
-        elapsedMs: Math.round(performance.now() - started), unauthorizedRequests: requests.length }));
+      console.info(JSON.stringify({
+        scenario: 'managed-sync-local-boundary', filter, commands: calls.length,
+        elapsedMs: Math.round(performance.now() - started), unauthorizedRequests: requests.length
+      }));
       // Prove the configured executable can reach the listener when invoked without the boundary.
       await execFileAsync(process.execPath, [executable]);
       expect(requests).toEqual(['/attempt']);
@@ -3071,15 +3376,21 @@ process.exit(safe ? 0 : 1);
         if (command.includes('config --blob HEAD:.gitmodules')) return { code: 1 };
         if (command.includes('ls-tree -rz')) return { code: 0 };
         if (command.includes('ls-files -z')) return { code: 0, stdout: `${files.join('\0')}\0` };
-        if (command.includes('check-attr')) return { onSpawn: ({ child }) => {
-          child.stdout.write(batch(child, '\0').map((file) => `${file}\0filter\0lfs\0`).join(''));
-        } };
-        if (command.includes('cat-file --batch-check')) return { onSpawn: ({ child }) => {
-          child.stdout.write(batch(child, '\n').map(() => `${SHA} blob ${Buffer.byteLength(pointer)}\n`).join(''));
-        } };
-        if (command.includes('cat-file --batch')) return { onSpawn: ({ child }) => {
-          child.stdout.write(batch(child, '\n').map(() => `${SHA} blob ${Buffer.byteLength(pointer)}\n${pointer}\n`).join(''));
-        } };
+        if (command.includes('check-attr')) return {
+          onSpawn: ({ child }) => {
+            child.stdout.write(batch(child, '\0').map((file) => `${file}\0filter\0lfs\0`).join(''));
+          }
+        };
+        if (command.includes('cat-file --batch-check')) return {
+          onSpawn: ({ child }) => {
+            child.stdout.write(batch(child, '\n').map(() => `${SHA} blob ${Buffer.byteLength(pointer)}\n`).join(''));
+          }
+        };
+        if (command.includes('cat-file --batch')) return {
+          onSpawn: ({ child }) => {
+            child.stdout.write(batch(child, '\n').map(() => `${SHA} blob ${Buffer.byteLength(pointer)}\n${pointer}\n`).join(''));
+          }
+        };
         if (command.includes('HEAD:.lfsconfig') || command.includes('config --includes')) return { code: 1 };
         if (command.includes('lfs version')) return { code: 1, stderr: 'git-lfs is not installed at /private/bin' };
         return { code: 0 };
@@ -3114,21 +3425,29 @@ process.exit(safe ? 0 : 1);
         const command = args.join(' ');
         if (command.includes('rev-parse --verify HEAD')) return { code: 0, stdout: SHA };
         if (command.includes('config --blob HEAD:.gitmodules')) return { code: 1 };
-        if (command.includes('ls-files -z')) return { onSpawn: ({ child }) => {
-          for (let offset = 0; offset < listing.length; offset += 64 * 1024) {
-            child.stdout.write(listing.subarray(offset, offset + 64 * 1024));
+        if (command.includes('ls-files -z')) return {
+          onSpawn: ({ child }) => {
+            for (let offset = 0; offset < listing.length; offset += 64 * 1024) {
+              child.stdout.write(listing.subarray(offset, offset + 64 * 1024));
+            }
           }
-        } };
+        };
         if (command.includes('ls-tree -rz')) return { code: 0 };
-        if (command.includes('check-attr')) return { onSpawn: ({ child }) => {
-          child.stdout.write(batch(child, '\0').map((file) => `${file}\0filter\0unspecified\0`).join(''));
-        } };
-        if (command.includes('cat-file --batch-check')) return { onSpawn: ({ child }) => {
-          child.stdout.write(batch(child, '\n').map(() => `${SHA} blob 8\n`).join(''));
-        } };
-        if (command.includes('cat-file --batch')) return { onSpawn: ({ child }) => {
-          child.stdout.write(batch(child, '\n').map(() => `${SHA} blob 8\nordinary\n`).join(''));
-        } };
+        if (command.includes('check-attr')) return {
+          onSpawn: ({ child }) => {
+            child.stdout.write(batch(child, '\0').map((file) => `${file}\0filter\0unspecified\0`).join(''));
+          }
+        };
+        if (command.includes('cat-file --batch-check')) return {
+          onSpawn: ({ child }) => {
+            child.stdout.write(batch(child, '\n').map(() => `${SHA} blob 8\n`).join(''));
+          }
+        };
+        if (command.includes('cat-file --batch')) return {
+          onSpawn: ({ child }) => {
+            child.stdout.write(batch(child, '\n').map(() => `${SHA} blob 8\nordinary\n`).join(''));
+          }
+        };
         return { code: 1 };
       },
     });
@@ -3201,7 +3520,7 @@ process.exit(safe ? 0 : 1);
     const service = createNetworkOperations({
       validateGitTransportContext: async () => { throw new Error('clone must not resolve a parent binding'); },
       credentialResolver: { resolve: async () => { throw new Error('regular clone must not resolve LFS credentials'); } },
-      bindClonedRepository: async () => {},
+      bindClonedRepository: async () => { },
       runtimeIdentity: { id: 'fixture', platform: 'web' },
       inheritedEnv: env,
       spawnImpl: (binary, args, options) => {
@@ -3219,10 +3538,12 @@ process.exit(safe ? 0 : 1);
     const plan = await service.plan({ operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination, transportMode: 'system', unverifiedConfirmed: true });
     const started = performance.now();
     const result = await service.execute(plan.operationId);
-    console.info(JSON.stringify({ scenario: 'lfs-clone-scale', count, mixed, latePointer, state: result.state,
+    console.info(JSON.stringify({
+      scenario: 'lfs-clone-scale', count, mixed, latePointer, state: result.state,
       elapsedMs: Math.round(performance.now() - started), commands: calls.length,
       shows: calls.filter((args) => args.includes('show')).length,
-      batches: calls.filter((args) => args.includes('cat-file')).length }));
+      batches: calls.filter((args) => args.includes('cat-file')).length
+    }));
     if (latePointer) {
       expect(result.state).toBe('partial');
       expect(result.completedSteps).toContain('checked-out');
@@ -3251,24 +3572,30 @@ process.exit(safe ? 0 : 1);
       timeoutMs: 10_000,
       spawnResponder: ({ args }) => {
         if (args.includes('ls-files')) return { stdout: `${files.join('\0')}\0` };
-        if (args.includes('check-attr')) return { onSpawn: ({ child }) => {
-          const batch = child.stdin.read().toString().slice(0, -1).split('\0');
-          child.stdout.write(batch.map((file) => `${file}\0filter\0unspecified\0`).join(''));
-        } };
-        if (args.includes('--batch-check')) return { onSpawn: ({ child }) => {
-          metadataBatches += 1;
-          const batch = child.stdin.read().toString().trim().split('\n');
-          child.stdout.write(batch.map(() => `${SHA} blob ${content.length}\n`).join(''));
-        } };
-        if (args.includes('--batch')) return { onSpawn: ({ child }) => {
-          const batch = child.stdin.read().toString().trim().split('\n');
-          child.stdout.write(batch.map(() => `${SHA} blob ${content.length}\n${content}\n`).join(''));
-          if (metadataBatches !== 2) return;
-          if (interruption === 'overflow') child.stdout.write(Buffer.alloc(256 * 1024));
-          else if (interruption === 'TIMEOUT') vi.setSystemTime(Date.now() + 10_001);
-          else if (interruption === 'CANCELLED_ACTIVE') operation.service.cancel(plan.operationId);
-          else child.once('close', () => operation.service.cancel(plan.operationId));
-        } };
+        if (args.includes('check-attr')) return {
+          onSpawn: ({ child }) => {
+            const batch = child.stdin.read().toString().slice(0, -1).split('\0');
+            child.stdout.write(batch.map((file) => `${file}\0filter\0unspecified\0`).join(''));
+          }
+        };
+        if (args.includes('--batch-check')) return {
+          onSpawn: ({ child }) => {
+            metadataBatches += 1;
+            const batch = child.stdin.read().toString().trim().split('\n');
+            child.stdout.write(batch.map(() => `${SHA} blob ${content.length}\n`).join(''));
+          }
+        };
+        if (args.includes('--batch')) return {
+          onSpawn: ({ child }) => {
+            const batch = child.stdin.read().toString().trim().split('\n');
+            child.stdout.write(batch.map(() => `${SHA} blob ${content.length}\n${content}\n`).join(''));
+            if (metadataBatches !== 2) return;
+            if (interruption === 'overflow') child.stdout.write(Buffer.alloc(256 * 1024));
+            else if (interruption === 'TIMEOUT') vi.setSystemTime(Date.now() + 10_001);
+            else if (interruption === 'CANCELLED_ACTIVE') operation.service.cancel(plan.operationId);
+            else child.once('close', () => operation.service.cancel(plan.operationId));
+          }
+        };
         return { code: 0 };
       },
     });
@@ -3531,10 +3858,12 @@ process.exit(safe ? 0 : 1);
     };
     const changed = syncWith(() => ({ transportRevision: 'transport_after_merge' }));
     const plan = await changed.service.plan(syncRequest());
-    expect(await changed.service.execute(plan.operationId)).toMatchObject({ state: 'succeeded', stepResults: [
-      // The fixture's branch never moves, so the pull brought nothing in.
-      { step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'skipped' }, { step: 'push', status: 'succeeded' },
-    ] });
+    expect(await changed.service.execute(plan.operationId)).toMatchObject({
+      state: 'succeeded', stepResults: [
+        // The fixture's branch never moves, so the pull brought nothing in.
+        { step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'skipped' }, { step: 'push', status: 'succeeded' },
+      ]
+    });
 
     const moved = syncWith((_authority, endpointKind) => (endpointKind === 'push'
       ? { transportRevision: 'transport_after_merge', endpoint: 'https://example.com/elsewhere/repository.git' }
@@ -3613,15 +3942,19 @@ process.exit(safe ? 0 : 1);
       validateGitAuxiliaryContext: vi.fn(async ({ rawEndpoint }) => {
         expect(rawEndpoint).toBe(lfsEndpoint);
         if (grant !== 'granted') throw Object.assign(new Error('Missing grant'), { code: 'GIT_AUXILIARY_AUTHORIZATION_REQUIRED' });
-        return { endpoint: rawEndpoint, endpointFingerprint: fingerprintRemoteUrl(rawEndpoint),
-          transportMode: 'managed', credentialId: 'lfs-only', transportRevision: 'lfs' };
+        return {
+          endpoint: rawEndpoint, endpointFingerprint: fingerprintRemoteUrl(rawEndpoint),
+          transportMode: 'managed', credentialId: 'lfs-only', transportRevision: 'lfs'
+        };
       }),
       spawnResponder: ({ args }) => {
         if (args.includes('ls-files')) return { stdout: 'asset.bin\0' };
         if (args.includes('check-attr')) return { stdout: 'asset.bin\0filter\0lfs\0' };
         if (args.includes('--batch-check')) return { stdout: `${SHA} blob ${Buffer.byteLength(pointer)}\n` };
-        if (args.includes('--batch')) return { stdout: `${SHA} blob ${Buffer.byteLength(pointer)}\n${pointer}\n`,
-          onSpawn: () => { if (grant === 'timeout') vi.setSystemTime(Date.now() + 1_001); } };
+        if (args.includes('--batch')) return {
+          stdout: `${SHA} blob ${Buffer.byteLength(pointer)}\n${pointer}\n`,
+          onSpawn: () => { if (grant === 'timeout') vi.setSystemTime(Date.now() + 1_001); }
+        };
         if (args.includes('lfs') && args.includes('version')) return { stdout: 'git-lfs/3.0' };
         return { code: 0 };
       },
@@ -3638,10 +3971,11 @@ process.exit(safe ? 0 : 1);
       expect(result.transport.fetch).toHaveProperty('actor');
       expect(result.transport.push).toHaveProperty('actor');
     } else {
-      expect(result).toMatchObject({ state: grant === 'timeout' ? 'cancelled' : 'partial',
+      expect(result).toMatchObject({
+        state: grant === 'timeout' ? 'cancelled' : 'partial',
         error: { code: grant === 'timeout' ? 'TIMEOUT' : 'AUTHENTICATION_REQUIRED' },
         stepResults: [{ step: 'fetch', status: 'succeeded' },
-          { step: 'pull', status: grant === 'timeout' ? 'cancelled' : 'failed' }, { step: 'push', status: 'skipped' }],
+        { step: 'pull', status: grant === 'timeout' ? 'cancelled' : 'failed' }, { step: 'push', status: 'skipped' }],
       });
       expect(operation.credentialResolver.resolve).toHaveBeenCalledOnce();
       expect(operation.calls.some((call) => call.args.includes('push'))).toBe(false);
@@ -3677,8 +4011,10 @@ process.exit(safe ? 0 : 1);
     if (edited) await fs.appendFile(readme, 'local edit\r\n');
     expect(await userGit('status', '--porcelain')).toBe(edited ? ' M README.md\n' : '');
     const operations = createNetworkOperations({
-      validateGitTransportContext: async () => ({ endpoint: ENDPOINT, endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
-        transportMode: 'system', transportRevision: 'one' }),
+      validateGitTransportContext: async () => ({
+        endpoint: ENDPOINT, endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
+        transportMode: 'system', transportRevision: 'one'
+      }),
       credentialResolver: { resolve: vi.fn() },
       inheritedEnv: userEnv,
       runtimeIdentity: { id: 'fixture', platform: 'web' },
@@ -3701,17 +4037,21 @@ process.exit(safe ? 0 : 1);
     const result = await operations.execute(plan.operationId);
     if (edited) {
       // Real changes still stop the pull, untouched: there is no autostash.
-      expect(result).toMatchObject({ state: 'partial', stepResults: [
-        { step: 'fetch', status: 'succeeded' },
-        { step: 'pull', status: 'failed', error: { message: expect.stringContaining('You have unstaged changes') } },
-        { step: 'push', status: 'skipped' },
-      ] });
+      expect(result).toMatchObject({
+        state: 'partial', stepResults: [
+          { step: 'fetch', status: 'succeeded' },
+          { step: 'pull', status: 'failed', error: { message: expect.stringContaining('You have unstaged changes') } },
+          { step: 'push', status: 'skipped' },
+        ]
+      });
       expect(await git('rev-parse', 'HEAD')).toBe(oldHead);
       expect(await fs.readFile(readme, 'utf8')).toBe('ordinary content\r\nlocal edit\r\n');
     } else {
-      expect(result, JSON.stringify(result)).toMatchObject({ state: 'succeeded', stepResults: [
-        { step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'succeeded' }, { step: 'push', status: 'succeeded' },
-      ] });
+      expect(result, JSON.stringify(result)).toMatchObject({
+        state: 'succeeded', stepResults: [
+          { step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'succeeded' }, { step: 'push', status: 'succeeded' },
+        ]
+      });
       await git('merge-base', '--is-ancestor', incomingSha, 'HEAD');
       // The rebase writes files with the line endings their own Git would.
       expect(await fs.readFile(path.join(directory, 'incoming.txt'), 'utf8')).toBe('incoming content\r\n');
@@ -3725,11 +4065,13 @@ process.exit(safe ? 0 : 1);
     ['a process filter the repository sets', 'filter.lfs.process\0', 'filter.lfs.clean\ngit-lfs clean -- %f\0', false],
     ['another clean command', '', 'filter.lfs.clean\nprogram %f\0', false],
   ])('sync pull runs the LFS clean filter only for %s', async (_name, repositoryFilters, ownConfig, cleans) => {
-    const operation = setup({ spawnResponder: ({ args }) => {
-      if (args.includes('^filter\\..*\\.(process|smudge|clean|required)$')) return { code: 0, stdout: repositoryFilters };
-      if (args.includes(OWN_CONFIG_PATTERN)) return { code: 0, stdout: `core.autocrlf\ntrue\0${ownConfig}` };
-      return undefined;
-    } });
+    const operation = setup({
+      spawnResponder: ({ args }) => {
+        if (args.includes('^filter\\..*\\.(process|smudge|clean|required)$')) return { code: 0, stdout: repositoryFilters };
+        if (args.includes(OWN_CONFIG_PATTERN)) return { code: 0, stdout: `core.autocrlf\ntrue\0${ownConfig}` };
+        return undefined;
+      }
+    });
     const planned = await operation.service.plan(syncRequest());
     await operation.service.execute(planned.operationId);
     const rebase = operation.calls.find((call) => call.args.includes('rebase')).args;
@@ -3754,10 +4096,12 @@ process.exit(safe ? 0 : 1);
   });
 
   it('stops sync after a pull conflict and skips push', async () => {
-    const setupValue = setup({ spawnResults: [
-      { code: 0 },
-      { code: 1, stderr: 'CONFLICT (content): merge conflict' },
-    ] });
+    const setupValue = setup({
+      spawnResults: [
+        { code: 0 },
+        { code: 1, stderr: 'CONFLICT (content): merge conflict' },
+      ]
+    });
     const plan = await setupValue.service.plan(syncRequest());
 
     await expect(setupValue.service.execute(plan.operationId)).resolves.toMatchObject({
@@ -3893,7 +4237,7 @@ process.exit(safe ? 0 : 1);
     temporaryDirectories.push(parent);
     const destination = path.join(parent, 'repository');
     const temporary = path.join(parent, '.repository.openchamber-git_operation_one.tmp');
-    const applyGitIdentity = vi.fn(async () => {});
+    const applyGitIdentity = vi.fn(async () => { });
     const setupValue = setup({
       spawnResults: [{ code: 0, onSpawn: () => fs.writeFile(path.join(temporary, 'cloned'), 'yes') }],
       applyGitIdentity,
@@ -3927,10 +4271,15 @@ process.exit(safe ? 0 : 1);
     const result = await operation.service.execute(plan.operationId);
     expect(result).toMatchObject({ state: 'succeeded', completedSteps: expect.arrayContaining(['checked-out', 'updated-local-repository']) });
     const saved = await binding.get(destination);
-    expect(saved).toMatchObject({ revision: 1, binding: { revision: 1, state: 'bound', providers: [], auxiliary: [],
-      remotes: [{ name: 'origin', mode, readiness: 'ready', fetch: { fingerprint: fingerprintRemoteUrl(ENDPOINT) },
-        push: { fingerprint: fingerprintRemoteUrl(ENDPOINT) } }],
-    } });
+    expect(saved).toMatchObject({
+      revision: 1, binding: {
+        revision: 1, state: 'bound', providers: [], auxiliary: [],
+        remotes: [{
+          name: 'origin', mode, readiness: 'ready', fetch: { fingerprint: fingerprintRemoteUrl(ENDPOINT) },
+          push: { fingerprint: fingerprintRemoteUrl(ENDPOINT) }
+        }],
+      }
+    });
     if (mode === 'managed') {
       const credentialId = createHttpsCredentialReference({
         provider: CLONE_ACCOUNT.provider,
@@ -3958,26 +4307,35 @@ process.exit(safe ? 0 : 1);
     if (outcome === 'push') await fixture.git('remote', 'set-url', '--push', 'origin', 'git@example.com:other.git');
     const destination = path.join(fixture.parent, 'checkout');
     const temporary = path.join(fixture.parent, '.checkout.openchamber-git_operation_one.tmp');
-    const binding = createBindingService({ resolveRepository: resolveRepositoryIdentity,
-      store: createBindingStore({ filePath: path.join(fixture.parent, 'ssh-bindings.json'), fsImpl: { ...fs,
-        writeFile: async (...args) => {
-          if (outcome === 'write') throw new Error('private-write-error');
-          return fs.writeFile(...args);
-        },
-      } }),
+    const binding = createBindingService({
+      resolveRepository: resolveRepositoryIdentity,
+      store: createBindingStore({
+        filePath: path.join(fixture.parent, 'ssh-bindings.json'), fsImpl: {
+          ...fs,
+          writeFile: async (...args) => {
+            if (outcome === 'write') throw new Error('private-write-error');
+            return fs.writeFile(...args);
+          },
+        }
+      }),
     });
     const sshCredentialId = createSshCredentialReference('selected_host_key');
-    const validateManagedSshCredential = vi.fn(async () => {});
-    const operation = setup({ transport: 'ssh', validateManagedSshCredential,
+    const validateManagedSshCredential = vi.fn(async () => { });
+    const operation = setup({
+      transport: 'ssh', validateManagedSshCredential,
       bindClonedRepository: binding.bindClonedRepository,
       spawnResults: [{ code: 0, onSpawn: () => fs.cp(fixture.directory, temporary, { recursive: true }) }],
     });
-    const plan = await operation.service.plan({ operation: 'clone', remoteUrl, destinationPath: destination,
-      transportMode: 'managed', sshCredentialId });
+    const plan = await operation.service.plan({
+      operation: 'clone', remoteUrl, destinationPath: destination,
+      transportMode: 'managed', sshCredentialId
+    });
     expect(validateManagedSshCredential).toHaveBeenCalledExactlyOnceWith(sshCredentialId);
     const result = await operation.service.execute(plan.operationId);
-    expect(result).toMatchObject({ state: outcome === 'success' ? 'succeeded' : 'partial',
-      completedSteps: expect.arrayContaining(['checked-out', 'cleaned-up']) });
+    expect(result).toMatchObject({
+      state: outcome === 'success' ? 'succeeded' : 'partial',
+      completedSteps: expect.arrayContaining(['checked-out', 'cleaned-up'])
+    });
     expect(operation.credentialResolver.resolve).toHaveBeenCalledWith(expect.objectContaining({ credentialId: sshCredentialId }));
     expect(operation.credentialBroker.issue).not.toHaveBeenCalled();
     expect(result.transport.actor).toEqual({ kind: 'ssh-key', fingerprint: `SHA256:${'a'.repeat(43)}` });
@@ -3985,10 +4343,15 @@ process.exit(safe ? 0 : 1);
     await expect(fs.readFile(path.join(destination, 'README.md'), 'utf8')).resolves.toBe('ordinary content\n');
     await expect(fs.stat(temporary)).rejects.toMatchObject({ code: 'ENOENT' });
     const saved = await binding.get(destination);
-    if (outcome === 'success') expect(saved).toMatchObject({ revision: 1, binding: { providers: [], auxiliary: [],
-      remotes: [{ mode: 'managed', credentialId: sshCredentialId, fetch: { fingerprint: fingerprintRemoteUrl(remoteUrl) },
-        push: { fingerprint: fingerprintRemoteUrl(remoteUrl) } }],
-    } });
+    if (outcome === 'success') expect(saved).toMatchObject({
+      revision: 1, binding: {
+        providers: [], auxiliary: [],
+        remotes: [{
+          mode: 'managed', credentialId: sshCredentialId, fetch: { fingerprint: fingerprintRemoteUrl(remoteUrl) },
+          push: { fingerprint: fingerprintRemoteUrl(remoteUrl) }
+        }],
+      }
+    });
     else expect(saved).toMatchObject({ revision: 0, binding: null });
   });
 
@@ -4042,8 +4405,10 @@ process.exit(safe ? 0 : 1);
       bindClonedRepository: binding.bindClonedRepository,
       spawnResults: [{ code: 0, onSpawn: () => fs.cp(fixture.directory, temporary, { recursive: true }) }],
     });
-    const plan = await operation.service.plan({ operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination,
-      transportMode: 'system', unverifiedConfirmed: true });
+    const plan = await operation.service.plan({
+      operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination,
+      transportMode: 'system', unverifiedConfirmed: true
+    });
     const executing = operation.service.execute(plan.operationId);
     await vi.waitFor(() => expect(writeFile).toHaveBeenCalledOnce());
     operation.service.cancel(plan.operationId);
@@ -4154,11 +4519,11 @@ process.exit(safe ? 0 : 1);
     const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-network-legacy-clone-'));
     temporaryDirectories.push(parent);
     const destination = path.join(parent, 'repository');
-    const validateGitIdentity = vi.fn(async () => {});
+    const validateGitIdentity = vi.fn(async () => { });
     const setupValue = setup({
       mode: 'system',
       validateGitIdentity,
-      applyGitIdentity: vi.fn(async () => {}),
+      applyGitIdentity: vi.fn(async () => { }),
     });
 
     const result = await setupValue.service.cloneRepository({
@@ -4195,7 +4560,7 @@ process.exit(safe ? 0 : 1);
     const setupValue = setup({
       mode: 'system',
       timeoutMs: 5,
-      validateGitIdentity: vi.fn(() => new Promise(() => {})),
+      validateGitIdentity: vi.fn(() => new Promise(() => { })),
     });
 
     await expect(setupValue.service.cloneRepository({
@@ -4208,7 +4573,7 @@ process.exit(safe ? 0 : 1);
   });
 
   it('applies the planning deadline to clone filesystem reads', async () => {
-    const fsImpl = { ...fs, stat: vi.fn(() => new Promise(() => {})) };
+    const fsImpl = { ...fs, stat: vi.fn(() => new Promise(() => { })) };
     const setupValue = setup({ fsImpl, timeoutMs: 5 });
 
     await expect(setupValue.service.plan({
@@ -4535,11 +4900,13 @@ process.exit(safe ? 0 : 1);
     };
     const setupValue = setup({
       fsImpl,
-      spawnResults: [{ code: 0, onSpawn: async () => {
-        await fs.mkdir(path.join(temporary, 'a-directory'));
-        await fs.writeFile(path.join(temporary, 'a-directory', 'owned'), 'clone data');
-        await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
-      } }],
+      spawnResults: [{
+        code: 0, onSpawn: async () => {
+          await fs.mkdir(path.join(temporary, 'a-directory'));
+          await fs.writeFile(path.join(temporary, 'a-directory', 'owned'), 'clone data');
+          await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
+        }
+      }],
     });
     const plan = await setupValue.service.plan({
       operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination,
@@ -4566,11 +4933,13 @@ process.exit(safe ? 0 : 1);
     };
     const setupValue = setup({
       fsImpl,
-      spawnResults: [{ code: 0, onSpawn: async () => {
-        await fs.mkdir(path.join(temporary, 'a-directory'));
-        await fs.writeFile(path.join(temporary, 'a-directory', 'owned'), 'clone data');
-        await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
-      } }],
+      spawnResults: [{
+        code: 0, onSpawn: async () => {
+          await fs.mkdir(path.join(temporary, 'a-directory'));
+          await fs.writeFile(path.join(temporary, 'a-directory', 'owned'), 'clone data');
+          await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
+        }
+      }],
     });
     const plan = await setupValue.service.plan({
       operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination,
@@ -4601,11 +4970,13 @@ process.exit(safe ? 0 : 1);
     };
     const setupValue = setup({
       fsImpl,
-      spawnResults: [{ code: 0, onSpawn: async () => {
-        await fs.mkdir(path.join(temporary, 'a-directory'));
-        await fs.writeFile(path.join(temporary, 'a-directory', 'owned'), 'clone data');
-        await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
-      } }],
+      spawnResults: [{
+        code: 0, onSpawn: async () => {
+          await fs.mkdir(path.join(temporary, 'a-directory'));
+          await fs.writeFile(path.join(temporary, 'a-directory', 'owned'), 'clone data');
+          await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
+        }
+      }],
     });
     const plan = await setupValue.service.plan({
       operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination,
@@ -4639,10 +5010,12 @@ process.exit(safe ? 0 : 1);
     };
     const setupValue = setup({
       fsImpl,
-      spawnResults: [{ code: 0, onSpawn: async () => {
-        await fs.writeFile(path.join(temporary, 'a-owned'), 'clone data');
-        await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
-      } }],
+      spawnResults: [{
+        code: 0, onSpawn: async () => {
+          await fs.writeFile(path.join(temporary, 'a-owned'), 'clone data');
+          await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
+        }
+      }],
     });
     const plan = await setupValue.service.plan({
       operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination,
@@ -4682,10 +5055,12 @@ process.exit(safe ? 0 : 1);
     };
     const setupValue = setup({
       fsImpl,
-      spawnResults: [{ code: 0, onSpawn: async () => {
-        await fs.writeFile(path.join(temporary, 'a-owned'), 'clone data');
-        await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
-      } }],
+      spawnResults: [{
+        code: 0, onSpawn: async () => {
+          await fs.writeFile(path.join(temporary, 'a-owned'), 'clone data');
+          await fs.writeFile(path.join(temporary, 'z-fail'), 'clone data');
+        }
+      }],
     });
     const plan = await setupValue.service.plan({
       operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination,

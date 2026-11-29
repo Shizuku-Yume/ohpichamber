@@ -24,10 +24,30 @@ test.each(CONFLICT_CASES)('%s %s destination rejects a runtime switch (return=%s
   const { useSessionUIStore } = await import('@/sync/session-ui-store');
   const { useInputStore } = await import('@/sync/input-store');
   const { ConflictDialog } = await import('./ConflictDialog');
+  const { SyncRuntimeContext } = await import('@/sync/sync-runtime-context');
+  const { ChildStoreManager } = await import('@/sync/child-store');
+  const { SessionMessageLoader } = await import('@/sync/session-message-loader');
+  const { canonicalClient } = await import('@/api/canonicalClient');
   const integrate = await import('@/lib/git/integrateWorktreeCommits');
-  const { IntegrateCommitsSection } = await import('./IntegrateCommitsSection');
-  const cherry = spyOn(integrate, 'isCherryPickInProgress').mockResolvedValue(true);
-  const cherryDetails = spyOn(integrate, 'getIntegrateConflictDetails').mockResolvedValue({ statusPorcelain: 'UU file', unmergedFiles: ['file'], diff: 'private', currentPatchMeta: 'commit', currentPatch: 'private patch' });
+  const { IntegrateConflictCard } = await import('./IntegrateConflictCard');
+  const conflict = {
+    kind: 'conflict' as const,
+    state: {
+      repoRoot: '/repo',
+      tempWorktreePath: '/tmp/worktree',
+      revision: 1,
+      sourceBranch: 'feature',
+      targetBranch: 'main',
+      targetSha: 'abc1234',
+      pickBase: 'abc1234',
+      commits: ['abc1234'],
+      skippedCommits: [],
+      remainingCommits: ['abc1234'],
+      currentCommit: 'abc1234',
+    },
+    details: { statusPorcelain: 'UU file', unmergedFiles: ['file'], diff: 'private', currentPatchMeta: 'commit', currentPatch: 'private patch' },
+  };
+  const listConflicts = spyOn(integrate, 'listIntegrateConflicts').mockResolvedValue([conflict]);
   const previousSession = useSessionUIStore.getState().currentSessionId;
   const detail = spyOn(git, 'getConflictDetails').mockResolvedValue({ operation: 'merge', headInfo: 'head', diff: 'sensitive', statusPorcelain: 'UU file', unmergedFiles: ['file'] });
   const draft = spyOn(useSessionUIStore.getState(), 'openNewSessionDraft');
@@ -43,12 +63,16 @@ test.each(CONFLICT_CASES)('%s %s destination rejects a runtime switch (return=%s
   });
   switchRuntimeEndpoint({ apiBaseUrl: 'http://a.test', runtimeKey: 'conflict-a' });
   useSessionUIStore.setState({ currentSessionId: 'session-a' });
-  dom.localStorage.setItem('openchamber.integrate.conflict:session-a', JSON.stringify({ repoRoot: '/repo', tempWorktreePath: '/tmp/worktree', sourceBranch: 'feature', targetBranch: 'main', cleanTargetWorktrees: [], remainingCommits: [], currentCommit: 'abc1234' }));
+  const childStores = new ChildStoreManager();
+  const messageLoader = new SessionMessageLoader(childStores, { client: canonicalClient, runtimeKey: 'conflict-a' });
+  const syncRuntime = { childStores, messageLoader, runtimeKey: 'conflict-a', client: canonicalClient, currentDirectory: { get: () => '/repo', subscribe: () => () => { } } };
   const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
   try {
-    await act(async () => { root.render(<I18nProvider>{surface === 'merge'
-      ? <ConflictDialog open onOpenChange={() => {}} directory="/repo" operation="merge" onAbort={() => {}} />
-      : <IntegrateCommitsSection repoRoot="/repo" promptDirectory="/repo/subdir" sourceBranch="feature" defaultTargetBranch="feature" localBranches={[]} worktreeMetadata={{ path: '/repo', projectDirectory: '/repo', branch: 'feature', label: 'feature' }} />}</I18nProvider>); });
+    await act(async () => {
+      root.render(<I18nProvider><SyncRuntimeContext.Provider value={syncRuntime}>{surface === 'merge'
+        ? <ConflictDialog open onOpenChange={() => { }} directory="/repo" operation="merge" onAbort={() => { }} />
+        : <IntegrateConflictCard conflict={conflict} directory="/repo" promptDirectory="/repo/subdir" onActed={async () => { }} onSettled={() => { }} />}</SyncRuntimeContext.Provider></I18nProvider>);
+    });
     const label = surface === 'merge' ? (destination === 'current' ? 'Resolve in current session' : 'Resolve in new session') : (destination === 'current' ? 'Current session' : 'New session');
     const button = [...document.querySelectorAll('button')].find((entry) => entry.textContent?.trim() === label);
     if (!button) throw new Error(`Missing ${label}`);
@@ -58,7 +82,7 @@ test.each(CONFLICT_CASES)('%s %s destination rejects a runtime switch (return=%s
     await act(async () => { release(); await gate; });
     expect(draft).not.toHaveBeenCalled(); expect(text).not.toHaveBeenCalled(); expect(synthetic).not.toHaveBeenCalled();
   } finally {
-    await act(async () => root.unmount()); fetch.mockRestore(); detail.mockRestore(); cherry.mockRestore(); cherryDetails.mockRestore(); draft.mockRestore(); text.mockRestore(); synthetic.mockRestore();
+    await act(async () => root.unmount()); fetch.mockRestore(); detail.mockRestore(); listConflicts.mockRestore(); draft.mockRestore(); text.mockRestore(); synthetic.mockRestore();
     useSessionUIStore.setState({ currentSessionId: previousSession }); await dom.happyDOM.abort();
     for (const [name, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else Reflect.deleteProperty(globalThis, name); }
   }

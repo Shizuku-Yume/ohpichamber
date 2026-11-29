@@ -4,6 +4,7 @@ import {
   type ProjectRef,
 } from '@/lib/worktrees/worktreeManager';
 import type { WorktreeMetadata } from '@/types/worktree';
+import { findIntegrateCheckout } from '@/lib/worktrees/integrateCheckouts';
 import { normalizePath } from '@/lib/pathNormalization';
 
 export type SessionWorktreeMenuTarget = {
@@ -285,7 +286,7 @@ export const buildSessionWorktreeMenuTargets = (args: {
     });
   }
 
-  if (normalizedSourceDirectory && !targetsByPath.has(normalizedSourceDirectory)) {
+  if (normalizedSourceDirectory && !targetsByPath.has(normalizedSourceDirectory) && !findIntegrateCheckout(normalizedSourceDirectory)) {
     pushTarget({
       metadata: buildSyntheticWorktreeMetadata({
         path: normalizedSourceDirectory,

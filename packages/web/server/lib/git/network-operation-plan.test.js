@@ -99,7 +99,7 @@ describe('Git network operation planner', () => {
     expect(plans.publicPlan.transport).toEqual({ mode: 'anonymous', verification: { status: 'anonymous' } });
     expect(plans.internalPlan).not.toHaveProperty('credentialId');
     for (const extra of [{ credentialId: 'secret' }, { credentialAccount: {} }, { unverifiedConfirmed: true },
-      { credentialAccount: undefined }, { unexpected: true }]) {
+    { credentialAccount: undefined }, { unexpected: true }]) {
       await expect(makePlanner().planNetworkOperation({ ...input, ...extra })).rejects.toThrow();
     }
     for (const remoteUrl of ['git@example.com:owner/repo.git', 'ssh://example.com/owner/repo.git']) {
@@ -145,6 +145,17 @@ describe('Git network operation planner', () => {
       expect(plans.internalPlan.rawEndpoint).toBe(endpoint);
       expect(plans.publicPlan.target.remote).toEqual({ displayUrl: endpoint, fingerprint: fingerprintRemoteUrl(endpoint) });
     }
+  });
+
+  it('clones over System Git from an encoded-space path and refuses the same path with literal spaces', async () => {
+    const plan = (remoteUrl) => makePlanner().planNetworkOperation({
+      operation: 'clone', remoteUrl, destinationPath: '/new/repo', transportMode: 'system', unverifiedConfirmed: true,
+    });
+    const encoded = 'https://dev.azure.com/example-org/CRM%202.0/_git/CRM%20Example';
+    const plans = await plan(encoded);
+    expect(plans.internalPlan.rawEndpoint).toBe(encoded);
+    expect(plans.publicPlan.target.remote.displayUrl).toBe(encoded);
+    await expect(plan('https://dev.azure.com/example-org/CRM 2.0/_git/CRM Example')).rejects.toThrow('remoteUrl is invalid');
   });
 
   it('requires separate System consent for every clone auxiliary grant and keeps grants private', async () => {
@@ -279,6 +290,9 @@ describe('Git network operation planner', () => {
       transfers: [{
         kind: 'submodule', path: 'vendor/library', rawEndpoint: 'https://modules.example/library.git',
         endpoint: { displayUrl: 'https://modules.example/library.git', fingerprint: fingerprintRemoteUrl('https://modules.example/library.git') },
+      }, {
+        kind: 'lfs', path: '.', rawEndpoint: 'https://media.example/library.git', derivedFromRemote: 'https://media.example/library',
+        endpoint: { displayUrl: 'https://media.example/library.git', fingerprint: fingerprintRemoteUrl('https://media.example/library.git') },
       }],
     }));
     const validateGitTransportContext = vi.fn(async () => authority);
@@ -304,10 +318,14 @@ describe('Git network operation planner', () => {
     });
     expect(plans.internalPlan).toMatchObject({
       expectedHeadSha: SHA, parentEndpoint: authority.endpoint, parentRemoteName: 'upstream',
-      plannedTransfers: [{ kind: 'submodule', path: 'vendor/library', rawEndpoint: 'https://modules.example/library.git' }],
+      plannedTransfers: [
+        { kind: 'submodule', path: 'vendor/library', rawEndpoint: 'https://modules.example/library.git' },
+        { kind: 'lfs', path: '.', rawEndpoint: 'https://media.example/library.git', derivedFromRemote: 'https://media.example/library' },
+      ],
       plannedSourceRequired: false,
       repositoryAuthority: { directory: '/repository', repositoryId: 'repo_one', bindingRevision: 4, configRevision: 'config_one' },
     });
+    expect(JSON.stringify(plans.publicPlan)).not.toContain('derivedFromRemote');
     expect(JSON.stringify(plans.publicPlan)).not.toContain('"directory":"/repository"');
     expect(JSON.stringify(plans.publicPlan)).not.toContain('credential_one');
   });
@@ -321,11 +339,13 @@ describe('Git network operation planner', () => {
     expect(clone.internalPlan.rawEndpoint).toBe(endpoint);
     expect(clone.publicPlan.target.remote).toEqual(publicEndpoint);
 
-    const plans = await makePlanner({ inspectCheckoutHydration: async () => ({
-      headSha: SHA,
-      requirements: [{ kind: 'submodule', path: 'vendor/library', endpoint: publicEndpoint }],
-      transfers: [{ kind: 'submodule', path: 'vendor/library', endpoint: publicEndpoint, rawEndpoint: endpoint }],
-    }) }).planNetworkOperation({
+    const plans = await makePlanner({
+      inspectCheckoutHydration: async () => ({
+        headSha: SHA,
+        requirements: [{ kind: 'submodule', path: 'vendor/library', endpoint: publicEndpoint }],
+        transfers: [{ kind: 'submodule', path: 'vendor/library', endpoint: publicEndpoint, rawEndpoint: endpoint }],
+      })
+    }).planNetworkOperation({
       operation: 'checkout-hydration', directory: '/repository', repositoryId: 'repo_one',
       bindingRevision: 4, configRevision: 'config_one', remote: existingInput('fetch').remote,
     });
@@ -347,28 +367,36 @@ describe('Git network operation planner', () => {
     }).planNetworkOperation(input)).rejects.toMatchObject({ code: 'GIT_NETWORK_OPERATION_AUTHORITY_CHANGED' });
     expect(inspectCheckoutHydration).not.toHaveBeenCalled();
 
-    await expect(makePlanner({ inspectCheckoutHydration: async () => ({
-      headSha: SHA,
-      requirements: [{ kind: 'lfs', path: '/private/repository', endpoint: existingInput('fetch').remote.endpoint }],
-      transfers: [{ kind: 'lfs', path: '/private/repository', endpoint: existingInput('fetch').remote.endpoint, rawEndpoint: authority.endpoint }],
-    }) }).planNetworkOperation(input)).rejects.toMatchObject({ code: 'INVALID_GIT_NETWORK_OPERATION' });
-    await expect(makePlanner({ inspectCheckoutHydration: async () => ({
-      headSha: SHA,
-      requirements: [{ kind: 'lfs', path: 'asset\tname.bin', endpoint: existingInput('fetch').remote.endpoint }],
-      transfers: [{ kind: 'lfs', path: 'asset\tname.bin', endpoint: existingInput('fetch').remote.endpoint, rawEndpoint: authority.endpoint }],
-    }) }).planNetworkOperation(input)).rejects.toMatchObject({ code: 'INVALID_GIT_NETWORK_OPERATION' });
-    await expect(makePlanner({ inspectCheckoutHydration: async () => ({
-      headSha: SHA,
-      requirements: [{ kind: 'lfs', path: '.', endpoint: existingInput('fetch').remote.endpoint }],
-      transfers: [{ kind: 'lfs', path: '.', endpoint: existingInput('fetch').remote.endpoint, rawEndpoint: 'https://other.example/repository.git' }],
-    }) }).planNetworkOperation(input)).rejects.toMatchObject({ code: 'INVALID_GIT_NETWORK_OPERATION' });
-    await expect(makePlanner({ inspectCheckoutHydration: async () => ({
-      headSha: SHA,
-      requirements: [{ kind: 'lfs', path: '.', endpoint: existingInput('fetch').remote.endpoint }],
-      transfers: Array.from({ length: 2 }, () => ({
-        kind: 'lfs', path: '.', endpoint: existingInput('fetch').remote.endpoint, rawEndpoint: authority.endpoint,
-      })),
-    }) }).planNetworkOperation(input)).rejects.toMatchObject({ code: 'INVALID_GIT_NETWORK_OPERATION' });
+    await expect(makePlanner({
+      inspectCheckoutHydration: async () => ({
+        headSha: SHA,
+        requirements: [{ kind: 'lfs', path: '/private/repository', endpoint: existingInput('fetch').remote.endpoint }],
+        transfers: [{ kind: 'lfs', path: '/private/repository', endpoint: existingInput('fetch').remote.endpoint, rawEndpoint: authority.endpoint }],
+      })
+    }).planNetworkOperation(input)).rejects.toMatchObject({ code: 'INVALID_GIT_NETWORK_OPERATION' });
+    await expect(makePlanner({
+      inspectCheckoutHydration: async () => ({
+        headSha: SHA,
+        requirements: [{ kind: 'lfs', path: 'asset\tname.bin', endpoint: existingInput('fetch').remote.endpoint }],
+        transfers: [{ kind: 'lfs', path: 'asset\tname.bin', endpoint: existingInput('fetch').remote.endpoint, rawEndpoint: authority.endpoint }],
+      })
+    }).planNetworkOperation(input)).rejects.toMatchObject({ code: 'INVALID_GIT_NETWORK_OPERATION' });
+    await expect(makePlanner({
+      inspectCheckoutHydration: async () => ({
+        headSha: SHA,
+        requirements: [{ kind: 'lfs', path: '.', endpoint: existingInput('fetch').remote.endpoint }],
+        transfers: [{ kind: 'lfs', path: '.', endpoint: existingInput('fetch').remote.endpoint, rawEndpoint: 'https://other.example/repository.git' }],
+      })
+    }).planNetworkOperation(input)).rejects.toMatchObject({ code: 'INVALID_GIT_NETWORK_OPERATION' });
+    await expect(makePlanner({
+      inspectCheckoutHydration: async () => ({
+        headSha: SHA,
+        requirements: [{ kind: 'lfs', path: '.', endpoint: existingInput('fetch').remote.endpoint }],
+        transfers: Array.from({ length: 2 }, () => ({
+          kind: 'lfs', path: '.', endpoint: existingInput('fetch').remote.endpoint, rawEndpoint: authority.endpoint,
+        })),
+      })
+    }).planNetworkOperation(input)).rejects.toMatchObject({ code: 'INVALID_GIT_NETWORK_OPERATION' });
   });
 
   it('stores force intent only as an expected remote SHA', async () => {
@@ -539,9 +567,11 @@ describe('Git network operation planner', () => {
     'https://-oProxyCommand=touch@dev.azure.com/myorg/app/_git/app',
     'https://my%20org@dev.azure.com/myorg/app/_git/app',
   ])('still refuses System Git remote %s', async (endpoint) => {
-    const planner = makePlanner({ validateGitTransportContext: async () => ({
-      endpoint, endpointFingerprint: fingerprintRemoteUrl(endpoint), transportMode: 'system', transportRevision: 'transport_one',
-    }) });
+    const planner = makePlanner({
+      validateGitTransportContext: async () => ({
+        endpoint, endpointFingerprint: fingerprintRemoteUrl(endpoint), transportMode: 'system', transportRevision: 'transport_one',
+      })
+    });
     await expect(planner.planNetworkOperation(existingInput('fetch', { transportMode: 'system' })))
       .rejects.toMatchObject({ code: 'INVALID_GIT_REMOTE_USERINFO', status: 400 });
   });
@@ -549,9 +579,11 @@ describe('Git network operation planner', () => {
   it('keeps an HTTPS user name out of managed and anonymous transfers whatever the request claims', async () => {
     const endpoint = 'https://myorg@dev.azure.com/myorg/app/_git/app';
     for (const transportMode of ['managed', 'anonymous']) {
-      const planner = makePlanner({ validateGitTransportContext: async () => ({
-        ...authority, endpoint, transportMode, credentialId: transportMode === 'managed' ? 'credential_one' : undefined,
-      }) });
+      const planner = makePlanner({
+        validateGitTransportContext: async () => ({
+          ...authority, endpoint, transportMode, credentialId: transportMode === 'managed' ? 'credential_one' : undefined,
+        })
+      });
       for (const requested of [transportMode, 'system']) {
         await expect(planner.planNetworkOperation(existingInput('fetch', { transportMode: requested })))
           .rejects.toMatchObject({ code: 'INVALID_GIT_REMOTE_USERINFO', status: 400 });
@@ -584,6 +616,8 @@ describe('Git network operation planner', () => {
     'ssh://example.com/owner/repo.git?key=secret',
     'git@example.com:owner/repo.git?key=secret',
     'git@example.com:owner/repo.git#private',
+    'https://example.com/owner/repo%0A.git',
+    'https://dev.azure.com/example-org/CRM 2.0/_git/CRM Example',
   ])('rejects unsafe authoritative endpoint %s before producing a plan', async (endpoint) => {
     const planner = makePlanner({ validateGitTransportContext: async () => ({ ...authority, endpoint }) });
     await expect(planner.planNetworkOperation(existingInput('fetch')))
@@ -594,6 +628,7 @@ describe('Git network operation planner', () => {
     'https://example.com/owner/repo.git',
     'ssh://example.com/owner/repo.git',
     'git@example.com:owner/repo.git',
+    'https://dev.azure.com/example-org/CRM%202.0/_git/CRM%20Example',
   ])('accepts strict authoritative endpoint %s', async (endpoint) => {
     const endpointAuthority = {
       ...authority,
@@ -801,16 +836,17 @@ describe('Git network operation planner', () => {
     const planner = makePlanner({ fsImpl: { stat } });
     const input = { operation: 'clone', remoteUrl: 'https://example.com/team/repo.git', destinationPath: '/new/repo' };
     for (const selection of [{}, { transportMode: 'system' }, { transportMode: 'system', unverifiedConfirmed: false },
-      { transportMode: 'managed' }, { transportMode: 'managed', credentialId: 'renderer-chosen-key' },
-      { transportMode: 'system', gitIdentityId: 'legacy-ssh-profile' },
-      { transportMode: 'managed', credentialAccount: { provider: 'github', instance: 'github.com', accountId: 'other' } },
-      { transportMode: 'managed', credentialAccount: { provider: 'gitlab', instance: 'https://example.com', accountId: 'one', token: 'private' } },
+    { transportMode: 'managed' }, { transportMode: 'managed', credentialId: 'renderer-chosen-key' },
+    { transportMode: 'system', gitIdentityId: 'legacy-ssh-profile' },
+    { transportMode: 'managed', credentialAccount: { provider: 'github', instance: 'github.com', accountId: 'other' } },
+    { transportMode: 'managed', credentialAccount: { provider: 'gitlab', instance: 'https://example.com', accountId: 'one', token: 'private' } },
     ]) await expect(planner.planNetworkOperation({ ...input, ...selection })).rejects.toThrow();
     expect(stat).not.toHaveBeenCalled();
   });
 
   it('rejects deriving a managed SSH key from a source or author account', async () => {
-    await expect(makePlanner().planNetworkOperation({ operation: 'clone', remoteUrl: 'git@example.com:team/repo.git',
+    await expect(makePlanner().planNetworkOperation({
+      operation: 'clone', remoteUrl: 'git@example.com:team/repo.git',
       destinationPath: '/new/repo', transportMode: 'managed',
       credentialAccount: { provider: 'gitlab', instance: 'https://example.com', accountId: 'one' },
     })).rejects.toMatchObject({ status: 400, code: 'INVALID_GIT_NETWORK_OPERATION' });
@@ -818,10 +854,12 @@ describe('Git network operation planner', () => {
 
   it('plans managed SSH clone only with an explicitly selected existing host reference, kept out of public plans', async () => {
     const sshCredentialId = 'ocgit:v1:ssh:a2V5X29uZQ';
-    const validateManagedSshCredential = vi.fn(async () => {});
+    const validateManagedSshCredential = vi.fn(async () => { });
     const planner = makePlanner({ validateManagedSshCredential });
-    const input = { operation: 'clone', remoteUrl: 'git@example.com:team/repo.git', destinationPath: '/new/repo',
-      transportMode: 'managed', sshCredentialId };
+    const input = {
+      operation: 'clone', remoteUrl: 'git@example.com:team/repo.git', destinationPath: '/new/repo',
+      transportMode: 'managed', sshCredentialId
+    };
     const plans = await planner.planNetworkOperation(input);
     expect(validateManagedSshCredential).toHaveBeenCalledExactlyOnceWith(sshCredentialId);
     expect(plans.internalPlan.credentialId).toBe(sshCredentialId);
@@ -829,8 +867,8 @@ describe('Git network operation planner', () => {
     expect(JSON.stringify(plans.publicPlan)).not.toContain(sshCredentialId);
     expect(JSON.stringify(plans.publicPlan)).not.toContain('/new/repo');
     for (const extra of [{ remoteUrl: 'https://example.com/team/repo.git' }, { credentialAccount: {} },
-      { privateKeyPath: '/private/key' }, { credentialId: sshCredentialId }, { unverifiedConfirmed: true },
-      { transportMode: 'anonymous' }, { transportMode: 'system', unverifiedConfirmed: true }]) {
+    { privateKeyPath: '/private/key' }, { credentialId: sshCredentialId }, { unverifiedConfirmed: true },
+    { transportMode: 'anonymous' }, { transportMode: 'system', unverifiedConfirmed: true }]) {
       await expect(planner.planNetworkOperation({ ...input, ...extra })).rejects.toThrow();
     }
     expect(validateManagedSshCredential).toHaveBeenCalledTimes(1);
@@ -876,13 +914,13 @@ describe('Git network operation planner', () => {
       credentialId: 'replacement', credentialRevision: 1, providerUserId: 'https://example.com#42',
       status: 'valid', secret: 'secret',
     }, {
-      credentialId: 'credential-three', credentialRevision: 2, providerUserId: 'https://example.com#42',
-      status: 'invalid', secret: 'secret',
-    }, {
-      // A credential of another instance never stands in for this one.
-      credentialId: 'credential-three', credentialRevision: 2, providerUserId: 'https://other.example.com#42',
-      status: 'valid', secret: 'secret',
-    }]) {
+        credentialId: 'credential-three', credentialRevision: 2, providerUserId: 'https://example.com#42',
+        status: 'invalid', secret: 'secret',
+      }, {
+        // A credential of another instance never stands in for this one.
+        credentialId: 'credential-three', credentialRevision: 2, providerUserId: 'https://other.example.com#42',
+        status: 'valid', secret: 'secret',
+      }]) {
       await expect(makePlanner({ fsImpl: { stat }, resolveSourceControlAccount: vi.fn(async () => resolved) })
         .planNetworkOperation(input)).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
     }

@@ -194,7 +194,7 @@ test('a Changes link replaces an active comparison from another project', async 
   const panel = useUIStore.getState().contextPanelByDirectory[DIRECTORY];
   expect(panel?.isOpen).toBe(true);
   expect(panel?.tabs.find((tab) => tab.id === panel.activeTabId)).toMatchObject({
-    mode: 'diff', targetDirectory: null, targetPath: null, diffScope: null,
+    mode: 'git', targetDirectory: null, targetPath: null, diffScope: null,
   });
 });
 

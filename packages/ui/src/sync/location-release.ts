@@ -1,5 +1,6 @@
 import { normalizePath } from "@/lib/pathNormalization"
 import { normalizeProjectPath } from "@/lib/projectResolution"
+import { findIntegrateCheckout } from "@/lib/worktrees/integrateCheckouts"
 import type { WorktreeMetadata } from "@/types/worktree"
 import { directoriesWithRunningShells } from "./background-shells"
 import { useGlobalSessionStatusStore } from "./global-session-status"
@@ -114,6 +115,7 @@ export function isWorktreeDirectory(
   if (!target) return false
   const projectRoots = [...availableWorktreesByProject.keys()].map((projectPath) => normalizePath(projectPath))
   if (projectRoots.includes(target)) return false
+  if (findIntegrateCheckout(target)) return true
   for (const worktrees of availableWorktreesByProject.values()) {
     if (worktrees.some((worktree) => normalizePath(worktree.path) === target)) return true
   }

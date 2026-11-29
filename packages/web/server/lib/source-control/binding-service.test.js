@@ -18,8 +18,8 @@ const createMemoryBindingFs = () => {
       if (!files.has(file)) throw Object.assign(new Error('missing'), { code: 'ENOENT' });
       return files.get(file);
     },
-    mkdir: async () => {},
-    chmod: async () => {},
+    mkdir: async () => { },
+    chmod: async () => { },
     rm: async (file) => { files.delete(file); },
     writeFile: async (file, text) => { files.set(file, text); },
     rename: async (from, to) => { files.set(to, files.get(from)); files.delete(from); },
@@ -28,7 +28,7 @@ const createMemoryBindingFs = () => {
       files.set(file, '');
       const stat = { dev: 1n, ino: nextInode++ };
       lockStats.set(file, stat);
-      return { writeFile: async (text) => { files.set(file, text); }, stat: async () => stat, close: async () => {} };
+      return { writeFile: async (text) => { files.set(file, text); }, stat: async () => stat, close: async () => { } };
     },
     lstat: async (file) => lockStats.get(file),
     unlink: async (file) => { files.delete(file); lockStats.delete(file); },
@@ -38,10 +38,12 @@ const createMemoryBindingFs = () => {
 
 describe('explicit remote transport configuration', () => {
   const endpoint = (url) => ({ rawUrl: url, displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
-  const remote = (name, host = 'github.com') => ({ name,
+  const remote = (name, host = 'github.com') => ({
+    name,
     fetch: endpoint(`https://${host}/team/repo.git`), push: endpoint(`https://${host}/team/repo.git`),
   });
-  const context = { supported: true, repositoryId: 'repo_transport', configRevision: 'topology_one', bare: false,
+  const context = {
+    supported: true, repositoryId: 'repo_transport', configRevision: 'topology_one', bare: false,
     remotes: [remote('origin'), remote('sibling')], transportRevision: 'private_revision',
   };
   const account = { provider: 'github', instance: 'github.com', accountId: 'credential-three' };
@@ -60,7 +62,8 @@ describe('explicit remote transport configuration', () => {
     credentialRevision: resolvedAccount.credentialRevision,
     providerUserId: resolvedAccount.providerUserId,
   });
-  const wholeBindingAuthority = (expectedRevision, binding) => ({ directory: '/repo', expectedRepositoryId: context.repositoryId,
+  const wholeBindingAuthority = (expectedRevision, binding) => ({
+    directory: '/repo', expectedRepositoryId: context.repositoryId,
     expectedConfigRevision: context.configRevision, expectedRevision, binding,
   });
   const setup = async (overrides = {}) => {
@@ -68,14 +71,19 @@ describe('explicit remote transport configuration', () => {
     const store = createBindingStore({ filePath: '/bindings.json', fsImpl });
     const resolveTransportRepository = vi.fn(async () => structuredClone(context));
     const readTransportAccount = vi.fn(async () => resolvedAccount);
-    const service = createBindingService({ store, resolveRepository: async () => ({ ...context,
-      remotes: context.remotes.map((remote) => ({ name: remote.name,
-        fetch: { displayUrl: remote.fetch.displayUrl, fingerprint: remote.fetch.fingerprint },
-        push: { displayUrl: remote.push.displayUrl, fingerprint: remote.push.fingerprint },
-      })),
-    }),
-      resolveTransportRepository, readTransportAccount, ...overrides });
-    const input = { directory: '/repo', expectedRepositoryId: context.repositoryId, expectedRevision: 0,
+    const service = createBindingService({
+      store, resolveRepository: async () => ({
+        ...context,
+        remotes: context.remotes.map((remote) => ({
+          name: remote.name,
+          fetch: { displayUrl: remote.fetch.displayUrl, fingerprint: remote.fetch.fingerprint },
+          push: { displayUrl: remote.push.displayUrl, fingerprint: remote.push.fingerprint },
+        })),
+      }),
+      resolveTransportRepository, readTransportAccount, ...overrides
+    });
+    const input = {
+      directory: '/repo', expectedRepositoryId: context.repositoryId, expectedRevision: 0,
       expectedConfigRevision: context.configRevision, expectedFetchFingerprint: context.remotes[0].fetch.fingerprint,
       expectedPushFingerprint: context.remotes[0].push.fingerprint, remote: 'origin', transport: 'system', unverifiedConfirmed: true,
     };
@@ -84,8 +92,10 @@ describe('explicit remote transport configuration', () => {
 
   it('answers for every remote of an unconfigured repository with the machine\'s own Git', async () => {
     const { service, input } = await setup();
-    const authority = { directory: '/repo', repositoryId: context.repositoryId, bindingRevision: 0,
-      configRevision: context.configRevision, remote: 'origin', endpointKind: 'push' };
+    const authority = {
+      directory: '/repo', repositoryId: context.repositoryId, bindingRevision: 0,
+      configRevision: context.configRevision, remote: 'origin', endpointKind: 'push'
+    };
     expect(await service.validateGitTransportContext(authority)).toMatchObject({
       transportMode: 'system', endpointFingerprint: context.remotes[0].push.fingerprint,
     });
@@ -108,12 +118,16 @@ describe('explicit remote transport configuration', () => {
     const { service, input, readTransportAccount } = await setup();
     const { unverifiedConfirmed: _confirmation, ...selection } = input;
     const after = await service.configureTransportBinding({ ...selection, transport: 'anonymous' });
-    expect(after.binding.remotes[0]).toEqual({ name: 'origin', mode: 'anonymous', readiness: 'ready',
+    expect(after.binding.remotes[0]).toEqual({
+      name: 'origin', mode: 'anonymous', readiness: 'ready',
       fetch: { displayUrl: context.remotes[0].fetch.displayUrl, fingerprint: context.remotes[0].fetch.fingerprint },
-      push: { displayUrl: context.remotes[0].push.displayUrl, fingerprint: context.remotes[0].push.fingerprint } });
+      push: { displayUrl: context.remotes[0].push.displayUrl, fingerprint: context.remotes[0].push.fingerprint }
+    });
     expect(readTransportAccount).not.toHaveBeenCalled();
-    const authority = { directory: '/repo', repositoryId: context.repositoryId, bindingRevision: after.revision,
-      configRevision: context.configRevision, remote: 'origin', endpointKind: 'fetch' };
+    const authority = {
+      directory: '/repo', repositoryId: context.repositoryId, bindingRevision: after.revision,
+      configRevision: context.configRevision, remote: 'origin', endpointKind: 'fetch'
+    };
     expect(await service.validateGitTransportContext(authority)).toMatchObject({ transportMode: 'anonymous' });
     await expect(service.validateGitTransportContext({ ...authority, endpointKind: 'push' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
     for (const extra of [{ credentialId: 'secret' }, { credentialAccount: account }, { unverifiedConfirmed: true }]) {
@@ -123,25 +137,35 @@ describe('explicit remote transport configuration', () => {
 
   it('lets remotes without their own grant follow the identity: System everywhere, an account on its own host', async () => {
     const ssh = (url) => ({ rawUrl: url, displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
-    const wide = { ...context, remotes: [remote('origin'), remote('fork'), remote('elsewhere', 'gitlab.com'),
-      { name: 'ssh-fork', fetch: ssh('git@github.com:fork/repo.git'), push: ssh('git@github.com:fork/repo.git') }] };
+    const wide = {
+      ...context, remotes: [remote('origin'), remote('fork'), remote('elsewhere', 'gitlab.com'),
+      { name: 'ssh-fork', fetch: ssh('git@github.com:fork/repo.git'), push: ssh('git@github.com:fork/repo.git') }]
+    };
     const { files, fsImpl } = createMemoryBindingFs();
     const service = createBindingService({
       store: createBindingStore({ filePath: '/bindings.json', fsImpl }),
-      resolveRepository: async () => ({ ...wide, remotes: wide.remotes.map((entry) => ({ name: entry.name,
-        fetch: { displayUrl: entry.fetch.displayUrl, fingerprint: entry.fetch.fingerprint },
-        push: { displayUrl: entry.push.displayUrl, fingerprint: entry.push.fingerprint } })) }),
+      resolveRepository: async () => ({
+        ...wide, remotes: wide.remotes.map((entry) => ({
+          name: entry.name,
+          fetch: { displayUrl: entry.fetch.displayUrl, fingerprint: entry.fetch.fingerprint },
+          push: { displayUrl: entry.push.displayUrl, fingerprint: entry.push.fingerprint }
+        }))
+      }),
       resolveTransportRepository: async () => structuredClone(wide),
       readTransportAccount: async () => resolvedAccount,
     });
     const intent = (expectedRevision, name, selection) => {
       const target = wide.remotes.find((entry) => entry.name === name);
-      return { directory: '/repo', expectedRepositoryId: wide.repositoryId, expectedConfigRevision: wide.configRevision,
+      return {
+        directory: '/repo', expectedRepositoryId: wide.repositoryId, expectedConfigRevision: wide.configRevision,
         expectedRevision, remote: name, expectedFetchFingerprint: target.fetch.fingerprint,
-        expectedPushFingerprint: target.push.fingerprint, ...selection };
+        expectedPushFingerprint: target.push.fingerprint, ...selection
+      };
     };
-    const validate = (bindingRevision, name) => service.validateGitTransportContext({ directory: '/repo',
-      repositoryId: wide.repositoryId, bindingRevision, configRevision: wide.configRevision, remote: name, endpointKind: 'push' });
+    const validate = (bindingRevision, name) => service.validateGitTransportContext({
+      directory: '/repo',
+      repositoryId: wide.repositoryId, bindingRevision, configRevision: wide.configRevision, remote: name, endpointKind: 'push'
+    });
 
     const system = await service.configureTransportBinding(intent(0, 'origin', { transport: 'system', unverifiedConfirmed: true }));
     for (const name of ['fork', 'elsewhere', 'ssh-fork']) {
@@ -211,6 +235,46 @@ describe('explicit remote transport configuration', () => {
     })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING', status: 400 });
   });
 
+  it('replaces or removes an LFS grant carried over from the address before .git was added, so it cannot come back', async () => {
+    const lfsEndpoint = (url) => ({ displayUrl: url, fingerprint: fingerprintRemoteUrl(url) });
+    const legacy = lfsEndpoint('https://github.com/team/child/info/lfs');
+    const current = lfsEndpoint('https://github.com/team/child.git/info/lfs');
+    let discovered = { endpoint: legacy };
+    const resolveCheckoutAuxiliary = vi.fn(async ({ kind, path }) => ({ kind, path, ...discovered }));
+    const { service, input } = await setup({ resolveCheckoutAuxiliary });
+    const parent = await service.configureTransportBinding(input);
+    const authority = (revision, endpoint) => ({
+      directory: '/repo', expectedRepositoryId: context.repositoryId, expectedRevision: revision,
+      expectedConfigRevision: context.configRevision, parentRemote: 'origin',
+      expectedParentFingerprint: context.remotes[0].fetch.fingerprint,
+      kind: 'lfs', path: 'vendor/child', expectedEndpointFingerprint: endpoint.fingerprint,
+    });
+    const saveLegacy = async (revision) => {
+      discovered = { endpoint: legacy };
+      const saved = await service.configureAuxiliaryBinding({ ...authority(revision, legacy), operation: 'configure', transport: 'system', unverifiedConfirmed: true });
+      discovered = { endpoint: current, rawEndpoint: current.displayUrl, derivedFromRemote: 'https://github.com/team/child' };
+      return saved;
+    };
+
+    const replaced = await service.configureAuxiliaryBinding({
+      ...authority((await saveLegacy(parent.revision)).revision, current), operation: 'configure', transport: 'anonymous',
+    });
+    expect(replaced.binding.auxiliary).toEqual([{ kind: 'lfs', endpoint: current, mode: 'anonymous', readiness: 'ready' }]);
+    const removedReplacement = await service.configureAuxiliaryBinding({ ...authority(replaced.revision, current), operation: 'remove' });
+    expect(removedReplacement.binding.auxiliary).toEqual([]);
+
+    const removedLegacy = await service.configureAuxiliaryBinding({
+      ...authority((await saveLegacy(removedReplacement.revision)).revision, current), operation: 'remove',
+    });
+    expect(removedLegacy.binding.auxiliary).toEqual([]);
+
+    // A configured endpoint at the same address never takes over the old record.
+    const kept = await saveLegacy(removedLegacy.revision);
+    discovered = { endpoint: current, rawEndpoint: current.displayUrl };
+    await expect(service.configureAuxiliaryBinding({ ...authority(kept.revision, current), operation: 'remove' }))
+      .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE', status: 409 });
+  });
+
   it('requires per-grant System consent and pins the selected HTTPS account revision', async () => {
     const childEndpoint = { displayUrl: 'https://github.com/team/child.git', fingerprint: fingerprintRemoteUrl('https://github.com/team/child.git') };
     const resolveCheckoutAuxiliary = vi.fn(async ({ kind, path }) => ({ kind, path, endpoint: childEndpoint }));
@@ -278,8 +342,10 @@ describe('explicit remote transport configuration', () => {
     expect(result.binding.remotes[0]).toMatchObject({ mode: 'anonymous', readiness: 'ready' });
     expect(readTransportAccount).not.toHaveBeenCalled();
     for (const extra of [{ credentialId: 'secret' }, { credentialAccount: account }, { unverifiedConfirmed: true }]) {
-      await expect(service.set(wholeBindingAuthority(1, { ...binding,
-        remotes: [{ ...binding.remotes[0], ...extra }] }))).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
+      await expect(service.set(wholeBindingAuthority(1, {
+        ...binding,
+        remotes: [{ ...binding.remotes[0], ...extra }]
+      }))).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
     }
   });
 
@@ -287,18 +353,22 @@ describe('explicit remote transport configuration', () => {
     const { store } = await setup();
     const ssh = { name: 'ssh', fetch: endpoint('ssh://git@github.com/team/repo.git'), push: endpoint('ssh://git@github.com/team/repo.git') };
     const repository = { ...context, remotes: [...context.remotes, ssh] };
-    const service = createBindingService({ store,
-      resolveRepository: async () => ({ ...repository, remotes: repository.remotes.map((remote) => ({ name: remote.name,
-        fetch: { displayUrl: remote.fetch.displayUrl, fingerprint: remote.fetch.fingerprint },
-        push: { displayUrl: remote.push.displayUrl, fingerprint: remote.push.fingerprint },
-      })) }), resolveTransportRepository: async () => repository,
+    const service = createBindingService({
+      store,
+      resolveRepository: async () => ({
+        ...repository, remotes: repository.remotes.map((remote) => ({
+          name: remote.name,
+          fetch: { displayUrl: remote.fetch.displayUrl, fingerprint: remote.fetch.fingerprint },
+          push: { displayUrl: remote.push.displayUrl, fingerprint: remote.push.fingerprint },
+        }))
+      }), resolveTransportRepository: async () => repository,
     });
     const provider = { ...account, primaryRemote: 'origin' };
     const sibling = { ...account, accountId: 'sibling-account', primaryRemote: 'sibling' };
     const saved = await service.set(wholeBindingAuthority(0, {
       providers: [provider, sibling], auxiliary: [], state: 'bound',
       remotes: [{ name: 'origin', mode: 'managed', credentialId: accountReference() },
-        { name: 'ssh', mode: 'managed', credentialId: createSshCredentialReference('independent-key') }],
+      { name: 'ssh', mode: 'managed', credentialId: createSshCredentialReference('independent-key') }],
     }));
     await service.accountUnavailable(account);
     const read = await service.get('/repo');
@@ -306,20 +376,26 @@ describe('explicit remote transport configuration', () => {
     expect(read.binding.state).toBe('needs-attention');
     expect(read.binding.providers[0].readiness).toBe('account-unavailable');
     expect(read.binding.providers[1]).toEqual(saved.binding.providers[1]);
-    expect(read.binding.remotes[0]).toEqual({ ...saved.binding.remotes[0], readiness: 'confirmation-required',
-      presentation: { status: 'unavailable' } });
+    expect(read.binding.remotes[0]).toEqual({
+      ...saved.binding.remotes[0], readiness: 'confirmation-required',
+      presentation: { status: 'unavailable' }
+    });
     expect(read.binding.remotes[1]).toEqual({ ...saved.binding.remotes[1], presentation: { status: 'unavailable' } });
     const readContext = { directory: '/repo', repositoryId: repository.repositoryId, bindingRevision: read.revision, ...sibling };
     await expect(service.validateReadContext(readContext)).resolves.toEqual(readContext);
     await expect(service.validateReadContext({ ...readContext, ...provider })).rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_NEEDS_ATTENTION' });
     await expect(service.validateReadContext({ ...readContext, bindingRevision: 1 })).rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE' });
-    const transport = { directory: '/repo', repositoryId: repository.repositoryId, bindingRevision: read.revision,
-      configRevision: repository.configRevision, remote: 'ssh', endpointKind: 'fetch' };
+    const transport = {
+      directory: '/repo', repositoryId: repository.repositoryId, bindingRevision: read.revision,
+      configRevision: repository.configRevision, remote: 'ssh', endpointKind: 'fetch'
+    };
     await expect(service.validateGitTransportContext(transport)).resolves.toMatchObject({ credentialId: createSshCredentialReference('independent-key') });
     await expect(service.validateGitTransportContext({ ...transport, remote: 'origin' }))
       .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE' });
-    const repaired = await service.mutateProvider({ directory: '/repo', expectedRepositoryId: repository.repositoryId, expectedRevision: 2,
-      operation: 'replace', target: provider, provider: { ...provider, accountId: 'new-account' } });
+    const repaired = await service.mutateProvider({
+      directory: '/repo', expectedRepositoryId: repository.repositoryId, expectedRevision: 2,
+      operation: 'replace', target: provider, provider: { ...provider, accountId: 'new-account' }
+    });
     expect(repaired.binding.providers[0].readiness).toBe('ready');
     expect(repaired.binding.remotes[0].readiness).toBe('confirmation-required');
     expect(repaired.binding.remotes[1]).toEqual(saved.binding.remotes[1]);
@@ -327,17 +403,26 @@ describe('explicit remote transport configuration', () => {
 
   it('unconfirmed System grants have no execution authority until exact transport confirmation', async () => {
     const { service, input, files } = await setup();
-    files.set('/bindings.json', JSON.stringify({ version: 2, repositories: { [context.repositoryId]: {
-      revision: 1, binding: { repositoryId: context.repositoryId, revision: 1, state: 'bound', configRevision: 'old-public-revision',
-        providers: [], auxiliary: [], remotes: [{ name: 'origin', mode: 'system', readiness: 'confirmation-required',
-          fetch: { displayUrl: context.remotes[0].fetch.displayUrl, fingerprint: context.remotes[0].fetch.fingerprint },
-          push: { displayUrl: context.remotes[0].push.displayUrl, fingerprint: context.remotes[0].push.fingerprint } }],
-      },
-    } } }));
+    files.set('/bindings.json', JSON.stringify({
+      version: 2, repositories: {
+        [context.repositoryId]: {
+          revision: 1, binding: {
+            repositoryId: context.repositoryId, revision: 1, state: 'bound', configRevision: 'old-public-revision',
+            providers: [], auxiliary: [], remotes: [{
+              name: 'origin', mode: 'system', readiness: 'confirmation-required',
+              fetch: { displayUrl: context.remotes[0].fetch.displayUrl, fingerprint: context.remotes[0].fetch.fingerprint },
+              push: { displayUrl: context.remotes[0].push.displayUrl, fingerprint: context.remotes[0].push.fingerprint }
+            }],
+          },
+        }
+      }
+    }));
     const read = await service.get('/repo');
     expect(read.binding.remotes[0].readiness).toBe('confirmation-required');
-    const transport = { directory: '/repo', repositoryId: context.repositoryId, bindingRevision: read.revision,
-      configRevision: context.configRevision, remote: 'origin', endpointKind: 'fetch' };
+    const transport = {
+      directory: '/repo', repositoryId: context.repositoryId, bindingRevision: read.revision,
+      configRevision: context.configRevision, remote: 'origin', endpointKind: 'fetch'
+    };
     await expect(service.validateGitTransportContext(transport)).rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE' });
     const repaired = await service.configureTransportBinding({ ...input, expectedRevision: read.revision });
     await expect(service.validateGitTransportContext({ ...transport, bindingRevision: repaired.revision })).resolves.toMatchObject({ transportMode: 'system' });
@@ -398,8 +483,10 @@ describe('explicit remote transport configuration', () => {
     const before = await service.set(wholeBindingAuthority(0, {
       providers: [{ ...account, primaryRemote: 'origin' }],
       remotes: [{ name: 'origin', mode: 'managed', credentialId }, { name: 'sibling', mode: 'system' }],
-      auxiliary: [{ kind: 'lfs', endpoint: { displayUrl: 'https://elsewhere.example/lfs', fingerprint: 'lfs' },
-        mode: 'managed', credentialId: 'independent-auxiliary-grant' }],
+      auxiliary: [{
+        kind: 'lfs', endpoint: { displayUrl: 'https://elsewhere.example/lfs', fingerprint: 'lfs' },
+        mode: 'managed', credentialId: 'independent-auxiliary-grant'
+      }],
       state: 'bound',
     }));
     const { transport: _transport, unverifiedConfirmed: _confirmation, ...authority } = input;
@@ -419,7 +506,8 @@ describe('explicit remote transport configuration', () => {
       const { service, input, store } = await setup();
       const before = await service.configureTransportBinding(input);
       const { transport: _transport, unverifiedConfirmed: _confirmation, ...authority } = input;
-      await expect(service.removeTransportBinding({ ...authority, expectedRevision: before.revision,
+      await expect(service.removeTransportBinding({
+        ...authority, expectedRevision: before.revision,
         [field]: field === 'expectedRevision' ? before.revision + 1 : 'changed',
       })).rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE', status: 409 });
       expect(await store.read(context.repositoryId)).toEqual({ revision: before.revision, binding: before.binding });
@@ -481,9 +569,9 @@ describe('explicit remote transport configuration', () => {
       await expect(service.configureAuxiliaryBinding(operation === 'configure'
         ? { ...authority, transport: 'anonymous' }
         : authority)).rejects.toMatchObject({
-        code: 'SOURCE_CONTROL_BINDING_STALE', status: 409,
-        current: { revision: before.revision, repository: { remotes: [{ name: 'sibling' }] } },
-      });
+          code: 'SOURCE_CONTROL_BINDING_STALE', status: 409,
+          current: { revision: before.revision, repository: { remotes: [{ name: 'sibling' }] } },
+        });
       expect(resolveTransportRepository).toHaveBeenCalledTimes(3);
       expect(resolveCheckoutAuxiliary).toHaveBeenCalledOnce();
       expect(await store.read(context.repositoryId)).toEqual({ revision: before.revision, binding: before.binding });
@@ -516,7 +604,8 @@ describe('explicit remote transport configuration', () => {
     };
     readTransportAccount.mockResolvedValue(selectedCredential);
     const { unverifiedConfirmed: _confirmation, ...authority } = input;
-    const intent = { ...authority, transport: 'https', credentialAccount: selectedAccount,
+    const intent = {
+      ...authority, transport: 'https', credentialAccount: selectedAccount,
       expectedFetchFingerprint: origin.fetch.fingerprint, expectedPushFingerprint: origin.push.fingerprint,
     };
     const after = await service.configureTransportBinding(intent);
@@ -546,13 +635,15 @@ describe('explicit remote transport configuration', () => {
     expect(repaired.binding.remotes[1].readiness).toBe('ready');
     resolveTransportRepository.mockRejectedValueOnce(new Error('read failed'));
     await expect(service.configureTransportBinding({ ...input, expectedRevision: 1 })).rejects.toThrow('read failed');
-    const racing = createBindingService({ resolveTransportRepository: async () => context, store: {
-      read: async (id) => {
-        const current = await store.read(id);
-        await store.compareAndSwap(id, current.revision, current.binding);
-        return current;
-      }, compareAndSwap: store.compareAndSwap,
-    } });
+    const racing = createBindingService({
+      resolveTransportRepository: async () => context, store: {
+        read: async (id) => {
+          const current = await store.read(id);
+          await store.compareAndSwap(id, current.revision, current.binding);
+          return current;
+        }, compareAndSwap: store.compareAndSwap,
+      }
+    });
     await expect(racing.configureTransportBinding({ ...input, expectedRevision: 2 })).rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_CONFLICT' });
     expect((await store.read(context.repositoryId)).binding).toEqual({ ...repaired.binding, revision: 3 });
   });
@@ -571,16 +662,19 @@ const repository = {
 };
 const providerRemotes = {
   origin: repository.remotes[0],
-  mirror: { ...repository.remotes[0], name: 'mirror',
+  mirror: {
+    ...repository.remotes[0], name: 'mirror',
     fetch: { displayUrl: 'https://gitlab.example.com/team/repo.git', fingerprint: 'mirror-fetch' },
     push: { displayUrl: 'git@gitlab.example.com:team/repo.git', fingerprint: 'mirror-push' },
   },
-  sibling: { ...repository.remotes[0], name: 'sibling',
+  sibling: {
+    ...repository.remotes[0], name: 'sibling',
     fetch: { displayUrl: 'https://gitlab.com/team/repo.git', fingerprint: 'sibling-fetch' },
     push: { displayUrl: 'git@gitlab.com:team/repo.git', fingerprint: 'sibling-push' },
   },
 };
-const readyProvider = (provider) => ({ ...provider, readiness: 'ready', endpoint: providerRemotes[provider.primaryRemote].fetch,
+const readyProvider = (provider) => ({
+  ...provider, readiness: 'ready', endpoint: providerRemotes[provider.primaryRemote].fetch,
   repository: provider.primaryRemote === 'origin' ? { owner: 'owner', name: 'repo' } : { owner: 'team', name: 'repo' },
 });
 const wholeBindingInput = (directory, expectedRevision, binding, context = repository) => ({
@@ -634,78 +728,136 @@ describe('narrow provider association mutations', () => {
     const provider = additional;
     const after = await service.mutateProvider({ ...input, operation: 'add', provider });
     expect(after.binding).toEqual({ ...before.binding, revision: 2, providers: [original, sibling, provider].map(readyProvider) });
-    await service.resetRepositoryBinding({ directory: '/repo', expectedRepositoryId: context.repositoryId, expectedRevision: 2,
-      expectedConfigRevision: context.configRevision, confirmed: true });
+    await service.resetRepositoryBinding({
+      directory: '/repo', expectedRepositoryId: context.repositoryId, expectedRevision: 2,
+      expectedConfigRevision: context.configRevision, confirmed: true
+    });
     const created = await service.mutateProvider({ ...input, expectedRevision: 3, operation: 'add', provider });
     expect(created.binding).toMatchObject({ providers: [provider], remotes: [], auxiliary: [], revision: 4 });
   });
 
   it('rejects forged provider repository metadata and provider hosts', async () => {
     const { service, store, before, input, resolveRepository } = await setup();
-    await expect(service.mutateProvider({ ...input, operation: 'add', provider: {
-      ...additional, repository: { owner: 'attacker', name: 'different' },
-    } })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
-    resolveRepository.mockResolvedValue({ ...context, remotes: context.remotes.map((remote) => remote.name === 'mirror'
-      ? { ...remote, fetch: { ...remote.fetch, displayUrl: 'https://attacker.invalid/team/repo.git' } } : remote) });
+    await expect(service.mutateProvider({
+      ...input, operation: 'add', provider: {
+        ...additional, repository: { owner: 'attacker', name: 'different' },
+      }
+    })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
+    resolveRepository.mockResolvedValue({
+      ...context, remotes: context.remotes.map((remote) => remote.name === 'mirror'
+        ? { ...remote, fetch: { ...remote.fetch, displayUrl: 'https://attacker.invalid/team/repo.git' } } : remote)
+    });
     await expect(service.mutateProvider({ ...input, operation: 'add', provider: additional }))
       .rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
     expect(await store.read(context.repositoryId)).toEqual({ revision: 1, binding: before.binding });
   });
 
-  it.each(['gitea', 'forgejo'])('accepts a %s SSH remote that reaches the instance through a host alias', async (providerId) => {
+  it.each([
+    ['gitea', 'https://gitea.example.com', 'gitea.example.com'],
+    ['forgejo', 'https://gitea.example.com', 'gitea.example.com'],
+    ['github', 'github.com', 'github.com'],
+    ['gitlab', 'https://gitlab.com', 'gitlab.com'],
+  ])('accepts a %s SSH remote that reaches the instance through a host alias', async (providerId, instance, hostname) => {
     const ssh = (url) => ({ displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
-    const aliased = { supported: true, repositoryId: 'repo_alias', configRevision: 'config_alias', bare: false,
-      remotes: [{ name: 'origin', fetch: ssh('git@forgejo:owner/repo.git'), push: ssh('git@forgejo:owner/repo.git') }] };
+    const aliased = {
+      supported: true, repositoryId: 'repo_alias', configRevision: 'config_alias', bare: false,
+      remotes: [{ name: 'origin', fetch: ssh('git@work-alias:owner/repo.git'), push: ssh('git@work-alias:owner/repo.git') }]
+    };
     const { fsImpl } = createMemoryBindingFs();
     const store = createBindingStore({ filePath: '/bindings.json', fsImpl });
-    const sshHostReaches = vi.fn(async (host, hostname) => host === 'forgejo' && hostname === 'gitea.example.com');
-    const service = createBindingService({ store, resolveRepository: async () => aliased,
-      resolveTransportRepository: async () => structuredClone(aliased), sshHostReaches });
-    const provider = { provider: providerId, instance: 'https://gitea.example.com', accountId: 'gitea#1', primaryRemote: 'origin' };
+    const sshHostReaches = vi.fn(async (host, target) => host === 'work-alias' && target === hostname);
+    const service = createBindingService({
+      store, resolveRepository: async () => aliased,
+      resolveTransportRepository: async () => structuredClone(aliased), sshHostReaches, sshHostName: async () => hostname
+    });
+    const provider = { provider: providerId, instance, accountId: `${instance}#1`, primaryRemote: 'origin' };
     const before = await service.set(wholeBindingInput('/repo', 0, { providers: [], remotes: [], auxiliary: [], state: 'bound' }, aliased));
 
-    const after = await service.mutateProvider({ directory: '/repo', expectedRepositoryId: aliased.repositoryId,
-      expectedRevision: before.revision, operation: 'add', provider });
+    const after = await service.mutateProvider({
+      directory: '/repo', expectedRepositoryId: aliased.repositoryId,
+      expectedRevision: before.revision, operation: 'add', provider
+    });
 
-    expect(after.binding.providers[0]).toMatchObject({ provider: providerId, readiness: 'ready',
-      endpoint: { displayUrl: 'git@forgejo:owner/repo.git' }, repository: { owner: 'owner', name: 'repo' } });
-    expect(sshHostReaches).toHaveBeenCalledExactlyOnceWith('forgejo', 'gitea.example.com', 'git');
+    expect(after.binding.providers[0]).toMatchObject({
+      provider: providerId, readiness: 'ready',
+      endpoint: { displayUrl: 'git@work-alias:owner/repo.git' }, repository: { owner: 'owner', name: 'repo' }
+    });
+    expect(sshHostReaches).toHaveBeenCalledExactlyOnceWith('work-alias', hostname, 'git');
   });
 
-  it.each(['github', 'gitlab'])('refuses a %s host mismatch even if SSH resolves the alias', async (providerId) => {
-    const url = 'alias:owner/repo.git';
-    const endpoint = { displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) };
-    const aliased = { supported: true, repositoryId: 'repo_alias', configRevision: 'config_alias', bare: false,
-      remotes: [{ name: 'origin', fetch: endpoint, push: endpoint }] };
-    const { fsImpl } = createMemoryBindingFs();
-    const store = createBindingStore({ filePath: '/bindings.json', fsImpl });
-    const sshHostReaches = vi.fn(async () => true);
-    const service = createBindingService({ store, resolveRepository: async () => aliased,
-      resolveTransportRepository: async () => structuredClone(aliased), sshHostReaches });
-    const provider = { provider: providerId, instance: `${providerId}.com`, accountId: 'account#1', primaryRemote: 'origin' };
-    const before = await service.set(wholeBindingInput('/repo', 0, { providers: [], remotes: [], auxiliary: [], state: 'bound' }, aliased));
+  it.each([['github', 'github.com'], ['gitlab', 'https://gitlab.com']])(
+    'refuses a %s SSH alias that reaches another host', async (providerId, instance) => {
+      const url = 'git@work-alias:owner/repo.git';
+      const endpoint = { displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) };
+      const aliased = {
+        supported: true, repositoryId: 'repo_alias', configRevision: 'config_alias', bare: false,
+        remotes: [{ name: 'origin', fetch: endpoint, push: endpoint }]
+      };
+      const { fsImpl } = createMemoryBindingFs();
+      const store = createBindingStore({ filePath: '/bindings.json', fsImpl });
+      const sshHostReaches = vi.fn(async () => false);
+      const service = createBindingService({
+        store, resolveRepository: async () => aliased,
+        resolveTransportRepository: async () => structuredClone(aliased), sshHostReaches
+      });
+      const provider = { provider: providerId, instance, accountId: 'account#1', primaryRemote: 'origin' };
+      const before = await service.set(wholeBindingInput('/repo', 0, { providers: [], remotes: [], auxiliary: [], state: 'bound' }, aliased));
 
-    await expect(service.mutateProvider({ directory: '/repo', expectedRepositoryId: aliased.repositoryId,
-      expectedRevision: before.revision, operation: 'add', provider })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
-    expect(await store.read(aliased.repositoryId)).toEqual({ revision: before.revision, binding: before.binding });
-    expect(sshHostReaches).not.toHaveBeenCalled();
+      await expect(service.mutateProvider({
+        directory: '/repo', expectedRepositoryId: aliased.repositoryId,
+        expectedRevision: before.revision, operation: 'add', provider
+      })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
+      expect(await store.read(aliased.repositoryId)).toEqual({ revision: before.revision, binding: before.binding });
+    },
+  );
+
+  it('presents the host an SCP remote\'s SSH alias resolves to, and nothing for other remotes', async () => {
+    const ssh = (url) => ({ displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
+    const remote = (name, fetch, push = fetch) => ({ name, fetch: ssh(fetch), push: ssh(push) });
+    const repository = {
+      supported: true, repositoryId: 'repo_alias', configRevision: 'config_alias', bare: false, remotes: [
+        remote('origin', 'git@work-alias:owner/repo.git'),
+        remote('direct', 'git@github.com:owner/repo.git'),
+        remote('url', 'ssh://git@work-alias/owner/repo.git'),
+        remote('split', 'git@work-alias:owner/repo.git', 'git@other-alias:owner/repo.git'),
+        remote('web', 'https://github.com/owner/repo.git'),
+      ]
+    };
+    const sshHostName = vi.fn(async () => 'github.com');
+    const service = createBindingService({
+      store: { read: vi.fn(async () => ({ revision: 0, binding: null })), compareAndSwap: vi.fn() },
+      resolveRepository: async () => repository, sshHostName,
+    });
+
+    for (const read of [(await service.get('/repo')).repository, await service.resolveContext('/repo')]) {
+      expect(Object.fromEntries(read.remotes.map((entry) => [entry.name, entry.sshHostName]))).toEqual({
+        origin: 'github.com', direct: undefined, url: undefined, split: undefined, web: undefined,
+      });
+    }
+    expect(sshHostName).toHaveBeenCalledWith('work-alias', 'git');
   });
 
   it.each(['git@forgejo:owner/repo.git', 'ssh://git@forgejo:2222/owner/repo.git'])(
     'refuses an SSH alias with a mismatched or unavailable user: %s', async (remoteUrl) => {
       const ssh = (url) => ({ displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
-      const aliased = { supported: true, repositoryId: 'repo_alias_elsewhere', configRevision: 'config_alias', bare: false,
-        remotes: [{ name: 'origin', fetch: ssh(remoteUrl), push: ssh(remoteUrl) }] };
+      const aliased = {
+        supported: true, repositoryId: 'repo_alias_elsewhere', configRevision: 'config_alias', bare: false,
+        remotes: [{ name: 'origin', fetch: ssh(remoteUrl), push: ssh(remoteUrl) }]
+      };
       const { fsImpl } = createMemoryBindingFs();
       const store = createBindingStore({ filePath: '/bindings.json', fsImpl });
       const sshHostReaches = vi.fn(async (_host, _hostname, user) => user !== 'git');
-      const service = createBindingService({ store, resolveRepository: async () => aliased,
-        resolveTransportRepository: async () => structuredClone(aliased), sshHostReaches });
+      const service = createBindingService({
+        store, resolveRepository: async () => aliased,
+        resolveTransportRepository: async () => structuredClone(aliased), sshHostReaches
+      });
       const provider = { provider: 'gitea', instance: 'https://gitea.example.com', accountId: 'gitea#1', primaryRemote: 'origin' };
       const before = await service.set(wholeBindingInput('/repo', 0, { providers: [], remotes: [], auxiliary: [], state: 'bound' }, aliased));
 
-      await expect(service.mutateProvider({ directory: '/repo', expectedRepositoryId: aliased.repositoryId,
-        expectedRevision: before.revision, operation: 'add', provider })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
+      await expect(service.mutateProvider({
+        directory: '/repo', expectedRepositoryId: aliased.repositoryId,
+        expectedRevision: before.revision, operation: 'add', provider
+      })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
       expect(await store.read(aliased.repositoryId)).toEqual({ revision: before.revision, binding: before.binding });
       if (remoteUrl.includes('://')) expect(sshHostReaches).not.toHaveBeenCalled();
       else expect(sshHostReaches).toHaveBeenCalledWith('forgejo', 'gitea.example.com', 'git');
@@ -742,8 +894,10 @@ describe('narrow provider association mutations', () => {
   it('binds a split SSH host through its address while the SSH configuration resolves nothing', async () => {
     const ssh = (url) => ({ displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
     const remoteUrl = 'git@giteassh.example.com:team/repo.git';
-    const splitContext = { ...context, configRevision: 'ssh-split-topology',
-      remotes: [{ name: 'origin', fetch: ssh(remoteUrl), push: ssh(remoteUrl) }] };
+    const splitContext = {
+      ...context, configRevision: 'ssh-split-topology',
+      remotes: [{ name: 'origin', fetch: ssh(remoteUrl), push: ssh(remoteUrl) }]
+    };
     const { fsImpl } = createMemoryBindingFs();
     const store = createBindingStore({ filePath: '/bindings.json', fsImpl });
     const sshHostReaches = vi.fn(async () => false);
@@ -755,9 +909,11 @@ describe('narrow provider association mutations', () => {
       directory: '/repo', expectedRepositoryId: splitContext.repositoryId, expectedRevision: 0, operation: 'add', provider,
     });
 
-    expect(after.binding.providers).toEqual([expect.objectContaining({ provider: 'gitea', readiness: 'ready',
+    expect(after.binding.providers).toEqual([expect.objectContaining({
+      provider: 'gitea', readiness: 'ready',
       endpoint: { displayUrl: remoteUrl, fingerprint: fingerprintRemoteUrl(remoteUrl) },
-      repository: { owner: 'team', name: 'repo' } })]);
+      repository: { owner: 'team', name: 'repo' }
+    })]);
     expect(readProviderSshUrl).toHaveBeenCalledWith({ provider: 'gitea', instance: 'https://gitea.example.com' });
     // The configuration arm answered nothing, so the address alone accepted it.
     expect(sshHostReaches).toHaveBeenCalledWith('giteassh.example.com', 'gitea.example.com', 'git');
@@ -797,14 +953,16 @@ describe('narrow provider association mutations', () => {
 
   it('uses the original CAS revision when a competing mutation commits after the read', async () => {
     const { store, before, input } = await setup();
-    const service = createBindingService({ resolveRepository: async () => context, store: {
-      read: async (id) => {
-        const current = await store.read(id);
-        await store.compareAndSwap(id, current.revision, { ...current.binding, providers: [readyProvider(sibling)] });
-        return current;
-      },
-      compareAndSwap: store.compareAndSwap,
-    } });
+    const service = createBindingService({
+      resolveRepository: async () => context, store: {
+        read: async (id) => {
+          const current = await store.read(id);
+          await store.compareAndSwap(id, current.revision, { ...current.binding, providers: [readyProvider(sibling)] });
+          return current;
+        },
+        compareAndSwap: store.compareAndSwap,
+      }
+    });
     await expect(service.mutateProvider({ ...input, operation: 'replace', target: original, provider: { ...original, accountId: 'new' } }))
       .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_CONFLICT' });
     expect(await store.read(context.repositoryId)).toEqual({ revision: 2, binding: { ...before.binding, revision: 2, providers: [readyProvider(sibling)] } });
@@ -833,8 +991,10 @@ describe('narrow provider association mutations', () => {
       if (mutation.operation === 'replace' && drift === 'fetch') {
         expect(after.binding.providers[0].endpoint).toEqual(before.binding.providers[0].endpoint);
         expect(after.binding.providers[0].readiness).toBe('config-changed');
-        await expect(service.validateReadContext({ directory: '/repo', repositoryId: context.repositoryId,
-          bindingRevision: after.revision, ...original, accountId: 'new' })).rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE' });
+        await expect(service.validateReadContext({
+          directory: '/repo', repositoryId: context.repositoryId,
+          bindingRevision: after.revision, ...original, accountId: 'new'
+        })).rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE' });
       }
       expect((await store.read(context.repositoryId)).revision).toBe(expectedRevision);
     }
@@ -851,14 +1011,19 @@ describe('narrow provider association mutations', () => {
   it('repairing transport does not clear provider health or confirm legacy auxiliary System grants', async () => {
     const { service, store, before } = await setup();
     await service.accountUnavailable(original);
-    const contextWithPrivate = { ...context, transportRevision: 'private', remotes: context.remotes.map((remote) => ({ ...remote,
-      fetch: { ...remote.fetch, rawUrl: remote.fetch.displayUrl }, push: { ...remote.push, rawUrl: remote.push.displayUrl },
-    })) };
+    const contextWithPrivate = {
+      ...context, transportRevision: 'private', remotes: context.remotes.map((remote) => ({
+        ...remote,
+        fetch: { ...remote.fetch, rawUrl: remote.fetch.displayUrl }, push: { ...remote.push, rawUrl: remote.push.displayUrl },
+      }))
+    };
     const transportService = createBindingService({ store, resolveTransportRepository: async () => contextWithPrivate });
-    const after = await transportService.configureTransportBinding({ directory: '/repo', expectedRepositoryId: context.repositoryId,
+    const after = await transportService.configureTransportBinding({
+      directory: '/repo', expectedRepositoryId: context.repositoryId,
       expectedRevision: 2, expectedConfigRevision: context.configRevision,
       expectedFetchFingerprint: context.remotes[0].fetch.fingerprint, expectedPushFingerprint: context.remotes[0].push.fingerprint,
-      remote: 'origin', transport: 'system', unverifiedConfirmed: true });
+      remote: 'origin', transport: 'system', unverifiedConfirmed: true
+    });
     expect(after.binding.providers[0].readiness).toBe('account-unavailable');
     expect(after.binding.providers[1]).toEqual(before.binding.providers[1]);
     expect(after.binding.remotes[0].readiness).toBe('ready');
@@ -884,15 +1049,24 @@ describe('source-control binding service', () => {
     for (const id of ['alice ', 'alice\nteam']) {
       const providerUserId = `${instance}#${id}`;
       const endpoint = { displayUrl: `${instance}/team/repo.git`, fingerprint: 'endpoint' };
-      const remote = { name: 'origin', fetch: endpoint, push: endpoint, mode: 'managed', readiness: 'ready',
-        credentialId: createHttpsCredentialReference({ provider, instance, credentialId: 'credential-one', credentialRevision: 1, providerUserId }) };
-      const repository = { supported: true, repositoryId: 'repo_opaque', configRevision: 'config', bare: false,
-        remotes: [{ name: 'origin', fetch: endpoint, push: endpoint }] };
-      const binding = { repositoryId: repository.repositoryId, revision: 1, state: 'bound', configRevision: 'config',
-        providers: [], remotes: [remote], auxiliary: [] };
-      const service = createBindingService({ store: { read: async () => ({ revision: 1, binding }) }, resolveRepository: async () => repository,
-        readTransportAccount: async () => ({ credentialId: 'credential-one', credentialRevision: 1, providerUserId,
-          status: 'valid', source: 'pat', user: { id, login: 'mona' } }),
+      const remote = {
+        name: 'origin', fetch: endpoint, push: endpoint, mode: 'managed', readiness: 'ready',
+        credentialId: createHttpsCredentialReference({ provider, instance, credentialId: 'credential-one', credentialRevision: 1, providerUserId })
+      };
+      const repository = {
+        supported: true, repositoryId: 'repo_opaque', configRevision: 'config', bare: false,
+        remotes: [{ name: 'origin', fetch: endpoint, push: endpoint }]
+      };
+      const binding = {
+        repositoryId: repository.repositoryId, revision: 1, state: 'bound', configRevision: 'config',
+        providers: [], remotes: [remote], auxiliary: []
+      };
+      const service = createBindingService({
+        store: { read: async () => ({ revision: 1, binding }) }, resolveRepository: async () => repository,
+        readTransportAccount: async () => ({
+          credentialId: 'credential-one', credentialRevision: 1, providerUserId,
+          status: 'valid', source: 'pat', user: { id, login: 'mona' }
+        }),
       });
       const read = await service.get('/repository');
       expect(read.binding.remotes[0].presentation).toEqual({ status: 'unavailable' });
@@ -929,10 +1103,14 @@ describe('source-control binding service', () => {
       push: { displayUrl: `https://example.com/team/repo-${index}.git`, fingerprint: `push-${index}` },
       mode: 'managed', credentialId, readiness: 'ready',
     }));
-    const context = { supported: true, repositoryId: 'repo_presented', configRevision: 'config', bare: false,
-      remotes: remotes.map(({ name, fetch, push }) => ({ name, fetch, push })) };
-    const binding = { repositoryId: context.repositoryId, revision: 5, state: 'bound', configRevision: 'config',
-      providers: [], remotes, auxiliary: [] };
+    const context = {
+      supported: true, repositoryId: 'repo_presented', configRevision: 'config', bare: false,
+      remotes: remotes.map(({ name, fetch, push }) => ({ name, fetch, push }))
+    };
+    const binding = {
+      repositoryId: context.repositoryId, revision: 5, state: 'bound', configRevision: 'config',
+      providers: [], remotes, auxiliary: []
+    };
     const readTransportAccount = vi.fn(async ({ accountId }) => accountId === 'credential-one' ? {
       credentialId: 'credential-one', credentialRevision: 7, providerUserId: 'https://gitlab.example.com#42',
       status: 'valid', source: 'pat', user: { id: 42, login: 'safe-user' }, token: 'private-secret-token',
@@ -948,20 +1126,28 @@ describe('source-control binding service', () => {
 
     const read = await service.get('/repository');
     expect(read.binding.remotes.map((remote) => remote.presentation)).toEqual([
-      { status: 'available', transport: 'https', provider: 'gitlab', instance: 'https://gitlab.example.com',
-        source: 'pat', username: 'safe-user', providerUserId: 'https://gitlab.example.com#42' },
-      { status: 'available', transport: 'https', provider: 'gitlab', instance: 'https://gitlab.example.com',
-        source: 'pat', username: 'safe-user', providerUserId: 'https://gitlab.example.com#42' },
+      {
+        status: 'available', transport: 'https', provider: 'gitlab', instance: 'https://gitlab.example.com',
+        source: 'pat', username: 'safe-user', providerUserId: 'https://gitlab.example.com#42'
+      },
+      {
+        status: 'available', transport: 'https', provider: 'gitlab', instance: 'https://gitlab.example.com',
+        source: 'pat', username: 'safe-user', providerUserId: 'https://gitlab.example.com#42'
+      },
       { status: 'unavailable' },
       { status: 'available', transport: 'ssh', fingerprint },
       { status: 'unavailable' },
     ]);
     expect(read.binding.remotes.map((remote) => remote.readiness)).toEqual(Array(5).fill('ready'));
     expect(readTransportAccount).toHaveBeenCalledTimes(2);
-    expect(readTransportAccount).toHaveBeenCalledWith({ provider: 'gitlab', instance: 'https://gitlab.example.com',
-      accountId: 'credential-one', credentialRevision: 7 });
-    expect(readTransportAccount).toHaveBeenCalledWith({ provider: 'github', instance: 'github.com',
-      accountId: 'credential-stale', credentialRevision: 3 });
+    expect(readTransportAccount).toHaveBeenCalledWith({
+      provider: 'gitlab', instance: 'https://gitlab.example.com',
+      accountId: 'credential-one', credentialRevision: 7
+    });
+    expect(readTransportAccount).toHaveBeenCalledWith({
+      provider: 'github', instance: 'github.com',
+      accountId: 'credential-stale', credentialRevision: 3
+    });
     expect(readManagedSshCredentialPresentation).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(read.binding.remotes.map((remote) => remote.presentation)))
       .not.toMatch(/private-secret-token|privateKeyPath|\/private\/key|credential-one|ocgit:/);
@@ -970,14 +1156,22 @@ describe('source-control binding service', () => {
   it('bounds one binding projection to 256 unique managed credential lookups', async () => {
     const remotes = Array.from({ length: 257 }, (_, index) => {
       const endpoint = { displayUrl: `https://github.com/team/repo-${index}.git`, fingerprint: `endpoint-${index}` };
-      return { name: `remote-${index}`, fetch: endpoint, push: endpoint, mode: 'managed', readiness: 'ready',
-        credentialId: createHttpsCredentialReference({ provider: 'github', instance: 'github.com',
-          credentialId: `credential-${index}`, credentialRevision: 1, providerUserId: `github.com#${index}` }) };
+      return {
+        name: `remote-${index}`, fetch: endpoint, push: endpoint, mode: 'managed', readiness: 'ready',
+        credentialId: createHttpsCredentialReference({
+          provider: 'github', instance: 'github.com',
+          credentialId: `credential-${index}`, credentialRevision: 1, providerUserId: `github.com#${index}`
+        })
+      };
     });
-    const context = { supported: true, repositoryId: 'repo_bounded', configRevision: 'config', bare: false,
-      remotes: remotes.map(({ name, fetch, push }) => ({ name, fetch, push })) };
-    const binding = { repositoryId: context.repositoryId, revision: 1, state: 'bound', configRevision: 'config',
-      providers: [], remotes, auxiliary: [] };
+    const context = {
+      supported: true, repositoryId: 'repo_bounded', configRevision: 'config', bare: false,
+      remotes: remotes.map(({ name, fetch, push }) => ({ name, fetch, push }))
+    };
+    const binding = {
+      repositoryId: context.repositoryId, revision: 1, state: 'bound', configRevision: 'config',
+      providers: [], remotes, auxiliary: []
+    };
     const readTransportAccount = vi.fn(async () => null);
     const service = createBindingService({
       store: { read: async () => ({ revision: 1, binding }) }, resolveRepository: async () => context,
@@ -1082,6 +1276,62 @@ describe('source-control binding service', () => {
       directory: '/repository', repositoryId: 'repo_one', bindingRevision: 3,
       configRevision: 'config_one', remote: 'origin', endpointKind: 'push',
     })).resolves.toMatchObject({ primaryOf: ['gitea'] });
+  });
+
+  it('keeps an LFS grant saved at the old address of a remote without .git, and never trades it for the parent\'s', async () => {
+    const remoteUrl = 'https://github.com/owner/repo';
+    const remote = { displayUrl: remoteUrl, fingerprint: fingerprintRemoteUrl(remoteUrl) };
+    const plainRepository = { ...repository, remotes: [{ name: 'origin', fetch: remote, push: remote }] };
+    const plainTransportRepository = {
+      ...plainRepository, transportRevision: 'transport_one',
+      remotes: [{ name: 'origin', fetch: { ...remote, rawUrl: remoteUrl }, push: { ...remote, rawUrl: remoteUrl } }],
+    };
+    const httpsCredential = (credentialId) => createHttpsCredentialReference({
+      provider: 'github', instance: 'github.com', credentialId, credentialRevision: 1, providerUserId: 'github.com#1',
+    });
+    const parentCredentialId = httpsCredential('parent-credential');
+    const lfsCredentialId = httpsCredential('lfs-credential');
+    const lfsGrant = (endpoint, grant) => ({ kind: 'lfs', endpoint: { displayUrl: endpoint, fingerprint: fingerprintRemoteUrl(endpoint) }, ...grant });
+    const service = (auxiliary, rawEndpoint = 'https://github.com/owner/repo.git/info/lfs', derivedFromRemote = remoteUrl) => createBindingService({
+      store: {
+        read: vi.fn(async () => ({
+          revision: 3, binding: {
+            repositoryId: 'repo_one', revision: 3, state: 'bound', configRevision: 'config_one', providers: [], auxiliary,
+            remotes: [{ name: 'origin', fetch: remote, push: remote, mode: 'managed', credentialId: parentCredentialId, readiness: 'ready' }],
+          }
+        })), compareAndSwap: vi.fn()
+      },
+      resolveRepository: async () => plainRepository,
+      resolveTransportRepository: async () => plainTransportRepository,
+    }).validateGitAuxiliaryContext(Object.assign({
+      directory: '/repository', repositoryId: 'repo_one', bindingRevision: 3,
+      configRevision: 'config_one', kind: 'lfs', rawEndpoint, parentRemote: 'origin',
+    }, derivedFromRemote && { derivedFromRemote }));
+    const legacy = 'https://github.com/owner/repo/info/lfs';
+
+    // The grant the person chose for the old address keeps serving the new one.
+    await expect(service([lfsGrant(legacy, { mode: 'managed', credentialId: lfsCredentialId, readiness: 'ready' })]))
+      .resolves.toMatchObject({ endpoint: 'https://github.com/owner/repo.git/info/lfs', transportMode: 'managed', credentialId: lfsCredentialId });
+    await expect(service([lfsGrant(legacy, { mode: 'anonymous', readiness: 'ready' })]))
+      .resolves.toMatchObject({ transportMode: 'anonymous' });
+    // One it can't carry over asks for a grant at the new address instead of falling back to the parent's account.
+    await expect(service([lfsGrant(legacy, { mode: 'managed', credentialId: createSshCredentialReference('lfs-key'), readiness: 'ready' })]))
+      .rejects.toMatchObject({ code: 'GIT_AUXILIARY_AUTHORIZATION_REQUIRED', status: 409 });
+    await expect(service([lfsGrant(legacy, { mode: 'system', readiness: 'confirmation-required' })]))
+      .rejects.toMatchObject({ code: 'GIT_AUXILIARY_AUTHORIZATION_REQUIRED', status: 409 });
+    // Without a saved grant the derived endpoint inherits the parent remote's, as before.
+    await expect(service([])).resolves.toMatchObject({ transportMode: 'managed', credentialId: parentCredentialId });
+    // A configured endpoint, on the remote's host or another, matches only its own exact grant.
+    const lfsOnly = { mode: 'managed', credentialId: lfsCredentialId, readiness: 'ready' };
+    await expect(service([lfsGrant(legacy, lfsOnly)], 'https://github.com/owner/repo.git/info/lfs', null))
+      .resolves.toMatchObject({ credentialId: parentCredentialId });
+    await expect(service([lfsGrant('https://github.com/owner/other/info/lfs', lfsOnly)], 'https://github.com/owner/other.git/info/lfs', null))
+      .resolves.toMatchObject({ credentialId: parentCredentialId });
+    // A same-host submodule's endpoint keeps the grant saved at its own old address, not the root's account.
+    await expect(service([lfsGrant('https://github.com/owner/child/info/lfs', lfsOnly)], 'https://github.com/owner/child.git/info/lfs', 'https://github.com/owner/child'))
+      .resolves.toMatchObject({ credentialId: lfsCredentialId });
+    await expect(service([lfsGrant('https://lfs.example.com/owner/repo/info/lfs', lfsOnly)], 'https://lfs.example.com/owner/repo.git/info/lfs'))
+      .rejects.toMatchObject({ code: 'GIT_AUXILIARY_AUTHORIZATION_REQUIRED', status: 409 });
   });
 
   it('requires an exact auxiliary path grant and returns only its endpoint credential', async () => {
@@ -1266,11 +1516,11 @@ describe('source-control binding service', () => {
       return createBindingService({
         store: {
           read: vi.fn(async () => ({
-          revision: 3,
-          binding: {
-            repositoryId: 'repo_one', revision: 3, state: 'bound', configRevision: 'config_one', providers: [],
-            remotes: [remote], auxiliary: [],
-          },
+            revision: 3,
+            binding: {
+              repositoryId: 'repo_one', revision: 3, state: 'bound', configRevision: 'config_one', providers: [],
+              remotes: [remote], auxiliary: [],
+            },
           })),
           compareAndSwap: vi.fn(),
         },
@@ -1472,10 +1722,34 @@ describe('source-control binding service', () => {
       .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_CONTEXT_MISMATCH' });
   });
 
+  it('reads an unbound SCP remote whose SSH alias reaches the instance, and no other', async () => {
+    const aliasRepository = {
+      ...repository, remotes: [{
+        name: 'origin',
+        fetch: { displayUrl: 'git@work-alias:team/repo.git', fingerprint: 'alias-fetch' },
+        push: { displayUrl: 'git@work-alias:team/repo.git', fingerprint: 'alias-push' },
+      }]
+    };
+    const sshHostReaches = vi.fn(async (host, hostname, user) => host === 'work-alias' && hostname === 'github.com' && user === 'git');
+    const service = createBindingService({
+      store: { read: vi.fn(async () => ({ revision: 0, binding: null })), compareAndSwap: vi.fn() },
+      resolveRepository: async () => aliasRepository, sshHostReaches,
+    });
+    const context = {
+      directory: '/repository', repositoryId: 'repo_one', provider: 'github', instance: 'github.com',
+      accountId: 'github.com#1', bindingRevision: 0, primaryRemote: 'origin',
+    };
+
+    await expect(service.validateReadContext(context)).resolves.toMatchObject({ provider: 'github', primaryRemote: 'origin' });
+    await expect(service.validateReadContext({ ...context, provider: 'gitlab', instance: 'https://gitlab.com' }))
+      .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_CONTEXT_MISMATCH' });
+  });
+
   it('reads an unbound SSH remote on the instance\'s separate SSH address', async () => {
     const sshRepository = {
       ...repository,
-      remotes: [{ name: 'origin',
+      remotes: [{
+        name: 'origin',
         fetch: { displayUrl: 'ssh://git@giteassh.example.com:2222/team/repo.git', fingerprint: 'ssh-fetch' },
         push: { displayUrl: 'ssh://git@giteassh.example.com:2222/team/repo.git', fingerprint: 'ssh-push' },
       }],
@@ -1546,21 +1820,21 @@ describe('source-control binding service', () => {
     });
 
     await expect(service.set(wholeBindingInput('/repository', 0, {
-        state: 'bound',
-        providers: [{
-          provider: 'github',
-          instance: 'github.com',
-          accountId: 'github.com#1',
-          primaryRemote: 'origin',
-          repository: { owner: 'owner', name: 'repo' },
-        }],
-        remotes: [{
-          name: 'origin',
-          mode: 'managed',
-          credentialId: 'credential_one',
-          pushUrl: 'https://attacker.invalid/repository',
-        }],
-      }))).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
+      state: 'bound',
+      providers: [{
+        provider: 'github',
+        instance: 'github.com',
+        accountId: 'github.com#1',
+        primaryRemote: 'origin',
+        repository: { owner: 'owner', name: 'repo' },
+      }],
+      remotes: [{
+        name: 'origin',
+        mode: 'managed',
+        credentialId: 'credential_one',
+        pushUrl: 'https://attacker.invalid/repository',
+      }],
+    }))).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
     expect(compareAndSwap).not.toHaveBeenCalled();
   });
 
@@ -1571,7 +1845,8 @@ describe('source-control binding service', () => {
     const compareAndSwap = vi.fn();
     const providerRepository = provider === 'github' ? repository : {
       ...repository,
-      remotes: [{ ...repository.remotes[0],
+      remotes: [{
+        ...repository.remotes[0],
         fetch: { displayUrl: 'https://gitlab.example.com/owner/repo.git', fingerprint: 'fetch' },
         push: { displayUrl: 'git@gitlab.example.com:owner/repo.git', fingerprint: 'push' },
       }],
@@ -1582,13 +1857,13 @@ describe('source-control binding service', () => {
     });
 
     await expect(service.set(wholeBindingInput('/repository', 0, {
-        state: 'bound',
-        providers: [
-          { provider, instance: first, accountId: 'account-one', primaryRemote: 'origin' },
-          { provider, instance: second, accountId: 'account-two', primaryRemote: 'origin' },
-        ],
-        remotes: [],
-      }, providerRepository))).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
+      state: 'bound',
+      providers: [
+        { provider, instance: first, accountId: 'account-one', primaryRemote: 'origin' },
+        { provider, instance: second, accountId: 'account-two', primaryRemote: 'origin' },
+      ],
+      remotes: [],
+    }, providerRepository))).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
     expect(compareAndSwap).not.toHaveBeenCalled();
   });
 
@@ -1619,9 +1894,9 @@ describe('source-control binding service', () => {
       resolveRepository: async () => repository,
     });
     await expect(service.set(wholeBindingInput('/repository', 0, {
-        providers: [], state: 'bound',
-        remotes: [{ name: 'origin', mode: 'system', credentialId: 'must-not-persist' }],
-      }))).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
+      providers: [], state: 'bound',
+      remotes: [{ name: 'origin', mode: 'system', credentialId: 'must-not-persist' }],
+    }))).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
     expect(compareAndSwap).not.toHaveBeenCalled();
   });
 
@@ -1647,22 +1922,26 @@ describe('source-control binding service', () => {
       store: { read: vi.fn(async () => ({ revision: 0, binding: null })), compareAndSwap },
       resolveRepository: async () => repository,
     });
-    await expect(service.set({ ...wholeBindingInput('/repository', 0,
-      { providers: [], remotes: [], state: 'bound' }), ...override }))
+    await expect(service.set({
+      ...wholeBindingInput('/repository', 0,
+        { providers: [], remotes: [], state: 'bound' }), ...override
+    }))
       .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE', status: 409 });
     expect(compareAndSwap).not.toHaveBeenCalled();
   });
 
   it('requires exact repository and config authority plus confirmation for a full reset', async () => {
     const compareAndSwap = vi.fn(async () => ({ revision: 2, binding: null }));
-    const binding = { repositoryId: repository.repositoryId, revision: 1, configRevision: repository.configRevision,
+    const binding = {
+      repositoryId: repository.repositoryId, revision: 1, configRevision: repository.configRevision,
       state: 'bound', providers: [], remotes: [], auxiliary: [],
     };
     const service = createBindingService({
       store: { read: vi.fn(async () => ({ revision: 1, binding })), compareAndSwap },
       resolveRepository: async () => repository,
     });
-    const authority = { directory: '/repository', expectedRepositoryId: repository.repositoryId,
+    const authority = {
+      directory: '/repository', expectedRepositoryId: repository.repositoryId,
       expectedRevision: 1, expectedConfigRevision: repository.configRevision,
     };
     await expect(service.resetRepositoryBinding(authority)).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });

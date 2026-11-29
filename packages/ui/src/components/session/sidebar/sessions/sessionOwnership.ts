@@ -1,5 +1,6 @@
 import type { Session } from '@openchamber/agent-contract';
 import { getNormalizedParentDirectory, normalizePath } from '@/lib/pathNormalization';
+import { listIntegrateCheckouts } from '@/lib/worktrees/integrateCheckouts';
 import type { SpaceMark } from '@/lib/spaces/spaces-store';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 
@@ -85,6 +86,17 @@ export const createSessionOwnershipIndex = (
         kind: 'worktree',
       });
     }
+  }
+  for (const checkout of listIntegrateCheckouts()) {
+    const project = checkout.projectPaths.flatMap((path) => projectByRoot.get(path) ?? [])[0];
+    const projectRoot = project ? normalizePath(project.normalizedPath) : null;
+    if (!project || !projectRoot) continue;
+    setOwner(ownerByDirectory, checkout.path, {
+      projectId: project.id,
+      projectRoot,
+      scopeDirectory: projectRoot,
+      kind: 'project',
+    });
   }
 
   // An isolated space belongs to the registered project the host resolved for

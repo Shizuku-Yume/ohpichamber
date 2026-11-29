@@ -331,7 +331,8 @@ export const useInputStore = create<InputState>()((set, get) => ({
   const existing = key === state.attachmentDraftKey ? state.attachedFiles : (key && state.attachmentDrafts.get(key)) || []
   const present = new Set(existing.map((file) => file.id))
   const missing = files.filter((file) => !present.has(file.id))
-  if (missing.length) state.setAttachedFiles([...existing, ...missing], target)
+  if (!missing.length || (!key && state.attachmentDraftKey)) return
+  set((current) => appendAttachedFiles(current, missing, target))
  },
  moveAttachedFiles: (from, to) => {
   if (from.runtimeKey !== to.runtimeKey) throw new Error("Cannot move attachments between runtimes")
@@ -420,6 +421,7 @@ export const useInputStore = create<InputState>()((set, get) => ({
 
  addAttachedFile: async (file, target, onPrepared, options) => {
   const generation = attachmentReadGeneration
+  const isStale = () => !(options?.shared && target) && generation !== attachmentReadGeneration
   if (options?.saveOnSend === "reference" && !INTAKE_REDACTED_FILENAME.test(file.name) && file.size <= MAX_ATTACHMENT_BYTES) {
    const mimeType = file.type.split(";", 1)[0]?.trim() || "application/octet-stream"
    const attached: AttachedFile = {
@@ -427,7 +429,7 @@ export const useInputStore = create<InputState>()((set, get) => ({
     mimeType, filename: file.name, size: file.size, source: "local",
     saveOnSend: true,
    }
-   if (generation !== attachmentReadGeneration) return false
+   if (isStale()) return false
    set((state) => appendAttachedFiles(state, [attached], target))
    onPrepared?.([attached])
    return true
@@ -435,7 +437,7 @@ export const useInputStore = create<InputState>()((set, get) => ({
   const referencePath = INTAKE_REDACTED_FILENAME.test(file.name) ? null : pathForDroppedFile(file)
   const attachReference = async (path: string): Promise<boolean> => {
    const reference = await prepareFileReference(file, path)
-   if (generation !== attachmentReadGeneration) return false
+   if (isStale()) return false
    set((state) => appendAttachedFiles(state, [reference], target))
    onPrepared?.([reference])
    return true
@@ -460,7 +462,7 @@ export const useInputStore = create<InputState>()((set, get) => ({
    } catch (error) {
     return error instanceof HeicConversionError && referencePath ? attachReference(referencePath) : false
    }
-   if (generation !== attachmentReadGeneration) return false
+   if (isStale()) return false
    if (!attachedFiles) return referencePath ? attachReference(referencePath) : false
 
    if (options?.saveOnSend) {

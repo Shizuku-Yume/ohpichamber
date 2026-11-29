@@ -2,6 +2,8 @@
 
 
 import { useCallback } from 'react';
+import { operatorChildParentId } from '@/lib/sessionOperatorChild';
+import { workflowAgentParentId } from '@/lib/sessionWorkflowMetadata';
 import type { Session, SessionMetadata } from '@openchamber/agent-contract';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -174,4 +176,35 @@ export const markSessionUnread = (sessionId: string): Promise<boolean> => {
 
 export const releaseKeptUnreadMarks = (): void => {
   keptMarks.clear()
+}
+
+export const getKnownSessionIds = (): string[] => {
+  const ids: string[] = []
+  for (const session of useGlobalSessionsStore.getState().entityById.values()) ids.push(session.sessionId)
+  return ids
+}
+
+const ownerIdOf = (session: Session): string | undefined => (
+  session.parentSessionId ?? workflowAgentParentId(session.metadata) ?? operatorChildParentId(session.metadata)
+)
+
+export const getSessionFamilyIds = (sessionId: string): string[] => {
+  const childrenByOwner = new Map<string, string[]>()
+  for (const session of useGlobalSessionsStore.getState().entityById.values()) {
+    const ownerId = ownerIdOf(session)
+    if (!ownerId) continue
+    const siblings = childrenByOwner.get(ownerId)
+    if (siblings) siblings.push(session.sessionId)
+    else childrenByOwner.set(ownerId, [session.sessionId])
+  }
+  const family = [sessionId]
+  const visited = new Set(family)
+  for (let index = 0; index < family.length; index += 1) {
+    for (const childId of childrenByOwner.get(family[index]) ?? []) {
+      if (visited.has(childId)) continue
+      visited.add(childId)
+      family.push(childId)
+    }
+  }
+  return family
 }

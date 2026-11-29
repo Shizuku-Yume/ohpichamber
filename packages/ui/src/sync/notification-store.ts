@@ -1,8 +1,9 @@
 
 import { create } from "zustand"
 import { clearDesktopSessionNotifications } from "@/lib/desktop"
+import { clearNativeSessionNotifications, nativeSessionBannersAvailable } from "@/lib/nativeNotifications"
 import { runtimeFetch } from "@/lib/runtime-fetch"
-import { isSessionUnread, markSessionUnreadSeen } from "./session-unread"
+import { getKnownSessionIds, getSessionFamilyIds, isSessionUnread, markSessionUnreadSeen } from "./session-unread"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 
 export type ErrorNotification = {
@@ -49,9 +50,10 @@ function closeWebPushSessionNotifications(sessionId: string) {
     .catch(() => { /* a browser without push notifications has nothing to close */ })
 }
 
-function clearSessionNotifications(sessionId: string) {
+function clearSessionNotifications(sessionId: string, { clearNativeBanners = true } = {}) {
   clearDesktopSessionNotifications(sessionId)
   closeWebPushSessionNotifications(sessionId)
+  if (clearNativeBanners && nativeSessionBannersAvailable()) void clearNativeSessionNotifications(getSessionFamilyIds(sessionId))
   runtimeFetch(`/api/sessions/${encodeURIComponent(sessionId)}/view`, { method: "POST" })
     .catch(() => { /* the phones drop them with the next push */ })
 }
@@ -67,6 +69,7 @@ export function markSessionRead(sessionId: string) {
 }
 
 export function markAllSessionsViewed() {
+  if (nativeSessionBannersAvailable()) void clearNativeSessionNotifications(getKnownSessionIds())
   const { activeSessions, archivedSessions } = useGlobalSessionsStore.getState()
   const marked: string[] = []
   for (const session of [...activeSessions, ...archivedSessions]) {

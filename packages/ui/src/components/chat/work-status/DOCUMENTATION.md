@@ -61,6 +61,17 @@ own data fetching and reconciliation; the layout's right slot owns column width.
 - Cost formatting keeps 4 decimal places for budget comparisons and drops trailing
   zeros. Recursive cost walks guard against cycles in parent links, and the own
   cost is derived from total minus child costs so the displayed split adds up.
+- With session cost alerts on, the cost next to the context percentage turns
+  yellow at the warning amount and red at the critical one, over the same
+  rollup the breakdown tooltip shows. It is colored apart from the percentage
+  because spend and context fill are separate signals. Settings keep the
+  warning amount below the critical one (`lib/settings/DOCUMENTATION.md`).
+- The cost rollup walks the same canonical tree as the cost alerts
+  (`readSessionCostTree` in `sync/session-cost-tree.ts`): each session's own
+  spend summed from `Message.usage.cost.total` across mounted directory stores
+  (memoized per message array) plus subagent spend from `useSubagentsStore`
+  (`cost` / `directCost` / `treeCost`) and descendant child sessions without
+  double-counting overlapping child sessions.
 - Context fill stays neutral below its warning band, because green denotes
   completion. A subagent cost split appears only when subagents exist, when it
   explains spend beyond the displayed session.

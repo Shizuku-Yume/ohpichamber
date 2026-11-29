@@ -18,6 +18,8 @@ import { normalizePath } from '@/lib/pathNormalization';
 import { computeContextUsage } from './contextUsage';
 import { formatCost } from './subagentCost';
 import { useSubagentCostRollup } from './useSubagentCostRollup';
+import { sessionCostLevel } from './sessionCostLevel';
+import { selectSessionCostSettings, useSessionCostSettingsStore } from '@/stores/useSessionCostSettingsStore';
 import {
   WorkStatusCallout,
   WorkStatusMeter,
@@ -240,6 +242,10 @@ export const WorkStatusPrimaryGroup: React.FC<Props> = ({ sessionId, directory, 
   // spend that ran in a spawned subagent doesn't hide from the reader.
   const { totalCost, ownCost, subagentCost, subagentCount } = useSubagentCostRollup(sessionId);
   const cost = totalCost !== null && totalCost > 0 ? totalCost : null;
+  const costSettings = useSessionCostSettingsStore(selectSessionCostSettings);
+  const costLevel = cost !== null && costSettings.sessionCostAlertsEnabled
+    ? sessionCostLevel(cost, { warn: costSettings.sessionCostWarnThreshold, critical: costSettings.sessionCostCriticalThreshold })
+    : null;
   // The total answers "what has this cost"; the split answers "why is it more
   // than the session I am looking at". Only worth a line once subagents exist —
   // without them the total *is* the session's own cost and the row would
@@ -265,7 +271,7 @@ export const WorkStatusPrimaryGroup: React.FC<Props> = ({ sessionId, directory, 
                     <WorkStatusValue>{usagePercent !== null ? formatPercent(usagePercent) : UNKNOWN_PERCENT}</WorkStatusValue>
                     {/* No icon of its own: the sprite has no currency glyph, and
                         spend belongs with consumption anyway. The `$` labels it. */}
-                    {cost !== null ? <WorkStatusValue tone="muted">{formatCost(cost)}</WorkStatusValue> : null}
+                    {cost !== null ? <WorkStatusValue tone={costLevel === 'critical' ? 'error' : costLevel === 'warn' ? 'warning' : 'muted'}>{formatCost(cost)}</WorkStatusValue> : null}
                   </>
                 )}
               />

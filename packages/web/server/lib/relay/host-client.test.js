@@ -5,11 +5,12 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'bun:test';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { WebSocket, WebSocketServer } from 'ws';
 
-import { startRelayHost } from './host-client.js';
+import { relayDialBypassesProxy, startRelayHost } from './host-client.js';
 import {
   bytesToBase64Url,
   createFrameDecryptor,
@@ -301,7 +302,7 @@ describe('relay host-client integration', () => {
       onStatus: (status) => {
         if (status.state === 'connected') markHostConnected();
       },
-      logger: { warn: () => {} },
+      logger: { warn: () => { } },
     });
 
     await hostConnected;
@@ -379,7 +380,7 @@ describe('relay host-client dropped message', () => {
           warnings.push(line);
           if (line.includes('data channel failed')) markFailed();
         },
-        info: () => {},
+        info: () => { },
       },
     });
     try {
@@ -418,7 +419,7 @@ const startScriptedRelay = (outcomes) => {
   // Upgraded sockets leave the server's connection tracking, so a hung one
   // would hold server.close() open: destroy them on stop.
   const hungSockets = [];
-  let notifyDial = () => {};
+  let notifyDial = () => { };
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://localhost');
     const role = url.searchParams.get('role');
@@ -431,7 +432,7 @@ const startScriptedRelay = (outcomes) => {
         return;
       }
       if (outcome === 'hang') {
-        socket.on('error', () => {});
+        socket.on('error', () => { });
         hungSockets.push(socket);
         return;
       }
@@ -488,7 +489,7 @@ describe('relay host-client data socket retry', () => {
     vi.useRealTimers();
   });
 
-  const startHost = async (outcomes, logger = { warn: () => {}, info: () => {} }) => {
+  const startHost = async (outcomes, logger = { warn: () => { }, info: () => { } }) => {
     relay = await startScriptedRelay(outcomes);
     const identity = await buildIdentity();
     let markConnected;
@@ -578,7 +579,7 @@ describe('relay host-client data socket retry', () => {
 
   it('keeps peer close reasons to one sanitized log line and out of status line breaks', async () => {
     const lines = [];
-    await startHost([], { warn: () => {}, info: (line) => lines.push(line) });
+    await startHost([], { warn: () => { }, info: (line) => lines.push(line) });
     relay.send({ type: 'relay-retire', code: 4001, reason: 'evicted\nFAKE LOG' });
     await sleep(100);
     const status = host.getStatus();
@@ -619,11 +620,11 @@ class BunLikeFailingSocket extends EventEmitter {
     this.emit('close', 1006, Buffer.alloc(0));
   }
 
-  close() {}
+  close() { }
 
-  terminate() {}
+  terminate() { }
 
-  ping() {}
+  ping() { }
 }
 
 describe('relay host-client control reconnect', () => {
@@ -642,7 +643,7 @@ describe('relay host-client control reconnect', () => {
       relayUrl: 'wss://relay.example.test/ws',
       identity: fakeIdentity,
       getLocalPort: () => 1,
-      logger: { warn: () => {} },
+      logger: { warn: () => { } },
       createSocket: (url) => {
         const socket = new BunLikeFailingSocket(url);
         sockets.push(socket);
@@ -680,7 +681,7 @@ describe('relay host-client control reconnect', () => {
       relayUrl: 'wss://relay.example.test/ws',
       identity: fakeIdentity,
       getLocalPort: () => 1,
-      logger: { warn: () => {} },
+      logger: { warn: () => { } },
       createSocket: (url) => {
         const socket = new BunLikeFailingSocket(url);
         socket.close = (closeCode) => {
@@ -719,7 +720,7 @@ describe('relay host-client control reconnect', () => {
       relayUrl: 'wss://relay.example.test/ws',
       identity: fakeIdentity,
       getLocalPort: () => 1,
-      logger: { warn: () => {}, info: () => {} },
+      logger: { warn: () => { }, info: () => { } },
       onShareState: (shareId) => {
         nudges.push(shareId);
         throw new Error('listener failure stays here');
@@ -751,7 +752,7 @@ describe('relay host-client control reconnect', () => {
       relayUrl: 'wss://relay.example.test/ws',
       identity: fakeIdentity,
       getLocalPort: () => 1,
-      logger: { warn: () => {}, info: () => {} },
+      logger: { warn: () => { }, info: () => { } },
       createSocket: (url) => {
         const socket = new BunLikeFailingSocket(url);
         socket.terminate = () => socket.fail('WebSocket is closed before the connection is established');
@@ -782,7 +783,7 @@ describe('relay host-client relay retire', () => {
       relayUrl: 'wss://relay.example.test/ws',
       identity: { serverId: 'fake-server-id', hostEncPrivateKey: null, signRelayAuth: () => ({ ts: 1, sig: 'sig', pk: 'pk' }) },
       getLocalPort: () => 1,
-      logger: { warn: () => {}, info: () => {} },
+      logger: { warn: () => { }, info: () => { } },
       createSocket: (url) => {
         const socket = new BunLikeFailingSocket(url);
         socket.closedWith = null;
@@ -853,5 +854,109 @@ describe('relay host-client error redaction', () => {
     } finally {
       host.stop();
     }
+  });
+});
+
+describe('proxy environment', () => {
+  const PROXY_KEYS = ['HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'ALL_PROXY'];
+  const teardowns = new Set();
+  const runtimes = [
+    ['Node', 'node', ['--import', new URL('../../../scripts/register-server-sources.mjs', import.meta.url).href]],
+    ['Bun', process.versions.bun ? process.execPath : 'bun', []],
+  ];
+
+  // Runs a relay host in a child process whose only proxy settings are `env`,
+  // the way the server starts: applyOutboundProxyFromEnv, then the host's own
+  // dial. Resolves with the first CONNECT the fixture proxy sees, or with
+  // `direct` once the host reports its control socket closed without one.
+  const dialFromChild = async (runtime, relayUrl, env) => {
+    const proxy = http.createServer((req, res) => { res.writeHead(502); res.end(); });
+    const connects = [];
+    proxy.on('connect', (req, socket) => {
+      connects.push(req.url);
+      // The child is killed with this tunnel still open; its reset is expected.
+      socket.on('error', () => { });
+      socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+    });
+    await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+    const proxyUrl = `http://127.0.0.1:${proxy.address().port}`;
+    const childEnv = Object.fromEntries(Object.entries(process.env)
+      .filter(([key]) => !PROXY_KEYS.includes(key.toUpperCase())));
+    for (const [key, value] of Object.entries(env(proxyUrl))) childEnv[key] = value;
+
+    const [, command, args] = runtime;
+    const child = spawn(command, [...args, '--input-type=module', '--eval', `
+      import { applyOutboundProxyFromEnv } from ${JSON.stringify(new URL('../outbound-proxy.js', import.meta.url).href)};
+      import { startRelayHost } from ${JSON.stringify(new URL('./host-client.js', import.meta.url).href)};
+      applyOutboundProxyFromEnv();
+      startRelayHost({
+        relayUrl: ${JSON.stringify(relayUrl)},
+        identity: { serverId: 'proxy-test', signRelayAuth: () => ({ ts: 1, sig: 'sig', pk: 'pk' }) },
+        getLocalPort: () => 1,
+        logger: { warn: () => {}, info: (line) => console.log(line) },
+      });
+    `], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+
+    const teardown = async () => {
+      if (!teardowns.delete(teardown)) return;
+      child.kill();
+      proxy.closeAllConnections?.();
+      await new Promise((resolve) => proxy.close(resolve));
+    };
+    teardowns.add(teardown);
+    let stderr = '';
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    try {
+      return await new Promise((resolve, reject) => {
+        proxy.on('connect', (req) => resolve(req.url));
+        child.stdout.on('data', (chunk) => {
+          if (String(chunk).includes('[Relay] control socket closed') && connects.length === 0) resolve('direct');
+        });
+        child.on('error', reject);
+        child.on('exit', (code) => reject(new Error(`child exited ${code}; stderr: ${stderr}`)));
+      });
+    } finally {
+      await teardown();
+    }
+  };
+
+  // A test that times out never reaches the fixture's `finally`.
+  afterEach(async () => {
+    await Promise.all([...teardowns].map((teardown) => teardown()));
+  });
+
+  for (const runtime of runtimes) {
+    it(`dials a wss relay through HTTPS_PROXY on ${runtime[0]}`, async () => {
+      expect(await dialFromChild(runtime, 'wss://upstream.invalid/ws', (proxyUrl) => ({ HTTPS_PROXY: proxyUrl })))
+        .toBe('upstream.invalid:443');
+    }, 15_000);
+
+    it(`dials a relay NO_PROXY covers directly on ${runtime[0]}`, async () => {
+      expect(await dialFromChild(runtime, 'wss://relay.upstream.invalid/ws', (proxyUrl) => ({ HTTPS_PROXY: proxyUrl, NO_PROXY: '.upstream.invalid' })))
+        .toBe('direct');
+    }, 15_000);
+  }
+});
+
+describe('relayDialBypassesProxy', () => {
+  it.each([
+    ['wss://relay.example.com/ws', '*', true],
+    ['wss://relay.example.com/ws', 'relay.example.com', true],
+    ['wss://child.relay.example.com/ws', 'relay.example.com', false],
+    ['wss://relay.example.com/ws', 'relay.example.com:443', true],
+    ['wss://relay.example.com/ws', 'relay.example.com:8443', false],
+    ['wss://example.com/ws', '.example.com', true],
+    ['wss://relay.example.com/ws', '.example.com', true],
+    ['wss://badexample.com/ws', '.example.com', false],
+    ['wss://relay.example.com/ws', '*.example.com', true],
+    ['ws://192.168.1.10:8080/ws', '192.168.1.1-192.168.1.100', true],
+    ['ws://192.168.1.200:8080/ws', '192.168.1.1-192.168.1.100', false],
+    ['ws://[fd00::1]:8080/ws', 'fd00::1', true],
+    ['ws://127.0.0.2:8080/ws', '', true],
+    ['ws://localhost:8080/ws', '', true],
+    ['ws://[::1]:8080/ws', '', true],
+    ['wss://relay.example.com/ws', 'other.example.org', false],
+  ])('%s with NO_PROXY=%s bypasses: %s', (url, noProxy, expected) => {
+    expect(relayDialBypassesProxy(url, noProxy)).toBe(expected);
   });
 });

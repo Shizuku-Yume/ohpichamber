@@ -7,6 +7,7 @@ export const createNavigationActions: UIStoreSlice<
   | 'setSessionDropdownOpen'
   | 'setPendingDiffFile'
   | 'setPendingTurnDiffFile'
+  | 'setPendingCommentLocation'
   | 'setPendingFileNavigation'
   | 'setPendingFileFocusPath'
   | 'navigateToDiff'
@@ -87,6 +88,10 @@ export const createNavigationActions: UIStoreSlice<
 
   setPendingTurnDiffFile: (request) => {
     set({ pendingTurnDiffFile: request });
+  },
+
+  setPendingCommentLocation: (location) => {
+    set({ pendingCommentLocation: location });
   },
 
   setPendingFileNavigation: (navigation) => {

@@ -2480,7 +2480,7 @@ export const settingsDict = {
   'chat.message.userText.promptedByUnknown': 'Uit een andere sessie',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.label': 'Samengevouwen',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.description': 'Houd Activiteit standaard samengevouwen.',
-  'settings.openchamber.visual.option.activityRenderMode.text.label': 'Notities tonen',
+  'settings.openchamber.visual.option.activityRenderMode.grouped.label': 'Gegroepeerd',
   'settings.openchamber.visual.option.activityRenderMode.summary.label': 'Uitgevouwen',
   'settings.openchamber.visual.option.activityRenderMode.summary.description': 'Vouw Activiteit standaard uit.',
   'settings.openchamber.visual.option.timeFormat.auto.label': 'Auto',

@@ -41,6 +41,9 @@ import { MessageSliceContext } from './message/messageSliceContext';
 import { MessageSelectionMark } from './messageSelection/MessageSelectionMark';
 import { MESSAGE_SELECT_UNIT_ATTRIBUTE } from './messageSelection/useMessageSelectionClicks';
 import { useMessageSelectionEntry } from './messageSelection/useMessageSelectionEntry';
+import { useSteerWaitRecord } from '@/sync/steer-wait-store';
+import { useShownSteerWait } from '@/hooks/useShownSteerWait';
+import { SteerWaitOutline } from './message/SteerWaitOutline';
 
 const ToolOutputDialog = lazyWithChunkRecovery(() => import('./message/ToolOutputDialog'));
 
@@ -142,13 +145,14 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
         content: '',
     });
 
+    const sliceBounds = slice ? `${sliceName ?? ''}-${slice.to?.partId ?? ''}:${slice.to?.offset ?? ''}` : '';
     React.useEffect(() => {
         const cached = readExpandedToolsCache(message.messageId);
         setExpandedTools((current) => {
             if (cached.size === current.size && [...cached].every((item) => current.has(item))) return current;
             return cached;
         });
-    }, [message.messageId]);
+    }, [message.messageId, sliceBounds]);
 
     const isUser = message.role === 'user';
     const chatSurfaceMode = useChatSurfaceMode();
@@ -185,6 +189,9 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
     const headerModelName = displayModelName ?? undefined;
 
     const messageCreatedAt = message.createdAt;
+    const steerWait = useSteerWaitRecord(sessionId, message.messageId);
+    const isWaitingSteer = isUser && steerWait !== null;
+    const showSteerWait = useShownSteerWait(isWaitingSteer, steerWait?.queuedAt ?? null);
     const { focusInput: focusColumnInput } = useChatColumnActions();
 
     const isPinnedIntoContext = useGlobalSessionsStore((state) => {
@@ -441,15 +448,20 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                             >
                                 <MessageSelectionMark sessionId={sessionId} unitKey={promptUnitKey} kind="prompt" />
                                 <div className={cn('max-w-[85%]', chatSurfaceMode === 'peek' ? 'pb-3' : undefined)}>
+                                    {isWaitingSteer ? (
+                                        <span role="status" className="sr-only">{showSteerWait ? t('chat.messageBody.status.waitingForAgent') : null}</span>
+                                    ) : null}
                                     <div
                                         style={{
                                             backgroundColor: 'var(--chat-user-message-bg)',
                                             borderRadius: userMessageRadius,
                                             borderBottomRightRadius: 'var(--radius-sm)',
                                         }}
-                                        className="px-5 py-3 shadow-none border border-primary/5"
+                                        className={cn('px-5 py-3 shadow-none border', showSteerWait ? 'relative border-transparent' : 'border-primary/5')}
                                         data-user-message-bubble=""
+                                        data-user-message-waiting={showSteerWait ? '' : undefined}
                                     >
+                                        {showSteerWait ? <SteerWaitOutline /> : null}
                                         <MessageBody
                                             sessionId={sessionId}
                                             messageId={message.messageId}
@@ -475,12 +487,13 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                                             onSaveAsSnippet={handleSaveAsSnippet}
                                             onSelectMessages={onSelectMessages}
                                             showReasoningTraces={showReasoningTraces}
-                                            onRevert={handleRevert}
-                                            onFork={handleFork}
+                                            onRevert={isWaitingSteer ? undefined : handleRevert}
+                                            onFork={isWaitingSteer ? undefined : handleFork}
                                             contextPinned={isPinnedIntoContext}
                                             contextPinPending={pinPending}
-                                            onToggleContextPin={canPinIntoContext && (isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
+                                            onToggleContextPin={!isWaitingSteer && canPinIntoContext && (isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
                                             userMessagePart="bubble"
+                                            isPending={isWaitingSteer}
                                             stickyUserHeaderEnabled={stickyUserHeader}
                                             extraActions={guestMessageActions}
                                         />
@@ -511,12 +524,13 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                                     onSaveAsSnippet={handleSaveAsSnippet}
                                     onSelectMessages={onSelectMessages}
                                     showReasoningTraces={showReasoningTraces}
-                                    onRevert={handleRevert}
-                                    onFork={handleFork}
+                                    onRevert={isWaitingSteer ? undefined : handleRevert}
+                                    onFork={isWaitingSteer ? undefined : handleFork}
                                     contextPinned={isPinnedIntoContext}
                                     contextPinPending={pinPending}
-                                    onToggleContextPin={canPinIntoContext && (isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
+                                    onToggleContextPin={!isWaitingSteer && canPinIntoContext && (isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
                                     userMessagePart="actions"
+                                    isPending={isWaitingSteer}
                                     stickyUserHeaderEnabled={stickyUserHeader}
                                     extraActions={guestMessageActions}
                                 />

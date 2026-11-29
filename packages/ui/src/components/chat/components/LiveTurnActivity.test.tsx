@@ -92,26 +92,25 @@ function turn(messages: ChatMessageEntry[]): TurnRecord {
 }
 
 // The rows a turn under a fold becomes in the list, drawn the way MessageList draws them.
-function TurnRows({ record, retired, expanded, keepText = false, onToggle, renderMessage }: {
+function TurnRows({ record, retired, expanded, onToggle, renderMessage }: {
     record: TurnRecord;
     retired: boolean;
     expanded: boolean;
-    keepText?: boolean;
     onToggle: () => void;
     renderMessage: (message: ChatMessageEntry) => React.ReactNode;
 }) {
     const rows = buildTimelineRows([{ kind: 'turn', key: 'turn', turn: record, isLastTurn: true, hasLaterAssistant: retired }], {
-        collapsedActivity: true, keepActivityText: keepText, expandedTurns: new Map([[record.turnId, expanded]]), showReasoningTraces: true,
+        collapsedActivity: true, expandedTurns: new Map([[record.turnId, expanded]]), showReasoningTraces: true,
     }, []);
     const finalMessageId = rows.find((row) => row.kind === 'turn-fold')?.finalMessageId;
-    const { hoistedPages, finalContext } = useTurnFoldContexts(record, retired, expanded, finalMessageId, keepText);
+    const { hoistedPages, finalContext } = useTurnFoldContexts(record, retired, expanded, finalMessageId);
     return <LiveTurnHoistedPagesContext.Provider value={hoistedPages}>
         {rows.map((row) => {
             if (row.kind === 'turn-fold') {
                 return <TurnFold key={row.key} turn={record} hasLaterAssistant={retired} expanded={expanded}
-                    finalMessageId={row.finalMessageId} keepText={keepText} onToggle={onToggle} renderMessage={renderMessage} />;
+                    finalMessageId={row.finalMessageId} onToggle={onToggle} renderMessage={renderMessage} />;
             }
-            if (row.kind === 'turn-pages') return <TurnPagesRow key={row.key} turn={record} keepText={keepText} />;
+            if (row.kind === 'turn-pages') return <TurnPagesRow key={row.key} turn={record} />;
             if (row.kind !== 'turn-message') return null;
             const message = record.assistantMessages.find((candidate) => candidate.messageId === row.messageId);
             if (!message) return null;
@@ -122,11 +121,10 @@ function TurnRows({ record, retired, expanded, keepText = false, onToggle, rende
     </LiveTurnHoistedPagesContext.Provider>;
 }
 
-function Harness({ record, noticeOpened = false, keepText = false, retired = false, changedFiles, isLatestTurn = true, mobileActions = null }: {
+function Harness({ record, noticeOpened = false, retired = false, changedFiles, isLatestTurn = true, mobileActions = null }: {
     record: TurnRecord;
     noticeOpened?: boolean;
     retired?: boolean;
-    keepText?: boolean;
     changedFiles?: TurnChangedFile[];
     isLatestTurn?: boolean;
     mobileActions?: MobileAppActions | null;
@@ -150,7 +148,7 @@ function Harness({ record, noticeOpened = false, keepText = false, retired = fal
     const content = <RuntimeAPIContext.Provider value={runtimeApis}>
         <SyncProvider client={client} directory="/project">
             <I18nProvider>
-                <TurnRows record={record} retired={retired} expanded={expanded} keepText={keepText}
+                <TurnRows record={record} retired={retired} expanded={expanded}
                     onToggle={() => setExpanded((value) => !value)} renderMessage={renderMessage} />
             </I18nProvider>
         </SyncProvider>

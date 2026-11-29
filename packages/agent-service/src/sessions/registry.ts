@@ -1009,7 +1009,12 @@ export class SessionRegistry {
     if (operation.correlationId !== undefined) {
       const existing = this.references.receipt(sessionId, operation.correlationId);
       if (existing?.outcome === 'accepted' && existing.operation === receiptOperation) {
-        if (operation.type === 'steer') return { sessionId, runId: existing.runId, acceptedAt: existing.acceptedAt };
+        if (operation.type === 'steer') {
+          if (existing.userMessageId === undefined || existing.queuedAt === undefined) {
+            throw new WorkerOperationError(503, 'INTERNAL_ERROR', 'The accepted steer receipt does not record the admitted message identity');
+          }
+          return { sessionId, runId: existing.runId, acceptedAt: existing.acceptedAt, messageId: existing.userMessageId, queuedAt: existing.queuedAt };
+        }
         return { sessionId, followUpId: existing.userMessageId ?? existing.correlationId, acceptedAt: existing.acceptedAt };
       }
     }
@@ -1032,7 +1037,12 @@ export class SessionRegistry {
     if (result.type !== 'steer' && result.type !== 'follow-up') throw new WorkerOperationError(503, 'INTERNAL_ERROR', 'The worker reply did not match the requested steer or follow-up operation');
     if (result.type !== operation.type || result.ack.sessionId !== sessionId) throw new WorkerOperationError(503, 'INTERNAL_ERROR', 'The worker reply did not match the requested operation');
     if (result.type === 'steer' && result.ack.runId !== runtime.activeRunId) throw new WorkerOperationError(503, 'INTERNAL_ERROR', 'The steer reply named a different run');
-    await this.receiptAccepted(sessionId, operation.correlationId, receiptOperation, result.type === 'steer' ? result.ack.runId : runtime.activeRunId, result.type === 'follow-up' ? result.ack.followUpId : undefined);
+    await this.receiptAccepted(
+      sessionId, operation.correlationId, receiptOperation,
+      result.type === 'steer' ? result.ack.runId : runtime.activeRunId,
+      result.type === 'steer' ? result.ack.messageId : result.ack.followUpId,
+      result.type === 'steer' ? result.ack.queuedAt : undefined,
+    );
     return result.ack;
   }
   promptReceipt(sessionId: string, correlationId: string): PromptReceipt | null {
@@ -1045,7 +1055,7 @@ export class SessionRegistry {
     return this.references.receipt(sessionId, correlationId);
   }
 
-  private async receiptAccepted(sessionId: string, correlationId: string | undefined, operation: PromptReceiptOperation, runId: string, userMessageId?: string): Promise<void> {
+  private async receiptAccepted(sessionId: string, correlationId: string | undefined, operation: PromptReceiptOperation, runId: string, userMessageId?: string, queuedAt?: number): Promise<void> {
     if (correlationId === undefined) return;
     const now = Date.now();
     const receipt: Extract<PromptReceipt, { outcome: 'accepted' }> = {
@@ -1053,6 +1063,7 @@ export class SessionRegistry {
       acceptedAt: now, expiresAt: now + PROMPT_RECEIPT_RETENTION_MS,
     };
     if (userMessageId !== undefined) receipt.userMessageId = userMessageId;
+    if (queuedAt !== undefined) receipt.queuedAt = queuedAt;
     try {
       await this.references.putReceipt(receipt);
     } catch (error) {

@@ -3,7 +3,7 @@ import { useMobileAppActions } from '@/apps/mobileAppContext';
 import type { TurnChangedFile } from '../../lib/turns/types';
 import { cn } from '@/lib/utils';
 import { useChatSessionSelection } from '../../chatColumnSession';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useOpenTurnDiff } from '../useOpenTurnDiff';
 import { useUIStore } from '@/stores/useUIStore';
 import { Icon } from '@/components/icon/Icon';
 import { HoverTooltip } from '@/components/ui/row-tooltip';
@@ -80,10 +80,6 @@ const InteractiveTurnChangedFilePills = React.memo(({ files, turnId }: { files: 
     const effectiveDirectory = useEffectiveDirectory();
     const mobileActions = useMobileAppActions();
     const openContextFile = useUIStore((state) => state.openContextFile);
-    const openContextDiff = useUIStore((state) => state.openContextDiff);
-    const navigateToDiff = useUIStore((state) => state.navigateToDiff);
-    const setPendingTurnDiffFile = useUIStore((state) => state.setPendingTurnDiffFile);
-    const isMobileLayout = useUIStore((state) => state.isMobile);
     const { sessionId } = useChatSessionSelection();
 
     const openFilePreview = React.useCallback((file: string) => {
@@ -92,23 +88,16 @@ const InteractiveTurnChangedFilePills = React.memo(({ files, turnId }: { files: 
         mobileActions?.openFiles();
     }, [effectiveDirectory, mobileActions, openContextFile]);
 
+    const openTurnDiffFor = useOpenTurnDiff();
+
     const openTurnDiff = React.useCallback((file: string) => {
         if (!effectiveDirectory) return;
         if (!turnId) {
             openFilePreview(file);
             return;
         }
-        if (mobileActions) {
-            mobileActions.openChanges({ diffPath: file, scope: 'turn', turnId, sessionId, directory: effectiveDirectory });
-            return;
-        }
-        setPendingTurnDiffFile({ file, sessionId, turnId, panelSessionId: useSessionUIStore.getState().currentSessionId });
-        if (!isMobileLayout) {
-            openContextDiff(effectiveDirectory, file, false, 'turn');
-            return;
-        }
-        navigateToDiff(file, false, 'turn');
-    }, [effectiveDirectory, isMobileLayout, mobileActions, navigateToDiff, openContextDiff, openFilePreview, sessionId, setPendingTurnDiffFile, turnId]);
+        openTurnDiffFor({ directory: effectiveDirectory, file, sessionId, turnId });
+    }, [effectiveDirectory, openFilePreview, openTurnDiffFor, sessionId, turnId]);
 
     if (!effectiveDirectory) return <StaticTurnChangedFilePills files={files} />;
 

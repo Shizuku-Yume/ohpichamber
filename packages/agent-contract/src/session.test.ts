@@ -221,7 +221,7 @@ describe('session schemas', () => {
     const abort = { sessionId: id, runId: pendingRun.runId };
     const aborted = { run: { ...run, status: 'cancelled' } };
     const steer = { sessionId: id, request: prompt };
-    const steered = { sessionId: id, runId: pendingRun.runId, acceptedAt: timestamp };
+    const steered = { sessionId: id, runId: pendingRun.runId, acceptedAt: timestamp, messageId: 'msg_steer_01', queuedAt: timestamp };
     const followUp = { sessionId: id, request: prompt };
     const followedUp = { sessionId: id, followUpId: 'fu_01', acceptedAt: timestamp };
     expect(RunCreateRequestSchema.parse(prompt)).toEqual(prompt);

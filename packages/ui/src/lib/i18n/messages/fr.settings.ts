@@ -2329,7 +2329,7 @@ export const settingsDict = {
   'chat.message.userText.promptedByUnknown': 'Depuis une autre session',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.label': 'Réduite',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.description': 'Garder l\'activité réduite par défaut.',
-  'settings.openchamber.visual.option.activityRenderMode.text.label': 'Afficher les notes',
+  'settings.openchamber.visual.option.activityRenderMode.grouped.label': 'Groupé',
   'settings.openchamber.visual.option.activityRenderMode.summary.label': 'Développée',
   'settings.openchamber.visual.option.activityRenderMode.summary.description': 'Développer l’activité par défaut.',
   'settings.openchamber.visual.option.timeFormat.auto.label': 'Auto',

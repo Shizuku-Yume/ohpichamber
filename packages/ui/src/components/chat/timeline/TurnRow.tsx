@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { ActivityGroupLine } from '../components/ActivityGroupLine';
+import { NestedRow } from '../components/NestedRow';
 import TurnItem from '../components/TurnItem';
 import { TurnFold, TurnPagesRow } from '../components/LiveTurnActivity';
 import { useTurnFoldContexts } from '../components/useTurnFold';
@@ -38,26 +40,30 @@ export const TurnRow = React.memo(({
         onToggleGroup: handleToggleActivity,
     });
     const hasLaterAssistant = entry.hasLaterAssistant === true;
-    const foldContexts = useTurnFoldContexts(turn, hasLaterAssistant, isActivityExpanded, row.finalMessageId, row.keepText);
+    const foldContexts = useTurnFoldContexts(turn, hasLaterAssistant, isActivityExpanded, row.finalMessageId);
+    const handleToggleRow = React.useCallback(() => {
+        onToggleTurnActivity(row.key);
+    }, [onToggleTurnActivity, row.key]);
     if (row.kind === 'turn-head') {
         return <TurnItem turn={turn} gapBelow={row.gapBelow} renderMessage={renderMessage} />;
     }
 
     let content: React.ReactNode = null;
-    if (row.kind === 'turn-fold') {
+    if (row.kind === 'turn-group') {
+        content = <ActivityGroupLine turn={turn} parts={row.parts} open={row.open} onToggle={handleToggleRow} />;
+    } else if (row.kind === 'turn-fold') {
         content = (
             <TurnFold
                 turn={turn}
                 hasLaterAssistant={hasLaterAssistant}
                 expanded={isActivityExpanded}
                 finalMessageId={row.finalMessageId}
-                keepText={row.keepText}
                 onToggle={handleToggleActivity}
                 renderMessage={renderMessage}
             />
         );
     } else if (row.kind === 'turn-pages') {
-        content = <TurnPagesRow turn={turn} keepText={row.keepText} />;
+        content = <TurnPagesRow turn={turn} />;
     } else {
         const message = turn.assistantMessages.find((candidate) => candidate.messageId === row.messageId);
         if (message) {
@@ -75,13 +81,15 @@ export const TurnRow = React.memo(({
 
     const underFold = row.underFold;
     return (
-        <div className={cn('relative w-full', row.gapBelow && 'pb-2')} data-turn-row={turn.turnId} data-row-key={row.key}>
-            <ShownPartStreamPhaseContext.Provider value={streamPhaseOf}>
-                {underFold ? (
-                    <LiveTurnHoistedPagesContext.Provider value={foldContexts.hoistedPages}>{content}</LiveTurnHoistedPagesContext.Provider>
-                ) : content}
-            </ShownPartStreamPhaseContext.Provider>
-        </div>
+        <NestedRow depth={row.depth}>
+            <div className={cn('relative w-full', row.gapBelow && 'pb-2')} data-turn-row={turn.turnId} data-row-key={row.key}>
+                <ShownPartStreamPhaseContext.Provider value={streamPhaseOf}>
+                    {underFold ? (
+                        <LiveTurnHoistedPagesContext.Provider value={foldContexts.hoistedPages}>{content}</LiveTurnHoistedPagesContext.Provider>
+                    ) : content}
+                </ShownPartStreamPhaseContext.Provider>
+            </div>
+        </NestedRow>
     );
 });
 

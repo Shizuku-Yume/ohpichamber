@@ -7,6 +7,7 @@ import { beginAgentStartupWait } from './agent-startup-wait'
 import type { ChildStoreManager } from "./child-store"
 import { computeSubtreeIds } from "./scoped-blocking-requests"
 import type { ContextPartMetadata } from '@/lib/messages/contextParts'
+import { applyRestoredChips, chipsFromMessageParts } from './chat-context-restore'
 type SyntheticContextInput = { id?: string; text: string; metadata?: ContextPartMetadata }
 import { mergeSessionDirectoryMetadata, resolveGlobalSessionDirectory, useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { useConfigStore } from "@/stores/useConfigStore"
@@ -46,6 +47,7 @@ import { canonicalClient, CanonicalApiError } from "@/api/canonicalClient"
 import { SessionMetadataSchema, SessionMetadataPatchSchema, PromptRequestSchema } from "@openchamber/agent-contract"
 import type { Session as CanonicalSession, Message as CanonicalMessage, SessionSnapshot, SessionBranchResult, SessionMetadataState, PromptRequest, ApprovalRequest as PermissionRequest, QuestionRequest as FormRequest, ApprovalReply, QuestionReply, JsonValue, JsonObject as Metadata, SessionMetadata, SessionCreateRequest, Run, Workspace, SteerAck, FollowUpAck } from "@openchamber/agent-contract"
 import { installHostSession, installRuntimeRun, installSessionMetadata, installSessionSnapshot, type RunControlBaseline } from "./event-reducer"
+import { clearSteerWait, registerSteerWait, steerWaitsForSession } from "./steer-wait-store"
 import { registerWorkspaceDirectory, resolveWorkspaceDirectory } from "@/stores/globalSessions"
 import type { State } from "./types"
 
@@ -236,22 +238,106 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
  return inSessionSendOrder(input.sessionId, isCurrentRuntime, async () => {
   if (input.mode === "steer" || input.mode === "follow-up") {
    const steerDirectory = input.directory ?? getSessionDirectory(input.sessionId)
+   const isSteer = input.mode === "steer"
+   const canEcho = isSteer && Boolean(_optimisticAdd && _optimisticRemove)
+   let pendingMessage: CanonicalMessage | undefined
+   if (canEcho) {
+    const parts: CanonicalMessage['parts'] = [{ type: "text", partId: `${commandId}:0`, content: request.input.text }]
+    for (const [index, item] of (request.input.context ?? []).entries()) {
+     if (item.kind === "context") parts.push({ type: "text", partId: `${commandId}:context:${index}`, content: item.text, metadata: item.metadata })
+    }
+    for (const [index, attachment] of (request.input.attachments ?? []).entries()) {
+     parts.push({
+      type: "attachment",
+      partId: `${commandId}:attachment:${index}`,
+      attachmentId: attachment.attachmentId,
+      name: attachment.name,
+      mediaType: attachment.mediaType,
+      size: attachment.size,
+      uri: attachment.uri,
+     })
+    }
+    pendingMessage = {
+     messageId: commandId,
+     sessionId: input.sessionId,
+     turnId: `turn_${globalThis.crypto.randomUUID()}`,
+     role: "user",
+     createdAt: Date.now(),
+     parts,
+    }
+    _optimisticAdd!({ sessionId: input.sessionId, directory: steerDirectory, message: pendingMessage })
+   }
    try {
-    const deliver = (): Promise<SteerAck | FollowUpAck> => input.mode === "steer"
-     ? canonicalClient.steer(input.sessionId, request, commandId)
-     : canonicalClient.followUp(input.sessionId, request, commandId)
+    if (isSteer) {
+     const deliver = (): Promise<SteerAck> => canonicalClient.steer(input.sessionId, request, commandId)
+     const ack = await resendWhileUndelivered(input.sessionId, deliver, assertCanSend)
+     if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
+     if (ack.sessionId !== input.sessionId) throw new Error("Delivery acknowledgement identified another session")
+     if (ack.messageId !== commandId) {
+      if (pendingMessage) _optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
+      throw new Error("Delivery acknowledgement identified another message")
+     }
+     if (pendingMessage) {
+      registerSteerWait({
+       sessionId: input.sessionId,
+       messageId: commandId,
+       runId: ack.runId,
+       directory: steerDirectory ?? null,
+       queuedAt: ack.queuedAt,
+       text: request.input.text,
+       attachments: (request.input.attachments ?? []).map((attachment) => ({
+        attachmentId: attachment.attachmentId, name: attachment.name, mediaType: attachment.mediaType, size: attachment.size, uri: attachment.uri,
+       })),
+       context: (request.input.context ?? []).flatMap((item) => item.kind === "context" ? [{ kind: "context" as const, text: item.text, metadata: item.metadata }] : []),
+      })
+      confirmSteerEchoPromotion({
+       runtimeKey, sessionId: input.sessionId, directory: steerDirectory, pendingMessage, messageId: commandId,
+      })
+      watchSteerDelivery({
+       runtimeKey, sessionId: input.sessionId, directory: steerDirectory, messageId: commandId, runId: ack.runId,
+      })
+     }
+     return null
+    }
+    const deliver = (): Promise<FollowUpAck> => canonicalClient.followUp(input.sessionId, request, commandId)
     const result = await resendWhileUndelivered(input.sessionId, deliver, assertCanSend)
     if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
     if (result.sessionId !== input.sessionId) throw new Error("Delivery acknowledgement identified another session")
     return null
    } catch (error) {
-    if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw error
+    if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) {
+     if (pendingMessage) _optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
+     throw error
+    }
     if (isAmbiguousSendFailure(error)) {
+     const echo = pendingMessage
      throw adoptAmbiguousSend({
       runtimeKey, runtimeRevision, sessionId: input.sessionId, directory: steerDirectory,
       correlationId: commandId, content: request.input.text, error,
-      removePendingEcho: null, reconcileAccepted: null,
+      removePendingEcho: pendingMessage
+       ? () => {
+        clearSteerWait(input.sessionId, commandId)
+        _optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
+       }
+       : null,
+      reconcileAccepted: echo ? (runId) => {
+       registerSteerWait({
+        sessionId: input.sessionId, messageId: commandId, runId: runId ?? "", directory: steerDirectory ?? null, queuedAt: echo.createdAt,
+        text: request.input.text,
+        attachments: (request.input.attachments ?? []).map((attachment) => ({
+         attachmentId: attachment.attachmentId, name: attachment.name, mediaType: attachment.mediaType, size: attachment.size, uri: attachment.uri,
+        })),
+        context: (request.input.context ?? []).flatMap((item) => item.kind === "context" ? [{ kind: "context" as const, text: item.text, metadata: item.metadata }] : []),
+       })
+       confirmSteerEchoPromotion({
+        runtimeKey, sessionId: input.sessionId, directory: steerDirectory, pendingMessage: echo, messageId: commandId,
+       })
+       watchSteerDelivery({ runtimeKey, sessionId: input.sessionId, directory: steerDirectory, messageId: commandId, runId })
+      } : null,
      })
+    }
+    if (pendingMessage) {
+     _optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
     }
     throw error
    }
@@ -269,6 +355,9 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
   if (isOptimistic) {
    const text = request.input.text
    const parts: CanonicalMessage['parts'] = [{ type: "text", partId: `part_${globalThis.crypto.randomUUID()}`, content: text }]
+   for (const item of request.input.context ?? []) {
+    if (item.kind === "context") parts.push({ type: "text", partId: `part_${globalThis.crypto.randomUUID()}`, content: item.text, metadata: item.metadata })
+   }
    for (const attachment of request.input.attachments ?? []) {
     parts.push({
      type: "attachment",
@@ -519,7 +608,7 @@ function dirStoreForDirectory(directory: string) {
  return _childStores.ensureChild(directory)
 }
 
-function dirStoreForSession(sessionId: string): { store: DirectoryStoreApi; directory?: string } {
+export function dirStoreForSession(sessionId: string): { store: DirectoryStoreApi; directory?: string } {
  const directory = getSessionDirectory(sessionId)
  if (directory) {
   return { store: dirStoreForDirectory(directory), directory }
@@ -557,7 +646,7 @@ async function acceptActionSnapshot(directory: string, snapshot: SessionSnapshot
  }
 }
 
-async function installAuthoritativeBranch(sessionId: string, result: SessionBranchResult, runtimeKey: string): Promise<void> {
+async function installAuthoritativeBranch(sessionId: string, result: SessionBranchResult, runtimeKey: string, revertedParts?: readonly CanonicalMessage['parts'][number][]): Promise<void> {
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
  const { directory } = dirStoreForSession(sessionId)
  // Fence pre-selection responses without erasing the last valid transcript
@@ -569,6 +658,7 @@ async function installAuthoritativeBranch(sessionId: string, result: SessionBran
   throw new Error("Branch snapshot does not match its acknowledged selection")
  if (!directory) throw new Error("Branch directory is unknown")
  await acceptActionSnapshot(directory, snapshot, runtimeKey)
+ getImperativeSessionMessageLoader()?.dropOptimisticNotInSnapshot({ directory, sessionId })
  for (const [ownedDirectory, store] of _childStores?.children ?? []) {
   if (ownedDirectory === directory) continue
   const state = store.getState()
@@ -581,6 +671,7 @@ async function installAuthoritativeBranch(sessionId: string, result: SessionBran
     files: result.draft.attachments.map((attachment) => ({ url: attachment.uri, mimeType: attachment.mediaType, filename: attachment.name, size: attachment.size })),
    }
   })
+  if (revertedParts) applyRestoredChips(chipsFromMessageParts(revertedParts), { directory, sessionKey: sessionId }, { runtimeKey, directory, sessionId })
  } else {
   const pending = useInputStore.getState().pendingComposerRestore
   if (pending?.target.runtimeKey === runtimeKey && pending.target.sessionId === sessionId) useInputStore.setState({ pendingComposerRestore: null })
@@ -1870,6 +1961,7 @@ function reconcileAcceptedSend(input: {
   if (input.runId) {
    const canonicalId = state.snapshot[input.sessionId]?.turns
     .find((turn) => turn.runId === input.runId)?.userMessageId
+   if (canonicalId === messageId) return false
    return Boolean(canonicalId && messages.some((message) => message.messageId === canonicalId))
   }
   return messages.some((message) => (
@@ -1909,6 +2001,210 @@ function reconcileAcceptedSend(input: {
   unsubscribe()
   removePending()
  })
+}
+
+function confirmSteerEchoPromotion(input: {
+ runtimeKey: string
+ sessionId: string
+ directory?: string | null
+ pendingMessage: CanonicalMessage
+ messageId: string
+}): void {
+ const store = input.directory ? _childStores?.getChild(input.directory) : undefined
+ if (!store) return
+ const promoted = (messages: readonly CanonicalMessage[] | undefined) => {
+  const visible = messages?.find((message) => message.messageId === input.messageId)
+  return Boolean(visible && visible !== input.pendingMessage)
+ }
+ if (promoted(store.getState().message[input.sessionId])) {
+  _optimisticConfirm?.({ sessionId: input.sessionId, directory: input.directory, messageId: input.messageId })
+  return
+ }
+ const unsubscribe = store.subscribe((state) => {
+  if (isStaleRuntime(input.runtimeKey)) {
+   unsubscribe()
+   return
+  }
+  if (!state.message[input.sessionId]?.some((message) => message.messageId === input.messageId)) {
+   unsubscribe()
+   return
+  }
+  if (!promoted(state.message[input.sessionId])) return
+  unsubscribe()
+  _optimisticConfirm?.({ sessionId: input.sessionId, directory: input.directory, messageId: input.messageId })
+ })
+}
+
+const restoredSteerWatches = new Map<string, () => void>()
+
+export function resetRestoredSteerWatchesForTests(): void {
+ for (const release of restoredSteerWatches.values()) release()
+ restoredSteerWatches.clear()
+}
+
+function watchSteerDelivery(input: {
+ runtimeKey: string
+ sessionId: string
+ directory?: string | null
+ messageId: string
+ runId: string | null
+ onEnd?: () => void
+}): () => void {
+ const endWatch = () => input.onEnd?.()
+ const store = input.directory ? _childStores?.getChild(input.directory) : undefined
+ if (!store) {
+  endWatch()
+  return () => { }
+ }
+ const delivered = (state: State): boolean =>
+  Boolean(state.snapshot[input.sessionId]?.turns.some((turn) => turn.userMessageId === input.messageId))
+ const runEnded = (state: State): boolean => {
+  if (!input.runId) return false
+  const snapshot = state.snapshot[input.sessionId]
+  if (!snapshot) return false
+  return snapshot.session.activeRunId !== input.runId
+ }
+ const settle = (state: State): boolean => {
+  if (delivered(state)) {
+   clearSteerWait(input.sessionId, input.messageId)
+   return true
+  }
+  if (runEnded(state)) {
+   clearSteerWait(input.sessionId, input.messageId)
+   _optimisticRemove?.({ sessionId: input.sessionId, directory: input.directory, messageId: input.messageId })
+   return true
+  }
+  return false
+ }
+ if (settle(store.getState())) {
+  endWatch()
+  return () => { }
+ }
+ const unsubscribe = store.subscribe((state) => {
+  const echoGone = !(state.message[input.sessionId]?.some((message) => message.messageId === input.messageId))
+  if (echoGone) {
+   endWatch()
+   unsubscribe()
+   return
+  }
+  if (isStaleRuntime(input.runtimeKey) || settle(state)) {
+   endWatch()
+   unsubscribe()
+  }
+ })
+ return () => {
+  endWatch()
+  unsubscribe()
+ }
+}
+function releaseRestoredSteerWatch(sessionId: string, messageId: string): void {
+ const key = `${getRuntimeKey()}\n${sessionId}\n${messageId}`
+ const release = restoredSteerWatches.get(key)
+ if (release === undefined) return
+ restoredSteerWatches.delete(key)
+ release()
+}
+
+function armRestoredSteerWatch(input: {
+ runtimeKey: string
+ sessionId: string
+ directory?: string | null
+ messageId: string
+ runId: string | null
+}): void {
+ const key = `${input.runtimeKey}\n${input.sessionId}\n${input.messageId}`
+ if (restoredSteerWatches.has(key)) return
+ let disarmed: () => void = () => { }
+ const release = watchSteerDelivery({
+  ...input,
+  onEnd: () => {
+   if (restoredSteerWatches.get(key) !== disarmed) return
+   restoredSteerWatches.delete(key)
+  },
+ })
+ disarmed = () => {
+  if (restoredSteerWatches.get(key) !== disarmed) return
+  restoredSteerWatches.delete(key)
+  release()
+ }
+ restoredSteerWatches.set(key, disarmed)
+}
+
+export function settleSteerWaitsForRunEnd(sessionId: string, directory: string, runId: string): void {
+ const store = _childStores?.getChild(directory)
+ if (!store) return
+ const turns = store.getState().snapshot[sessionId]?.turns ?? []
+ for (const record of steerWaitsForSession(sessionId)) {
+  if (record.runId !== runId) continue
+  if (record.directory && record.directory !== directory) continue
+  if (turns.some((turn) => turn.userMessageId === record.messageId)) {
+   releaseRestoredSteerWatch(sessionId, record.messageId)
+   clearSteerWait(sessionId, record.messageId)
+   continue
+  }
+  releaseRestoredSteerWatch(sessionId, record.messageId)
+  clearSteerWait(sessionId, record.messageId)
+  _optimisticRemove?.({ sessionId, directory, messageId: record.messageId })
+ }
+}
+
+
+export function restoreQueuedSteers(sessionId: string, directory?: string | null): void {
+ const store = directory ? _childStores?.getChild(directory) : undefined
+ if (!store || !_optimisticAdd) return
+ const records = steerWaitsForSession(sessionId)
+ if (records.length === 0) return
+ const state = store.getState()
+ const snapshot = state.snapshot[sessionId]
+ if (!snapshot) return
+ const visible = state.message[sessionId] ?? []
+ for (const record of records) {
+  if (record.directory && record.directory !== directory) continue
+  const delivered = snapshot.turns.some((turn) => turn.userMessageId === record.messageId)
+  if (delivered) {
+   releaseRestoredSteerWatch(sessionId, record.messageId)
+   clearSteerWait(sessionId, record.messageId)
+   continue
+  }
+  if (snapshot.session.activeRunId !== record.runId) {
+   releaseRestoredSteerWatch(sessionId, record.messageId)
+   clearSteerWait(sessionId, record.messageId)
+   _optimisticRemove?.({ sessionId, directory, messageId: record.messageId })
+   continue
+  }
+  if (!visible.some((message) => message.messageId === record.messageId)) {
+   const parts: CanonicalMessage['parts'] = [{ type: "text", partId: `${record.messageId}:0`, content: record.text }]
+   for (const [index, item] of (record.context ?? []).entries()) {
+    parts.push({ type: "text", partId: `${record.messageId}:context:${index}`, content: item.text, metadata: item.metadata })
+   }
+   for (const [index, attachment] of record.attachments.entries()) {
+    parts.push({
+     type: "attachment",
+     partId: `${record.messageId}:attachment:${index}`,
+     attachmentId: attachment.attachmentId,
+     name: attachment.name,
+     mediaType: attachment.mediaType,
+     size: attachment.size,
+     uri: attachment.uri,
+    })
+   }
+   _optimisticAdd({
+    sessionId,
+    directory,
+    message: {
+     messageId: record.messageId,
+     sessionId,
+     turnId: `turn_${globalThis.crypto.randomUUID()}`,
+     role: "user",
+     createdAt: record.queuedAt,
+     parts,
+    },
+   })
+  }
+  armRestoredSteerWatch({
+   runtimeKey: getRuntimeKey(), sessionId, directory, messageId: record.messageId, runId: record.runId,
+  })
+ }
 }
 
 export async function optimisticSend(input: {
@@ -2168,8 +2464,9 @@ export async function revertToMessage(sessionId: string, messageId: string): Pro
  const snapshot = await canonicalClient.getSnapshot(sessionId)
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
  if (snapshot.session.sessionId !== sessionId) throw new Error("Snapshot response identified another session")
+ const revertedParts = snapshot.messages.find((message) => message.messageId === messageId)?.parts
  const result = await canonicalClient.selectSessionBranch(sessionId, { action: "revert", messageId, branchId: snapshot.branch.branchId, branchVersion: snapshot.branch.branchVersion })
- await installAuthoritativeBranch(sessionId, result, runtimeKey)
+ await installAuthoritativeBranch(sessionId, result, runtimeKey, revertedParts)
 }
 
 export async function refetchSessionMessages(sessionId: string): Promise<void> {

@@ -2328,7 +2328,7 @@ export const settingsDict = {
   'chat.message.userText.promptedByUnknown': '來自其他工作階段',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.label': '折疊',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.description': '預設折疊 Activity。',
-  'settings.openchamber.visual.option.activityRenderMode.text.label': '顯示備註',
+  'settings.openchamber.visual.option.activityRenderMode.grouped.label': '分組',
   'settings.openchamber.visual.option.activityRenderMode.summary.label': '展開',
   'settings.openchamber.visual.option.activityRenderMode.summary.description': '預設展開 Activity。',
   'settings.openchamber.visual.option.timeFormat.auto.label': '自動',

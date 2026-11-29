@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { createDeferredSafeJSONStorage, getSafeStorage } from '../utils/safeStorage';
 import { contextWindowOwnerId } from '@/lib/contextWindow/role';
 import { createContextWindowUIStorage } from '@/lib/contextWindow/storage';
@@ -20,12 +21,19 @@ import type { ContextZonePlacement } from '@/lib/workspace/zones';
 export const uiStorePersistOptions = {
   name: 'ui-store',
   storage: createDeferredSafeJSONStorage(),
-  version: 30,
+  version: 31,
   migrate: (persistedState, version) => {
     if (!persistedState || typeof persistedState !== 'object') {
       return persistedState;
     }
     const state = persistedState as Record<string, unknown>;
+
+    if (version < 31) {
+      const legacyActivityRenderMode = z.enum(['text', 'summary']).safeParse(state.activityRenderMode);
+      if (legacyActivityRenderMode.success) {
+        state.activityRenderMode = 'grouped';
+      }
+    }
 
     if (version < 23) {
       state.tableCellWrap = true;

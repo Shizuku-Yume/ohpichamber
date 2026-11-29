@@ -1,7 +1,8 @@
 import React from 'react';
 
-const GLIDE_MS = 220;
-const GLIDE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+import { GLIDE_DURATION_MS, GLIDE_EASING } from './glideTokens';
+
+
 
 const prefersReducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -40,7 +41,7 @@ export const useActivityRowGlide = (
         if (typeof rows.animate === 'function') {
             rows.animate(
                 [{ transform: `translateY(${from}px)` }, { transform: 'translateY(0)' }],
-                { duration: GLIDE_MS, easing: GLIDE_EASING },
+                { duration: GLIDE_DURATION_MS, easing: GLIDE_EASING },
             );
         }
     });

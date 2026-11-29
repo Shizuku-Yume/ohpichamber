@@ -57,6 +57,7 @@ export const UserMessageBody = React.memo(({
     userActionsMode = 'inline',
     stickyUserHeaderEnabled = true,
     extraActions,
+    isPending = false,
 }: {
     sessionId?: string;
     workspaceId?: string;
@@ -82,6 +83,7 @@ export const UserMessageBody = React.memo(({
     userActionsMode?: 'inline' | 'external-content' | 'external-actions';
     stickyUserHeaderEnabled?: boolean;
     extraActions?: MessageExtraAction[];
+    isPending?: boolean;
 }) => {
     const { locale, t } = useI18n();
     const chatSurfaceMode = useChatSurfaceMode();
@@ -273,10 +275,11 @@ export const UserMessageBody = React.memo(({
 
     const timestamp = React.useMemo(() => {
         void locale;
+        if (isPending) return null;
         if (messageCreatedAt === undefined || messageCreatedAt === null || messageCreatedAt <= 0) return null;
         const formatted = formatTimestampForDisplay(messageCreatedAt, timeFormatPreference);
         return formatted.length > 0 ? formatted : null;
-    }, [locale, messageCreatedAt, timeFormatPreference]);
+    }, [isPending, locale, messageCreatedAt, timeFormatPreference]);
 
     const hasExtraActions = Boolean(extraActions && extraActions.length > 0);
     const actionsBlock = chatSurfaceMode !== 'peek' && ((canCopyMessage && hasCopyableText) || onCopyLink || onRevert || effectiveOnFork || onToggleContextPin || hasExtraActions) && showUserActions ? (

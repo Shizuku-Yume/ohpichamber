@@ -1,8 +1,8 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 const attachmentBasename = (value: string): string => {
-  const normalized = /^(?:[A-Za-z]:\\|\\\\)/.test(value) ? value.replace(/\\/g, "/") : value;
-  const segments = normalized.split("/");
-  return segments[segments.length - 1] || value;
+    const normalized = /^(?:[A-Za-z]:\\|\\\\)/.test(value) ? value.replace(/\\/g, "/") : value;
+    const segments = normalized.split("/");
+    return segments[segments.length - 1] || value;
 };
 import { ScrollableOverlay } from "@/components/ui/ScrollableOverlay";
 import React from 'react';

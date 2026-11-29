@@ -2440,7 +2440,7 @@ export const settingsDict = {
   "chat.message.userText.promptedByUnknown": "Desde otra sesión",
   "settings.openchamber.visual.option.activityRenderMode.collapsed.label": "Colapsado",
   "settings.openchamber.visual.option.activityRenderMode.collapsed.description": "Mantener la Actividad colapsada por defecto.",
-  "settings.openchamber.visual.option.activityRenderMode.text.label": "Mostrar notas",
+  "settings.openchamber.visual.option.activityRenderMode.grouped.label": "Agrupado",
   "settings.openchamber.visual.option.activityRenderMode.summary.label": "Expandido",
   "settings.openchamber.visual.option.activityRenderMode.summary.description": "Expandir la Actividad por defecto.",
   "settings.openchamber.visual.option.timeFormat.auto.label": "Auto",

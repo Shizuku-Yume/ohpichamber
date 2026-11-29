@@ -112,6 +112,17 @@ describe('message wire schemas', () => {
     expect(PartSchema.safeParse({ ...part, sessionMentions: [{ ...mentions[0], metadata: {} }] }).success).toBe(false);
   });
 
+  test('round-trips optional text-part metadata and rejects non-object values', () => {
+    const metadata = { openchamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', quote: 'const a = 1', text: 'explain' } };
+    const part = { ...textPart, metadata };
+    expect(PartSchema.parse(JSON.parse(JSON.stringify(part)))).toEqual(part);
+    expect(TextPartSchema.parse(part).metadata).toEqual(metadata);
+    expect(TextPartSchema.parse(textPart).metadata).toBeUndefined();
+    expect(TextPartSchema.safeParse({ ...textPart, metadata: 'not-an-object' }).success).toBe(false);
+    expect(TextPartSchema.safeParse({ ...textPart, metadata: null }).success).toBe(false);
+    expect(TextPartSchema.safeParse({ ...textPart, metadata: [1] }).success).toBe(false);
+  });
+
   test('a failed result carries a machine kind beside its human detail', () => {
     const failed = { ...toolResultPart, isError: true, error: 'Command timed out after 30s', errorKind: 'timeout' };
     expect(ToolResultPartSchema.parse(failed)).toEqual(failed);

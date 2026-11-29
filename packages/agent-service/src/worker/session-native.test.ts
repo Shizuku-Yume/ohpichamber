@@ -1436,8 +1436,8 @@ test('actual SDK steer/follow-up admission retains queued identity, captured con
   const attachment = { attachmentId: 'streaming-attachment', name: 'note.txt', mediaType: 'text/plain', size: Buffer.byteLength('ATTACHMENT_MARKER'), uri: 'attachment://streaming-attachment' };
   const path = join(harness.root, 'note.txt');
   await writeFile(path, 'ATTACHMENT_MARKER');
-  const steered = await harness.worker.operation({ type: 'steer', request: { ...prompt('STEER_MARKER'), input: { text: 'STEER_MARKER', attachments: [], context: [{ kind: 'instruction', text: 'STEERING_INSTRUCTION' }] } } });
-  expect(steered).toMatchObject({ type: 'steer', ack: { sessionId: rootSessionId, runId: 'streaming-run', acceptedAt: expect.any(Number) } });
+  const steered = await harness.worker.operation({ type: 'steer', correlationId: 'steer-correlation-id', request: { ...prompt('STEER_MARKER'), input: { text: 'STEER_MARKER', attachments: [], context: [{ kind: 'instruction', text: 'STEERING_INSTRUCTION' }] } } });
+  expect(steered).toMatchObject({ type: 'steer', ack: { sessionId: rootSessionId, runId: 'streaming-run', acceptedAt: expect.any(Number), messageId: 'steer-correlation-id', queuedAt: expect.any(Number) } });
   const queued = await harness.worker.operation({
    type: 'follow-up', request: {
     ...prompt('FOLLOW_UP_MARKER'), input: {
@@ -1589,6 +1589,67 @@ test('native handoff uses OMP 19 compaction mode and reports native failures', a
   expect(failure).toMatchObject({ type: 'command', output: expect.stringContaining('fixture compaction failure') });
  } finally { compact.mockRestore(); await harness.close(); }
 });
+
+test('revert drops hidden context companions so a re-sent prompt never answers with the original context twice', async () => {
+ const harness = await fixture({ respond: () => completion() });
+ try {
+  const manager = harness.worker.session.sessionManager;
+  const mention = { kind: 'session' as const, sessionId: 'referenced-session', title: 'Referenced' };
+  await harness.worker.operation({
+   type: 'prompt', runId: 'context-run', request: {
+    ...prompt('Look at this chip.'), input: {
+     text: 'Look at this chip.', attachments: [], context: [
+      { kind: 'context', text: 'REVERT_CONTEXT_ONE', metadata: { openchamberContext: mention } },
+      { kind: 'context', text: 'REVERT_CONTEXT_TWO', metadata: {} },
+     ]
+    },
+   }
+  });
+  // The prompt operation returns at admission; the provider stream completes
+  // synchronously, so the session subscription observes run completion without
+  // a timer.
+  await waitForGoal(harness.worker, () => harness.events.some(input => input.event.type === 'run.completed'), 15000);
+  const historyBefore = await harness.worker.operation({ type: 'history', request: { sessionId: rootSessionId } });
+  if (historyBefore.type !== 'history') throw new Error('History is required');
+  const userMessage = historyBefore.history.messages.find(message => message.role === 'user');
+  if (!userMessage) throw new Error('The user prompt is required');
+  expect(userMessage.parts.filter(part => part.type === 'text' && part.partId.includes(':context:'))).toHaveLength(2);
+  // The journal serving live snapshots must not duplicate a part the emission
+  // loop reports twice (context parts have no content index, so the numeric
+  // stream tracking cannot see them).
+  const journalMessage = harness.journal.snapshot().messages.find(message => message.messageId === userMessage.messageId);
+  const journalPartIds = journalMessage?.parts.map(part => part.partId) ?? [];
+  expect(new Set(journalPartIds).size).toBe(journalPartIds.length);
+  expect(journalPartIds.filter(partId => partId.includes(':context:'))).toHaveLength(2);
+
+  const before = harness.worker.seed();
+  const reverted = await harness.worker.operation({
+   type: 'branch', request: {
+    action: 'revert', messageId: userMessage.messageId,
+    branchId: before.branch.branchId, branchVersion: before.branch.branchVersion
+   }
+  });
+  if (reverted.type !== 'branch') throw new Error('Native revert response is required');
+  expect(reverted.result.draft?.text).toBe('Look at this chip.');
+  // The leaf must not sit on a hidden companion: synthetic user messages,
+  // fileMention or developer entries would re-inject the captured context
+  // into the next prompt the user sends from the restored draft.
+  const leafId = manager.getLeafId();
+  const leafEntry = leafId ? manager.getEntry(leafId) : undefined;
+  const leafMessage = leafEntry?.type === 'message' ? leafEntry.message : undefined;
+  expect(leafMessage?.synthetic ?? false).toBe(false);
+  expect(leafMessage?.role === 'fileMention' || leafMessage?.role === 'developer').toBe(false);
+
+  // Re-send the restored draft without any chips: the model-facing request
+  // must carry neither companion context nor a canonical copy of it.
+  harness.requests.length = 0;
+  await harness.worker.operation({ type: 'prompt', runId: 'resent-run', request: prompt('Look at this chip.') });
+  await waitForGoal(harness.worker, () => harness.requests.some(request => JSON.stringify(request).includes('Look at this chip.')), 15000);
+  const resent = requestContaining(harness.requests, 'Look at this chip.');
+  expect(JSON.stringify(resent)).not.toContain('REVERT_CONTEXT_ONE');
+  expect(JSON.stringify(resent)).not.toContain('REVERT_CONTEXT_TWO');
+ } finally { await harness.close(); }
+}, 30000);
 
 test('compaction can be cancelled without an active run through the worker control', async () => {
  const harness = await fixture({ respond: () => completion() });

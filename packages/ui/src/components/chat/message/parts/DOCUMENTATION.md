@@ -284,6 +284,11 @@ Descriptions must not invent protocol metadata, aliases, or a successful mutatio
   panel, and custom schemes still use confirmation.
   Transcript preview helpers use native `Part.content` and attachment names;
   terminal-only previews reuse the same terminal parser as `UserTextPart`.
+  A `code-comment` or `file-quote` card carries an open button beside its
+  caption that opens the file or diff the comment was written on
+  (`components/comments/useOpenCommentSource.ts`), so a sent comment leads
+  back to its line. It is a separate action so the quote keeps expanding on
+  click, and a whole-file comment with no quote still has it.
   Local composer metadata is formatted before canonical capture, not added to
   transcript parts. Raw context-sidebar rows share `rawMessagePreview.ts`
   rather than maintaining a second part-label/snippet implementation. Token

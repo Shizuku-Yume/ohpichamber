@@ -12,6 +12,7 @@ export const AcceptedPromptReceiptSchema = z.strictObject({
   operation: PromptReceiptOperationSchema,
   runId: EntityIdSchema,
   userMessageId: EntityIdSchema.optional(),
+  queuedAt: TimestampSchema.optional(),
   acceptedAt: TimestampSchema,
   expiresAt: TimestampSchema,
 }).refine(

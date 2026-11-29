@@ -1305,7 +1305,7 @@ describe('canonical session route contracts', () => {
           if (pathname.endsWith(`/${route}`)) {
             dispatched.push({ pathname, body: JSON.parse(init.body) });
             if (operation === 'send') return Response.json({ run: { runId: init.body ? JSON.parse(init.body).runId : 'run', sessionId: id, status: 'running', origin: 'host', createdAt: 1 } });
-            if (operation === 'steer') return Response.json({ sessionId: id, runId: 'run-live', acceptedAt: 2 });
+            if (operation === 'steer') return Response.json({ sessionId: id, runId: 'run-live', acceptedAt: 2, messageId: 'steer-msg-1', queuedAt: 2 });
             return Response.json({ sessionId: id, followUpId: 'follow-1', acceptedAt: 2 });
           }
           throw new Error(`Unexpected service request ${pathname}`);

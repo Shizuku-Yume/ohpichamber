@@ -2464,7 +2464,7 @@ export const settingsDict = {
   'chat.message.userText.promptedByUnknown': 'מהפעלה אחרת',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.label': 'מקופל',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.description': 'הפעילות מקופלת כברירת מחדל.',
-  'settings.openchamber.visual.option.activityRenderMode.text.label': 'הצגת הערות',
+  'settings.openchamber.visual.option.activityRenderMode.grouped.label': 'מקובץ',
   'settings.openchamber.visual.option.activityRenderMode.summary.label': 'מורחב',
   'settings.openchamber.visual.option.activityRenderMode.summary.description': 'הפעילות מורחבת כברירת מחדל.',
   'settings.openchamber.visual.option.timeFormat.auto.label': 'אוטומטי',

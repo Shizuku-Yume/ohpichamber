@@ -2443,7 +2443,7 @@ export const settingsDict = {
   'chat.message.userText.promptedByUnknown': '来自其他会话',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.label': '折叠',
   'settings.openchamber.visual.option.activityRenderMode.collapsed.description': '默认折叠 Activity。',
-  'settings.openchamber.visual.option.activityRenderMode.text.label': '显示备注',
+  'settings.openchamber.visual.option.activityRenderMode.grouped.label': '分组',
   'settings.openchamber.visual.option.activityRenderMode.summary.label': '展开',
   'settings.openchamber.visual.option.activityRenderMode.summary.description': '默认展开 Activity。',
   'settings.openchamber.visual.option.timeFormat.auto.label': '自动',

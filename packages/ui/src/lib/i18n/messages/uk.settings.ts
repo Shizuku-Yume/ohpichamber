@@ -2440,7 +2440,7 @@ export const settingsDict = {
   "chat.message.userText.promptedByUnknown": "З іншої сесії",
   "settings.openchamber.visual.option.activityRenderMode.collapsed.label": "Згорнуто",
   "settings.openchamber.visual.option.activityRenderMode.collapsed.description": "Зберігати активність згорнутою за умовчанням.",
-  "settings.openchamber.visual.option.activityRenderMode.text.label": "Показувати нотатки",
+  "settings.openchamber.visual.option.activityRenderMode.grouped.label": "Згруповано",
   "settings.openchamber.visual.option.activityRenderMode.summary.label": "Розгорнуто",
   "settings.openchamber.visual.option.activityRenderMode.summary.description": "Розгортати активність за замовчуванням.",
   "settings.openchamber.visual.option.timeFormat.auto.label": "Авто",

@@ -20,6 +20,8 @@ import {
   remoteTraits,
   instanceHost,
   defaultSourceControlIdentities,
+  gitRemoteOf,
+  withRepositorySshHostNames,
 } from './identity';
 import { acmeDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from './providers/descriptor.fixture';
 
@@ -30,8 +32,10 @@ const repository = {
   repositoryId: 'repo-one',
   configRevision: 'config-one',
   bare: false,
-  remotes: [{ name: 'origin', fetch: { displayUrl: 'https://github.com/team/repo', fingerprint: 'fetch' },
-    push: { displayUrl: 'https://github.com/team/repo', fingerprint: 'push' } }],
+  remotes: [{
+    name: 'origin', fetch: { displayUrl: 'https://github.com/team/repo', fingerprint: 'fetch' },
+    push: { displayUrl: 'https://github.com/team/repo', fingerprint: 'push' }
+  }],
 };
 
 const bindingRead = (status: 'bound' | 'needs-attention' | 'missing'): SourceControlBindingRead => {
@@ -43,8 +47,10 @@ const bindingRead = (status: 'bound' | 'needs-attention' | 'missing'): SourceCon
     binding: {
       repositoryId: repository.repositoryId,
       revision: 3,
-      providers: [{ provider: 'github', instance: 'github.com', accountId: 'github.com#7', primaryRemote: 'origin',
-        readiness: status === 'bound' ? 'ready' : 'account-unavailable', endpoint: repository.remotes[0].fetch }],
+      providers: [{
+        provider: 'github', instance: 'github.com', accountId: 'github.com#7', primaryRemote: 'origin',
+        readiness: status === 'bound' ? 'ready' : 'account-unavailable', endpoint: repository.remotes[0].fetch
+      }],
       remotes: [],
       auxiliary: [],
       state: status === 'bound' ? 'bound' : 'needs-attention',
@@ -98,6 +104,29 @@ describe('source-control identity resolution', () => {
     for (const url of ['git@giteassh.example.com:team/repo.git', 'ssh://git@giteassh.example.com/team/repo.git', 'ssh://git@GITEASSH.example.com:22/team/repo.git']) {
       expect(resolveSourceControlIdentity(remote(url), [identity])).toBe(identity);
     }
+  });
+
+  test('matches a remote on an SSH alias by the host the server resolved it to', () => {
+    const expected = { provider: 'github', instance: 'github.com' };
+    const aliased = { ...remote('git@gh-work:team/repo.git'), sshHostName: 'github.com' };
+    expect(resolveSourceControlIdentity(aliased, defaults)).toEqual(expected);
+    expect(resolveSourceControlIdentity({ ...aliased, sshHostName: 'example.invalid' }, defaults)).toBeNull();
+    expect(resolveSourceControlIdentity(remote('git@gh-work:team/repo.git'), defaults)).toBeNull();
+    expect(resolveSourceControlIdentity({ ...remote('gh-work:team/repo.git'), sshHostName: 'github.com' }, defaults)).toEqual(expected);
+  });
+
+  test('carries a resolved alias host only onto the same remote addresses', () => {
+    const read = {
+      remotes: [{
+        name: 'origin', sshHostName: 'github.com',
+        fetch: { displayUrl: 'git@gh-work:team/repo.git', fingerprint: 'f' }, push: { displayUrl: 'git@gh-work:team/repo.git', fingerprint: 'p' }
+      }]
+    };
+    const origin = { name: 'origin', fetchUrl: 'git@gh-work:team/repo.git', pushUrl: 'git@gh-work:team/repo.git' };
+    expect(withRepositorySshHostNames([origin], read)).toEqual([{ ...origin, sshHostName: 'github.com' }]);
+    const moved = { ...origin, fetchUrl: 'git@gh-other:team/repo.git', pushUrl: 'git@gh-other:team/repo.git' };
+    expect(withRepositorySshHostNames([moved], read)).toEqual([moved]);
+    expect(gitRemoteOf(read.remotes[0])).toEqual({ ...origin, sshHostName: 'github.com' });
   });
 
   test('does not recognize HTTPS on an instance\'s SSH-only host', () => {
@@ -477,7 +506,7 @@ describe('unavailableAccountReason', () => {
 
 describe('activeIdentityFor', () => {
   const fromAuthor = (author: { userName: string; userEmail: string }) =>
-    ({ id: 'local-config', name: author.userName, ...author });
+  ({ id: 'local-config', name: author.userName, ...author });
   const work = { id: 'work', name: 'Work', userName: 'Ada', userEmail: 'ada@work.example' };
   const system = { id: 'global', name: 'Machine', userName: 'Machine', userEmail: 'machine@example.invalid' };
 

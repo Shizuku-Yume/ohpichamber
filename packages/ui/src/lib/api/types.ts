@@ -35,7 +35,10 @@ export type {
   TrackerStatesResult,
   TrackerWorkflowState,
 } from '../trackers/types';
-
+import type { GitWorktreeValidationResult } from './worktree-validation';
+export type { GitWorktreeValidationResult };
+import type { GitWorktreeInfo } from './git-worktree-info';
+export type { GitWorktreeInfo } from './git-worktree-info';
 import type { SourceControlProviderDescriptor } from '../source-control/providers/descriptor';
 import type { TrackerAPI } from '../trackers/types';
 
@@ -726,6 +729,8 @@ export type GitNetworkOperationErrorCode =
   | 'CHECKOUT_TOO_LARGE'
   | 'PATH_LENGTH_LIMIT'
   | 'BRANCH_NAME_CONFLICT'
+  | 'SUBMODULE_SOURCE_LOCAL'
+  | 'LFS_SOURCE_LOCAL'
   | 'UNKNOWN';
 
 export interface GitNetworkOperationError<Code extends GitNetworkOperationErrorCode = GitNetworkOperationErrorCode> {
@@ -930,16 +935,6 @@ export interface CommitFileDiffResponse {
   isBinary: boolean;
 }
 
-export interface GitWorktreeInfo {
-  head: string;
-  name: string;
-  branch: string;
-  path: string;
-  title?: string;
-  pinnedAt?: number;
-  pinList?: string;
-  provenance?: GitContributorWorktreeProvenance;
-}
 
 export interface GitWorktreeTitleResult {
   title: string;
@@ -957,20 +952,6 @@ export interface GitContributorWorktreeProvenance {
   trust: 'untrusted';
   push: 'destination-selection-required';
   prunable?: boolean;
-}
-
-export interface GitWorktreeValidationError {
-  code: string;
-  message: string;
-}
-
-export interface GitWorktreeValidationResult {
-  ok: boolean;
-  errors: GitWorktreeValidationError[];
-  resolved?: {
-    mode?: 'new' | 'existing';
-    localBranch?: string | null;
-  };
 }
 
 export class GitWorktreeRequestError extends Error {

@@ -151,8 +151,8 @@ describe('remote Fetch operation contract', () => {
     const anonymous = { ...plan, transport: { mode: 'anonymous', verification: { status: 'anonymous' } } };
     expect(gitNetworkOperationSchema.parse(anonymous)).toEqual(anonymous);
     for (const extra of [{ actor: { kind: 'ssh-key', fingerprint: `SHA256:${'a'.repeat(43)}` } },
-      { credentialId: 'private' }, { verification: { status: 'verified', method: 'credential' } },
-      { verification: { status: 'unverified', reason: 'system-credentials' } }]) {
+    { credentialId: 'private' }, { verification: { status: 'verified', method: 'credential' } },
+    { verification: { status: 'unverified', reason: 'system-credentials' } }]) {
       expect(gitNetworkOperationSchema.safeParse({ ...anonymous, transport: { ...anonymous.transport, ...extra } }).success).toBe(false);
     }
   });
@@ -262,7 +262,7 @@ const networkOperation = (
   state: GitNetworkOperation['state'],
   operation: 'push' | 'fetch' | 'pull' | 'sync' | 'clone' = 'push',
   operationId = 'operation-one',
- ) => {
+) => {
   const base = {
     operationId,
     runtimeIdentity: { id: 'runtime-one', platform: 'web' },
@@ -641,9 +641,11 @@ describe('gitApiHttp branch comparisons', () => {
       globalThis.fetch = Object.assign(async (_input: RequestInfo | URL, init?: RequestInit) => {
         const body = diffsRequestSchema.parse(JSON.parse(String(init?.body)));
         bodies.push(body);
-        return Response.json({ diffs: body.paths.map((path) => path === 'gone.ts'
-          ? { path, error: 'Path not found', code: 'path_not_found' }
-          : { path, diff: `patch ${path}` }) });
+        return Response.json({
+          diffs: body.paths.map((path) => path === 'gone.ts'
+            ? { path, error: 'Path not found', code: 'path_not_found' }
+            : { path, diff: `patch ${path}` })
+        });
       }, previousFetch);
       const paths = [...Array.from({ length: 1001 }, (_, index) => `f${index}.ts`), 'gone.ts'];
       const entries = await getGitDiffs('/repo', { paths, staged: true, contextLines: 3 });
@@ -1336,14 +1338,16 @@ describe('gitApiHttp network operations', () => {
   test('enforces the server error-code registry for each terminal state', async () => {
     installWindowMock();
     const allowed = [
-      { state: 'failed', codes: [
-        'INVALID_REQUEST',
-        'AUTHENTICATION_REQUIRED',
-        'AUTHENTICATION_FAILED',
-        'TRANSPORT_FAILED',
-        'RUNTIME_UNSUPPORTED',
-        'UNKNOWN',
-      ] },
+      {
+        state: 'failed', codes: [
+          'INVALID_REQUEST',
+          'AUTHENTICATION_REQUIRED',
+          'AUTHENTICATION_FAILED',
+          'TRANSPORT_FAILED',
+          'RUNTIME_UNSUPPORTED',
+          'UNKNOWN',
+        ]
+      },
       { state: 'cancelled', codes: ['CANCELLED', 'TIMEOUT'] },
       { state: 'outcome-unknown', codes: ['OUTCOME_UNKNOWN'] },
       { state: 'conflicted', codes: ['STALE_REPOSITORY', 'STALE_BINDING', 'STALE_CONFIG', 'REMOTE_CHANGED', 'CONFLICT'] },
@@ -1556,8 +1560,8 @@ describe('gitApiHttp network operations', () => {
           current: 'main', tracking: null, ahead: 0, behind: statusRequestCount, files: [], isClean: true,
         });
       }
-       if (url === '/api/git/network-operations') return Response.json(networkOperation('planned', 'push', 'operation-poll'));
-       return Response.json(networkOperation(operationState, 'push', 'operation-poll'));
+      if (url === '/api/git/network-operations') return Response.json(networkOperation('planned', 'push', 'operation-poll'));
+      return Response.json(networkOperation(operationState, 'push', 'operation-poll'));
     }) as typeof fetch;
 
     try {
@@ -1583,14 +1587,14 @@ describe('gitApiHttp network operations', () => {
       steps: GitNetworkOperationStep[];
       invalidates: boolean;
     }> = [
-      { operation: 'pull', state: 'cancelled', steps: [], invalidates: false },
-      { operation: 'fetch', state: 'cancelled', steps: ['transferred'], invalidates: true },
-      { operation: 'pull', state: 'cancelled', steps: ['transferred'], invalidates: true },
-      { operation: 'pull', state: 'conflicted', steps: ['transferred'], invalidates: true },
-      { operation: 'pull', state: 'outcome-unknown', steps: ['updated-local-repository'], invalidates: true },
-      { operation: 'pull', state: 'failed', steps: ['transferred', 'cleaned-up'], invalidates: true },
-      { operation: 'pull', state: 'failed', steps: [], invalidates: false },
-    ];
+        { operation: 'pull', state: 'cancelled', steps: [], invalidates: false },
+        { operation: 'fetch', state: 'cancelled', steps: ['transferred'], invalidates: true },
+        { operation: 'pull', state: 'cancelled', steps: ['transferred'], invalidates: true },
+        { operation: 'pull', state: 'conflicted', steps: ['transferred'], invalidates: true },
+        { operation: 'pull', state: 'outcome-unknown', steps: ['updated-local-repository'], invalidates: true },
+        { operation: 'pull', state: 'failed', steps: ['transferred', 'cleaned-up'], invalidates: true },
+        { operation: 'pull', state: 'failed', steps: [], invalidates: false },
+      ];
 
     try {
       for (const [index, current] of cases.entries()) {
@@ -1707,6 +1711,31 @@ describe('gitApiHttp network operations', () => {
     }
   });
 
+  test('accepts a clone endpoint display whose path has percent-encoded spaces', async () => {
+    installWindowMock();
+    const displayUrl = 'https://dev.azure.com/org/CRM%202.0/_git/CRM%20Example';
+    const operation = networkOperation('planned', 'clone', 'operation-azure-clone');
+    // SAFETY: This test double implements the fetch arguments and always returns a Response.
+    globalThis.fetch = (async () => Response.json({
+      ...operation,
+      transport: { mode: 'system', verification: { status: 'unverified', reason: 'system-credentials' } },
+      target: { ...operation.target, remote: { ...operation.target.remote, displayUrl } },
+    })) as typeof fetch;
+    const request: GitNetworkOperationRequest = {
+      operation: 'clone',
+      remoteUrl: displayUrl,
+      destinationPath: '/new/repo',
+      transportMode: 'system',
+      unverifiedConfirmed: true,
+    };
+
+    try {
+      expect(await planNetworkOperation(request)).toMatchObject({ target: { remote: { displayUrl } } });
+    } finally {
+      restoreMocks();
+    }
+  });
+
   test('keeps clone planning distinct and sends its pre-repository fields', async () => {
     installWindowMock();
     const calls: FetchCall[] = [];
@@ -1741,8 +1770,10 @@ describe('gitApiHttp network operations', () => {
   });
 
   test('accepts partial clone only with authoritative completed-checkout evidence', () => {
-    const operation = { ...networkOperation('planned', 'clone', 'retained-clone'), state: 'partial',
-      error: { code: 'UNKNOWN', message: 'Checkout retained. Finish Git setup.' } };
+    const operation = {
+      ...networkOperation('planned', 'clone', 'retained-clone'), state: 'partial',
+      error: { code: 'UNKNOWN', message: 'Checkout retained. Finish Git setup.' }
+    };
     expect(gitNetworkOperationSchema.safeParse({ ...operation, completedSteps: ['transferred'] }).success).toBe(false);
     expect(gitNetworkOperationSchema.safeParse({ ...operation, completedSteps: ['transferred', 'checked-out'] }).success).toBe(true);
   });
@@ -1768,17 +1799,21 @@ describe('gitApiHttp network operations', () => {
     }).success).toBe(false);
     expect(gitNetworkOperationSchema.safeParse({
       ...operation,
-      target: { ...operation.target, requirements: [{
-        kind: 'submodule', path: 'vendor/library', endpoint: { ...endpoint, displayUrl: 'https://token@modules.example/team/library.git' },
-      }] },
+      target: {
+        ...operation.target, requirements: [{
+          kind: 'submodule', path: 'vendor/library', endpoint: { ...endpoint, displayUrl: 'https://token@modules.example/team/library.git' },
+        }]
+      },
     }).success).toBe(false);
     expect(gitNetworkOperationSchema.safeParse({
       ...operation,
       state: 'failed', error: { code: 'AUTHENTICATION_REQUIRED', message: 'Grant required' },
       hydration: {
         status: 'authorization-required',
-        submodules: [{ path: '/private/library', status: 'authorization-required', endpoint,
-          error: { code: 'AUTHENTICATION_REQUIRED', message: 'Grant required' } }],
+        submodules: [{
+          path: '/private/library', status: 'authorization-required', endpoint,
+          error: { code: 'AUTHENTICATION_REQUIRED', message: 'Grant required' }
+        }],
         lfs: [],
       },
     }).success).toBe(false);
@@ -1811,7 +1846,7 @@ describe('gitApiHttp network operations', () => {
       }
       if (url.endsWith('/api/git/network-operations')) {
         return Response.json({
-           ...networkOperation('planned', 'push', 'operation-runtime'),
+          ...networkOperation('planned', 'push', 'operation-runtime'),
           runtimeIdentity: { id: 'server-a', platform: 'web' },
         });
       }
@@ -1834,7 +1869,7 @@ describe('gitApiHttp network operations', () => {
       switchRuntimeEndpoint({ apiBaseUrl: 'https://runtime-b.example', runtimeKey: 'runtime-b' });
       await getGitStatus(request.directory);
       resolveExecute(Response.json({
-         ...networkOperation('succeeded', 'push', 'operation-runtime'),
+        ...networkOperation('succeeded', 'push', 'operation-runtime'),
         runtimeIdentity: { id: 'server-a', platform: 'web' },
       }));
       await expect(completion).rejects.toThrow('stale runtime');
@@ -1872,7 +1907,7 @@ describe('batched project reads', () => {
     const writer = stream.writable.getWriter();
     const encoder = new TextEncoder();
     const calls: FetchCall[] = [];
-    let notifyStarted = () => {};
+    let notifyStarted = () => { };
     const started = new Promise<void>((resolve) => { notifyStarted = resolve; });
     // SAFETY: fetch has a Bun-only preconnect member unused by these HTTP reads.
     globalThis.fetch = (async (input, init) => {
@@ -2017,7 +2052,7 @@ describe('batched project reads', () => {
     installWindowMock();
     const directory = '/batch/cheap-check-repo';
     const bodies: Array<{ directories: string[]; fields?: string[] }> = [];
-    let releaseStatus: () => void = () => {};
+    let releaseStatus: () => void = () => { };
     const statusGate = new Promise<void>((resolve) => {
       releaseStatus = resolve;
     });
@@ -2119,7 +2154,7 @@ describe('batched project reads', () => {
   test('does not overwrite a newer status cache with a stale batch warm', async () => {
     installWindowMock();
     const directory = '/batch/version-guard-repo';
-    let releaseBatch: () => void = () => {};
+    let releaseBatch: () => void = () => { };
     const batchGate = new Promise<void>((resolve) => {
       releaseBatch = resolve;
     });

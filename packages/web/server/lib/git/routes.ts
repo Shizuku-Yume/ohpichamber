@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { registerGitStatusBatchRoute } from './status-batch.js';
+import { registerGitRangeRoutes } from './range-routes.js';
 import { isBoolean, isPlainObject, isString } from '../shared/guards.js';
 import { createGitRedactor, redactGitText } from './redaction.js';
 import { runAsUserAction } from '../environment/refresh-scope.js';
@@ -41,6 +42,7 @@ export interface GitRouteDependencies {
   emitWorktreeChanged?: Parameters<typeof subscribeWorktreeTopologyChanges>[0];
   worktreeLeaseControl?: WorktreeLeaseControl | undefined;
   worktreeArchiveSessionService?: WorktreeArchiveSessionService | undefined;
+  worktreeInstanceDisposer?: ((directory: string) => Promise<void>) | undefined;
   onBranchRewritten?: BindingRoutes['invalidateBranchStatus'];
 }
 type GitLibraries = typeof gitIndex;
@@ -132,7 +134,7 @@ export function registerGitRoutes(app: Application, {
   networkOperations, managedSshInventory, getSourceControlBinding, contributorProvenance, resolveChangeRequestSource,
   backfillIdentities,
   createHttpsCredentialReference, resolveSourceControlAccount, errorRedactionSecrets = [], worktreeBootstrapStore,
-  worktreeLeaseControl, worktreeArchiveSessionService,
+  worktreeLeaseControl, worktreeArchiveSessionService, worktreeInstanceDisposer,
   emitWorktreeChanged, onBranchRewritten,
 }: GitRouteDependencies = {}) {
   let gitLibraries: GitLibraries | null = null;
@@ -319,7 +321,7 @@ export function registerGitRoutes(app: Application, {
     resolveChangeRequestSource,
     createHttpsCredentialReference,
     resolveSourceControlAccount,
-    worktreeBootstrapStore,
+    worktreeBootstrapStore, disposeInstance: worktreeInstanceDisposer,
   });
   const rejectLegacyNetworkOperation = async (directory: string, res: Response) => {
     if (contributorProvenance?.read instanceof Function) {
@@ -957,9 +959,13 @@ export function registerGitRoutes(app: Application, {
     return (body: UncheckedFields) => getIntegrateConflictDetails(body.tempWorktreePath);
   });
 
+  handleIntegrateAction('conflicts', async () => {
+    const { listIntegrateConflicts } = await getGitLibraries();
+    return (body: UncheckedFields) => listIntegrateConflicts(body.directory);
+  });
   handleIntegrateAction('cherry-pick-status', async () => {
-    const { isCherryPickInProgress } = await getGitLibraries();
-    return (body: UncheckedFields) => isCherryPickInProgress(body.tempWorktreePath);
+    const { isIntegrateInProgress } = await getGitLibraries();
+    return (body: UncheckedFields) => isIntegrateInProgress(body.tempWorktreePath);
   });
 
   handleIntegrateAction('run', async () => {
@@ -1083,101 +1089,7 @@ export function registerGitRoutes(app: Application, {
     }
   });
 
-  app.get('/api/git/range-diff', async (req, res) => {
-    const { getRangeDiff } = await getGitLibraries();
-    try {
-      const directory = req.query.directory;
-      if (!directory || !isString(directory)) {
-        return res.status(400).json({ error: 'directory parameter is required' });
-      }
-
-      const base = req.query.base;
-      const head = req.query.head;
-      if (!base || !isString(base) || !head || !isString(head)) {
-        return res.status(400).json({ error: 'base and head parameters are required' });
-      }
-
-      const pathParam = isString(req.query.path) && req.query.path ? req.query.path : undefined;
-      const context = req.query.context ? parseInt(String(req.query.context), 10) : undefined;
-      const previousPath = String(req.query.previousPath ?? '') || undefined;
-
-      const diff = await getRangeDiff(directory, {
-        base,
-        head,
-        includeWorkingTree: req.query.includeWorkingTree === 'true',
-        path: pathParam,
-        previousPath,
-        contextLines: Number.isFinite(context) ? context : 3,
-      });
-
-      res.json({ diff });
-    } catch (error) {
-      console.error('Failed to get git range diff:', error);
-      res.status(500).json({ error: messageOf(error) || 'Failed to get git range diff' });
-    }
-  });
-
-  app.get('/api/git/range-file-versions', async (req, res) => {
-    const { getRangeFileVersions } = await getGitLibraries();
-    try {
-      const directory = resolveDirectoryQuery(req.query.directory);
-      const [base, head, filePath] = [req.query.base, req.query.head, req.query.path].map((value) => String(value ?? ''));
-      if (!directory) {
-        return res.status(400).json({ error: 'directory parameter is required' });
-      }
-      if (!base || !head || !filePath) {
-        return res.status(400).json({ error: 'base, head and path parameters are required' });
-      }
-      const previousPath = String(req.query.previousPath ?? '') || undefined;
-      res.json(await getRangeFileVersions(directory, { base, head, path: filePath, previousPath, includeWorkingTree: req.query.includeWorkingTree === 'true' }));
-    } catch (error) {
-      console.error('Failed to read file versions:', error);
-      res.status(500).json({ error: messageOf(error) || 'Failed to read file versions' });
-    }
-  });
-
-  app.get('/api/git/branch-base', async (req, res) => {
-    const { getBranchBase } = await getGitLibraries();
-    try {
-      const directory = resolveDirectoryQuery(req.query.directory);
-      if (!directory) {
-        return res.status(400).json({ error: 'directory parameter is required' });
-      }
-
-      const branch = resolveDirectoryQuery(req.query.branch);
-      if (!branch) {
-        return res.status(400).json({ error: 'branch parameter is required' });
-      }
-
-      const result = await getBranchBase(directory, branch);
-      res.json(result);
-    } catch (error) {
-      console.error('Failed to get branch base:', error);
-      res.status(500).json({ error: messageOf(error) || 'Failed to get branch base' });
-    }
-  });
-
-  app.get('/api/git/range-files', async (req, res) => {
-    const { getRangeFiles } = await getGitLibraries();
-    try {
-      const directory = resolveDirectoryQuery(req.query.directory);
-      if (!directory) {
-        return res.status(400).json({ error: 'directory parameter is required' });
-      }
-
-      const base = resolveDirectoryQuery(req.query.base);
-      const head = resolveDirectoryQuery(req.query.head);
-      if (!base || !head) {
-        return res.status(400).json({ error: 'base and head parameters are required' });
-      }
-
-      const files = await getRangeFiles(directory, { base, head, includeWorkingTree: req.query.includeWorkingTree === 'true' });
-      res.json({ files });
-    } catch (error) {
-      console.error('Failed to get git range files:', error);
-      res.status(500).json({ error: messageOf(error) || 'Failed to get git range files' });
-    }
-  });
+  registerGitRangeRoutes(app, getGitLibraries, { networkOperations, getSourceControlBinding });
 
   app.post('/api/git/revert', async (req, res) => {
     const { revertFile } = await getGitLibraries();
@@ -1854,7 +1766,7 @@ export function registerGitRoutes(app: Application, {
         return res.status(400).json({ error: 'Invalid contributor worktree request', code: 'INVALID_CONTRIBUTOR_WORKTREE' });
       }
       const input = await worktreeCreation.validationInput(directory, req.body || {});
-      const result = await validateWorktreeCreate(directory, input);
+      const result = await validateWorktreeCreate(directory, input, { bootstrapStore: worktreeBootstrapStore });
       res.json(result);
     } catch (error) {
       if (error instanceof WorktreeCreationError) {

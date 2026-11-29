@@ -8,7 +8,7 @@ import {
   activeIdentityFor,
   isSshRemoteUrl,
   proposeIdentityForHost,
-  remoteTraits,
+  remoteTraits, repositoryRemoteTraits,
   type RemoteTraits,
   selectableIdentities,
   identityAccountConnected,
@@ -418,13 +418,14 @@ export const DirectoryExplorerDialog: React.FC<DirectoryExplorerDialogProps> = (
   const identityRemote = React.useMemo((): RemoteTraits | null => {
     if (isCloneMode) return cloneRemoteUrl.trim() ? remoteTraits(cloneRemoteUrl) : null;
     if (!existingPrimaryRemote) return null;
-    return { host: existingPrimaryRemote.host, https: existingPrimaryRemote.https, ssh: existingPrimaryRemote.ssh };
+    const fetchTraits = repositoryRemoteTraits(existingPrimaryRemote);
+    return { ...fetchTraits, https: existingPrimaryRemote.https, ssh: existingPrimaryRemote.ssh };
   }, [isCloneMode, cloneRemoteUrl, existingPrimaryRemote]);
   const identityHost = identityRemote?.host ?? null;
   const identityChoiceKey = `${isCloneMode ? 'clone' : 'add'}:${identityHost ?? ''}`;
   const identityApplicabilityOf = React.useCallback((identity: GitIdentityProfile): IdentityApplicability =>
     identityRemote ? identityApplicability(identity, identityRemote) : { applicable: true },
-  [identityRemote]);
+    [identityRemote]);
   const existingAuthor = existingRepository?.author ?? null;
   const proposedIdentity = React.useMemo(() => {
     const applicable = availableGitIdentities.filter((identity) => identityApplicabilityOf(identity).applicable);
@@ -467,16 +468,16 @@ export const DirectoryExplorerDialog: React.FC<DirectoryExplorerDialogProps> = (
   const submitActionLabel = !isCloneMode && selectionPaths.length > 0
     ? t('directoryExplorerDialog.actions.addSelected')
     : isAlreadyAdded
-    ? t('directoryExplorerDialog.actions.alreadyAdded')
-    : isCloneMode
-      ? isConfirming
-        ? t('directoryExplorerDialog.actions.cloning')
-        : t('directoryExplorerDialog.actions.cloneAndAdd')
-    : isConfirming
-      ? t('directoryExplorerDialog.actions.adding')
-    : shouldCreateTarget
-      ? t('directoryExplorerDialog.actions.createAndAdd')
-      : t('directoryExplorerDialog.actions.addProject');
+      ? t('directoryExplorerDialog.actions.alreadyAdded')
+      : isCloneMode
+        ? isConfirming
+          ? t('directoryExplorerDialog.actions.cloning')
+          : t('directoryExplorerDialog.actions.cloneAndAdd')
+        : isConfirming
+          ? t('directoryExplorerDialog.actions.adding')
+          : shouldCreateTarget
+            ? t('directoryExplorerDialog.actions.createAndAdd')
+            : t('directoryExplorerDialog.actions.addProject');
 
   React.useLayoutEffect(() => {
     const button = addButtonRef.current;
@@ -815,8 +816,10 @@ export const DirectoryExplorerDialog: React.FC<DirectoryExplorerDialogProps> = (
     </div>
   );
 
-  const browseMemory = browseListMemory({ runtimeKey, openCodeView: false, browseDirectory: browseDirectoryAbsolutePath,
-    filter: browseFilterQuery, showHidden, listedDirectory: listing.directory, loading: isLoading, failed: Boolean(browseErrorReason) });
+  const browseMemory = browseListMemory({
+    runtimeKey, openCodeView: false, browseDirectory: browseDirectoryAbsolutePath,
+    filter: browseFilterQuery, showHidden, listedDirectory: listing.directory, loading: isLoading, failed: Boolean(browseErrorReason)
+  });
   const resultsSection = (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/60 bg-[var(--surface-elevated)] shadow-sm">
       <ScrollableOverlay memoryKey={browseMemory.key} memoryReady={browseMemory.ready} outerClassName="max-h-[min(28rem,58vh)]" className="p-2">

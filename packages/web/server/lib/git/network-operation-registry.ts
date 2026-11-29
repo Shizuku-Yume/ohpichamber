@@ -109,7 +109,7 @@ const ERROR_CODES = new Set([
   'INVALID_REQUEST', 'NOT_FOUND', 'STALE_REPOSITORY', 'STALE_BINDING', 'STALE_CONFIG',
   'REMOTE_CHANGED', 'AUTHENTICATION_REQUIRED', 'AUTHENTICATION_FAILED', 'TRANSPORT_FAILED',
   'CONFLICT', 'CANCELLED', 'TIMEOUT', 'OUTCOME_UNKNOWN', 'RUNTIME_UNSUPPORTED', 'UNKNOWN',
-  'GIT_LFS_CLIENT_MISSING', 'CHECKOUT_TOO_LARGE',
+  'GIT_LFS_CLIENT_MISSING', 'CHECKOUT_TOO_LARGE', 'SUBMODULE_SOURCE_LOCAL', 'LFS_SOURCE_LOCAL',
 ]);
 const FAILURE_ERROR_CODES = new Set([
   'INVALID_REQUEST', 'AUTHENTICATION_REQUIRED', 'AUTHENTICATION_FAILED', 'TRANSPORT_FAILED',
@@ -131,10 +131,10 @@ const isValidSyncStepResults = (value: unknown): value is StoredNetworkStep[] =>
     && memberOf(SYNC_STEP_STATUSES, result.status)
     && ((includes(['succeeded', 'skipped'], result.status) && result.error === undefined)
       || (!includes(['succeeded', 'skipped'], result.status) && isPlainObject(result.error)
-      && hasExactKeys(result.error, ['code', 'message'])
-      && memberOf(ERROR_CODES, result.error.code)
-      && isString(result.error.message)
-      && Boolean(result.error.message))));
+        && hasExactKeys(result.error, ['code', 'message'])
+        && memberOf(ERROR_CODES, result.error.code)
+        && isString(result.error.message)
+        && Boolean(result.error.message))));
 const HYDRATION_STATUSES = new Set([
   'succeeded', 'authorization-required', 'invalid', 'client-missing', 'failed', 'cancelled', 'not-needed',
 ]);
@@ -191,7 +191,7 @@ const isSafeDisplayEndpoint = (value: unknown): value is string => {
     return ['https:', 'ssh:'].includes(endpoint.protocol)
       && !endpoint.username && !endpoint.password && !endpoint.search && !endpoint.hash
       && Boolean(endpoint.hostname && endpoint.pathname && endpoint.pathname !== '/')
-      && !/[\0-\x20\x7f\\]/.test(pathname)
+      && /^[\x20-\x5b\x5d-\x7e\u0080-\uffff]*$/.test(pathname)
       && pathname.split('/').slice(1).every((part) => part && part !== '.' && part !== '..');
   } catch {
     return false;
@@ -326,7 +326,7 @@ export function createNetworkOperationRegistry({
         entry.cancellationRequested = true;
         try {
           Promise.resolve(finish(operationId, plannedCancellation(entry, 'Git network operation plan expired before it started')))
-            .catch(() => {});
+            .catch(() => { });
         } catch { void 0; }
         continue;
       }
@@ -716,7 +716,7 @@ export function createNetworkOperationRegistry({
     operation.finally(() => {
       const entry = entries.get(operationId);
       if (entry) entry.executionPromise = operation;
-    }).catch(() => {});
+    }).catch(() => { });
     return operation;
   };
 

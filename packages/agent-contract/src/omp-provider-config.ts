@@ -78,6 +78,7 @@ export const OMP_DISCOVERY_TYPES = [
   'lm-studio',
   'openai-models-list',
   'proxy',
+  'openrouter',
   'litellm',
   'apple-foundation-models',
 ] as const;

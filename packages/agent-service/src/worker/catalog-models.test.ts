@@ -217,15 +217,21 @@ test('disabling and deleting the last allowlisted model never enables unrelated 
     await fixture.writer.models.configureModel({ expectedRevision: '2', model: { ...configuredModel, enabled: false } }, '3');
     await expect(fixture.reader.models.selection(selection)).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
     await expect(fixture.reader.models.selection(unrelated)).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+    // OMP 19.2.1 tags allowlist results with an internal Symbol (`markAllowList`),
+    // so assert length 0 and non-empty patterns rather than plain-array `toEqual([])`.
+    const disabledPatterns = cfgEnabledModels.get(fixture.reader.settings);
+    expect(disabledPatterns.length).toBeGreaterThan(0);
     expect(filterAvailableModelsByEnabledPatterns(fixture.reader.modelRegistry.getAll('all'),
-      cfgEnabledModels.get(fixture.reader.settings), fixture.reader.settings)).toEqual([]);
+      disabledPatterns, fixture.reader.settings)).toHaveLength(0);
     await fixture.writer.models.configureModel({ expectedRevision: '3', model: { ...configuredModel, enabled: true } }, '4');
     expect((await fixture.reader.models.selection(selection)).nativeModel.id).toBe(selection.modelId);
     await expect(fixture.reader.models.selection(unrelated)).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
     await fixture.writer.models.deleteModel({ expectedRevision: '4', selection }, '5');
     await expect(fixture.reader.models.selection(unrelated)).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+    const deletedPatterns = cfgEnabledModels.get(fixture.reader.settings);
+    expect(deletedPatterns.length).toBeGreaterThan(0);
     expect(filterAvailableModelsByEnabledPatterns(fixture.reader.modelRegistry.getAll('all'),
-      cfgEnabledModels.get(fixture.reader.settings), fixture.reader.settings)).toEqual([]);
+      deletedPatterns, fixture.reader.settings)).toHaveLength(0);
     await fixture.writer.models.configureModel({ expectedRevision: '5', model: { ...configuredModel, enabled: true } }, '6');
     expect((await fixture.reader.models.selection(selection)).nativeModel.id).toBe(selection.modelId);
     await expect(fixture.reader.models.selection(unrelated)).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });

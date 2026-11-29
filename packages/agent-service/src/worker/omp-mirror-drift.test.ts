@@ -395,7 +395,7 @@ const EXPECTED_OMP_PLAN_MODE_CALLS = {
     'session.setModelTemporary',
   ],
   exitPlanMode: [
-    'session.runModeExitTeardown',
+    'session.withQueueDrainPaused',
     'session.abort',
   ],
   tearDownPlanMode: [

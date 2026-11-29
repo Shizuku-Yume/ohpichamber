@@ -1,0 +1,32 @@
+{
+  "sourceRevision": "b55cd1bb664d8ab46ddc77f2a34eb47555dbf1ac",
+  "sourceConsumerLockSha256": "c5d737817492470e905b071ecb8e0f0177899c20605672a9bca0c0df1615a459",
+  "overrides": {
+    "@oh-my-pi/omp-stats@19.2.1>lucide-react": "1.47.0",
+    "@oh-my-pi/omp-stats@19.2.1>react": "19.2.7",
+    "@oh-my-pi/omp-stats@19.2.1>react-dom": "19.2.7",
+    "@oh-my-pi/pi-agent-core@19.2.1>@opentelemetry/api": "1.9.1",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@babel/parser": "7.29.9",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/api": "1.9.1",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/api-logs": "0.220.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/context-async-hooks": "2.9.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/exporter-logs-otlp-proto": "0.220.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/exporter-metrics-otlp-proto": "0.220.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/exporter-trace-otlp-proto": "0.220.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/resources": "2.9.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/sdk-logs": "0.220.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/sdk-metrics": "2.9.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/sdk-trace-base": "2.9.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>@opentelemetry/sdk-trace-node": "2.9.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>axe-core": "4.13.0",
+    "@oh-my-pi/pi-coding-agent@19.2.1>puppeteer-core": "25.3.0"
+  },
+  "registryOverrides": {
+    "@oh-my-pi/pi-natives-darwin-arm64": "19.2.1",
+    "@oh-my-pi/pi-natives-darwin-x64": "19.2.1",
+    "@oh-my-pi/pi-natives-linux-arm64": "19.2.1",
+    "@oh-my-pi/pi-natives-linux-x64": "19.2.1",
+    "@oh-my-pi/pi-natives-win32-arm64": "19.2.1",
+    "@oh-my-pi/pi-natives-win32-x64": "19.2.1"
+  }
+}

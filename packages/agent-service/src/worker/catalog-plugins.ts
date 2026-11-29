@@ -1,9 +1,9 @@
-import { lstat, mkdir, opendir, readFile, realpath, rm, stat, writeFile, rename, unlink } from 'node:fs/promises';
+import { lstat, mkdir, readFile, realpath, rm, stat, writeFile, rename, unlink } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import { getAgentDir, getConfigDirName, getConfigRootDir, getPluginsDir, getPluginsLockfile, getPluginsPackageJson, getPluginsNodeModules, getProjectPluginOverridesPath, normalizePathForComparison } from '@oh-my-pi/pi-utils';
+import { getAgentDir, getConfigRootDir, getPluginsDir, getPluginsLockfile, getPluginsPackageJson, getPluginsNodeModules, getProjectPluginOverridesPath, normalizePathForComparison } from '@oh-my-pi/pi-utils';
 import { PluginManager, validateSetting } from '@oh-my-pi/pi-coding-agent/extensibility/plugins/manager';
 import { getConfigDirPaths } from '@oh-my-pi/pi-coding-agent/config';
 import type { InstalledPlugin } from '@oh-my-pi/pi-coding-agent/extensibility/plugins/types';
@@ -98,19 +98,6 @@ async function hasAncestorGitRoot(cwd: string): Promise<boolean> {
     if (!isUserConfigRoot(dir) && await fileEntry(join(dir, '.git'), stat)) return dir !== cwd;
     if (dirname(dir) === dir) break;
   }
-  return false;
-}
-async function filesystemDistinguishesCase(directory: string): Promise<boolean> {
-  try {
-    const entries = await opendir(directory);
-    for await (const { name } of entries) {
-      const alternate = name.replace(/[a-z]/i, letter => letter === letter.toLowerCase() ? letter.toUpperCase() : letter.toLowerCase());
-      if (name === alternate) continue;
-      const original = await lstat(join(directory, name));
-      const alias = await fileEntry(join(directory, alternate));
-      return alias === null || alias.dev !== original.dev || alias.ino !== original.ino;
-    }
-  } catch { return false; }
   return false;
 }
 function publicSettings(values: JsonObject, definitions: PluginSettingDefinition[]): JsonObject {
@@ -273,8 +260,10 @@ export class NativePlugins {
 
   private async installed({ packages, marketplace, runtime, overrides, projectRuntime }: Awaited<ReturnType<NativePlugins['managers']>>) {
     const rows: { plugin: InstalledPluginEntry; native: InstalledPlugin }[] = [];
-    for (const native of await packages.list()) rows.push({ native, plugin: await this.publicPlugin(native, { kind: 'package', name: native.name }, packages,
-      runtime.settings?.[native.name] ?? {}, overrides.settings?.[native.name] ?? {}) });
+    for (const native of await packages.list()) rows.push({
+      native, plugin: await this.publicPlugin(native, { kind: 'package', name: native.name }, packages,
+        runtime.settings?.[native.name] ?? {}, overrides.settings?.[native.name] ?? {})
+    });
     for (const summary of await marketplace.listInstalledPlugins()) {
       const parsed = parsePluginId(summary.id);
       if (!parsed) throw new ProjectionError(503, 'SERVICE_UNAVAILABLE', 'Native marketplace plugin identity is invalid');
@@ -320,13 +309,11 @@ export class NativePlugins {
     if ((parentEntry && (!parentEntry.isDirectory() || await realpath(parent) !== parent)) || (entry && !entry.isFile())) {
       throw new ProjectionError(403, 'UNAUTHORIZED', 'Plugin overrides cannot use a symbolic link or non-file target');
     }
-    const registryPath = join(cwd, getConfigDirName());
-    if (!parentEntry && directory.toLowerCase() === registryPath.toLowerCase()) {
-      const registryDirectory = normalizePathForComparison(registryPath);
+    if (!parentEntry) {
       const registry = await resolveOrDefaultProjectRegistryPath(cwd);
-      if (registry !== undefined && normalizePathForComparison(dirname(dirname(registry))) !== registryDirectory
-        && (await Bun.file(registry).exists() || await hasAncestorGitRoot(cwd))
-        && (directory === registryPath || !await filesystemDistinguishesCase(root))) {
+      const registryRoot = registry === undefined ? undefined : normalizePathForComparison(dirname(dirname(dirname(registry))));
+      if (registry !== undefined && registryRoot !== normalizePathForComparison(cwd)
+        && (await Bun.file(registry).exists() || await hasAncestorGitRoot(cwd))) {
         throw new ProjectionError(403, 'UNAUTHORIZED', 'Creating a workspace config directory would change its OMP plugin registry root', {
           projectWriteBlock: 'registry-root-change'
         });
@@ -645,7 +632,7 @@ export class NativePlugins {
             await writeMarketplacesRegistry(registryPath, { ...registry, marketplaces: registry.marketplaces.filter(entry => entry.name !== request.name) });
           }
           if (!request.name.includes('/') && !request.name.includes('\\') && request.name !== '.' && request.name !== '..') {
-            await rm(join(getMarketplacesCacheDir(), request.name), { recursive: true, force: true }).catch(() => {});
+            await rm(join(getMarketplacesCacheDir(), request.name), { recursive: true, force: true }).catch(() => { });
           }
         } catch (fallbackError) {
           const classified = classifyMarketplaceFailure(CaughtFailureSchema.parse(fallbackError ?? primaryError), { action: 'remove', sourceName: request.name });

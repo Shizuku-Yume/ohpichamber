@@ -10,7 +10,7 @@ import { SessionModeSchema, type SessionMode } from '@openchamber/agent-contract
 import type { AgentSession } from '@oh-my-pi/pi-coding-agent/session/agent-session';
 import { isMCPToolName } from '@oh-my-pi/pi-coding-agent/tools/builtin-names';
 import type { PlanProposalHandler } from '@oh-my-pi/pi-coding-agent/tools/resolve';
-import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-tui/thinking';
+import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-coding-agent/thinking/levels';
 import { ProjectionError } from '../projection/journal.ts';
 
 const ThinkingLevelSchema = z.string().transform((value, context) => {
@@ -113,7 +113,7 @@ class GoalVerifyingController extends RpcGoalController {
     const abort = this.abort;
     this.decided = false;
     this.check = this.verify(objective, goalId, abort.signal)
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         this.check = null;
         // The verdict already paused or completed the goal; OMP decides the rest
@@ -215,8 +215,10 @@ export function readSessionMode(manager: SessionManager): SessionMode {
   const context = manager.buildSessionContext();
   if (context.mode === 'goal' || context.mode === 'goal_paused') {
     const data = goalFromModeData(context.modeData);
-    const parsed = SessionModeSchema.safeParse({ kind: 'goal', status: context.mode === 'goal_paused' ? 'paused' : data?.status,
-      objective: data?.objective, tokenBudget: data?.tokenBudget ?? null, tokensUsed: data?.tokensUsed });
+    const parsed = SessionModeSchema.safeParse({
+      kind: 'goal', status: context.mode === 'goal_paused' ? 'paused' : data?.status,
+      objective: data?.objective, tokenBudget: data?.tokenBudget ?? null, tokensUsed: data?.tokensUsed
+    });
     if (parsed.success) return parsed.data;
   }
   if (context.mode === 'plan' || context.mode === 'plan_paused') {
@@ -318,6 +320,7 @@ export class WorkerModeController {
     startGoalRun?: (start: () => Promise<boolean>) => Promise<boolean>,
     onContinuationDropped?: () => void,
     private readonly onModeChanged?: (mode: SessionMode) => void,
+    isToolRestricted?: () => boolean,
   ) {
     const continuationModes = cfgGoalContinuationModes.get(session.settings);
     if (!continuationModes.includes('rpc')) cfgGoalContinuationModes.override(session.settings, [...continuationModes, 'rpc']);
@@ -329,6 +332,7 @@ export class WorkerModeController {
       getGoalModeState: () => session.getGoalModeState(),
       setGoalModeState: state => session.setGoalModeState(state),
       getPlanModeState: () => session.getPlanModeState(),
+      get restrictToolNames() { return session.restrictToolNames || (isToolRestricted?.() ?? false); },
       getEnabledToolNames: () => session.getEnabledToolNames(),
       setActiveToolsByName: names => session.setActiveToolsByName(names),
       sendGoalModeContext: options => session.sendGoalModeContext(options),
@@ -514,7 +518,7 @@ export class WorkerModeController {
     if (this.current.kind !== 'vibe') return;
     const previous = this.vibePrevious;
     const registry = VibeSessionRegistry.global();
-    await this.session.runModeExitTeardown(async () => {
+    await this.session.withQueueDrainPaused(async () => {
       if (this.session.isRunActive) await this.session.abort();
       await registry.killAll(this.vibeParent(), previous?.ownerScope);
       await this.session.deactivateVibeTools(previous?.tools ?? []);

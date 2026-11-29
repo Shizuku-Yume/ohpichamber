@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { statSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { isValidModelPresetName } from '@oh-my-pi/pi-coding-agent/config/model-presets';
-import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-tui/thinking';
+import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-coding-agent/thinking/levels';
 import { THINKING_EFFORTS } from '@oh-my-pi/pi-catalog/effort';
 import { z } from 'zod';
 import type { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';

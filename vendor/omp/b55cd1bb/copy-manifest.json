@@ -1,0 +1,141 @@
+{
+  "sourceRevision": "b55cd1bb664d8ab46ddc77f2a34eb47555dbf1ac",
+  "artifactSetSha256": "3a12fc22a7ff8dd1ee9e60724fa36f52c0c53abee5fa949529d7a39cbda947ec",
+  "artifactSetFormula": "sha256 of the canonical JSON (sorted keys, no whitespace) of {files, registryArtifacts}",
+  "files": [
+    {
+      "source": "patches/@ark%2Fschema@0.56.2.patch",
+      "destination": "vendor/omp/b55cd1bb/patches/@ark%2Fschema@0.56.2.patch",
+      "sha256": "5421df0afd80cba41063a8db9c841ac7ca0dea1635f716d5fe28c0de66f979b2",
+      "size": 1431
+    },
+    {
+      "source": "patches/puppeteer-core@25.3.0.patch",
+      "destination": "vendor/omp/b55cd1bb/patches/puppeteer-core@25.3.0.patch",
+      "sha256": "6b1a58844185cd5096b7cff14012d171d01d344d4d3d2206d65975d67ed6c5d7",
+      "size": 37801
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/omp-stats/-/omp-stats-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-omp-stats-19.2.1.tgz",
+      "sha256": "90d4a6e122a57d58903f7d2c25552df0f85171322ead1a0c99fd1ef288217a19",
+      "size": 625592
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/omptype/-/omptype-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-omptype-19.2.1.tgz",
+      "sha256": "034b53c7fd0682b8a4a6f85e49699d597ddc266f7057ed6c67cf53a34b730ce7",
+      "size": 234475
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/pi-agent-core/-/pi-agent-core-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-agent-core-19.2.1.tgz",
+      "sha256": "f5a9a6d483a3f9aeae77026e03e6fe11b857e8fa83fe3f4eca17d8086e91163d",
+      "size": 368612
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/pi-ai/-/pi-ai-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-ai-19.2.1.tgz",
+      "sha256": "4631a2d947adb700d7e0937fb02e1b2d92ee1613c3c6d9720aad3bcc115a18bc",
+      "size": 2420633
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/pi-catalog/-/pi-catalog-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-catalog-19.2.1.tgz",
+      "sha256": "c3399614a45030323b132921b1d594d257dddc6170b6e467d1f678c86169ab8c",
+      "size": 1055383
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/pi-coding-agent/-/pi-coding-agent-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-coding-agent-19.2.1.tgz",
+      "sha256": "b80a4911e2bd1b6f91d1328de81d858e1c3a3a17106911013194bc1dda08a79e",
+      "size": 20100641
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/pi-mnemopi/-/pi-mnemopi-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-mnemopi-19.2.1.tgz",
+      "sha256": "94fd3f0bf851c5fc388f57f0012add3df0c609bb970310ce19cd7075ff92b7cc",
+      "size": 240331
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/pi-natives/-/pi-natives-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-natives-19.2.1.tgz",
+      "sha256": "af81d184f8869d4a257d484db99ee16c897fc81463e951355ef5561795f61da2",
+      "size": 148425
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/pi-tui/-/pi-tui-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-tui-19.2.1.tgz",
+      "sha256": "312f76cd110e016d1f45b255c657abebbbad190a0156346ffbeca84c5e4c0537",
+      "size": 519810
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/pi-utils/-/pi-utils-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-utils-19.2.1.tgz",
+      "sha256": "187af1634f6fe55db68bc7b450d17c3c02259f202b7f76d4f1f72814f0a1bb39",
+      "size": 608957
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/pi-wire/-/pi-wire-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-wire-19.2.1.tgz",
+      "sha256": "c6fbc69ee4c42df0b3a9fecf2fa9fe5300ee2ecab22612bc0becf7dc7f5d0446",
+      "size": 75943
+    },
+    {
+      "source": "https://registry.npmjs.org/@oh-my-pi/snapcompact/-/snapcompact-19.2.1.tgz",
+      "destination": "vendor/omp/b55cd1bb/tarballs/oh-my-pi-snapcompact-19.2.1.tgz",
+      "sha256": "ab8c27950a38e00d3f541e0ac25249ea046435fe503c63a64fa690e607296866",
+      "size": 58154
+    }
+  ],
+  "registryArtifacts": [
+    {
+      "name": "@oh-my-pi/pi-natives-darwin-arm64",
+      "version": "19.2.1",
+      "url": "https://registry.npmjs.org/@oh-my-pi/pi-natives-darwin-arm64/-/pi-natives-darwin-arm64-19.2.1.tgz",
+      "integrity": "sha512-9/jOcP90NJDGf99Hlsbh9/q4aZujfTtqpTdQ57nCQNKIvhcRvgEmZw7dpK2PCZr21/wVyNsax6rIj996ifGH6A==",
+      "sha256": "0894547646774f75ae4424c8e0008e9d01723f2085791559f742831c0470aa43",
+      "size": 53705654
+    },
+    {
+      "name": "@oh-my-pi/pi-natives-darwin-x64",
+      "version": "19.2.1",
+      "url": "https://registry.npmjs.org/@oh-my-pi/pi-natives-darwin-x64/-/pi-natives-darwin-x64-19.2.1.tgz",
+      "integrity": "sha512-rxurQYLQb6CWqH9ndEKv9nPcgsm/J8G5QcDsg1d9DAMxfe44nI2HWmm+VhqkAwx+qejLYLwfCgD8bXInLn4LVA==",
+      "sha256": "dcc499a5f86a799cec289eb185b5fab0e3e5ed0b6e4ff1a43a4a66f996418cdd",
+      "size": 58094742
+    },
+    {
+      "name": "@oh-my-pi/pi-natives-linux-arm64",
+      "version": "19.2.1",
+      "url": "https://registry.npmjs.org/@oh-my-pi/pi-natives-linux-arm64/-/pi-natives-linux-arm64-19.2.1.tgz",
+      "integrity": "sha512-l3x4FgbNQz9M/2ZxwZu3bUAmiryyRcgvTNOnqM3JIW4qbUlJbyDR5MVXXjPe4myIy/x5koOIe1uFThpXakp1Dg==",
+      "sha256": "542c0e587602d086f10764d1f94e733907217f39f1df25e5161e009d5d315d2a",
+      "size": 57200129
+    },
+    {
+      "name": "@oh-my-pi/pi-natives-linux-x64",
+      "version": "19.2.1",
+      "url": "https://registry.npmjs.org/@oh-my-pi/pi-natives-linux-x64/-/pi-natives-linux-x64-19.2.1.tgz",
+      "integrity": "sha512-8K0mkAuZdp99sXW4XaS1mNf60OyEGxxQiIW/dY9qy1bwImgx8eOzJiNsyBhD/uZUzhrM8ABIMXo9i+d1KkRQ0g==",
+      "sha256": "22e1b88eb3e212ce3ad3bf1a077e4525022a87b9c8d93fd8193117fb718658a9",
+      "size": 120667363
+    },
+    {
+      "name": "@oh-my-pi/pi-natives-win32-arm64",
+      "version": "19.2.1",
+      "url": "https://registry.npmjs.org/@oh-my-pi/pi-natives-win32-arm64/-/pi-natives-win32-arm64-19.2.1.tgz",
+      "integrity": "sha512-7ITIXBPrZEHwKwGGsO/XnulOOW5XkK6VwJiw+UG/oGtCQCBs0R0FF4TpmmeZ3Zjwt4eJHlue1fjiVbTh1fiitg==",
+      "sha256": "b0cb6e8a5c0c7105657424220add42328e0373d1d8a805c9bfab9f28f26a7901",
+      "size": 54206529
+    },
+    {
+      "name": "@oh-my-pi/pi-natives-win32-x64",
+      "version": "19.2.1",
+      "url": "https://registry.npmjs.org/@oh-my-pi/pi-natives-win32-x64/-/pi-natives-win32-x64-19.2.1.tgz",
+      "integrity": "sha512-Hl++Alk0PBssv4uMrdYHgHLwMXJqlUIUXUwXQWGI+qLiRAsYMSFGoU2lsSWDCgN+0kOCVaFB4c5Zz9ysRIbMuw==",
+      "sha256": "f1bbdbcdfcd73e71182c63f9750f2da8039591697e0548ba52c46f33c24317ee",
+      "size": 57586734
+    }
+  ]
+}

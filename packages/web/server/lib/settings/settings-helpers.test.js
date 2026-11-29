@@ -135,6 +135,36 @@ describe('settings helpers', () => {
     expect(helpers.formatSettingsResponse(next).workStatusHiddenSectionsExplicit).toBe(true);
     expect(helpers.sanitizeSettingsUpdate({ workStatusHiddenSectionsExplicit: 'true' }).workStatusHiddenSectionsExplicit).toBeUndefined();
   });
+  it('keeps the sidebar page order and hidden pages, extension page ids included, through writes that leave them out', () => {
+    const helpers = createTestHelpers();
+    const longGuest = `guest:${'x'.repeat(64)}`;
+    const changes = helpers.sanitizeSettingsUpdate({
+      sidebarPageOrder: ['stats', longGuest, 'stats', '', null, 'archive'],
+      sidebarHiddenPages: ['guest:voice', 7],
+    });
+    expect(changes.sidebarPageOrder).toEqual(['stats', longGuest, 'archive']);
+    expect(changes.sidebarHiddenPages).toEqual(['guest:voice']);
+    let stored = JSON.parse(JSON.stringify(helpers.mergePersistedSettings({}, changes)));
+    // An older client knows neither field and writes the hidden sections only.
+    stored = helpers.mergePersistedSettings(stored, helpers.sanitizeSettingsUpdate({ sidebarHiddenSections: ['s1'] }));
+    const reloaded = helpers.formatSettingsResponse(stored);
+    expect(reloaded.sidebarPageOrder).toEqual(['stats', longGuest, 'archive']);
+    expect(reloaded.sidebarHiddenPages).toEqual(['guest:voice']);
+  });
+  it('keeps the session cost amounts with yellow below red', () => {
+    const helpers = createTestHelpers();
+    const amounts = (settings) => [settings.sessionCostWarnThreshold, settings.sessionCostCriticalThreshold];
+    expect(amounts(helpers.sanitizeSettingsUpdate({ sessionCostWarnThreshold: 20, sessionCostCriticalThreshold: 20 }))).toEqual([undefined, undefined]);
+
+    let stored = helpers.mergePersistedSettings({}, helpers.sanitizeSettingsUpdate({ sessionCostWarnThreshold: 30, sessionCostCriticalThreshold: 60 }));
+    expect(amounts(stored)).toEqual([30, 60]);
+    stored = helpers.mergePersistedSettings(stored, helpers.sanitizeSettingsUpdate({ sessionCostWarnThreshold: 70 }));
+    expect(amounts(stored)).toEqual([30, 60]);
+    stored = helpers.mergePersistedSettings(stored, helpers.sanitizeSettingsUpdate({ sessionCostWarnThreshold: 50 }));
+    expect(amounts(stored)).toEqual([50, 60]);
+    expect(amounts(helpers.mergePersistedSettings({}, helpers.sanitizeSettingsUpdate({ sessionCostWarnThreshold: 25 })))).toEqual([undefined, undefined]);
+    expect(amounts(helpers.formatSettingsResponse({ sessionCostWarnThreshold: 40, sessionCostCriticalThreshold: 10 }))).toEqual([undefined, undefined]);
+  });
   it('drops legacy defaultAgent on subsequent writes', () => {
     const helpers = createTestHelpers();
     const legacy = {
@@ -860,7 +890,7 @@ describe('settings registry gate', () => {
     permissionAutoAccept: { sessions: { 'ses_root': 'safety', 'ses_legacy': true }, revision: 3 },
     sessionGoalChecker: 'classifier', sessionGoalMaxAutoTurns: 20,
     planModeAllowAgents: true,
-    agentControlToolEnabled: true, agentTerminalToolEnabled: true, agentWebToolEnabled: true, browserProvider: 'builtin', agentNotifyToolEnabled: true, isolatedSpacesEnabled: true, isolatedSpacesIdleStop: { enabled: true, hours: 4 },
+    agentControlToolEnabled: true, agentTerminalToolEnabled: true, agentWebToolEnabled: true, browserProvider: 'builtin', agentNotifyToolEnabled: true, agentScheduleToolEnabled: true, agentUsageToolEnabled: true, agentSecretToolEnabled: true, agentActionsToolEnabled: true, agentScriptWaitsEnabled: true, isolatedSpacesEnabled: true, isolatedSpacesIdleStop: { enabled: true, hours: 4 },
     // Registry keys the settings-registry regeneration added; the gate fails
     // without a fixture line for each, and these are their real shapes.
     openLinksInBrowserPanel: true, liveBrowserTabLimit: 4, openTrackerLinksOnBoard: true, layoutAnimations: true,
@@ -873,7 +903,7 @@ describe('settings registry gate', () => {
     tunnelProvider: 'cloudflare', tunnelMode: 'quick', tunnelHttpsPort: 8443, tunnelBootstrapTtlMs: 600000, tunnelSessionTtlMs: 86400000, managedLocalTunnelConfigPath: '/tmp/x',
     managedRemoteTunnelHostname: 'x.example', managedRemoteTunnelToken: 'token', managedRemoteTunnelPresets: [{ id: 'a', name: 'A', hostname: 'a.example' }],
     managedRemoteTunnelPresetTokens: { a: 'token' },
-    sidebarProjectDisplayMode: 'all', sidebarListSessionGrouping: 'project', sidebarGrouping: 'time', sidebarKeepWorkInPlace: true, sidebarProjectSortOrder: 'manual', sidebarShowWorkSection: true, sidebarShowPinnedSection: true, sidebarDetailedZoneRows: true,
+    sidebarProjectDisplayMode: 'all', sidebarListSessionGrouping: 'project', sidebarGrouping: 'time', sidebarKeepWorkInPlace: true, sidebarProjectSortOrder: 'manual', sidebarShowWorkSection: true, sidebarShowPinnedSection: true, sidebarDetailedZoneRows: true, sidebarShowSubagentSessions: true,
     workStatusPanelEnabled: true, workStatusHiddenSections: ['mcp'], workStatusHiddenSectionsExplicit: true, workStatusSectionOrder: ['mcp', 'session'],
     showReasoningTraces: true, streamingAutoFollowEnabled: true, collapsibleThinkingBlocks: true, expandReasoningWhileStreaming: true, showTextJustificationActivity: true,
     chatRenderMode: 'live', activityRenderMode: 'summary', mermaidRenderingMode: 'svg', userMessageRenderingMode: 'markdown', collapsibleUserMessages: true,
@@ -892,7 +922,8 @@ describe('settings registry gate', () => {
     defaultSessionMode: 'main',
     favoriteModels: [{ providerID: 'anthropic', modelID: 'claude' }], hiddenModels: [{ providerID: 'openai', modelID: 'gpt' }],
     recentModels: [{ providerID: 'anthropic', modelID: 'claude' }], lastSelectedModel: 'anthropic/claude', favoriteAgents: ['build'], providerOrder: ['anthropic'],
-    sessionRecapEnabled: true, suggestionGenerator: 'session', sessionWorkEnabled: true, sessionWorkAutoOpen: true, sessionReviewOfferEnabled: true, sessionGoalDefaultBudgetEnabled: true, sessionGoalDefaultBudget: 5,
+    sessionRecapEnabled: true, suggestionGenerator: 'session', sessionWorkEnabled: true, sessionWorkIncludesPinned: true, sessionWorkAutoOpen: true, sessionReviewOfferEnabled: true, sessionGoalDefaultBudgetEnabled: true, sessionGoalDefaultBudget: 5,
+    sessionCostAlertsEnabled: true, sessionCostWarnThreshold: 2.5, sessionCostCriticalThreshold: 10,
     maxLastMessageLength: 200, showDeletionDialog: true,
     nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnSubtasks: true, notifyOnCompletion: true, notifyOnError: true, notifyOnQuestion: true, notifyOnPullRequests: true,
     notificationTemplates: { completion: { title: 't', message: 'm' } },
@@ -913,6 +944,7 @@ describe('settings registry gate', () => {
     dictationAutoSend: true, sttEndpointPath: '/speech_to_text', sttCorrectTranscript: true, sttPrompt: 'Project vocabulary.', documentAttachBehavior: 'save',
     sidebarSections: [{ kind: 'custom', id: 'g', name: 'Clients', grouping: 'project', links: [] }],
     sidebarPinLists: [{ id: 'pinned', name: 'Pinned' }], sidebarHiddenSections: ['work'],
+    sidebarPageOrder: ['stats', `guest:${'x'.repeat(64)}`, 'overview'], sidebarHiddenPages: ['guest:voice'],
     sessionTabsPerWorkspace: true, selectionApprovalText: 'Looks good.', customProviderLogos: { acme: { mime: 'image/png', updatedAt: 1 } },
     lastUsedEfforts: { 'anthropic/claude': 'high' },
     chatsDefaultModel: 'anthropic/claude', chatsDefaultVariant: 'high',

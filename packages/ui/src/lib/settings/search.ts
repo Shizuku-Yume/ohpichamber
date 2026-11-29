@@ -7,6 +7,8 @@ import { getCustomizableShortcutActions } from '@/lib/shortcuts';
 import { ompLayoutSettingIds } from '@/components/sections/openchamber/ompSettingsLayout';
 import { CHAT_SENDING_SEARCH_ITEMS } from './search-chat-sending';
 import { MODEL_ROLES_CUSTOM_SECTION_SEARCH_ITEM, usageResetsSearchItems } from './search-usage-resets';
+import { SIDEBAR_SESSION_SEARCH_ITEMS } from './search-sidebar-sessions';
+import { SESSION_COST_SEARCH_ITEMS } from './search-session-limits';
 
 /** The search anchor of one shortcut's row: the id the Shortcuts page names it by. */
 export const shortcutSearchItemId = (actionId: string): string => `shortcuts.action.${actionId}`;
@@ -769,12 +771,7 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     descriptionKey: 'settings.openchamber.defaults.sessionWarming.info',
     keywords: ['warming', 'warm', 'cache', 'prompt cache', 'keep warm', 'session', 'override', 'idle'],
   },
-  {
-    id: 'sessions.show-chats',
-    page: 'sessions',
-    titleKey: 'settings.openchamber.defaults.field.showChats',
-    keywords: ['chats', 'sidebar', 'hide', 'show', 'section'],
-  },
+  ...SIDEBAR_SESSION_SEARCH_ITEMS,
   {
     id: 'sessions.work',
     page: 'sessions',
@@ -802,6 +799,7 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     descriptionKey: 'settings.openchamber.sessionWork.field.keepInGroupInfo',
     keywords: ['in work', 'track', 'project group', 'folder', 'sidebar', 'keep'],
   },
+  ...SESSION_COST_SEARCH_ITEMS,
   {
     id: 'sessions.auto-cleanup',
     page: 'sessions',
@@ -963,6 +961,20 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.openchamber.tools.field.agentTerminalTool',
     descriptionKey: 'settings.openchamber.tools.field.agentTerminalToolSummary',
     keywords: ['agent', 'terminal', 'panel', 'read', 'output'],
+  },
+  {
+    id: 'sessions.agent-actions-tool',
+    page: 'general',
+    titleKey: 'settings.openchamber.tools.field.agentActionsTool',
+    descriptionKey: 'settings.openchamber.tools.field.agentActionsToolSummary',
+    keywords: ['agent', 'tool', 'project', 'actions', 'run', 'dev server', 'app'],
+  },
+  {
+    id: 'sessions.agent-script-waits',
+    page: 'general',
+    titleKey: 'settings.openchamber.tools.field.agentScriptWaits',
+    descriptionKey: 'settings.openchamber.tools.field.agentScriptWaitsSummary',
+    keywords: ['agent', 'script', 'wait', 'waits', 'code', 'javascript'],
   },
   {
     id: 'sessions.agent-browser-logins',

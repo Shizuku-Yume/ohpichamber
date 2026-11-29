@@ -24,6 +24,9 @@ import { idleStopSchema } from '../spaces/idle-stop.js';
 
 import { PROVIDER_LOGO_MIMES } from '../appearance/provider-logo-routes.js';
 import { sanitizeDictationSettings } from './settings-dictation.js';
+import { keepOmittedBuiltinSections, sanitizeSidebarSections, sanitizeSidebarSettings, type SidebarSection } from './settings-sidebar.js';
+import { sanitizeSessionWorkSettings, sessionWorkResponseFields } from './settings-session-work.js';
+import { keepOrderedSessionCostAmounts, sanitizeSessionLimitSettings } from './settings-session-limits.js';
 
 const settingsDocumentSchema = z.looseObject({});
 
@@ -87,87 +90,6 @@ export type SettingsHelpersDependencies = Pick<Normalization,
       normalizeOptionalPath: typeof normalizeOptionalPath;
 };
 
-const SIDEBAR_BUILTIN_SECTION_IDS = ['pages', 'chats', 'pinned', 'work', 'projects'];
-
-const SIDEBAR_SECTIONS_STORED_MAX = 24 + SIDEBAR_BUILTIN_SECTION_IDS.length;
-
-const sidebarSectionIdSchema = z.string().trim().min(1).max(64);
-
-const sidebarSectionNameSchema = z.string().trim().min(1).transform((value) => value.slice(0, 60));
-
-const sidebarChips = (values: string[]) => z.array(z.unknown()).transform((entries) => (
-      [...new Set(entries.flatMap((entry) => {
-            const parsed = z.enum(values).safeParse(entry);
-            return parsed.success ? [parsed.data] : [];
-      }))]
-));
-
-const sidebarIdList = (schema: z.ZodString) => z.array(z.unknown()).transform((entries) => (
-      [...new Set(entries.flatMap((entry) => {
-            const parsed = schema.safeParse(entry);
-            return parsed.success ? [parsed.data] : [];
-      }))]
-));
-
-const sidebarIds = sidebarIdList(sidebarSectionIdSchema);
-
-const sidebarProjectIds = sidebarIdList(z.string().trim().min(1).max(4096));
-
-const sidebarSectionSchema = z.union([
-      z.object({ kind: z.literal('builtin'), id: z.enum(SIDEBAR_BUILTIN_SECTION_IDS) }),
-      z.object({
-            kind: z.literal('custom'),
-            id: sidebarSectionIdSchema,
-            name: sidebarSectionNameSchema,
-            grouping: z.enum(['time', 'project']).catch('time'),
-            filter: z.object({
-                  states: sidebarChips(['running', 'needs-answer', 'unread', 'failed', 'looks-done']).catch([]),
-                  work: sidebarChips(['in-work', 'done']).catch([]),
-                  pins: sidebarIds.catch([]),
-                  kinds: sidebarChips(['session', 'worktree', 'space', 'run', 'scheduled']).catch([]),
-                  links: sidebarChips(['pr', 'issue', 'tracker', 'plan', 'goal']).catch([]),
-                  projectIds: sidebarProjectIds.catch([]),
-                  folders: sidebarIds.catch([]),
-                  activity: z.enum(['any', 'today', 'two-days', 'week', 'stalled']).catch('any'),
-                  text: z.union([z.string().transform((value) => [value]), z.array(z.unknown())]).transform((entries) => (
-                        [...new Set(entries.flatMap((entry) => {
-                              const phrase = z.string().trim().transform((value) => value.slice(0, 100)).safeParse(entry);
-                              return phrase.success && phrase.data ? [phrase.data] : [];
-                        }))].slice(0, 12)
-                  )).catch([]),
-            }).partial().catch({}),
-            claims: z.boolean().catch(false),
-            hideWhenEmpty: z.boolean().catch(true),
-      }),
-]);
-
-export type SidebarSection = z.infer<typeof sidebarSectionSchema>;
-
-const sanitizeSidebarSections = (entries: readonly JsonValue[] | readonly unknown[]) => {
-      const result: SidebarSection[] = [];
-      const seen = new Set();
-      for (const entry of entries) {
-            const parsed = sidebarSectionSchema.safeParse(entry);
-            if (!parsed.success || seen.has(parsed.data.id) || result.length >= SIDEBAR_SECTIONS_STORED_MAX) continue;
-            if (parsed.data.kind === 'custom' && SIDEBAR_BUILTIN_SECTION_IDS.includes(parsed.data.id)) continue;
-            seen.add(parsed.data.id);
-            result.push(parsed.data);
-      }
-      return result;
-};
-
-const sanitizeSidebarPinLists = (entries: readonly unknown[]) => {
-      const result: { id: string; name: string }[] = [];
-      const seen = new Set(['pinned']);
-      for (const entry of entries) {
-            const parsed = z.object({ id: sidebarSectionIdSchema, name: sidebarSectionNameSchema }).safeParse(entry);
-            if (!parsed.success || seen.has(parsed.data.id) || result.length >= 24) continue;
-            seen.add(parsed.data.id);
-            result.push(parsed.data);
-      }
-      return result;
-};
-
 const isPersistableSettingsKey = (key: string) => {
       const field = settingsRegistry.fields[key];
       if (!field) return false;
@@ -194,7 +116,7 @@ import {
 const AGENT_TOOL_BOOLEAN_KEYS = [
       'agentControlToolEnabled', 'agentScheduleToolEnabled', 'agentMemoryToolEnabled', 'agentMemoryDreamingEnabled',
       'agentKnowledgeToolEnabled', 'agentWorkflowToolEnabled', 'agentNotifyToolEnabled',
-      'agentRenderToolEnabled', 'agentImageToolEnabled', 'agentSecretToolEnabled', 'agentUsageToolEnabled', 'agentTerminalToolEnabled',
+      'agentRenderToolEnabled', 'agentImageToolEnabled', 'agentSecretToolEnabled', 'agentUsageToolEnabled', 'agentTerminalToolEnabled', 'agentActionsToolEnabled', 'agentScriptWaitsEnabled',
 ] as const;
 
 const dreamingModelSchema = z.string().trim().refine((value) => value === '' || /^[^/\s]+\/\S+$/.test(value));
@@ -214,6 +136,7 @@ const REGISTRY_BOOLEAN_SETTINGS = [
       'layoutAnimations', 'openLinksInBrowserPanel', 'openTrackerLinksOnBoard', 'worktreeArchiveOnDoneEnabled',
       'agentKnowledgeToolEnabled', 'agentRenderToolEnabled', 'agentWorkflowToolEnabled', 'mobileReturnKeySends', 'questionsInChat',
       'generateCommitMessages', 'commitMessageReasoning', 'commitMessageNotes', 'commitMessageChangeId',
+      'sidebarShowSubagentSessions',
 ] as const;
 
 const LIVE_BROWSER_TABS_MIN = 1;
@@ -261,7 +184,7 @@ type BooleanSettingsKey =
       | 'desktopLanAccessEnabled' | 'desktopKeepAwakeEnabled' | 'desktopMinimizeToTrayEnabled' | 'desktopMacMenuBarEnabled'
       | 'desktopLinuxNativeFrame' | 'messageSearchEnabled' | 'messageSearchReasoningEnabled'
       | 'sidebarKeepWorkInPlace' | 'sidebarKeepPinnedInPlace' | 'sidebarShowChatsSection' | 'sidebarShowWorkSection'
-      | 'sidebarShowPinnedSection' | 'sidebarDetailedZoneRows' | 'sidebarWorktreeNameByBranch'
+      | 'sidebarShowPinnedSection' | 'sidebarDetailedZoneRows' | 'sidebarShowSubagentSessions' | 'sidebarWorktreeNameByBranch'
       | 'draftStartersVisible' | 'draftStartersCraftGoalAdded' | 'draftStartersScheduleTaskAdded'
       | 'showReasoningTraces' | 'streamingAutoFollowEnabled' | 'expandReasoningWhileStreaming'
       | 'codeBlockLineWrap' | 'tableCellWrap' | 'copyMessagesAsPlainText' | 'autoSaveEnabled' | 'fileEditorWrapLines'
@@ -269,7 +192,7 @@ type BooleanSettingsKey =
       | 'openTrackerLinksOnBoard' | 'diffWrapLines' | 'diffHideWhitespace' | 'allowPromptingSubagentSessions'
       | 'savePastedImagesAsFiles' | 'showOpenCodeRestartConfirm' | 'sessionTabsEnabled' | 'sessionTabsPerWorkspace'
       | 'terminalCloseOnExit' | 'terminalOpenOnProjectAction' | 'sessionRecapEnabled' | 'sessionSuggestionEnabled'
-      | 'sessionWorkEnabled' | 'sessionReviewOfferEnabled' | 'sessionGoalEnabled' | 'sessionGoalDefaultBudgetEnabled'
+      | 'sessionWorkEnabled' | 'sessionWorkIncludesPinned' | 'sessionReviewOfferEnabled' | 'sessionGoalEnabled' | 'sessionGoalDefaultBudgetEnabled' | 'sessionCostAlertsEnabled'
       | 'collapsibleThinkingBlocks' | 'showTextJustificationActivity' | 'showDeletionDialog' | 'nativeNotificationsEnabled'
       | 'notifyOnSubtasks' | 'notifyOnCompletion' | 'notifyOnPullRequests' | 'notifyOnError' | 'notifyOnQuestion'
       | 'summarizeLastMessage' | 'autoDeleteEnabled' | 'sessionRetentionOnlyArchived' | 'sessionRetentionIncludeInWork'
@@ -301,12 +224,12 @@ type ClearableStringSettingsKey =
 
 type NumberSettingsKey =
       | 'inputHistoryLimit' | 'sidebarSessionBatchSize' | 'liveBrowserTabLimit' | 'sessionGoalMaxAutoTurns'
-      | 'sessionGoalDefaultBudget' | 'summaryThreshold' | 'summaryLength' | 'maxLastMessageLength' | 'autoDeleteAfterDays'
+      | 'sessionGoalDefaultBudget' | 'sessionCostWarnThreshold' | 'sessionCostCriticalThreshold' | 'summaryThreshold' | 'summaryLength' | 'maxLastMessageLength' | 'autoDeleteAfterDays'
       | 'tunnelSessionTtlMs' | 'tunnelHttpsPort' | 'fontSize' | 'chatFontSize' | 'terminalFontSize' | 'editorFontSize'
       | 'padding' | 'cornerRadius' | 'inputBarOffset';
 
 type StringArraySettingsKey =
-      | 'workStatusHiddenSections' | 'workStatusSectionOrder' | 'sidebarHiddenSections' | 'securityScopedBookmarks'
+      | 'workStatusHiddenSections' | 'workStatusSectionOrder' | 'sidebarHiddenSections' | 'sidebarPageOrder' | 'sidebarHiddenPages' | 'securityScopedBookmarks'
       | 'pinnedDirectories' | 'providerOrder' | 'usageDropdownProviders' | 'accountSwitchProviders'
       | 'terminalLoginShells' | 'collapsedModelProviders' | 'recentAgents' | 'favoriteAgents';
 
@@ -825,20 +748,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   result.sidebarWorktreeNameByBranch = candidate.sidebarWorktreeNameByBranch;
             }
 
-            if (Array.isArray(candidate.sidebarSections)) {
-                  result.sidebarSections = sanitizeSidebarSections(candidate.sidebarSections);
-            }
-
-            if (Array.isArray(candidate.sidebarPinLists)) {
-                  result.sidebarPinLists = sanitizeSidebarPinLists(candidate.sidebarPinLists);
-            }
-
-            if (Array.isArray(candidate.sidebarHiddenSections)) {
-                  result.sidebarHiddenSections = [...new Set(candidate.sidebarHiddenSections.flatMap((entry) => {
-                        const parsed = sidebarSectionIdSchema.safeParse(entry);
-                        return parsed.success ? [parsed.data] : [];
-                  }))];
-            }
+            sanitizeSidebarSettings(candidate, result);
 
             if (Array.isArray(candidate.securityScopedBookmarks)) {
                   result.securityScopedBookmarks = normalizeStringArray(candidate.securityScopedBookmarks);
@@ -1072,9 +982,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   result.sessionSuggestionEnabled = candidate.sessionSuggestionEnabled;
             }
 
-            if (isBoolean(candidate.sessionWorkEnabled)) {
-                  result.sessionWorkEnabled = candidate.sessionWorkEnabled;
-            }
+            Object.assign(result, sanitizeSessionWorkSettings(candidate));
 
             if (isBoolean(candidate.sessionReviewOfferEnabled)) {
                   result.sessionReviewOfferEnabled = candidate.sessionReviewOfferEnabled;
@@ -1112,6 +1020,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
             if (isNumber(candidate.sessionGoalDefaultBudget) && Number.isFinite(candidate.sessionGoalDefaultBudget) && candidate.sessionGoalDefaultBudget > 0) {
                   result.sessionGoalDefaultBudget = Math.floor(candidate.sessionGoalDefaultBudget);
             }
+            sanitizeSessionLimitSettings(candidate, result);
 
             if (isBoolean(candidate.collapsibleThinkingBlocks)) {
                   result.collapsibleThinkingBlocks = candidate.collapsibleThinkingBlocks;
@@ -1904,6 +1813,10 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                         return copy;
                   });
             }
+            if (Array.isArray(changes.sidebarSections) && Array.isArray(current.sidebarSections)) {
+                  merged.sidebarSections = keepOmittedBuiltinSections(sanitizeSidebarSections(current.sidebarSections), changes.sidebarSections);
+            }
+            keepOrderedSessionCostAmounts(current, merged);
             return merged;
       };
 
@@ -1931,6 +1844,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   inputHistoryScope: 'session' | 'global';
                   inputHistoryLimit: number;
                   pinnedDirectories: string[];
+                  sessionWorkIncludesPinned: boolean;
                   collapsibleThinkingBlocks: boolean;
             } = {
                   ...sanitized,
@@ -1944,6 +1858,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   inputHistoryScope,
                   inputHistoryLimit,
                   pinnedDirectories: normalizeStringArray(settings.pinnedDirectories),
+                  ...sessionWorkResponseFields(sanitized),
                   collapsibleThinkingBlocks:
                         isBoolean(settings.collapsibleThinkingBlocks)
                               ? settings.collapsibleThinkingBlocks

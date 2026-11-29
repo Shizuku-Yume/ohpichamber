@@ -273,6 +273,15 @@ and the send path reading the same grammar.
   mention, file mentions, and skill instruction were resolved when it was
   queued, never at delivery — and its context follows it before the next
   queued message.
+- Linked issue and PR resolution uses the board's default scope for the
+  session's folder (`useReferenceScope` in
+  `components/references/useAttachReferences.ts`, over `useBoardRepository`):
+  the folder itself when it is a repository, or every repository under it when
+  it is not. In a multi-repo folder the picker lists them together and attaches
+  each item through the repository it was listed from; a pasted link is read
+  through the repository whose remote names it (`useFolderOfRepository`), else
+  one on the link's host (`linkReadContext`). A folder that is a repository is
+  never scanned for others.
 - `sessionReferences.ts` follows canonical history cursors until a linked
   message is found or history is exhausted. Missing, unreadable, and failed
   reads remain unresolved rather than becoming session-only references: the

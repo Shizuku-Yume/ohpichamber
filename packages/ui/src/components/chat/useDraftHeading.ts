@@ -17,14 +17,14 @@ useSessionUIStore.subscribe((state, previous) => {
   useDraftVisit.setState(({ visit }) => ({ visit: visit + 1, moment: draftMomentAt(new Date()) }));
 });
 
-export function useDraftHeading(projectLabel: string | null): string {
+export function useDraftHeading(projectLabel: string | null, format: 'text' | 'template' = 'text'): string {
   const { t } = useI18n();
   const copy = useEasterEggCopy();
   const visit = useDraftVisit((state) => state.visit);
   const moment = useDraftVisit((state) => state.moment);
   if (!projectLabel) return t('chat.emptyState.draftTitle');
+  const params = format === 'text' ? { project: projectLabel } : undefined;
   const line = copy ? draftTitleLine(copy, moment, SEED + visit) : null;
-  return line
-    ? line.replace('{project}', () => projectLabel)
-    : t('chat.emptyState.draftTitleWithProject', { project: projectLabel });
+  if (!line) return t('chat.emptyState.draftTitleWithProject', params);
+  return format === 'template' ? line : line.replace('{project}', () => projectLabel);
 }

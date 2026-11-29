@@ -55,7 +55,7 @@ export function useComposerDraftTarget({
         refreshDraftTarget,
     } = useDraftTarget(showDraftTargetSelectors);
 
-    const draftHeading = useDraftHeading(draftProjectLabel);
+    const draftHeading = useDraftHeading(draftProjectLabel, 'template');
 
     const handleMobileDraftPickerChange = React.useCallback((picker: 'project' | 'branch' | null) => {
         if (picker === 'branch') {

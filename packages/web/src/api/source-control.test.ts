@@ -89,11 +89,13 @@ describe('createWebSourceControlAPI', () => {
   });
   it('posts across-search contexts and parses items with their directory and folder outcomes', async () => {
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
-    const payload = { items: [{ kind: 'issue', number: 1, title: 'Issue', url: 'https://github.com/acme/app/issues/1',
-      body: '', bodyTruncated: false, createdAt: null, updatedAt: null, author: null, labels: [], commentCount: 0,
-      sourceRepo: { owner: 'acme', repo: 'app', source: 'origin' }, state: 'open', directory: readContext.directory,
-    }], cursor: null, hasMore: false, total: 1,
-    repositories: [{ directory: readContext.directory, status: 'included', repo: { owner: 'acme', repo: 'app', host: 'github.com', url: 'https://github.com/acme/app' } },
+    const payload = {
+      items: [{
+        kind: 'issue', number: 1, title: 'Issue', url: 'https://github.com/acme/app/issues/1',
+        body: '', bodyTruncated: false, createdAt: null, updatedAt: null, author: null, labels: [], commentCount: 0,
+        sourceRepo: { owner: 'acme', repo: 'app', source: 'origin' }, state: 'open', directory: readContext.directory,
+      }], cursor: null, hasMore: false, total: 1,
+      repositories: [{ directory: readContext.directory, status: 'included', repo: { owner: 'acme', repo: 'app', host: 'github.com', url: 'https://github.com/acme/app' } },
       { directory: '/missing', status: 'no-repo' }],
     };
     runtimeFetchMock.mockResolvedValueOnce(Response.json(payload));
@@ -112,7 +114,8 @@ describe('createWebSourceControlAPI', () => {
     await expect(api.referencesAcross?.([readContext], { kind: 'issue' })).rejects.toThrow('GitHub rate limited');
   });
   it('rejects failed and malformed transport configuration responses without retry or an applied empty binding', async () => {
-    const intent = { directory: '/repo', expectedRepositoryId: 'repo_one', expectedRevision: 0,
+    const intent = {
+      directory: '/repo', expectedRepositoryId: 'repo_one', expectedRevision: 0,
       expectedConfigRevision: 'config_one', expectedFetchFingerprint: 'fetch', expectedPushFingerprint: 'push',
       remote: 'origin', transport: 'system' as const, unverifiedConfirmed: true as const,
     };
@@ -133,10 +136,12 @@ describe('createWebSourceControlAPI', () => {
       { ...context, operation: 'replace' as const, target: provider, provider: { ...provider, primaryRemote: 'upstream' } },
       { ...context, operation: 'remove' as const, target: provider },
     ]) {
-      runtimeFetchMock.mockResolvedValueOnce(Response.json({ repository, revision: 5, binding: {
-        repositoryId: repository.repositoryId, configRevision: repository.configRevision, remotes: [],
-        revision: 5, state: 'bound', providers: [], auxiliary: [],
-      } }));
+      runtimeFetchMock.mockResolvedValueOnce(Response.json({
+        repository, revision: 5, binding: {
+          repositoryId: repository.repositoryId, configRevision: repository.configRevision, remotes: [],
+          revision: 5, state: 'bound', providers: [], auxiliary: [],
+        }
+      }));
       await expect(api.repositoryProviderBindingMutate(input)).resolves.toMatchObject({ status: 'bound', revision: 5 });
       expect(runtimeFetchMock).toHaveBeenLastCalledWith('/api/source-control/binding/provider', {
         method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(input),
@@ -166,8 +171,10 @@ describe('createWebSourceControlAPI', () => {
         revision: 4,
         state: 'bound',
         configRevision: 'config_one',
-        providers: [{ provider: 'github', instance: 'https://GitHub.com/', accountId: 'github.com#7', primaryRemote: 'origin',
-          readiness: 'ready', endpoint: { displayUrl: 'https://github.com/team/repo.git', fingerprint: 'fetch' } }],
+        providers: [{
+          provider: 'github', instance: 'https://GitHub.com/', accountId: 'github.com#7', primaryRemote: 'origin',
+          readiness: 'ready', endpoint: { displayUrl: 'https://github.com/team/repo.git', fingerprint: 'fetch' }
+        }],
         remotes: [],
         auxiliary: [{
           kind: 'submodule', mode: 'managed', credentialId: 'child-credential', readiness: 'ready',
@@ -189,8 +196,10 @@ describe('createWebSourceControlAPI', () => {
       revision: 4,
       binding: expect.objectContaining({
         repositoryId: 'repo_one', revision: 4, state: 'bound',
-        providers: [{ provider: 'github', instance: 'github.com', accountId: 'github.com#7', primaryRemote: 'origin',
-          readiness: 'ready', endpoint: { displayUrl: 'https://github.com/team/repo.git', fingerprint: 'fetch' } }],
+        providers: [{
+          provider: 'github', instance: 'github.com', accountId: 'github.com#7', primaryRemote: 'origin',
+          readiness: 'ready', endpoint: { displayUrl: 'https://github.com/team/repo.git', fingerprint: 'fetch' }
+        }],
         auxiliary: [{
           kind: 'submodule', mode: 'managed', credentialId: 'child-credential', readiness: 'ready',
           endpoint: { displayUrl: 'https://github.com/team/child.git', fingerprint: 'child-fingerprint' },
@@ -220,42 +229,63 @@ describe('createWebSourceControlAPI', () => {
   it('parses only safe managed credential presentation from binding responses', async () => {
     const endpoint = { displayUrl: 'https://gitlab.example.com/team/repo.git', fingerprint: 'endpoint' };
     const payload = {
-      repository: { supported: true, repositoryId: 'repo_one', configRevision: 'config_one', bare: false,
-        remotes: [{ name: 'origin', fetch: endpoint, push: endpoint }] },
+      repository: {
+        supported: true, repositoryId: 'repo_one', configRevision: 'config_one', bare: false,
+        remotes: [{ name: 'origin', fetch: endpoint, push: endpoint }]
+      },
       revision: 4,
-      binding: { repositoryId: 'repo_one', revision: 4, state: 'bound', configRevision: 'config_one',
-        providers: [], auxiliary: [], remotes: [{ name: 'origin', fetch: endpoint, push: endpoint,
+      binding: {
+        repositoryId: 'repo_one', revision: 4, state: 'bound', configRevision: 'config_one',
+        providers: [], auxiliary: [], remotes: [{
+          name: 'origin', fetch: endpoint, push: endpoint,
           mode: 'managed', credentialId: 'opaque-internal-reference', readiness: 'ready',
-          presentation: { status: 'available', transport: 'https', provider: 'gitlab',
+          presentation: {
+            status: 'available', transport: 'https', provider: 'gitlab',
             instance: 'https://gitlab.example.com', source: 'oauth', username: 'safe-user',
-            providerUserId: 'https://gitlab.example.com#42' },
-        }] },
+            providerUserId: 'https://gitlab.example.com#42'
+          },
+        }]
+      },
     };
     runtimeFetchMock.mockResolvedValueOnce(Response.json(payload));
 
     const read = await createWebSourceControlAPI({ fetch: runtimeFetchMock }).repositoryBinding('/repo');
     expect(read.binding?.remotes[0]).toMatchObject({
       credentialId: 'opaque-internal-reference',
-      presentation: { status: 'available', transport: 'https', provider: 'gitlab',
+      presentation: {
+        status: 'available', transport: 'https', provider: 'gitlab',
         instance: 'https://gitlab.example.com', source: 'oauth', username: 'safe-user',
-        providerUserId: 'https://gitlab.example.com#42' },
+        providerUserId: 'https://gitlab.example.com#42'
+      },
     });
 
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ ...payload, binding: { ...payload.binding,
-      remotes: [{ ...payload.binding.remotes[0], presentation: { status: 'unavailable' } }] } }));
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({
+      ...payload, binding: {
+        ...payload.binding,
+        remotes: [{ ...payload.binding.remotes[0], presentation: { status: 'unavailable' } }]
+      }
+    }));
     await expect(createWebSourceControlAPI({ fetch: runtimeFetchMock }).repositoryBinding('/repo'))
       .resolves.toMatchObject({ binding: { remotes: [{ presentation: { status: 'unavailable' } }] } });
 
     for (const presentation of [
       { status: 'available', transport: 'ssh', fingerprint: 'SHA256:not-a-public-fingerprint', privateKeyPath: '/private/key' },
-      { status: 'available', transport: 'https', provider: 'github', instance: 'github.com', source: 'oauth',
-        username: 'user', providerUserId: 'github.com#1', credentialId: 'private' },
-      { status: 'available', transport: 'https', provider: 'github', instance: 'github.com', source: 'pat',
-        username: '/private/key', providerUserId: 'occred:v1:github:opaque' },
+      {
+        status: 'available', transport: 'https', provider: 'github', instance: 'github.com', source: 'oauth',
+        username: 'user', providerUserId: 'github.com#1', credentialId: 'private'
+      },
+      {
+        status: 'available', transport: 'https', provider: 'github', instance: 'github.com', source: 'pat',
+        username: '/private/key', providerUserId: 'occred:v1:github:opaque'
+      },
       { status: 'unavailable', label: 'opaque-internal-reference' },
     ]) {
-      runtimeFetchMock.mockResolvedValueOnce(Response.json({ ...payload, binding: { ...payload.binding,
-        remotes: [{ ...payload.binding.remotes[0], presentation }] } }));
+      runtimeFetchMock.mockResolvedValueOnce(Response.json({
+        ...payload, binding: {
+          ...payload.binding,
+          remotes: [{ ...payload.binding.remotes[0], presentation }]
+        }
+      }));
       await expect(createWebSourceControlAPI({ fetch: runtimeFetchMock }).repositoryBinding('/repo')).rejects.toThrow();
     }
   });
@@ -274,23 +304,30 @@ describe('createWebSourceControlAPI', () => {
   });
 
   it('serializes exact remote removal and confirmed full reset intents without retry', async () => {
-    const repository = { repositoryId: 'repo_one', configRevision: 'config_one', bare: false, remotes: [{
-      name: 'origin', fetch: { displayUrl: 'https://github.com/team/repo.git', fingerprint: 'fetch' },
-      push: { displayUrl: 'https://github.com/team/repo.git', fingerprint: 'push' },
-    }] };
-    const removal = { directory: '/repo', expectedRepositoryId: repository.repositoryId, expectedRevision: 4,
+    const repository = {
+      repositoryId: 'repo_one', configRevision: 'config_one', bare: false, remotes: [{
+        name: 'origin', fetch: { displayUrl: 'https://github.com/team/repo.git', fingerprint: 'fetch' },
+        push: { displayUrl: 'https://github.com/team/repo.git', fingerprint: 'push' },
+      }]
+    };
+    const removal = {
+      directory: '/repo', expectedRepositoryId: repository.repositoryId, expectedRevision: 4,
       expectedConfigRevision: repository.configRevision, expectedFetchFingerprint: 'fetch', expectedPushFingerprint: 'push', remote: 'origin',
     };
-    const removed = { repository, revision: 5, binding: { repositoryId: repository.repositoryId, revision: 5,
-      configRevision: repository.configRevision, state: 'bound', providers: [], remotes: [], auxiliary: [],
-    } };
+    const removed = {
+      repository, revision: 5, binding: {
+        repositoryId: repository.repositoryId, revision: 5,
+        configRevision: repository.configRevision, state: 'bound', providers: [], remotes: [], auxiliary: [],
+      }
+    };
     runtimeFetchMock.mockResolvedValueOnce(Response.json(removed));
     await expect(removeWebTransportBinding(removal, runtimeFetchMock)).resolves.toMatchObject({ status: 'removed', binding: { revision: 5 } });
     expect(runtimeFetchMock).toHaveBeenLastCalledWith('/api/source-control/binding/transport/remove', {
       method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(removal),
     });
 
-    const reset = { directory: '/repo', expectedRepositoryId: repository.repositoryId, expectedRevision: 5,
+    const reset = {
+      directory: '/repo', expectedRepositoryId: repository.repositoryId, expectedRevision: 5,
       expectedConfigRevision: repository.configRevision, confirmed: true as const,
     };
     runtimeFetchMock.mockResolvedValueOnce(Response.json({ repository, revision: 6, binding: null }));
@@ -1165,6 +1202,7 @@ describe('createWebSourceControlAPI', () => {
       .mockResolvedValueOnce(Response.json(mutationReceipt()))
       .mockResolvedValueOnce(Response.json(mutationReceipt({ commented: 'yes' })))
       .mockResolvedValueOnce(Response.json(mutationReceipt({ state: 'closed' })))
+      .mockResolvedValueOnce(Response.json(mutationReceipt({ state: 'closed' })))
       .mockResolvedValueOnce(Response.json(mutationReceipt({ state: 'merged' })));
 
     await expect(api.changeRequestComment({ ...mutationContext, body: 'Looks good' })).resolves.toMatchObject({ result: {} });
@@ -1173,6 +1211,7 @@ describe('createWebSourceControlAPI', () => {
     await api.issueComment({ ...mutationContext, body: 'On it' });
     await expect(api.changeRequestReview({ ...mutationContext, verdict: 'approve' })).rejects.toThrow('invalid review result');
     await expect(api.issueSetState({ ...mutationContext, state: 'closed' })).resolves.toMatchObject({ result: { state: 'closed' } });
+    await expect(api.issueSetState({ ...mutationContext, state: 'closed', reason: 'not_planned' })).resolves.toMatchObject({ result: { state: 'closed' } });
     await expect(api.changeRequestSetState({ ...mutationContext, state: 'open' })).rejects.toThrow('invalid state result');
 
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(1, '/api/source-control/github/pr/comment', expect.objectContaining({
@@ -1185,7 +1224,10 @@ describe('createWebSourceControlAPI', () => {
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(5, '/api/source-control/github/issues/state', expect.objectContaining({
       body: expect.stringContaining('"state":"closed"'),
     }));
-    expect(runtimeFetchMock).toHaveBeenNthCalledWith(6, '/api/source-control/github/pr/state', expect.anything());
+    expect(runtimeFetchMock).toHaveBeenLastCalledWith('/api/source-control/github/pr/state', expect.anything());
+    expect(runtimeFetchMock).toHaveBeenNthCalledWith(6, '/api/source-control/github/issues/state', expect.objectContaining({
+      body: expect.stringContaining('"state":"closed","reason":"not_planned"'),
+    }));
   });
 
   it('posts thread replies, resolutions and new threads to their routes', async () => {
@@ -1234,6 +1276,22 @@ describe('createWebSourceControlAPI', () => {
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(4, '/api/source-control/github/references/labels', expect.objectContaining({
       query: expect.objectContaining({ toString: expect.any(Function) }),
     }));
+  });
+
+  it('sets issue assignees and asks for assignable people with role=assignee', async () => {
+    const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
+    runtimeFetchMock
+      .mockResolvedValueOnce(Response.json(mutationReceipt()))
+      .mockResolvedValueOnce(Response.json({ connected: true, items: [{ id: 'octo', login: 'octo', avatarUrl: 'https://avatars/octo' }] }));
+    const project = { owner: 'openchamber', repo: 'openchamber' };
+
+    await api.issueSetAssignees({ ...mutationContext, assignees: ['octo'] });
+    await expect(api.referenceReviewers(readContext, project, 'assignee')).resolves.toEqual([{ id: 'octo', login: 'octo', avatarUrl: 'https://avatars/octo' }]);
+
+    expect(runtimeFetchMock).toHaveBeenNthCalledWith(1, '/api/source-control/github/issues/assignees', expect.objectContaining({
+      body: expect.stringContaining('"assignees":["octo"]'),
+    }));
+    expect(runtimeFetchMock.mock.calls[1]?.[1]?.query?.toString()).toContain('role=assignee');
   });
 
   it('keeps credential authority separate from provider actor metadata', async () => {
@@ -1385,9 +1443,9 @@ describe('createWebSourceControlAPI', () => {
         ? api.changeRequestReady(mutationContext)
         : _label === 'an invalid draft result'
           ? api.changeRequestDraft(mutationContext)
-        : _label === 'a mismatched expected target'
-          ? api.changeRequestUpdate({ ...mutationContext, title: 'Update' })
-      : api.changeRequestCreate({ ...createMutationContext, title: 'Create' });
+          : _label === 'a mismatched expected target'
+            ? api.changeRequestUpdate({ ...mutationContext, title: 'Update' })
+            : api.changeRequestCreate({ ...createMutationContext, title: 'Create' });
     await expect(operation).rejects.toThrow('invalid');
   });
 
@@ -1794,5 +1852,30 @@ describe('GitHub Enterprise (GHE) auth flows', () => {
 
     runtimeFetchMock.mockResolvedValueOnce(Response.json(receipt('github.com#7')));
     await expect(api.changeRequestReady(gheMutation)).rejects.toThrow('invalid mutation receipt');
+  });
+
+  it('carries whether the reader may write the branch, and refuses a value that is not a boolean', async () => {
+    const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
+    const readContext = {
+      provider: 'github', instance: 'github.com', directory: '/repo', repositoryId: 'repo_one',
+      accountId: 'github.com#7', bindingRevision: 4, primaryRemote: 'origin',
+    };
+    const contextPayload = () => ({
+      identity: { provider: 'github', instance: 'github.com' },
+      project: { provider: 'github', instance: 'github.com', id: 'acme/app', owner: 'acme', name: 'app', url: 'https://github.com/acme/app' },
+      changeRequest: null,
+      issueComments: [],
+      reviewComments: [],
+      files: [],
+      diff: '',
+      ci: null,
+      fetchedAt: 1,
+    });
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ ...contextPayload(), branchWriteAccess: false }));
+    expect((await api.changeRequestContext(readContext, 4321)).branchWriteAccess).toBe(false);
+    runtimeFetchMock.mockResolvedValueOnce(Response.json(contextPayload()));
+    expect('branchWriteAccess' in await api.changeRequestContext(readContext, 4321)).toBe(false);
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ ...contextPayload(), branchWriteAccess: 'no' }));
+    await expect(api.changeRequestContext(readContext, 4321)).rejects.toThrow('invalid branch write access');
   });
 });

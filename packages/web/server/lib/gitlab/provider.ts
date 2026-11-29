@@ -4,11 +4,14 @@ import { classifyGitLabFailure } from './network.js';
 import { createGitLabClient, createGitLabDownloader } from './client.js';
 import { createGitLabResourceService } from './resources.js';
 import { reviewDraftEntries } from '../source-control/review-position.js';
+import { reviewDismissalEntries } from './review-dismiss-mutation.js';
 import { verifyGitLabToken } from './verify.js';
 import { isString } from './validation.js';
 import { gitlabDescriptor } from './descriptor.js';
 import { digestMutationInput } from '../source-control/mutation-executor.js';
+import { changeRequestWriteEntries, type ChangeRequestWriteInputs, type ChangeRequestWriteRoute } from './change-request-writes.js';
 import { ownedOriginInstance } from '../source-control/origin-instance.js';
+import { accountView, cliAccountView } from './account-views.js';
 import type { SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from 'ohpichamber-sdk';
 import type { AccountEvents, AccountIdentity, ProviderDescriptor, ProviderMutationContext, ProviderReadContext, ProviderSession } from '../source-control/provider-contract.js';
 import type { AuthCredential, createSourceControlAuthStore } from '../source-control/auth-storage.js';
@@ -46,7 +49,7 @@ type CreateInput = WithTitle & { draft: boolean; remote?: string; headRemote?: s
 type ExistingResolution = Pick<Awaited<ReturnType<Service['resolveChangeRequestMutation']>>, 'providerTarget' | 'target'>;
 type CreateResolution = Awaited<ReturnType<Service['resolveCreateMutation']>> & { target: SourceControlMutationTarget & { head: string; base: string } };
 type Position = Parameters<Service['addReviewComment']>[0]['position'];
-type Inputs = {
+type Inputs = ChangeRequestWriteInputs & {
   '/pr/create': CreateInput;
   '/pr/update': WithTitle;
   '/pr/merge': Normalized & { method: string };
@@ -67,11 +70,13 @@ type Inputs = {
   '/pr/review/comment/update': WithNote & WithBody;
   '/pr/review/comment/delete': WithNote;
   '/pr/review/discard': Normalized;
+  '/pr/review/dismiss': Normalized;
   '/pr/state': WithState;
   '/issues/state': WithState;
   '/pr/labels': WithNames;
   '/issues/labels': WithNames;
   '/pr/reviewers': WithNames;
+  '/issues/assignees': WithNames;
 };
 type Route = keyof Inputs;
 type Resolutions = { [K in Route]: K extends '/pr/create' ? CreateResolution : ExistingResolution };
@@ -84,7 +89,7 @@ type MutationEntry<I extends Normalized, R> = {
 };
 type Mutations = { [K in Route]: MutationEntry<Inputs[K], Resolutions[K]> };
 type DraftRoute = keyof ReturnType<typeof reviewDraftEntries>;
-type ExtraRoute = DraftRoute | '/pr/state' | '/issues/state' | '/pr/labels' | '/issues/labels' | '/pr/reviewers';
+type ExtraRoute = DraftRoute | ChangeRequestWriteRoute | '/pr/state' | '/issues/state' | '/pr/labels' | '/issues/labels' | '/pr/reviewers' | '/issues/assignees' | '/pr/review/dismiss';
 type NumberedTarget = SourceControlMutationTarget & { number: number };
 type NumberedContext = Omit<ProviderMutationContext, 'target'> & { target: ProviderMutationContext['target'] & { number: number } };
 type ResolveInput = { session: ProviderSession } & (
@@ -92,8 +97,10 @@ type ResolveInput = { session: ProviderSession } & (
   | { context: NumberedContext; kind: string; input: Inputs[Route]; replayOf?: Omit<MutationRecord, 'target'> & { target: NumberedTarget } }
 );
 type MutationStep<K extends Route> = { route: K; kind: string; session: ProviderSession; input: Inputs[K]; resolved: Resolutions[K] };
-type PrepareInput<K extends Route> = { route: K; input: SourceControlJsonObject; context: MutationContextInput; actor: AccountIdentity;
-  credential: { accountId: string; credentialRevision: number } };
+type PrepareInput<K extends Route> = {
+  route: K; input: SourceControlJsonObject; context: MutationContextInput; actor: AccountIdentity;
+  credential: { accountId: string; credentialRevision: number }
+};
 type Instance = { instance: string };
 type Account = Instance & { accountId: string };
 type ReadInput = { session: ProviderSession; directory: string; remote?: string | undefined };
@@ -112,32 +119,6 @@ const includes = <T extends SourceControlJson>(items: readonly T[], value: Sourc
 const validNames = (value: SourceControlJson | undefined, limit: number): value is string[] =>
   !(!Array.isArray(value) || value.length > limit || value.some((entry) => !isString(entry) || !entry.trim() || entry.length > 256));
 
-const accountView = (origin: string, account: AuthCredential, current: boolean, accounts: AuthCredential[]) => ({
-  id: account.id,
-  credentialId: account.id,
-  credentialRevision: account.credentialRevision,
-  providerUserId: account.providerUserId,
-  providerUserStatus: accounts.some((candidate) => (
-    candidate.providerUserId === account.providerUserId && candidate.status === 'valid'
-  )) ? 'available' : 'unavailable',
-  user: { ...account.user, provider: 'gitlab', instance: origin },
-  scope: account.scope,
-  current,
-  source: account.source,
-  status: account.status === 'invalid' ? 'invalid' : 'valid',
-});
-
-const cliAccountView = (origin: string, user: GitLabUser, current: boolean) => ({
-  id: `${origin}#cli:${user.id}`,
-  credentialId: `${origin}#cli:${user.id}`,
-  credentialRevision: 1,
-  providerUserId: `${origin}#${user.id}`,
-  providerUserStatus: 'available',
-  user: { ...user, provider: 'gitlab', instance: origin },
-  current,
-  source: 'cli',
-  status: 'valid',
-});
 
 const responseError = (status: number, body: { error: string; status?: string }) => Object.assign(new Error(body.error), { sourceControlResponse: { status, body } });
 
@@ -471,6 +452,7 @@ function mutationTable(descriptor: ProviderDescriptor): Mutations {
   });
   return {
     ...entries,
+    ...changeRequestWriteEntries(requestText, invalidMutationContext),
     '/pr/review/comment': {
       ...reviewDrafts['/pr/review/comment'],
       perform: (service, normalized, resolved) => service.addReviewComment({ providerTarget: resolved.providerTarget, ...normalized }),
@@ -486,16 +468,25 @@ function mutationTable(descriptor: ProviderDescriptor): Mutations {
       perform: (service, normalized, resolved) => service.deleteReviewComment({ providerTarget: resolved.providerTarget, ...normalized }),
       reconcile: unknownOutcome,
     },
-    '/pr/review/discard': {
-      ...reviewDrafts['/pr/review/discard'],
-      perform: (service, _normalized, resolved) => service.discardReview({ providerTarget: resolved.providerTarget }),
-      reconcile: unknownOutcome,
-    },
+    ...reviewDismissalEntries(reviewDrafts['/pr/review/discard'], invalidMutationContext),
     '/pr/state': setState('change-request-state', 'setChangeRequestState'),
     '/issues/state': setState('issue-state', 'setIssueState'),
     '/pr/labels': setNames('change-request-labels', 'labels'),
     '/issues/labels': setNames('issue-labels', 'labels'),
     '/pr/reviewers': setNames('change-request-reviewers', 'reviewers'),
+    '/issues/assignees': {
+      kind: 'issue-assignees',
+      normalize: (input, context) => {
+        if (!context.target.number) throw invalidMutationContext('target number is required');
+        const names = nameList(input.assignees, descriptor.limits.reviewersMax);
+        if (names.some((id) => !descriptor.limits.reviewerId.test(id))) throw invalidMutationContext('assignees are invalid');
+        return { names, digest: { assignees: names } };
+      },
+      perform: (service, normalized, resolved) => service.setIssueAssignees({
+        assignees: normalized.names, providerTarget: resolved.providerTarget, targetProject: resolved.target.project,
+      }),
+      reconcile: (service, resolved, normalized) => service.reconcileIssueAssignees(resolved.providerTarget, normalized.names),
+    },
   };
 }
 
@@ -886,7 +877,8 @@ export function createProvider(options: GitLabProviderOptions) {
       projectUpstream: ({ session, directory, remote }: ReadInput) => serviceFor(session).projectUpstream(directory, remote),
       projectBranches: ({ session, directory, project, remote }: ProjectRead) => serviceFor(session).projectBranches(directory, project, remote),
       listLabels: ({ session, directory, project, remote }: ProjectRead) => serviceFor(session).listLabels(directory, project, remote),
-      listReviewerCandidates: ({ session, directory, project, remote }: ProjectRead) => serviceFor(session).listReviewerCandidates(directory, project, remote),
+      listReviewerCandidates: ({ session, directory, project, remote, role }: ProjectRead & { role?: 'assignee' | 'reviewer' }) => serviceFor(session)
+        .listReviewerCandidates(directory, project, remote, ...(role ? [role] : [])),
       readUpload: ({ session, context, directory, project, remote, secret, filename, range, signal }: ProjectRead & LinkedRead & Parameters<Service['readUpload']>[3]) => serviceFor(session)
         .readUpload(directory, project, remote, { secret, filename, range, signal, linked: context?.linked }),
       readChangeRequestPatch: ({ session, directory, number, sourceRepo, remote, linked }: PatchRead) => serviceFor(session)

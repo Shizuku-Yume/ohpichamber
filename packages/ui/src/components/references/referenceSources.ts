@@ -59,9 +59,9 @@ import { createListCache, createValueCache, useCachedList, useCachedValue, useRe
 import type { TrackerReferenceFilter } from './referencePickerItems';
 import { joinProjectPath } from '@/lib/source-control/projectPath';
 
-const repositoryLists = createListCache<RepositoryReference>();
-const repositoryAcrossLists = createListCache<AcrossReference>();
-const trackerLists = createListCache<TrackerItemSummary>();
+const repositoryLists = createListCache<RepositoryReference>((reference) => reference.url);
+const repositoryAcrossLists = createListCache<AcrossReference>((reference) => `${reference.directory}\n${reference.url}`);
+const trackerLists = createListCache<TrackerItemSummary>((item) => item.id);
 const trackerDetails = createValueCache<TrackerItem>();
 const repositoryDetails = createValueCache<RepositoryReferenceDetail>();
 
@@ -544,7 +544,7 @@ export function readTrackerItemDetail(trackers: TrackerAPI, provider: string, it
     return trackerDetails.ensure(trackerDetailKey(provider, account, itemId), () => fetchTrackerItem(trackers, provider, itemId));
 }
 
-export function useTrackerItemDetail(item: { provider: string; id: string } | null, settled: boolean) {
+export function useTrackerItemDetail(item: { provider: string; id: string; identifier: string } | null, settled: boolean) {
     const { trackers } = useRuntimeAPIs();
     const provider = item?.provider ?? null;
     const itemId = item?.id ?? null;
@@ -573,7 +573,12 @@ export function useTrackerItemDetail(item: { provider: string; id: string } | nu
         () => (key ? trackerDetails.ensure(key, fetch, { force: true }).then(() => undefined, () => undefined) : Promise.resolve()),
         [fetch, key],
     );
-    return { detail, refresh, followed: live.followed };
+    const identifier = cached.status === 'ready' ? cached.value.identifier : item?.identifier ?? null;
+    const refreshFromHost = React.useCallback(async () => {
+        if (trackers && provider && identifier) await trackers.refreshItemReads(provider, identifier).catch(() => undefined);
+        await refresh();
+    }, [identifier, provider, refresh, trackers]);
+    return { detail, refresh, refreshFromHost, followed: live.followed };
 }
 
 export const readLinearIssueDetail = async (linear: LinearAPI | null | undefined, issueId: string) => {

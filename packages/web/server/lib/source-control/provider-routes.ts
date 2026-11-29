@@ -5,9 +5,11 @@ import { pipeline } from 'node:stream/promises';
 import { hasProperties, isString } from '../shared/guards.js';
 import { createOAuthFlowRegistry } from './oauth-flow-registry.js';
 import { mutationReceipt } from './mutation-executor.js';
+import { classifyMutationError, upstreamStatusOf } from './mutation-classification.js';
 import { readBranchTip } from './change-id.js';
 import { createChangeRequestStatusCache } from './status-cache.js';
 import { allowsTopLevelProjects } from './project-path.js';
+import { MUTATION_ROUTES } from './mutation-routes.js';
 import { isProviderUserId, isProviderUsername } from './provider-id.js';
 import { assertMutationContextObject } from './binding-input.js';
 import type { SourceControlJson } from 'ohpichamber-sdk';
@@ -54,7 +56,6 @@ interface RouteError {
 }
 const isRouteError = (value: unknown): value is RouteError => value != null;
 const routeError = (cause: unknown): RouteError | undefined => (isRouteError(cause) ? cause : undefined);
-const isResponseStatus = (value: unknown): value is { status?: unknown } => value != null;
 const isProviderResponse = (value: unknown): value is { status?: unknown; body?: unknown } => value != null;
 const isFailedIdentity = (value: unknown): value is FailedIdentity => value != null;
 const failedIdentity = (error: RouteError | undefined) => (isFailedIdentity(error?.sourceControlIdentity) ? error.sourceControlIdentity : undefined);
@@ -94,13 +95,6 @@ const withTimeout = async <Value>(promise: Promise<Value>, timeoutMs: number, la
   }
 };
 
-const upstreamStatusOf = (cause: unknown) => {
-  const error = routeError(cause);
-  const nested = routeError(error?.cause)?.response;
-  return (isResponseStatus(nested) ? nested.status : undefined)
-    ?? (isResponseStatus(error?.response) ? error.response.status : undefined)
-    ?? error?.status;
-};
 
 function errorStatus<Kind>(kind: Kind) {
   return kind === 'temporarily-unavailable' ? 503 : kind === 'unreachable' ? 502 : 500;
@@ -221,17 +215,6 @@ const requireReplayMatch = (record: MutationRecord, kind: string, actor: Account
   }
 };
 
-const classifyMutationError = (cause: unknown) => {
-  const error = routeError(cause);
-  const status = upstreamStatusOf(error);
-  const localSourceControlError = hasCodePrefix(error, 'SOURCE_CONTROL_')
-    || hasCodePrefix(error, 'INVALID_SOURCE_CONTROL_');
-  if (!localSourceControlError && isInteger(status) && status >= 400 && status < 500) {
-    if (error && !Number.isInteger(error.status)) error.status = status;
-    return 'failed';
-  }
-  return 'outcome-unknown';
-};
 
 const changeRequestReceipt = (record: MutationRecord, replayed: boolean, providerAccountId: string) => {
   const receipt = mutationReceipt(record, replayed, providerAccountId);
@@ -265,47 +248,13 @@ const unsupportedCapability = (res: Response) => res.status(501).json({
 const enabled = (capabilities: ProviderDescriptor['capabilities'], capability: string) => capability.split('.')
   .reduce<unknown>((value, key) => (hasCapabilityKey(value) ? value[key] : undefined), capabilities);
 
-const MUTATION_ROUTES = [
-  ['/pr/create', 'changeRequests'],
-  ['/pr/update', 'changeRequests'],
-  ['/pr/merge', 'merge'],
-  ['/pr/ready', 'draftChangeRequests'],
-  ['/pr/draft', 'draftConversion'],
-  ['/pr/comment', 'comments'],
-  ['/pr/thread/start', 'reviewThreads.start'],
-  ['/pr/thread/reply', 'reviewThreads.reply'],
-  ['/pr/thread/resolve', 'reviewThreads.resolve'],
-  ['/issues/comment', 'comments'],
-  ['/issues/update', 'issues'],
-  ['/pr/comment/update', 'commentEdit'],
-  ['/pr/comment/delete', 'commentEdit'],
-  ['/issues/comment/update', 'commentEdit'],
-  ['/issues/comment/delete', 'commentEdit'],
-  ['/pr/state', 'state'],
-  ['/issues/state', 'state'],
-  ['/pr/labels', 'labels'],
-  ['/issues/labels', 'labels'],
-  ['/pr/reviewers', 'reviewers'],
-  ['/pr/review', 'reviews'],
-  ['/pr/review/comment', 'reviewDrafts'],
-  ['/pr/review/comment/update', 'reviewDrafts'],
-  ['/pr/review/comment/delete', 'reviewDrafts'],
-  ['/pr/review/discard', 'reviewDrafts'],
-  ['/discussions/comment', 'discussions'],
-  ['/discussions/comment/update', 'commentEdit'],
-  ['/discussions/comment/delete', 'commentEdit'],
-  ['/discussions/state', 'discussions'],
-  ['/discussions/answer', 'discussions'],
-  ['/discussions/labels', 'discussions'],
-  ['/discussions/update', 'discussions'],
-] as const;
 
 export function registerProviderRoutes(app: Router, {
   providers,
   validateReadContext,
   validateMutationContext,
   mutationExecutor,
-  onMutationSucceeded = async () => {},
+  onMutationSucceeded = async () => { },
   onMutationStarting = () => null,
   oauthFlowRegistry = createOAuthFlowRegistry(),
 }: ProviderRouteOptions) {
@@ -856,9 +805,12 @@ export function registerProviderRoutes(app: Router, {
         const session = await sessionFor(impl, instance, trustedContext.accountId);
         const project = optionalProject(req);
         if (!project) return res.status(400).json({ error: 'a complete project selector is required' });
-        return res.json({ connected: true, items: await read({ session, directory, project, context: trustedContext, remote: trustedContext.primaryRemote }) });
+        const role = capability === 'reviewers' ? requestText(req.query?.role) : '';
+        const params = { session, directory, project, context: trustedContext, remote: trustedContext.primaryRemote };
+        return res.json({ connected: true, items: await read(role === 'assignee' || role === 'reviewer' ? { ...params, role } : params) });
       }, {
-        validate: (req) => (!namesProject(req) ? 'a complete project selector is required' : null),
+        validate: (req) => (!namesProject(req) ? 'a complete project selector is required'
+          : capability === 'reviewers' && !['', 'assignee', 'reviewer'].includes(requestText(req.query?.role)) ? 'role must be assignee or reviewer' : null),
       });
     }
 
@@ -965,7 +917,7 @@ export function registerProviderRoutes(app: Router, {
         });
         const type = uploadMediaType(upstream.headers.get('content-type') || '', upload.filename);
         if (!upstream.ok || !upstream.body || !type) {
-          await upstream.body?.cancel().catch(() => {});
+          await upstream.body?.cancel().catch(() => { });
           return res.status(upstream.ok ? 415 : upstream.status === 416 ? 416 : 404).end();
         }
         res.status(upstream.status);

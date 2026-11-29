@@ -268,9 +268,11 @@ describe('GitLab routes', () => {
   });
 
   it('preserves the account and returns busy when removal reconciliation cannot acquire its lock', async () => {
-    const setup = canonicalMutationOptions({ onAccountRemoved: async () => {
-      throw Object.assign(new Error('Stop all writers before stale-lock cleanup'), { code: 'SOURCE_CONTROL_LOCK_BUSY', status: 503 });
-    } });
+    const setup = canonicalMutationOptions({
+      onAccountRemoved: async () => {
+        throw Object.assign(new Error('Stop all writers before stale-lock cleanup'), { code: 'SOURCE_CONTROL_LOCK_BUSY', status: 503 });
+      }
+    });
     const response = await request(appWith(setup.options)).delete('/api/source-control/gitlab/auth')
       .query({ instance: origin, accountId: setup.account.id }).expect(503);
     expect(response.body.code).toBe('SOURCE_CONTROL_LOCK_BUSY');
@@ -657,6 +659,57 @@ describe('GitLab routes', () => {
     await request(app).post('/api/source-control/gitlab/issues/update')
       .send({ ...issue, idempotencyKey: 'issue-update-two', title: ' ' }).expect(400);
     expect(setup.calls.updateIssue).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a rebase built on a stale head before the provider, and writes on a matching head', async () => {
+    const actualHeadSha = 'a'.repeat(40);
+    const setup = canonicalMutationOptions();
+    setup.service.resolveChangeRequestMutation = vi.fn(async (context) => ({
+      providerTarget: { projectId: '2', number: context.target.number },
+      target: { ...setup.target, number: context.target.number, headSha: actualHeadSha },
+    }));
+    const rebase = vi.fn(async () => ({}));
+    setup.service.rebaseChangeRequest = rebase;
+    setup.service.reconcileRebaseMutation = vi.fn(async () => ({ state: 'outcome-unknown' }));
+    const app = appWith(setup.options);
+    const target = { project: { owner: 'team', name: 'repo' }, number: 3 };
+
+    const stale = mutationBody({ idempotencyKey: 'rebase-stale', target });
+    const refused = await request(app).post('/api/source-control/gitlab/pr/rebase')
+      .send({ ...stale, expectedHeadSha: 'b'.repeat(40) }).expect(409);
+    expect(refused.body.error).toBe('GitLab merge request head changed');
+    expect(rebase).not.toHaveBeenCalled();
+
+    const fresh = mutationBody({ idempotencyKey: 'rebase-fresh', target });
+    await request(app).post('/api/source-control/gitlab/pr/rebase')
+      .send({ ...fresh, expectedHeadSha: actualHeadSha }).expect(200);
+    expect(rebase).toHaveBeenCalledOnce();
+  });
+
+  it('leaves an interrupted rebase outcome-unknown even when the head moved', async () => {
+    const actualHeadSha = 'a'.repeat(40);
+    const target = { project: { owner: 'team', name: 'repo' }, number: 3 };
+    const setup = canonicalMutationOptions();
+    const resolved = { ...setup.target, number: 3, headSha: actualHeadSha };
+    setup.service.resolveChangeRequestMutation = vi.fn(async () => ({ providerTarget: { projectId: '2', number: 3 }, target: resolved }));
+    const rebase = vi.fn(async () => ({}));
+    setup.service.rebaseChangeRequest = rebase;
+    setup.service.reconcileRebaseMutation = vi.fn(async () => ({ state: 'outcome-unknown' }));
+    const store = makeMutationStore();
+    const app = appWith({ ...setup.options, mutationExecutor: createMutationExecutor({ store }) });
+    const body = mutationBody({ idempotencyKey: 'rebase-record', target });
+
+    await request(app).post('/api/source-control/gitlab/pr/rebase')
+      .send({ ...body, expectedHeadSha: actualHeadSha }).expect(200);
+    const record = store.records.get('rebase-record');
+    record.state = 'running';
+    delete record.result;
+
+    const response = await request(app).post('/api/source-control/gitlab/pr/rebase')
+      .send({ ...body, expectedHeadSha: actualHeadSha }).expect(409);
+    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(rebase).toHaveBeenCalledOnce();
+    expect(store.records.get('rebase-record').state).toBe('outcome-unknown');
   });
 
   it('records an issue edit refusal as a definite failure', async () => {
@@ -1117,12 +1170,14 @@ describe('GitLab routes', () => {
       onAccountInvalidated,
       resolveProjects: async () => ({ projects: [{ projectPath: 'me/repo', remoteName: 'bound' }] }),
       createClient: () => ({
-        Projects: { show: vi.fn(async (id) => Number(id) === 2 ? Promise.reject(unauthorized) : {
-          id: 1,
-          path_with_namespace: 'me/repo',
-          web_url: `${origin}/me/repo`,
-          forked_from_project: { id: 2 },
-        }) },
+        Projects: {
+          show: vi.fn(async (id) => Number(id) === 2 ? Promise.reject(unauthorized) : {
+            id: 1,
+            path_with_namespace: 'me/repo',
+            web_url: `${origin}/me/repo`,
+            forked_from_project: { id: 2 },
+          })
+        },
         Issues: { show: vi.fn() },
       }),
     });

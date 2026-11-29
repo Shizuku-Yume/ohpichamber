@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import type { SourceControlJson } from 'ohpichamber-sdk';
 import { checkContextSchema, isGraphqlRateLimitError, parseSummaryRefs, summarizeCheckContexts, toDiscussionState } from './pr-summaries.js';
-import { toReviewerStates, toReviewers } from './reviewer-states.js';
+import { DETAIL_COMMENT_LIMIT, DETAIL_QUERY, DETAIL_THREAD_COMMENT_LIMIT, DETAIL_THREADS_QUERY } from './detail-query.js';
+import { readPullReviewSurface, readReferenceReviews } from './review-summaries.js';
 import { referencesField } from './references.js';
 import { fetchPullStack } from './pull-stack.js';
 import { graphqlAliasesSchema, hasProperty, retainedEntry, referenceDirectory, livePage, referenceNodeAt } from './contracts.js';
 import { parseReferenceLookup, repoKey } from './reference-links.js';
-import type { Octokit, PullRequestQuery, GitHubEnvelope, SummaryRef, AcrossContext, ReferenceRepo, Reference, DetailLineComment, DetailEntry, StatusDictionary, SearchInput, AcrossGroup, AcrossPosition, CommentPermissions, EditableText, ReferenceDetail, LookupVariables, AcrossPage, AcrossSearchInput } from './contracts.js';
+import type { Octokit, PullRequestQuery, GitHubEnvelope, SummaryRef, AcrossContext, ReferenceRepo, Reference, DetailLineComment, DetailEntry, StatusDictionary, SearchInput, AcrossGroup, AcrossPosition, CommentPermissions, EditableText, ReferenceAssignee, ReferenceDetail, LookupVariables, AcrossPage, AcrossSearchInput } from './contracts.js';
+import { itemAccessOf, pullAccessOf } from './viewer-access.js';
 
 const REFERENCE_PAGE_SIZE = 30;
 const ACROSS_REPO_CHUNK_SIZE = 40;
@@ -113,73 +115,6 @@ fragment DiscussionReference on Discussion {
 }
 `;
 
-const DETAIL_COMMENT_LIMIT = 50;
-const DETAIL_COMMIT_LIMIT = 50;
-const DETAIL_THREAD_LIMIT = 50;
-const DETAIL_THREAD_COMMENT_LIMIT = 50;
-
-const DETAIL_QUERY = `
-query ReferenceDetail($owner: String!, $repo: String!, $number: Int!) {
-  repository(owner: $owner, name: $repo) {
-    issueOrPullRequest(number: $number) {
-      __typename
-      ... on Issue {
-        number
-        body
-        viewerCanUpdate
-        comments(last: ${DETAIL_COMMENT_LIMIT}) { totalCount nodes { ...DetailComment } }
-      }
-      ... on PullRequest {
-        number
-        body
-        viewerCanUpdate
-        state
-        reviewDecision
-        headCommit: commits(last: 1) {
-          nodes {
-            commit {
-              statusCheckRollup {
-                contexts(first: 100) {
-                  nodes {
-                    __typename
-                    ... on CheckRun { databaseId name status conclusion startedAt checkSuite { app { databaseId } } }
-                    ... on StatusContext { context state }
-                  }
-                }
-              }
-            }
-          }
-        }
-        reviewRequests(first: 30) { nodes { requestedReviewer { __typename ... on User { login avatarUrl } } } }
-        additions
-        deletions
-        changedFiles
-        comments(last: ${DETAIL_COMMENT_LIMIT}) { totalCount nodes { ...DetailComment } }
-        commits(last: ${DETAIL_COMMIT_LIMIT}) {
-          totalCount
-          nodes { commit { oid messageHeadline committedDate url author { name user { login avatarUrl } } } }
-        }
-        reviews(last: 30) {
-          nodes { author { login avatarUrl } body state createdAt url }
-        }
-        reviewThreads(last: ${DETAIL_THREAD_LIMIT}) {
-          nodes {
-            id
-            isResolved
-            viewerCanResolve
-            viewerCanUnresolve
-            viewerCanReply
-            comments(first: ${DETAIL_THREAD_COMMENT_LIMIT}) {
-              nodes { author { login avatarUrl } body createdAt url path line originalLine startLine originalStartLine diffHunk }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-fragment DetailComment on IssueComment { databaseId author { login avatarUrl } body createdAt url viewerCanUpdate viewerCanDelete }
-`;
 
 const DISCUSSION_DETAIL_QUERY = `
 query DiscussionDetail($owner: String!, $repo: String!, $number: Int!) {
@@ -327,15 +262,36 @@ const discussionDetailSchema = z.object({
     }).nullable(),
   }).nullable(),
 });
+const reviewThreadSchema = z.object({
+  id: z.string().min(1), isOutdated: z.boolean().optional(), isResolved: z.boolean(),
+  viewerCanResolve: z.boolean(), viewerCanUnresolve: z.boolean(), viewerCanReply: z.boolean(),
+  comments: z.object({
+    nodes: z.array(detailCommentSchema.extend({
+      path: z.string().nullable(), line: z.number().int().nullable(), originalLine: z.number().int().nullable(),
+      startLine: z.number().int().nullable().optional(), originalStartLine: z.number().int().nullable().optional(),
+      diffHunk: z.string().nullable().optional(),
+    }))
+  }),
+});
+const detailThreadsSchema = z.object({
+  repository: z.object({
+    pullRequest: z.object({ reviewThreads: z.object({ nodes: z.array(reviewThreadSchema) }) }).nullable(),
+  }).nullable()
+});
+
 
 const detailSchema = z.object({
   repository: z.object({
+    viewerPermission: z.string().nullable().optional(),
     issueOrPullRequest: z.discriminatedUnion('__typename', [
       z.object({
         __typename: z.literal('Issue'),
         number: z.number().int(),
         body: z.string().optional(),
         viewerCanUpdate: z.boolean().optional(),
+        assignees: z.object({
+          nodes: z.array(z.object({ login: z.string(), avatarUrl: z.string().nullable().optional() })),
+        }).optional(),
         comments: z.object({ totalCount: z.number().int(), nodes: z.array(detailCommentSchema) }),
       }),
       z.object({
@@ -384,25 +340,6 @@ const detailSchema = z.object({
             state: z.string(),
             createdAt: z.string().nullable(),
             url: z.string(),
-          })),
-        }),
-        reviewThreads: z.object({
-          nodes: z.array(z.object({
-            id: z.string().min(1),
-            isResolved: z.boolean(),
-            viewerCanResolve: z.boolean(),
-            viewerCanUnresolve: z.boolean(),
-            viewerCanReply: z.boolean(),
-            comments: z.object({
-              nodes: z.array(detailCommentSchema.extend({
-                path: z.string().nullable(),
-                line: z.number().int().nullable(),
-                originalLine: z.number().int().nullable(),
-                startLine: z.number().int().nullable().optional(),
-                originalStartLine: z.number().int().nullable().optional(),
-                diffHunk: z.string().nullable().optional(),
-              })),
-            }),
           })),
         }),
       }),
@@ -492,12 +429,12 @@ export function toReference(value: GitHubEnvelope['data'], repos: ReferenceRepo[
     headSha: node.headRefOid,
     headRepo: node.headRepository
       ? {
-          owner: node.headRepository.owner.login,
-          repo: node.headRepository.name,
-          url: node.headRepository.url,
-          cloneUrl: `${node.headRepository.url}.git`,
-          sshUrl: node.headRepository.sshUrl ?? undefined,
-        }
+        owner: node.headRepository.owner.login,
+        repo: node.headRepository.name,
+        url: node.headRepository.url,
+        cloneUrl: `${node.headRepository.url}.git`,
+        sshUrl: node.headRepository.sshUrl ?? undefined,
+      }
       : null,
   };
 }
@@ -523,6 +460,8 @@ const editableText = (item: { body?: string | undefined; viewerCanUpdate?: boole
 };
 
 export async function fetchReferenceDetail({ octokit, owner, repo, number, includeReferences = false }: PullRequestQuery & { includeReferences?: boolean }) {
+  const threadRead = octokit.graphql(DETAIL_THREADS_QUERY, { owner, repo, number }).catch(() => undefined);
+  const rosterRead = readReferenceReviews(octokit, owner, repo, number).catch(() => undefined);
   const [response, stack, references] = await Promise.all([
     octokit.graphql(DETAIL_QUERY, { owner, repo, number }),
     fetchPullStack({ octokit, owner, repo, number }).catch(() => undefined),
@@ -546,8 +485,19 @@ export async function fetchReferenceDetail({ octokit, owner, repo, number, inclu
     return entry;
   });
   if (item.__typename === 'Issue') {
-    return { number: item.number, ...editableText(item), comments, commentTotal: item.comments.totalCount, pull: null, ...references };
+    const detail: ReferenceDetail = { number: item.number, ...editableText(item), comments, commentTotal: item.comments.totalCount, pull: null, ...references, ...itemAccessOf(parsed.repository?.viewerPermission) };
+    if (item.assignees !== undefined) {
+      detail.assignees = item.assignees.nodes.map((assignee) => {
+        const mapped: ReferenceAssignee = { id: assignee.login, login: assignee.login };
+        if (assignee.avatarUrl) mapped.avatarUrl = assignee.avatarUrl;
+        return mapped;
+      });
+    }
+    return detail;
   }
+  const threadResponse = await threadRead;
+  const parsedThreads = threadResponse === undefined ? undefined : detailThreadsSchema.safeParse(threadResponse);
+  const threads = parsedThreads?.success ? parsedThreads.data.repository?.pullRequest?.reviewThreads.nodes : undefined;
   for (const review of item.reviews.nodes) {
     const state = REVIEW_STATES[review.state] ?? null;
     if (review.body.trim() || state === 'approved' || state === 'changes_requested') {
@@ -568,19 +518,12 @@ export async function fetchReferenceDetail({ octokit, owner, repo, number, inclu
     if (excerpt) result.excerpt = excerpt;
     return result;
   };
-  for (const thread of item.reviewThreads.nodes) {
+  for (const thread of threads ?? []) {
     const [first, ...replies] = thread.comments.nodes;
     if (!first) continue;
-    comments.push({
-      ...lineComment(first),
-      thread: {
-        id: thread.id,
-        resolved: thread.isResolved,
-        canResolve: thread.isResolved ? thread.viewerCanUnresolve : thread.viewerCanResolve,
-        canReply: thread.viewerCanReply,
-        replies: replies.map(lineComment),
-      },
-    });
+    const threadSummary: NonNullable<DetailEntry['thread']> = { id: thread.id, resolved: thread.isResolved, canResolve: thread.isResolved ? thread.viewerCanUnresolve : thread.viewerCanResolve, canReply: thread.viewerCanReply, replies: replies.map(lineComment) };
+    if (thread.isOutdated) threadSummary.outdated = true;
+    comments.push({ ...lineComment(first), thread: threadSummary });
   }
   comments.sort(byCreatedAt);
   const detail: ReferenceDetail = {
@@ -590,8 +533,7 @@ export async function fetchReferenceDetail({ octokit, owner, repo, number, inclu
     commentTotal: item.comments.totalCount,
     pull: {
       reviewDecision: item.reviewDecision ? REVIEW_DECISIONS[item.reviewDecision] : null,
-      reviewers: toReviewers(item.reviewRequests.nodes),
-      reviewerStates: toReviewerStates(item.reviews.nodes, item.reviewRequests.nodes),
+      ...await readPullReviewSurface(rosterRead, item.reviewRequests.nodes, { permission: parsed.repository?.viewerPermission, state: item.state }),
       checks: item.state === 'OPEN'
         ? summarizeCheckContexts(item.headCommit.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? [])
         : null,
@@ -609,8 +551,9 @@ export async function fetchReferenceDetail({ octokit, owner, repo, number, inclu
       commitTotal: item.commits.totalCount,
     },
   };
-  if (stack !== undefined) detail.pull.stack = stack;
-  return { ...detail, ...references };
+  if (stack !== undefined && detail.pull) detail.pull.stack = stack;
+  if (threads === undefined) detail.threadsUnavailable = true;
+  return { ...detail, ...pullAccessOf(parsed.repository?.viewerPermission), ...references };
 }
 
 export async function fetchDiscussionDetail({ octokit, owner, repo, number }: PullRequestQuery) {
@@ -830,8 +773,10 @@ export async function searchGitHubReferencesAcross<Group extends AcrossGroup>({ 
   if (lookup && cursor) throw invalidAcrossCursor();
   const scope = createHash('sha256').update(JSON.stringify({
     kind, state, people, labels, text,
-    searches: searches.map(({ group, repos }) => ({ accountId: group.accountId, authority: group.authority,
-      repos: repos.map((repo) => ({ key: repoKey(repo.owner, repo.repo), directory: repo.directory })) })),
+    searches: searches.map(({ group, repos }) => ({
+      accountId: group.accountId, authority: group.authority,
+      repos: repos.map((repo) => ({ key: repoKey(repo.owner, repo.repo), directory: repo.directory }))
+    })),
   })).digest('hex');
   const positions: AcrossPosition[] = cursor
     ? readAcrossCursor(cursor, scope, searches.length)
@@ -842,7 +787,8 @@ export async function searchGitHubReferencesAcross<Group extends AcrossGroup>({ 
     try {
       const page = await searchGitHubReferences({ octokit: group.octokit, repos, kind, state, people, text, labels, cursor: position.cursor }, group.host);
       if (page.hasMore && !page.cursor) throw new Error('GitHub returned an invalid search cursor');
-      const items = page.items.slice(position.offset).map((item) => ({ ...item,
+      const items = page.items.slice(position.offset).map((item) => ({
+        ...item,
         directory: referenceDirectory(repos, item, repoKey),
       }));
       return { done: false, items, hasMore: page.hasMore, endCursor: page.cursor, total: page.total };

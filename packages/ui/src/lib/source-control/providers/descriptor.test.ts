@@ -42,9 +42,9 @@ describe('source-control provider descriptors', () => {
     expect(parsed?.features).toEqual({
       referenceSearch: true, referenceDetail: false, listStatuses: false, referencesAcross: false,
       startThread: false, reviewDrafts: false, reviewDraftFileComments: false, authorCanReview: false, projectUploads: false, absoluteProjectUploads: false, issueCloseReason: false,
-      issueEdit: false, changeRequestEdit: false,
+      issueEdit: false, issueAssignees: false, issueCloseReasonWrite: false, baseChange: false, updateBranch: false, rebase: false, changeRequestEdit: false,
       // Every server older than the field served change-request diffs.
-      changeRequestTemplates: [], changeRequestPatch: true, reviewModel: 'verdict', revisions: false,
+      changeRequestTemplates: [], changeRequestPatch: true, reviews: false, reviewModel: 'verdict', revisions: false,
       submitRequirements: false, createByPush: false, branchHeads: true, discussions: false, advancedSearch: false, commentEdit: false,
     });
   });
@@ -71,7 +71,7 @@ describe('source-control provider descriptors', () => {
   });
 
   test('reads a host that names none of the change-review features exactly as before', () => {
-    const { reviewModel: _reviewModel, revisions: _revisions, submitRequirements: _submit, createByPush: _push, branchHeads: _heads, ...older } = acmeDescriptor().features;
+    const { reviewModel: _reviewModel, reviews: _reviews, revisions: _revisions, submitRequirements: _submit, createByPush: _push, branchHeads: _heads, ...older } = acmeDescriptor().features;
     const [parsed] = sourceControlProviderListSchema.parse([{ ...acmeDescriptor(), features: older }]);
     expect(parsed?.features).toEqual(acmeDescriptor().features);
   });

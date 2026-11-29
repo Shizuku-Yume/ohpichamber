@@ -14,6 +14,13 @@ export const createRuntimeListSnapshot = <T,>(storageKey: string, listSchema: z.
       return [];
     }
   };
+  const writeAll = (entries: Array<[string, T[]]>) => {
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(snapshotSchema.parse(entries)));
+      // oxlint-disable-next-line no-empty
+    } catch {
+    }
+  };
   return {
     read: (runtimeKey: string): T[] | null => (
       isTransientRuntimeKey(runtimeKey) ? null : readAll().find(([key]) => key === runtimeKey)?.[1] ?? null
@@ -22,14 +29,11 @@ export const createRuntimeListSnapshot = <T,>(storageKey: string, listSchema: z.
       if (isTransientRuntimeKey(runtimeKey)) return;
       const entries = readAll().filter(([key]) => key !== runtimeKey);
       entries.push([runtimeKey, [...list]]);
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(entries.slice(-MAX_RUNTIMES)));
-      // oxlint-disable-next-line no-empty
-      } catch {
-      }
+      writeAll(entries.slice(-MAX_RUNTIMES));
     },
   };
 };
+
 
 export const sameList = <T,>(held: readonly T[], next: readonly T[]): boolean => (
   held === next || (held.length === next.length && JSON.stringify(held) === JSON.stringify(next))

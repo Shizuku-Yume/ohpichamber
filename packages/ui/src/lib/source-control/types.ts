@@ -1,6 +1,7 @@
 import type { SourceControlProviderId } from './providers/descriptor.js';
 import type { ChangeRequestReviewerState } from './review-types';
 import type { SourceControlReferenceLink } from './references.js';
+import type { RepositoryReferenceReview } from './reviewSummary';
 
 export type { ChangeRequestReviewerState, ReviewerStateValue } from './review-types';
 export type { SourceControlReferenceLink } from './references.js';
@@ -55,21 +56,21 @@ export type SourceControlProviderBindingMutation = {
   expectedRepositoryId: string;
   expectedRevision: number;
 } & (
-  | { operation: 'add'; provider: SourceControlProviderBinding }
-  | { operation: 'replace'; target: SourceControlProviderBindingTarget; provider: SourceControlProviderBinding }
-  | { operation: 'remove'; target: SourceControlProviderBindingTarget }
-);
+    | { operation: 'add'; provider: SourceControlProviderBinding }
+    | { operation: 'replace'; target: SourceControlProviderBindingTarget; provider: SourceControlProviderBinding }
+    | { operation: 'remove'; target: SourceControlProviderBindingTarget }
+  );
 
 export type SourceControlManagedCredentialPresentation =
   | {
-      status: 'available';
-      transport: 'https';
-      provider: SourceControlProvider;
-      instance: string;
-      source: 'oauth' | 'pat' | 'cli';
-      username: string;
-      providerUserId: string;
-    }
+    status: 'available';
+    transport: 'https';
+    provider: SourceControlProvider;
+    instance: string;
+    source: 'oauth' | 'pat' | 'cli';
+    username: string;
+    providerUserId: string;
+  }
   | { status: 'available'; transport: 'ssh'; fingerprint: string }
   | { status: 'unavailable' };
 
@@ -79,24 +80,24 @@ export interface SourceControlRepositoryBinding {
   providers: Array<SourceControlProviderBinding & {
     readiness: 'ready' | 'confirmation-required' | 'account-unavailable' | 'config-changed';
     endpoint: SourceControlRepositoryEndpoint | null;
-  }>; 
+  }>;
   remotes: Array<SourceControlRepositoryRemote & {
     readiness: 'ready' | 'confirmation-required' | 'config-changed';
     inherited?: true;
   } & (
-    | { mode: 'managed'; credentialId: string; presentation?: SourceControlManagedCredentialPresentation }
-    | { mode: 'system'; credentialId?: never }
-    | { mode: 'anonymous'; credentialId?: never }
-  )>;
+      | { mode: 'managed'; credentialId: string; presentation?: SourceControlManagedCredentialPresentation }
+      | { mode: 'system'; credentialId?: never }
+      | { mode: 'anonymous'; credentialId?: never }
+    )>;
   auxiliary: Array<{
     kind: 'submodule' | 'lfs';
     endpoint: SourceControlRepositoryEndpoint;
     readiness: 'ready' | 'confirmation-required';
   } & (
-    | { mode: 'managed'; credentialId: string }
-    | { mode: 'system'; credentialId?: never }
-    | { mode: 'anonymous'; credentialId?: never }
-  )>;
+      | { mode: 'managed'; credentialId: string }
+      | { mode: 'system'; credentialId?: never }
+      | { mode: 'anonymous'; credentialId?: never }
+    )>;
   state: 'bound' | 'needs-attention';
   configRevision: string;
 }
@@ -136,11 +137,11 @@ export type GitTransportBindingIntent = {
   expectedPushFingerprint: string;
   remote: string;
 } & (
-  | { transport: 'system'; unverifiedConfirmed: true; credentialAccount?: never }
-  | { transport: 'anonymous'; credentialAccount?: never; unverifiedConfirmed?: never }
-  | { transport: 'https'; credentialAccount: SourceControlIdentity & { accountId: string }; unverifiedConfirmed?: never }
-  | { transport: 'ssh'; sshCredentialId: string; credentialAccount?: never; unverifiedConfirmed?: never }
-);
+    | { transport: 'system'; unverifiedConfirmed: true; credentialAccount?: never }
+    | { transport: 'anonymous'; credentialAccount?: never; unverifiedConfirmed?: never }
+    | { transport: 'https'; credentialAccount: SourceControlIdentity & { accountId: string }; unverifiedConfirmed?: never }
+    | { transport: 'ssh'; sshCredentialId: string; credentialAccount?: never; unverifiedConfirmed?: never }
+  );
 
 export type GitTransportBindingResult =
   | { status: 'cancelled' }
@@ -177,12 +178,12 @@ export type GitAuxiliaryBindingIntent = {
   path: string;
   expectedEndpointFingerprint: string;
 } & (
-  | { operation: 'remove' }
-  | { operation: 'configure'; transport: 'system'; unverifiedConfirmed: true; credentialAccount?: never; sshCredentialId?: never }
-  | { operation: 'configure'; transport: 'anonymous'; credentialAccount?: never; sshCredentialId?: never; unverifiedConfirmed?: never }
-  | { operation: 'configure'; transport: 'https'; credentialAccount: SourceControlIdentity & { accountId: string }; sshCredentialId?: never; unverifiedConfirmed?: never }
-  | { operation: 'configure'; transport: 'ssh'; sshCredentialId: string; credentialAccount?: never; unverifiedConfirmed?: never }
-);
+    | { operation: 'remove' }
+    | { operation: 'configure'; transport: 'system'; unverifiedConfirmed: true; credentialAccount?: never; sshCredentialId?: never }
+    | { operation: 'configure'; transport: 'anonymous'; credentialAccount?: never; sshCredentialId?: never; unverifiedConfirmed?: never }
+    | { operation: 'configure'; transport: 'https'; credentialAccount: SourceControlIdentity & { accountId: string }; sshCredentialId?: never; unverifiedConfirmed?: never }
+    | { operation: 'configure'; transport: 'ssh'; sshCredentialId: string; credentialAccount?: never; unverifiedConfirmed?: never }
+  );
 
 export type GitAuxiliaryBindingResult = { status: 'configured'; binding: SourceControlBindingRead };
 
@@ -222,21 +223,21 @@ type SourceControlDisconnectedAuth = SourceControlIdentity & {
 
 export type SourceControlAuthStatus =
   | (SourceControlDisconnectedAuth & {
-      status: 'disconnected';
-    })
+    status: 'disconnected';
+  })
   | (SourceControlDisconnectedAuth & { status: 'unavailable'; message?: string })
   | (SourceControlDisconnectedAuth & { status: 'misconfigured'; reason: 'invalid-client'; message?: string })
   | (SourceControlDisconnectedAuth & { status: 'unreachable'; message?: string })
   | (SourceControlDisconnectedAuth & { status: 'temporarily-unavailable'; message?: string })
   | (SourceControlDisconnectedAuth & { status: 'unsupported'; reason: 'no-supported-auth-method'; message?: string })
   | (SourceControlIdentity & {
-      status: 'connected';
-      connected: true;
-      user: SourceControlUser;
-      scope?: string;
-      accounts: SourceControlAuthAccount[];
-      cli?: { available: boolean; disabled: boolean; active: boolean; user?: SourceControlUser };
-    });
+    status: 'connected';
+    connected: true;
+    user: SourceControlUser;
+    scope?: string;
+    accounts: SourceControlAuthAccount[];
+    cli?: { available: boolean; disabled: boolean; active: boolean; user?: SourceControlUser };
+  });
 
 export interface SourceControlCapabilities {
   identity: SourceControlIdentity;
@@ -294,6 +295,7 @@ export interface Issue extends SourceControlIdentity {
   state: 'open' | 'closed';
   author?: SourceControlUser | null;
   assignees?: SourceControlUser[];
+  writeAccess?: boolean;
   labels?: Label[];
   createdAt?: string;
   updatedAt?: string;
@@ -317,6 +319,7 @@ export interface CommentThreadRef {
   resolved: boolean;
   resolvable: boolean;
   first: boolean;
+  outdated?: boolean;
   canResolve?: boolean;
   canReply?: boolean;
 }
@@ -520,6 +523,8 @@ export interface ChangeRequestContext {
   commits?: ChangeRequestCommit[];
   commitsComplete?: boolean;
   verdicts?: ChangeRequestVerdict[];
+  reviews?: RepositoryReferenceReview[];
+  canDismissReviews?: boolean;
   reviewers?: SourceControlUser[];
   reviewerStates?: ChangeRequestReviewerState[];
   references?: SourceControlReferenceLink[];
@@ -527,6 +532,7 @@ export interface ChangeRequestContext {
   voteLabels?: ChangeRequestVoteLabel[];
   submitRequirements?: ChangeRequestSubmitRequirement[];
   revisions?: ChangeRequestRevision[];
+  branchWriteAccess?: boolean;
 }
 
 export interface ChangeRequestStatus {
@@ -713,6 +719,12 @@ export interface ReviewCommentDeleteInput extends SourceControlMutationContext<S
 
 export type ReviewDiscardInput = SourceControlMutationContext<SourceControlExistingMutationTarget>;
 
+export interface ReviewDismissInput extends SourceControlMutationContext<SourceControlExistingMutationTarget> {
+  reviewId?: string;
+  message?: string;
+  dismissed?: boolean;
+}
+
 export interface ReviewPerson {
   login: string;
   avatarUrl?: string;
@@ -743,6 +755,7 @@ export interface ReviewThread {
   line: number | null;
   startLine: number | null;
   resolved: boolean;
+  outdated?: boolean;
   canReply: boolean;
   canResolve: boolean;
   comments: ReviewThreadComment[];
@@ -791,6 +804,6 @@ export interface SetDiscussionAnswerInput extends SourceControlMutationContext<S
 export type ReviewChangeRequestInput = SourceControlMutationContext<SourceControlExistingMutationTarget> & {
   body?: string;
 } & (
-  | { verdict: ReviewVerdict; votes?: never }
-  | { votes: Record<string, number>; verdict?: never; publishDrafts?: boolean }
-);
+    | { verdict: ReviewVerdict; votes?: never }
+    | { votes: Record<string, number>; verdict?: never; publishDrafts?: boolean }
+  );

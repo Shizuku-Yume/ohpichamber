@@ -61,9 +61,11 @@ describe('POST /api/source-control/github/references/across', () => {
       if (input.directory === '/invalid') throw Object.assign(new Error('Stale binding'), { code: 'SOURCE_CONTROL_BINDING_STALE', status: 409 });
       return input;
     });
-    resolve = vi.fn(async (directory) => ({ repo: directory === '/none' ? null : {
-      owner: 'acme', repo: directory === '/alias' ? 'A' : directory.slice(1), url: `https://github.com/acme/${directory.slice(1)}`,
-    } }));
+    resolve = vi.fn(async (directory) => ({
+      repo: directory === '/none' ? null : {
+        owner: 'acme', repo: directory === '/alias' ? 'A' : directory.slice(1), url: `https://github.com/acme/${directory.slice(1)}`,
+      }
+    }));
     network = vi.fn(async (_octokit, directory, _remote, options) => {
       expect(options).toEqual({ strictErrors: true });
       return [{ owner: 'acme', repo: directory === '/alias' ? 'A' : directory.slice(1), source: 'origin' }];
@@ -77,11 +79,17 @@ describe('POST /api/source-control/github/references/across', () => {
       calls.push({ authorization, variables: body.variables });
       if (unauthorized && authorization === 'token test-account-8') return response({ message: 'Bad credentials' }, 401);
       const names = [...body.variables.q.matchAll(/repo:acme\/([^ ]+)/g)].map((match) => match[1]);
-      return response({ data: { search: { issueCount: names.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes: names.map((name, index) => ({
-        __typename: 'Issue', number: index + 1, title: name, url: `https://github.com/acme/${name}/issues/1`,
-        createdAt: null, updatedAt: '2026-10-01', body: '', author: null, labels: { nodes: [] }, comments: { totalCount: 0 },
-        repository: { name, owner: { login: 'acme' } }, state: 'OPEN', stateReason: null,
-      })) } } });
+      return response({
+        data: {
+          search: {
+            issueCount: names.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes: names.map((name, index) => ({
+              __typename: 'Issue', number: index + 1, title: name, url: `https://github.com/acme/${name}/issues/1`,
+              createdAt: null, updatedAt: '2026-10-01', body: '', author: null, labels: { nodes: [] }, comments: { totalCount: 0 },
+              repository: { name, owner: { login: 'acme' } }, state: 'OPEN', stateReason: null,
+            }))
+          }
+        }
+      });
     }));
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -235,7 +243,7 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
   // A failed bound read answers GitHub's own status.
   it('rejects the page rather than dropping one failed enrichment', async () => {
     const fetch = serveGitHub({ failPulls: [2] });
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => { });
     const result = await search().expect(503);
     expect(result.body).toEqual({ error: 'GitHub enrichment unavailable' });
     expect(result.body).not.toHaveProperty('items');
@@ -244,14 +252,14 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
 
   it('rejects when every enrichment fails instead of returning an empty success', async () => {
     serveGitHub({ failPulls: [1, 2] });
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => { });
     const result = await search().expect(503);
     expect(result.body).toEqual({ error: 'GitHub enrichment unavailable' });
   });
 
   it('propagates a failed network request without returning a partial page', async () => {
     serveGitHub({ failPulls: [2], networkFailure: true });
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => { });
     expect((await search().expect(500)).body).toEqual({ error: 'Network unavailable' });
   });
 
@@ -259,7 +267,7 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
     serveGitHub({ numbers: [] });
     expect((await search().expect(200)).body.items).toEqual([]);
     serveGitHub({ failSearch: true });
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => { });
     expect((await search().expect(503)).body.error).toBe('GitHub search unavailable');
   });
 
@@ -595,15 +603,23 @@ describe('GET /api/source-control/github/references', () => {
   });
 
   it('lists discussions with their own search and reads one with its comment threads', async () => {
-    const discussionNode = { ...issueNode(9), __typename: 'Discussion', url: 'https://github.com/example/project/discussions/9',
-      closed: false, isAnswered: false, locked: false, upvoteCount: 2, category: { name: 'Q&A', emojiHTML: '<div>🙏</div>', isAnswerable: true } };
+    const discussionNode = {
+      ...issueNode(9), __typename: 'Discussion', url: 'https://github.com/example/project/discussions/9',
+      closed: false, isAnswered: false, locked: false, upvoteCount: 2, category: { name: 'Q&A', emojiHTML: '<div>🙏</div>', isAnswerable: true }
+    };
     delete discussionNode.state;
     serveGitHub((body) => {
       if (body.query.includes('DiscussionDetail')) {
-        return response({ data: { repository: { discussion: {
-          number: 9, locked: false, viewerCanUpdate: true, viewerCanClose: true, viewerCanReopen: false, category: { isAnswerable: true },
-          comments: { totalCount: 0, nodes: [] },
-        } } } });
+        return response({
+          data: {
+            repository: {
+              discussion: {
+                number: 9, locked: false, viewerCanUpdate: true, viewerCanClose: true, viewerCanReopen: false, category: { isAnswerable: true },
+                comments: { totalCount: 0, nodes: [] },
+              }
+            }
+          }
+        });
       }
       expect(body.query).toContain('type: DISCUSSION');
       // The board's unanswered list: open questions without an answer.
@@ -619,27 +635,35 @@ describe('GET /api/source-control/github/references', () => {
     const detail = await request(app).get('/api/source-control/github/references/detail')
       .query({ ...readContext(project), owner: 'example', repo: 'project', number: '9', kind: 'discussion' })
       .expect(200);
-    expect(detail.body).toEqual({ connected: true, detail: {
-      number: 9, viewerCanUpdate: true, comments: [], commentTotal: 0, pull: null, discussion: { canComment: true, canClose: true, canReopen: false },
-    } });
+    expect(detail.body).toEqual({
+      connected: true, detail: {
+        number: 9, viewerCanUpdate: true, comments: [], commentTotal: 0, pull: null, discussion: { canComment: true, canClose: true, canReopen: false },
+      }
+    });
   });
 
   it('reads one item detail, only from the project repo network', async () => {
-    const fetch = serveGitHub(() => response({ data: { repository: { issueOrPullRequest: {
-      __typename: 'PullRequest',
-      number: 4,
-      state: 'OPEN',
-      reviewDecision: 'APPROVED',
-      headCommit: { nodes: [] },
-      reviewRequests: { nodes: [] },
-      additions: 1,
-      deletions: 2,
-      changedFiles: 1,
-      comments: { totalCount: 0, nodes: [] },
-      reviews: { nodes: [] },
-      reviewThreads: { nodes: [] },
-      commits: { totalCount: 0, nodes: [] },
-    } } } }));
+    const fetch = serveGitHub(() => response({
+      data: {
+        repository: {
+          issueOrPullRequest: {
+            __typename: 'PullRequest',
+            number: 4,
+            state: 'OPEN',
+            reviewDecision: 'APPROVED',
+            headCommit: { nodes: [] },
+            reviewRequests: { nodes: [] },
+            additions: 1,
+            deletions: 2,
+            changedFiles: 1,
+            comments: { totalCount: 0, nodes: [] },
+            reviews: { nodes: [] },
+            reviewThreads: { nodes: [] },
+            commits: { totalCount: 0, nodes: [] },
+          }
+        }
+      }
+    }));
 
     const detail = await request(app).get('/api/source-control/github/references/detail')
       .query({ ...readContext(project), owner: 'example', repo: 'project', number: '4' })
@@ -673,36 +697,67 @@ describe('GET /api/source-control/github/references', () => {
       .query({ ...readContext(project), owner: 'example', repo: 'project' }).expect(200);
 
     expect(labels.body).toEqual({ connected: true, items: [{ name: 'bug', color: 'd73a4a' }, { name: 'docs' }] });
-    expect(reviewers.body).toEqual({ connected: true, items: [
-      { id: 'octo', login: 'octo', avatarUrl: 'https://avatars/octo' },
-      { id: 'hubot', login: 'hubot' },
-    ] });
+    expect(reviewers.body).toEqual({
+      connected: true, items: [
+        { id: 'octo', login: 'octo', avatarUrl: 'https://avatars/octo' },
+        { id: 'hubot', login: 'hubot' },
+      ]
+    });
     const calls = fetch.mock.calls.length;
     await request(app).get('/api/source-control/github/references/labels')
       .query({ ...readContext(project), owner: 'someone', repo: 'else' }).expect(400);
     expect(fetch.mock.calls.slice(calls).some(([url]) => String(url).includes('/labels'))).toBe(false);
   });
 
+  it('reads every page of assignable people for the assignee picker, one for reviewers', async () => {
+    const people = Array.from({ length: 101 }, (_, index) => ({ login: `user${index}` }));
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      const endpoint = new URL(url);
+      if (endpoint.pathname === '/repos/example/project') return response({ full_name: 'example/project', fork: false });
+      const page = Number(endpoint.searchParams.get('page') ?? 1);
+      return response(people.slice((page - 1) * 100, page * 100));
+    }));
+    const read = async (role) => (await request(app).get('/api/source-control/github/references/reviewers')
+      .query({ ...readContext(project), owner: 'example', repo: 'project', ...role }).expect(200)).body.items;
+
+    expect((await read({ role: 'assignee' })).at(-1)).toEqual({ id: 'user100', login: 'user100' });
+    expect(await read({})).toHaveLength(100);
+  });
+
   it('reads the statuses of listed PRs with the sidebar summaries, only from the project repo network', async () => {
     const fetch = serveGitHub((body) => {
       expect(body.variables).toMatchObject({ o0: 'example', n0: 'project', p0: 4, o1: 'example', n1: 'project', p1: 9 });
-      return response({ data: {
-        a0: { pullRequest: {
-          number: 4,
-          title: 'PR 4',
-          state: 'OPEN',
-          isDraft: false,
-          mergeable: 'CONFLICTING',
-          mergeStateStatus: 'DIRTY',
-          headRefOid: 'sha-4',
-          baseRefName: 'main',
-          commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [
-            { __typename: 'CheckRun', databaseId: 1, name: 'test', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: null, checkSuite: { app: { databaseId: 1 } } },
-          ] } } } }] },
-        } },
-        // GitHub could not resolve #9: left out, never reported as clean.
-        a1: { pullRequest: null },
-      } });
+      return response({
+        data: {
+          a0: {
+            pullRequest: {
+              number: 4,
+              title: 'PR 4',
+              state: 'OPEN',
+              isDraft: false,
+              mergeable: 'CONFLICTING',
+              mergeStateStatus: 'DIRTY',
+              headRefOid: 'sha-4',
+              baseRefName: 'main',
+              commits: {
+                nodes: [{
+                  commit: {
+                    statusCheckRollup: {
+                      contexts: {
+                        nodes: [
+                          { __typename: 'CheckRun', databaseId: 1, name: 'test', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: null, checkSuite: { app: { databaseId: 1 } } },
+                        ]
+                      }
+                    }
+                  }
+                }]
+              },
+            }
+          },
+          // GitHub could not resolve #9: left out, never reported as clean.
+          a1: { pullRequest: null },
+        }
+      });
     });
 
     const res = await request(app).get('/api/source-control/github/references/status')
@@ -742,21 +797,35 @@ describe('GET /api/source-control/github/references', () => {
     // A mixed-host request groups by host: the untrusted host's group drops (no
     // credential exists for it) while the github.com group still answers in
     // full — one failed group never erases another.
-    const ghe = serveGitHub(() => response({ data: {
-      a0: { pullRequest: {
-        number: 4,
-        title: 'PR 4',
-        state: 'OPEN',
-        isDraft: false,
-        mergeable: 'CONFLICTING',
-        mergeStateStatus: 'DIRTY',
-        headRefOid: 'sha-4',
-        baseRefName: 'main',
-        commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [
-          { __typename: 'CheckRun', databaseId: 1, name: 'test', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: null, checkSuite: { app: { databaseId: 1 } } },
-        ] } } } }] },
-      } },
-    } }));
+    const ghe = serveGitHub(() => response({
+      data: {
+        a0: {
+          pullRequest: {
+            number: 4,
+            title: 'PR 4',
+            state: 'OPEN',
+            isDraft: false,
+            mergeable: 'CONFLICTING',
+            mergeStateStatus: 'DIRTY',
+            headRefOid: 'sha-4',
+            baseRefName: 'main',
+            commits: {
+              nodes: [{
+                commit: {
+                  statusCheckRollup: {
+                    contexts: {
+                      nodes: [
+                        { __typename: 'CheckRun', databaseId: 1, name: 'test', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: null, checkSuite: { app: { databaseId: 1 } } },
+                      ]
+                    }
+                  }
+                }
+              }]
+            },
+          }
+        },
+      }
+    }));
     const mixed = await request(app).get('/api/source-control/github/references/status')
       .query({ ...readContext(project), pulls: 'example/project#4@github.com,example/project#9@untrusted.example.invalid' })
       .expect(200);
@@ -775,7 +844,7 @@ describe('GET /api/source-control/github/references', () => {
 
   it('answers connected: false when the github.com group itself is rejected', async () => {
     serveGitHub(() => response({ message: 'Bad credentials' }, 401));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => { });
 
     const res = await request(app).get('/api/source-control/github/references/status')
       .query({ ...readContext(project), pulls: 'example/project#4@github.com' })
@@ -792,22 +861,36 @@ describe('GET /api/source-control/github/references', () => {
     // The github.com group still answers in full; the enterprise host is on
     // cooldown, so its group is skipped without a GitHub call.
     const { noteGitHubRateLimit } = await import('../github/rate-limit.js');
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    serveGitHub(() => response({ data: {
-      a0: { pullRequest: {
-        number: 4,
-        title: 'PR 4',
-        state: 'OPEN',
-        isDraft: false,
-        mergeable: 'CONFLICTING',
-        mergeStateStatus: 'DIRTY',
-        headRefOid: 'sha-4',
-        baseRefName: 'main',
-        commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [
-          { __typename: 'CheckRun', databaseId: 1, name: 'test', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: null, checkSuite: { app: { databaseId: 1 } } },
-        ] } } } }] },
-      } },
-    } }));
+    vi.spyOn(console, 'warn').mockImplementation(() => { });
+    serveGitHub(() => response({
+      data: {
+        a0: {
+          pullRequest: {
+            number: 4,
+            title: 'PR 4',
+            state: 'OPEN',
+            isDraft: false,
+            mergeable: 'CONFLICTING',
+            mergeStateStatus: 'DIRTY',
+            headRefOid: 'sha-4',
+            baseRefName: 'main',
+            commits: {
+              nodes: [{
+                commit: {
+                  statusCheckRollup: {
+                    contexts: {
+                      nodes: [
+                        { __typename: 'CheckRun', databaseId: 1, name: 'test', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: null, checkSuite: { app: { databaseId: 1 } } },
+                      ]
+                    }
+                  }
+                }
+              }]
+            },
+          }
+        },
+      }
+    }));
     // Note a real cooldown for the enterprise host: its group must be skipped
     // without a GitHub call, while the github.com group still answers.
     // SAFETY: noteGitHubRateLimit(keyed by host) is the same real module the
@@ -822,7 +905,7 @@ describe('GET /api/source-control/github/references', () => {
 
   it('fails instead of answering an empty page', async () => {
     serveGitHub(() => response({ message: 'Server Error' }, 502));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => { });
 
     const res = await request(app).get('/api/source-control/github/references')
       .query({ ...readContext(project), kind: 'issue' })
@@ -915,21 +998,27 @@ describe('GitHub Enterprise references on a trusted enterprise checkout', () => 
       const endpoint = new URL(url);
       if (endpoint.pathname === '/api/v3/repos/example/project') return response({ full_name: 'example/project', fork: false });
       if (endpoint.pathname === '/api/graphql') {
-        return response({ data: { repository: { issueOrPullRequest: {
-          __typename: 'PullRequest',
-          number: 4,
-          state: 'OPEN',
-          reviewDecision: 'APPROVED',
-          headCommit: { nodes: [] },
-          reviewRequests: { nodes: [] },
-          additions: 1,
-          deletions: 2,
-          changedFiles: 1,
-          comments: { totalCount: 0, nodes: [] },
-          reviews: { nodes: [] },
-          reviewThreads: { nodes: [] },
-          commits: { totalCount: 0, nodes: [] },
-        } } } });
+        return response({
+          data: {
+            repository: {
+              issueOrPullRequest: {
+                __typename: 'PullRequest',
+                number: 4,
+                state: 'OPEN',
+                reviewDecision: 'APPROVED',
+                headCommit: { nodes: [] },
+                reviewRequests: { nodes: [] },
+                additions: 1,
+                deletions: 2,
+                changedFiles: 1,
+                comments: { totalCount: 0, nodes: [] },
+                reviews: { nodes: [] },
+                reviewThreads: { nodes: [] },
+                commits: { totalCount: 0, nodes: [] },
+              }
+            }
+          }
+        });
       }
       throw new Error(`Unexpected GitHub request: ${endpoint.pathname}`);
     });
@@ -943,9 +1032,9 @@ describe('GitHub Enterprise references on a trusted enterprise checkout', () => 
       detail: expect.objectContaining({ number: 4, comments: [], pull: expect.objectContaining({ reviewDecision: 'approved', additions: 1 }) }),
     });
     // Only the named host was used: the request never touched github.com. The
-    // detail is read beside its stack, so the host answers two GraphQL calls.
+    // detail, its thread read, its review roster and its stack are four GraphQL calls to that host.
     expect(fetch.mock.calls.every(([url]) => String(url).startsWith('https://github.example.com/'))).toBe(true);
-    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/api/graphql'))).toHaveLength(2);
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/api/graphql'))).toHaveLength(4);
   });
 });
 
@@ -1216,7 +1305,8 @@ describe('POST /api/source-control/github/auth/cli toggles a GitHub Enterprise i
 });
 
 
-describe('pull request head for a worktree made by number', () => {  let github;
+describe('pull request head for a worktree made by number', () => {
+  let github;
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-github-pr-head-'));
   const project = path.join(dataDir, 'project');
   const headSha = 'ABCDEF0123456789abcdef0123456789abcdef01';
@@ -1321,8 +1411,8 @@ describe('pull request head for a worktree made by number', () => {  let github;
 // A GitHub Enterprise host takes a personal access token directly (the same
 // per-instance model GitLab uses). The route verifies the token against the
 // instance before it is stored, and the host-trust gate stays the first word:
-  // a host the user registered with a PAT is verified and stored; the stored
-  // PAT is what makes the host trusted, so no gh login or environment is needed.
+// a host the user registered with a PAT is verified and stored; the stored
+// PAT is what makes the host trusted, so no gh login or environment is needed.
 describe('POST /api/source-control/github/auth/token (GitHub Enterprise PAT)', () => {
   let app;
   let github;

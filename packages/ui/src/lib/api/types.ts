@@ -36,6 +36,8 @@ export type {
   TrackerWorkflowState,
 } from '../trackers/types';
 
+import type { RepositoryReferenceDetail } from './repository-reference-detail';
+import type { SetAssigneesInput, SetIssueStateInput } from '../source-control/mutation-writes';
 import type { SourceControlProviderDescriptor } from '../source-control/providers/descriptor';
 import type { TrackerAPI } from '../trackers/types';
 
@@ -46,14 +48,14 @@ import type { DesktopSettings } from '@/lib/settings/registry';
 import type { GitIdentityProfile, GitIdentitySummary } from './git-identity';
 import type { PushAPI } from './push';
 export type { PushAPI, NativePushStatus, PushSubscribePayload, PushUnsubscribePayload, ApnsTokenPayload } from './push';
-import type { RepositoryReferenceCommit, RepositoryReferenceReviewer, RepositoryReferenceReviewerState } from './repositoryReferenceTypes';
+import type { RepositoryReferenceReviewer } from './repositoryReferenceTypes';
 export type { RepositoryReferenceReviewer } from './repositoryReferenceTypes';
+export type { RepositoryReferenceReview } from '../source-control/reviewSummary';
+import type { SourceControlBranchWrites } from './source-control-branch-writes';
+export { SourceControlInstanceAliasError, SourceControlInstanceOtherProviderError } from './source-control-errors';
 import type {
   ChangeRequest,
   ChangeRequestContext,
-  ChangeRequestRevision,
-  ChangeRequestSubmitRequirement,
-  ChangeRequestVoteLabel,
   CISummary,
   Label,
   ChangeRequestStatus,
@@ -62,7 +64,6 @@ import type {
   IssueComment,
   MergeChangeRequestInput,
   PageResult,
-  PullRequestStack,
   ProjectUpstream,
   ReadyChangeRequestInput,
   DraftChangeRequestInput,
@@ -77,6 +78,7 @@ import type {
   ReviewCommentInput,
   ReviewCommentUpdateInput,
   ReviewDiscardInput,
+  ReviewDismissInput,
   SetDiscussionAnswerInput,
   SetDiscussionStateInput,
   SetStateInput,
@@ -115,6 +117,7 @@ import type {
 } from '../source-control/types';
 
 export type * from '../source-control/types';
+export type { IssueCloseReason, SetAssigneesInput, SetIssueStateInput } from '../source-control/mutation-writes';
 export type {
   GitIdentityProfile,
   GitIdentitySummary,
@@ -1642,35 +1645,13 @@ export type RepositoryReferenceComment = {
 export type RepositoryReferenceThread = {
   id: string;
   resolved: boolean;
+  outdated?: boolean;
   canResolve: boolean;
   canReply: boolean;
   replies: RepositoryReferenceComment[];
 };
 
-export type RepositoryReferenceDetail = {
-  number: number;
-  body?: string;
-  viewerCanUpdate?: boolean;
-  comments: RepositoryReferenceComment[];
-  commentTotal: number;
-  pull: {
-    reviewDecision: 'approved' | 'changes_requested' | 'review_required' | null;
-    reviewers: RepositoryReferenceReviewer[];
-    reviewerStates?: RepositoryReferenceReviewerState[];
-    additions: number;
-    deletions: number;
-    changedFiles: number;
-    checks?: CISummary | null;
-    commits: RepositoryReferenceCommit[];
-    commitTotal: number | null;
-    stack?: PullRequestStack | null;
-    voteLabels?: ChangeRequestVoteLabel[];
-    submitRequirements?: ChangeRequestSubmitRequirement[];
-    revisions?: ChangeRequestRevision[];
-  } | null;
-  references?: ChangeRequestContext['references'];
-  discussion?: { canComment: boolean; canClose: boolean; canReopen: boolean };
-};
+export type { RepositoryReferenceDetail } from './repository-reference-detail';
 
 export type RepositoryReferenceDetailResult =
   | { connected: false }
@@ -1712,29 +1693,8 @@ export type RepositoryReferencesAcrossResult = {
   >;
 };
 
-export class SourceControlInstanceOtherProviderError extends Error {
-  readonly provider: string;
 
-  constructor(message: string, provider: string) {
-    super(message);
-    this.name = 'SourceControlInstanceOtherProviderError';
-    this.provider = provider;
-  }
-}
-
-export class SourceControlInstanceAliasError extends Error {
-  readonly reason: 'invalid' | 'taken';
-  readonly alias: string;
-
-  constructor(message: string, reason: 'invalid' | 'taken', alias: string) {
-    super(message);
-    this.name = 'SourceControlInstanceAliasError';
-    this.reason = reason;
-    this.alias = alias;
-  }
-}
-
-export interface SourceControlAPI {
+export interface SourceControlAPI extends SourceControlBranchWrites {
   providers(): Promise<SourceControlProviderDescriptor[]>;
   repositoryContext(directory: string): Promise<SourceControlRepositoryContext>;
   repositoryBinding(directory: string): Promise<SourceControlBindingRead>;
@@ -1775,11 +1735,12 @@ export interface SourceControlAPI {
   changeRequestReviewCommentUpdate(payload: ReviewCommentUpdateInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   changeRequestReviewCommentDelete(payload: ReviewCommentDeleteInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   changeRequestReviewDiscard(payload: ReviewDiscardInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
+  changeRequestDismissReview(payload: ReviewDismissInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   issueComment(payload: CommentInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   issueCommentUpdate(payload: CommentUpdateInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   issueCommentDelete(payload: CommentDeleteInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   changeRequestSetState(payload: SetStateInput): Promise<SourceControlMutationReceipt<SourceControlStateMutationResult>>;
-  issueSetState(payload: SetStateInput): Promise<SourceControlMutationReceipt<SourceControlStateMutationResult>>;
+  issueSetState(payload: SetIssueStateInput): Promise<SourceControlMutationReceipt<SourceControlStateMutationResult>>;
   changeRequestSetLabels(payload: SetLabelsInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   issueSetLabels(payload: SetLabelsInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   discussionComment(payload: DiscussionCommentInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
@@ -1790,9 +1751,10 @@ export interface SourceControlAPI {
   discussionCommentUpdate(payload: CommentUpdateInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   discussionCommentDelete(payload: CommentDeleteInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   changeRequestSetReviewers(payload: SetReviewersInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
+  issueSetAssignees(payload: SetAssigneesInput): Promise<SourceControlMutationReceipt<SourceControlEmptyMutationResult>>;
   refreshProviderReads(identity: SourceControlIdentity, scope: ProviderReadsRefreshScope): Promise<void>;
   referenceLabels(context: SourceControlReadContext, project: RepositorySelector): Promise<Label[]>;
-  referenceReviewers(context: SourceControlReadContext, project: RepositorySelector): Promise<RepositoryReferenceReviewer[]>;
+  referenceReviewers(context: SourceControlReadContext, project: RepositorySelector, role?: 'assignee' | 'reviewer'): Promise<RepositoryReferenceReviewer[]>;
   changeRequestsList(
     context: SourceControlReadContext,
     options?: { page?: number; query?: string; state?: RepositoryReferenceState; people?: RepositoryReferencePeople; labels?: string[] },

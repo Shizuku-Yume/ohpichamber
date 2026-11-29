@@ -59,7 +59,6 @@ export function runPrepack() {
     delete manifest.dependencies['@openchamber/agent-service'];
     delete manifest.dependencies['ohpichamber-sdk'];
   }
-  delete manifest.bundleDependencies;
   const files = new Set(manifest.files || []);
   files.add('resources/agent-runtime');
   files.add('resources/changelog');

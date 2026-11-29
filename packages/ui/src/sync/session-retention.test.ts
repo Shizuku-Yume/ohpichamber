@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import type { Session } from '@openchamber/agent-contract';
-import { buildSessionRetentionCandidates, isSessionKeptByUser, runSessionRetentionCleanup, useSessionRetentionRunStore } from './session-retention';
+import { buildSessionRetentionCandidates, currentRetentionAbsences, isSessionKeptByUser, recordRetentionRun, resetRetentionClock, runSessionRetentionCleanup, useSessionRetentionRunStore } from './session-retention';
 import { getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { getPinnedSessionKey } from '@/stores/useSessionPinnedStore';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
+import { getSafeStorage } from '@/stores/utils/safeStorage';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from './session-ui-store';
@@ -12,6 +13,8 @@ import * as actions from './session-actions';
 
 const day = 86_400_000;
 const now = Date.now();
+const CLOCK_KEY = 'openchamber.sessionRetention.clock';
+const storedClock = () => JSON.parse(getSafeStorage().getItem(CLOCK_KEY) ?? 'null');
 const session = (sessionId: string, patch: Partial<Session> = {}): Session => ({
   sessionId, projectId: 'project', workspaceId: 'workspace', displayPath: 'repo', rootSessionId: sessionId,
   createdAt: now - 60 * day, updatedAt: now - 40 * day, epoch: 'epoch', headSequence: '0',
@@ -84,6 +87,7 @@ describe('native retention execution', () => {
   );
   beforeEach(() => {
     switchRuntimeEndpoint({ apiBaseUrl: 'https://retention.test', runtimeKey: 'retention-test' });
+    getSafeStorage().removeItem(CLOCK_KEY);
     store.getState().resetForRuntimeSwitch();
     registerWorkspaceDirectory('workspace', '/retention-project');
     useSessionUIStore.setState({ currentSessionId: null, isLoading: false });
@@ -185,5 +189,131 @@ describe('native retention execution', () => {
     expect(result.action).toBe('delete');
     expect(result.completedIds).toEqual(['child', 'parent']);
     expect(actions.archiveSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('time away from the app', () => {
+  const store = useGlobalSessionsStore;
+  const seed = (items: Session[]) => store.getState().applySnapshot(
+    [...recent, ...items.filter((item) => item.archivedAt === undefined)],
+    items.filter((item) => item.archivedAt !== undefined),
+  );
+  const week = 7 * day;
+  const beforeLeaving = now - week - 60 * 60_000;
+  const modes = [
+    { name: 'delete', action: 'delete', onlyArchived: false },
+    { name: 'archive', action: 'archive', onlyArchived: false },
+    { name: 'archived-only delete', action: 'delete', onlyArchived: true },
+  ] as const;
+  const at = (timestamp: number, onlyArchived: boolean, id: string) => onlyArchived
+    ? session(id, { createdAt: 1, updatedAt: 2, archivedAt: timestamp })
+    : session(id, { createdAt: 1, updatedAt: timestamp });
+  const runFor = (mode: (typeof modes)[number]) => {
+    seed([
+      ...recent.map((entry) => ({ ...entry, sessionId: `archived-${entry.sessionId}`, archivedAt: now - day })),
+      ...['work-1', 'work-2'].map((id) => at(beforeLeaving, mode.onlyArchived, id)),
+      at(now - 12 * day, mode.onlyArchived, 'stale'),
+    ]);
+    useUIStore.setState({
+      autoDeleteEnabled: true,
+      autoDeleteAfterDays: 3,
+      autoDeleteLastRunAt: now - week,
+      sessionRetentionAction: mode.action,
+      sessionRetentionOnlyArchived: mode.onlyArchived,
+    });
+    spyOn(store.getState(), 'loadSessions').mockImplementation(async () => ({
+      activeSessions: store.getState().activeSessions,
+      archivedSessions: store.getState().archivedSessions,
+    }));
+    spyOn(actions, 'deleteSession').mockImplementation(async (sessionId) => {
+      store.getState().removeSessions([sessionId]);
+      return true;
+    });
+    spyOn(actions, 'archiveSession').mockImplementation(async (sessionId) => {
+      store.getState().archiveSessions([sessionId], Date.now());
+      return true;
+    });
+  };
+
+  beforeEach(() => {
+    switchRuntimeEndpoint({ apiBaseUrl: 'https://retention.test', runtimeKey: 'retention-test' });
+    getSafeStorage().removeItem(CLOCK_KEY);
+    store.getState().resetForRuntimeSwitch();
+    registerWorkspaceDirectory('workspace', '/retention-project');
+    useSessionUIStore.setState({ currentSessionId: null, isLoading: false });
+    useSessionRetentionRunStore.setState({ isRunning: false });
+    replaceGlobalSessionStatusById(new Map());
+  });
+
+  afterEach(() => { mock.restore(); });
+
+  for (const mode of modes) {
+    test(`does not count the week away for ${mode.name}, and keeps not counting it on later days`, async () => {
+      const clock = spyOn(Date, 'now').mockImplementation(() => now);
+      runFor(mode);
+      expect((await runSessionRetentionCleanup()).completedIds).toEqual(['stale']);
+
+      clock.mockImplementation(() => now + day + 60_000);
+      expect((await runSessionRetentionCleanup()).skippedReason).toBe('no-candidates');
+      clock.mockImplementation(() => now + 2 * day + 2 * 60_000);
+      expect((await runSessionRetentionCleanup()).completedIds.sort()).toEqual(['work-1', 'work-2']);
+    });
+  }
+
+  test('a device without history starts the clock instead of cleaning, unless cleanup was just turned on here', async () => {
+    spyOn(Date, 'now').mockImplementation(() => now);
+    runFor(modes[0]);
+    useUIStore.setState({ autoDeleteLastRunAt: null });
+    expect((await runSessionRetentionCleanup()).skippedReason).toBe('no-history');
+    expect(storedClock()).toEqual({ lastRunAt: now, absences: [] });
+    expect(store.getState().entityById.has('work-1')).toBe(true);
+
+    resetRetentionClock();
+    useUIStore.setState({ autoDeleteLastRunAt: null });
+    expect((await runSessionRetentionCleanup()).completedIds.sort()).toEqual(['stale', 'work-1', 'work-2']);
+  });
+
+  test('a manual run excludes the same time as the automatic one', async () => {
+    runFor(modes[0]);
+    expect((await runSessionRetentionCleanup({ force: true })).completedIds).toEqual(['stale']);
+  });
+
+  test('counts plain wall time while automatic cleanup is off, as the preview does', async () => {
+    runFor(modes[0]);
+    useUIStore.setState({ autoDeleteEnabled: false });
+    const result = await runSessionRetentionCleanup({ force: true });
+    expect(result.completedIds.sort()).toEqual(['stale', 'work-1', 'work-2']);
+    expect(storedClock()).toEqual({ lastRunAt: null, absences: [] });
+  });
+
+  test('records nothing for a first run or a run within the interval', () => {
+    expect(currentRetentionAbsences({ storedLastRunAt: null, cutoffDays: 3, now })).toEqual([]);
+    expect(currentRetentionAbsences({ storedLastRunAt: now - day + 1, cutoffDays: 3, now })).toEqual([]);
+    expect(currentRetentionAbsences({ storedLastRunAt: now - week, cutoffDays: 3, now })).toEqual([[now - 6 * day, now]]);
+  });
+
+  test('a tab with an older view adds to the stored history instead of replacing it', () => {
+    recordRetentionRun({ ranAt: now - 2 * day, absences: [[now - 9 * day, now - 4 * day]], cutoffDays: 3 });
+    recordRetentionRun({ ranAt: now - 3 * day, absences: [[now - 5 * day, now - 3.5 * day]], cutoffDays: 3 });
+    expect(storedClock()).toEqual({ lastRunAt: now - 2 * day, absences: [[now - 9 * day, now - 3.5 * day]] });
+    expect(currentRetentionAbsences({ storedLastRunAt: now - week, cutoffDays: 3, now }))
+      .toEqual([[now - 9 * day, now - 3.5 * day], [now - day, now]]);
+  });
+
+  test('a tab with an older view neither reruns inside the cooldown nor trims a newer absence', async () => {
+    spyOn(Date, 'now').mockImplementation(() => now);
+    runFor(modes[0]);
+    await runSessionRetentionCleanup();
+    useUIStore.setState({ autoDeleteLastRunAt: now - week });
+    expect((await runSessionRetentionCleanup()).skippedReason).toBe('cooldown');
+    recordRetentionRun({ ranAt: now - day, absences: [], cutoffDays: 3 });
+    expect(storedClock().absences).toEqual([[now - 6 * day, now]]);
+  });
+
+  test('ignores unreadable stored history and drops absences behind the cutoff', () => {
+    getSafeStorage().setItem(CLOCK_KEY, JSON.stringify({ lastRunAt: 'junk', absences: [[null, '1e400']] }));
+    expect(currentRetentionAbsences({ storedLastRunAt: now - 2 * day, cutoffDays: 3, now })).toEqual([[now - day, now]]);
+    recordRetentionRun({ ranAt: now, absences: [[now - 40 * day, now - 39 * day], [now - 2 * day, now - day]], cutoffDays: 3 });
+    expect(storedClock().absences).toEqual([[now - 2 * day, now - day]]);
   });
 });

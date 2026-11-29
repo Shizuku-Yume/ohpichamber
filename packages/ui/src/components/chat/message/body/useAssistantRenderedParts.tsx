@@ -466,15 +466,17 @@ export const useAssistantRenderedParts = ({
                     }
                 }
 
-                if (sessionId && toolPart.type === 'tool_call' && isShownInPlace(
-                    toToolView(toolPart, resultsForTurn.get(toolPart.toolCallId), { sessionID: sessionId, messageID: messageId }),
+                const shownCall = toolPart.type === 'tool_call' ? toolPart : pairedCall;
+                const shownResult = toolPart.type === 'tool_result' ? toolPart : resultsForTurn.get(toolPart.toolCallId);
+                if (sessionId && shownCall && isShownInPlace(
+                    toToolView(shownCall, shownResult, { sessionID: sessionId, messageID: messageId }),
                 )) {
-                    if (!hoistedPages?.has(toolPart.partId)) {
+                    if (!hoistedPages?.has(shownCall.partId)) {
                         rendered.push(
                             <ShownToolCard
-                                key={`shown-tool-${toolPart.partId}`}
-                                part={toolPart}
-                                result={resultsForTurn.get(toolPart.toolCallId)}
+                                key={`shown-tool-${shownCall.partId}`}
+                                part={shownCall}
+                                result={shownResult}
                                 sessionId={sessionId}
                                 messageId={messageId}
                                 onShowPopup={onShowPopup}
@@ -482,6 +484,9 @@ export const useAssistantRenderedParts = ({
                         );
                     }
                     flushSegmentsAfterTool(toolPartId);
+                    if (pairedCall && pairedCall.partId !== toolPartId) {
+                        flushSegmentsAfterTool(pairedCall.partId);
+                    }
                     i += 1;
                     continue;
                 }

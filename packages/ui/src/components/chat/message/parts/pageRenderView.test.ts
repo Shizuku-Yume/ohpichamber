@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { renderedPage, isSettledAsk } from './pageRenderView';
 import { proposedWorkflowRunId, isShownInPlace, requestedSecret, requestedSecretRun } from './pageRenderView';
 import { toToolView, type CanonicalToolView } from './toolView';
 import { ProposedWorkflowResultSchema } from '@openchamber/agent-contract';
@@ -111,5 +112,50 @@ describe('workflow chat card envelope and parser', () => {
     };
 
     expect(proposedWorkflowRunId(view)).toBeNull();
+  });
+
+  describe('renderedPage native action/input envelope', () => {
+    test('extracts html, title, and awaitAnswer from native { action, input } calls', () => {
+      const view = toToolView({
+        type: 'tool_call',
+        partId: 'part-render',
+        toolCallId: 'call-render',
+        toolName: 'openchamber_render',
+        status: 'running',
+        input: {
+          action: 'render.page',
+          input: {
+            html: '<main id="app"></main><script>atob("!")</script>',
+            title: 'Broken Page',
+            awaitAnswer: true,
+          },
+        },
+      }, undefined, { sessionID: 'session-1', messageID: 'message-1' });
+
+      expect(renderedPage(view)).toEqual({
+        html: '<main id="app"></main><script>atob("!")</script>',
+        title: 'Broken Page',
+        ask: { kind: 'waiting' },
+      });
+      expect(isShownInPlace(view)).toBe(true);
+
+      const completed = toToolView(
+        { ...view.call, status: 'completed' },
+        {
+          type: 'tool_result',
+          partId: 'part-render-result',
+          toolCallId: 'call-render',
+          toolName: 'openchamber_render',
+          isError: false,
+          output: {
+            content: [{ type: 'text', text: '{}' }],
+            openchamber: { ok: true, answer: { answered: false, reason: 'ui-not-drawn' } },
+          },
+        },
+        { sessionID: 'session-1', messageID: 'message-1' },
+      );
+      expect(renderedPage(completed)?.ask).toEqual({ kind: 'not-drawn' });
+      expect(isSettledAsk(completed)).toBe(true);
+    });
   });
 });

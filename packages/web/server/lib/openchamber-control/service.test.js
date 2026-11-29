@@ -439,6 +439,55 @@ describe('OhPiChamber control service canonical consumers', () => {
       value: { title: 'Ask', answer: { answered: true, summary: 'chose one' } },
     });
   });
+  it('tells the agent its html page threw, with the errors, so it does not hear about a ui', async () => {
+    let resolveWait;
+    const waiting = new Promise((resolve) => { resolveWait = resolve; });
+    const { control } = createHarness(undefined, {
+      onPageWaitChange: (change) => {
+        if (change.type === 'waiting' && change.callId === 'call-html-throw') resolveWait();
+      },
+    });
+    const scope = { rootSessionId: 'session-1', ...scopeForWorkspace };
+    const pending = control.invokeHostAction(scope, {
+      toolName: 'openchamber_render', action: 'render.page', sessionId: 'session-1',
+      input: { html: '<main id="app"></main><script>atob("!")</script>', title: 'Pick', awaitAnswer: true }, toolCallId: 'call-html-throw',
+    });
+    await waiting;
+    await control.answerPage({ sessionId: 'session-1', callId: 'call-html-throw', notDrawn: ['Uncaught InvalidCharacterError: bad atob'] });
+    await expect(pending).resolves.toMatchObject({
+      ok: true,
+      value: {
+        answer: { answered: false, reason: 'ui-not-drawn' },
+        note: expect.stringContaining("The page's script threw"),
+      },
+    });
+    const result = await pending;
+    expect(result.value.note).toContain('Uncaught InvalidCharacterError: bad atob');
+    expect(result.value.note).not.toContain('could not draw this ui');
+  });
+  it('tells the agent its ui block could not be drawn, with the errors', async () => {
+    let resolveWait;
+    const waiting = new Promise((resolve) => { resolveWait = resolve; });
+    const { control } = createHarness(undefined, {
+      onPageWaitChange: (change) => {
+        if (change.type === 'waiting' && change.callId === 'call-ui-fail') resolveWait();
+      },
+    });
+    const scope = { rootSessionId: 'session-1', ...scopeForWorkspace };
+    const pending = control.invokeHostAction(scope, {
+      toolName: 'openchamber_render', action: 'render.page', sessionId: 'session-1',
+      input: { ui: 'root = Stack([Text(123)])', title: 'Pick', awaitAnswer: true }, toolCallId: 'call-ui-fail',
+    });
+    await waiting;
+    await control.answerPage({ sessionId: 'session-1', callId: 'call-ui-fail', notDrawn: ['Text /markdown: expects string'] });
+    const result = await pending;
+    expect(result).toMatchObject({
+      ok: true,
+      value: { answer: { answered: false, reason: 'ui-not-drawn' } },
+    });
+    expect(result.value.note).toContain('Text /markdown: expects string');
+    expect(result.value.note).toContain('could not draw this ui');
+  });
   it('keeps an answerLater page with its owner and routes the later answer there', async () => {
     const laterPages = { open: vi.fn(async () => undefined), answer: vi.fn(async () => ({ answered: true })) };
     const { control } = createHarness(undefined, { laterPages });
@@ -448,7 +497,7 @@ describe('OhPiChamber control service canonical consumers', () => {
       input: { html: '<p>Which layout?</p>', title: 'Later', answerLater: true }, toolCallId: 'call-later',
     });
     expect(result).toMatchObject({ ok: true, value: { shown: true, title: 'Later', answerLater: true } });
-    expect(laterPages.open).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'session-1', callId: 'call-later', title: 'Later', question: 'Which layout?' }));
+    expect(laterPages.open).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'session-1', callId: 'call-later', title: 'Later', field: 'html', question: 'Which layout?' }));
     const answer = { sessionId: 'session-1', callId: 'call-later', summary: 'B' };
     await expect(control.answerPage(answer)).resolves.toEqual({ answered: true });
     expect(laterPages.answer).toHaveBeenCalledWith(answer);

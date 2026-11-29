@@ -96,6 +96,8 @@ const AssistantTextPart: React.FC<AssistantTextPartProps> = ({
             data-answer-continues={range?.start ? '' : undefined}
             // The rows of one answer read as one text when a selection crosses them.
             data-answer-part={range ? `${messageId}:${part.partId}` : undefined}
+            data-reasoning-message-id={part.type === 'reasoning' ? messageId : undefined}
+            data-reasoning-block-id={part.type === 'reasoning' ? part.partId || `${messageId}-reasoning` : undefined}
             // The chat scroll stops following once the start of the reply
             // being written would leave the screen (useChatTimelineScroll).
             data-streaming-reply={isStreaming && part.type === 'text' ? '' : undefined}

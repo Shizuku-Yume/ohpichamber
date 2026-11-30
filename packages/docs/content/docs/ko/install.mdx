@@ -22,6 +22,12 @@ ohpichamber --ui-password be-creative-here
 
 CLI가 출력한 URL을 여세요(보통 `http://localhost:3000`). 로그인 화면에서 UI 비밀번호를 입력하여 로그인하세요. 로그인하면 OhPiChamber 세션 목록이 표시됩니다. 자주 사용하려면 브라우저 주소창의 "설치" 옵션으로 앱처럼 추가하세요.
 
+## 터미널 명령어 `omp`
+
+머신에 다른 `omp`가 설치되어 있지 않으면 OhPiChamber는 `omp` 명령을 PATH에 추가하여 터미널과 앱이 동일한 `~/.omp/agent`에 대해 같은 번들 OMP를 실행하도록 합니다. 데스크톱 앱은 시작할 때, `ohpichamber` CLI는 첫 실행 때 설치합니다. Linux와 macOS에서는 PATH 항목이 `~/.local/bin/omp`이고, Windows에서는 사용자별 `omp.cmd`입니다. 아직 해당 디렉터리가 PATH에 없다면 CLI가 셸 프로파일에 추가할 줄을 출력합니다.
+
+이 명령은 PATH에서 발견한 다른 `omp`에 양보하므로, 나중에 직접 OMP를 설치하면 아무것도 제거하지 않고 그쪽이 대신합니다. `omp update`는 OhPiChamber가 명령을 최신 상태로 유지한다고 답합니다 — 번들 런타임은 앱 소유이므로 대신 앱이나 npm 패키지를 업데이트하세요. 이 명령은 OhPiChamber가 작성하지 않은 파일을 절대 덮어쓰지 않습니다. 설정에서 설치 여부를 확인하고 제거하거나 다시 추가할 수 있습니다. Docker 이미지는 `/usr/local/bin/omp`에 명령을 직접 PATH에 포함하며, 새 이미지를 받으면 업데이트됩니다.
+
 ## 데스크톱
 
 ## 모바일

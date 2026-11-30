@@ -140,6 +140,13 @@ const OMP_PAGE_SETTING_KEYWORDS: Readonly<Record<string, string[]>> = {
  */
 export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
   {
+    id: 'about.omp-command',
+    page: 'about',
+    titleKey: 'settings.openchamber.about.ompCommand.field.label',
+    descriptionKey: 'settings.openchamber.about.ompCommand.field.info',
+    keywords: ['terminal', 'omp', 'command', 'path', 'cli', 'shell'],
+  },
+  {
     id: 'omp.configFile',
     page: 'omp',
     titleKey: 'settings.omp.configFile.title',

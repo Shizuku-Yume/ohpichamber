@@ -22,6 +22,12 @@ ohpichamber --ui-password be-creative-here
 
 打开 CLI 输出的 URL（通常是 `http://localhost:3000`）。在登录界面输入你的 UI 密码完成登录。登录后即可看到 OhPiChamber 会话列表。想随手取用，可以使用浏览器地址栏中的“安装”选项，把它添加为一个应用。
 
+## 终端命令 `omp`
+
+当你的机器上没有安装其他 `omp` 时，OhPiChamber 会在你的 PATH 中放置一个 `omp` 命令，让终端和应用针对同一个 `~/.omp/agent` 运行同一个内置 OMP。桌面应用会在启动时安装；`ohpichamber` CLI 会在首次运行时安装。在 Linux 和 macOS 上，PATH 条目为 `~/.local/bin/omp`；在 Windows 上则为每个用户的 `omp.cmd`。如果该目录尚未加入 PATH，CLI 会打印需要添加到 shell 配置文件中的那一行。
+
+该命令会让位于 PATH 上找到的任何其他 `omp`，因此你之后自行安装的 OMP 会在不删除任何内容的情况下接管。`omp update` 会答复 OhPiChamber 会让该命令保持最新 —— 请改为更新应用或 npm 包，因为内置运行时属于应用本身。该命令绝不会覆盖并非由 OhPiChamber 写入的文件。设置中会显示其安装状态，并可将其移除或重新添加。Docker 镜像在 `/usr/local/bin/omp` 处直接将该命令放入 PATH；拉取更新的镜像即可更新它。
+
 ## 桌面
 
 ## 移动应用

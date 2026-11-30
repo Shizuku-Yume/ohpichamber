@@ -22,6 +22,12 @@ ohpichamber --ui-password be-creative-here
 
 CLI'nın yazdırdığı URL'yi açın (genellikle `http://localhost:3000`). Giriş yapmak için oturum açma ekranında UI şifrenizi girin. Giriş yaptıktan sonra OhPiChamber oturum listesini görürsünüz. El altında tutmak için tarayıcınızın adres çubuğundaki "Install" seçeneğini kullanıp uygulama olarak ekleyin.
 
+## `omp` terminal komutu
+
+Makinenizde başka bir `omp` kurulu değilse OhPiChamber, terminal ve uygulamanın aynı `~/.omp/agent` üzerinde aynı gömülü OMP'yi çalıştırması için PATH'inize bir `omp` komutu ekler. Masaüstü uygulaması bunu başlangıçta kurar; `ohpichamber` CLI ilk çalıştırmada kurar. Linux ve macOS'ta PATH girdisi `~/.local/bin/omp`; Windows'ta kullanıcıya özel bir `omp.cmd` dosyasıdır. Dizin henüz PATH'inizde değilse CLI, kabuk profilinize ekleyeceğiniz satırı yazdırır.
+
+Komut, PATH üzerinde bulduğu diğer her `omp`ye yol verir; bu nedenle daha sonra kendiniz kurduğunuz bir OMP hiçbir şey silinmeden devralır. `omp update`, OhPiChamber'ın komutu güncel tuttuğunu yanıtlar — gömülü çalışma zamanı uygulamaya ait olduğundan bunun yerine uygulamayı veya npm paketini güncelleyin. Komut, OhPiChamber'ın yazmadığı bir dosyayı asla üzerine yazmaz. Ayarlar kurulu olup olmadığını gösterir ve kaldırmanıza ya da yeniden eklemenize izin verir. Docker imajı komutu doğrudan `/usr/local/bin/omp` konumunda PATH'inde taşır; daha yeni bir imaj çekmek onu günceller.
+
 ## Masaüstü
 
 ## Mobil

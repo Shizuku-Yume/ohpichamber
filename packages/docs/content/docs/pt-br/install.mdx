@@ -22,6 +22,12 @@ ohpichamber --ui-password be-creative-here
 
 Abra a URL que a CLI imprime (geralmente `http://localhost:3000`). Digite sua senha de UI na tela de login para entrar. Após o login, você verá a lista de sessões do OhPiChamber. Para deixá-lo à mão, use a opção "Instalar" do seu navegador na barra de endereço para adicioná-lo como um app.
 
+## O comando de terminal `omp`
+
+Quando a máquina não tem outro `omp` instalado, o OhPiChamber coloca um comando `omp` no seu PATH para que o terminal e o app executem o mesmo OMP embutido contra o mesmo `~/.omp/agent`. O app desktop o instala na inicialização; a CLI do `ohpichamber` o instala na primeira execução. No Linux e no macOS a entrada do PATH é `~/.local/bin/omp`; no Windows é um `omp.cmd` por usuário. Se o diretório ainda não estiver no seu PATH, a CLI imprime a linha para adicionar ao seu perfil de shell.
+
+O comando cede a qualquer outro `omp` encontrado no PATH, então uma OMP que você instale por conta própria depois assume o controle sem remover nada. `omp update` responde que o OhPiChamber mantém o comando atualizado — em vez disso, atualize o app ou o pacote npm, pois o runtime embutido pertence a ele. O comando nunca sobrescreve um arquivo que o OhPiChamber não tenha escrito. As configurações mostram se ele está instalado e permitem removê-lo ou adicioná-lo de volta. A imagem Docker carrega o comando diretamente no seu PATH em `/usr/local/bin/omp`; baixar uma imagem mais nova o atualiza.
+
 ## Desktop
 
 ## Celular

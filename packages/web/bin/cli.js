@@ -21,5 +21,5 @@ export const {
   discoverUnconfirmedRegistryInstanceOnPort, ensureTunnelProfilesMigrated,
   resolveToken, redactProfileForOutput, redactProfilesForOutput, maskToken,
   findClosestMatch, generateCompletionScript, TunnelCliError, EXIT_CODE,
-  warnIfUnsafeFilePermissions,
+  warnIfUnsafeFilePermissions, ensureOmpCommandForCli,
 } = runtime;

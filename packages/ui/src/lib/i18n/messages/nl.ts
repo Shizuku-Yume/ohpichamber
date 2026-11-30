@@ -15,6 +15,7 @@ import { htmlRenderI18n } from './html-render.i18n';
 import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
+import { ompCommandSettingsI18n } from './omp-command-settings.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
 import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
@@ -228,6 +229,7 @@ const part1 = {
   ...documentToolbarI18n.nl,
   ...uiBlocksI18n.nl,
   ...aboutReleaseNotesI18n.nl,
+  ...ompCommandSettingsI18n.nl,
   ...updateCheckErrorsI18n.nl, ...updateIdleI18n.nl,
   ...secretRequestI18n.nl,
   ...questionsInChatI18n.nl,

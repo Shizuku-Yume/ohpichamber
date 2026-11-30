@@ -17,6 +17,70 @@ every surface, and no locally installed OMP or Bun is probed or preferred.
 an operator/development override; `BUN_BE_BUN=1` passes through only when the
 operator set it for their own interpreter.
 
+## The `omp` terminal command
+
+When the machine has no other `omp` installed, the desktop app puts an `omp`
+command on the user's PATH so the terminal and the GUI run the same bundled
+OMP against the same `~/.omp/agent`. On Linux and macOS the PATH entry is
+`~/.local/bin/omp`, a symlink to the real launcher script at
+`<data dir>/omp-runtime/bin/omp`; on Windows it is `omp.cmd` in
+`%LOCALAPPDATA%\OhPiChamber\bin`, written in place because user symlinks need
+privilege. The launcher `exec`s the bundled Bun with the bundled OMP CLI
+entry, passing arguments, stdio, the TTY, signals and the exit code through
+with no wrapper process left.
+
+The launcher never points into an AppImage mount, which disappears and remounts
+at a new path on every launch. Electron materializes a versioned copy of the
+staged runtime — the pinned Bun, the OMP CLI payload and its dependency
+packages — under `<data dir>/omp-runtime/versions/<runtime-id>/`
+(`materializeOmpRuntimeCopy` in `agent-runtime.mjs`), and the rendered launcher
+references that copy. The copy runs asynchronously off the event loop's
+critical path, lands atomically through a staging rename, and writes a
+`.copy-complete` marker as its last step; a version directory without the
+marker is treated as not materialized and rebuilt, never used. Pruning keeps
+the current version and the most recent previous one — a launcher rendered
+before an upgrade still points into that previous directory — and removes
+anything older.
+
+The staged runtime deduplicates shared packages through symlinks into a
+numbered store, and one package can be linked from several parents (the staged
+`devtools-protocol` sits under both `puppeteer-core` and `chromium-bidi`). The
+copy materializes each real package once, at the first link position, and
+writes a relative symlink to that first copy at every later position, so every
+package resolvable in the staged closure resolves in the copy. Copied files
+never inherit group/other-writable mode bits: directories are 0755, files are
+0644 unless the source carried an executable bit, and the Bun binary is 0755.
+Inside the Electron process the install flow awaits the materialization before
+rendering a launcher. Across processes the contract is the `.copy-complete`
+marker plus the Bun binary and CLI entry, checked by `inspectRuntimeCopyDir` in
+the web omp-command module; while the copy is missing or incomplete the Host
+install route answers 503 rather than installing against a half-written one.
+
+The launcher defers to any other `omp` on PATH: it walks PATH first and `exec`s
+what it finds, skipping itself by canonical path, so an OMP the user installs
+later takes over without removing anything — and that other install owns every
+verb, including `update`. Only when no other `omp` exists does the launcher
+intercept `omp update`/`upgrade` itself, printing that OhPiChamber keeps the
+command up to date and changing nothing; copies of the launcher chained on
+PATH are capped by a recursion depth guard instead of exec'ing each other
+forever. Belt-and-braces underneath the interception, the install also follows
+OMP's own managed-install contract, with `manager.json`
+(`{"manager": "ohpichamber", "name": "OhPiChamber"}`) in
+`<data dir>/omp-runtime/` two folders above the real launcher script: if
+upstream `omp update` is reached through the bundled runtime by another path,
+OMP resolves the PATH `omp` through realpath, finds the manifest and refuses
+the self-update. On Windows the real `.cmd` sits at the PATH entry rather than
+behind a symlink, so upstream's realpath never reaches the manager root —
+exactly the case the launcher's own interception covers.
+
+Install never overwrites a file the app did not write. The generated script
+carries a marker line naming the runtime id and version in its first lines; a
+file without that marker is left alone, and a launcher marked for an older
+runtime is refreshed on the next start. Settings shows the command's state
+(installed, another `omp` found, the PATH directory missing with the line to
+add) and can remove or reinstall it. Removal deletes only files carrying the
+marker, and startup does not re-add the command after the user removed it.
+
 Desktop starts the OhPiChamber web server in the same Electron main process. There is no separate sidecar subprocess for the OhPiChamber server.
 
 `main.mjs` imports `ohpichamber/server/index.js` and calls `startWebUiServer()`. The Electron window then loads the UI from the local server in development, or from packaged `resources/web-dist` assets in packaged builds.
@@ -268,6 +332,7 @@ stack. Menu labels and platform accelerators match the Electron roles.
 | `scripts/prepare-agent-runtime.mjs` | Stages the pinned Bun runtime, the agent-service bundle and its resolved SDK package closure into `resources/agent-runtime`, with a `manifest.json` naming the platform, architecture and every file digest |
 | `scripts/verify-agent-runtime.mjs` | Re-reads that manifest, checks each digest and the platform/architecture match, and runs the staged Bun version check |
 | `agent-runtime.mjs` | Resolves the staged Bun binary and agent-service entrypoint for the Host; rejects ASAR paths because Bun must read physical files |
+| `omp-command-install.mjs` | Background install of the terminal `omp` command at startup: materializes the versioned runtime copy under the user data directory (the launcher must not point into an AppImage mount), then `ensureOmpCommand` writes or refreshes the user-owned PATH launcher. Async, never blocks startup, failures only logged |
 | `scripts/bundle-main.mjs` | Bundles Electron main code into `dist-bundle/{entry,main,early-startup}.mjs` for packaging |
 | `scripts/rebuild-native.mjs` | Rebuilds native modules against the Electron runtime |
 | `scripts/package.mjs` | Runs `electron-builder`, with unsigned Windows builds when signing env is missing |

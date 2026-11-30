@@ -9,6 +9,7 @@ import { getDesktopAppVersion } from '@/lib/desktopNative';
 import { InstanceServiceUrls } from './InstanceServiceUrls';
 import { AboutReleaseNotes } from './AboutReleaseNotes';
 import { AboutUpdatesSection } from './AboutUpdatesSection';
+import { OmpCommandRow } from './OmpCommandRow';
 import {
   SettingsSection,
   SettingsFieldRow,
@@ -144,6 +145,7 @@ export const AboutSettings: React.FC = () => {
             </SettingsFieldRow>
           )}
           <InstanceServiceUrls label={t('settings.openchamber.about.field.instanceUrls')} />
+          <OmpCommandRow />
         </div>
       </SettingsSection>
 

@@ -16,6 +16,7 @@ import { htmlRenderI18n } from './html-render.i18n';
 import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
+import { ompCommandSettingsI18n } from './omp-command-settings.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
 import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
@@ -229,6 +230,7 @@ export const dict: Record<I18nKey, string> = {
   ...documentToolbarI18n.ko,
   ...uiBlocksI18n.ko,
   ...aboutReleaseNotesI18n.ko,
+  ...ompCommandSettingsI18n.ko,
   ...updateCheckErrorsI18n.ko, ...updateIdleI18n.ko,
   ...secretRequestI18n.ko,
   ...questionsInChatI18n.ko,

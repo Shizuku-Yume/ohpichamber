@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const compiler = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin', 'tsc');
 
 const isTestFile = (name) => /\.(?:test|spec|test-support|fixture)\./.test(name) || /-live-support\./.test(name);
-const copiedExtensions = new Set(['.js', '.mjs', '.json', '.txt', '.cjs']);
+const copiedExtensions = new Set(['.js', '.mjs', '.json', '.txt', '.cjs', '.sh', '.cmd']);
 
 export async function buildServer(outputDirectory = path.join(webRoot, 'build')) {
   assertServerProgramBoundary();

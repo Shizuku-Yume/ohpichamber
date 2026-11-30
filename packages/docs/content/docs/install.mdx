@@ -26,6 +26,12 @@ ohpichamber --ui-password be-creative-here
 
 Open the URL the CLI prints (usually `http://localhost:3000`). Enter your UI password on the login screen to sign in. Once signed in, you will see the OhPiChamber session list. To keep it handy, use your browser's "Install" option in the address bar to add it as an app.
 
+## The `omp` terminal command
+
+When your machine has no other `omp` installed, OhPiChamber puts an `omp` command on your PATH so the terminal and the app run the same bundled OMP against the same `~/.omp/agent`. The desktop app installs it at startup; the `ohpichamber` CLI installs it on first run. On Linux and macOS the PATH entry is `~/.local/bin/omp`; on Windows it is a per-user `omp.cmd`. If the directory is not on your PATH yet, the CLI prints the line to add to your shell profile.
+
+The command defers to any other `omp` it finds on PATH, so an OMP you install yourself later takes over without removing anything. `omp update` answers that OhPiChamber keeps the command up to date — update the app or the npm package instead, since the bundled runtime belongs to it. The command never overwrites a file OhPiChamber did not write. Settings shows whether it is installed and can remove or add it back. The Docker image carries the command directly on its PATH at `/usr/local/bin/omp`; pulling a newer image updates it.
+
 Install the iPhone app through TestFlight or the Android app from the latest release, then pair it with your computer. [Mobile Apps](/mobile/) walks through both.
 
 ## Mobile

@@ -24,6 +24,7 @@ import { createSessionLinkGate } from './session-link-gate.mjs';
 import { applyDevDockIdentity, applyDockBadge } from './dev-dock-identity.mjs';
 import { attachDevWindowTape } from './dev-window-tape.mjs';
 import { resolveAgentRuntime } from './agent-runtime.mjs';
+import { startOmpCommandInstall } from './omp-command-install.mjs';
 import { stopEmbeddedServer } from './server-shutdown.mjs';
 import { describeStartupEnvironmentOverrides, resolveStartupUrlProbePlan } from './startup-url-selection.mjs';
 import { clearAppCache } from './app-cache.mjs';
@@ -1588,6 +1589,8 @@ const spawnLocalServer = async () => {
     const { registerStandaloneLoader } = await import('ohpichamber/scripts/standalone-loader.mjs');
     registerStandaloneLoader({ runtimeRoot: agentRuntime.root });
   }
+
+  startOmpCommandInstall({ getAgentRuntime: () => state.agentRuntime, log });
 
   const { startWebUiServer } = await import('ohpichamber/server/index.js');
 

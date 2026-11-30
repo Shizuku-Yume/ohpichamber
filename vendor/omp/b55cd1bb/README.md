@@ -2,12 +2,12 @@
 
 The twelve core archives in this directory are the official npm archives for OMP 19.2.1, revision `b55cd1bb664d8ab46ddc77f2a34eb47555dbf1ac`. Keep the archive bytes unchanged. [The copy manifest](copy-manifest.json) records source URLs, sizes and digests, including the six platform-specific native leaves. The leaves resolve from npm rather than Git; Docker and Electron consume the same pinned closure.
 
-Root `patchedDependencies` applies the SDK patch to the vendored archive. The patch adds fork-owned modules under `src/ohpichamber/`. Agent Service imports those modules directly through `@oh-my-pi/pi-coding-agent/ohpichamber/*`.
+Root `patchedDependencies` applies the SDK patch to the vendored archive. The patch is +154/−1 body lines across 8 files and keeps only non-authorization fork behavior: Bash job observation, settings migrations, the offline initial model-discovery pin, and credential-shaped URL redaction. [PATCH-SHAPE.md](PATCH-SHAPE.md) records the per-file counts before and after the authorization removal. Fork-owned modules live under `src/ohpichamber/`; Agent Service imports them directly through `@oh-my-pi/pi-coding-agent/ohpichamber/*`.
 
-- `model-mediation.ts` gates credential release, and `host-refusal.ts` handles candidate refusals without losing the Host's reason.
-- `memory-mediation.ts` authorizes remote embeddings and extraction before minting credentials, pins the admitted endpoint, and keeps the remote gate closed on refusal. `redact-url.ts` removes credential-shaped URL path segments from logs and notices.
-- `bash-execution.ts` owns the process-wide fail-closed Bash hook. `bash-job-events.ts` owns job observation, and `tool-command-policy.ts` resolves special commands to the implementation registered by the tool policy wrapper.
-- `cleanse-host.ts` reuses the Host's existing session objects and authorizers. `settings-migrations.ts` preserves configured tool-command settings across key renames.
+- `bash-job-events.ts` owns the Bash job observation registry the shell projection consumes: `async/job-manager.ts` gains the `observeBashJobs`/`emitBashJobEvent` seam, and `tools/bash.ts` emits the started, output-chunk and finished events through it.
+- `settings-migrations.ts` preserves explicitly configured tool-command settings across the legacy `xdev*` key renames; `config/settings.ts` runs the migration on load.
+- `redact-url.ts` removes credential-shaped URL path segments from logs and notices; `utils/redact-url.ts` routes its redaction through it.
+- `sdk.ts` accepts `initialModelRefreshStrategy`, the refresh strategy for the initial default-model discovery fallback only, so a worker session without network access does not pay an online refresh before its first prompt.
 
 To refresh artifacts, verify the official npm provenance and integrity for the target release; compare archive sizes and SHA-256 against the manifest. Update the root and service manifests, lockfile, Docker inputs and desktop staging checks together. Verify the SDK patch against a pristine extraction of the coding-agent archive before installing.
 
@@ -36,7 +36,7 @@ git -C "$next" -c user.name=OMP -c user.email=omp@example.invalid commit -qm pri
 cp -a "$work/old/package/src/ohpichamber" "$next/src/"
 ```
 
-Use the old patch as the checklist for editing the new package under `$next`. Replay its OMP-owned hook calls and pass-through fields. Adapt fork modules only where the new SDK interfaces require it. Keep authorization ahead of execution or credential release, and preserve how children inherit Host policy. Retain the initial offline discovery option while the upstream archive still needs it.
+Use the old patch as the checklist for editing the new package under `$next`. Replay its OMP-owned hook calls and pass-through fields: the job-observer registry and emission points, the settings-migration call, and the `initialModelRefreshStrategy` fallback pin. Adapt fork modules only where the new SDK interfaces require it. Format every edit the way upstream formats its own sources so regenerated patches carry no formatting noise, and retain the initial offline discovery option while the upstream archive still needs it.
 
 ```sh
 git -C "$next" add -f -A src
@@ -54,7 +54,6 @@ bun install --frozen-lockfile
 sdk=packages/agent-service/node_modules/@oh-my-pi/pi-coding-agent
 diff -r "$work/verify/package/src" "$sdk/src"
 bun run --cwd packages/agent-service test
-bun test packages/web/server/lib/host/worker-operation-authorizer.test.js
 bun run --cwd packages/agent-service type-check
 bun run check
 bun run --cwd packages/web build:server
@@ -62,16 +61,16 @@ bun run --cwd packages/electron prepare:agent-runtime
 bun run --cwd packages/electron verify:agent-runtime
 ```
 
-Run the three revert proofs in the isolated worktree. For each row, make only the listed edit in the installed copy under `$sdk/src` and set `file` and `selector` to the corresponding filename and test selector.
+The installed SDK's recursive diff against the verification tree must be empty: the vendored archive plus the patch is exactly what runs. Run the four revert proofs in the isolated worktree. For each row, make only the listed edit in the installed copy under `$sdk/src` and set `test_file`, `file` and `selector` to the row's values.
 
-| `file` | Installed-copy edit | `selector` |
-|---|---|---|
-| `sdk.ts` | Remove the `createAgentSession` registry wrap that calls `mediateModelRegistry`. | `manual compact with its candidate provider.use denied sends nothing` |
-| `ohpichamber/bash-execution.ts` | Disable the missing-authorizer throw in `authorizeBashExecutionOrThrow`. | `a Bash tool whose session has no authorizer fails closed` |
-| `ohpichamber/memory-mediation.ts` | Remove the `authorizeEmbeddingUse` call in the remote embedding admission branch. | `memory embeddings with provider.use denied send nothing` |
+| `file` | Installed-copy edit | `test_file` | `selector` |
+|---|---|---|---|
+| `async/job-manager.ts` | Replace the `#bashJobObservers` registry with an inert implementation: `observeBashJobs` returns a no-op unsubscribe, `hasBashJobObservers` is false, `emitBashJobEvent` drops the event. | `packages/agent-service/src/worker/sdk-patch-hooks.test.ts` | `bash job observation` |
+| `config/settings.ts` | Remove the `migrateToolCommandSettings(raw)` call from the settings load path. | `packages/agent-service/src/worker/settings-write.test.ts` | `tool command settings retain explicit legacy values` |
+| `sdk.ts` | Restore the hardcoded `modelRegistry.refresh("online-if-uncached")`, dropping the `initialModelRefreshStrategy` fallback. | `packages/agent-service/src/worker/sdk-patch-hooks.test.ts` | `offline model-discovery pin` |
+| `utils/redact-url.ts` | Remove the credential-shaped path-segment redaction branch. | `packages/agent-service/src/worker/sdk-patch-hooks.test.ts` | `url redaction` |
 
 ```sh
-test_file=packages/agent-service/src/worker/session-native.test.ts
 rc=0
 bun test "$test_file" -t "$selector" || rc=$?
 cp "$work/verify/package/src/$file" "$sdk/src/$file"
@@ -80,4 +79,4 @@ test "$rc" -eq 1
 bun test "$test_file" -t "$selector"
 ```
 
-Save both test results and the empty restoration diff for each row. Check that each removed-hook run failed at the expected assertion, and that Electron reports the new OMP version ready.
+Save both test results and the empty restoration diff for each row. Check that each removed-hook run failed at the expected assertion — the WorkerShell snapshot never carries the native background job, the legacy `xdev` keys read as defaults, the discovery-backed provider lands in `getDiscoveryFailures()`, the token-shaped path segment survives redaction — and that Electron reports the new OMP version ready. The selectors are substring matches of the test names in `sdk-patch-hooks.test.ts` and `settings-write.test.ts`.

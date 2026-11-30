@@ -203,9 +203,6 @@ export class WorkerSession {
     /** The shared catalog identity; a `/btw` branch rekeys its root in place. */
     private readonly workerIdentity: { rootSessionId: string },
     private readonly sanitizeProviderError: (text: string) => string,
-    private readonly toolPolicy: {
-      observer: ExtensionFactory;
-    },
     private readonly hostToolsController?: HostToolController,
   ) {
     this.modeController = new WorkerModeController(
@@ -633,7 +630,7 @@ export class WorkerSession {
       const sessionFile = manager.getSessionFile();
       if (!sessionFile) throw new ProjectionError(503, 'SESSION_RESTORE_FAILED', 'Session storage is unavailable');
       await rememberPrivateRoots(manager, input);
-      owned = new WorkerSession(nativeSession, authStorage, sessionFile, publish, input.rootSessionId, input.cwd, onFatal, interaction, catalogs, mcp, shell, completion, admission, onSubagent, subagentEventBus, new NativeWebSearch(runtime, input.workspaceId), permissionBridge, worker, runtime.sanitizeProviderError, { observer }, hostToolsController);
+      owned = new WorkerSession(nativeSession, authStorage, sessionFile, publish, input.rootSessionId, input.cwd, onFatal, interaction, catalogs, mcp, shell, completion, admission, onSubagent, subagentEventBus, new NativeWebSearch(runtime, input.workspaceId), permissionBridge, worker, runtime.sanitizeProviderError, hostToolsController);
       // Persisted subagents must be revivable after a worker restart: the factory
       // rebuilds one from its transcript, and the TTL mirrors the native task-agent
       // idle setting so a parked agent is collected exactly when OMP would.
@@ -1785,13 +1782,7 @@ export class WorkerSession {
           const modelSelector = this.session.model ? formatModelString(this.session.model) : undefined;
           try {
             const result = await runCleanse({
-              all: true, maxAgents: 4, model: modelSelector, cwd: this.cwd,
-              host: {
-                settings: this.session.settings,
-                authStorage: this.authStorage,
-                modelRegistry: this.session.modelRegistry,
-                authorizeCheckerCommand: async () => { },
-              },
+              all: true, maxAgents: 4, model: modelSelector,
             }, ui, abortController.signal);
             const finalStatus = result.status === 'cancelled' ? 'cancelled' : 'completed';
             emitCleanse(finalStatus);

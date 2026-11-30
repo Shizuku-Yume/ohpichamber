@@ -207,6 +207,65 @@ describe('agent-runtime resolution and supervisor creation', () => {
       fs.rmSync(dataDir, { recursive: true, force: true });
     }
   });
+  it('admitWorkspace pins enterprise ompSettings in enterprise mode and none otherwise', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-rt-enterprise-'));
+    try {
+      const fakeScope = {
+        workspaceId: 'workspace-ent-1',
+        projectId: 'project-ent-1',
+        cwd: '/test/cwd',
+        agentDirectory: '/test/agent',
+        agentDirectoryId: 'agent-dir-1',
+      };
+      const bodies = [];
+      const buildRuntime = (enterprisePolicyOptions) => createHostAgentRuntime({
+        dataDir,
+        scopeRuntime: {
+          resolveWorkspaceScope: async () => fakeScope,
+          resolveWorkspaceDirectory: async () => '/test/cwd',
+          resolveSessionScope: async () => null,
+          resolveRepositoryWorkspace: async () => null,
+          resolveRelocationSourceScope: async () => null,
+        },
+        validateDirectoryPath: () => true,
+        getEnvironmentForDirectory: async () => ({}),
+        invokeHostAction: async () => null,
+        enterprisePolicyOptions,
+        bunPath: '/custom/bin/bun',
+        entrypoint: '/custom/service/index.js',
+        resolveHostTools: async () => ({ web: false, openchamber: false, notify: false }),
+      });
+      const wireCapture = (runtime) => {
+        runtime.service.request = async (requestPath, options) => {
+          if (requestPath === `/internal/workspaces/${encodeURIComponent(fakeScope.workspaceId)}`) {
+            bodies.push(JSON.parse(options.body));
+            return new Response(JSON.stringify({
+              workspaceId: fakeScope.workspaceId,
+              projectId: fakeScope.projectId,
+              agentDirectoryId: fakeScope.agentDirectoryId,
+              authorizationRootId: 'auth-root-1',
+              catalogRevision: '1',
+            }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+          }
+          return new Response(JSON.stringify({}), { status: 404 });
+        };
+      };
+
+      const enterprise = buildRuntime({ env: { OPENCHAMBER_ENTERPRISE_MODE: '1' } });
+      wireCapture(enterprise);
+      await enterprise.resolveWorkspaceScope(fakeScope.workspaceId);
+      expect(bodies).toHaveLength(1);
+      expect(bodies[0].ompSettings).toEqual({ 'web_search.enabled': false, 'memory.backend': 'off' });
+
+      const plain = buildRuntime({ env: {} });
+      wireCapture(plain);
+      await plain.resolveWorkspaceScope(fakeScope.workspaceId);
+      expect(bodies).toHaveLength(2);
+      expect(bodies[1].ompSettings).toBeUndefined();
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
   it('admitWorkspace does not re-register a removed checkout with the Agent Service', async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-rt-removed-'));
     try {

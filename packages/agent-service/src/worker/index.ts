@@ -1,17 +1,13 @@
 import { operationErrorDetail, WorkerCommandSchema } from '../protocol.ts';
-import type { CompletionWorkerBootstrap, UsageWorkerBootstrap, WorkerBootstrapMessage, WorkerOperation, WorkerReply } from '../protocol.ts';
+import type { CompletionWorkerBootstrap, UsageWorkerBootstrap, WorkerBootstrapMessage, WorkerReply } from '../protocol.ts';
 import { ProblemCodeSchema } from '@openchamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import { WorkerSession } from './session.ts';
 import { StatelessWorker } from './stateless.ts';
-import { WorkerPolicy } from './policy.ts';
 import { NativeMcpError } from './mcp.ts';
 import { WorkerHostActions } from './host-actions.ts';
 import { getUsageAccounts, getUsageStats, getUsageTools } from './usage.ts';
 import { closePrewarmedNativeRuntime, prewarmNativeRuntime } from './native-runtime.ts';
-import { requireBashExecutionAuthorization } from '@oh-my-pi/pi-coding-agent/ohpichamber/bash-execution';
-
-requireBashExecutionAuthorization();
 
 /** The cause a thrown value carries, whatever its shape. A thrown string is a
  * cause the worker chose, not a missing one; only a value with nothing readable
@@ -33,33 +29,9 @@ function nativeMcpStatus(error: NativeMcpError): number {
   }
 }
 
-/**
- * Operations that only read native state. None of them can change the catalog,
- * credentials, settings or MCP configuration an authorization policy is
- * captured from, so the snapshot around them would repeat what the worker
- * already published. Skipping both captures keeps a repeated catalog read off
- * the native settings and policy path; every mutation and the bootstrap still
- * publish, so admission always sees a policy as fresh as the last change.
- */
-function isReadOnlyOperation(operation: WorkerOperation): boolean {
-  if (operation.type === 'mcp.configuration.read') return true;
-  if (operation.type !== 'catalog') return false;
-  switch (operation.operation.type) {
-    case 'catalog.models.read': case 'catalog.providers.read': case 'catalog.agents.read':
-    case 'catalog.settings.read': case 'catalog.warming.read': case 'skills.read': case 'skills.expand':
-    case 'catalog.provider.accounts.read': case 'catalog.provider.account-selection.read': case 'catalog.provider.oauth.methods':
-    case 'catalog.provider.models.enrich':
-    case 'catalog.provider.configuration.read':
-      return true;
-    default:
-      return false;
-  }
-}
-
 let bootstrap: WorkerBootstrapMessage | CompletionWorkerBootstrap | UsageWorkerBootstrap | undefined;
 let initialization: Promise<void> | undefined;
 let resources: WorkerSession | StatelessWorker | undefined;
-let policy: WorkerPolicy | undefined;
 let hostActions: WorkerHostActions | undefined;
 let stopping = false;
 let shutdown: Promise<void> | undefined;
@@ -73,7 +45,6 @@ function stop(exitCode: number): Promise<void> {
   if (shutdown) return shutdown;
   stopping = true;
   try { process.stderr.write(`${JSON.stringify({ type: 'openchamber.diagnostic', level: 'info', code: 'WORKER_STOPPING', detail: `exitCode=${exitCode}` })}\n`); } catch { /* diagnostics never affect lifecycle */ }
-  policy?.close();
   hostActions?.close();
   shutdown = (async () => {
     const deadline = setTimeout(() => process.exit(1), 5_000);
@@ -99,10 +70,6 @@ process.on('message', raw => {
   const parsed = WorkerCommandSchema.safeParse(raw);
   if (!parsed.success) return;
   const command = parsed.data;
-  if (command.type === 'policy.result') {
-    if (command.workerGeneration === bootstrap?.workerGeneration) policy?.settle(command.requestId, command.result);
-    return;
-  }
   if (command.type === 'action.result') {
     if (command.workerGeneration === bootstrap?.workerGeneration) hostActions?.settle(command.requestId, command.result);
     return;
@@ -134,11 +101,7 @@ process.on('message', raw => {
       if (command.operation.type === 'usage.accounts') return { type: 'usage.accounts' as const, result: await getUsageAccounts(command.operation.query) };
       if (command.operation.type === 'usage.tools') return { type: 'usage.tools' as const, result: await getUsageTools(command.operation.query, command.operation.references) };
       if (!owned) throw new Error('Worker resources are unavailable');
-      const publishPolicy = owned instanceof StatelessWorker && !isReadOnlyOperation(command.operation);
-      if (publishPolicy) send({ type: 'policy.snapshot', workerGeneration: command.workerGeneration, snapshot: await owned.authorizationPolicy() });
-      const result = await owned.operation(command.operation);
-      if (publishPolicy) send({ type: 'policy.snapshot', workerGeneration: command.workerGeneration, snapshot: await owned.authorizationPolicy() });
-      return result;
+      return owned.operation(command.operation);
     })().then(result => {
       send({ type: 'result', workerGeneration: command.workerGeneration, commandId: command.commandId, result });
     }).catch((error: unknown) => {
@@ -165,12 +128,9 @@ process.on('message', raw => {
     send({ type: 'ready', workerGeneration: command.workerGeneration });
     return;
   }
-  const authorization = new WorkerPolicy(command.workerGeneration, send);
-  policy = authorization;
   hostActions = new WorkerHostActions(command.workerGeneration, send);
   if (command.type === 'completion.bootstrap') {
-    initialization = StatelessWorker.open(command, authorization.authorize).then(async owned => {
-      send({ type: 'policy.snapshot', workerGeneration: command.workerGeneration, snapshot: await owned.authorizationPolicy() });
+    initialization = StatelessWorker.open(command).then(async owned => {
       resources = owned;
       if (stopping) return;
       send({ type: 'lifecycle', workerGeneration: command.workerGeneration, state: 'initialized' });
@@ -181,9 +141,7 @@ process.on('message', raw => {
       send({ type: 'events', workerGeneration: command.workerGeneration, inputs });
     }, interaction => {
       send({ type: 'interaction', workerGeneration: command.workerGeneration, request: interaction });
-    }, () => { void stop(1); }, authorization.authorize, hostActions.invoke, snapshot => {
-      send({ type: 'policy.snapshot', workerGeneration: command.workerGeneration, snapshot });
-    }, payload => {
+    }, () => { void stop(1); }, hostActions.invoke, payload => {
       const reply: Extract<WorkerReply, { type: 'subagent' }> = { type: 'subagent', workerGeneration: command.workerGeneration, subagentId: payload.id, status: payload.status, role: payload.agent };
       if (payload.parentToolCallId) reply.toolCallId = payload.parentToolCallId;
       if (payload.description) reply.description = payload.description;

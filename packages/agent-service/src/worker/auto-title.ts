@@ -14,16 +14,13 @@ type AutoTitleSession = Pick<AgentSession, 'model' | 'generateTitle'>;
  *
  * OMP's default title candidates include the `tiny`, `commit` and `smol` roles
  * plus their fallback chains, which may point at another connected provider.
- * The Host authorizes provider use per credential release; a title must never
  * leave the selected provider, so this scopes those roles to the selected model
- * and disables model fallback for the request. The caller authorizes that model
- * before this function releases any credential.
+ * and disables model fallback for the request.
  */
 export async function generateSelectedModelTitle(input: {
  session: AutoTitleSession;
  settings: Settings;
  firstMessage: string;
- authorize: (model: NonNullable<AutoTitleSession['model']>) => Promise<void>;
  signal?: AbortSignal;
  /** Replaces OMP's default title prompt for this request only. */
  customSystemPrompt?: string;
@@ -43,7 +40,6 @@ export async function generateSelectedModelTitle(input: {
  });
  cfgRetryModelFallback.override(input.settings, false);
  try {
-  await input.authorize(model);
   const title = await input.session.generateTitle(input.firstMessage, input.customSystemPrompt, input.signal);
   return title?.trim() || null;
  } finally {

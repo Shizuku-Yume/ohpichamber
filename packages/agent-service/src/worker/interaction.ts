@@ -77,7 +77,6 @@ export class WorkerInteraction {
   private readonly inputs = new Map<string, JsonObject>();
   private readonly approvalHandles = new Map<string, PendingApproval>();
   private readonly permissionHandles = new Map<string, PendingPermission>();
-  private readonly executionReceipts = new Map<string, string>();
   private readonly questionHandles = new Map<string, PendingQuestion>();
   private readonly formHandles = new Map<string, { form: NativeFormDialog; resolve: (result: ExtensionFormDialogResult | undefined) => void; options?: ExtensionUIDialogOptions }>();
   private readonly planHandles = new Map<string, (response: PlanReviewResponse | undefined) => void>();
@@ -94,34 +93,9 @@ export class WorkerInteraction {
   observeApproval(event: ToolApprovalRequestedEvent): void {
     if (!this.closed) this.observed.set(event.toolCallId, event);
   }
-  forgetToolCall(toolCallId: string, forgetReceipt = true): void {
+  forgetToolCall(toolCallId: string): void {
     this.inputs.delete(toolCallId);
     this.observed.delete(toolCallId);
-    if (forgetReceipt) this.executionReceipts.delete(toolCallId);
-  }
-  takeApprovalReceipt(toolCallId: string): string | undefined {
-    const receipt = this.executionReceipts.get(toolCallId);
-    this.executionReceipts.delete(toolCallId);
-    return receipt;
-  }
-  async approveTool(toolCallId: string, toolName: string, input: JsonObject, reason: string, signal?: AbortSignal): Promise<boolean> {
-    const captured = this.inputs.get(toolCallId) ?? input;
-    const turnId = this.callbacks.currentTurn() ?? 'turn-0';
-    if (this.closed || signal?.aborted) return false;
-    const choice = await this.requestApproval(
-      turnId,
-      toolCallId,
-      toolName,
-      captured,
-      reason || `Host policy requires approval for ${toolName}`,
-      ['Approve', 'Reject'],
-      signal,
-    );
-    return choice === 'Approve';
-  }
-
-  async approveBash(toolCallId: string, input: JsonObject, signal?: AbortSignal): Promise<boolean> {
-    return this.approveTool(toolCallId, 'bash', input, 'Host policy requires approval for this exact command', signal);
   }
 
   async approveSecretCommand(toolCallId: string, command: JsonObject, signal?: AbortSignal): Promise<boolean> {
@@ -258,7 +232,7 @@ export class WorkerInteraction {
   }
 
   /**
-   * The one path that asks the user to approve a *tool execution*: `approveBash`,
+   * The one path that asks the user to approve a *tool execution*
    * `ui.approve` and an observed `ui.select` all land here, whether the request
    * came from the ACP bridge (`requestPermission`) or the native approval
    * extension. Every one of them is automatable; `ui.select` without an observed
@@ -283,7 +257,6 @@ export class WorkerInteraction {
     this.approvalHandles.set(approvalId, { toolCallId, resolve, approve, reject });
     const abort = () => {
       if (!this.approvalHandles.delete(approvalId)) return;
-      this.executionReceipts.delete(toolCallId);
       this.callbacks.request({ kind: 'cancel', approvalId });
       resolve(undefined);
     };
@@ -347,39 +320,6 @@ export class WorkerInteraction {
     } finally {
       signal?.removeEventListener('abort', abort);
       steeringSignal?.removeEventListener('abort', steerAbort);
-    }
-  }
-
-  /** Re-authorizes a native-approved bash call with an exact Host execution grant. */
-  async requestNativeGrant(toolCallId: string, input: JsonObject, signal?: AbortSignal): Promise<boolean> {
-    // Async jobs (a vibe worker's own `bash`) outlive the turn that spawned
-    // them, exactly like `approveTool`'s fallback; the grant stays tied to
-    // `toolCallId`, so a turn-less request still resolves only its own call.
-    const turnId = this.callbacks.currentTurn() ?? 'turn-0';
-    if (this.closed || signal?.aborted) return false;
-    const approvalId = randomUUID();
-    const action = actionType('bash');
-    const { promise, resolve } = Promise.withResolvers<string | undefined>();
-    // The manager can dispatch the exact grant before this method resumes; the
-    // handle must exist first or the resolution is lost.
-    this.approvalHandles.set(approvalId, { toolCallId, resolve, approve: 'Approve', reject: 'Deny' });
-    this.callbacks.request({
-      kind: 'approval', approvalId, toolCallId, toolName: 'bash', actionType: action,
-      commandSummary: approvalInputSummary(action, input), details: {},
-      policyTarget: { toolName: 'bash', pattern: JSON.stringify(input) }, turnId, nativeGrant: true,
-    });
-    const abort = () => {
-      if (!this.approvalHandles.delete(approvalId)) return;
-      this.callbacks.request({ kind: 'cancel', approvalId });
-      resolve(undefined);
-    };
-    signal?.addEventListener('abort', abort, { once: true });
-    try {
-      if (signal?.aborted) abort();
-      return await promise === 'Approve';
-    } finally {
-      this.approvalHandles.delete(approvalId);
-      signal?.removeEventListener('abort', abort);
     }
   }
 
@@ -466,14 +406,12 @@ export class WorkerInteraction {
     const permission = this.permissionHandles.get(approvalId);
     if (permission) {
       this.permissionHandles.delete(approvalId);
-      if (decision === 'approve' || decision === 'approve-always') this.executionReceipts.set(permission.toolCallId, approvalId);
       permission.resolve(decision === 'approve-always' ? 'always' : decision === 'approve' ? 'once' : 'reject');
       return true;
     }
     const pending = this.approvalHandles.get(approvalId);
     if (!pending) return false;
     this.approvalHandles.delete(approvalId);
-    if (decision === 'approve' || decision === 'approve-always') this.executionReceipts.set(pending.toolCallId, approvalId);
     pending.resolve(decision === 'reject' ? pending.reject : pending.approve);
     return true;
   }
@@ -563,7 +501,6 @@ export class WorkerInteraction {
     this.questionHandles.clear();
     this.observed.clear();
     this.inputs.clear();
-    this.executionReceipts.clear();
   }
 
   close(): void {

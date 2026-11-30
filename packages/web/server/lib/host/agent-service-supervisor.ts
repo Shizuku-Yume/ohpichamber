@@ -27,15 +27,12 @@ import {
   type HostAuthorizationScope,
   type HostSkillSourceOperation,
   type HostSkillSourceResult,
-  type NativeOperationDescriptor,
-  type WorkerPolicyRequest,
-  type WorkerPolicyResult,
 } from '@openchamber/agent-service/private-protocol';
 import { AgentServiceReadySchema } from '@openchamber/agent-contract';
 import { evaluateHostPermission, resolveHostPermissionMode } from '../permission-auto-accept/host-channel.js';
 import { isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
-import { createHostWorkerAuthorizationChannel, type WorkerAuthorizationChild } from './worker-authorization-channel.js';
+import { createHostActionChannel, type HostActionChild } from './host-action-channel.js';
 import { openApprovalPolicyStore, type ApprovalPolicyStore } from './approval-policy-store.js';
 import {
   MANAGED_PROCESS_TOKEN_ENV,
@@ -92,11 +89,6 @@ export interface AgentServiceSupervisorOptions {
   registry?: AgentServiceRegistry | null | undefined;
   randomBytes?: ((size: number) => Uint8Array) | undefined;
   approvalPolicyStore?: ApprovalPolicyStore | null | undefined;
-  authorizeWorkerOperation?: ((
-    scope: HostAuthorizationScope,
-    request: WorkerPolicyRequest,
-    descriptor?: NativeOperationDescriptor,
-  ) => Promise<WorkerPolicyResult>) | undefined;
   invokeHostAction?: ((
     scope: HostAuthorizationScope,
     request: HostActionRequest,
@@ -305,7 +297,6 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     maxDiagnostics = 100,
     logDiagnostic = null,
     approvalPolicyStore = null,
-    authorizeWorkerOperation,
     invokeHostAction,
     handleSkillSource,
   } = options;
@@ -374,10 +365,10 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
   const forkTickets = new Map<string, ForkTicket[]>();
   const relocationScopes = new Map<string, { prior: CapturedHostBootstrapScope | undefined }>();
   const workspaceScopes = new Map<string, WorkspaceScopeCaptureEntry>();
-  const authorization = createHostWorkerAuthorizationChannel({
-    isCurrentChild: (launched: WorkerAuthorizationChild) => child === launched && accepting && phase === 'ready',
+  const hostActions = createHostActionChannel({
+    isCurrentChild: (launched: HostActionChild) => child === launched && accepting && phase === 'ready',
     capturedScope: (rootSessionId: string) => scopes.get(rootSessionId),
-    readLiveScope: async (launched: WorkerAuthorizationChild, rootSessionId: string, signal: AbortSignal): Promise<JsonValue> => {
+    readLiveScope: async (launched: HostActionChild, rootSessionId: string, signal: AbortSignal): Promise<JsonValue> => {
       if (child !== launched || !secret || !port) throw new Error('Agent service authorization unavailable');
       const response = await fetchImpl(`http://127.0.0.1:${port}/internal/authorizations/${encodeURIComponent(rootSessionId)}`, {
         headers: { [SECRET_HEADER]: secret },
@@ -386,7 +377,6 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
       if (!response.ok) throw new Error('Agent worker authorization scope unavailable');
       return z.json().parse(await response.json());
     },
-    authorizeWorkerOperation,
     invokeHostAction,
   });
   let policyStore: ApprovalPolicyStore | null = approvalPolicyStore;
@@ -708,12 +698,12 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
           return;
         }
         handlePolicyMessage(launched, rawMessage);
-        authorization.handleMessage(launched, rawMessage);
+        hostActions.handleMessage(launched, rawMessage);
         void handleSkillSourceMessage(launched, rawMessage);
       };
       launched.on('message', onPolicyMessage);
-      launched.once('disconnect', () => authorization.closeChild(launched));
-      launched.once('close', () => { launched.removeListener('message', onPolicyMessage); authorization.closeChild(launched); });
+      launched.once('disconnect', () => hostActions.closeChild(launched));
+      launched.once('close', () => { launched.removeListener('message', onPolicyMessage); hostActions.closeChild(launched); });
       const maxStderrBuffer = 8_192;
       let stderrBuffer = '';
       const recordServiceLine = (line: string): void => {
@@ -771,7 +761,7 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
           forkTickets.clear();
           scopes.clear();
           workspaceScopes.clear();
-          authorization.closeChild(launched);
+          hostActions.closeChild(launched);
           accepting = false;
           if (launched.pid !== undefined && Number.isInteger(launched.pid)) {
             void processRegistry.unregisterManagedProcess(launched.pid).catch(() => { void 0; });
@@ -848,7 +838,7 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     restartHolds = 0;
     restartAttempts = 0;
     accepting = false;
-    authorization.close();
+    hostActions.close();
     startupController?.abort();
     if (stopPromise) return stopPromise;
     stopPromise = (async () => {

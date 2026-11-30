@@ -673,7 +673,6 @@ const hostAgentRuntime = createHostAgentRuntime({
  scopeRuntime: agentScopeRuntime,
  bunPath: process.env.OHPICHAMBER_BUN,
  entrypoint: process.env.OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT,
- validateDirectoryPath,
  resolveHostTools,
  getEnvironmentForDirectory: async (directory: string) => {
   const environment = await environmentRuntime.forDirectory(directory) ?? {};

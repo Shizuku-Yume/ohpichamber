@@ -2,7 +2,7 @@ import type { ExtensionFactory, ExtensionAPI } from '@oh-my-pi/pi-coding-agent/s
 import type { AgentSession } from '@oh-my-pi/pi-coding-agent/session/agent-session';
 import { z } from 'zod';
 import { JsonObjectSchema, type JsonObject, type JsonValue } from '@openchamber/agent-contract';
-import { HostActionRequestSchema, type HostActionRequest } from '../native-policy-protocol.ts';
+import { HostActionRequestSchema, type HostActionRequest } from '../host-action-protocol.ts';
 import { UI_BLOCKS_GUIDANCE } from './ui-blocks-guidance.ts';
 import { attachPlanSaveGuidance, KNOWLEDGE_TOOL_DESCRIPTION } from './knowledge-guidance.ts';
 

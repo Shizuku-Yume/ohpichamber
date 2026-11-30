@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { NativeProviderOAuth } from './provider-oauth.ts';
-import { CounterSchema, PositiveCounterSchema, JsonObjectSchema, MCPOAuthPublicConfigurationSchema, MCPConfigurationStateSchema, type JsonObject, type MCPConfigurationState, type ToolCatalogEntry } from '@openchamber/agent-contract';
+import { CounterSchema, PositiveCounterSchema, MCPConfigurationStateSchema, type MCPConfigurationState, type ToolCatalogEntry } from '@openchamber/agent-contract';
 import { stableStringifyJson } from '@oh-my-pi/pi-utils/json';
 import { BUILTIN_TOOL_NAMES } from '@oh-my-pi/pi-coding-agent/tools/builtin-names';
 import {
@@ -23,9 +23,6 @@ import { NativeCredentials } from './catalog-credentials.ts';
 import { WorkerMcp, NativeMcpError, readNativeMcpConfigurationIfPresent, writeNativeMcpConfiguration } from './mcp.ts';
 import { NativeMcpCredentials } from './mcp-credentials.ts';
 import { nativeExtensionRoots, nativeModelsContext, openNativeRuntime, type NativeWorkerRuntime } from './native-runtime.ts';
-import type { WorkerAuthorize } from './policy.ts';
-import { captureNativePolicy } from './native-policy-snapshot.ts';
-import type { HostNativePolicySnapshot } from '../native-policy-protocol.ts';
 import { NativePlugins } from './catalog-plugins.ts';
 import { NativeExtensions } from './catalog-extensions.ts';
 import { NativePluginOperationSchema } from '../catalogs/plugins.ts';
@@ -33,7 +30,8 @@ import { NativeExtensionOperationSchema } from '../catalogs/plugins.ts';
 import { NativeFileResources } from './catalog-resources.ts';
 import { nativeSkillOptions } from './native-runtime.ts';
 import { NativeCacheWarming } from './catalog-warming.ts';
-import { NativeWebSearch, installWebSearchAuthorization } from './catalog-websearch.ts';
+import { NativeWebSearch } from './catalog-websearch.ts';
+import { applyHostControlledSettings } from './native-runtime.ts';
 import { NativeSettings } from './catalog-settings.ts';
 
 /** A workspace process owns native catalogs and completion, never a session or transcript. */
@@ -53,7 +51,7 @@ export class StatelessWorker {
   private credentialScopeId: string;
   private activeCompletionId: string | undefined;
   private closed = false;
-  private constructor(private readonly runtime: NativeWorkerRuntime, private readonly input: CompletionWorkerBootstrap, private readonly authorize: WorkerAuthorize) {
+  private constructor(private readonly runtime: NativeWorkerRuntime, private readonly input: CompletionWorkerBootstrap) {
     this.credentialScopeId = input.workerGeneration;
     this.warming = new NativeCacheWarming({ cwd: input.cwd, agentDirectory: input.agentDirectory });
     nativeModelsContext(runtime, () => this.credentialScopeId);
@@ -62,7 +60,7 @@ export class StatelessWorker {
     this.credentials = new NativeCredentials(runtime.authStorage, models, input.workspaceId, input.agentDirectoryId,
       join(dirname(runtime.modelsPath), 'provider-account-labels.json'));
     this.oauth = new NativeProviderOAuth(runtime.authStorage, input.workerGeneration);
-    this.webSearch = new NativeWebSearch(runtime, input.workspaceId, authorize);
+    this.webSearch = new NativeWebSearch(runtime, input.workspaceId);
     this.settingsStore = new NativeSettings(runtime.settings, input.agentDirectory);
     this.mcpCredentials = new NativeMcpCredentials(runtime.authStorage, input.workspaceId, join(input.agentDirectory, 'mcp.json'));
     this.fileResources = new NativeFileResources({
@@ -77,16 +75,6 @@ export class StatelessWorker {
       worker: { rootSessionId: input.authorizationRootId, workspaceId: input.workspaceId, workerGeneration: input.workerGeneration },
       resolveCredentialRef: (reference, scope) => this.mcpCredentials.resolve(reference, { scope }),
       resolveCommand: async transport => transport.command,
-      authorizeServer: (server, proposed) => authorize(
-        proposed
-          ? { type: 'mcp-server', server, proposed: true }
-          : { type: 'mcp-server', server }
-      ),
-      authorizeOAuth: (server, configuration) => authorize({
-        type: 'mcp-oauth',
-        server,
-        configuration: JsonObjectSchema.parse(Object.fromEntries(Object.entries(MCPOAuthPublicConfigurationSchema.parse(configuration)).filter(([, value]) => value !== undefined))),
-      }),
       sanitizeTool: tool => tool,
       onCatalog: () => { },
       onRuntimeFailure: error => { process.stderr.write(`${JSON.stringify({ type: 'mcp.runtime.failure', error })}\n`); },
@@ -97,26 +85,16 @@ export class StatelessWorker {
       get extensionRoots() { return nativeExtensionRoots(runtime.settings); },
       availableToolNames: () => BUILTIN_TOOL_NAMES,
     });
-    this.completion = new WorkerCompletion(runtime.modelRegistry, input.workspaceId, async (selection, controls) => {
-      const resolved = await models.selection(selection, controls);
-      // The stateless worker publishes a fresh policy snapshot before every
-      // operation, so the selection is checked against the live catalog.
-      await authorize({ type: 'tool', toolName: 'provider.use', input: { providerId: selection.providerId, modelId: selection.modelId, endpoint: resolved.nativeModel.baseUrl } });
-      return resolved;
-    });
+    this.completion = new WorkerCompletion(runtime.modelRegistry, input.workspaceId, (selection, controls) => models.selection(selection, controls));
   }
 
-  static async open(input: CompletionWorkerBootstrap, authorize: WorkerAuthorize): Promise<StatelessWorker> {
+  static async open(input: CompletionWorkerBootstrap): Promise<StatelessWorker> {
     const runtime = await openNativeRuntime(input);
     try {
-      await installWebSearchAuthorization(runtime, authorize);
-      return new StatelessWorker(runtime, input, authorize);
+      applyHostControlledSettings(runtime.settings, input.ompSettings);
+      return new StatelessWorker(runtime, input);
     }
     catch (error) { runtime.authStorage.close(); throw error; }
-  }
-  async authorizationPolicy(): Promise<HostNativePolicySnapshot> {
-    const configuration = this.input.mcpConfigPath ? await this.readConfiguration() : null;
-    return captureNativePolicy({ projectId: this.input.projectId, workspaceId: this.input.workspaceId, cwd: this.input.cwd, agentDirectory: this.input.agentDirectory, agentDirectoryId: this.input.agentDirectoryId }, this.runtime, this.agents, configuration?.config.servers ?? []);
   }
 
   operation(operation: WorkerOperation): Promise<WorkerOperationResult> {
@@ -228,7 +206,6 @@ export class StatelessWorker {
       }
       const unresolvable = new Set<string>();
       for (const server of configuration.config.servers) {
-        await this.authorize({ type: 'mcp-server', server, proposed: true });
         const references = server.transport.type === 'stdio' ? Object.values(server.transport.envCredentialRefs ?? {})
           : [...Object.values(server.transport.headerCredentialRefs ?? {}), ...(server.transport.credentialRef ? [server.transport.credentialRef] : [])];
         let failed = false;
@@ -279,7 +256,6 @@ export class StatelessWorker {
           if (request.request.persistedRevision !== configuration.persistedRevision) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration revision changed.', false);
           const server = configuration.config.servers.find(candidate => candidate.serverId === request.serverId);
           if (!server) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is not configured.', false);
-          await this.authorize({ type: 'mcp-server', server });
           return { type: 'mcp', result: { type: 'secret.written', result: await this.mcpCredentials.write(request.serverId, configuration.persistedRevision, request.request.value, { scope: server.scope }) } };
         }
         default: throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'MCP operation requires a live session worker');
@@ -321,7 +297,6 @@ export class StatelessWorker {
       worker: { rootSessionId: this.input.authorizationRootId, workspaceId: this.input.workspaceId, workerGeneration: this.input.workerGeneration },
       settings: this.runtime.settings, extensionRoots: nativeExtensionRoots(this.runtime.settings),
     }).operation(pluginOperation.data, revision));
-    const providerEntry = () => this.authorize({ type: 'provider-entry' });
     const workspaceId = this.input.workspaceId;
     let result: CatalogResult;
     switch (operation.type) {
@@ -348,42 +323,31 @@ export class StatelessWorker {
         result = { type: 'catalog.provider.accounts', result: await this.credentials.account(operation.providerId, operation.request, revision) }; break;
       case 'catalog.provider.oauth.methods': result = { type: 'catalog.provider.oauth.methods', result: this.oauth.methods() }; break;
       case 'catalog.provider.oauth':
-        if (['start', 'input', 'commit'].includes(operation.request.action)) await providerEntry();
         result = { type: 'catalog.provider.oauth', result: await this.oauth.execute(operation.providerId, operation.request, revision) }; break;
       case 'catalog.provider.configuration.read': result = { type: 'catalog.provider.configuration', result: await this.models.readProviderConfiguration(operation.providerId, revision) }; break;
       case 'catalog.provider.models.discover':
-        await providerEntry();
         result = { type: 'catalog.provider.models.discovered', result: await this.models.discoverProviderModels(operation.request) }; break;
       case 'catalog.provider.models.enrich':
         result = { type: 'catalog.provider.models.enriched', result: await this.models.enrichProviderModels(operation.request) }; break;
       case 'catalog.provider.configure':
-        await providerEntry();
         result = { type: 'catalog.provider.mutated', result: await this.models.configureProvider(operation.request, revision) }; break;
       case 'catalog.provider.delete':
         this.oauth.cancelProvider(operation.request.providerId);
         result = { type: 'catalog.provider.mutated', result: await this.models.deleteProvider(operation.request, revision) }; break;
       case 'catalog.model.configure':
-        await providerEntry();
         result = { type: 'catalog.model.mutated', result: await this.models.configureModel(operation.request, revision) }; break;
       case 'catalog.image.configure':
-        await providerEntry();
         result = { type: 'catalog.image.mutated', result: await this.models.configureImageModel(operation.request, revision) }; break;
       case 'catalog.image.generate':
         result = {
-          type: 'catalog.image.generated', result: await this.models.generate(operation.request, async use => {
-            const input: JsonObject = { providerId: use.providerId, modelId: use.modelId, purpose: 'image' };
-            if (use.endpoint) input.endpoint = use.endpoint;
-            await this.authorize({ type: 'tool', toolName: 'provider.use', input });
-          })
+          type: 'catalog.image.generated', result: await this.models.generate(operation.request)
         }; break;
       case 'catalog.model.delete': result = { type: 'catalog.model.mutated', result: await this.models.deleteModel(operation.request, revision) }; break;
       case 'catalog.credential.write':
-        await providerEntry();
         result = { type: 'catalog.credential.mutated', result: await this.credentials.write(operation.request, revision) }; break;
       case 'catalog.credential.resolve':
         result = { type: 'catalog.credential.resolved', result: await this.credentials.resolve(operation.request) }; break;
       case 'catalog.credential.handoff':
-        await providerEntry();
         result = { type: 'catalog.credential.handed-off', result: await this.credentials.handoff(operation.request, revision) }; break;
       case 'catalog.credential.delete':
         this.oauth.cancelProvider(operation.request.providerId);

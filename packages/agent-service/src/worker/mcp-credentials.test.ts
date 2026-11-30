@@ -30,7 +30,7 @@ async function fixture(workspaceId: string) {
 }
 
 async function openWorker(bootstrap: CompletionWorkerBootstrap): Promise<StatelessWorker> {
-  return StatelessWorker.open(bootstrap, async () => { });
+  return StatelessWorker.open(bootstrap);
 }
 
 async function persist(worker: StatelessWorker, workspaceId: string, servers: MCPServerConfig[], previous: string) {

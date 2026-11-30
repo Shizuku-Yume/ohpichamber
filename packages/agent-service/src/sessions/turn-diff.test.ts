@@ -134,7 +134,6 @@ async function withService(fixture: Fixture, run: (baseUrl: string, rootSessionI
   const service = new AgentService({
     workerEntrypoint: fileURLToPath(new URL('../worker/index.ts', import.meta.url)),
     internalSecret: secret, stateDirectory, port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async operation => operation.action === 'reconcile'
       ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } }
@@ -564,7 +563,6 @@ test('two turns: each turn answers 200 with its own files through the live worke
   const service = new AgentService({
     workerEntrypoint: fileURLToPath(new URL('../worker/index.ts', import.meta.url)),
     internalSecret: secret, stateDirectory, port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async operation => operation.action === 'reconcile'
       ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } }

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { AgentService } from './supervisor/service.ts';
 import { HostApprovalPolicies } from './interaction/host-policy.ts';
-import { HostWorkerAuthorization } from './supervisor/host-authorization.ts';
+import { HostWorkerActions } from './supervisor/host-actions.ts';
 import { HostSkillSources } from './supervisor/host-skill-sources.ts';
 import type { WorkerDiagnostic } from './supervisor/workers.ts';
 
@@ -79,7 +79,7 @@ const receiveInternalSecret = (): Promise<string> => {
 async function main(): Promise<void> {
   let service: AgentService | undefined;
   const policies = new HostApprovalPolicies();
-  const authorization = new HostWorkerAuthorization(rootSessionId => service?.authorizationScope(rootSessionId));
+  const hostActions = new HostWorkerActions(rootSessionId => service?.authorizationScope(rootSessionId));
   const skillSources = new HostSkillSources();
   try {
     const internalSecret = await receiveInternalSecret();
@@ -98,13 +98,12 @@ async function main(): Promise<void> {
         resolveMode: (sessionId) => policies.mode({ sessionId }),
         evaluate: (sessionId, approval) => policies.evaluate({ sessionId, approval }),
       },
-      policyCheck: authorization.authorize,
-      invokeHostAction: authorization.invoke,
+      invokeHostAction: hostActions.invoke,
       hostSkillSource: skillSources.execute,
     });
     const owned = service;
     const stop = () => {
-      authorization.close();
+      hostActions.close();
       skillSources.close();
       void owned.stop().then(() => { policies.close(); process.exit(0); }, () => { policies.close(); process.exit(1); });
     };
@@ -117,7 +116,7 @@ async function main(): Promise<void> {
   } catch {
     // Standalone `bun run start` has no Host IPC channel and fails closed here.
     process.stderr.write('Agent Service startup failed: it must be launched by the Host supervisor over IPC\n');
-    authorization.close();
+    hostActions.close();
     skillSources.close();
     try { await service?.stop(); } finally { policies.close(); process.exitCode = 1; }
   }

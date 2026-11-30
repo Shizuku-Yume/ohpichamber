@@ -10,8 +10,7 @@ import {
 } from './mcp.ts';
 import { discoverAuthStorage } from '@oh-my-pi/pi-coding-agent/sdk';
 import { MCP_OAUTH_LOOPBACK_CALLBACK_PORT, MCP_OAUTH_LOOPBACK_REDIRECT_URI, ProblemCodeSchema } from '@openchamber/agent-contract';
-import type { MCPConfigurationState } from '@openchamber/agent-contract';
-import { ProjectionError } from '../projection/journal.ts';
+import type { MCPConfigurationState, MCPServerConfig } from '@openchamber/agent-contract';
 import { operationErrorDetail, WorkerReplySchema } from '../protocol.ts';
 
 describe('MCP configuration management and unmanaged projection', () => {
@@ -589,8 +588,6 @@ describe('user-scope OAuth through WorkerMcp on real files', () => {
         authStorage,
         resolveCredentialRef: async reference => reference,
         resolveCommand: async command => command.command,
-        authorizeServer: async () => { },
-        authorizeOAuth: async () => { },
         sanitizeTool: tool => tool,
         onCatalog: () => { },
         onRuntimeFailure: () => { },
@@ -680,8 +677,6 @@ describe('MCP OAuth failure pass-through through WorkerMcp', () => {
         authStorage,
         resolveCredentialRef: async reference => reference,
         resolveCommand: async command => command.command,
-        authorizeServer: async () => { },
-        authorizeOAuth: async () => { },
         sanitizeTool: tool => tool,
         onCatalog: () => { },
         onRuntimeFailure: () => { },
@@ -944,8 +939,6 @@ describe('MCP failure detail credential scrubbing', () => {
         authStorage,
         resolveCredentialRef: async reference => `provider-${reference}`,
         resolveCommand: async command => command.command,
-        authorizeServer: async () => { },
-        authorizeOAuth: async () => { },
         sanitizeTool: tool => tool,
         onCatalog: () => { },
         onRuntimeFailure: () => { },
@@ -963,47 +956,77 @@ describe('MCP failure detail credential scrubbing', () => {
   }, 30_000);
 });
 
-describe('MCP OAuth policy refusal', () => {
-  test('an enterprise-mode refusal keeps its code instead of becoming a provider failure', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'mcp-oauth-policy-'));
+describe('MCP catalog integrity: disabled servers never connect', () => {
+  async function fixture() {
+    const root = await mkdtemp(join(tmpdir(), 'mcp-integrity-'));
+    const agentDir = join(root, 'agent');
+    const projectDir = join(root, 'project');
+    await mkdir(agentDir, { recursive: true });
+    await mkdir(projectDir, { recursive: true });
+    const authStorage = await discoverAuthStorage(agentDir, { cwd: projectDir });
+    const mcp = new WorkerMcp({
+      cwd: projectDir,
+      configPath: join(projectDir, '.omp', 'mcp.json'),
+      worker: { rootSessionId: 'root-1', workspaceId: 'workspace-1', workerGeneration: 'generation-1' },
+      authStorage,
+      resolveCredentialRef: async reference => reference,
+      resolveCommand: async command => command.command,
+      sanitizeTool: tool => tool,
+      onCatalog: () => { },
+      onRuntimeFailure: () => { },
+      isCurrent: () => true,
+    });
+    return { root, mcp };
+  }
+
+  function configurationWith(server: { enabled: boolean; managed?: boolean }): MCPConfigurationState {
+    const entry: MCPServerConfig = {
+      serverId: 'probe', label: 'Probe', enabled: server.enabled,
+      transport: { type: 'stdio', command: 'bun', args: ['-e', 'process.exit(1)'] },
+    };
+    if (server.managed !== undefined) entry.managed = server.managed;
+    return {
+      workspaceId: 'workspace-1', persistedRevision: '0',
+      config: { servers: [entry] },
+    };
+  }
+
+  test('an unmanaged project-file server still reaches the handshake path', async () => {
+    const { root, mcp } = await fixture();
     try {
-      const agentDir = join(home, '.omp', 'agent');
-      const projectDir = join(home, 'project');
-      await mkdir(agentDir, { recursive: true });
-      await mkdir(projectDir, { recursive: true });
-      const userPath = join(agentDir, 'mcp.json');
-      const projectPath = join(projectDir, '.omp', 'mcp.json');
-      await writeFile(userPath, `${JSON.stringify({
-        mcpServers: { linear: { type: 'http', url: 'https://mcp.linear.app/mcp' } },
-      }, null, 2)}\n`, 'utf8');
-      const configuration = await readNativeMcpConfigurationIfPresent(projectPath, 'workspace-1', userPath);
-      if (!configuration) throw new Error('user-scope server must be readable');
-      const authStorage = await discoverAuthStorage(agentDir, { cwd: projectDir });
-      const mcp = new WorkerMcp({
-        cwd: projectDir,
-        configPath: projectPath,
-        userConfigPath: userPath,
-        worker: { rootSessionId: 'root-1', workspaceId: 'workspace-1', workerGeneration: 'generation-1' },
-        authStorage,
-        resolveCredentialRef: async reference => reference,
-        resolveCommand: async command => command.command,
-        authorizeServer: async () => { },
-        // The Host refuses the crossing the way its authorizer does.
-        authorizeOAuth: async () => {
-          throw new ProjectionError(403, 'enterprise_mode', 'MCP sign-in is not available in enterprise mode.');
-        },
-        sanitizeTool: tool => tool,
-        onCatalog: () => { },
-        onRuntimeFailure: () => { },
-        isCurrent: () => true,
-      });
-      await expect(mcp.oauthExecute('linear', {
-        action: 'start', persistedRevision: configuration.persistedRevision, workerGeneration: 'generation-1',
-      }, configuration)).rejects.toMatchObject({
-        code: 'enterprise_mode', status: 403, message: 'MCP sign-in is not available in enterprise mode.',
-      });
+      const configuration = configurationWith({ enabled: true, managed: false });
+      const probe = await mcp.test('probe', configuration);
+      expect(probe.status).toBe('failed');
+      if (probe.status !== 'failed') throw new Error('The child exits immediately, so the handshake must fail');
+      expect(probe.error.code).not.toBe('CATALOG_CONFLICT');
     } finally {
-      await rm(home, { recursive: true, force: true });
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test('a disabled server is refused before any connection attempt', async () => {
+    const { root, mcp } = await fixture();
+    try {
+      const configuration = configurationWith({ enabled: false, managed: true });
+      const probe = await mcp.test('probe', configuration);
+      expect(probe.status).toBe('failed');
+      if (probe.status !== 'failed') throw new Error('A disabled server must never connect');
+      expect(probe.error.code).toBe('CATALOG_CONFLICT');
+    } finally {
+      await rm(root, { recursive: true, force: true });
     }
   });
+
+  test('an enabled managed server still reaches the handshake path', async () => {
+    const { root, mcp } = await fixture();
+    try {
+      const configuration = configurationWith({ enabled: true, managed: true });
+      const probe = await mcp.test('probe', configuration);
+      expect(probe.status).toBe('failed');
+      if (probe.status !== 'failed') throw new Error('The child exits immediately, so the handshake must fail');
+      expect(probe.error.code).not.toBe('CATALOG_CONFLICT');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

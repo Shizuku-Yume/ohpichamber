@@ -52,7 +52,6 @@ test('snapshot and history read a persisted session without starting a worker', 
   const service = new AgentService({
     workerEntrypoint: fileURLToPath(new URL('../worker/index.ts', import.meta.url)),
     internalSecret: secret, stateDirectory, port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async operation => operation.action === 'reconcile'
       ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } }
@@ -133,7 +132,6 @@ test('a listed unreferenced OMP session reads cold and promotes on its first reo
   const service = new AgentService({
     workerEntrypoint: fileURLToPath(new URL('../worker/index.ts', import.meta.url)),
     internalSecret: secret, stateDirectory, port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async operation => operation.action === 'reconcile'
       ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } }

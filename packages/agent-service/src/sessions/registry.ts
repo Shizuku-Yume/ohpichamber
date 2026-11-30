@@ -10,8 +10,8 @@ import { ApprovalReplySchema, QuestionReplySchema, RuntimeSessionSchema, Session
 import type { ApprovalReply, HistoryPageRequest, ProblemCode, PromptReceipt, PromptReceiptOperation, QuestionReply, Run, RuntimeSession, SessionBranchRequest, SessionRecapEntry, SessionSnapshot, SessionToolsCatalog, Subagent, SubagentTranscriptResponse, SubagentTreeCostResponse, UsageQueryResult } from '@openchamber/agent-contract';
 import { listSessionRecaps } from '@oh-my-pi/pi-coding-agent/session/session-index';
 import { WorkerBootstrapSchema } from '../protocol.ts';
-import type { UsageSessionReference, WorkerBootstrap, WorkerInteraction, WorkerOperation, WorkerPolicyRequest } from '../protocol.ts';
-import { HostSessionBootstrapSchema, HostSessionRelocationFinalizeSchema, HostSessionRelocationPrepareSchema, type HostSessionRelocationPrepare } from '../supervisor/host-authorization-protocol.ts';
+import type { UsageSessionReference, WorkerBootstrap, WorkerInteraction, WorkerOperation } from '../protocol.ts';
+import { HostSessionBootstrapSchema, HostSessionRelocationFinalizeSchema, HostSessionRelocationPrepareSchema, type HostSessionRelocationPrepare } from '../supervisor/host-protocol.ts';
 import { nativePrivateRootContext, rememberPrivateRoots, resolveCanonicalMessage, WorkerProjection } from '../worker/projection.ts';
 import { failedTurnDiff, mutationEvidenceInMessages, readTurnDiffArtifacts, TurnDiffNotFoundError } from './turn-diff.ts';
 import type { ProjectionInput, ProjectionSeed } from '../projection/protocol.ts';
@@ -21,7 +21,6 @@ import { WorkerOperationError, WorkerRegistry } from '../supervisor/workers.ts';
 import { assertArchiveActive, exportNativeArchive, importNativeArchive, type ArchiveImportRequest } from './archive.ts';
 import { PROMPT_RECEIPT_RETENTION_MS, SessionReferenceError, SessionReferences } from './references.ts';
 import type { SessionReference, SessionRelocationIntent } from './references.ts';
-import type { NativeApprovalGrant } from '../native-policy-protocol.ts';
 import { hasRunningSubagent, queueSubagentLifecycle, readSubagentIdentity, settleSubagentsForExit, subagentKey, type ChildRecord, type Opened, type SubagentLifecycleInput } from './subagent-lifecycle.ts';
 type RelocationAdmission = (input: WorkerBootstrap, launch: (bootstrap: WorkerBootstrap) => Promise<RuntimeSession>) => Promise<RuntimeSession>;
 type SessionBootstrap = z.infer<typeof HostSessionBootstrapSchema>;
@@ -334,11 +333,6 @@ export class SessionRegistry {
         release();
       }
     }
-  }
-
-  consumeApprovalGrant(sessionId: string, generation: string, request: Extract<WorkerPolicyRequest, { type: 'tool' }>): NativeApprovalGrant | undefined {
-    if (!request.approvalId || !request.toolCallId) return undefined;
-    return this.interactions.consumeApprovalGrant(sessionId, generation, request.approvalId, request.toolCallId, request.toolName, request.input);
   }
 
 
@@ -2001,7 +1995,7 @@ export class SessionRegistry {
       // worker that recreates the dropped transcript.
       if (this.deleting.has(input.rootSessionId)) throw new WorkerOperationError(409, 'COMMAND_IN_FLIGHT', 'The session is being deleted');
       if (expectReference && !this.references.get(input.rootSessionId)) throw new WorkerOperationError(404, 'SESSION_NOT_FOUND', 'The session was deleted while it was reopening');
-      await this.workers.start(bootstrap, replace || previous?.state === 'live', policies, restartGeneration);
+      await this.workers.start(bootstrap, replace || previous?.state === 'live', restartGeneration);
       workerStarted = true;
       if (!entry.opened) throw new WorkerOperationError(503, 'SESSION_RESTORE_FAILED', 'The live session has no opened projection');
       const runtime = entry.opened.journal.runtime();

@@ -29,7 +29,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-test('title generation authorizes the selected model before one pinned-provider request', async () => {
+test('title generation pins the selected model for one provider request', async () => {
   cfgModelRoles.override(settings, { tiny: 'previous/tiny', plan: 'previous/plan' });
   cfgRetryModelFallback.override(settings, true);
   const calls: string[] = [];
@@ -48,39 +48,11 @@ test('title generation authorizes the selected model before one pinned-provider 
     session,
     settings,
     firstMessage: 'Name this session',
-    authorize: async model => {
-      calls.push(`authorize:${model.provider}/${model.id}`);
-      expect(model).toBe(selectedModel);
-    },
   });
 
   expect(title).toBe('Selected title');
-  expect(calls).toEqual(['authorize:selected/title-model', 'generate']);
+  expect(calls).toEqual(['generate']);
   expect(cfgModelRoles.get(settings)).toMatchObject({ tiny: 'previous/tiny', plan: 'previous/plan' });
-  expect(cfgRetryModelFallback.get(settings)).toBe(true);
-});
-
-test('an unauthorized title provider releases no credential and leaves the session untitled', async () => {
-  cfgModelRoles.override(settings, { tiny: 'previous/tiny' });
-  let generated = false;
-  // SAFETY: the helper reads only model and generateTitle; the fixture supplies exactly those members.
-  const session = {
-    model: selectedModel,
-    generateTitle: async () => {
-      generated = true;
-      return 'Must not be used';
-    },
-  } as Pick<AgentSession, 'model' | 'generateTitle'>;
-
-  await expect(generateSelectedModelTitle({
-    session,
-    settings,
-    firstMessage: 'Name this session',
-    authorize: async () => { throw new Error('provider.use denied'); },
-  })).rejects.toThrow('provider.use denied');
-
-  expect(generated).toBe(false);
-  expect(cfgModelRoles.get(settings)).toMatchObject({ tiny: 'previous/tiny' });
   expect(cfgRetryModelFallback.get(settings)).toBe(true);
 });
 
@@ -96,7 +68,6 @@ test('restores model roles provenance to non-runtime when no prior override exis
     session,
     settings,
     firstMessage: 'Test prompt',
-    authorize: async () => {},
   });
 
   expect(title).toBe('Fresh Title');
@@ -116,7 +87,6 @@ test('replan-triggered OMP generation is disabled by cfgTitleRefreshOnReplan whi
     session,
     settings,
     firstMessage: 'Authorized prompt',
-    authorize: async () => {},
   });
 
   expect(title).toBe('Authorized replan title');

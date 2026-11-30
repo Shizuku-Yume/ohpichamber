@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { withFileLock } from '@oh-my-pi/pi-utils/file-lock';
 import { modelKind } from '@oh-my-pi/pi-catalog/types';
 import { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';
-import { getRoleInfo, roleCandidatePool } from '@oh-my-pi/pi-coding-agent/config/model-roles';
+import { roleCandidatePool } from '@oh-my-pi/pi-coding-agent/config/model-roles';
 import { getGroundedSearchProvider, getSearchProvider, type SearchProvider } from '@oh-my-pi/pi-coding-agent/web/search/provider';
 import { resolveModelRoleValue, resolveRoleChain, formatModelStringWithRouting as selector } from '@oh-my-pi/pi-coding-agent/config/model-resolver';
 import { cfgWebSearchEnabled } from '@oh-my-pi/pi-coding-agent/tools/settings';
@@ -15,13 +15,10 @@ import { cfgExaEnabled, cfgExaSearchDelayMs, cfgSearxngCategories, cfgSearxngEnd
 import { CounterSchema, WebSearchConfigStateSchema, WebSearchMutationResultSchema, WebSearchProviderEntrySchema, WebSearchProviderOptionsSchema, type WebSearchConfigState, type WebSearchProviderEntry, type WebSearchProviderOptions } from '@openchamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import type { NativeWorkerRuntime } from './native-runtime.ts';
-import type { WorkerAuthorize } from './policy.ts';
 import { WebSearchOperationSchema, type WebSearchOperation, type WebSearchResult } from './websearch/protocol.ts';
 
 import type { NativeCatalogModel } from './catalog-models.ts';
 type SearchModel = NativeCatalogModel;
-const guarded = new WeakMap<SearchProvider, { runtime: NativeWorkerRuntime; authorize: WorkerAuthorize }>();
-const poisoned = new WeakSet<NativeWorkerRuntime>();
 
 // Credential owners below mirror the pinned transports' keys.resolver calls, not engine discovery.
 const engineCredentialOwners = {
@@ -36,8 +33,10 @@ function providerOptions(model: SearchModel, settings: Settings): WebSearchProvi
     const language = cfgSearxngLanguage.get(settings);
     const safesearch = cfgSearxngSafesearch.get(settings);
     if (language === undefined && safesearch === undefined) return undefined;
-    return WebSearchProviderOptionsSchema.parse({ searxng: Object.assign({},
-      language !== undefined ? { language } : {}, safesearch !== undefined ? { safesearch } : {}) });
+    return WebSearchProviderOptionsSchema.parse({
+      searxng: Object.assign({},
+        language !== undefined ? { language } : {}, safesearch !== undefined ? { safesearch } : {})
+    });
   }
   return undefined;
 }
@@ -53,25 +52,6 @@ function applyProviderOptions(settings: Settings, options: WebSearchProviderOpti
   if (options.searxng?.safesearch !== undefined) {
     if (options.searxng.safesearch === null) cfgSearxngSafesearch.unset(settings);
     else cfgSearxngSafesearch.set(settings, options.searxng.safesearch);
-  }
-}
-/** Native cached transports are guarded, not a parallel search implementation. */
-export async function installWebSearchAuthorization(runtime: NativeWorkerRuntime, authorize: WorkerAuthorize): Promise<void> {
-  const models = runtime.modelRegistry.getAll('all').filter(getRoleInfo('web', runtime.settings).accepts);
-  const transports = await Promise.all(models.filter(model => model.id !== 'hosted').map(model => providerFor(model)));
-  for (const provider of transports) {
-    if (!provider) continue;
-    const installed = guarded.has(provider);
-    guarded.set(provider, { runtime, authorize });
-    if (installed) continue;
-    const search = provider.search.bind(provider);
-    provider.search = async params => {
-      const context = guarded.get(provider);
-      if (!context || poisoned.has(context.runtime)) throw new ProjectionError(503, 'SERVICE_UNAVAILABLE', 'Native search settings are unavailable');
-      if (!cfgWebSearchEnabled.get(context.runtime.settings)) throw new ProjectionError(403, 'UNAUTHORIZED', 'Web search is disabled');
-      await context.authorize({ type: 'web-search' });
-      return search(params);
-    };
   }
 }
 
@@ -161,7 +141,7 @@ export class NativeWebSearch {
   private readonly revisionPath: string;
   private failed = false;
   private tail: Promise<void> = Promise.resolve();
-  constructor(private readonly runtime: NativeWorkerRuntime, private readonly workspaceId: string, private readonly authorize: WorkerAuthorize) {
+  constructor(private readonly runtime: NativeWorkerRuntime, private readonly workspaceId: string) {
     this.revisionPath = join(realpathSync(runtime.settings.getAgentDir()), 'openchamber-web-search-revision');
   }
 
@@ -263,7 +243,6 @@ export class NativeWebSearch {
         const provider = before.providers.find(entry => entry.providerId === operation.request.providerId);
         if (!provider?.credentialWritable) throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'Search model credentials are managed by its native provider');
       }
-      if (operation.type === 'credential.write') await this.authorize({ type: 'provider-entry' });
       // Reserve durably before either native store is touched. Failed writes consume the CAS token.
       const revision = CounterSchema.parse((BigInt(before.revision) + 1n).toString());
       try { await this.persistRevision(revision); }
@@ -303,7 +282,6 @@ export class NativeWebSearch {
       } catch {
         // SDK keeps failed writes pending; quarantine this worker rather than allowing later replay.
         this.failed = true;
-        poisoned.add(this.runtime);
         this.runtime.settings.cancelPendingSaves();
         return { type: 'mutated', result: WebSearchMutationResultSchema.parse({ state: await this.read(), status: 'failed', persistence: 'failed', workers: [] }) };
       }
@@ -316,7 +294,6 @@ export class NativeWebSearch {
     await this.runtime.settings.reloadFromDisk();
     await this.runtime.authStorage.credentials.reload();
     await this.runtime.modelRegistry.refresh('offline');
-    await installWebSearchAuthorization(this.runtime, this.authorize);
   }
 
   private async read(): Promise<WebSearchConfigState> {
@@ -340,9 +317,11 @@ export class NativeWebSearch {
         ? { endpoint: cfgSearxngEndpoint.get(settings), categories: cfgSearxngCategories.get(settings), engines: cfgSearxngEngines.get(settings) }
         : model.id === 'exa' ? { searchDelayMs: cfgExaSearchDelayMs.get(settings) } : {};
       const options = providerOptions(model, settings);
-      return WebSearchProviderEntrySchema.parse(Object.assign({ providerId: selector(model), name: model.name, configured: provider ? await provider.isExplicitlyAvailable(this.runtime.authStorage, model) : false,
+      return WebSearchProviderEntrySchema.parse(Object.assign({
+        providerId: selector(model), name: model.name, configured: provider ? await provider.isExplicitlyAvailable(this.runtime.authStorage, model) : false,
         credentialConfigured, requiresCredential: engine ? credentialOwner !== undefined && !optionalCredentialEngines.includes(model.id) : model.id !== 'hosted',
-        isSelfHosted: engine && model.id === 'searxng', credentialWritable: credentialOwner !== undefined, ...providerSettings }, options ? { options } : {}));
+        isSelfHosted: engine && model.id === 'searxng', credentialWritable: credentialOwner !== undefined, ...providerSettings
+      }, options ? { options } : {}));
     }));
     // The fallback list is the order the user set. `retry.fallbackChains.web`
     // stores that order verbatim, so display it as written; only an unset chain
@@ -361,8 +340,10 @@ export class NativeWebSearch {
       ? configuredChain
       : resolveRoleChain('web', settings, pool).map(candidate => selector(candidate.model));
     const fallback = projectFallbackProviders(ordered, primary, resolveSelector);
-    return WebSearchConfigStateSchema.parse({ workspaceId: this.workspaceId, revision: await this.revision(), enabled: cfgWebSearchEnabled.get(settings), selectedProviderId: primary,
-      fallbackProviderIds: fallback, timeoutSeconds: cfgProvidersWebSearchTimeoutSeconds.get(settings), providers });
+    return WebSearchConfigStateSchema.parse({
+      workspaceId: this.workspaceId, revision: await this.revision(), enabled: cfgWebSearchEnabled.get(settings), selectedProviderId: primary,
+      fallbackProviderIds: fallback, timeoutSeconds: cfgProvidersWebSearchTimeoutSeconds.get(settings), providers
+    });
   }
 
   private async revision(): Promise<string> {

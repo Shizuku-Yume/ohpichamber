@@ -65,7 +65,6 @@ test('recaps and Agent Hub routes answer over the real service HTTP surface', as
   internalSecret: secret,
   stateDirectory: join(root, 'service-state'),
   port,
-  policyCheck: async () => ({ allowed: true }),
   invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
   hostSkillSource: async (operation): Promise<HostSkillSourceResult> => {
    if (operation.action !== 'reconcile') return { status: 'failed', code: 'SERVICE_UNAVAILABLE' };
@@ -167,7 +166,6 @@ test('workspace tools catalog reports hostTools enablement configured at workspa
   internalSecret: secret,
   stateDirectory: join(root, 'service-state'),
   port,
-  policyCheck: async () => ({ allowed: true }),
   invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
   hostSkillSource: async (operation): Promise<HostSkillSourceResult> => {
    if (operation.action !== 'reconcile') return { status: 'failed', code: 'SERVICE_UNAVAILABLE' };
@@ -246,7 +244,6 @@ test('workspace tools catalog reports enabled MCP tools with no session worker',
   internalSecret: secret,
   stateDirectory: join(root, 'service-state'),
   port,
-  policyCheck: async () => ({ allowed: true }),
   invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
   hostSkillSource: async (operation): Promise<HostSkillSourceResult> => {
    if (operation.action !== 'reconcile') return { status: 'failed', code: 'SERVICE_UNAVAILABLE' };

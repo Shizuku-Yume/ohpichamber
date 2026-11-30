@@ -40,7 +40,7 @@ async function fixture() {
   const createRegistry = () => {
     const workers: WorkerRegistry = new WorkerRegistry({
       workerEntrypoint: fileURLToPath(new URL('../worker/index.ts', import.meta.url)),
-      startupTimeoutMs: 30000, policyCheck: async () => ({ allowed: true }), callbacks: {
+      startupTimeoutMs: 30000, callbacks: {
         onOpened: (...args) => sessions.onOpened(...args), onEvents: (...args) => sessions.onEvents(...args),
         onInteraction: (...args) => sessions.onInteraction(...args), onExit: (...args) => sessions.onExit(...args),
       }

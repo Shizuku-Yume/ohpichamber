@@ -1,4 +1,4 @@
-import { CacheWarmingModeSchema, CapturedSendOptionsSchema, CounterSchema, EntityIdSchema, EpochSchema, FollowUpAckSchema, HistoryPageRequestSchema, HistoryPageSchema, JsonObjectSchema, JsonValueSchema, MCPConfigurationStateSchema, MCPServerConfigSchema, ProblemCodeSchema, PromptRequestSchema, RunSchema, SessionBranchRequestSchema, SessionBranchResultSchema, SessionBranchStateSchema, SessionModeSchema, SessionToolsCatalogSchema, ShellStartRequestSchema, SkillSourceRevisionsSchema, SteerAckSchema, TimestampSchema, type JsonValue } from '@openchamber/agent-contract';
+import { CacheWarmingModeSchema, CapturedSendOptionsSchema, CounterSchema, EntityIdSchema, EpochSchema, FollowUpAckSchema, HistoryPageRequestSchema, HistoryPageSchema, JsonObjectSchema, JsonValueSchema, MCPConfigurationStateSchema, ProblemCodeSchema, PromptRequestSchema, RunSchema, SessionBranchRequestSchema, SessionBranchResultSchema, SessionBranchStateSchema, SessionModeSchema, SessionToolsCatalogSchema, SkillSourceRevisionsSchema, SteerAckSchema, TimestampSchema, type JsonValue } from '@openchamber/agent-contract';
 import { GoalControlRequestSchema } from '@openchamber/agent-contract';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
@@ -9,7 +9,7 @@ import { ShellOperationSchema, ShellResultSchema } from './shell/protocol.ts';
 import { CompletionOperationSchema, CompletionResultSchema } from './completion/protocol.ts';
 import { UsageAccountsSchema, UsageQuerySchema, UsageStatsSchema, UsageToolsResponseSchema } from '@openchamber/agent-contract';
 import { SubagentSchema, SubagentTranscriptResponseSchema, SubagentTreeCostResponseSchema, TurnDiffSchema } from '@openchamber/agent-contract';
-import { NativePolicyContextSchema, HostActionRequestSchema, HostActionResultSchema, HostNativePolicySnapshotSchema } from './native-policy-protocol.ts';
+import { HostActionRequestSchema, HostActionResultSchema } from './host-action-protocol.ts';
 import { WebSearchOperationSchema, WebSearchResultSchema } from './worker/websearch/protocol.ts';
 
 const PrivatePathSchema = z.string().min(1).refine(isAbsolute);
@@ -33,11 +33,12 @@ export const WorkerBootstrapSchema = z.strictObject({
   skillSources: SkillSourceRevisionsSchema.optional(),
   hostTools: z.record(z.string(), z.boolean()).optional(),
   sessionWarmingMode: CacheWarmingModeSchema.nullable().optional(),
+  ompSettings: z.record(z.string(), JsonValueSchema).optional(),
 });
 export type WorkerBootstrap = z.infer<typeof WorkerBootstrapSchema>;
 export const WorkerBootstrapMessageSchema = WorkerBootstrapSchema.omit({ env: true }).extend({
   retiredSessionIds: z.array(EntityIdSchema).optional(),
-  type: z.literal('bootstrap'), workerGeneration: EntityIdSchema, approvalPolicies: z.array(WorkerApprovalPolicySchema).optional(),
+  type: z.literal('bootstrap'), workerGeneration: EntityIdSchema,
 });
 export type WorkerBootstrapMessage = z.infer<typeof WorkerBootstrapMessageSchema>;
 
@@ -49,6 +50,7 @@ export const CompletionWorkerBootstrapSchema = z.strictObject({
   catalogRevision: CounterSchema,
   mcpConfigPath: PrivatePathSchema.optional(),
   hostTools: z.record(z.string(), z.boolean()).optional(),
+  ompSettings: z.record(z.string(), JsonValueSchema).optional(),
 });
 export type CompletionWorkerBootstrap = z.infer<typeof CompletionWorkerBootstrapSchema>;
 
@@ -65,23 +67,6 @@ const UsageScopeFileSchema = z.strictObject({ file: PrivatePathSchema, sessionId
 export type UsageScopeFile = z.infer<typeof UsageScopeFileSchema>;
 export const UsageAuthorizationSchema = z.array(z.strictObject({ workspaceId: EntityIdSchema, projectId: EntityIdSchema }));
 
-/** `proposed` marks a value the authorized operation itself introduces. The authorizer then
- * validates that candidate against the invariants the post-operation state must satisfy
- * instead of demanding it already appear in the pre-operation policy snapshot. */
-export const WorkerPolicyRequestSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('provider-entry') }),
-  z.strictObject({ type: z.literal('web-search') }),
-  z.strictObject({ type: z.literal('mcp-server'), server: MCPServerConfigSchema, proposed: z.literal(true).optional() }),
-  z.strictObject({ type: z.literal('mcp-oauth'), server: MCPServerConfigSchema, configuration: JsonObjectSchema, proposed: z.literal(true).optional() }),
-  z.strictObject({ type: z.literal('shell'), request: ShellStartRequestSchema }),
-  z.strictObject({ type: z.literal('tool'), toolName: z.string().min(1), input: JsonObjectSchema, agentId: EntityIdSchema.optional(), approvalId: EntityIdSchema.optional(), toolCallId: EntityIdSchema.optional(), proposed: z.literal(true).optional() }),
-]);
-export type WorkerPolicyRequest = z.infer<typeof WorkerPolicyRequestSchema>;
-export const WorkerPolicyResultSchema = z.discriminatedUnion('allowed', [
-  z.strictObject({ allowed: z.literal(true) }),
-  z.strictObject({ allowed: z.literal(false), code: ProblemCodeSchema, status: z.number().int().min(400).max(599), detail: z.string().min(1).max(300), approvalRequired: z.literal(true).optional() }),
-]);
-export type WorkerPolicyResult = z.infer<typeof WorkerPolicyResultSchema>;
 
 export const WorkerOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('prompt'), runId: EntityIdSchema, request: PromptRequestSchema, attachments: z.array(AttachmentReferenceSchema).optional(), correlationId: EntityIdSchema.optional() }),
@@ -128,7 +113,7 @@ const WorkerApprovalInteractionSchema = z.strictObject({
   kind: z.literal('approval'), approvalId: EntityIdSchema, toolCallId: EntityIdSchema, toolName: z.string().min(1),
   actionType: z.enum(['bash_command', 'file_write', 'network_request', 'custom_tool']), commandSummary: z.string(),
   details: JsonObjectSchema, policyTarget: z.strictObject({ toolName: z.string().min(1), pattern: z.string() }), turnId: EntityIdSchema,
-  sessionRuleKey: z.string().min(1).optional(), nativeGrant: z.literal(true).optional(),
+  sessionRuleKey: z.string().min(1).optional(),
   /** Stamped when the pending call belongs to a subagent run, not the root turn. */
   subagentId: EntityIdSchema.optional(), childSessionId: EntityIdSchema.optional(),
   /**
@@ -195,7 +180,6 @@ export const WorkerCommandSchema = z.discriminatedUnion('type', [
   WorkerBootstrapMessageSchema,
   CompletionWorkerBootstrapSchema,
   UsageWorkerBootstrapSchema,
-  z.strictObject({ type: z.literal('policy.result'), workerGeneration: EntityIdSchema, requestId: EntityIdSchema, result: WorkerPolicyResultSchema }),
   z.strictObject({ type: z.literal('action.result'), workerGeneration: EntityIdSchema, requestId: EntityIdSchema, result: HostActionResultSchema }),
   z.strictObject({ type: z.literal('stop'), workerGeneration: EntityIdSchema }),
   WorkerOperationCommandSchema,
@@ -242,8 +226,6 @@ export const WorkerReplySchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('subagent'), workerGeneration: EntityIdSchema, subagentId: EntityIdSchema, status: z.enum(['started', 'completed', 'failed', 'aborted']), role: z.string().min(1), description: z.string().optional(), task: z.string().optional(), solutionSpace: z.string().optional(), sessionFile: PrivatePathSchema.optional(), toolCallId: EntityIdSchema.optional() }),
   z.strictObject({ type: z.literal('events'), workerGeneration: EntityIdSchema, inputs: z.array(ProjectionInputSchema) }),
   z.strictObject({ type: z.literal('interaction'), workerGeneration: EntityIdSchema, request: WorkerInteractionSchema }),
-  z.strictObject({ type: z.literal('policy.snapshot'), workerGeneration: EntityIdSchema, snapshot: HostNativePolicySnapshotSchema }),
-  z.strictObject({ type: z.literal('policy.request'), workerGeneration: EntityIdSchema, requestId: EntityIdSchema, request: WorkerPolicyRequestSchema, nativeContext: NativePolicyContextSchema.optional() }),
   z.strictObject({ type: z.literal('action.request'), workerGeneration: EntityIdSchema, requestId: EntityIdSchema, request: HostActionRequestSchema }),
   z.strictObject({ type: z.literal('action.cancel'), workerGeneration: EntityIdSchema, requestId: EntityIdSchema }),
   z.strictObject({ type: z.literal('result'), workerGeneration: EntityIdSchema, commandId: EntityIdSchema, result: WorkerOperationResultSchema }),

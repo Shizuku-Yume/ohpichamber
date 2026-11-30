@@ -28,7 +28,7 @@ async function fixture(nested = false) {
   const project = join(root, 'workspace');
   const cwd = nested ? join(project, 'nested') : project; const agentDirectory = join(root, 'agent');
   await mkdir(cwd, { recursive: true }); await mkdir(agentDirectory);
-  const workers = new WorkerRegistry({ workerEntrypoint: fileURLToPath(new URL('../worker/index.ts', import.meta.url)), startupTimeoutMs: 30000, policyCheck: async () => ({ allowed: true }) });
+  const workers = new WorkerRegistry({ workerEntrypoint: fileURLToPath(new URL('../worker/index.ts', import.meta.url)), startupTimeoutMs: 30000 });
   cleanups.push(async () => { await workers.close(); await rm(root, { recursive: true, force: true }); });
   const stateDirectory = join(root, 'service');
   let catalogs = new WorkspaceCatalogs(stateDirectory, workers);

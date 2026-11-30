@@ -49,7 +49,6 @@ test('the authenticated session stream delivers a replayed backlog in order acro
     internalSecret: secret,
     stateDirectory: join(root, 'service-state'),
     port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async operation => operation.action === 'reconcile'
       ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } }

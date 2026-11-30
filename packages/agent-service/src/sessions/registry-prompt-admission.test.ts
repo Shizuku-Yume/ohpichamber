@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { WorkerBootstrap, WorkerInfo, WorkerOperation, WorkerOperationResult, WorkerApprovalPolicy } from '../protocol.ts';
+import type { WorkerBootstrap, WorkerInfo, WorkerOperation, WorkerOperationResult } from '../protocol.ts';
 import { WorkerRegistry } from '../supervisor/workers.ts';
 import { SessionRegistry } from './registry.ts';
 
@@ -15,13 +15,15 @@ class AdmissionWorkers extends WorkerRegistry {
     super({ workerEntrypoint: 'unused-test-worker' });
     this.callbacks = callbacks;
   }
-  override async start(input: WorkerBootstrap, _replace?: boolean, _policies?: WorkerApprovalPolicy[], _restartGeneration?: string): Promise<WorkerInfo> {
+  override async start(input: WorkerBootstrap, _replace?: boolean, _restartGeneration?: string): Promise<WorkerInfo> {
     this.callbacks.onOpened?.(input.rootSessionId, 'generation', join(input.cwd, 'session.jsonl'), {
       createdAt: 1, updatedAt: 1, mode: { kind: 'main' },
       branch: { branchId: 'branch', branchVersion: '1', leafMessageId: null }, turns: [], messages: [],
     });
-    return { rootSessionId: input.rootSessionId, workspaceId: input.workspaceId, projectId: input.projectId,
-      workerGeneration: 'generation', state: 'ready' };
+    return {
+      rootSessionId: input.rootSessionId, workspaceId: input.workspaceId, projectId: input.projectId,
+      workerGeneration: 'generation', state: 'ready'
+    };
   }
   override async request(rootSessionId: string, operation: WorkerOperation): Promise<WorkerOperationResult> {
     if (operation.type !== 'prompt') throw new Error(`Unexpected operation ${operation.type}`);
@@ -51,13 +53,19 @@ test('prompt admission is visible to the idle predicate before and after the wor
     const registry = new SessionRegistry(stateDirectory, workers);
     sessions = registry;
     await registry.initialize();
-    await registry.open({ rootSessionId: 'root', projectId: 'project', workspaceId: 'workspace',
-      cwd: root, agentDirectory: join(root, 'agent'), displayPath: 'workspace' });
+    await registry.open({
+      rootSessionId: 'root', projectId: 'project', workspaceId: 'workspace',
+      cwd: root, agentDirectory: join(root, 'agent'), displayPath: 'workspace'
+    });
     expect(registry.isIdleForEviction('root')).toBe(true);
 
-    const run = await registry.prompt('root', { type: 'prompt', runId: 'run-admission',
-      request: { input: { text: 'Prompt', attachments: [], context: [] },
-        options: { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null } } });
+    const run = await registry.prompt('root', {
+      type: 'prompt', runId: 'run-admission',
+      request: {
+        input: { text: 'Prompt', attachments: [], context: [] },
+        options: { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null }
+      }
+    });
 
     expect(workers.observations).toEqual([false]);
     expect(run.runId).toBe('run-admission');

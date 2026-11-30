@@ -11,9 +11,9 @@ import type { EffectiveExtensionRoots } from '@oh-my-pi/pi-coding-agent/capabili
 import { cfgDisabledExtensions, cfgExtensions, cfgSkills } from '@oh-my-pi/pi-coding-agent/extensibility/settings';
 import type { LoadSkillsOptions } from '@oh-my-pi/pi-coding-agent/extensibility/skills';
 import { NativeModels, type BoundProviderCredentialResolution, type NativeCatalogModel, type NativeModelsContext } from './catalog-models.ts';
-import { resolveEditMode } from '@oh-my-pi/pi-coding-agent/utils/edit-mode';
+import { lookup } from '@oh-my-pi/pi-coding-agent/config/registry';
+import type { JsonValue } from '@openchamber/agent-contract';
 import { cfgMcpShared } from '@oh-my-pi/pi-coding-agent/mcp/settings';
-import type { NativePolicyContext } from '../native-policy-protocol.ts';
 
 type BoundCredentialResolver = (
   providerId: string,
@@ -84,8 +84,22 @@ export interface NativeWorkerRuntime {
   settings: Settings;
   modelsPath: string;
   bindSessionId: (currentNativeSessionId: () => string) => void;
-  effectiveEditMode: (activeModel?: string) => NativePolicyContext['editMode'] | 'magic';
   sanitizeProviderError: (text: string) => string;
+}
+
+const HOST_CONTROLLED_SETTINGS = {
+  'web_search.enabled': true,
+  'memory.backend': true,
+} satisfies Record<string, true>;
+
+export function applyHostControlledSettings(settings: Settings, overrides: Record<string, JsonValue> | undefined): void {
+  if (!overrides) return;
+  for (const [id, value] of Object.entries(overrides)) {
+    if (!Object.hasOwn(HOST_CONTROLLED_SETTINGS, id)) continue;
+    const setting = lookup(id);
+    if (!setting) continue;
+    try { setting.override(settings, value); } catch { continue; }
+  }
 }
 
 export async function openNativeRuntime(input: { cwd: string; agentDirectory: string }): Promise<NativeWorkerRuntime> {
@@ -131,7 +145,6 @@ export async function openNativeRuntime(input: { cwd: string; agentDirectory: st
       models,
       settings,
       modelsPath,
-      effectiveEditMode: activeModel => resolveEditMode({ settings, getActiveModelString: () => activeModel }),
       sanitizeProviderError: text => modelRegistry.sanitizeProviderError(text),
       bindSessionId: next => { currentNativeSessionId = next; },
     };

@@ -7,7 +7,6 @@ import { z } from 'zod';
 import type { MCPConfigurationState, MCPServerConfig } from '@openchamber/agent-contract';
 import { resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import type { CompletionWorkerBootstrap } from '../protocol.ts';
-import { ProjectionError } from '../projection/journal.ts';
 import { StatelessWorker } from './stateless.ts';
 import { openNativeRuntime } from './native-runtime.ts';
 import { NativeMcpCredentials } from './mcp-credentials.ts';
@@ -36,7 +35,7 @@ test('stateless MCP secrets survive cold reopen, remain reference-only, and cann
   const { root, bootstrap } = await fixture();
   let worker: StatelessWorker | undefined;
   try {
-    worker = await StatelessWorker.open(bootstrap, async () => { });
+    worker = await StatelessWorker.open(bootstrap);
     let configuration = await persist(worker, { serverId: 'tools', label: 'Tools', enabled: false, transport: { type: 'stdio', command: 'mcp-tool', args: [] } });
     const written = await worker.operation({ type: 'mcp', operation: { type: 'secret.write', serverId: 'tools', configuration, request: { persistedRevision: '1', value: '!literal-not-a-command' } } });
     if (written.type !== 'mcp' || written.result.type !== 'secret.written') throw new Error('Expected private secret receipt');
@@ -59,7 +58,7 @@ test('stateless MCP secrets survive cold reopen, remain reference-only, and cann
       foreignReference = (await new NativeMcpCredentials(runtime.authStorage, 'sibling-workspace').write('tools', '2', 'sibling-private-secret')).credentialRef;
     } finally { runtime.authStorage.close(); }
     expect((await readdir(bootstrap.agentDirectory)).some(name => name.startsWith('session'))).toBe(false);
-    worker = await StatelessWorker.open({ ...bootstrap, workerGeneration: 'reopened-generation' }, async () => { });
+    worker = await StatelessWorker.open({ ...bootstrap, workerGeneration: 'reopened-generation' });
     expect(await worker.operation({ type: 'mcp.configuration.read' })).toEqual({ type: 'mcp.configuration', configuration });
     await expect(persist(worker, { serverId: 'tools', label: 'Tools', enabled: false, transport: { type: 'stdio', command: 'mcp-tool', args: [], envCredentialRefs: { TOOL_KEY: foreignReference } } }, '2')).rejects.toMatchObject({ status: 403, code: 'UNAUTHORIZED' });
     expect(await worker.operation({ type: 'mcp.configuration.read' })).toEqual({ type: 'mcp.configuration', configuration });
@@ -86,7 +85,7 @@ test('stateless MCP test performs a real HTTP handshake with private headers and
   });
   let worker: StatelessWorker | undefined;
   try {
-    worker = await StatelessWorker.open(bootstrap, async () => { });
+    worker = await StatelessWorker.open(bootstrap);
     let configuration = await persist(worker, { serverId: 'remote', label: 'Remote', enabled: true, transport: { type: 'http', url: endpoint.url.href } });
     const written = await worker.operation({ type: 'mcp', operation: { type: 'secret.write', serverId: 'remote', configuration, request: { persistedRevision: '1', value: 'private-header-value' } } });
     if (written.type !== 'mcp' || written.result.type !== 'secret.written') throw new Error('Expected private secret receipt');
@@ -107,12 +106,9 @@ async function persistServers(worker: StatelessWorker, servers: MCPServerConfig[
 
 test('a newly written or edited reference that cannot resolve is refused and names its entries', async () => {
   const { root, bootstrap } = await fixture();
-  const authorized: string[] = [];
   let worker: StatelessWorker | undefined;
   try {
-    worker = await StatelessWorker.open(bootstrap, async request => {
-      if (request.type === 'mcp-server') authorized.push(request.server.serverId);
-    });
+    worker = await StatelessWorker.open(bootstrap);
     // The reference matches the credential shape yet no credential is stored:
     // a reference whose secret was removed outside the workspace.
     const missing = 'mcp_00000000-0000-0000-0000-000000000000';
@@ -122,14 +118,10 @@ test('a newly written or edited reference that cannot resolve is refused and nam
     ];
     // Both entries are new, so the write fails closed: skipping them would either
     // drop user data or commit nothing under a bumped revision.
-    authorized.length = 0;
     const failure = await persistServers(worker, servers, '0').catch(error => error);
     expect(failure).toMatchObject({ status: 403, code: 'UNAUTHORIZED' });
     expect(String(failure.message)).toContain('broken');
     expect(failure.details).toEqual({ servers: ['broken'] });
-    // Every server's authorization and credential validation ran before the throw:
-    // the failing entry does not stop validation of its siblings.
-    expect(authorized).toEqual(['broken', 'clean']);
     await expect(readFile(bootstrap.mcpConfigPath!, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
     // Removing the broken entry leaves a configuration that saves on its own.
     const persisted = await persistServers(worker, [servers[1]!], '0');
@@ -149,12 +141,9 @@ test('a newly written or edited reference that cannot resolve is refused and nam
 
 test('an unchanged entry whose credential no longer resolves is carried byte-for-byte, reported by name, and never blocks the other servers', async () => {
   const { root, bootstrap } = await fixture();
-  const authorized: string[] = [];
   let worker: StatelessWorker | undefined;
   try {
-    worker = await StatelessWorker.open(bootstrap, async request => {
-      if (request.type === 'mcp-server') authorized.push(request.server.serverId);
-    });
+    worker = await StatelessWorker.open(bootstrap);
     // Both entries save cleanly with a real credential.
     const first = await persistServers(worker, [{ serverId: 'carrier', label: 'Carrier', enabled: false, transport: { type: 'stdio', command: 'mcp-carrier', args: [] } }], '0');
     if (first.type !== 'mcp' || first.result.type !== 'persisted') throw new Error('Expected persisted result');
@@ -176,7 +165,6 @@ test('an unchanged entry whose credential no longer resolves is carried byte-for
     } finally { runtime.authStorage.close(); }
     await expect(new NativeMcpCredentials((await openNativeRuntime(bootstrap)).authStorage, 'workspace').resolve('mcp_00000000-0000-0000-0000-000000000000')).rejects.toMatchObject({ status: 403 });
     // The unchanged carrier entry can no longer resolve, yet the clean edit saves.
-    authorized.length = 0;
     const partial = await persistServers(worker, [carrier, { serverId: 'clean', label: 'Clean', enabled: false, transport: { type: 'stdio', command: 'mcp-clean', args: [] } }], '2');
     if (partial.type !== 'mcp' || partial.result.type !== 'persisted') throw new Error('Expected persisted result');
     expect(partial.result.needsCredentialReentry).toEqual(['carrier']);
@@ -186,8 +174,6 @@ test('an unchanged entry whose credential no longer resolves is carried byte-for
     expect(partial.result.configuration.config.servers.map(server => server.serverId)).toEqual(['carrier', 'clean']);
     expect(partial.result.configuration.config.servers.find(server => server.serverId === 'carrier')?.transport).toMatchObject({ envCredentialRefs: { TOOL_KEY: reference } });
     expect(partial.result.configuration.persistedRevision).toBe('3');
-    // Every server's validation still ran.
-    expect(authorized).toEqual(['carrier', 'clean']);
     expect(JSON.stringify(partial)).not.toContain('carrier-private-value');
     // The project file carries the entry unchanged: the next save still
     // reports it until the value is re-entered.
@@ -215,18 +201,12 @@ test('an unchanged entry whose credential no longer resolves is carried byte-for
   } finally { await worker?.close(); await rm(root, { recursive: true, force: true }); }
 });
 
-test('stateless probe and secret writes preserve Host refusals and reject stale OAuth generations', async () => {
+test('stateless probe and secret writes reject stale OAuth generations', async () => {
   const { root, bootstrap } = await fixture();
-  let deny = false;
-  const refusal = new ProjectionError(403, 'UNAUTHORIZED', 'Host refused MCP');
   let worker: StatelessWorker | undefined;
   try {
-    worker = await StatelessWorker.open(bootstrap, async () => { if (deny) throw refusal; });
+    worker = await StatelessWorker.open(bootstrap);
     const configuration = await persist(worker, { serverId: 'remote', label: 'Remote', enabled: true, transport: { type: 'http', url: 'http://127.0.0.1:1/mcp' } });
-    deny = true;
-    await expect(worker.operation({ type: 'mcp', operation: { type: 'test', serverId: 'remote', configuration } })).rejects.toBe(refusal);
-    await expect(worker.operation({ type: 'mcp', operation: { type: 'secret.write', serverId: 'remote', configuration, request: { persistedRevision: '1', value: 'must-not-persist' } } })).rejects.toBe(refusal);
-    deny = false;
     const status = await worker.operation({ type: 'mcp', operation: { type: 'oauth.status', serverId: 'remote', configuration } });
     expect(status).toMatchObject({ type: 'mcp', result: { type: 'oauth', result: { status: 'unauthenticated', worker: { rootSessionId: bootstrap.authorizationRootId, workerGeneration: bootstrap.workerGeneration } } } });
     await expect(worker.operation({ type: 'mcp', operation: { type: 'oauth', serverId: 'remote', configuration, request: { action: 'start', persistedRevision: '1', workerGeneration: 'stale-generation' } } })).rejects.toMatchObject({ code: 'WORKER_GENERATION_CONFLICT' });
@@ -239,7 +219,7 @@ test('a malformed user MCP file never blocks a project-only persist, while a use
   let worker: StatelessWorker | undefined;
   try {
     await writeFile(join(bootstrap.agentDirectory, 'mcp.json'), '{ this is not json', 'utf8');
-    worker = await StatelessWorker.open(bootstrap, async () => { });
+    worker = await StatelessWorker.open(bootstrap);
     const projectServer: MCPServerConfig = { serverId: 'proj', label: 'Proj', enabled: false, transport: { type: 'stdio', command: 'mcp-proj', args: [] } };
     const saved = await persistServers(worker, [projectServer], '0');
     if (saved.type !== 'mcp' || saved.result.type !== 'persisted') throw new Error('Expected persisted result');

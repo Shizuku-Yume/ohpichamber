@@ -51,7 +51,6 @@ test('prompt-receipts route answers the triple shape over the real HTTP surface'
     internalSecret: secret,
     stateDirectory: join(root, 'service-state'),
     port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async (operation): Promise<HostSkillSourceResult> => {
       if (operation.action !== 'reconcile') return { status: 'failed', code: 'SERVICE_UNAVAILABLE' };

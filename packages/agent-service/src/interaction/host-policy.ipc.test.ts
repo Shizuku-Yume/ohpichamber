@@ -5,7 +5,7 @@ import path from 'node:path';
 import {
   HostPermissionEvaluateRequestSchema, HostPermissionModeLoadRequestSchema,
   HostPermissionModeReplySchema, HostPermissionVerdictSchema,
-} from '../supervisor/host-authorization-protocol.ts';
+} from '../supervisor/host-protocol.ts';
 
 // The permission channel crosses a real parent/child IPC boundary, and the two
 // halves must agree on the wire envelope. A unit-level call cannot catch a

@@ -63,7 +63,6 @@ export interface SuggestionDriverOptions {
   getGenerator?: () => SuggestionGenerator;
   hasDraft?: () => boolean;
   isAborted?: () => boolean;
-  authorize?: (model: Model) => Promise<void>;
   runEphemeralTurn?: (options: EphemeralTurnOptions) => Promise<EphemeralTurnResult>;
   callSmallModel?: (options: { promptText: string; signal: AbortSignal }) => Promise<{ replyText: string; assistantMessage?: AssistantMessage }>;
 }
@@ -74,7 +73,6 @@ export class SuggestionDriver {
   private readonly getGeneratorOverride?: () => SuggestionGenerator;
   private readonly hasDraftOverride?: () => boolean;
   private readonly isAbortedOverride?: () => boolean;
-  private readonly authorize?: (model: Model) => Promise<void>;
   private readonly runEphemeralTurnOverride?: (options: EphemeralTurnOptions) => Promise<EphemeralTurnResult>;
   private readonly callSmallModelOverride?: (options: { promptText: string; signal: AbortSignal }) => Promise<{ replyText: string; assistantMessage?: AssistantMessage }>;
   private currentAbort?: AbortController;
@@ -85,7 +83,6 @@ export class SuggestionDriver {
     this.getGeneratorOverride = options.getGenerator;
     this.hasDraftOverride = options.hasDraft;
     this.isAbortedOverride = options.isAborted;
-    this.authorize = options.authorize;
     this.runEphemeralTurnOverride = options.runEphemeralTurn;
     this.callSmallModelOverride = options.callSmallModel;
   }
@@ -231,9 +228,6 @@ export class SuggestionDriver {
       return { replyText: '' };
     }
 
-    if (this.authorize) {
-      await this.authorize(targetModel);
-    }
     const userPromptMessage: AgentMessage = {
       role: 'user',
       content: [{ type: 'text', text: options.promptText }],

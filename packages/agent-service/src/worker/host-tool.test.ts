@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { HostToolEnablementInput, HostToolInvocation } from './host-tool.ts';
 import { createHostToolController, createHostToolExtension, normalizeHostToolEnablement } from './host-tool.ts';
-import { HostActionRequestSchema } from '../native-policy-protocol.ts';
+import { HostActionRequestSchema } from '../host-action-protocol.ts';
 import { ProposedWorkflowResultSchema } from '@openchamber/agent-contract';
 
 interface RegisteredToolStub {

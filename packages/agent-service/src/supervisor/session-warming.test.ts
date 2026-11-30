@@ -414,7 +414,6 @@ test('AgentService session cache-warming HTTP routes persist across restart and 
       internalSecret: secret,
       stateDirectory,
       port,
-      policyCheck: async () => ({ allowed: true }),
       invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
       hostSkillSource: async operation => (
         operation.action === 'reconcile'

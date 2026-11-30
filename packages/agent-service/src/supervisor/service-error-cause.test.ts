@@ -73,7 +73,6 @@ test('a worker cause reaches the problem response and the toast unchanged', asyn
     internalSecret: secret,
     stateDirectory: join(root, 'service-state'),
     port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async (operation): Promise<HostSkillSourceResult> => (
       operation.action === 'reconcile' ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } }

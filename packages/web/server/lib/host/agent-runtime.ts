@@ -8,11 +8,7 @@ import {
   type Workspace,
 } from '@openchamber/agent-contract';
 import {
-  HostNativePolicySnapshotSchema,
-  HostWorkspacePolicySchema,
   HostWorkspaceRegisteredSchema,
-  type HostAuthorizationScope,
-  type HostWorkspacePolicy,
 } from '@openchamber/agent-service/private-protocol';
 import {
   createAgentServiceSupervisor,
@@ -20,11 +16,10 @@ import {
   type AgentServiceSupervisorOptions,
   type AgentServiceSupervisorState,
 } from './agent-service-supervisor.js';
-import { createWorkerOperationAuthorizer } from './worker-operation-authorizer.js';
 import { openApprovalPolicyStore } from './approval-policy-store.js';
 import { isEnterpriseMode, type EnterprisePolicyOptions } from '../enterprise-mode.js';
 import { createSkillFileOwner, type SkillFileOwner } from './skill-file-owner.js';
-import type { HostAgentScopeRuntime, HostAgentScopeRuntimeScope, HostDirectoryValidationResult } from './agent-scope-runtime.js';
+import type { HostAgentScopeRuntime, HostAgentScopeRuntimeScope } from './agent-scope-runtime.js';
 import type { HostSessionScopeRecord } from './agent-scope-store.js';
 import { isString } from '../shared/guards.js';
 import { ensureAgentRuntimeSymlinks, resolveWebAgentRuntime } from '../../../scripts/standalone-loader.mjs';
@@ -59,7 +54,6 @@ export interface HostAgentRuntimeOptions {
     | 'resolveRepositoryWorkspace'
     | 'resolveRelocationSourceScope'
   >;
-  validateDirectoryPath: (directory: string) => Promise<HostDirectoryValidationResult>;
   getEnvironmentForDirectory: (directory: string) => Promise<Record<string, string>>;
   invokeHostAction: AgentServiceSupervisorOptions['invokeHostAction'];
   enterprisePolicyOptions?: EnterprisePolicyOptions | undefined;
@@ -106,22 +100,10 @@ const readResponse = async <Schema extends z.ZodType>(response: Response, schema
   return result.data;
 };
 
-interface ScopeComparable {
-  projectId: string;
-  workspaceId: string;
-  agentDirectoryId?: string | undefined;
-  cwd: string;
-  agentDirectory: string;
-}
-
-const sameScope = (left: ScopeComparable, right: ScopeComparable): boolean => left.projectId === right.projectId
-  && left.workspaceId === right.workspaceId && left.agentDirectoryId === right.agentDirectoryId
-  && left.cwd === right.cwd && left.agentDirectory === right.agentDirectory;
 
 export function createHostAgentRuntime({
   dataDir,
   scopeRuntime,
-  validateDirectoryPath,
   getEnvironmentForDirectory,
   invokeHostAction,
   enterprisePolicyOptions = undefined,
@@ -151,29 +133,6 @@ export function createHostAgentRuntime({
   process.env.OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT ??= resolvedEntrypoint;
   const approvalPolicyStore = openApprovalPolicyStore({ dataDir });
   let closePromise: Promise<void> | undefined;
-  const resolvePolicy = async (captured: HostAuthorizationScope): Promise<HostWorkspacePolicy | null> => {
-    const authorized = await scopeRuntime.resolveWorkspaceScope(captured.workspaceId);
-    if (!authorized || !sameScope(captured, authorized)) return null;
-    const native = await readResponse(await service.request(
-      `/internal/workspaces/${encodeURIComponent(authorized.workspaceId)}/authorization-policy?${new URLSearchParams({
-        agentDirectoryId: authorized.agentDirectoryId,
-        rootSessionId: captured.rootSessionId,
-      })}`,
-    ), HostNativePolicySnapshotSchema);
-    if (!sameScope(native, authorized)) return null;
-    return HostWorkspacePolicySchema.parse({
-      ...native,
-      fileTools: ['read', 'write'],
-      shellCommands: [],
-      providerEntry: !isEnterpriseMode(enterprisePolicyOptions),
-    });
-  };
-  const authorizeWorkerOperation = createWorkerOperationAuthorizer({
-    resolvePolicy,
-    validateDirectoryPath,
-    enterprisePolicyOptions,
-    approvalPolicyStore,
-  });
   const skillFileOwner = createSkillFileOwner({
     service: {
       request: (endpoint, init) => service.request(endpoint, init),
@@ -184,7 +143,6 @@ export function createHostAgentRuntime({
     entrypoint: resolvedEntrypoint,
     dataDir,
     approvalPolicyStore,
-    authorizeWorkerOperation,
     invokeHostAction,
     handleSkillSource: (operation, capturedScope) => skillFileOwner.handle(operation, capturedScope),
   });
@@ -197,23 +155,26 @@ export function createHostAgentRuntime({
     checkoutRemoved?: boolean;
   }>(scope: Scope): Promise<Scope & { env: Record<string, string> }> => {
     if (scope.checkoutRemoved) return { ...scope, env: {} };
-    const env = isEnterpriseMode(enterprisePolicyOptions)
+    const enterprise = isEnterpriseMode(enterprisePolicyOptions);
+    const env = enterprise
       ? {}
       : await getEnvironmentForDirectory(scope.cwd);
     const hostTools = await resolveHostTools();
+    const registrationBody = {
+      projectId: scope.projectId,
+      cwd: scope.cwd,
+      agentDirectory: scope.agentDirectory,
+      agentDirectoryId: scope.agentDirectoryId,
+      env,
+      hostTools,
+      ompSettings: enterprise ? { 'web_search.enabled': false as const, 'memory.backend': 'off' as const } : undefined,
+    };
     const registration = await readResponse(await service.request(
       `/internal/workspaces/${encodeURIComponent(scope.workspaceId)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          projectId: scope.projectId,
-          cwd: scope.cwd,
-          agentDirectory: scope.agentDirectory,
-          agentDirectoryId: scope.agentDirectoryId,
-          env,
-          hostTools,
-        }),
+        body: JSON.stringify(registrationBody),
       },
     ), HostWorkspaceRegisteredSchema);
     if (registration.workspaceId !== scope.workspaceId || registration.projectId !== scope.projectId

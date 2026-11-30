@@ -5,14 +5,13 @@ import {
   AskAnswerSchema, AskQuestionSchema,
 } from '@openchamber/agent-contract';
 import type {
-  ApprovalReply, ApprovalRequest, ApprovalResolution, JsonObject, JsonValue, QuestionReply, QuestionRequest,
+  ApprovalReply, ApprovalRequest, ApprovalResolution, JsonValue, QuestionReply, QuestionRequest,
 } from '@openchamber/agent-contract';
 import { ProjectionInputSchema } from '../projection/protocol.ts';
 import type { ProjectionInput } from '../projection/protocol.ts';
 import type { WorkerInteraction, WorkerOperation } from '../protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
-import type { NativeApprovalGrant } from '../native-policy-protocol.ts';
-import type { HostApprovalPolicyListRequestSchema } from '../supervisor/host-authorization-protocol.ts';
+import type { HostApprovalPolicyListRequestSchema } from '../supervisor/host-protocol.ts';
 import { oneLineApprovalText, publicApprovalDetails } from './approval-summary.ts';
 
 type RequestKind = 'approval' | 'question';
@@ -77,10 +76,6 @@ export class InteractionManager {
   private readonly sessions = new Map<string, SessionState>();
   private readonly records = new Map<string, RecordState>();
   private readonly reservations = new Set<string>();
-  private readonly executionGrants = new Map<string, {
-    sessionId: string; workerGeneration: string; epoch: string; toolCallId: string;
-    target: ApprovalPolicyWrite['target']; expiresAt: number; timer: NodeJS.Timeout;
-  }>();
   private readonly policies = new Map<string, ApprovalPolicyRecord>();
   constructor(
     private readonly timeoutMs = 300_000,
@@ -221,7 +216,6 @@ export class InteractionManager {
     if (previousSessionId === sessionId) return;
     const prior = this.sessions.get(previousSessionId);
     if (prior) { this.sessions.delete(previousSessionId); this.sessions.set(sessionId, prior); }
-    for (const [id, grant] of this.executionGrants) if (grant.sessionId === previousSessionId) this.executionGrants.set(id, { ...grant, sessionId });
     for (const [id, record] of this.records) {
       if (record.request.sessionId !== previousSessionId) continue;
       if (record.kind === 'approval') {
@@ -250,11 +244,6 @@ export class InteractionManager {
   invalidate(sessionId: string, generation?: string): void {
     const state = this.sessions.get(sessionId);
     if (!state || (generation !== undefined && state.generation !== generation)) return;
-    for (const [id, grant] of this.executionGrants) {
-      if (grant.sessionId !== sessionId) continue;
-      clearTimeout(grant.timer);
-      this.executionGrants.delete(id);
-    }
     for (const [id, record] of this.records) {
       if (record.request.sessionId !== sessionId || record.request.status !== 'pending') continue;
       clearTimeout(record.timer);
@@ -279,16 +268,6 @@ export class InteractionManager {
     }
     if (interaction.kind === 'approval') {
       const privateTarget = interaction.policyTarget;
-      if (interaction.nativeGrant) {
-        if (interaction.toolName !== 'bash') return;
-        const timer = setTimeout(() => this.executionGrants.delete(interaction.approvalId), this.timeoutMs);
-        this.executionGrants.set(interaction.approvalId, {
-          sessionId, workerGeneration: state.generation, epoch: state.epoch,
-          toolCallId: interaction.toolCallId, target: privateTarget, expiresAt: now + this.timeoutMs, timer,
-        });
-        void state.dispatch({ type: 'approval.resolve', approvalId: interaction.approvalId, decision: 'approve' }).catch(() => { });
-        return;
-      }
       const sessionRuleKey = interaction.sessionRuleKey;
       const summary = oneLineApprovalText(interaction.commandSummary);
       const reason = z.string().safeParse(interaction.details.reason).data;
@@ -364,29 +343,6 @@ export class InteractionManager {
     return [...this.records.values()].flatMap(record => record.request.sessionId === sessionId && record.kind === 'question' && record.request.status === 'pending' ? [record.request] : []);
   }
 
-  consumeApprovalGrant(sessionId: string, generation: string, approvalId: string, toolCallId: string, toolName: string, input: JsonObject): NativeApprovalGrant | undefined {
-    const grant = this.executionGrants.get(approvalId);
-    const state = this.sessions.get(sessionId);
-    const command = typeof input.command === 'string' && input.command.length > 0 ? input.command : undefined;
-    if (!grant || !state || grant.expiresAt <= Date.now() || state.generation !== generation
-      || grant.sessionId !== sessionId || grant.workerGeneration !== generation || grant.epoch !== state.epoch
-      || grant.toolCallId !== toolCallId || grant.target.toolName !== toolName
-      || grant.target.pattern !== JSON.stringify(input)
-      || this.matchingPolicy(sessionId, state.workspaceId, grant.target)?.decision === 'deny') return undefined;
-    clearTimeout(grant.timer);
-    this.executionGrants.delete(approvalId);
-    return {
-      approvalId,
-      toolCallId,
-      rootSessionId: sessionId,
-      workerGeneration: generation,
-      epoch: state.epoch,
-      ...(command !== undefined ? { command } : {}),
-      toolName,
-      input,
-    };
-  }
-
   async resolveApproval(sessionId: string, approvalId: string, input: ApprovalReply, resolvedBy = 'agent-service'): Promise<ApprovalRequest> {
     const reply = ApprovalReplySchema.parse(input);
     const record = this.records.get(approvalId);
@@ -416,14 +372,6 @@ export class InteractionManager {
       }
       this.assertOwner(sessionId, reply.epoch, reply.workerGeneration, this.records.get(approvalId), 'approval');
       this.assertCas(this.records.get(approvalId)!.request, reply.version, 'approval');
-      if ((reply.decision === 'approve' || reply.decision === 'always-allow')
-        && this.matchingPolicy(sessionId, state.workspaceId, record.target)?.decision !== 'deny') {
-        const expiresAt = Date.now() + this.timeoutMs;
-        this.executionGrants.set(approvalId, {
-          sessionId, workerGeneration: state.generation, epoch: state.epoch, toolCallId: request.toolCallId,
-          target: record.target, expiresAt, timer: setTimeout(() => this.executionGrants.delete(approvalId), this.timeoutMs),
-        });
-      }
       await state.dispatch({
         type: 'approval.resolve', approvalId,
         decision: reply.decision === 'reject' || reply.decision === 'always-deny' ? 'reject' : reply.decision === 'always-allow' ? 'approve-always' : 'approve',
@@ -450,11 +398,6 @@ export class InteractionManager {
     } finally {
       this.reservations.delete(approvalId);
       if (this.records.get(approvalId) === record) record.timer = setTimeout(() => { void this.expirePending(sessionId, approvalId); }, Math.max(0, request.requestedAt + this.timeoutMs - Date.now()));
-      if (this.records.get(approvalId)?.request.status !== 'approved') {
-        const grant = this.executionGrants.get(approvalId);
-        clearTimeout(grant?.timer);
-        this.executionGrants.delete(approvalId);
-      }
     }
   }
 
@@ -541,9 +484,6 @@ export class InteractionManager {
         timestamp: resolvedAt,
         event: { type: 'approval.resolved', approval: terminal },
       }));
-      const grant = this.executionGrants.get(id);
-      clearTimeout(grant?.timer);
-      this.executionGrants.delete(id);
     } else {
       const terminal = QuestionRequestSchema.parse({
         ...record.request,

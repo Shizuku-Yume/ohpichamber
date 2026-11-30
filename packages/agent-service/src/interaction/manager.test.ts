@@ -130,8 +130,6 @@ describe('service-owned interaction CAS', () => {
         },
       });
 
-      // Cannot consume execution grant
-      expect(manager.consumeApprovalGrant('session-1', 'worker-1', 'approval-1', 'call-1', 'bash', { command: 'bun test' })).toBeUndefined();
     } finally {
       manager.closeSession('session-1');
     }
@@ -416,75 +414,6 @@ describe('service-owned interaction CAS', () => {
     manager.closeSession('session-1');
   });
 
-  test('native always/once grants are exact, silent, and never persisted', async () => {
-    const { manager, events, operations } = sessionHarness();
-    const input = { command: 'printf native-grant' };
-    const target = { toolName: 'bash', pattern: JSON.stringify(input) };
-    const dispatched = Promise.withResolvers<WorkerOperation>();
-    manager.openSession('session-1', 'epoch-1', 'worker-1', 'workspace-1', async operation => {
-      operations.push(operation);
-      if (operation.type === 'approval.resolve') {
-        expect(manager.consumeApprovalGrant('session-1', 'worker-1', operation.approvalId, 'call-native', 'bash', input)).toEqual({
-          approvalId: 'approval-native', toolCallId: 'call-native', rootSessionId: 'session-1', workerGeneration: 'worker-1', epoch: 'epoch-1', command: input.command, toolName: 'bash', input,
-        });
-        expect(manager.consumeApprovalGrant('session-1', 'worker-1', operation.approvalId, 'call-native', 'bash', input)).toBeUndefined();
-        dispatched.resolve(operation);
-      }
-    }, event => { events.push(event); });
-    manager.onRequest('session-1', 'worker-1', {
-      ...approval, approvalId: 'approval-native', toolCallId: 'call-native', nativeGrant: true,
-      details: {}, policyTarget: target,
-    });
-    expect(events).toEqual([]);
-    expect(manager.approvals('session-1')).toEqual([]);
-    expect(await dispatched.promise).toEqual({ type: 'approval.resolve', approvalId: 'approval-native', decision: 'approve' });
-    manager.closeSession('session-1');
-  });
-
-  test('an approved native command is available during dispatch, bound to exact input, and consumed once', async () => {
-    const input = { command: 'printf approved' };
-    const target = { toolName: 'bash', pattern: JSON.stringify(input) };
-    const consumed: unknown[] = [];
-    const manager = new InteractionManager(60_000);
-    manager.openSession('session-1', 'epoch-1', 'worker-1', 'workspace-1', async operation => {
-      if (operation.type !== 'approval.resolve') throw new Error('Unexpected dispatch');
-      expect(manager.consumeApprovalGrant('other-session', 'worker-1', operation.approvalId, 'call-1', 'bash', input)).toBeUndefined();
-      expect(manager.consumeApprovalGrant('session-1', 'worker-2', operation.approvalId, 'call-1', 'bash', input)).toBeUndefined();
-      expect(manager.consumeApprovalGrant('session-1', 'worker-1', operation.approvalId, 'other-call', 'bash', input)).toBeUndefined();
-      expect(manager.consumeApprovalGrant('session-1', 'worker-1', operation.approvalId, 'call-1', 'bash', { command: 'printf other' })).toBeUndefined();
-      consumed.push(manager.consumeApprovalGrant('session-1', 'worker-1', operation.approvalId, 'call-1', 'bash', input));
-      expect(manager.consumeApprovalGrant('session-1', 'worker-1', operation.approvalId, 'call-1', 'bash', input)).toBeUndefined();
-    }, () => { });
-    try {
-      manager.onRequest('session-1', 'worker-1', { ...approval, policyTarget: target });
-      expect(manager.consumeApprovalGrant('session-1', 'worker-1', 'approval-1', 'call-1', 'bash', input)).toBeUndefined();
-      const resolved = await manager.resolveApproval('session-1', 'approval-1', { decision: 'approve', version: '1', epoch: 'epoch-1', workerGeneration: 'worker-1' });
-      expect(resolved.status).toBe('approved');
-      expect(consumed).toEqual([{ approvalId: 'approval-1', toolCallId: 'call-1', rootSessionId: 'session-1', workerGeneration: 'worker-1', epoch: 'epoch-1', command: input.command, toolName: 'bash', input }]);
-    } finally { manager.closeSession('session-1'); }
-  });
-  test('an approved non-bash tool operation (e.g. eval) is consumed once with toolName and input', async () => {
-    const input = { code: '1 + 2' };
-    const target = { toolName: 'eval', pattern: JSON.stringify(input) };
-    const consumed: unknown[] = [];
-    const manager = new InteractionManager(60_000);
-    manager.openSession('session-1', 'epoch-1', 'worker-1', 'workspace-1', async operation => {
-      if (operation.type !== 'approval.resolve') throw new Error('Unexpected dispatch');
-      consumed.push(manager.consumeApprovalGrant('session-1', 'worker-1', operation.approvalId, 'call-eval-1', 'eval', input));
-      expect(manager.consumeApprovalGrant('session-1', 'worker-1', operation.approvalId, 'call-eval-1', 'eval', input)).toBeUndefined();
-    }, () => { });
-    try {
-      manager.onRequest('session-1', 'worker-1', {
-        ...approval, approvalId: 'approval-eval-1', toolCallId: 'call-eval-1', toolName: 'eval', policyTarget: target,
-      });
-      expect(manager.consumeApprovalGrant('session-1', 'worker-1', 'approval-eval-1', 'call-eval-1', 'eval', input)).toBeUndefined();
-      const resolved = await manager.resolveApproval('session-1', 'approval-eval-1', { decision: 'approve', version: '1', epoch: 'epoch-1', workerGeneration: 'worker-1' });
-      expect(resolved.status).toBe('approved');
-      expect(consumed).toEqual([{ approvalId: 'approval-eval-1', toolCallId: 'call-eval-1', rootSessionId: 'session-1', workerGeneration: 'worker-1', epoch: 'epoch-1', toolName: 'eval', input }]);
-    } finally { manager.closeSession('session-1'); }
-  });
-
-
   const permissionApproval: WorkerInteraction = {
     ...approval, approvalId: 'permission-1', toolCallId: 'permission-call-1', permissionRequest: true,
     sessionRuleKey: 'bash', policyTarget: { toolName: 'bash', pattern: '{"command":"rm -rf build"}' },
@@ -680,25 +609,6 @@ describe('service-owned interaction CAS', () => {
     } finally { manager.closeSession('session-1'); }
   });
 
-  test('rejection, invalidation and failed native dispatch never leave execution consent', async () => {
-    const input = { command: 'printf denied' };
-    for (const scenario of ['reject', 'invalidate', 'dispatch-failed'] as const) {
-      const manager = new InteractionManager(60_000);
-      manager.openSession('session-1', 'epoch-1', 'worker-1', 'workspace-1', async () => { if (scenario === 'dispatch-failed') throw new Error('Native handle disappeared'); }, () => { });
-      try {
-        manager.onRequest('session-1', 'worker-1', { ...approval, policyTarget: { toolName: 'bash', pattern: JSON.stringify(input) } });
-        const resolving = manager.resolveApproval('session-1', 'approval-1', { decision: scenario === 'reject' ? 'reject' : 'approve', version: '1', epoch: 'epoch-1', workerGeneration: 'worker-1' });
-        if (scenario === 'dispatch-failed') await expect(resolving).rejects.toThrow('Native handle disappeared');
-        else await resolving;
-        if (scenario === 'invalidate') manager.openSession('session-1', 'epoch-2', 'worker-2', 'workspace-1', async () => { }, () => { });
-        expect(manager.consumeApprovalGrant('session-1', 'worker-1', 'approval-1', 'call-1', 'bash', input)).toBeUndefined();
-      } finally { manager.closeSession('session-1'); }
-    }
-  });
-
-
-});
-
 test('a session rekey moves a pending approval to the minted id it must be answered under', async () => {
   const { manager, operations } = sessionHarness();
   const previousSessionId = 'session-1';
@@ -749,4 +659,5 @@ test('a subagent-linked question keeps its linkage on the canonical record', () 
     expect(pending[0]).toMatchObject({ questionId: 'question-child', sessionId: 'session-1', subagentId: 'BetaWorker-2', childSessionId: 'child-session-uuid' });
     expect(QuestionRequestSchema.parse(pending[0])).toEqual(pending[0]);
   } finally { manager.closeSession('session-1'); }
+});
 });

@@ -43,7 +43,6 @@ test('a root at the cap evicts the least recently active idle worker and opens',
     internalSecret: secret,
     stateDirectory: join(root, 'service-state'),
     port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async (operation): Promise<HostSkillSourceResult> => (
       operation.action === 'reconcile' ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } }
@@ -88,7 +87,6 @@ test('unauthorized callers to DELETE /internal/workers/:id are rejected with 403
     internalSecret: secret,
     stateDirectory: join(root, 'service-state'),
     port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async () => ({ status: 'failed', code: 'SERVICE_UNAVAILABLE' }),
   });
@@ -156,7 +154,6 @@ test('DELETE /internal/workers/:id unloads an idle worker through eviction with 
     internalSecret: secret,
     stateDirectory: join(root, 'service-state'),
     port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async (operation): Promise<HostSkillSourceResult> => (
       operation.action === 'reconcile' ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } }

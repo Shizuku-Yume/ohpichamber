@@ -419,7 +419,6 @@ test('the service refuses worker admission inside a lease over HTTP and admits a
     internalSecret: secret,
     stateDirectory: join(tree.root, 'service-state'),
     port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async (operation) => (
       operation.action === 'reconcile'

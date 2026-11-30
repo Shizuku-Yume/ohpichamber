@@ -301,10 +301,6 @@ export interface NativeMcpDependencies {
   /** Host-authorized opaque reference -> private AuthStorage provider namespace, in the namespace scope the server's owning file assigns it. */
   readonly resolveCredentialRef: (reference: string, scope: MCPServerScope) => Promise<string>;
   readonly resolveCommand: (server: Extract<MCPServerConfig['transport'], { type: 'stdio' }>) => Promise<string>;
-  /** Existing Host network/enterprise policy, evaluated at each crossing. */
-  /** `proposed` marks a server the persisting operation itself introduces. */
-  readonly authorizeServer: (server: MCPServerConfig, proposed?: boolean) => Promise<void>;
-  readonly authorizeOAuth: (server: MCPServerConfig, config: MCPOAuthPublicConfiguration) => Promise<void>;
   readonly sanitizeTool: (tool: MCPTool) => MCPTool;
   readonly onCatalog: (state: MCPCatalogState) => void;
   /** Non-throwing observer; MCP_CLEANUP_FAILED does not undo a committed catalog. */
@@ -388,8 +384,6 @@ export class WorkerMcp extends MCPManager {
       const owner = { workspaceId: configuration.workspaceId, serverId: EntityIdSchema.parse(serverId), persistedRevision: configuration.persistedRevision };
       const server = configuration.config.servers.find(candidate => candidate.serverId === serverId);
       if (!server) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is not configured.', false);
-      // Authorization failures must remain refusals, not connection failures.
-      await this.deps.authorizeServer(server);
       let manager: MCPManager | undefined;
       try {
         manager = await this.#stage(server);
@@ -453,7 +447,6 @@ export class WorkerMcp extends MCPManager {
         || JSON.stringify(configuration.config) !== JSON.stringify(request.config)) {
         throw new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration revision changed.', false);
       }
-      for (const server of configuration.config.servers) await this.deps.authorizeServer(server, true);
       const persisted = await writeNativeMcpConfiguration(this.deps.configPath, configuration, this.deps.userConfigPath);
       await this.#retireIncompatibleOAuth(persisted);
       return persisted;
@@ -690,11 +683,6 @@ export class WorkerMcp extends MCPManager {
   ): Promise<void> {
     try {
       const oauthInput = rawOAuth ? MCPOAuthConfigInputSchema.parse(rawOAuth) : undefined;
-      const preDiscoveryPublic = this.#publicOAuthConfig(oauthInput);
-      await this.#assertPersistedFlow(entry);
-      await this.deps.authorizeServer(entry.server);
-      this.#assertFlowCurrent(entry);
-      await this.deps.authorizeOAuth(entry.server, preDiscoveryPublic);
       await this.#assertPersistedFlow(entry);
       let discovered: OAuthEndpoints | null = null;
       if (oauthInput?.authorizationUrl === undefined || oauthInput?.tokenUrl === undefined) {
@@ -711,9 +699,8 @@ export class WorkerMcp extends MCPManager {
         if (credential?.type !== 'api_key') throw new NativeMcpError('MCP_CREDENTIAL_UNAVAILABLE', 'MCP OAuth client secret is unavailable.', false);
         clientSecret = credential.key;
       }
-      const { publicConfig: finalPublicConfig, flowConfig, requiresCallbackInput } = this.#resolveOAuthConfigs(entry.server, oauthInput, discovered, clientSecret);
+      const { flowConfig, requiresCallbackInput } = this.#resolveOAuthConfigs(entry.server, oauthInput, discovered, clientSecret);
       entry.requiresCallbackInput = requiresCallbackInput;
-      await this.deps.authorizeOAuth(entry.server, finalPublicConfig);
       await this.#assertPersistedFlow(entry);
       const manualInput = this.#createManualInputController(entry.abort.signal);
       entry.submitInput = manualInput.submit;
@@ -870,7 +857,6 @@ export class WorkerMcp extends MCPManager {
   }
 
   async #nativeConfig(server: MCPServerConfig): Promise<SDKMCPServerConfig> {
-    await this.deps.authorizeServer(server);
     await this.deps.authStorage.credentials.reload();
     if (server.transport.type === 'stdio') {
       const env: Record<string, string> = {};
@@ -919,6 +905,9 @@ export class WorkerMcp extends MCPManager {
   }
 
   async #stage(server: MCPServerConfig): Promise<MCPManager> {
+    if (!server.enabled) {
+      throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is disabled in the persisted configuration.', false);
+    }
     const config = await this.#nativeConfig(server);
     this.#assertCurrent();
     const host = new LocalMcpHost({ store: McpStore.memory(), upstreams: mcpUpstreams });

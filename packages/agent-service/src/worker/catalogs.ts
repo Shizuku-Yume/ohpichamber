@@ -10,7 +10,7 @@ import {
 import { ProjectionError } from '../projection/journal.ts';
 import { NativeAgents, type NativeAgentsContext } from './catalog-agents.ts';
 import { NativeCredentials } from './catalog-credentials.ts';
-import type { AuthorizeImageUse, NativeModels, NativeModelsContext, ResolvedModelSelection } from './catalog-models.ts';
+import type { NativeModels, NativeModelsContext, ResolvedModelSelection } from './catalog-models.ts';
 import { WorkerSkills, type WorkerSkillsContext } from './catalog-skills.ts';
 import { NativePlugins } from './catalog-plugins.ts';
 import { NativeExtensions } from './catalog-extensions.ts';
@@ -21,8 +21,6 @@ export type CatalogNativeContext = NativeModelsContext & NativeAgentsContext & W
   readonly models: NativeModels;
   readonly warming: NativeCacheWarming;
   // Authoritative policy is resolved at each provider-entry mutation, not cached at worker startup.
-  readonly assertProviderEntryAllowed: () => void | Promise<void>;
-  readonly authorizeImageUse: AuthorizeImageUse;
   readonly session?: { refreshIdleMaintenance?: () => void };
 };
 
@@ -72,7 +70,7 @@ export class WorkerCatalogs {
       case 'catalog.models.read':
         return { type: 'catalog.models', catalog: await this.models.readModels(workspaceId, revision) };
       case 'catalog.image.generate':
-        return { type: 'catalog.image.generated', result: await this.models.generate(operation.request, this.context.authorizeImageUse) };
+        return { type: 'catalog.image.generated', result: await this.models.generate(operation.request) };
       case 'catalog.image.configure':
         return { type: 'catalog.image.mutated', result: await this.models.configureImageModel(operation.request, revision) };
       case 'catalog.providers.read':
@@ -103,34 +101,28 @@ export class WorkerCatalogs {
       case 'catalog.provider.oauth.methods':
         return { type: 'catalog.provider.oauth.methods', result: this.oauth.methods() };
       case 'catalog.provider.oauth':
-        if (['start', 'input', 'commit'].includes(operation.request.action)) await this.context.assertProviderEntryAllowed();
         return { type: 'catalog.provider.oauth', result: await this.oauth.execute(operation.providerId, operation.request, revision) };
       case 'catalog.provider.configuration.read':
         return { type: 'catalog.provider.configuration', result: await this.models.readProviderConfiguration(operation.providerId, revision) };
       case 'catalog.provider.models.discover':
-        await this.context.assertProviderEntryAllowed();
         return { type: 'catalog.provider.models.discovered', result: await this.models.discoverProviderModels(operation.request) };
       case 'catalog.provider.models.enrich':
         // A local catalog read: no provider entry, endpoint, or credential.
         return { type: 'catalog.provider.models.enriched', result: await this.models.enrichProviderModels(operation.request) };
       case 'catalog.provider.configure':
-        await this.context.assertProviderEntryAllowed();
         return { type: 'catalog.provider.mutated', result: await this.models.configureProvider(operation.request, revision) };
       case 'catalog.provider.delete':
         this.oauth.cancelProvider(operation.request.providerId);
         return { type: 'catalog.provider.mutated', result: await this.models.deleteProvider(operation.request, revision) };
       case 'catalog.model.configure':
-        await this.context.assertProviderEntryAllowed();
         return { type: 'catalog.model.mutated', result: await this.models.configureModel(operation.request, revision) };
       case 'catalog.model.delete':
         return { type: 'catalog.model.mutated', result: await this.models.deleteModel(operation.request, revision) };
       case 'catalog.credential.write':
-        await this.context.assertProviderEntryAllowed();
         return { type: 'catalog.credential.mutated', result: await this.credentials.write(operation.request, revision) };
       case 'catalog.credential.resolve':
         return { type: 'catalog.credential.resolved', result: await this.credentials.resolve(operation.request) };
       case 'catalog.credential.handoff':
-        await this.context.assertProviderEntryAllowed();
         return { type: 'catalog.credential.handed-off', result: await this.credentials.handoff(operation.request, revision) };
       case 'catalog.credential.delete':
         this.oauth.cancelProvider(operation.request.providerId);

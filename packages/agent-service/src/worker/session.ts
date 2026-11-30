@@ -1,9 +1,8 @@
 import { copyFile, mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
-import { z } from 'zod';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { formatBytes, isProbablyBinary } from '@oh-my-pi/pi-utils';
-import { createAgentSession, type CreateAgentSessionOptions, type ExtensionFactory } from '@oh-my-pi/pi-coding-agent/sdk';
+import { createAgentSession, type ExtensionFactory } from '@oh-my-pi/pi-coding-agent/sdk';
 import { EventBus } from '@oh-my-pi/pi-coding-agent/utils/event-bus';
 import { TASK_SUBAGENT_LIFECYCLE_CHANNEL, TASK_SUBAGENT_PROGRESS_CHANNEL, TASK_SUBAGENT_EVENT_CHANNEL, type SubagentLifecyclePayload } from '@oh-my-pi/pi-coding-agent/task';
 import { ChangeJournal } from '@oh-my-pi/pi-coding-agent/commit/selective/journal';
@@ -23,7 +22,7 @@ import { AgentRegistry } from '@oh-my-pi/pi-coding-agent/registry/agent-registry
 import { JobWidgets } from '@oh-my-pi/pi-coding-agent/job-widgets/registry';
 import { createModelJobCaptionWriter } from '@oh-my-pi/pi-coding-agent/job-widgets/caption';
 import { listServicesTolerant, sendService, serviceLogs, stopService } from '@oh-my-pi/pi-coding-agent/launch/services';
-import { cfgAsyncWidgets, cfgTasksTodoClearDelay, cfgToolsIntentTracing } from '@oh-my-pi/pi-coding-agent/tools/settings';
+import { cfgAsyncWidgets, cfgTasksTodoClearDelay, cfgToolsApprovalMode, cfgToolsIntentTracing } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { createTodoHudStateData, getTodoHudVisibility, TODO_HUD_STATE_CUSTOM_TYPE } from '@oh-my-pi/pi-coding-agent/tools/todo';
 import { isClosedTodo } from '@oh-my-pi/pi-coding-agent/tools/details/todo';
 import type { ToolSession } from '@oh-my-pi/pi-coding-agent/tools';
@@ -36,7 +35,7 @@ import { MAGIC_KEYWORDS, type MagicKeywordContext } from '@oh-my-pi/pi-coding-ag
 import { containsMagicKeyword } from '@oh-my-pi/pi-coding-agent/session/magic-keywords';
 import { parseTurnBudget } from '@oh-my-pi/pi-coding-agent/modes/turn-budget';
 import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-coding-agent/thinking/levels';
-import { JsonObjectSchema, MCPOAuthPublicConfigurationSchema, SessionBranchRequestSchema, type AdvisorNote, type Agent, type CapturedSendOptions, type JsonObject, type LoopState, type Run, type RunOrigin, type SessionBranchRequest, type Subagent } from '@openchamber/agent-contract';
+import { SessionBranchRequestSchema, type AdvisorNote, type Agent, type CapturedSendOptions, type LoopState, type Run, type RunOrigin, type SessionBranchRequest, type Subagent } from '@openchamber/agent-contract';
 import { parseLoopArgs } from '@oh-my-pi/pi-coding-agent/modes/loop-limit';
 import { evaluateLoopCondition, describeLoopCondition } from '@oh-my-pi/pi-coding-agent/modes/loop-condition';
 type LoopConditionConfig = { command: string; until: boolean };
@@ -58,29 +57,24 @@ import { WorkerInteraction as NativeInteraction } from './interaction.ts';
 import { WorkerModeController } from './mode.ts';
 import { BRANCH_TYPE, nativePrivateRootContext, rememberPrivateRoots, resolveCanonicalMessage, selectedBranchRevert, WorkerProjection, type BranchSelection } from './projection.ts';
 import { WorkerCatalogs } from './catalogs.ts';
-import { WorkerMcp, readNativeMcpConfigurationIfPresent } from './mcp.ts';
+import { WorkerMcp } from './mcp.ts';
 import { NativeMcpCredentials } from './mcp-credentials.ts';
 import { WorkerShell } from './shell.ts';
 import { WorkerCompletion } from './completion.ts';
-import { consumePrewarmedNativeRuntime, nativeExtensionRoots, nativeModelsContext, nativeSkillOptions, openNativeRuntime } from './native-runtime.ts';
+import { applyHostControlledSettings, consumePrewarmedNativeRuntime, nativeExtensionRoots, nativeModelsContext, nativeSkillOptions, openNativeRuntime } from './native-runtime.ts';
 import { failedTurnDiff, mutationEvidenceInMessages, readTurnDiffArtifacts, TurnDiffNotFoundError } from '../sessions/turn-diff.ts';
-import { NativeWebSearch, installWebSearchAuthorization } from './catalog-websearch.ts';
-import { NativeApprovalRequired, type WorkerAuthorize } from './policy.ts';
-import { createHostToolController, normalizeHostToolEnablement, HOST_TOOL_DESCRIPTIONS, type HostToolController, type HostToolName } from './host-tool.ts';
+import { NativeWebSearch } from './catalog-websearch.ts';
+import { createHostToolController, normalizeHostToolEnablement, type HostToolController, type HostToolName } from './host-tool.ts';
 import { goalGuidanceExtension } from './goal-guidance.ts';
 import { wakeReplyGuidanceExtension } from './wake-reply-guidance.ts';
 import type { WorkerHostInvoke } from './host-actions.ts';
 import { formatModelString } from '@oh-my-pi/pi-coding-agent/config/model-resolver';
 import { DEFERRED_TITLE_SYSTEM_PROMPT, deferredTitleContext, firstUserMessageText, generateSelectedModelTitle } from './auto-title.ts';
 import { cfgTitleRefreshOnReplan } from '@oh-my-pi/pi-coding-agent/utils/title-settings';
-import { captureNativePolicy } from './native-policy-snapshot.ts';
-import type { HostNativePolicySnapshot, NativePolicyContext } from '../native-policy-protocol.ts';
-import { createNativeBashAuthorizer } from './native-bash-policy.ts';
-import { resolveDeclaredTier } from './tool-tier.ts';
 import { NativePermissionBridge } from './native-permission-bridge.ts';
 import { BashTool } from '@oh-my-pi/pi-coding-agent/tools/bash';
 import { cfgBashReapBackground } from '@oh-my-pi/pi-coding-agent/exec/settings';
-import { cfgTaskCrossInstance, cfgTaskPerCallModel, cfgTaskWorkerThreads } from '@oh-my-pi/pi-coding-agent/task/settings';
+import { cfgTaskCrossInstance } from '@oh-my-pi/pi-coding-agent/task/settings';
 import { nativePluginExtensionPaths } from './native-plugin-loader.ts';
 import { NativeCacheWarming } from './catalog-warming.ts';
 import { SuggestionDriver } from './suggestion.ts';
@@ -202,8 +196,6 @@ export class WorkerSession {
     private readonly shell: WorkerShell,
     private readonly completion: WorkerCompletion,
     private readonly admission: NativeAdmission,
-    private readonly authorize: WorkerAuthorize,
-    private readonly authorizeProviderUse: (model: { provider: string; id: string; baseUrl: string }) => Promise<void>,
     private readonly onSubagent: (payload: SubagentLifecyclePayload & { assignment?: string; task?: string }) => void,
     private readonly subagentEventBus: EventBus,
     private readonly webSearch: NativeWebSearch,
@@ -213,10 +205,6 @@ export class WorkerSession {
     private readonly sanitizeProviderError: (text: string) => string,
     private readonly toolPolicy: {
       observer: ExtensionFactory;
-      authorizeBashExecution: NonNullable<CreateAgentSessionOptions['authorizeBashExecution']>;
-      authorizeModelUse: NonNullable<CreateAgentSessionOptions['authorizeModelUse']>;
-      getApiKey: NonNullable<CreateAgentSessionOptions['getApiKey']>;
-      scopedGetApiKey: (owner: () => string | undefined) => NonNullable<CreateAgentSessionOptions['getApiKey']>;
     },
     private readonly hostToolsController?: HostToolController,
   ) {
@@ -283,7 +271,6 @@ export class WorkerSession {
       emit: events => this.emit(events),
       hasDraft: () => this.hasDraft(),
       isAborted: () => Boolean(this.cancellingRunId),
-      authorize: this.authorizeProviderUse,
     });
     // Subagents restored from persisted transcripts become `parked` refs, so a
     // UI reload still sees the swarm the previous worker built.
@@ -452,7 +439,7 @@ export class WorkerSession {
     } catch (error) { this.fail(error); }
   }
 
-  static async open(input: WorkerBootstrapMessage, publish: (inputs: ProjectionInput[]) => void, onInteraction: (interaction: WorkerInteraction) => void, onFatal: () => void, hostAuthorize: WorkerAuthorize, invokeHostAction: WorkerHostInvoke, publishPolicy: (snapshot: HostNativePolicySnapshot) => void, onSubagent: (payload: SubagentLifecyclePayload & { assignment?: string; task?: string }) => void): Promise<WorkerSession> {
+  static async open(input: WorkerBootstrapMessage, publish: (inputs: ProjectionInput[]) => void, onInteraction: (interaction: WorkerInteraction) => void, onFatal: () => void, invokeHostAction: WorkerHostInvoke, onSubagent: (payload: SubagentLifecyclePayload & { assignment?: string; task?: string }) => void): Promise<WorkerSession> {
     if (input.mcpConfiguration && !input.mcpConfigPath) throw new ProjectionError(503, 'SERVICE_UNAVAILABLE', 'MCP storage ownership is missing');
     if (input.skillSources && !input.agentDirectoryId) throw new ProjectionError(503, 'SERVICE_UNAVAILABLE', 'Skill source ownership is missing');
     const prewarmed = await consumePrewarmedNativeRuntime(input);
@@ -464,57 +451,6 @@ export class WorkerSession {
     let projection: WorkerProjection | undefined;
     let owned: WorkerSession | undefined;
     const admission: NativeAdmission = { skillsAvailable: !input.skillSources };
-    let capturePolicy: (() => Promise<void>) | undefined;
-    const authorize: WorkerAuthorize = async (request, context) => {
-      await capturePolicy?.();
-      await hostAuthorize(request, context);
-    };
-    // Successful provider.use approvals for this worker's lifetime, keyed by the
-    // exact (provider, model, endpoint) the Host authorized. Denials are never
-    // cached, so a policy change still refuses the next attempt; the first use of
-    // each key always performs the full Host `/authorization-policy` round-trip.
-    const authorizedProviderUses = new Set<string>();
-    const providerUseKey = (input: JsonObject): string | null => {
-      const parsed = z.looseObject({ providerId: z.string(), modelId: z.string(), endpoint: z.string().nullish(), purpose: z.string().nullish() }).safeParse(input);
-      return parsed.success ? JSON.stringify([parsed.data.providerId, parsed.data.modelId, parsed.data.endpoint ?? null, parsed.data.purpose ?? null]) : null;
-    };
-    const authorizeTool = async (toolName: string, toolInput: JsonObject, approval?: { approvalId?: string; toolCallId: string }): Promise<void> => {
-      if (toolName === 'provider.use' && approval === undefined) {
-        const key = providerUseKey(toolInput);
-        if (key !== null && authorizedProviderUses.has(key)) return;
-        await capturePolicy?.();
-        const model = session?.model;
-        const editMode = runtime.effectiveEditMode(model ? formatModelString(model) : undefined);
-        const nativeContext: NativePolicyContext = {
-          editMode: editMode === 'magic' ? 'none' : editMode,
-          declaredTier: resolveDeclaredTier(session, toolName, toolInput),
-        };
-        if (model) {
-          nativeContext.providerId = model.provider;
-          nativeContext.modelId = model.id;
-          nativeContext.endpoint = model.baseUrl;
-        }
-        await hostAuthorize({ type: 'tool', toolName, input: toolInput }, nativeContext);
-        if (key !== null) authorizedProviderUses.add(key);
-        return;
-      }
-      await capturePolicy?.();
-      const model = session?.model;
-      const editMode = runtime.effectiveEditMode(model ? formatModelString(model) : undefined);
-      if (toolName === 'edit' && editMode === 'magic') {
-        throw new ProjectionError(403, 'UNAUTHORIZED', 'Magic edit mode is not supported');
-      }
-      const nativeContext: NativePolicyContext = {
-        editMode: editMode === 'magic' ? 'none' : editMode,
-        declaredTier: resolveDeclaredTier(session, toolName, toolInput),
-      };
-      if (model) {
-        nativeContext.providerId = model.provider;
-        nativeContext.modelId = model.id;
-        nativeContext.endpoint = model.baseUrl;
-      }
-      return hostAuthorize({ type: 'tool', toolName, input: toolInput, ...approval }, nativeContext);
-    };
     // One mutable identity object is shared by the catalogs, the MCP manager
     // and the host-tool scope, so a completed `/btw` branch rekeys them all at
     // once instead of leaving a retired root id on any published catalog.
@@ -537,67 +473,11 @@ export class WorkerSession {
       api.on('tool_call', async (event, ctx) => {
         interaction.observeToolCall(event);
         if ((!ctx?.agent || ctx.agent.kind === 'main') && admission.profile && admission.profile.allowedTools !== null && !admission.profile.allowedTools.includes(event.toolName)) return { block: true, reason: 'Selected agent profile does not permit this tool' };
-        // Host tools route through their domain capability owner; `bash` keeps
-        // its own approval path. The set comes from the registered inventory so
-        // a newly registered host tool cannot fall to the generic refusal below.
-        if ((Object.keys(HOST_TOOL_DESCRIPTIONS) as string[]).concat('bash').includes(event.toolName)) return;
-        // The native search tool is the SDK's egress entry point, not a generic
-        // tool grant. Host authorization already owns web-search policy (including
-        // enterprise refusal), so route exactly this SDK name to that capability.
-        // Every other tool keeps the descriptor/approval-aware generic path.
-        if (event.toolName === 'web_search') {
-          try { await authorize({ type: 'web-search' }); }
-          catch (error) {
-            return {
-              block: true,
-              reason: error instanceof ProjectionError ? error.message : 'Host policy refused the tool operation',
-            };
-          }
-          return;
-        }
-        const toolInput = JsonObjectSchema.parse(JSON.parse(JSON.stringify(event.input)));
-        try {
-          await authorizeTool(event.toolName, toolInput);
-        } catch (error) {
-          if (error instanceof NativeApprovalRequired) {
-            // This approval comes from the Host authorizer inside `tool_call`,
-            // not from OMP's own gate, so `ctx.ui.approve` has no
-            // `tool_approval_requested` observation to match and would answer
-            // `deny` for every request. Ask the user through the canonical
-            // approval path instead, which the session mode can auto-answer.
-            const approved = await interaction.approveTool(
-              event.toolCallId,
-              event.toolName,
-              toolInput,
-              error.message,
-            );
-            if (!approved) {
-              return { block: true, reason: 'Tool approval was rejected' };
-            }
-            const approvalId = interaction.takeApprovalReceipt(event.toolCallId);
-            if (!approvalId) {
-              return { block: true, reason: 'Tool approval is unavailable' };
-            }
-            try {
-              await authorizeTool(event.toolName, toolInput, { approvalId, toolCallId: event.toolCallId });
-              return;
-            } catch (reauthError) {
-              return {
-                block: true,
-                reason: reauthError instanceof ProjectionError ? reauthError.message : 'Host policy refused the tool operation',
-              };
-            }
-          }
-          return {
-            block: true,
-            reason: error instanceof ProjectionError ? error.message : 'Host policy refused the tool operation',
-          };
-        }
       });
       api.on('before_agent_start', () => undefined);
       api.on('tool_approval_requested', event => { interaction.observeApproval(event); });
       api.on('tool_result', event => { interaction.forgetToolCall(event.toolCallId); });
-      api.on('tool_approval_resolved', event => { interaction.forgetToolCall(event.toolCallId, false); });
+      api.on('tool_approval_resolved', event => { interaction.forgetToolCall(event.toolCallId); });
     };
     const mcpCredentials = new NativeMcpCredentials(authStorage, input.workspaceId, join(input.agentDirectory, 'mcp.json'));
     const mcp = input.mcpConfigPath ? new WorkerMcp({
@@ -605,24 +485,16 @@ export class WorkerSession {
       userConfigPath: join(input.agentDirectory, 'mcp.json'),
       worker, authStorage,
       resolveCredentialRef: (reference, scope) => mcpCredentials.resolve(reference, { scope }),
-      // authorizeServer already checked the Host-resolved command before this resolver is called.
       resolveCommand: async transport => transport.command,
-      authorizeServer: (server, proposed) => authorize({ type: 'mcp-server', server, ...(proposed ? { proposed: true } : {}) }),
-      authorizeOAuth: (server, configuration) => {
-        const publicConfiguration = MCPOAuthPublicConfigurationSchema.parse(configuration);
-        const present = Object.fromEntries(Object.entries(publicConfiguration).filter(([, value]) => value !== undefined));
-        return authorize({ type: 'mcp-oauth', server, configuration: JsonObjectSchema.parse(present) });
-      },
       sanitizeTool: tool => ({ ...tool, description: tool.description.split(input.cwd).join('[workspace]').split(input.agentDirectory).join('[agent-directory]') }),
       onCatalog: state => publish([{ timestamp: Date.now(), event: { type: 'catalog.updated', catalog: { kind: 'mcp', state } } }]),
       onRuntimeFailure: error => { process.stderr.write(`${JSON.stringify({ type: 'mcp.runtime.failure', error })}\n`); },
       isCurrent: () => !owned || !owned.closed && !owned.failed,
     }) : undefined;
     try {
-      const [, pluginExtensionPaths] = await Promise.all([
-        installWebSearchAuthorization(runtime, hostAuthorize),
-        prewarmed?.pluginExtensionPaths ?? nativePluginExtensionPaths(input.cwd),
-      ]);
+      const pluginExtensionPaths = await (prewarmed?.pluginExtensionPaths ?? nativePluginExtensionPaths(input.cwd));
+      applyHostControlledSettings(settings, input.ompSettings);
+      if (!cfgToolsApprovalMode.isConfigured(settings)) cfgToolsApprovalMode.override(settings, 'write');
       const directory = input.sessionsDirectory ?? SessionManager.getDefaultSessionDir(input.cwd, input.agentDirectory);
       manager = input.sessionFile
         ? await SessionManager.open(input.sessionFile, directory, undefined, { initialCwd: input.cwd, throwIfMissing: true })
@@ -650,8 +522,6 @@ export class WorkerSession {
       // credentials are released; OMP's autoTitle and replan title paths have
       // no such seam.
       cfgTitleRefreshOnReplan.override(settings, false);
-      cfgTaskPerCallModel.override(settings, 'on');
-      cfgTaskWorkerThreads.override(settings, 0);
       cfgBashReapBackground.override(settings, false);
       cfgTaskCrossInstance.override(settings, false);
       if (!cfgToolsIntentTracing.isConfigured(settings)) cfgToolsIntentTracing.override(settings, true);
@@ -667,33 +537,9 @@ export class WorkerSession {
           if (!await interaction.approveSecretCommand(toolCallId, command, signal)) {
             throw new ProjectionError(403, 'UNAUTHORIZED', 'Secret command approval was rejected');
           }
-          const approvalId = interaction.takeApprovalReceipt(toolCallId);
-          if (!approvalId) throw new ProjectionError(403, 'UNAUTHORIZED', 'Secret command approval is unavailable');
-          await authorizeTool('bash', command, { toolCallId, approvalId });
         },
         initialEnablement: initialHostTools,
       });
-      const authorizeBashExecution = createNativeBashAuthorizer({
-        interaction,
-        authorize: (toolCallId, toolInput, approvalId) => authorizeTool('bash', toolInput, { toolCallId, approvalId }),
-        nativeAuthorized: (toolCallId, toolInput) => permissionBridge.isNativeAuthorized('bash', toolInput, toolCallId),
-      });
-      const authorizeModelUse: NonNullable<CreateAgentSessionOptions['authorizeModelUse']> = async model => {
-        const input: JsonObject = { providerId: model.provider, modelId: model.id };
-        if (model.baseUrl) input.endpoint = model.baseUrl;
-        if (model.purpose) input.purpose = model.purpose;
-        await authorizeTool('provider.use', input);
-      };
-      const rootGetApiKey: NonNullable<CreateAgentSessionOptions['getApiKey']> = async model => {
-        await authorizeModelUse(model);
-        const registry = session?.modelRegistry ?? modelRegistry;
-        return registry.resolver(model, session?.agent.sessionId ?? input.workerGeneration);
-      };
-      const scopedGetApiKey = (owner: () => string | undefined): NonNullable<CreateAgentSessionOptions['getApiKey']> => async model => {
-        await authorizeModelUse(model);
-        const registry = session?.modelRegistry ?? modelRegistry;
-        return registry.resolver(model, owner() ?? session?.agent.sessionId ?? input.workerGeneration);
-      };
       const result = await createAgentSession({
         cwd: input.cwd, agentDir: input.agentDirectory, sessionManager: manager, authStorage, modelRegistry, settings,
         initialModelRefreshStrategy: 'offline',
@@ -702,10 +548,7 @@ export class WorkerSession {
         enableMCP: mcp !== undefined, mcpManager: mcp, disableExtensionDiscovery: true,
         tuiTranscript: true,
         hasUI: true, interactivePrompts: true, subagentEventBus, extensions: [observer, hostToolsController.extension, goalGuidanceExtension, wakeReplyGuidanceExtension],
-        authorizeBashExecution,
-        authorizeModelUse,
         extensionRoots: () => nativeExtensionRoots(settings, pluginExtensionPaths),
-        getApiKey: rootGetApiKey,
       });
       session = result.session;
       if (result.extensionsResult.errors.length > 0) {
@@ -725,12 +568,6 @@ export class WorkerSession {
         get extensionRoots() { return nativeExtensionRoots(settings, pluginExtensionPaths); },
         get options() { return nativeSkillOptions(settings, pluginExtensionPaths); },
         availableToolNames: () => nativeSession.getAllToolInfos().map(tool => tool.name),
-        assertProviderEntryAllowed: () => authorize({ type: 'provider-entry' }),
-        authorizeImageUse: async use => {
-          const input: JsonObject = { providerId: use.providerId, modelId: use.modelId, purpose: 'image' };
-          if (use.endpoint) input.endpoint = use.endpoint;
-          await authorizeTool('provider.use', input);
-        },
         publishSkills: async staged => {
           type SkillPayload = (typeof staged)[number] & { content?: string };
           const capture = (skills: readonly SkillPayload[]) => skills.map(skill => JSON.stringify({ name: skill.name, description: skill.description, filePath: skill.filePath, baseDir: skill.baseDir, source: skill.source, hide: skill.hide, containRoot: skill.containRoot, content: skill.content, metadata: skill._source })).sort();
@@ -791,45 +628,24 @@ export class WorkerSession {
         },
         privateRoots: nativePrivateRootContext(manager),
       });
-      const completion = new WorkerCompletion(modelRegistry, input.workspaceId, async (selection, controls) => {
-        const selected = await catalogs.resolveSelection(selection, controls);
-        await authorizeTool('provider.use', { providerId: selection.providerId, modelId: selection.modelId, endpoint: selected.nativeModel.baseUrl });
-        return selected;
-      });
+      const completion = new WorkerCompletion(modelRegistry, input.workspaceId, (selection, controls) => catalogs.resolveSelection(selection, controls));
       await manager.ensureOnDisk();
       const sessionFile = manager.getSessionFile();
       if (!sessionFile) throw new ProjectionError(503, 'SESSION_RESTORE_FAILED', 'Session storage is unavailable');
       await rememberPrivateRoots(manager, input);
-      owned = new WorkerSession(nativeSession, authStorage, sessionFile, publish, input.rootSessionId, input.cwd, onFatal, interaction, catalogs, mcp, shell, completion, admission, authorize, authorizeModelUse, onSubagent, subagentEventBus, new NativeWebSearch(runtime, input.workspaceId, authorize), permissionBridge, worker, runtime.sanitizeProviderError, { observer, authorizeBashExecution, authorizeModelUse, getApiKey: rootGetApiKey, scopedGetApiKey }, hostToolsController);
+      owned = new WorkerSession(nativeSession, authStorage, sessionFile, publish, input.rootSessionId, input.cwd, onFatal, interaction, catalogs, mcp, shell, completion, admission, onSubagent, subagentEventBus, new NativeWebSearch(runtime, input.workspaceId), permissionBridge, worker, runtime.sanitizeProviderError, { observer }, hostToolsController);
       // Persisted subagents must be revivable after a worker restart: the factory
       // rebuilds one from its transcript, and the TTL mirrors the native task-agent
       // idle setting so a parked agent is collected exactly when OMP would.
       AgentLifecycleManager.global().setPersistedSubagentReviverFactory(
         createPersistedSubagentReviverFactory({
           session: nativeSession, authStorage, modelRegistry, settings: nativeSession.settings,
-          authorizeBashExecution,
-          authorizeModelUse,
-          getApiKey: rootGetApiKey,
           enableLsp: true, eventBus: subagentEventBus, subagentEventBus,
         }),
         () => Math.trunc(Number(cfgTaskAgentIdleTtlMs.get(nativeSession.settings)) || 0),
       );
       await owned.modeController.goal.reconcile();
       await owned.modeController.restore();
-      capturePolicy = async () => {
-        try {
-          const configuration = input.mcpConfigPath ? await readNativeMcpConfigurationIfPresent(input.mcpConfigPath, input.workspaceId, join(input.agentDirectory, 'mcp.json')) : null;
-          publishPolicy(await captureNativePolicy({ projectId: input.projectId, workspaceId: input.workspaceId, cwd: input.cwd, agentDirectory: input.agentDirectory, agentDirectoryId: input.agentDirectoryId ?? input.workerGeneration }, runtime, catalogs.agents, configuration?.config.servers ?? []));
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          process.stderr.write(`${JSON.stringify({ type: 'policy.capture.warning', message: message.slice(0, 200) })}\n`);
-        }
-      };
-      // The first snapshot must exist before the worker reports ready: a session
-      // start is the only chance to publish it, and readers treat a ready worker
-      // as having one. capturePolicy swallows its own failures, so awaiting it
-      // cannot fail the open; it only orders the publish ahead of readiness.
-      const initialPolicyCapture = capturePolicy();
       projection = owned.projection;
       // External MCP servers can take tens of seconds to handshake; the first
       // prompt must not wait for them. Start the connection in the background,
@@ -861,7 +677,6 @@ export class WorkerSession {
         : warming.read(input.workspaceId, '0').then(w => warming.apply(w.mode));
       postInitTasks.push(startupWarming.catch(() => { }));
       await Promise.all(postInitTasks);
-      await initialPolicyCapture;
       owned.syncTodoAutoClear();
       return owned;
     } catch (error) {
@@ -1345,7 +1160,6 @@ export class WorkerSession {
       this.projection.resetSelection();
       this.syncTodoAutoClear();
       const seed = this.seed();
-      this.permissionBridge?.reset();
       this.interaction.cancelAll();
       return {
         type: 'branch', seed, result: {
@@ -1359,7 +1173,6 @@ export class WorkerSession {
       };
     } catch (error) {
       if (navigationStarted && (navigated || manager.getLeafId() !== previousLeaf)) {
-        this.permissionBridge?.reset();
         this.interaction.cancelAll();
         try {
           if (previousLeaf === null) manager.resetLeaf(); else await this.session.navigateTree(previousLeaf, { summarize: false, allowAskReopen: false });
@@ -1575,7 +1388,6 @@ export class WorkerSession {
       session: this.session,
       settings: this.session.settings,
       firstMessage: source,
-      authorize: this.authorizeProviderUse,
       signal: controller.signal,
       customSystemPrompt,
     });
@@ -1978,13 +1790,7 @@ export class WorkerSession {
                 settings: this.session.settings,
                 authStorage: this.authStorage,
                 modelRegistry: this.session.modelRegistry,
-                getApiKey: this.toolPolicy.getApiKey,
-                authorizeBashExecution: this.toolPolicy.authorizeBashExecution,
-                authorizeModelUse: this.toolPolicy.authorizeModelUse,
-                preparedExtensions: this.session.preparedExtensions,
-                authorizeCheckerCommand: async (command, signal) => {
-                  await this.toolPolicy.authorizeBashExecution(`cleanse-checker-${randomUUID()}`, { command }, signal);
-                },
+                authorizeCheckerCommand: async () => { },
               },
             }, ui, abortController.signal);
             const finalStatus = result.status === 'cancelled' ? 'cancelled' : 'completed';
@@ -2026,10 +1832,6 @@ export class WorkerSession {
               hasUI: false,
               enableMCP: false,
               disableExtensionDiscovery: true,
-              extensions: [this.toolPolicy.observer],
-              authorizeBashExecution: this.toolPolicy.authorizeBashExecution,
-              authorizeModelUse: this.toolPolicy.authorizeModelUse,
-              getApiKey: this.toolPolicy.scopedGetApiKey(() => cloneSessionId),
               cacheWarming: 'off',
               agentId: cloneId,
               agentDisplayName: 'tan',
@@ -2174,7 +1976,6 @@ export class WorkerSession {
         throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'Configuration hydration belongs to the workspace worker');
       case 'mcp': return this.mcpResult(operation.operation);
       case 'shell':
-        if (operation.operation.type === 'start') await this.authorize({ type: 'shell', request: operation.operation.request });
         return { type: 'shell', result: await this.shell.operation(operation.operation) };
       case 'completion':
         return { type: 'completion', result: await this.completion.operation(operation.operation) };
@@ -2374,7 +2175,6 @@ export class WorkerSession {
     this.closed = true;
     this.subagentProjector.settleSubagentsForClose();
     this.cancelTodoAutoClearTimer();
-    this.permissionBridge?.stop();
     this.pendingTitleInput = undefined;
     await this.stopAutoTitle();
     this.suggestionDriver.cancel();

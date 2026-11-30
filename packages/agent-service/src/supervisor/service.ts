@@ -25,7 +25,7 @@ import type {
   SessionToolsCatalog,
 } from '@openchamber/agent-contract';
 import { HostStreamingPromptRequestSchema, WorkerBootstrapSchema, WorkerOperationSchema } from '../protocol.ts';
-import type { WorkerBootstrap, WorkerInfo, WorkerPolicyRequest, WorkerPolicyResult } from '../protocol.ts';
+import type { WorkerBootstrap, WorkerInfo } from '../protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import { RequestError, readBody, identity } from './service-http.ts';
 import { SessionRegistry, type NativeArchiveImported, type NativeArchiveInventory, type NativeEntryResult, type SessionForkResult, type SessionList } from '../sessions/registry.ts';
@@ -41,15 +41,15 @@ import { SessionWarming } from './session-warming.ts';
 import { WorkspaceRoutes } from './workspace-routes.ts';
 import { WebSearchCoordinator } from './websearch.ts';
 import { ShellCoordinator } from './shell.ts';
-import type { PermissionMode } from './host-authorization-protocol.ts';
+import type { PermissionMode } from './host-protocol.ts';
 import { getOmpSdkVersion } from './omp-version.ts';
-import { HostAuthorizationScopeSchema, HostSessionBootstrapSchema, HostSessionPermissionModeSchema, HostSessionForkAckSchema, HostSessionRelocationFinalizeSchema, HostSessionRelocationFinalizedSchema, HostSessionRelocationPendingSchema, HostSessionRelocationPrepareSchema, HostSessionRelocationPreparedSchema, HostWorkspaceBootstrapSchema, HostWorkspaceRegisteredSchema } from './host-authorization-protocol.ts';
+import { HostAuthorizationScopeSchema, HostSessionBootstrapSchema, HostSessionPermissionModeSchema, HostSessionForkAckSchema, HostSessionRelocationFinalizeSchema, HostSessionRelocationFinalizedSchema, HostSessionRelocationPendingSchema, HostSessionRelocationPrepareSchema, HostSessionRelocationPreparedSchema, HostWorkspaceBootstrapSchema, HostWorkspaceRegisteredSchema } from './host-protocol.ts';
 import type { PrivateCredentialResolveResult, PrivateCredentialHandoffResult } from '../catalogs/private-credentials.ts';
 import type { BehaviorFileCatalog, CommandCatalogState, PromptTemplateCatalogState, FileResourceSkillCatalog, FileResourceExpandResult, FileResourcePromptInputResult, SkillSourceRevisions } from '@openchamber/agent-contract';
 import { HostSkillSourceCommitSchema, HostSkillSourceResultSchema, type HostSkillSourceOperation, type HostSkillSourceResult } from './file-resources-host-protocol.ts';
 const SessionForkRequestSchema = z.strictObject({ sourceSessionId: EntityIdSchema, entryId: EntityIdSchema.nullable(), mode: z.enum(['selected', 'full']), forkTicketId: EntityIdSchema.optional() }).refine(input => input.mode === 'full' || input.entryId !== null, { message: 'Selected forks require an entry identity', path: ['entryId'] });
 const SessionReopenRequestSchema = HostSessionBootstrapSchema.omit({ sessionFile: true });
-import type { NativeOperationDescriptor, HostActionRequest, HostActionResult, HostNativePolicySnapshot } from './host-authorization-protocol.ts';
+import type { HostActionRequest, HostActionResult } from './host-protocol.ts';
 import type { PermissionAuthority } from '../interaction/manager.ts';
 interface ServiceOptions {
   workerEntrypoint: string;
@@ -60,7 +60,6 @@ interface ServiceOptions {
   approvalPolicyCommit?: ApprovalPolicyCommit;
   approvalPolicyLoad?: ApprovalPolicyLoad;
   permissionAuthority?: PermissionAuthority;
-  policyCheck?: (rootSessionId: string, request: WorkerPolicyRequest, descriptor?: NativeOperationDescriptor) => Promise<WorkerPolicyResult>;
   invokeHostAction?: (rootSessionId: string, request: HostActionRequest, signal: AbortSignal) => Promise<HostActionResult>;
   hostSkillSource: (operation: HostSkillSourceOperation) => Promise<HostSkillSourceResult>;
   onDiagnostic?: (entry: WorkerDiagnostic) => void;
@@ -80,7 +79,6 @@ type ServiceHealthObservation = Pick<AgentServiceReady, 'engine' | 'version'> & 
 type ServiceResponse =
   | ServiceHealthObservation
   | typeof capabilitiesResponse
-  | HostNativePolicySnapshot
   | AgentServiceReady
   | z.infer<typeof HostAuthorizationScopeSchema | typeof HostWorkspaceRegisteredSchema | typeof HostSessionRelocationPreparedSchema | typeof HostSessionRelocationFinalizedSchema | typeof HostSessionRelocationPendingSchema>
   | WorkerInfo | { workers: RegisteredWorkerInfo[] }
@@ -146,25 +144,28 @@ export class AgentService {
   constructor(private readonly options: ServiceOptions) {
     this.secret = Buffer.from(InternalSecretSchema.parse(options.internalSecret), 'hex');
     this.workers = new WorkerRegistry({
-      workerEntrypoint: options.workerEntrypoint, workerRuntime: options.workerRuntime, onDiagnostic: options.onDiagnostic, policyCheck: options.policyCheck, invokeHostAction: options.invokeHostAction,
+      workerEntrypoint: options.workerEntrypoint, workerRuntime: options.workerRuntime, onDiagnostic: options.onDiagnostic, invokeHostAction: options.invokeHostAction,
       capacityPolicy: options.workerCapacityPolicy,
       isSessionIdle: rootSessionId => this.sessions?.isIdleForEviction(rootSessionId) ?? false,
       sessionOpening: rootSessionId => this.sessions?.openingPromise(rootSessionId),
       isSessionKeptWarm: rootSessionId => this.sessionWarming?.isKeptWarm(rootSessionId) ?? false,
-      consumeApprovalGrant: (...args) => this.sessions.consumeApprovalGrant(...args),
       prepareBootstrap: async input => {
         this.sessions.assertBootstrapWritable(input);
         if (!this.ready) return input;
         if (!this.workspaceCatalogs.matches(input)) throw new WorkerOperationError(403, 'UNAUTHORIZED', 'The session bootstrap does not match the admitted workspace');
         const workspace = this.workspaceCatalogs.get(input.workspaceId);
         const agentDirectoryId = input.agentDirectoryId ?? workspace.agentDirectoryId;
-        return {
+        const workspaceSettings = this.workspaceCatalogs.ompSettings(input.workspaceId);
+        const merged = workspaceSettings === undefined ? input.ompSettings : { ...workspaceSettings, ...input.ompSettings };
+        const prepared = {
           ...input,
           agentDirectoryId,
           catalogRevision: this.workspaceCatalogs.revision(input.workspaceId, agentDirectoryId),
           observationEpoch: this.observationEpoch,
           sessionWarmingMode: this.sessionWarming.overrideMode(input.rootSessionId),
         };
+        if (merged === undefined) return prepared;
+        return { ...prepared, ompSettings: merged };
       }, callbacks: {
         onOpened: (...args) => this.sessions.onOpened(...args),
         onEvents: (...args) => this.sessions.onEvents(...args),
@@ -505,16 +506,6 @@ export class AgentService {
         const scope = this.authorizationScope(identity(authorization[1]));
         if (!scope) throw new WorkerOperationError(503, 'SERVICE_UNAVAILABLE', 'The session authorization scope is unavailable');
         respondJson(response, 200, scope); return;
-      }
-      const nativePolicy = /^\/internal\/workspaces\/([^/]+)\/authorization-policy$/.exec(url.pathname);
-      if (nativePolicy && request.method === 'GET') {
-        const workspaceId = identity(nativePolicy[1]);
-        const workspace = this.workspaceCatalogs.get(workspaceId);
-        const selectedAgentDirectoryId = url.searchParams.get('agentDirectoryId');
-        const agentDirectoryId = selectedAgentDirectoryId === null ? workspace.agentDirectoryId : identity(selectedAgentDirectoryId);
-        if (!workspace.agentDirectoryIds.includes(agentDirectoryId)) throw new WorkerOperationError(403, 'UNAUTHORIZED', 'The agent directory is not registered with this workspace');
-        const selectedRoot = url.searchParams.get('rootSessionId');
-        respondJson(response, 200, this.workers.authorizationPolicy(workspaceId, agentDirectoryId, selectedRoot === null ? undefined : identity(selectedRoot))); return;
       }
       const workspace = /^\/internal\/workspaces\/([^/]+)$/.exec(url.pathname);
       if (workspace && request.method === 'POST') {

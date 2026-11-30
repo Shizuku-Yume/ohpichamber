@@ -9,7 +9,7 @@ import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manage
 import { z } from 'zod';
 import { MCPCatalogReadSchema, RuntimeSessionSchema } from '@openchamber/agent-contract';
 import type { HostSkillSourceResult } from './file-resources-host-protocol.ts';
-import { HostSessionBootstrapSchema } from './host-authorization-protocol.ts';
+import { HostSessionBootstrapSchema } from './host-protocol.ts';
 
 type ReopenBody = z.infer<typeof HostSessionBootstrapSchema>;
 import { AgentService } from './service.ts';
@@ -56,7 +56,6 @@ test('private reopen returns a live root without re-admission and keeps scope re
     internalSecret: secret,
     stateDirectory: join(root, 'service-state'),
     port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async (operation): Promise<HostSkillSourceResult> => {
       if (operation.action !== 'reconcile') return { status: 'failed', code: 'SERVICE_UNAVAILABLE' };

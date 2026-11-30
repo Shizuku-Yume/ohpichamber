@@ -153,7 +153,7 @@ export async function resolve(specifier, context, nextResolve) {
       }
     }
     if (specifier === '@openchamber/agent-service/private-protocol') {
-      const candidate = path.join(runtime, 'service', 'dist', 'supervisor', 'host-authorization-protocol.js');
+      const candidate = path.join(runtime, 'service', 'dist', 'supervisor', 'host-protocol.js');
       if (fs.existsSync(candidate)) {
         return { format: 'module', shortCircuit: true, url: pathToFileURL(candidate).href };
       }

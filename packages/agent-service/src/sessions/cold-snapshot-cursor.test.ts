@@ -58,7 +58,6 @@ test('a cold deleted-space snapshot cursor is accepted by the session stream', a
     internalSecret: secret,
     stateDirectory,
     port,
-    policyCheck: async () => ({ allowed: true }),
     invokeHostAction: async () => { throw new Error('Unexpected Host action'); },
     hostSkillSource: async operation => operation.action === 'reconcile'
       ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } }

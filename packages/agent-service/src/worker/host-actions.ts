@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { JsonValue } from '@openchamber/agent-contract';
 import type { WorkerReply } from '../protocol.ts';
-import type { HostActionRequest, HostActionResult } from '../native-policy-protocol.ts';
+import type { HostActionRequest, HostActionResult } from '../host-action-protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 
 export type WorkerHostInvoke = (request: HostActionRequest, signal: AbortSignal) => Promise<JsonValue>;

@@ -50,7 +50,6 @@ test('an idle root is evicted and reopens cold with native history; a turn and a
     workerEntrypoint, workerRuntime: process.execPath,
     startupTimeoutMs: 30_000, stopTimeoutMs: 3_000,
     capacityPolicy: { ...WORKER_CAPACITY_POLICY, idleEvictionTimeoutMs: 150, reapIntervalMs: 20 },
-    policyCheck: async () => ({ allowed: true }),
     isSessionIdle: rootSessionId => sessionAccess.registry?.isIdleForEviction(rootSessionId) ?? false,
     callbacks: {
       onOpened: (...args) => sessionAccess.registry!.onOpened(...args),
@@ -186,7 +185,6 @@ test('a running subagent blocks eviction and worker stop settles it to cancelled
     workerEntrypoint, workerRuntime: process.execPath,
     startupTimeoutMs: 30_000, stopTimeoutMs: 3_000,
     capacityPolicy: { ...WORKER_CAPACITY_POLICY, idleEvictionTimeoutMs: 150, reapIntervalMs: 20 },
-    policyCheck: async () => ({ allowed: true }),
     isSessionIdle: rootSessionId => sessionAccess.registry?.isIdleForEviction(rootSessionId) ?? false,
     callbacks: {
       onOpened: (...args) => sessionAccess.registry!.onOpened(...args),
@@ -287,7 +285,6 @@ test('killing the worker while a subagent runs leaves a settled hub roster the r
   const workers = new WorkerRegistry({
     workerEntrypoint, workerRuntime: process.execPath,
     startupTimeoutMs: 30_000, stopTimeoutMs: 3_000,
-    policyCheck: async () => ({ allowed: true }),
     isSessionIdle: rootSessionId => sessionAccess.registry?.isIdleForEviction(rootSessionId) ?? false,
     callbacks: {
       onOpened: (...args) => sessionAccess.registry!.onOpened(...args),
@@ -336,7 +333,6 @@ test('killing the worker while a subagent runs leaves a settled hub roster the r
     const workers2 = new WorkerRegistry({
       workerEntrypoint, workerRuntime: process.execPath,
       startupTimeoutMs: 30_000, stopTimeoutMs: 3_000,
-      policyCheck: async () => ({ allowed: true }),
       isSessionIdle: rootSessionId => sessionAccess.registry?.isIdleForEviction(rootSessionId) ?? false,
       callbacks: {
         onOpened: (...args) => sessionAccess.registry!.onOpened(...args),
@@ -380,7 +376,6 @@ test('killing the worker while a subagent runs leaves a settled hub roster the r
     const workers3 = new WorkerRegistry({
       workerEntrypoint, workerRuntime: process.execPath,
       startupTimeoutMs: 30_000, stopTimeoutMs: 3_000,
-      policyCheck: async () => ({ allowed: true }),
       isSessionIdle: rootSessionId => sessionAccess.registry?.isIdleForEviction(rootSessionId) ?? false,
       callbacks: {
         onOpened: (...args) => sessionAccess.registry!.onOpened(...args),
@@ -447,7 +442,6 @@ test('listHubSubagents never inherits stale metrics or childSessionId onto a fre
   const workers = new WorkerRegistry({
     workerEntrypoint, workerRuntime: process.execPath,
     startupTimeoutMs: 5_000, stopTimeoutMs: 1_000,
-    policyCheck: async () => ({ allowed: true }),
   });
   const registry = new SessionRegistry(stateDir, workers);
   try {

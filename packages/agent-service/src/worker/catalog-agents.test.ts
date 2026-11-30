@@ -2,18 +2,15 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { YAML } from 'bun';
 import { BUILTIN_TOOL_NAMES } from '@oh-my-pi/pi-coding-agent/tools/builtin-names';
 import { Settings, resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import { ModelRegistry } from '@oh-my-pi/pi-coding-agent/config/model-registry';
 import { loadBundledAgents } from '@oh-my-pi/pi-coding-agent/task/agents';
-import { cfgExtendedContext } from '@oh-my-pi/pi-coding-agent/session/context-settings';
 import { cfgTaskAgentModelOverrides } from '@oh-my-pi/pi-coding-agent/task/settings';
 import { parseFrontmatter } from '@oh-my-pi/pi-utils';
 import { NativeModels } from './catalog-models.ts';
 import { NativeAgents } from './catalog-agents.ts';
 import { nativeExtensionRoots, nativeModelsContext, openNativeRuntime } from './native-runtime.ts';
-import { captureNativePolicy } from './native-policy-snapshot.ts';
 import { StatelessWorker } from './stateless.ts';
 import { WorkerSession } from './session.ts';
 
@@ -342,12 +339,11 @@ You are an agent with legacy preset metadata.
       agentDirectoryId: 'source',
       catalogRevision: '0',
     };
-    const statelessWorker = await StatelessWorker.open(statelessBootstrap, async () => ({ allowed: true }));
+    const statelessWorker = await StatelessWorker.open(statelessBootstrap);
     expect(statelessWorker).toBeDefined();
     await statelessWorker.close();
 
     // Verify session worker starts on this workspace
-    let publishedSnapshot = false;
     const sessionWorker = await WorkerSession.open({
       type: 'bootstrap',
       rootSessionId: 'legacy-session-root',
@@ -358,70 +354,11 @@ You are an agent with legacy preset metadata.
       cwd,
       agentDirectory,
       sessionsDirectory: join(root, 'sessions'),
-    }, () => { }, () => { }, () => { }, async () => ({ allowed: true }), async () => ({ ok: true }), (snapshot) => { publishedSnapshot = Boolean(snapshot); }, () => { });
+    }, () => { }, () => { }, () => { }, async () => ({ ok: true }), () => { });
     expect(sessionWorker).toBeDefined();
-    expect(publishedSnapshot).toBe(true);
     await sessionWorker.close();
   } finally {
     runtime.authStorage.close();
-    resetSettingsForTest();
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test('NativeAgents.read and captureNativePolicy skip reapplyModelPolicies when inputs are unchanged and reapply once per change', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'catalog-agents-policy-guard-'));
-  const cwd = join(root, 'workspace');
-  const agentDirectory = join(root, 'agent');
-  await mkdir(cwd, { recursive: true });
-  await mkdir(agentDirectory, { recursive: true });
-  const runtime = await openNativeRuntime({ cwd, agentDirectory });
-  const writerSettings = await Settings.loadIsolated({ cwd, agentDir: agentDirectory });
-  const original = runtime.modelRegistry.reapplyModelPolicies.bind(runtime.modelRegistry);
-  let reapplyCalls = 0;
-  runtime.modelRegistry.reapplyModelPolicies = () => {
-    reapplyCalls += 1;
-    return original();
-  };
-  try {
-    const agents = new NativeAgents({
-      cwd, agentDirectory, models: runtime.models, modelRegistry: runtime.modelRegistry, settings: runtime.settings,
-      extensionRoots: nativeExtensionRoots(runtime.settings), availableToolNames: () => BUILTIN_TOOL_NAMES,
-    });
-    const snapshotInput = { projectId: 'project_1', workspaceId: 'workspace_1', cwd, agentDirectory, agentDirectoryId: 'source' };
-    await agents.read('workspace_1', '0');
-    await captureNativePolicy(snapshotInput, runtime, agents, []);
-    await agents.read('workspace_1', '0');
-    await captureNativePolicy(snapshotInput, runtime, agents, []);
-    expect(reapplyCalls).toBe(0);
-
-    // Policy setting change triggers exactly one reapply across read and policy snapshot.
-    cfgExtendedContext.set(writerSettings, !cfgExtendedContext.get(runtime.settings));
-    await writerSettings.flush();
-    await agents.read('workspace_1', '1');
-    expect(reapplyCalls).toBe(1);
-    await captureNativePolicy(snapshotInput, runtime, agents, []);
-    expect(reapplyCalls).toBe(1);
-
-    // models.yml change triggers exactly one reapply on captureNativePolicy, then stays at 0 on repeat reads.
-    await writeFile(runtime.modelsPath, YAML.stringify({
-      providers: {
-        'agents-guard-loopback': {
-          baseUrl: 'http://127.0.0.1:18080/v1',
-          auth: 'none',
-          api: 'openai-completions',
-          models: [{ id: 'guard-model', name: 'Guard Model', contextWindow: 8192, maxTokens: 256 }],
-        },
-      },
-    }), 'utf8');
-    await captureNativePolicy(snapshotInput, runtime, agents, []);
-    expect(reapplyCalls).toBe(2);
-    await agents.read('workspace_1', '2');
-    await captureNativePolicy(snapshotInput, runtime, agents, []);
-    expect(reapplyCalls).toBe(2);
-  } finally {
-    runtime.authStorage.close();
-    writerSettings.cancelPendingSaves();
     resetSettingsForTest();
     await rm(root, { recursive: true, force: true });
   }

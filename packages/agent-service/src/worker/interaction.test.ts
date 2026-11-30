@@ -156,52 +156,6 @@ test('a non-bash ACP prompt is a one-shot card without a session allowance', asy
   } finally { interaction.close(); }
 });
 
-test('native grant re-authorizes an exact command without a session allowance', async () => {
-  const requests: WorkerInteractionMessage[] = [];
-  const interaction = new WorkerInteraction({ request: request => requests.push(request), currentTurn: () => 'turn' });
-  const input = { command: 'printf grant' };
-  try {
-    const selection = interaction.requestNativeGrant('call-grant', input, undefined);
-    const request = requests[0];
-    if (request?.kind !== 'approval') throw new Error('Expected canonical approval request');
-    expect(request.nativeGrant).toBe(true);
-    expect(request.sessionRuleKey).toBeUndefined();
-    expect(request.policyTarget).toEqual({ toolName: 'bash', pattern: JSON.stringify(input) });
-    expect(interaction.resolveApproval(request.approvalId, 'approve')).toBe(true);
-    await expect(selection).resolves.toBe(true);
-    expect(interaction.takeApprovalReceipt('call-grant')).toBe(request.approvalId);
-  } finally { interaction.close(); }
-});
-
-test('a turn-less async job still raises its native grant and resolves by toolCallId only', async () => {
-  const requests: WorkerInteractionMessage[] = [];
-  const interaction = new WorkerInteraction({ request: request => requests.push(request), currentTurn: () => undefined });
-  const input = { command: 'printf async-job' };
-  try {
-    const first = interaction.requestNativeGrant('call-async-1', input, undefined);
-    const firstRequest = requests[0];
-    if (firstRequest?.kind !== 'approval') throw new Error('Expected canonical approval request');
-    expect(firstRequest.turnId).toBe('turn-0');
-    expect(firstRequest.toolCallId).toBe('call-async-1');
-    expect(firstRequest.nativeGrant).toBe(true);
-
-    const second = interaction.requestNativeGrant('call-async-2', input, undefined);
-    const secondRequest = requests[1];
-    if (secondRequest?.kind !== 'approval') throw new Error('Expected canonical approval request');
-    expect(secondRequest.toolCallId).toBe('call-async-2');
-    expect(secondRequest.approvalId).not.toBe(firstRequest.approvalId);
-
-    // The first grant answers only its own call: the second card stays pending.
-    expect(interaction.resolveApproval(firstRequest.approvalId, 'approve')).toBe(true);
-    await expect(first).resolves.toBe(true);
-    expect(interaction.takeApprovalReceipt('call-async-1')).toBe(firstRequest.approvalId);
-
-    expect(interaction.resolveApproval(secondRequest.approvalId, 'approve')).toBe(true);
-    await expect(second).resolves.toBe(true);
-    expect(interaction.takeApprovalReceipt('call-async-2')).toBe(secondRequest.approvalId);
-  } finally { interaction.close(); }
-});
-
 test('an already-aborted native prompt publishes no approval card', async () => {
   const requests: WorkerInteractionMessage[] = [];
   const interaction = new WorkerInteraction({ request: request => requests.push(request), currentTurn: () => 'turn' });
@@ -215,7 +169,6 @@ test('an already-aborted native prompt publishes no approval card', async () => 
   const toolCall = { toolCallId: 'call-aborted', toolName: 'bash', title: 'bash', rawInput: { command: 'printf aborted' } };
   try {
     await expect(interaction.requestPermission(toolCall, options, 'bash', controller.signal)).resolves.toBeUndefined();
-    await expect(interaction.requestNativeGrant('call-aborted', { command: 'printf aborted' }, controller.signal)).resolves.toBe(false);
     expect(requests).toEqual([]);
   } finally { interaction.close(); }
 });
@@ -248,7 +201,6 @@ test('steering signal cancels pending permission, removes handle, and prevents l
 
     // Stale handle removal: resolving after cancellation returns false and records no receipt
     expect(interaction.resolveApproval(approvalId, 'approve')).toBe(false);
-    expect(interaction.takeApprovalReceipt('call-steer')).toBeUndefined();
   } finally { interaction.close(); }
 });
 
@@ -278,7 +230,6 @@ test('aborting a pending permission emits cancel to clear the Host request and i
       { kind: 'cancel', approvalId: request.approvalId },
     ]);
     expect(interaction.resolveApproval(request.approvalId, 'approve')).toBe(false);
-    expect(interaction.takeApprovalReceipt('call-loop-abort')).toBeUndefined();
   } finally { interaction.close(); }
 });
 
@@ -358,7 +309,6 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
     const answer = await approvePromise;
     // Worker strictly returns 'once' for immediate execution; session policy is managed by Host CAS
     expect(answer).toBe('once');
-    expect(interaction.takeApprovalReceipt(toolCallId)).toBe(request.approvalId);
   });
 
   test('Host reject resolves SDK answer to "deny" and provides no execution receipt', async () => {
@@ -387,7 +337,6 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
 
     const answer = await approvePromise;
     expect(answer).toBe('deny');
-    expect(interaction.takeApprovalReceipt(toolCallId)).toBeUndefined();
   });
 
   test('aborted signal during pending approval resolves SDK answer to "deny"', async () => {
@@ -413,7 +362,6 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
     controller.abort();
     const answer = await approvePromise;
     expect(answer).toBe('deny');
-    expect(interaction.takeApprovalReceipt(toolCallId)).toBeUndefined();
   });
 
   test('select fallback accepts 3-choice OMP 18.16 prompts without throwing invalid choices error', async () => {
@@ -524,7 +472,7 @@ test('subagent tool approvals carry the child linkage on the canonical request',
     subagentForToolCall: toolCallId => links.get(toolCallId),
   });
   try {
-    const pending = interaction.approveBash('call-child-bash', { command: 'sleep 12 && ls' });
+    const pending = interaction.approveSecretCommand('call-child-bash', { command: 'sleep 12 && ls' });
     expect(requests).toHaveLength(1);
     const request = requests[0];
     if (request?.kind !== 'approval') throw new Error('Expected a canonical approval');
@@ -533,7 +481,7 @@ test('subagent tool approvals carry the child linkage on the canonical request',
     interaction.resolveApproval(request.approvalId, 'approve');
     await expect(pending).resolves.toBe(true);
 
-    const unlinked = interaction.approveBash('call-root-bash', { command: 'ls' });
+    const unlinked = interaction.approveSecretCommand('call-root-bash', { command: 'ls' });
     expect(requests).toHaveLength(2);
     expect(requests[1]?.kind === 'approval' ? requests[1].subagentId : undefined).toBeUndefined();
     interaction.resolveApproval(requests[1]!.approvalId, 'approve');
@@ -578,7 +526,7 @@ test('aborting a blocked subagent tool approval or question emits cancel and det
   });
   try {
     const approvalSignal = new AbortController();
-    const pendingApproval = interaction.approveBash('call-child-bash', { command: 'sleep 10' }, approvalSignal.signal);
+    const pendingApproval = interaction.approveSecretCommand('call-child-bash', { command: 'sleep 10' }, approvalSignal.signal);
     expect(requests).toHaveLength(1);
     const approvalReq = requests[0];
     if (approvalReq?.kind !== 'approval') throw new Error('Expected approval request');

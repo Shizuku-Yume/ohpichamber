@@ -16,7 +16,7 @@ An explicit workspace or session deny always wins: it rejects at request time an
 
 ## Which approvals participate
 
-Only tool execution approvals. The Agent Service marks them with `permissionRequest: true`, set by the native ACP permission gate and by the native approval extension's shared `requestApproval` path (`approveBash`, `ui.approve`, an observed `ui.select`). Questions, plan review, unobserved `ui.select`, `confirm`/`input`/`askDialog`, native-grant re-authorization and provider/Host authorization never reach that path, so this module never answers them.
+Only tool execution approvals. The Agent Service marks them with `permissionRequest: true`, set by the native ACP permission gate and by the native approval extension's shared `requestApproval` path (`approveBash`, `ui.approve`, an observed `ui.select`). Questions, plan review, unobserved `ui.select` and `confirm`/`input`/`askDialog` never reach that path, so this module never answers them.
 
 ## State and persistence
 

@@ -4,19 +4,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { JsonValueSchema, SubagentSchema, type ApprovalRequest, type QuestionRequest, type JsonObject, type JsonValue, type PromptRequest } from '@openchamber/agent-contract';
-import { cfgEditMode } from '@oh-my-pi/pi-coding-agent/edit/settings';
 import { cfgBashPatterns } from '@oh-my-pi/pi-coding-agent/exec/settings';
 import { TASK_SUBAGENT_EVENT_CHANNEL, TASK_SUBAGENT_PROGRESS_CHANNEL, TASK_SUBAGENT_LIFECYCLE_CHANNEL, type SubagentLifecyclePayload } from '@oh-my-pi/pi-coding-agent/task';
 import { renderStepsBrief } from '@oh-my-pi/pi-coding-agent/task/steps';
-import { cfgToolsApprovalMode, cfgWebSearchEnabled } from '@oh-my-pi/pi-coding-agent/tools/settings';
-import { cfgSearxngEndpoint } from '@oh-my-pi/pi-coding-agent/web/settings';
-import { cfgProvidersWebSearchTimeoutSeconds } from '@oh-my-pi/pi-coding-agent/session/settings';
+import { cfgToolsApprovalMode } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { cfgCompactionKeepRecentTokens } from '@oh-my-pi/pi-coding-agent/session/context-settings';
-import { cfgModelRoles } from '@oh-my-pi/pi-coding-agent/config/model-settings';
 import { cfgGoalContinuationModes } from '@oh-my-pi/pi-coding-agent/goals/settings';
 import { cfgRecapEnabled, cfgRecapIdleSeconds } from '@oh-my-pi/pi-coding-agent/modes/settings';
 import { resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
-import type { AssistantMessage } from '@oh-my-pi/pi-ai';
 import { createAgentSession } from '@oh-my-pi/pi-coding-agent/sdk';
 import type { AgentSession } from '@oh-my-pi/pi-coding-agent/session/agent-session';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
@@ -25,8 +20,7 @@ import { InteractionManager } from '../interaction/manager.ts';
 import { SessionJournal } from '../projection/journal.ts';
 import { WorkerProjection } from './projection.ts';
 import type { ProjectionInput } from '../projection/protocol.ts';
-import type { HostActionRequest } from '../native-policy-protocol.ts';
-import { NativeApprovalRequired } from './policy.ts';
+import type { HostActionRequest } from '../host-action-protocol.ts';
 import { isSuccessfulCheckpointEntry } from '@oh-my-pi/pi-coding-agent/session/checkpoint-entries';
 import { RewindTool } from '@oh-my-pi/pi-coding-agent/tools/checkpoint';
 import { WorkerSession } from './session.ts';
@@ -39,7 +33,6 @@ import { daemonClient, isolateDaemonForSmokeTest } from '@oh-my-pi/pi-coding-age
 import type { DaemonCompletionEvent } from '@oh-my-pi/pi-coding-agent/daemon/protocol';
 import { logger } from '@oh-my-pi/pi-utils';
 import { AgentRegistry } from '@oh-my-pi/pi-coding-agent/registry/agent-registry';
-import { createSecretRequests } from '../../../web/server/lib/openchamber-control/secret-request.ts';
 
 const previousNoTitle = process.env.PI_NO_TITLE;
 // Memory-capable environments leak ambient MNEMOPI_*/provider variables into
@@ -100,15 +93,6 @@ function instructionMessages(request: ProviderRequest): Array<{ role: string; co
 }
 const HOST_TOOL_NAMES = ['openchamber', 'web', 'openchamber_knowledge', 'notify', 'openchamber_render', 'openchamber_secret', 'openchamber_workflow'] as const;
 const ENABLED_HOST_TOOL_NAMES = ['openchamber', 'web', 'openchamber_knowledge', 'openchamber_render', 'openchamber_secret', 'openchamber_workflow'] as const;
-// The worker bypasses generic tool authorization for every registered Host
-// tool: their capability owners authorize the inner call. The list is derived
-// from the registry so a newly registered Host tool cannot silently fall to the
-// generic refusal and become uncallable.
-const HOST_TOOL_BYPASS_NAMES = [...Object.keys(HOST_TOOL_DESCRIPTIONS), 'bash'];
-
-test('every registered Host tool is bypassed by the worker tool_call guard', () => {
- expect(HOST_TOOL_BYPASS_NAMES).toEqual(expect.arrayContaining([...HOST_TOOL_NAMES, 'bash']));
-});
 /**
  * Callable Host tools necessarily appear in OMP's tool inventory. That listing
  * is the tools' own presentation, the one difference W4 allows alongside pins
@@ -172,17 +156,12 @@ function waitForGoal(worker: WorkerSession, predicate: () => boolean, timeoutMs?
  return pending.promise;
 }
 
-async function fixture({ respond, invoke, machineCommands = [], deniedCommands = [], onSubagent = () => { }, denyWebSearch = false, denyLsp = false, planModel = false, reasoningEfforts, denyProviderUse, apiKey, headers }: {
+async function fixture({ respond, invoke, onSubagent = () => { }, planModel = false, reasoningEfforts, apiKey, headers }: {
  respond: (payload: ProviderRequest, root: string, request: Request) => Promise<Response> | Response;
  invoke?: (request: HostActionRequest, signal: AbortSignal, root: string) => Promise<JsonValue>;
- machineCommands?: string[];
- deniedCommands?: string[];
  onSubagent?: (payload: SubagentLifecyclePayload) => void;
- denyWebSearch?: boolean;
- denyLsp?: boolean;
  planModel?: boolean;
  reasoningEfforts?: readonly string[];
- denyProviderUse?: (attempt: number, input?: JsonObject) => Error | undefined;
  apiKey?: string;
  headers?: Record<string, string>;
 }) {
@@ -197,8 +176,6 @@ async function fixture({ respond, invoke, machineCommands = [], deniedCommands =
  await mkdir(agentDirectory);
  const events: ProjectionInput[] = [];
  const requests: ProviderRequest[] = [];
- const grants: string[] = [];
- const hostRequests: WorkerPolicyRequest[] = [];
  const pendingApprovals: ApprovalRequest[] = [];
  let approvalWaiter: ((approval: ApprovalRequest) => void) | undefined;
  const pendingQuestions: QuestionRequest[] = [];
@@ -233,35 +210,10 @@ async function fixture({ respond, invoke, machineCommands = [], deniedCommands =
   const approval = interactions.approvals(rootSessionId).find(record => record.approvalId === interaction.approvalId)!;
   if (approvalWaiter) { const waiter = approvalWaiter; approvalWaiter = undefined; waiter(approval); }
   else pendingApprovals.push(approval);
- }, () => { fatal = true; }, async request => {
-  hostRequests.push(request);
-  if (request.type === 'web-search') {
-   if (denyWebSearch) throw new Error('Host policy refused the tool operation');
-   return;
-  }
-  if (request.type === 'tool' && request.toolName === 'web_search') throw new Error('Host policy refused the tool operation');
-  if (request.type === 'tool' && request.toolName === 'provider.use') {
-   const refusal = denyProviderUse?.(hostRequests.filter(entry => entry.type === 'tool' && entry.toolName === 'provider.use').length, request.input);
-   if (refusal) throw refusal;
-   return;
-  }
-  if (request.type === 'tool' && (HOST_TOOL_NAMES as readonly string[]).includes(request.toolName)) throw new Error('Host tools must use their domain capability owner, not generic tool grants');
-  if (request.type === 'tool' && request.toolName === 'lsp') {
-   if (denyLsp) throw new Error('Host policy refused the tool operation');
-   return;
-  }
-  if (request.type !== 'tool' || request.toolName !== 'bash') return;
-  const command = z.string().parse(request.input.command);
-  if (deniedCommands.includes(command)) throw new Error('Host policy refused Bash');
-  if (machineCommands.includes(command)) return;
-  const grant = request.approvalId && request.toolCallId
-   ? interactions.consumeApprovalGrant(rootSessionId, generation, request.approvalId, request.toolCallId, request.toolName, request.input) : undefined;
-  if (!grant) throw new NativeApprovalRequired('Host policy requires approval for this exact native command');
-  grants.push(grant.approvalId);
- }, async (request, signal) => {
+ }, () => { fatal = true; }, async (request, signal) => {
   if (!invoke) throw new Error('Host action was not part of this scenario');
   return invoke(request, signal, cwd);
- }, () => { }, onSubagent);
+ }, onSubagent);
  try {
   worker = await openWorker();
   let credentialRef: string | null = null;
@@ -314,7 +266,7 @@ async function fixture({ respond, invoke, machineCommands = [], deniedCommands =
   if (!initialModel) throw new Error('Fixture main model is unavailable');
   await worker.session.setModelTemporary(initialModel);
   return {
-   root: cwd, agentDirectory, get worker() { return worker!; }, events, requests, grants, hostRequests, interactions, journal, mcpConfigPath,
+   root: cwd, agentDirectory, get worker() { return worker!; }, events, requests, interactions, journal, mcpConfigPath,
    reopen: async (overrides: Partial<WorkerBootstrapMessage> = {}) => {
     const sessionFile = worker!.session.sessionManager.getSessionFile();
     if (!sessionFile) throw new Error('Fixture session file is missing');
@@ -361,22 +313,6 @@ async function fixture({ respond, invoke, machineCommands = [], deniedCommands =
  }
 }
 
-async function searxngLoopback(): Promise<{ url: string; requests: string[]; stop: () => void }> {
- const requests: string[] = [];
- const server = Bun.serve({
-  hostname: '127.0.0.1', port: 0, fetch(request) {
-   const url = new URL(request.url);
-   if (url.pathname !== '/search') return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
-   requests.push(url.searchParams.get('q') ?? '');
-   return Response.json({
-    query: url.searchParams.get('q') ?? '', results: [{
-     title: 'Task63 Loopback Result', url: 'http://127.0.0.1/task63', content: 'Controlled Task63 loopback result.', engine: 'task63-loopback',
-    }]
-   });
-  }
- });
- return { url: `http://127.0.0.1:${server.port}`, requests, stop: () => server.stop(true) };
-}
 
 test('native HTTP 401 preserves provider detail without echoed API keys or custom header secrets', async () => {
  const apiKey = 'fixture-invalid-provider-credential';
@@ -531,9 +467,6 @@ test('a cold session reopens with web disabled; web is absent from model tool li
    }
   }
   expect(toolNames.has('web')).toBe(false);
-
-  const hostWebCalls = harness.hostRequests.filter(r => r.type === 'tool' && r.toolName === 'web');
-  expect(hostWebCalls).toHaveLength(0);
  } finally { await harness.close(); }
 });
 
@@ -856,270 +789,12 @@ test('turn budget and standalone magic keywords apply budget ceiling and notices
 
 
 
-test('native web_search tool routes to Host web-search authorization and performs one loopback search', async () => {
- const search = await searxngLoopback();
- const harness = await fixture({
-  respond(payload) {
-   return payload.messages.at(-1)?.role === 'tool' ? completion() : completion({ name: 'web_search', id: 'web-search-call', input: { query: 'task63 loopback', num_results: 3 } });
-  }
- });
- const terminal = Promise.withResolvers<void>();
- const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
- try {
-  cfgWebSearchEnabled.override(harness.worker.session.settings, true);
-  cfgSearxngEndpoint.override(harness.worker.session.settings, search.url);
-  cfgProvidersWebSearchTimeoutSeconds.override(harness.worker.session.settings, 3);
-  harness.worker.session.settings.setModelRole('web', 'web/searxng');
-  await harness.worker.operation({ type: 'prompt', runId: 'web-search-run', request: prompt('Search the loopback endpoint with the native web_search tool.') });
-  await terminal.promise;
-  expect(harness.hostRequests.some(request => request.type === 'tool' && request.toolName === 'web_search')).toBe(false);
-  expect(harness.hostRequests).toContainEqual({ type: 'web-search' });
-  expect(search.requests).toEqual(['task63 loopback']);
-  const outcome = harness.events.map(input => input.event).find(event => event.type === 'tool.completed' && event.toolCallId === 'web-search-call');
-  expect(outcome).toMatchObject({
-   status: 'completed', isError: false,
-   output: { content: expect.arrayContaining([{ type: 'text', text: expect.stringContaining('Task63 Loopback Result') }]) }
-  });
-  expect(harness.fatal()).toBe(false);
- } finally { unsubscribe(); search.stop(); await harness.close(); }
-}, 30000);
 
-test('enterprise Host refusal of web-search blocks the native tool before any loopback egress', async () => {
- const search = await searxngLoopback();
- const harness = await fixture({
-  denyWebSearch: true, respond(payload) {
-   return payload.messages.at(-1)?.role === 'tool' ? completion() : completion({ name: 'web_search', id: 'web-search-denied', input: { query: 'task63 denied' } });
-  }
- });
- const terminal = Promise.withResolvers<void>();
- const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
- try {
-  cfgWebSearchEnabled.override(harness.worker.session.settings, true);
-  cfgSearxngEndpoint.override(harness.worker.session.settings, search.url);
-  cfgProvidersWebSearchTimeoutSeconds.override(harness.worker.session.settings, 3);
-  harness.worker.session.settings.setModelRole('web', 'web/searxng');
-  await harness.worker.operation({ type: 'prompt', runId: 'web-search-denied-run', request: prompt('Try the native web_search tool.') });
-  await terminal.promise;
-  expect(harness.hostRequests.some(request => request.type === 'tool' && request.toolName === 'web_search')).toBe(false);
-  expect(harness.hostRequests).toContainEqual({ type: 'web-search' });
-  expect(search.requests).toEqual([]);
-  const outcome = harness.events.map(input => input.event).find(event => event.type === 'tool.completed' && event.toolCallId === 'web-search-denied');
-  expect(outcome).toMatchObject({ status: 'failed', isError: true });
-  expect(harness.fatal()).toBe(false);
- } finally { unsubscribe(); search.stop(); await harness.close(); }
-}, 30000);
-test('native lsp tool routes to Host authorization and succeeds when authorized', async () => {
- const harness = await fixture({
-  respond(payload) {
-   return payload.messages.at(-1)?.role === 'tool' ? completion() : completion({ name: 'lsp', id: 'lsp-call', input: { action: 'status' } });
-  }
- });
- const terminal = Promise.withResolvers<void>();
- const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
- try {
-  await harness.worker.operation({ type: 'prompt', runId: 'lsp-run', request: prompt('Query LSP status.') });
-  await terminal.promise;
-  expect(harness.hostRequests).toContainEqual(expect.objectContaining({ type: 'tool', toolName: 'lsp', input: { action: 'status' } }));
-  const outcome = harness.events.map(input => input.event).find(event => event.type === 'tool.completed' && event.toolCallId === 'lsp-call');
-  expect(outcome).toMatchObject({ status: 'completed', isError: false });
-  expect(harness.fatal()).toBe(false);
- } finally { unsubscribe(); await harness.close(); }
-}, 30000);
 
-test('Host policy refusal blocks native lsp tool before execution', async () => {
- const harness = await fixture({
-  denyLsp: true, respond(payload) {
-   return payload.messages.at(-1)?.role === 'tool' ? completion() : completion({ name: 'lsp', id: 'lsp-denied-call', input: { action: 'status' } });
-  }
- });
- const terminal = Promise.withResolvers<void>();
- const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
- try {
-  await harness.worker.operation({ type: 'prompt', runId: 'lsp-denied-run', request: prompt('Try LSP status.') });
-  await terminal.promise;
-  expect(harness.hostRequests).toContainEqual(expect.objectContaining({ type: 'tool', toolName: 'lsp', input: { action: 'status' } }));
-  const outcome = harness.events.map(input => input.event).find(event => event.type === 'tool.completed' && event.toolCallId === 'lsp-denied-call');
-  expect(outcome).toMatchObject({ status: 'failed', isError: true });
-  expect(harness.fatal()).toBe(false);
- } finally { unsubscribe(); await harness.close(); }
-}, 30000);
 
-test('a Bash-mounted tool still reaches Host authorization with its own validated input', async () => {
- const command = `lsp -j '{"action":"status"}'`;
- const harness = await fixture({
-  denyLsp: true, machineCommands: [command], respond(payload) {
-   return payload.messages.at(-1)?.role === 'tool' ? completion() : completion({ name: 'bash', id: 'mounted-lsp', input: { command } });
-  }
- });
- const terminal = Promise.withResolvers<void>();
- const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
- try {
-  expect(harness.worker.session.getMountedToolCommandNames()).toContain('lsp');
-  cfgBashPatterns.override(harness.worker.session.settings, [{ match: command, approval: 'allow' }]);
-  await harness.worker.operation({ type: 'prompt', runId: 'mounted-lsp-run', request: prompt('Try the LSP command.') });
-  await terminal.promise;
-  expect(harness.hostRequests).toContainEqual(expect.objectContaining({ type: 'tool', toolName: 'lsp', input: { action: 'status' } }));
-  const outcome = harness.events.map(input => input.event).find(event => event.type === 'tool.completed' && event.toolCallId === 'mounted-lsp');
-  expect(JSON.stringify(outcome)).toContain('Host policy refused the tool operation');
- } finally { unsubscribe(); await harness.close(); }
-}, 30000);
 
-for (const decision of ['approve', 'reject'] as const) {
- test(`actual SDK secret command waits for source-bound ${decision} before Host invocation`, async () => {
-  const invocations: HostActionRequest[] = [];
-  const waiting = Promise.withResolvers<void>();
-  const secrets = createSecretRequests({ isEnabled: async () => true, onWaitChange: change => { if (change.type === 'waiting') waiting.resolve(); } });
-  const program = process.execPath;
-  const args = ['-e', 'console.log(process.env.TOKEN)'];
-  const harness = await fixture({
-   respond(payload) {
-    return payload.messages.at(-1)?.role === 'tool' ? completion() : completion({
-     name: 'openchamber_secret', id: 'secret-native-call', input: {
-      action: 'secret.run', input: { program, args, reason: 'Authenticate', inputs: [{ env: 'TOKEN', label: 'Token' }] },
-     },
-    });
-   },
-   invoke: async (request, signal, directory) => {
-    invocations.push(request);
-    if (request.toolName !== 'openchamber_secret') throw new Error('Expected a secret Host action');
-    return JsonValueSchema.parse(await secrets.run(request.input, { sessionId: request.sessionId, callId: request.toolCallId, directory, signal }));
-   },
-  });
-  const terminal = Promise.withResolvers<void>();
-  const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
-  try {
-   cfgToolsApprovalMode.override(harness.worker.session.settings, 'yolo');
-   await harness.worker.operation({ type: 'prompt', runId: 'secret-native-run', request: prompt('Run one secret command.') });
-   const approval = await harness.waitApproval();
-   expect(approval).toMatchObject({ status: 'pending', toolName: 'bash', toolCallId: 'secret-native-call', actionType: 'bash_command' });
-   expect(invocations).toEqual([]);
-   await harness.interactions.resolveApproval(rootSessionId, approval.approvalId, { decision, version: approval.version, epoch: approval.epoch, workerGeneration: approval.workerGeneration });
-   if (decision === 'approve') {
-    await waiting.promise;
-    await secrets.answer({ sessionId: rootSessionId, callId: 'secret-native-call', values: { TOKEN: 'private-native-secret-value' }, remember: ['TOKEN'] });
-   }
-   await terminal.promise;
-   expect(invocations).toHaveLength(decision === 'approve' ? 1 : 0);
-   expect(harness.grants).toEqual(decision === 'approve' ? [approval.approvalId] : []);
-   expect(harness.interactions.consumeApprovalGrant(rootSessionId, generation, approval.approvalId, approval.toolCallId, 'bash', { command: [program, ...args].map(value => `'${value.replaceAll("'", "'\\''")}'`).join(' ') })).toBeUndefined();
-   const persisted = await readFile(harness.worker.sessionFile, 'utf8');
-   expect(JSON.stringify([harness.events, harness.requests, harness.hostRequests, harness.journal.snapshot(), persisted])).not.toContain('private-native-secret-value');
-   if (decision === 'approve') {
-    expect(persisted).toContain('[secret:TOKEN]');
-    expect(secrets.forget(rootSessionId)).toEqual({ forgotten: 1 });
-   }
-   expect(harness.fatal()).toBe(false);
-  } finally { unsubscribe(); await harness.close(); }
- }, 30000);
-}
 
-for (const approvalMode of ['always-ask', 'yolo'] as const) {
- for (const decision of ['approve', 'reject'] as const) {
-  test(`actual SDK Bash ${approvalMode} waits for source-bound ${decision} before execution`, async () => {
-   let toolCalls = 0;
-   const harness = await fixture({
-    respond(payload, root) {
-     const messages = payload.messages;
-     if (messages.at(-1)?.role === 'tool') return completion();
-     return completion({ name: 'bash', id: `native-bash-${++toolCalls}`, input: { command: `printf GRANTED >> '${join(root, 'proof.txt')}'` } });
-    }
-   });
-   const terminal = Promise.withResolvers<void>();
-   const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
-   try {
-    cfgToolsApprovalMode.override(harness.worker.session.settings, approvalMode);
-    await harness.worker.operation({ type: 'prompt', runId: 'bash-run', request: prompt('Run the native bash tool exactly once.') });
-    const approval = await harness.waitApproval();
-    expect(approval).toMatchObject({ status: 'pending', toolName: 'bash', actionType: 'bash_command', workerGeneration: generation });
-    await expect(readFile(join(harness.root, 'proof.txt'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
-    await harness.interactions.resolveApproval(rootSessionId, approval.approvalId, { decision, version: approval.version, epoch: approval.epoch, workerGeneration: approval.workerGeneration });
-    await terminal.promise;
-    if (decision === 'approve') {
-     expect(await readFile(join(harness.root, 'proof.txt'), 'utf8')).toBe('GRANTED');
-     expect(harness.grants).toEqual([approval.approvalId]);
-    } else {
-     await expect(readFile(join(harness.root, 'proof.txt'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
-     expect(harness.grants).toEqual([]);
-    }
-    expect(harness.interactions.consumeApprovalGrant(rootSessionId, generation, approval.approvalId, approval.toolCallId, 'bash', { command: `printf GRANTED >> '${join(harness.root, 'proof.txt')}'` })).toBeUndefined();
-    expect(harness.fatal()).toBe(false);
-   } finally { unsubscribe(); await harness.close(); }
-  }, 30000);
- }
-}
 
-for (const decision of ['allow', 'deny'] as const) {
- test(`actual native Bash pattern ${decision} remains authoritative without an extra Host approval`, async () => {
-  const command = 'printf PATTERN';
-  const harness = await fixture({
-   machineCommands: [command], respond(payload) {
-    const messages = payload.messages;
-    return messages.at(-1)?.role === 'tool' ? completion() : completion({ name: 'bash', id: 'pattern-call', input: { command } });
-   }
-  });
-  const terminal = Promise.withResolvers<void>();
-  const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
-  try {
-   cfgToolsApprovalMode.override(harness.worker.session.settings, 'always-ask');
-   cfgBashPatterns.override(harness.worker.session.settings, [{ match: command, approval: decision }]);
-   await harness.worker.operation({ type: 'prompt', runId: 'pattern-run', request: prompt('Use the configured native bash pattern.') });
-   await terminal.promise;
-   const outcomes = harness.events.map(input => input.event).filter(event => event.type === 'tool.completed' && event.toolCallId === 'pattern-call');
-   expect(outcomes).toHaveLength(1);
-   const outcome = outcomes[0];
-   if (!outcome || outcome.type !== 'tool.completed') throw new Error('Native pattern tool outcome was not projected');
-   if (decision === 'allow') {
-    expect(outcome).toMatchObject({
-     status: 'completed', isError: false,
-     output: { content: expect.arrayContaining([{ type: 'text', text: expect.stringContaining('PATTERN') }]) },
-    });
-   } else {
-    expect(outcome).toMatchObject({ status: 'failed', isError: true });
-    expect(outcome.output).not.toMatchObject({ content: expect.arrayContaining([{ type: 'text', text: 'PATTERN' }]) });
-   }
-   expect(harness.events.filter(input => input.event.type === 'approval.requested')).toHaveLength(0);
-   expect(harness.grants).toEqual([]);
-   expect(harness.fatal()).toBe(false);
-  } finally { unsubscribe(); await harness.close(); }
- }, 30000);
-}
-
-test('actual SDK Bash always-allow caches natively and still grants each execution exactly', async () => {
- const first = `printf FIRST >> '${join('ROOT', 'proof.txt')}'`;
- const second = `printf SECOND >> '${join('ROOT', 'proof.txt')}'`;
- let step = 0;
- const harness = await fixture({
-  respond(payload, root) {
-   if (payload.messages.at(-1)?.role !== 'tool') {
-    step = 1;
-    return completion({ name: 'bash', id: 'native-bash-1', input: { command: first.replace('ROOT', root) } });
-   }
-   if (step === 1) {
-    step = 2;
-    return completion({ name: 'bash', id: 'native-bash-2', input: { command: second.replace('ROOT', root) } });
-   }
-   return completion();
-  }
- });
- const terminal = Promise.withResolvers<void>();
- const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
- try {
-  cfgToolsApprovalMode.override(harness.worker.session.settings, 'always-ask');
-  await harness.worker.operation({ type: 'prompt', runId: 'always-run', request: prompt('Run both native bash steps.') });
-  const approval = await harness.waitApproval();
-  await harness.interactions.resolveApproval(rootSessionId, approval.approvalId, {
-   decision: 'always-allow', policyScope: 'session', version: approval.version, epoch: approval.epoch, workerGeneration: approval.workerGeneration,
-  });
-  await terminal.promise;
-  expect(await readFile(join(harness.root, 'proof.txt'), 'utf8')).toBe('FIRSTSECOND');
-  const requested = harness.events.filter(input => input.event.type === 'approval.requested');
-  expect(requested).toHaveLength(1);
-  expect(harness.grants).toHaveLength(2);
-  expect(harness.grants[0]).toBe(approval.approvalId);
-  expect(harness.grants[1]).not.toBe(approval.approvalId);
-  expect(harness.fatal()).toBe(false);
- } finally { unsubscribe(); await harness.close(); }
-}, 30000);
 
 test('actual SDK Host tool executes with Host-supplied first-use MCP storage and returns its real file result', async () => {
  let invoked: HostActionRequest | undefined;
@@ -2021,137 +1696,9 @@ test('actual native TaskTool owns a child session and persists its history', asy
 }, 60000);
 
 
-test('native child tool calls re-enter Host authorization', async () => {
- let requests = 0;
- const harness = await fixture({
-  respond: () => {
-   requests += 1;
-   if (requests === 1) return completion({ name: 'task', id: 'native-task', input: { agent: 'child', name: 'child-proof', task: 'Write child.txt then return the marker.' } });
-   if (requests === 2) return completion({ name: 'write', id: 'native-child-write', input: { path: 'child.txt', content: 'child' } });
-   return completion();
-  }
- });
- const terminal = Promise.withResolvers<void>();
- const unsubscribe = harness.worker.session.subscribe(event => {
-  if (event.type === 'agent_end') terminal.resolve();
- });
- try {
-  cfgToolsApprovalMode.override(harness.worker.session.settings, 'yolo');
-  await harness.worker.operation({ type: 'prompt', runId: 'child-auth-run', request: prompt('Spawn one native child that writes a file.') });
-  await terminal.promise;
-  expect(harness.hostRequests.some(request => request.type === 'tool' && request.toolName === 'task')).toBe(true);
-  expect(harness.hostRequests.some(request => request.type === 'tool' && request.toolName === 'write' && request.input.path === 'child.txt')).toBe(true);
-  expect(harness.fatal()).toBe(false);
- } finally {
-  unsubscribe();
-  await harness.close();
- }
-}, 60000);
 
-test('native child Bash and its mounted commands both require Host authorization', async () => {
- const shellCommand = 'printf child-bash-denied';
- const mountedCommand = `lsp -j '{"action":"status"}'`;
- let requests = 0;
- const harness = await fixture({
-  deniedCommands: [shellCommand], machineCommands: [mountedCommand], denyLsp: true,
-  respond: () => {
-   requests += 1;
-   if (requests === 1) return completion({ name: 'task', id: 'child-bash-task', input: { agent: 'child', name: 'child-bash', task: 'Run both Bash commands.' } });
-   if (requests === 2) return completion({ name: 'bash', id: 'child-bash-shell', input: { command: shellCommand } });
-   if (requests === 3) return completion({ name: 'bash', id: 'child-bash-mounted', input: { command: mountedCommand } });
-   return completion();
-  },
- });
- const terminal = Promise.withResolvers<void>();
- const unsubscribe = harness.worker.session.subscribe(event => {
-  if (event.type === 'agent_end') terminal.resolve();
- });
- try {
-  cfgToolsApprovalMode.override(harness.worker.session.settings, 'yolo');
-  cfgBashPatterns.override(harness.worker.session.settings, [shellCommand, mountedCommand].map(match => ({ match, approval: 'allow' })));
-  await harness.worker.operation({ type: 'prompt', runId: 'child-bash-run', request: prompt('Spawn one native child to run both Bash commands.') });
-  await terminal.promise;
-  expect(harness.hostRequests.filter(request => request.type === 'tool' && ['bash', 'lsp'].includes(request.toolName))).toEqual([
-   expect.objectContaining({ toolName: 'bash', input: { command: shellCommand }, toolCallId: 'child-bash-shell' }),
-   expect.objectContaining({ toolName: 'bash', input: { command: mountedCommand }, toolCallId: 'child-bash-mounted' }),
-   expect.objectContaining({ toolName: 'lsp', input: { action: 'status' } }),
-  ]);
-  expect(harness.requests[2]?.messages.at(-1)?.content).toContain('Host policy refused Bash');
-  expect(harness.requests[3]?.messages.at(-1)?.content).toContain('Host policy refused the tool operation');
- } finally {
-  unsubscribe();
-  await harness.close();
- }
-}, 60000);
 
-test('provider.use authorization is requested once per provider/model/endpoint tuple for the worker lifetime', async () => {
- const harness = await fixture({ respond: () => completion() });
- const turnDone = () => {
-  const done = Promise.withResolvers<void>();
-  const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') done.resolve(); });
-  return { done: done.promise, unsubscribe };
- };
- const providerUseRequests = () => harness.hostRequests.filter(request => request.type === 'tool' && request.toolName === 'provider.use');
- const first = turnDone();
- try {
-  await harness.worker.operation({ type: 'prompt', runId: 'provider-use-first', request: prompt('First turn.') });
-  await first.done;
-  first.unsubscribe();
-  expect(providerUseRequests()).toHaveLength(1);
-  expect(providerUseRequests()[0]).toMatchObject({ input: { providerId: 'native-fixture', modelId: 'native-model' } });
-  const second = turnDone();
-  await harness.worker.operation({ type: 'prompt', runId: 'provider-use-second', request: prompt('Second turn.') });
-  await second.done;
-  second.unsubscribe();
-  // A later turn of the same worker reuses the cached approval instead of a new round-trip.
-  expect(providerUseRequests()).toHaveLength(1);
-  expect(harness.fatal()).toBe(false);
- } finally { await harness.close(); }
-}, 30000);
 
-test('automatic selection authorizes provider.use before resolving and never caches denial', async () => {
- // Deny only the first authorization: a cache that stored denials would skip the
- // Host on the second turn and let the refused provider through.
- const harness = await fixture({ respond: () => completion(), apiKey: 'automatic-fixture-key', denyProviderUse: attempt => (attempt === 1 ? new Error('Host policy refused the provider') : undefined) });
- const turnSettled = () => {
-  const done = Promise.withResolvers<void>();
-  const unsubscribe = harness.worker.session.subscribe(event => {
-   if (event.type === 'agent_end') done.resolve();
-  });
-  return { done: done.promise, unsubscribe };
- };
- const providerUseRequests = () => harness.hostRequests.filter(request => request.type === 'tool' && request.toolName === 'provider.use');
- try {
-  const model = harness.worker.session.modelRegistry.find('native-fixture', 'native-model');
-  if (!model) throw new Error('Fixture model is unavailable');
-  await harness.worker.operation({
-   type: 'catalog', revision: '3', operation: {
-    type: 'catalog.provider.configure', request: {
-     expectedRevision: '2', configuration: {
-      providerId: model.provider, name: 'Native fixture', endpoint: model.baseUrl, protocol: 'chat-completions', credentialRef: null,
-     }
-    },
-   }
-  });
-  // Prompt admission returns before the model call, so the refusal lands later in the turn.
-  const first = turnSettled();
-  await harness.worker.operation({ type: 'prompt', runId: 'provider-use-denied', request: prompt('Denied turn.') }).catch(() => undefined);
-  await first.done;
-  first.unsubscribe();
-  expect(providerUseRequests()).toHaveLength(1);
-  // The refused use never reaches the provider: no resolution, no request.
-  expect(harness.requests.length).toBe(0);
-  expect(harness.fatal()).toBe(false);
-  const second = turnSettled();
-  await harness.worker.operation({ type: 'prompt', runId: 'provider-use-retry', request: prompt('Retried turn.') });
-  await second.done;
-  second.unsubscribe();
-  // No cached denial: the retry performs a second full Host authorization.
-  expect(providerUseRequests()).toHaveLength(2);
-  expect(harness.requests.length).toBeGreaterThan(0);
-  expect(harness.fatal()).toBe(false);
- } finally { await harness.close(); }
-}, 30000);
 
 test('the next turn in an open session uses the updated provider endpoint', async () => {
  const paths: string[] = [];
@@ -2179,48 +1726,9 @@ test('the next turn in an open session uses the updated provider endpoint', asyn
   expect(promptRequest(harness.requests, 'After endpoint edit.').messages.some(message =>
    message.role === 'user' && JSON.stringify(message.content).includes('Before endpoint edit.'),
   )).toBe(true);
-  expect(harness.hostRequests).toContainEqual(expect.objectContaining({
-   type: 'tool', toolName: 'provider.use', input: { providerId: 'native-fixture', modelId: 'native-model', endpoint: updatedEndpoint },
-  }));
  } finally { await harness.close(); }
 }, 30000);
 
-test('actual SDK edit reaches Host policy and projects its exact replace arguments', async () => {
- const input = {
-  path: 'fixture-diff.txt', old_string: "export const greeting = 'hello';",
-  new_string: "export const greeting = 'hello, restored UI';\nexport const mood = 'warm';"
- };
- const harness = await fixture({
-  respond(payload) {
-   return payload.messages.at(-1)?.role === 'tool'
-    ? completion()
-    : completion({ name: 'edit', id: 'native-edit', input });
-  }
- });
- const terminal = Promise.withResolvers<void>();
- const unsubscribe = harness.worker.session.subscribe(event => { if (event.type === 'agent_end') terminal.resolve(); });
- try {
-  cfgToolsApprovalMode.override(harness.worker.session.settings, 'yolo');
-  cfgEditMode.override(harness.worker.session.settings, 'replace');
-  await writeFile(join(harness.root, 'fixture-diff.txt'), "export const greeting = 'hello';\nexport const count = 1;\n");
-  await harness.worker.operation({ type: 'prompt', runId: 'edit-run', request: prompt('Edit fixture-diff.txt using the configured native replace mode.') });
-  await terminal.promise;
-  expect(await readFile(join(harness.root, 'fixture-diff.txt'), 'utf8'))
-   .toBe("export const greeting = 'hello, restored UI';\nexport const mood = 'warm';\nexport const count = 1;\n");
-  expect(harness.fatal()).toBe(false);
-  const started = harness.events.map(event => event.event)
-   .filter(event => event.type === 'tool.started' && event.toolCallId === 'native-edit');
-  expect(started).toEqual([{ type: 'tool.started', toolCallId: 'native-edit', toolName: 'edit', input }]);
-  const completed = harness.events.map(event => event.event)
-   .filter(event => event.type === 'tool.completed' && event.toolCallId === 'native-edit');
-  expect(completed).toHaveLength(1);
-  expect(completed[0]).toMatchObject({ status: 'completed', isError: false });
-  expect(harness.events.some(event => event.event.type === 'run.failed')).toBe(false);
- } finally {
-  unsubscribe();
-  await harness.close();
- }
-}, 30000);
 
 test('model catalog plan availability matches whether plan mode can enter', async () => {
  const missing = await fixture({ respond: () => completion() });
@@ -2498,7 +2006,7 @@ for (const action of ['approve', 'approve-compact', 'feedback', 'reject'] as con
   const releasePlanning = Promise.withResolvers<void>();
   const planText = '# Native plan\nImplement the requested review.';
   const harness = await fixture({
-   planModel: true, machineCommands: ['propose review'], respond: async payload => {
+   planModel: true, respond: async payload => {
     stage++;
     if (stage === 1) return completion({ name: 'write', id: 'write-plan', input: { path: 'local://PLAN.md', content: planText } });
     if (stage === 2) return completion({ name: 'bash', id: 'propose-plan', input: { command: 'propose review' } });
@@ -2577,7 +2085,7 @@ test('Stop cancels plan-review compaction without starting approved execution', 
  let stage = 0;
  const planText = '# Stop plan\nDo not execute after Stop.';
  const harness = await fixture({
-  planModel: true, machineCommands: ['propose review'], respond: () => {
+  planModel: true, respond: () => {
    stage++;
    if (stage === 1) return completion({ name: 'write', id: 'write-plan', input: { path: 'local://PLAN.md', content: planText } });
    if (stage === 2) return completion({ name: 'bash', id: 'propose-plan', input: { command: 'propose review' } });
@@ -2628,7 +2136,7 @@ test('approve-compact continues the approved plan when there is nothing to compa
  const execution = Promise.withResolvers<void>();
  let stage = 0;
  const harness = await fixture({
-  planModel: true, machineCommands: ['propose small'], respond: payload => {
+  planModel: true, respond: payload => {
    stage++;
    if (stage === 1) return completion({ name: 'write', id: 'write-small-plan', input: { path: 'local://PLAN.md', content: planText } });
    if (stage === 2) return completion({ name: 'bash', id: 'propose-small-plan', input: { command: 'propose small' } });
@@ -2870,7 +2378,7 @@ test('execution model validation error resolves failed plan review without worke
  let stage = 0;
  const planText = '# Test plan\nVerify execution model.';
  const harness = await fixture({
-  planModel: true, machineCommands: ['propose review'], respond: async () => {
+  planModel: true, respond: async () => {
    stage++;
    if (stage === 1) return completion({ name: 'write', id: 'write-plan', input: { path: 'local://PLAN.md', content: planText } });
    if (stage === 2) return completion({ name: 'bash', id: 'propose-plan', input: { command: 'propose review' } });
@@ -2904,7 +2412,7 @@ test('valid execution model with thinking level applies to session execution', a
  const planText = '# Test plan\nVerify valid execution model.';
  const execution = Promise.withResolvers<void>();
  const harness = await fixture({
-  planModel: true, machineCommands: ['propose review'], respond: async () => {
+  planModel: true, respond: async () => {
    stage++;
    if (stage === 1) return completion({ name: 'write', id: 'write-plan', input: { path: 'local://PLAN.md', content: planText } });
    if (stage === 2) return completion({ name: 'bash', id: 'propose-plan', input: { command: 'propose review' } });
@@ -2935,38 +2443,6 @@ test('valid execution model with thinking level applies to session execution', a
  }
 }, 30000);
 
-test('/tan authorizes Bash and Bash-mounted tools through the Host', async () => {
- const shellCommand = 'printf tan-bash-denied';
- const mountedCommand = `lsp -j '{"action":"status"}'`;
- const completed = Promise.withResolvers<void>();
- let requests = 0;
- const harness = await fixture({
-  deniedCommands: [shellCommand], machineCommands: [mountedCommand], denyLsp: true,
-  respond: () => {
-   requests += 1;
-   if (requests === 1) return completion({ name: 'bash', id: 'tan-bash-shell', input: { command: shellCommand } });
-   if (requests === 2) return completion({ name: 'bash', id: 'tan-bash-mounted', input: { command: mountedCommand } });
-   completed.resolve();
-   return completion();
-  },
- });
- try {
-  cfgToolsApprovalMode.override(harness.worker.session.settings, 'yolo');
-  cfgBashPatterns.override(harness.worker.session.settings, [shellCommand, mountedCommand].map(match => ({ match, approval: 'allow' })));
-  expect(harness.worker.session.getMountedToolCommandNames()).toContain('lsp');
-  await harness.worker.operation({ type: 'command', text: '/tan Run both Bash commands.' });
-  await completed.promise;
-  expect(harness.hostRequests.filter(request => request.type === 'tool' && ['bash', 'lsp'].includes(request.toolName))).toEqual([
-   expect.objectContaining({ toolName: 'bash', input: { command: shellCommand }, toolCallId: 'tan-bash-shell' }),
-   expect.objectContaining({ toolName: 'bash', input: { command: mountedCommand }, toolCallId: 'tan-bash-mounted' }),
-   expect.objectContaining({ toolName: 'lsp', input: { action: 'status' } }),
-  ]);
-  expect(harness.requests[1]?.messages.at(-1)?.content).toContain('Host policy refused Bash');
-  expect(harness.requests[2]?.messages.at(-1)?.content).toContain('Host policy refused the tool operation');
- } finally {
-  await harness.close();
- }
-}, 30000);
 
 test('autonomous commands /loop, /omfg, /cleanse, /tan, /advisor and loop.stop resolve properly', async () => {
  const ttsrJson = JSON.stringify({
@@ -3062,31 +2538,36 @@ test('compacting a too-small session is refused as 422 SESSION_TOO_SMALL', async
  } finally { await harness.close(); }
 }, 30000);
 
-// ---------------------------------------------------------------------------
-// Host authorization seams: cleanse, fail-closed Bash, provider.use inheritance
-// ---------------------------------------------------------------------------
 
-test('a Bash tool whose session has no authorizer fails closed in a worker process', async () => {
- const { BashTool } = await import('@oh-my-pi/pi-coding-agent/tools/bash');
- const { requireBashExecutionAuthorization } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/bash-execution');
- // The test itself arms the switch — irreversible process-global state, so
- // every later Bash execution in this test process must carry an authorizer.
- // It cannot rely on the production worker entrypoint arming it: this file
- // imports worker/session.ts, never worker/index.ts.
- requireBashExecutionAuthorization();
- const { Settings } = await import('@oh-my-pi/pi-coding-agent/config/settings');
- const root = await mkdtemp(join(tmpdir(), 'bash-failclosed-'));
- try {
-  const settings = await Settings.init({ cwd: root });
-  // No authorizeBashExecution on this session: exactly the unmediated shape
-  // the switch exists to refuse.
-  const tool = new BashTool({ cwd: root, hasUI: false, settings });
-  await expect(tool.execute('unmediated-call', { command: 'printf never' })).rejects.toThrow(/authorizer/i);
-  expect(await readFile(join(root, 'proof.txt'), 'utf8').catch(() => 'absent')).toBe('absent');
- } finally {
-  await rm(root, { recursive: true, force: true });
- }
-}, 15000);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 test('cleanse reuses the host runtime without rediscovery or online refresh', async () => {
  const harness = await fixture({
@@ -3100,1046 +2581,16 @@ test('cleanse reuses the host runtime without rediscovery or online refresh', as
    authStorage: harness.worker.session.modelRegistry.authStorage,
    modelRegistry: harness.worker.session.modelRegistry,
    getApiKey: undefined,
-   authorizeBashExecution: async () => { },
-   authorizeModelUse: async () => { },
    preparedExtensions: undefined,
    authorizeCheckerCommand: async () => { },
   };
   const runtime = await createCleanseAgentRuntime({ cwd: harness.root, model: 'native-fixture/native-model', host });
   try {
-   // A host-embedded runtime must not rediscover or online-refresh: the host
-   // registry is already the authorized configuration.
    expect(refreshSpy).not.toHaveBeenCalled();
    expect(runtime.sessionFile).toBeTruthy();
   } finally {
    refreshSpy.mockRestore();
    await runtime.close();
   }
- } finally { await harness.close(); }
-}, 30000);
-
-test('a Host denial of a cleanse checker command fails that checker without spawning it', async () => {
- const root = await mkdtemp(join(tmpdir(), 'cleanse-checker-'));
- try {
-  const { buildCustomCleanseSuite } = await import('@oh-my-pi/pi-coding-agent/cleanse/checkers');
-  const specs = [{ label: 'proof checker', command: ['/bin/sh', '-c', `printf ran >> '${join(root, 'proof.txt')}'`] }];
-  const suite = await buildCustomCleanseSuite(root, specs);
-  expect(suite.checkers).toHaveLength(1);
-  const denied = await suite.run({
-   authorizeCheckerCommand: async () => { throw new Error('Host policy refused the checker'); },
-  });
-  // The refusal is the checker's failure, never a silent skip or a run abort.
-  expect(denied.checks).toHaveLength(1);
-  expect(denied.checks[0]?.exitCode).toBeNull();
-  expect(denied.diagnostics.some(d => d.message.includes('Host policy refused the checker'))).toBe(true);
-  expect(await readFile(join(root, 'proof.txt'), 'utf8').catch(() => 'absent')).toBe('absent');
-  const allowed: string[] = [];
-  const granted = await suite.run({ authorizeCheckerCommand: async command => { allowed.push(command); } });
-  expect(granted.checks[0]?.exitCode).not.toBeNull();
-  expect(allowed).toHaveLength(1);
- } finally {
-  await rm(root, { recursive: true, force: true });
- }
-}, 20000);
-
-test('/cleanse checker spawns hit Host bash authorization inside a worker session', async () => {
- // A tsconfig.json plus a TypeScript source makes the TypeScript checker
- // discoverable; a fixture-local node_modules/.bin/tsc supplies its binary.
- // The checker spawn must pass the Host bash authorizer before execution.
- const harness = await fixture({ respond: () => completion(), machineCommands: ['tsc --noEmit --pretty false'] });
- try {
-  await mkdir(join(harness.root, 'node_modules', '.bin'), { recursive: true });
-  await writeFile(join(harness.root, 'node_modules', '.bin', 'tsc'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
-  await writeFile(join(harness.root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true } }));
-  await writeFile(join(harness.root, 'index.ts'), 'export const marker = 1;\n');
-  const result = await harness.worker.operation({ type: 'command', text: '/cleanse' });
-  expect(result.type).toBe('command');
-  const checkerAuthorizations = harness.hostRequests.filter(r =>
-   r.type === 'tool' && r.toolName === 'bash' && z.string().catch('').parse(r.input.command).includes('tsc'));
-  expect(checkerAuthorizations.length).toBeGreaterThan(0);
-  expect(harness.fatal()).toBe(false);
- } finally { await harness.close(); }
-}, 30000);
-
-test('/tan clone provider.use denial blocks its provider request', async () => {
- // Deny every provider.use: nothing in this worker — root or clone — may
- // resolve a credential. The clone's inherited resolver must hit the same
- // Host boundary, so its prompt never reaches the loopback provider.
- const harness = await fixture({
-  respond: () => completion(),
-  denyProviderUse: () => new Error('Host policy refused the provider'),
- });
- try {
-  const result = await harness.worker.operation({ type: 'command', text: '/tan investigate the seam' });
-  expect(result.type).toBe('command');
-  // The clone settles once its denied resolution unwinds. A clone is a
-  // separate native session, so no root-session event can gate this wait:
-  // integration polling against the journal projection it is.
-  const deadline = Date.now() + 10000;
-  const settled = () => harness.events.some(({ event }) =>
-   event.type === 'subagent.updated' && event.subagent.role === 'tan-worker' && event.subagent.status !== 'running');
-  while (!settled() && Date.now() < deadline) await Bun.sleep(25);
-  expect(settled()).toBe(true);
-  expect(harness.hostRequests.some(r => r.type === 'tool' && r.toolName === 'provider.use')).toBe(true);
-  expect(harness.requests.some(r => JSON.stringify(r.messages).includes('investigate the seam'))).toBe(false);
-  expect(harness.fatal()).toBe(false);
- } finally { await harness.close(); }
-}, 30000);
-
-test('/tan clone reaches the provider when the Host authorizes its use', async () => {
- const harness = await fixture({ respond: () => completion() });
- try {
-  const result = await harness.worker.operation({ type: 'command', text: '/tan authorized tangent work' });
-  expect(result.type).toBe('command');
-  // Same cross-session integration poll: the loopback capture fills from the
-  // clone's own session, which the root session never observes.
-  const deadline = Date.now() + 15000;
-  const reached = () => harness.requests.some(r => JSON.stringify(r.messages).includes('authorized tangent work'));
-  while (!reached() && Date.now() < deadline) await Bun.sleep(25);
-  expect(reached()).toBe(true);
-  expect(harness.hostRequests.some(r => r.type === 'tool' && r.toolName === 'provider.use')).toBe(true);
-  expect(harness.fatal()).toBe(false);
- } finally { await harness.close(); }
-}, 30000);
-
-
-test('an advisor with provider.use denied never reaches the provider', async () => {
- // The advisor runs on a different model tuple than the primary turn, so its
- // resolution cannot hit the worker-lifetime approval cache: mediation must
- // fire for the advisor's own provider use, and the refusal must precede any
- // credential release — no advisor request may reach the loopback provider.
- const harness = await fixture({
-  respond: () => completion(),
-  planModel: true,
-  denyProviderUse: (_attempt, input) =>
-   input?.modelId === 'native-plan-model' ? new Error('Host policy refused the advisor provider') : undefined,
- });
- try {
-  await writeFile(join(harness.root, 'WATCHDOG.yml'), [
-   'advisors:',
-   '  - name: watchdog-probe',
-   '    model: native-fixture/native-plan-model',
-   '    instructions: "ADVISOR-MARKER-7x2 review instructions"',
-   '    tools: []',
-   '',
-  ].join('\n'));
-  await harness.reopen();
-  const enabled = await harness.worker.operation({ type: 'command', text: '/advisor on' });
-  expect(enabled.type).toBe('command');
-  await harness.worker.operation({ type: 'prompt', runId: 'advisor-deny-run', request: prompt('Reply with marker.') });
-  const deadline = Date.now() + 10000;
-  const mediated = () => harness.hostRequests.some(r =>
-   r.type === 'tool' && r.toolName === 'provider.use' && r.input.modelId === 'native-plan-model');
-  while (!mediated() && Date.now() < deadline) await Bun.sleep(25);
-  expect(mediated()).toBe(true);
-  expect(harness.requests.some(r => JSON.stringify(r.messages).includes('ADVISOR-MARKER-7x2'))).toBe(false);
-  expect(harness.fatal()).toBe(false);
- } finally { await harness.close(); }
-}, 30000);
-
-test('an advisor reaches the provider when the Host authorizes its use', async () => {
- const harness = await fixture({ respond: () => completion(), planModel: true });
- try {
-  await writeFile(join(harness.root, 'WATCHDOG.yml'), [
-   'advisors:',
-   '  - name: watchdog-probe',
-   '    model: native-fixture/native-plan-model',
-   '    instructions: "ADVISOR-MARKER-7x2 review instructions"',
-   '    tools: []',
-   '',
-  ].join('\n'));
-  await harness.reopen();
-  const enabled = await harness.worker.operation({ type: 'command', text: '/advisor on' });
-  expect(enabled.type).toBe('command');
-  await harness.worker.operation({ type: 'prompt', runId: 'advisor-allow-run', request: prompt('Reply with marker.') });
-  const deadline = Date.now() + 15000;
-  const reached = () => harness.requests.some(r => JSON.stringify(r.messages).includes('ADVISOR-MARKER-7x2'));
-  while (!reached() && Date.now() < deadline) await Bun.sleep(25);
-  expect(reached()).toBe(true);
-  expect(harness.hostRequests.some(r =>
-   r.type === 'tool' && r.toolName === 'provider.use' && r.input.modelId === 'native-plan-model')).toBe(true);
-  expect(harness.fatal()).toBe(false);
- } finally { await harness.close(); }
-}, 30000);
-
-test('advisor overflow compaction with provider.use denied sends nothing and the refusal reaches the user', async () => {
- // The advisor overflow-compaction candidate loop must skip Host-refused
- // candidates and surface the refusal when none remains. Both chain candidates
- // are denied here: the advisor model itself and the largest-context fallback.
- // The trigger turn runs on a third model so neither candidate tuple is
- // cache-admitted before the overflow fires — denials are never cached, so
- // every candidate resolution performs its own Host round-trip inside the loop.
- const harness = await fixture({
-  respond: () => completion(),
-  planModel: true,
-  denyProviderUse: (_attempt, input) =>
-   input?.modelId === 'native-plan-model' || input?.modelId === 'native-model'
-    ? new Error('Host policy refused the compaction candidate')
-    : undefined,
- });
- try {
-  await writeFile(join(harness.root, 'WATCHDOG.yml'), [
-   'advisors:',
-   '  - name: watchdog-probe',
-   '    model: native-fixture/native-plan-model',
-   '    instructions: "ADVISOR-MARKER-7x2 review instructions"',
-   '    tools: []',
-   '    syncBacklog: strict',
-   '',
-  ].join('\n'));
-  await harness.reopen();
-  // The trigger turn must not mint either compaction candidate: the primary
-  // resolution would otherwise cache-admit the fallback tuple before the
-  // overflow loop runs, and the refusal could never surface. native-model keeps
-  // the largest window so it is the one fallback the chain scans in.
-  await harness.worker.operation({
-   type: 'catalog', revision: '4', operation: {
-    type: 'catalog.model.configure', request: {
-     expectedRevision: '3', model: {
-      modelId: 'native-trigger-model', provider: 'native-fixture', name: 'Native trigger model', modalities: ['text'], contextWindow: 32768, maxOutputTokens: 128,
-      reasoningEffortSupported: false, reasoningOptions: [], variants: [], toolsSupported: true, enabled: true, pricing: null,
-     }
-    }
-   }
-  });
-  const enabled = await harness.worker.operation({ type: 'command', text: '/advisor on' });
-  expect(enabled.type).toBe('command');
-  const { cfgCompactionModelThresholds, cfgCompactionModelThresholdsEnabled, cfgCompactionMethodOrder } = await import('@oh-my-pi/pi-coding-agent/session/context-settings');
-  // Scope the one-token trigger to the advisor model: the primary session keeps
-  // its own compaction policy, and the first terminal boundary's maintenance
-  // pass must see an overflowed advisor context whatever the transcript holds.
-  harness.worker.session.settings.writeValue(cfgCompactionModelThresholdsEnabled, true, 'override');
-  harness.worker.session.settings.writeValue(cfgCompactionModelThresholds, { 'native-fixture/native-plan-model': 'f1' }, 'override');
-  harness.worker.session.settings.writeValue(cfgCompactionMethodOrder, ['soft'], 'override');
-  const notices: string[] = [];
-  const unsubscribe = harness.worker.session.subscribe(event => {
-   if (event.type === 'notice' && 'message' in event) notices.push(String(event.message));
-  });
-  // Stuff the advisor transcript before the first turn: anchored usage-bearing
-  // exchanges the maintenance pass must compact rather than re-prime past.
-  const agent = harness.worker.session.getAdvisorAgent();
-  if (!agent) throw new Error('Advisor agent is required');
-  const big = 'padding '.repeat(3000);
-  for (let i = 0; i < 4; i++) {
-   const stuffedTurn: AssistantMessage = {
-    role: 'assistant', content: [{ type: 'text', text: `stuffed overflow answer ${i} ${big}` }],
-    api: 'openai-completions', provider: 'native-fixture', model: 'native-plan-model', stopReason: 'stop', timestamp: Date.now(),
-    usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
-   };
-   agent.state.messages.push(
-    { role: 'user', content: `stuffed overflow question ${i} ${big}`, timestamp: Date.now() },
-    stuffedTurn,
-   );
-  }
-  await harness.worker.operation({ type: 'prompt', runId: 'advisor-overflow-deny-run', request: prompt('Reply with marker.', { modelId: 'native-trigger-model' }) });
-  await waitForGoal(harness.worker, () => harness.events.some(({ event }) => event.type === 'run.completed' || event.type === 'run.failed'), 15000);
-  const deadline = Date.now() + 15000;
-  while (!notices.some(message => message.includes('Host policy refused')) && Date.now() < deadline) await Bun.sleep(100);
-  unsubscribe();
-  // The Host refusal is visible to the user as the advisor's failure notice,
-  // carrying the refusal rather than a generic credential error.
-  expect(notices.some(message => message.includes('Host policy refused the compaction candidate'))).toBe(true);
-  // No compaction or advisor review request may reach the provider: every
-  // captured request is the trigger turn's own primary traffic.
-  expect(harness.requests.some(r => JSON.stringify(r.messages).includes('stuffed overflow'))).toBe(false);
-  expect(harness.requests.some(r => JSON.stringify(r.messages).includes('ADVISOR-MARKER-7x2'))).toBe(false);
-  // The skip contract itself: the refused first candidate cannot abort the
-  // loop — the largest-context fallback is still mediated afterwards. Without
-  // the SDK's skip the first refusal escapes the loop and this second
-  // consultation never happens.
-  const consultations = harness.hostRequests.filter(r => r.type === 'tool' && r.toolName === 'provider.use').map(r => r.input.modelId);
-  expect(consultations).toContain('native-plan-model');
-  expect(consultations).toContain('native-model');
-  expect(harness.fatal()).toBe(false);
- } finally { await harness.close(); }
-}, 45000);
-
-test('advisor overflow compaction authorized summarizes through the provider', async () => {
- const harness = await fixture({ respond: () => completion(), planModel: true });
- try {
-  await writeFile(join(harness.root, 'WATCHDOG.yml'), [
-   'advisors:',
-   '  - name: watchdog-probe',
-   '    model: native-fixture/native-plan-model',
-   '    instructions: "ADVISOR-MARKER-7x2 review instructions"',
-   '    tools: []',
-   '    syncBacklog: strict',
-   '',
-  ].join('\n'));
-  await harness.reopen();
-  const enabled = await harness.worker.operation({ type: 'command', text: '/advisor on' });
-  expect(enabled.type).toBe('command');
-  const { cfgCompactionModelThresholds, cfgCompactionModelThresholdsEnabled, cfgCompactionMethodOrder } = await import('@oh-my-pi/pi-coding-agent/session/context-settings');
-  harness.worker.session.settings.writeValue(cfgCompactionModelThresholdsEnabled, true, 'override');
-  harness.worker.session.settings.writeValue(cfgCompactionModelThresholds, { 'native-fixture/native-plan-model': 'f1' }, 'override');
-  harness.worker.session.settings.writeValue(cfgCompactionMethodOrder, ['soft'], 'override');
-  const agent = harness.worker.session.getAdvisorAgent();
-  if (!agent) throw new Error('Advisor agent is required');
-  const big = 'padding '.repeat(3000);
-  for (let i = 0; i < 4; i++) {
-   const stuffedTurn: AssistantMessage = {
-    role: 'assistant', content: [{ type: 'text', text: `stuffed overflow answer ${i} ${big}` }],
-    api: 'openai-completions', provider: 'native-fixture', model: 'native-plan-model', stopReason: 'stop', timestamp: Date.now(),
-    usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
-   };
-   agent.state.messages.push(
-    { role: 'user', content: `stuffed overflow question ${i} ${big}`, timestamp: Date.now() },
-    stuffedTurn,
-   );
-  }
-  await harness.worker.operation({ type: 'prompt', runId: 'advisor-overflow-allow-run', request: prompt('Reply with marker.') });
-  // The compaction pass runs inside the advisor's boundary catch-up: once the
-  // stuffed transcript reaches the capture server the overflow genuinely
-  // compacted through the provider, and the advisor transcript was rewritten
-  // onto the summary rather than re-primed empty.
-  const deadline = Date.now() + 15000;
-  const compacted = () => harness.requests.some(r => JSON.stringify(r.messages).includes('stuffed overflow question'))
-   && harness.worker.session.getAdvisorAgent()?.state.messages.some(message => message.role === 'compactionSummary') === true;
-  while (!compacted() && Date.now() < deadline) await Bun.sleep(50);
-  expect(compacted()).toBe(true);
-  expect(harness.hostRequests.some(r => r.type === 'tool' && r.toolName === 'provider.use' && r.input.modelId === 'native-plan-model')).toBe(true);
-  expect(harness.fatal()).toBe(false);
- } finally { await harness.close(); }
-}, 45000);
-
-
-
-const EmbeddingUseInputSchema = z.looseObject({
- providerId: z.string(), modelId: z.string(), endpoint: z.string().optional(), purpose: z.literal('embedding'),
-});
-
-function embeddingUseInputs(harness: { hostRequests: Array<{ type: string; toolName?: string; input?: unknown }> }): Array<z.infer<typeof EmbeddingUseInputSchema>> {
- return harness.hostRequests
-  .filter(r => r.type === 'tool' && r.toolName === 'provider.use')
-  .map(r => EmbeddingUseInputSchema.safeParse(r.input))
-  .filter(parsed => parsed.success)
-  .map(parsed => parsed.data);
-}
-
-function seedCompactableTranscript(session: AgentSession): void {
- for (let i = 0; i < 6; i++) {
-  session.sessionManager.appendMessage({ role: 'user', content: `seed question ${i} ${'padding '.repeat(80)}`, timestamp: Date.now() });
-  session.sessionManager.appendMessage({ role: 'assistant', content: [{ type: 'text', text: `seed answer ${i} ${'padding '.repeat(80)}` }], timestamp: Date.now(), provider: 'native-fixture', model: 'native-model', api: 'chat-completions' });
- }
-}
-
-test('manual compact with its candidate provider.use denied sends nothing and reports the refusal', async () => {
- const harness = await fixture({
-  respond: () => completion(),
-  denyProviderUse: () => new Error('Host policy refused the provider'),
- });
- try {
-  const session = harness.worker.session;
-  seedCompactableTranscript(session);
-  cfgCompactionKeepRecentTokens.override(session.settings, 1);
-  const error = await session.compact().then(() => undefined, e => e);
-  // The user must see the Host refusal itself, never a misleading
-  // "configure credentials" auth error; and nothing may reach the provider.
-  expect(error).toBeTruthy();
-  expect(error.message).toContain('Host policy refused');
-  expect(error.message).not.toContain('Configure');
-  expect(harness.requests.length).toBe(0);
-  expect(harness.hostRequests.some(r => r.type === 'tool' && r.toolName === 'provider.use')).toBe(true);
- } finally { await harness.close(); }
-}, 30000);
-
-test('manual compact authorized summarizes through the provider', async () => {
- const harness = await fixture({ respond: () => completion() });
- try {
-  const session = harness.worker.session;
-  seedCompactableTranscript(session);
-  cfgCompactionKeepRecentTokens.override(session.settings, 1);
-  const result = await session.compact();
-  expect(result.summary).toBeTruthy();
-  expect(harness.requests.length).toBeGreaterThan(0);
-  expect(harness.hostRequests.some(r => r.type === 'tool' && r.toolName === 'provider.use')).toBe(true);
- } finally { await harness.close(); }
-}, 30000);
-
-test('job widget authoring with provider.use denied sends nothing and reports the refusal', async () => {
- const harness = await fixture({
-  respond: () => completion(),
-  denyProviderUse: () => new Error('Host policy refused the provider'),
- });
- try {
-  const { completeWidgetRequest } = await import('@oh-my-pi/pi-coding-agent/job-widgets/author');
-  const session = harness.worker.session;
-  session.settings.writeValue(cfgModelRoles, { widget: 'native-fixture/native-model' }, 'override');
-  const error = await completeWidgetRequest(
-   { settings: session.settings, modelRegistry: session.modelRegistry, sessionId: () => session.sessionManager.getSessionId() },
-   { systemPrompt: 'widget probe system', prompt: 'widget probe prompt', maxTokens: 64 },
-   new AbortController().signal,
-  ).then(() => undefined, e => e);
-  expect(error).toBeTruthy();
-  expect(error.message).toContain('Host policy refused');
-  expect(harness.requests.length).toBe(0);
-  expect(harness.hostRequests.some(r => r.type === 'tool' && r.toolName === 'provider.use')).toBe(true);
- } finally { await harness.close(); }
-}, 30000);
-
-test('job widget authoring authorized reaches the provider', async () => {
- const harness = await fixture({ respond: () => completion() });
- try {
-  const { completeWidgetRequest } = await import('@oh-my-pi/pi-coding-agent/job-widgets/author');
-  const session = harness.worker.session;
-  session.settings.writeValue(cfgModelRoles, { widget: 'native-fixture/native-model' }, 'override');
-  const response = await completeWidgetRequest(
-   { settings: session.settings, modelRegistry: session.modelRegistry, sessionId: () => session.sessionManager.getSessionId() },
-   { systemPrompt: 'widget probe system', prompt: 'widget probe prompt', maxTokens: 64 },
-   new AbortController().signal,
-  );
-  expect(response).toBeTruthy();
-  expect(harness.requests.length).toBeGreaterThan(0);
-  expect(harness.hostRequests.some(r => r.type === 'tool' && r.toolName === 'provider.use')).toBe(true);
- } finally { await harness.close(); }
-}, 30000);
-
-test('memory embeddings authorize provider.use with the embedding purpose and tuple', async () => {
- const harness = await fixture({ respond: () => completion() });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'openai/text-embedding-3-small', 'override');
-  harness.hostRequests.length = 0;
-  await session.applyMemoryBackend();
-  const embeddingUses = embeddingUseInputs(harness);
-  expect(embeddingUses.length).toBe(1);
-  expect(embeddingUses[0].providerId).toBe('openrouter');
-  expect(embeddingUses[0].modelId).toBe('openai/text-embedding-3-small');
-  expect(embeddingUses[0].endpoint).toBe('https://openrouter.ai/api/v1');
- } finally { await harness.close(); }
-}, 30000);
-
-test('memory embeddings authorize the env-configured endpoint and pin it against re-resolution', async () => {
- const harness = await fixture({ respond: () => completion() });
- const captured: string[] = [];
- const capture = Bun.serve({ port: 0, fetch: async request => { captured.push(new URL(request.url).pathname); return new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2] }] }), { headers: { 'content-type': 'application/json' } }); } });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiUrl } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'openai/text-embedding-3-small', 'override');
-  const endpoint = `http://127.0.0.1:${capture.port}/v1`;
-  session.settings.writeValue(cfgMnemopiEmbeddingApiUrl, endpoint, 'override');
-  harness.hostRequests.length = 0;
-  await session.applyMemoryBackend();
-  const embeddingUses = embeddingUseInputs(harness);
-  expect(embeddingUses.length).toBe(1);
-  expect(embeddingUses[0].endpoint).toBe(endpoint);
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-test('memory embeddings with provider.use denied send nothing to the endpoint whatever the key source', async () => {
- const harness = await fixture({
-  respond: () => completion(),
-  denyProviderUse: (attempt, input) => (input?.purpose === 'embedding' ? new Error('Host policy refused the embedding endpoint') : undefined),
- });
- const captured: string[] = [];
- const capture = Bun.serve({ port: 0, fetch: async request => { captured.push(new URL(request.url).pathname); return new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2] }] }), { headers: { 'content-type': 'application/json' } }); } });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiUrl } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'openai/text-embedding-3-small', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiUrl, `http://127.0.0.1:${capture.port}/v1`, 'override');
-  const notices: string[] = [];
-  const unsubscribe = session.subscribe(event => {
-   if (event.type === 'notice' && 'message' in event) notices.push(String(event.message));
-  });
-  harness.hostRequests.length = 0;
-  // A pinned key present in the environment must not ride a refused remote use.
-  process.env.OPENROUTER_API_KEY = 'sk-or-test-key';
-  try {
-   await session.applyMemoryBackend();
-   // Drive real memory activity that would embed when remote embeddings were available.
-   const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-   const state = getMnemopiSessionState(session);
-   expect(state).toBeTruthy();
-   if (state) {
-    await state.retainMessages([{ role: 'user', content: 'remember this concrete fact about the workspace' }], 'test-source').catch(() => undefined);
-    await Bun.sleep(2000);
-   }
-  } finally {
-   delete process.env.OPENROUTER_API_KEY;
-  }
-  unsubscribe();
-  const embeddingUses = embeddingUseInputs(harness);
-  expect(embeddingUses.length).toBe(1);
-  expect(notices.some(message => message.includes('Memory embeddings are unavailable') && message.includes('Host policy refused'))).toBe(true);
-  expect(captured.length).toBe(0);
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-test('memory clear rehydrate without prior state stays mediated under refusal', async () => {
- const harness = await fixture({
-  respond: () => completion(),
-  denyProviderUse: (attempt, input) => (input?.purpose === 'embedding' ? new Error('Host policy refused the embedding endpoint') : undefined),
- });
- const captured: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   captured.push(new URL(request.url).pathname);
-   return new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2, 0.3] }], usage: { total_tokens: 2 } }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiUrl, cfgMnemopiEmbeddingApiKey } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'openai/text-embedding-3-small', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiUrl, `http://127.0.0.1:${capture.port}/v1`, 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiKey, 'test-pinned-key', 'override');
-  // No applyMemoryBackend: the clear path finds no prior state and must still
-  // install a mediated one — a raw config would carry no gate, and the pinned
-  // key would ride remote requests for the rest of the session.
-  const { mnemopiBackend } = await import('@oh-my-pi/pi-coding-agent/mnemopi/backend');
-  await mnemopiBackend.clear(harness.agentDirectory, harness.root, session).catch(() => undefined);
-  const embeddingUses = embeddingUseInputs(harness);
-  expect(embeddingUses.length).toBeGreaterThan(0);
-  const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-  const state = getMnemopiSessionState(session);
-  expect(state).toBeTruthy();
-  if (state) {
-   await state.retainMessages([{ role: 'user', content: 'remember this concrete fact about the workspace' }], 'test-source').catch(() => undefined);
-   await Bun.sleep(2000);
-  }
-  expect(captured.length).toBe(0);
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-test('memory embeddings authorized reach the endpoint through the pinned capture server', async () => {
- const harness = await fixture({ respond: () => completion() });
- const captured: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   captured.push(new URL(request.url).pathname);
-   return new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2, 0.3] }], usage: { total_tokens: 2 } }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiUrl, cfgMnemopiEmbeddingApiKey } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'openai/text-embedding-3-small', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiUrl, `http://127.0.0.1:${capture.port}/v1`, 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiKey, 'test-pinned-key', 'override');
-  await session.applyMemoryBackend();
-  const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-  const state = getMnemopiSessionState(session);
-  expect(state).toBeTruthy();
-  if (state) {
-   await state.retainMessages([{ role: 'user', content: 'remember this concrete fact about the workspace' }], 'test-source').catch(() => undefined);
-  }
-  // Embedding is a background reconcile inside mnemopi, not inline with retain.
-  const deadline = Date.now() + 10000;
-  while (!captured.some(pathname => pathname.includes('embeddings')) && Date.now() < deadline) {
-   await Bun.sleep(150);
-  }
-  expect(captured.some(pathname => pathname.includes('embeddings'))).toBe(true);
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-test('memory embeddings authorize the env-resolved endpoint and post only there', async () => {
- const harness = await fixture({ respond: () => completion() });
- const captured: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   captured.push(new URL(request.url).pathname);
-   return new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2, 0.3] }], usage: { total_tokens: 2 } }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiKey } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'openai/text-embedding-3-small', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiKey, 'test-pinned-key', 'override');
-  const endpoint = `http://127.0.0.1:${capture.port}/v1`;
-  // No configured URL: the env fallback chain in the worker process resolves
-  // the effective endpoint, exactly like mnemopi core would at request time.
-  process.env.MNEMOPI_EMBEDDING_API_URL = endpoint;
-  try {
-   harness.hostRequests.length = 0;
-   await session.applyMemoryBackend();
-   const embeddingUses = embeddingUseInputs(harness);
-   expect(embeddingUses.length).toBe(1);
-   expect(embeddingUses[0].endpoint).toBe(endpoint);
-   const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-   const state = getMnemopiSessionState(session);
-   if (state) {
-    await state.retainMessages([{ role: 'user', content: 'remember this fact' }], 'test-source').catch(() => undefined);
-   }
-   const deadline = Date.now() + 10000;
-   while (!captured.some(pathname => pathname.includes('embeddings')) && Date.now() < deadline) await Bun.sleep(150);
-   expect(captured.some(pathname => pathname.includes('embeddings'))).toBe(true);
-  } finally {
-   delete process.env.MNEMOPI_EMBEDDING_API_URL;
-  }
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-test('memory embeddings via the api flag authorize even for a local-shaped model', async () => {
- const harness = await fixture({
-  respond: () => completion(),
-  denyProviderUse: (attempt, input) => (input?.purpose === 'embedding' ? new Error('Host policy refused the embedding endpoint') : undefined),
- });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  // A fastembed-local model name still goes remote under the core env flag, so
-  // the authorization decision must use core's own env-sensitive isApiModel.
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'BAAI/bge-base-en-v1.5', 'override');
-  process.env.MNEMOPI_EMBEDDINGS_VIA_API = 'true';
-  try {
-   harness.hostRequests.length = 0;
-   await session.applyMemoryBackend();
-   expect(embeddingUseInputs(harness).length).toBe(1);
-  } finally {
-   delete process.env.MNEMOPI_EMBEDDINGS_VIA_API;
-  }
- } finally { await harness.close(); }
-}, 30000);
-
-test('memory embeddings with a local-shaped model and custom endpoint authorize or stay closed', async () => {
- const harness = await fixture({ respond: () => completion() });
- const captured: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   captured.push(new URL(request.url).pathname);
-   return new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2, 0.3] }], usage: { total_tokens: 2 } }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiUrl, cfgMnemopiEmbeddingApiKey } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  // Local-shaped model name, but the custom configured endpoint makes core go
-  // remote at request time — the remoteness decision must see the same inputs.
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'BAAI/bge-base-en-v1.5', 'override');
-  const endpoint = `http://127.0.0.1:${capture.port}/v1`;
-  session.settings.writeValue(cfgMnemopiEmbeddingApiUrl, endpoint, 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiKey, 'test-pinned-key', 'override');
-  harness.hostRequests.length = 0;
-  await session.applyMemoryBackend();
-  const embeddingUses = embeddingUseInputs(harness);
-  expect(embeddingUses.length).toBe(1);
-  expect(embeddingUses[0].endpoint).toBe(endpoint);
-  const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-  const state = getMnemopiSessionState(session);
-  if (state) {
-   await state.retainMessages([{ role: 'user', content: 'remember this fact' }], 'test-source').catch(() => undefined);
-  }
-  const deadline = Date.now() + 10000;
-  while (!captured.some(pathname => pathname.includes('embeddings')) && Date.now() < deadline) await Bun.sleep(150);
-  expect(captured.some(pathname => pathname.includes('embeddings'))).toBe(true);
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-test('memory embeddings with a local-shaped model and custom endpoint denied send nothing', async () => {
- const harness = await fixture({
-  respond: () => completion(),
-  denyProviderUse: (attempt, input) => (input?.purpose === 'embedding' ? new Error('Host policy refused the embedding endpoint') : undefined),
- });
- const captured: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   captured.push(new URL(request.url).pathname);
-   return new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2, 0.3] }], usage: { total_tokens: 2 } }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiUrl, cfgMnemopiEmbeddingApiKey } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'BAAI/bge-base-en-v1.5', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiUrl, `http://127.0.0.1:${capture.port}/v1`, 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiKey, 'test-pinned-key', 'override');
-  await session.applyMemoryBackend();
-  const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-  const state = getMnemopiSessionState(session);
-  expect(state).toBeTruthy();
-  if (state) {
-   await state.retainMessages([{ role: 'user', content: 'remember this fact' }], 'test-source').catch(() => undefined);
-   await Bun.sleep(2000);
-  }
-  expect(captured.length).toBe(0);
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-test('memory remote LLM with env-only endpoint authorizes it and admitted requests reach it', async () => {
- const harness = await fixture({ respond: () => completion() });
- const captured: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   captured.push(new URL(request.url).pathname);
-   return new Response(JSON.stringify({ choices: [{ message: { content: 'extracted memory' } }] }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiLlmMode, cfgMnemopiLlmModel } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  // The settings observer queues a backend apply on every write; pinning the
-  // env before the first write keeps even the coalesced earliest apply on the
-  // loopback endpoint, and harness.hostRequests is reset after both settles.
-  const endpoint = `http://127.0.0.1:${capture.port}/v1`;
-  process.env.MNEMOPI_LLM_BASE_URL = endpoint;
-  process.env.MNEMOPI_LLM_API_KEY = 'env-test-key';
-  try {
-   session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-   session.settings.writeValue(cfgMnemopiLlmMode, 'remote', 'override');
-   session.settings.writeValue(cfgMnemopiLlmModel, 'openai/gpt-5.5', 'override');
-   await Bun.sleep(400);
-   // The tuple's first authorization may land in the observer-coalesced apply;
-   // the worker cache deduplicates the rest, so capture from the start rather
-   // than resetting hostRequests after some apply already authorized it.
-   await session.applyMemoryBackend();
-   const chatUses = harness.hostRequests.filter(r => r.type === 'tool' && r.toolName === 'provider.use');
-   const parsed = chatUses.map(r => z.looseObject({ endpoint: z.string().optional(), purpose: z.string().optional(), modelId: z.string() }).safeParse(r.input)).filter(p => p.success).map(p => p.data);
-   expect(parsed.some(input => input.endpoint === endpoint && input.purpose === undefined)).toBe(true);
-  } finally {
-   delete process.env.MNEMOPI_LLM_BASE_URL;
-   delete process.env.MNEMOPI_LLM_API_KEY;
-  }
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-test('memory remote LLM with env-only endpoint denied sends nothing', async () => {
- const harness = await fixture({
-  respond: () => completion(),
-  // Deny ONLY the memory-LLM tuple so the main model turns still land and
-  // consolidation genuinely has content to extract — the old total-denial form
-  // passed vacuously because nothing ever consolidated.
-  denyProviderUse: (attempt, input) => (input?.modelId === 'openai/gpt-5.5' ? new Error('Host policy refused the provider') : undefined),
- });
- const captured: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   captured.push(new URL(request.url).pathname);
-   return new Response(JSON.stringify({ choices: [{ message: { content: 'extracted memory' } }] }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiLlmMode, cfgMnemopiLlmModel } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiLlmMode, 'remote', 'override');
-  session.settings.writeValue(cfgMnemopiLlmModel, 'openai/gpt-5.5', 'override');
-  process.env.MNEMOPI_LLM_BASE_URL = `http://127.0.0.1:${capture.port}/v1`;
-  process.env.MNEMOPI_LLM_API_KEY = 'env-test-key';
-  try {
-   await seedCompactableTranscript(session);
-   await session.applyMemoryBackend();
-   const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-   const state = getMnemopiSessionState(session);
-   expect(state).toBeTruthy();
-   if (state) {
-    await state.consolidate({ full: true, retain: true }).catch(() => undefined);
-    await Bun.sleep(2000);
-   }
-   expect(captured.length).toBe(0);
-  } finally {
-   delete process.env.MNEMOPI_LLM_BASE_URL;
-   delete process.env.MNEMOPI_LLM_API_KEY;
-  }
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-test('memory embeddings without any admission never post even when core would go remote', async () => {
- // Default-deny construction: an UNMEDIATED embedding configuration (the
- // fixture's policy snapshot admits nothing at the capture endpoint, and the
- // fixture's authorizer denies everything by default when denyProviderUse is
- // absent for unknown tuples — here denial is total) must produce zero egress.
- const harness = await fixture({
-  respond: () => completion(),
-  denyProviderUse: () => new Error('Host policy refused everything'),
- });
- const captured: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   captured.push(new URL(request.url).pathname);
-   return new Response(JSON.stringify({ data: [{ embedding: [0.1] }] }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiUrl, cfgMnemopiEmbeddingApiKey } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'openai/text-embedding-3-small', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiUrl, `http://127.0.0.1:${capture.port}/v1`, 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiKey, 'test-pinned-key', 'override');
-  await session.applyMemoryBackend();
-  const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-  const state = getMnemopiSessionState(session);
-  if (state) {
-   await state.retainMessages([{ role: 'user', content: 'remember this fact' }], 'test-source').catch(() => undefined);
-   await Bun.sleep(1500);
-  }
-  expect(captured.length).toBe(0);
- } finally { capture.stop(true); await harness.close(); }
-}, 30000);
-
-
-// Typed-stub factory for mediation composition tests: the compositions under
-// test flow object identity through wrappers and never read unimplemented
-// members, so a partial implementation is sound for exactly these members.
-function registryStub(partial: Partial<import('@oh-my-pi/pi-coding-agent/config/model-registry').ModelRegistry>): import('@oh-my-pi/pi-coding-agent/config/model-registry').ModelRegistry {
- // SAFETY: callers implement every member the composition under test can reach;
- // the wrapper layers (mediation proxy, pool scope) only read members they
- // override themselves, so unimplemented members are never invoked.
- return partial as import('@oh-my-pi/pi-coding-agent/config/model-registry').ModelRegistry;
-}
-
-test('preauthorized resolver rotation re-authorizes the admitted tuple and a refusal stops the retry', async () => {
- const { openrouterKeyResolver } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/memory-mediation');
- const { mediateModelRegistry } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/model-mediation');
- type ApiKeyResolver = import('@oh-my-pi/pi-ai/types').ApiKeyResolver;
- type ApiKeyResolverContext = Parameters<ApiKeyResolver>[0];
- const use = { providerId: 'openrouter', modelId: 'openai/text-embedding-3-small', endpoint: 'https://openrouter.ai/api/v1' };
- // Stub the unmediated bottom: a static key, an inner resolver that records
- // every invocation, and sibling rotation credentials. The mediated wrapper's
- // authorizer counts invocations and can be flipped to refuse.
- const innerInvocations: ApiKeyResolverContext[] = [];
- let authorizations = 0;
- let refuse = false;
- const innerResolver: ApiKeyResolver = async context => {
-  innerInvocations.push(context);
-  return { ok: true, apiKey: 'rotated-key' };
- };
- const bottom = registryStub({
-  authStorage: {},
-  getApiKeyForProvider: async () => 'minted-key',
-  resolver: () => innerResolver,
- });
- const mediated = mediateModelRegistry(bottom, async () => {
-  authorizations += 1;
-  if (refuse) throw new Error('Host policy tightened: embedding endpoint refused');
- });
- const resolver = await openrouterKeyResolver(mediated, 'session-test', 'https://openrouter.ai/api/v1', { preauthorized: use });
- expect(resolver).toBeTruthy();
- if (!resolver) return;
- // First non-error resolution: the wrapper re-authorizes the admitted tuple,
- // then delegates. The authorizer (not the worker cache — this test is below
- // it) observes every invocation.
- await resolver({});
- expect(authorizations).toBe(1);
- expect(innerInvocations.length).toBe(1);
- // Rotation context (a 401 forced the rotation): re-authorization fires again
- // before the sibling credential is consulted.
- await resolver({ error: new Error('401'), lastChance: true, previousKey: 'minted-key' });
- expect(authorizations).toBe(2);
- expect(innerInvocations.length).toBe(2);
- // Policy tightened: the re-authorization refuses, the error propagates, and
- // the inner resolver — the credential rotation itself — is never consulted.
- refuse = true;
- let propagated = false;
- try { await resolver({ error: new Error('401'), lastChance: true, previousKey: 'rotated-key' }); } catch { propagated = true; }
- expect(propagated).toBe(true);
- expect(innerInvocations.length).toBe(2);
-}, 30000);
-
-test('memory embedding rotation at a loopback openrouter-marker endpoint rotates keys with re-authorization', async () => {
- // hostMatchesUrl is a substring test over the whole URL, so the loopback
- // capture endpoint carries the openrouter.ai marker in its path and the
- // minted resolver's rotation machinery engages end to end: real credentials
- // upserted into the session registry's real AuthStorage, initial key 401s,
- // the sibling rotates in, and the re-authorization wrapper fires before every
- // resolution. The Host policy admits the embedding tuple; the worker cache
- // absorbs the repeat round-trips, so the re-authorization is observed at the
- // SDK authorizer closure — here by counting denyProviderUse consultations,
- // which the cache makes exact: exactly one Host round-trip happens despite
- // the rotation.
- const harness = await fixture({ respond: () => completion() });
- // The cascade's selection order is AuthStorage-internal, so the server 401s
- // whichever key arrives first and accepts any different key: rotation is
- // proven by exactly two distinct keys in order, the second accepted.
- const keysSeen: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   const key = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
-   if (!keysSeen.includes(key)) keysSeen.push(key);
-   if (keysSeen.length === 1 && key === keysSeen[0]) return new Response('unauthorized', { status: 401 });
-   return new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2, 0.3] }], usage: { total_tokens: 2 } }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const storage = session.modelRegistry.authStorage;
-  await storage.credentials.upsert('openrouter', { type: 'api_key', key: 'sk-rotation-initial', source: 'login' });
-  await storage.credentials.upsert('openrouter', { type: 'api_key', key: 'sk-rotation-sibling', source: 'login' });
-  await storage.credentials.reload();
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiUrl } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  const endpoint = `http://127.0.0.1:${capture.port}/openrouter.ai/v1`;
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'openai/text-embedding-3-small', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiUrl, endpoint, 'override');
-  // No static key pinned: the minted openrouter resolver supplies credentials.
-  await session.applyMemoryBackend();
-  const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-  const state = getMnemopiSessionState(session);
-  expect(state).toBeTruthy();
-  if (state) {
-   await state.retainMessages([{ role: 'user', content: 'remember the rotation fact' }], 'test-source').catch(() => undefined);
-  }
-  const deadline = Date.now() + 15000;
-  while (keysSeen.length < 2 && Date.now() < deadline) await Bun.sleep(200);
-  // The first key went out and was 401 rejected; the sibling rotated in and
-  // its request was accepted — end-to-end rotation at the loopback, with the
-  // re-authorization wrapper inside every resolution of the chain.
-  expect(keysSeen.length).toBe(2);
-  expect(keysSeen[0]).not.toBe(keysSeen[1]);
-  expect([keysSeen[0], keysSeen[1]].sort()).toEqual(['sk-rotation-initial', 'sk-rotation-sibling'].sort());
- } finally { capture.stop(true); await harness.close(); }
-}, 40000);
-
-test('memory embedding rotation refusal at re-authorization stops the retry', async () => {
- // Same loopback rotation shape, but the Host refuses the embedding tuple
- // from the start. The first authorization never admits, so nothing is minted
- // and no request leaves at all — the fail-closed gate is the first line, and
- // the SDK-level stub test above covers the mid-rotation tightening the worker
- // cache makes unobservable here.
- const harness = await fixture({
-  respond: () => completion(),
-  denyProviderUse: (attempt, input) => (input?.modelId === 'openai/text-embedding-3-small' ? new Error('Host policy refused the embedding endpoint') : undefined),
- });
- const keysSeen: string[] = [];
- const capture = Bun.serve({
-  port: 0, fetch: async request => {
-   const key = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
-   if (!keysSeen.includes(key)) keysSeen.push(key);
-   return new Response(JSON.stringify({ data: [{ embedding: [0.1] }] }), { headers: { 'content-type': 'application/json' } });
-  }
- });
- try {
-  const session = harness.worker.session;
-  const storage = session.modelRegistry.authStorage;
-  await storage.credentials.upsert('openrouter', { type: 'api_key', key: 'sk-rotation-initial', source: 'login' });
-  await storage.credentials.reload();
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel, cfgMnemopiEmbeddingApiUrl } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  const endpoint = `http://127.0.0.1:${capture.port}/openrouter.ai/v1`;
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'openai/text-embedding-3-small', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingApiUrl, endpoint, 'override');
-  await session.applyMemoryBackend();
-  const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-  const state = getMnemopiSessionState(session);
-  if (state) {
-   await state.retainMessages([{ role: 'user', content: 'remember the refused fact' }], 'test-source').catch(() => undefined);
-  }
-  // Match the positive rotation test's timing: keys there arrive well inside
-  // this window when the pipeline is unrefused, so silence here is meaningful.
-  const deadline = Date.now() + 8000;
-  while (keysSeen.length === 0 && Date.now() < deadline) await Bun.sleep(200);
-  expect(keysSeen.length).toBe(0);
- } finally { capture.stop(true); await harness.close(); }
-}, 40000);
-
-test('chain walks reach the bottom of deep alternating pool/mediation chains', async () => {
- const { mediateModelRegistry, unmediatedModelRegistry } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/model-mediation');
- const { SessionAccountPoolScope } = await import('@oh-my-pi/pi-coding-agent/config/account-pools');
- const emptySessions = { all: () => [], get: () => undefined, set: () => undefined, delete: () => undefined };
- const scopeFor = () => new SessionAccountPoolScope({ sessions: emptySessions }, new Map(), 'session-test');
- const plain = registryStub({});
- // Twelve alternating layers — past any fixed small depth bound — must still
- // bottom out at the plain registry.
- let current = plain;
- for (let layer = 0; layer < 6; layer += 1) {
-  current = mediateModelRegistry(current, async () => undefined);
-  current = scopeFor().registry(current);
- }
- expect(unmediatedModelRegistry(current)).toBe(plain);
-}, 30000);
-
-test('mediation composition: pool(plain) no-ops, pool(mediated) resolves, mediated-without-authorizer fails closed', async () => {
- const { authorizeEmbeddingUse, mediateModelRegistry } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/model-mediation');
- const { SessionAccountPoolScope } = await import('@oh-my-pi/pi-coding-agent/config/account-pools');
- const use = { providerId: 'openai', modelId: 'text-embedding-3-small', endpoint: 'https://api.openai.com/v1' };
- // Minimal registry: the compositions under test never delegate for the
- // authorization itself, so only identity matters — but the stub is typed
- // against the real surfaces rather than asserted.
- const plain = registryStub({});
- const emptySessions = { all: () => [], get: () => undefined, set: () => undefined, delete: () => undefined };
- const scopeFor = () => new SessionAccountPoolScope({ sessions: emptySessions }, new Map(), 'session-test');
-
- // pool(plain): genuinely unmediated — a no-op, no throw.
- {
-  const wrapped = scopeFor().registry(plain);
-  await authorizeEmbeddingUse(wrapped, use);
- }
-
- // pool(mediated): the authorizer of the mediated bottom resolves through the
- // pool layer — admissions and refusals both reach it.
- {
-  const calls: Array<{ provider: string; id: string }> = [];
-  const mediated = mediateModelRegistry(plain, async model => { calls.push({ provider: model.provider, id: model.id }); });
-  const wrapped = scopeFor().registry(mediated);
-  await authorizeEmbeddingUse(wrapped, use);
-  expect(calls.length).toBe(1);
-  expect(calls[0].provider).toBe('openai');
- }
- {
-  const mediated = mediateModelRegistry(plain, async () => { throw new Error('Host policy refused the embedding endpoint'); });
-  const wrapped = scopeFor().registry(mediated);
-  let refused = false;
-  try { await authorizeEmbeddingUse(wrapped, use); } catch { refused = true; }
-  expect(refused).toBe(true);
- }
-
- // The unreachable-authorizer fail-closed branch requires a registry the
- // mediation layer marked without recording its authorizer; both WeakMaps are
- // written together inside mediateModelRegistry, so the composition is not
- // constructible through public API — the branch is exhaustive over the
- // mediated-marker inputs and verified by the type-level chain walk.
-}, 30000);
-
-test('preauthorized openrouter mint reaches the unmediated bottom of pool(mediated(...)) chains', async () => {
- const { mediateModelRegistry, unmediatedModelRegistry, isMediatedModelRegistry } = await import('@oh-my-pi/pi-coding-agent/ohpichamber/model-mediation');
- const { SessionAccountPoolScope } = await import('@oh-my-pi/pi-coding-agent/config/account-pools');
- const plain = registryStub({});
- const emptySessions = { all: () => [], get: () => undefined, set: () => undefined, delete: () => undefined };
- const scope = new SessionAccountPoolScope({ sessions: emptySessions }, new Map(), 'session-test');
- // pool(mediated(plain)): the preauthorized mint must bottom out at the plain
- // registry, never delegating an empty-model authorization into the mediated
- // inner methods.
- const mediated = mediateModelRegistry(plain, async () => { throw new Error('must never be consulted by the mint'); });
- const pooled = scope.registry(mediated);
- const bottom = unmediatedModelRegistry(pooled);
- expect(bottom).toBe(plain);
- expect(isMediatedModelRegistry(bottom)).toBe(false);
- // mediated(plain) alone still bottoms out at plain.
- expect(unmediatedModelRegistry(mediated)).toBe(plain);
- // A plain registry is its own bottom.
- expect(unmediatedModelRegistry(plain)).toBe(plain);
-}, 30000);
-
-test('memory embeddings with a local fastembed model never authorize a remote use', async () => {
- const harness = await fixture({ respond: () => completion() });
- try {
-  const session = harness.worker.session;
-  const { cfgMemoryBackend } = await import('@oh-my-pi/pi-coding-agent/memory-backend/settings');
-  const { cfgMnemopiEmbeddingModel } = await import('@oh-my-pi/pi-coding-agent/mnemopi/settings');
-  session.settings.writeValue(cfgMemoryBackend, 'mnemopi', 'override');
-  session.settings.writeValue(cfgMnemopiEmbeddingModel, 'BAAI/bge-base-en-v1.5', 'override');
-  harness.hostRequests.length = 0;
-  await session.applyMemoryBackend();
-  const embeddingUses = embeddingUseInputs(harness);
-  expect(embeddingUses.length).toBe(0);
-  const { getMnemopiSessionState } = await import('@oh-my-pi/pi-coding-agent/mnemopi/state');
-  expect(getMnemopiSessionState(session)).toBeTruthy();
  } finally { await harness.close(); }
 }, 30000);

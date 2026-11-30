@@ -6,13 +6,11 @@ import { isAbsolute, relative } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { promisify } from 'node:util';
 import { z } from 'zod';
-import { UsageWorkerBootstrapSchema, CompletionWorkerBootstrapSchema, WorkerBootstrapSchema, WorkerBootstrapMessageSchema, WorkerOperationSchema, WorkerReplySchema, WorkerPolicyResultSchema } from '../protocol.ts';
-import type { CompletionWorkerBootstrap, WorkerBootstrap, WorkerApprovalPolicy, WorkerInfo, WorkerOperation, WorkerOperationResult, WorkerPolicyRequest, WorkerPolicyResult, WorkerInteraction } from '../protocol.ts';
+import { UsageWorkerBootstrapSchema, CompletionWorkerBootstrapSchema, WorkerBootstrapSchema, WorkerBootstrapMessageSchema, WorkerOperationSchema, WorkerReplySchema } from '../protocol.ts';
+import type { CompletionWorkerBootstrap, WorkerBootstrap, WorkerInfo, WorkerOperation, WorkerOperationResult, WorkerInteraction } from '../protocol.ts';
 import type { ProjectionSeed, ProjectionInput } from '../projection/protocol.ts';
-import type { NativeOperationDescriptor, HostActionRequest, HostActionResult, HostNativePolicySnapshot } from './host-authorization-protocol.ts';
-import { describeNativeOperation } from '../worker/native-policy-descriptor.ts';
+import type { HostActionRequest, HostActionResult } from './host-protocol.ts';
 import type { JsonObject, ProblemCode } from '@openchamber/agent-contract';
-import type { NativeApprovalGrant } from '../native-policy-protocol.ts';
 
 /** `message` is the cause a reader sees in the problem response; it is required
  * and never a placeholder. Argument order matches `ProjectionError`. */
@@ -49,7 +47,6 @@ type WorkerEntry = WorkerInput & {
   exited: Promise<void>;
   stopping?: Promise<boolean>;
   pending: Map<string, { resolve: (result: WorkerOperationResult) => void; reject: (error: Error) => void; type?: WorkerOperation['type'] }>;
-  policySnapshot?: HostNativePolicySnapshot;
   environment: NodeJS.ProcessEnv;
   lastActivityAt: number;
 };
@@ -116,9 +113,7 @@ export interface WorkerRegistryOptions {
    * own clock instead of pinning its caller forever.
    */
   operationTimeoutMs?: number;
-  policyCheck?: (rootSessionId: string, request: WorkerPolicyRequest, descriptor?: NativeOperationDescriptor) => Promise<WorkerPolicyResult>;
   invokeHostAction?: (rootSessionId: string, request: HostActionRequest, signal: AbortSignal) => Promise<HostActionResult>;
-  consumeApprovalGrant?: (rootSessionId: string, generation: string, request: Extract<WorkerPolicyRequest, { type: 'tool' }>) => NativeApprovalGrant | undefined;
   prepareBootstrap?: (input: WorkerBootstrap) => Promise<WorkerBootstrap>;
   callbacks?: WorkerLifecycleCallbacks;
   /** Absent only in registry tests that model no session activity. */
@@ -475,13 +470,6 @@ export class WorkerRegistry {
       entry.input.rootSessionId = newRootSessionId;
     }
     this.workerEntries.set(newRootSessionId, entry);
-  }
-
-  authorizationPolicy(workspaceId: string, agentDirectoryId: string, rootSessionId?: string): HostNativePolicySnapshot {
-    const candidates = rootSessionId === undefined ? [...this.workerEntries.values()] : [this.workerEntries.get(rootSessionId)];
-    const entry = candidates.find(candidate => candidate?.kind !== 'usage' && candidate?.input.workspaceId === workspaceId && candidate.input.agentDirectoryId === agentDirectoryId && candidate.child.connected && (candidate.info.state === 'starting' || candidate.info.state === 'ready') && candidate.policySnapshot !== undefined);
-    if (!entry?.policySnapshot) throw new WorkerOperationError(503, 'SERVICE_UNAVAILABLE', 'The worker has not published its authorization policy');
-    return structuredClone(entry.policySnapshot);
   }
 
   authorizationScope(rootSessionId: string): WorkerAuthorizationScope | undefined {
@@ -990,7 +978,7 @@ export class WorkerRegistry {
     catch { return false; }
   }
 
-  async start(input: WorkerBootstrap, replace = false, approvalPolicies?: WorkerApprovalPolicy[], restartGeneration?: string): Promise<WorkerInfo> {
+  async start(input: WorkerBootstrap, replace = false, restartGeneration?: string): Promise<WorkerInfo> {
     return this.withRoot(input.rootSessionId, async () => {
       if (this.closing) throw new WorkerOperationError(503, 'SERVICE_UNAVAILABLE', 'The supervisor is shutting down');
       const previous = this.workerEntries.get(input.rootSessionId);
@@ -1013,7 +1001,7 @@ export class WorkerRegistry {
         const prepared = WorkerBootstrapSchema.parse(this.options.prepareBootstrap ? await this.options.prepareBootstrap(input) : input);
         if (prepared.rootSessionId !== input.rootSessionId) throw new WorkerOperationError(409, 'CATALOG_CONFLICT', 'The prepared bootstrap names a different root session');
         if (this.closing) throw new WorkerOperationError(503, 'SERVICE_UNAVAILABLE', 'The supervisor is shutting down');
-        return await this.launch({ kind: 'session', input: prepared }, approvalPolicies);
+        return await this.launch({ kind: 'session', input: prepared });
       } finally {
         this.pendingRootAdmissions.delete(input.rootSessionId);
       }
@@ -1037,7 +1025,7 @@ export class WorkerRegistry {
         if (!await this.stopEntry(previous)) throw new WorkerOperationError(503, 'SERVICE_UNAVAILABLE', 'The previous stateless worker did not stop');
       }
       if (this.closing) throw new WorkerOperationError(503, 'SERVICE_UNAVAILABLE', 'The supervisor is shutting down');
-      return this.launch({ kind: 'stateless', input: structuredClone(input) }, undefined, environment);
+      return this.launch({ kind: 'stateless', input: structuredClone(input) }, environment);
     });
   }
 
@@ -1048,7 +1036,8 @@ export class WorkerRegistry {
       && previous.workspaceId === input.workspaceId && previous.cwd === input.cwd
       && previous.agentDirectory === input.agentDirectory && previous.agentDirectoryId === input.agentDirectoryId
       && previous.mcpConfigPath === input.mcpConfigPath && isDeepStrictEqual(entry.environment, environment)
-      && isDeepStrictEqual(previous.hostTools, input.hostTools);
+      && isDeepStrictEqual(previous.hostTools, input.hostTools)
+      && isDeepStrictEqual(previous.ompSettings ?? null, input.ompSettings ?? null);
   }
 
   private workerEnvironment(input: WorkerInput['input']): NodeJS.ProcessEnv {
@@ -1279,13 +1268,13 @@ export class WorkerRegistry {
     return undefined;
   }
 
-  private async launch(owner: WorkerInput, approvalPolicies?: WorkerApprovalPolicy[], environment = this.workerEnvironment(owner.input)): Promise<WorkerInfo> {
+  private async launch(owner: WorkerInput, environment = this.workerEnvironment(owner.input)): Promise<WorkerInfo> {
     const { input } = owner;
     const workerGeneration = randomUUID();
     const { env: _privateEnvironment, ...bootstrap } = input;
     const { rootSessionId: authorizationRootId, ...statelessBootstrap } = bootstrap;
     const command = owner.kind === 'session'
-      ? WorkerBootstrapMessageSchema.parse({ ...bootstrap, type: 'bootstrap', workerGeneration, approvalPolicies, retiredSessionIds: this.retiredSessionIds.get(input.rootSessionId) })
+      ? WorkerBootstrapMessageSchema.parse({ ...bootstrap, type: 'bootstrap', workerGeneration, retiredSessionIds: this.retiredSessionIds.get(input.rootSessionId) })
       : owner.kind === 'usage'
         ? UsageWorkerBootstrapSchema.parse({ ...statelessBootstrap, authorizationRootId, type: 'usage.bootstrap', workerGeneration })
         : CompletionWorkerBootstrapSchema.parse({ ...statelessBootstrap, authorizationRootId, type: 'completion.bootstrap', workerGeneration });
@@ -1415,26 +1404,6 @@ export class WorkerRegistry {
         if (entry.kind === 'session') this.options.callbacks?.onEvents?.(entry.info.rootSessionId, workerGeneration, reply.data.inputs);
       } else if (reply.data.type === 'interaction') {
         if (entry.kind === 'session') this.options.callbacks?.onInteraction?.(entry.info.rootSessionId, workerGeneration, reply.data.request);
-      } else if (reply.data.type === 'policy.snapshot') {
-        const snapshot = reply.data.snapshot;
-        if (snapshot.projectId !== input.projectId || snapshot.workspaceId !== input.workspaceId || snapshot.cwd !== input.cwd || snapshot.agentDirectory !== input.agentDirectory || (input.agentDirectoryId !== undefined && snapshot.agentDirectoryId !== input.agentDirectoryId)) return;
-        entry.policySnapshot = snapshot;
-      } else if (reply.data.type === 'policy.request') {
-        const check = this.options.policyCheck;
-        const requestId = reply.data.requestId;
-        const request = reply.data.request;
-        void (async () => {
-          const descriptor = await describeNativeOperation(input.cwd, request, reply.data.type === 'policy.request' ? reply.data.nativeContext : undefined);
-          if (this.workerEntries.get(entry.info.rootSessionId) !== entry || entry.info.workerGeneration !== workerGeneration) return { allowed: false, code: 'SERVICE_UNAVAILABLE', status: 503, detail: 'The worker left service before its policy request was answered' } as const;
-          if (descriptor && request.type === 'tool' && request.approvalId && request.toolCallId) {
-            descriptor.approvalGrant = this.options.consumeApprovalGrant?.(entry.info.rootSessionId, workerGeneration, request);
-          }
-          return check ? check(entry.info.rootSessionId, request, descriptor) : { allowed: false, code: 'SERVICE_UNAVAILABLE', status: 503, detail: 'The Host has no policy check for worker operations' } as const;
-        })().then(result => {
-          if (this.workerEntries.get(entry.info.rootSessionId) === entry && entry.info.workerGeneration === workerGeneration && (entry.info.state === 'starting' || entry.info.state === 'ready') && entry.child.connected) entry.child.send({ type: 'policy.result', workerGeneration, requestId, result: WorkerPolicyResultSchema.parse(result) });
-        }).catch(() => {
-          if (this.workerEntries.get(entry.info.rootSessionId) === entry && entry.info.workerGeneration === workerGeneration && (entry.info.state === 'starting' || entry.info.state === 'ready') && entry.child.connected) entry.child.send({ type: 'policy.result', workerGeneration, requestId, result: { allowed: false, code: 'SERVICE_UNAVAILABLE', status: 503, detail: 'The Host policy check failed' } });
-        });
       } else if (reply.data.type === 'action.cancel') {
         const handle = this.actions.get(reply.data.requestId);
         if (handle?.entry === entry) { this.actions.delete(reply.data.requestId); handle.controller.abort(); }

@@ -1,6 +1,6 @@
 # OMP 19.2.1 SDK patch shape, before and after the authorization removal
 
-Counts are `+added/−removed` patch body lines per file (`diff` body rows only, no context or headers). Before: the 19.2.1 patch as landed by the OMP upgrade (`patch.patch` copy in the host-auth-removal study), +1100/−114 across 31 files. After: the regenerated patch in this directory, +154/−1 across 8 files, keeping only non-authorization behavior — Bash job observation, the xdev→commands settings migrations, the offline model-discovery pin, and credential-shaped URL path redaction. The host-authorization layer (+910/−112 of the OMP-owned body, 698 of 799 fork-owned lines) is gone; child sessions run as OMP builds them.
+Counts are `+added/−removed` patch body lines per file (`diff` body rows only, no context or headers). Before: the 19.2.1 patch as landed by the OMP upgrade (`patch.patch` copy in the host-auth-removal study), +1100/−114 across 31 files. After: the regenerated patch in this directory, +154/−1 across 8 files, keeping only non-authorization behavior — Bash job observation, the xdev→commands settings migrations, the offline model-discovery pin, and credential-shaped URL path redaction. The host-authorization layer (+910/−112 of the patch body, 698 of the 799 fork-owned lines) is gone; child sessions run as OMP builds them.
 
 ## OMP-owned files
 

@@ -30,7 +30,10 @@ import type { WorkerBootstrapMessage } from '../protocol.ts';
  * 3. Offline model-discovery pin: `initialModelRefreshStrategy` on
  *    `createAgentSession` in `sdk.ts` — without it the option is dead data and
  *    the construction-time fallback refresh runs `online-if-uncached`, which
- *    the fixture provider observes as a `/models` request.
+ *    leaves the fixture provider in the registry's discovery-failure state
+ *    (bun test disables the registry network process-wide, so the fetch
+ *    attempt itself — not a `/models` request the provider could observe —
+ *    is the discriminator).
  * 4. URL redaction: `hasCredentialPathSegment` in `utils/redact-url.ts` —
  *    without it a credential-shaped URL path segment survives into log text.
  */

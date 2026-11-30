@@ -28,8 +28,6 @@ import type { HostAgentScopeRuntime, HostAgentScopeRuntimeScope, HostDirectoryVa
 import type { HostSessionScopeRecord } from './agent-scope-store.js';
 import { isString } from '../shared/guards.js';
 import { ensureAgentRuntimeSymlinks, resolveWebAgentRuntime } from '../../../scripts/standalone-loader.mjs';
-import { detectSystemOmpRuntime } from './system-omp-runtime.js';
-
 export {
   ensureAgentRuntimeSymlinks,
   resolveWebAgentRuntime,
@@ -132,23 +130,19 @@ export function createHostAgentRuntime({
   resolveHostTools,
 }: HostAgentRuntimeOptions): HostAgentRuntime {
   const bundledRuntime = resolveWebAgentRuntime();
-  const detected = detectSystemOmpRuntime({
-    bundledRuntime,
-    env: process.env,
-    candidatePaths: bunPath && entrypoint ? [] : undefined,
-  });
-  let resolvedBunPath = bunPath
-    ?? (detected.source === 'operator' || detected.source === 'system' ? detected.bunPath : null)
-    ?? process.env.OHPICHAMBER_BUN
-    ?? bundledRuntime?.bunPath;
-  let resolvedEntrypoint = entrypoint
-    ?? process.env.OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT
-    ?? bundledRuntime?.entrypoint;
+  const envBun = process.env.OHPICHAMBER_BUN?.trim() || undefined;
+  const envEntrypoint = process.env.OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT?.trim() || undefined;
+  const isBundledDefaultBun = Boolean(envBun && bundledRuntime?.bunPath
+    && path.resolve(envBun) === path.resolve(bundledRuntime.bunPath));
+  const operatorBun = envBun && !isBundledDefaultBun ? envBun : undefined;
+  const operatorEntrypoint = operatorBun ? envEntrypoint : undefined;
+  let resolvedBunPath = bunPath ?? operatorBun ?? bundledRuntime?.bunPath;
+  let resolvedEntrypoint = entrypoint ?? operatorEntrypoint ?? bundledRuntime?.entrypoint;
   if (!resolvedBunPath || !resolvedEntrypoint) {
     resolvedBunPath ??= 'bun';
     resolvedEntrypoint ??= fileURLToPath(new URL('../index.js', import.meta.resolve('@openchamber/agent-service/private-protocol')));
   }
-  if ('env' in detected && detected.env?.BUN_BE_BUN === '1') {
+  if ((bunPath !== undefined || operatorBun !== undefined) && process.env.BUN_BE_BUN === '1') {
     process.env.BUN_BE_BUN = '1';
   } else {
     delete process.env.BUN_BE_BUN;

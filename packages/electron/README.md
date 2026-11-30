@@ -10,14 +10,12 @@ Electron is retained in OhPiChamber. It embeds the Node.js Host Gateway; the sha
 
 ## How It Runs
 
-Local OMP SDK selection validates package versions and required patch bytes, then
-imports the staged service and worker with bundled Bun. The shared selection
-budget is 30 seconds on Windows, where a fresh profile stages and first-loads
-the native addon, and 2.5 seconds elsewhere. A failed probe removes its overlay
-and uses the offline bundle; its `LOCAL_SDK_*` rejection reason is preserved
-instead of the later interpreter-only probe's reason. Successful compatibility
-verdicts are not persisted, so dependency or native changes are checked on every
-launch.
+The app always runs its bundled Bun and bundled, patched OMP SDK: the staged
+service and worker load with the pinned Bun from `resources/agent-runtime`, on
+every surface, and no locally installed OMP or Bun is probed or preferred.
+`OHPICHAMBER_BUN` (with an optional `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`) is
+an operator/development override; `BUN_BE_BUN=1` passes through only when the
+operator set it for their own interpreter.
 
 Desktop starts the OhPiChamber web server in the same Electron main process. There is no separate sidecar subprocess for the OhPiChamber server.
 
@@ -510,9 +508,9 @@ host and session names remain literal.
 
 ## Bundled Agent Runtime
 
-Packaged desktop builds carry Bun, the Agent Service and its matching OMP SDK. The installer places the fallback in `resources/agent-runtime` outside ASAR, so it works offline without a second download. `verify:agent-runtime` checks that payload in isolation, including its manifest, native imports and readiness.
+Packaged desktop builds carry Bun, the Agent Service and its matching OMP SDK. The installer places them in `resources/agent-runtime` outside ASAR, so the app works offline without a second download. `verify:agent-runtime` checks that payload in isolation, including its manifest, native imports and readiness.
 
-The desktop Host prefers an importable local OMP SDK discovered through the installed `omp` executable. It requires the app's SDK package versions and its patched model-discovery and shell-observation sources, then probes the service and worker imports. An unpatched SDK of the same version is not a compatible replacement. A compiled `omp` binary cannot supply SDK modules; if its embedded Bun passes the compatibility probe, the app can use it with the shipped SDK. Missing or incompatible local installs fall back to the shipped runtime. Set `OHPICHAMBER_PREFER_BUNDLED_RUNTIME=1` to skip local discovery. The desktop never installs over or upgrades a system OMP installation.
+The desktop Host always runs this bundled runtime; it never probes, prefers, or installs over a locally installed OMP or Bun. The only override is the explicit operator/development pair `OHPICHAMBER_BUN` with an optional `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`; `BUN_BE_BUN=1` passes through only when the operator set it for their own interpreter.
 
 The verified Desktop startup path does not require an OpenCode binary. The Host starts the staged Bun agent service and reaches it through the authenticated `/api/agent/v1` namespace.
 

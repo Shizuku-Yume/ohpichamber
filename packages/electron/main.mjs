@@ -1576,9 +1576,7 @@ const spawnLocalServer = async () => {
     no_proxy: process.env.no_proxy || 'localhost,127.0.0.1',
   });
 
-  const agentRuntime = resolveAgentRuntime(app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'resources'), {
-    localServiceDir: path.join(app.getPath('userData'), 'agent-service-local-sdk'),
-  });
+  const agentRuntime = resolveAgentRuntime(app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'resources'));
   state.agentRuntime = agentRuntime;
   if (!agentRuntime.env?.BUN_BE_BUN) delete process.env.BUN_BE_BUN;
   assignInjectedEnv(process.env, {

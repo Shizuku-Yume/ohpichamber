@@ -16,6 +16,7 @@ import { isKindRole } from '@oh-my-pi/pi-coding-agent/config/model-roles';
 import { parseRetryFallbackSelector } from '@oh-my-pi/pi-coding-agent/session/retry-fallback-chains';
 import { cfgRetryFallbackChains } from '@oh-my-pi/pi-coding-agent/session/settings';
 import './suggestion.ts';
+import { APPROVAL_MODE_SETTING_ID, FORK_APPROVAL_MODE_DEFAULT } from '@oh-my-pi/pi-coding-agent/ohpichamber/session-settings';
 import { ProjectionError } from '../projection/journal.ts';
 import { OMP_SETTING_EXPOSED_IDS, OMP_SETTING_PLACEMENTS, presentOmpSetting } from './settings-ui.ts';
 import { join } from 'node:path';
@@ -182,6 +183,22 @@ function hasCompactionOverride(setting: AnySetting, settings: Settings): boolean
  * declares a second schema: ids, types, defaults, enum values and UI metadata
  * come from the pinned package.
  */
+const FORK_DEFAULT_OVERRIDES = {
+  [APPROVAL_MODE_SETTING_ID]: FORK_APPROVAL_MODE_DEFAULT,
+} satisfies Record<string, JsonValue>;
+
+function forkDefaultValue(id: string): JsonValue | undefined {
+  const entries: readonly [string, JsonValue][] = Object.entries(FORK_DEFAULT_OVERRIDES);
+  return entries.find(([key]) => key === id)?.[1];
+}
+
+function userConfiguredSetting(setting: AnySetting, settings: Settings): boolean {
+  if (!setting.isConfigured(settings)) return false;
+  if (forkDefaultValue(setting.id) === undefined) return true;
+  if (settings.getProvenance(setting) === 'runtime') return false;
+  return !isDeepStrictEqual(setting.layered(settings), forkDefaultValue(setting.id));
+}
+
 function handle(id: string): AnySetting {
   let setting = byId.get(id);
   if (setting === undefined) {
@@ -202,13 +219,16 @@ function descriptor(setting: AnySetting, settings: Settings): OmpSetting {
   const rawValue = setting.layered(settings);
   const rawDefault = setting.definition.default;
   const id = OmpSettingIdSchema.parse(setting.id);
+  const forkDefault = forkDefaultValue(id);
+  const userConfigured = userConfiguredSetting(setting, settings);
+  const effectiveValue = forkDefault !== undefined && !userConfigured ? forkDefault : rawValue;
   const presentation = presentOmpSetting(id, ui?.condition, settings);
   const descriptor: OmpSetting = {
     id,
     type: setting.definition.type,
-    value: rawValue === undefined ? null : JsonValueSchema.parse(rawValue),
-    default: rawDefault === undefined ? null : JsonValueSchema.parse(rawDefault),
-    configured: setting.isConfigured(settings),
+    value: effectiveValue === undefined ? null : JsonValueSchema.parse(effectiveValue),
+    default: forkDefault ?? (rawDefault === undefined ? null : JsonValueSchema.parse(rawDefault)),
+    configured: userConfigured,
     placement: presentation.placement,
   };
   if (presentation.condition !== undefined) {

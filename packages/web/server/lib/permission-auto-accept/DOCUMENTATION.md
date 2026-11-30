@@ -64,6 +64,8 @@ These are normal authenticated OpenChamber runtime routes. They must not be adde
 
 `packages/ui/src/stores/permissionStore.ts` is a projection of server policy and does not persist an independent policy. The host runtime sees Canonical Agent Service events; the server is the sole responder and the UI renders pending requests until the authoritative event arrives. The composer's shield button cycles ask → safety → auto, skipping `safety` while no classification provider can run it (a `safety` session then behaves as `ask`).
 
+The permission mode answers prompts; it never decides which tools prompt. That decision belongs to the worker's `tools.approvalMode` OMP setting (default `write` when the user has not configured one), exposed in Settings → Sessions beside the default permission mode.
+
 ## Tests
 
 `runtime.test.js` covers restart persistence, on/off requests, the one-time conversion of pre-modes policies, the default mode on new sessions, explicit modes, nearest explicit ancestor inheritance, and which outcomes notifications may skip.

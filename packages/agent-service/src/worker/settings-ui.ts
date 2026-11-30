@@ -168,7 +168,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'power.sleepPrevention': 'general:power',
   'features.unexpectedStopDetection': 'engine',
   'tools.approval': 'config-only',
-  'tools.approvalMode': 'tui-only',
+  'tools.approvalMode': 'sessions:permissions',
   'tools.restrictedFolders': 'config-only',
   'skills.registryUrl': 'boundary',
   'skills.enabled': 'skills:discovery',

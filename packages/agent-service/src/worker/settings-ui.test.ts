@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { YAML } from 'bun';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as contract from '@openchamber/agent-contract';
 import type { JsonValue } from '@openchamber/agent-contract';
 import { orderedSettings } from '@oh-my-pi/pi-coding-agent/config/all-settings';
 import { Settings, resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
+import { cfgToolsApprovalMode } from '@oh-my-pi/pi-coding-agent/tools/settings';
+import { pinForkApprovalModeDefault } from '@oh-my-pi/pi-coding-agent/ohpichamber/session-settings';
 import { OMP_SETTING_EXPOSED_IDS, OMP_SETTING_OWNER_IDS, OMP_SETTING_PLACEMENTS, presentOmpSetting } from './settings-ui.ts';
 import { NativeSettings } from './catalog-settings.ts';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -20,6 +23,7 @@ async function fixture() {
   await mkdir(cwd, { recursive: true });
   await mkdir(agentDirectory, { recursive: true });
   const settings = await Settings.loadIsolated({ cwd, agentDir: agentDirectory });
+  pinForkApprovalModeDefault(settings, cfgToolsApprovalMode);
   return {
     settings, cwd, agentDirectory, native: new NativeSettings(settings, agentDirectory),
     async close() {
@@ -924,6 +928,90 @@ test('provider tier/protocol, subagent/advisor tier, and voice agent-speech plac
     })).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
   } finally { await f.close(); }
 });
+test('tools.approvalMode is exposed on Sessions permissions with OMP mode options and writes through', async () => {
+  const f = await fixture();
+  try {
+    const read = await f.native.read('workspace_1', '0');
+    const row = read.settings.find((setting) => setting.id === 'tools.approvalMode');
+    // The mode decides which tool tiers prompt. An unconfigured row shows the
+    // fork's effective default `write` — the mode sessions actually run with —
+    // not OMP's schema default `yolo`; nothing is persisted until the user picks.
+    expect(row).toMatchObject({
+      type: 'enum',
+      placement: { type: 'page', page: 'sessions', section: 'permissions' },
+      value: 'write',
+      default: 'write',
+      configured: false,
+      enumValues: ['always-ask', 'always-ask-cached', 'write', 'yolo'],
+      label: 'Tool Approval',
+    });
+    expect(row?.options?.map((option) => option.value)).toEqual(['always-ask', 'always-ask-cached', 'write', 'yolo']);
+    for (const option of row?.options ?? []) {
+      expect(option.label.length, option.value).toBeGreaterThan(0);
+      expect(option.description?.length, option.value).toBeGreaterThan(0);
+    }
+
+    const written = await f.native.write('workspace_1', '1', {
+      expectedRevision: read.revision,
+      changes: [{ id: 'tools.approvalMode', value: 'always-ask-cached' }],
+    });
+    expect(written.settings.find((setting) => setting.id === 'tools.approvalMode')).toMatchObject({
+      value: 'always-ask-cached', configured: true,
+    });
+    expect(YAML.parse(readFileSync(join(f.agentDirectory, 'config.yml'), 'utf8'))).toMatchObject({
+      tools: { approvalMode: 'always-ask-cached' },
+    });
+
+    await expect(f.native.write('workspace_1', '2', {
+      expectedRevision: written.revision,
+      changes: [{ id: 'tools.approvalMode', value: 'sometimes' }],
+    })).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
+  } finally { await f.close(); }
+});
+
+test('a persisted tools.approvalMode wins over the fork default, and unset returns to write', async () => {
+  const f = await fixture();
+  try {
+    // A user who explicitly persisted the schema default sees it as their
+    // choice, not the fork default: `configured` distinguishes the two.
+    await writeFile(join(f.agentDirectory, 'config.yml'), 'tools:\n  approvalMode: yolo\n');
+    const read = await f.native.read('workspace_1', '0');
+    expect(read.settings.find((setting) => setting.id === 'tools.approvalMode')).toMatchObject({
+      value: 'yolo', default: 'write', configured: true,
+    });
+
+    // Unsetting the persisted value removes the key from config.yml: the row
+    // returns to the fork default through the soft pin — runtime provenance,
+    // `configured` false — and the file carries nothing, so the next session
+    // reads the same unconfigured state instead of a persisted literal.
+    const unset = await f.native.write('workspace_1', '1', {
+      expectedRevision: read.revision,
+      changes: [{ id: 'tools.approvalMode', value: null }],
+    });
+    expect(unset.settings.find((setting) => setting.id === 'tools.approvalMode')).toMatchObject({
+      value: 'write', configured: false,
+    });
+    const persisted = readFileSync(join(f.agentDirectory, 'config.yml'), 'utf8');
+    expect(YAML.parse(persisted)).not.toMatchObject({ tools: { approvalMode: expect.anything() } });
+    expect(persisted).not.toContain('approvalMode');
+  } finally { await f.close(); }
+});
+
+test('a legacy persisted literal write still reads as the unconfigured fork default', async () => {
+  const f = await fixture();
+  try {
+    // Files written before the unset fix carry the literal fork default the
+    // old write path persisted. The row must still report the unconfigured
+    // fork default — never a user choice — so the deep-equal discrimination in
+    // `userConfiguredSetting` keeps legacy files correct.
+    await writeFile(join(f.agentDirectory, 'config.yml'), 'tools:\n  approvalMode: write\n');
+    const read = await f.native.read('workspace_1', '0');
+    expect(read.settings.find((setting) => setting.id === 'tools.approvalMode')).toMatchObject({
+      value: 'write', default: 'write', configured: false,
+    });
+  } finally { await f.close(); }
+});
+
 
 test('tier.advisor conditionActive follows advisor.enabled', async () => {
   const f = await fixture();

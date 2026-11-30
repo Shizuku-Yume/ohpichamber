@@ -55,18 +55,138 @@ index 79663312b07b12b932a5f436b9762ff37ac6846c..60783bd7b245f94cc254a36b06164778
  		this.widgets = undefined;
  		return jobsSettled && drained;
 diff --git a/src/config/settings.ts b/src/config/settings.ts
-index 18b92913f8b6459d3994f7765023eb730ffd330d..696510c7caa8db0bf3ce1913e6a4daa26fb106af 100644
+index 18b92913f8b6459d3994f7765023eb730ffd330d..8e9efdfe2aa3cc1fe37b5d2bbe6a8558b95298e3 100644
 --- a/src/config/settings.ts
 +++ b/src/config/settings.ts
-@@ -35,6 +35,7 @@ import { pollFile } from "@oh-my-pi/pi-natives/file-poll";
+@@ -35,6 +35,12 @@ import { pollFile } from "@oh-my-pi/pi-natives/file-poll";
  import { withFileLock } from "@oh-my-pi/pi-utils/file-lock";
  import { JSONC, YAML } from "bun";
  import { invalidate as invalidateCapabilityFsCache } from "../capability/fs";
++import {
++	createProjectLayerSessionPin,
++	createWatcherSlot,
++	reapplyApprovalModePinAfterReload,
++} from "../ohpichamber/session-settings";
 +import { migrateToolCommandSettings } from "../ohpichamber/settings-migrations";
  import { type Settings as SettingsCapabilityItem, settingsCapability } from "../capability/settings";
  import type { ModelRole } from "../config/model-roles";
  import { loadCapability } from "../discovery";
-@@ -3673,6 +3674,8 @@ export class Settings {
+@@ -1344,7 +1350,9 @@ export class Settings {
+ 	 */
+ 	pinDefaultValue(setting: AnySetting): void {
+ 		if (this.#mirror) return this.#forward(this.#mirror, { op: "pinDefaultValue", id: setting.id });
+-		const value = setting.default;
++		// Fork-owned hook (`ohpichamber/session-settings`): `tools.approvalMode` pins its divergent
++		// fork default; every other setting pins its own declared default as before.
++		const value = setting.definition.softPinDefault ?? setting.default;
+ 		if (value === undefined || this.isConfigured(setting)) return;
+ 		this.writeValue(setting, value, "override");
+ 		this.#softPins.add(setting);
+@@ -1451,7 +1459,15 @@ export class Settings {
+ 	 * call. Stopped by {@link stopWatching} / {@link cancelPendingSaves}.
+ 	 */
+ 	startWatching(): void {
+-		if (this.#watchingFiles || !this.#persist || this.#savesCancelled || globalInstance !== this) return;
++		// Fork-owned hook (`ohpichamber/session-settings`): the worker process runs one live
++		// session's settings as the sole watcher, seated through {@link Settings.watchWith}.
++		// Every other instance — a stateless catalog worker sharing the singleton, an
++		// in-memory or mirror instance — falls back to applying the same config.yml edits
++		// through its next `reloadFromDisk`, which the settings route already runs on every
++		// read and write.
++		if (this.#watchingFiles || !this.#persist || this.#savesCancelled) return;
++		const seated = watcherSlot.read();
++		if (seated === undefined ? globalInstance !== this : seated !== this) return;
+ 		this.#watchingFiles = true;
+ 		this.#syncConfigPolls();
+ 	}
+@@ -1465,6 +1481,32 @@ export class Settings {
+ 		this.#configPolls.clear();
+ 	}
+ 
++	/**
++	 * Fork-owned hook (`ohpichamber/session-settings`): hand the single watcher slot to this
++	 * instance, overriding the process-singleton default, so a session worker whose settings
++	 * are not the global singleton (tests open several workers in one process) still picks up
++	 * live config edits. Seating the slot also arms the session-start project-layer pin for
++	 * the instance, so the reloads this watcher delivers re-read the global and `--config`
++	 * layers only and keep the project layer exactly as the session started on it. Release
++	 * the seat through {@link releaseWatching} (the session close path) and stop the polls
++	 * through {@link stopWatching}.
++	 */
++	static watchWith(instance: Settings): void {
++		watcherSlot.seat(instance);
++		projectLayerSessionPin.arm(instance);
++	}
++
++	/**
++	 * Fork-owned hook (`ohpichamber/session-settings`): release the watcher slot and the
++	 * project-layer pin if this instance owns them. The session close path calls this beside
++	 * `stopWatching`, so a successor that already seated keeps the slot while the
++	 * predecessor's shutdown still frees a seat this instance genuinely holds.
++	 */
++	releaseWatching(): void {
++		watcherSlot.release(this);
++		projectLayerSessionPin.release(this);
++	}
++
+ 	/** Every current config source, resolved; missing ones are polled too, so their creation is seen. */
+ 	#configWatchPaths(): Set<string> {
+ 		const projectCwd = path.resolve(this.#cwd);
+@@ -1727,6 +1769,16 @@ export class Settings {
+ 				}
+ 			}
+ 			const settled = this.#settlePins(layers);
++			// Fork-owned hook (`ohpichamber/session-settings`): a watching session's
++			// reload re-reads the global and `--config` layers only — the project layer
++			// stays exactly as the session started on it, so a mid-session write inside
++			// the workspace (a looser approval mode, a bash.patterns allow, an emptied
++			// restrictedFolders) never reaches the live session. The pin is the started
++			// layer object itself: validation and the merge see exactly what the session
++			// was started on, and the file on disk is never rewritten — its edits apply
++			// to the next session. Instances that never seat a watcher keep OMP's native
++			// live project layer untouched.
++			if (projectLayerSessionPin.armed(this)) layers.project = this.#project;
+ 			if (!keepLastGood) this.#validateAll(this.#mergeOverParent(this.#mergeOwnLayers(layers)), this.#cwd);
+ 
+ 			const previous = this.#snapshot();
+@@ -1737,6 +1789,14 @@ export class Settings {
+ 			this.#overrides = layers.overrides;
+ 			for (const setting of settled) this.#softPins.delete(setting);
+ 			this.#rebuildMerged();
++			// Fork-owned hook (`ohpichamber/session-settings`): a reload that leaves a
++			// soft-pin-default setting unconfigured — the user removed the key in an
++			// editor — re-pins the fork default, so a live worker returns to it without
++			// waiting for a restart; a reload whose layers configure the setting settles
++			// the pin instead.
++			for (const setting of allSettings()) {
++				if (setting.definition.softPinDefault !== undefined) reapplyApprovalModePinAfterReload(this, setting);
++			}
+ 			this.#fireChangesSince(previous);
+ 			return;
+ 		}
+@@ -1826,6 +1886,11 @@ export class Settings {
+ 			const project = read ? this.#resolveProjectRead(read, layers) : undefined;
+ 			const candidate: OwnLayers = { ...layers, project: project?.settings ?? this.#project };
+ 			const settledPins = this.#settlePins(candidate);
++			// Fork-owned hook (`ohpichamber/session-settings`): the re-scope adopts the new
++			// project layer exactly as OMP reads it — starting on a project is native
++			// behavior the pin never filters. Because the re-scope adopts it through the
++			// instance's own `#project` field below, a watching session's pinned layer moves
++			// with the new scope: later disk reloads pin to what this scope started on.
+ 			this.#validateAll(this.#mergeOverParent(this.#mergeOwnLayers(candidate)), normalized);
+ 
+ 			const previous = this.#snapshot();
+@@ -1838,6 +1903,9 @@ export class Settings {
+ 				this.#commitProjectRead(project);
+ 			}
+ 			this.#rebuildMerged();
++			for (const setting of allSettings()) {
++				if (setting.definition.softPinDefault !== undefined) reapplyApprovalModePinAfterReload(this, setting);
++			}
+ 			this.#fireChangesSince(previous);
+ 			this.#syncConfigPolls();
+ 		} catch (error) {
+@@ -3673,6 +3741,8 @@ export class Settings {
  
  		migrateKokoroSpeechSettings(raw);
  
@@ -75,6 +195,26 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..696510c7caa8db0bf3ce1913e6a4daa2
  		// BM25 tool discovery removal: tools.discoveryMode / tools.essentialOverride /
  		// mcp.discoveryMode / mcp.discoveryDefaultServers are gone with no
  		// replacement (`tools.commands` stays at its own default). Dead keys are
+@@ -4496,6 +4566,10 @@ export function withActiveSettings<T>(instance: Settings | undefined, fn: () =>
+ 
+ let globalInstance: Settings | null = null;
+ let globalInstancePromise: Promise<Settings> | null = null;
++/** Fork-owned watcher slot (`ohpichamber/session-settings`): the seating logic lives in the fork module; this file only holds the backing object. */
++const watcherSlot = createWatcherSlot();
++/** Fork-owned session-start project-layer pin (`ohpichamber/session-settings`): armed only for the seated watching session's instance. */
++const projectLayerSessionPin = createProjectLayerSessionPin();
+ let boundSettingsInstance: Settings | null = null;
+ let boundSettingsMethods = new Map<PropertyKey, unknown>();
+ /** Releases the effects hold {@link Settings.installGlobalMirror} took for the current global mirror. */
+@@ -4555,6 +4629,8 @@ export function resetSettingsForTest(): void {
+ 	liveSettingsInstances.clear();
+ 	globalInstance = null;
+ 	globalInstancePromise = null;
++	watcherSlot.reset();
++	projectLayerSessionPin.reset();
+ 	releaseGlobalMirrorEffects = undefined;
+ 	clearBoundSettingsMethods();
+ 	// Effect-owned process state (theme, redaction, request limits, …) returns to its defaults.
 diff --git a/src/ohpichamber/bash-job-events.ts b/src/ohpichamber/bash-job-events.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..daf921c5c81c5fb1e814eec0fd8a7301f99ca30d
@@ -298,3 +438,201 @@ index 1704f1620ea36eab0c9d525f754ece71fdb222c9..34276393aa464f7eb01c88455cc2a63a
  		return parsed.toString();
  	} catch {
  		// An unparseable URL can still carry credentials.
+diff --git a/src/config/registry.ts b/src/config/registry.ts
+index d0c30551884ea25a216d09e7cc425f2c808021c5..b323dfaf0e310789b0073cfe46fd465197aa602c 100644
+--- a/src/config/registry.ts
++++ b/src/config/registry.ts
+@@ -118,6 +118,11 @@ interface DefinitionBase {
+ 	 * `set`/`override` — e.g. flooring request limits. May throw like `validate`.
+ 	 */
+ 	normalize?: (value: unknown) => unknown;
++	/**
++	 * Fork-owned hook (`ohpichamber/session-settings`): the default a host's soft pin supplies when
++	 * it diverges from `default`. Only `tools.approvalMode` declares it; upstream settings never do.
++	 */
++	softPinDefault?: unknown;
+ }
+ 
+ export interface BooleanDefinition extends DefinitionBase {
+diff --git a/src/ohpichamber/session-settings.ts b/src/ohpichamber/session-settings.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..15ba2cdc27ab433d0c4df600255aa2e78aa63482
+--- /dev/null
++++ b/src/ohpichamber/session-settings.ts
+@@ -0,0 +1,154 @@
++/**
++ * Fork-owned settings governance for GUI workers: the `write` soft default,
++ * the session-start project layer, and the single watcher slot.
++ *
++ * Soft default. The fork runs GUI workers at the `write` mode rather than
++ * OMP's interactive `yolo` default, without persisting anything for the user:
++ * the pin is a runtime override in the soft-pin layer, so the first persisted
++ * value in any layer (global config, project config, `--config` overlay)
++ * settles it at load and on every disk reload, while a `Setting.set`/`unset`/
++ * `override` of the setting or a reload whose layers configure it ends it.
++ * Unsetting a persisted mode re-pins `write`; the user can still pick `yolo`
++ * explicitly — only the fork never persists it for them.
++ *
++ * Session-start project layer. OMP applies every config edit live — the
++ * project layer included — but a project file is writable by the agent the
++ * session runs, and the fork's GUI worker never shows the write to the user:
++ * a mid-session `.omp/config.yml` or `.claude/settings.json` edit could arm a
++ * looser `tools.approvalMode`, a `bash.patterns` allow rule, an emptied
++ * `tools.restrictedFolders` or a replacement `shellPath` with no prompt and
++ * no trace in the GUI. The reload hooks therefore pin the project layer of a
++ * watching session to the exact object the instance loaded at session start:
++ * disk reloads — watch-driven and `reloadFromDisk` alike — re-read only the
++ * global and `--config` overlay layers and keep the started project layer for
++ * the instance's lifetime. Project content at session START is untouched:
++ * loading, re-scoping and cloning keep OMP's native read, so the OMP TUI and
++ * a freshly opened fork session honor the same project files — the boundary
++ * is the mid-session write the user never saw, never the configuration the
++ * session was started on. Mid-session project edits take effect in the next
++ * session. The pin is strictly instance-local and opt-in: stateless catalog
++ * workers never seat a watcher, so their reads and writes keep OMP's native
++ * live project layer — the Settings row reports what a fresh session in this
++ * workspace would run, not what the watching session still runs.
++ *
++ * Watcher slot. OMP arms its stat-poll watcher only on the process-global
++ * instance, but a worker process can host more than one settings instance in
++ * tests, and the live session's instance is the one whose reloads must land.
++ * The seating logic lives here so `config/settings.ts` carries only the hook
++ * calls: it holds the backing object, seats a session's instance through
++ * {@link WatcherSlot.seat}, and releases through {@link WatcherSlot.release},
++ * which frees the slot only for the instance that owns it — a closing session
++ * can never unseat its successor.
++ */
++import type { AnySetting } from "../config/registry";
++
++/**
++ * Minimal surface of `Settings` the pin hook needs, structurally satisfied by
++ * the real class. Declared here because this module is imported from
++ * `config/settings.ts` itself; importing the class would be circular.
++ */
++export interface ApprovalModeSettingsSurface {
++	pinDefaultValue(setting: AnySetting): void;
++	isConfigured(setting: AnySetting): boolean;
++}
++
++export const APPROVAL_MODE_SETTING_ID = "tools.approvalMode";
++export const FORK_APPROVAL_MODE_DEFAULT = "write";
++
++/**
++ * Pins the fork's default as a runtime override only while nothing configures
++ * `setting`. `Settings.pinDefaultValue` writes the declared `softPinDefault`
++ * instead of the setting's own default, so an unconfigured session runs the
++ * fork default while a configured one — in any layer, at load or after a
++ * reload — never observes the pin at all.
++ */
++export function pinForkApprovalModeDefault(
++	settings: ApprovalModeSettingsSurface,
++	setting: AnySetting,
++): void {
++	if (setting.id !== APPROVAL_MODE_SETTING_ID) return;
++	if (setting.definition.softPinDefault === undefined) return;
++	if (settings.isConfigured(setting)) return;
++	settings.pinDefaultValue(setting);
++}
++
++/**
++ * Re-applies the pin when a disk reload or re-scope leaves the setting
++ * unconfigured — the user removed the key in an editor while their earlier
++ * configured value had settled the pin. A reload whose layers still configure
++ * the setting makes this a no-op, so the pin can never resurface over a
++ * persisted mode.
++ */
++export function reapplyApprovalModePinAfterReload(
++	settings: ApprovalModeSettingsSurface,
++	setting: AnySetting,
++): void {
++	pinForkApprovalModeDefault(settings, setting);
++}
++
++/**
++ * The single watcher seat, process-wide: exactly one settings instance applies
++ * live config edits. `config/settings.ts` holds the backing object and
++ * delegates every slot operation here, so the OMP file carries no seating
++ * logic of its own.
++ */
++export interface WatcherSlot {
++	read(): object | undefined;
++	seat(instance: object): void;
++	release(instance: object): void;
++	reset(): void;
++}
++
++export function createWatcherSlot(): WatcherSlot {
++	let seated: object | undefined;
++	return {
++		read: () => seated,
++		seat(instance) {
++			seated = instance;
++		},
++		release(instance) {
++			// A release frees the slot only for the instance that owns it: a
++			// closing session cannot unseat a successor that already seated.
++			if (seated !== instance) return;
++			seated = undefined;
++		},
++		reset() {
++			seated = undefined;
++		},
++	};
++}
++
++/**
++ * One bit of process state: whether the seated watcher pins its project layer.
++ * Only the watching session's instance ever seats itself here, and only a
++ * watching session carries the GUI-worker threat the pin answers — a process
++ * that never seats a watcher (the OMP TUI, a stateless catalog worker) keeps
++ * OMP's native live project layer untouched. The flag lives in a slot the
++ * OMP-owned reload hook reads through this module, so `config/settings.ts`
++ * carries only the hook call.
++ */
++export interface ProjectLayerSessionPin {
++	arm(instance: object): void;
++	release(instance: object): void;
++	armed(instance: object): boolean;
++	reset(): void;
++}
++
++export function createProjectLayerSessionPin(): ProjectLayerSessionPin {
++	let pinned: object | undefined;
++	return {
++		arm(instance) {
++			pinned = instance;
++		},
++		release(instance) {
++			if (pinned !== instance) return;
++			pinned = undefined;
++		},
++		armed(instance) {
++			return pinned === instance;
++		},
++		reset() {
++			pinned = undefined;
++		},
++	};
++}
+diff --git a/src/tools/settings.ts b/src/tools/settings.ts
+index caa3d2091ac7c95609ba0cf169a224d439c7c572..fd6d83666e3b6050800e77481496968819652a6f 100644
+--- a/src/tools/settings.ts
++++ b/src/tools/settings.ts
+@@ -1,4 +1,5 @@
+ import { combine, register } from "../config/registry";
++import { FORK_APPROVAL_MODE_DEFAULT } from "../ohpichamber/session-settings";
+ import { cfgAutolearnEnabled } from "../autolearn/settings";
+ import { cfgBashEnabled } from "../exec/settings";
+ import { cfgEditMode } from "../edit/settings";
+@@ -314,7 +315,11 @@ export const cfgToolsApprovalMode = register({
+ 	id: "tools.approvalMode",
+ 	type: "enum",
+ 	values: ["always-ask", "always-ask-cached", "write", "yolo"] as const,
++	// Fork-owned hook (`ohpichamber/session-settings`): GUI workers pin "write" as
++	// a soft runtime default instead of running interactive hosts on "yolo"; the
++	// pin yields to every persisted or runtime-override layer.
+ 	default: "yolo",
++	softPinDefault: FORK_APPROVAL_MODE_DEFAULT,
+ 	ui: {
+ 		tab: "interaction",
+ 		group: "Approvals",

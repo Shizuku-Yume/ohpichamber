@@ -1,6 +1,6 @@
 import { JsonObjectSchema, WebSearchConfigStateSchema, WebSearchMutationResultSchema } from '@openchamber/agent-contract';
 import type { WebSearchConfigState, WebSearchMutationResult, WebSearchWorkerApplyOutcome } from '@openchamber/agent-contract';
-import type { WebSearchOperation } from '../worker/websearch/protocol.ts';
+import type { WebSearchOperation, WebSearchSettingsChange } from '../worker/websearch/protocol.ts';
 import type { WorkspaceCatalogs } from './workspaces.ts';
 import { WorkerOperationError, type WorkerRegistry } from './workers.ts';
 
@@ -29,10 +29,12 @@ export class WebSearchCoordinator {
       const owner = this.workspaces.get(workspaceId).agentDirectoryId;
       const root = await this.workspaces.stateless(workspaceId);
       let persisted: WebSearchMutationResult;
+      let appliedChanges: WebSearchSettingsChange[] = [];
       try {
         const reply = await this.workers.request(root, { type: 'web-search', operation });
         if (reply.type !== 'web-search' || reply.result.type !== 'mutated') throw new WorkerOperationError(503, 'INTERNAL_ERROR', 'The worker reply did not match the requested web-search mutation operation.');
         persisted = WebSearchMutationResultSchema.parse(reply.result.result);
+        appliedChanges = reply.result.applied ?? [];
         this.assertWorkspace(workspaceId, persisted.state);
       } catch (error) {
         if (error instanceof WorkerOperationError && error.status === 409 && error.code === 'CATALOG_CONFLICT') {
@@ -43,6 +45,7 @@ export class WebSearchCoordinator {
       }
       // Persistence failure must not install a state that was never committed.
       if (persisted.persistence === 'failed') return persisted;
+      const applyOperation: WebSearchOperation = { type: 'apply', changes: appliedChanges };
       const outcomes: WebSearchWorkerApplyOutcome[] = [];
       for (const worker of this.workers.list()) {
         if (worker.kind !== 'session' || (worker.state !== 'ready' && worker.state !== 'starting')) continue;
@@ -50,8 +53,11 @@ export class WebSearchCoordinator {
         if (!input || input.agentDirectoryId !== owner) continue;
         const identity = { sessionId: worker.rootSessionId, workerGeneration: worker.workerGeneration };
         try {
-          const reply = await this.workers.request(worker.rootSessionId, { type: 'web-search', operation: { type: 'apply' } }, worker.workerGeneration);
-          if (reply.type !== 'web-search' || reply.result.type !== 'applied') throw new WorkerOperationError(503, 'INTERNAL_ERROR', 'The worker reply did not match the requested web-search apply operation.');
+          const reply = await this.workers.request(worker.rootSessionId, { type: 'web-search', operation: applyOperation }, worker.workerGeneration);
+          if (reply.type !== 'web-search' || reply.result.type !== 'applied') {
+            outcomes.push({ ...identity, status: 'failed', code: 'RELOAD_REQUIRED' });
+            continue;
+          }
           outcomes.push({ ...identity, status: 'applied', code: null });
         } catch (error) {
           outcomes.push({ ...identity, status: 'failed', code: error instanceof WorkerOperationError ? error.code : 'INTERNAL_ERROR' });

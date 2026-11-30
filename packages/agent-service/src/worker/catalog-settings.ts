@@ -199,7 +199,7 @@ function userConfiguredSetting(setting: AnySetting, settings: Settings): boolean
   return !isDeepStrictEqual(setting.layered(settings), forkDefaultValue(setting.id));
 }
 
-function handle(id: string): AnySetting {
+export function handle(id: string): AnySetting {
   let setting = byId.get(id);
   if (setting === undefined) {
     setting = lookup(id) ?? orderedSettings().find(candidate => candidate.id === id);
@@ -223,6 +223,12 @@ function applySettingsChanges(
     const setting = handle(change.id);
     if (change.entry !== undefined) {
       const entryValue = change.value === null ? undefined : change.value;
+      if (change.id === 'modelRoles') {
+        // SAFETY: the validation phase rejects every non-string non-null value
+        // before this loop is entered, so the entry is a selector or a clear.
+        settings.setModelRole(change.entry, entryValue as string | undefined);
+        continue;
+      }
       // SAFETY: `writeEntry` normalizes and validates the entry through the
       // setting's own definition before staging it, so the erased record-entry
       // type is re-established by the registry itself; the replay path
@@ -233,13 +239,42 @@ function applySettingsChanges(
   }
 }
 
-export function replaySettingsChange(settings: Settings, change: ReplayableSettingsChange): void {
-  if (!OMP_SETTING_EXPOSED_IDS.has(change.id)) {
+function assertReplayableSettingsChange(
+  change: ReplayableSettingsChange,
+  allowlist: { has(id: string): boolean },
+  entries?: Readonly<Record<string, readonly string[]>>,
+): void {
+  if (!allowlist.has(change.id)) {
     throw new ProjectionError(400, 'INVALID_REQUEST', `OMP setting ${change.id} is not exposed`);
+  }
+  if (entries !== undefined && change.id in entries) {
+    if (change.entry === undefined) {
+      throw new ProjectionError(400, 'INVALID_REQUEST', `OMP setting ${change.id} accepts entry-scoped replayed writes only`);
+    }
+    const allowed = entries[change.id];
+    if (allowed === undefined || !allowed.includes(change.entry)) {
+      throw new ProjectionError(400, 'INVALID_REQUEST', `OMP setting ${change.id} does not accept a replayed ${change.entry} entry`);
+    }
+  }
+  if (change.id === 'modelRoles' && change.entry !== undefined && change.value !== null && !z.string().safeParse(change.value).success) {
+    throw new ProjectionError(400, 'INVALID_REQUEST', `OMP setting ${change.id} accepts model selector strings only`);
   }
   if (change.entry !== undefined) handle(change.id).assertWritable({ [change.entry]: change.value });
   else if (change.value !== null) handle(change.id).assertWritable(change.value);
-  applySettingsChanges(settings, [change]);
+}
+
+export function applyValidatedSettingsChanges(
+  settings: Settings,
+  changes: readonly ReplayableSettingsChange[],
+  allowlist: { has(id: string): boolean },
+  entries?: Readonly<Record<string, readonly string[]>>,
+): void {
+  for (const change of changes) assertReplayableSettingsChange(change, allowlist, entries);
+  applySettingsChanges(settings, changes);
+}
+
+export function replaySettingsChange(settings: Settings, change: ReplayableSettingsChange): void {
+  applyValidatedSettingsChanges(settings, [change], OMP_SETTING_EXPOSED_IDS);
 }
 
 function descriptor(setting: AnySetting, settings: Settings): OmpSetting {

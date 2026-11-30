@@ -22,7 +22,12 @@ class SearchWorkers extends WorkerRegistry {
   readonly durable = new Map<string, WebSearchConfigState>();
   readonly applied = new Map<string, string>();
   readonly failing = new Set<string>();
+  readonly reloadRequired = new Set<string>();
   persistenceFails = false;
+  /** Validated changes the writer mutation reports back, exactly the shape `NativeWebSearch` returns. */
+  writerChanges: { id: string; entry?: string; value: JsonValue | null }[] = [];
+  /** Every fan-out apply the coordinator dispatched, with the payload it carried. */
+  readonly applies: { rootSessionId: string; changes: { id: string; entry?: string; value: JsonValue | null }[] | undefined }[] = [];
   beforeCommit: (() => Promise<void>) | undefined;
 
   constructor() { super({ workerEntrypoint: '/unused-test-worker' }); }
@@ -46,8 +51,12 @@ class SearchWorkers extends WorkerRegistry {
   }
 
   state(workspaceId: string, owner = 'shared'): WebSearchConfigState {
-    return { ...(this.durable.get(owner) ?? { revision: '0', enabled: false, selectedProviderId: null, fallbackProviderIds: [], timeoutSeconds: 30,
-      providers: [{ providerId: 'native-provider', name: 'Native Provider', configured: false, requiresCredential: true, isSelfHosted: false, credentialWritable: true, credentialConfigured: false }] }), workspaceId };
+    return {
+      ...(this.durable.get(owner) ?? {
+        revision: '0', enabled: false, selectedProviderId: null, fallbackProviderIds: [], timeoutSeconds: 30,
+        providers: [{ providerId: 'native-provider', name: 'Native Provider', configured: false, requiresCredential: true, isSelfHosted: false, credentialWritable: true, credentialConfigured: false }]
+      }), workspaceId
+    };
   }
 
   override async request(rootSessionId: string, operation: WorkerOperation, generation?: string): Promise<WorkerOperationResult> {
@@ -57,7 +66,11 @@ class SearchWorkers extends WorkerRegistry {
     const owner = input.agentDirectoryId ?? 'shared';
     const state = this.state(input.workspaceId, owner);
     if (operation.operation.type === 'apply') {
+      // The session worker's honest contract: a legacy apply carrying no
+      // changes cannot deliver anything, so it answers `reload-required`.
+      this.applies.push({ rootSessionId, changes: operation.operation.changes });
       if (generation !== `generation-${rootSessionId}` || this.failing.has(rootSessionId)) throw new WorkerOperationError(503, 'SERVICE_UNAVAILABLE');
+      if (operation.operation.changes === undefined || this.reloadRequired.has(rootSessionId)) return { type: 'web-search', result: { type: 'reload-required', reason: 'The apply carried no settings changes' } };
       this.applied.set(rootSessionId, state.revision);
       return { type: 'web-search', result: { type: 'applied' } };
     }
@@ -73,7 +86,9 @@ class SearchWorkers extends WorkerRegistry {
       next.providers = state.providers.map(provider => ({ ...provider, configured: operation.operation.type === 'credential.write', credentialConfigured: operation.operation.type === 'credential.write' }));
     }
     this.durable.set(owner, next);
-    return { type: 'web-search', result: { type: 'mutated', result: { state: next, status: 'applied', persistence: 'persisted', workers: [] } } };
+    // The writer mutation hands the coordinator exactly the validated settings
+    // changes it staged; the fan-out must forward them to every session worker.
+    return { type: 'web-search', result: { type: 'mutated', result: { state: next, status: 'applied', persistence: 'persisted', workers: [] }, applied: structuredClone(this.writerChanges) } };
   }
 }
 
@@ -103,10 +118,14 @@ test('workspace routes persist and apply to every matching root across workspace
     f.workers.add('root-second', 'second');
     f.workers.add('root-independent', 'other', 'independent');
     const result = await f.request('PUT', '/api/agent/v1/workspaces/first/web-search', { expectedRevision: '0', enabled: true });
-    expect(result).toMatchObject({ status: 200, body: { status: 'applied', persistence: 'persisted', state: { revision: '1', enabled: true }, workers: [
-      { sessionId: 'root-first', workerGeneration: 'generation-root-first', status: 'applied', code: null },
-      { sessionId: 'root-second', workerGeneration: 'generation-root-second', status: 'applied', code: null },
-    ] } });
+    expect(result).toMatchObject({
+      status: 200, body: {
+        status: 'applied', persistence: 'persisted', state: { revision: '1', enabled: true }, workers: [
+          { sessionId: 'root-first', workerGeneration: 'generation-root-first', status: 'applied', code: null },
+          { sessionId: 'root-second', workerGeneration: 'generation-root-second', status: 'applied', code: null },
+        ]
+      }
+    });
     expect(f.workers.applied.get('root-first')).toBe('1');
     expect(f.workers.applied.get('root-second')).toBe('1');
     expect(f.workers.applied.get('root-independent')).toBe('0');
@@ -209,5 +228,46 @@ test('credential routes enforce strict bodies, exact identity, authorization, an
     expect(await f.request('DELETE', path, { expectedRevision: '1', providerId: 'native-provider' })).toMatchObject({ body: { state: { revision: '2', providers: [{ configured: false }] } } });
     expect(await f.request('POST', path, {})).toBeNull();
     expect(await f.request('GET', '/api/agent/v1/workspaces/first/web-search/unrecognized')).toBeNull();
+  } finally { await f.close(); }
+});
+
+test('the coordinator fan-out carries exactly the writer-staged changes to every session worker', async () => {
+  const f = await fixture();
+  try {
+    f.workers.add('root-first', 'first');
+    f.workers.add('root-second', 'second');
+    f.workers.writerChanges = [
+      { id: 'web_search.enabled', value: true },
+      { id: 'modelRoles', entry: 'web', value: 'web/brave' },
+    ];
+    const result = await f.search.mutate('first', { type: 'update', request: { expectedRevision: '0', enabled: true } });
+    expect(result.status).toBe('applied');
+    // Both workers received the fan-out, and the apply payload is exactly what
+    // the writer staged — a regression to a bare `{ type: 'apply' }` leaves
+    // `changes` undefined and fails here.
+    expect(f.workers.applies).toHaveLength(2);
+    for (const apply of f.workers.applies) {
+      expect(apply.changes).toEqual([
+        { id: 'web_search.enabled', value: true },
+        { id: 'modelRoles', entry: 'web', value: 'web/brave' },
+      ]);
+    }
+  } finally { await f.close(); }
+});
+
+test('a worker answering reload-required surfaces failed with RELOAD_REQUIRED and the mutation is partial', async () => {
+  const f = await fixture();
+  try {
+    f.workers.add('root-first', 'first');
+    f.workers.add('root-second', 'second');
+    f.workers.writerChanges = [{ id: 'web_search.enabled', value: true }];
+    f.workers.reloadRequired.add('root-second');
+    const result = await f.search.mutate('first', { type: 'update', request: { expectedRevision: '0', enabled: true } });
+    expect(result.status).toBe('partial');
+    expect(result.persistence).toBe('persisted');
+    expect(result.workers).toEqual([
+      { sessionId: 'root-first', workerGeneration: 'generation-root-first', status: 'applied', code: null },
+      { sessionId: 'root-second', workerGeneration: 'generation-root-second', status: 'failed', code: 'RELOAD_REQUIRED' },
+    ]);
   } finally { await f.close(); }
 });

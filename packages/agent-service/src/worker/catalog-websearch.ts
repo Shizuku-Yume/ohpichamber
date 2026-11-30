@@ -10,12 +10,13 @@ import { roleCandidatePool } from '@oh-my-pi/pi-coding-agent/config/model-roles'
 import { getGroundedSearchProvider, getSearchProvider, type SearchProvider } from '@oh-my-pi/pi-coding-agent/web/search/provider';
 import { resolveModelRoleValue, resolveRoleChain, formatModelStringWithRouting as selector } from '@oh-my-pi/pi-coding-agent/config/model-resolver';
 import { cfgWebSearchEnabled } from '@oh-my-pi/pi-coding-agent/tools/settings';
+import { cfgModelRoles } from '@oh-my-pi/pi-coding-agent/config/model-settings';
 import { cfgProvidersWebSearchTimeoutSeconds, cfgRetryFallbackChains } from '@oh-my-pi/pi-coding-agent/session/settings';
 import { cfgExaEnabled, cfgExaSearchDelayMs, cfgSearxngCategories, cfgSearxngEndpoint, cfgSearxngEngines, cfgSearxngLanguage, cfgSearxngSafesearch } from '@oh-my-pi/pi-coding-agent/web/settings';
 import { CounterSchema, WebSearchConfigStateSchema, WebSearchMutationResultSchema, WebSearchProviderEntrySchema, WebSearchProviderOptionsSchema, type WebSearchConfigState, type WebSearchProviderEntry, type WebSearchProviderOptions } from '@openchamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import type { NativeWorkerRuntime } from './native-runtime.ts';
-import { WebSearchOperationSchema, type WebSearchOperation, type WebSearchResult } from './websearch/protocol.ts';
+import { WebSearchOperationSchema, type WebSearchOperation, type WebSearchResult, type WebSearchSettingsChange } from './websearch/protocol.ts';
 
 import type { NativeCatalogModel } from './catalog-models.ts';
 type SearchModel = NativeCatalogModel;
@@ -53,6 +54,14 @@ function applyProviderOptions(settings: Settings, options: WebSearchProviderOpti
     if (options.searxng.safesearch === null) cfgSearxngSafesearch.unset(settings);
     else cfgSearxngSafesearch.set(settings, options.searxng.safesearch);
   }
+}
+
+function providerOptionChanges(options: WebSearchProviderOptions): WebSearchSettingsChange[] {
+  const changes: WebSearchSettingsChange[] = [];
+  if (options.exa?.enabled !== undefined) changes.push({ id: cfgExaEnabled.id, value: options.exa.enabled });
+  if (options.searxng?.language !== undefined) changes.push({ id: cfgSearxngLanguage.id, value: options.searxng.language });
+  if (options.searxng?.safesearch !== undefined) changes.push({ id: cfgSearxngSafesearch.id, value: options.searxng.safesearch });
+  return changes;
 }
 
 function providerFor(model: SearchModel): Promise<SearchProvider | undefined> {
@@ -136,12 +145,12 @@ function preserveFallbacksAcrossPrimaryChange(
   });
 }
 
-/** Durable revision and native global settings share their actual agent-directory owner. */
+export type NativeWebSearchRuntime = Pick<NativeWorkerRuntime, 'authStorage' | 'modelRegistry' | 'settings'>;
 export class NativeWebSearch {
   private readonly revisionPath: string;
   private failed = false;
   private tail: Promise<void> = Promise.resolve();
-  constructor(private readonly runtime: NativeWorkerRuntime, private readonly workspaceId: string) {
+  constructor(private readonly runtime: NativeWebSearchRuntime, private readonly workspaceId: string) {
     this.revisionPath = join(realpathSync(runtime.settings.getAgentDir()), 'openchamber-web-search-revision');
   }
 
@@ -247,30 +256,48 @@ export class NativeWebSearch {
       const revision = CounterSchema.parse((BigInt(before.revision) + 1n).toString());
       try { await this.persistRevision(revision); }
       catch { return { type: 'mutated', result: WebSearchMutationResultSchema.parse({ state: before, status: 'failed', persistence: 'failed', workers: [] }) }; }
+      const applied: WebSearchSettingsChange[] = [];
       try {
         if (operation.type === 'update') {
           const request = operation.request;
-          if (request.enabled !== undefined) cfgWebSearchEnabled.set(this.runtime.settings, request.enabled);
-          if (request.timeoutSeconds !== undefined) cfgProvidersWebSearchTimeoutSeconds.set(this.runtime.settings, request.timeoutSeconds);
-          if (request.selectedProviderId !== undefined) this.runtime.settings.setModelRole('web', request.selectedProviderId ?? undefined);
-          if (writeFallbacks) cfgRetryFallbackChains.setEntry(this.runtime.settings, 'web', fallbackSelectors);
+          if (request.enabled !== undefined) {
+            cfgWebSearchEnabled.set(this.runtime.settings, request.enabled);
+            applied.push({ id: cfgWebSearchEnabled.id, value: request.enabled });
+          }
+          if (request.timeoutSeconds !== undefined) {
+            cfgProvidersWebSearchTimeoutSeconds.set(this.runtime.settings, request.timeoutSeconds);
+            applied.push({ id: cfgProvidersWebSearchTimeoutSeconds.id, value: request.timeoutSeconds });
+          }
+          if (request.selectedProviderId !== undefined) {
+            this.runtime.settings.setModelRole('web', request.selectedProviderId ?? undefined);
+            applied.push({ id: cfgModelRoles.id, entry: 'web', value: request.selectedProviderId });
+          }
+          if (writeFallbacks) {
+            cfgRetryFallbackChains.setEntry(this.runtime.settings, 'web', fallbackSelectors);
+            applied.push({ id: cfgRetryFallbackChains.id, entry: 'web', value: fallbackSelectors ?? null });
+          }
           if (request.providerSearchDelayMs !== undefined) {
             if (request.providerSearchDelayMs === null) cfgExaSearchDelayMs.unset(this.runtime.settings);
             else cfgExaSearchDelayMs.set(this.runtime.settings, request.providerSearchDelayMs);
+            applied.push({ id: cfgExaSearchDelayMs.id, value: request.providerSearchDelayMs });
           }
           if (request.providerEndpoint !== undefined) {
             if (request.providerEndpoint === null) cfgSearxngEndpoint.unset(this.runtime.settings);
             else cfgSearxngEndpoint.set(this.runtime.settings, request.providerEndpoint);
+            applied.push({ id: cfgSearxngEndpoint.id, value: request.providerEndpoint });
           }
           if (request.providerCategories !== undefined) {
             if (request.providerCategories === null) cfgSearxngCategories.unset(this.runtime.settings);
             else cfgSearxngCategories.set(this.runtime.settings, request.providerCategories);
+            applied.push({ id: cfgSearxngCategories.id, value: request.providerCategories });
           }
           if (request.providerEngines !== undefined) {
             if (request.providerEngines === null) cfgSearxngEngines.unset(this.runtime.settings);
             else cfgSearxngEngines.set(this.runtime.settings, request.providerEngines);
+            applied.push({ id: cfgSearxngEngines.id, value: request.providerEngines });
           }
           applyProviderOptions(this.runtime.settings, options);
+          applied.push(...providerOptionChanges(options));
           await this.runtime.settings.flush();
         } else {
           const nativeModel = this.runtime.modelRegistry.getAll('all').find(model => selector(model) === operation.request.providerId);
@@ -286,7 +313,11 @@ export class NativeWebSearch {
         return { type: 'mutated', result: WebSearchMutationResultSchema.parse({ state: await this.read(), status: 'failed', persistence: 'failed', workers: [] }) };
       }
       await this.reload();
-      return { type: 'mutated', result: WebSearchMutationResultSchema.parse({ state: await this.readCurrent(this.runtime.settings), status: 'applied', persistence: 'persisted', workers: [] }) };
+      return {
+        type: 'mutated',
+        result: WebSearchMutationResultSchema.parse({ state: await this.readCurrent(this.runtime.settings), status: 'applied', persistence: 'persisted', workers: [] }),
+        applied,
+      };
     });
   }
 

@@ -64,7 +64,14 @@ import { WorkerShell } from './shell.ts';
 import { WorkerCompletion } from './completion.ts';
 import { applyHostControlledSettings, consumePrewarmedNativeRuntime, nativeExtensionRoots, nativeModelsContext, nativeSkillOptions, openNativeRuntime } from './native-runtime.ts';
 import { failedTurnDiff, mutationEvidenceInMessages, readTurnDiffArtifacts, TurnDiffNotFoundError } from '../sessions/turn-diff.ts';
-import { NativeWebSearch } from './catalog-websearch.ts';
+import { applyValidatedSettingsChanges, handle as handleOmpSetting } from './catalog-settings.ts';
+import { WEB_SEARCH_SETTINGS_ENTRIES, WEB_SEARCH_SETTINGS_KEYS, type WebSearchOperation, type WebSearchResult, type WebSearchSettingsChange } from './websearch/protocol.ts';
+import { cfgRetryFallbackChains } from '@oh-my-pi/pi-coding-agent/session/settings';
+import { z } from 'zod';
+import { cfgExaEnabled, cfgExaSearchDelayMs, cfgSearxngCategories, cfgSearxngEndpoint, cfgSearxngEngines, cfgSearxngLanguage, cfgSearxngSafesearch } from '@oh-my-pi/pi-coding-agent/web/settings';
+import { cfgWebSearchEnabled } from '@oh-my-pi/pi-coding-agent/tools/settings';
+import { isDeepStrictEqual } from 'node:util';
+
 import { createHostToolController, normalizeHostToolEnablement, type HostToolController, type HostToolName } from './host-tool.ts';
 import { goalGuidanceExtension } from './goal-guidance.ts';
 import { wakeReplyGuidanceExtension } from './wake-reply-guidance.ts';
@@ -86,6 +93,38 @@ import { prompt as nativePrompt } from '@oh-my-pi/pi-utils';
 import planApprovedPrompt from '@oh-my-pi/pi-coding-agent/prompts/system/plan-mode-approved' with { type: 'text' };
 import planCompactPrompt from '@oh-my-pi/pi-coding-agent/prompts/system/plan-mode-compact-instructions' with { type: 'text' };
 import { PlanReferenceSchema, PlanReviewSchema, type PlanReviewResponse } from '@openchamber/agent-contract';
+
+const WEB_SEARCH_SETTINGS_ALLOWLIST: ReadonlySet<string> = new Set(WEB_SEARCH_SETTINGS_KEYS);
+
+const LAYERED_READBACK_SETTING_IDS: ReadonlySet<string> = new Set([
+  cfgSearxngEndpoint.id,
+  cfgSearxngCategories.id,
+  cfgSearxngEngines.id,
+  cfgSearxngLanguage.id,
+  cfgSearxngSafesearch.id,
+]);
+
+function retryFallbackChainEntries(settings: Settings): Record<string, string[]> {
+  const chains: unknown = cfgRetryFallbackChains.get(settings);
+  const parsed = z.record(z.string(), z.array(z.string())).safeParse(chains);
+  return parsed.success ? parsed.data : {};
+}
+
+function verifyWebSearchChangeReadback(settings: Settings, change: WebSearchSettingsChange): boolean {
+  if (change.entry !== undefined) {
+    if (change.id === 'modelRoles') {
+      const role = settings.getModelRole(change.entry);
+      return change.value === null ? role === undefined : role === change.value;
+    }
+    const entry = retryFallbackChainEntries(settings)[change.entry];
+    return isDeepStrictEqual(entry ?? null, change.value);
+  }
+  const setting = handleOmpSetting(change.id);
+  const actual = LAYERED_READBACK_SETTING_IDS.has(change.id) || (change.id === cfgExaEnabled.id && change.value === null) || (change.id === cfgExaSearchDelayMs.id && change.value !== null)
+    ? setting.layered(settings)
+    : setting.get(settings);
+  return isDeepStrictEqual(actual, change.value === null ? setting.default : change.value);
+}
 
 /** A text attachment under these bounds is inlined into the prompt instead of handed off by path. */
 const MAX_INLINE_ATTACHMENT_BYTES = 256 * 1024;
@@ -200,7 +239,6 @@ export class WorkerSession {
     private readonly admission: NativeAdmission,
     private readonly onSubagent: (payload: SubagentLifecyclePayload & { assignment?: string; task?: string }) => void,
     private readonly subagentEventBus: EventBus,
-    private readonly webSearch: NativeWebSearch,
     private readonly permissionBridge: NativePermissionBridge,
     /** The shared catalog identity; a `/btw` branch rekeys its root in place. */
     private readonly workerIdentity: { rootSessionId: string },
@@ -624,7 +662,7 @@ export class WorkerSession {
       const sessionFile = manager.getSessionFile();
       if (!sessionFile) throw new ProjectionError(503, 'SESSION_RESTORE_FAILED', 'Session storage is unavailable');
       await rememberPrivateRoots(manager, input);
-      owned = new WorkerSession(nativeSession, authStorage, sessionFile, publish, input.rootSessionId, input.cwd, onFatal, interaction, catalogs, mcp, shell, completion, admission, onSubagent, subagentEventBus, new NativeWebSearch(runtime, input.workspaceId), permissionBridge, worker, runtime.sanitizeProviderError, hostToolsController);
+      owned = new WorkerSession(nativeSession, authStorage, sessionFile, publish, input.rootSessionId, input.cwd, onFatal, interaction, catalogs, mcp, shell, completion, admission, onSubagent, subagentEventBus, permissionBridge, worker, runtime.sanitizeProviderError, hostToolsController);
       // Persisted subagents must be revivable after a worker restart: the factory
       // rebuilds one from its transcript, and the TTL mirrors the native task-agent
       // idle setting so a parked agent is collected exactly when OMP would.
@@ -1327,6 +1365,45 @@ export class WorkerSession {
     await this.hostToolsController?.configure(tools);
   }
 
+  private async applyWebSearchChanges(operation: Extract<WebSearchOperation, { type: 'apply' }>): Promise<WebSearchResult> {
+    const settings = this.session.settings;
+    const changes = operation.changes;
+    if (!changes) {
+      return { type: 'reload-required', reason: 'The apply carried no settings changes; the session keeps its started Web Search values until restart' };
+    }
+    try {
+      applyValidatedSettingsChanges(settings, changes, WEB_SEARCH_SETTINGS_ALLOWLIST, WEB_SEARCH_SETTINGS_ENTRIES);
+    } catch (error) {
+      return {
+        type: 'reload-required',
+        reason: `The replayed Web Search change was refused: ${error instanceof Error ? error.message : 'invalid change'}`,
+      };
+    }
+    try { await settings.flush(); }
+    catch {
+      return { type: 'reload-required', reason: 'The replayed Web Search changes could not be flushed' };
+    }
+    await this.authStorage.credentials.reload();
+    await this.session.reconcileBuiltinTools();
+    try {
+      for (const change of changes) {
+        if (!verifyWebSearchChangeReadback(settings, change)) {
+          return { type: 'reload-required', reason: `The session does not read the replayed value of ${change.id}; it governs the next session` };
+        }
+      }
+    } catch {
+      return { type: 'reload-required', reason: 'The replayed Web Search readback could not be verified; it governs the next session' };
+    }
+    const enabledChange = changes.find(change => change.id === cfgWebSearchEnabled.id);
+    if (enabledChange && enabledChange.entry === undefined) {
+      const enabled = cfgWebSearchEnabled.get(settings);
+      if (this.session.getEnabledToolNames().includes('web_search') !== enabled) {
+        return { type: 'reload-required', reason: 'The reconciled tool set does not follow the replayed web_search.enabled; it governs the next session' };
+      }
+    }
+    return { type: 'applied' };
+  }
+
   /** Stop an in-flight background title before a user turn or disposal touches provider settings. */
   private async stopAutoTitle(): Promise<void> {
     this.titleAbort?.abort();
@@ -1457,8 +1534,7 @@ export class WorkerSession {
       }
       case 'web-search': {
         if (operation.operation.type !== 'apply') throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'Search mutations require their workspace owner');
-        const result = await this.webSearch.operation(operation.operation);
-        await this.session.reconcileBuiltinTools();
+        const result = await this.applyWebSearchChanges(operation.operation);
         return { type: 'web-search', result };
       }
       case 'host-tools.toggle': {

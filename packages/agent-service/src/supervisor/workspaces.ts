@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { CounterSchema, EntityIdSchema, type JsonValue, CacheWarmingApplyResultSchema, CacheWarmingUpdateRequestSchema, type CacheWarmingMode, type CacheWarmingState, type CacheWarmingUpdateRequest, type CacheWarmingApplyResult, type CacheWarmingWorkerApplyOutcome } from '@openchamber/agent-contract';
 import { CacheWarmingPartialWriteDetailsSchema } from '@openchamber/agent-contract';
 import type { CatalogOperation, CatalogResult } from '../catalogs/protocol.ts';
-import { WorkerOperationError, type WorkerRegistry, type StatelessWorkerInput } from './workers.ts';
+import { WorkerOperationError, type WorkerDiagnostic, type WorkerRegistry, type StatelessWorkerInput } from './workers.ts';
 import { HostWorkspaceBootstrapSchema } from './host-protocol.ts';
 import { PluginMutationResultSchema, type PluginApplyRequest, type PluginMutationResult, type CatalogWorkerIdentity, type PluginWorkerApplyOutcome, type PluginRuntimeState } from '@openchamber/agent-contract';
 import type { CatalogCoordinator, CatalogAdmission } from './catalog.ts';
@@ -51,6 +51,7 @@ export class WorkspaceCatalogs {
     private readonly workers: WorkerRegistry,
     private readonly pluginCoordinator?: () => CatalogCoordinator,
     private readonly sessionWarmingOverride?: (rootSessionId: string) => CacheWarmingMode | null,
+    private readonly reportDiagnostic?: (entry: WorkerDiagnostic) => void,
   ) {
     this.file = join(stateDirectory, 'workspace-catalog-owners.json');
   }
@@ -178,15 +179,15 @@ export class WorkspaceCatalogs {
     return this.serial(workspace.agentDirectoryId, async () => {
       const result = await this.operationNow(workspaceId, operation);
       if (operation.type === 'catalog.settings.write' && result.type === 'catalog.settings.mutated') {
-        await this.reloadSessionWorkersSettings(workspaceId);
+        await this.replaySessionWorkersSettings(workspaceId, result.applied);
       }
       return result;
     });
   }
 
-  async reloadSessionWorkersSettings(workspaceId: string): Promise<void> {
+  async replaySessionWorkersSettings(workspaceId: string, changes: readonly { id: string; entry?: string; value: JsonValue | null }[]): Promise<void> {
     const workspace = this.get(workspaceId);
-    const active = this.workers.list().filter(worker => worker.kind === 'session' && (worker.state === 'ready' || worker.state === 'starting'));
+    const active = this.workers.list().filter(worker => worker.kind === 'session' && worker.state === 'ready');
     await Promise.all(active.map(async worker => {
       const input = this.workers.bootstrap(worker.rootSessionId);
       if (!input || (input.agentDirectoryId !== workspace.agentDirectoryId && input.workspaceId !== workspaceId)) return;
@@ -194,10 +195,14 @@ export class WorkspaceCatalogs {
         await this.workers.request(worker.rootSessionId, {
           type: 'catalog',
           revision: this.revision(workspaceId),
-          operation: { type: 'catalog.settings.apply' },
+          operation: { type: 'catalog.settings.apply', changes: changes.map(change => ({ ...change })) },
         }, worker.workerGeneration);
-      } catch {
-        // worker may be busy or stopping
+      } catch (error) {
+        if (error instanceof WorkerOperationError && error.status === 409) return;
+        this.reportDiagnostic?.({
+          level: 'error', rootSessionId: worker.rootSessionId, workerGeneration: worker.workerGeneration,
+          message: `A settings write was not delivered to the session worker; it keeps its started settings until restart (setting ids: ${changes.map(change => change.id).join(', ')})`,
+        });
       }
     }));
   }
@@ -317,8 +322,10 @@ export class WorkspaceCatalogs {
       if (existingOwner && previous?.rootPath === identity.rootPath && previous.localSourcePath === identity.localSourcePath
         && previous.projectRegistryPath === identity.projectRegistryPath && previous.overridesPath === identity.overridesPath) return;
       if (!existingOwner) this.pluginOwners.set(identity.rootPath, { rootPath: identity.rootPath, revision: '0' });
-      this.pluginBindings.set(workspaceId, { workspaceId, rootPath: identity.rootPath, localSourcePath: identity.localSourcePath,
-        projectRegistryPath: identity.projectRegistryPath, overridesPath: identity.overridesPath });
+      this.pluginBindings.set(workspaceId, {
+        workspaceId, rootPath: identity.rootPath, localSourcePath: identity.localSourcePath,
+        projectRegistryPath: identity.projectRegistryPath, overridesPath: identity.overridesPath
+      });
       try { await this.persist(); }
       catch (error) {
         if (!existingOwner) this.pluginOwners.delete(identity.rootPath);

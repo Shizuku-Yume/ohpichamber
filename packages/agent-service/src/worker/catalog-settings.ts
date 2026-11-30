@@ -210,6 +210,38 @@ function handle(id: string): AnySetting {
   return setting;
 }
 
+/** One entry of a replayed write: a whole-setting assignment, or one record entry written or removed. */
+export type ReplayableSettingsChange =
+  | { id: string; value: JsonValue | null; entry?: never }
+  | { id: string; entry: string; value: JsonValue | null };
+
+function applySettingsChanges(
+  settings: Settings,
+  changes: readonly ReplayableSettingsChange[],
+): void {
+  for (const change of changes) {
+    const setting = handle(change.id);
+    if (change.entry !== undefined) {
+      const entryValue = change.value === null ? undefined : change.value;
+      // SAFETY: `writeEntry` normalizes and validates the entry through the
+      // setting's own definition before staging it, so the erased record-entry
+      // type is re-established by the registry itself; the replay path
+      // additionally asserts the single-entry record before applying.
+      setting.setEntry(settings, change.entry, entryValue as never);
+    } else if (change.value === null) setting.unset(settings);
+    else setting.set(settings, change.value);
+  }
+}
+
+export function replaySettingsChange(settings: Settings, change: ReplayableSettingsChange): void {
+  if (!OMP_SETTING_EXPOSED_IDS.has(change.id)) {
+    throw new ProjectionError(400, 'INVALID_REQUEST', `OMP setting ${change.id} is not exposed`);
+  }
+  if (change.entry !== undefined) handle(change.id).assertWritable({ [change.entry]: change.value });
+  else if (change.value !== null) handle(change.id).assertWritable(change.value);
+  applySettingsChanges(settings, [change]);
+}
+
 function descriptor(setting: AnySetting, settings: Settings): OmpSetting {
   const ui = setting.ui;
   const options = ui?.options;
@@ -283,10 +315,8 @@ export class NativeSettings {
     return this.state(workspaceId, revision);
   }
 
-  async write(workspaceId: string, revision: string, request: OmpSettingsUpdateRequest): Promise<OmpSettingsState> {
+  async write(workspaceId: string, revision: string, request: OmpSettingsUpdateRequest): Promise<{ state: OmpSettingsState; applied: ReplayableSettingsChange[] }> {
     await this.settings.reloadFromDisk();
-    // Only the settings a GUI owner draws or writes are exposed: any other id is
-    // refused here, so the route cannot reach a setting no surface owns.
     for (const change of request.changes) {
       if (!OMP_SETTING_EXPOSED_IDS.has(change.id)) {
         throw new ProjectionError(400, 'INVALID_REQUEST', `OMP setting ${change.id} is not exposed`);
@@ -328,14 +358,16 @@ export class NativeSettings {
       }
       if (isRetryChains) retryUpdates = retryChainUpdates(current, change.value);
     }
-    try {
-      for (const change of changes) {
-        const setting = handle(change.id);
-        if (setting.id === cfgRetryFallbackChains.id && retryUpdates) {
-          for (const [key, value] of retryUpdates) cfgRetryFallbackChains.setEntry(this.settings, key, value);
-        } else if (change.value === null) setting.unset(this.settings);
-        else setting.set(this.settings, change.value);
+    const applied: ReplayableSettingsChange[] = [];
+    for (const change of changes) {
+      if (change.id === cfgRetryFallbackChains.id && retryUpdates) {
+        for (const [entry, value] of retryUpdates) applied.push({ id: change.id, entry, value: value ?? null });
+      } else {
+        applied.push({ id: change.id, value: change.value });
       }
+    }
+    try {
+      applySettingsChanges(this.settings, applied);
     } catch (error) {
       // `set`/`unset` can still fail after validation if a definition normalizes
       // or stages later. Reload so a partial staged write is retried/read from
@@ -353,6 +385,6 @@ export class NativeSettings {
       throw new ProjectionError(503, 'INTERNAL_ERROR', 'OMP settings could not be persisted');
     }
     await this.settings.reloadFromDisk();
-    return this.state(workspaceId, revision);
+    return { state: this.state(workspaceId, revision), applied };
   }
 }

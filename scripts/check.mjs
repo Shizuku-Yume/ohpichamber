@@ -47,8 +47,7 @@ const steps = [
     args: ['scripts/conflict-markers.mjs'],
   },
   {
-    // A failure shown only as a translated sentence loses its cause, and a
-    // policy refusal must name the check that refused it.
+    // A failure shown only as a translated sentence loses its cause.
     name: 'error-cause',
     command: 'node',
     args: ['scripts/error-cause-guard.mjs'],

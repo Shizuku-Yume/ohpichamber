@@ -46,19 +46,32 @@ async function fixture() {
       return { type: 'catalog', result: { type: 'catalog.settings', state: await native.read('workspace', operation.revision) } };
     }
     if (operation.operation.type === 'catalog.provider.account-selection.read') {
-      return { type: 'catalog', result: { type: 'catalog.provider.account-selection', result: {
-        revision: operation.revision, providerId: operation.operation.providerId,
-        selectionMode: 'automatic', pinnedCredentialRef: null, selectionOverriddenBy: null,
-      } } };
+      return {
+        type: 'catalog', result: {
+          type: 'catalog.provider.account-selection', result: {
+            revision: operation.revision, providerId: operation.operation.providerId,
+            selectionMode: 'automatic', pinnedCredentialRef: null, selectionOverriddenBy: null,
+          }
+        }
+      };
     }
     if (operation.operation.type === 'catalog.settings.write') {
-      return { type: 'catalog', result: { type: 'catalog.settings.mutated', state: await native.write('workspace', operation.revision, operation.operation.request) } };
+      const written = await native.write('workspace', operation.revision, operation.operation.request);
+      return { type: 'catalog', result: { type: 'catalog.settings.mutated', state: written.state, applied: written.applied } };
     }
     if (operation.operation.type === 'catalog.provider.models.enrich') {
-      return { type: 'catalog', result: { type: 'catalog.provider.models.enriched', result: { models: [{ modelId: 'catalogued-model', catalog: {
-        source: 'omp-catalog', input: ['text'], contextWindow: 8192, maxTokens: 1024,
-        cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 }, reasoning: false,
-      } }, { modelId: 'unknown-model' }] } } };
+      return {
+        type: 'catalog', result: {
+          type: 'catalog.provider.models.enriched', result: {
+            models: [{
+              modelId: 'catalogued-model', catalog: {
+                source: 'omp-catalog', input: ['text'], contextWindow: 8192, maxTokens: 1024,
+                cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 }, reasoning: false,
+              }
+            }, { modelId: 'unknown-model' }]
+          }
+        }
+      };
     }
     throw new Error('Unexpected catalog operation');
   });
@@ -89,9 +102,11 @@ test('provider account selection GET dispatches the read without advancing catal
   const f = await fixture();
   try {
     const result = await f.call('GET', '/api/agent/v1/workspaces/workspace/providers/native/account-selection');
-    expect(result).toEqual({ status: 200, body: {
-      revision: '0', providerId: 'native', selectionMode: 'automatic', pinnedCredentialRef: null, selectionOverriddenBy: null,
-    } });
+    expect(result).toEqual({
+      status: 200, body: {
+        revision: '0', providerId: 'native', selectionMode: 'automatic', pinnedCredentialRef: null, selectionOverriddenBy: null,
+      }
+    });
     expect(f.catalogs.revision('workspace')).toBe('0');
   } finally { await f.close(); }
 });
@@ -155,10 +170,12 @@ test('POST /workspaces/:id/providers/enrich reaches the catalog worker and retur
       models: [{ modelId: 'catalogued-model' }, { modelId: 'unknown-model' }],
     });
     expect(response?.status).toBe(200);
-    expect(response?.body).toMatchObject({ models: [
-      { modelId: 'catalogued-model', catalog: { source: 'omp-catalog', input: ['text'], contextWindow: 8192, maxTokens: 1024 } },
-      { modelId: 'unknown-model' },
-    ] });
+    expect(response?.body).toMatchObject({
+      models: [
+        { modelId: 'catalogued-model', catalog: { source: 'omp-catalog', input: ['text'], contextWindow: 8192, maxTokens: 1024 } },
+        { modelId: 'unknown-model' },
+      ]
+    });
     expect(f.requests()).toBe(1);
   } finally { await f.close(); }
 });

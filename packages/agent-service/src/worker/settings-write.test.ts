@@ -40,10 +40,10 @@ test('the Chat selector write for suggestion.generator lands in OMP settings', a
   const f = await fixture();
   try {
     const read = await f.native.read('workspace_1', '1');
-    const written = await f.native.write('workspace_1', '2', {
+    const written = (await f.native.write('workspace_1', '2', {
       expectedRevision: read.revision,
       changes: [{ id: 'suggestion.generator', value: 'small' }],
-    });
+    })).state;
     expect(written.revision).toBe('2');
     expect(YAML.parse(await readFile(f.path, 'utf8'))).toMatchObject({ suggestion: { generator: 'small' } });
   } finally { await f.close(); }

@@ -15,7 +15,7 @@ import {
   ProviderModelDiscoveryResultSchema, ProviderModelEnrichRequestSchema, ProviderModelEnrichResultSchema,
   ProviderConfigurationReadSchema, EntityIdSchema,
   CacheWarmingModeSchema, CacheWarmingStateSchema, CacheWarmingUpdateRequestSchema,
-  OmpSettingsStateSchema, OmpSettingsUpdateRequestSchema,
+  OmpSettingsStateSchema, OmpSettingsUpdateRequestSchema, JsonValueSchema,
 } from '@openchamber/agent-contract';
 import {
   PrivateCredentialResolveRequestSchema, PrivateCredentialResolveResultSchema,
@@ -42,7 +42,10 @@ export const CatalogOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('catalog.warming.apply'), mode: CacheWarmingModeSchema }),
   z.strictObject({ type: z.literal('catalog.settings.read') }),
   z.strictObject({ type: z.literal('catalog.settings.write'), request: OmpSettingsUpdateRequestSchema }),
-  z.strictObject({ type: z.literal('catalog.settings.apply') }),
+  z.strictObject({
+    type: z.literal('catalog.settings.apply'),
+    changes: z.array(z.strictObject({ id: z.string(), entry: z.string().min(1).optional(), value: JsonValueSchema.nullable() })).optional(),
+  }),
   z.strictObject({ type: z.literal('catalog.provider.accounts.read'), providerId: EntityIdSchema }),
   z.strictObject({ type: z.literal('catalog.provider.account-selection.read'), providerId: EntityIdSchema }),
   z.strictObject({ type: z.literal('catalog.provider.account.mutate'), providerId: EntityIdSchema, request: ProviderAccountMutationRequestSchema }),
@@ -85,7 +88,10 @@ export const CatalogResultSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('catalog.warming'), state: CacheWarmingStateSchema }),
   z.strictObject({ type: z.literal('catalog.warming.applied'), mode: CacheWarmingModeSchema }),
   z.strictObject({ type: z.literal('catalog.settings'), state: OmpSettingsStateSchema }),
-  z.strictObject({ type: z.literal('catalog.settings.mutated'), state: OmpSettingsStateSchema }),
+  z.strictObject({
+    type: z.literal('catalog.settings.mutated'), state: OmpSettingsStateSchema,
+    applied: z.array(z.strictObject({ id: z.string(), entry: z.string().min(1).optional(), value: JsonValueSchema.nullable() })),
+  }),
   z.strictObject({ type: z.literal('catalog.settings.applied') }),
   z.strictObject({ type: z.literal('catalog.provider.accounts'), result: ProviderAccountsSchema }),
   z.strictObject({ type: z.literal('catalog.provider.account-selection'), result: ProviderAccountSelectionSchema }),

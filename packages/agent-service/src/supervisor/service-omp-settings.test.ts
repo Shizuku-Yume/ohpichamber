@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import type { HostSkillSourceResult } from './file-resources-host-protocol.ts';
 import { AgentService } from './service.ts';
+import { mergeOmpSettings } from './omp-settings-merge.ts';
 import { WorkerRegistry } from './workers.ts';
 
 const workerEntrypoint = fileURLToPath(new URL('./fixtures/bootstrap-dump-worker.mjs', import.meta.url));
@@ -150,6 +151,45 @@ test('a changed ompSettings pin restarts the stateless worker instead of reusing
     const dropped = await registry.startStateless(input);
     expect(dropped.state).toBe('ready');
     expect(dropped.workerGeneration).not.toBe(changed.workerGeneration);
+  } finally {
+    await registry.close();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 15_000);
+
+test('workspace enterprise pins win over a session bootstrap carrying a colliding ompSettings key', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'service-omp-merge-order-'));
+  const dumpPath = join(root, 'bootstrap-dump.jsonl');
+  // The merge is `prepareBootstrap`'s contract; the test drives the seam
+  // through the same exported helper the service installs, so re-inverting
+  // the spread order in service.ts fails here. A full `/internal/sessions`
+  // round-trip would re-prove the routing the other service tests already
+  // cover, at the cost of the whole catalog-admission chain — nothing about
+  // the merge itself needs it.
+  const workspaceSettings = { 'web_search.enabled': false, 'memory.backend': 'off' } as const;
+  const registry = new WorkerRegistry({
+    workerEntrypoint,
+    startupTimeoutMs: 5_000,
+    stopTimeoutMs: 1_000,
+    prepareBootstrap: async input => {
+      const merged = mergeOmpSettings(input.ompSettings, workspaceSettings);
+      return { ...input, ompSettings: merged };
+    },
+  });
+  try {
+    // The session bootstrap carries a COLLIDING key — the inversion the merge
+    // order exists to refuse. The workspace pin must win: the bootstrap fills
+    // gaps, never overrides a Host-controlled key the workspace pinned.
+    const info = await registry.start({
+      rootSessionId: 'root-merge-order', projectId: 'project', workspaceId: 'workspace',
+      cwd: root, agentDirectory: join(root, 'agent'),
+      env: { WORKER_BOOTSTRAP_DUMP: dumpPath },
+      ompSettings: { 'web_search.enabled': true },
+    });
+    expect(info.state).toBe('ready');
+    const entries = await waitForDump(dumpPath, dump => dump.some(entry => entry.type === 'bootstrap' && entry.rootSessionId === 'root-merge-order'));
+    const session = entries.find(entry => entry.type === 'bootstrap' && entry.rootSessionId === 'root-merge-order');
+    expect(session?.ompSettings).toEqual({ 'web_search.enabled': false, 'memory.backend': 'off' });
   } finally {
     await registry.close();
     await rm(root, { recursive: true, force: true });

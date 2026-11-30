@@ -16,7 +16,7 @@ import { NativePlugins } from './catalog-plugins.ts';
 import { NativeExtensions } from './catalog-extensions.ts';
 import { NativePluginOperationSchema, NativeExtensionOperationSchema } from '../catalogs/plugins.ts';
 import type { NativeCacheWarming } from './catalog-warming.ts';
-import { NativeSettings } from './catalog-settings.ts';
+import { NativeSettings, replaySettingsChange } from './catalog-settings.ts';
 export type CatalogNativeContext = NativeModelsContext & NativeAgentsContext & WorkerSkillsContext & {
   readonly models: NativeModels;
   readonly warming: NativeCacheWarming;
@@ -81,12 +81,16 @@ export class WorkerCatalogs {
         return { type: 'catalog.warming', state: await this.context.warming.read(workspaceId, revision) };
       case 'catalog.settings.read':
         return { type: 'catalog.settings', state: await this.settingsStore.read(workspaceId, revision) };
-      case 'catalog.settings.write':
-        return { type: 'catalog.settings.mutated', state: await this.settingsStore.write(workspaceId, revision, operation.request) };
-      case 'catalog.settings.apply':
-        await this.context.settings.reloadFromDisk();
+      case 'catalog.settings.write': {
+        const written = await this.settingsStore.write(workspaceId, revision, operation.request);
+        return { type: 'catalog.settings.mutated', state: written.state, applied: written.applied };
+      }
+      case 'catalog.settings.apply': {
+        for (const change of operation.changes ?? []) replaySettingsChange(this.context.settings, change);
+        await this.context.settings.flush();
         this.context.session?.refreshIdleMaintenance?.();
         return { type: 'catalog.settings.applied' };
+      }
       case 'catalog.warming.apply':
         return { type: 'catalog.warming.applied', mode: this.context.warming.apply(operation.mode) };
       case 'catalog.warming.persist':

@@ -228,13 +228,13 @@ test('OMP resets placement exposes reset tuning including automatic redemption o
       'codexResets.keepCredits', 'codexResets.minBlockedMinutes', 'codexResets.salvageHorizonHours',
     ]);
     expect(state.settings.some((setting) => setting.placement.type === 'page' && setting.placement.page === 'usage')).toBe(false);
-    const saved = await f.native.write('workspace_1', '1', {
+    const saved = (await f.native.write('workspace_1', '1', {
       expectedRevision: state.revision,
       changes: [
         { id: 'codexResets.keepCredits', value: 2 },
         { id: 'codexResets.autoRedeem5h', value: 'yes' },
       ],
-    });
+    })).state;
     expect(saved.settings.find((setting) => setting.id === 'codexResets.keepCredits')?.value).toBe(2);
     expect(saved.settings.find((setting) => setting.id === 'codexResets.autoRedeem5h')?.value).toBe('yes');
     await expect(f.native.write('workspace_1', '2', {
@@ -306,9 +306,9 @@ test('retry fallback edits reject stale native rule order and preserve the reord
     })).rejects.toMatchObject({ code: 'CATALOG_CONFLICT' });
     expect(readFileSync(path, 'utf8')).toBe(reordered);
     const refreshed = await f.native.read('workspace_1', '0');
-    const updated = await f.native.write('workspace_1', '1', {
+    const updated = (await f.native.write('workspace_1', '1', {
       expectedRevision: refreshed.revision, changes: [{ id, value, expectedValue: refreshed.settings.find((setting) => setting.id === id)?.value }],
-    });
+    })).state;
     expect(Object.entries(updated.settings.find((setting) => setting.id === id)?.value ?? {})).toEqual([
       ['p/model:high', ['p/next']], ['p/model', ['p/replacement']],
     ]);
@@ -328,9 +328,9 @@ test('Web Search is the only settings writer for the web retry chain', async () 
       })).rejects.toMatchObject({ code: 'CATALOG_CONFLICT' });
     }
     const value = { web: ['web/exa'], default: ['p/next'] };
-    const after = await f.native.write('workspace_1', '1', {
+    const after = (await f.native.write('workspace_1', '1', {
       expectedRevision: before.revision, changes: [{ id, value, expectedValue }],
-    });
+    })).state;
     expect(after.settings.find((setting) => setting.id === id)?.value).toEqual(value);
   } finally { await f.close(); }
 });
@@ -417,10 +417,10 @@ test('project model tags cannot replace the shared record', async () => {
     expect(readFileSync(sharedPath, 'utf8')).toBe(sharedConfig);
     // A write that keeps the project entry intact may proceed: the shared
     // layer is written and the project shadow stays untouched.
-    const saved = await f.native.write('workspace_1', '1', {
+    const saved = (await f.native.write('workspace_1', '1', {
       expectedRevision: state.revision,
       changes: [{ id: 'modelTags', value: { reviewer: { name: 'Project reviewer' }, helper: { name: 'Helper' } }, expectedValue: tags?.value }],
-    });
+    })).state;
     expect(saved.settings.find((setting) => setting.id === 'modelTags')?.value).toEqual({
       reviewer: { name: 'Project reviewer' },
       helper: { name: 'Helper' },
@@ -448,14 +448,14 @@ test('model presets round-trip through the CAS write path and persist key remova
       changes: [{ id: 'modelPresets', value: {}, expectedValue: {} }],
     })).rejects.toMatchObject({ status: 409, code: 'CATALOG_CONFLICT' });
     // Edit one entry and drop the other; deletion persists across a reload.
-    const written = await f.native.write('workspace_1', '1', {
+    const written = (await f.native.write('workspace_1', '1', {
       expectedRevision: state.revision,
       changes: [{
         id: 'modelPresets',
         value: { fast: { modelRoles: { default: 'provider/other-model', smol: 'provider/smol-model' }, defaultThinkingLevel: 'high' } },
         expectedValue: presets?.value,
       }],
-    });
+    })).state;
     expect(written.settings.find((setting) => setting.id === 'modelPresets')?.value).toEqual({
       fast: { modelRoles: { default: 'provider/other-model', smol: 'provider/smol-model' }, defaultThinkingLevel: 'high' },
     });
@@ -503,7 +503,7 @@ test('a preset that violates the SDK shape is refused and writes nothing', async
     expect(after.settings.find((setting) => setting.id === 'modelPresets')?.value).toEqual(presets?.value);
     // A valid write still lands after the refusals: a preset without a
     // thinking level and an `auto` thinking level are both in the SDK shape.
-    const saved = await f.native.write('workspace_1', '1', {
+    const saved = (await f.native.write('workspace_1', '1', {
       expectedRevision: state.revision,
       changes: [{
         id: 'modelPresets',
@@ -513,7 +513,7 @@ test('a preset that violates the SDK shape is refused and writes nothing', async
         },
         expectedValue: presets?.value,
       }],
-    });
+    })).state;
     expect(saved.settings.find((setting) => setting.id === 'modelPresets')?.value).toEqual({
       fast: { modelRoles: { default: 'provider/fast-model' }, defaultThinkingLevel: 'auto' },
       slow_lane: { modelRoles: { default: 'provider/big-model', slow: 'provider/slow-model' } },
@@ -551,7 +551,7 @@ test('a project layer cannot replace the shared preset record but shadows it who
     })).rejects.toMatchObject({ code: 'CATALOG_CONFLICT' });
     // A write that keeps the project entries intact may proceed: the shared
     // layer is written and the project shadow stays untouched.
-    const saved = await f.native.write('workspace_1', '1', {
+    const saved = (await f.native.write('workspace_1', '1', {
       expectedRevision: state.revision,
       changes: [{
         id: 'modelPresets',
@@ -562,7 +562,7 @@ test('a project layer cannot replace the shared preset record but shadows it who
         },
         expectedValue: presets?.value,
       }],
-    });
+    })).state;
     expect(saved.settings.find((setting) => setting.id === 'modelPresets')?.value).toEqual({
       fast: { modelRoles: { default: 'provider/project-fast' } },
       local: { modelRoles: { default: 'provider/project-local' } },
@@ -590,7 +590,7 @@ test('an unchanged hand-edited invalid preset does not block adding, editing, or
     const badNameEntry = { notRoles: true };
 
     // Adding a valid preset and editing another valid preset succeed while invalid entries stay untouched.
-    state = await f.native.write('workspace_1', '1', {
+    state = (await f.native.write('workspace_1', '1', {
       expectedRevision: state.revision,
       changes: [{
         id: 'modelPresets',
@@ -602,7 +602,7 @@ test('an unchanged hand-edited invalid preset does not block adding, editing, or
         },
         expectedValue: presets?.value,
       }],
-    });
+    })).state;
     presets = state.settings.find((setting) => setting.id === 'modelPresets');
     expect(presets?.value).toEqual({
       broken: brokenEntry,
@@ -642,7 +642,7 @@ test('an unchanged hand-edited invalid preset does not block adding, editing, or
     })).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
 
     // Deleting invalid entries works and persists.
-    const deleted = await f.native.write('workspace_1', '2', {
+    const deleted = (await f.native.write('workspace_1', '2', {
       expectedRevision: state.revision,
       changes: [{
         id: 'modelPresets',
@@ -652,7 +652,7 @@ test('an unchanged hand-edited invalid preset does not block adding, editing, or
         },
         expectedValue: presets?.value,
       }],
-    });
+    })).state;
     expect(deleted.settings.find((setting) => setting.id === 'modelPresets')?.value).toEqual({
       fast: { modelRoles: { default: 'provider/fast-v2' }, defaultThinkingLevel: 'low' },
       slow: { modelRoles: { default: 'provider/slow-model' } },
@@ -691,7 +691,7 @@ test('a non-object project preset entry still shadows that key against shared wr
     })).rejects.toMatchObject({ status: 409, code: 'CATALOG_CONFLICT' });
 
     // Saving other shared presets keeps the scalar project shadow untouched and out of shared config.
-    const saved = await f.native.write('workspace_1', '1', {
+    const saved = (await f.native.write('workspace_1', '1', {
       expectedRevision: state.revision,
       changes: [{
         id: 'modelPresets',
@@ -702,7 +702,7 @@ test('a non-object project preset entry still shadows that key against shared wr
         },
         expectedValue: presets?.value,
       }],
-    });
+    })).state;
     expect(saved.settings.find((setting) => setting.id === 'modelPresets')?.value).toEqual({
       fast: { modelRoles: { default: 'provider/shared-fast' } },
       local: 'invalid-scalar',
@@ -766,10 +766,10 @@ test('model compaction rules persist their native formats and reject invalid edi
   const f = await fixture();
   try {
     const rules = { 'example/*': '80%', 'example/reasoning': 'f90000', 'other/model': 80000 };
-    const state = await f.native.write('workspace_1', '1', {
+    const state = (await f.native.write('workspace_1', '1', {
       expectedRevision: '0',
       changes: [{ id: 'compaction.modelThresholds', value: rules }, { id: 'compaction.modelThresholdsEnabled', value: false }],
-    });
+    })).state;
     expect(state.settings.find(({ id }) => id === 'compaction.modelThresholds')).toMatchObject({
       placement: { type: 'owned-by', owner: 'sessions.model-compaction' },
       value: rules,
@@ -951,10 +951,10 @@ test('tools.approvalMode is exposed on Sessions permissions with OMP mode option
       expect(option.description?.length, option.value).toBeGreaterThan(0);
     }
 
-    const written = await f.native.write('workspace_1', '1', {
+    const written = (await f.native.write('workspace_1', '1', {
       expectedRevision: read.revision,
       changes: [{ id: 'tools.approvalMode', value: 'always-ask-cached' }],
-    });
+    })).state;
     expect(written.settings.find((setting) => setting.id === 'tools.approvalMode')).toMatchObject({
       value: 'always-ask-cached', configured: true,
     });
@@ -984,10 +984,10 @@ test('a persisted tools.approvalMode wins over the fork default, and unset retur
     // returns to the fork default through the soft pin — runtime provenance,
     // `configured` false — and the file carries nothing, so the next session
     // reads the same unconfigured state instead of a persisted literal.
-    const unset = await f.native.write('workspace_1', '1', {
+    const unset = (await f.native.write('workspace_1', '1', {
       expectedRevision: read.revision,
       changes: [{ id: 'tools.approvalMode', value: null }],
-    });
+    })).state;
     expect(unset.settings.find((setting) => setting.id === 'tools.approvalMode')).toMatchObject({
       value: 'write', configured: false,
     });

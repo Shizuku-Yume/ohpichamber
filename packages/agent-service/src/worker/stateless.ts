@@ -314,8 +314,10 @@ export class StatelessWorker {
         throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'Settings application requires a live session runtime');
       case 'catalog.settings.read':
         result = { type: 'catalog.settings', state: await this.settingsStore.read(workspaceId, revision) }; break;
-      case 'catalog.settings.write':
-        result = { type: 'catalog.settings.mutated', state: await this.settingsStore.write(workspaceId, revision, operation.request) }; break;
+      case 'catalog.settings.write': {
+        const written = await this.settingsStore.write(workspaceId, revision, operation.request);
+        result = { type: 'catalog.settings.mutated', state: written.state, applied: written.applied }; break;
+      }
       case 'catalog.provider.accounts.read': result = { type: 'catalog.provider.accounts', result: await this.credentials.accounts(operation.providerId, revision) }; break;
       case 'catalog.provider.account-selection.read': result = { type: 'catalog.provider.account-selection', result: await this.credentials.selection(operation.providerId, revision) }; break;
       case 'catalog.provider.account.mutate':

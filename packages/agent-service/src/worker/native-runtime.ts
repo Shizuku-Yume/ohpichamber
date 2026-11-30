@@ -190,6 +190,7 @@ export async function consumePrewarmedNativeRuntime(input: { cwd: string; agentD
     try { entry.runtime.authStorage.close(); } catch { /* cleanup on discard */ }
     return undefined;
   }
+  await entry.runtime.settings.reloadFromDisk();
   return entry;
 }
 

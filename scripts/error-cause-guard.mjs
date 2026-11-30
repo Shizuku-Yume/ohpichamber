@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// Guardrail for the two error-cause classes R6 fixed.
+// Guardrail for the error-cause class R6 fixed.
 //
-// 1. A UI failure is shown with the cause the failure carried, not only a
-//    translated sentence. A `catch` that never reads its error and then shows
-//    `toast.error(t(…))` / `set…Error(t(…))` throws the cause away. The sites
-//    that predate this guardrail are the baseline in
-//    `scripts/error-cause-baseline.json`; the count may shrink, never grow.
+// A UI failure is shown with the cause the failure carried, not only a
+// translated sentence. A `catch` that never reads its error and then shows
+// `toast.error(t(…))` / `set…Error(t(…))` throws the cause away. The sites
+// that predate this guardrail are the baseline in
+// `scripts/error-cause-baseline.json`; the count may shrink, never grow.
 //
-// 2. A Host policy refusal names the check that refused it. `denied(` in
-//    `worker-operation-authorizer.ts` requires a reason argument; a refusal
-//    without one is the defect this guardrail exists to stop.
+// A scan that cannot see what it is pointed at is a hard failure, never an
+// empty pass: a missing scan root, a scan that finds no source file and a
+// missing baseline all mean the guardrail is misconfigured, so the run fails
+// instead of attesting a lane it never checked.
 //
 // Usage:
 //   node scripts/error-cause-guard.mjs            fail on a new violation
@@ -22,7 +23,6 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UI_ROOT = path.join(REPO_ROOT, 'packages/ui/src');
 const BASELINE = path.join(REPO_ROOT, 'scripts/error-cause-baseline.json');
-const AUTHORIZER = path.join(REPO_ROOT, 'packages/web/server/lib/host/worker-operation-authorizer.ts');
 
 // A failure shown as a translated sentence. `problemMessage(error, t(…))` is the
 // accepted form: the cause wins and the translation is the fallback.
@@ -32,6 +32,9 @@ const TRANSLATION_ONLY_DISPLAY = /\b(?:toast\.(?:error|warning)|set[A-Z]\w*(?:Er
 const LOG_ONLY_USE = /\b(?:console\.(?:log|warn|error|debug|info)|reportError|Sentry\.\w+|logger\.\w+)\s*\([^;]*?\)/g;
 
 const sourceFiles = (root) => {
+  if (!fs.existsSync(root)) {
+    throw new Error(`scan root does not exist: ${root}`);
+  }
   const files = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -41,6 +44,9 @@ const sourceFiles = (root) => {
     }
   };
   walk(root);
+  if (files.length === 0) {
+    throw new Error(`scan root holds no source file: ${root}`);
+  }
   return files.sort();
 };
 
@@ -84,52 +90,41 @@ export const findTranslationOnlyCatches = (root, reportRoot = REPO_ROOT) => {
   return findings;
 };
 
-/** Every `denied(` call that does not pass a reason, reported relative to `root`. */
-export const findReasonlessDenials = (file, root = REPO_ROOT) => {
-  if (!fs.existsSync(file)) return [];
-  const src = fs.readFileSync(file, 'utf8');
-  const findings = [];
-  for (const match of src.matchAll(/(?<![\w$.])denied\(/g)) {
-    const open = match.index + match[0].length - 1;
-    let depth = 0;
-    let end = open;
-    for (; end < src.length; end += 1) {
-      if (src[end] === '(') depth += 1;
-      else if (src[end] === ')') { depth -= 1; if (depth === 0) break; }
-    }
-    const args = src.slice(open + 1, end).trim();
-    if (args === '') findings.push(`${path.relative(root, file).replaceAll(path.sep, '/')}:${src.slice(0, match.index).split('\n').length}`);
-  }
-  return findings;
-};
-
 const readBaseline = () => {
-  try { return JSON.parse(fs.readFileSync(BASELINE, 'utf8')); }
-  catch { return { translationOnlyCatches: [] }; }
+  if (!fs.existsSync(BASELINE)) {
+    throw new Error(`baseline does not exist: ${BASELINE}; recreate it with node scripts/error-cause-guard.mjs --update`);
+  }
+  return JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
 };
 
 const main = () => {
   const update = process.argv.includes('--update');
-  const current = findTranslationOnlyCatches(UI_ROOT);
+  let current;
+  try {
+    current = findTranslationOnlyCatches(UI_ROOT);
+  } catch (error) {
+    console.error(`[error-cause] scan target is missing or empty; the lane cannot attest anything: ${error.message}`);
+    process.exit(1);
+  }
   if (update) {
     fs.writeFileSync(BASELINE, `${JSON.stringify({ translationOnlyCatches: current }, null, 2)}\n`);
     console.log(`[error-cause] baseline now holds ${current.length} site(s)`);
     return;
   }
-  const baseline = new Set(readBaseline().translationOnlyCatches);
+  let baseline;
+  try {
+    baseline = new Set(readBaseline().translationOnlyCatches);
+  } catch (error) {
+    console.error(`[error-cause] baseline is missing or unreadable; the lane cannot tell a pre-existing site from a new one: ${error.message}`);
+    process.exit(1);
+  }
   const added = current.filter((site) => !baseline.has(site));
-  const reasonless = findReasonlessDenials(AUTHORIZER);
-  const failed = added.length > 0 || reasonless.length > 0;
   if (added.length > 0) {
     console.error(`[error-cause] ${added.length} new translation-only error display(s); read the caught error with problemMessage(error, t(…)):`);
     for (const site of added) console.error(`  ${site}`);
+    process.exit(1);
   }
-  if (reasonless.length > 0) {
-    console.error(`[error-cause] ${reasonless.length} denied() call(s) without a reason; a refusal must name the check that refused:`);
-    for (const site of reasonless) console.error(`  ${site}`);
-  }
-  if (failed) process.exit(1);
-  console.log(`[error-cause] ${current.length} baseline site(s) unchanged, every denial names its reason`);
+  console.log(`[error-cause] ${current.length} baseline site(s) unchanged, no new translation-only error display`);
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

@@ -37,6 +37,7 @@ import { WorkerOperationError, WorkerRegistry, type RegisteredWorkerInfo, type W
 import { deliverSessionStream } from './event-stream.ts';
 import { CatalogCoordinator, CatalogCoordinatorError, type CatalogAdmission, type CatalogBootstrap } from './catalog.ts';
 import { WorkspaceCatalogs } from './workspaces.ts';
+import { mergeOmpSettings } from './omp-settings-merge.ts';
 import { SessionWarming } from './session-warming.ts';
 import { WorkspaceRoutes } from './workspace-routes.ts';
 import { WebSearchCoordinator } from './websearch.ts';
@@ -156,7 +157,7 @@ export class AgentService {
         const workspace = this.workspaceCatalogs.get(input.workspaceId);
         const agentDirectoryId = input.agentDirectoryId ?? workspace.agentDirectoryId;
         const workspaceSettings = this.workspaceCatalogs.ompSettings(input.workspaceId);
-        const merged = workspaceSettings === undefined ? input.ompSettings : { ...workspaceSettings, ...input.ompSettings };
+        const merged = mergeOmpSettings(input.ompSettings, workspaceSettings);
         const prepared = {
           ...input,
           agentDirectoryId,
@@ -183,10 +184,8 @@ export class AgentService {
       },
     });
     this.workspaceCatalogs = new WorkspaceCatalogs(
-      options.stateDirectory,
-      this.workers,
-      () => this.catalog,
-      rootSessionId => this.sessionWarming?.overrideMode(rootSessionId) ?? null,
+      options.stateDirectory, this.workers, () => this.catalog,
+      rootSessionId => this.sessionWarming?.overrideMode(rootSessionId) ?? null, options.onDiagnostic,
     );
     this.sessionWarming = new SessionWarming(options.stateDirectory, this.workspaceCatalogs, this.workers);
     this.catalog = new CatalogCoordinator(options.stateDirectory, {

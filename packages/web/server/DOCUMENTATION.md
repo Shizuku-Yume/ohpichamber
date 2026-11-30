@@ -153,10 +153,12 @@ it imports.
   uploads and link opening cannot choose another relay. External tunnels are
   refused, speech stays on this machine, push omits conversation content and
   update checks omit usage reporting.
-- Settings and service environment overlays do not reach managed OpenCode,
-  because a variable can add a provider key. Git, terminals and exec still
-  receive them. Image generation and the Claude Code provider plugin remain
-  covered by OpenCode's `provider.use` policy.
+- Settings and service environment overlays do not reach OMP, because
+  a variable can add a provider key. Git, terminals and exec still receive
+  them. Enterprise mode does not mediate which providers or models the agent
+  may use: image generation and every other provider-backed feature run on
+  the configured credentials, and the mode's promise is the provider-entry
+  refusal above plus the egress switches, not a per-session allowlist.
 - Network binds require explicit allowance. A policy change cannot rebind a
   running listener, so nonlocal connections are dropped until restart.
   Conversation-capable extensions require an administrator-approved Git

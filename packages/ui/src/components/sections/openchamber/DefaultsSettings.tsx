@@ -273,7 +273,18 @@ const DefaultsSettingsContent: React.FC<{ directory: string | null }> = ({ direc
       </SettingsSection>
 
       <SettingsSection title={t('settings.sessions.permissions.defaultMode')}>
-        <PermissionDefaultModeField />
+        <div className={SETTINGS_SPACE_ROW_CLASS}>
+          <PermissionDefaultModeField />
+          {getSectionRows('permissions').map((s) => (
+            <OmpRowControl
+              key={s.id}
+              setting={s}
+              value={ompForm[s.id]}
+              disabled={isSavingOmp && s.type !== 'string'}
+              onChange={(val) => void handleOmpChange(s.id, val)}
+            />
+          ))}
+        </div>
       </SettingsSection>
       {/* Plan & Goal Modes */}
       <SettingsSection

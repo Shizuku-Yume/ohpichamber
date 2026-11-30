@@ -60,7 +60,7 @@ export const PermissionRequestContent: React.FC<{ permission: ApprovalRequest }>
     const shownPolicyPattern = policyPattern === undefined || toolScopePolicy
         ? undefined
         : truncateApprovalTarget(policyPattern);
-    const alwaysAllowLabel = t('chat.permissionCard.alwaysAllow', { tool: permission.toolName });
+    const alwaysAllowLabel = t('chat.permissionCard.alwaysAllow');
     const policyTitle = getApprovalPolicyTitle(permission);
 
     return (

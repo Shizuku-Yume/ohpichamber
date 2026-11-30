@@ -17,6 +17,7 @@ import type { AgentSessionHandle } from '@oh-my-pi/pi-coding-agent/session/agent
 import type { PromptOptions } from '@oh-my-pi/pi-coding-agent/session/agent-session-types';
 import type { AuthStorage } from '@oh-my-pi/pi-coding-agent/session/auth-storage';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
+import { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';
 import { recordSessionRecap } from '@oh-my-pi/pi-coding-agent/session/session-index';
 import { AgentRegistry } from '@oh-my-pi/pi-coding-agent/registry/agent-registry';
 import { JobWidgets } from '@oh-my-pi/pi-coding-agent/job-widgets/registry';
@@ -71,8 +72,9 @@ import type { WorkerHostInvoke } from './host-actions.ts';
 import { formatModelString } from '@oh-my-pi/pi-coding-agent/config/model-resolver';
 import { DEFERRED_TITLE_SYSTEM_PROMPT, deferredTitleContext, firstUserMessageText, generateSelectedModelTitle } from './auto-title.ts';
 import { cfgTitleRefreshOnReplan } from '@oh-my-pi/pi-coding-agent/utils/title-settings';
-import { NativePermissionBridge } from './native-permission-bridge.ts';
-import { BashTool } from '@oh-my-pi/pi-coding-agent/tools/bash';
+import type { NativePermissionBridge } from './native-permission-bridge.ts';
+import { createSessionApproval } from './session-approval-lifecycle.ts';
+import { pinForkApprovalModeDefault } from '@oh-my-pi/pi-coding-agent/ohpichamber/session-settings';
 import { cfgBashReapBackground } from '@oh-my-pi/pi-coding-agent/exec/settings';
 import { cfgTaskCrossInstance } from '@oh-my-pi/pi-coding-agent/task/settings';
 import { nativePluginExtensionPaths } from './native-plugin-loader.ts';
@@ -494,29 +496,19 @@ export class WorkerSession {
     try {
       const pluginExtensionPaths = await (prewarmed?.pluginExtensionPaths ?? nativePluginExtensionPaths(input.cwd));
       applyHostControlledSettings(settings, input.ompSettings);
-      if (!cfgToolsApprovalMode.isConfigured(settings)) cfgToolsApprovalMode.override(settings, 'write');
+      pinForkApprovalModeDefault(settings, cfgToolsApprovalMode);
       const directory = input.sessionsDirectory ?? SessionManager.getDefaultSessionDir(input.cwd, input.agentDirectory);
       manager = input.sessionFile
         ? await SessionManager.open(input.sessionFile, directory, undefined, { initialCwd: input.cwd, throwIfMissing: true })
         : SessionManager.create(input.cwd, directory);
       const nativeManager = manager;
-      const bashPolicy = new BashTool({
-        cwd: input.cwd, hasUI: true, settings,
-        getSessionFile: () => nativeManager.getSessionFile() ?? null,
-        // This factory does not override SDK spawns; retain its actual default policy context.
-        getSessionSpawns: () => '*',
-      });
-      const subagentEventBus = new EventBus();
-      const permissionBridge = new NativePermissionBridge(
+      const { bridge: permissionBridge, bashPolicy } = createSessionApproval(
+        settings,
+        input.cwd,
+        { getSessionFile: () => nativeManager.getSessionFile() ?? null, getCwd: () => nativeManager.getCwd() },
         (toolCall, options, sessionRuleKey, signal, steeringSignal) => interaction.requestPermission(toolCall, options, sessionRuleKey, signal, steeringSignal),
-        toolCall => {
-          try {
-            const decision = bashPolicy.approval(toolCall.rawInput);
-            if (decision === 'read' || decision === 'write' || decision === 'exec') return 'prompt';
-            return decision.policy === 'allow' ? 'allow' : decision.policy === 'deny' ? 'deny' : 'prompt';
-          } catch { return 'prompt'; }
-        },
       );
+      const subagentEventBus = new EventBus();
       // OMP owns titles. The worker runs its own automatic title after an idle
       // turn so the title provider can be pinned and authorized before its
       // credentials are released; OMP's autoTitle and replan title paths have
@@ -559,6 +551,8 @@ export class WorkerSession {
       hostToolsController.bindSession(nativeSession);
       mcp?.attachSession(nativeSession);
       result.setToolUIContext(interaction.ui, true);
+      Settings.watchWith(settings);
+      settings.startWatching();
       const warming = new NativeCacheWarming({ cwd: input.cwd, agentDirectory: input.agentDirectory, session: nativeSession });
       const catalogs = new WorkerCatalogs({
         ...nativeModelsContext(runtime, () => nativeSession.sessionManager.getSessionId()), worker,
@@ -681,6 +675,8 @@ export class WorkerSession {
       return owned;
     } catch (error) {
       interaction.close();
+      settings.stopWatching();
+      settings.releaseWatching();
       if (owned) await owned.close();
       else {
         try { await shell?.close(); }
@@ -2173,6 +2169,9 @@ export class WorkerSession {
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    this.permissionBridge.close();
+    this.session.settings.stopWatching();
+    this.session.settings.releaseWatching();
     this.subagentProjector.settleSubagentsForClose();
     this.cancelTodoAutoClearTimer();
     this.pendingTitleInput = undefined;

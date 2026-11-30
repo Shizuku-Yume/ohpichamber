@@ -11,9 +11,11 @@ import { getApprovalPolicyTitle } from './permissionPresentation';
 
 /**
  * The native approval decisions. "Always allow" is the session-scoped
- * decision and exists only when the request carries a policy target; the Host
- * keeps the authorization decision. Both variants use the shared buttons; the
- * inline row tints its decisions with status tokens.
+ * decision and exists only when the request carries a policy target. The
+ * bridge remembers only the exact request: for a shell command, the identical
+ * command line; other tools still ask again for anything different. Both
+ * variants use the shared buttons; the inline row tints its decisions with
+ * status tokens.
  */
 export const PermissionActions: React.FC<{
     permission: ApprovalRequest;
@@ -24,7 +26,7 @@ export const PermissionActions: React.FC<{
     const { t } = useI18n();
     const hasSessionAllow = permission.policyTarget !== undefined;
     const ruleTitle = getApprovalPolicyTitle(permission);
-    const alwaysAllowLabel = t('chat.permissionCard.alwaysAllow', { tool: permission.toolName });
+    const alwaysAllowLabel = t('chat.permissionCard.alwaysAllow');
     const alwaysTitle = permission.policyTarget && permission.policyTarget.pattern !== '*' ? ruleTitle : alwaysAllowLabel;
 
     const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);

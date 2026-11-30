@@ -14,6 +14,8 @@ import { NativeModels, type BoundProviderCredentialResolution, type NativeCatalo
 import { lookup } from '@oh-my-pi/pi-coding-agent/config/registry';
 import type { JsonValue } from '@openchamber/agent-contract';
 import { cfgMcpShared } from '@oh-my-pi/pi-coding-agent/mcp/settings';
+import { cfgToolsApprovalMode } from '@oh-my-pi/pi-coding-agent/tools/settings';
+import { pinForkApprovalModeDefault } from '@oh-my-pi/pi-coding-agent/ohpichamber/session-settings';
 
 type BoundCredentialResolver = (
   providerId: string,
@@ -117,6 +119,7 @@ export async function openNativeRuntime(input: { cwd: string; agentDirectory: st
   const { modelsPath } = syncNativeConfigPair(input.agentDirectory);
   const settings = await Settings.init({ cwd: input.cwd, agentDir: input.agentDirectory });
   cfgMcpShared.override(settings, false);
+  pinForkApprovalModeDefault(settings, cfgToolsApprovalMode);
   const authStorage = await discoverAuthStorage(input.agentDirectory, { cwd: input.cwd, settings });
   try {
     let currentNativeSessionId = () => '';

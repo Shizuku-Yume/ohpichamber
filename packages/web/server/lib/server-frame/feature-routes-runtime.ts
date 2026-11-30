@@ -34,6 +34,8 @@ import { createTrackedItemsPersistence } from '../tracked-items/persistence.js';
 import { registerTrackedItemsRoutes } from '../tracked-items/routes.js';
 import { registerOpenChamberSessionRoutes } from '../openchamber-sessions/routes.js';
 import { registerOpenChamberControlRoutes } from '../openchamber-control/routes.js';
+import { registerOmpCommandRoutes } from '../omp-command/routes.js';
+import { buildHostOmpCommandContext } from '../omp-command/host-context.js';
 import { registerMarkdownImageGrantRoutes } from '../markdown-image-grants/routes.js';
 import { createSkillRepositoryIdentityResolver } from '../host/skill-repository-identity.js';
 import fs from 'node:fs';
@@ -418,6 +420,10 @@ export const createFeatureRoutesRuntime = () => {
     });
 
     registerOpenChamberControlRoutes(app, { controlService: openChamberControlService, laterPages: routeDependencies.laterPagesRuntime ?? null });
+
+    registerOmpCommandRoutes(app, {
+      buildContext: () => buildHostOmpCommandContext(),
+    });
     if (routeDependencies.sharePagesRuntime) registerSharePageRoutes(app, routeDependencies.sharePagesRuntime);
     if (routeDependencies.receivedPagesRuntime) registerReceivedPageRoutes(app, routeDependencies.receivedPagesRuntime);
 

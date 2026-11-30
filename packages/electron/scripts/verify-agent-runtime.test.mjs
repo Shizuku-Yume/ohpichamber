@@ -12,7 +12,8 @@ function fixture(t) {
   t.after(() => fs.rmSync(resources, { recursive: true, force: true }));
   const root = path.join(resources, 'agent-runtime');
   fs.mkdirSync(path.join(root, 'service/dist/worker'), { recursive: true });
-  const paths = ['service/dist/index.js', 'service/dist/worker/index.js', process.platform === 'win32' ? 'bun.exe' : 'bun'];
+  fs.mkdirSync(path.join(root, 'cli/dist'), { recursive: true });
+  const paths = ['service/dist/index.js', 'service/dist/worker/index.js', 'cli/dist/cli.js', process.platform === 'win32' ? 'bun.exe' : 'bun'];
   const files = paths.map(file => {
     fs.writeFileSync(path.join(root, file), file, { mode: 0o755 });
     return { path: file, sha256: createHash('sha256').update(file).digest('hex') };

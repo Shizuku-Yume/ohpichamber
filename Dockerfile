@@ -44,6 +44,13 @@ RUN bun run --cwd packages/agent-contract build
 RUN bun run --cwd packages/agent-service build
 RUN bun run build:web
 
+# Render the image's `omp` launcher from the shared POSIX template the desktop
+# and npm launchers use, so the defer scan, depth guard and update
+# interception can never drift between surfaces.
+RUN OMP_VERSION=$(node -p "require('./packages/agent-service/node_modules/@oh-my-pi/pi-coding-agent/package.json').version") \
+  node scripts/render-docker-omp-launcher.mjs /omp-launcher \
+  && chmod 0755 /omp-launcher
+
 FROM oven/bun:1.4.5 AS runtime
 WORKDIR /home/ohpichamber
 
@@ -65,6 +72,13 @@ RUN userdel bun \
   && groupadd -g 1000 ohpichamber \
   && useradd -u 1000 -g 1000 -m -s /bin/bash ohpichamber \
   && chown -R ohpichamber:ohpichamber /home/ohpichamber
+
+# The image carries the `omp` terminal command on PATH: a launcher in
+# /usr/local/bin that defers to any other `omp` on PATH and otherwise runs the
+# image's bundled Bun with the bundled OMP CLI. Its marker records the pinned
+# OMP version; rebuilding the image replaces it. The launcher never writes to
+# maintainer data: `~/.omp` belongs to OMP itself.
+COPY --from=builder /omp-launcher /usr/local/bin/omp
 
 # Switch to ohpichamber user
 USER ohpichamber

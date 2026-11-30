@@ -156,6 +156,9 @@ These modules hold reusable, non-presentational logic for commands.
 - `cli-tunnel-utils.js`
   - Tunnel-specific command string builders, TTL parsing/formatting, and replay command helpers.
 
+- `cli-omp-command.js`
+  - First-run install of the terminal `omp` command for the npm package. Runs before command dispatch on real command invocations (after `--version`/`--help` exit); writes only a user-owned PATH launcher through the Host `omp-command` module, never overwrites a foreign file, and never aborts the command the user asked for. The install notice follows the mode contract: suppressed under `--quiet`, stderr under `--json`, a status line in human output.
+
 - `cli-tunnel-capabilities.js`
   - Built-in tunnel provider capability fallbacks used when a live server cannot provide tunnel metadata.
 

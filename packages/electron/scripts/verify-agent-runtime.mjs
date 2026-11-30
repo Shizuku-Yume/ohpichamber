@@ -28,7 +28,7 @@ export function verifyAgentPayload(root, { platform = process.platform, architec
       if (actual !== item.sha256) throw new Error(`Agent payload checksum mismatch: ${item.path}`);
     }
   }
-  for (const required of ['service/dist/index.js', 'service/dist/worker/index.js', platform === 'win32' ? 'bun.exe' : 'bun']) {
+  for (const required of ['service/dist/index.js', 'service/dist/worker/index.js', 'cli/dist/cli.js', platform === 'win32' ? 'bun.exe' : 'bun']) {
     if (!manifest.files.some(item => item.path === required)) throw new Error(`Agent payload missing ${required}`);
   }
   for (const name of ['@oh-my-pi/pi-coding-agent', `@oh-my-pi/pi-natives-${platform}-${architecture}`, 'onnxruntime-node', 'fastembed']) {

@@ -25,6 +25,38 @@ Or install manually: `bun add -g ohpichamber` (or npm, pnpm, yarn).
 
 > **Runtime prerequisites:** Node.js 24.14+ for the Host, Bun 1.4.4+ on PATH for the supervised Agent Service, and built Agent Service entries with their installed pinned SDK/native dependencies. An OpenCode CLI is not a startup prerequisite. Standalone distribution bundles the pinned OMP runtime and platform native assets.
 
+
+### The `omp` terminal command
+
+When the machine has no other `omp` installed, the `ohpichamber` CLI installs an
+`omp` command on the user's PATH on its first run, so the terminal and the web
+UI run the same bundled OMP against the same `~/.omp/agent`. On Linux and macOS
+the PATH entry is `~/.local/bin/omp`, a symlink to the real launcher script
+under `<data dir>/omp-runtime/bin/omp`; on Windows it is `omp.cmd` in
+`%LOCALAPPDATA%\OhPiChamber\bin`. The launcher `exec`s the bundled Bun with the
+bundled OMP CLI entry, passing arguments, stdio, the TTY, signals and the exit
+code through.
+
+The launcher defers to any other `omp` on PATH: it walks PATH first and `exec`s
+what it finds, so an OMP installed later takes over without removing anything —
+and that other install owns every verb, including `update`. Only when no other
+`omp` exists does the launcher intercept `omp update`/`upgrade` itself,
+answering that OhPiChamber keeps the command up to date and changing nothing.
+Belt-and-braces underneath the interception, the install carries `manager.json`
+(`{"manager": "ohpichamber", "name": "OhPiChamber"}`) in
+`<data dir>/omp-runtime/`, following OMP's managed-install contract, so even an
+`omp update` that reaches the bundled runtime by another path is refused by OMP
+itself. Update the `ohpichamber` package to update OMP.
+
+Install never overwrites a file the app did not write — ownership is a marker
+line in the launcher's first lines — and a launcher marked for an older runtime
+is refreshed on the next CLI run. If `~/.local/bin` is not on PATH, the CLI
+prints the `export PATH` line to add. The Docker image puts the same kind of
+launcher directly on the image PATH at `/usr/local/bin/omp`; rebuilding or
+pulling a newer image replaces it, and `omp update` inside the container
+prints that message. Removal through Settings deletes only files carrying the
+marker, and startup does not re-add the command after the user removed it.
+
 ### Monorepo development scripts
 
 Source server commands rebuild the Canonical contract and Agent Service before

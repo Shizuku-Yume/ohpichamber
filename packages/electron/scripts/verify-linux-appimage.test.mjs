@@ -34,9 +34,11 @@ const createPayload = () => {
   writeElf(path.join(agent, 'bun'), 'x64');
   writeElf(path.join(agent, 'packages/native/addon.node'), 'x64');
   fs.mkdirSync(path.join(agent, 'service/dist/worker'), { recursive: true });
+  fs.mkdirSync(path.join(agent, 'cli/dist'), { recursive: true });
   fs.writeFileSync(path.join(agent, 'service/dist/index.js'), 'service');
   fs.writeFileSync(path.join(agent, 'service/dist/worker/index.js'), 'worker');
-  const files = ['bun', 'service/dist/index.js', 'service/dist/worker/index.js', 'packages/native/addon.node'].map(file => ({
+  fs.writeFileSync(path.join(agent, 'cli/dist/cli.js'), 'cli');
+  const files = ['bun', 'service/dist/index.js', 'service/dist/worker/index.js', 'cli/dist/cli.js', 'packages/native/addon.node'].map(file => ({
     path: file, sha256: createHash('sha256').update(fs.readFileSync(path.join(agent, file))).digest('hex'),
   }));
   fs.writeFileSync(path.join(agent, 'manifest.json'), JSON.stringify({

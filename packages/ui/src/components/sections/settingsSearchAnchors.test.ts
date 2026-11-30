@@ -146,6 +146,7 @@ const OPENCHAMBER_FILE_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
   'KeyboardShortcutsSettings.tsx': 'shortcuts',
   'OmpSettingsPage.tsx': 'omp',
   'AboutSettings.tsx': 'about',
+  'OmpCommandRow.tsx': 'about',
 }));
 
 const SECTION_DIR_PAGE = new Map<string, SettingsPageSlug>(Object.entries({

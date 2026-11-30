@@ -43,6 +43,7 @@ import { createConnectUrlCommand } from './lib/commands-connect-url.js';
 import { createLifecycleCommands } from './lib/commands-lifecycle.js';
 import { createServeCommand } from './lib/commands-serve.js';
 import { createTunnelCommand, isValidTunnelDoctorResponse, shouldDisplayTunnelQr } from './lib/commands-tunnel.js';
+import { ensureOmpCommandForCli } from './lib/cli-omp-command.js';
 import {
   discoverRunningInstances,
   discoverOpenChamberInstanceOnPort,
@@ -275,6 +276,8 @@ async function main() {
     return;
   }
 
+  await ensureOmpCommandForCli(options);
+
   if (command === 'tunnel') {
     await commands.tunnel(options, subcommand, tunnelAction);
     return;
@@ -450,4 +453,5 @@ export {
   TunnelCliError,
   EXIT_CODE,
   warnIfUnsafeFilePermissions,
+  ensureOmpCommandForCli,
 };

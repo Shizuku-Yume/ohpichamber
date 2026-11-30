@@ -121,6 +121,30 @@ export function prepareAgentRuntime({ bunPath = process.execPath, output = path.
   fs.mkdirSync(temporary, { recursive: true });
   try {
     const packages = stageDependencyClosure(path.join(workspaceRoot, 'packages', 'agent-service'), temporary);
+    const cliSource = installedDependency('@oh-my-pi/pi-coding-agent', path.join(workspaceRoot, 'packages', 'agent-service'));
+    if (!cliSource) throw new Error('Installed @oh-my-pi/pi-coding-agent is missing');
+    const cliRoot = path.join(temporary, 'cli');
+    const cliDist = path.join(cliRoot, 'dist');
+    fs.mkdirSync(cliDist, { recursive: true });
+    for (const entry of fs.readdirSync(path.join(cliSource, 'dist'), { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      if (entry.name === 'cli.js' || entry.name.endsWith('.zst') || entry.name.endsWith('.txt') || entry.name.startsWith('CHANGELOG-')) {
+        fs.copyFileSync(path.join(cliSource, 'dist', entry.name), path.join(cliDist, entry.name));
+      }
+    }
+    if (!fs.existsSync(path.join(cliDist, 'cli.js'))) throw new Error('Installed OMP CLI entry dist/cli.js is missing');
+    const cliNodeModules = path.join(cliRoot, 'node_modules');
+    fs.mkdirSync(path.join(cliNodeModules, '@oh-my-pi'), { recursive: true });
+    const linkPackage = (name) => {
+      const staged = packages.find((item) => item.name === name);
+      if (!staged) throw new Error(`CLI payload needs ${name}, which the service closure did not stage`);
+      const link = path.join(cliNodeModules, name);
+      fs.mkdirSync(path.dirname(link), { recursive: true });
+      fs.symlinkSync(path.relative(path.dirname(link), path.join(temporary, staged.path)), link, 'dir');
+    };
+    linkPackage('@oh-my-pi/pi-natives');
+    linkPackage(`@oh-my-pi/pi-natives-${process.platform}-${process.arch}`);
+    linkPackage('puppeteer-core');
     const native = packages.find(item => item.name === `@oh-my-pi/pi-natives-${process.platform}-${process.arch}`);
     if (!native || native.version !== rootManifest.overrides[native.name]) throw new Error('Install the pinned platform pi-natives package before staging');
     // The SDK closure can hold several onnxruntime-node copies (fastembed pins an older

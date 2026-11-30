@@ -13,6 +13,7 @@ import { cfgGoalContinuationModes } from '@oh-my-pi/pi-coding-agent/goals/settin
 import { cfgRecapEnabled, cfgRecapIdleSeconds } from '@oh-my-pi/pi-coding-agent/modes/settings';
 import { resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import { createAgentSession } from '@oh-my-pi/pi-coding-agent/sdk';
+import { createCleanseAgentRuntime } from '@oh-my-pi/pi-coding-agent/cleanse/agent';
 import type { AgentSession } from '@oh-my-pi/pi-coding-agent/session/agent-session';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import { InternalUrlRouter } from '@oh-my-pi/pi-coding-agent/internal-urls';
@@ -31,7 +32,7 @@ import { HOST_TOOL_DESCRIPTIONS } from './host-tool.ts';
 import { credentialReference } from './catalog-models.ts';
 import { daemonClient, isolateDaemonForSmokeTest } from '@oh-my-pi/pi-coding-agent/daemon/client';
 import type { DaemonCompletionEvent } from '@oh-my-pi/pi-coding-agent/daemon/protocol';
-import { logger } from '@oh-my-pi/pi-utils';
+import { __resetProjectDirCacheForTests, logger, setProjectDir } from '@oh-my-pi/pi-utils';
 import { AgentRegistry } from '@oh-my-pi/pi-coding-agent/registry/agent-registry';
 
 const previousNoTitle = process.env.PI_NO_TITLE;
@@ -2471,11 +2472,21 @@ test('autonomous commands /loop, /omfg, /cleanse, /tan, /advisor and loop.stop r
    expect(omfgRes.output).toContain('Synthesized TTSR rule');
   }
 
-  const cleanseRes = await harness.worker.operation({ type: 'command', text: '/cleanse' });
-  expect(cleanseRes.type).toBe('command');
-  if ('output' in cleanseRes && typeof cleanseRes.output === 'string') {
-   expect(cleanseRes.output).toContain('Cleanse diagnostics');
-  }
+  // Pristine `runCleanse` scans the process project directory, which the
+  // in-process worker shares with the test runner — point it at the empty
+  // fixture workspace so the run deterministically reports zero checks. The
+  // worker's pipeline (progress events, command output) is what this step
+  // verifies; OMP's repair loop itself is upstream behavior. `setProjectDir`
+  // chdirs, so restore both the cache and the process cwd afterwards.
+  const cleanseCwd = process.cwd();
+  setProjectDir(harness.root);
+  const cleanseRes = await harness.worker.operation({ type: 'command', text: '/cleanse' })
+   .finally(() => {
+    process.chdir(cleanseCwd);
+    __resetProjectDirCacheForTests();
+   });
+  if (cleanseRes.type !== 'command') throw new Error('Expected a command result');
+  expect(cleanseRes.output).toContain('Cleanse diagnostics: 0 check(s) executed, 0 diagnostic(s)');
 
   const tanRes = await harness.worker.operation({ type: 'command', text: '/tan research new feature' });
   expect(tanRes.type).toBe('command');
@@ -2569,27 +2580,21 @@ test('compacting a too-small session is refused as 422 SESSION_TOO_SMALL', async
 
 
 
-test('cleanse reuses the host runtime without rediscovery or online refresh', async () => {
+test('pristine cleanse runtime builds its own discovery session for the workspace', async () => {
  const harness = await fixture({
   respond: () => completion(),
  });
  try {
-  const { createCleanseAgentRuntime } = await import('@oh-my-pi/pi-coding-agent/cleanse/agent');
-  const refreshSpy = spyOn(harness.worker.session.modelRegistry, 'refresh');
-  const host = {
-   settings: harness.worker.session.settings,
-   authStorage: harness.worker.session.modelRegistry.authStorage,
-   modelRegistry: harness.worker.session.modelRegistry,
-   getApiKey: undefined,
-   preparedExtensions: undefined,
-   authorizeCheckerCommand: async () => { },
-  };
-  const runtime = await createCleanseAgentRuntime({ cwd: harness.root, model: 'native-fixture/native-model', host });
+  // Pristine OMP owns the embedded run: no host object exists to reuse. The
+  // runtime scans the session workspace because the supervisor spawns every
+  // worker with `cwd: input.cwd`, and `Settings.init`/`discoverAuthStorage`
+  // inside it resolve the worker's already-initialized singleton settings and
+  // the agent directory the worker pinned — child sessions run unmediated by
+  // design (omp-native-approval).
+  const runtime = await createCleanseAgentRuntime({ cwd: harness.root, model: 'native-fixture/native-model' });
   try {
-   expect(refreshSpy).not.toHaveBeenCalled();
    expect(runtime.sessionFile).toBeTruthy();
   } finally {
-   refreshSpy.mockRestore();
    await runtime.close();
   }
  } finally { await harness.close(); }

@@ -2,6 +2,17 @@ import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
+import { createProjectIdFromPath } from '@/lib/projectId';
+
+const directory = '/workspace/epub-reader';
+const project = {
+  id: createProjectIdFromPath(directory),
+  label: 'EPUB File Reader with Markdown Annotations',
+  path: directory,
+  addedAt: 1,
+  lastOpenedAt: 1,
+};
+const settings = { projects: [project], activeProjectId: project.id };
 
 const browser = new Window({ url: 'http://localhost/' });
 const previous = Object.getOwnPropertyDescriptors(globalThis);
@@ -23,7 +34,11 @@ const globals = {
 };
 Object.assign(globalThis, globals);
 const realFetch = globalThis.fetch;
-globalThis.fetch = async () => Response.json({ skills: [], commands: [], items: [] });
+globalThis.fetch = async (input) => {
+  const url = new URL(input instanceof Request ? input.url : String(input), browser.location.href);
+  if (url.pathname === '/api/config/settings') return Response.json(settings);
+  return Response.json({ skills: [], commands: [], items: [] });
+};
 
 // Happy-DOM globals must exist before React DOM initializes.
 const { createRoot } = await import('react-dom/client');
@@ -72,15 +87,11 @@ afterAll(async () => {
 });
 
 test('DraftWelcome wraps long project names and keeps punctuation attached to the last grapheme', async () => {
-  const longName = 'EPUB File Reader with Markdown Annotations';
-  useProjectsStore.setState({
-    projects: [{ id: 'p1', label: longName, path: '/workspace/epub-reader', addedAt: 1, lastOpenedAt: 1 }],
-    activeProjectId: 'p1',
-  });
-  useSessionUIStore.getState().openNewSessionDraft({ selectedProjectId: 'p1' });
+  useProjectsStore.setState(settings);
+  useSessionUIStore.getState().openNewSessionDraft({ selectedProjectId: project.id });
 
   await act(async () => root.render(
-    <SyncProvider client={client} directory="/workspace/epub-reader">
+    <SyncProvider client={client} directory={directory}>
       <ThemeSystemProvider>
         <I18nProvider>
           <DraftWelcome />
@@ -93,7 +104,7 @@ test('DraftWelcome wraps long project names and keeps punctuation attached to th
   expect(heading).not.toBeNull();
   expect(heading?.className).toContain('w-full');
   expect(heading?.className).toContain('wrap-anywhere');
-  expect(heading?.textContent).toContain(longName);
+  expect(heading?.textContent).toContain(project.label);
 
   const morphSpan = heading?.querySelector('span');
   expect(morphSpan).not.toBeNull();

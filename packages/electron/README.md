@@ -581,7 +581,7 @@ The verified Desktop startup path does not require an OpenCode binary. The Host 
 
 ## Bundled ripgrep
 
-Find in files (the contents mode of the sidebar's file search) runs ripgrep. This fork does not depend on `@vscode/ripgrep`: `prepare:ripgrep` takes the binary already installed on the build host, from `OPENCHAMBER_RIPGREP` when set and then `rg` on the `PATH`, copies it to `resources/ripgrep`, and fails the build if none runs. A cross-built app for another architecture must set `OPENCHAMBER_RIPGREP` to a binary for that target. The server (`packages/web/server/lib/fs/ripgrep.js`) looks for ripgrep in this order: staged `resources/ripgrep` in a packaged build, the `@vscode/ripgrep` platform package when the install happens to carry it, then `rg` on the `PATH`. Without any of them the search route answers 501 and the file tree says the server cannot search contents.
+Find in files (the contents mode of the sidebar's file search) runs ripgrep. This fork does not depend on `@vscode/ripgrep`: `prepare:ripgrep` copies an executable to `resources/ripgrep`. It uses `OPENCHAMBER_RIPGREP` when set and fails if that executable does not run; otherwise it looks for `rg` on the `PATH`. A cross-built app for another architecture must set `OPENCHAMBER_RIPGREP` to a binary for that target. The server (`packages/web/server/lib/fs/ripgrep.js`) looks for ripgrep in this order: staged `resources/ripgrep` in a packaged build, the `@vscode/ripgrep` platform package when the install happens to carry it, then `rg` on the `PATH`. Without any of them the search route answers 501 and the file tree says the server cannot search contents.
 
 ## Common Env Vars
 

@@ -33,6 +33,7 @@ on:
 env:
   CARGO_INCREMENTAL: 0
   RUST_BACKTRACE: short
+  RG_VERSION: '15.1.0'
 
 permissions:
   contents: write
@@ -210,11 +211,13 @@ jobs:
             platform: darwin-aarch64
             runner: blacksmith-6vcpu-macos-26
             candidate_runner: macos-26
+            ripgrep_sha256: 378e973289176ca0c6054054ee7f631a065874a352bf43f0fa60ef079b6ba715
           - target: x86_64-apple-darwin
             arch: x64
             platform: darwin-x86_64
             runner: macos-15-intel
             candidate_runner: macos-15-intel
+            ripgrep_sha256: 64811cb24e77cac3057d6c40b63ac9becf9082eedd54ca411b475b755d334882
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -231,6 +234,21 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+
+      - &download_unix_ripgrep
+        name: Download target ripgrep
+        env:
+          RG_TARGET: ${{ matrix.target }}
+          RG_SHA256: ${{ matrix.ripgrep_sha256 }}
+        run: |
+          set -euo pipefail
+          name="ripgrep-${RG_VERSION}-${RG_TARGET}"
+          archive="$RUNNER_TEMP/$name.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/BurntSushi/ripgrep/releases/download/$RG_VERSION/$name.tar.gz" -o "$archive"
+          printf '%s  %s\n' "$RG_SHA256" "$archive" | shasum -a 256 -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          echo "OPENCHAMBER_RIPGREP=$RUNNER_TEMP/$name/rg" >> "$GITHUB_ENV"
 
       - name: Install Apple Certificate
         if: env.USE_APPLE_SIGNING == 'true'
@@ -369,19 +387,21 @@ jobs:
   build-desktop-electron-windows:
     needs: create-release
     if: ${{ github.event.inputs.finish_published_release != 'true' }}
-    # windows-latest currently resolves to a runner with Visual Studio 18,
-    # which this electron/node-gyp stack does not detect correctly.
-    runs-on: windows-2022
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: x64
+            runner: windows-2022
             target: x86_64-pc-windows-msvc
             platform: win32-x64
+            ripgrep_sha256: 124510b94b6baa3380d051fdf4650eaa80a302c876d611e9dba0b2e18d87493a
           - arch: arm64
+            runner: windows-11-arm
             target: aarch64-pc-windows-msvc
             platform: win32-arm64
+            ripgrep_sha256: 00d931fb5237c9696ca49308818edb76d8eb6fc132761cb2a1bd616b2df02f8e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -394,6 +414,32 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '24'
+          architecture: ${{ matrix.arch }}
+
+      - name: Verify native Windows architecture
+        shell: pwsh
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          if ((node -p 'process.arch') -ne $env:EXPECTED_ARCH -or (bun -p 'process.arch') -ne $env:EXPECTED_ARCH) {
+            throw "Packaging requires native $env:EXPECTED_ARCH Node.js and Bun"
+          }
+
+      - name: Download target ripgrep
+        shell: pwsh
+        env:
+          RG_TARGET: ${{ matrix.target }}
+          RG_SHA256: ${{ matrix.ripgrep_sha256 }}
+        run: |
+          $name = "ripgrep-${env:RG_VERSION}-${env:RG_TARGET}"
+          $archive = Join-Path $env:RUNNER_TEMP "$name.zip"
+          $url = "https://github.com/BurntSushi/ripgrep/releases/download/$env:RG_VERSION/$name.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:RG_SHA256) {
+            throw "Checksum mismatch for $name.zip"
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+          "OPENCHAMBER_RIPGREP=$(Join-Path $env:RUNNER_TEMP "$name/rg.exe")" >> $env:GITHUB_ENV
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -421,7 +467,6 @@ jobs:
         working-directory: packages/electron
         shell: bash
         env:
-          # Cross-compile for ARM64 target from x64 runner.
           ELECTRON_BUILDER_ARCH: ${{ matrix.arch }}
         # npmRebuild=false in package.json, so electron-builder won't
         # recompile native deps on its own — we must rebuild against the
@@ -495,12 +540,16 @@ jobs:
           - runner: blacksmith-4vcpu-ubuntu-2404
             candidate_runner: ubuntu-24.04
             arch: x64
+            target: x86_64-unknown-linux-musl
+            ripgrep_sha256: 1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599
             host_arch: x86_64
             artifact_arch: x86_64
             manifest: latest-linux.yml
           - runner: blacksmith-4vcpu-ubuntu-2404-arm
             candidate_runner: ubuntu-24.04-arm
             arch: arm64
+            target: aarch64-unknown-linux-gnu
+            ripgrep_sha256: 2b661c6ef508e902f388e9098d9c4c5aca72c87b55922d94abdba830b4dc885e
             host_arch: aarch64
             artifact_arch: arm64
             manifest: latest-linux-arm64.yml
@@ -527,6 +576,8 @@ jobs:
           test "$(uname -m)" = "$EXPECTED_HOST_ARCH"
           test "$(node -p 'process.arch')" = "$OPENCHAMBER_TARGET_ARCH"
 
+      - *download_unix_ripgrep
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -544,6 +595,7 @@ jobs:
         run: |
           set -euo pipefail
           bun run build:web-assets
+          bun run prepare:ripgrep
           bun run prepare:agent-runtime
           bun run verify:agent-runtime
           bun run bundle:main
@@ -561,7 +613,7 @@ jobs:
         run: |
           set -euo pipefail
           APPIMAGE="dist/OhPiChamber-${VERSION}-linux-${ARTIFACT_ARCH}.AppImage"
-          node ./scripts/verify-update-manifest.mjs "dist/${MANIFEST}" "$APPIMAGE" "$VERSION"
+          node ./scripts/verify-update-manifest.mjs "dist/${MANIFEST}" "$VERSION" "$APPIMAGE"
 
       - name: Upload validated Linux release files
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -599,12 +651,12 @@ jobs:
           set -euo pipefail
           node packages/electron/scripts/verify-update-manifest.mjs \
             artifacts/x64/latest-linux.yml \
-            "artifacts/x64/OhPiChamber-${VERSION}-linux-x86_64.AppImage" \
-            "$VERSION"
+            "$VERSION" \
+            "artifacts/x64/OhPiChamber-${VERSION}-linux-x86_64.AppImage"
           node packages/electron/scripts/verify-update-manifest.mjs \
             artifacts/arm64/latest-linux-arm64.yml \
-            "artifacts/arm64/OhPiChamber-${VERSION}-linux-arm64.AppImage" \
-            "$VERSION"
+            "$VERSION" \
+            "artifacts/arm64/OhPiChamber-${VERSION}-linux-arm64.AppImage"
 
       - name: Upload Linux AppImages and manifests to release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2

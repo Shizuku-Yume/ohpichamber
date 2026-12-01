@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import yaml from 'yaml';
@@ -66,4 +69,62 @@ test('unsigned macOS workflows do not pass the Windows-only signature verificati
     const source = fs.readFileSync(new URL(`../.github/workflows/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /--config\.mac\.verifyUpdateCodeSignature\b/, file);
   }
+});
+
+test('Windows release packaging stages the agent runtime and ripgrep on native runners', () => {
+  const windows = workflow.jobs['build-desktop-electron-windows'];
+  assert.equal(windows['runs-on'], '${{ matrix.runner }}');
+  assert.deepEqual(windows.strategy.matrix.include.map(({ arch, runner }) => [arch, runner]), [
+    ['x64', 'windows-2022'],
+    ['arm64', 'windows-11-arm'],
+  ]);
+  const index = (name) => windows.steps.findIndex((step) => step.name === name);
+  const download = index('Download target ripgrep');
+  const stage = index('Prepare bundled Agent Runtime');
+  assert.ok(download >= 0 && download < stage);
+  assert.match(windows.steps[download].run, /Get-FileHash[\s\S]+OPENCHAMBER_RIPGREP/);
+});
+
+test('Linux and macOS release packaging provision checksum-verified ripgrep before the build', () => {
+  for (const [platform, buildStep] of [
+    ['macos', 'Build Electron app'],
+    ['linux', 'Build and package Linux AppImage'],
+  ]) {
+    const job = workflow.jobs[`build-desktop-electron-${platform}`];
+    for (const { ripgrep_sha256 } of job.strategy.matrix.include) {
+      assert.match(ripgrep_sha256, /^[a-f0-9]{64}$/, platform);
+    }
+    const download = job.steps.findIndex((step) => step.name === 'Download target ripgrep');
+    const build = job.steps.findIndex((step) => step.name === buildStep);
+    assert.ok(download >= 0 && download < build, platform);
+    assert.match(job.steps[download].run, /shasum -a 256 -c[\s\S]+OPENCHAMBER_RIPGREP/, platform);
+  }
+});
+
+test('iOS signing and unsigned IPA steps parse as Bash', { skip: process.platform === 'win32' }, () => {
+  const mobile = yaml.parse(fs.readFileSync(new URL('../.github/workflows/mobile-release.yml', import.meta.url), 'utf8'));
+  const steps = mobile.jobs['ios-testflight'].steps;
+  for (const name of ['Set iOS versions and signing configuration', 'Archive iOS app', 'Export IPA']) {
+    const step = steps.find((candidate) => candidate.name === name);
+    assert.equal(step?.shell, 'bash', name);
+    const result = spawnSync('bash', ['-n'], { input: step.run, encoding: 'utf8' });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+  }
+});
+
+test('an invalid packaging ripgrep override never falls back to PATH', { skip: process.platform === 'win32' }, (t) => {
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'release-ripgrep-'));
+  t.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
+  const script = path.join(fixture, 'scripts', 'prepare-ripgrep.mjs');
+  fs.mkdirSync(path.dirname(script));
+  fs.copyFileSync(new URL('../packages/electron/scripts/prepare-ripgrep.mjs', import.meta.url), script);
+  fs.writeFileSync(path.join(fixture, 'rg'), '#!/bin/sh\nprintf "ripgrep 99.0.0\\n"\n', { mode: 0o755 });
+  const result = spawnSync(process.execPath, [script], {
+    env: { ...process.env, PATH: fixture, OPENCHAMBER_RIPGREP: path.join(fixture, 'bad-rg') },
+    encoding: 'utf8',
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stderr, /OPENCHAMBER_RIPGREP is not a runnable ripgrep executable/);
 });

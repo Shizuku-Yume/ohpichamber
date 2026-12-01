@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Build a debug-signed Android APK and unsigned iOS IPA without publishing.
+        description: Build a release-signed Android APK and unsigned iOS IPA without publishing.
         default: false
         type: boolean
       version_name:
@@ -37,7 +37,7 @@ on:
   workflow_call:
     inputs:
       dry_run:
-        description: Build a debug-signed Android APK and unsigned iOS IPA without publishing.
+        description: Build a release-signed Android APK and unsigned iOS IPA without publishing.
         default: false
         type: boolean
       version_name:
@@ -118,14 +118,14 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   android-release:
-    name: Android ${{ inputs.dry_run && 'debug APK' || 'release' }}
+    name: Android ${{ inputs.dry_run && 'candidate APK' || 'release' }}
     if: inputs.build_android
     runs-on: ${{ inputs.dry_run && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     needs: resolve-version
     permissions:
       contents: write
     env:
-      USE_ANDROID_SIGNING: ${{ !inputs.dry_run && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      USE_ANDROID_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -155,8 +155,13 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openchamber-release.keystore"
           echo "KEYSTORE_EXISTS=true" >> "$GITHUB_ENV"
 
+      - name: Require Android signing for the candidate
+        if: inputs.dry_run && env.USE_ANDROID_SIGNING != 'true'
+        run: |
+          echo "::error::An installable Android candidate needs the ANDROID_KEYSTORE_* secrets."
+          exit 1
+
       - name: Build Android release
-        if: ${{ !inputs.dry_run }}
         env:
           OPENCHAMBER_ANDROID_VERSION_CODE: ${{ needs.resolve-version.outputs.build_number }}
           OPENCHAMBER_ANDROID_VERSION_NAME: ${{ needs.resolve-version.outputs.version_name }}
@@ -164,9 +169,11 @@ jobs:
           OPENCHAMBER_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           OPENCHAMBER_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           OPENCHAMBER_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # A candidate only needs the installable APK; a release also ships the AAB.
+          GRADLE_TASKS: ${{ inputs.dry_run && 'assembleRelease' || 'bundleRelease assembleRelease' }}
         run: |
           bun run mobile:sync
-          ./packages/mobile/android/gradlew -p packages/mobile/android bundleRelease assembleRelease
+          ./packages/mobile/android/gradlew -p packages/mobile/android $GRADLE_TASKS
       - name: Upload Android artifacts
         if: ${{ !inputs.dry_run }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -177,19 +184,12 @@ jobs:
             packages/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
-      - name: Build installable Android candidate
-        if: inputs.dry_run
-        env:
-          OPENCHAMBER_ANDROID_VERSION_CODE: ${{ needs.resolve-version.outputs.build_number }}
-          OPENCHAMBER_ANDROID_VERSION_NAME: ${{ needs.resolve-version.outputs.version_name }}
-        run: bun run mobile:build:android:debug
-
       - name: Upload Android candidate
         if: inputs.dry_run
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: candidate-android-debug
-          path: packages/mobile/android/app/build/outputs/apk/debug/*.apk
+          name: candidate-android
+          path: packages/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - name: Upload Android artifacts to GitHub Release

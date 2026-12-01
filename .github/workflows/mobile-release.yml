@@ -3,6 +3,10 @@ name: Mobile Release
 on:
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: Build a debug-signed Android APK and unsigned iOS IPA without publishing.
+        default: false
+        type: boolean
       version_name:
         description: Version name / marketing version. Leave empty to use package.json version.
         required: false
@@ -32,6 +36,10 @@ on:
         type: boolean
   workflow_call:
     inputs:
+      dry_run:
+        description: Build a debug-signed Android APK and unsigned iOS IPA without publishing.
+        default: false
+        type: boolean
       version_name:
         description: Version name / marketing version. Leave empty to use package.json version.
         required: false
@@ -83,38 +91,41 @@ jobs:
       - name: Resolve version values
         id: version
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version_name }}
+          INPUT_BUILD: ${{ inputs.build_number }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          BUILD_ANDROID: ${{ inputs.build_android }}
+          BUILD_IOS: ${{ inputs.build_ios }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
 
-          input_version='${{ inputs.version_name }}'
-          input_build='${{ inputs.build_number }}'
-          input_release_tag='${{ inputs.release_tag }}'
-          build_android='${{ inputs.build_android }}'
-          build_ios='${{ inputs.build_ios }}'
           package_version="$(node -p "require('./package.json').version")"
 
-          if [[ "$build_android" != "true" && "$build_ios" != "true" ]]; then
+          if [[ "$BUILD_ANDROID" != "true" && "$BUILD_IOS" != "true" ]]; then
             echo "Select at least one platform: build_android or build_ios."
             exit 1
           fi
 
-          version_name="${input_version:-$package_version}"
-          build_number="${input_build:-${{ github.run_number }}}"
-          release_tag="$input_release_tag"
+          version_name="${INPUT_VERSION:-$package_version}"
+          build_number="${INPUT_BUILD:-$RUN_NUMBER}"
 
           {
             echo "version_name=$version_name"
             echo "build_number=$build_number"
-            echo "release_tag=$release_tag"
+            echo "release_tag=$INPUT_RELEASE_TAG"
           } >> "$GITHUB_OUTPUT"
 
   android-release:
-    name: Android signed release
+    name: Android ${{ inputs.dry_run && 'debug APK' || 'release' }}
     if: inputs.build_android
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ inputs.dry_run && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     needs: resolve-version
     permissions:
       contents: write
+    env:
+      USE_ANDROID_SIGNING: ${{ !inputs.dry_run && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -135,7 +146,7 @@ jobs:
         run: bun install
 
       - name: Prepare Android keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: env.USE_ANDROID_SIGNING == 'true'
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -145,6 +156,7 @@ jobs:
           echo "KEYSTORE_EXISTS=true" >> "$GITHUB_ENV"
 
       - name: Build Android release
+        if: ${{ !inputs.dry_run }}
         env:
           OPENCHAMBER_ANDROID_VERSION_CODE: ${{ needs.resolve-version.outputs.build_number }}
           OPENCHAMBER_ANDROID_VERSION_NAME: ${{ needs.resolve-version.outputs.version_name }}
@@ -156,6 +168,7 @@ jobs:
           bun run mobile:sync
           ./packages/mobile/android/gradlew -p packages/mobile/android bundleRelease assembleRelease
       - name: Upload Android artifacts
+        if: ${{ !inputs.dry_run }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: openchamber-android-${{ needs.resolve-version.outputs.version_name }}-${{ needs.resolve-version.outputs.build_number }}
@@ -164,8 +177,23 @@ jobs:
             packages/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      - name: Build installable Android candidate
+        if: inputs.dry_run
+        env:
+          OPENCHAMBER_ANDROID_VERSION_CODE: ${{ needs.resolve-version.outputs.build_number }}
+          OPENCHAMBER_ANDROID_VERSION_NAME: ${{ needs.resolve-version.outputs.version_name }}
+        run: bun run mobile:build:android:debug
+
+      - name: Upload Android candidate
+        if: inputs.dry_run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: candidate-android-debug
+          path: packages/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
       - name: Upload Android artifacts to GitHub Release
-        if: inputs.upload_github_release && needs.resolve-version.outputs.release_tag != ''
+        if: ${{ !inputs.dry_run && inputs.upload_github_release && needs.resolve-version.outputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.resolve-version.outputs.release_tag }}
@@ -186,10 +214,13 @@ jobs:
         working-directory: ${{ env.ANDROID_PROJECT_DIR }}
 
   ios-testflight:
-    name: iOS TestFlight upload
+    name: iOS ${{ inputs.dry_run && 'unsigned IPA' || 'release' }}
     if: inputs.build_ios
-    runs-on: blacksmith-6vcpu-macos-26
+    runs-on: ${{ inputs.dry_run && 'macos-26' || 'blacksmith-6vcpu-macos-26' }}
     needs: resolve-version
+    env:
+      USE_IOS_SIGNING: ${{ !inputs.dry_run && secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 != '' && secrets.IOS_APP_PROFILE_BASE64 != '' && secrets.IOS_WIDGET_PROFILE_BASE64 != '' && secrets.IOS_NSE_PROFILE_BASE64 != '' && secrets.IOS_SHARE_PROFILE_BASE64 != '' }}
+      USE_TESTFLIGHT: ${{ !inputs.dry_run && secrets.APP_STORE_CONNECT_KEY_ID != '' && secrets.APP_STORE_CONNECT_PRIVATE_KEY_BASE64 != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -205,7 +236,7 @@ jobs:
         run: bun install
 
       - name: Install Apple signing assets
-        if: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 != '' && secrets.IOS_APP_PROFILE_BASE64 != '' && secrets.IOS_WIDGET_PROFILE_BASE64 != '' && secrets.IOS_NSE_PROFILE_BASE64 != '' && secrets.IOS_SHARE_PROFILE_BASE64 != '' }}
+        if: env.USE_IOS_SIGNING == 'true'
         shell: bash
         env:
           IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
@@ -420,12 +451,12 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: openchamber-ios-${{ needs.resolve-version.outputs.version_name }}-${{ needs.resolve-version.outputs.build_number }}
+          name: ${{ inputs.dry_run && 'candidate-ios-unsigned' || format('openchamber-ios-{0}-{1}', needs.resolve-version.outputs.version_name, needs.resolve-version.outputs.build_number) }}
           path: ${{ runner.temp }}/OpenChamberExport/*.ipa
           if-no-files-found: error
 
       - name: Upload to TestFlight
-        if: ${{ env.APPLE_SIGNING_READY == 'true' && secrets.APP_STORE_CONNECT_KEY_ID != '' && secrets.APP_STORE_CONNECT_PRIVATE_KEY_BASE64 != '' }}
+        if: ${{ !inputs.dry_run && env.APPLE_SIGNING_READY == 'true' && env.USE_TESTFLIGHT == 'true' }}
         shell: bash
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}

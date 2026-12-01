@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       dry_run:
-        description: 'Dry run (skip publishing)'
+        description: 'Build unsigned candidates, retaining Actions artifacts only'
         required: false
         default: false
         type: boolean
@@ -25,6 +25,10 @@ on:
         required: false
         default: true
         type: boolean
+      candidate_sha:
+        description: 'Optional expected commit SHA for a dry run'
+        required: false
+        type: string
 
 env:
   CARGO_INCREMENTAL: 0
@@ -48,7 +52,18 @@ jobs:
         env:
           RELEASE_INPUT_VERSION: ${{ github.event.inputs.version }}
           RELEASE_REF: ${{ github.ref }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          FINISH_PUBLISHED_RELEASE: ${{ inputs.finish_published_release }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
         run: |
+          if [[ "$DRY_RUN" == true && "$FINISH_PUBLISHED_RELEASE" == true ]]; then
+            echo "::error::A dry run cannot finish a published release."
+            exit 1
+          fi
+          if [[ "$DRY_RUN" == true && -n "$CANDIDATE_SHA" && "$CANDIDATE_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::The dispatched ref no longer points to the expected candidate SHA."
+            exit 1
+          fi
           if [[ -n "$RELEASE_INPUT_VERSION" ]]; then
             echo "version=$RELEASE_INPUT_VERSION" >> "$GITHUB_OUTPUT"
           elif [[ "$RELEASE_REF" == refs/tags/* ]]; then
@@ -58,6 +73,7 @@ jobs:
           fi
 
       - name: Extract changelog for release
+        if: ${{ !inputs.dry_run }}
         id: release_notes
         env:
           VERSION: ${{ steps.get_version.outputs.version }}
@@ -66,6 +82,7 @@ jobs:
           echo "name=OhPiChamber v$VERSION: $title" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
+        if: ${{ !inputs.dry_run }}
         id: create_release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
@@ -81,7 +98,7 @@ jobs:
   publish-npm:
     needs: create-release
     if: ${{ github.event.inputs.finish_published_release != 'true' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ inputs.dry_run && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -107,18 +124,32 @@ jobs:
       # rewritten to the released version. npm leaves it in place and the
       # published tarball then fails to install.
       - name: Publish SDK to npm
-        if: ${{ github.event.inputs.dry_run != 'true' }}
+        if: ${{ !inputs.dry_run }}
         working-directory: packages/sdk
         run: bun publish --access public
         env:
           NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Create npm tarball
+        if: ${{ !inputs.dry_run }}
         working-directory: packages/web
         run: bun pm pack
 
+      - name: Pack standalone web candidate
+        if: inputs.dry_run
+        working-directory: packages/web
+        run: bun run pack:standalone
+
+      - name: Upload standalone web candidate
+        if: inputs.dry_run
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: candidate-web
+          path: packages/web/*.tgz
+          if-no-files-found: error
+
       - name: Upload npm tarball to release
-        if: ${{ github.event.inputs.dry_run != 'true' }}
+        if: ${{ !inputs.dry_run }}
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: v${{ needs.create-release.outputs.version }}
@@ -127,7 +158,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish to npm
-        if: ${{ github.event.inputs.dry_run != 'true' }}
+        if: ${{ !inputs.dry_run }}
         working-directory: packages/web
         run: bun publish --access public
         env:
@@ -135,7 +166,7 @@ jobs:
 
   build-docker:
     needs: create-release
-    if: ${{ github.event.inputs.finish_published_release != 'true' && (github.event_name == 'push' || github.event.inputs.build_docker != false) }}
+    if: ${{ !inputs.finish_published_release && (github.event_name == 'push' || inputs.build_docker) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,10 +181,26 @@ jobs:
           file: ./Dockerfile
           push: false
           tags: ohpichamber:${{ needs.create-release.outputs.version }}
+          outputs: ${{ inputs.dry_run && format('type=docker,dest={0}/ohpichamber-image.tar', runner.temp) || '' }}
+
+      - name: Compress Docker candidate
+        if: inputs.dry_run
+        run: gzip -1 "${RUNNER_TEMP}/ohpichamber-image.tar"
+
+      - name: Upload Docker candidate
+        if: inputs.dry_run
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: candidate-docker-amd64
+          path: ${{ runner.temp }}/ohpichamber-image.tar.gz
+          if-no-files-found: error
+          compression-level: 0
 
   build-desktop-electron-macos:
     needs: create-release
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ inputs.dry_run && matrix.candidate_runner || matrix.runner }}
+    env:
+      USE_APPLE_SIGNING: ${{ !inputs.dry_run && secrets.APPLE_CERTIFICATE != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -162,10 +209,12 @@ jobs:
             arch: arm64
             platform: darwin-aarch64
             runner: blacksmith-6vcpu-macos-26
+            candidate_runner: macos-26
           - target: x86_64-apple-darwin
             arch: x64
             platform: darwin-x86_64
             runner: macos-15-intel
+            candidate_runner: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -184,7 +233,7 @@ jobs:
 
 
       - name: Install Apple Certificate
-        if: ${{ secrets.APPLE_CERTIFICATE != '' }}
+        if: env.USE_APPLE_SIGNING == 'true'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -212,14 +261,13 @@ jobs:
       - name: Build Electron app
         working-directory: packages/electron
         env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ env.USE_APPLE_SIGNING == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ env.USE_APPLE_SIGNING == 'true' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ env.USE_APPLE_SIGNING == 'true' && secrets.APPLE_TEAM_ID || '' }}
           # rebuild-native.mjs reads this to target the right arch when
           # cross-building (runner is arm64; x64 matrix needs the hint).
           ELECTRON_BUILDER_ARCH: ${{ matrix.arch }}
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.APPLE_CERTIFICATE != '' && 'true' || 'false' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ env.USE_APPLE_SIGNING }}
         run: |
           bun run build:web-assets
           bun run prepare:ripgrep
@@ -231,19 +279,18 @@ jobs:
           # target Electron ABI before packaging, otherwise node-pty/bun-pty
           # crash on require inside the packaged app.
           bun run rebuild:native
-          if [ -n "${APPLE_CERTIFICATE:-}" ]; then
+          if [ "$USE_APPLE_SIGNING" = true ]; then
             bunx electron-builder --mac --${{ matrix.arch }} --publish=never
           else
             export CSC_IDENTITY_AUTO_DISCOVERY=false
             bunx electron-builder --mac --${{ matrix.arch }} --publish=never \
               --config.mac.identity=null \
-              --config.mac.notarize=false \
-              --config.mac.verifyUpdateCodeSignature=false
+              --config.mac.notarize=false
           fi
           bun run verify:agent-runtime "dist/mac${{ matrix.arch == 'arm64' && '-arm64' || '' }}/OhPiChamber.app/Contents/Resources"
 
       - name: Verify signature + entitlements + notarization
-        if: ${{ secrets.APPLE_CERTIFICATE != '' }}
+        if: env.USE_APPLE_SIGNING == 'true'
         run: |
           set -euo pipefail
 
@@ -288,6 +335,7 @@ jobs:
           done
 
       - name: Upload DMG / ZIP / blockmaps to release
+        if: ${{ !inputs.dry_run }}
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: v${{ needs.create-release.outputs.version }}
@@ -299,11 +347,24 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload per-arch latest-mac.yml for merge
+        if: ${{ !inputs.dry_run }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: latest-yml-${{ matrix.target }}
           path: packages/electron/dist/latest-mac.yml
           retention-days: 1
+
+      - name: Upload macOS candidate
+        if: inputs.dry_run
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: candidate-macos-${{ matrix.arch }}
+          path: |
+            packages/electron/dist/*.dmg
+            packages/electron/dist/*.zip
+            packages/electron/dist/*.blockmap
+          if-no-files-found: error
+          compression-level: 0
 
   build-desktop-electron-windows:
     needs: create-release
@@ -371,15 +432,42 @@ jobs:
         working-directory: packages/electron
         shell: bash
         env:
-          CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
-          OPENCHAMBER_REQUIRE_WINDOWS_SIGNING: ${{ secrets.WINDOWS_CSC_LINK != '' && '1' || '' }}
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.WINDOWS_CSC_LINK != '' && 'true' || 'false' }}
+          CSC_LINK: ${{ !inputs.dry_run && secrets.WINDOWS_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ !inputs.dry_run && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
+          OPENCHAMBER_REQUIRE_WINDOWS_SIGNING: ${{ !inputs.dry_run && secrets.WINDOWS_CSC_LINK != '' && '1' || '' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ !inputs.dry_run && secrets.WINDOWS_CSC_LINK != '' && 'true' || 'false' }}
         run: |
           node ./scripts/package.mjs --win --${{ matrix.arch }} --publish=never
           bun run verify:agent-runtime "dist/win${{ matrix.arch == 'arm64' && '-arm64' || '' }}-unpacked/resources"
 
+      - name: Archive portable Windows candidate
+        if: inputs.dry_run
+        working-directory: packages/electron
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+          UNPACKED: dist/win${{ matrix.arch == 'arm64' && '-arm64' || '' }}-unpacked
+        run: |
+          $source = Join-Path $PWD $env:UNPACKED
+          $zip = Join-Path $PWD "dist/OhPiChamber-$env:VERSION-win-$env:ARCH-portable.zip"
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($source, $zip, 'Fastest', $false)
+
+      - name: Upload Windows candidate
+        if: inputs.dry_run
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: candidate-windows-${{ matrix.arch }}
+          path: |
+            packages/electron/dist/*.exe
+            packages/electron/dist/*-portable.zip
+            packages/electron/dist/*.blockmap
+            packages/electron/dist/latest.yml
+          if-no-files-found: error
+          compression-level: 0
+
       - name: Upload installer to release
+        if: ${{ !inputs.dry_run }}
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: v${{ needs.create-release.outputs.version }}
@@ -390,6 +478,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload update manifest as artifact
+        if: ${{ !inputs.dry_run }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: latest-yml-${{ matrix.target }}
@@ -404,16 +493,18 @@ jobs:
       matrix:
         include:
           - runner: blacksmith-4vcpu-ubuntu-2404
+            candidate_runner: ubuntu-24.04
             arch: x64
             host_arch: x86_64
             artifact_arch: x86_64
             manifest: latest-linux.yml
           - runner: blacksmith-4vcpu-ubuntu-2404-arm
+            candidate_runner: ubuntu-24.04-arm
             arch: arm64
             host_arch: aarch64
             artifact_arch: arm64
             manifest: latest-linux-arm64.yml
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ inputs.dry_run && matrix.candidate_runner || matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -480,10 +571,11 @@ jobs:
             packages/electron/dist/OhPiChamber-${{ needs.create-release.outputs.version }}-linux-${{ matrix.artifact_arch }}.AppImage
             packages/electron/dist/${{ matrix.manifest }}
           if-no-files-found: error
-          retention-days: 1
+          retention-days: ${{ inputs.dry_run && 14 || 1 }}
 
   publish-electron-linux:
     needs: [create-release, build-desktop-electron-linux]
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -515,7 +607,6 @@ jobs:
             "$VERSION"
 
       - name: Upload Linux AppImages and manifests to release
-        if: ${{ github.event.inputs.dry_run != 'true' }}
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: v${{ needs.create-release.outputs.version }}
@@ -529,7 +620,7 @@ jobs:
 
   combine-electron-manifests:
     needs: [create-release, build-desktop-electron-macos, build-desktop-electron-windows]
-    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
+    if: ${{ !inputs.dry_run && !cancelled() && needs.create-release.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -566,7 +657,7 @@ jobs:
 
   mobile-release:
     needs: create-release
-    if: ${{ github.event.inputs.dry_run != 'true' }}
+    if: ${{ !inputs.dry_run }}
     uses: ./.github/workflows/mobile-release.yml
     with:
       version_name: ${{ needs.create-release.outputs.version }}
@@ -576,17 +667,25 @@ jobs:
       build_android: ${{ github.event.inputs.finish_published_release != 'true' }}
     secrets: inherit
 
+  mobile-candidate:
+    needs: create-release
+    if: inputs.dry_run
+    uses: ./.github/workflows/mobile-release.yml
+    with:
+      dry_run: true
+      version_name: ${{ needs.create-release.outputs.version }}
+      build_number: ${{ github.run_number }}
+
   finalize-release:
     needs: [create-release, build-desktop-electron-macos, build-desktop-electron-windows, build-desktop-electron-linux, publish-electron-linux, publish-npm, combine-electron-manifests, mobile-release]
     # Jobs a finishing run skips count as done; any failure still stops the release.
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !inputs.dry_run && !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     env:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       DISCORD_UPDATE_ROLE_ID: ${{ secrets.DISCORD_UPDATE_ROLE_ID }}
     steps:
       - name: Verify final Linux release asset inventory
-        if: ${{ github.event.inputs.dry_run != 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
@@ -695,4 +794,3 @@ jobs:
             process.exit(1);
           });
           NODE
-

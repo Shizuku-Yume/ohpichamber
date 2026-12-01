@@ -20,6 +20,8 @@ jobs:
   build-macos-dmg-arm64-electron:
     name: Build Electron DMG (arm64, ${{ inputs.macos_version }})
     runs-on: ${{ inputs.macos_version }}
+    env:
+      USE_APPLE_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,7 +43,7 @@ jobs:
 
 
       - name: Install Apple Certificate
-        if: ${{ secrets.APPLE_CERTIFICATE != '' }}
+        if: env.USE_APPLE_SIGNING == 'true'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -69,12 +71,11 @@ jobs:
       - name: Build Electron app (arm64)
         working-directory: packages/electron
         env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ env.USE_APPLE_SIGNING == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ env.USE_APPLE_SIGNING == 'true' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ env.USE_APPLE_SIGNING == 'true' && secrets.APPLE_TEAM_ID || '' }}
           ELECTRON_BUILDER_ARCH: arm64
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.APPLE_CERTIFICATE != '' && 'true' || 'false' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ env.USE_APPLE_SIGNING }}
         run: |
           bun run build:web-assets
           bun run prepare:ripgrep
@@ -82,7 +83,7 @@ jobs:
           bun run verify:agent-runtime
           bun run bundle:main
           bun run rebuild:native
-          if [ -n "${APPLE_CERTIFICATE:-}" ]; then
+          if [ "$USE_APPLE_SIGNING" = true ]; then
             ./node_modules/.bin/electron-builder --mac --arm64 --publish=never
           else
             export CSC_IDENTITY_AUTO_DISCOVERY=false

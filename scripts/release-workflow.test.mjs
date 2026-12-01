@@ -71,6 +71,30 @@ test('unsigned macOS workflows do not pass the Windows-only signature verificati
   }
 });
 
+test('standalone macOS workflows share a job signing flag without using secrets in conditions', () => {
+  for (const [file, jobName, buildName, signingSteps] of [
+    ['build-macos-arm64-dmg.yml', 'build-macos-dmg-arm64-electron', 'Build Electron app (arm64)', ['Install Apple Certificate']],
+    ['release-desktop-smoke.yml', 'build-macos-electron', 'Build Electron app', ['Install Apple Certificate', 'Verify signature + entitlements + notarization']],
+  ]) {
+    const { jobs } = yaml.parse(fs.readFileSync(new URL(`../.github/workflows/${file}`, import.meta.url), 'utf8'));
+    const job = jobs[jobName];
+    assert.equal(job.env?.USE_APPLE_SIGNING, "${{ secrets.APPLE_CERTIFICATE != '' }}", file);
+    for (const name of signingSteps) {
+      const step = job.steps.find((candidate) => candidate.name === name);
+      assert.equal(step?.if, "env.USE_APPLE_SIGNING == 'true'", `${file}: ${name}`);
+    }
+    const build = job.steps.find((step) => step.name === buildName);
+    assert.equal(build.env.CSC_IDENTITY_AUTO_DISCOVERY, '${{ env.USE_APPLE_SIGNING }}', file);
+    assert.equal(build.env.APPLE_CERTIFICATE, undefined, file);
+    const branches = build.run.match(/if \[ "\$USE_APPLE_SIGNING" = true \]; then\n(?<signed>[\s\S]+?)\nelse\n(?<unsigned>[\s\S]+?)\nfi\b/)?.groups;
+    assert.ok(branches, file);
+    assert.match(branches.unsigned, /--config\.mac\.identity=null[\s\S]*?--config\.mac\.notarize=false/, file);
+    if (signingSteps.includes('Verify signature + entitlements + notarization')) {
+      assert.match(branches.signed, /--config\.mac\.notarize=true\b/, file);
+    }
+  }
+});
+
 test('Windows release packaging stages the agent runtime and ripgrep on native runners', () => {
   const windows = workflow.jobs['build-desktop-electron-windows'];
   assert.equal(windows['runs-on'], '${{ matrix.runner }}');

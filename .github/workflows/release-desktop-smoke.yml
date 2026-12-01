@@ -47,6 +47,8 @@ jobs:
     if: ${{ inputs.build_macos }}
     name: Build macOS Electron (${{ matrix.arch }})
     runs-on: blacksmith-6vcpu-macos-26
+    env:
+      USE_APPLE_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -79,7 +81,7 @@ jobs:
 
 
       - name: Install Apple Certificate
-        if: ${{ secrets.APPLE_CERTIFICATE != '' }}
+        if: env.USE_APPLE_SIGNING == 'true'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -107,12 +109,11 @@ jobs:
       - name: Build Electron app
         working-directory: packages/electron
         env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ env.USE_APPLE_SIGNING == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ env.USE_APPLE_SIGNING == 'true' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ env.USE_APPLE_SIGNING == 'true' && secrets.APPLE_TEAM_ID || '' }}
           ELECTRON_BUILDER_ARCH: ${{ matrix.arch }}
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.APPLE_CERTIFICATE != '' && 'true' || 'false' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ env.USE_APPLE_SIGNING }}
         run: |
           bun run build:web-assets
           bun run prepare:ripgrep
@@ -123,8 +124,8 @@ jobs:
           # recompile native deps on its own. Rebuild against the target
           # Electron ABI before packaging, matching the release workflow.
           bun run rebuild:native
-          if [ -n "${APPLE_CERTIFICATE:-}" ]; then
-            bunx electron-builder --mac --${{ matrix.arch }} --publish=never
+          if [ "$USE_APPLE_SIGNING" = true ]; then
+            bunx electron-builder --mac --${{ matrix.arch }} --publish=never --config.mac.notarize=true
           else
             export CSC_IDENTITY_AUTO_DISCOVERY=false
             bunx electron-builder --mac --${{ matrix.arch }} --publish=never \
@@ -134,7 +135,7 @@ jobs:
           bun run verify:agent-runtime "dist/mac${{ matrix.arch == 'arm64' && '-arm64' || '' }}/OhPiChamber.app/Contents/Resources"
 
       - name: Verify signature + entitlements + notarization
-        if: ${{ secrets.APPLE_CERTIFICATE != '' }}
+        if: env.USE_APPLE_SIGNING == 'true'
         run: |
           set -euo pipefail
 

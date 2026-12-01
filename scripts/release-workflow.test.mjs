@@ -39,7 +39,7 @@ test('manifests combine after partial build failures while publication stays str
   assert.equal(workflow.jobs['finalize-release'].if, "${{ !inputs.dry_run && !cancelled() && !failure() }}");
 });
 
-test('dry runs skip publishing and call mobile without release credentials', () => {
+test('dry runs skip publishing and pass only Android signing secrets to mobile', () => {
   const requiresRelease = (condition = '') =>
     /^\$\{\{ !inputs\.dry_run (?:&&|\}\})/.test(condition) && !condition.includes('||');
   for (const [name, job] of Object.entries(workflow.jobs)) {
@@ -53,9 +53,28 @@ test('dry runs skip publishing and call mobile without release credentials', () 
   const candidate = workflow.jobs['mobile-candidate'];
   assert.equal(candidate.if, 'inputs.dry_run');
   assert.equal(candidate.with.dry_run, true);
-  assert.equal(candidate.secrets, undefined);
+  const androidSecrets = [
+    'ANDROID_KEYSTORE_BASE64',
+    'ANDROID_KEYSTORE_PASSWORD',
+    'ANDROID_KEY_ALIAS',
+    'ANDROID_KEY_PASSWORD',
+  ];
+  assert.deepEqual(
+    candidate.secrets,
+    Object.fromEntries(androidSecrets.map((name) => [name, `\${{ secrets.${name} }}`])),
+  );
 
-  const { jobs } = yaml.parse(fs.readFileSync(new URL('../.github/workflows/mobile-release.yml', import.meta.url), 'utf8'));
+  const mobile = yaml.parse(fs.readFileSync(new URL('../.github/workflows/mobile-release.yml', import.meta.url), 'utf8'));
+  const { jobs } = mobile;
+  assert.deepEqual(Object.keys(mobile.on.workflow_call.secrets ?? {}), androidSecrets);
+  for (const secret of androidSecrets) {
+    assert.match(jobs['android-release'].env.USE_ANDROID_SIGNING, new RegExp(`secrets\\.${secret}\\s*!=\\s*''`));
+  }
+  const requireSigningStep = jobs['android-release'].steps.find(
+    (step) => step.name === 'Require Android signing for the candidate',
+  );
+  assert.equal(requireSigningStep?.if, "inputs.dry_run && env.USE_ANDROID_SIGNING != 'true'");
+  assert.match(requireSigningStep?.run ?? '', /\bexit 1\b/);
   for (const [job, stepName] of [
     ['android-release', 'Upload Android artifacts to GitHub Release'],
     ['ios-testflight', 'Upload to TestFlight'],

@@ -115,11 +115,8 @@ const render = async (visible = true, projectRef = project) => {
   await act(async () => root?.render(<I18nProvider><ProjectNotesTodoPanel projectRef={projectRef} visible={visible} /></I18nProvider>));
   await settle();
 };
-/** Opens the only note from the list and returns its editor. */
 const openNoteEditor = async () => {
-  // The editor loads lazily.
-  await settle();
-  await settle();
+  await act(async () => { await import('./NoteEditor'); });
   const editorNode = host.querySelector<HTMLElement>('.cm-editor');
   const view = editorNode ? EditorView.findFromDOM(editorNode) : null;
   if (!view) throw new Error('Note editor missing');

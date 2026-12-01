@@ -21,6 +21,7 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
   let launch = Promise.withResolvers<{ url: string } | undefined>();
   let launchRequested = false;
   let confirmations = 0;
+  let expiredCandidate: Awaited<ReturnType<typeof serveTestHttp>> | undefined;
   const server = await serveTestHttp((request, response) => {
     if (request.url === '/api/client-auth/pairing/redeem') {
       pairingRequests.push(request.method ?? '');
@@ -261,11 +262,17 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     expect(pairingRequests).toEqual(['POST', 'POST', 'POST', 'POST', 'POST']);
     expect([...secrets.values()]).toContain('synthetic-paired-token');
 
+    // The connected Host may still be processing background requests from the successful pairing.
+    const expiredCandidateRequests: string[] = [];
+    expiredCandidate = await serveTestHttp((request, response) => {
+      expiredCandidateRequests.push(`${request.method} ${request.url}`);
+      response.writeHead(404).end();
+    });
     const expiredPayload = {
       ...buildPairingConnectionPayload({
         pairingId: 'pair_expired',
         secret: 'synthetic-expired',
-        candidates: [{ type: 'lan', url, priority: 10 }],
+        candidates: [{ type: 'lan', url: expiredCandidate.url.origin, priority: 10 }],
       }),
       expiresAt: '2000-01-01T00:00:00.000Z',
     };
@@ -275,7 +282,6 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     useSessionUIStore.setState({ currentSessionId: 'existing-chat', currentSessionDirectory: '/existing-project' });
     const sessionBeforeExpired = useSessionUIStore.getState();
     const connectedBeforeExpired = connected;
-    const requestsBeforeExpired = received.length;
     const toastsBeforeExpired = toast.getHistory().length;
     launch = Promise.withResolvers<{ url: string } | undefined>();
     onAppUrlOpen = undefined;
@@ -290,7 +296,7 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     expect(toast.getHistory().at(-1)).toMatchObject({ title: 'Pairing link is invalid or expired. Generate a new one.' });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(pairingRequests).toHaveLength(5);
-    expect(received).toHaveLength(requestsBeforeExpired);
+    expect(expiredCandidateRequests).toEqual([]);
     expect(connected).toBe(connectedBeforeExpired);
     expect(getRuntimeApiBaseUrl()).toBe(endpointBeforeExpired);
     expect(await loadMobileConnections()).toEqual(connectionsBeforeExpired);
@@ -302,6 +308,7 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
   } finally {
     await act(async () => root.unmount());
     switchRuntimeEndpoint({ apiBaseUrl: '', clientToken: null });
+    expiredCandidate?.close();
     server.close();
     await dom.happyDOM.close();
     for (const [name, descriptor] of originals) {

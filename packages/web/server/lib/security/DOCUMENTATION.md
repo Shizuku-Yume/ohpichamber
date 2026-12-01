@@ -18,6 +18,8 @@ HTTP and WebSocket consumers. `../ui-auth` owns credentials and session cookies;
 - Packaged origins include desktop, iOS `capacitor://localhost` and Android
   `https://localhost`. Omitting one breaks that client's socket upgrades while
   its SSE traffic can continue.
+- Client CORS preflights allow `Idempotency-Key` so packaged shells can send
+  canonical prompt commands with their delivery identity.
 - Session identity uses the same host-port cookie resolver as issuance and
   validation. Extracted notification identity is not a CSRF token.
 - Frame ancestors contain the app and packaged shells plus development origins

@@ -17,6 +17,8 @@ This package owns the browser build, Vite plugins, development launchers and web
   `build` and `prepack` run the server build; development and tests read sources.
 - The emitted CLI also carries `build/scripts/standalone-loader.mjs`; the
   published compatibility entry uses the package-root copy of the same loader.
+- Prepack stages the Agent Runtime from the installed dependencies on every
+  pack; an existing runtime manifest does not prove the staged SDK is current.
 - The server compiler program is checked before type-checking or deleting the
   previous build. Only implementation sources physically inside this package
   may participate; dependency declarations can remain external.

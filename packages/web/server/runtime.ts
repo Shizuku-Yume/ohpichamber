@@ -33,7 +33,7 @@ import { createTunnelProviderRegistry } from './lib/tunnels/registry.js';
 import { createCloudflareTunnelProvider } from './lib/tunnels/providers/cloudflare.js';
 import { createNgrokTunnelProvider } from './lib/tunnels/providers/ngrok.js';
 import { createTailscaleTunnelProvider } from './lib/tunnels/providers/tailscale.js';
-import { allowsLocalDevOrigins, buildFrameAncestorsPolicy, createRequestSecurityRuntime, isLocalDevClientOrigin } from './lib/security/request-security.js';
+import { allowsLocalDevOrigins, buildFrameAncestorsPolicy, createClientCorsMiddleware, createRequestSecurityRuntime } from './lib/security/request-security.js';
 import {
  getUnauthenticatedLanErrorMessage,
  isLoopbackBindHost,
@@ -1939,12 +1939,6 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
 
  const app = express();
  const serverStartedAt = new Date().toISOString();
- const packagedClientOrigins = new Set([
-  'openchamber-ui://app',
-  'capacitor://localhost',
-  'http://localhost',
-  'https://localhost',
- ]);
  const allowLocalDevOrigins = allowsLocalDevOrigins(process.env);
  const frameAncestorsPolicy = buildFrameAncestorsPolicy({
   allowLocalDevOrigins,
@@ -1963,22 +1957,7 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
  app.get('/robots.txt', (_req, res) => {
   res.type('text/plain').send('User-agent: *\nDisallow: /\n');
  });
- app.use((req, res, next) => {
-  const origin = isString(req.headers.origin) ? req.headers.origin : '';
-  if (packagedClientOrigins.has(origin) || (allowLocalDevOrigins && isLocalDevClientOrigin(origin))) {
-   res.setHeader('Access-Control-Allow-Origin', origin);
-   res.setHeader('Access-Control-Allow-Credentials', 'true');
-   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-   res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,Accept,X-Requested-With,Cache-Control,Last-Event-ID,X-OpenChamber-Directory,X-OpenChamber-Directory-Encoding,Ngrok-Skip-Browser-Warning,X-OpenChamber-Surface,X-OpenChamber-Provider,X-OpenChamber-Model');
-   res.setHeader('Access-Control-Expose-Headers', 'x-next-cursor');
-   res.setHeader('Vary', 'Origin');
-   if (req.method === 'OPTIONS') {
-    res.status(204).end();
-    return;
-   }
-  }
-  next();
- });
+ app.use(createClientCorsMiddleware(allowLocalDevOrigins));
  app.use(compression({
   filter: (req, res) => {
    if (shouldSkipCompression(req, res)) return false;

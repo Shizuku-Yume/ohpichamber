@@ -37,8 +37,7 @@ export function runPrepack() {
   stageChangelog({ root: webRoot, repoRoot: workspaceRoot });
 
   // 4. Stage agent runtime unless running lightweight unit-test pack checks under Vitest
-  const runtimeManifest = path.join(webRoot, 'resources', 'agent-runtime', 'manifest.json');
-  if (!fs.existsSync(runtimeManifest) && process.env.VITEST !== 'true') {
+  if (process.env.VITEST !== 'true') {
     prepareWebAgentRuntime({ bunPath });
   }
 

@@ -1,8 +1,23 @@
 import { describe, expect, test } from 'bun:test';
-import { allowsLocalDevOrigins, buildFrameAncestorsPolicy, createRequestSecurityRuntime, isPasswordlessSocketOriginAllowed } from './request-security.js';
+import express from 'express';
+import request from 'supertest';
+import { allowsLocalDevOrigins, buildFrameAncestorsPolicy, createClientCorsMiddleware, createRequestSecurityRuntime, isPasswordlessSocketOriginAllowed } from './request-security.js';
 
 const createRuntime = () => createRequestSecurityRuntime({
   readSettingsFromDiskMigrated: async () => ({}),
+});
+
+test('allows packaged desktop prompt preflight with the canonical command identity header', async () => {
+  const app = express();
+  app.use(createClientCorsMiddleware(false));
+  const path = '/api/agent/v1/sessions/session-id/runs';
+  const response = await request(app).options(path)
+    .set('Origin', 'openchamber-ui://app')
+    .set('Access-Control-Request-Method', 'POST')
+    .set('Access-Control-Request-Headers', 'content-type,idempotency-key')
+    .expect(204)
+    .expect('Access-Control-Allow-Origin', 'openchamber-ui://app');
+  expect(response.headers['access-control-allow-headers'].toLowerCase().split(',')).toContain('idempotency-key');
 });
 
 describe('request security runtime', () => {

@@ -686,7 +686,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       if (process.platform !== 'win32') await fsPromises.chmod(filePath, 0o600);
     } catch (error) {
       await fsPromises.rm(tmp, { force: true }).catch(() => { });
-      console.warn(`Failed to write ${path.basename(filePath)}:`, error);
+      if (!(error instanceof SettingsWriteConflict)) console.warn(`Failed to write ${path.basename(filePath)}:`, error);
       throw error;
     }
   };
@@ -705,6 +705,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       try {
         await writeJsonFileAtomic(PREFERENCES_FILE_PATH, serializePreferencesDocument(seeded), { expectedRevision: preferences.revision ?? 0 });
       } catch (error) {
+        if (error instanceof SettingsWriteConflict && settingsFileState.getRevision('preferences') !== 0) return readSettingsWithStatus({ surface });
         console.warn('Failed to seed preferences file:', error);
       }
       return { profileUnreadable: false, settings: instance };

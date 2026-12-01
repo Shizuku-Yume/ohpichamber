@@ -879,6 +879,43 @@ describe('settings runtime: preferences.json split', () => {
     }
   });
 
+  it.each([
+    ['before', 2],
+    ['during', 3],
+  ])('serves preferences a save published %s the seed publication, without a warning', async (_phase, heldRead) => {
+    let preferencesReads = 0;
+    let releaseSeedRead;
+    let seedReadHeld;
+    const seedReadStarted = new Promise((resolve) => { seedReadHeld = resolve; });
+    const release = new Promise((resolve) => { releaseSeedRead = resolve; });
+    const fs = {
+      ...fsPromises,
+      readFile: (file, ...rest) => {
+        const read = fsPromises.readFile(file, ...rest);
+        if (path.basename(String(file)) !== 'preferences.json' || ++preferencesReads !== heldRead) return read;
+        seedReadHeld();
+        const settle = () => release;
+        return read.then((value) => settle().then(() => value), (error) => settle().then(() => { throw error; }));
+      },
+    };
+    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime({ fs });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify({ projects: [], fontSize: 110 }));
+      const seeding = runtime.readSettingsFromDisk();
+      await seedReadStarted;
+      await runtime.persistSettings({ fontSize: 120 });
+      releaseSeedRead();
+
+      expect(await seeding).toMatchObject({ fontSize: 120 });
+      expect(warn).not.toHaveBeenCalled();
+      expect((await readJson(path.join(tempRoot, 'preferences.json'))).fields.fontSize.value).toBe(120);
+    } finally {
+      warn.mockRestore();
+      await cleanup();
+    }
+  });
+
   it('treats an unreadable preferences.json as failure: no seed, no overwrite, profile writes refused, instance still served', async () => {
     const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime();
     try {

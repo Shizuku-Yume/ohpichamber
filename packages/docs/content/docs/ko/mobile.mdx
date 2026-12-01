@@ -15,9 +15,9 @@ OhPiChamber에는 iPhone과 Android용 네이티브 앱이 있어 휴대폰에�
 
 ### iOS
 
-모바일 릴리스 워크플로는 `openchamber-ios-<version>-<build>` 아티팩트에 서명되지 않은 `App.ipa`를 제공합니다. iOS 기기에서 실행을 검증하지 않았습니다.
+모바일 릴리스 워크플로는 `openchamber-ios-<version>-<build>` 아티팩트(**Release** 시험 실행에서는 `candidate-ios-unsigned`)에 서명되지 않은 `App.ipa`를 제공합니다. iOS 기기에서 실행을 검증하지 않았습니다.
 
-1. GitHub에 로그인하고 앱을 빌드한 저장소에서 **Actions**를 여세요. 해당 **Mobile Release** 실행(또는 이를 호출한 **Release** 실행)을 열고 **Artifacts**에서 iOS 아티팩트를 다운로드하세요. IPA는 GitHub Releases에 올라오지 않습니다. 다운로드한 ZIP에서 `App.ipa`를 추출하세요. **Release** 시험 실행에서는 IPA를 빌드하지 않습니다. 시험 실행의 후보 버전은 동일한 소스 리비전에 대해 iOS 빌드를 활성화한 별도의 **Mobile Release** 실행을 찾으세요.
+1. GitHub에 로그인하고 앱을 빌드한 저장소에서 **Actions**를 여세요. 해당 **Mobile Release** 실행(또는 이를 호출한 **Release** 실행)을 열고 **Artifacts**에서 iOS 아티팩트를 다운로드하세요. IPA는 GitHub Releases에 올라오지 않습니다. 다운로드한 ZIP에서 `App.ipa`를 추출하세요. **Release** 시험 실행에서도 서명되지 않은 IPA를 빌드해 **Artifacts**에 `candidate-ios-unsigned`로 업로드합니다.
 2. iPhone 또는 iPad에 [AltStore Classic](https://faq.altstore.io/#altstore-classic)를, 컴퓨터에 AltServer를 설정하세요. 기기에서 요청하면 개발자 모드를 켜세요.
 3. 기기의 AltStore에서 본인의 Apple ID로 로그인하세요. **내 앱 → +**를 열고 `App.ipa`를 선택하세요. AltStore가 앱에 서명하고 TestFlight 없이 설치합니다. 무료 계정에서는 서명이 7일 후 만료되기 전에 갱신하세요.
 

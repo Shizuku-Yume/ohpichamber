@@ -15,9 +15,9 @@ Baixe `OhPiChamber-<version>-<build>-android.apk` em [GitHub Releases](https://g
 
 ### iOS
 
-O fluxo de publicação móvel fornece o `App.ipa` sem assinatura no artefato `openchamber-ios-<version>-<build>`. Seu funcionamento não foi testado em aparelhos iOS.
+O fluxo de publicação móvel fornece o `App.ipa` sem assinatura no artefato `openchamber-ios-<version>-<build>` (ou `candidate-ios-unsigned` em uma execução de teste de **Release**). Seu funcionamento não foi testado em aparelhos iOS.
 
-1. Entre no GitHub e abra **Actions** no repositório em que o app foi compilado. Abra a execução correspondente de **Mobile Release** (ou a de **Release** que a chamou) e baixe o artefato iOS em **Artifacts**. O IPA não está entre os arquivos do GitHub Releases. Extraia `App.ipa` do ZIP baixado. Uma execução de teste de **Release** não gera um IPA. Para uma versão candidata dessa execução, procure uma execução separada de **Mobile Release** com a compilação para iOS habilitada para a mesma revisão do código-fonte.
+1. Entre no GitHub e abra **Actions** no repositório em que o app foi compilado. Abra a execução correspondente de **Mobile Release** (ou a de **Release** que a chamou) e baixe o artefato iOS em **Artifacts**. O IPA não está entre os arquivos do GitHub Releases. Extraia `App.ipa` do ZIP baixado. Uma execução de teste de **Release** também compila e envia o IPA sem assinatura em **Artifacts** como `candidate-ios-unsigned`.
 2. Configure [AltStore Classic](https://faq.altstore.io/#altstore-classic) no iPhone ou iPad e AltServer no computador. Ative o modo de desenvolvedor se o aparelho pedir.
 3. No AltStore do aparelho, entre com seu próprio ID Apple. Abra **Meus Apps → +** e escolha `App.ipa`. O AltStore assina e instala o app sem TestFlight. Com uma conta gratuita, renove a assinatura antes que ela expire em sete dias.
 

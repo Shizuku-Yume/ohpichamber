@@ -17,9 +17,9 @@ Download `OhPiChamber-<version>-<build>-android.apk` from [GitHub Releases](http
 
 ### iOS
 
-The mobile release workflow provides an unsigned `App.ipa` in its `openchamber-ios-<version>-<build>` artifact. It has not been runtime-tested on iOS hardware.
+The mobile release workflow provides an unsigned `App.ipa` in its `openchamber-ios-<version>-<build>` artifact (or `candidate-ios-unsigned` for a dry-run **Release** run). It has not been runtime-tested on iOS hardware.
 
-1. Sign in to GitHub and open **Actions** in the repository that built the app. Open the corresponding **Mobile Release** run (or the **Release** run that called it) and download the iOS artifact under **Artifacts**. The IPA is not a GitHub Releases asset. Extract `App.ipa` from the downloaded ZIP. A dry-run **Release** run does not build an IPA. For a dry-run candidate, look for a separate **Mobile Release** run with the iOS build enabled for the same source revision.
+1. Sign in to GitHub and open **Actions** in the repository that built the app. Open the corresponding **Mobile Release** run (or the **Release** run that called it) and download the iOS artifact under **Artifacts**. The IPA is not a GitHub Releases asset. Extract `App.ipa` from the downloaded ZIP. A dry-run **Release** run also builds and uploads the unsigned IPA under **Artifacts** as `candidate-ios-unsigned`.
 2. [Set up AltStore Classic](https://faq.altstore.io/#altstore-classic) on your iPhone or iPad and AltServer on your computer. Follow the setup guide if your device asks you to turn on Developer Mode.
 3. In AltStore on your device, sign in with your own Apple ID. Open **My Apps → +**, then choose `App.ipa`. AltStore signs the app for your device and installs it without TestFlight. With a free Apple account, refresh the app before the seven-day signature expires.
 

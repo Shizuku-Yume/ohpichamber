@@ -15,9 +15,9 @@ Pobierz `OhPiChamber-<version>-<build>-android.apk` z [GitHub Releases](https://
 
 ### iOS
 
-Proces publikacji aplikacji mobilnej udostępnia niepodpisany plik `App.ipa` w artefakcie `openchamber-ios-<version>-<build>`. Nie sprawdzono jego działania na urządzeniach z iOS.
+Proces publikacji aplikacji mobilnej udostępnia niepodpisany plik `App.ipa` w artefakcie `openchamber-ios-<version>-<build>` (lub `candidate-ios-unsigned` w przypadku próbnego uruchomienia **Release**). Nie sprawdzono jego działania na urządzeniach z iOS.
 
-1. Zaloguj się w GitHubie i otwórz **Actions** w repozytorium, w którym zbudowano aplikację. Otwórz odpowiednie wykonanie **Mobile Release** (lub wykonanie **Release**, które je wywołało) i pobierz artefakt iOS z sekcji **Artifacts**. IPA nie należy do plików dostępnych w GitHub Releases. Wypakuj `App.ipa` z pobranego ZIP-a. Próbne uruchomienie **Release** nie tworzy pliku IPA. W przypadku wersji z takiej próby poszukaj osobnego uruchomienia **Mobile Release** z włączoną kompilacją iOS dla tej samej rewizji kodu źródłowego.
+1. Zaloguj się w GitHubie i otwórz **Actions** w repozytorium, w którym zbudowano aplikację. Otwórz odpowiednie wykonanie **Mobile Release** (lub wykonanie **Release**, które je wywołało) i pobierz artefakt iOS z sekcji **Artifacts**. IPA nie należy do plików dostępnych w GitHub Releases. Wypakuj `App.ipa` z pobranego ZIP-a. Próbne uruchomienie **Release** również buduje i przesyła niepodpisany plik IPA w sekcji **Artifacts** jako `candidate-ios-unsigned`.
 2. Skonfiguruj [AltStore Classic](https://faq.altstore.io/#altstore-classic) na iPhonie lub iPadzie oraz AltServer na komputerze. Włącz tryb deweloperski, jeśli urządzenie o to poprosi.
 3. W AltStore na urządzeniu zaloguj się na własne konto Apple. Otwórz **Moje aplikacje → +** i wybierz `App.ipa`. AltStore podpisze i zainstaluje aplikację bez TestFlight. Na bezpłatnym koncie odnów podpis, zanim wygaśnie po siedmiu dniach.
 

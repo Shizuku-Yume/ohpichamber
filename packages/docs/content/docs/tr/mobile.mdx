@@ -15,9 +15,9 @@ OhPiChamber'ın iPhone ve Android için yerel uygulamaları var. Böylece oturum
 
 ### iOS
 
-Mobil sürüm iş akışı, imzasız `App.ipa` dosyasını `openchamber-ios-<version>-<build>` adlı derleme çıktısında sağlar. Uygulamanın çalışması iOS aygıtlarında sınanmamıştır.
+Mobil sürüm iş akışı, imzasız `App.ipa` dosyasını `openchamber-ios-<version>-<build>` (veya **Release** deneme çalıştırmasında `candidate-ios-unsigned`) adlı derleme çıktısında sağlar. Uygulamanın çalışması iOS aygıtlarında sınanmamıştır.
 
-1. GitHub'da oturum açın ve uygulamanın derlendiği deponun **Actions** sekmesini açın. İlgili **Mobile Release** çalıştırmasını (veya onu çağıran **Release** çalıştırmasını) açıp **Artifacts** bölümünden iOS çıktısını indirin. IPA, GitHub Releases sayfasında yer almaz. İndirdiğiniz ZIP dosyasından `App.ipa` dosyasını çıkarın. **Release** deneme çalıştırması IPA oluşturmaz. Deneme çalıştırmasındaki aday sürüm için aynı kaynak kod revizyonunda iOS derlemesi etkin olan ayrı bir **Mobile Release** çalıştırmasını arayın.
+1. GitHub'da oturum açın ve uygulamanın derlendiği deponun **Actions** sekmesini açın. İlgili **Mobile Release** çalıştırmasını (veya onu çağıran **Release** çalıştırmasını) açıp **Artifacts** bölümünden iOS çıktısını indirin. IPA, GitHub Releases sayfasında yer almaz. İndirdiğiniz ZIP dosyasından `App.ipa` dosyasını çıkarın. **Release** deneme çalıştırması da imzasız IPA dosyasını derler ve **Artifacts** altında `candidate-ios-unsigned` adıyla yükler.
 2. iPhone veya iPad'inizde [AltStore Classic](https://faq.altstore.io/#altstore-classic), bilgisayarınızda AltServer kurulumunu yapın. Aygıt isterse geliştirici modunu açın.
 3. Aygıtınızdaki AltStore'da kendi Apple Kimliğinizle oturum açın. **Uygulamalarım → +** bölümünden `App.ipa` dosyasını seçin. AltStore uygulamayı imzalar ve TestFlight olmadan yükler. Ücretsiz hesapta imzayı yedi gün dolmadan yenileyin.
 

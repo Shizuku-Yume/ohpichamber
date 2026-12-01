@@ -15,9 +15,9 @@ Download `OhPiChamber-<version>-<build>-android.apk` via [GitHub Releases](https
 
 ### iOS
 
-De mobiele releaseworkflow levert het ongetekende bestand `App.ipa` in het artefact `openchamber-ios-<version>-<build>`. De werking is niet getest op iOS-apparaten.
+De mobiele releaseworkflow levert het ongetekende bestand `App.ipa` in het artefact `openchamber-ios-<version>-<build>` (of `candidate-ios-unsigned` bij een proefuitvoering van **Release**). De werking is niet getest op iOS-apparaten.
 
-1. Meld u aan bij GitHub en open **Actions** in de repository waar de app is gebouwd. Open de bijbehorende uitvoering van **Mobile Release** (of de uitvoering van **Release** die deze aanriep) en download het iOS-artefact onder **Artifacts**. De IPA staat niet bij de bestanden in GitHub Releases. Pak `App.ipa` uit het gedownloade ZIP-bestand uit. Een proefuitvoering van **Release** bouwt geen IPA. Zoek voor een kandidaat uit die proefuitvoering naar een aparte **Mobile Release**-uitvoering waarbij de iOS-build voor dezelfde broncoderevisie is ingeschakeld.
+1. Meld u aan bij GitHub en open **Actions** in de repository waar de app is gebouwd. Open de bijbehorende uitvoering van **Mobile Release** (of de uitvoering van **Release** die deze aanriep) en download het iOS-artefact onder **Artifacts**. De IPA staat niet bij de bestanden in GitHub Releases. Pak `App.ipa` uit het gedownloade ZIP-bestand uit. Een proefuitvoering van **Release** bouwt en uploadt de ongetekende IPA ook onder **Artifacts** als `candidate-ios-unsigned`.
 2. Stel [AltStore Classic](https://faq.altstore.io/#altstore-classic) in op uw iPhone of iPad en AltServer op uw computer. Schakel de ontwikkelaarsmodus in als uw apparaat daarom vraagt.
 3. Meld u in AltStore op uw apparaat aan met uw eigen Apple ID. Open **Mijn apps → +** en kies `App.ipa`. AltStore ondertekent en installeert de app zonder TestFlight. Vernieuw met een gratis account de ondertekening voordat deze na zeven dagen verloopt.
 

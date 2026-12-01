@@ -3,6 +3,7 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
 
+import { loadMarkdownRendererModule } from '@/components/chat/markdownRendererLoader';
 import type {
     RepositoryChangeRequestReference,
     RepositoryReferenceComment,
@@ -233,6 +234,7 @@ describe('preview display menu', () => {
 
 describe('activity filter', () => {
     test('filters comments, unresolved threads, and resolved threads, and scopes attach all', async () => {
+        await loadMarkdownRendererModule();
         const attached: string[][] = [];
         const thread = (id: string, resolved: boolean, replies: RepositoryReferenceComment[]) => ({ id, resolved, canResolve: true, canReply: true, replies });
         await show({

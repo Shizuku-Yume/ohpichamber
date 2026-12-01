@@ -9,12 +9,22 @@ OhPiChamber heeft native apps voor iPhone en Android. Daarmee volgt u sessies, a
 
 ## De app installeren
 
-- **iPhone/iPad:** neem deel aan de [TestFlight-bèta](https://testflight.apple.com/join/5ek6GU1E)
+### Android
+
+Download `OhPiChamber-<version>-<build>-android.apk` via [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) en open het bestand op uw toestel. Geef de browser of bestandsbeheerder zo nodig toestemming om de APK te installeren en trek die toestemming daarna weer in.
+
+### iOS
+
+De mobiele releaseworkflow levert het ongetekende bestand `App.ipa` in het artefact `openchamber-ios-<version>-<build>`. De werking is niet getest op iOS-apparaten.
+
+1. Meld u aan bij GitHub en open **Actions** in de repository waar de app is gebouwd. Open de bijbehorende uitvoering van **Mobile Release** (of de uitvoering van **Release** die deze aanriep) en download het iOS-artefact onder **Artifacts**. De IPA staat niet bij de bestanden in GitHub Releases. Pak `App.ipa` uit het gedownloade ZIP-bestand uit. Een proefuitvoering van **Release** bouwt geen IPA. Zoek voor een kandidaat uit die proefuitvoering naar een aparte **Mobile Release**-uitvoering waarbij de iOS-build voor dezelfde broncoderevisie is ingeschakeld.
+2. Stel [AltStore Classic](https://faq.altstore.io/#altstore-classic) in op uw iPhone of iPad en AltServer op uw computer. Schakel de ontwikkelaarsmodus in als uw apparaat daarom vraagt.
+3. Meld u in AltStore op uw apparaat aan met uw eigen Apple ID. Open **Mijn apps → +** en kies `App.ipa`. AltStore ondertekent en installeert de app zonder TestFlight. Vernieuw met een gratis account de ondertekening voordat deze na zeven dagen verloopt.
 
 ## Met uw server verbinden
 
 1. Open op de computer met OhPiChamber **Instellingen → Remote-instanties → Verbinden met deze server** en klik op **Apparaat toevoegen**.
-2. Kies **Overal**, of **Alleen thuisnetwerk** als u de telefoon alleen thuis gebruikt, en klik op **QR-code maken**.
+2. Kies **Overal**, of **Alleen thuisnetwerk** als u de telefoon alleen thuis gebruikt, en klik op **QR-code aanmaken**.
 3. Tik in de mobiele app op **QR-code scannen** en richt de camera erop.
 
 De app verbindt en onthoudt de server. De QR-code is eenmalig en elk apparaat krijgt een eigen intrekbaar token. Zie [Een apparaat verbinden](/nl/connect-devices/) voor de beveiliging van de koppeling.

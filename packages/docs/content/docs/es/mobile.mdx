@@ -5,15 +5,25 @@ description: Instala la app de OhPiChamber en iOS o Android y conéctala a tu se
 
 # Apps móviles y PWA
 
-OhPiChamber tiene apps nativas para iPhone y Android, para que puedas seguir sesiones, responder a los agentes y gestionar el trabajo desde tu teléfono, en casa por Wi-Fi o desde cualquier lugar a través del [Private Relay](/es/private-relay/).
+OhPiChamber tiene apps nativas para iPhone y Android, para que puedas seguir sesiones, responder a los agentes y gestionar el trabajo desde tu teléfono, en casa por Wi-Fi o desde cualquier lugar a través del [relé privado](/es/private-relay/).
 
 ## Instala la app
 
-- **iPhone/iPad** — únete a la [beta de TestFlight](https://testflight.apple.com/join/5ek6GU1E)
+### Android
+
+Descarga `OhPiChamber-<version>-<build>-android.apk` desde [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) y abre el archivo en tu dispositivo. Si Android lo solicita, permite que el navegador o el gestor de archivos lo instale y desactiva el permiso después.
+
+### iOS
+
+El flujo de publicación móvil incluye el archivo `App.ipa` sin firmar en el artefacto `openchamber-ios-<version>-<build>`. Su funcionamiento no se ha probado en dispositivos iOS.
+
+1. Inicia sesión en GitHub y abre **Actions** en el repositorio donde se compiló la app. Abre la ejecución correspondiente de **Mobile Release** (o la de **Release** que la llamó) y descarga el artefacto de iOS en **Artifacts**. El IPA no figura entre los archivos de GitHub Releases. Extrae `App.ipa` del ZIP descargado. Una ejecución de prueba de **Release** no genera un IPA. Para un candidato de esa ejecución, busca una ejecución independiente de **Mobile Release** con la compilación de iOS habilitada para la misma revisión del código.
+2. Configura [AltStore Classic](https://faq.altstore.io/#altstore-classic) en tu iPhone o iPad y AltServer en tu ordenador. Activa el modo de desarrollador si el dispositivo te lo pide.
+3. En AltStore en tu dispositivo, inicia sesión con tu propio ID de Apple. Abre **Mis apps → +** y elige `App.ipa`. AltStore firma e instala la app sin TestFlight. Con una cuenta gratuita, renueva la firma antes de que caduque a los siete días.
 
 ## Conéctala a tu servidor
 
-1. En la computadora donde se ejecuta OhPiChamber, abre **Settings → Remote Instances → Conectarse a este servidor** y pulsa **Añadir un dispositivo**.
+1. En la computadora donde se ejecuta OhPiChamber, abre **Configuración → Instancias remotas → Conectarse a este servidor** y pulsa **Añadir un dispositivo**.
 2. Elige **En cualquier lugar** (o **Solo red doméstica** si solo usarás el teléfono en casa) y pulsa **Crear código QR**.
 3. En la app móvil, toca **Escanear código QR** y apunta la cámara al código.
 
@@ -33,10 +43,10 @@ Para alcanzar la PWA desde fuera de tu red necesitarás un [túnel](/es/tunnels/
 
 ## Ajustes móviles
 
-En **Settings → OhPiChamber**, unas cuantas opciones ajustan la experiencia móvil e instalada: el nombre de la app instalada, la orientación de la pantalla y el comportamiento del teclado en pantalla.
+En **Configuración → OhPiChamber**, unas cuantas opciones ajustan la experiencia móvil e instalada: el nombre de la app instalada, la orientación de la pantalla y el comportamiento del teclado en pantalla.
 
 ## Relacionado
 
 - [Conectar un dispositivo](/es/connect-devices/) — vinculación, códigos QR de un solo uso y gestión de dispositivos
-- [Private Relay](/es/private-relay/) — cómo funciona el acceso «En cualquier lugar»
+- [relé privado](/es/private-relay/) — cómo funciona el acceso «En cualquier lugar»
 - [Seguridad](/es/security/) — protege la UI antes de exponerla

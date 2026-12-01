@@ -11,9 +11,49 @@ Pick the app that fits how you work:
 - a web app hosted by the CLI, which can also be installed as a PWA
 - a mobile app for iOS and Android
 
-## Desktop
+## Platforms covered by release testing
 
-Download the latest build from the [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest), then open it. Linux builds come as `.deb`, `.rpm`, and AppImage.
+The release test plan covers these builds. Download the published files from [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest).
+
+| Platform | Artifact |
+| --- | --- |
+| Linux x64 desktop | `OhPiChamber-<version>-linux-x86_64.AppImage` |
+| Linux x64 standalone web | `ohpichamber-<version>.tgz` (npm package `ohpichamber`) |
+| Windows | `OhPiChamber-<version>-win-<arch>.exe` installer; `win-unpacked/` (x64) or `win-arm64-unpacked/` (arm64) for portable testing |
+| Android | `OhPiChamber-<version>-<build>-android.apk` |
+| Docker `linux/amd64` | Local image built from `Dockerfile` with Docker Compose |
+
+### Windows portable build
+
+GitHub Releases does not publish the unpacked app. To build it, run these commands from the source checkout on a Windows machine that matches the target architecture. Install Node.js 24.14+, the Bun version pinned in `package.json`, Python, and the Visual Studio C++ build tools first.
+
+Enable Developer Mode or run PowerShell as administrator so the build can create symbolic links.
+
+```powershell
+bun install --frozen-lockfile
+bun run --cwd packages/electron package --win --dir
+```
+
+Keep the build directory intact and open `OhPiChamber.exe` from `packages/electron/dist/win-unpacked/` on x64 or `packages/electron/dist/win-arm64-unpacked/` on arm64.
+
+## Unsigned Apple builds
+
+### macOS
+
+Choose `OhPiChamber-<version>-mac-arm64.dmg` or `OhPiChamber-<version>-mac-arm64.zip` for Apple silicon, or `OhPiChamber-<version>-mac-x64.dmg` or `OhPiChamber-<version>-mac-x64.zip` for Intel. The unsigned DMG and ZIP are not notarized or runtime-tested for the release.
+
+1. Open the DMG or extract the ZIP, then move `OhPiChamber.app` to Applications.
+2. After checking that you downloaded the app from the official release, try opening it. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway**, or remove quarantine from this app only in Terminal:
+
+   ```bash
+   xattr -cr /Applications/OhPiChamber.app
+   ```
+
+3. Open OhPiChamber again.
+
+### iOS
+
+The unsigned `App.ipa` comes from the mobile workflow and has not been runtime-tested on iOS hardware. To install it, [re-sign and sideload it with your own Apple ID](/mobile/#ios).
 
 ## Web + PWA
 
@@ -30,13 +70,29 @@ Open the URL the CLI prints (usually `http://localhost:3000`). Enter your UI pas
 
 When your machine has no other `omp` installed, OhPiChamber puts an `omp` command on your PATH so the terminal and the app run the same bundled OMP against the same `~/.omp/agent`. The desktop app installs it at startup; the `ohpichamber` CLI installs it on first run. On Linux and macOS the PATH entry is `~/.local/bin/omp`; on Windows it is a per-user `omp.cmd`. If the directory is not on your PATH yet, the CLI prints the line to add to your shell profile.
 
-The command defers to any other `omp` it finds on PATH, so an OMP you install yourself later takes over without removing anything. `omp update` answers that OhPiChamber keeps the command up to date — update the app or the npm package instead, since the bundled runtime belongs to it. The command never overwrites a file OhPiChamber did not write. Settings shows whether it is installed and can remove or add it back. The Docker image carries the command directly on its PATH at `/usr/local/bin/omp`; pulling a newer image updates it.
-
-Install the iPhone app through TestFlight or the Android app from the latest release, then pair it with your computer. [Mobile Apps](/mobile/) walks through both.
+The command defers to any other `omp` it finds on PATH, so an OMP you install yourself later takes over without removing anything. `omp update` answers that OhPiChamber keeps the command up to date — update the app or the npm package instead, since the bundled runtime belongs to it. The command never overwrites a file OhPiChamber did not write. Settings shows whether it is installed and can remove or add it back. The Docker image carries the command directly on its PATH at `/usr/local/bin/omp`.
 
 ## Mobile
 
-Install the iPhone app through TestFlight or the Android app from the latest release, then pair it with your computer. [Mobile Apps](/mobile/) walks through both.
+Install the [Android APK or iOS IPA](/mobile/), then pair the app with your server.
+
+## Docker
+
+On a Linux x64 Docker host, run these commands from the repository checkout. First, set and export `OPENCHAMBER_UI_PASSWORD` to a strong password.
+
+Before starting Compose with a rootful Docker Engine, create the bind-mount directories and give the container user (`1000:1000`) ownership:
+
+```bash
+mkdir -p data/ohpichamber data/omp data/ssh workspaces
+sudo chown -R 1000:1000 data/ohpichamber data/omp data/ssh workspaces
+```
+
+```bash
+docker compose up -d --build
+curl -fsS http://localhost:3000/api/agent/v1/ready
+```
+
+HTTP 200 means the Agent Service is ready. Open `http://localhost:3000` and sign in with your UI password. Compose maps port `3000` and persists the container user's `~/.omp` in `./data/omp` and OhPiChamber data (`~/.config/ohpichamber`) in `./data/ohpichamber`.
 
 ## Nix
 
@@ -48,4 +104,3 @@ nix run github:Shizuku-Yume/ohpichamber#gui    # desktop app
 ```
 
 The flake also exposes `packages.openchamber` and `packages.openchamber-desktop`, and a `nixosModules.openchamber` systemd module with `host`, `port`, `openFirewall` and `uiPasswordFile`. The password file is read through systemd's `LoadCredential`, so a root-owned 0400 secret works with the default dynamic user.
-

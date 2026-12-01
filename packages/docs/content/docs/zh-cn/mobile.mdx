@@ -5,15 +5,25 @@ description: 在 iOS 或 Android 上安装 OhPiChamber 应用，并把它连接�
 
 # 移动应用与 PWA
 
-OhPiChamber 提供 iPhone 和 Android 原生应用，让你可以在手机上查看会话、回复代理并管理工作 — 在家通过 Wi-Fi，外出时通过 [Private Relay](/zh-cn/private-relay/)。
+OhPiChamber 提供 iPhone 和 Android 原生应用，让你可以在手机上查看会话、回复代理并管理工作 — 在家通过 Wi-Fi，外出时通过 [私有中继](/zh-cn/private-relay/)。
 
 ## 安装应用
 
-- **iPhone/iPad** — 加入 [TestFlight 测试版](https://testflight.apple.com/join/5ek6GU1E)
+### Android
+
+从 [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) 下载 `OhPiChamber-<version>-<build>-android.apk`，然后在设备上打开它。如果 Android 提示，请允许浏览器或文件管理器安装此 APK，完成后再关闭该权限。
+
+### iOS
+
+移动端发布工作流会在 `openchamber-ios-<version>-<build>` 构建产物中提供未签名的 `App.ipa`。该应用未在 iOS 真机上验证运行。
+
+1. 登录 GitHub，打开构建该应用的仓库中的 **Actions** 选项卡。打开对应的 **Mobile Release** 运行记录（或调用它的 **Release** 运行记录），在 **Artifacts** 区域下载 iOS 构建产物。IPA 不在 GitHub Releases 的发布附件中。从下载的 ZIP 文件中解压出 `App.ipa`。**Release** 的试运行不会构建 IPA。对于试运行的候选版本，请查找基于同一源码修订版本且启用了 iOS 构建的独立 **Mobile Release** 运行记录。
+2. 在 iPhone 或 iPad 上设置 [AltStore Classic](https://faq.altstore.io/#altstore-classic)，在电脑上设置 AltServer。如果设备提示开启开发者模式，请按提示开启。
+3. 在设备上的 AltStore 中用自己的 Apple ID 登录。打开**我的应用 → +**，选择 `App.ipa`。AltStore 会签名并安装应用，无需 TestFlight。使用免费 Apple 账户时，请在签名七天到期前刷新应用。
 
 ## 连接到你的服务器
 
-1. 在运行 OhPiChamber 的电脑上，打开 **Settings → Remote Instances → 连接到此服务器**，然后按 **添加设备**。
+1. 在运行 OhPiChamber 的电脑上，打开 **设置 → 远程实例 → 连接到此服务器**，然后按 **添加设备**。
 2. 选择 **任何地方**（如果只在家里用手机，可选 **仅家庭网络**），然后按 **创建二维码**。
 3. 在移动应用中点击 **扫描二维码**，用相机对准它。
 
@@ -25,18 +35,18 @@ OhPiChamber 提供 iPhone 和 Android 原生应用，让你可以在手机上查
 
 完全不想经过应用商店？网页应用可以直接从浏览器安装：
 
-- **桌面浏览器** — 使用地址栏中的 **Install** 选项
-- **iPhone/iPad（Safari）** — 分享 → **Add to Home Screen**
-- **Android（Chrome）** — 菜单 → **Install app** / **Add to Home Screen**
+- **桌面浏览器** — 使用地址栏中的 **安装** 选项
+- **iPhone/iPad（Safari）** — 分享 → **添加到主屏幕**
+- **Android（Chrome）** — 菜单 → **安装应用** / **添加到主屏幕**
 
 要在你的网络之外访问 PWA，需要一个 [隧道](/zh-cn/tunnels/) 和一个强 [UI 密码](/zh-cn/security/) — 原生应用则通过中继替你处理好这一切。
 
 ## 移动端设置
 
-在 **Settings → OhPiChamber** 下，有几个选项可以调整移动端和已安装应用的体验 — 应用的安装名称、屏幕方向，以及屏幕键盘的行为方式。
+在 **设置 → OhPiChamber** 下，有几个选项可以调整移动端和已安装应用的体验 — 应用的安装名称、屏幕方向，以及屏幕键盘的行为方式。
 
 ## 相关内容
 
 - [连接设备](/zh-cn/connect-devices/) — 配对、一次性二维码与设备管理
-- [Private Relay](/zh-cn/private-relay/) — “任何地方”访问的工作原理
+- [私有中继](/zh-cn/private-relay/) — “任何地方”访问的工作原理
 - [安全](/zh-cn/security/) — 在公开 UI 之前保护它

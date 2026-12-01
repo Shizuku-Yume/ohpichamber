@@ -9,7 +9,17 @@ OhPiChamber a des applications natives pour iPhone et Android : suivez les sessi
 
 ## Installer l’application
 
-- **iPhone/iPad** — rejoignez la [bêta TestFlight](https://testflight.apple.com/join/5ek6GU1E)
+### Android
+
+Téléchargez `OhPiChamber-<version>-<build>-android.apk` depuis [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) et ouvrez le fichier sur votre appareil. Si Android le demande, autorisez l’installation dans le navigateur ou le gestionnaire de fichiers, puis retirez cette autorisation après l’installation.
+
+### iOS
+
+Le processus de publication mobile fournit le fichier `App.ipa` non signé dans l’artefact `openchamber-ios-<version>-<build>`. Son fonctionnement n’a pas été testé sur un appareil iOS.
+
+1. Connectez-vous à GitHub et ouvrez **Actions** dans le dépôt où l’application a été compilée. Ouvrez l’exécution **Mobile Release** correspondante (ou l’exécution **Release** qui l’a appelée), puis téléchargez l’artefact iOS sous **Artifacts**. L’IPA ne figure pas parmi les fichiers de GitHub Releases. Extrayez `App.ipa` du ZIP téléchargé. Une exécution à blanc de **Release** ne produit pas d’IPA. Pour le candidat issu de cet essai, recherchez une exécution distincte de **Mobile Release** avec la compilation iOS activée pour la même révision du code source.
+2. Configurez [AltStore Classic](https://faq.altstore.io/#altstore-classic) sur votre iPhone ou iPad et AltServer sur votre ordinateur. Activez le mode développeur si l’appareil vous le demande.
+3. Dans AltStore sur votre appareil, connectez-vous avec votre propre compte Apple. Ouvrez **Mes apps → +** et sélectionnez `App.ipa`. AltStore signe et installe l’application sans TestFlight. Avec un compte gratuit, renouvelez la signature avant son expiration au bout de sept jours.
 
 ## La connecter à votre serveur
 
@@ -25,7 +35,7 @@ Vous pouvez associer l’application à plusieurs serveurs et basculer entre eux
 
 Vous préférez éviter les app stores ? L’application web s’installe directement depuis le navigateur :
 
-- **navigateur desktop** — utilisez l’option **Installer** dans la barre d’adresse
+- **navigateur de bureau** — utilisez l’option **Installer** dans la barre d’adresse
 - **iPhone/iPad (Safari)** — Partager → **Sur l’écran d’accueil**
 - **Android (Chrome)** — menu → **Installer l’application** / **Ajouter à l’écran d’accueil**
 

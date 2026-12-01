@@ -11,7 +11,17 @@ OhPiChamber has native apps for iPhone and Android, so you can watch sessions, r
 
 ## Install the app
 
-- **iPhone/iPad** — join the [TestFlight beta](https://testflight.apple.com/join/5ek6GU1E)
+### Android
+
+Download `OhPiChamber-<version>-<build>-android.apk` from [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) and open it on your device. If Android asks, allow the browser or file manager to install this APK, then turn that permission off again after installation.
+
+### iOS
+
+The mobile release workflow provides an unsigned `App.ipa` in its `openchamber-ios-<version>-<build>` artifact. It has not been runtime-tested on iOS hardware.
+
+1. Sign in to GitHub and open **Actions** in the repository that built the app. Open the corresponding **Mobile Release** run (or the **Release** run that called it) and download the iOS artifact under **Artifacts**. The IPA is not a GitHub Releases asset. Extract `App.ipa` from the downloaded ZIP. A dry-run **Release** run does not build an IPA. For a dry-run candidate, look for a separate **Mobile Release** run with the iOS build enabled for the same source revision.
+2. [Set up AltStore Classic](https://faq.altstore.io/#altstore-classic) on your iPhone or iPad and AltServer on your computer. Follow the setup guide if your device asks you to turn on Developer Mode.
+3. In AltStore on your device, sign in with your own Apple ID. Open **My Apps → +**, then choose `App.ipa`. AltStore signs the app for your device and installs it without TestFlight. With a free Apple account, refresh the app before the seven-day signature expires.
 
 ## Connect it to your server
 

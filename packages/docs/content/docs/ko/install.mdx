@@ -11,9 +11,53 @@ description: 데스크톱, 웹 또는 모바일용 OhPiChamber를 설치하세�
 - CLI가 호스팅하며 PWA로도 설치할 수 있는 웹 앱
 - iOS 및 Android용 모바일 앱
 
+## 릴리스 테스트 대상 플랫폼
+
+공개된 파일은 [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest)에서 다운로드하세요.
+
+| 플랫폼 | 파일 또는 이미지 |
+| --- | --- |
+| Linux x64 데스크톱 | `OhPiChamber-<version>-linux-x86_64.AppImage` |
+| Linux x64 독립 실행형 웹 서버 | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) |
+| Windows | 설치 프로그램: `OhPiChamber-<version>-win-<arch>.exe`; 휴대용 빌드 테스트용 폴더: `win-unpacked/` (x64), `win-arm64-unpacked/` (arm64) |
+| Android | `OhPiChamber-<version>-<build>-android.apk` |
+| Docker `linux/amd64` | Docker Compose로 빌드하는 로컬 이미지 (`Dockerfile`) |
+
+### Windows 휴대용 빌드
+
+패키징되지 않은 앱은 GitHub Releases에 올라오지 않습니다. 대상 아키텍처와 일치하는 Windows 컴퓨터의 소스 저장소에서 다음 명령을 실행하세요. 먼저 Node.js 24.14 이상, `package.json`에 지정된 Bun 버전, Python, Visual Studio C++ 빌드 도구를 설치하세요.
+
+빌드 중에 심볼릭 링크를 만들 수 있도록 개발자 모드를 켜거나 PowerShell을 관리자 권한으로 실행하세요.
+
+```powershell
+bun install --frozen-lockfile
+bun run --cwd packages/electron package --win --dir
+```
+
+빌드 폴더를 그대로 유지하고 x64에서는 `packages/electron/dist/win-unpacked/`의 `OhPiChamber.exe`를, arm64에서는 `packages/electron/dist/win-arm64-unpacked/`의 같은 실행 파일을 여세요.
+
+## 서명되지 않은 Apple 빌드
+
+### macOS
+
+Apple Silicon은 `OhPiChamber-<version>-mac-arm64.dmg` 또는 `OhPiChamber-<version>-mac-arm64.zip`, Intel은 `OhPiChamber-<version>-mac-x64.dmg` 또는 `OhPiChamber-<version>-mac-x64.zip`을 선택하세요. 서명되지 않은 DMG와 ZIP은 공증되지 않았으며 이 릴리스의 실행 테스트 대상이 아닙니다.
+
+1. DMG를 열거나 ZIP을 푼 다음 `OhPiChamber.app`을 응용 프로그램 폴더로 옮기세요.
+2. 공식 릴리스에서 받은 앱인지 확인한 뒤 열어 보세요. macOS가 차단하면 **시스템 설정 → 개인정보 보호 및 보안 → 확인 없이 열기**를 선택하거나 터미널에서 이 앱의 격리만 해제하세요.
+
+   ```bash
+   xattr -cr /Applications/OhPiChamber.app
+   ```
+
+3. OhPiChamber를 다시 여세요.
+
+### iOS
+
+서명되지 않은 `App.ipa`는 모바일 워크플로에서 생성되며 iOS 기기에서 실행을 검증하지 않았습니다. 설치하려면 [본인의 Apple ID로 다시 서명하여 사이드로드하세요](/ko/mobile/#ios).
+
 ## 웹 + PWA
 
-OhPiChamber 서버를 실행하려면 사전 요구 사항을 충족해야 합니다: Host Gateway용 Node.js 24.14+, Agent Service용 PATH의 Bun 1.3.14+, 그리고 git.
+OhPiChamber 서버를 실행하려면 사전 요구 사항을 충족해야 합니다: 호스트 게이트웨이용 Node.js 24.14+, 에이전트 서비스용 PATH의 Bun 1.3.14+, 그리고 git.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
@@ -26,10 +70,26 @@ CLI가 출력한 URL을 여세요(보통 `http://localhost:3000`). 로그인 화
 
 머신에 다른 `omp`가 설치되어 있지 않으면 OhPiChamber는 `omp` 명령을 PATH에 추가하여 터미널과 앱이 동일한 `~/.omp/agent`에 대해 같은 번들 OMP를 실행하도록 합니다. 데스크톱 앱은 시작할 때, `ohpichamber` CLI는 첫 실행 때 설치합니다. Linux와 macOS에서는 PATH 항목이 `~/.local/bin/omp`이고, Windows에서는 사용자별 `omp.cmd`입니다. 아직 해당 디렉터리가 PATH에 없다면 CLI가 셸 프로파일에 추가할 줄을 출력합니다.
 
-이 명령은 PATH에서 발견한 다른 `omp`에 양보하므로, 나중에 직접 OMP를 설치하면 아무것도 제거하지 않고 그쪽이 대신합니다. `omp update`는 OhPiChamber가 명령을 최신 상태로 유지한다고 답합니다 — 번들 런타임은 앱 소유이므로 대신 앱이나 npm 패키지를 업데이트하세요. 이 명령은 OhPiChamber가 작성하지 않은 파일을 절대 덮어쓰지 않습니다. 설정에서 설치 여부를 확인하고 제거하거나 다시 추가할 수 있습니다. Docker 이미지는 `/usr/local/bin/omp`에 명령을 직접 PATH에 포함하며, 새 이미지를 받으면 업데이트됩니다.
-
-## 데스크톱
+이 명령은 PATH에서 발견한 다른 `omp`에 양보하므로, 나중에 직접 OMP를 설치하면 아무것도 제거하지 않고 그쪽이 대신합니다. `omp update`는 OhPiChamber가 명령을 최신 상태로 유지한다고 답합니다 — 번들 런타임은 앱 소유이므로 대신 앱이나 npm 패키지를 업데이트하세요. 이 명령은 OhPiChamber가 작성하지 않은 파일을 절대 덮어쓰지 않습니다. 설정에서 설치 여부를 확인하고 제거하거나 다시 추가할 수 있습니다. Docker 이미지는 `/usr/local/bin/omp`에 명령을 직접 PATH에 포함합니다.
 
 ## 모바일
 
-TestFlight로 iPhone 앱을, 최신 릴리스에서 Android 앱을 설치한 뒤 컴퓨터와 페어링하세요. [모바일 앱 & PWA](/ko/mobile/)에서 두 단계를 모두 안내합니다.
+[Android APK 또는 iOS IPA](/ko/mobile/) 중 하나를 설치한 다음 앱을 서버와 페어링하세요.
+
+## Docker
+
+Linux x64 Docker 호스트에서 체크아웃한 저장소로 이동해 다음 명령을 실행하세요. 먼저 강력한 암호를 `OPENCHAMBER_UI_PASSWORD`에 설정하고 내보내세요.
+
+Docker가 루트 권한으로 실행되는 경우 Compose를 시작하기 전에 마운트할 디렉터리를 만들고 컨테이너 사용자(`1000:1000`)를 소유자로 지정하세요.
+
+```bash
+mkdir -p data/ohpichamber data/omp data/ssh workspaces
+sudo chown -R 1000:1000 data/ohpichamber data/omp data/ssh workspaces
+```
+
+```bash
+docker compose up -d --build
+curl -fsS http://localhost:3000/api/agent/v1/ready
+```
+
+HTTP 200이 반환되면 에이전트 서비스가 준비된 것입니다. `http://localhost:3000`을 열고 UI 암호로 로그인하세요. Compose는 포트 `3000`을 공개하고 컨테이너 사용자의 `~/.omp`는 `./data/omp`에, OhPiChamber 데이터(`~/.config/ohpichamber`)는 `./data/ohpichamber`에 보관합니다.

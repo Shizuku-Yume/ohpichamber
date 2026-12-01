@@ -11,9 +11,53 @@ description: デスクトップ、Web、モバイル向けに OhPiChamber をイ
 - CLI がホストする Web アプリ（PWA としてもインストール可能）
 - iOS および Android 向けのモバイルアプリ
 
+## リリーステストの対象プラットフォーム
+
+公開済みのファイルは [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) からダウンロードできます。
+
+| プラットフォーム | ファイルまたはイメージ |
+| --- | --- |
+| Linux x64（デスクトップ） | `OhPiChamber-<version>-linux-x86_64.AppImage` |
+| Linux x64（単体 Web サーバー） | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) |
+| Windows | インストーラー: `OhPiChamber-<version>-win-<arch>.exe`; ポータブル版テスト用のフォルダー: `win-unpacked/` (x64), `win-arm64-unpacked/` (arm64) |
+| Android | `OhPiChamber-<version>-<build>-android.apk` |
+| Docker `linux/amd64` | Docker Compose でローカルにビルドするイメージ (`Dockerfile`) |
+
+### Windows のポータブル版
+
+パッケージ化されていないアプリは GitHub Releases では公開されません。対象アーキテクチャの Windows マシンで、チェックアウトしたソースのルートから次のコマンドを実行してビルドします。あらかじめ Node.js 24.14 以降、`package.json` が指定するバージョンの Bun、Python、Visual Studio の C++ ビルドツールをインストールしてください。
+
+ビルド時にシンボリックリンクを作成できるように、開発者モードを有効にするか、PowerShell を管理者として実行してください。
+
+```powershell
+bun install --frozen-lockfile
+bun run --cwd packages/electron package --win --dir
+```
+
+出力フォルダーの中身を移動せず、x64 では `packages/electron/dist/win-unpacked/`、arm64 では `packages/electron/dist/win-arm64-unpacked/` の中にある `OhPiChamber.exe` を開きます。
+
+## Apple 向けの未署名ビルド
+
+### macOS
+
+Apple シリコン搭載 Mac では `OhPiChamber-<version>-mac-arm64.dmg` または `OhPiChamber-<version>-mac-arm64.zip`、Intel 搭載 Mac では `OhPiChamber-<version>-mac-x64.dmg` または `OhPiChamber-<version>-mac-x64.zip` を選びます。未署名の DMG と ZIP は公証されておらず、このリリースでは動作確認の対象外です。
+
+1. DMG を開くか ZIP を展開して、`OhPiChamber.app` を「アプリケーション」に移動します。
+2. 公式リリースから入手したことを確認してアプリを開きます。macOS にブロックされた場合は、**システム設定 → プライバシーとセキュリティ → このまま開く** を選ぶか、ターミナルでこのアプリだけの隔離属性を解除します。
+
+   ```bash
+   xattr -cr /Applications/OhPiChamber.app
+   ```
+
+3. OhPiChamber をもう一度開きます。
+
+### iOS
+
+未署名の `App.ipa` はモバイル向けワークフローで作成されます。iOS の実機では動作確認を行っていません。インストールするには、[自分の Apple ID で再署名してサイドロードします](/ja/mobile/#ios)。
+
 ## Web + PWA
 
-OhPiChamber サーバーの実行には前提条件を満たす必要があります：Host Gateway 用の Node.js 24.14+、Agent Service 用の PATH 内の Bun 1.3.14+、および git。
+OhPiChamber サーバーの実行には前提条件を満たす必要があります：ホストゲートウェイ 用の Node.js 24.14+、エージェントサービス 用の PATH 内の Bun 1.3.14+、および git。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
@@ -26,10 +70,26 @@ CLI が表示する URL（通常は `http://localhost:3000`）を開きます。
 
 マシンに他の `omp` がインストールされていない場合、OhPiChamber は `omp` コマンドを PATH に配置し、ターミナルとアプリが同じ `~/.omp/agent` に対して同じバンドル版 OMP を実行するようにします。デスクトップアプリは起動時に、`ohpichamber` CLI は初回実行時にインストールします。Linux と macOS では PATH のエントリは `~/.local/bin/omp`、Windows ではユーザーごとの `omp.cmd` です。そのディレクトリがまだ PATH にない場合、CLI はシェルプロファイルに追加する行を表示します。
 
-このコマンドは PATH 上で見つかった他の `omp` に譲るため、後から自分で OMP をインストールした場合は、何も削除せずにそちらが引き継ぎます。`omp update` は OhPiChamber がコマンドを最新に保つと応答します — バンドルされたランタイムはアプリのものなので、代わりにアプリまたは npm パッケージを更新してください。このコマンドは OhPiChamber が書いたものではないファイルを決して上書きしません。設定ではインストール状態を確認でき、削除や再追加ができます。Docker イメージは `/usr/local/bin/omp` にコマンドを直接 PATH 上に含めており、新しいイメージを取得すると更新されます。
-
-## デスクトップ
+このコマンドは PATH 上で見つかった他の `omp` に譲るため、後から自分で OMP をインストールした場合は、何も削除せずにそちらが引き継ぎます。`omp update` は OhPiChamber がコマンドを最新に保つと応答します — バンドルされたランタイムはアプリのものなので、代わりにアプリまたは npm パッケージを更新してください。このコマンドは OhPiChamber が書いたものではないファイルを決して上書きしません。設定ではインストール状態を確認でき、削除や再追加ができます。Docker イメージは `/usr/local/bin/omp` にコマンドを直接 PATH 上に含めています。
 
 ## モバイル
 
-iPhone アプリは TestFlight から、Android アプリは最新リリースからインストールし、コンピューターとペアリングします。手順は [モバイルアプリと PWA](/ja/mobile/) にあります。
+[Android 用 APK または iOS 用 IPA](/ja/mobile/) をインストールし、アプリをサーバーとペアリングします。
+
+## Docker
+
+Linux x64 の Docker ホストで、チェックアウトしたリポジトリ内から次のコマンドを実行します。その前に、強力なパスワードを `OPENCHAMBER_UI_PASSWORD` に設定してエクスポートしてください。
+
+Docker が root 権限で動作する場合は、Compose を起動する前に、マウントするディレクトリを作成し、所有者をコンテナユーザー（`1000:1000`）に設定します。
+
+```bash
+mkdir -p data/ohpichamber data/omp data/ssh workspaces
+sudo chown -R 1000:1000 data/ohpichamber data/omp data/ssh workspaces
+```
+
+```bash
+docker compose up -d --build
+curl -fsS http://localhost:3000/api/agent/v1/ready
+```
+
+HTTP 200 が返れば、エージェントサービスは準備完了です。`http://localhost:3000` を開き、UI のパスワードでログインします。Compose はポート `3000` を公開し、コンテナユーザーの `~/.omp` を `./data/omp` に、OhPiChamber のデータ（`~/.config/ohpichamber`）を `./data/ohpichamber` に保存します。

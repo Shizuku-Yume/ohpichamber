@@ -5,15 +5,25 @@ description: Zainstaluj aplikację OhPiChamber na iOS lub Androidzie i połącz 
 
 # Aplikacje mobilne i PWA
 
-OhPiChamber ma natywne aplikacje na iPhone'a i Androida, więc możesz obserwować sesje, odpowiadać agentom i zarządzać pracą z telefonu — w domu przez Wi-Fi lub z dowolnego miejsca przez [Private Relay](/pl/private-relay/).
+OhPiChamber ma natywne aplikacje na iPhone'a i Androida, więc możesz obserwować sesje, odpowiadać agentom i zarządzać pracą z telefonu — w domu przez Wi-Fi lub z dowolnego miejsca przez [prywatny przekaźnik](/pl/private-relay/).
 
 ## Zainstaluj aplikację
 
-- **iPhone/iPad** — dołącz do [bety TestFlight](https://testflight.apple.com/join/5ek6GU1E)
+### Android
+
+Pobierz `OhPiChamber-<version>-<build>-android.apk` z [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) i otwórz plik na urządzeniu. Jeśli Android o to poprosi, zezwól przeglądarce lub menedżerowi plików na instalację, a po instalacji cofnij uprawnienie.
+
+### iOS
+
+Proces publikacji aplikacji mobilnej udostępnia niepodpisany plik `App.ipa` w artefakcie `openchamber-ios-<version>-<build>`. Nie sprawdzono jego działania na urządzeniach z iOS.
+
+1. Zaloguj się w GitHubie i otwórz **Actions** w repozytorium, w którym zbudowano aplikację. Otwórz odpowiednie wykonanie **Mobile Release** (lub wykonanie **Release**, które je wywołało) i pobierz artefakt iOS z sekcji **Artifacts**. IPA nie należy do plików dostępnych w GitHub Releases. Wypakuj `App.ipa` z pobranego ZIP-a. Próbne uruchomienie **Release** nie tworzy pliku IPA. W przypadku wersji z takiej próby poszukaj osobnego uruchomienia **Mobile Release** z włączoną kompilacją iOS dla tej samej rewizji kodu źródłowego.
+2. Skonfiguruj [AltStore Classic](https://faq.altstore.io/#altstore-classic) na iPhonie lub iPadzie oraz AltServer na komputerze. Włącz tryb deweloperski, jeśli urządzenie o to poprosi.
+3. W AltStore na urządzeniu zaloguj się na własne konto Apple. Otwórz **Moje aplikacje → +** i wybierz `App.ipa`. AltStore podpisze i zainstaluje aplikację bez TestFlight. Na bezpłatnym koncie odnów podpis, zanim wygaśnie po siedmiu dniach.
 
 ## Połącz ją ze swoim serwerem
 
-1. Na komputerze z uruchomionym OhPiChamber otwórz **Settings → Remote Instances → Połącz z tym serwerem** i naciśnij **Dodaj urządzenie**.
+1. Na komputerze z uruchomionym OhPiChamber otwórz **Ustawienia → Zdalne instancje → Połącz z tym serwerem** i naciśnij **Dodaj urządzenie**.
 2. Wybierz **Wszędzie** (lub **Tylko sieć domowa**, jeśli będziesz używać telefonu tylko w domu) i naciśnij **Utwórz kod QR**.
 3. W aplikacji mobilnej stuknij **Skanuj kod QR** i skieruj aparat na kod.
 
@@ -25,7 +35,7 @@ Możesz sparować aplikację z kilkoma serwerami i przełączać się między ni
 
 Wolisz obejść się bez sklepu z aplikacjami? Aplikacja webowa instaluje się prosto z przeglądarki:
 
-- **przeglądarka na komputerze** — użyj opcji **Install** w pasku adresu
+- **przeglądarka na komputerze** — użyj opcji **Zainstaluj** w pasku adresu
 - **iPhone/iPad (Safari)** — Udostępnij → **Dodaj do ekranu początkowego**
 - **Android (Chrome)** — menu → **Zainstaluj aplikację** / **Dodaj do ekranu głównego**
 
@@ -33,10 +43,10 @@ Aby dotrzeć do PWA spoza swojej sieci, potrzebujesz [tunelu](/pl/tunnels/) i si
 
 ## Ustawienia mobilne
 
-W **Settings → OhPiChamber** kilka opcji dostraja działanie na telefonie i zainstalowanej aplikacji — nazwę zainstalowanej aplikacji, orientację ekranu i zachowanie klawiatury ekranowej.
+W **Ustawienia → OhPiChamber** kilka opcji dostraja działanie na telefonie i zainstalowanej aplikacji — nazwę zainstalowanej aplikacji, orientację ekranu i zachowanie klawiatury ekranowej.
 
 ## Powiązane
 
 - [Połącz urządzenie](/pl/connect-devices/) — parowanie, jednorazowe kody QR i zarządzanie urządzeniami
-- [Private Relay](/pl/private-relay/) — jak działa dostęp „Wszędzie"
+- [prywatny przekaźnik](/pl/private-relay/) — jak działa dostęp „Wszędzie"
 - [Bezpieczeństwo](/pl/security/) — zabezpiecz UI przed udostępnieniem

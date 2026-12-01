@@ -16,6 +16,10 @@ The checkout executes through the Host-supervised OMP Agent Service after the te
 
 Start conversations through the workflow and recover tasks with `.workflow/bin/workflow next --no-color`. Keep current evidence and detailed decisions with their owning records rather than copying them into reports.
 
+## Install
+
+See the [install guide](packages/docs/content/docs/install.mdx) for the release test matrix: Linux x64 AppImage and standalone web, Windows installer and portable builds, Android APK, and Docker on `linux/amd64`. It also explains how to open the unsigned macOS DMG/ZIP and [re-sign and sideload the iOS IPA](packages/docs/content/docs/mobile.mdx#ios). The unsigned Apple builds are not runtime-verified for the release.
+
 ## Local setup
 
 Use the Bun version declared in `package.json` and Node.js 24.14 or later. From the repository root:

@@ -5,19 +5,29 @@ description: Installiere die OhPiChamber-App auf iOS oder Android und verbinde s
 
 # Mobile Apps & PWA
 
-OhPiChamber hat native Apps für iPhone und Android, damit du Sitzungen verfolgen, auf Agenten antworten und Arbeiten von deinem Telefon aus verwalten kannst — zu Hause über WLAN oder von überall über das [Private Relay](/private-relay/).
+OhPiChamber hat native Apps für iPhone und Android, damit du Sitzungen verfolgen, auf Agenten antworten und Arbeiten von deinem Telefon aus verwalten kannst — zu Hause über WLAN oder von überall über das [Privates Relay](/private-relay/).
 
 ## App installieren
 
-- **iPhone/iPad** — tritt der [TestFlight-Beta](https://testflight.apple.com/join/5ek6GU1E) bei
+### Android
+
+Lade `OhPiChamber-<version>-<build>-android.apk` von [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) herunter und öffne die Datei auf deinem Gerät. Erlaube dem Browser oder Dateimanager bei Bedarf die Installation und deaktiviere die Berechtigung danach wieder.
+
+### iOS
+
+Der mobile Release-Workflow liefert die unsignierte `App.ipa` im Artefakt `openchamber-ios-<version>-<build>`. Die App wurde nicht auf iOS-Geräten im Betrieb geprüft.
+
+1. Melde dich bei GitHub an und öffne **Actions** im Repository, in dem die App gebaut wurde. Öffne den passenden Lauf von **Mobile Release** (oder den aufrufenden Lauf von **Release**) und lade unter **Artifacts** das iOS-Artefakt herunter. Die IPA-Datei ist kein Download unter GitHub Releases. Entpacke `App.ipa` aus der geladenen ZIP-Datei. Ein Testlauf von **Release** erstellt keine IPA-Datei. Suche für den Kandidaten aus dem Testlauf nach einem separaten Lauf von **Mobile Release** mit aktiviertem iOS-Build für denselben Quellcode-Stand.
+2. Richte [AltStore Classic](https://faq.altstore.io/#altstore-classic) auf deinem iPhone oder iPad und AltServer auf deinem Computer ein. Aktiviere den Entwicklermodus, wenn dein Gerät danach fragt.
+3. Melde dich in AltStore auf dem Gerät mit deiner Apple-ID an. Öffne **Meine Apps → +** und wähle `App.ipa`. AltStore signiert und installiert die App ohne TestFlight. Verlängere bei einem kostenlosen Konto die Signatur, bevor sie nach sieben Tagen abläuft.
 
 ## Mit deinem Server verbinden
 
-1. Öffne auf dem Computer mit OhPiChamber **Settings → Remote Instances → Connect to this server** und drücke **Add a device**.
-2. Wähle **Anywhere** (oder **Home network only**, wenn du das Telefon nur zu Hause nutzt) und drücke **Create QR code**.
-3. Tippe in der Mobile App auf **Scan QR code** und halte die Kamera darauf.
+1. Öffne auf dem Computer mit OhPiChamber **Einstellungen → Remote-Instanzen → Mit diesem Server verbinden** und drücke **Gerät hinzufügen**.
+2. Wähle **Überall** (oder **Nur Heimnetzwerk**, wenn du das Telefon nur zu Hause nutzt) und drücke **QR-Code erstellen**.
+3. Tippe in der Mobile App auf **QR-Code scannen** und halte die Kamera darauf.
 
-Die App verbindet sich und merkt sich den Server. Der QR-Code ist nur einmal verwendbar, und jedes Gerät erhält sein eigenes, widerrufbares Token — siehe [Connect a Device](/connect-devices/) für die sichere Kopplung.
+Die App verbindet sich und merkt sich den Server. Der QR-Code ist nur einmal verwendbar, und jedes Gerät erhält sein eigenes, widerrufbares Token — siehe [Gerät verbinden](/connect-devices/) für die sichere Kopplung.
 
 Du kannst die App mit mehreren Servern koppeln und im Instanzenbereich zwischen ihnen wechseln; die App zeigt bei jedem an, ob er erreichbar ist und ob du über das lokale Netzwerk oder das Relay verbunden bist.
 
@@ -25,18 +35,18 @@ Du kannst die App mit mehreren Servern koppeln und im Instanzenbereich zwischen 
 
 Du willst gar keinen App-Store? Die Web-App lässt sich direkt aus dem Browser installieren:
 
-- **desktop browser** — nutze die Option **Install** in der Adressleiste
-- **iPhone/iPad (Safari)** — Teilen → **Add to Home Screen**
-- **Android (Chrome)** — Menü → **Install app** / **Add to Home Screen**
+- **Desktop-Browser** — nutze die Option **Installieren** in der Adressleiste
+- **iPhone/iPad (Safari)** — Teilen → **Zum Home-Bildschirm**
+- **Android (Chrome)** — Menü → **App installieren** / **Zum Home-Bildschirm**
 
-Um die PWA von außerhalb deines Netzwerks zu erreichen, brauchst du einen [Tunnel](/tunnels/) und ein starkes [UI password](/security/) — die nativen Apps übernehmen das für dich über das Relay.
+Um die PWA von außerhalb deines Netzwerks zu erreichen, brauchst du einen [Tunnel](/tunnels/) und ein starkes [Passwort für die Oberfläche](/security/) — die nativen Apps übernehmen das für dich über das Relay.
 
 ## Mobile Einstellungen
 
-Unter **Settings → OhPiChamber** passen ein paar Optionen die mobile und installierte Nutzung an — der Installationsname der App, die Bildschirmausrichtung und das Verhalten der Bildschirmtastatur.
+Unter **Einstellungen → OhPiChamber** passen ein paar Optionen die mobile und installierte Nutzung an — der Installationsname der App, die Bildschirmausrichtung und das Verhalten der Bildschirmtastatur.
 
 ## Verwandt
 
-- [Connect a Device](/connect-devices/) — Kopplung, einmalige QR-Codes und Geräteverwaltung
-- [Private Relay](/private-relay/) — wie "Anywhere"-Zugriff funktioniert
-- [Security](/security/) — die UI schützen, bevor du sie freigibst
+- [Gerät verbinden](/connect-devices/) — Kopplung, einmalige QR-Codes und Geräteverwaltung
+- [Privates Relay](/private-relay/) — wie “Überall”-Zugriff funktioniert
+- [Sicherheit](/security/) — die UI schützen, bevor du sie freigibst

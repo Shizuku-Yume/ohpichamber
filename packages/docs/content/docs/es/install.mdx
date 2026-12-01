@@ -11,13 +11,53 @@ Elige la app que encaje con tu forma de trabajar:
 - app web alojada por la CLI, que también puedes instalar como PWA
 - app móvil para iOS y Android
 
-## Escritorio
+## Plataformas del plan de pruebas de la versión
 
-Descarga la última versión desde la [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) y ábrela. Para Linux hay `.deb`, `.rpm` y AppImage.
+Descarga los archivos publicados desde [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest).
+
+| Plataforma | Archivo o imagen |
+| --- | --- |
+| Linux x64 (escritorio) | `OhPiChamber-<version>-linux-x86_64.AppImage` |
+| Linux x64 (servidor web independiente) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) |
+| Windows | Instalador: `OhPiChamber-<version>-win-<arch>.exe`; carpetas para las pruebas en modo portátil: `win-unpacked/` (x64), `win-arm64-unpacked/` (arm64) |
+| Android | `OhPiChamber-<version>-<build>-android.apk` |
+| Docker `linux/amd64` | Imagen local creada con Docker Compose (`Dockerfile`) |
+
+### Versión portátil para Windows
+
+La aplicación sin empaquetar no se publica en GitHub Releases. Para compilarla, ejecuta estos comandos desde la copia local del código en un equipo Windows con la arquitectura de destino. Instala primero Node.js 24.14+, la versión de Bun indicada en `package.json`, Python y las herramientas de compilación de C++ de Visual Studio.
+
+Activa el modo de desarrollador o ejecuta PowerShell como administrador para que la compilación pueda crear enlaces simbólicos.
+
+```powershell
+bun install --frozen-lockfile
+bun run --cwd packages/electron package --win --dir
+```
+
+Mantén intacta la carpeta generada y abre `OhPiChamber.exe` desde `packages/electron/dist/win-unpacked/` en x64 o `packages/electron/dist/win-arm64-unpacked/` en arm64.
+
+## Compilaciones de Apple sin firmar
+
+### macOS
+
+Elige `OhPiChamber-<version>-mac-arm64.dmg` o `OhPiChamber-<version>-mac-arm64.zip` para un Mac con chip de Apple, o `OhPiChamber-<version>-mac-x64.dmg` o `OhPiChamber-<version>-mac-x64.zip` para Intel. Los archivos DMG y ZIP sin firmar no están notarizados y su funcionamiento no se ha verificado para esta versión.
+
+1. Abre el DMG o descomprime el ZIP y mueve `OhPiChamber.app` a Aplicaciones.
+2. Comprueba que descargaste la app de la publicación oficial e intenta abrirla. Si macOS la bloquea, ve a **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente** o quita la cuarentena solo para esta app desde Terminal:
+
+   ```bash
+   xattr -cr /Applications/OhPiChamber.app
+   ```
+
+3. Vuelve a abrir OhPiChamber.
+
+### iOS
+
+El archivo `App.ipa` sin firmar se genera en el flujo de compilación móvil y su funcionamiento no se ha probado en dispositivos iOS. Para instalarlo, [vuelve a firmarlo con tu propio ID de Apple e instálalo manualmente](/es/mobile/#ios).
 
 ## Web + PWA
 
-Ejecutar el servidor de OhPiChamber requiere cumplir los requisitos previos: Node.js 24.14+ para el Host Gateway, Bun 1.3.14+ en el PATH para el Agent Service y git.
+Ejecutar el servidor de OhPiChamber requiere cumplir los requisitos previos: Node.js 24.14+ para el pasarela del servidor, Bun 1.3.14+ en el PATH para el servicio de agentes y git.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
@@ -30,10 +70,26 @@ Abre la URL que imprime la CLI (normalmente `http://localhost:3000`). Introduce 
 
 Cuando tu máquina no tiene otro `omp` instalado, OhPiChamber coloca un comando `omp` en tu PATH para que la terminal y la app ejecuten el mismo OMP integrado contra el mismo `~/.omp/agent`. La app de escritorio lo instala al arrancar; la CLI de `ohpichamber` lo instala en la primera ejecución. En Linux y macOS la entrada del PATH es `~/.local/bin/omp`; en Windows es un `omp.cmd` por usuario. Si el directorio aún no está en tu PATH, la CLI imprime la línea que debes añadir a tu perfil de shell.
 
-El comando cede ante cualquier otro `omp` que encuentre en el PATH, así que una OMP que instales por tu cuenta más tarde toma el control sin eliminar nada. `omp update` responde que OhPiChamber mantiene el comando actualizado — actualiza en su lugar la app o el paquete npm, porque el runtime integrado le pertenece. El comando nunca sobrescribe un archivo que OhPiChamber no haya escrito. En Ajustes puedes ver si está instalado y quitarlo o volver a añadirlo. La imagen de Docker lleva el comando directamente en su PATH en `/usr/local/bin/omp`; descargar una imagen más nueva lo actualiza.
-
-## Desktop
+El comando cede ante cualquier otro `omp` que encuentre en el PATH, así que una OMP que instales por tu cuenta más tarde toma el control sin eliminar nada. `omp update` responde que OhPiChamber mantiene el comando actualizado — actualiza en su lugar la app o el paquete npm, porque el runtime integrado le pertenece. El comando nunca sobrescribe un archivo que OhPiChamber no haya escrito. En Ajustes puedes ver si está instalado y quitarlo o volver a añadirlo. La imagen de Docker lleva el comando directamente en su PATH en `/usr/local/bin/omp`.
 
 ## Móvil
 
-Instala la app de iPhone con TestFlight o la app de Android desde la última versión, y luego emparéjala con tu ordenador. [Apps móviles y PWA](/es/mobile/) explica ambos pasos.
+Instala [el APK de Android o el IPA de iOS](/es/mobile/) y vincula la aplicación con tu servidor.
+
+## Docker
+
+En un equipo Linux x64 con Docker, ejecuta estos comandos desde la copia local del repositorio. Antes, asigna una contraseña segura a `OPENCHAMBER_UI_PASSWORD` y exporta la variable.
+
+Si Docker se ejecuta como administrador, antes de iniciar Compose crea los directorios que se van a montar y asígnalos al usuario del contenedor (`1000:1000`):
+
+```bash
+mkdir -p data/ohpichamber data/omp data/ssh workspaces
+sudo chown -R 1000:1000 data/ohpichamber data/omp data/ssh workspaces
+```
+
+```bash
+docker compose up -d --build
+curl -fsS http://localhost:3000/api/agent/v1/ready
+```
+
+HTTP 200 indica que el servicio de agentes está listo. Abre `http://localhost:3000` e inicia sesión con la contraseña de la interfaz. Compose publica el puerto `3000` y guarda `~/.omp` del usuario del contenedor en `./data/omp` y los datos de OhPiChamber (`~/.config/ohpichamber`) en `./data/ohpichamber`.

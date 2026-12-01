@@ -5,15 +5,25 @@ description: iOS 또는 Android에 OhPiChamber 앱을 설치하고 서버에 연
 
 # 모바일 앱 & PWA
 
-OhPiChamber에는 iPhone과 Android용 네이티브 앱이 있어 휴대폰에서 세션을 지켜보고, 에이전트에 답하고, 작업을 관리할 수 있습니다. 집에서는 Wi-Fi로, 밖에서는 [Private Relay](/ko/private-relay/)를 통해 어디서든 가능합니다.
+OhPiChamber에는 iPhone과 Android용 네이티브 앱이 있어 휴대폰에서 세션을 지켜보고, 에이전트에 답하고, 작업을 관리할 수 있습니다. 집에서는 Wi-Fi로, 밖에서는 [비공개 릴레이](/ko/private-relay/)를 통해 어디서든 가능합니다.
 
 ## 앱 설치하기
 
-- **iPhone/iPad** — [TestFlight 베타](https://testflight.apple.com/join/5ek6GU1E)에 참여하세요
+### Android
+
+[GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest)에서 `OhPiChamber-<version>-<build>-android.apk`를 다운로드해 기기에서 여세요. Android에서 묻는 경우 브라우저나 파일 관리자에 설치를 허용하고, 설치가 끝나면 권한을 다시 끄세요.
+
+### iOS
+
+모바일 릴리스 워크플로는 `openchamber-ios-<version>-<build>` 아티팩트에 서명되지 않은 `App.ipa`를 제공합니다. iOS 기기에서 실행을 검증하지 않았습니다.
+
+1. GitHub에 로그인하고 앱을 빌드한 저장소에서 **Actions**를 여세요. 해당 **Mobile Release** 실행(또는 이를 호출한 **Release** 실행)을 열고 **Artifacts**에서 iOS 아티팩트를 다운로드하세요. IPA는 GitHub Releases에 올라오지 않습니다. 다운로드한 ZIP에서 `App.ipa`를 추출하세요. **Release** 시험 실행에서는 IPA를 빌드하지 않습니다. 시험 실행의 후보 버전은 동일한 소스 리비전에 대해 iOS 빌드를 활성화한 별도의 **Mobile Release** 실행을 찾으세요.
+2. iPhone 또는 iPad에 [AltStore Classic](https://faq.altstore.io/#altstore-classic)를, 컴퓨터에 AltServer를 설정하세요. 기기에서 요청하면 개발자 모드를 켜세요.
+3. 기기의 AltStore에서 본인의 Apple ID로 로그인하세요. **내 앱 → +**를 열고 `App.ipa`를 선택하세요. AltStore가 앱에 서명하고 TestFlight 없이 설치합니다. 무료 계정에서는 서명이 7일 후 만료되기 전에 갱신하세요.
 
 ## 서버에 연결하기
 
-1. OhPiChamber가 실행 중인 컴퓨터에서 **Settings → Remote Instances → 이 서버에 연결**을 열고 **기기 추가**를 누릅니다.
+1. OhPiChamber가 실행 중인 컴퓨터에서 **설정 → 원격 인스턴스 → 이 서버에 연결**을 열고 **기기 추가**를 누릅니다.
 2. **어디서나**를 선택하고(휴대폰을 집에서만 쓸 거라면 **집 네트워크 전용**) **QR 코드 만들기**를 누릅니다.
 3. 모바일 앱에서 **QR 코드 스캔**을 탭하고 카메라를 코드에 향하게 합니다.
 
@@ -33,10 +43,10 @@ OhPiChamber에는 iPhone과 Android용 네이티브 앱이 있어 휴대폰에�
 
 ## 모바일 설정
 
-**Settings → OhPiChamber**에서 몇 가지 옵션으로 모바일 및 설치된 앱 경험을 조정할 수 있습니다. 앱의 설치된 이름, 화면 방향, 화면 키보드 동작 등입니다.
+**설정 → OhPiChamber**에서 몇 가지 옵션으로 모바일 및 설치된 앱 경험을 조정할 수 있습니다. 앱의 설치된 이름, 화면 방향, 화면 키보드 동작 등입니다.
 
 ## 관련 항목
 
 - [기기 연결](/ko/connect-devices/) — 페어링, 일회용 QR 코드, 기기 관리
-- [Private Relay](/ko/private-relay/) — "어디서나" 접속의 작동 방식
+- [비공개 릴레이](/ko/private-relay/) — "어디서나" 접속의 작동 방식
 - [보안](/ko/security/) — 노출하기 전에 UI를 보호하세요

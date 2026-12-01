@@ -11,9 +11,53 @@ description: 为桌面、Web 或移动端安装 OhPiChamber。
 - 由 CLI 托管的 Web 应用，也可作为 PWA 安装
 - 面向 iOS 和 Android 的移动应用
 
+## 发布测试计划覆盖的平台
+
+已发布的文件可在 [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) 下载。
+
+| 平台 | 文件或镜像 |
+| --- | --- |
+| Linux x64 桌面应用 | `OhPiChamber-<version>-linux-x86_64.AppImage` |
+| Linux x64 独立 Web 服务 | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) |
+| Windows | 安装程序: `OhPiChamber-<version>-win-<arch>.exe`; 便携版测试目录: `win-unpacked/` (x64), `win-arm64-unpacked/` (arm64) |
+| Android | `OhPiChamber-<version>-<build>-android.apk` |
+| Docker `linux/amd64` | 使用 Docker Compose 在本地构建的镜像 (`Dockerfile`) |
+
+### Windows 便携版
+
+未打包的应用不会在 GitHub Releases 发布。请在与目标架构一致的 Windows 电脑上，从本地检出的源码目录运行以下命令。先安装 Node.js 24.14 或更高版本、`package.json` 指定的 Bun 版本、Python 和 Visual Studio C++ 生成工具。
+
+请启用开发人员模式，或以管理员身份运行 PowerShell，以便构建过程可以创建符号链接。
+
+```powershell
+bun install --frozen-lockfile
+bun run --cwd packages/electron package --win --dir
+```
+
+保留完整的构建目录。x64 请从 `packages/electron/dist/win-unpacked/` 打开 `OhPiChamber.exe`，arm64 请从 `packages/electron/dist/win-arm64-unpacked/` 打开同一可执行文件。
+
+## 未签名的 Apple 构建
+
+### macOS
+
+搭载 Apple 芯片的 Mac 请选择 `OhPiChamber-<version>-mac-arm64.dmg` 或 `OhPiChamber-<version>-mac-arm64.zip`；搭载 Intel 芯片的 Mac 请选择 `OhPiChamber-<version>-mac-x64.dmg` 或 `OhPiChamber-<version>-mac-x64.zip`。未签名的 DMG 和 ZIP 未经 Apple 公证，也未进行此次发布的运行验证。
+
+1. 打开 DMG 或解压 ZIP，然后将 `OhPiChamber.app` 移到「应用程序」。
+2. 确认应用来自官方发布后，尝试打开它。如果 macOS 阻止打开，请前往**系统设置 → 隐私与安全性 → 仍要打开**，也可以在终端中仅移除该应用的隔离属性：
+
+   ```bash
+   xattr -cr /Applications/OhPiChamber.app
+   ```
+
+3. 重新打开 OhPiChamber。
+
+### iOS
+
+未签名的 `App.ipa` 由移动端构建工作流生成，未在 iOS 真机上验证运行。要安装，请[用自己的 Apple ID 重新签名并侧载](/zh-cn/mobile/#ios)。
+
 ## Web + PWA
 
-运行 OhPiChamber 服务端需要满足前置依赖：Node.js 24.14+（主机网关）、PATH 中的 Bun 1.3.14+（Agent Service）以及 git。
+运行 OhPiChamber 服务端需要满足前置依赖：Node.js 24.14+（主机网关）、PATH 中的 Bun 1.3.14+（代理服务）以及 git。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
@@ -28,8 +72,24 @@ ohpichamber --ui-password be-creative-here
 
 该命令会让位于 PATH 上找到的任何其他 `omp`，因此你之后自行安装的 OMP 会在不删除任何内容的情况下接管。`omp update` 会答复 OhPiChamber 会让该命令保持最新 —— 请改为更新应用或 npm 包，因为内置运行时属于应用本身。该命令绝不会覆盖并非由 OhPiChamber 写入的文件。设置中会显示其安装状态，并可将其移除或重新添加。Docker 镜像在 `/usr/local/bin/omp` 处直接将该命令放入 PATH；拉取更新的镜像即可更新它。
 
-## 桌面
-
 ## 移动应用
 
-通过 TestFlight 安装 iPhone 应用，或从最新版本下载 Android 应用，然后将它与你的电脑配对。[移动应用与 PWA](/zh-cn/mobile/) 介绍了这两个步骤。
+安装 [Android APK 或 iOS IPA](/zh-cn/mobile/)，然后将应用与你的服务器配对。
+
+## Docker
+
+在运行 Linux x64 的 Docker 主机上，从本地检出的仓库目录运行以下命令。请先将 `OPENCHAMBER_UI_PASSWORD` 设置为高强度密码并导出。
+
+如果 Docker 以 root 身份运行，请先创建要挂载的目录，并将其所有者设为容器用户（`1000:1000`），然后再启动 Compose：
+
+```bash
+mkdir -p data/ohpichamber data/omp data/ssh workspaces
+sudo chown -R 1000:1000 data/ohpichamber data/omp data/ssh workspaces
+```
+
+```bash
+docker compose up -d --build
+curl -fsS http://localhost:3000/api/agent/v1/ready
+```
+
+返回 HTTP 200 表示代理服务已就绪。打开 `http://localhost:3000` 并使用界面密码登录。Compose 会映射端口 `3000`，将容器用户的 `~/.omp` 保存在 `./data/omp` 中，并将 OhPiChamber 数据（`~/.config/ohpichamber`）保存在 `./data/ohpichamber` 中。

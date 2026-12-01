@@ -11,9 +11,53 @@ Wähle die App, die zu deiner Arbeitsweise passt:
 - Web-App, die vom CLI gehostet wird und als PWA installiert werden kann
 - Mobile-App für iOS und Android
 
+## Plattformen im Testplan der Veröffentlichung
+
+Lade die veröffentlichten Dateien von [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest).
+
+| Plattform | Datei oder Abbild |
+| --- | --- |
+| Linux x64 (Desktop) | `OhPiChamber-<version>-linux-x86_64.AppImage` |
+| Linux x64 (eigenständiger Webserver) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) |
+| Windows | Installationsprogramm: `OhPiChamber-<version>-win-<arch>.exe`; Verzeichnisse für portable Tests: `win-unpacked/` (x64), `win-arm64-unpacked/` (arm64) |
+| Android | `OhPiChamber-<version>-<build>-android.apk` |
+| Docker `linux/amd64` | Lokal mit Docker Compose gebautes Abbild (`Dockerfile`) |
+
+### Portable Windows-Version
+
+Die entpackte App wird nicht auf GitHub Releases veröffentlicht. Führe zum Bauen diese Befehle im ausgecheckten Repository auf einem Windows-Rechner mit der Zielarchitektur aus. Installiere zuerst Node.js 24.14+, die in `package.json` festgelegte Bun-Version, Python und die C++-Buildtools von Visual Studio.
+
+Aktiviere den Entwicklermodus oder führe PowerShell als Administrator aus, damit der Build symbolische Links erstellen kann.
+
+```powershell
+bun install --frozen-lockfile
+bun run --cwd packages/electron package --win --dir
+```
+
+Lass das Build-Verzeichnis unverändert und öffne `OhPiChamber.exe` auf x64 aus `packages/electron/dist/win-unpacked/` oder auf arm64 aus `packages/electron/dist/win-arm64-unpacked/`.
+
+## Unsignierte Apple-Builds
+
+### macOS
+
+Wähle für Apple-Chips `OhPiChamber-<version>-mac-arm64.dmg` oder `OhPiChamber-<version>-mac-arm64.zip` und für Intel `OhPiChamber-<version>-mac-x64.dmg` oder `OhPiChamber-<version>-mac-x64.zip`. Die unsignierten DMG- und ZIP-Dateien sind weder notarisiert noch für diese Veröffentlichung im Betrieb geprüft.
+
+1. Öffne das DMG oder entpacke die ZIP-Datei und verschiebe `OhPiChamber.app` nach „Programme“.
+2. Prüfe die Herkunft aus der offiziellen Veröffentlichung und versuche, die App zu öffnen. Wenn macOS sie blockiert, wähle **Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen** oder hebe im Terminal die Quarantäne nur für diese App auf:
+
+   ```bash
+   xattr -cr /Applications/OhPiChamber.app
+   ```
+
+3. Öffne OhPiChamber erneut.
+
+### iOS
+
+Die unsignierte `App.ipa` wird im Build-Workflow für Mobilgeräte erstellt und wurde nicht auf iOS-Geräten im Betrieb geprüft. Zur Installation kannst du sie [mit deiner Apple-ID neu signieren und manuell installieren](/de/mobile/#ios).
+
 ## Web + PWA
 
-Der Betrieb von OhPiChamber erfordert erfüllte Voraussetzungen: Node.js 24.14+ für das Host-Gateway, Bun 1.3.14+ im PATH für den Agent Service sowie git.
+Der Betrieb von OhPiChamber erfordert erfüllte Voraussetzungen: Node.js 24.14+ für das Host-Gateway, Bun 1.3.14+ im PATH für den Agentendienst sowie git.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
@@ -26,10 +70,26 @@ ohpichamber --ui-password be-creative-here
 
 Wenn auf deinem Rechner kein anderes `omp` installiert ist, legt OhPiChamber einen `omp`-Befehl auf deinem PATH an, damit Terminal und App dieselbe gebündelte OMP-Version mit demselben `~/.omp/agent` nutzen. Die Desktop-App installiert ihn beim Start, das `ohpichamber`-CLI beim ersten Lauf. Unter Linux und macOS ist der PATH-Eintrag `~/.local/bin/omp`, unter Windows eine benutzereigene `omp.cmd`. Falls das Verzeichnis noch nicht auf deinem PATH liegt, gibt das CLI die Zeile aus, die du in dein Shell-Profil aufnimmst.
 
-Der Befehl weicht jedem anderen `omp` auf dem PATH: Eine später selbst installierte OMP-Version übernimmt, ohne dass etwas entfernt wird. `omp update` antwortet, dass OhPiChamber den Befehl aktuell hält — aktualisiere stattdessen die App oder das npm-Paket, denn die gebündelte Laufzeit gehört der App. Der Befehl überschreibt niemals eine Datei, die OhPiChamber nicht geschrieben hat. In den Einstellungen siehst du, ob er installiert ist, und kannst ihn entfernen oder wieder hinzufügen. Das Docker-Image trägt den Befehl direkt auf seinem PATH unter `/usr/local/bin/omp`; ein neueres Image aktualisiert ihn.
-
-## Desktop
+Der Befehl weicht jedem anderen `omp` auf dem PATH: Eine später selbst installierte OMP-Version übernimmt, ohne dass etwas entfernt wird. `omp update` antwortet, dass OhPiChamber den Befehl aktuell hält — aktualisiere stattdessen die App oder das npm-Paket, denn die gebündelte Laufzeit gehört der App. Der Befehl überschreibt niemals eine Datei, die OhPiChamber nicht geschrieben hat. In den Einstellungen siehst du, ob er installiert ist, und kannst ihn entfernen oder wieder hinzufügen. Das Docker-Image trägt den Befehl direkt auf seinem PATH unter `/usr/local/bin/omp`.
 
 ## Mobil
 
-Installiere die iPhone-App über TestFlight oder die Android-App aus dem neuesten Release und kopple sie dann mit deinem Rechner. [Mobile Apps & PWA](/de/mobile/) beschreibt beide Schritte.
+Installiere die [Android-APK oder iOS-IPA](/de/mobile/) und kopple die App mit deinem Server.
+
+## Docker
+
+Führe die Befehle auf einem Linux-x64-Docker-Host im ausgecheckten Repository aus. Setze und exportiere zuerst `OPENCHAMBER_UI_PASSWORD` mit einem starken Passwort.
+
+Wenn Docker mit Root-Rechten läuft, lege vor dem Start von Compose die einzuhängenden Verzeichnisse an und übertrage sie dem Container-Benutzer (`1000:1000`):
+
+```bash
+mkdir -p data/ohpichamber data/omp data/ssh workspaces
+sudo chown -R 1000:1000 data/ohpichamber data/omp data/ssh workspaces
+```
+
+```bash
+docker compose up -d --build
+curl -fsS http://localhost:3000/api/agent/v1/ready
+```
+
+HTTP 200 bedeutet, dass der Agentendienst bereit ist. Öffne `http://localhost:3000` und melde dich mit dem Passwort für die Oberfläche an. Compose leitet Port `3000` weiter und speichert `~/.omp` des Container-Benutzers in `./data/omp` und die OhPiChamber-Daten (`~/.config/ohpichamber`) in `./data/ohpichamber`.

@@ -5,19 +5,29 @@ description: OhPiChamber uygulamasını iOS veya Android'e kurun ve sunucunuza b
 
 # Mobil Uygulamalar ve PWA
 
-OhPiChamber'ın iPhone ve Android için yerel uygulamaları var. Böylece oturumları izleyebilir, aracılara yanıt verebilir ve işleri telefonunuzdan yönetebilirsiniz. Evde Wi-Fi üzerinden de, [Private Relay](/private-relay/) ile her yerden de çalışır.
+OhPiChamber'ın iPhone ve Android için yerel uygulamaları var. Böylece oturumları izleyebilir, aracılara yanıt verebilir ve işleri telefonunuzdan yönetebilirsiniz. Evde Wi-Fi üzerinden de, [Özel Relay](/private-relay/) ile her yerden de çalışır.
 
 ## Uygulamayı yükleyin
 
-- **iPhone/iPad** — [TestFlight beta](https://testflight.apple.com/join/5ek6GU1E) sürümüne katılın
+### Android
+
+[GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) sayfasından `OhPiChamber-<version>-<build>-android.apk` dosyasını indirip aygıtınızda açın. Android sorarsa tarayıcının veya dosya yöneticisinin yükleme yapmasına izin verin, ardından izni kapatın.
+
+### iOS
+
+Mobil sürüm iş akışı, imzasız `App.ipa` dosyasını `openchamber-ios-<version>-<build>` adlı derleme çıktısında sağlar. Uygulamanın çalışması iOS aygıtlarında sınanmamıştır.
+
+1. GitHub'da oturum açın ve uygulamanın derlendiği deponun **Actions** sekmesini açın. İlgili **Mobile Release** çalıştırmasını (veya onu çağıran **Release** çalıştırmasını) açıp **Artifacts** bölümünden iOS çıktısını indirin. IPA, GitHub Releases sayfasında yer almaz. İndirdiğiniz ZIP dosyasından `App.ipa` dosyasını çıkarın. **Release** deneme çalıştırması IPA oluşturmaz. Deneme çalıştırmasındaki aday sürüm için aynı kaynak kod revizyonunda iOS derlemesi etkin olan ayrı bir **Mobile Release** çalıştırmasını arayın.
+2. iPhone veya iPad'inizde [AltStore Classic](https://faq.altstore.io/#altstore-classic), bilgisayarınızda AltServer kurulumunu yapın. Aygıt isterse geliştirici modunu açın.
+3. Aygıtınızdaki AltStore'da kendi Apple Kimliğinizle oturum açın. **Uygulamalarım → +** bölümünden `App.ipa` dosyasını seçin. AltStore uygulamayı imzalar ve TestFlight olmadan yükler. Ücretsiz hesapta imzayı yedi gün dolmadan yenileyin.
 
 ## Sunucunuza bağlayın
 
-1. OhPiChamber'ın çalıştığı bilgisayarda **Settings → Remote Instances → Connect to this server** yolunu açın ve **Add a device** düğmesine basın.
-2. **Anywhere** seçin veya telefonu sadece evde kullanacaksanız **Home network only** seçin ve **Create QR code** düğmesine basın.
-3. Mobil uygulamada **Scan QR code** seçeneğine dokunun ve kamerayı koda doğrultun.
+1. OhPiChamber'ın çalıştığı bilgisayarda **Ayarlar → Uzak instance'lar → Bu sunucuya bağlan** yolunu açın ve **Cihaz ekle** düğmesine basın.
+2. **Her yerden** seçin veya telefonu sadece evde kullanacaksanız **Yalnızca ev ağı** seçin ve **QR kodu oluştur** düğmesine basın.
+3. Mobil uygulamada **QR kodu tara** seçeneğine dokunun ve kamerayı koda doğrultun.
 
-Uygulama bağlanır ve sunucuyu hatırlar. QR kod tek kullanımlıktır ve her cihazın kendine ait, iptal edilebilir bir belirteci olur. Eşlemenin nasıl güvenli kaldığını [Connect a Device](/connect-devices/) sayfasında görebilirsiniz.
+Uygulama bağlanır ve sunucuyu hatırlar. QR kod tek kullanımlıktır ve her cihazın kendine ait, iptal edilebilir bir belirteci olur. Eşlemenin nasıl güvenli kaldığını [Aygıt bağlama](/connect-devices/) sayfasında görebilirsiniz.
 
 Birkaç sunucuyla eşleşebilir ve instance listesinden aralarında geçiş yapabilirsiniz. Uygulama, her biri için erişilebilir olup olmadığını ve yerel ağ üzerinden mi yoksa relay üzerinden mi bağlı olduğunuzu gösterir.
 
@@ -25,18 +35,18 @@ Birkaç sunucuyla eşleşebilir ve instance listesinden aralarında geçiş yapa
 
 Hiç uygulama mağazası istemiyor musunuz? Web uygulaması doğrudan tarayıcıdan kurulabilir:
 
-- **desktop browser** — adres çubuğundaki **Install** seçeneğini kullanın
-- **iPhone/iPad (Safari)** — Share → **Add to Home Screen**
-- **Android (Chrome)** — menü → **Install app** / **Add to Home Screen**
+- **masaüstü tarayıcı** — adres çubuğundaki **Yükle** seçeneğini kullanın
+- **iPhone/iPad (Safari)** — Paylaş → **Ana Ekrana Ekle**
+- **Android (Chrome)** — menü → **Uygulamayı yükle** / **Ana Ekrana Ekle**
 
-Ağınızın dışından PWA'ya erişmek için bir [tunnel](/tunnels/) ve güçlü bir [UI password](/security/) gerekir. Yerel uygulamalar bunu sizin için relay üzerinden halleder.
+Ağınızın dışından PWA'ya erişmek için bir [tünel](/tunnels/) ve güçlü bir [arayüz parolası](/security/) gerekir. Yerel uygulamalar bunu sizin için relay üzerinden halleder.
 
 ## Mobil ayarlar
 
-**Settings → OhPiChamber** altında, mobil ve kurulu deneyimi ayarlayan birkaç seçenek vardır. Uygulamanın kurulu adı, ekran yönü ve ekran klavyesinin davranışı bunlara dahildir.
+**Ayarlar → OhPiChamber** altında, mobil ve kurulu deneyimi ayarlayan birkaç seçenek vardır. Uygulamanın kurulu adı, ekran yönü ve ekran klavyesinin davranışı bunlara dahildir.
 
 ## İlgili
 
-- [Connect a Device](/connect-devices/) — eşleştirme, tek kullanımlık QR kodlar ve cihaz yönetimi
-- [Private Relay](/private-relay/) — "Anywhere" erişimi nasıl çalışır
-- [Security](/security/) — UI'yı açığa çıkarmadan önce koruyun
+- [Aygıt bağlama](/connect-devices/) — eşleştirme, tek kullanımlık QR kodlar ve cihaz yönetimi
+- [Özel Relay](/private-relay/) — “Her yerden” erişimi nasıl çalışır
+- [Güvenlik](/security/) — UI'yı açığa çıkarmadan önce koruyun

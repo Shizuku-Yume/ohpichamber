@@ -31,7 +31,11 @@ function installedDependency(name, owner) {
 
 // Preserve each installed package's own dependency resolution, including multiple
 // versions and cycles. All links remain relative and entirely inside the payload.
-export function stageDependencyClosure(source, destination, { platform = process.platform, architecture = process.arch } = {}) {
+export function stageDependencyClosure(source, destination, {
+  platform = process.platform,
+  architecture = process.arch,
+  windowsArm64Tokenizer,
+} = {}) {
   const seen = new Map();
   const packages = [];
   const copy = (directory, target) => {
@@ -54,6 +58,11 @@ export function stageDependencyClosure(source, destination, { platform = process
       },
       recursive: true, dereference: true,
     });
+    if (windowsArm64Tokenizer && manifest.name === '@anush008/tokenizers' && platform === 'win32' && architecture === 'arm64') {
+      const expectedVersion = '0.6.0';
+      if (manifest.version !== expectedVersion) throw new Error(`Windows ARM64 tokenizer was built for ${expectedVersion}, not ${manifest.version}`);
+      fs.copyFileSync(windowsArm64Tokenizer, path.join(output, 'tokenizers.win32-arm64-msvc.node'));
+    }
     const dependencies = { ...manifest.peerDependencies, ...manifest.dependencies, ...manifest.optionalDependencies };
     for (const name of Object.keys(dependencies).sort()) {
       const optional = Object.hasOwn(manifest.optionalDependencies ?? {}, name)
@@ -120,7 +129,9 @@ export function prepareAgentRuntime({ bunPath = process.execPath, output = path.
   fs.rmSync(temporary, { recursive: true, force: true });
   fs.mkdirSync(temporary, { recursive: true });
   try {
-    const packages = stageDependencyClosure(path.join(workspaceRoot, 'packages', 'agent-service'), temporary);
+    const packages = stageDependencyClosure(path.join(workspaceRoot, 'packages', 'agent-service'), temporary, {
+      windowsArm64Tokenizer: process.env.OPENCHAMBER_WIN_ARM64_TOKENIZER,
+    });
     const cliSource = installedDependency('@oh-my-pi/pi-coding-agent', path.join(workspaceRoot, 'packages', 'agent-service'));
     if (!cliSource) throw new Error('Installed @oh-my-pi/pi-coding-agent is missing');
     const cliRoot = path.join(temporary, 'cli');

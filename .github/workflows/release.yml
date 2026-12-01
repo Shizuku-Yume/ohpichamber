@@ -433,8 +433,10 @@ jobs:
         run: |
           $name = "ripgrep-${env:RG_VERSION}-${env:RG_TARGET}"
           $archive = Join-Path $env:RUNNER_TEMP "$name.zip"
-          $url = "https://github.com/BurntSushi/ripgrep/releases/download/$env:RG_VERSION/$name.zip"
-          Invoke-WebRequest -Uri $url -OutFile $archive
+          $url = "https://github.com/BurntSushi/ripgrep/releases/download/$env:RG_VERSION/$name.zip" +
+            "?candidate=${env:GITHUB_RUN_ID}-${env:GITHUB_RUN_ATTEMPT}"
+          curl.exe --fail --silent --show-error --location --retry 3 --retry-all-errors $url -o $archive
+          if ($LASTEXITCODE -ne 0) { throw "Could not download $name.zip" }
           if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:RG_SHA256) {
             throw "Checksum mismatch for $name.zip"
           }
@@ -444,6 +446,28 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Build Windows ARM64 tokenizer binding
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          # The tokenizer 0.6.0 release does not ship a Windows ARM64 binary.
+          $revision = '7e02f446be5a1d2443db82aa41c942f91209009e'
+          $checksum = '3a47f3b37defc034f8675bb5fdb7d91fb27636d5aabadb7ee42d47d485872675'
+          $archive = Join-Path $env:RUNNER_TEMP "tokenizers-$revision.tar.gz"
+          curl.exe --fail --silent --show-error --location --retry 3 "https://codeload.github.com/Anush008/tokenizers/tar.gz/$revision" -o $archive
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $archive -Algorithm SHA256).Hash -ne $checksum) {
+            throw 'Tokenizer source download failed or did not match the expected SHA-256'
+          }
+          tar.exe -xzf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw 'Could not extract tokenizer source' }
+          $source = Join-Path $env:RUNNER_TEMP "tokenizers-$revision"
+          Copy-Item 'vendor/tokenizers/0.6.0/Cargo.lock' $source
+          rustup target add aarch64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Could not set up the ARM64 Rust target' }
+          cargo build --locked --release --target aarch64-pc-windows-msvc --manifest-path (Join-Path $source 'Cargo.toml')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build the Windows ARM64 tokenizer' }
+          $library = Join-Path $source 'target/aarch64-pc-windows-msvc/release/anush008_tokenizers.dll'
+          "OPENCHAMBER_WIN_ARM64_TOKENIZER=$library" >> $env:GITHUB_ENV
 
       - name: Build web assets
         working-directory: packages/electron

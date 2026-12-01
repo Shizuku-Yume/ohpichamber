@@ -54,6 +54,20 @@ async function main() {
     });
     if (imports.status !== 0) throw new Error(`Packaged SDK/native import failed for ${specifier}: ${imports.error ?? imports.stderr}`);
   }
+  const tokenization = spawnSync(runtime.bunPath, ['--no-env-file', '-e', `
+    import { createRequire } from 'node:module';
+    const require = createRequire(import.meta.resolve('fastembed'));
+    const { Tokenizer } = require('@anush008/tokenizers');
+    const tokenizer = Tokenizer.fromString(JSON.stringify({
+      version: '1.0', added_tokens: [],
+      model: { type: 'WordLevel', vocab: { '[UNK]': 0, ready: 1 }, unk_token: '[UNK]' },
+    }));
+    const ids = (await tokenizer.encode('ready')).getIds();
+    if (ids.length !== 1 || ids[0] !== 1) throw new Error('Unexpected token IDs: ' + ids);
+  `], {
+    cwd: path.join(payload, 'service'), encoding: 'utf8', timeout: 60000, windowsHide: true,
+  });
+  if (tokenization.status !== 0) throw new Error(`Packaged Fastembed tokenizer probe failed: ${tokenization.error ?? tokenization.stderr}`);
   if (!process.versions.bun) await import('../../web/scripts/register-server-sources.mjs');
   const { createAgentServiceSupervisor } = await import('../../web/server/lib/host/agent-service-supervisor.js');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-packaged-agent-'));

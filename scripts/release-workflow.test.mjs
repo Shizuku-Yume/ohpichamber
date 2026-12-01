@@ -81,8 +81,12 @@ test('Windows release packaging stages the agent runtime and ripgrep on native r
   const index = (name) => windows.steps.findIndex((step) => step.name === name);
   const download = index('Download target ripgrep');
   const stage = index('Prepare bundled Agent Runtime');
+  const tokenizer = index('Build Windows ARM64 tokenizer binding');
   assert.ok(download >= 0 && download < stage);
   assert.match(windows.steps[download].run, /Get-FileHash[\s\S]+OPENCHAMBER_RIPGREP/);
+  assert.ok(index('Install dependencies') < tokenizer && tokenizer < stage);
+  assert.equal(windows.steps[tokenizer].if, "matrix.arch == 'arm64'");
+  assert.match(windows.steps[tokenizer].run, /Get-FileHash[\s\S]+cargo build --locked[\s\S]+OPENCHAMBER_WIN_ARM64_TOKENIZER/);
 });
 
 test('Linux and macOS release packaging provision checksum-verified ripgrep before the build', () => {

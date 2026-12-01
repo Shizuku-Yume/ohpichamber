@@ -106,6 +106,29 @@ test('omits absent optional and incompatible optional platform packages', t => {
   assert.deepEqual(stageDependencyClosure(source, output, { platform: 'linux' }).map(item => item.name), ['service']);
 });
 
+test('stages the matching Windows ARM64 binding beside the tokenizer loader only on that target', t => {
+  const { root, pkg, source, output } = fixture(t);
+  const name = '@anush008/tokenizers';
+  pkg(source, { name: 'service', version: '1', dependencies: { [name]: '0.6.0' } });
+  const dependency = path.join(source, 'node_modules', name);
+  pkg(dependency, { name, version: '0.6.0' });
+  const binding = path.join(root, 'compiled.node');
+  fs.writeFileSync(binding, 'native-bytes');
+  const file = 'tokenizers.win32-arm64-msvc.node';
+  const target = { platform: 'win32', architecture: 'arm64' };
+  const developmentOutput = path.join(root, 'development');
+  const [, developmentTokenizer] = stageDependencyClosure(source, developmentOutput, target);
+  assert.equal(fs.existsSync(path.join(developmentOutput, developmentTokenizer.path, file)), false);
+  const [ , tokenizer ] = stageDependencyClosure(source, output, { ...target, windowsArm64Tokenizer: binding });
+  assert.equal(fs.readFileSync(path.join(output, tokenizer.path, file), 'utf8'), 'native-bytes');
+  assert.equal(fs.existsSync(path.join(dependency, file)), false);
+  const otherOutput = path.join(root, 'x64');
+  stageDependencyClosure(source, otherOutput, { ...target, architecture: 'x64', windowsArm64Tokenizer: binding });
+  assert.equal(fs.existsSync(path.join(otherOutput, tokenizer.path, file)), false);
+  pkg(dependency, { name, version: '0.6.1' });
+  assert.throws(() => stageDependencyClosure(source, output, { ...target, windowsArm64Tokenizer: binding }), /not 0\.6\.1/);
+});
+
 test('stages installed packages shadowed by Bun builtins from their actual nearest owner', t => {
   const { root, pkg, source, output } = fixture(t);
   pkg(source, { name: 'service', version: '1', dependencies: { puppeteer: '1', ws: 'outer' } });

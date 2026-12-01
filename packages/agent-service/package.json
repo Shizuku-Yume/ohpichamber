@@ -30,7 +30,7 @@
     "@oh-my-pi/snapcompact": "file:../../vendor/omp/b55cd1bb/tarballs/oh-my-pi-snapcompact-19.2.1.tgz",
     "@openchamber/agent-contract": "workspace:*",
     "fastembed": "3.0.0",
-    "onnxruntime-node": "1.26.0",
+    "onnxruntime-node": "1.23.2",
     "zod": "^4.3.6"
   },
   "devDependencies": {

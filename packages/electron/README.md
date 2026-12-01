@@ -8,6 +8,10 @@ This package owns the native shell: windows, menus, deep links, native notificat
 
 Electron is retained in OhPiChamber. It embeds the Node.js Host Gateway; the shared Web startup pipeline now starts the separate supervised Bun Agent Service behind `/api/agent/v1`. Packaged Agent Runtime staging has landed via `prepare:agent-runtime` and `verify:agent-runtime` (staging pinned Bun, Agent Service bundles, and native assets); full packaged UI and runtime certification remains open. See [migration architecture](../../.workflow/omp-migration/architecture.md).
 
+For Windows ARM64 packaging, the release workflow builds the missing tokenizer 0.6.0 N-API binding from checksum-verified upstream source using the checked-in Cargo lockfile. For local packaging or to use Fastembed in Electron development, follow the same workflow step and set `OPENCHAMBER_WIN_ARM64_TOKENIZER` to the resulting DLL path before staging. Development can start without this binding; packaged verification requires it.
+
+Keep the Agent Service's direct ONNX Runtime pin on a release with an Intel macOS binary. Fastembed separately uses its own ONNX Runtime pin.
+
 ## How It Runs
 
 The app always runs its bundled Bun and bundled, patched OMP SDK: the staged

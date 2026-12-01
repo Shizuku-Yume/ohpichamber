@@ -1,7 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, jest, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChatColumnActionsContext, useChatColumnActions } from '@/components/chat/chatColumnSession';
+import { CHAT_INPUT_EDITOR_SELECTOR } from '@/components/chat/composer/editor/dom';
 import { MobileCommentComposerContext } from '@/components/chat/composer/comment/MobileCommentComposerContext';
 import { createMobileCommentDraftController } from '@/components/chat/composer/comment/mobileCommentDraft';
 import type { AnnotationSessionResult } from '@/lib/browser/annotationSession';
@@ -92,6 +93,101 @@ async function checkScreenshotDestination(pinned: boolean) {
 
 test('a saved main annotation callback captures the current destinations through screenshot preparation', () => checkScreenshotDestination(false));
 test('a pinned annotation and screenshot go to its own composer while another chat is active', () => checkScreenshotDestination(true));
+
+test('returns focus on the next task only while the attachment hook is mounted', async () => {
+  const dom = installHookTestDom();
+  const root = createRoot(dom.container);
+  const query = spyOn(document, 'querySelectorAll');
+  let attach: ReturnType<typeof useAnnotationAttach> | undefined;
+  function Probe() {
+    attach = useAnnotationAttach(directory);
+    return null;
+  }
+  const result: AnnotationSessionResult = {
+    screenshot: null,
+    payload: {
+      id: 'annotation-focus', pageUrl: 'https://example.test', pageTitle: 'Example',
+      viewport: { width: 800, height: 600 }, devicePixelRatio: 1,
+      comment: 'Change this', elements: [], regions: [], strokes: [],
+    },
+  };
+  useInputStore.setState({ composerAddress: address('ses_focus') });
+  jest.useFakeTimers();
+  try {
+    try {
+      await act(async () => root.render(<I18nProvider><Probe /></I18nProvider>));
+      await act(async () => { expect(await attach?.(result)).toBe(true); });
+      expect(query).not.toHaveBeenCalledWith(CHAT_INPUT_EDITOR_SELECTOR);
+      jest.advanceTimersByTime(0);
+      expect(query).toHaveBeenCalledWith(CHAT_INPUT_EDITOR_SELECTOR);
+      query.mockClear();
+
+      await act(async () => { expect(await attach?.(result)).toBe(true); });
+      expect(query).not.toHaveBeenCalledWith(CHAT_INPUT_EDITOR_SELECTOR);
+    } finally {
+      await act(async () => root.unmount());
+      query.mockRestore();
+      useInputStore.setState({ composerAddress: null });
+      useInlineCommentDraftStore.setState({ drafts: {} });
+      dom.restore();
+    }
+    jest.advanceTimersByTime(0);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('does not refocus when screenshot preparation completes after unmount', async () => {
+  const dom = installHookTestDom();
+  const root = createRoot(dom.container);
+  const focusInput = mock(() => undefined);
+  const screenshotReady = Promise.withResolvers<void>();
+  const originalAdd = useInputStore.getState().addAttachedFile;
+  const addAttachedFile = mock<typeof originalAdd>(async (file, target) => {
+    await screenshotReady.promise;
+    useInputStore.getState().addRestoredAttachment({ url: 'data:image/png;base64,AA==', mimeType: file.type, filename: file.name }, target);
+    return true;
+  });
+  let attach: ReturnType<typeof useAnnotationAttach> | undefined;
+  function Probe() {
+    attach = useAnnotationAttach(directory);
+    return null;
+  }
+  function Column() {
+    const actions = useChatColumnActions();
+    return <ChatColumnActionsContext.Provider value={{ ...actions, focusInput }}><Probe /></ChatColumnActionsContext.Provider>;
+  }
+  const target = { directory, sessionKey: 'ses_late_focus' };
+  useInputStore.setState({ composerAddress: address(target.sessionKey), addAttachedFile });
+  jest.useFakeTimers();
+  try {
+    let pending: Promise<boolean> | undefined;
+    try {
+      await act(async () => root.render(<I18nProvider><Column /></I18nProvider>));
+      pending = attach?.({
+        screenshot: new File(['image'], 'annotation.png', { type: 'image/png' }),
+        payload: {
+          id: 'annotation-late-focus', pageUrl: 'https://example.test', pageTitle: 'Example',
+          viewport: { width: 800, height: 600 }, devicePixelRatio: 1,
+          comment: 'Change this', elements: [], regions: [], strokes: [],
+        },
+      });
+      expect(addAttachedFile).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => root.unmount());
+      dom.restore();
+    }
+    screenshotReady.resolve();
+    expect(await pending).toBe(true);
+    expect(useInlineCommentDraftStore.getState().getDrafts(target)[0]?.screenshot).toBe('annotation.png');
+    jest.advanceTimersByTime(0);
+    expect(focusInput).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+    useInputStore.setState({ addAttachedFile: originalAdd, composerAddress: null, attachedFiles: [], attachmentDraftKey: null, attachmentDrafts: new Map() });
+    useInlineCommentDraftStore.setState({ drafts: {} });
+  }
+});
 
 test('a pinned screenshot still lands when another composer takes focus during the read', async () => {
   const dom = installHookTestDom();

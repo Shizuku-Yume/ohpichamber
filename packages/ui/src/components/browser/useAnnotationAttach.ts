@@ -7,7 +7,6 @@ import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { createInlineCommentDraftId, useInlineCommentDraftStore, type InlineCommentDraftTarget } from '@/stores/useInlineCommentDraftStore';
 import { useInputStore } from '@/sync/input-store';
-import { runNextTask } from '@/lib/timing/runNextTask';
 import { readComposerAddress } from '@/hooks/useComposerAddress';
 import { formatBrowserAnnotationPrompt } from '@/lib/browser/annotationPrompt';
 import { saveAnnotationScreenshot } from '@/lib/browser/annotationScreenshotStore';
@@ -21,8 +20,19 @@ export const useAnnotationAttach = (directory: string, intro?: string) => {
   const composer = useMobileCommentComposerController();
   const addInlineCommentDraft = useInlineCommentDraftStore((state) => state.addDraft);
   const addAttachedFile = useInputStore((state) => state.addAttachedFile);
+  const focusTimersRef = React.useRef<Set<number> | null>(null);
+
+  React.useLayoutEffect(() => {
+    const focusTimers = new Set<number>();
+    focusTimersRef.current = focusTimers;
+    return () => {
+      focusTimersRef.current = null;
+      for (const timer of focusTimers) window.clearTimeout(timer);
+    };
+  }, []);
 
   return React.useCallback(async (result: AnnotationSessionResult, wanted: () => boolean = () => true): Promise<boolean> => {
+    const focusTimers = focusTimersRef.current;
     const scope = pinned ? composer?.getScope() : null;
     const { inline: target, attachments } = pinned
       ? { inline: scope ?? null, attachments: scope ? createChatDraftIdentity(scope.runtimeKey, scope.directory, scope.sessionKey) : null }
@@ -75,7 +85,13 @@ export const useAnnotationAttach = (directory: string, intro?: string) => {
     }, { written: true });
 
     toast.success(t('contextPanel.browser.annotate.attached'));
-    runNextTask(focusInput);
+    if (focusTimers && focusTimers === focusTimersRef.current) {
+      const timer = window.setTimeout(() => {
+        focusTimers.delete(timer);
+        focusInput();
+      }, 0);
+      focusTimers.add(timer);
+    }
     return true;
   }, [addAttachedFile, addInlineCommentDraft, composer, directory, focusInput, intro, pinned, t]);
 };

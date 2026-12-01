@@ -69,7 +69,9 @@ export function summarizeLiveActivity(messages: readonly ChatMessageEntry[]): Li
             const callKey = `${message.turnId}\0${part.toolCallId}`;
             if (seen.has(callKey)) continue;
             seen.add(callKey);
-            if (isShellTool(part.toolName) && (!part.isError || executionSchema.safeParse(part.output).data?.details.exitCode !== undefined)) summary.commands++;
+            if (isShellTool(part.toolName) && (!part.isError || part.errorKind === 'timeout' || executionSchema.safeParse(part.output).data?.details.exitCode !== undefined)) {
+                summary.commands++;
+            }
             if (part.isError) continue;
             summary.explored ||= isExplorationTool(part.toolName);
             summary.researched ||= isWebTool(part.toolName);

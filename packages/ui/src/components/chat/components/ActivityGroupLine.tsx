@@ -3,17 +3,16 @@ import React from 'react';
 import { DiffCount } from '@/components/ui/diff-count';
 import { useI18n, type I18nKey } from '@/lib/i18n';
 import type { Part } from '@openchamber/agent-contract';
-import { isFileChangeTool, toolInputPaths } from '@/lib/toolHelpers';
+import { isFileChangeTool, isShellTool, toolInputPaths } from '@/lib/toolHelpers';
 import { toolPresentation } from '@/lib/toolPresentation';
 import { countActivityGroup, type ActivityGroupCounts } from '../lib/turns/activityGroups';
 import { summarizeLiveActivity } from '../lib/turns/liveActivitySummary';
 import type { ChatMessageEntry, TurnRecord } from '../lib/turns/types';
 import { FoldLine } from './FoldLine';
 
-type CountLabel = { count: Exclude<keyof ActivityGroupCounts, 'other' | 'failed'>; one: I18nKey; many: I18nKey };
+type CountLabel = { count: Exclude<keyof ActivityGroupCounts, 'commands' | 'other' | 'failed'>; one: I18nKey; many: I18nKey };
 
 const COUNT_LABELS: readonly CountLabel[] = [
-    { count: 'commands', one: 'chat.liveActivity.ranCommand', many: 'chat.liveActivity.ranCommands' },
     { count: 'reads', one: 'chat.activityGroup.read', many: 'chat.activityGroup.reads' },
     { count: 'searches', one: 'chat.activityGroup.search', many: 'chat.activityGroup.searches' },
     { count: 'web', one: 'chat.activityGroup.webCall', many: 'chat.activityGroup.webCalls' },
@@ -55,13 +54,21 @@ export const ActivityGroupLine: React.FC<{ turn: TurnRecord; parts: readonly Par
     const counts = React.useMemo(() => countActivityGroup(parts), [parts]);
     const summary = React.useMemo(() => {
         const ids = new Set(parts.map((part) => part.partId));
+        const commandIds = new Set(parts.flatMap((part) =>
+            part.type === 'tool_call' && isShellTool(part.toolName) ? [part.toolCallId] : [],
+        ));
         const own = (message: ChatMessageEntry) => {
-            const partsOfMessage = message.parts.filter((part) => ids.has(part.partId));
+            const partsOfMessage = message.parts.filter((part) =>
+                part.type === 'tool_result' && isShellTool(part.toolName) ? commandIds.has(part.toolCallId) : ids.has(part.partId),
+            );
             return partsOfMessage.length > 0 ? [{ ...message, parts: partsOfMessage }] : [];
         };
         return summarizeLiveActivity(turn.assistantMessages.flatMap(own));
     }, [parts, turn.assistantMessages]);
     const labels = COUNT_LABELS.flatMap(({ count, one, many }) => (counts[count] > 0 ? [t(counts[count] === 1 ? one : many, { count: counts[count] })] : []));
+    if (summary.commands > 0) {
+        labels.unshift(t(summary.commands === 1 ? 'chat.liveActivity.ranCommand' : 'chat.liveActivity.ranCommands', { count: summary.commands }));
+    }
     if (counts.other.size > 0) {
         labels.push([...counts.other].map(([tool, count]) => {
             const label = toolPresentation(tool).label;
@@ -79,7 +86,7 @@ export const ActivityGroupLine: React.FC<{ turn: TurnRecord; parts: readonly Par
                 </span>
             ) : null}
             <span className="min-w-0 truncate">
-                {files > 0 ? null : <span className="text-[var(--tools-title)]">{labels[0]}</span>}
+                {files > 0 ? null : <span className="text-[var(--tools-title)]">{labels[0] ?? t('chat.liveActivity.title')}</span>}
                 {files > 0 ? labels.map((label) => ` · ${label}`) : labels.slice(1).map((label) => ` · ${label}`)}
             </span>
             {counts.failed > 0 ? (

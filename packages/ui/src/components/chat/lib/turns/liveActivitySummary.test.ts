@@ -73,12 +73,13 @@ describe('native turn activity summary', () => {
         const summary = summarizeLiveActivity([message([
             result('bash', 'bash'),
             result('failed-bash', 'bash', { exitCode: 1 }, true),
+            { ...result('timeout-bash', 'bash', { timedOut: true }, true), errorKind: 'timeout' },
             result('denied-bash', 'bash', {}, true),
             result('shell', 'shell'),
             result('task', 'task', { results: [{ id: 'worker-a' }], progress: [{ id: 'worker-a' }, { id: 'worker-b' }] }),
             result('read', 'read'), result('search', 'web_search'),
         ])]);
-        expect(summary).toMatchObject({ commands: 2, subagents: 2, explored: true, researched: true });
+        expect(summary).toMatchObject({ commands: 3, subagents: 2, explored: true, researched: true });
     });
     test('never treats pending, failed, legacy or device writes as file mutations', () => {
         const summary = summarizeLiveActivity([message([

@@ -39,6 +39,8 @@ plugin({
 // Loaded after the plugin: its imports reach the logo glob that Bun cannot
 // expand on its own.
 const { TurnFold, TurnPagesRow } = await import('./LiveTurnActivity');
+const { ActivityGroupLine } = await import('./ActivityGroupLine');
+const { segmentActivity } = await import('../lib/turns/activityGroups');
 const { buildTimelineRows } = await import('../lib/turns/timelineRows');
 const { useTurnFoldContexts } = await import('./useTurnFold');
 const { LiveFinalActivityContext, LiveTurnHoistedPagesContext } = await import('./liveActivityContext');
@@ -204,6 +206,51 @@ describe('live Activity with the real message body', () => {
     afterEach(async () => {
         await act(async () => root.unmount());
         restore();
+    });
+
+    test('does not report a shell command as run until its execution is confirmed', async () => {
+        const call = {
+            type: 'tool_call', partId: 'bash-call', toolCallId: 'bash', toolName: 'bash', input: { command: 'pwd' },
+        } as const;
+        const renderGroup = async (parts: Part[]) => {
+            const record = turn([assistant('shell', parts)]);
+            await act(async () => root.render(
+                <I18nProvider><ActivityGroupLine turn={record} parts={parts} open={false} onToggle={() => undefined} /></I18nProvider>,
+            ));
+        };
+        await renderGroup([{ ...call, status: 'pending_approval' }]);
+        expect(container.querySelector('button')?.textContent).toContain('Activity');
+        expect(container.textContent).not.toContain('Ran 1 command');
+
+        await renderGroup([
+            { ...call, status: 'denied' },
+            { type: 'tool_result', partId: 'bash-result', toolCallId: 'bash', toolName: 'bash', isError: true, error: 'Denied' },
+        ]);
+        expect(container.textContent).not.toContain('Ran 1 command');
+
+        await renderGroup([
+            { ...call, status: 'completed' },
+            { type: 'tool_result', partId: 'bash-result', toolCallId: 'bash', toolName: 'bash', isError: false, output: '/project' },
+        ]);
+        expect(container.textContent).toContain('Ran 1 command');
+    });
+
+    test('attributes appended shell results to the group containing the calls', async () => {
+        const calls = ['first', 'second'].map((toolCallId): Part => ({
+            type: 'tool_call', partId: toolCallId, toolCallId, toolName: 'bash', input: { command: 'pwd' }, status: 'completed',
+        }));
+        const results = ['first', 'second'].map((toolCallId): Part => ({
+            type: 'tool_result', partId: `${toolCallId}-result`, toolCallId, toolName: 'bash', isError: false, output: '/project',
+        }));
+        const record = turn([assistant('combined', [...calls, ...editParts, ...results])]);
+        const groups = segmentActivity(record.assistantMessages, false, true);
+        await act(async () => root.render(<I18nProvider>{groups.map((group) => (
+            <ActivityGroupLine key={group.key} turn={record} parts={group.parts} open={false} onToggle={() => undefined} />
+        ))}</I18nProvider>));
+        const headings = container.querySelectorAll('button');
+        expect(headings).toHaveLength(2);
+        expect(headings[0]?.textContent).toContain('Ran 2 commands');
+        expect(headings[1]?.textContent).not.toContain('Ran');
     });
 
     test('keeps active prose and tools visible; stop folds history but leaves the answer', async () => {

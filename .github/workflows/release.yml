@@ -505,11 +505,15 @@ jobs:
           CSC_KEY_PASSWORD: ${{ !inputs.dry_run && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
           OPENCHAMBER_REQUIRE_WINDOWS_SIGNING: ${{ !inputs.dry_run && secrets.WINDOWS_CSC_LINK != '' && '1' || '' }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ !inputs.dry_run && secrets.WINDOWS_CSC_LINK != '' && 'true' || 'false' }}
-        run: |
-          node ./scripts/package.mjs --win --${{ matrix.arch }} --publish=never
-          bun run verify:agent-runtime "dist/win${{ matrix.arch == 'arm64' && '-arm64' || '' }}-unpacked/resources"
+        run: node ./scripts/package.mjs --win --${{ matrix.arch }} --publish=never
 
-      - name: Archive portable Windows candidate
+      - name: Verify packaged Windows runtime
+        if: ${{ !inputs.dry_run }}
+        working-directory: packages/electron
+        shell: bash
+        run: bun run verify:agent-runtime "dist/win${{ matrix.arch == 'arm64' && '-arm64' || '' }}-unpacked/resources"
+
+      - name: Archive and verify portable Windows candidate
         if: inputs.dry_run
         working-directory: packages/electron
         shell: pwsh
@@ -520,7 +524,11 @@ jobs:
         run: |
           $source = Join-Path $PWD $env:UNPACKED
           $zip = Join-Path $PWD "dist/OhPiChamber-$env:VERSION-win-$env:ARCH-portable.zip"
+          # Verify the extracted copy: starting the runtime creates directory junctions.
           [System.IO.Compression.ZipFile]::CreateFromDirectory($source, $zip, 'Fastest', $false)
+          $extracted = Join-Path $env:RUNNER_TEMP 'portable-win'
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $extracted)
+          bun run verify:agent-runtime (Join-Path $extracted 'resources')
 
       - name: Upload Windows candidate
         if: inputs.dry_run

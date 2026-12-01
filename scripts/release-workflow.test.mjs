@@ -113,6 +113,18 @@ test('Windows release packaging stages the agent runtime and ripgrep on native r
   assert.match(windows.steps[tokenizer].run, /Get-FileHash[\s\S]+cargo build --locked[\s\S]+OPENCHAMBER_WIN_ARM64_TOKENIZER/);
 });
 
+test('Windows dry runs verify the extracted ZIP without creating junctions in the archive source', () => {
+  const { steps } = workflow.jobs['build-desktop-electron-windows'];
+  const index = (name) => steps.findIndex((step) => step.name === name);
+  const build = index('Build Windows app');
+  const archive = index('Archive and verify portable Windows candidate');
+  assert.ok(build >= 0 && build < archive && archive < index('Upload Windows candidate'));
+  assert.doesNotMatch(steps[build].run, /verify:agent-runtime/);
+  assert.equal(steps[index('Verify packaged Windows runtime')].if, '${{ !inputs.dry_run }}');
+  assert.equal(steps[archive].if, 'inputs.dry_run');
+  assert.match(steps[archive].run, /CreateFromDirectory[\s\S]+ExtractToDirectory\(\$zip, \$extracted\)[\s\S]+verify:agent-runtime \(Join-Path \$extracted 'resources'\)/);
+});
+
 test('Linux and macOS release packaging provision checksum-verified ripgrep before the build', () => {
   for (const [platform, buildStep] of [
     ['macos', 'Build Electron app'],

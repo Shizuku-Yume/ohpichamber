@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { useRuntimeObjectUrl, type RuntimeObjectUrl } from '@/lib/runtimeObjectUrl';
 
 const CUSTOM_PROVIDER_LOGO_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'] as const;
 const CUSTOM_PROVIDER_LOGO_MAX_BYTES = 1024 * 1024;
@@ -67,8 +68,27 @@ export const uploadProviderLogo = async (providerId: string, file: File): Promis
   if (!parsed.success) throw new Error('Unexpected response');
   return parsed.data.logo;
 };
-
 export const removeProviderLogo = async (providerId: string): Promise<void> => {
   const response = await runtimeFetch(logoPath(providerId), { method: 'DELETE', headers: { Accept: 'application/json' } });
   if (!response.ok) throw await errorOf(response);
+};
+
+/**
+ * The uploaded logo as an object URL, fetched through `runtimeFetch` so the
+ * runtime's auth and base URL apply on every surface. `updatedAt` versions the
+ * query, so a re-upload or removal reads the new bytes instead of a cached
+ * object URL. An SVG is asked for in the theme's variant, so one drawn in
+ * `currentColor` reads on either background; other images keep their own
+ * colours.
+ */
+export const useUploadedProviderLogoUrl = (
+  providerId: string,
+  logo: CustomProviderLogo | undefined,
+  themeVariant: 'light' | 'dark',
+): RuntimeObjectUrl => {
+  const path = logo ? logoPath(providerId) : null;
+  const query = logo
+    ? new URLSearchParams(logo.mime === 'image/svg+xml' ? { v: String(logo.updatedAt), theme: themeVariant } : { v: String(logo.updatedAt) }).toString()
+    : '';
+  return useRuntimeObjectUrl(path, query);
 };

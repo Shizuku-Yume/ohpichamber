@@ -59,7 +59,7 @@ const loadObjectUrl = (key: string, path: string, query: string): Promise<string
   return promise;
 };
 
-type RuntimeObjectUrl = {
+export type RuntimeObjectUrl = {
   url: string | null;
   failed: boolean;
 };

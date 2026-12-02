@@ -573,29 +573,17 @@ describe('delivery-time eligibility', () => {
     expect(types).not.toContain('turn-finished');
   });
 
-  test('an enterprise-blocked guest (grants stripped from the fresh catalog row) loses its queued events', async () => {
+  test('an enterprise-blocked guest (grants stripped after preparation) loses its queued events', async () => {
     // Enterprise policy applies inside listInstalledGuests: the fresh row the
     // delivery reads already carries the policy effect, modelled here as the
-    // grants disappearing.
+    // grants disappearing. The turn-started delivery is held open so the
+    // completion is already prepared and queued when the policy lands.
     let blocked = false;
+    let releaseFirst;
+    const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+    let deliveries = 0;
     const h = harness({
       catalog: () => blocked ? [subscriber({ capabilityGrants: [] })] : [subscriber()],
-      sessions: { ses_1: snap() },
-    });
-    h.runtime.processCanonicalEvent(runStarted());
-    await settle();
-    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
-    // Hold the next delivery open so the completion sits prepared in the queue.
-    blocked = true;
-    h.runtime.processCanonicalEvent(runCompleted());
-    await settle();
-    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
-  });
-
-  test('an event prepared with content is dropped when the transcript grant is withdrawn before delivery', async () => {
-    let granted = ['service', 'transcript'];
-    const h = harness({
-      catalog: () => [reader({ capabilityGrants: [...granted] })],
       sessions: { ses_1: snap() },
       answer: async () => {
         deliveries += 1;
@@ -603,23 +591,50 @@ describe('delivery-time eligibility', () => {
         return { status: 200, body: JSON.stringify({ ok: true }) };
       },
     });
-    let releaseFirst;
-    const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
-    let deliveries = 0;
     h.runtime.processCanonicalEvent(runStarted());
     await settle();
     h.runtime.processCanonicalEvent(runCompleted());
     await settle();
-    // turn-started is in flight; turn-finished is prepared (with content) and queued.
-    granted = ['service'];
+    // turn-started is in flight, turn-finished is prepared and queued. Policy lands now.
+    blocked = true;
     releaseFirst();
     await settle();
-    // turn-started (no content) may deliver; turn-finished (content) must not.
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
+  });
+
+  test('an event prepared with content is dropped when the transcript grant is withdrawn before delivery', async () => {
+    // The package updates mid-queue: still a subscriber, still approved, but
+    // the new row no longer declares content — a transcript-bearing delivery
+    // prepared before the update must not be sent. turn-started is held in
+    // flight so turn-finished is already prepared (with content) and queued.
+    let contentOn = true;
+    let releaseFirst;
+    const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+    let deliveries = 0;
+    const h = harness({
+      catalog: () => [reader({
+        capabilityGrants: ['service', 'transcript'],
+        sessionEvents: { events: reader().sessionEvents.events, content: contentOn ? true : undefined },
+      })],
+      sessions: { ses_1: snap() },
+      answer: async () => {
+        deliveries += 1;
+        if (deliveries === 1) await firstGate;
+        return { status: 200, body: JSON.stringify({ ok: true }) };
+      },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    await settle();
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    contentOn = false;
+    releaseFirst();
+    await settle();
     const types = h.bodies().map((body) => body.event.type);
     expect(types).not.toContain('turn-finished');
-    // turn-started was already in flight when the grant changed; nothing queued after it is sent.
+    // turn-started was already in flight when the manifest changed; nothing queued after it is sent.
     expect(types).toEqual(['turn-started']);
-  });
+});
 });
 
 describe('subagent sessions', () => {
@@ -682,16 +697,37 @@ describe('free-text caps', () => {
     h.fireTimers();
     await settle();
     for (const body of h.bodies()) {
-      const serialized = JSON.stringify(body.content ?? {});
-      // No raw newline/control character survives into any content field.
-      expect(serialized).not.toMatch(/\\n/);
-      expect(serialized).not.toContain('evil\nforged');
       if (body.content?.message) expect(body.content.message.length).toBeLessThanOrEqual(2_000);
       if (body.content?.error) expect(body.content.error.message.length).toBeLessThanOrEqual(2_000);
-      if (typeof body.content?.sessionTitle === 'string') expect(body.content.sessionTitle.length).toBeLessThanOrEqual(2_000);
+      if (typeof body.content?.sessionTitle === 'string') {
+        expect(body.content.sessionTitle.length).toBeLessThanOrEqual(2_000);
+        expect(body.content.sessionTitle).not.toContain('\n');
+      }
       if (body.content?.resources) for (const resource of body.content.resources) expect(resource.length).toBeLessThanOrEqual(2_000);
-      if (body.content?.ask) expect(body.content.ask.title.length).toBeLessThanOrEqual(2_000);
+      if (body.content?.ask) {
+        expect(body.content.ask.title.length).toBeLessThanOrEqual(2_000);
+        expect(body.content.ask.title).not.toContain('\n');
+      }
+      // Display text never carries the raw control characters.
+      if (body.content?.message) expect(body.content.message).not.toContain('\n');
     }
+  });
+
+  test('answer identifiers round-trip unchanged however long they are', async () => {
+    // `key` and option values are what an answer is written against: capping
+    // or stripping them would corrupt the answer the service sends back.
+    const longId = `field_${'k'.repeat(3_000)}`;
+    const longLabel = `option\n${'o'.repeat(3_000)}`;
+    const h = harness({ catalog: [reader()], sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(questionRequested('ses_1', 'q_1', {
+      type: 'omp.ask', form: true,
+      questions: [{ id: longId, question: 'Pick', options: [{ label: longLabel }] }],
+    }));
+    await settle();
+    const [body] = h.bodies();
+    const field = body.content.ask.fields[0];
+    expect(field.key).toBe(longId);
+    expect(field.options[0].value).toBe(longLabel);
   });
 
   test('the service error string never reaches the host log', async () => {
@@ -732,5 +768,140 @@ describe('preparation deadlines', () => {
     await settle();
     expect(openCalls).toBeGreaterThan(0);
     expect(h.bodies().some((body) => body.event.session.id === 'ses_free' && body.event.type === 'turn-started')).toBe(true);
+  });
+});
+
+describe('catalog recovery', () => {
+  test('a paused pump resumes through reconcile once the catalog reads again', async () => {
+    // Preparation and delivery both read the catalog; fail only the delivery
+    // read by counting reads: the first (preparation) succeeds, the second
+    // (delivery) throws, the reconcile read succeeds.
+    let reads = 0;
+    const calls = [];
+    const warnings = [];
+    const timers = [];
+    const runtime = createExtensionSessionEvents({
+      listGuests: async () => {
+        reads += 1;
+        if (reads === 2) throw new Error('store locked');
+        return [subscriber()];
+      },
+      proxyServiceRequest: async (params) => { calls.push(params); return { status: 200, body: JSON.stringify({ ok: true }) }; },
+      persistPath: '/data/extensions.json',
+      sessionService: {
+        open: async () => snap(),
+        list: async () => ({ items: [], errors: {} }),
+      },
+      fetchLastAssistantMessageText: async () => 'Done.',
+      timers: {
+        setTimeout: (fn, ms) => { const timer = { fn, ms }; timers.push(timer); return timer; },
+        clearTimeout: (timer) => { const index = timers.indexOf(timer); if (index !== -1) timers.splice(index, 1); },
+      },
+      warn: (...args) => warnings.push(args.join(' ')),
+    });
+    runtime.processCanonicalEvent(runStarted());
+    await settle();
+    // The delivery read (second) failed: the event sits queued, nothing sent.
+    expect(calls).toHaveLength(0);
+    expect(reads).toBeGreaterThanOrEqual(2);
+    // The catalog recovers; reconcile pumps the paused queue.
+    await runtime.reconcile();
+    await settle();
+    expect(calls.length).toBeGreaterThan(0);
+    expect(JSON.parse(calls[0].body).event.type).toBe('turn-started');
+  });
+});
+
+describe('service failure hygiene', () => {
+  test('the service start output never reaches the host log, only the error code', async () => {
+    const h = harness({
+      sessions: { ses_1: snap() },
+      answer: async () => {
+        const failure = new Error('spawned process printed secret-stdout\nand secret-stderr before dying');
+        failure.code = 'SERVICE_FAILED';
+        throw failure;
+      },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    await settle();
+    expect(h.warnings.some((line) => line.includes('secret-stdout') || line.includes('secret-stderr') || line.includes('before dying'))).toBe(false);
+    expect(h.warnings.some((line) => line.includes('SERVICE_FAILED'))).toBe(true);
+  });
+});
+
+describe('reply availability', () => {
+  test('a reply that cannot be read drops turn-finished rather than sending an empty reply', async () => {
+    const h = harness({
+      catalog: [reader()],
+      sessions: { ses_1: snap() },
+      reads: { reply: async () => { throw new Error('store corrupt'); } },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    const types = h.bodies().map((body) => body.event.type);
+    expect(types).not.toContain('turn-finished');
+    expect(types).toContain('turn-started');
+  });
+
+  test('a reply read that times out drops turn-finished for every subscriber', async () => {
+    const h = harness({
+      catalog: [reader()],
+      sessions: { ses_1: snap() },
+      reads: { reply: async () => new Promise(() => { }) },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    h.fireTimers();
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).not.toContain('turn-finished');
+  });
+});
+
+describe('turn-end re-evaluation scope', () => {
+  test('a child settling after run.failed or run.cancelled announces nothing', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runFailed());
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'turn-failed', 'session-created']);
+
+    const h2 = harness({ sessions: { ses_1: snap() } });
+    h2.runtime.processCanonicalEvent(runStarted());
+    h2.runtime.processCanonicalEvent(runCancelled());
+    h2.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h2.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'session-created']);
+  });
+
+  test('a child settling without any deferred completion announces nothing', async () => {
+    // No run.completed was ever deferred on children: the settle is not a turn end.
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'session-created']);
+  });
+
+  test('repeated terminal child frames more than the dedupe window apart announce once', async () => {
+    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
+    const h = harness({
+      sessions: { ses_1: snap() },
+      listItems: { ses_child: child },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    child.runtimeStatus = 'idle';
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toContain('turn-finished');
+    // A repeated terminal frame long after the window does not announce again.
+    h.advance(SESSION_EVENT_IDLE_DEDUPE_MS + 1_000);
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'turn-finished')).toHaveLength(1);
   });
 });

@@ -210,11 +210,13 @@ type AskControl = {
  * whose options carry the choices when it has them.
  */
 const formFieldOf = (control: AskControl): GuestFormField => {
+  // `key` and the option value are the identifiers an answer is written
+  // against — capping them would corrupt the answer; only display text is capped.
   const options = control.options
     .filter((option) => isText(option?.label))
-    .map((option) => ({ value: capText(option.label), label: capText(isText(option.displayLabel) ? option.displayLabel : option.label) }));
+    .map((option) => ({ value: option.label, label: capText(isText(option.displayLabel) ? option.displayLabel : option.label) }));
   return {
-    key: capText(control.id),
+    key: control.id,
     type: control.multi === true ? 'multiselect' : 'string',
     title: capText(isText(control.header) ? control.header : isText(control.question) ? control.question : ''),
     description: isText(control.context) ? capText(control.context) : null,
@@ -278,6 +280,8 @@ export const createExtensionSessionEvents = ({
   const sessionCache = new Map<string, SessionCacheEntry>();
   /** Sessions whose running turn was announced, so a repeated start of one turn is one event. */
   const busySessions = new Map<string, true>();
+  /** Sessions whose completed run deferred its turn end because a child still ran; only they are re-evaluated when a child settles. */
+  const pendingChildSettle = new Map<string, true>();
   /** Per session: when its archive was announced, so a repeated archive signal is one event. */
   const archivedSessions = new Map<string, number>();
   /** Sessions already announced as created. */
@@ -456,7 +460,8 @@ export const createExtensionSessionEvents = ({
     permission?: { requestId: string };
     question?: { kind: 'form' | 'page'; id: string };
     snapshot?: SessionSnapshot | null;
-    contentOf: (snapshot: SessionSnapshot | null) => Promise<GuestSessionEventContent>;
+    /** Builds the content once for every transcript-holding subscriber; null drops the event rather than announcing it with a hole. */
+  contentOf: (snapshot: SessionSnapshot | null) => Promise<GuestSessionEventContent | null>;
   }
 
   /**
@@ -484,6 +489,10 @@ export const createExtensionSessionEvents = ({
     if (question) event.question = question;
     const content = wantsContent ? await contentOf(record) : null;
     if (stopped) return [];
+    // The content could not be built whole (a reply that cannot be read is
+    // not an empty reply): the event is dropped rather than announced with a
+    // hole in it — for every subscriber, since the content is shared.
+    if (wantsContent && content === null) return [];
     if (content && typeof content.sessionTitle === 'string') content.sessionTitle = capText(content.sessionTitle);
     return subscribers.map((guest) => {
       const request: GuestSessionEventRequest = { v: SESSION_EVENTS_WIRE_VERSION, requestId: createId(), event };
@@ -595,13 +604,13 @@ export const createExtensionSessionEvents = ({
     } catch (error) {
       // Paused, removed, approval withdrawn, the host shutting down, or our
       // own stop: not a subscriber right now, so nothing to log or to back off from.
-      const { code, message } = errorFields(error);
+      const { code } = errorFields(error);
       if (code !== undefined && INELIGIBLE_CODES.has(code)) {
         queue.items.length = 0;
         if (code === 'NO_SERVICE') await explainNoService(queue, error);
         return 'done';
       }
-      fail(queue, type, `${code ?? 'error'}: ${message ?? error}`);
+      fail(queue, type, code ?? 'error');
       return 'done';
     }
     const parsed = answer.status === 200 ? sessionEventResultSchema.safeParse(parseJson(answer.body)) : null;
@@ -672,7 +681,7 @@ export const createExtensionSessionEvents = ({
    * prepared events, or undefined when the session still waits on something
    * (or nothing subscribes).
    */
-  const evaluateTurnEnd = async (sessionId: string, scope: EventScope, finishedAt: number, turnEndedAt: number): Promise<PreparedSessionEvent[] | undefined> => {
+  const evaluateTurnEnd = async (sessionId: string, scope: EventScope, finishedAt: number, turnEndedAt: number): Promise<{ prepared: PreparedSessionEvent[]; waitingOnChildren: boolean } | undefined> => {
     if (openAsks.has(sessionId)) return undefined;
     // Cheapest gate first: without a subscriber an idle costs no read.
     const subscribers = await subscribersFor('turn-finished');
@@ -682,9 +691,9 @@ export const createExtensionSessionEvents = ({
     if (stopped) return undefined;
     if (snapshot && snapshot.session.runtimeStatus !== 'idle') return undefined;
     if (snapshot?.session.mode.kind === 'goal' && snapshot.session.mode.status === 'active') return undefined;
-    if (await hasWorkingChildren(sessionId, snapshot)) return undefined;
+    if (await hasWorkingChildren(sessionId, snapshot)) return { prepared: [], waitingOnChildren: true };
     if (isInAutoReview(sessionId, turnEndedAt)) return undefined;
-    return announce({
+    const announced = await announce({
       type: 'turn-finished',
       sessionId,
       eventId: `oc-${createId()}`,
@@ -693,17 +702,20 @@ export const createExtensionSessionEvents = ({
       subscribers,
       snapshot,
       contentOf: async (record) => {
-        const raw = await withDeadline(fetchLastAssistantMessageText(sessionId, undefined, SESSION_EVENT_REPLY_MAX + 1), '');
-        const text = typeof raw === 'string' ? raw : '';
-        const truncated = text.length > SESSION_EVENT_REPLY_MAX;
+        // A reply that cannot be read is not an empty reply: the event is
+        // dropped rather than announced with a hole in it.
+        const raw = await withDeadline(fetchLastAssistantMessageText(sessionId, undefined, SESSION_EVENT_REPLY_MAX + 1), null);
+        if (typeof raw !== 'string') return null;
+        const truncated = raw.length > SESSION_EVENT_REPLY_MAX;
         return {
           type: 'turn-finished',
           sessionTitle: record?.session.title ?? null,
-          reply: truncated ? text.slice(0, SESSION_EVENT_REPLY_MAX) : text,
+          reply: truncated ? raw.slice(0, SESSION_EVENT_REPLY_MAX) : raw,
           replyTruncated: truncated,
         };
       },
     });
+    return { prepared: announced, waitingOnChildren: false };
   };
 
   const onRunCompleted = async (event: CanonicalEvent & { type: 'run.completed' }, scope: EventScope, admitted: boolean) => {
@@ -722,9 +734,14 @@ export const createExtensionSessionEvents = ({
     turn.at = turnEndedAt;
     let announced = false;
     try {
-      const prepared = await evaluateTurnEnd(sessionId, scope, Number.isFinite(event.finishedAt) ? event.finishedAt : now(), turnEndedAt);
-      announced = prepared !== undefined;
-      return prepared;
+      const result = await evaluateTurnEnd(sessionId, scope, Number.isFinite(event.finishedAt) ? event.finishedAt : now(), turnEndedAt);
+      announced = result !== undefined && !result.waitingOnChildren;
+      if (result?.waitingOnChildren) {
+        // The turn end is owed once the last child settles — and only then.
+        bound(pendingChildSettle);
+        pendingChildSettle.set(sessionId, true);
+      }
+      return result && !result.waitingOnChildren ? result.prepared : undefined;
     } finally {
       if (!announced) turn.at = undefined;
     }
@@ -737,6 +754,10 @@ export const createExtensionSessionEvents = ({
    * turn start (`run.started`) clears the claim first.
    */
   const reevaluateTurnEnd = async (sessionId: string, scope: EventScope): Promise<PreparedSessionEvent[] | undefined> => {
+    // Only a run completion that deferred on working children is owed a
+    // second look; every other settle (a failed or cancelled turn, a turn
+    // that never waited on a child) announces nothing.
+    if (!pendingChildSettle.has(sessionId)) return undefined;
     if (busySessions.has(sessionId)) return undefined;
     const turnEndedAt = now();
     let turn = lastTerminalAt.get(sessionId);
@@ -749,9 +770,12 @@ export const createExtensionSessionEvents = ({
     turn.at = turnEndedAt;
     let announced = false;
     try {
-      const prepared = await evaluateTurnEnd(sessionId, scope, turnEndedAt, turnEndedAt);
-      announced = prepared !== undefined;
-      return prepared;
+      const result = await evaluateTurnEnd(sessionId, scope, turnEndedAt, turnEndedAt);
+      announced = result !== undefined && !result.waitingOnChildren;
+      // Consumed only once announced: while the session waits on anything
+      // else the turn end stays owed, and a later settle asks again.
+      if (announced) pendingChildSettle.delete(sessionId);
+      return result && !result.waitingOnChildren ? result.prepared : undefined;
     } finally {
       if (!announced) turn.at = undefined;
     }
@@ -935,6 +959,7 @@ export const createExtensionSessionEvents = ({
     archivedSessions.delete(sessionId);
     createdSessions.delete(sessionId);
     lastTerminalAt.delete(sessionId);
+    pendingChildSettle.delete(sessionId);
     openAsks.delete(sessionId);
     for (const key of [...permissionTimers.keys()]) {
       if (key.startsWith(`${sessionId}:`)) cancelPermissionTimer(key);
@@ -994,6 +1019,9 @@ export const createExtensionSessionEvents = ({
     // even when the announcement itself is dropped under backlog.
     if (event.type === 'run.completed' || event.type === 'run.failed' || event.type === 'run.cancelled') {
       busySessions.delete(event.sessionId);
+    }
+    if (event.type === 'run.started' || event.type === 'run.failed' || event.type === 'run.cancelled') {
+      pendingChildSettle.delete(event.sessionId);
     }
     if (event.type === 'run.failed' || event.type === 'run.cancelled') {
       clearAllAsks(event.sessionId);
@@ -1131,6 +1159,9 @@ export const createExtensionSessionEvents = ({
         queue.guest = guest as SessionEventGuestRecord;
         queue.backoffUntil = 0;
         queue.warnedNoService = false;
+        // A pump that paused on an unreadable catalog starts again now that
+        // the catalog answered.
+        if (queue.items.length > 0) void pump(queue);
       } else {
         queue.items.length = 0;
         queues.delete(id);

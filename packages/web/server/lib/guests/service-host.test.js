@@ -194,4 +194,30 @@ http.createServer((req, res) => {
     host.dispose();
     expect(await post('settings.read', {})).toMatchObject({ status: 404 });
   });
+
+  test('the identifiers a session event advertises answer the form through this route', async () => {
+    // The session-events runtime omits nothing inside the answer-route
+    // limits: the largest key it can advertise (256 chars) and the largest
+    // multiselect value (1,000) round-trip into the canonical answer verbatim.
+    const key = `field_${'k'.repeat(250)}`;
+    const value = `option_${'o'.repeat(990)}`;
+    snapshot.questions = [{
+      ...question,
+      schema: { type: 'omp.ask', form: true, questions: [
+        { id: key, options: [{ label: value }, { label: 'other' }], multi: true },
+      ] },
+    }];
+    const answered = await post('sessions.answerForm', { sessionId: 'session_1', formId: 'form_1', values: { [key]: [value] } });
+    expect(answered).toMatchObject({ status: 200 });
+    expect(JSON.parse(request.mock.lastCall[1].body)).toEqual({
+      ...identity, action: 'answer',
+      response: { results: [{ id: key, selectedOptions: [value] }] },
+    });
+    // A key past the limit never reaches the session: the announcement omits
+    // it, and the route refuses it here, so no answer is ever written against
+    // an identifier the service could not have been shown.
+    const deadKey = `field_${'k'.repeat(300)}`;
+    const refused = await post('sessions.answerForm', { sessionId: 'session_1', formId: 'form_1', values: { [deadKey]: [value] } });
+    expect(refused.status).toBe(400);
+  });
 });

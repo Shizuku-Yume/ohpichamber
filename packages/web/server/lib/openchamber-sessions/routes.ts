@@ -417,7 +417,8 @@ export interface OpenChamberSessionServiceDependencies {
   broadcastGlobalUiEvent?: (event: SessionUiEvent) => void;
   onArchiveDeleted?: (scope: HostSessionScope, ack: SessionDeleteAck) => Promise<void> | void;
   onSessionsRetired?: (sessionIds: readonly string[]) => void;
-  onSessionArchiveChanged?: (change: { archived: Array<{ id: string; archivedAt: number | null }> }) => void;
+  onSessionArchiveChanged?: (change: { archived: Array<{ id: string; archivedAt: number | null; directory: string | null }> }) => void;
+  onSessionDeleted?: (deleted: { sessionIds: readonly string[]; directory: string | null }) => void;
   resolveHostTools?: () => Promise<Record<string, boolean> | undefined>;
   readSettings?: () => Promise<z.infer<typeof SettingsToolsSchema> | null>;
   worktreeMove?: { [Key in keyof Omit<WorktreeMoverDependencies, 'resolveStartDirectory' | 'moveSession' | 'resolveWorktreeSetup'>]?: WorktreeMoverDependencies[Key] | undefined };
@@ -727,6 +728,7 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     onArchiveDeleted,
     onSessionsRetired,
     onSessionArchiveChanged,
+    onSessionDeleted,
     agentScopeStore,
     resolveHostRelocationScope,
   } = dependencies;
@@ -1681,7 +1683,10 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
       onSessionsRetired?.(parsed.ids);
     } catch { void 0; }
     try {
-      if (archived.archived.length > 0) onSessionArchiveChanged?.({ archived: archived.archived.map((entry) => ({ id: entry.id, archivedAt: entry.archivedAt })) });
+      if (archived.archived.length > 0) {
+        const directoryBySession = new Map(parsed.ids.map((id, index) => [id, scopes[index]?.cwd || null] as const));
+        onSessionArchiveChanged?.({ archived: archived.archived.map((entry) => ({ id: entry.id, archivedAt: entry.archivedAt, directory: directoryBySession.get(entry.id) ?? null })) });
+      }
     } catch { void 0; }
     return archived;
   };
@@ -1693,7 +1698,10 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     scopes.forEach(assertWritableScope);
     const restored = await archiveStore.unarchive(parsed.ids);
     try {
-      if (restored.restored.length > 0) onSessionArchiveChanged?.({ archived: restored.restored.map((entry) => ({ id: entry.id, archivedAt: null })) });
+      if (restored.restored.length > 0) {
+        const directoryBySession = new Map(parsed.ids.map((id, index) => [id, scopes[index]?.cwd || null] as const));
+        onSessionArchiveChanged?.({ archived: restored.restored.map((entry) => ({ id: entry.id, archivedAt: null, directory: directoryBySession.get(entry.id) ?? null })) });
+      }
     } catch { void 0; }
     return restored;
   };
@@ -2304,6 +2312,13 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
       );
       if (!completed) throw new OpenChamberControlError('Archive deletion completion failed', 503);
       binding = completed;
+      try {
+        // Archived families are already gone from the scope store: resolve
+        // what scope is left and fall back to no directory rather than drop
+        // the deletion fact.
+        const resolved = await resolveHostSessionScope(rootId).catch(() => null);
+        onSessionDeleted?.({ sessionIds: [rootId, ...ack.deletedSessionIds], directory: resolved?.cwd || null });
+      } catch { void 0; }
       await request(`/internal/sessions/${encodeURIComponent(rootId)}/worktree-archive-delete/retire`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -2379,6 +2394,13 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
       else await agentScopeStore.removeSessionFamily(scope.rootSessionId);
       try {
         onSessionsRetired?.([id, ...(ack.deletedSessionIds ?? [])]);
+      } catch { void 0; }
+      try {
+        // The canonical stream never reliably reports a deletion (the
+        // session's own stream is torn down with it), so the fact is
+        // published from the successful acknowledgement, while the session's
+        // scope still names its project directory.
+        onSessionDeleted?.({ sessionIds: [id, ...(ack.deletedSessionIds ?? [])], directory: scope.cwd || null });
       } catch { void 0; }
       return ack;
     } finally {

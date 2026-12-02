@@ -40,13 +40,28 @@ import type { SessionMetadata } from '../openchamber-sessions/session-metadata-s
  * extension acts on is its own business: every project's events are sent,
  * each with its directory.
  *
+ * Observation: the hub only reads a session's stream while something leases
+ * it, so the runtime holds its own lease (`session-events`) on every session
+ * with a turn pending or a turn end deferred on detached children. The Host
+ * feed (`capturePrompt`) attaches it before the prompt is dispatched, so a
+ * headless run's `run.started` is never lost to a late-attaching stream, and
+ * the lease is released when nothing is pending any more. Host-originated
+ * facts (creation, archive, deletion, page waits) reach the runtime through
+ * the Host routes with their project directory; only the canonical stream
+ * needs the lease.
+ *
  * `turn-finished` means the session waits for nothing: no running subagent
  * (a canonical listing of the workspace), no open approval, question or page
  * (tracked here from the requested/resolved events), no goal driving the
- * session and no auto-review step. One delivery per turn end: a second
- * terminal completion within `SESSION_EVENT_IDLE_DEDUPE_MS` with no turn
- * start (a `run.started`) between them is dropped, and `run.cancelled` (the
- * user stopped the turn) announces nothing and drops the turn's open asks.
+ * session and no auto-review step. Its reply is the reply of the run that
+ * completed — the turn bound to `run.completed`'s `runId`, including when the
+ * announcement waited on detached children. One delivery per turn end, at
+ * most once: a second terminal completion within
+ * `SESSION_EVENT_IDLE_DEDUPE_MS` with no turn start (a `run.started`) between
+ * them is dropped, `run.cancelled` (the user stopped the turn) announces
+ * nothing and drops the turn's open asks, and a completion that announced
+ * consumes the deferral, so a later terminal child frame cannot announce the
+ * same turn end again.
  *
  * Delivery is per guest, in order, one request in flight, at most once, with
  * no persistence: a failure drops that guest's events for
@@ -79,6 +94,20 @@ export const SESSION_EVENT_PROBE_TIMEOUT_MS = 5_000;
 const SESSION_EVENT_LINKED_MAX = 32;
 /** Proxy failures that mean "not a subscriber right now", never a broken service. */
 const INELIGIBLE_CODES = new Set(['NO_SERVICE', 'DISABLED', 'CANCELLED']);
+/** The hub lease key this runtime holds on a session while a turn or a deferred turn end is pending. */
+export const SESSION_EVENTS_LEASE_KEY = 'session-events';
+
+/**
+ * `sessions.answerForm` (`service-host-schemas.ts`) bounds what a service can
+ * write back: answer keys at 256 chars, each multiselect value at 1,000, at
+ * most 100 selected values, and each single value at 64,000. An advertised
+ * field or option outside these limits could never be answered, so it is
+ * omitted from the announcement rather than truncated — truncating an
+ * identifier would corrupt the answer written against it.
+ */
+export const SESSION_EVENT_FORM_KEY_MAX = 256;
+export const SESSION_EVENT_FORM_OPTION_VALUE_MAX = 1_000;
+export const SESSION_EVENT_FORM_OPTIONS_MAX = 100;
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
@@ -197,7 +226,7 @@ type AskControl = {
   question?: string | undefined;
   header?: string | undefined;
   context?: string | undefined;
-  options: Array<{ label: string; displayLabel?: string | undefined }>;
+  options: Array<{ label: string; displayLabel?: string | undefined; disabled?: boolean | undefined }>;
   multi?: boolean | undefined;
   required?: boolean | undefined;
   allowCustom?: boolean | undefined;
@@ -208,13 +237,30 @@ type AskControl = {
  * (`GuestFormField`). OMP's ask controls map onto the form contract: a
  * multi-select control is a `multiselect`, any other control a `string`,
  * whose options carry the choices when it has them.
+ *
+ * `key` and the option value are the identifiers an answer is written
+ * against — capping them would corrupt the answer, so they go out unchanged.
+ * But they must stay answerable through `sessions.answerForm`: a key longer
+ * than `SESSION_EVENT_FORM_KEY_MAX` or an option value longer than
+ * `SESSION_EVENT_FORM_OPTION_VALUE_MAX` can never be written back, so the
+ * field or the option is omitted rather than advertised as a dead end;
+ * options beyond `SESSION_EVENT_FORM_OPTIONS_MAX` are omitted for the same
+ * reason (the answer route accepts at most that many selections). Disabled
+ * options are never advertised: they are presentation inert choices the
+ * canonical answer validation rejects. Display text (`title`, `description`,
+ * option `label`) is capped free text, never an identifier. The full control
+ * always remains answerable in the session's UI.
  */
-const formFieldOf = (control: AskControl): GuestFormField => {
-  // `key` and the option value are the identifiers an answer is written
-  // against — capping them would corrupt the answer; only display text is capped.
-  const options = control.options
-    .filter((option) => isText(option?.label))
-    .map((option) => ({ value: option.label, label: capText(isText(option.displayLabel) ? option.displayLabel : option.label) }));
+const formFieldOf = (control: AskControl): GuestFormField | null => {
+  if (control.id.length > SESSION_EVENT_FORM_KEY_MAX) return null;
+  const options: Array<{ value: string; label: string }> = [];
+  for (const option of control.options) {
+    if (options.length >= SESSION_EVENT_FORM_OPTIONS_MAX) break;
+    if (!isText(option?.label)) continue;
+    if (option.disabled === true) continue;
+    if (option.label.length > SESSION_EVENT_FORM_OPTION_VALUE_MAX) continue;
+    options.push({ value: option.label, label: capText(isText(option.displayLabel) ? option.displayLabel : option.label) });
+  }
   return {
     key: control.id,
     type: control.multi === true ? 'multiselect' : 'string',
@@ -267,6 +313,7 @@ export const createExtensionSessionEvents = ({
 }: SessionEventsOptions): ExtensionSessionEventsRuntime => {
   let stopped = false;
   let unsubscribeEvent: (() => boolean) | undefined;
+  let eventHub: (Pick<GlobalMessageStreamHub, 'subscribeEvent' | 'retainSession' | 'releaseSession'>) | null = null;
 
   /** Per session: the asks (`permission:<id>`, `question:<id>`, `page:<id>`) the user has not answered. */
   const openAsks = new Map<string, Set<string>>();
@@ -280,14 +327,21 @@ export const createExtensionSessionEvents = ({
   const sessionCache = new Map<string, SessionCacheEntry>();
   /** Sessions whose running turn was announced, so a repeated start of one turn is one event. */
   const busySessions = new Map<string, true>();
-  /** Sessions whose completed run deferred its turn end because a child still ran; only they are re-evaluated when a child settles. */
-  const pendingChildSettle = new Map<string, true>();
+  /**
+   * Sessions owed a deferred turn end because their completed run still had a
+   * child running. The entry carries the completing run's id (so the reply
+   * stays bound to it) and the settles that arrived while the completion
+   * probe was in flight; consumed exactly once, when the turn end announces.
+   */
+  const pendingChildSettle = new Map<string, { runId: string; settles: number }>();
   /** Per session: when its archive was announced, so a repeated archive signal is one event. */
   const archivedSessions = new Map<string, number>();
   /** Sessions already announced as created. */
   const createdSessions = new Map<string, true>();
   /** Per guest: its ordered queue and backoff. */
   const queues = new Map<string, SessionEventQueue>();
+  /** Per session: the hub leases this runtime holds, so an observation attempt in flight never double-retains. */
+  const sessionLeases = new Map<string, { claims: Array<{ lease?: { release: () => Promise<void> | void } | undefined }> }>();
 
   const addAsk = (sessionId: string, key: string) => {
     let asks = openAsks.get(sessionId);
@@ -358,6 +412,68 @@ export const createExtensionSessionEvents = ({
       return fallback;
     } finally {
       if (timer !== undefined) timers.clearTimeout(timer);
+    }
+  };
+
+  /** The auto-answer probe, deadline-bound like every other preparation read: one hung lookup cannot stall the ordered flush. */
+  const probePermissionAutoAnswered = (sessionId: string, permissionId: string, directory: string | null): Promise<boolean> =>
+    withDeadline(Promise.resolve().then(() => isPermissionAutoAnswered(sessionId, permissionId, directory)), false);
+
+  /**
+   * This runtime's own stream observation. The hub reads a session's stream
+   * only while something leases it; a UI, session-assist or queue lease is
+   * none of this runtime's business, so a session with a turn pending (or a
+   * turn end deferred on detached children) is leased here under
+   * `SESSION_EVENTS_LEASE_KEY` and released when nothing is pending any more.
+   * Leases are reference-counted per turn and per deferral, so overlapping
+   * turns end independently.
+   */
+  const acquireObservation = (sessionId: string): void => {
+    if (stopped || !eventHub || typeof eventHub.retainSession !== 'function' || !isText(sessionId)) return;
+    let entry = sessionLeases.get(sessionId);
+    if (!entry) {
+      entry = { claims: [] };
+      sessionLeases.set(sessionId, entry);
+    }
+    // One holder per claim, filled asynchronously: the hub reference-counts
+    // `SESSION_EVENTS_LEASE_KEY` internally, so each successful retain is
+    // matched by exactly one release when its claim ends.
+    const holder: { lease?: { release: () => Promise<void> | void } | undefined } = {};
+    entry.claims.push(holder);
+    void Promise.resolve()
+      .then(() => eventHub?.retainSession(sessionId, SESSION_EVENTS_LEASE_KEY))
+      .then((lease) => {
+        if (stopped || sessionLeases.get(sessionId) !== entry || !entry.claims.includes(holder)) {
+          // Released or dropped while the retain was in flight: nothing else
+          // will release this lease.
+          void lease?.release?.().catch(() => { void 0; });
+          return;
+        }
+        if (lease) holder.lease = lease;
+      })
+      .catch(() => {
+        // Observation is best-effort: the canonical events of an unobserved
+        // session never arrive, exactly as before the lease existed, and the
+        // terminal housekeeping still settles bookkeeping.
+      });
+  };
+
+  /** One turn's or deferral's claim on the stream ends, releasing the hub lease behind it when it has landed. */
+  const releaseObservation = (sessionId: string): void => {
+    const entry = sessionLeases.get(sessionId);
+    if (!entry) return;
+    const holder = entry.claims.shift();
+    if (!holder) return;
+    if (holder.lease) void Promise.resolve(holder.lease.release()).catch(() => { void 0; });
+    if (entry.claims.length === 0) sessionLeases.delete(sessionId);
+  };
+
+  const dropObservation = (sessionId: string): void => {
+    const entry = sessionLeases.get(sessionId);
+    sessionLeases.delete(sessionId);
+    if (!entry) return;
+    for (const holder of entry.claims.splice(0)) {
+      if (holder.lease) void Promise.resolve(holder.lease.release()).catch(() => { void 0; });
     }
   };
 
@@ -460,14 +576,18 @@ export const createExtensionSessionEvents = ({
     permission?: { requestId: string };
     question?: { kind: 'form' | 'page'; id: string };
     snapshot?: SessionSnapshot | null;
-    /** Builds the content once for every transcript-holding subscriber; null drops the event rather than announcing it with a hole. */
-  contentOf: (snapshot: SessionSnapshot | null) => Promise<GuestSessionEventContent | null>;
+    /** Builds the content once for every transcript-holding subscriber; null means the content could not be built whole. */
+    contentOf: (snapshot: SessionSnapshot | null) => Promise<GuestSessionEventContent | null>;
   }
 
   /**
    * Builds the event once for every subscriber of `type` and queues one
    * request per subscriber; `content` is built once, only when a subscriber
-   * holds `transcript`, from `contentOf(snapshot)`.
+   * holds `transcript`, from `contentOf(snapshot)`. When the content cannot
+   * be built whole (a reply that cannot be read is not an empty reply), the
+   * content-bearing requests are dropped — but subscribers that never asked
+   * for content still receive their content-free event, since nothing they
+   * were entitled to is missing.
    */
   const announce = async ({ type, sessionId, eventId, at, directory, subscribers, permission, question, snapshot, contentOf }: AnnounceInput): Promise<PreparedSessionEvent[]> => {
     if (stopped) return [];
@@ -489,17 +609,19 @@ export const createExtensionSessionEvents = ({
     if (question) event.question = question;
     const content = wantsContent ? await contentOf(record) : null;
     if (stopped) return [];
-    // The content could not be built whole (a reply that cannot be read is
-    // not an empty reply): the event is dropped rather than announced with a
-    // hole in it — for every subscriber, since the content is shared.
-    if (wantsContent && content === null) return [];
     if (content && typeof content.sessionTitle === 'string') content.sessionTitle = capText(content.sessionTitle);
-    return subscribers.map((guest) => {
+    const prepared: PreparedSessionEvent[] = [];
+    for (const guest of subscribers) {
       const request: GuestSessionEventRequest = { v: SESSION_EVENTS_WIRE_VERSION, requestId: createId(), event };
       const gated = content !== null && holdsTranscript(guest);
       if (content && gated) request.content = content;
-      return { guest, type, body: JSON.stringify(request), hasContent: gated };
-    });
+      // Content was wanted but could not be built whole: a guest that would
+      // receive it loses the event rather than a hole in it; a guest without
+      // `transcript` never had a claim on the content and keeps the event.
+      if (wantsContent && content === null && holdsTranscript(guest)) continue;
+      prepared.push({ guest, type, body: JSON.stringify(request), hasContent: gated });
+    }
+    return prepared;
   };
 
   const queueOf = (guest: SessionEventGuestRecord): SessionEventQueue => {
@@ -676,12 +798,43 @@ export const createExtensionSessionEvents = ({
   const directoryOfScope = (scope: EventScope): string | null => (isText(scope?.cwd) && scope.cwd !== 'global' ? scope.cwd : null);
 
   /**
+   * The reply of one run: the turn bound to its run id names the assistant
+   * messages, and the latest settled one is the reply. The snapshot already
+   * in hand answers first; the dedicated reader is the fallback, keyed by the
+   * turn's last assistant message so a later turn cannot leak into this run's
+   * reply. A reply that cannot be read whole counts as unreadable (null),
+   * never as an empty one.
+   */
+  const replyOfRun = async (sessionId: string, runId: string, snapshot: SessionSnapshot | null): Promise<string | null> => {
+    const record = snapshot ?? await fetchSessionSnapshot(sessionId);
+    if (stopped) return null;
+    const turn = record?.turns.find((candidate) => candidate.runId === runId);
+    const messageId = turn?.assistantMessageIds.at(-1);
+    if (record && turn && isText(messageId)) {
+      const settled = new Set(record.turns.filter((candidate) => ['completed', 'failed', 'cancelled'].includes(candidate.status)).map((candidate) => candidate.turnId));
+      if (!settled.has(turn.turnId)) {
+        // The completing turn is settled by definition of run.completed; an
+        // unsettled projection means the snapshot is behind the event. Fall
+        // through to the dedicated reader, which filters on settled turns.
+      } else {
+        const message = record.messages.find((candidate) => candidate.messageId === messageId && candidate.role === 'assistant');
+        if (message) {
+          const text = message.parts.filter((part) => part.type === 'text').map((part) => part.content).filter(Boolean).join('\n').trim();
+          return text.slice(0, SESSION_EVENT_REPLY_MAX + 1);
+        }
+      }
+    }
+    const raw = await withDeadline(fetchLastAssistantMessageText(sessionId, isText(messageId) ? messageId : undefined, SESSION_EVENT_REPLY_MAX + 1), null);
+    return typeof raw === 'string' ? raw : null;
+  };
+
+  /**
    * The turn-end probes and announcement, shared by a run completion and by
    * the re-evaluation when the last child settles after it. Returns the
    * prepared events, or undefined when the session still waits on something
    * (or nothing subscribes).
    */
-  const evaluateTurnEnd = async (sessionId: string, scope: EventScope, finishedAt: number, turnEndedAt: number): Promise<{ prepared: PreparedSessionEvent[]; waitingOnChildren: boolean } | undefined> => {
+  const evaluateTurnEnd = async (sessionId: string, scope: EventScope, finishedAt: number, turnEndedAt: number, runId: string): Promise<{ prepared: PreparedSessionEvent[]; waitingOnChildren: boolean } | undefined> => {
     if (openAsks.has(sessionId)) return undefined;
     // Cheapest gate first: without a subscriber an idle costs no read.
     const subscribers = await subscribersFor('turn-finished');
@@ -702,9 +855,9 @@ export const createExtensionSessionEvents = ({
       subscribers,
       snapshot,
       contentOf: async (record) => {
-        // A reply that cannot be read is not an empty reply: the event is
+        // A reply that cannot be read is not an empty reply: the content is
         // dropped rather than announced with a hole in it.
-        const raw = await withDeadline(fetchLastAssistantMessageText(sessionId, undefined, SESSION_EVENT_REPLY_MAX + 1), null);
+        const raw = await replyOfRun(sessionId, runId, record);
         if (typeof raw !== 'string') return null;
         const truncated = raw.length > SESSION_EVENT_REPLY_MAX;
         return {
@@ -732,14 +885,33 @@ export const createExtensionSessionEvents = ({
     }
     if (turn.at !== undefined && turnEndedAt - turn.at < SESSION_EVENT_IDLE_DEDUPE_MS) return;
     turn.at = turnEndedAt;
+    // The deferral is booked before the probe runs: a child settle arriving
+    // while the workspace listing is in flight lands on the pending entry and
+    // is never lost behind it.
+    bound(pendingChildSettle);
+    let pending = pendingChildSettle.get(sessionId);
+    if (!pending) {
+      pending = { runId: event.runId, settles: 0 };
+      pendingChildSettle.set(sessionId, pending);
+    } else {
+      pending.runId = event.runId;
+    }
     let announced = false;
     try {
-      const result = await evaluateTurnEnd(sessionId, scope, Number.isFinite(event.finishedAt) ? event.finishedAt : now(), turnEndedAt);
+      const result = await evaluateTurnEnd(sessionId, scope, Number.isFinite(event.finishedAt) ? event.finishedAt : now(), turnEndedAt, event.runId);
       announced = result !== undefined && !result.waitingOnChildren;
-      if (result?.waitingOnChildren) {
+      if (announced) {
+        // The turn end is announced at most once: the deferral is consumed,
+        // its lease released, and a later terminal child frame asks nothing.
+        pendingChildSettle.delete(sessionId);
+        releaseObservation(sessionId);
+      } else if (result?.waitingOnChildren) {
         // The turn end is owed once the last child settles — and only then.
-        bound(pendingChildSettle);
-        pendingChildSettle.set(sessionId, true);
+        // The lease stays: the stream must outlive the run's own terminal
+        // bookkeeping or the detached child's settle never arrives.
+      } else {
+        pendingChildSettle.delete(sessionId);
+        releaseObservation(sessionId);
       }
       return result && !result.waitingOnChildren ? result.prepared : undefined;
     } finally {
@@ -757,7 +929,8 @@ export const createExtensionSessionEvents = ({
     // Only a run completion that deferred on working children is owed a
     // second look; every other settle (a failed or cancelled turn, a turn
     // that never waited on a child) announces nothing.
-    if (!pendingChildSettle.has(sessionId)) return undefined;
+    const pending = pendingChildSettle.get(sessionId);
+    if (!pending) return undefined;
     if (busySessions.has(sessionId)) return undefined;
     const turnEndedAt = now();
     let turn = lastTerminalAt.get(sessionId);
@@ -770,11 +943,16 @@ export const createExtensionSessionEvents = ({
     turn.at = turnEndedAt;
     let announced = false;
     try {
-      const result = await evaluateTurnEnd(sessionId, scope, turnEndedAt, turnEndedAt);
+      // The reply stays bound to the completing run, not to whatever turn is
+      // latest when the child finally settles.
+      const result = await evaluateTurnEnd(sessionId, scope, turnEndedAt, turnEndedAt, pending.runId);
       announced = result !== undefined && !result.waitingOnChildren;
       // Consumed only once announced: while the session waits on anything
       // else the turn end stays owed, and a later settle asks again.
-      if (announced) pendingChildSettle.delete(sessionId);
+      if (announced) {
+        pendingChildSettle.delete(sessionId);
+        releaseObservation(sessionId);
+      }
       return result && !result.waitingOnChildren ? result.prepared : undefined;
     } finally {
       if (!announced) turn.at = undefined;
@@ -824,7 +1002,7 @@ export const createExtensionSessionEvents = ({
     // The session (or an ancestor) answers permissions by itself: nothing for a
     // person to see. Checked before arming and again when the timer fires, as the
     // notification does, because the policy can decide a moment after the ask.
-    if (await isPermissionAutoAnswered(sessionId, requestId, projectDirectory)) {
+    if (await probePermissionAutoAnswered(sessionId, requestId, projectDirectory)) {
       markPermissionDelivered(key);
       return;
     }
@@ -836,7 +1014,7 @@ export const createExtensionSessionEvents = ({
         if (!admittedInner) return;
         // Answered while the timer ran: nothing waits any more.
         if (!hasAsk(sessionId, askKey) || deliveredPermissions.has(key)) return;
-        if (await isPermissionAutoAnswered(sessionId, requestId, projectDirectory)) {
+        if (await probePermissionAutoAnswered(sessionId, requestId, projectDirectory)) {
           markPermissionDelivered(key);
           return;
         }
@@ -880,7 +1058,10 @@ export const createExtensionSessionEvents = ({
           kind: 'form',
           id: question.questionId,
           title: capText(isText(question.prompt) ? question.prompt : ''),
-          fields: (schema.questions as AskControl[]).filter((control) => control && isText(control.id)).map(formFieldOf),
+          fields: (schema.questions as AskControl[])
+            .filter((control) => control && isText(control.id))
+            .map(formFieldOf)
+            .filter((field): field is GuestFormField => field !== null),
         },
       };
     }
@@ -961,6 +1142,7 @@ export const createExtensionSessionEvents = ({
     lastTerminalAt.delete(sessionId);
     pendingChildSettle.delete(sessionId);
     openAsks.delete(sessionId);
+    dropObservation(sessionId);
     for (const key of [...permissionTimers.keys()]) {
       if (key.startsWith(`${sessionId}:`)) cancelPermissionTimer(key);
     }
@@ -1020,10 +1202,10 @@ export const createExtensionSessionEvents = ({
     if (event.type === 'run.completed' || event.type === 'run.failed' || event.type === 'run.cancelled') {
       busySessions.delete(event.sessionId);
     }
-    if (event.type === 'run.started' || event.type === 'run.failed' || event.type === 'run.cancelled') {
-      pendingChildSettle.delete(event.sessionId);
-    }
     if (event.type === 'run.failed' || event.type === 'run.cancelled') {
+      // A turn that ends without completion owes no deferral and holds no stream.
+      pendingChildSettle.delete(event.sessionId);
+      releaseObservation(event.sessionId);
       clearAllAsks(event.sessionId);
     }
     if (event.type === 'run.cancelled') return;
@@ -1077,6 +1259,11 @@ export const createExtensionSessionEvents = ({
         prepareInOrder((admitted) => onLifecycle('session-created', childId, now(), directory, admitted));
       }
       if (event.subagent.status === 'completed' || event.subagent.status === 'failed' || event.subagent.status === 'cancelled') {
+        // A settle arriving while the completion probe still runs is folded
+        // into the deferral, never lost behind it; the probe's own workspace
+        // listing decides what the deferral already knows.
+        const pending = pendingChildSettle.get(event.sessionId);
+        if (pending) pending.settles += 1;
         prepareInOrder(async (admitted) => {
           if (!admitted) return;
           return reevaluateTurnEnd(event.sessionId, scope);
@@ -1111,6 +1298,30 @@ export const createExtensionSessionEvents = ({
     archivedSessions.delete(sessionId);
   };
 
+  /**
+   * Host-side deletion, wired where the Host delete succeeds — warm and cold
+   * alike. The canonical stream never reliably reports deletion (the session's
+   * own stream is torn down with it), so the fact is published from the
+   * successful acknowledgement while the session's scope still names its
+   * project directory. Every id the deletion retired is announced, and its
+   * pending observation is dropped with the rest of its state.
+   */
+  const sessionDeleted = ({ sessionIds, directory }: { sessionIds: readonly string[]; directory?: string | null }) => {
+    if (stopped) return;
+    const ids = sessionIds.filter(isText);
+    if (ids.length === 0) return;
+    const projectDirectory = isText(directory) ? directory : null;
+    prepareInOrder(async (admitted) => {
+      const prepared: PreparedSessionEvent[] = [];
+      for (const id of ids) {
+        const items = await onLifecycle('session-deleted', id, now(), projectDirectory, admitted);
+        if (Array.isArray(items)) prepared.push(...items);
+        dropSessionState(id);
+      }
+      return prepared;
+    });
+  };
+
   /** Host-side page wait, wired where the render tool starts waiting (`openchamber:page-waiting`). */
   const pageWaiting = ({ sessionId, page, directory }: { sessionId: string; page: { id: string; title?: string }; directory?: string | null }) => {
     if (stopped || !isText(sessionId) || !isText(page?.id)) return;
@@ -1137,6 +1348,18 @@ export const createExtensionSessionEvents = ({
   const pageSettled = ({ sessionId, pageId }: { sessionId: string; pageId: string }) => {
     if (!isText(sessionId) || !isText(pageId)) return;
     removeAsk(sessionId, `page:${pageId}`);
+  };
+
+  /**
+   * A prompt is being dispatched to the session (Host feed, wired where the
+   * delivery pipeline captures it — before the dispatch itself). Observation
+   * attaches here rather than at acceptance: the worker can emit `run.started`
+   * before its acceptance reply, and a stream opened only then starts after
+   * that frame. Attaching before the dispatch keeps the headless turn whole.
+   */
+  const promptPending = ({ sessionId }: { sessionId: string }) => {
+    if (stopped || !isText(sessionId)) return;
+    acquireObservation(sessionId);
   };
 
   /**
@@ -1169,8 +1392,9 @@ export const createExtensionSessionEvents = ({
     }
   };
 
-  const start = (globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent'>) => {
+  const start = (globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent' | 'retainSession' | 'releaseSession'>) => {
     if (unsubscribeEvent) return;
+    eventHub = globalEventHub;
     unsubscribeEvent = globalEventHub.subscribeEvent((event, scope) => {
       processCanonicalEvent(event, scope);
     });
@@ -1188,6 +1412,8 @@ export const createExtensionSessionEvents = ({
     preparations.length = 0;
     sessionCache.clear();
     openAsks.clear();
+    for (const sessionId of [...sessionLeases.keys()]) dropObservation(sessionId);
+    eventHub = null;
   };
 
   return {
@@ -1195,8 +1421,10 @@ export const createExtensionSessionEvents = ({
     sessionCreated,
     sessionArchived,
     sessionUnarchived,
+    sessionDeleted,
     pageWaiting,
     pageSettled,
+    promptPending,
     reconcile,
     start,
     stop,
@@ -1208,9 +1436,11 @@ export interface ExtensionSessionEventsRuntime {
   sessionCreated: (created: { sessionId: string; directory?: string | null; parentId?: string | null }) => void;
   sessionArchived: (archived: { sessionId: string; archivedAt: number; directory?: string | null }) => void;
   sessionUnarchived: (restored: { sessionId: string }) => void;
+  sessionDeleted: (deleted: { sessionIds: readonly string[]; directory?: string | null }) => void;
   pageWaiting: (waiting: { sessionId: string; page: { id: string; title?: string }; directory?: string | null }) => void;
   pageSettled: (settled: { sessionId: string; pageId: string }) => void;
+  promptPending: (pending: { sessionId: string }) => void;
   reconcile: () => Promise<void>;
-  start: (globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent'>) => void;
+  start: (globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent' | 'retainSession' | 'releaseSession'>) => void;
   stop: () => void;
 }

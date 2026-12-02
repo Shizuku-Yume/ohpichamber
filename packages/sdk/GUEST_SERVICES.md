@@ -478,13 +478,13 @@ Subscribes a `service` to session lifecycle events (`invalid-session-events` wit
 
 | Type | Trigger |
 |---|---|
-| `turn-finished` | Session went idle with no running subagent, open ask, goal, or auto-review (stopped turns excluded) |
+| `turn-finished` | Session went idle with no running subagent, open ask, goal, or auto-review (stopped turns excluded); `reply` is the reply of the run that completed |
 | `turn-failed` | Turn ended in error |
 | `permission-asked` | Unsettled permission ask 500 ms after prompt |
 | `question-asked` | Session form or page ask (MCP elicitations excluded) |
-| `turn-started` | Once per turn start |
+| `turn-started` | Once per turn start, including turns nobody watches in a UI |
 | `session-created` | Session or subagent (`session.parentId`) created |
-| `session-archived` / `session-deleted` | Session archived / deleted |
+| `session-archived` / `session-deleted` | Session archived / deleted, with the project directory in `project.directory` |
 
 `content: true` requires the `transcript` capability (gated with `service` in enterprise mode). Grant scope tracks both `events` and `content`.
 
@@ -492,12 +492,12 @@ Subscribes a `service` to session lifecycle events (`invalid-session-events` wit
 
 `POST /session-events` (`SESSION_EVENTS_PATH`), service bearer, `GuestSessionEventRequest` (`v: 1`, `requestId`, `event: { id, type, at, session, project: { directory }, linked, permission?, question? }`, optional `content` when `transcript` is granted):
 
-- `turn-finished` `content`: `sessionTitle`, `reply` (truncated at `SESSION_EVENT_REPLY_MAX` = 64,000 with `replyTruncated`); `turn-failed`: `error { type, message }`; `permission-asked`: `action`, `resources`, `message`; `question-asked`: `ask` (`GuestFormField` entries omit hidden `when`-filtered fields; `sessions.answerForm` applies defaults and drops unmet `when` fields).
+- `turn-finished` `content`: `sessionTitle`, `reply` (truncated at `SESSION_EVENT_REPLY_MAX` = 64,000 with `replyTruncated`); `turn-failed`: `error { type, message }`; `permission-asked`: `action`, `resources`, `message`; `question-asked`: `ask` (`GuestFormField` entries omit hidden `when`-filtered fields; `sessions.answerForm` applies defaults and drops unmet `when` fields). Every advertised field is answerable through `sessions.answerForm`: fields whose key exceeds its 256-char limit are omitted whole, as are disabled options, options whose value exceeds the 1,000-char multiselect limit, and options beyond the 100 the answer route can accept — identifiers are never truncated, because a truncated identifier could never be answered. Such controls stay answerable in the session's UI.
 - Parse with `readSessionEventRequest` (`null` → 400); respond HTTP 200 `{ ok: true }` or `{ ok: false, error }` (`GuestSessionEventResult`, validated via `sessionEventResultSchema`, `error` ≤ `SESSION_EVENT_ERROR_MAX`).
 
 ### Delivery
 
-Delivers host sessions across all projects (excluding isolated spaces). Starts on first event, stops after `SESSION_EVENTS_IDLE_MS` (10 min) idle, queues up to `SESSION_EVENT_PENDING_MAX` (200) events (preparation also caps at 1 oldest + 200 pending), and sends 1 in-flight request at a time (`SESSION_EVENT_TIMEOUT_MS` = 10 s). Failures trigger a 30 s drop backoff. At-most-once delivery with no persistence; duplicate idle events collapse. Reference: `examples/session-events-log`.
+Delivers host sessions across all projects (excluding isolated spaces), whether or not anyone watches the session in a UI: the host observes every session with a turn pending on its own lease, from before the prompt is dispatched until the turn end is announced (a turn end deferred on detached subagents keeps the stream open until they settle). Starts on first event, stops after `SESSION_EVENTS_IDLE_MS` (10 min) idle, queues up to `SESSION_EVENT_PENDING_MAX` (200) events (preparation also caps at 1 oldest + 200 pending), and sends 1 in-flight request at a time (`SESSION_EVENT_TIMEOUT_MS` = 10 s). Failures trigger a 30 s drop backoff. At-most-once delivery with no persistence; duplicate idle events collapse. Reference: `examples/session-events-log`.
 
 ## Waits (`contributes.waits`)
 

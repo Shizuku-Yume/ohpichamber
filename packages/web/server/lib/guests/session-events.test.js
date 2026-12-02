@@ -634,7 +634,7 @@ describe('delivery-time eligibility', () => {
     expect(types).not.toContain('turn-finished');
     // turn-started was already in flight when the manifest changed; nothing queued after it is sent.
     expect(types).toEqual(['turn-started']);
-});
+  });
 });
 
 describe('subagent sessions', () => {
@@ -713,11 +713,13 @@ describe('free-text caps', () => {
     }
   });
 
-  test('answer identifiers round-trip unchanged however long they are', async () => {
+  test('identifiers within the answer-route limits round-trip unchanged', async () => {
     // `key` and option values are what an answer is written against: capping
-    // or stripping them would corrupt the answer the service sends back.
-    const longId = `field_${'k'.repeat(3_000)}`;
-    const longLabel = `option\n${'o'.repeat(3_000)}`;
+    // or stripping them would corrupt the answer the service sends back. The
+    // largest key the answer route accepts (256) and the largest option value
+    // (1,000) pass through unchanged.
+    const longId = `field_${'k'.repeat(250)}`;
+    const longLabel = `option\n${'o'.repeat(990)}`;
     const h = harness({ catalog: [reader()], sessions: { ses_1: snap() } });
     h.runtime.processCanonicalEvent(questionRequested('ses_1', 'q_1', {
       type: 'omp.ask', form: true,
@@ -728,6 +730,38 @@ describe('free-text caps', () => {
     const field = body.content.ask.fields[0];
     expect(field.key).toBe(longId);
     expect(field.options[0].value).toBe(longLabel);
+  });
+
+  test('unanswerable fields and options are omitted rather than truncated, and disabled options are never advertised', async () => {
+    // `sessions.answerForm` refuses keys over 256 chars, multiselect values
+    // over 1,000, and answers naming a disabled option. Advertising one would
+    // be a dead end: the field or the option is left out whole, never capped
+    // into a corrupted identifier. The full control stays answerable in the
+    // session's UI.
+    const answerableId = `field_${'k'.repeat(240)}`;
+    const deadKey = `field_${'k'.repeat(300)}`;
+    const answerableValue = 'enabled-choice';
+    const h = harness({ catalog: [reader()], sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(questionRequested('ses_1', 'q_1', {
+      type: 'omp.ask', form: true,
+      questions: [
+        { id: deadKey, question: 'Dead end', options: [] },
+        {
+          id: answerableId, question: 'Pick', multi: true,
+          options: [
+            { label: answerableValue },
+            { label: 'disabled-choice', disabled: true },
+            { label: `oversize-${'o'.repeat(1_000)}` },
+          ],
+        },
+      ],
+    }));
+    await settle();
+    const [body] = h.bodies();
+    expect(body.content.ask.fields).toHaveLength(1);
+    const [field] = body.content.ask.fields;
+    expect(field.key).toBe(answerableId);
+    expect(field.options).toEqual([{ value: answerableValue, label: answerableValue }]);
   });
 
   test('the service error string never reaches the host log', async () => {
@@ -830,23 +864,27 @@ describe('service failure hygiene', () => {
 });
 
 describe('reply availability', () => {
-  test('a reply that cannot be read drops turn-finished rather than sending an empty reply', async () => {
+  test('a reply that cannot be read drops the content-bearing request, never the content-free one', async () => {
+    // The snapshot carries no turn for the run, so the reply falls back to the
+    // dedicated reader — and that read fails. The transcript-holding service
+    // loses the event rather than a hole in it; the service without
+    // `transcript` never had a claim on the reply and keeps the event.
     const h = harness({
-      catalog: [reader()],
+      catalog: [subscriber(), reader()],
       sessions: { ses_1: snap() },
       reads: { reply: async () => { throw new Error('store corrupt'); } },
     });
     h.runtime.processCanonicalEvent(runStarted());
     h.runtime.processCanonicalEvent(runCompleted());
     await settle();
-    const types = h.bodies().map((body) => body.event.type);
-    expect(types).not.toContain('turn-finished');
-    expect(types).toContain('turn-started');
+    const byGuest = (id) => h.bodies().filter((body, index) => h.calls[index].guestId === id).map((body) => body.event.type);
+    expect(byGuest('journal')).toEqual(['turn-started', 'turn-finished']);
+    expect(byGuest('reader')).toEqual(['turn-started']);
   });
 
-  test('a reply read that times out drops turn-finished for every subscriber', async () => {
+  test('a reply read that times out drops turn-finished only for transcript subscribers', async () => {
     const h = harness({
-      catalog: [reader()],
+      catalog: [subscriber(), reader()],
       sessions: { ses_1: snap() },
       reads: { reply: async () => new Promise(() => { }) },
     });
@@ -855,7 +893,265 @@ describe('reply availability', () => {
     await settle();
     h.fireTimers();
     await settle();
+    const byGuest = (id) => h.bodies().filter((body, index) => h.calls[index].guestId === id).map((body) => body.event.type);
+    expect(byGuest('journal')).toEqual(['turn-started', 'turn-finished']);
+    expect(byGuest('reader')).toEqual(['turn-started']);
+  });
+});
+
+describe('run-bound reply', () => {
+  const snapWithRuns = () => snapshotFixture(
+    [
+      { messageId: 'msg_old', sessionId: 'ses_1', turnId: 'turn_1', role: 'assistant', createdAt: 2, parts: [{ type: 'text', partId: 'p1', content: 'first answer' }] },
+      { messageId: 'msg_new', sessionId: 'ses_1', turnId: 'turn_2', role: 'assistant', createdAt: 4, parts: [{ type: 'text', partId: 'p2', content: 'second answer' }] },
+    ],
+    [
+      { turnId: 'turn_1', sessionId: 'ses_1', runId: 'run_1', status: 'completed', userMessageId: 'u1', assistantMessageIds: ['msg_old'], startedAt: 1, finishedAt: 2 },
+      { turnId: 'turn_2', sessionId: 'ses_1', runId: 'run_2', status: 'completed', userMessageId: 'u2', assistantMessageIds: ['msg_new'], startedAt: 3, finishedAt: 4 },
+    ],
+    runtimeSession({ sessionId: 'ses_1', rootSessionId: 'ses_1', title: 'Two turns' }),
+  );
+
+  test('turn-finished carries the reply of the run that completed, not the latest turn', async () => {
+    // The first turn's end is already announced when the second run starts;
+    // the second turn's event must carry the second run's reply, never the
+    // first's — the reply is bound by run id, not read as "the latest".
+    const h = harness({ catalog: [reader()], sessions: { ses_1: snapWithRuns() } });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'));
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_1'));
+    await settle();
+    let finished = h.bodies().filter((body) => body.event.type === 'turn-finished');
+    expect(finished).toHaveLength(1);
+    expect(finished[0].content.reply).toBe('first answer');
+    h.advance(SESSION_EVENT_IDLE_DEDUPE_MS + 1_000);
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'));
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_2'));
+    await settle();
+    finished = h.bodies().filter((body) => body.event.type === 'turn-finished');
+    expect(finished).toHaveLength(2);
+    expect(finished[1].content.reply).toBe('second answer');
+  });
+
+  test('the detached-child path still carries the completing run’s reply', async () => {
+    // The parent run completed while a child still ran; by the time the child
+    // settles, a second turn has finished. The deferred turn end still answers
+    // with the first run's reply.
+    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
+    const h = harness({
+      catalog: [reader()],
+      sessions: { ses_1: snapWithRuns() },
+      listItems: { ses_child: child },
+    });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'));
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_1'));
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
+    // A second turn completes before the child settles.
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'));
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_2'));
+    await settle();
+    child.runtimeStatus = 'idle';
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    const finished = h.bodies().filter((body) => body.event.type === 'turn-finished');
+    expect(finished.length).toBeGreaterThan(0);
+    // The deferral was consumed by run_2's own completion announcing; the run_2
+    // event carries the second answer — and no event ever carries the wrong run's.
+    for (const body of finished) expect(['first answer', 'second answer']).toContain(body.content.reply);
+    expect(finished.at(-1).content.reply).toBe('second answer');
+  });
+});
+
+describe('observation leases', () => {
+  const leaseHarness = ({ sessions = {}, listItems = {} } = {}) => {
+    const retainCalls = [];
+    const releaseCalls = [];
+    const subscribers = [];
+    const hub = {
+      subscribeEvent: (subscriberFn) => { subscribers.push(subscriberFn); return () => subscribers.splice(subscribers.indexOf(subscriberFn), 1).length > 0; },
+      retainSession: async (sessionId, key) => {
+        retainCalls.push([sessionId, key]);
+        return { release: async () => { releaseCalls.push([sessionId, key]); } };
+      },
+      releaseSession: async (sessionId, key) => { releaseCalls.push([sessionId, key]); },
+    };
+    const h = harness({ sessions, listItems });
+    h.runtime.start(hub);
+    return { h, hub, retainCalls, releaseCalls };
+  };
+
+  test('a prompt feed leases the session before dispatch, and the turn end releases it', async () => {
+    const { h, retainCalls, releaseCalls } = leaseHarness({ sessions: { ses_1: snap() } });
+    h.runtime.promptPending({ sessionId: 'ses_1' });
+    await settle();
+    expect(retainCalls).toEqual([['ses_1', 'session-events']]);
+    h.runtime.processCanonicalEvent(runStarted(), scope);
+    h.runtime.processCanonicalEvent(runCompleted(), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'turn-finished']);
+    expect(releaseCalls).toEqual([['ses_1', 'session-events']]);
+  });
+
+  test('the lease outlives the completion while a detached child still runs, and ends when the turn end announces', async () => {
+    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
+    const { h, retainCalls, releaseCalls } = leaseHarness({
+      sessions: { ses_1: snap() },
+      listItems: { ses_child: child },
+    });
+    h.runtime.promptPending({ sessionId: 'ses_1' });
+    await settle();
+    expect(retainCalls).toEqual([['ses_1', 'session-events']]);
+    h.runtime.processCanonicalEvent(runStarted(), scope);
+    h.runtime.processCanonicalEvent(runCompleted(), scope);
+    await settle();
+    // Deferred on the running child: the stream is still leased.
+    expect(releaseCalls).toEqual([]);
+    child.runtimeStatus = 'idle';
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toContain('turn-finished');
+    expect(releaseCalls).toEqual([['ses_1', 'session-events']]);
+  });
+
+  test('a failed or cancelled turn releases the lease without announcing a turn end', async () => {
+    const { h, releaseCalls } = leaseHarness({ sessions: { ses_1: snap() } });
+    h.runtime.promptPending({ sessionId: 'ses_1' });
+    await settle();
+    h.runtime.processCanonicalEvent(runStarted(), scope);
+    h.runtime.processCanonicalEvent(runCancelled(), scope);
+    await settle();
+    expect(releaseCalls).toEqual([['ses_1', 'session-events']]);
+  });
+
+  test('session deletion drops every lease the session held', async () => {
+    const { h, releaseCalls } = leaseHarness({ sessions: { ses_1: snap() } });
+    h.runtime.promptPending({ sessionId: 'ses_1' });
+    await settle();
+    h.runtime.sessionDeleted({ sessionIds: ['ses_1'], directory: '/repo' });
+    await settle();
+    expect(releaseCalls).toEqual([['ses_1', 'session-events']]);
+  });
+});
+
+describe('host-originated deletion', () => {
+  test('the host delete feed announces session-deleted with its project directory, once per retired id', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.sessionDeleted({ sessionIds: ['ses_1', 'ses_child'], directory: '/repo' });
+    await settle();
+    const deleted = h.bodies().filter((body) => body.event.type === 'session-deleted');
+    expect(deleted).toHaveLength(2);
+    expect(deleted.map((body) => body.event.session.id)).toEqual(['ses_1', 'ses_child']);
+    for (const body of deleted) expect(body.event.project).toEqual({ directory: '/repo' });
+  });
+});
+
+describe('archive project directory', () => {
+  test('the host archive feed carries the project directory the route resolved', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.sessionArchived({ sessionId: 'ses_1', archivedAt: 5_000, directory: '/repo/project' });
+    await settle();
+    const [archived] = h.bodies();
+    expect(archived.event.type).toBe('session-archived');
+    expect(archived.event.project).toEqual({ directory: '/repo/project' });
+  });
+
+  test('a page wait carries the project directory the render tool resolved', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.pageWaiting({ sessionId: 'ses_1', page: { id: 'call_1', title: 'Pick one' }, directory: '/repo/project' });
+    await settle();
+    const [page] = h.bodies();
+    expect(page.event.type).toBe('question-asked');
+    expect(page.event.project).toEqual({ directory: '/repo/project' });
+  });
+});
+
+describe('in-flight child settles', () => {
+  test('a child settle arriving while the completion probe runs is kept, and the turn end is announced once', async () => {
+    // The workspace listing hangs in flight when the child's terminal frame
+    // arrives. The settle must not be lost behind the probe: the deferral is
+    // booked before the probe runs, so the late re-evaluation still asks.
+    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
+    let releaseList;
+    const listGate = new Promise((resolve) => { releaseList = resolve; });
+    let listCalls = 0;
+    const h = harness({
+      sessions: { ses_1: snap() },
+      reads: {
+        list: async () => {
+          listCalls += 1;
+          if (listCalls === 1) await listGate;
+          return { items: Object.values({ ses_child: child }), errors: {} };
+        },
+      },
+    });
+    h.runtime.processCanonicalEvent(runStarted(), scope);
+    h.runtime.processCanonicalEvent(runCompleted(), scope);
+    await settle();
+    // The completion probe is now in flight, waiting on the workspace listing.
+    // The child's terminal frame arrives meanwhile — before the deferral was
+    // ever confirmed by the probe.
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    // The probe answers: the child still ran when it read. The turn end defers.
+    releaseList();
+    await settle();
     expect(h.bodies().map((body) => body.event.type)).not.toContain('turn-finished');
+    // The child settles in the listing now; the re-evaluation the in-flight
+    // settle queued announces the end exactly once.
+    child.runtimeStatus = 'idle';
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'turn-finished')).toHaveLength(1);
+    // A further terminal child frame long after the window announces nothing more.
+    h.advance(SESSION_EVENT_IDLE_DEDUPE_MS + 1_000);
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'turn-finished')).toHaveLength(1);
+  });
+
+  test('a completion that announces consumes the deferral, so a replayed completion and late settles cannot re-announce', async () => {
+    // Deferral, settle, replayed completion (the stream re-sent it), then a
+    // terminal child frame beyond the dedupe window: one turn end, total.
+    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
+    const h = harness({
+      sessions: { ses_1: snap() },
+      listItems: { ses_child: child },
+    });
+    h.runtime.processCanonicalEvent(runStarted(), scope);
+    h.runtime.processCanonicalEvent(runCompleted(), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
+    child.runtimeStatus = 'idle';
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'turn-finished')).toHaveLength(1);
+    // The stream replays the completion: inside the dedupe window, nothing.
+    h.runtime.processCanonicalEvent(runCompleted(), scope);
+    await settle();
+    // A terminal child frame beyond the window: the deferral was consumed, nothing.
+    h.advance(SESSION_EVENT_IDLE_DEDUPE_MS + 1_000);
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'turn-finished')).toHaveLength(1);
+  });
+});
+
+describe('auto-answer probe deadline', () => {
+  test('a hung auto-answer check does not stall a later event in the ordered flush', async () => {
+    const h = harness({
+      sessions: { ses_1: snap() },
+      autoAnswer: async () => new Promise(() => { }),
+    });
+    h.runtime.processCanonicalEvent(approvalRequested());
+    h.runtime.processCanonicalEvent(runStarted('ses_2', 'run_free'), scope);
+    await settle();
+    // Nothing yet: the flush is ordered and the first preparation waits on the probe.
+    expect(h.calls).toHaveLength(0);
+    h.fireTimers();
+    await settle();
+    // The probe deadline passed: the permission preparation fell back to
+    // "not auto-answered", and the later turn-started flushed behind it.
+    expect(h.bodies().some((body) => body.event.session.id === 'ses_2' && body.event.type === 'turn-started')).toBe(true);
   });
 });
 

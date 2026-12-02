@@ -857,7 +857,14 @@ const openChamberSessionService = createOpenChamberSessionService({
  listWorkspaceScopes,
  registerSessionScope: async (session) => Boolean(await agentScopeRuntime.registerSessionScope(session)),
  resolveAttachments,
- capturePrompt: (...args: Parameters<typeof hostPromptDeliveryRuntime.capturePrompt>) => hostPromptDeliveryRuntime.capturePrompt(...args),
+ capturePrompt: async (...args: Parameters<typeof hostPromptDeliveryRuntime.capturePrompt>) => {
+  // Observation attaches before the dispatch: the worker can emit
+  // `run.started` before its acceptance reply, and a stream opened only at
+  // acceptance starts after that frame. Every prompt path (direct and queued)
+  // captures before it dispatches.
+  extensionSessionEvents.promptPending({ sessionId: args[0]?.sessionId ?? '' });
+  return hostPromptDeliveryRuntime.capturePrompt(...args);
+ },
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch(scope, capture.request),
  onPromptAccepted: async (scope, capture, receipt) => {
   const result = await hostPromptDeliveryRuntime.onPromptAccepted(scope, capture.request, receipt);
@@ -914,8 +921,11 @@ const openChamberSessionService = createOpenChamberSessionService({
  onSessionArchiveChanged: ({ archived }) => {
   for (const entry of archived) {
    if (entry.archivedAt === null) extensionSessionEvents.sessionUnarchived({ sessionId: entry.id });
-   else extensionSessionEvents.sessionArchived({ sessionId: entry.id, archivedAt: entry.archivedAt });
+   else extensionSessionEvents.sessionArchived({ sessionId: entry.id, archivedAt: entry.archivedAt, directory: entry.directory ?? null });
   }
+ },
+ onSessionDeleted: ({ sessionIds, directory }) => {
+  extensionSessionEvents.sessionDeleted({ sessionIds, directory });
  },
 });
 
@@ -1639,7 +1649,7 @@ const openChamberControlService = createOpenChamberControlService({
  onPageWaitChange: (change) => {
   sessionRuntime.trackWaitingPage(change);
   if (change.type === 'waiting') {
-   extensionSessionEvents.pageWaiting({ sessionId: change.sessionId, page: { id: change.callId, title: change.title } });
+   extensionSessionEvents.pageWaiting({ sessionId: change.sessionId, page: { id: change.callId, title: change.title }, directory: change.directory ?? null });
    broadcastOpenChamberUiEvent({
     type: 'openchamber:page-waiting',
     properties: { sessionId: change.sessionId, page: { id: change.callId, title: change.title } },

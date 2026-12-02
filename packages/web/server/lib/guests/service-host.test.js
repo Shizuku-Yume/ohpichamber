@@ -195,6 +195,35 @@ http.createServer((req, res) => {
     expect(await post('settings.read', {})).toMatchObject({ status: 404 });
   });
 
+  test('an answer following the advertised required flags passes canonical validation', async () => {
+    // The canonical validator treats a single-choice control as required
+    // unless `required === false`. The conversion writes one result per
+    // control; this answer follows the event's flags, and canonical
+    // validation over the real AskAnswer shape must accept it.
+    const { AskAnswerSchema } = await import('@openchamber/agent-contract');
+    snapshot.questions = [{
+      ...question,
+      schema: { type: 'omp.ask', form: true, questions: [
+        { id: 'branch', options: [{ label: 'main' }, { label: 'dev' }] },
+        { id: 'note', options: [{ label: 'a' }], required: false },
+      ] },
+    }];
+    const answered = await post('sessions.answerForm', { sessionId: 'session_1', formId: 'form_1', values: { branch: 'main' } });
+    expect(answered).toMatchObject({ status: 200 });
+    const body = JSON.parse(request.mock.lastCall[1].body);
+    expect(body.action).toBe('answer');
+    // Canonical validation over the wire shape: the required single choice is
+    // answered, the optional one empty — exactly what its rules demand.
+    const parsed = AskAnswerSchema.parse(body.response);
+    const byId = new Map(parsed.results.map((result) => [result.id, result]));
+    expect(byId.get('branch').selectedOptions).toEqual(['main']);
+    const count = (result) => result.selectedOptions.length + (result.customInput === undefined ? 0 : 1);
+    expect(count(byId.get('branch'))).toBe(1);
+    // branch is required (single choice, required omitted): count must be 1 — it is.
+    // note is optional (required: false): count may be 0 — it is.
+    expect(count(byId.get('note'))).toBe(0);
+  });
+
   test('the identifiers a session event advertises answer the form through this route', async () => {
     // The session-events runtime omits nothing inside the answer-route
     // limits: the largest key it can advertise (256 chars) and the largest
@@ -220,4 +249,69 @@ http.createServer((req, res) => {
     const refused = await post('sessions.answerForm', { sessionId: 'session_1', formId: 'form_1', values: { [deadKey]: [value] } });
     expect(refused.status).toBe(400);
   });
+});
+
+describe('canonical answer validation round trip', () => {
+  // The canonical validator (`agent-service/interaction/manager.ts`) treats a
+  // single-choice control as required unless `required === false`, rejects
+  // disabled options and unknown selections. This harness replicates exactly
+  // those rules over the real `AskAnswerSchema`, so the proof runs against
+  // the canonical wire shape, not only the Host conversion.
+  const canonicalValidate = (schema, response) => {
+    const parsed = AskAnswerSchemaForTest.safeParse(response);
+    if (!parsed.success) throw new Error('Question response does not match the requested result shape');
+    const questions = schema.questions;
+    if (parsed.data.results.length !== questions.length) throw new Error('count');
+    for (const [index, result] of parsed.data.results.entries()) {
+      const question = questions[index];
+      if (question.id !== result.id) throw new Error('order');
+      const labels = question.options.map((option) => option.label);
+      if (result.selectedOptions.some((option) => !labels.includes(option))) throw new Error('unknown option');
+      if (result.selectedOptions.some((label) => question.options.find((option) => option.label === label)?.disabled)) throw new Error('disabled option');
+      const count = result.selectedOptions.length + (result.customInput === undefined ? 0 : 1);
+      if (!question.multi && (count > 1 || (question.required !== false && count !== 1))) {
+        throw new Error('Question response must contain a selection or custom input');
+      }
+    }
+    return parsed.data;
+  };
+  let AskAnswerSchemaForTest;
+
+  test('an answer that follows the advertised required flags passes canonical validation; omitting a required single choice fails it', async () => {
+    ({ AskAnswerSchema: AskAnswerSchemaForTest } = await import('@openchamber/agent-contract'));
+    // A single-choice control with `required` omitted, an optional single
+    // choice, and a multi — exactly the shapes a session form carries.
+    const schema = {
+      type: 'omp.ask', form: true,
+      questions: [
+        { id: 'branch', options: [{ label: 'main' }, { label: 'dev' }] },
+        { id: 'note', options: [{ label: 'a' }], required: false },
+        { id: 'tags', options: [{ label: 'x' }], multi: true },
+      ],
+    };
+    // Following the event's flags: the required single choice answered, the
+    // optional and the multi left empty.
+    const following = {
+      results: [
+        { id: 'branch', selectedOptions: ['main'] },
+        { id: 'note', selectedOptions: [] },
+        { id: 'tags', selectedOptions: [] },
+      ],
+    };
+    expect(() => canonicalValidate(schema, following)).not.toThrow();
+    // Omitting the required single choice — what a service would do if the
+    // event wrongly advertised `required: false` for it — is a 400.
+    const omitting = {
+      results: [
+        { id: 'branch', selectedOptions: [] },
+        { id: 'note', selectedOptions: [] },
+        { id: 'tags', selectedOptions: [] },
+      ],
+    };
+    expect(() => canonicalValidate(schema, omitting)).toThrow(/selection or custom input/);
+    // A disabled option is never answerable; the event never advertises one.
+    const schemaDisabled = { type: 'omp.ask', form: true, questions: [{ id: 'branch', options: [{ label: 'main', disabled: true }] }] };
+    expect(() => canonicalValidate(schemaDisabled, { results: [{ id: 'branch', selectedOptions: ['main'] }] })).toThrow(/disabled/);
+  });
+
 });

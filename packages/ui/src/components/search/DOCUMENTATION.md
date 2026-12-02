@@ -8,7 +8,7 @@ This folder owns what conversation search looks like wherever it appears: the re
 
 - A search needs no setup. Its only narrowing is one choice of where to look (`SearchScope`: titles and messages, titles only, my messages, agent replies, reasoning). There are no filter chips, typed filter flags, lifecycle, project, worktree or author filters, and nothing about a search is stored: text and scope reset together when the text is cleared.
 - An author scope searches that author's messages only (`searchScopeQuery` gives `searchIn: 'messages'`), so title matches step aside.
-- `SearchInMenu` offers a scope only where message search can run. With message search off or in VS Code it has no scopes and renders nothing unless the caller gave it actions; `effectiveSearchScope` then reads any stored scope as everything.
+- `SearchInMenu` offers a scope only where message search can run. With message search off it has no scopes and renders nothing unless the caller gave it actions; `effectiveSearchScope` then reads any stored scope as everything.
 - The search field is one line at every width. Its controls (count, status mark, menu, clear) sit inside it and appear only while it holds text.
 - Only a failed message search has a status. `SearchStatusMark` is an error mark with the words in its tooltip; a phone, which has no tooltips, shows the failure words in a line under the field. A search under way or an index still filling shows nothing. With an author scope the failure words promise no title search, because none runs.
 - Archived conversations are always searched. A list shows them after the active ones under one Archived caption; a row carries no lifecycle tag of its own.
@@ -22,17 +22,17 @@ This folder owns what conversation search looks like wherever it appears: the re
 
 ## Decisions
 
-### Why one scope choice and not a set of filters
+### Why one scope choice and no filter set
 
-The first version had five filter groups (lifecycle, project, worktree, search in, author) shown as chips in the field, in a Filters menu and as typed flags, and remembered between searches. Each list already answers most of them by how it shows results: archived matches come as their own block, the sidebar marks every row with its project and Archive narrows by its project column. What is left is where to look for the words, and author only means something for messages, so the two became one choice. A remembered filter also made a later search come back narrower than the user expected.
+Each list already answers lifecycle, project, and worktree context by how it groups and marks rows: archived matches appear in their own block, the sidebar marks each row with its project, and Archive narrows by its project column. Search only needs where to look for the words, and author filtering applies only to messages, so both sit in one scope choice. Nothing about a search persists between runs, so a later search never starts narrower than expected.
 
-### Why typed flags are gone
+### Why the field has no typed filter flags
 
-`in:archived`, `project:…` and the rest were documented nowhere in the app, repeated the menu, and made text such as `project:foo` impossible to search for. The field's text is now always the words to find.
+Typed flags such as `in:archived` or `project:…` would repeat the menu and prevent searching literal text such as `project:foo`. The field's text always holds the words to find.
 
 ### Why the status is a mark and not a line
 
-A reserved line said "Message index ready" on every search. The mark takes no row, and the list under the field does not move when a search fails. It has no spinner for a search under way: with live search every keystroke starts one, so the spinner only flickered while typing.
+The mark occupies no row, so the list below the field does not jump when a search fails. Live search starts a request on every keystroke, so showing a spinner while searching would only flicker while typing.
 
 ### Why the row leads with a location mark
 
@@ -44,7 +44,7 @@ The icon stays at the inline start in right-to-left layouts while a branch or pa
 
 ### Why one builder serves the sidebar and Archive
 
-Both surfaces resolve the same location facts, and each had its own copy of the rules, which diverged: Archive showed a folder for a chat and for a directory it could not name. The builder takes the project (null when the list already names it) and the folder override (a deleted space's name) as inputs, so each surface states only what it knows.
+Both surfaces resolve the same location facts, so one builder avoids diverging copies that could mislabel a chat or an unnamed directory. It takes the project (null when the list already names it) and the folder override (a deleted space's name) as inputs, so each surface states only what it knows.
 
 ### Why the context data and its icons are separate modules
 

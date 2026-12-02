@@ -3,24 +3,26 @@
 ## Ownership
 
 This module owns Stats page presentation, calendar-range calculations and the
-in-memory report cache. `lib/opencode/session-stats` owns report requests and
-OpenCode project-ID resolution.
+in-memory report cache (`usageStatsStore.ts`). Usage and tool data come from
+the Canonical API (`canonicalClient.resolveWorkspace`, `canonicalClient.getUsageStats`,
+`canonicalClient.getUsageTools`) typed by `@openchamber/agent-contract`.
 
 ## Invariants
 
 - Range boundaries and chart buckets use the viewer's local calendar and the
   time zone sent with the request. A 7-day range includes today and the preceding
-  6 days. The report's `to` boundary is exclusive; `all` leaves the start unset
-  so OpenCode uses the oldest message.
+  6 days. The report's `to` boundary is exclusive; `all` leaves `from` unset
+  so the usage endpoint starts from the oldest message.
 - The activity series fills inactive calendar days with zero steps because
-  OpenCode supplies only active days. Missing days remain visible as gaps.
-- Cached reports belong to their runtime, range and project directory. A result
-  commits only to the key it starts under. Runtime reset clears entries and
-  aborts outstanding reads so a previous runtime cannot repopulate the cache.
+  the usage report supplies only active days. Missing days remain visible as gaps.
+- Cached reports belong to their runtime, range, project directory and selected
+  provider. A result commits only to the key it starts under. Runtime reset
+  clears entries and aborts outstanding reads so a previous runtime cannot
+  repopulate the cache.
 - A failed report refresh retains the last successful report and exposes the
-  error. Project-ID lookup failure remains an error for that project; it never
-  becomes an unfiltered report or an empty success. Tool-read failure likewise
-  remains distinct from a successful zero-call result.
+  error. Workspace resolution failure (`resolveWorkspace`) remains an error for
+  that project; it never becomes an unfiltered report or an empty success.
+  Tool-read failure likewise remains distinct from a successful zero-call result.
 - `fetchedAt` records request start, so a read crossing midnight belongs to the
   earlier day. An expired Today report and its tools are dropped before the next
   read, so yesterday's totals cannot appear under Today even if that read fails.
@@ -52,7 +54,7 @@ Checks within the same day reuse the report without a network read.
 
 ### Why tool counts load on request
 
-Counting tools makes OpenCode read every tool call in the report window.
+Counting tools reads every tool call in the report window (`getUsageTools`).
 Deferring that work keeps the initial report read smaller.
 
 ### Why weekly buckets and not unlimited daily bars
@@ -63,6 +65,6 @@ to a single bar and values of 0 or 1.
 
 ### Why a short tool list and compact phone model rows
 
-Tool details keep the first 8 active rows from OpenCode's call-ranked result so
-the page stays small. Phone model rows reserve text space for the model name;
-the provider logo identifies the provider there.
+Tool details keep the first 8 active rows from the call-ranked result so the
+page stays small. Below `@xl`, model rows hide the provider text and reserve
+space for the model name while the provider logo identifies the provider.

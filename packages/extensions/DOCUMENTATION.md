@@ -8,18 +8,18 @@
 - The build entry initializes the Node source resolver before loading converted Host modules; Bun uses its own source resolution. Importing the build entry does not run a build.
 - Panel translations live with the package and use `HostReadyContext.locale`. They cannot consume the host React i18n context across the iframe boundary. Keep all 12 host locales covered.
 - That all-locales rule binds the built-ins here only. An external extension keeps its own dictionaries, reads the app language from `HostReadyContext.locale` in frames and `query.locale` on a status source, and may ship any subset: untranslated text falls back to English, so a contribution of one language is accepted. The SDK has no translation mechanism and needs none. Either way, `zh-TW` never gets simplified strings, keys are semantic, and names, file names and log text stay verbatim.
-- `packages/web/server/built-in-extensions/` is generated app code, not user data. Web builds, web prepack and root postinstall prepare it. Packaged Electron keeps it in `app.asar.unpacked/node_modules/ohpichamber/server/built-in-extensions` and supplies that physical root to the in-process backend.
+- `packages/web/server/built-in-extensions/` is generated app code, not user data. Web builds, web prepack and root postinstall prepare it. Packaged Electron keeps it in `app.asar.unpacked/node_modules/ohpichamber/build/server/built-in-extensions` and supplies that physical root to the in-process backend.
 
 ## Runtime authority
 
-- `server/lib/guests/builtins.js` parses the registry; `catalog.js` binds it to an instance's persistence path during server startup. HTTP requests and extension manifests cannot change that binding.
+- `server/lib/guests/builtins.ts` parses the registry; `catalog.ts` binds it to an instance's persistence path during server startup. HTTP requests and extension manifests cannot change that binding.
 - Only packages reached through that registry, with a matching ID and a canonical directory inside its root, become `source: 'bundled'`. An invalid individual package is skipped without blocking valid packages; a missing or invalid registry is a startup/build failure.
 - The server derives grants from the built-in's current declarations. Keep normal capability, path, credential-target and enabled-state checks. Automatic approval is not unrestricted authority.
 - User installs cannot use the reserved namespace, even with `replace`. Built-ins cannot be removed, Git-updated or have their grants edited through the public API.
 - `disabledGuests` persists the user's decision independently of code paths and versions. Provider credentials and extension storage stay in the instance data directory. Disable stops services and API access while retaining data and credentials.
 - A built-in may take a service role (`provides: ["browser"]` or `["source-control"]`) under the same rules as a user install: the same manifest contribution, the same host-derived provider id (`ext-<id>`, so the id must be at most 28 characters, which leaves eight after the `openchamber-builtin-` prefix), the same outbound proxy and host-owned accounts, and Disable withdraws the provider while keeping its accounts. Built-in status grants nothing beyond what the role grants any extension. A Git host the app should own outright (device flow, uploads, review threads, creating changes by push) belongs in core as a provider module instead (`packages/web/server/lib/source-control/DOCUMENTATION.md`).
 - Settings puts enabled built-in token/OAuth cards inside Built-in integrations. Other extension accounts stay in their existing section.
-- Built-ins render wherever user extensions do: web, Electron and the mobile shell, direct or relay, with the phone's per-surface rules (`packages/sdk/DOCUMENTATION.md`, *On the phone*). The retired VS Code extension is not a supported runtime. Migrate an existing core feature only after deciding its behavior on every surface where it already exists.
+- Built-ins render wherever user extensions do: web, Electron and the mobile shell, direct or relay, with the phone's per-surface rules (`packages/sdk/DOCUMENTATION.md`, *On the phone*). Migrate an existing core feature only after deciding its behavior on every surface where it already exists.
 
 ## Adding a package
 

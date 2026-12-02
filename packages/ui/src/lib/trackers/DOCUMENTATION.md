@@ -15,9 +15,9 @@ server's tracker list changes.
 Surfaces (references, board, composer, sidebar, work status, overview, New
 Worktree, Settings cards and search) consume it; none of them names a tracker. Data
 access is `RuntimeAPIs.trackers` (`TrackerAPI`, every call names its tracker),
-implemented by `packages/web/src/api/trackers.ts` for web, desktop and mobile;
-VS Code has none. Auth status per tracker lives in
-`stores/useTrackerAuthStore.ts`. Repository issues are not trackers: they stay
+implemented by `packages/web/src/api/trackers.ts` for web, desktop and mobile.
+Auth status per tracker lives in `stores/useTrackerAuthStore.ts`. Repository
+issues are not trackers: they stay
 on the source-control side (`lib/source-control/`).
 
 ## Invariants
@@ -42,9 +42,8 @@ on the source-control side (`lib/source-control/`).
   first a provider's id is never also a tracker. One malformed descriptor is
   left out, never the list; a capability an older server does not name is off;
   an unknown auth method is dropped.
-- No surface picks behavior by comparing a tracker id: the source-control
-  neutrality guard (`lib/source-control/providers/neutrality.test.ts`) also
-  refuses string-literal comparisons against `linear`. Per-id words and marks
+- No surface picks behavior by comparing a tracker id against a string
+  literal such as `linear`. Per-id words and marks
   live in `presentation.ts`; the legacy readers below still produce `linear`
   for data written before trackers.
 - Translated text never comes from the server. `presentation.ts` holds the
@@ -76,8 +75,7 @@ on the source-control side (`lib/source-control/`).
   once, and a catalog-only read would add a redundant refresh. A tracker that
   leaves the list reads as `unknownTrackerDescriptor` wherever an item still
   names it: its items stay in the session's linked items and the tracked
-  list, unavailable until the extension is back. VS Code mounts no sync and
-  serves no trackers.
+  list, unavailable until the extension is back.
 - An extension's tracker is a tracker like any other to every surface: nothing
   reads `isExtensionTrackerId` to change behavior except the Integrations page,
   which draws the card under Extension accounts (`components/sections/`), and
@@ -162,10 +160,9 @@ small per-id table adds them, with a generic fallback.
 ### Why the agent context text is the neutral item
 
 `buildTrackerItemContextText` sends `<name> issue context (JSON)` followed by
-`{ item, comments }` in the neutral tracker shape, so every tracker produces the
-same format. It replaced Linear's own field names (`team`, `subIssues`,
-numeric priority, comment `user`) and no longer sends the comments twice
-(inside the issue and beside it). The header keeps Linear's wording.
+`{ item, comments }` in the neutral tracker shape so every tracker produces the
+same format, keeping comments outside the issue object instead of duplicating
+them. The header keeps Linear's wording.
 
 ### Why the web adapter maps the legacy Linear routes
 
@@ -176,11 +173,10 @@ shapes, so `packages/ui` never sees which server version answered.
 
 ### Why surfaces offer only signed-in trackers and not every served one
 
-Every tracker the server serves used to get a board tab and an attach row
-that asked to connect. A server ships trackers whether or not anyone uses
-them, so people who never use Linear saw a Linear tab and menu row that led
-only to a sign-in prompt. Connecting is a Settings task; the working surfaces
-show what the person can already read.
+A server ships trackers whether or not anyone uses them, so offering every
+served tracker on working surfaces would show unconfigured tabs and attach rows
+that lead only to a sign-in prompt. Connecting is a Settings task; the working
+surfaces show what the person can already read.
 
 ### Why compiled patterns have a larger limit than templates
 

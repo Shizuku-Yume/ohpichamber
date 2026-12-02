@@ -21,10 +21,6 @@ This module owns composer and plain-field dictation controls, composer overlay i
 
 ## Decisions
 
-### Why gate VS Code separately from capture support
-
-Dictation needs the WebSocket and speech-to-text worker in the OpenChamber web server. The VS Code bridge has no server process for them, even when microphone capture is available.
-
 ### Why use the server's active model for download progress
 
 The saved model can leave the catalog, so progress follows the server's `activeModel` with the saved model as fallback.

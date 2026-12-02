@@ -13,14 +13,10 @@ The sprite generator rewrites internal SVG ids per icon (gradients, clip paths, 
 
 ## Build step
 
-- No special step is required for normal `dev`/`build`.
-- Regenerate the sprite only when icon source files in this folder change:
+Regenerate `sprite.svg` and `packages/ui/src/lib/fileTypeIconIds.ts` only when source SVGs in this folder change:
 
 ```bash
 bun run icons:sprite
 ```
 
-The command regenerates both `sprite.svg` and `packages/ui/src/lib/fileTypeIconIds.ts`.
-Both generated files are committed and consumed automatically by app builds.
-
-If you only run `bun run dev`, `bun run build`, `bun run lint`, or `bun run type-check`, no extra sprite step is needed unless the source icon files changed.
+Both generated files are committed and consumed by app builds; normal `dev`, `build`, `lint`, and `type-check` require no extra step.

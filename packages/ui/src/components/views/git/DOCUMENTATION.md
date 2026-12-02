@@ -48,7 +48,7 @@ operation contracts belong to the runtime APIs and source-control modules.
   require a rebase and hold the push back.
 - A Change-Id counts only in the final trailer block of the commit message; a mention in the body does not
   (https://gerrit-review.googlesource.com/Documentation/user-changeid.html). The link lives here because shared
-  UI sources may not name a review host (`lib/source-control/providers/neutrality.test.ts`).
+  UI sources may not name a review host.
 - The remembered merge-method preference excludes Submit because a review
   host offers no alternative method to choose.
 
@@ -117,8 +117,8 @@ operation contracts belong to the runtime APIs and source-control modules.
 ### Unified Git panel and review scopes
 
 - `GitView` hosts working changes and every diff review scope (`working`, `turn`,
-  `branch`, `commit`, `pr`) in one panel; the standalone Changes rail surface is
-  retired, and external diff or changed-file navigation routes into `git`.
+  `branch`, `commit`, `pr`) in one panel; external diff or changed-file
+  navigation routes into `git`.
 - In the wide layout (`>= 720px`, settled via `useSettledFlag`), working changes
   pair a collapsible commit dock and file tree sidebar with the selected file
   diff; review scopes pair a commit/PR list or file tree sidebar with the

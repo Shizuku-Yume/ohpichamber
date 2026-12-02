@@ -61,7 +61,7 @@ The tunnel is imported by runtime plumbing that stores import; routing status th
 
 ### Why a terminal relay rejection keeps wake listeners instead of parking silently
 
-Auth failures, a duplicate-client eviction, and the limit refusal also occur transiently in the field (relay-side stale state, a same-identity probe dial). Parking with listeners armed lets the next foreground or `online` event start one fresh attempt, where a background retry loop would hammer the limits; before this, the field remedy was a full app restart.
+Auth failures, a duplicate-client eviction, and the limit refusal also occur transiently in the field (relay-side stale state, a same-identity probe dial). Parking with listeners armed lets the next foreground or `online` event start one fresh attempt, where a background retry loop would hammer the limits.
 
 ### Why offline or hidden reconnects back off to a long cap
 

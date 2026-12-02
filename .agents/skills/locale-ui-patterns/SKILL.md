@@ -11,7 +11,7 @@ User-facing UI text must go through `@/lib/i18n`; do not hardcode English string
 
 ## Translate everything immediately (no English placeholders)
 
-Every key you add to a non-English dictionary MUST contain a real translation in that language — never the English source string as a stand-in. There is NO "leave it in English for now" convention in this project; if an agent told you there was, it was wrong. Copying the English value into `es.ts`/`fr.ts`/`ko.ts`/`pl.ts`/`pt-BR.ts`/`uk.ts`/`zh-CN.ts`/`zh-TW.ts` is a defect, not a deferral. The app ships every locale at once, so an untranslated key is a visible bug for those users.
+Every key you add to a non-English dictionary MUST contain a real translation in that language — never the English source string as a stand-in. There is NO "leave it in English for now" convention in this project. Copying the English value into any non-English dictionary or locale slice (`*.i18n.ts` / `*.settings.ts`) is a defect, not a deferral. The app ships every locale at once, so an untranslated key is a visible bug for those users.
 
 If you genuinely cannot translate a language, say so explicitly to the user instead of silently pasting English. Do not invent a fallback policy.
 
@@ -108,7 +108,7 @@ Translate visible text, placeholders, tooltips, dialogs, toasts, empty/error/loa
 
 Keep these literal:
 
-- Product names: `OpenChamber`, `OpenCode`, `GitHub`
+- Product names: `OhPiChamber`, `OpenChamber`, `GitHub`
 - Protocol/tool acronyms: `MCP`, `SSE`, `WebSocket`, `API`
 - Model/provider names
 - File paths, command names, environment variables

@@ -2,75 +2,24 @@
 
 ## Ownership
 
-The context panel's Subagents surface: every subagent of the session on
-screen, with what it does now, and under each one what waits on the user, its
-full report and the task it was given. Each subagent's row is the
-work-status section's own (`SubagentStatusRow`): one component, the same
-data from `useSubagentRows`, so the panel and the section never disagree; in
-the panel a press opens the card under the row instead of the chat, and the
-row shows the current tool call, which the section leaves out.
-Workflow agents stay in the Workflows panel.
+The context panel's Subagents surface shows every subagent of the active session, its live activity, pending approvals or questions, full report, and assigned task. Each row reuses `SubagentStatusRow` fed by `useSubagentRows`, keeping the panel and the work-status section consistent; in the panel, clicking a row toggles its details card instead of opening the chat, and the row includes the current tool call (`showActivity`). Workflow agents remain in the Workflows panel.
 
-The children come from the live directory stores plus the global session
-list. A session an agent started with `ownWork` often lives in another folder
-(a worktree) that has no live store until the user opens it, and it gets its
-agent and model by events after `session.created`; the list record carries
-both, so such a child shows at once with its model
-(`useSessionsWithListedChildren`; the parent's cost rollup reads the same
-membership through `readSessionCostTree`, so the rows and the total add up). It takes them from the store's child index
-(`structure.activeChildrenByParentId`), never by scanning the list: the store
-calls `set` on every streamed step of any session (`noteDeferredSessionUpdate`),
-and every subscriber's selector runs each time. Its permission and question state comes
-from the cross-folder request index as well, and opening it gives the chat
-tab the child's own folder.
+Children come from live directory stores, `useParentSubagents`, and the global session list (`useSessionsWithListedChildren`, indexed via `structure.activeChildrenByParentId` rather than scanning the full list on every `noteDeferredSessionUpdate`). A child started in a separate directory (such as a worktree without a mounted store) still appears with its model from the list record; the parent's cost rollup reads the same membership via `readSessionCostTree`. Permission and question state comes from the cross-folder request index, and opening a child session passes its own directory.
 
 ## Invariants
 
-- The surface is `has-content`: its rail icon shows while a Subagents tab is
-  open, and the tab opens from the work-status section's heading. The rail and
-  the digit shortcuts then count it the same way without a second, imperative
-  count of subagents for the shortcut.
-- A subagent with a permission request or a question starts open, with the
-  request cards above its tile, so the answer takes one click. The user's
-  toggle flips that default per subagent.
-- A child's pending request is attributed to the root session: the Agent
-  Service stamps `subagentId`/`childSessionId` on the canonical approval (and
-  on questions when a child link exists), so the panel resolves it from the
-  root's `permission`/`form` bucket. A request from before the stamp — or one
-  the worker could not stamp — still resolves by the child's in-flight
-  `activeToolCallId` on the `Subagent` record. Answering it posts to the root
-  session's `/approvals/:id/respond`, the same path the timeline card uses.
-- The report is the newest report projected for that subagent in the parent:
-  the `async_job_result` notice part's matching `jobs[]` entry for a
-  background run (keyed by `subagentId`/`childSessionId`/`jobId`), or the
-  foreground `task` tool call's own result (a `<task-result>` block when the
-  runtime wraps several, else the raw output; a bare async-spawn
-  acknowledgement is never mistaken for a report). A later round of work
-  replaces it when its report arrives.
-- The card holds only what the row above it does not: the request cards,
-  the report and the task. Who ran it, for how long and what it spent are
-  in the row.
-- The task is the prompt of the parent's matching `task` call for the child —
-  a single `{ task | prompt | steps }` call or the matching item of a batch
-  `{ context, tasks[] }` call — else the stored `subagent.task`, else the
-  child's own first prompt, read once when the card opens. A prompt never
-  changes, so the card does not follow the parent's every part. When
-  neither is loaded the Task section is absent.
-- While the subagent runs the card offers inline Steer and Cancel through
-  `canonicalClient` (`subagent.steer` / `subagent.cancel`); finished rows
-  keep only Open session.
-- The panel's body is mounted only while its zone shows it: from the moment
-  it opens until its closing animation ends (`useOpenUntilSettled` in
-  `ContextPanel`). A closed zone keeps drawing its last tab under `inert`,
-  which for this surface would keep every row's store selectors running for
-  nothing on screen.
-- The panel exists on web and desktop. The phone and VS Code have no context
-  panel; their work-status rows carry the same second line.
+- The surface is `has-content`: its rail icon shows while a Subagents tab is open, and the tab opens from the work-status section's heading. The rail and digit shortcuts count it from the same tab state.
+- A subagent with a pending permission request or question starts expanded with the request cards above its tile; user toggles flip that default per subagent.
+- Child blocking requests are attributed to the root session: the Agent Service stamps `subagentId` and `childSessionId` on the canonical approval (and on questions when linked), and `SubagentsPanel` resolves them from the root's `permission` and `form` buckets (falling back to matching `activeToolCallId` when unstamped) plus any requests on the child's own key. Answering posts through the same card components (`FormCard`, `PermissionCard`) as the timeline.
+- The report is the newest report projected for that subagent in the parent (`useSubagentReports`): the `async_job_result` notice part's matching `jobs[]` entry for a background run (keyed by `subagentId`/`childSessionId`/`jobId`), or the foreground `task` tool call's result (a `<task-result>` block when wrapped, else raw output; a bare async-spawn acknowledgement is not a report). Later rounds replace earlier reports.
+- The details card holds only what the row above omits: pending request cards, report, task, and actions. Agent identity, duration, and cost stay in the row.
+- The task (`findSubagentTask` in `subagentTask.ts`) resolves from the parent's matching `task` (`{ task | prompt | steps }` or batch `{ context, tasks[] }`), `vibe_spawn`, or `vibe_send` call; else `subagent.task` or `subagent.solutionSpace`; else the child's first user message, read when the card is rendered. When none is loaded, the Task section is omitted.
+- Running subagents expose inline Steer and Cancel through `canonicalClient` (`steerSubagent` / `cancelSubagent`); finished rows keep only Open session.
+- The panel body mounts only while open (`useOpenUntilSettled` in `ContextPanel`) so hidden tabs do not keep row store selectors subscribed.
+- The panel exists on web and desktop; mobile has no context panel and renders the same second-line status in work-status rows.
 
 ## Decisions
 
 ### Why a context panel surface and not a dialog
 
-A dialog covers the chat it reports on and closes when the user reads
-something else. A panel stays beside the chat while the subagents work, and
-the work-status card yields to it as it does to every other surface.
+A dialog covers the active chat and closes when the user switches focus. A panel stays beside the chat while subagents run, yielding to other context surfaces in the same zone.

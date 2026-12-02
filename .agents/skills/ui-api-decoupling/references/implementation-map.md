@@ -14,13 +14,13 @@
 
 - `packages/web/src/runtimeConfig.ts`: initializes runtime URL/auth and web APIs.
 - `packages/web/src/api/index.ts`: composes web `RuntimeAPIs`.
-- `packages/web/server/lib/host/core-routes.js`: installs OpenChamber route families.
-- `packages/web/server/lib/host/feature-routes-runtime.js`: explicit feature route registration.
-- `packages/web/server/lib/host/settings-routes.ts`: Host-owned `GET`/`PUT /api/config/settings` registration, composed from `packages/web/server/index.js` before feature routes.
-- `packages/web/server/lib/opencode/`: historical notes only. The unmounted `proxy.js` fixture was deleted with the in-space runtime (Task38); no OpenCode proxy remains.
-- `packages/web/server/lib/ui-auth/ui-auth.js`: session and URL-token route gates.
+- `packages/web/server/lib/server-frame/core-routes.ts`: installs OpenChamber route families.
+- `packages/web/server/lib/server-frame/feature-routes-runtime.ts`: explicit feature route registration.
+- `packages/web/server/lib/host/settings-routes.ts`: Host-owned `GET`/`PUT /api/config/settings` registration, composed from `packages/web/server/runtime.ts` before feature routes.
+- `packages/web/server/lib/host/canonical-routes.ts`: Host `/api/agent/v1` gateway routes.
+- `packages/web/server/lib/ui-auth/ui-auth.ts`: session and URL-token route gates.
 
-Production OpenChamber routes are explicit; no generic `/api/*` OpenCode proxy fallback remains.
+All server routes are explicit; no generic `/api/*` fallback proxy exists.
 
 
 ## Runtime Switching

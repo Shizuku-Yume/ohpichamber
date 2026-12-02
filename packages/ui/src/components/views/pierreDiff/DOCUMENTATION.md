@@ -22,9 +22,9 @@ comment anchoring, live in [the views documentation](../DOCUMENTATION.md).
   unknown: at least 3 context lines and no no-newline marker. Its annotation
   uses the deletions side to align with the separators in split view.
 - Pierre and the comment controller retain separate selections. User selections
-  already originate in Pierre; clearing must reach both copies so the next
-  click does not toggle an invisible selection. Programmatic moves and rebuilds
-  repaint the selection with callbacks suppressed to prevent feedback loops.
+  originate in Pierre; clearing must reach both copies so the next click does
+  not toggle an invisible selection. Programmatic moves and rebuilds repaint
+  the selection with callbacks suppressed to prevent feedback loops.
 - Text copying leaves the comment editor closed. A multi-line content drag
   suppresses native selection and its release click's find request so the same
   gesture does not produce competing selections or actions. Unfinished comment

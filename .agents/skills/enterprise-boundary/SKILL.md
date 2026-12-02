@@ -1,13 +1,13 @@
 ---
 name: enterprise-boundary
-description: "Use when a change sends conversation content somewhere other than the session's Host provider or this machine, opens a way into this machine (listening address, tunnel, relay, pairing, share link), adds a way to enter model providers, keys or endpoints, reports usage, or touches enterprise mode, the policy file or `enterprise-mode.js`."
+description: "Use when a change sends conversation content somewhere other than the session's Host provider or this machine, opens a way into this machine (listening address, tunnel, relay, pairing, share link), adds a way to enter model providers, keys or endpoints, reports usage, or touches enterprise mode, the policy file or `enterprise-mode.ts`."
 ---
 
 # Enterprise Boundary
 
 Enterprise mode is an administrator's promise: conversation content reaches only the model providers configured in the Host/Agent Service, and nothing opens this machine to others without the administrator's say. The user is not trusted to keep the promise; they may edit their environment, Settings, or install the npm server themselves. Every feature either keeps the promise by construction or answers to the mode.
 
-The mechanism, its sources and the list of gated features live in the header of `packages/web/server/lib/enterprise-mode.js`; the admin-facing contract is the *Enterprise mode* section of `packages/docs/content/docs/security.mdx`. Read both before editing.
+The policy schema, readers, and error constants live in `packages/web/server/lib/enterprise-mode.ts`; the admin-facing contract and gated-feature list live in the *Enterprise mode* section of `packages/docs/content/docs/security.mdx`. Read both before editing.
 
 ## Classify The Change
 
@@ -38,7 +38,7 @@ When teams plausibly need the feature on their own infrastructure (Jev on an in-
 1. A key in `policyFileSchema` and its environment variable, resolved in `readEnterprisePolicy` by the source rule: when the file turns the mode on, only the file decides and the environment adds nothing; otherwise the file value wins and the variable fills the gap.
 2. Validation in the consumer, with an invalid value treated as unset.
 3. Secrets kept on the server: `publicEnterprisePolicy` carries only what the UI must show.
-4. The matching `enterprise-mode.d.ts` entry and cases in `enterprise-mode.test.js` for file, environment, both, and a broken file.
+4. Update types in `enterprise-mode.ts` and add cases in `enterprise-mode.test.js` for file, environment, both, and a broken file.
 
 ## Walk Every Surface
 
@@ -52,7 +52,7 @@ A link that leads to a setup the mode forbids is a defect. Report every surface 
 
 ## Record And Prove
 
-- Add the feature to the gated list in the `enterprise-mode.js` header, and to *What changes* in `security.mdx` for every locale under `packages/docs/content/docs/`.
+- Update *What changes* in `security.mdx` for every locale under `packages/docs/content/docs/`.
 - Test the refusal with the mode on and the normal path with it off, at the enforcement point. Inject the policy through the `options` argument or set the variable inside the test; `packages/web/vitest.config.ts` clears the enterprise variables so a developer's shell cannot flip a suite.
 - A live check where the crossing is a process boundary: start the server with the mode on and the crossing requested (for example `--lan`), and watch it refuse; then allow it and watch it work.
 

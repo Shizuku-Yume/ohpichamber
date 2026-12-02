@@ -2,7 +2,7 @@
 
 ## Ownership
 
-Each folder is a runnable reference for one SDK surface: panels, pages, background actions, chat blocks, file editors, status sections, local services, the provider roles, waits and an OpenCode plugin. A folder installs from the repository without a build step. The TypeScript files are the source and the checked-in `.js` beside each entry is its bundle, which is what the host loads.
+Each folder is a runnable reference for one SDK surface: panels, pages, background actions, chat blocks, file editors, status sections, local services, provider roles, and waits. A folder installs from the repository without a build step. The TypeScript files are the source and the checked-in `.js` beside each entry is its bundle, which is what the host loads.
 
 `shared.ts` is presentation shared by the panels and is compiled into each bundle. It is not an SDK export.
 
@@ -48,7 +48,7 @@ Storage keys are capped at 128 characters and a project path can exceed that. `p
 
 ### Why older hosts keep the semantic palette
 
-`syntax-*` tokens are recent. `view.ts` writes each lane colour as `var(--oc-syntax-keyword, var(--oc-primary))` and so on, so a host without syntax tokens still draws a readable graph from the semantic colours.
+`view.ts` writes each lane colour with a semantic fallback (`var(--oc-syntax-keyword, var(--oc-primary))`, and so on), so a host without syntax tokens still draws a readable graph.
 
 ### Why a chat block draws its arguments and answers only on a click
 
@@ -120,7 +120,7 @@ OpenChamber compares tracker identifiers case-insensitively in upper case. `toSu
 
 ### Why the quota service keeps a not-configured branch
 
-OpenChamber answers "not configured" itself when OpenCode holds no credential for a listed provider. The service keeps the same answer for a call that still arrives, so the branch is deliberate and not dead code.
+`extension-service.ts` omits any listed provider that OMP holds no credential for from `input.credentials` and still calls `usage.read`. `quota-provider` keeps the `configured: false` branch for that case so the card renders as not configured rather than failing.
 
 ### Why the quota service has a fixed API address
 

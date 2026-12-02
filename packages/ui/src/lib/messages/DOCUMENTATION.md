@@ -20,7 +20,7 @@ This module owns attached-context encoding and read-back, message-derived model 
 - Attachment citation lookup uses the same case-insensitive basename matching as citation detection, so a rendered citation resolves the attachment it names.
 - Recognized errors come only from assistant messages. Decoding accepts live `name`, stored `type`, and older `data.message` shapes; unrecognized payload fields do not become guessed errors.
 - Latest-reply selection uses a completed textual answer ending with `stop` in the latest prompt. Streaming messages, tool-call steps, and aborted turns do not count as an answer to read.
-- Turn model choices come from assistant replies because OpenCode user messages carry no model. Replies with unloaded or empty parts cannot establish the latest choice. Session-record model choices leave agent selection separate, and field-equal choices retain their previous reference.
+- Turn model choices come from assistant replies because user messages carry no model. Replies with unloaded or empty parts cannot establish the latest choice, and field-equal choices retain their previous reference.
 
 ## Decisions
 
@@ -55,10 +55,6 @@ Negative vertical margins keep a chip from increasing the text line's height. Cl
 ### Why by-path attachments open in the file viewer
 
 By-path attachments open from disk through the file viewer regardless of MIME because that is where the server reads their content.
-
-### Why inline PDFs stay labels in VS Code
-
-The app's webview policy excludes the PDF viewer frame and the blob URL read by pdf.js, so an inline PDF has no preview target there.
 
 ### Why quote display text differs from the model's quote
 

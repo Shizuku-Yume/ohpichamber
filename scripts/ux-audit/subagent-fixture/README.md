@@ -25,7 +25,7 @@ bun run build
 node scripts/ux-audit/subagent-fixture/run-check8.mjs
 ```
 
-## Live server mode for Playwright screenshots (Gate 07)
+## Live server mode for Playwright screenshots
 
 Start the isolated mock provider (`127.0.0.1:18477`), OpenChamber server (`127.0.0.1:18478`), and trigger the live subagent in `--keep-alive` mode:
 

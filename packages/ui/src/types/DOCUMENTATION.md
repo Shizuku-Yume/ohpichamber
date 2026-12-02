@@ -10,8 +10,7 @@ consumed; this module owns only their shape.
 
 Quota provider ids mirror the providers the server reads in
 `packages/web/server/lib/quota/providers`; every other provider the server can
-serve arrives as an extension id. Permission types are owned by
-`lib/opencode/model`; `permission.ts` only re-exports them for older imports.
+serve arrives as an extension id.
 
 ## Invariants
 
@@ -69,11 +68,6 @@ serve arrives as an extension id. Permission types are owned by
 The catalog often does not say whether a model supports structured output, so
 silence has to mean "worth trying". A boolean would turn that silence into
 `false` and hide models that work.
-
-### Why permission types are re-exported instead of defined here
-
-The domain model in `lib/opencode/model` owns them. The re-export keeps the
-import path older UI code already uses without creating a second definition.
 
 ### Why `bun:test` types are declared by hand instead of installed
 

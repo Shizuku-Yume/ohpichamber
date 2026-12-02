@@ -11,7 +11,7 @@ Measures how a model handles real OhPiChamber work, so the team can decide which
    node scripts/model-bench/bench.mjs run all <provider/model[#variant]> --parallel 4 --repeat 2
    ```
 
-   Several models can go in one command; one model alone is fine, because each run is graded against the shipped fix, not against other models. A full set for one model is 18 runs, about 1 to 2 hours at 4 in parallel. It needs nothing from the person and survives an app restart under `nohup`.
+   Several models can go in one command; one model alone is fine, because each run is graded against the shipped fix. A full set for one model is 18 runs (1-2 hours at `--parallel 4`) and survives app restarts under `nohup`.
 3. Grade the new runs with judges (below), then compare them with earlier models in `~/.config/ohpichamber/model-bench/judgments.jsonl`.
 
 Options: `--timeout <minutes>` per run (default 30), `--keep` keeps each run's code copy for inspection, `validate <task|all>` checks that a task's reference tests fail before the fix and pass after it (run it after adding or editing a task).
@@ -36,7 +36,3 @@ Reference tests alone are a weak signal: three tasks (`testsAdvisory` in `tasks.
 ## Tasks
 
 `tasks.json` holds 10 tasks: 8 code tasks (level 2 and 3: UI logic, server logic, a feature) and 2 reviews, where the model reviews a commit that introduced a bug we later fixed. A new task needs a commit from the last month or two (older ones may be in training data), a prompt that describes the symptom the way a user reports it, the commit's test files as `hiddenTests`, and a passing `validate`. Review tasks name the buggy commit and the later `fixCommit`.
-
-## Results so far
-
-The first full run (10 models, judged by Sol, Opus and DeepSeek V4.1 Flash) put GPT-6.1 Sol and DeepSeek V4.1 Flash on top for code, with Opus and GLM-5.3-Flash close behind; every model was weak at finding visual bugs in review. The agent roster in `~/.omp/agent` follows from it.

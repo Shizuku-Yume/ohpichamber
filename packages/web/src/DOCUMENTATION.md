@@ -21,9 +21,9 @@
 
 The Workbox injection point must stay so `vite-plugin-pwa` can build, but the worker intentionally uses no Workbox runtime helpers: iOS Safari can be fragile with more complex service-worker bundles, and push notifications need only a minimal worker.
 
-### Why the runtime is configured before the SDK is used
+### Why the runtime is configured before mounting the UI
 
-`createWebAPIs` imports UI stores, which instantiate the OpenCode SDK singleton before the endpoint is configured, so the bootstrap reconnects the SDK to the runtime base URL immediately after setting it. Relay-capable windows may also select a reachable direct leg before React subscribes to runtime-change events, so the SDK is bound explicitly again after the restore.
+`createConfiguredWebAPIs` configures `configureRuntimeUrlResolver`, initializes the active runtime endpoint, installs bearer/extra headers and the fetch bridge, and starts `restoreDesktopRelayRuntime` before `main.tsx` mounts `@openchamber/ui`.
 
 ### Why a relay-host window forces the restore past the already-active check
 

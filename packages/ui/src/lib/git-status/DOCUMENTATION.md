@@ -5,7 +5,7 @@
 `batch.ts` coalesces HTTP Git status reads from the shared adapter. Stores keep
 their own freshness and mutation revisions; the transport settles each directory
 as its answer arrives. Web, Electron, hosted mobile and Capacitor use this path
-through `runtimeFetch`, including relay. VS Code uses its existing native Git bridge.
+through `runtimeFetch`, including relay.
 
 ## Invariants
 
@@ -32,7 +32,7 @@ through `runtimeFetch`, including relay. VS Code uses its existing native Git br
 
 The command palette and background loaders all use this adapter. Coalescing here
 prevents each new loader from creating another unbounded connection burst, while
-keeping single-directory store and native bridge contracts intact.
+keeping single-directory store contracts intact.
 
 ### Why stream each directory
 

@@ -1,8 +1,6 @@
 # Host and Agent Backup and Restore Guide
 
-This guide describes the operator procedure for backing up and restoring OhPiChamber Host state and Oh My Pi (OMP) agent state, including SQLite databases, attachments, settings, session transcripts, and credentials.
-
----
+Operator procedure for backing up and restoring OhPiChamber Host state and Oh My Pi (OMP) agent state.
 
 ## 1. Data Inventory and File Locations
 
@@ -24,59 +22,43 @@ Default location: `~/.config/ohpichamber` (or the directory specified by `OPENCH
 - **Additional persistent state (back up if present)**:
   - **`themes/`**: Custom and imported VS Code themes.
   - **`project-icons/`**, **`provider-logos/`**: Uploaded custom project icons and provider logos.
-  - **`environment.json`**: Per-project environment variables and environment commands (mode `0600`; may contain secrets).
+  - **`environment.json`**: Per-project environment variables and commands (mode `0600`; may contain secrets).
   - **`git-worktree-bootstrap.json`**: Git worktree bootstrap state.
   - **`remote-clients.json`**: Hashed remote client tokens (`oc_client_...`).
   - **`push-subscriptions.json`**, **`apns-tokens.json`**: Web push and APNs notification registrations.
   - **`cloudflare-managed-remote-tunnels.json`**, **`cloudflare-named-tunnels.json`**: Saved Cloudflare tunnel configurations and presets.
-  - **`chats/`**: Managed chat working directories (default location unless `OPENCHAMBER_CHATS_DIR` moves it elsewhere; if `OPENCHAMBER_CHATS_DIR` is set, back up that directory as well).
-- **`jwt-secret`** (optional, security-sensitive):
-  - Signing secret for browser UI session cookies (mode `0600`). Omitting `jwt-secret` from a backup rotates the signing secret on next start, which invalidates active UI sessions and forces users to sign in again. Include it only when preserving active sessions on a trusted host.
-- **`speech-models/`** (optional/large):
-  - Downloaded local dictation models. These can be large and can be re-downloaded from Settings, so excluding them from routine backups is safe.
-- **`message-queue.json`** (legacy):
-  - Retained immutable conversion source (see [Legacy `message-queue.json` Disposition](#5-legacy-message-queuejson-disposition)).
-- **`message-search.sqlite`** (derived — omit from backup):
-  - Derived trigram FTS5 full-text search index (schema v5). It is rebuilt automatically if absent and does not need to be backed up.
+  - **`chats/`**: Managed chat working directories (moved by `OPENCHAMBER_CHATS_DIR`; if set, back up that directory too).
+- **`jwt-secret`** (optional, mode `0600`): Signing secret for browser UI session cookies. Omitting it rotates the secret on next start and signs out active UI sessions; include it only when preserving sessions on a trusted host.
+- **`speech-models/`** (optional/large): Downloaded local dictation models; can be re-downloaded from Settings.
+- **`message-queue.json`** (legacy): Immutable conversion source for prompt queues.
+- **`message-search.sqlite`** (derived — omit): Trigram FTS5 full-text search index (schema v5); rebuilt automatically if absent.
 
 ### OMP Agent Directory
-OhPiChamber assigns each workspace a captured agent directory. `resolveDefaultAgentDirectory` in `packages/web/server/lib/host/agent-scope-runtime.ts` resolves the default using this precedence:
-1. **`OMP_PROFILE` or `PI_PROFILE`** (when non-empty, not `default`, and matching `^[a-zA-Z0-9_-]+$`): `$HOME/.omp/profiles/<profile>/agent`.
-2. **`PI_CONFIG_DIR`** (when non-empty): resolved path (`path.resolve(PI_CONFIG_DIR)`).
+`resolveDefaultAgentDirectory` (`packages/web/server/lib/host/agent-scope-runtime.ts`) resolves each workspace's default agent directory in this order (`PI_CODING_AGENT_DIR` is ignored):
+1. **`OMP_PROFILE` or `PI_PROFILE`** (non-empty and matching `^[a-zA-Z0-9_-]+$`): `$HOME/.omp/profiles/<profile>/agent`.
+2. **`PI_CONFIG_DIR`** (non-empty): `path.resolve(PI_CONFIG_DIR)`.
 3. **Fallback**: `$HOME/.omp/agent`.
 
-`PI_CODING_AGENT_DIR` is not consulted when forming the Host default.
+Inside a worker, `openNativeRuntime` (`packages/agent-service/src/worker/native-runtime.ts`) calls `setProfile(profile)` when `OMP_PROFILE` / `PI_PROFILE` resolves to a named profile (OMP's `normalizeProfileName` treats `default` as the default profile) and verifies it matches the Host-captured directory (`Profile agent directory mismatch` on mismatch); otherwise it calls `setAgentDir(capturedAgentDirectory)`.
 
-Inside a worker, `openNativeRuntime` (`packages/agent-service/src/worker/native-runtime.ts`) checks `OMP_PROFILE` / `PI_PROFILE`: when a named profile resolves, it calls `setProfile(profile)` and verifies that the resolved directory matches the Host-captured directory (throwing `Profile agent directory mismatch` if not); otherwise it calls `setAgentDir(capturedAgentDirectory)`.
-
-For the default Host setup, the backup target is `$HOME/.omp/agent` (or the profile/config directory resolved above):
-- **`sessions/<encoded-project>/<timestamp>_<sessionId>.jsonl`** (plus sibling per-session artifact directories containing `changes.jsonl` and `blobs/`):
-  - Canonical agent conversation transcripts and turn diff journals.
-- **`agent.db`** (plus `-wal` and `-shm` sidecars if present):
-  - SQLite database used by OMP AuthStorage (`@oh-my-pi/pi-ai`) holding provider credentials, API keys, and OAuth tokens.
-
----
+In the resolved OMP directory:
+- **`sessions/<encoded-project>/<timestamp>_<sessionId>.jsonl`** (plus sibling per-session artifact directories with `changes.jsonl` and `blobs/`): Conversation transcripts and turn diff journals.
+- **`agent.db`** (plus `-wal` and `-shm` sidecars if present): OMP AuthStorage SQLite database holding provider credentials, API keys, and OAuth tokens.
 
 ## 2. Security and Credential Separation
 
-**CRITICAL:** `agent.db` is a credential-bearing database containing provider secrets, API keys, and OAuth tokens. `environment.json`, `remote-clients.json`, and `jwt-secret` can also hold sensitive tokens or secrets.
+**CRITICAL:** `agent.db` holds provider secrets, API keys, and OAuth tokens; `environment.json`, `remote-clients.json`, and `jwt-secret` can also contain sensitive credentials.
 
-- **Never include `agent.db` in shareable or unencrypted backups.**
-- If creating an archive for bug reporting, team migration, or non-secure transport, exclude `agent.db` (and sensitive Host files such as `jwt-secret` and `environment.json`).
-- Standard session transcript backups must never contain `agent.db`. Credential backups require an explicitly specified, operator-controlled encrypted destination volume (`ENCRYPTED_CREDENTIALS_DEST`) or direct encryption pipeline (e.g. `gpg`).
-- When restoring to a new machine or environment without `agent.db`, the Host and Agent Service start normally, and the operator or user can re-authenticate providers in Settings.
-- File permissions for all SQLite files, sidecars, `agent.db`, `environment.json`, `remote-clients.json`, and `jwt-secret` must remain restricted to the owning user (`mode 0600`, directories `mode 0700`).
-- On Windows, Node's filesystem mode arguments do not represent POSIX owner/group/other permissions; privacy there depends on the ACLs of the user-profile directories rather than `0600`/`0700`. The mode requirements in this guide apply to POSIX platforms.
-
----
+- Never include `agent.db` in shareable, unencrypted, or standard transcript backups. Exclude `agent.db`, `jwt-secret`, and `environment.json` from archives meant for bug reports or non-secure transport.
+- Back up `agent.db` only to an operator-controlled encrypted volume (`ENCRYPTED_CREDENTIALS_DEST`) or encryption pipeline (such as `gpg`).
+- If restoring without `agent.db`, Host and Agent Service start normally and providers can be re-authenticated in Settings.
+- On POSIX platforms, keep SQLite databases, sidecars, `agent.db`, `environment.json`, `remote-clients.json`, and `jwt-secret` at mode `0600` and directories at mode `0700`. On Windows, privacy relies on user-profile directory ACLs rather than POSIX modes.
 
 ## 3. Consistent, WAL-Safe Backup Procedure
 
-All Host SQLite databases operate in WAL (`Write-Ahead Logging`) mode (`PRAGMA journal_mode = WAL`). When active, uncommitted or recently committed transactions reside in the `-wal` file. Copying a live SQLite database with shell tools while processes are actively writing is unsafe because sequential file copies cannot guarantee a point-in-time coherent snapshot between the database file, WAL index, and WAL log frames.
-
-A coherent snapshot requires either:
-1. **Verifiable Full Quiescence (Offline Snapshot)**: Stopping all processes, verifying complete termination so all write locks and open descriptors are released, and copying the quiescent database and any present sidecars.
-2. **SQLite-Level Atomic Snapshot**: Using SQLite's native atomic snapshot capability (`VACUUM INTO 'destination.sqlite'`) through `node:sqlite` or the SQLite API, which checkpoints all WAL state into a single consistent database file without stopping readers.
+Host SQLite databases run in WAL mode (`PRAGMA journal_mode = WAL`). Sequential file copies of an active database can mismatch the main file and `-wal`/`-shm` sidecars. Capture a coherent snapshot by either:
+1. **Offline snapshot**: stop all processes so write locks and descriptors close, then copy the database and any present sidecars.
+2. **SQLite atomic snapshot**: run `VACUUM INTO 'destination.sqlite'` via `node:sqlite` or the SQLite API to checkpoint WAL state into a single file.
 
 ### Step-by-Step Verifiable Offline Backup
 
@@ -195,10 +177,10 @@ A coherent snapshot requires either:
      chmod 600 "$BACKUP_DEST/jwt-secret" || { echo "Error: Failed to restrict jwt-secret permissions" >&2; exit 1; }
    fi
    ```
-   `message-search.sqlite` is omitted because it is rebuilt automatically. `speech-models/` is omitted by default because local dictation models are large and can be re-downloaded from Settings; copy `$DATA_DIR/speech-models` manually if offline recovery of downloaded voice models is required.
+   `message-search.sqlite` and `speech-models/` are skipped above (`speech-models/` can be copied manually if offline recovery is required).
 
 4. **Archive OMP session transcripts (content)**:
-   Resolve `OMP_DIR` with the same precedence as `resolveDefaultAgentDirectory` (`OMP_PROFILE` / `PI_PROFILE`, then `PI_CONFIG_DIR`, then `$HOME/.omp/agent`):
+   Resolve `OMP_DIR` with the same precedence (`OMP_PROFILE` / `PI_PROFILE`, then `PI_CONFIG_DIR`, then `$HOME/.omp/agent`):
    ```bash
    resolve_omp_dir() {
      local profile="${OMP_PROFILE:-${PI_PROFILE:-}}"
@@ -269,13 +251,11 @@ A coherent snapshot requires either:
    fi
    ```
 
----
-
 ## 4. Restore Procedure
 
-1. **Ensure all OhPiChamber and Agent Service processes are stopped** on the target machine (`ohpichamber stop`, then verify no `ohpichamber` or `agent-service` processes remain).
-2. **Prepare clean restore destination and restore Host data**:
-   **IMPORTANT:** Never copy SQLite databases into a destination that contains stale `-wal` or `-shm` sidecar files from a previous run or different database instance. Merging a restored database with mismatched sidecars can corrupt the database upon recovery. The script below stages databases and matching sidecars privately and swaps them with rollback:
+1. **Stop all OhPiChamber and Agent Service processes** on the target machine (`ohpichamber stop`, then verify no `ohpichamber` or `agent-service` processes remain).
+2. **Restore Host data**:
+   Never copy SQLite databases into a directory with stale `-wal` or `-shm` sidecars from another database instance. The script below stages databases and matching sidecars privately and swaps them with rollback:
    ```bash
    if [ -z "${BACKUP_DEST:-}" ] || [ ! -d "$BACKUP_DEST" ]; then
      echo "Error: BACKUP_DEST is not set or not a valid directory (e.g. export BACKUP_DEST=\"$HOME/ohpichamber-backups/ohpichamber-host-<timestamp>\")" >&2
@@ -488,12 +468,6 @@ A coherent snapshot requires either:
    - If the database was created by a newer version than this build supports, startup refuses to open it with `METADATA_SCHEMA_TOO_NEW` and makes no schema or data writes.
    - `openApprovalPolicyStore` performs the identical check with `APPROVAL_POLICY_SCHEMA_TOO_NEW`.
 
----
-
 ## 5. Legacy `message-queue.json` Disposition
 
-When upgrading an existing installation, the Host Gateway converts legacy prompts in `message-queue.json` into the `prompt_queue_*` tables in `host-metadata.sqlite`.
-
-- **Why it is kept**: The original `message-queue.json` is retained unmodified as an immutable historical record and fallback safety net.
-- **No duplicate replay**: For each converted session, an entry is written into the `prompt_queue_conversion` table in `host-metadata.sqlite`. On subsequent restarts, `convertLegacy` skips sessions that already have conversion receipts.
-- **Manual cleanup**: Once the operator confirms that active queues appear correctly in the UI, `message-queue.json` may be manually archived or deleted.
+On upgrade, the Host Gateway converts legacy prompts in `message-queue.json` into `prompt_queue_*` tables in `host-metadata.sqlite`, recording a receipt per converted session in `prompt_queue_conversion` so `convertLegacy` does not replay them on later restarts. The original `message-queue.json` is left untouched as an immutable fallback and may be archived or deleted once the UI shows active queues correctly.

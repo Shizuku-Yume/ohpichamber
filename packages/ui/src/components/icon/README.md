@@ -58,23 +58,3 @@ const icon: IconName = "arrow-down-s"; // type-checked
 - `icons.ts` — TypeScript type `IconName`
 
 The sprite is injected as a hidden `<svg id="openchamber-icon-sprite">` element containing `<symbol>` elements. Each `<Icon>` renders `<svg><use href="#oc-{name}"/></svg>`.
-
-## Migration from @remixicon/react
-
-Old:
-```tsx
-import { RiArrowDownSLine } from "@remixicon/react";
-<RiArrowDownSLine className="h-4 w-4" />
-```
-
-New:
-```tsx
-import { Icon } from "@/components/icon/Icon";
-<Icon name="arrow-down-s" className="h-4 w-4" />
-```
-
-If an icon is used as a component reference (not JSX):
-```tsx
-// Old: const icon = RiStackLine; return <icon />;
-// New: const icon: IconName = "stack"; return <Icon name={icon} />;
-```

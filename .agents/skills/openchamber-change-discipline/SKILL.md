@@ -25,7 +25,7 @@ When instructions materially conflict, stop and resolve the conflict instead of 
 | Module contract | Exported API/type or documented module invariant | Inspect consumers; update contract tests and owning docs |
 | Cross-workspace contract | Shared UI/runtime/package shape consumed by multiple workspaces | Trace every actual consumer and runtime; validate across workspaces |
 | Persisted or external behavior | Stored settings/data, routes, IDs, files, CLI output | Define compatibility, round-trip, failure, and conversion behavior for existing consumers |
-| Platform/runtime behavior | Electron, mobile, relay, native or packaged behavior | Run the relevant runtime/build/integration validation (do not extend retired VS Code support) |
+| Platform/runtime behavior | Electron, mobile, relay, native or packaged behavior | Run the relevant runtime/build/integration validation across retained runtimes |
 
 Apply every matching category. Do not escalate local work into workspace-wide ritual, and do not treat a type-only export as local merely because it emits no JavaScript.
 

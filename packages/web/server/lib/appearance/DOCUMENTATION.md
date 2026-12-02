@@ -2,86 +2,22 @@
 
 ## Ownership
 
-This module owns what the server keeps and serves for how OpenChamber looks: custom themes, their folder watch and the theme catalog, project icons, provider logos and the PWA manifest. The themes are announced to clients on the control stream; the stream itself belongs to `../notifications`.
+This module owns server-side appearance state: custom themes, theme folder watching, the theme catalog, project icons, provider logos, and the PWA manifest. Theme changes broadcast on the control stream (`../notifications`).
 
 ## Invariants
 
-- Project-icon discovery resolves its settings update inside the write queue. A search can outlast project removal or a manual icon selection and must preserve the latest project list and chosen icon. Uploaded SVGs remain inert when opened as documents on the app origin.
+- Project-icon discovery (`POST /api/projects/:projectId/icon/discover`) updates settings inside `persistResolvedSettings` so concurrent project removals or manual icon selections are preserved.
+- Uploaded SVGs (`project-icon-routes.ts` and `provider-logo-routes.ts`) are served with `INERT_IMAGE_CSP` and `X-Content-Type-Options: nosniff` so they remain inert when opened as documents on the app origin.
+
+- Theme import publishes by writing a random temp file in the themes directory and hard-linking it into place (`fs.link`), so readers never see a partial file; a collision with different content is a `409` conflict and identical content reuses the existing file.
 
 ## Modules
 
-- `packages/web/server/lib/appearance/theme-runtime.ts`: custom theme JSON validation and theme directory loading runtime for settings utility routes. A theme file that stops loading (a half-written save, a typo, an oversized or unreadable file) keeps serving the last version of that file this process loaded, so the theme on screen stays put while it is edited; a file that never loaded is skipped, and a removed file drops its theme at once.
-- `packages/web/server/lib/appearance/theme-watch.ts`: watches the custom themes folder and sends `openchamber:themes-changed` on the control stream, with nothing in it, once a `.json` file there was added, removed or rewritten and then held still for one check; every client reads `GET /api/config/themes` again. Imports and deletes through the routes are announced the same way, so other windows follow them. The first look is taken at creation, so a save right after start is announced. The feature routes runtime owns the one watch: registering routes again replaces it, and graceful shutdown stops it.
-
-  ### Why themes use folder signals with a safety poll
-
-  Node `fs.watch` signals coalesce into fingerprint checks after 1 second, with another check 1 second later to settle a change. The shared scheduler in `../fs/folder-change-watch.js` also checks and reopens the watcher every 30 seconds because Linux/Windows watchers can silently retain a deleted folder; pure watching misses recreation, while pure polling lists and stats themes every idle second. Missing folders and unavailable, errored or closed watchers retain the 1-second fallback until the safety poll restores the watcher. OpenCode's experimental file watch requires a project location and misses new files, so it cannot own the custom themes folder.
-
-  `POST /api/config/themes` saves a converted VS Code palette. The runtime validates
-  literal colors and required authored roles, assigns a content-derived filename,
-  and publishes through a same-directory hard link so partial files and overwrites
-  are impossible. Identical retries reuse the existing file; a manually edited
-  collision returns 409. Temporary files are ignored by the loader and removed
-  after publication or failure. Non-missing-directory read failures propagate to
-  the route instead of returning an authoritative empty library.
-
-  The common request middleware parses theme POST bodies before these routes;
-  integration tests must use that middleware rather than an unrestricted test parser.
-  `DELETE /api/config/themes/:id` finds a valid regular JSON file by its metadata ID
-  inside the custom themes directory. IDs are never used as filenames. Hand-added
-  themes are supported; symlinks and bundled themes are outside deletion ownership.
-  Duplicate matching IDs fail explicitly. Missing themes are an idempotent success;
-  filesystem failures remain errors.
-   `theme-catalog.ts` owns POST catalog search/package routes under
-  `/api/config/themes/catalog/`. It fetches only Open VSX and its Eclipse CDN over
-  HTTPS, validates redirects and checksums, and verifies packaged identity.
-  An empty search query returns the most downloaded color themes; the catalog
-  opens on them. The Themes category also holds icon themes, VS Code's built-ins
-  and tools that ship a theme on the side, so the popular list keeps entries
-  outside the `vscode` namespace whose name has no "icon" and whose name or
-  description speaks of a theme or colors.
-   `theme-archive.ts` reads selected JSON entries in memory with bounded decompression.
-  JSON includes and token references stay inside the package. Each failed variant
-  is reported separately so valid siblings remain available. No extension code runs.
-- `packages/web/server/lib/appearance/project-icon-routes.ts`: project icon upload/read/discovery route registration and icon storage orchestration.
-- `packages/web/server/lib/appearance/provider-logo-routes.ts`: a provider's uploaded logo, `GET/PUT/DELETE /api/provider/:providerId/logo`. PUT takes `{ dataUrl }` (PNG, JPEG, WebP or SVG, at most 1 MB decoded; anything else is 400) and writes `<data-dir>/provider-logos/provider-<sha1 of id>-<updatedAt>.<ext>`; the profile setting `customProviderLogos` holds only `{ mime, updatedAt }` per provider ID, written through `persistResolvedSettings`, and that pair names the file. The new file is written first, then the setting, then the provider's other files are removed. A settings write that fails, or resolves without the key because `preferences.json` is unreadable, removes the new file and answers 500, and the previous logo stays served: its file is never rewritten. DELETE drops the setting first, then the files, and answers 200 when nothing was stored. Uploads and removals for one provider run one at a time, so two clients saving at once cannot delete the file the other's setting names. GET serves the file the setting names with the same inert-image headers as project icons (`INERT_IMAGE_CSP`, `nosniff`, an immutable cache the client versions with `v=<updatedAt>`); for an SVG, `theme=light|dark` sets its CSS colour so `currentColor` reads on either background. The routes sit under `/api/provider`, which isolated spaces treat as host-only. Enterprise mode does not gate them: the bytes stay on this machine and no provider, key or endpoint is added.
-
-  ### Why the logo is kept by provider ID and not removed with the provider
-
-  The logo is keyed by provider ID like a chosen icon (`customProviderIcons`), and OpenChamber has no "remove provider" flow: a provider leaves when someone edits the OpenCode config, which OpenChamber does not watch for this. Deleting logos from a config diff would need a complete, authoritative provider list per directory; keeping them costs one small file, and a provider added again under the same ID gets its logo back. The logo goes when the user removes it, on the provider's page or with Remove in the custom-provider form before Save; an untouched form keeps it.
-- `packages/web/server/lib/appearance/pwa-manifest-routes.ts`: PWA manifest route registration with recent-session shortcut resolution and short-lived caching.
-
-## Public exports (theme-runtime.ts)
-- `createThemeRuntime(dependencies)`: creates custom theme runtime for on-disk theme discovery and JSON normalization/validation.
-- Returned API:
-  - `normalizeThemeJson(raw)`
-  - `readCustomThemesFromDisk()`
-
-## Public exports (project-icon-routes.ts)
-- `registerProjectIconRoutes(app, dependencies)`: registers project icon routes and owns icon storage/discovery flow:
-  - `GET /api/projects/:projectId/icon`
-  - `PUT /api/projects/:projectId/icon`
-  - `DELETE /api/projects/:projectId/icon`
-  - `POST /api/projects/:projectId/icon/discover`: writes the icon through `persistResolvedSettings`, so a save that lands during the file search keeps its projects.
-
-## Public exports (pwa-manifest-routes.ts)
-- `registerPwaManifestRoute(app, dependencies)`: registers PWA manifest endpoint with dynamic app-name resolution and recent-session shortcuts:
-  - `GET /manifest.webmanifest`: served without API auth (the browser fetches it with cookies, `crossorigin="use-credentials"`). Session shortcuts, which carry session titles, are added only for an authorized caller, and their directory is the one the UI last used, never one named in the request.
-
-## Decisions
-
-### Why project settings have separate read and saved shapes
-
-Disk settings expose unchecked `projects`; the settings sanitizer establishes project IDs, paths and icon metadata before icon routes use them. The saved-settings response runs that sanitizer too. Its project list can therefore be typed, while the disk read remains unchecked.
-
-### Why recent-session fields remain JSON values
-
-The session endpoint supplies JSON without a session schema check. List members, IDs, directories and timestamps retain their existing checks before becoming shortcuts; a decoded JSON object alone does not establish a complete session.
-
-### Why theme files retain unchecked color data
-
-Disk loading checks required color roles for non-empty strings and preserves the original colors and extra fields. `NormalizedTheme` describes the normalized metadata without promising a complete palette. Imports use a stricter literal-color schema; catalog sources and resolved token rules use their schema-inferred types. Requiring imported-theme validation during disk loading would reject existing hand-authored themes.
-
-### Why logo updates preserve unchecked sibling entries
-
-Disk settings and the queued update's current settings are unchecked documents. Replacing one provider preserves the other entries verbatim, then the settings owner sanitizes the update. The update's loose schema-derived type reflects those unchecked siblings; GET still validates MIME membership and the positive safe-integer timestamp before naming a file. Nullish field guards preserve optional property access, including inherited properties, without treating a dictionary lookup as a validated logo.
+- `theme-runtime.ts`: custom theme JSON validation and loading. Reads check required color roles for non-empty strings while preserving original colors and extra fields (stricter literal-color validation runs on import, not disk load, so hand-authored themes still load). A file that stops loading (half-written save, syntax error, oversized or unreadable) keeps serving the last version loaded by this process; a file that never loaded is skipped, and a deleted file drops its theme immediately.
+- `theme-watch.ts`: watches the custom themes folder via `../fs/folder-change-watch.js` (`fs.watch` coalesced at 1s + 1s settle check, with a 30s safety poll to reopen lost/deleted-folder watchers and 1s fallback while missing/errored) and emits `openchamber:themes-changed` (empty payload) so clients re-fetch `GET /api/config/themes`. Route imports and deletes emit the same event. An initial snapshot is taken at creation; re-registering feature routes replaces the watcher and graceful shutdown stops it.
+- Theme import and deletion (`POST /api/config/themes`, `DELETE /api/config/themes/:id`): imports validate literal colors and required roles, assign a content-derived filename, and publish via same-directory hard link (reusing identical files, returning `409` on manually edited collisions, ignoring/cleaning temp files). Non-missing-directory read errors propagate rather than returning empty. POST body parsing uses the shared route middleware. Deletion matches a regular `.json` file by metadata ID inside the custom themes directory (never using ID as filename; symlinks and bundled themes are excluded; duplicate matching IDs fail explicitly; missing themes succeed idempotently).
+- `theme-catalog.ts`: serves `POST /api/config/themes/catalog/*`. Fetches only Open VSX and its Eclipse CDN over HTTPS, validating redirects, checksums, and packaged identity. Empty queries return top-downloaded color themes excluding the `vscode` namespace, icon themes, and entries not mentioning themes/colors.
+- `theme-archive.ts`: reads selected JSON entries in memory with bounded decompression; JSON includes and token references stay inside the package, failing variants report individually without dropping valid siblings, and no extension code runs.
+- `project-icon-routes.ts`: `GET/PUT/DELETE /api/projects/:projectId/icon` and `POST /api/projects/:projectId/icon/discover`.
+- `provider-logo-routes.ts`: `GET/PUT/DELETE /api/provider/:providerId/logo`. `PUT` accepts `{ dataUrl }` (PNG, JPEG, WebP, or SVG, max 1 MB decoded; else `400`), writes `<data-dir>/provider-logos/provider-<sha1(id)>-<updatedAt>.<ext>`, updates `customProviderLogos` (`{ mime, updatedAt }`) via `persistResolvedSettings` (preserving sibling entries), and then deletes older files for that provider. If the settings write fails or drops the key (unreadable `preferences.json`), the new file is removed, `500` is returned, and the previous file stays intact. `DELETE` removes the setting first, then the files, returning `200` if absent. Per-provider operations serialize so concurrent saves cannot delete an active file. `GET` validates MIME and safe-integer `updatedAt`, serves immutable cached bytes (versioned via `v=<updatedAt>`), and applies `theme=light|dark` CSS color for `currentColor` SVGs. Routes sit under `/api/provider` (host-only for isolated spaces) and are not gated by enterprise mode since bytes stay local. Logos are kept by provider ID until explicitly removed because OpenChamber does not watch provider configuration diffs.
+- `pwa-manifest-routes.ts`: `GET /manifest.webmanifest`, served without API auth (`crossorigin="use-credentials"`). Dynamic app name/orientation and recent-session shortcuts (from the last active UI directory, never a request-supplied directory) are included only when the caller is authorized.

@@ -80,13 +80,13 @@ functions.
   Guarded save or discard permits one navigation without reopening the prompt.
 - Hooks run unconditionally in the order shown in `FilesView`, including mode
   defaults before pending navigation.
-- State, refs, effect dependencies, editor keys and lazy preview lifetimes
-  survive the split unchanged.
-- The viewer's render functions return the existing element trees. Exactly one
+- State, refs, effect dependencies, editor keys and lazy preview lifetimes stay
+  stable across renders.
+- The viewer's render functions return their element trees directly. Exactly one
   guest canvas mounts, with its existing remount key.
 - The file position cache remains module-scoped and bounded to 100 entries.
-- Runtime and directory guards still belong to the operation performing the
-  read or write. Moving an operation does not change its authority.
+- Runtime and directory guards belong to the operation performing the read or
+  write.
 
 ## Decisions
 
@@ -100,14 +100,13 @@ tree and could remount it during a file or mode switch.
 
 Opening, saving and freshness share the loaded document and draft. Their state
 declarations run before those operations, in the module that owns each state,
-so the split keeps that lifecycle without introducing a surface-wide state
-container.
+preserving that lifecycle without introducing a surface-wide state container.
 
 ### Why the keybind reads Markdown mode through a callback
 
 The keybind registration precedes file-kind and preview-mode derivation.
-Its callback reads those values only when a key is pressed, preserving the
-original closure's evaluation time without moving the registration.
+Its callback reads those values only when a key is pressed, evaluating them at
+press time without moving the registration.
 
 ### Why lazy artifacts have a separate module
 

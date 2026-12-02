@@ -2,89 +2,35 @@
 
 ## Purpose
 
-Environment variables the user gives OpenChamber for the processes it starts:
-the managed OpenCode, Git, the terminal (and the project actions it runs),
-worktree setup commands and `/api/fs/exec`. There are two layers:
+Manages user-configured environment variables for Host-spawned tools and processes in two layers:
 
-- **user**: typed in Settings → General, for everything above;
-- **project**: typed in Settings → Projects, plus an optional environment
-  command (`direnv export json`, `devenv print-dev-env --json`, a script of
-  `export` lines) whose output adds variables. Only for Git, the terminal,
-  project actions, setup commands and exec in that project and its worktrees.
+- **user**: configured in Settings → General; applies to all consumers below.
+- **project**: configured in Settings → Projects, plus an optional personal command (`direnv export json`, `devenv print-dev-env --json`, or `export`/env lines) whose variables merge under explicit project variables. Applies to Git, terminals, project actions, worktree setup commands, and `/api/fs/exec` in that project and its worktrees.
 
 ## Modules
 
-- `variables.js`: pure helpers. The name rule (`isVariableName`), reading
-  command output (`parseEnvironmentOutput`: devenv/nix JSON keeps only
-  `exported` entries and drops the Nix build sandbox's HOME and temp
-  directories; flat JSON from direnv; `NAME=value` lines; `env -0`), and
-  `overlayEnvironment`, which puts PATH-like values in front of the inherited
-  list and replaces everything else.
-- `store.js`: `<dataDir>/environment.json`, mode 0600, written atomically and
-  by one writer at a time in this process. A file that exists but cannot be
-  read or parsed throws `EnvironmentStoreError`; it never reads as empty,
-  because a write on top would erase every stored value. Patches: a string
-  sets, `null` removes, an absent name stays.
-  `applyToDirectory(dir, env)` is the overlay consumers call.
-- `routes.js`: `/api/environment` (user) and `/api/environment/projects/:id`
-  (+ `/reload`). On the JSON-body allowlist in `host/core-routes.js`.
+- `variables.ts`: variable name validation (`isVariableName`), command output parsing (`parseEnvironmentOutput`: `devenv`/Nix JSON keeps `exported` entries and strips Nix build-sandbox `HOME`/temp dirs; `direnv` flat JSON; `NAME=value` lines; `env -0`), and `overlayEnvironment` (prepends PATH-like variables ahead of inherited entries and replaces all others).
+- `store.ts`: `<dataDir>/environment.json` (`0o600`, atomic writes, single-writer serialized). Unreadable or unparseable existing files throw `EnvironmentStoreError` rather than reading empty so subsequent writes cannot wipe stored values. Patches: string sets, `null` removes, omitted keys stay unchanged. `applyToDirectory(dir, env)` applies the overlay.
+- `routes.ts`: `/api/environment` and `/api/environment/projects/:id` (+ `/reload`), on the JSON-body allowlist in `host/core-routes.ts`.
 
-## Who receives what
+## Consumers
 
 | Process | Variables | Wired in |
 |---|---|---|
- | Git commands in `git/service.js`, hooks included (push, pull and fetch run through `git/network-operations.js` with its own scrubbed environment and get none) | user, command output, project; minus the names simple-git refuses and the repository-location names | `git/service.js` `configureGitEnvironment` / `buildGitEnv(directory)` |
-| Git commands in `git/service.js`, hooks included (push, pull and fetch run through `git/network-operations.js` with its own scrubbed environment and get none) | user, command output, project; minus the names simple-git refuses and the repository-location names | `git/service.js` `configureGitEnvironment` / `buildGitEnv(directory)` |
-| Terminal, project actions | user, command output, project | `terminal/runtime.js` `environmentRuntime` |
+| Git commands & hooks (excluding `git/network-operations.js`, which uses its own scrubbed environment) | user, command output, project (minus `simple-git` exclusions and repo-location vars) | `git/service.js` `configureGitEnvironment` / `buildGitEnv` |
+| Terminal & project actions | user, command output, project | `terminal/runtime.ts` `environmentRuntime` |
 | Worktree setup commands | same as Git | `git/service.js` `runWorktreeStartCommand` |
-| `/api/fs/exec` | user, command output, project | `fs/routes.js` `environmentRuntime` |
-
-One managed OpenCode serves every project, so project variables never reach
-it. An external OpenCode is not started by OpenChamber and gets nothing.
-OpenChamber's own keys for OpenCode (password, agent tool
-token, PATH entries it needs) are applied after the user's variables and win.
+| `/api/fs/exec` | user, command output, project | `fs/routes.ts` `environmentRuntime` |
 
 ## Invariants
 
-- **Values never leave the server.** Routes answer names and the command,
-  never a value. Nothing logs a value, the command's stdout or its stderr; a
-  failed run logs the project id and the reason only.
-- **A spawn always goes ahead.** `forDirectory` never throws: a broken store,
-  a failing command or a failed lookup applies what could be resolved and
-  warns once per distinct message.
-- **Failure is reported, not hidden.** A run that exits non-zero, times out
-  (15 s), prints too much (4 MB) or prints nothing readable applies nothing
-  from the command and is recorded for `projectStatus`, which Settings shows.
-- **Only user actions run the command.** Work the user started (`refresh`):
-  Git routes wrapped in `runAsUserAction` (commit, checkout, branch create,
-  merge, rebase, cherry-pick, revert, worktree create, integrate), the
-  terminal and project actions, exec other than cacheable Git reads, and
-  Reload in Settings. Reads the UI repeats on its own (Git status polling) use
-  the kept result and never start a run, so an idle project costs nothing.
-  The first user action in a checkout waits for the run; a result older than
-  five minutes is used by the next user action while a fresh run happens in
-  the background. Editing the project's settings drops what was kept, and a
-  run that started before the edit is not kept.
-- `refresh-scope.ts`: the AsyncLocalStorage flag behind `runAsUserAction` /
-  `isUserAction`, so the Git service needs no extra argument between route
-  and spawn.
-- **The command is personal.** It is read only from `environment.json`, never
-  from the repository's shared `.openchamber/project.json`, so a cloned
-  repository cannot make the server run anything. Who can set it: anyone
-  signed in to the UI, the same people who can open a terminal.
-- **Git keeps its protections.** Names simple-git refuses in an environment
-  (EDITOR, PAGER, GIT_SSH_COMMAND, GIT_ASKPASS, GIT_CONFIG_*, ...) are left
-  out of the Git overlay, or every Git command would fail. So are the
-  repository-location variables (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, ...):
-  OpenChamber names the repository each command works on.
-  `GIT_TERMINAL_PROMPT` stays `0`.
-- **Enterprise mode** (`../enterprise-mode.js`): nothing from this module
-  reaches OpenCode, since a variable can carry a provider key. Git, the
-  terminal and exec still get the variables; they stay on this machine.
+- **Values never leave the server:** Routes return variable names and the command string, never values. Logs omit values, stdout, and stderr (command failures log only project ID and reason).
+- **`forDirectory` never throws:** Broken stores, failing commands, or failed lookups apply whatever resolved and warn once per distinct message.
+- **Command failures surface in status:** Non-zero exits, timeouts (`15 s`), oversized output (`4 MB`), or unparseable output apply zero command variables and record `projectStatus` for Settings.
+- **User-action gating (`refresh-scope.ts`):** `AsyncLocalStorage` (`runAsUserAction` / `isUserAction`) ensures environment commands run only on user-initiated actions (Git mutations, terminals, project actions, non-cacheable exec, Settings Reload), never on background polling (e.g. Git status). Results cache for `5` minutes (stale cache returns immediately while refreshing in the background); editing project settings invalidates cached/in-flight runs.
+- **Personal command only:** Commands are read solely from `environment.json`, never `.openchamber/project.json`, so cloned repos cannot inject commands.
+- **Git protections:** `EDITOR`, `PAGER`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`, `GIT_CONFIG_*`, and repository-location variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, ...) are stripped from Git overlays; `GIT_TERMINAL_PROMPT` stays `0`.
 
 ## Runtimes
 
-| Runtime | Behavior |
-|---|---|
-| Web, hosted mobile, Capacitor | The server route; Settings sections render. |
-| Electron | Same server, in process. |
+Web, hosted mobile, Capacitor, and Electron (in-process server) share the same server runtime and routes.

@@ -2,202 +2,150 @@
 
 ## Ownership
 
-This directory owns the ChatInput composition, its local state, event handlers
-and rendered form and dialogs. The parent composer directories own the prompt
-language, editor, attachment conversion and outgoing-message builders.
-`ChatInput.tsx` keeps its existing props and memoized export. It connects named
-domain objects; each consumer's dependency type selects only the fields it uses.
-Draft text, editor lifetime, completions, drag state, history search, mobile
-panels and pending attachment work have separate owners. Runtime detection and
-preferences are inputs to these owners.
+This directory owns `ChatInput` composition, local state, event handlers, and
+rendered form/dialogs; parent composer directories own prompt language,
+editor, attachment conversion, and outgoing-message builders. `ChatInput`
+connects typed domain slices so each hook selects only the fields it reads
+without extra runtime dependencies or subscriptions.
 
 ## Invariants
 
-- Follow-up actions read canonical `awaiting_input` status rather than legacy
-  page-wait tags. A queue entry alone never enables Send; the composer needs its
-  own content. Host-owned entries cannot contribute attachments or send options.
-- Hooks run unconditionally in the same composer instance. Effects retain their
-  ordering, including draft restoration before pending text is consumed.
-- The text store, editor view, refs and stable handlers keep the original
-  composer lifetime. Moving state into a hook adds no subscription.
-- Render helpers return the existing JSX without introducing component or DOM
-  layers. The file picker stays mounted outside the pill/full-editor branch.
-- Submission captures its target and recovery state before asynchronous work.
-  Extracted action and failure handlers receive that same captured state.
-- Dependency types select the fields a module consumes. Type-only imports do
-  not introduce runtime dependencies between the composing hooks.
-- `useComposerSending` creates and publishes both outgoing handler refs. Queue
-  and submission mechanics receive those refs, and external submit requests
-  follow draft restoration. Dictation handles only recorded transcripts.
-- Abort prompt ownership follows the session being left. Abort acknowledgement
-  and shortcut reach belong to controls; file-drop eligibility belongs to drop.
-
-- New Chat text keys on its Chats bucket while its prepared directory changes,
-  so the first keystroke's directory preparation cannot clear or strand text.
-  VS Code keeps per-folder drafts because it has no shared draft list.
+- Follow-up actions read canonical `awaiting_input` status. Queue entries alone
+  never enable Send; host-owned entries cannot contribute attachments or send
+  options.
+- Hook order and effect ordering are fixed, including draft restoration before
+  pending text consumption. Text store, editor view, refs, and stable handlers
+  share `ChatInput`'s lifetime; render helpers add no wrapper components or DOM
+  layers, and the file picker stays mounted outside pill/full-editor branches.
+- Submissions capture target, selections, effort revision, and recovery state
+  before async preparation so later switches cannot redirect sends or failure
+  recovery.
+- `useComposerSending` publishes both outgoing handler refs; external submit
+  requests run after draft restoration, and dictation handles only recorded
+  transcripts.
+- Abort prompt ownership follows the outgoing session; abort acknowledgement and
+  shortcut reach belong to controls, and file-drop eligibility belongs to drop.
+- New Chat drafts key on `NEW_CHAT_DRAFT_DIRECTORY` while their prepared
+  directory resolves so early keystrokes cannot lose or strand text.
 - Draft restoration precedes pending-input consumption. Deferred focus is
-  replaceable and cancelled when history search opens, so an old frame cannot
-  steal search focus; pinned chats focus only when already being worked in.
-- Input handlers read the live document even before React renders the previous
-  key. IME composition bypasses autocomplete interception, including WebKit's
-  keyCode 229 fallback. A picked command goes into the editor directly: command
-  rows select on the touch `pointerup` and keep editor focus, so a keyboard
-  that composes the typed word is still composing then, and the controlled
-  writeback skips every write during composition. Enter submits directly when
-  the typed command already equals the highlighted command row, while Tab and
-  partial matches keep completing.
-- Shell-mode entry consumes its trigger in the same transaction, including
-  mobile keyboard and paste paths, so a later caret write cannot use stale text.
-- Empty-composer recall edits the last queued message through the same atomic
-  take the strip's edit control uses; the Host retains delivery authority until
-  the take transfers ownership back to the composer. Local and extension action
-  commands execute before attached context is consumed; session action and
-  builtin control commands keep composer text, mentions, and persisted drafts
-  intact until accepted, so any rejection or refusal leaves the typed command
-  in place, and acceptance clears the submitted draft in storage/memory while
-  leaving live composer state untouched if the active draft switched or the user
-  typed new text mid-flight.
-- A new worktree stays pinned while its list refreshes so target validation
-  cannot reset the draft to the project root. Target dialogs retain the project
-  they opened for even if the draft changes.
-- Attachment and reference callbacks retain the draft they started with.
-  Completion after a switch updates that draft's saved state, never whichever
-  composer now owns focus. References that fail to load leave no empty chip.
-- File intake reserves a citation before inserting its text, follows converted
-  filenames, and cites rejected files only after successful attachment. Sends
-  and queue writes wait for current intake to settle.
-- Text and attached comments determine which files leave with a send, with
-  annotation screenshots included. Deleting a citation omits its file while
-  undo can bring it back; names survive reload as unavailable chips.
-- Mentioned documents and images convert at send or queue time because later
-  queue delivery cannot read those sources. Queue capture resolves confirmed
-  mentions, snippets and context against what the user saw when typing.
-- Session-link and reference resolution publishes results synchronously to refs
-  so an immediate send sees them. A second send cannot overtake an outstanding
-  resolution, and an unreadable link remains literal text.
-- Shared-page keys go only to server intake and never remain in queued or sent
-  text. A pasted shared page replaces a selection directly; wrapping it as a
-  Markdown link could leave its key in the draft.
-- The outgoing send captures identity, selections, effort revision and recovery
-  context before any asynchronous preparation. A later session switch cannot
-  redirect either the send or its bookkeeping.
-- Every failed send restores consumed text and context under its captured owner
-  while preserving newly typed content and new attachments. A failed queue
-  write restores its captured items by the same rule.
-- Queued edit restores the original draft through the Host's atomic take:
-  typed text, attachments re-read from the Host attachment store, context chips
-  and the armed goal return to the composer, which then edits under its current
-  model selection. Because the take already left the queue, the restored text
-  lands in durable draft storage before the first asynchronous attachment read,
-  so a refresh in between cannot lose the message; the citation pass then
-  mirrors the surviving attachments once the re-read decides them. A re-read
-  attachment is indistinguishable from a freshly picked one for the submit
-  pipeline: its bytes rebuild the data URL the model conversion consumes,
-  while the `attachment://` reference stays in `serverPath` so admission reuses
-  the Host's upload instead of re-uploading, and a serverPath in the
-  attachment store is never rewritten as a filesystem URL. Restored
-  attachments file under the draft identity being edited rather than whichever
-  input slot is active when the reads resolve, so navigating mid-restore cannot
-  mix sessions. On mobile a collapsed shell expands when the restored draft
-  arrives, because the pill keeps the editor unmounted and its focus call
-  would land nowhere. Empty-composer recall skips scheduled rows, whose task owns
-  them, exactly as the strip offers no edit for them. Send-now takes the same
-  way and sends immediately with the captured selection verbatim — a capture
-  without an agent passes `null` (the root selection the Host admits), never
-  `undefined`, which would re-resolve whatever agent is currently selected —
-  steering into the active turn when the session is busy; attached context
-  delivers exactly as the composer's own send would, instructions ahead of the
-  item they belong to. A failed send restores the draft into the composer
-  rather than losing it. Rows recorded before originals were preserved restore
-  partially and say so.
-- A queued goal travels with its captured message — objective and token budget
-  alike — and re-arms when the message is edited or sent now.
-- A question that still holds a turn requires inbox delivery because waiting
-  for idle would deadlock the queued reply. Deferral follows successful message
-  admission, while shell and local action commands cannot defer that question.
-- Comment mode's only submit attaches the comment. Normal sends and queue
-  actions remain inert, normal draft state stays intact, and the comment's
-  recording cannot deliver a transcript to the normal draft.
-- Dictation belongs to its starting draft. Its composed text reaches draft state
-  before submission so failure recovery retains it; an absent mobile editor
-  cannot stand in for the pending draft. All dictation exits release submit holds.
-- Mobile panel state publishes before blur so keyboard dismissal cannot collapse
-  the editor beneath the sheet. Native picker handoffs avoid briefly restoring
-  the keyboard between overlays, and iOS focus restoration stays inside the tap.
-- The mobile dictation engine and model-sheet hosts stay outside pill/editor
-  conditionals so a morph cannot interrupt a recording or hide an open sheet.
-  Salvage text height respects editor and screen bounds before becoming a floor.
-- Reference-picking and large-paste choices remain scoped to their original
-  draft. Delayed paste actions read live text and attachments, and unmounting a
-  focused composer disables native image commits for the next keyboard field.
-- An explicit large-paste choice restores the post-insertion selection after
-  focusing the editor, so the choice's focus handoff keeps subsequent typing
-  beside the inserted text or file reference.
-- Programmatic text restoration does not open typed-token pickers. Completion
-  marks its occurrence before the synchronous edit callback resolves another
-  trigger, and caret edits place text and selection in one transaction.
-- A native first-message request waits for the target project's defaults. Existing
-  draft content receives its text without auto-send, and a request for a different
-  draft is dropped so a shortcut cannot clear or send user-owned content.
-- Pending form and permission scope follows the column and descendant sessions.
-  BTW sends and Stop use the fork's activity while queue actions still belong
-  to the parent; promoted forks explicitly retire their retained boundary text.
-- A stopped isolated space is rejected before catalog checks because its catalog
-  cannot load. Folder probing skips container paths because host stat cannot
-  establish their existence.
-- Bookkeeping references are attach-time snapshots whose failures cannot turn an
-  accepted send into an error. New-session bookkeeping reads the minted ID only
-  when the captured send had no session, preventing a switch from redirecting it.
-- Extension chips reopen the declared panel or dialog with their item; opening an
-  already open panel cannot toggle it closed. Removed or unsupported extensions
-  report unavailability rather than opening an empty host.
-- Model metadata, visible-agent arrays, language registries and controlled
-  selections retain identity when their content is unchanged so typing cannot
-  repeatedly scan catalogs, retokenize the editor or rerender controls.
-- The goal counter passes changing text length only while armed so ordinary
-  typing cannot rerender the footer. Acknowledging an abort clears the previous
-  run's hold so working feedback can resume for the next run.
+  replaceable and cancelled when history search opens; pinned chats focus only
+  when already active.
+- Input handlers read the live document before React renders the previous key.
+  IME composition (including WebKit's `keyCode` 229 fallback) bypasses
+  autocomplete interception. Picked commands insert directly via touch
+  `pointerup` without breaking composition; Enter submits directly when the
+  typed command matches the highlighted row, while Tab and partial matches
+  complete.
+- Shell-mode entry (`!`) consumes its trigger in the same transaction across
+  keyboard and paste paths so subsequent caret writes do not read stale text.
+- Empty-composer ArrowUp recalls the last non-scheduled queued message via the
+  Host atomic take. Local and extension action commands run before attached
+  context is consumed; session action and builtin control commands keep draft
+  text, mentions, and persisted drafts intact until accepted, clearing them only
+  if the user has not switched drafts or typed mid-flight.
+- New worktrees stay pinned while their list refreshes; target dialogs keep the
+  project they opened for across draft changes.
+- Attachment and reference callbacks bind to their starting draft so late
+  completions never mutate a switched-to draft; failed references leave no empty
+  chip.
+- File intake reserves a citation before inserting text, follows converted
+  filenames, and cites rejected files only after attachment succeeds. Sends and
+  queue writes wait for pending intake to settle.
+- Draft text and attached comments decide which files leave on Send (including
+  annotation screenshots). Deleting a citation omits its file while undo
+  restores it; missing names survive reload as unavailable chips.
+- Mentioned documents and images convert at send/queue time; queue capture
+  resolves confirmed mentions, snippets, and context against what the user saw.
+- Session-link and reference resolution writes synchronously to refs so an
+  immediate send sees them; concurrent resolutions cannot overtake each other,
+  and unreadable links remain literal text.
+- Shared-page keys pass only to server intake and never remain in queued or sent
+  text; pasted shared pages replace selections directly rather than wrapping as
+  Markdown links.
+- Failed sends and failed queue writes restore consumed text and context under
+  their captured owner while preserving newly typed text and attachments.
+- Queued edit restores via atomic take: text lands in durable draft storage
+  before async attachment reads, re-read attachments reuse `attachment://`
+  `serverPath` without re-uploading, restored files attach under the target draft
+  identity, and mobile expands from pill to editor before focusing. Send-now
+  passes a captured null agent explicitly as `null` (root selection), never
+  `undefined`; queued goals (objective and token budget) re-arm on edit or
+  send-now. Older queue rows without preserved originals restore partially and
+  notify the user.
+- Questions holding a turn require inbox delivery (`awaiting_input` / steering)
+  to avoid deadlocking the queue; shell and local action commands do not defer
+  them.
+- Comment mode's only submit attaches the comment; normal sends and queue
+  actions stay inert, normal draft state stays untouched, and comment dictation
+  never writes to the normal draft.
+- Dictation belongs to its starting draft, commits composed text to draft state
+  before submission for failure recovery, and releases submit holds on all exits.
+- Mobile panel state publishes before blur so keyboard dismissal does not
+  collapse the editor beneath the sheet; mobile dictation and model-sheet hosts
+  stay outside pill/editor conditionals so morphs never interrupt recordings or
+  hide sheets. Salvage text height clamps to editor and screen bounds.
+- Large-paste choices bind to their original draft and read live text/attachments
+  when resolved; explicit choices restore post-insertion selection after focus.
+  Unmounting a focused composer disables native image commits for the next
+  focused field.
+- Programmatic text restoration suppresses typed-token pickers; completions mark
+  themselves before synchronous callbacks, and caret edits apply text and
+  selection in one transaction.
+- Native first-message requests wait for target project defaults, append to
+  existing drafts without auto-sending, and drop requests if the draft changed.
+- Pending form and permission scope covers the column and descendant sessions.
+  `btwPanel.pending` owns submission for `/btw` while queue actions stay on the
+  parent; promoted `/btw` branches rekey the parent session.
+- Stopped isolated spaces are rejected before catalog checks; folder probing
+  skips container paths.
+- Bookkeeping references are attach-time snapshots whose failures do not fail an
+  accepted send; new-session bookkeeping reads the minted ID only when the
+  captured send had no session.
+- Extension chips reopen their declared panel or dialog with their item without
+  toggling an open panel closed; unavailable extensions report an error.
+- Model metadata, visible-agent arrays, language registries, and controlled
+  selections retain object identity across unchanged content to avoid
+  rescanning catalogs or retokenizing on keystrokes.
+- Goal objective character count tracks text length only while armed;
+  acknowledging an abort clears the previous run's hold.
 
 ## Decisions
 
-### Why the file picker keeps one node and not one per composer variant
+### Why the file picker keeps one node across composer variants
 
-The input stays outside pill and full-editor branches so variant changes cannot
-detach an open native picker or clear its shared ref. Its memoized wrapper also
-avoids React reapplying unchanged name and type attributes during streamed updates.
+Keeping the `<input type="file">` outside pill and full-editor branches prevents
+variant changes from detaching an open native picker or clearing its ref, and
+memoization avoids reapplying attributes during streamed updates.
 
-### Why optional dialogs mount on first open and not merely render closed
+### Why optional dialogs mount on first open
 
-Attachment previews bring the diff and Shiki stacks, and guest dialogs bring the
-extension bridge. A closed lazy component still loads its chunk, so these bodies
-mount only after their first open and remain available for closing animation.
+Closed lazy components still load their chunks; gating dialog bodies behind a
+first-open flag defers diff/Shiki/guest bundles until opened while keeping them
+mounted for exit animations.
 
 ### Why mobile composer state outlives the editor node
 
-The collapsed pill has no editor node, so preset and dictation submissions carry
-explicit text and read pending draft state. The kept CodeMirror view avoids
-rebuilding an editor inside the expansion tap before the browser can paint.
+The collapsed pill unmounts the editor, so preset and dictation submits read
+pending draft state directly while the kept CodeMirror view avoids rebuilding
+on expand.
 
-### Why queued sends return to the live edge and not a user-row anchor
+### Why queued sends return to the live edge instead of a user-row anchor
 
-Queue acceptance creates no user row for an anchor to claim. Direct sends arm
-their anchor before the optimistic row can commit, while queued sends explicitly
-return the viewport to the live edge.
+Queueing creates no optimistic user row for an anchor to claim, so queued sends
+return the viewport directly to the live edge.
 
-### Why stable callbacks are event-only and not render helpers
+### Why stable callbacks are event-only
 
-Their identity lasts for the composer lifetime while the closure updates with
-the latest render. Calling one during render can observe the previous closure;
-event-time draft reads use the live text store or editor.
+Their identity spans the composer lifetime while closures refresh each render;
+calling one during render can read stale state, whereas event handlers read live
+stores and editor values.
 
 ### Why hooks and render helpers share the composer instance
 
-Keeping the existing state and effect lifetime preserves editor focus, pending
-work and memoized child props. Separate stateful component trees or a new shared
-context would change those lifetimes or their update boundaries.
+Keeping state and effect lifetimes together preserves editor focus, pending
+work, and memoized props without shifting update boundaries.
 
 ### Why dependencies travel as domain objects
 
-The composition connects owners without destructuring and reassembling their
-implementation fields. Render helpers consume the same typed slices, keeping
-form and dialog wiring independent of a state's internal declaration order.
+Passing typed slices lets render helpers and hooks declare only the fields they
+consume without coupling to declaration order.

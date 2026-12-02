@@ -9,7 +9,7 @@ before loading TypeScript through the existing `.js` import specifiers.
 
 ## Invariants
 
-- Execution detection resolves symlinks and retains the `openchamber` wrapper-name
+- Execution detection resolves symlinks and retains the `ohpichamber` wrapper-name
   fallback. Missing, non-string and blank entry values fail detection.
 - JSON output copies non-array objects, wraps other values in `data` and preserves
   explicit status fields, including invalid ones. Message arrays are checked at
@@ -36,11 +36,3 @@ serve and stop functions directly instead of copies bound to the command
 table: neither function reads `this`, and `restart` still reads `stop` and
 `serve` from the table it is called on. Dispatch accepts a command name with
 `in`, so inherited property names reach the same call as before.
-
-### Why the CLI login-shell probe names two failing dependencies
-
-`checkOpenCodeCLI` only calls `applyLoginShellEnvSnapshot` on its OpenCode
-environment runtime. The runtime contract requires a directory normalizer and
-a settings reader that only binary-resolution paths use. The CLI passes
-functions that throw the same `TypeError` a missing function would, so the
-contract holds without a settings dependency the CLI never had.

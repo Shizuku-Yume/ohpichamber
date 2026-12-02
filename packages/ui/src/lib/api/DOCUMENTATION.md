@@ -2,7 +2,7 @@
 
 ## Ownership
 
-`types.ts` owns the shared Host `RuntimeAPIs` contract: Git, files, terminal, settings, notifications, source-control, tracking and client auth. Web/PWA, Electron, hosted mobile and Capacitor supply these operations through their runtime adapters. Shared agent functionality instead uses the Canonical Client in `../../api/canonicalClient.ts` through `/api/agent/v1`; OpenCode session, configuration and skills-install APIs are not runtime capabilities. Behaviour behind a Host member belongs to the runtime that implements it. Push contracts live in `push.ts` and are re-exported from `types.ts`, Git identity profiles live in `git-identity.ts`, filesystem error classification in `files-errors.ts`, and the reasons a Git path has no diff in `git-path-diff.ts`. Source-control and tracker item shapes are re-exported from their own modules rather than redefined here.
+`types.ts` owns the shared Host `RuntimeAPIs` contract: Git, files, terminal, settings, notifications, source-control, tracking and client auth. Web/PWA, Electron, hosted mobile and Capacitor supply these operations through their runtime adapters. Shared agent functionality uses the Canonical Client in `../../api/canonicalClient.ts` through `/api/agent/v1`, not `RuntimeAPIs`. Behaviour behind a Host member belongs to the runtime that implements it. Push contracts live in `push.ts` and are re-exported from `types.ts`, Git identity profiles live in `git-identity.ts`, filesystem error classification in `files-errors.ts`, and the reasons a Git path has no diff in `git-path-diff.ts`. Source-control and tracker item shapes are re-exported from their own modules rather than redefined here.
 
 ## Invariants
 

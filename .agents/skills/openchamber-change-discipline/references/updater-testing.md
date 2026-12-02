@@ -115,7 +115,7 @@ A version bump is the weakest possible evidence. Record each of these:
 
 A screenshot of a version string is the weakest of these. The reported version over HTTP and the artifact checksum say more, and cost less to capture on a headless host. Do not spend the run chasing a rendered number.
 
-The check on the child process executable exists because of an inherited packaging hazard: when the parent process resolves staged runtime paths into environment variables (`OHPICHAMBER_BUN` and `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`), an inherited stale environment across restarts could cause the replacement app to spawn the old mount's binaries. OpenCode lifecycle is retired and no longer in production: there is no `OPENCODE_BINARY` variable, no OpenCode executable, no "Restart OpenCode" action, and legacy OpenCode health endpoints like `/api/opencode/health` return 404. The supervised Bun Agent Service replaces those legacy checks.
+The check on the child process executable exists because when the parent process resolves staged runtime paths into environment variables (`OHPICHAMBER_BUN` and `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`), an inherited stale environment across restarts could cause the replacement app to spawn the old mount's binaries.
 
 ### Missing Verification Prerequisites in the Fixture
 
@@ -125,7 +125,7 @@ The loopback updater fixture (`packages/electron/scripts/updater-e2e-fixture.mjs
 
 Run the update a second time and close the application window immediately after requesting the install, while the backend is still shutting down. Quit arbitration during that window is where installs get cancelled with the download sitting unused, and the happy path never touches it.
 
-**A close that bypasses the app's own close path proves nothing.** This is the single most expensive trap here: `xdotool windowclose` destroys the X window without Electron ever seeing a close, and a run using it completes the update and looks like a pass while testing nothing at all. Two runs were wasted that way. The test is only valid if you can point at a log line showing the close reached the app's quit handling. Decide in advance which line that is, and treat its absence as a failed run rather than a passing one.
+**A close that bypasses the app's own close path proves nothing.** This is the single most expensive trap here: `xdotool windowclose` destroys the X window without Electron ever seeing a close, and a run using it completes the update and looks like a pass while testing nothing at all. The test is only valid if you can point at a log line showing the close reached the app's quit handling. Decide in advance which line that is, and treat its absence as a failed run rather than a passing one.
 
 Budget the close against the real window, and measure it rather than assuming it. Two measurements, an order of magnitude apart: 120 to 190 ms on an 8-core Linux desktop with an idle profile, 1.8 to 2.3 seconds on a 4-core Intel N100 Windows machine. The hosts differ as much as the platforms do, so read those numbers as the range a window can take, not as a property of Windows. A slower machine, a busier profile, or open terminals and SSH sessions all widen it. On the Linux host the narrow window ruled out anything slow: a click on the app's own close button costs about 200 ms through the renderer and lands after the handover every time, while the menu's close role handled in the main process costs about 62 ms and fits. Spawning the input tool per click can itself cost 100 ms, so keep it warm.
 

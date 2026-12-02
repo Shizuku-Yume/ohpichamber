@@ -2,37 +2,21 @@
 
 ## Ownership
 
-This module owns the `/btw` peek panel, its composer dock priority, and its parent-scoped live identity. Session creation, promotion, deletion, and inherited-history filtering belong to `@/lib/btw`; transient panel state belongs to `useBtwStore`.
+This module owns the `/btw` aside panel (`BtwPanel`), `<inject>` extraction (`extractBtwInject`), and the parent-scoped panel selector (`useBtwPanelState`). `@/lib/btw` supplies the in-memory `btw-pending:<parentSessionId>` draft identity; transient panel state lives in `useBtwStore`.
 
 ## Invariants
 
-- The main composer is also the BTW input. The panel docks above it on desktop and mobile and leaves it uncovered.
-- Panel identity comes from the parent's authoritative metadata and requires the linked fork to exist in the live stores. Deletion from another client or the sidebar removes the panel without separate deletion tracking. The fork's directory can be server-canonicalized.
-- Live data uses the fork's identity, and the transcript shows only messages after its inherited-history boundary.
-- Collapse returns the composer to the parent while the fork continues running. Promotion makes the fork a normal session and navigates to it. Destruction leaves the parent conversation untouched.
-- A collapsed panel yields the dock to a parent permission or question so the parent cannot wait on an invisible request.
-- Composer and popup Escape handlers have priority. The panel owner decides whether exiting cancels or collapses.
-- The working indicator keeps its row reserved to prevent a line-height layout shift. Its clock pauses while the row is invisible because the mounted clock otherwise continues stepping.
-- The session error notice remains available when a turn fails before producing an assistant reply, so a lone question still has a visible failure explanation.
+- `/btw` runs as a parent-scoped ephemeral aside rather than creating a separate session before promotion. `useBtwStore` keys `pending`, `pendingSend`, `ephemeralRecordId`, `ephemeralText`, `ephemeralStatus`, and `collapsed` by `parentSessionId`.
+- Pending `/btw` drafts use `btw-pending:<parentSessionId>` in memory only and never write to durable draft storage.
+- Submitting while `btwPanel.pending` is open sends `canonicalClient.askBtw(parentSessionId, primaryText)` without attachments, references, or synthetic context, and ignores responses whose `pendingSend` symbol was superseded.
+- Exiting an unsent, non-sending pending `/btw` clears its panel state, in-memory draft, inline comment drafts, and selections; exiting a sent or running aside collapses it (`collapsed: true`) so the main composer returns to the parent.
+- While a BTW panel is visible (pending or holding an ephemeral record, expanded or collapsed), `PermissionDock` and `FormDock` stay hidden above the composer.
+- `BtwPanel` binds Escape on `window` when expanded (`!collapsed` and `pending || ephemeralRecordId`), yielding to IME composition and already-prevented events; composer and popup Escape handlers run first.
+- Cancelling calls `canonicalClient.cancelBtw(parentSessionId)` once `ephemeralRecordId` exists, or exits while pending.
+- A completed aside (`ephemeralStatus === 'completed'`) offers branch promotion via `canonicalClient.branchFromBtw` (calling `rekeySession` if the returned `sessionId` differs from `parentSessionId`, then clearing the panel). If `extractBtwInject` finds `<inject>...</inject>`, it also offers injection via `canonicalClient.steer` with a `canonicalClient.createRun` fallback on `RUN_NOT_FOUND` / 404, each with its own command ID.
 
 ## Decisions
 
-### Why primitive subscriptions and memoization and not whole-session updates
+### Why primitive subscriptions and memoization instead of whole-store updates
 
-Live session readers return primitives, and the panel-state object keeps its identity until a field changes. Status and timestamp updates arrive throughout a turn without changing the BTW link; the memoized panel also avoids rerendering for composer keystrokes because it does not depend on draft text.
-
-### Why the last conversation message and not the last record
-
-Plumbing roles can trail an assistant message. Working-state completion follows the last conversation message so those records cannot hide an incomplete assistant turn.
-
-### Why content observation and not message-count effects
-
-Streaming grows an existing message without changing the record count, so tail following observes content size. Observation attaches when content becomes ready because the empty state has no message-list refs and stable refs alone do not rerun the effect.
-
-### Why measured mobile room and not a viewport-height cap
-
-The on-screen keyboard raises the composer anchor, so a viewport-height cap can push the panel under the app header. The scroll body uses the measured room above the anchor and reserves space for the frame header and bottom spacer.
-
-### Why separate keyed panels and not one changing frame
-
-Separate keyed stages and collapsed/expanded panels allow cross-fades. Exit propagation lets the whole sheet's exit reach whichever panel is visible.
+`useBtwPanelState` subscribes only to `state.byParent[parentSessionId]` and memoizes the returned state object, while `BtwPanel` is wrapped in `React.memo`. Unrelated parent session updates and composer keystrokes do not rerender the panel.

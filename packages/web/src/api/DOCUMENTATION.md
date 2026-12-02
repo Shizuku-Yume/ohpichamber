@@ -39,13 +39,9 @@ The instance registry is seeded with the built-in providers and replaced by what
 
 ### Why the tracker adapter probes the wire before every read
 
-A server older than `GET /api/tracker/providers` answers 404, or passes the unknown path to whatever sits behind it, which may answer 2xx with a non-JSON page (a SPA fallback or OpenCode 1.x's app proxy). A new server answers this route with JSON, so a non-JSON answer means the route is not there; a JSON answer that does not parse still fails. Such a server serves exactly Linear through `/api/linear/*` in Linear's own shapes. The adapter answers with Linear's built-in descriptor and maps those shapes to the neutral tracker shapes, so `packages/ui` never sees the difference.
+A server older than `GET /api/tracker/providers` answers 404, or passes the unknown path to a fallback that answers 2xx with non-JSON. A current server answers this route with JSON, so a non-JSON answer means the route is absent; a malformed JSON answer still fails. Legacy servers serve only Linear through `/api/linear/*` in Linear's own shapes, so the adapter falls back to Linear's built-in descriptor and maps those shapes to neutral tracker shapes (`trackers-legacy-linear.ts`).
 
-The wire answer is cached per runtime key because the adapter outlives a runtime switch; another runtime asks its own server. A failed read is not remembered, so the next call asks again.
-
-### Why file search uses OpenCode's `file.find` and not `/api/find/file`
-
-`file.find` answers file search on OpenCode 2.x; `/api/find/file` has no route there and falls through the generic proxy to a 404.
+The wire answer is cached per runtime key and switch revision because the adapter outlives a runtime switch; another runtime asks its own server. A failed read is not remembered, so the next call asks again.
 
 ### Why a notification suppresses the foreground copy when background push is active
 

@@ -44,9 +44,8 @@ server owns run state and report delivery in `packages/web/server/lib/workflows`
 - Run and agent states use one icon and label in the chat card and the
   work-status panel, and agent icons match the Subagents rows.
 - The panel exists on web and desktop. Mobile uses shared chat cards and its
-  work-status view. VS Code has no Workflows context panel or injected workflow
-  tool. Where workflows are unavailable or turned off, a card renders that
-  notice and reads no run.
+  work-status view. Where workflows are unavailable or turned off, a card
+  renders that notice and reads no run.
 
 ## Decisions
 

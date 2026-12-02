@@ -5,32 +5,29 @@
 The Host's `generateSmallModelText`, `describeSmallModel`, and
 `listAuthenticatedProviders` own background generation for Host features and
 Guest grant-enforced generation. They consume the Agent Service's canonical
-workspace model/provider catalogs and stateless completion contracts. They do
-not read OpenCode configuration, execute session turns, contact providers, or
-handle provider credentials.
+workspace model/provider catalogs and stateless completion contracts without
+executing session turns, contacting providers directly, or handling provider
+credentials.
 
 Shared UI utility generation uses `packages/ui/src/lib/smallModelRequest.ts`
 and the `canonicalClient` singleton directly. Git/PR, titles, note and goal
-summaries, and spoken summaries do not call `/api/small-model/generate` or create
-sessions as a fallback. Guest generation keeps its Host grant owner at
-`/api/guests/:id/generate`; its request supplies an admitted canonical workspace
-ID, not an engine-specific directory header.
+summaries, and spoken summaries never create sessions as a fallback. Guest
+generation uses the Host grant owner at `/api/guests/:id/generate` with an
+admitted canonical `workspaceId`.
 
 ## Modules
 
-- `client.js`: injected Agent Service connection and authorized workspace
+- `client.ts`: injected Agent Service connection and authorized workspace
   resolver; canonical catalog parsing and per-workspace 30-second caches.
   `completeSmallModel` captures its service owner, preserves result identity,
   and sends cancellation to the matching completion while the start request is
-  pending. A signal does not merely abandon HTTP delivery.
+  pending rather than merely abandoning HTTP delivery.
 - `index.ts`: Host selection policy and input/output budgeting. Canonical
   failures and cancellations are distinct errors, not empty text.
 - `input-budget.ts`: text-aware token estimator (`estimateTokens`, `fittingChars`),
   input token cap (`getModelInputTokenCap`), and provider overflow-refusal matcher.
 
-The public `/api/small-model` preview and `/api/small-model/generate` routes are
-retired; UI utilities use the canonical client, while Guest and session-assist retain injected access to this service.
-
+Guest and session-assist retain injected access to this service.
 ## Selection and scope
 
 Every operation requires an authorized `workspaceId`. The private Host resolves
@@ -47,16 +44,12 @@ runtime and surface scoping and pending settings-write reconciliation. An
 explicit canonical selection is exact; a preferred selection permits the
 profile override or provider-local small-family choice. Models must be enabled,
 active/non-deprecated text models. Unavailable explicit intent is a failure,
-never a request to a different engine or provider.
+never a fallback to a different provider.
 
-OMP stores each `modelRoles` entry as a selector, not a bare model:
-`provider/model` optionally followed by a known thinking level
-(`:minimal`, `:low`, `:medium`, `:high`, `:xhigh`, `:max`, `:auto`). That level
-describes the next turn, so resolution strips it before matching the catalog;
-a colon that is not one of those levels stays part of the model ID. Reading the
-whole selector as a model ID made every levelled role unresolvable, which
-silently disabled session-assist on a real instance.
-
+OMP stores each `modelRoles` entry as a selector (`provider/model` optionally
+followed by `:minimal`, `:low`, `:medium`, `:high`, `:xhigh`, `:max`, or
+`:auto`). Resolution strips only recognized thinking-level suffixes before
+matching the catalog, keeping colons that belong to the model ID intact.
 Session rename availability and completion use the prepared target workspace
 and the final completed assistant's native provider/model selection, never the
 current composer selection. Missing target model identity fails without a
@@ -104,6 +97,4 @@ pre-send readiness estimates.
 `index.test.js` exercises the real injected service boundary without module
 mocks: workspace/provider scope, profile override, output budgeting, structured
 failure, and cancellation reaching the captured owner while completion is
-pending. UI request, availability, Git, title, and Guest tests exercise their
-observable canonical contracts. Parent verification owns execution of those
-suites and package checks.
+pending.

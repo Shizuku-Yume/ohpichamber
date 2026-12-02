@@ -15,24 +15,20 @@ are data, not keys. Members carry a `run` or `fusion` role and their owning
 `autoFusion` (judge model plus the launching page id). Older markers lack them
 and stay valid; a missing title falls back to the group slug.
 
-OpenCode copies metadata when forking, sometimes without a `parentID`. A marker
+Forking can copy session metadata without setting `parentSessionId`. A marker
 belongs only to the matching session ID. A copied, pending, malformed or future
 marker is ineligible and never falls back to a title. Metadata is not an access
-grant; all reads, writes and deletions still go through the authenticated SDK
-and OpenChamber server routes.
+grant; all reads, writes and deletions still go through the authenticated
+Canonical API and Host routes.
 
-`createSession.ts` creates a pending marker with `sessionID: null`, then binds
-the server-assigned ID with a second write. Callers register and dispatch only
-after the returned metadata confirms binding. OpenCode 2.x accepts `metadata`
-only at creation, so the binding write goes to OpenChamber's own metadata route
-(`/api/openchamber/sessions/:id/metadata`, see `sync/session-archive-batch.ts`).
-That route applies an RFC 7386 merge patch, so only the marker travels and
-whatever another feature stored under `openchamber` in the meantime survives.
-Renaming a run patches `multirun.title` alone on every member; a member whose
-write fails keeps the old title and is reported.
-
-The run's model and agent are set on the session at creation (`selection`),
-because v2 pins a session to a model instead of taking one per prompt.
+`createSession.ts` creates the session with a pending marker (`sessionID: null`)
+and `selection`, because a session pins its model selection at creation, then
+binds the server-assigned ID with `canonicalClient.patchSessionMetadata`. That
+write applies an RFC 7386 merge patch, so only the marker travels and any
+other `openchamber` metadata survives. Callers register and dispatch only after
+the returned metadata confirms binding. Renaming a run patches `multirun.title`
+alone on every member; a member whose write fails keeps the old title and is
+reported.
 
 A failed binding attempts to delete only that newly created session. Worktrees
 are retained because setup may already have written files. A lane, added lane
@@ -86,8 +82,7 @@ working and hold auto-fusion. "Ask another model" adds plain lanes.
 `runActions.askOtherModels` turns a chat into a run by writing membership onto
 it and adding lanes that re-send its first prompt; it refuses any turn but the
 first, because new lanes would start without the conversation that followed.
-Launching is desktop, web and VS Code only; mobile shows runs but does not
-launch them.
+Launching is desktop and web only; mobile shows runs but does not launch them.
 
 ## Keep
 
@@ -106,12 +101,14 @@ the kept one:
    lives there.
 
 A member of a project opened on a folder of its repository runs in that folder
-of its worktree (`<worktree>/ai`). `memberLocation.locateRunMember` finds the
-checkout that holds the member's directory and never answers a checkout that
-holds a registered project: git lists the primary checkout `repo` among the
-worktrees of the project `repo/ai`, and removing it would remove the project.
-OpenCode lists sessions by exact directory, so step 4 asks both the worktree
-root and the member's folder for other active chats.
+of its worktree (`<worktree>/ai`). `resolveRunMemberLocation` (via
+`memberLocation.locateRunMember`) finds the checkout that holds the member's
+directory and never returns a checkout that holds a registered project: git
+lists the primary checkout `repo` among the worktrees of the project `repo/ai`,
+and removing it would remove the project. Step 4 resolves the worktree's
+workspace via `canonicalClient.resolveWorkspace` and checks
+`canonicalClient.listSessions` for other unarchived chats before removing the
+worktree.
 
 A failed step stops cleanup for that member only and leaves its worktree in
 place; the result reports it. The project root is never removed. Snapshot refs
@@ -174,8 +171,8 @@ A run left with one active member stops being a run on its own.
 
 Each card's state comes from `laneStatus.resolveLaneStatus`, over live and
 recorded facts only: a pending permission or question (the global blocking
-index) wins over busy, then the live busy set or an active goal, then OpenCode's recorded outcome
-(`failed`, `interrupted` as stopped), a lane that never ended a turn, and a
+index) wins over busy, then the live busy set or an active goal, then the recorded outcome
+(`runtimeStatus === 'unavailable'` or reply `status === 'failed'` as failed, `cancelled` as stopped), a lane that never ended a turn, and a
 normal end with or without answer text. A normal end is grey, never green: it
 says the turn ended, not that the work is good; an unread dot marks replies
 the user has not opened. A lane with a goal shows the sidebar's goal mark beside
@@ -187,8 +184,7 @@ user, because they block the run and auto-fusion. Each variant's prompt is one
 line until "Show all" expands it into a bounded scrollable block. Cards read each
 member's latest reply and worktree changes once per finished turn
 (`useLaneSummaries`); a read failure is shown as unavailable, never as an empty
-reply or zero changes. Web, desktop and VS Code mount it over the chat; mobile
-mounts it in `MobileApp` with its own back button and without "Add a model",
+reply or zero changes. Web and desktop mount it over the chat; mobile
 in one card column; while it is open the mobile header names the run and hides
 the session metadata button.
 

@@ -64,10 +64,9 @@ turn projection and scroll-follow policy.
   race the load event of a cached image and leave the viewer incorrectly sized.
 - A quote popover's shadow belongs to the outer box that hugs its card. Keeping
   it off the backdrop-filter element preserves the card's matching radius.
-- Image downloads read an owner-supplied loader or an inline data/object URL.
-  The viewer does not fetch arbitrary remote or runtime asset URLs, and VS Code
-  offers no download. Export geometry and runtime save contracts are documented
-  in [message parts](parts/DOCUMENTATION.md#turn-footer-copy-and-image).
+- Image downloads read an owner-supplied loader or an inline data/object URL;
+  the viewer never fetches arbitrary remote or runtime asset URLs. Export
+  geometry and runtime save contracts live in `imageExport.ts`.
 
 ## Decisions
 
@@ -147,7 +146,6 @@ never waits for that read, so startup and terminal refits keep their timing.
 Without the embedded copy, longer fallback glyphs can wrap inside a code chip
 measured with the original font. A failed read is not kept: the image still
 saves without that face, and the next Save reads it again. A face still loading when Save starts is waited for, up to 2 seconds, so the PNG embeds the face the layout was measured with.
-The VS Code webview retains its existing font policy and skips the CDN prefetch.
 
 ### Why plan dialogs mount lazily and not on every streaming message
 
@@ -164,8 +162,7 @@ unchanged renders avoid the forced layout.
 ### Why copied links use runtime identity and not every window's address
 
 Desktop and Capacitor window addresses do not open their sessions elsewhere, so
-they copy native deep links. Web copies its own address. VS Code supplies no
-message link because its private OpenCode sessions may be absent from desktop.
+they copy native deep links. Web copies its own address.
 
 ### Why dynamic diff previews use unified and not split layout
 

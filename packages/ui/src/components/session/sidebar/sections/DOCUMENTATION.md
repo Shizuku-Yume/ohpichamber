@@ -1,278 +1,128 @@
 # Sidebar sections
 
-The sidebar is an ordered list of sections. Five are built in (Pages, Chats,
-Pinned, In work, Projects); the user adds their own, each a filter over the works the
-sidebar lists or a group of whole projects. This folder owns which works each
-section lists, the manager and editor that arrange and define them, and Pin to
-with its named pin lists. How the rows are drawn stays with the row model
-(`sessionSidebarRowModel.ts`, `SessionSidebarBlock`).
+The sidebar is an ordered list of sections: five built-in (`pages`, `chats`, `pinned`,
+`work`, `projects`) plus user-defined sections that filter works or group whole
+projects. This folder owns section membership, the sections manager/editor, and Pin to
+lists; row rendering and projection stay in `../sessionSidebarRowModel.ts` and
+`../SessionSidebarRows.tsx`.
 
-- `lib/sidebarSections.ts` (shared with the settings registry and the server
-  sanitizer's copy): the stored shapes, `normalizeSidebarSections` (drops broken
-  entries, restores missing built-in sections at their default place), the
-  filter (`matchesSidebarSectionFilter`) and the editor's templates.
-- `sectionMembership.ts`: `resolveVisibleSidebarSections` (what this surface
-  draws, the section being edited included) and
-  `resolveSidebarSectionMembership` (which works each section lists).
-- `workFacts.ts`, `useSidebarLiveFacts.ts`: what a filter is matched against.
-- `sectionActions.ts`: the editor's device-only state (`useSidebarSectionsUiStore`)
-  and every write of sections, visibility and pin lists.
-- `SidebarSectionsManager.tsx`: the manager and the editor, a popover beside the
-  sidebar opened from the header's Customize sections button. It loads on its
-  first open. Its rows
-  drag anywhere but their controls, as the sidebar's do (`../rowDrag.ts`); in
-  the sidebar a section drags by its caption
-  (`projects/SortableSidebarSection.tsx`), and both write the same order.
-  It also holds the sidebar's batch size (`sidebarSessionBatchSize`), one
-  number for every limited list: the manager is where sections are arranged,
-  and a number field reads badly in a menu or far away in Settings. A limit
-  per section was rejected as more controls for a need one number covers.
+- `lib/sidebarSections.ts` (mirrored by `packages/web/server/lib/settings/settings-sidebar.ts`):
+  stored shapes, `sidebarSectionsSchema` (drops invalid entries, restores missing
+  built-in sections in default order), `matchesSidebarSectionFilter`, and editor templates.
+- `sectionMembership.ts`: `resolveVisibleSidebarSections` (what the surface renders,
+  including an active draft) and `resolveSidebarSectionMembership` (works and projects
+  per section).
+- `workFacts.ts`, `useSidebarLiveFacts.ts`: filter inputs (`SidebarWorkFacts`) and
+  gated live-state/clock/plan subscriptions.
+- `sectionActions.ts`: popover UI store (`useSidebarSectionsUiStore`) and section,
+  visibility, page-list, and pin-list writes.
+- `SidebarSectionsManager.tsx`: manager popover, section editor, page-list editor,
+  and `sidebarSessionBatchSize` control (`SIDEBAR_SESSION_BATCH_MIN`–`SIDEBAR_SESSION_BATCH_MAX`,
+  one shared reveal batch size for all limited lists). Rows drag anywhere outside
+  their controls (`../rowDrag.ts`); in the sidebar, sections drag by their caption
+  (`../projects/SortableSidebarSection.tsx`).
 - `PinToMenu.tsx`, `NewPinListDialog.tsx`, `apps/mobileSidebar/MobilePinToSheet.tsx`:
-  Pin to on the row menus, the swipe on the phone, and naming a new list.
+  Pin to submenu, new-list dialog, and mobile sheet.
 
 ## Invariants
 
-- The manager ignores outside-close events on its own toggle, preventing the
-  following click from reopening it. Escape inside a child menu closes that menu
-  before it can discard the section editor.
-- Batch-size digits commit on blur or Enter, so typing a multi-digit value cannot
-  clamp its first digit and corrupt the value being entered.
-- Switching between work filters and project grouping retains the unsaved editor
-  choices. Saving a project group keeps only its projects, and an empty work
-  filter cannot save a section that would list nothing.
-- Phrase entry handles Enter and Escape before the surrounding form and panel;
-  IME composition retains both keys for text entry.
-- Facts derived from session metadata cache by record identity because records
-  replace on updates and a sidebar can contain thousands of them. Subagent work
-  state does not count as the user's work state.
-- A section of the user's own lists every work that matches its filter, so one
-  work can show in several. In work lists what no shown section of the user's
-  own lists, so it holds what is not sorted yet; the work stays in work
-  everywhere else. A section filtered by state (`states`) takes nothing from
-  In work, nor does a group of projects. Hidden sections take nothing, and the
-  order does not matter. The section's one choice is about projects: with "Also show
-  under projects" off (`claims`), its works leave their projects; on, they stay
-  there too and leave them only during a search. Pinned and In work have the
-  same choice (`keepPinnedInPlace`, on by default; `keepWorkInPlace`, off by
-  default). With "Also in work" on Pinned they can share a work; In work never
-  takes a pinned one out of its project, so their order decides nothing. Projects lists what no section took out and no group of
-  projects took, wherever it stands in the order.
-- A group of projects (`grouping: 'project'`) takes whole projects, and only
-  projects: its filter keeps `projectIds` alone, and it always takes them, so
-  a project is drawn in one place (two project headers of one project would
-  share row keys and sticky headers): from Projects, the list by time and any
-  later group. It draws them under its own caption with the project headers the
-  Projects caption has. The works of its projects still show in the user's
-  other sections.
-- A search lists each match once, in the first section that shows it: while a
-  query is applied a work leaves its project, the later sections and the list
-  by time.
-- A section of the user's own lists its works by time with no work lifted for
-  its pin: it reads the lifecycle order built without pins
-  (`getTimeOrderedSessions`), since the sidebar's own order puts pinned
-  sessions first by creation date. Pinned and the list by time keep that order.
-  It shows the sidebar's batch of works before Show more (row model,
-  `sessionBatchSize`), so a broad section such as Recent ("Last 7 days") pages
-  instead of listing everything.
-- At most `SIDEBAR_SECTIONS_MAX` sections of the user's own and
-  `SIDEBAR_PIN_LISTS_MAX` pin lists. The editor and Pin to stop offering a new
-  one at the limit; the normalizer would otherwise drop one the user has.
-- Activity filters ("Today", "Last 7 days", "Idle 3+ days") compare against a
-  clock that moves by the local hour while such a section is shown
-  (`useSidebarClocks`), so "Today" turns over at local midnight in any
-  time zone. The same clock runs while the list is grouped by time, which
-  reads only its local day; the filters see a fixed time while none is shown.
-  By project and custom time sections (`anchors`) take the gaps between root
-  sessions, and worktrees in the same gap keep the project's order. The list
-  by time (`timelineAnchors`) takes the gaps between top-level rows, so a
-  subagent shown at the top level because its parent is not loaded counts as
-  one and a nested one does not, and worktrees in the same gap keep the order
-  of their archived sessions, newest first.
-- The Folder condition asks for folders of a project's root by id, across
-  projects. A session is in a folder when it is filed there, a worktree or a
-  space likewise. Chats and folders inside a worktree are not offered, as
-  sections list neither. The list comes from `foldersMap`, so it needs no read
-  of its own. Deleting a folder takes it out of every section as deleting a pin
-  list does (`removeFolderFromSections`), and a section left asking for no
-  folder goes with it.
-- "Scheduled run" is a type of its own beside what the work is (a session or a
-  worktree): a work whose top-level session a scheduled task started
-  (`openchamber.kind = 'scheduled'`, cleared on a fork). With the text
-  condition it lists the runs of one task, whose sessions carry the task's name.
-- The text condition ("Title or branch") holds phrases, any one of which
-  matches, each a chip like another condition's values (an older build stored
-  one phrase as a string, read as a list of one). A phrase matches as the
-  sidebar search does (`SIDEBAR_SEARCH`): every word at the start of a word in
-  the title of one of the work's top-level sessions, the worktree's name or
-  its branch, so
-  "fix" finds "fix/relay" and not "prefix" (maintainer, 2026-11-01: a standing
-  section filling with mid-word matches is noise; the pickers keep matching
-  anywhere). Save as section in the search makes a
-  section from the query this way, then closes the search so the sidebar shows
-  the section being made. Sections cached on the device by another build are
-  read through the same rules as the stored setting (the persisted store's
-  `merge`), so a field added later is never missing.
-- Section definitions and pin lists are profile settings shared by every
-  surface (`sidebarSections`, `sidebarPinLists`). Which sections a surface shows
-  is its own: the user's sections through `sidebarHiddenSections` (per surface),
-  the built-in ones through the show toggles they always had
-  (`sidebarShowChatsSection`, `sidebarShowPinnedSection`, `sidebarShowWorkSection`),
-  which older clients still read. Projects is always shown.
-- Each page of Pages has its own switch and drag order in the manager's page
-  list, opened from the Pages row's edit button as a custom section opens its
-  editor. The order (`sidebarPageOrder`) and the hidden pages
-  (`sidebarHiddenPages`) are one choice for every surface. Both are lists of
-  page ids (`overview`, `archive`, `guest:<extension id>`), belong to the
-  instance as the sections do, and keep ids this client does not have: a page
-  another surface lists keeps its place and its hidden state. A page the stored order does not name,
-  a new built-in page or a newly installed extension, shows after the page it
-  follows by default (`pages/sidebarPageOrder.ts`), so it appears and never
-  goes missing. With every page hidden, Pages draws nothing.
-- Sections, pin lists and hidden sections belong to the instance they came
-  from (`sectionsOwner` in the display store, stamped by every write). The local
-  copy is a startup cache: switching to another instance, or starting on one,
-  drops it back to the built-in sections until that instance's settings
-  arrive, so one server's sections never show on another. A transient
-  disconnected state keeps them.
-- VS Code draws no section of the user's own; its list stays as it was.
-- Live state (running, a waiting request, unread, failed) is subscribed only
-  while a shown section filters on it, and only while the sidebar is visible.
-  Unread and failed come from the session record (`time.idle` / `time.viewed`,
-  `outcome`), so they survive a restart; running and waiting requests from the
-  live indexes.
-- Running and unread follow the session's row (`useSessionTurnActivity`). A
-  session idling on a subagent, a background command, a workflow run or its
-  pull request is running, and turns unread only when that work ends, though
-  its record already carries `time.idle`.
-- The Plan link comes from project knowledge, which lives outside the session.
-  It is read only for the projects a shown section asks plans of (every project
-  when it names none), once each through the background gate, and again when
-  the server sends `project-context-changed` for one of them; nothing polls.
-- A pin's list lives where the pin does: `openchamber.pinned.list` in session
-  metadata, `<at> <list>` in the branch's `openchamberPinned` for a worktree.
-  Pinned lists the pins with no list. Deleting a list takes it out of every
-  section's filter and deletes a section left asking for no pin list, whose
-  other chips would otherwise list far more than it did; a pin filed in it stays
-  pinned and shows in its project with the pin mark.
+- The manager ignores outside-close events on its own toggle button so clicking the
+  button closes it cleanly. Escape inside a child menu closes that menu before
+  discarding the section editor.
+- Batch-size edits commit on blur or Enter so typing multi-digit values does not clamp
+  intermediate digits.
+- Switching between work filters and project grouping preserves unsaved editor choices.
+  Saving a project group keeps only `projectIds`; an empty work filter cannot be saved.
+- Text-phrase entry handles Enter and Escape before the surrounding form and panel,
+  while IME composition retains both keys.
+- Session-record facts (`work`, `looksDone`, `scheduled`, `pin`, `openGoal`, links) are
+  cached in a `WeakMap` by `Session` object identity (`workFacts.ts`). Subagent work
+  state never counts toward the work's state.
+- A custom work section lists every matching work, so a work can appear in multiple
+  custom sections. In work excludes works already listed by a visible non-state custom
+  section (sections filtering on `states` and project groups exclude nothing from In
+  work; hidden sections exclude nothing).
+- A section's `claims` toggle ("Also show under projects" off) controls only whether its
+  listed works are removed from `projects` and the `timeline` view (`claimedKeys`).
+  Pinned (`keepPinnedInPlace`, default on) and In work (`keepWorkInPlace`, default off)
+  use the same mechanism; In work never removes a pinned work from its project, so
+  section order does not affect project removal.
+- A project group (`grouping: 'project'`) takes whole projects exclusively (`claimedProjectIds`)
+  so each project header renders in one place (preventing duplicate keys and sticky
+  headers): from `projects`, `timeline`, and later project groups. Its works still
+  appear in custom work sections.
+- While a sidebar search query is active, each matching work appears once in the first
+  section that lists it and is excluded from later sections, `projects`, and `timeline`.
+- Custom work sections list works in lifecycle order without pin lifting
+  (`getTimeOrderedSessions`), paged by `sessionBatchSize`. Pinned and `timeline` keep
+  the pin-first lifecycle order.
+- Caps: `SIDEBAR_SECTIONS_MAX` (24) custom sections and `SIDEBAR_PIN_LISTS_MAX` (24) pin
+  lists. The editor and Pin to stop offering new entries at the cap.
+- Activity filters (`today`, `two-days`, `week`, `stalled`) read a local-hour clock while
+  any visible custom section uses an activity filter (`useSidebarClocks`), so `today`
+  turns over at local midnight in any time zone; `timeline` drives only `timelineTodayStart`.
+  Anchor placement in `anchors` and `timelineAnchors` is owned by `../works/DOCUMENTATION.md`.
+- The Folders filter selects root folders by ID across projects (matching filed sessions,
+  worktrees, and spaces; worktree-internal folders and Chats are excluded) from
+  `foldersMap` with no extra fetch. Deleting a folder removes it from every section filter
+  (`removeFolderFromSections`) and drops sections left with an empty `folders` filter.
+- `scheduled` is a work `kinds` option for works whose top-level session has
+  `openchamber.kind === 'scheduled'` (cleared on fork).
+- The `text` filter ("Title or branch") holds up to `SIDEBAR_SECTION_PHRASES_MAX` (12)
+  phrases, matching any phrase via `SIDEBAR_SEARCH` word-prefix matching against top-level
+  session titles, worktree name, and branch (not subagent titles, so helper runs do not
+  pull unrelated works into a standing section). "Save as section" in search seeds a
+  custom section this way and closes search. Persisted store `merge` validates cached
+  sections through `sidebarSectionsSchema`.
+- Section definitions and pin lists are profile settings (`sidebarSections`,
+  `sidebarPinLists`). Visibility is per-surface: `sidebarHiddenSections` for custom
+  sections and `pages`, and `sidebarShowChatsSection` / `sidebarShowPinnedSection` /
+  `sidebarShowWorkSection` for those built-in sections; `projects` is always shown.
+  When a save omits built-in sections, `keepOmittedBuiltinSections`
+  (`packages/web/server/lib/settings/settings-sidebar.ts`, called by `settings-helpers.ts`)
+  preserves their stored placement.
+- Pages visibility (`sidebarHiddenPages`) and order (`sidebarPageOrder`) are shared
+  across surfaces as lists of page IDs (`overview`, `source-board`, `scheduled`,
+  `archive`, `stats`, `integrations`, `guest:<id>`). Unknown IDs from other surfaces
+  keep their position; pages missing from `sidebarPageOrder` are inserted after their
+  default predecessor (`../pages/sidebarPageOrder.ts`). When every page is hidden,
+  Pages renders nothing.
+- Sections, pin lists, and hidden sections belong to the runtime instance (`sectionsOwner`
+  in `useSessionDisplayStore`). Switching to another instance resets the startup cache
+  to built-in defaults until that instance's settings arrive (`dropSectionsOfOtherInstance`);
+  transient runtime keys preserve it.
+- Live state (`running`, `needs-answer`, `unread`, `failed`) is subscribed only while a
+  visible custom section filters on it and the sidebar is visible (`useSidebarLiveFacts`).
+  Unread (`isSessionUnread`, from `metadata.openchamber.workbench`) and failed
+  (`runtimeStatus === 'unavailable'`) come from session records; running (`collectOpenTurnSessionIds`)
+  and waiting requests come from live stores.
+- Plan filtering (`links: ['plan']`) loads project context once per targeted project
+  (or all projects when `projectIds` is empty) via the background gate and refreshes on
+  `project-context-changed` without polling (`useSidebarPlanSessions`).
+- Pin list assignment lives with the pin: `openchamber.pinned.list` in session metadata
+  (retaining `pinned.at` across list moves via `withSessionPinned`) and `<at> <list>` in
+  `branch.<name>.openchamberPinned` for worktrees. The built-in Pinned section shows
+  pins in the default list (`DEFAULT_PIN_LIST`) and project pins without a list
+  (`pinList === null`). Deleting a pin list strips it from section filters and drops
+  sections left with empty `pins`; pins in that list stay pinned in their projects.
+- Pinned Chats appear in custom sections whose `pins` filter matches their list; all other
+  custom filters exclude Chats. A pinned Chat leaves Chats only when the matching Pin
+  section has `claims` enabled.
 
-## Decisions
+## Design rationale
 
-### Why a section takes its works out of In work by rule and not by a switch
-
-A work in a user's section stood in In work too, so sections did not cut the
-noise and what was not sorted yet could not be seen (upstream #6220; ported
-2026-11-29). A switch per section would look like "Also in work" on Pinned
-and mean something else, and first match by order would make dragging a
-section change what others list. State sections are excluded because their
-rows come and go with every turn.
-
-### Why sections are filters over works and not a second list of sessions
-
-Pinned and In work were already filters with a fixed place: pinned works, works
-in work. Making every section a filter over the same works keeps one row model,
-one ordering and one set of rows; the user's sections and the built-in ones
-differ only in their filter. A list of sessions per section would have needed
-its own lineage, ordering and Track / Done rules.
-
-### Why sections may repeat a work and the switch is about projects only
-
-The first version handed works out from the top down: a section that took its
-works hid them from its projects and from every section below it. That one
-switch did two things, and the second depended on the order the user drags,
-so "the sections below" read as noise (maintainer, 2026-10-31). Now a section
-shows every work that matches, and its switch only says whether the work also
-stays in its project.
-
-Pinned Chats appear in sections whose Pins condition matches their list; every
-other filter keeps its project scope and never lists a Chat. A pinned Chat
-follows the same switch as a pinned project work: it leaves Chats only when
-its section takes works out of their projects (maintainer, 2026-11-26).
-Pin sections read a Chat's list from its saved metadata; the pin write carries
-the list (`withSessionPinned` keeps the first pin's `at` when the list changes),
-so a session pinned into a named list never appears under the default Pinned
-list, and a session pinned without a list reads as the default one. A pinned
-Chat qualifies as a pin root by being a listed root and pinned, nothing more:
-`isPinnedRoot` must not gate on the project-scoped root set, since a Chat never
-enters it (the collection's root sessions are project sessions only) yet is
-still a listed root that pin sections can claim.
-
-### Why the user's sections leave works in their projects by default
-
-A section that filters on live state would take a work out of its project at
-the start of every turn and give it back at its end, so the list would jump
-under the pointer. New sections keep "Also show under projects" on.
-
-### Why the built-in sections keep their show toggles
-
-Older clients read `sidebarShowPinnedSection` and its siblings. Keeping them as
-the built-in sections' visibility means nothing has to be migrated and an older
-build still shows what the user chose; only the order and the user's sections
-are new.
-
-Pages came after the sections did, so it has no show toggle of its own: it
-follows the surface's hidden list (`sidebarHiddenSections`), as the user's
-sections do. It is not renamable, deletable or filtered. An older client does
-not list `pages` when it saves the order, so the server keeps the stored entry
-of every built-in section a save omits, after the stored neighbour it followed
-(`keepOmittedBuiltinSections` in `settings-helpers.js`): the user's placement
-survives, and its hidden state does too, since the hidden list keeps ids the
-client does not know. Only a profile that never had a built-in gets it at its
-default place, from the UI normalizer. The server's cap on stored entries counts every
-built-in section, so adding one never cuts the user's last section.
-
-### Why pages are kept in fields of their own and not in the section lists
-
-Pages are rows of one section, not sections, so their hidden ids and order go
-to `sidebarHiddenPages` and `sidebarPageOrder` instead of `sidebarHiddenSections`
-and `sidebarSections`. An older client never writes the new fields, so it
-cannot drop what a newer one stored, and extension page ids (up to 70
-characters) do not have to fit the 64-character section id. Storing the order
-as a full list instead of moves keeps it readable, and a page missing from it
-is placed by the default order instead of hidden, which is what lets a new
-extension show up without a migration.
-
-### Why the hidden pages are shared by every surface
-
-The user's sections are hidden per surface, but Pages shows only in the
-desktop layout (web and desktop), so a per-surface list would separate little.
-A per-surface value is stored under its surface alone, and a build that does
-not know the field drops it when it saves anything; a shared value reaches
-such a build as a plain field and is written back. A shared list therefore
-survives an older desktop app saving its settings.
-
-### Why the pages are arranged in a view of their own
-
-The first version listed them under the Pages row, expanded in place. The row
-then dragged as one tall block: its center decided where it dropped, so it
-landed a section further than the pointer, and a block taller than the panel
-could not move at all. The page list replaces the section list the way the
-section editor does, and the Pages row stays one line.
-
-### Why the editor shows only the conditions the section asks for
-
-Every category's chips on screen at once read as a wall of identical buttons
-(maintainer, 2026-10-31). The editor lists the conditions the section has, one
-row each, and offers the rest behind "Add condition"; a row's menu picks its
-values, its cross removes it.
-
-### Why the text condition reads top-level titles and not subagent ones
-
-The search also lists a work for a matching subsession, as context around the
-match. A section is a standing list, and subagent titles ("apply
-relay-transport", "Explore the codebase") would file whole works under a topic
-one helper touched, so the condition reads the titles the rows show, the
-worktree's name and its branch. A section saved from a search can therefore
-list fewer works than the search showed.
-
-### Why the manager panel is opaque and not glass
-
-The editor opens menus over the panel. A glass panel under a glass menu left
-the menu looking transparent, as the menu could not blur through it. The panel
-takes the opaque floating surface with the same light and shadow; the menus
-over it keep their glass.
-
-### Why Pin to replaces the Pin item
-
-The row menu has no room for another item. Pin becomes a submenu (Pinned, the
-user's lists, a new list, Unpin), so manual collections need no mechanism of
-their own: a list is a pin with a name, and a section shows it.
+- **Work filters instead of separate session lists:** Built-in and custom sections share
+  one work index, ordering, and row model rather than duplicating lineage, ordering, and
+  Track / Done logic.
+- **Single-section project claim, non-exclusive custom filters:** Dragging sections does
+  not change which works match custom filters; `claims` only decides whether works stay
+  under `projects`, and new sections default `claims` to `false` ("Also show under
+  projects" on) so live-state sections do not move rows out from under the pointer each turn.
+- **Pages in its own view and fields:** `sidebarHiddenPages` and `sidebarPageOrder` stay
+  separate from `sidebarSections` (supporting extension IDs up to 128 chars), and editing
+  pages switches the manager view rather than expanding inline so the Pages row stays
+  single-line and draggable.
+- **Opaque manager surface:** `SidebarSectionsManager` uses `bg-surface-elevated` with
+  `oc-glass-floating` so child `oc-glass-popover` dropdown menus remain legible over the panel.
+- **Pin to submenu:** Replaces a separate Pin action in row menus (`PinToMenu`) so named
+  lists reuse pin metadata without adding menu length.

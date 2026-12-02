@@ -6,132 +6,130 @@ This module owns the rendered browser panel, its navigation lifecycle, agent-act
 
 ## Invariants
 
-- `directory` identifies the panel and composer destination; `siteDirectory` identifies the browsed folder, history and servers. They can differ while a draft shows an isolated space.
-- A space's view attaches only after the shell configures its in-memory session proxy, including for saved public addresses. Its partition name matches the shell's contract, and external-browser opening stays unavailable because that browser lacks the space's proxy restrictions.
-- Agent tabs use their own persistent profile unless the user enables shared logins. Links opened from an agent tab retain its owner, so they retain its profile and stay outside the user's tab strip.
+- `directory` identifies the panel and composer destination; `siteDirectory` identifies the browsed folder, history, and servers (they can differ while a draft targets an isolated space).
+- A space's view attaches only after the shell configures its in-memory session proxy, including for saved public addresses; its partition matches the shell contract and external-browser opening is disabled.
+- Agent tabs keep their own persistent profile unless shared logins are enabled; links opened from an agent tab inherit its owner/profile and stay outside the user's tab strip.
 - A webview's initial URL is captured once so prop updates cannot reset page-owned history.
-- Effects that attach webview listeners depend on the mounted element in state. A stable ref alone cannot signal that the element appears after the effect first runs.
-- Navigation status reflects main-frame results. A terminal failure survives a later stop-loading event, and `about:blank` cannot turn an empty or unattached view into a ready page. Crash-recovery state survives element reattachment so repeated crashes cannot reset its budget.
-- Desktop history records successful loads and page titles. The display-only iframe records requested addresses because it cannot inspect the page's navigation or title.
-- Agent action callbacks read current viewport state through a ref. Snapshots identify their viewport and include a bounded, per-document warning/error record so page failures and layout differences are visible to the agent.
-- Only the current annotation run changes panel state or attaches its result. Cancellation also reaches an overlay still starting, and leaving the tab clears overlays and live style overrides.
-- Annotation dictation belongs to the field recordings (`components/dictation`). Closing the panel finishes it into the overlay, which keeps its page while hidden. A page that navigates or a closed tab finishes it too, and since its comment box is gone, the text becomes an annotation without marks in the chat the annotation was for; with no chat it stays in a notice with Copy. Only the user's own Escape or Annotate toggle discards it. Delivery is confirmed by the overlay, so text sent to a settled one is kept as well. The text has one owner: the overlay takes it and ends the recording in one step, and its reply says whether an Attach was queued. A queued Attach owns the text, and a closing window waits for it, because it carries the marks; only when it did not happen, or when a window closes with no Attach queued, does the text go to the chat by itself. Transcript delivery precedes the idle-state message; a failed recording leaves a waiting submit unsent for review. Model-download status appears in the overlay while recording continues.
-- A frame annotation captures only the visible area clipped by the window and scrolling ancestors, after overlay teardown and repaint. Hosts without desktop capture attach the annotation without an image.
-- A rendered page in a pinned chat attaches its comment and screenshot to that column's composer and returns focus there. The main chat and standalone panels use the published main composer address, including its expanded `/btw` fork.
-- Iframe tunnel resolutions are generation-scoped. A later navigation, return to discovery or teardown invalidates an older resolution so it cannot replace the selected page.
+- Effects attaching webview listeners depend on the mounted element in state, not a ref alone.
+- Navigation status reflects main-frame results: terminal failures survive later stop-loading events, `about:blank` cannot mark an unattached/empty view ready, and crash-recovery state survives element reattachment.
+- Desktop history records completed loads and page titles; the display-only iframe records requested addresses.
+- Agent action callbacks read current viewport state through a ref; snapshots identify their viewport and carry a bounded per-document warning/error log.
+- Only the current annotation run updates panel state or attaches its result; cancellation reaches overlays still starting, and leaving the tab clears overlays and live style overrides.
+- Annotation dictation belongs to `components/dictation`. Closing the panel finishes into the overlay; navigating or closing the tab finishes it as an annotation without marks to the target chat (or a notice with Copy if no chat exists). Only Escape or the Annotate toggle discards it. The overlay takes text and ends recording atomically; a queued Attach owns the text (and a closing window waits for it), otherwise text posts to chat on its own. Model-download status shows while recording continues.
+- Frame annotations capture only the visible area clipped by the window and scrolling ancestors after overlay teardown and repaint; hosts without desktop capture attach without an image.
+- Pinned-chat pages attach comments and screenshots to that column's composer and return focus there; main chat and standalone panels use the published main composer address, including its expanded `/btw` panel.
+- Iframe tunnel resolutions are generation-scoped so later navigation, return to discovery, or teardown invalidates older resolutions.
 
 ## Decisions
 
 ### Why a pinned chat's annotation reads the column's comment-composer scope
 
-A pinned column never publishes its composer address (`useComposerInlineContext` skips it), so the published address always belongs to the main chat or its `/btw` fork. A rendered page in a pinned chat therefore reads the scope its column's comment composer registers, at attach time, and builds the screenshot's draft identity from the same runtime, directory and session the pinned composer uses. A read-only pinned chat has no composer, so it has no scope and the annotation is refused before the overlay starts.
+Pinned columns do not publish to the global composer address (`useComposerInlineContext` skips them), so a pinned-chat page reads its column's registered comment-composer scope at attach time and keys screenshots to that runtime, directory, and session. Read-only pinned chats have no scope and refuse annotation before the overlay starts.
 
 ### Why the iframe exposes fewer controls than the webview
 
-Cross-origin iframe pages are opaque to the app. Inspection, console and page annotation controls require the Chromium host and stay absent on the display-only fallback.
+Cross-origin iframe pages are opaque to the app; inspection, console, and page annotation require the Chromium host.
 
 ### Why the iframe's loading strip ends at the frame's `load`
 
-`load` is the only loading signal a cross-origin frame gives the app. The strip blinks from a frame's mount to that event, the browser's signal that the page has loaded; it does not promise that every resource is done, since lazy-loaded images and similar requests do not hold it back. Navigation inside the frame never starts the strip, and a page that keeps working after `load` (dynamic imports, top-level await) shows none, because no event reports either. WebKit fires no `load` for a frame whose load fails (a refused or reset connection), so the blink is bounded: after `FRAME_WAIT_MS` on the shared clock the strip turns static and dim, which says neither loaded nor failed, and the frame keeps loading. The quiet strip stops listening to the clock, so a page left open costs nothing, and a hidden mobile preview pauses the clock instead.
+`load` is the only loading signal a cross-origin frame exposes; it does not cover in-page navigation, dynamic imports, or top-level await. Because WebKit fires no `load` on connection errors, the blink times out to a dim static strip after `FRAME_WAIT_MS` on the shared clock (paused when a mobile preview is hidden) and stops listening to the clock.
 
 ### Why the webview mounts with its resolved source
 
-A background view can lose an imperative initial navigation or ignore a later source mutation. Tunnel resolution completes before the element mounts; a failed resolution supplies a blank source with an explicit error so the panel can finish mounting without loading the wrong machine's page. A tab opened from a page's link is the one exception: `src` cannot carry a referrer policy, so it mounts at `about:blank` and loads its address with the page's referrer once the guest is ready ([why](../../lib/browser/DOCUMENTATION.md#why-a-tab-opened-from-a-link-loads-after-dom-ready)).
+Tunnel resolution runs before mount because background views can drop imperative initial navigations or source mutations; failed resolutions supply a blank source with an explicit error. Link-opened tabs are the exception: `src` cannot carry a referrer policy, so they mount at `about:blank` and navigate with the page's referrer after `dom-ready` ([why](../../lib/browser/DOCUMENTATION.md#why-a-tab-opened-from-a-link-loads-after-dom-ready)).
 
 ### Why opening waits for both loading and rendering
 
-Lazy chunks can replace a splash after loading completes, so agent answers wait for page quiet as well as document readiness. The waits are bounded inside the server action budget, with an app-side timer for pages whose own timers stop; a continuously loading stream can return `settled: false` without making the open fail.
+Agent answers wait for document readiness and bounded page quiet within the server action budget (with an app-side timer if page timers pause); a continuously loading stream returns `settled: false` without failing open.
 
 ### Why hidden actions reveal the stage through styles
 
-Hidden, clipped and off-window webviews can lack a composited surface and fail capture with `UnknownVizError`. A fixed, transparent stage inside the window provides a drawable surface without moving the node, which would reload its webview; input additionally enables pointer events underneath app content so cross-origin presses reach the page without exposing it to the user's pointer.
+Hidden, clipped, or off-window webviews can lack a composited surface and fail capture with `UnknownVizError`. A fixed transparent stage inside the window provides a drawable surface without moving the node (which would reload it); input actions also enable pointer events beneath app content so cross-origin clicks reach the page.
 
 ### Why frame waits distinguish a stopped compositor from a busy thread
 
-Capture and real input require 2 drawn frames. A timely interval with no frames reports that drawing is unavailable; partial frame progress or a late timer restarts the wait because either can occur while the app is still drawing.
+Capture and input require 2 drawn frames; a timely interval with zero frames reports drawing unavailable, while partial progress or a late timer restarts the wait.
 
 ### Why agent input preserves user focus
 
-Focus emulation keeps page pickers and clipboard operations working while the user types in the app. If emulation is unavailable, real focus is held only during input and released before navigation waits; focus the user already placed in the page, or deliberately moves during the action, remains theirs.
-
-`browser.type` and `browser.press` are the exception: they always hold real focus on the page, in a hidden tab too, because Chromium sends keyboard input to the focused widget even under emulation, so emulated focus let typed text land in the chat composer. The hold starts once the input stage is drawn and ends when the action finishes or its deadline passes, then focus returns to where the user had it when the hold started; keys the user types meanwhile go to the page. A window has one keyboard focus, so keyboard actions in different tabs of one window take turns: the next one takes focus only after the previous one released it, and an action whose deadline passed while it waited never takes it. The rejected alternative is keeping emulation for keyboard actions, which reports success while the text goes elsewhere. This stays until the browser moves to its own `WebContentsView`.
+Focus emulation keeps page pickers and clipboard working without stealing app focus; when emulation is unavailable, real focus is held only during input and restored before navigation waits. `browser.type` and `browser.press` always hold real focus once the stage is drawn because Chromium routes keyboard input to the focused widget even under emulation; per-window keyboard actions serialize and restore prior focus on finish or deadline.
 
 ### Why keyboard input carries one deadline
 
-The keyboard action's drawn stage owns the deadline (`usePageDrawn`) and passes it explicitly to the page driver, so the driver's own dialog check cannot open a fresh one; the driver refuses to focus a target once it passed, and every step of a keyboard action (the `Delete`, the inserted text, the optional `Enter`) carries that same time, and the shell refuses any key event past it, a key release included. A timed-out action keeps running in the background, and a later action may have focused the page again, so a per-step deadline or a focus check alone would let its late input type into the next action or the user's draft.
+`usePageDrawn` assigns one deadline passed to the page driver and checked on every key step (including `Delete`, text insertion, `Enter`, and key release), so a timed-out action running in the background cannot inject keys into a later action or the user's draft.
 
 ### Why the focus guard extends beyond the action
 
-A navigation started by an action can autofocus after the action returns. The guard remembers the initial deep active element, checks window blur on the next task because guest focus can skip app `focusin`, and protects app focus through the settling interval.
+Action-triggered navigations can autofocus after the action returns; the guard captures the initial deep active element, checks window blur on the next task, and protects app focus through the settle window.
 
 ### Why agent dialogs are enabled before document readiness
 
-A dialog opened during loading blocks `dom-ready`, so waiting for readiness before answering it deadlocks. Dialog handling begins with an attached view, runs actions serially because answers belong to the whole tab, and rejects blocked non-snapshot actions before focus emulation; default rejection avoids holding the user's window open as a sheet.
+A dialog opened during load blocks `dom-ready`, so dialog handling attaches with the view, serializes tab actions, and rejects blocked non-snapshot actions before focus emulation.
 
 ### Why viewport changes wait before answering
 
-The device bar opens when the agent changes layout so the new size is visible to the user. Resizes and input-triggered navigations get time to land before the response, keeping the next snapshot tied to the resulting page.
+Device bar opening, resizes, and input-triggered navigations wait briefly to settle before responding so the next snapshot reflects the resulting layout.
 
 ### Why fill-mode page width is pinned during layout motion
 
-Every webview resize waits for the guest process to paint and can stall the app's animation. Width is pinned before the first animation frame, takes the known final size when growing, and grows in spare-width steps only when necessary; the observer rechecks a target published a render late, while the bottom zone's height never becomes a width target.
+Resizing a webview waits on guest paint and would stall animations, so width pins before the first frame, takes the target width when growing, and steps only when spare width is needed (ignoring bottom-zone height).
 
 ### Why dragging catches up at short rests
 
-A drag has no known final width, but holding an old width until release looks broken and resizing on every pointer frame stalls movement. The page catches up after a short rest and publishes stage size when layout settles; explicit device viewports keep their chosen layout size and only change visual scale.
+Resize-dragging catches up after a short rest and publishes stage size when settled; explicit device viewports keep their layout dimensions and scale visually.
 
 ### Why gateway waiting has a separate short budget
 
-A listening gateway can return a 5xx while its app starts. Waiting applies only before the first good load and stays short so genuine build failures become visible; the probe uses HTTP status rather than site-specific error-page text.
+Listening gateways can return 5xx while starting; a short HTTP-status wait applies only before the first successful load so real build errors surface quickly.
 
 ### Why error pages wait only while a project action runs
 
-A local proxy such as portless listens before the app behind it and answers 404 until the app registers, so the page loads and never fails. The webview's own document status, from `did-navigate`, covers `*.localhost` names the host probe refuses. A 404 is also a real app's answer, so it is retried only while the action that opened the page runs and for at most 2 minutes; without the cap, an app whose start page is a 404 would reload for as long as its action lives.
+Local proxies (e.g. portless) can answer 404 until the app registers; `did-navigate` status covers `*.localhost`, retried only while the opening project action runs and capped at 2 minutes.
 
 ### Why gateway probes use the original host address
 
-Probing runs on the server, where a client's ephemeral tunnel port has no meaning. Isolated-space addresses are also outside the host's probe boundary, so their loaded pages count as served without a host probe.
+Probing runs on the server where client tunnel ports have no meaning; isolated-space addresses sit outside the host probe boundary and count as served once loaded.
 
 ### Why retry visibility preserves the waiting state
 
-Agent-owned or agent-driven tabs count as watched even in the background, and a running project action can still be bringing its server up. A paused retry and a navigation in progress keep the waiting screen to prevent flashes of the error page; restored-load classification persists across visibility changes until its actual settled load is accounted for.
+Watched (agent-owned/driven) tabs and paused retries during an active project action retain the waiting screen to prevent error flashes; restored-load classification persists across visibility changes until settled.
 
 ### Why redirect recovery has a per-address budget
 
-Links can be retunnelled before navigating, but redirects are already loading when reported and recover through their failure. Each address recovers once so a genuinely missing port fails; an explicit user request resets that budget while an automatic retry preserves it.
+Redirects already in flight recover through failure once per address (explicit user navigations reset the budget; automatic retries preserve it).
 
 ### Why the server picker polls only while shown
 
-Servers start seconds apart, so one discovery snapshot is insufficient. Each poll inspects listening ports, making hidden-panel polling wasteful; a stopped space yields an empty list without requesting it and resumes discovery when the space runs again. Discovery failure remains distinct from an authoritative empty list.
+Port discovery polls only while visible; stopped spaces yield an empty list without polling and resume when started, keeping discovery failure distinct from an authoritative empty list.
 
 ### Why announced servers bypass hidden-port filtering
 
-An announcement represents a server the user just started and makes that port relevant. Servers outside known projects remain behind the hidden-list affordance, and opening a candidate clears its announcements so old offers do not remain behind the loaded page.
+User-started announced servers bypass hidden-port filters and clear their announcements once opened; servers outside known projects stay behind the hidden-list affordance.
 
 ### Why only the server list scrolls
 
-A centered column that overflows can clip its own top beyond scroll reach. Keeping the surrounding panel fixed and letting only the shrinking server list scroll preserves access to every row; unavailable rows use `aria-disabled` so their explanatory marks retain pointer tooltips.
+Keeping surrounding controls fixed and scrolling only the server list prevents overflowing centered columns from clipping the top; unavailable rows use `aria-disabled` to preserve pointer tooltips.
 
 ### Why address suggestions select on pointer down
 
-Address-field blur closes the list before a click can select a row. Pointer-down selection preserves the choice; the toolbar owns keyboard selection, resets it when the address or focus changes, and cycles through an unselected state so the typed address stays reachable.
+Selecting on pointer down runs before address-field blur closes the popup; the toolbar owns keyboard selection, resets on address/focus change, and cycles through unselected so typed input stays reachable.
 
 ### Why annotation images attach before prompt text
 
-An upload can fail, so the prompt describes only an image that actually landed. The screenshot belongs to the annotation row, and the user's comment stays in the draft's editable text; the completed draft is accepted as written because the overlay is already gone and refusal would lose the marks and comment.
+Uploading the screenshot first ensures prompts only reference images that landed; the screenshot stays on the annotation row, the comment stays in draft text, and completed drafts are accepted as written.
 
 ### Why frame annotations probe and tear down without waiting for a reply
 
-A navigated frame or a page whose CSP blocks the bridge can never answer, so startup has a bounded probe. Cancellation posts teardown before disposing the listener because a departed page cannot acknowledge it; Escape also works from the app because focus can leave the page.
+Navigated or CSP-blocked frames never respond, so startup uses a bounded probe and cancellation posts teardown before disposing listeners; app-level Escape remains active when focus leaves the frame.
 
 ### Why microphone levels bypass the transcript queue
 
-Transcript and state messages require ordering, but microphone levels become stale while queued. A level send already in flight is allowed to finish while new samples accumulate into the next peak, bounding traffic without delaying the transcript.
+Levels overwrite into the next in-flight peak rather than queuing behind ordered transcript and state messages.
 
-### Why overlay dictation has a narrower shortcut contract
+### Why overlay dictation matches single-chord physical keys
 
-The overlay matches physical letter and digit keys in a single chord, so other shortcuts remain unavailable there. VS Code has no OpenChamber dictation server behind its bridge and exposes no annotation microphone.
+The overlay handles single-chord physical letter and digit shortcuts directly without the full app keybind engine.
 
 ### Why mobile Back uses a frame-history guard
 
-The opaque iframe's internal history belongs to the WebView and takes priority over leaving the preview. Walking off the guard triggers the preview's own history step; the handler avoids reading the reported state because WebKit can report the departed guard's state after crossing a full load. Reload resolves a phone-local tunnel listener again because background suspension can reclaim the previous listener.
+Iframe history takes priority over closing the preview: stepping off the guard triggers iframe history without reading WebKit's stale `history.state` after full loads, and reload re-resolves the local tunnel listener after background suspension.

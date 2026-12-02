@@ -15,26 +15,12 @@ same scope, and the ids of the chats filed in it. Worktree works are filed with
 the same assign and unassign changes under the opaque id `worktree:<path>`,
 which the Host stores like a session id.
 
-`routes.js` owns the HTTP contract and the stored snapshot; `folder-changes.js`
-owns the change semantics (the UI applies the same changes through
-`packages/ui/src/lib/sessionFolders/folderChanges.ts`).
+`routes.ts` owns the HTTP contract and stored snapshot; `folder-changes.ts` owns change semantics (mirrored on the client in `packages/ui/src/lib/sessionFolders/folderChanges.ts`).
 
-- `GET /api/session-folders` returns the stored snapshot with `exists: true`,
-  or `{ exists: false }` when nothing is stored. A corrupt scope is reported in
-  `errors` and never replaces the other scopes with an empty map.
-- `PATCH /api/session-folders` takes `{ changes: [...] }` (at most 1,000),
-  applies them in order under the write queue, stores the result when anything
-  changed and answers with the stored snapshot and its `revision`.
-- `POST /api/session-folders` is the whole-copy write of clients from before
-  shared folders. It stays so an older client on another device keeps working;
-  current clients use it only against a server that has no `PATCH`.
-- After a write that changed the stored folders the server announces
-  `openchamber:session-folders-changed` with the new `updatedAt` on the
-  OpenChamber control stream. The event type belongs to the UI event module
-  (`packages/ui/src/lib/openchamberEvents.ts`); until it is delivered, the
-  client reads on mount, on a change of its own, and on stream reconnect
-  (`handleSessionFoldersStreamReady`).
-
+- `GET /api/session-folders` returns the stored snapshot with `exists: true`, or `{ exists: false }` when nothing is stored. A corrupt scope is reported in `errors` (`METADATA_CORRUPT`) and never replaces other scopes with an empty map.
+- `PATCH /api/session-folders` takes `{ changes: [...] }` (1–1,000 changes), applies them in order under the write queue, persists when anything changed, and returns `{ snapshot, revision }`.
+- `POST /api/session-folders` handles whole-copy writes for legacy clients; current clients use it only against servers without `PATCH`.
+- Committed writes emit `openchamber:session-folders-changed` with `updatedAt` on the OpenChamber control stream (`packages/ui/src/lib/openchamberEvents.ts`). Clients read on mount, on local changes, and on stream reconnect (`handleSessionFoldersStreamReady`).
 ## Invariants
 
 - Writes are serialized through the metadata lifecycle; each one reads the
@@ -50,9 +36,7 @@ owns the change semantics (the UI applies the same changes through
 - A chat is in at most one folder of a scope after `assign`.
 - An `assign` or `unassign` with `from` skips each chat that another client moved
   away from the folder `from` names for it. A chat left in no folder because that
-  folder was deleted was not moved, and the change applies. Without `from`, which
-  older clients and changes they queued send, it applies to every chat.
-- Deleting a folder deletes its sub-folders. Every deleted id (by `delete` or
+  folder was deleted was not moved, and the change applies. Without `from`, it applies to every chat.
   `forget-scopes`) is kept as a tombstone for 30 days, so an older client that
   still holds the folder cannot bring it back with its whole copy. A `create`
   with the same id clears the tombstone; only fixed ids (the archive's

@@ -92,9 +92,7 @@ padding sets the rhythm between them. For a single always-visible control use
 
 For ordinary settings persisted through `updateDesktopSettings`, `SettingsPageLayout showSaveStatus` renders the shared quiet indicator: success is silent, "Saving…" appears only past ~500 ms, and failures show "Save failed". These writes report automatically; a page-specific persistence API participating in this ordinary-settings flow reports through `reportSettingsSaveState` from `@/lib/persistence`. Do not add per-page save badges or success toasts.
 
-Settings entity editors use the native Canonical API and follow the autosave contract in [the Settings module documentation](DOCUMENTATION.md#autosave-on-configuration-and-behavior-pages). Project setup values use the Host project config API and the section-specific save behavior in [Project settings](DOCUMENTATION.md#project-settings-and-the-personal-setup-file). Neither flow reads OpenCode configuration files.
-
-The OpenCode configuration pages autosave by their own contract (`components/sections/DOCUMENTATION.md`, *Autosave*) and never use this indicator.
+Settings entity editors use the native Canonical API and follow the autosave contract in [the Settings module documentation](DOCUMENTATION.md#autosave-on-configuration-and-behavior-pages); they never use this indicator. Project setup values use the Host project config API and the section-specific save behavior in [Project settings](DOCUMENTATION.md#project-settings-and-the-personal-setup-file).
 
 ## Settings Search Contract
 

@@ -19,11 +19,11 @@ instead of reaching into their private classes or declaring local equivalents.
 ```
 
 - `SettingsPageLayout` owns scrolling, page padding, the `@container` context, the `max-w-[840px]` page cap, and the quiet save indicator (`showSaveStatus`). It takes no padding utility of its own (`px-6 py-6 @3xl:px-12 @3xl:py-8` is the page's inset). The entity editors use the autosave contract instead ([save feedback](../PATTERNS.md#save-feedback)).
-- Every settings page renders its title and description, matching the v2.7.0 release and the fork's own pages. A detail page (one agent, provider, server) keeps its visible title. A line the user must read (a consequence, a warning) goes into the content, not the page description.
-- Sections separate with a top border (`divider`, default true); the first section under the page header passes `divider={false}`.
-- Section titles are real headers (L2). Do not nest an umbrella section around a list of `SettingsControlGroup`s when each group deserves its own header — promote groups to sections instead (see the Chat page precedent).
+- Every settings page renders its title and description. A detail page (one agent, provider, server) keeps its visible title. A line the user must read (a consequence, a warning) goes into the content, not the page description.
+- Sections separate with a top border (`divider`, default true); `SettingsPageLayout` strips the top border and padding from the first section, and the first section under the page header passes `divider={false}`.
+- Section titles are real headers (L2). Do not nest an umbrella section around a list of `SettingsControlGroup`s when each group deserves its own header; promote groups to sections instead.
 
-The skeleton above is for ordinary settings. Omit `showSaveStatus` on OpenCode configuration autosave pages and use their owning hook contract instead.
+The skeleton above is for ordinary settings (`updateDesktopSettings` or `reportSettingsSaveState`). Omit `showSaveStatus` on entity/configuration autosave pages (`useAutosave` in `shared/SettingsAutosave.tsx`) and use their owning hook contract instead.
 
 ## Hierarchy Levels
 
@@ -43,7 +43,7 @@ Placement rules:
 
 - **General** hosts app-level settings that don't belong to a feature page: startup/tray/window, network access + UI password, passkeys, terminal shell/navigation, message stream transport, privacy.
 - Feature pages (Appearance, Chat, Sessions…) keep only settings about that feature. If a setting reads awkwardly on its page, move it to General rather than inventing a new page.
-- New pages need metadata, `pageOrder`, nav icon, `settings.page.<slug>.title/description` in every locale, and mobile whitelist (`MOBILE_SETTINGS_PAGES` in `MobileApp.tsx`) when relevant.
+- New pages need metadata and nav icon in `metadata.ts`, `pageOrder` in `SettingsView.tsx`, `settings.page.<slug>.title/description` in every locale, and `MOBILE_SETTINGS_PAGES` in `packages/ui/src/apps/mobileSettingsNavigation.ts` when relevant.
 
 ## Responsiveness: Container Queries
 
@@ -143,11 +143,11 @@ TSX under `components/sections` and the settings-pane views rendered outside it
 the offending `file:line` for:
 - W — a raw width utility (`w-48`, `w-[…]`, `w-fit`, `max-w-md`,
   `min-w-[1rem]`, with or without a variant prefix) on a settings control
-  (`Input`, `Textarea`, `NumberInput`, `Select`/`SelectTrigger`, the
-  model/agent/project pickers, `SettingsColorField`) or in a
-  `controlClassName`, `containerClassName` or `triggerClassName`. `w-full`,
-  `min-w-0`, `max-w-none` and `max-w-full` pass: they say fill, shrink, or
-  stay in the column.
+  (`Input`, `Textarea`, `NumberInput`, `Select`/`SelectTrigger`, `ModelSelector`,
+  `AgentSelector`, `SettingsProjectSelector`, `SettingsColorField`,
+  `SortableTabsStrip`) or in a `controlClassName`, `containerClassName` or
+  `triggerClassName`. `w-full`, `min-w-0`, `max-w-none` and `max-w-full` pass:
+  they say fill, shrink, or stay in the column.
 - S — a non-zero `space-y-*` on a wrapper with `SettingsSection` among its
   direct children. `space-y-0` is the allowed "no extra spacing" spelling.
 - P — any padding utility on `SettingsPageLayout`.
@@ -174,11 +174,11 @@ the offending `file:line` for:
   narrowed to the declared `type` so a raw text input in the same file still
   fails.
 - M — on an autosave page (`useAutosave`/`useOmpPageSettings`/
-  `reportSettingsSaveState`) a manual Save/Apply `Button` (matched within the
+  `reportSettingsSaveState`), a manual Save/Apply `Button` (matched within the
   element's own slice, including `t('common.save')`-style or literal Save/Apply
-  labels) or a `toast.success` (matched within its own call slice) reintroduces
-  the save chrome the contract removed: saves are silent and only failures
-  toast. Exempt per file: entity/credential lifecycle toasts (create/connect/
+  labels) or a `toast.success` (matched within its own call slice) breaks the
+  silent-save contract: saves are silent and only failures toast. Exempt per
+  file: entity/credential lifecycle toasts (create/connect/
   delete/install/import) matched by their i18n key, and explicit draft-buffer
   saves such as the plugins Apply or the MCP key/value env-header commit.
 - T — a `SettingsFieldRow`/`SettingsCheckboxRow` `label` bound to a bare

@@ -4,7 +4,7 @@
 
 This module lets a chat select prompts and answers and share them as one image or as Markdown. It owns what a selectable unit is (`selectableUnits.ts`), how the selection is joined into Markdown (`selectionMarkdown.ts`) and drawn into an image (`selectionExport.ts`), the bar that stands in for the composer (`MessageSelectionBar.tsx`), the checkbox beside a unit (`MessageSelectionMark.tsx`) and the click handling on the transcript (`useMessageSelectionClicks.ts`).
 
-The selection itself is `@/stores/useMessageSelectionStore`. Ending it when the column shows another session, and on Escape, is `@/hooks/useMessageSelectionLifetime`. Drawing and saving the PNG through each runtime is `message/imageExport.ts` (`saveMessageImageExport`), shared with the one-answer "Save as image". The look of the mode (gutter, tint, what steps back) is in `styles/typography.css`, under the `data-message-selecting` attribute that `ChatContainer` puts on the transcript.
+The selection itself is `@/stores/useMessageSelectionStore`. Ending it when the column shows another session, and on Escape, is `@/hooks/useMessageSelectionLifetime`. Drawing and saving the PNG through each runtime is `message/imageExport.ts` (`saveMessageImageExport`), shared with single-answer image export. The mode's styling (gutter, tint, dimmed controls) lives in `styles/typography.css` under the `data-message-selecting` attribute set by `ChatViewport`.
 
 ## Invariants
 
@@ -13,7 +13,7 @@ The selection itself is `@/stores/useMessageSelectionStore`. Ending it when the 
 - An export holds every selected unit or none. Loaded records are read first; when one is missing the complete history is loaded; a unit that is gone from the session is deselected with a toast, and nothing is exported.
 - A save dialog or share sheet the user dismissed is not an error: the selection stays as it was and no toast shows.
 - Joined Markdown binds nothing across messages: each message's reference links and images become inline ones, its definitions are dropped, and its footnotes get a prefix of their own. Each text part is isolated on its own, as the transcript renders each part on its own.
-- The image draws each unit the way the transcript shows it: a prompt in the user bubble, an answer through `renderMarkdownForExport` (UI blocks included once that renderer draws them), with the model's name under it.
+- Image export draws each unit as shown in the transcript: prompts in user bubbles, and answers through `renderMarkdownForExport` (with UI blocks) and the model's name below.
 
 ## Decisions
 
@@ -39,7 +39,7 @@ The comment mode on phones does the same: the draft lives in ChatInput's state, 
 
 ### Why references are inlined, and not renamed per message
 
-Renaming labels has to write a label back in Markdown's escaping rules, and a label with escaped brackets (`[text][a\[b]`) broke the links and images of an earlier attempt. Inlining reads the destination from the parsed definition and keeps the link text as written, so no label is ever written again.
+Renaming labels requires rewriting them under Markdown's escaping rules, which breaks links and images with escaped brackets (`[text][a\[b]`). Inlining reads the destination from the parsed definition and keeps the link text verbatim.
 
 ### Why the image is drawn from the records, and not cloned from the screen
 

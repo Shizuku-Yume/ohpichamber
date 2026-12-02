@@ -2,197 +2,98 @@
 
 ## Ownership
 
-This module owns shared Markdown parsing, sanitization, presentation, code highlighting, media lifetimes, selection copy and document windowing. Runtime adapters own filesystem access and authorization. Reply execution and SVG preview contracts appear in their sections below.
+Owns shared Markdown parsing, sanitization, presentation, code highlighting, media lifetimes, selection copy, and document windowing. Runtime adapters own filesystem access and authorization.
 
 ## Invariants
 
-- File-reference caches shared across renderers contain lexical matches only. Resolution, existence checks and code-path annotations remain bound to the active runtime and directory; plugin lookups are synchronous and start no filesystem work. Pending confirmations coalesce, but negative results expire through the confirmation layer so newly created files can resolve.
-- Mobile file taps retain text selection and native inline-code sizing. Adding `role="button"` makes code unselectable and applies the 36px mobile control height; surrounding links, buttons and disclosures retain their own clicks.
-- A delayed mobile file confirmation checks that the session and directory still match before opening the Files drawer. Ambiguous matches remain distinct from missing files. The drawer opens on Files so the staged file is visible.
-- Automatic file probes exclude emails, handles and digit-leading suffixes. Click classification stays broader so file-looking links cannot fall through to `target="_blank"`. An `@` with a slash can identify a scoped package path.
-- File links that reach system reveal use the Files tree's runtime restrictions. Browsers and VS Code have no matching system-file-manager action.
-- Scheme parsing avoids constructing a URL for ordinary highlighted identifiers and paths. Malformed href escapes retain their literal spelling.
-- Unsafe or unsupported links remain inert after policy filtering. VS Code does not resolve web-session links against its separate session backend.
-- App-owned tracker, repository and commit routes take priority over extension claims. Click-time registry reads preserve that priority without subscribing every rendered link to registry changes.
-- Extension identifiers have no browser destination and copy as plain text. If the extension disappears they become text again; an unavailable phone panel or project leaves an ordinary URL usable and gives an identifier an explanatory toast. Installing a linked extension folder still requires capability approval. Reference parsing leaves authored inline anchors and code alone because inserting links there can nest anchors.
-- Author-provided HTML cannot supply application navigation metadata or arbitrary utility classes. Only approved language classes survive on code; surviving inputs are disabled checkboxes. Validated generated links can restore their application URL after hardening changes custom schemes.
-- Media `src` values remain HTTP(S) or relative addresses. Local files use validated source metadata, and only the upload route produced by `projectUploads.ts` receives client credentials on the relay.
-- Direction annotation runs after sanitization removes authored `dir`. Each prose block uses its own words, excluding code and independently resolved nested containers; adjacent raw HTML blocks contribute word boundaries. Uniform lists inherit their items' direction for markers and gutters, while mixed lists retain the surrounding direction.
-- Math recognition preserves CommonMark code and link destinations. Bracket math occupies its own container-relative line so escaped bracket prose stays prose. Single-dollar candidates stop at actual link boundaries before parsing consumes link punctuation; interval brackets and comparisons remain valid math, and URL labels remain readable URLs.
-- Disclosure scanning identifies boundaries and reparses the summary and body with the same CommonMark parser, including nested disclosures and container-relative quote markers. Heading tags inside summaries become heading nodes without their attributes so titles render with raw HTML enabled or disabled.
-- Static rendering drops only invisible top-level blocks and preserves inline joiners. Offline export shares the on-screen parser, policy and components, and awaits diagram loading before synchronous rendering.
-- Highlights import failure leaves code plain for that runtime because the import compiles WebAssembly requiring SIMD. ANSI display strips escapes and uses plain-text lexing because ANSI tokens merge text and invalidate source offsets; copying retains the original fence source.
-- Highlight colors use Markdown CSS variables, so cached results remain valid across theme changes. Syntax-variable resolution stays independent of highlighter registration so eager consumers do not load a renderer or diff stack.
-- Highlight-cache keys include result kind and language and use content length plus 2 independent 32-bit hashes. Fingerprints avoid duplicating large sources as keys; a single 32-bit hash risks returning another source's rendered HTML at realistic cache sizes.
-- Highlight-cache byte estimates are recorded once at insertion, with UTF-16 string estimates avoiding encoder allocations. Reads and eviction never rescan payloads, and a single oversized entry remains cacheable after other entries are evicted.
-- Unchanged streaming code rows retain identity so React can skip them. An edit or context change creates a new lineage whose results cannot reuse abandoned-lineage output, even if the source later returns to an older value; exact plain-result hits still honor export and line-budget policy.
-- Highlight style objects share identity by color and font style. Whitespace can merge into the following token to reduce spans, but inherits only foreground color so backgrounds and decorations do not expand into it. Superseded streaming results retain only a small recent set.
-- Mermaid geometry survives row remounts and fullscreen previews in the shared 100-entry cache. CSS palette variables let the same geometry serve every screen theme. Unrelated toolbar or context changes leave the viewer-mutated SVG subtree intact.
-- Mermaid exports resolve only known palette references against the original uncropped geometry. Serializing the panned DOM would export the user's viewport and unresolved theme colors.
-- Mermaid fitting reads all sizes before writing any viewBox and waits for its 2-frame settle. Content bounds never come from the user-controlled viewBox. Hidden or zero-size containers retry on resize before revealing fitted content; unrecognized bounds leave the native SVG visible.
-- Mermaid primary-pointer starts clear stale gesture state after a lost pointerup. A finger remaining after a pinch cannot pan until a new gesture, preventing a jump. Hiding toolbar buttons leaves drag, pinch and modified-wheel zoom enabled.
-- Mermaid controls occupy their own row or the surrounding surface's header, so appearing controls neither cover the diagram nor move it.
-- Document media proximity uses a vertically overflowing ancestor. A horizontally scrolling table can compute `overflow-y: auto` without being a vertical viewport and must not make every contained image appear near. A picture is observed for its box because its sources have none.
-- Document media retains its placeholder box until an address arrives so alt text does not replace its layout. Source media queries gate reads, including theme-specific picture sources; data URLs already contain their bytes and need no second viewer read.
-- Only assistant message parts participate in the message gallery and equal-height image rows. Tool output, reasoning and user text retain plain media behavior; bare clip URLs become players on document surfaces.
-- Image grants are issued and consumed on the server that owns the directory. A runtime switch aborts a pending save because the same path can name another file on another server. Grant preparation includes the render call identity so the server applies the page's weight budget.
-- Opaque-origin rendered pages receive validated image bytes as data URLs because passing an authenticated asset URL would expose its auth token to page scripts. VS Code uses its workspace-only filesystem bridge with the same size and signature validation because it has no message-scoped temporary-file grant route.
-- Message parts share gallery entries only while their React-owned image is mounted and loaded; entries retain no resolved URLs. Dropped tunnel reads are retried on the next open, and remote images are not fetched for viewer saves.
-- Media ownership includes the runtime and settled assistant text even when paths and IDs match. Color-scheme or callback changes preserve loaded assets; streaming text, tool output, reasoning and documents do not recreate ownership on every text update. Hidden providers reconcile missed endpoint events, including same-key renewal, and connect before child passive effects resolve sources.
-- Media nodes register in effects before viewport callbacks or microtasks request a batch, so embedded images share the same cap. Tool and reasoning local mode keeps its direct local-source policy; only assistant media uses message grants or the workspace bridge.
-- Selection serialization reads semantic source metadata before removing chrome. KaTeX contributes its TeX annotation once, file references remain plain paths, and images use authored source addresses; authenticated loaded URLs never enter copied Markdown. Layout-only word joiners are omitted.
-- Selection copy preserves formatting for reading and prompt reuse without promising byte-for-byte round trips. Plain copy emits visible labels and tab-separated table rows while retaining TeX. Native code-row newline placeholders contribute exactly one empty line, and emphasis markers hug their text.
-- Rich clipboard HTML removes loaded media URLs and source-set metadata while retaining labels, so pasting cannot initiate image or video requests. Media controls and link-preview wrappers must not retain application actions in the copied document.
-- A cross-block selection restores missing ancestor shells because `cloneContents` omits them; a selection within one text block copies the text without enclosing list or table markers. Code-only selections retain row and language shells but stop at the code card. Partially cloned code shells cannot copy the full source; only the boundary ancestor chains need coverage checks, while contained middle subtrees retain metadata.
-- Cross-row copy combines Markdown roots only when both selection ends belong to the same answer, in transcript order.
-- Windowed document placeholders preserve measured height and collapsing edge margins so unmounting keeps scroll positions stable. Resize observation handles movement from surrounding content without scrolling; a hidden scroller preserves its current mounted set until geometry returns.
-- Whole-document readers such as find and heading navigation hold all blocks mounted. Selections retain their ends and mount every block when they cross placeholders, otherwise copying would read empty boxes. Detaching releases selection holds because the collapse event will no longer be observed; synchronous holds run only from event handlers and are effective only after the window attaches.
-- User-toggled disclosures and playing media stay mounted to preserve state and playback position. Summary clicks identify user changes because `toggle` also fires when an open disclosure is inserted.
-- Tables measure only after streaming settles to avoid a forced layout on every update. Capped-column flags and their shared map change only with content or cap status, since rebuilding the map during resize rerenders every cell. Table copies preserve already escaped links without escaping them again.
-- Only settled, top-level assistant tables in the main transcript can expand. Each table keeps its own toggle and measures the nearest chat scroller that contains it, so retained timelines cannot read another session's scroller. Expansion widens only the table's scroll area inside the message gutters, anchored to the chat panel whatever the table's own text direction; tables inside quotes, list items or disclosures, prose, sibling tables, toolbar placement, exports, and other Markdown surfaces keep their existing measure. Settled chat tables show inline-edge fades while that side has hidden columns, even when collapsed. An expanded table records its message-width column widths, so the message image export, which clones the live DOM, draws it collapsed and without fades.
-- Header measurement preserves rendered cell styles and the longest unbroken word. Short columns keep natural width; once horizontal scrolling is required, squeezing long text to the minimum only makes cells taller.
-- Diff parsing loads only for settled, bounded patches. Headerless model snippets receive parser-only coordinates; copy retains the original source. Suggestion fences use review context and its excerpt, show additions when no excerpt exists, and stay ordinary code outside a review comment; an empty hunk side names the preceding line.
+### Links, policy, and structure
+
+- Scheme parsing skips URL construction for ordinary identifiers and paths; malformed `href` escapes keep their literal spelling; unsafe or unsupported links stay inert.
+- App-owned tracker, repository, and commit routes outrank extension claims via click-time registry reads (no per-link registry subscription).
+- Authored HTML cannot inject navigation metadata (`data-oc-guest-link` is stripped by `rehypeMarkdownPolicy`) or arbitrary utility classes; only approved language classes survive on code, and surviving inputs are disabled checkboxes. Validated generated links can restore their app URL after hardening alters custom schemes.
+- Direction annotation runs after sanitization removes authored `dir`: prose blocks resolve independently (excluding code and nested containers, with adjacent raw HTML blocks acting as word boundaries); uniform lists inherit item direction for markers and gutters, while mixed lists keep surrounding direction.
+- Math preserves CommonMark code and link destinations: bracket math takes its own container-relative line so escaped bracket prose stays prose; single-dollar candidates stop at link boundaries before parsing consumes link punctuation; interval brackets and comparisons remain valid math, and URL labels stay readable URLs.
+- Disclosure scanning reparses summary and body with the same CommonMark parser (including nested disclosures and container-relative quote markers); heading tags in summaries become heading nodes without attributes.
+- Static rendering drops only invisible top-level blocks, preserves inline joiners, shares the on-screen parser, policy, and components for offline export, and awaits diagram loading before synchronous rendering.
+
+### Code highlighting and Mermaid
+
+- Highlights import failure leaves code plain for that runtime (WASM requires SIMD). ANSI display strips escapes and plain-lexes because ANSI tokens merge text and break source offsets; copying retains the original fence source.
+- Highlight colors use Markdown CSS variables so cached results stay valid across theme changes; syntax-variable resolution stays independent of highlighter registration.
+- Highlight-cache keys include kind, language, length, and two 32-bit hashes (avoiding large keys and single-hash collisions). Byte estimates record once at insertion via UTF-16 lengths; reads/eviction never rescan, and one oversized entry stays cacheable after evicting others.
+- Unchanged streaming code rows retain identity; edits or context changes start a new lineage that cannot reuse abandoned output even if text reverts, while plain hits still honor export and line-budget policy.
+- Highlight style objects share identity by color and font style; merged leading whitespace inherits foreground color only. Superseded streaming results retain only a small recent set.
+- Mermaid geometry survives row remounts and fullscreen previews in the shared 100-entry cache using CSS palette variables; unrelated toolbar or context changes keep the viewer-mutated SVG subtree intact.
+- Mermaid exports resolve known palette references against the original uncropped geometry rather than serializing the panned DOM.
+- Mermaid fitting reads all sizes before writing any `viewBox`, waits for a 2-frame settle, never reads bounds from the user `viewBox`, retries hidden or zero-size containers on resize before reveal, and falls back to native SVG on unrecognized bounds.
+- Mermaid primary-pointer starts clear stale gesture state after a lost `pointerup`; a remaining finger after pinch cannot pan until a new gesture; hiding toolbar buttons keeps drag, pinch, and modified-wheel zoom enabled. Controls sit in their own row or the surrounding header so they never cover or shift the diagram.
+
+### Media and galleries
+
+- Media `src` stays HTTP(S) or relative; local files use validated source metadata, and only `projectUploads.ts` upload routes carry relay credentials.
+- Proximity uses a vertically overflowing ancestor (ignoring horizontal-scroll tables whose computed `overflow-y` is `auto`); `<picture>` is observed for its box because `<source>` has none. Placeholders hold layout until an address arrives; source media queries gate reads, and data URLs skip viewer reads.
+- Only assistant message parts join the message gallery and equal-height rows; tool output, reasoning, and user text keep plain media behavior, and bare clip URLs become players on document surfaces.
+- Image grants issue and consume on the directory-owning server; runtime switches abort pending saves, and grant prep sends render call identity for the page weight budget. Opaque-origin pages receive validated bytes as data URLs so asset URLs do not leak tokens.
+- Gallery entries stay shared only while mounted and loaded (without storing resolved URLs); dropped tunnel reads retry on next open, and remote images are not fetched for saves.
+- Media ownership keys on runtime and settled assistant text (preserving loaded assets across theme, callback, and streaming updates); hidden providers reconcile missed endpoint events (including same-key renewal) before child passive effects resolve sources. Media nodes register in effects before viewport callbacks/microtasks batch requests so embedded images share one cap of 12 distinct sources per message (`Message media limit`); only assistant media uses message grants.
+
+### Selection, windowing, tables, and diffs
+
+- Selection serialization reads semantic metadata before stripping chrome: KaTeX emits TeX once, file references emit plain paths, images use authored sources (never loaded URLs), and layout-only word joiners are dropped.
+- Plain copy emits visible labels and tab-separated table rows with TeX; code-row newline placeholders emit one empty line, and emphasis markers hug text. Rich clipboard HTML strips loaded media URLs/srcsets, action wrappers, and media controls.
+- Cross-block selections restore ancestor shells omitted by `cloneContents`, while single-block selections omit list/table markers; code-only selections keep row/language shells up to the code card, check coverage on boundary ancestor chains only, and skip full-source copy on partial shells. Cross-row copy joins roots only within one answer in transcript order.
+- Windowed placeholders keep measured height and collapsing edge margins; resize observation adjusts for surrounding layout shifts, and hidden scrollers keep their mounted set until geometry returns.
+- Whole-document readers (find, heading nav) and cross-placeholder selections hold affected blocks mounted; detaching releases selection holds, and synchronous holds apply only from event handlers after attachment. User-toggled disclosures (tracked by summary clicks, not insertion `toggle` events) and playing media stay mounted.
+- Tables measure only after streaming settles; capped-column flags/maps update only on content or cap changes; table copy keeps already-escaped links.
+- Only settled, top-level assistant tables in the main transcript can expand: each tracks its own toggle, measures the nearest containing chat scroller, widens only its scroll area inside message gutters anchored to the chat panel regardless of direction, and records message-width column widths so live-DOM exports draw it collapsed without fades. Nested tables, prose, sibling tables, exports, and other surfaces keep message width; settled chat tables show inline-edge fades while columns are hidden.
+- Header measurement preserves cell styles and longest unbroken word; short columns keep natural width while horizontal-scroll tables avoid squeezing long text to height-bloating minimum widths.
+- Diff parsing loads only for settled, bounded patches (headerless snippets get parser-only coordinates; copy keeps original source). Suggestion fences use review context and excerpt (showing additions without an excerpt, staying code outside review comments, and naming the preceding line for empty hunk sides).
 
 ## Decisions
 
-### Why renderer identity stays fixed for a mount
-
-A renderer uses the already loaded implementation synchronously when available,
-avoiding Suspense's delayed reveal even for a resolved import. That choice stays
-fixed for its mount because replacing a lazy component with the loaded component
-would remount content and reload media.
-
-### Why a live part keeps its block tree after settlement
-
-Settlement preserves the streaming part's mounted blocks and their media. Already
-completed history uses whole-document static rendering; windowed documents use
-block splitting unless footnotes or link definitions require the whole source.
-
-### Why block arrival reads a stable ref and not changing context
-
-Arrival metadata is captured when each block mounts, so updating the stream does
-not rerender every existing block. Initial blocks never reveal as new content;
-later commits retain their reveal decision across settlement, with bounded
-staggering when several blocks arrive together.
-
-### Why static Markdown bypasses the block splitter
-
-Static rendering consumes the complete document. Bypassing Streamdown's unused
-split avoids running a full-text lexer whose result static rendering discards.
-
-### Why parser switches and not source escaping for literal text
-
-Disabling HTML and character references in the parser preserves typed characters in prose, code and formulas. Escaping the source makes entities appear literally in code and can break formulas.
-
-### Why lazy renderers and not eager Markdown imports
-
-Mermaid brings ELK and about 1.6 MB of script, so the first diagram loads it while the source remains visible; a later diagram retries a failed load. UI blocks load on first use with a code fallback, and command blocks load their session-sync dependency only when needed.
-
-KaTeX is typeset in the render layer for the same reason: `@streamdown/math`'s plugin factory statically imports `rehype-katex`, so any parse-pipeline typesetting dragged the 260 KB engine into the eager module graph. The remark plugin (assembled from `remark-math` directly) leaves math as `language-math` code elements, and `katexRender.tsx` loads engine plus stylesheet together the first time a math node renders, showing the raw TeX source in a fixed-width font while it is on the wire. Vite's transitive preload resolution would still hoist the engine chunk into the markdown preload, so the web build drops it from preload hints (`modulePreload.resolveDependencies`); the dynamic import itself is unaffected.
-
-### Why synchronous highlighting and not a later paint
-
-Highlights runs on the main thread so synchronous consumers can paint highlighted code in the first frame. The recorded cost is about 1 ms per 100 KB, and content-addressed caches prevent repeated tokenization of unchanged sources.
-
-### Why heading-based table identity and not an order number
-
-Persisted table widths use headings for identity because inserting a preceding table changes ordinal positions.
-
-### Why table expansion widens the scroller and not the Markdown root
-
-The expanded scroller can use the transcript's spare width without changing the message column's measure. Its toolbar stays anchored to that column, and the prose and other tables keep their existing layout. A right-to-left table's frame grows leftward from its own start edge, so its offset is measured from that edge; a direction change remeasures, because no size an observer sees changes with it.
-
-### Why nested tables keep the message-width layout
-
-A table inside a Markdown quote, list item or disclosure stays within that container's indentation. Only a top-level assistant table can reach into spare transcript width; chat tables in either state still show fades for hidden columns.
-
-### Why document windowing and not mounting the whole document
-
-A full 340 KB document costs 470 ms to open in the recorded measurement. Windowing limits the nodes laid out and serialized for accessibility during panel resize while the first 24 blocks can paint before viewport attachment.
-
-### Why read-only previews opt in to hosting the diagram viewer
-
-Mermaid clicks report through `onShowPopup`, which chat messages pass down from their message-level `ToolOutputDialog`. The Files Markdown preview, plan view, reference preview and skills page host no dialog, so they pass `hostsDiagramPreview` and `SimpleMarkdownRenderer` hosts the viewer for them. An implicit fallback for every caller was rejected: form Markdown, the reasoning and subagent output inside the tool-output dialog, the viewer's own diagram and the standalone `.mmd` preview would each open a modal of their own, so a click there stays inert. A caller's own `onShowPopup` always wins and the hosted viewer never mounts.
-
-The viewer module loads through `useOnDemandComponent`, not `React.lazy`: a rejected `lazy` import reaches the document's error boundary and replaces the Markdown, while here a failed load drops the preview, releases `isImagePreviewOpen` and the next click loads again. The viewer is the topmost dismissible layer (`usePreviewDismissLayer`): it sits above mobile sheets, registers with `mobileBackLayers` so the phone's Back closes it before the sheet or file under it, and takes Escape on the window in the capture phase so a Base UI dialog or sheet beneath it does not close on the same key. `useMarkdownRendererToolPopup` releases the global flag when the renderer unmounts with the viewer open, because nothing else resets it.
+- **Fixed renderer identity per mount**: uses synchronously loaded implementations when present (avoiding Suspense flash) and stays fixed per mount so switching components never remounts content or reloads media.
+- **Settled live block tree**: settlement keeps mounted blocks and media; completed history uses static rendering directly (skipping Streamdown's block splitter), and windowed docs split blocks unless footnotes or link definitions need the whole source.
+- **Stable-ref block arrival**: capturing arrival metadata on block mount prevents stream updates from re-rendering existing blocks; initial blocks skip reveal, and later commits stagger across settlement.
+- **Parser switches over escaping**: disabling HTML and character references preserves literal prose, code, and formulas without breaking them.
+- **Lazy renderers (Mermaid, UI/command blocks, KaTeX)**: Mermaid (ELK + ~1.6 MB), UI blocks, and command blocks (session-sync dep) load on first use with code fallbacks and retry on later failures. KaTeX (~260 KB) typesets in the render layer via `katexRender.tsx` (`remark-math` emits `language-math` code elements; Vite drops it from `modulePreload.resolveDependencies`), showing raw TeX until ready.
+- **Synchronous highlighting**: runs on the main thread (~1 ms per 100 KB, content-addressed cache) so synchronous consumers paint highlighted code on frame 1.
+- **Heading-based table identity**: persisted widths key on headings because earlier table insertions shift ordinals.
+- **Table expansion widens the scroller only**: preserves toolbar, prose, and sibling-table widths; RTL frames grow leftward from their start edge and remeasure on direction change.
+- **Document windowing**: a 340 KB document costs 470 ms unwindowed, so windowing bounds layout/accessibility nodes while painting the first 24 blocks before viewport attachment.
+- **Opt-in diagram viewer (`hostsDiagramPreview`)**: read-only previews without a message `ToolOutputDialog` opt into `SimpleMarkdownRenderer`'s viewer (`onShowPopup` always wins; form, reasoning, subagent, and standalone `.mmd` clicks stay inert). Loads via `useOnDemandComponent` so failed loads clear the preview and `isImagePreviewOpen` without tripping the error boundary; registers with `usePreviewDismissLayer` / `mobileBackLayers` and capture-phase Escape above sheets and dialogs; `useMarkdownRendererToolPopup` clears the flag on unmount.
+- **Multiline bracket math (`mathBlocks.ts`)**: a micromark flow construct preserves blank lines and Markdown-like formulas until a standalone or trailing `\]` (interrupting paragraphs only across blank lines so inline code precedence holds), while `parseMarkdownBlocksWithMath` rejoins Streamdown chunks split across top-level equations (skipping fences, lists, blockquotes, and indented code).
 
 # Markdown file references
 
 ## Ownership
 
-The shared renderer classifies and confirms local references before opening them through the active runtime's file viewer or editor. Filesystem access and authorization remain with the runtime adapters.
+Classifies and confirms local references before opening them in the active runtime's viewer or editor. Filesystem access and authorization stay with runtime adapters.
 
 ## Invariants
 
-- Ordinary link hrefs are percent-decoded once. Inline code, fenced code, and path-looking link labels remain literal paths.
-- Reference suffixes are parsed before ordinary href paths are decoded. Encoded filename characters do not become line references or anchors.
-- Confirmation and clicks use the same input kind. Confirmation results distinguish hrefs from literal paths and retain directory/runtime scope.
-- Existing file-URL handling, file classification, and final-path containment checks remain in place.
-- Ordinary local hrefs bypass prose-only filename filters. External schemes and protocol-relative URLs are rejected before decoding.
-- An identifier an extension claims (`remarkGuestLinks`) is a link with no href and `data-oc-guest-link`, which only that parser sets (`rehypeMarkdownPolicy` drops it from authored HTML). `MarkdownLink` draws it before any file, anchor or browser branch, so it never reaches file-reference classification; a claimed https link is checked against the app's own link readers at click (`guestLinkClick.ts`). The contract is in `packages/sdk/DOCUMENTATION.md`, *Links in messages*.
-- Encoded edge spaces remain part of the filename during resolution, existence checks, and file-tab navigation.
-- A drag that starts on an inline-code or fenced-code file reference selects text as it does in surrounding prose, and the click at the end of that drag opens nothing (`activateMarkdownFile`), also when the pointer moved more than a few pixels at any point of the press but the browser selected nothing. Only a click a pointer produced ends a press (`detail > 0`), so `element.click()` and keyboard activation still open the file after a press released elsewhere. A file reference has no chip padding, so its edge starts a selection like the text around it. A plain click focuses the reference before opening it, as before, so Enter or Space works on it next. The code reference gives up its tab stop for the press (`releaseFileReferenceTabStop`), because Chromium moves focus to a tab stop on mousedown and a drag from a focused element never becomes a selection. A file reference drawn as a link keeps the browser's link behavior: a drag from it starts a link drag.
-
-## Decisions
-
-### Why the phone checks inline code on tap and not ahead of time
-
-The phone makes no file requests before the user acts, so path-looking inline code cannot show that it is a file. A tap asks once and either opens the file or shows a toast. The answer skips the stat cache: a cached miss would keep saying "not found" after the file appears, and the cache records a failed request as a miss.
-
-### Why explicit href input and not decoding every reference
-
-The same resolver receives URLs and native path text. Explicit input kinds preserve a native filename such as `50%25off.md` while resolving the href `50%25off.md` to `50%off.md`.
-
-### Why suffix parsing precedes ordinary href decoding
-
-A literal `#L12` suffix denotes a line reference, while `%23L12` can belong to a filename. Decoding first loses that distinction and can select the wrong file.
-
-### Why explicit local hrefs bypass prose filters
-
-A link target can contain repeated spaces, angle brackets, or encoded `://` in its local path. Prose filters would reject these filenames and let the browser open a new tab. Scheme checks run on the encoded target so external URLs remain external.
-
-### Why decoded href paths preserve whitespace
-
-Text references are trimmed as prose, but an href's encoded edge spaces identify a different file. Href resolution opts out of trimming, and stat checks and absolute file-tab targets retain those spaces.
-
-### Why a code file reference drops its tab stop while the pointer is down
-
-The code reference keeps `role="button"` and Enter/Space activation, but Chromium focuses any tab stop on mousedown before it decides whether the gesture is a drag. A drag that starts inside the now-focused reference never becomes a text selection, so the release reads as a plain click and opens the file. Removing `tabindex` for the press and restoring it on the next task leaves keyboard access intact while the browser starts the selection as it would in ordinary prose. A reference drawn as a link keeps its `href`: the browser owns a link drag from it, and disarming the link for the press would take that away.
-
-### Why a flow construct plus a block merge and not a text construct
-
-Multiline bracket math uses a concrete micromark flow construct because text constructs end at paragraph breaks; concrete flow keeps blank lines and Markdown-looking formula content inside the equation, while rejecting lazy container continuation. The equation ends at the first line that is a standalone `\]` or ends in `\]`, the same close the text construct accepts, so prose after `x\]` never joins a formula that a later `\]` would otherwise close.
-
-`parseMarkdownBlocksWithMath` (`mathBlocks.ts`, free of the renderer's plugins so the chat timeline can import it eagerly) rejoins Streamdown chunks split inside a closed equation for streaming and windowed rendering and for the settled answer's row cuts; its opener, close and fence rules must agree with the tokenizer so splitting cannot change the rendered formula. It only needs to handle top-level equations: Streamdown keeps a whole list or blockquote, nested ones included, in one block, so an equation inside a container is never split. That is why a chunk that starts a fence, list, blockquote or indented code never opens a join, and the opener rule is document-level (a standalone `\[` indented at most three spaces).
-
-The flow construct interrupts a paragraph only when the equation crosses a blank line. One that closes inside the paragraph is left to the text construct, which keeps the inline precedence of code spans around delimiter lines.
+- Shared file-reference caches store lexical matches only; resolution, existence checks, and code-path annotations stay bound to the active runtime and directory. Plugin lookups are synchronous; pending confirmations coalesce, and negative results expire so newly created files can resolve.
+- Probes exclude emails, handles, and digit-leading suffixes while permitting `@scope/pkg` paths; click classification stays broader so file-like links never fall through to `target="_blank"`.
+- Extension identifiers (`remarkGuestLinks` setting `data-oc-guest-link` without `href`, stripped from authored HTML by `rehypeMarkdownPolicy`) draw before file, anchor, or browser branches, copy as plain text, revert to text if the extension disappears, and show an explanatory toast when a phone panel or project is unavailable while leaving ordinary URLs usable (installing a linked extension folder still requires capability approval; claimed HTTPS links check app link readers in `guestLinkClick.ts`; see `packages/sdk/DOCUMENTATION.md`, *Links in messages*). Reference parsing skips authored inline anchors and code to avoid nesting anchors.
+- Explicit local hrefs bypass prose filters, reject external and protocol-relative schemes before decoding, parse reference suffixes (`#L12` vs `%23L12`) before single-pass percent-decoding, and preserve encoded edge spaces; inline code, fenced code, and path-like link labels stay literal paths (distinguishing literal `50%25off.md` from href `50%25off.md` -> `50%off.md`). Confirmation and click paths share the same input kind and retain file-URL, classification, and containment checks.
+- Code file references (`activateMarkdownFile`, `releaseFileReferenceTabStop`) keep no chip padding, drop `tabindex` on pointer-down (restoring on the next task) so Chromium starts text selection instead of swallowing drags while link elements keep their native `href` drag behavior, ignore clicks ending a drag or pointer move without selection, keep `detail === 0` (`element.click()` / keyboard) activation, and focus before opening.
+- Mobile file taps keep text selection and inline-code sizing (no `role="button"`), retain nested link/button/disclosure clicks, verify session and directory match before opening the Files drawer, skip the stat cache so failed lookups do not mask newly created files, and keep ambiguous matches distinct from missing files. System reveal follows Files tree runtime restrictions (unavailable in browsers).
 
 # Commands run from a reply
 
-A `bash`, `sh`, `shell` or `zsh` fence in a finished assistant reply offers a terminal action. `MarkdownCode` loads `ReplyCommand.tsx` on demand. The action starts a command-mode Host terminal in the reply's directory through `RuntimeAPIs.terminal`; it never synthesizes transcript messages or continues the agent.
+A `bash`, `sh`, `shell`, or `zsh` fence in a finished assistant reply lazy-loads `ReplyCommand.tsx` from `MarkdownCode` and starts a command-mode Host terminal via `RuntimeAPIs.terminal` in the reply's directory without synthesizing transcript messages or continuing the agent. Web, Electron, hosted mobile, and Capacitor share this operation; Mini Chat and peek surfaces omit it. Shell-tagged fences select that shell and `shell` uses the configured shell; unsupported shells fail rather than falling back.
 
-Web, Electron, hosted mobile and Capacitor use the same Host operation. Mini Chat and peek surfaces have no terminal action. Shell-tagged fences select that shell; generic `shell` fences use the configured terminal shell. The Host reports unsupported shells as start failures rather than executing the command in another shell.
-
-Commands are normalized like project actions. Empty commands create nothing. The server creates the session before the client publishes its tab, and the session id doubles as its tab id so a listing arriving first cannot create a second tab. A current Host that returns an interactive session instead of command mode has that session closed and its adopted tab removed. Failed creates publish no tab. A runtime switch suppresses stale publication and follow-up close calls against the newly selected Host; the old Host continues to own any command already accepted there.
-
-The action opens the mobile workspace when mounted, otherwise the desktop context panel, only while the original conversation is still selected. Commands never close their tab automatically and do not expose interactive Restart.
+Commands normalize like project actions and skip empty inputs. The server creates the session before the client publishes its tab (using session ID as tab ID to dedupe listings), closes/removes non-command-mode returns, publishes nothing on failure, and drops stale publications or closes after a runtime switch (the previous Host retains accepted commands). Opens mobile workspace or desktop context panel only while the original conversation stays selected; tabs never auto-close or expose Restart.
 
 # SVG fences in chat and document previews
 
 ## Ownership
 
-A closed `svg` fence in an assistant reply or the Files Markdown preview draws as an image (`MarkdownSvg`). Those surfaces opt in with `svgFences`; open fences, reasoning, tool output and copies keep the fence as code.
+A closed `svg` fence in an assistant reply or the Files Markdown preview renders as an image (`MarkdownSvg`) when the surface opts into `svgFences`; open fences, reasoning, tool output, and copies stay code.
 
 ## Invariants
 
-- The source is loaded only as `<img src="data:image/svg+xml;…">`. It is never inserted as markup, so its scripts, event handlers and external loads do not run. `svg` stays in the strip list of `streamdownPlugins.ts`, so inline `<svg>` in Markdown is still dropped.
-- Source with a `<script` or an inline `on…=` handler stays an ordinary code block (`MarkdownCode` decides before `MarkdownSvg` mounts). The image load is what keeps scripts from running; the check only lets the reader see what the file carries, so a miss costs nothing.
-- The image sits on a white surface (`bg-white`, as the pairing QR does). An SVG is drawn for a light page and an image does not see the app theme, so black strokes on a transparent background would vanish in dark themes. A `prefers-color-scheme` rule inside the file is not relied on: Safari ignores it for images.
-- Source the browser cannot draw (the image `error` event) goes back to the ordinary code block, with its header and Copy: `MarkdownSvg` reports the failure through `MarkdownSvgFailureContext` (`MarkdownPresentationContext.tsx`), and `MarkdownCode` keeps the failed source so it does not mount the image again. A changed source is tried again.
-- The figure sits in a `data-streamdown="svg-block"` wrapper that carries `data-oc-svg-source`. Selection copy (`selectionMarkdown.ts`) rebuilds the `svg` fence from it, as it does for mermaid, so a copy never pastes the data URL.
-
-## Decisions
-
-### Why an image and not inline markup
-
-Inline markup needs a sanitizer, and the app has none for SVG: `rehype-sanitize` strips `svg`, and a hand-written allowlist would be code to keep current against new attack forms. An image load gives the same picture for the case asked for (a static diagram) with no sanitizer, at the cost that the figure does not inherit page fonts or `currentColor`.
+- Loaded only as `<img src="data:image/svg+xml;…">` so scripts, event handlers, and external loads never run (`svg` stays in `streamdownPlugins.ts`'s strip list so inline `<svg>` is dropped), avoiding an inline SVG sanitizer allowlist at the cost of not inheriting page fonts or `currentColor`.
+- Sources containing `<script` or inline `on…=` stay ordinary code blocks before `MarkdownSvg` mounts.
+- The image renders on a white surface (`bg-white`) so dark-page black strokes remain visible (Safari ignores `prefers-color-scheme` inside `<img>`).
+- Browser `error` events fall back to the code block via `MarkdownSvgFailureContext` (`MarkdownPresentationContext.tsx`), and `MarkdownCode` caches the failed source until it changes.
+- `data-streamdown="svg-block"` carries `data-oc-svg-source` so `selectionMarkdown.ts` copies the `svg` fence instead of a data URL.

@@ -2,36 +2,11 @@
 
 ## Ownership
 
-This module reads release-note feeds for the update dialog and Settings About.
-Release generation belongs to `scripts/changelog`; server update selection
-belongs to `../package-manager.js`.
+Reads the bundled release-note index (`resources/changelog/index.json` or repo `changelog/index.json`) for the update dialog (`fetchUpdateNotes` / `renderUpdateNotes`) and Settings About (`fetchReleaseNotes`, served at `GET /api/openchamber/release-notes`). Release generation belongs to `scripts/changelog`.
 
-## Invariants
+## Behavior and invariants
 
-- Network failures, missing feeds and unexpected shapes leave updates available
-  without notes. Empty results mean no matching notes; null means a failed read.
-- Feed fields are normalized at the network boundary. Releases lacking a valid
-  version or date and website entries lacking groups are left out.
-- Update notes cover the installed version exclusively through the offered
-  version inclusively, newest first. About shows that range when moving forward
-  and the selected version alone for its own notes or a return from Canary.
-- Version order follows semver precedence, including numeric prerelease
-  identifiers, so dated Canary runs order within a release and before its Stable
-  version. Canary notes use the nightly feed with the same Markdown section
-  shape as release notes.
-
-## Decisions
-
-### Why the website or mirror precedes GitHub and not the reverse
-
-The website keeps its last good release feed through GitHub outages and the
-Canary mirror provides a separate download path. A bounded first-source wait
-leaves the remaining request budget for GitHub fallback.
-
-### Why feed values retain JSON coercion
-
-The feeds are JSON documents, but text fields and bullet items need not be
-strings. Normalization keeps the existing `String` conversion, trimming only
-text fields, and treats non-array bullet groups as empty. Object guards handle
-field access without imposing a stricter feed schema. Missing values remain
-distinct from explicit null values until normalization.
+- The index is read synchronously once and cached in memory (`cachedIndex`). Missing or invalid index files yield `null` (leaving updates available without notes); an empty matching range returns `[]` from `fetchReleaseNotes` or `null` from `renderUpdateNotes`.
+- `VERSION_PATTERN` matches `^\d+\.\d+\.\d+$` and `DATE_PATTERN` matches `^\d{4}-\d{2}-\d{2}$`; entries failing either check are skipped.
+- Range selection covers `(fromVersion, toVersion]` sorted newest-first via the injected `compareVersions` comparator (`../version-order.js`). When `since` is omitted or not older than `version`, `fetchReleaseNotes` returns only `version`.
+- Text fields (`version`, `date`, `title`, `intro`) are coerced with `String(...)` and trimmed (empty becomes `null`); non-array bullet groups (`app.new`, `improvements`, `fixes`, `sdk`, `misc`) normalize to `[]`, and bullet items are coerced with `String(...)` without trimming. Missing values stay distinct from `null` until normalization.

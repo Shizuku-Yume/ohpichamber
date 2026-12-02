@@ -44,21 +44,21 @@ Per drawing the π follows that drawing's paint:
 
 ## Comparing against the master
 
-`bun scripts/brand/compare-master.mjs` compares the icon without a tile with the approved master (`ohpichamber-icon-i2.svg`) at 512 px and writes `compare-master.png`, `compare-generated.png`, a side-by-side, a difference image and `compare-result.txt` into the evidence directory. Both drawings are resized with the same kernel and alpha-composited over the same background, so the number measures the drawing rather than the rasteriser. The acceptance number is under 2 % mean absolute per-channel difference; it is 0.000 % today.
+`bun scripts/brand/compare-master.mjs` compares the icon without a tile with the master SVG (`artifacts/brand/master.svg` by default) at 512 px and writes `compare-master.png`, `compare-generated.png`, a side-by-side, a difference image and `compare-result.txt` into `artifacts/brand/compare`. Both drawings are resized with the same kernel and alpha-composited over the same background, so the number measures the drawing rather than the rasteriser. Acceptance requires under 2 % mean absolute per-channel difference.
 
-`--generated` defaults to the committed `packages/electron/resources/icons/icon.png`, so a stale output fails the measurement instead of hiding behind a fresh in-memory render; `--generated -` renders `noTileIconSvg()` from `geometry.mjs` for tuning before the outputs are written. `--master`, `--out`, `--size` and `--background` override the rest. `BRAND_MASTER_SVG` and `BRAND_EVIDENCE_DIR` set the master and output paths; both defaults point at the effort's artifact directories outside the repository (`icon-concepts-2026-11-16` and `rebrand-01-2026-11-16`), so pass `--master` when the approved drawing moves.
+`--generated` defaults to the committed `packages/electron/resources/icons/icon.png`, so a stale output fails the measurement instead of hiding behind a fresh in-memory render; `--generated -` renders `noTileIconSvg()` from `geometry.mjs` for tuning before outputs are written. `--master`, `--out`, `--size` and `--background` override the remaining options, and `BRAND_MASTER_SVG` and `BRAND_EVIDENCE_DIR` override the default master and evidence paths.
 
 ## Platform limits
 
-`actool`, ictool and `swiftdraw` exist only on macOS with Xcode 26. On Linux (and any machine without those tools) the generator writes every other file and leaves `Assets.car`, `icon.icns`, `dev-icon.png` and the Control Center symbol untouched; it prints which ones it skipped. `--check` covers only the text outputs that every platform can write, so it passes without them.
+`actool`, `ictool` and `swiftdraw` exist only on macOS with Xcode 26. On other platforms the generator writes every other file, skips `Assets.car`, `icon.icns`, `dev-icon.png` and the Control Center symbol, and prints what it skipped. `--check` covers only text outputs, so it passes everywhere.
 
-A packaged macOS build ships the committed `Assets.car`, `icon.icns` and `dev-icon.png`, so the macOS release step runs `bun run brand:generate` once on a machine with Xcode 26 before packaging. Neither desktop workflow runs it today. Until that run happens after a mark change, the committed `Assets.car` and `icon.icns` still show the previous drawing: the macOS app icon, the dev Dock icon and the iOS Control Center symbol stay unverified.
+A packaged macOS build ships the committed `Assets.car`, `icon.icns` and `dev-icon.png`; regenerating them after a mark change requires running `bun run brand:generate` on macOS with Xcode 26 before packaging.
 
 ## Decisions
 
 ### Why one script and not exported files
 
-The logo used to live in about forty hand-exported files and six inline drawings that had to be kept in step by hand. A redesign touched all of them. With the shapes in code, the next change is one edit and one run, and a test catches a file edited on its own.
+Keeping every shape in `geometry.mjs` ensures a mark change requires one edit and one run of `bun run brand:generate`, and `generate.test.mjs` catches hand-edited text outputs.
 
 ### Why the π is one polygon per face
 

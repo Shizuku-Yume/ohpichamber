@@ -7,13 +7,8 @@ Server-owned scheduled task runtime and routes for OpenChamber-only automation.
 - Per-project scheduled task persistence is owned by `packages/web/server/lib/projects/project-config.js`.
 - Markdown loop discovery/parsing is owned by `packages/web/server/lib/scheduled-tasks/loops.ts`.
 - Runtime orchestration and execution is owned by `packages/web/server/lib/scheduled-tasks/runtime.ts`.
-- This module is OpenChamber feature logic; it is intentionally separate from OpenCode proxy/runtime internals.
 - The chats scope is owned by `packages/web/server/lib/scheduled-tasks/chats-scope.ts`.
-- `service.ts` owns the Host composition dependencies shared with the routes:
-  settings/projects, project configuration, the scheduler, and authorized
-  workspace-to-project resolution. Session dispatch stays in the Canonical
-  session service; this dependency contract has no SDK client.
-
+- `service.ts` owns Host composition dependencies shared with routes: settings/projects, project config, scheduler, and authorized workspace-to-project resolution. Session dispatch stays in the Canonical session service.
 ## Invariants
 
 - `upsertScheduledTask` refuses a task with a name over 80 characters or a
@@ -89,25 +84,15 @@ preserves the local approval requirement.
 
 ### Why isolation refuses runs before Git route registration
 
-The scheduler starts before Git routes register the worktree bridge. The initial
-bridge rejects isolation until registration supplies creation and removal, so an
-early isolated run cannot silently write into the checkout. Removal releases the
-run's OpenCode instance by worktree path, as ordinary worktree deletion does.
+The scheduler starts before Git routes register the worktree bridge. The initial bridge rejects isolation until registration supplies creation and removal, so an early isolated run cannot silently write into the checkout. Removal delegates directly to `removeTaskWorktree`.
 
 ### Why knowledge and permission enrollment failures allow dispatch
 
-Missing project background is a smaller loss than skipping the task, so knowledge
-sync is non-throwing. Permission auto-accept enrollment precedes dispatch to cover
-the first request; an enrollment failure leaves requests waiting for the user and
-allows the task to execute.
+Missing project background is a smaller loss than skipping the task, so knowledge sync is non-throwing. Permission auto-accept enrollment precedes dispatch to cover the first request; an enrollment failure leaves requests waiting for the user and allows the task to execute.
 
-### Why Auto selection waits for a session
+### Why Auto selection passes through prompt options
 
-The Auto sentinel never reaches OpenCode as a model. The session starts with its
-default model, then Jev switches it to the prompt's selection using the session id
-so the routing decision appears on that session. Goal metadata records the chosen
-model. A missing routing dependency refuses an Auto run before session creation.
-
+`resolveRunSelection` passes `CapturedSendOptions` (or `openchamber/auto` when configured as default/pinned) into `sessionService.create` and `sessionService.send`; Host prompt delivery resolves `openchamber/auto` before execution rather than sending the sentinel to the Agent Service.
 ### Why model checks reuse target validation and tolerate paused stale targets
 
 An enabled targeted save reuses its validated directory so the guard and catalog
@@ -129,7 +114,7 @@ follow requests live exactly as long as the connection receiving their changes.
 ## Chats scope
 
 Chats (sessions outside any project) can have scheduled tasks too. They are
-scheduled like one more project, with three differences:
+scheduled like one more project, with four differences:
 
 - **Identity.** The UI and the routes address the scope as `openchamber:chats`
   (the UI's `CHAT_DRAFT_PROJECT_ID`). A colon is not a valid Windows file name,
@@ -145,18 +130,12 @@ scheduled like one more project, with three differences:
   open the new chat.
 - **No loop files.** The chats root is not a repository. User-scope loops
   already run once per project, so the chats scope never discovers loops.
-- **Directory resolution.** `resolveProjectID({ directory })` maps any
-  directory inside the chats root to the chats scope, after checking registered
-  projects, so an agent working in a chat schedules into chats. Any directory
-  inside a registered checkout resolves to that project — a linked Git
-  worktree via `resolvePrimaryWorktreeRoot`, and a plain subdirectory because
-  git reports the checkout as its primary root — so a worktree or
-  subdirectory session schedules for the project it belongs to; anything
-  still unmatched fails as not-found.
+- **Scope resolution.** `resolveProjectID({ projectId, workspaceId })` maps
+  `openchamber:chats` to the chats storage id via `chatsScope.toStorageID` and
+  resolves `workspaceId` through `resolveWorkspaceScope` (`hostProjectId`);
+  unmatched projects or unauthorized workspaces fail with 404.
 
-The chats root is `OPENCHAMBER_CHATS_DIR` (default `<config root>/chats`). The
-VS Code extension has no chats, so its UI does not offer the scope.
-
+The chats root is `OPENCHAMBER_CHATS_DIR` (default `<config root>/chats`).
 ## Cross-instance occurrence claiming
 
 Multiple OpenChamber server processes can share the same on-disk project config
@@ -290,94 +269,24 @@ and rejoining tokens would discard line breaks and collapse argument spacing.
 
 ## New-session selection
 
-A task either pins them (`execution.providerID`, `modelID`, `variant`, `agent`)
-or sets `execution.useDefaults: true`. Such a task reads the session defaults
-when each run starts (`session-defaults.js`: the project's `defaultModel` /
-`defaultVariant` / `defaultAgent`, then the global ones; a Chats-scope task
-reads the Chats defaults from `readChatsDefaults` in `chats-scope.js` in the
-project's place; `createReadSessionDefaults` matches the Chats storage id, the
-one runs carry, not `CHATS_SCOPE_PUBLIC_ID`), so changing a default
-reaches it on its next run without editing it. Each such run reads the run
-directory's model list first: a default model that list lacks or disables is
-skipped for the next one, and a thinking level the chosen model doesn't offer
-is dropped. A failed or empty read keeps the configured model, because only a
-catalog that was read proves a model gone. Auto is OpenChamber's routing
-choice and never in that list, so it passes the check and the run routes. An empty project or Chats level on
-the global model takes the global level. With nothing set, the session is
-created without a model or agent and OpenCode applies its own. A pinned value
-stored next to `useDefaults` is kept only for when the task is pinned again.
+A task either pins model/variant (`execution.providerID`, `modelID`, `variant`) or sets `execution.useDefaults: true`, which calls `readSessionDefaults(projectID)` at run time (`session-defaults.ts` resolves `project?.defaultModel` and `project?.defaultVariant`, with `agentId: null` and `reasoningEffort: null`). If nothing is set, the Agent Service applies its own defaults.
 
 ## Dispatch outcome
 
-A new-session run persists `lastStatus: 'sent'` after dispatch. Task status does
-not track the session's later outcome. Worktree cleanup waits for execution
-settlement separately.
-A failed or timed-out dispatch records `'error'`. The task-run event preserves
-`sent` through the shared client translator. Stored `success` values from older
-runs remain unchanged.
+A new-session run persists `lastStatus: 'success'` (or `'error'`) after dispatch and emits `openchamber:scheduled-task-ran` with that status; task status does not track the session's later completion. Worktree cleanup tracks execution settlement separately.
 
 ## Worktree isolation
 
-Project tasks with `runInWorktree: true` create a fresh worktree for each run
-through the New worktree dialog's creation pipeline. `baseBranch` selects its
-source ref; an absent branch uses the project checkout's `HEAD` at run time.
-The editor reuses multi-run's `BranchSelector`, including remote branches, and
-hides it while isolation is off. Chats and existing-session dispatches do not
-use isolation. Setup commands are outside this implementation.
-The agent tool sets the same choices through `schedule.create` and
-`schedule.update` (`runInWorktree`, `baseBranch`, `cleanupWorktree`); it refuses
-any of them together with `targetSessionId`, because that session's own
-directory wins.
+Project tasks with `runInWorktree: true` create a fresh worktree per run through the worktree bridge (`baseBranch` selects the source ref, defaulting to `HEAD`). Chats and existing-session dispatches do not use isolation; setup commands are excluded. `schedule.create` and `schedule.update` accept `runInWorktree`, `baseBranch`, and `cleanupWorktree`, refusing them alongside `targetSessionId`.
 
-- Project config stores `runInWorktree: true`, a nonempty `baseBranch`, and
-  `cleanupWorktree: false`. Omitted fields preserve stored choices. The source
-  branch and cleanup choice survive saving with isolation off and reloading.
-  Whitespace or more than 200 characters in a source branch rejects the write;
-  the stored ref is never truncated.
-- A confirmed non-repository runs in the project directory. An operational Git
-  probe error, an unregistered bridge, or failed worktree creation fails the
-  run before session creation. The strict Git probe preserves the existing
-  unsupported-home/disk-root rule.
-- Cleanup defaults on. After the prompt/command is accepted, background cleanup
-  uses OpenCode's `experimental.session.wait` to wait for execution settlement
-  and checks that no descendant session or Goal Mode goal remains active. It
-  also waits for background commands started during this run by the session or
-  its descendants. Shells from earlier rounds and unrelated sessions do not
-  hold cleanup. Failed metadata, activity, ownership or shell reads keep the
-  worktree. The dispatch response
-  returns immediately with `sent`. Cleanup removes the worktree without deleting
-  its current branch, then explicitly deletes only the branch captured at
-  creation. An agent switching to another branch never makes that branch
-  eligible for deletion. A failed session creation
-  also rolls back both, even with cleanup off. Removal failures are logged
-  without replacing the dispatch result. The session record remains readable;
-  continuing it in a deleted directory returns 404.
-- With cleanup off, the worktree and branch remain available for review. The
-  card names the generated branch only for this choice; cleaned-up runs show
-  just "own worktree". Kept worktrees accumulate across runs.
-- `state.lastRunIsolated` records isolation, and `state.lastRunBranch` records
-  the generated branch when cleanup is off. The session-creation callback
-  captures these before dispatch so timeout state and the task-run event retain
-  them. Successful dispatch still records `sent` as described above.
+- Project config stores `runInWorktree: true`, nonempty `baseBranch` (max 200 chars, no whitespace; rejected on write, never truncated), and `cleanupWorktree: false`. Omitted fields preserve stored choices.
+- A confirmed non-repository runs in the project directory; Git probe failures, an unregistered bridge, or worktree creation failures fail the run before session creation.
+- Cleanup defaults on. After dispatch, `waitForRunSettled` polls `sessionService.open(sessionID)` every `1,000 ms` within `maxRunDurationMs` (default 30 min) until `runtimeStatus === 'idle'` (or 404). Cleanup removes the worktree without deleting its current branch, then deletes only the branch captured at creation. Failed session creation rolls back both even with cleanup off. Removal failures log without changing the dispatch result.
+- With cleanup off, the worktree and branch stay on disk and `state.lastRunIsolated` / `state.lastRunBranch` record them.
 
 ### Why cleanup follows execution separately
 
-OpenCode accepts a prompt before its agent finishes, so settling the dispatch
-request cannot authorize deleting its files. Cleanup has a separate
-`maxRunDurationMs` wait budget after dispatch settles. Goal Mode may continue a
-session after its first idle, and background commands may still write its files.
-These conditions are rechecked every 5 seconds only while cleanup is pending.
-A failed check or an expired budget retains the journal and logs the path.
-The cleanup signal reaches the idle wait, activity and shell probes, and the
-metadata store's SDK request. Cancelling a metadata reader also releases its
-wait on shared legacy initialization without cancelling other readers. An
-expired budget logs `cleanup-wait-budget-exceeded`; stop cancels quietly and
-leaves the record recoverable.
-
-On dispatch watchdog timeout the request may still be in flight; cleanup starts
-waiting for execution only once that request settles. If it never settles, the
-worktree remains journaled for recovery.
-
+`sessionService.send` and `sessionService.control` return before the agent finishes, so cleanup polls `sessionService.open` separately within `maxRunDurationMs` (`1,000 ms` interval). Exceeding the budget logs `cleanup-wait-budget-exceeded` and keeps the journal record for recovery on the next start; `stop()` aborts local waits while keeping the journal.
 ### Why cleanup has a per-run journal
 
 Before sending the prompt, project config stores a `scheduledWorktreeCleanups`
@@ -425,128 +334,14 @@ Linux start ticks are field 22 of `/proc/<pid>/stat`. The process name in
 parentheses can contain spaces and parentheses, so parsing starts after the
 last closing parenthesis before selecting the start-time field.
 
-### TypeScript boundaries
+### Route error status forwarding
 
-`loops.ts` imports `parseMdFile`, `writeMdFile`, `getAncestors` and
-`findWorktreeRoot` from `../opencode/markdown-files.js` and
-`../opencode/config-files.js`. Those owners' declarations expose
-these helpers, with unvalidated YAML frontmatter and a parsed string body.
-The frontmatter guard preserves the original acceptance of any non-null object,
-including arrays, and leaves every field unknown until its individual check.
-Enabling a loop reads the file again after validation. That second read remains
-unchecked and its enumerable fields are spread as before, including scalar
-string indices if the file changes between reads. Nullish frontmatter contributes
-no properties.
-
-`existing-session.ts` consumes the normalized task and state-write contracts
-exported by `../projects/contracts.ts`. The project-config normalizers check
-schedule, execution and state fields before returning tasks. State patches
-remain unchecked until that normalizer reads each field, including a queue
-error's unvalidated `message`. Admission returns `message`, `status` and
-`statusCode` as unknown values. The error guard establishes only that property
-access is possible; inherited fields and non-string messages retain their
-original behavior. Nullish thrown values still fail on the required message
-read, and the admission slot is released.
-
-Target validation uses the successful string schema result without transforming
-it. Candidate discovery retains its array check and checks individual candidate
-fields; a candidate may be a primitive, an array or an object. The membership
-cache contains promises of directory ownership, not session records.
-
-`service.ts` checks the task container before project-config normalizes it.
-Model validation reads the raw execution fields with the same nullish fallback
-as optional chaining. Target validation accepts the raw session id and parses
-it with Zod. Cancellation compares the raw task id against stored string ids
-without coercion. Public operations still reject missing ids through the
-existing string parser.
-
-`ScheduledTaskRunResult.error` and `statusCode` remain unknown because
-existing-session admission forwards unchecked thrown fields. The control error
-lets `Error` coerce the message and stores the status unchanged. Guest service
-callbacks use the specific session actions' result contracts; general control
-execution can still return unchecked results from other actions.
-
-Status falls back to reading project configs when the injected runtime has no
-callable status reader. The worktree resolver normally reports the input
-directory when Git cannot resolve a checkout. A resolver that throws also
-falls through to the directory-not-found response.
-
-### Which thrown status values a route forwards
-
-`routes.ts` reads thrown fields through `controlErrorFields`, preserving inherited
-properties, primitive property reads and nullish fallbacks. A thrown `statusCode`
-is used only when it is an integer; anything else is answered as the route's
-generic failure, as it was when Express rejected the value.
-Task body object checks still accept arrays. Candidate and enabled reads retain
-primitive property access. SSE connection metadata is attached to the original
-response object, which remains the client set's identity until close or a failed
-heartbeat removes it.
-
-### Why the runtime uses the project owner's task contracts
-
-`ScheduledTaskStore`, `ScheduledTaskInput` and `ScheduledWorktreeCleanup` live
-in `../projects/contracts.ts`. Project-config normalizes stored tasks and
-parses cleanup records before returning them. Its lock wrapper still infers
-unchecked callback results; the injected contract records those actual
-normalized results without copying storage types into the scheduler.
-Cleanup records preserve the schema's optional owner instance and nullable
-branch. State writes retain their nullable task result.
-
-### Why public scheduling helpers retain input checks
-
-The exported schedule and title helpers also serve JavaScript callers with
-partial definitions. A missing timezone uses the server zone, and daily or
-weekly schedules may use the legacy single `time` field. Primitive string,
-object and array checks retain their existing acceptance and fallbacks.
-Only private, already typed time values, Luxon weekdays and injected function
-dependencies lose redundant `typeof` checks.
-
-### Why metadata fields remain unchecked
-
-The metadata store returns its loose schema result. Cleanup reads
-`openchamber.goal.status` through non-null property-access guards, including
-inherited fields and primitive property reads, without asserting a validated
-goal interface. Native errors use the control owner's unchecked field reader,
-which preserves inherited error properties and nullish fallback behavior.
-
-### Why command templates are narrowed at lookup
-
-The pinned client's command type omits `template`. Lookup reads an existing
-property, including an inherited property, and checks for a primitive string.
-A missing or non-string template retains the original prompt-objective fallback.
-The client still receives command arguments through its `name` and `text`
-fields. Goal introductions use `resume: false`, and goals persist through the
-OpenChamber metadata store. `createSessionGoal` already declares its raw
-input fields, including the budget and persistence callback, as unchecked.
-
-### Why the runtime has local dependency declarations
-
-`dependencies.d.ts` declares only the Luxon methods used here because the
-installed package supplies no declarations. It adds no dependency and replaces
-no server implementation. Empty catch bodies use a no-op expression so their
-existing ignored failures need no product-code comments. Cleanup failures
-retain the journal when absence cannot be confirmed.
-
+`routes.ts` reads thrown fields through `controlErrorFields`, forwarding `statusCode` only when `Number.isInteger(statusCode)` and falling back to 500 otherwise. `POST .../targets/eligible` caps `candidates` at 500 entries and returns 503 if `listEligibleTargets` is unavailable.
 ## Files
 
-- `packages/web/server/lib/scheduled-tasks/runtime.ts`
-  - Next-run computation (daily/weekly/cron compatibility)
-  - Timer scheduling and queueing
-  - Concurrency controls
-  - Session create + prompt_async execution
-  - Emits OpenChamber task-run events
-
-- `packages/web/server/lib/scheduled-tasks/loops.ts`
-  - Discovery of `.agents/loops/*.md` (project scope, ancestors up to the worktree root) and `~/.agents/loops/*.md` (user scope)
-  - Frontmatter parsing into scheduled-task definitions
-  - `syncProject` reconciles discovered loops with the persisted task list on every project sync (startup, task list load, task save/delete)
-
-- `packages/web/server/lib/scheduled-tasks/routes.ts`
-  - Scheduled task CRUD endpoints
-  - Listing tasks reconciles loop files first, so opening the Scheduled Tasks UI discovers file additions, edits, and removals without a server restart
-  - Loop-file endpoints toggle `enabled` in frontmatter or delete the authoritative markdown file, then reconcile the project
-  - Manual run endpoint
-  - OpenChamber events SSE stream endpoint
+- `packages/web/server/lib/scheduled-tasks/runtime.ts`: next-run computation, timers/queueing, concurrency controls (`maxGlobalConcurrency = 4`, `maxProjectConcurrency = 2`), session create + `sessionService.send` / `sessionService.control`, worktree cleanup waits, and task-run events.
+- `packages/web/server/lib/scheduled-tasks/loops.ts`: discovers `.agents/loops/*.md` (project scope up to worktree root via `../host/shared.js`) and `~/.agents/loops/*.md` (user scope); `syncProject` reconciles loops on startup, list load, save, and delete.
+- `packages/web/server/lib/scheduled-tasks/routes.ts`: CRUD, target eligibility, loop-file toggles/deletes, manual runs, status, and `/api/openchamber/events` SSE stream.
 
 ## Loop file format
 
@@ -557,43 +352,24 @@ Portable, git-commit-able scheduled-task definitions:
 name: daily-digest
 schedule: "0 9 * * *"
 enabled: true
-model: opencode/big-pickle
+model: anthropic/claude-sonnet-4-5
 agent: plan
 timezone: Europe/Kyiv
 ---
 Summarize repository changes since yesterday.
 ```
 
-Field mapping (model: `packages/ui/src/lib/scheduledTasksApi.ts`):
+Field mapping (`parseLoopDefinition` in `loops.ts` and `packages/ui/src/lib/scheduledTasksApi.ts`):
 
 | Frontmatter | Task field |
 |---|---|
 | `name` | `name` (required, max 80 characters — longer names are rejected as malformed) |
 | `schedule` | `schedule.kind: "cron"` + `schedule.cron` (required, cron-only in the portable format) |
-| `enabled` | `enabled` (default `false` — a loop only runs when the file explicitly enables it; add `enabled: true` to activate). For a project-scope loop the file's word is not enough: it runs only once the user enabled it on this machine, see *Local approval* |
-| `model` | split on the first `/` into `execution.providerID` / `execution.modelID` (required) |
+| `enabled` | `enabled` (default `false` — project-scope loops also require local approval, see *Local approval*) |
+| `model` | parsed via `parseModelSelector` into `execution.providerID` / `execution.modelID` (required) |
 | `agent` | `execution.agent` (optional) |
 | `timezone` | `schedule.timezone` (optional, IANA; defaults to the server zone) |
 | body | `execution.prompt` (required) |
-
-A stored `model` is checked against the model catalog when it is written. The
-agent tool and the Scheduled tasks editor both save through
-`scheduledTaskService.upsert`, so both reject a `provider/model` the catalog
-does not serve, with `unknown model: provider/model`. The check follows the
-directory the run will happen in — a target-session task against that session's
-worktree, everything else against the project — and stands down when there is
-nothing to compare against: a catalog that is empty because OpenCode has not
-started in that location yet, or because the runtime cannot be reached at all.
-A folder the user has not trusted is the exception to standing down — the save
-is refused with the same 403 the control layer gives, since the user can act on
-it. Only a model the call changes is checked: a task whose stored model has
-since disappeared stays editable, retimeable and deletable. A task that follows
-session defaults is not checked at all, because the pair it stores is whatever
-the editor prefilled and the fire path ignores it — the check lands on the save
-that turns defaults off, where that stored pair starts to run. A loop file's
-model is checked when the
-loop is enabled from the app, since that is the point a person is present to be
-told.
 
 `thinking_level` and `goalEnabled`/`goalTokenBudget` are not part of the portable
 format (UI/JSON-only today); `daily`/`weekly`/`once` schedules remain UI/JSON-only.

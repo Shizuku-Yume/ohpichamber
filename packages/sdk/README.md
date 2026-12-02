@@ -1,12 +1,10 @@
 # ohpichamber-sdk
 
-Build extensions for [OhPiChamber](https://github.com/Shizuku-Yume/ohpichamber). An extension can show a panel on the right-hand rail or run actions in the background without a panel. It can read the current project and session, show toasts, put text in the chat box, attach a task to a session, and, once the user approves it, start sessions and send prompts. This package is the contract between the extension and the app.
+Build extensions for [OhPiChamber](https://github.com/Shizuku-Yume/ohpichamber): rail panels, background actions, slash commands, custom tool views, work-status sections, or local services. See [Build an extension](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx), [Host API](./API.md), [SDK internals](./DOCUMENTATION.md), and [GUEST_SERVICES.md](./GUEST_SERVICES.md).
 
-Full guide: [Build an extension](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx). Reference: [Host API](./API.md) and [UI kit](./DOCUMENTATION.md). Extensions with a local process: [GUEST_SERVICES.md](./GUEST_SERVICES.md).
+Extensions load on Web and Electron desktop. Hosted mobile and Capacitor mobile mark the guest catalog `unsupported` and do not load extensions or spawn services.
 
-Extensions load on Web, Electron, hosted mobile and Capacitor mobile (mobile frames require their manifest opt-in). Mobile connects to the Host Gateway and spawns no services. The VS Code extension form remains removed; external editor launch and VS Code theme import remain separate retained capabilities. See [migration scope](../../.workflow/omp-migration/scope.md).
-
-Device-scoped extension storage is local browser preference data. It stays partitioned by the host's runtime identity and the extension installation. URL aliases are not guaranteed to share preferences; saved host and relay connections follow the host's existing runtime identity rules.
+Device-scoped extension storage (`scope: 'device'`) is local browser preference data partitioned by host runtime identity and extension installation; URL aliases do not share preferences, and saved host/relay connections follow host runtime identity rules.
 
 ## Install
 
@@ -14,9 +12,7 @@ Device-scoped extension storage is local browser preference data. It stays parti
 npm install ohpichamber-sdk
 ```
 
-The package ships compiled JavaScript with type declarations, so any bundler works. Its version matches the OhPiChamber release it shipped with, so `ohpichamber-sdk@1.0.0` is the contract of OhPiChamber 1.0.0.
-
-SDK 3 replaces the pre-M3 parent-window transport with a private, versioned `MessagePort` bootstrap. A panel that still sends the pre-M3 v1 window `hello` cannot connect: the host names the version mismatch in the pane and never grants it a port, ready state, or host state. A v1 bootstrap announcement is dropped without granting anything. Rebuild the panel with SDK 3. Manifest `apiVersion` remains `1`; it names the manifest schema, which did not change.
+Ships compiled JS with `.d.ts` declarations; package version matches the target OhPiChamber release (e.g. `1.0.0`). Panels connect over a private `MessagePort` bootstrap (`v: 2`, manifest `apiVersion: 1`); v1 window `hello` handshakes and v1 bootstrap announcements are dropped without granting a port or host state.
 
 ### Monorepo development scripts
 
@@ -29,37 +25,25 @@ bunx openchamber-guest-bundle panel/main.ts panel/main.js
 
 ## Preview builds
 
-Preview packages are for testing unreleased SDK changes against a matching development build of OhPiChamber. They do not imply compatibility with the published app of the same base version.
+Preview releases (`npm install ohpichamber-sdk@preview`) test unreleased SDK changes against matching development builds of OhPiChamber and do not imply compatibility with the published release of the same base version.
 
-```bash
-npm install ohpichamber-sdk@preview
-```
-
-Maintainers can run **Publish SDK preview** in GitHub Actions, select the source branch, and enter a positive preview number. For example, `1` publishes `1.0.0-preview.1` under the `preview` npm tag; the workflow currently bases previews on `1.0.0`. Each publication needs an unused number. The workflow uses the existing `NPM_TOKEN` secret and publishes only the SDK. It changes the version in its temporary checkout, without creating commits or release tags or changing `latest`.
-
-The workflow must exist on the default branch before GitHub exposes its manual trigger. Once it does, select the source branch or tag in GitHub Actions `workflow_dispatch` to publish that revision's SDK. Enable `dry_run` to validate without publishing. Validation installs the packed SDK in an isolated project and checks its imports, TypeScript declarations, and extension bundler before publishing that same archive.
+Maintainers publish previews via the **Publish SDK preview** GitHub Actions `workflow_dispatch` (branch/tag + unused positive preview number, e.g. `1` → `1.0.0-preview.1`, `NPM_TOKEN` secret, optional `dry_run`), which validates imports, types, and the bundler without commits, release tags, or updating `latest`.
 
 ## What you ship
 
-A folder with three files:
+Ship a folder containing:
 
-- `package.json` with an `openchamber` block (the manifest)
-- `panel/index.html`, the page OhPiChamber shows
-- `panel/main.js`, your script built into one classic file (an IIFE; the page runs in a sandboxed iframe and cannot load ES modules)
+- `package.json` with an `openchamber` manifest block
+- `panel/index.html` (panel markup)
+- `panel/main.js` (single classic IIFE bundle; sandboxed iframes cannot load ES modules)
 
-OhPiChamber never compiles your code. Build `panel/main.js` yourself. The package includes a bundler command that runs on Bun; esbuild with `--format=iife --platform=browser` does the same job.
+OhPiChamber never compiles TypeScript or source files. Bundle scripts with `bunx openchamber-guest-bundle panel/main.ts panel/main.js` (or `esbuild --format=iife --platform=browser`).
 
-```bash
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
-```
-
-Then install the folder from Settings → Extensions → Add. Folder installs run from your folder, so edit, rebuild, and reload. A `.zip` or an https git or zip link is copied into OhPiChamber's data folder instead; ship the built files only. Git installs can update from Settings → Extensions when the repository's `version` is newer than the installed one, so bump `version` to ship an update; `https://…/panel.git#v1` pins a tag or branch.
-
-A complete three-file example is on the [Build an extension](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx) page. 16 examples are in [./examples](./examples).
+Install from Settings → Extensions → Add. Folder installs run in place (edit, rebuild, reload); `.zip` or `https` git/zip URLs copy built files into OhPiChamber's data folder. Git installs pin branches/tags via `#<ref>` (`https://…/panel.git#v1`) and update when `version` increases. See [sdk.mdx](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx) and [./examples](./examples) (16 examples).
 
 ## Manifest
 
-Git installs also accept SSH addresses such as `git@github.com:owner/extension.git` and `ssh://git@github.com/owner/extension.git`. The fingerprint menu in Settings → Extensions selects Global Identity or a Git identity on the active server. That identity is reused for update checks and updates. On a remote instance, SSH keys and any unlocked SSH agent must be available to the server process, not just your desktop. See [Extensions](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/docs/content/docs/extensions.mdx) for details.
+Git installs also accept SSH URLs (`git@github.com:…`, `ssh://…`). The fingerprint selector in Settings → Extensions chooses Global Identity or a server Git identity for installs and updates; on remote instances, SSH keys/agent must be available to the server process. See [Extensions](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/docs/content/docs/extensions.mdx).
 
 ```json
 {
@@ -96,28 +80,21 @@ Git installs also accept SSH addresses such as `git@github.com:owner/extension.g
 }
 ```
 
-- `version` is required semver. Settings → Extensions shows it on the card.
-- `apiVersion` is `1`. Anything else is refused.
-- `engines.openchamber` is optional (`1.0.0` or `>=1.0.0`). Older OhPiChamber builds refuse the install.
-- `panel.id` is kebab-case and unique. `icon` is a Remixicon name (`RiWindowLine` becomes `window`) or an SVG inside the folder. `entry` is the visible panel's HTML file. Leave `entry` out to have no rail icon or panel. Add `background.entry` for executable actions and commands; with neither entry, the extension can only declare `tools`, as in `examples/tools-only`, and `providerLogos`.
-- `background: { "entry": "background/index.html" }` supplies separate sandboxed HTML for background actions and slash commands. Its scripts must be built. It runs on demand, not continuously or at installation. A panel can coexist with it.
-- `attach` is optional. `"dialog"` opens the page in a window from the + menu next to the chat box; `true` or `"panel"` opens the rail panel instead. `ctx.surface` tells the page which one it is in. The object form `{ "mode": "dialog", "entry": "panel/attach.html" }` gives the window its own page. When the user clicks the attached chip, the page opens again with that item in `ctx.item` (`null` from the + menu), so it can show the item instead of the list.
-- `actions` is optional: menu entries on messages (`where: "message"`, optionally only `roles: ["assistant"]`) and on sessions (`where: "session"`). By default, picking one opens your page with that message or session in `ctx.item` (`kind: "message"` with the text, or `kind: "session"`; add `payload: ["messages"]` to get the conversation too). Set `mode: "background"` to call `onAction` without opening UI, as shown below. Up to 8.
-- `commands` is optional: slash commands for the chat box, up to 8. `/task DEMO-2` calls your `host.onResolve` handler instead of the model; return a chip to attach it, or `null` for nothing. A name the app already has is ignored.
-- `tools` is optional: how your tool calls look in the chat, up to 16, no code. `match` is the tool name OMP reports (`tasks_*` matches every tool under that prefix); `name` and `icon` (a Remixicon name or an SVG inside the folder, like `panel.icon`) set the header, `title` and `subtitle` are templates like `{input.id}` or `{output.total} open`, and `output` picks the body: `text`, `json`, `markdown`, `code` (with `language`), `table` (with `columns`, rows from the output array or `output.items`), or `card` (with `card`: a `label`, `title`, `status` badge, `fields` and an `https` `link`, each read from the output with `{output.path}`; an output array becomes a list of rows). Leave `output` out to keep the app's own detection. `card` ships in OhPiChamber 1.0.0, the fork's first release; [API.md](./API.md) has its rules.
-- `capabilities` lists what needs the user's approval: `prompt` to send messages, `sessions` to create sessions and worktrees, `files` to read and write inside the open project, `model` for one-off text generation with the user's Small Model (`host.generate`, no session involved). An `integration` adds `network`, a `service` adds `service`, `filesystem` patterns (like `["~/.config/example/settings.json"]`) add `filesystem`, which lets `readFile`, `writeFile`, `listDir`, and `stat` reach those paths outside the project, a session action with `payload: ["messages"]` adds `conversation`, and `sessionEvents` with `content: true` adds `transcript` (what the agent said or asked, delivered to the service). The user approves the whole list once at install. Calls outside it fail with `NOT_GRANTED`.
-- `integration` is optional. It adds a card at Settings → Integrations. `token` takes a pasted API token (`scheme: "bearer"` for `Authorization: Bearer`, `"basic"` for a username and token pair as Jira Cloud wants), `oauth` runs an authorize flow with a pasted client id, and `host: { "provider": "linear" }` reuses the Linear account already connected in OhPiChamber. The page never sees the token; OhPiChamber makes the calls through `host.request`.
-- `service` is optional. It declares a local process OhPiChamber starts next to the extension. It runs with the user's full access and no sandbox, so declare one only when the page cannot do the job. See [GUEST_SERVICES.md](./GUEST_SERVICES.md). With `provides: ["browser"]` the service can stand in for the agent's browser, so agents browse on the server with no desktop app open; the user picks it in Settings → OhPiChamber Tools. With `surface: true` it shows a live picture in the rail that the user can watch and take over, and hand back to the agent; add `panel.entry` (with `panel.dock` and `panel.size`) for your own controls docked beside it. With `contributes.sessionEvents` beside it, OhPiChamber tells the service when a turn finishes or fails and when the agent asks permission or a question, in every project and with no window open; `content: true` adds the text of each (the `transcript` capability). With `contributes.marks: true` beside it, the service puts small icons with a tooltip on the sidebar rows of a session, a branch or a folder (`host.setMark`), and a click opens your panel; marks ship in OhPiChamber 1.0.0, the fork's first release. With `provides: ["notifications"]` and `contributes.notifications`, the service delivers the user's notifications next to the desktop and the phone; the user connects the account in Settings → Integrations and the token stays in OhPiChamber. With `provides: ["tracker"]` and `contributes.tracker`, the service is a work item tracker next to Linear: its items appear in the picker, the composer, New Worktree and linked items, the user connects accounts on its card under Extension accounts, and tokens stay in OhPiChamber. An extension is a Git host or a tracker, never both.
+- `version`: required semver shown on the Settings → Extensions card.
+- `apiVersion`: `1` (other values refused). `engines.openchamber`: optional `1.0.0` or `>=1.0.0`; older hosts refuse install.
+- `panel`: `id` (unique kebab-case), `icon` (Remixicon kebab name, e.g. `RiWindowLine` → `window`, or package SVG), `entry` (panel HTML; omit to hide the rail icon). Extensions without `panel.entry` can declare `background.entry`, `tools` (`examples/tools-only`), `providerLogos`, self-hosted surfaces (`statusSection`, `fileEditors`, `blocks`, `page`), or standalone `service` features (`provides`, `surface`, `keepRunning`, `schedule`, `sessionEvents`, `waits`, `mentions`).
+- `background`: `{ entry: "background/index.html" }` supplies compiled HTML run on demand in a hidden sandboxed frame for background `actions` and `commands`. Coexists with `panel`.
+- `attach`: optional (`"dialog"`, `true`/`"panel"`, or `{ mode, entry }`). Opens from the composer `+` menu (`ctx.surface` identifies the surface); clicking an attached chip reopens with `ctx.item` (vs `null` from `+`).
+- `actions`: up to 8 menu entries on messages (`where: "message"`, optional `roles: ["assistant"]`) or sessions (`where: "session"`, optional `payload: ["messages"]`). Opens UI with `ctx.item` (`kind: "message" | "session"`), or invokes `onAction` without UI when `mode: "background"`.
+- `commands`: up to 8 slash commands (`/task DEMO-2` calls `host.onResolve`, returning a chip or `null`). App-owned names take precedence.
+- `tools`: up to 16 declarative chat renderers matching OMP tool names (`match`, e.g. `tasks_*`), with `name`, `icon`, `title`/`subtitle` templates (`{input.id}`, `{output.total}`), and `output` (`text`, `json`, `markdown`, `code` + `language`, `table` + `columns`, or `card`). Omit `output` for default host rendering; see [API.md](./API.md).
+- `capabilities`: install-time grants — `prompt`, `sessions`, `files` (open project), `model` (`host.generate`), `network` (added by `integration`), `service` (added by `service`), `filesystem` (outer-project patterns for `readFile`/`writeFile`/`listDir`/`stat`), `conversation` (`payload: ["messages"]`), and `transcript` (`sessionEvents` with `content: true`). Calls outside approved grants fail with `NOT_GRANTED`.
+- `integration`: optional Settings → Integrations card (`token` bearer/basic, `oauth`, or `host: { provider: "linear" }`). Tokens stay on host; frames call via `host.request`.
+- `service`: optional unsandboxed local host process ([GUEST_SERVICES.md](./GUEST_SERVICES.md)). Supports `provides` (`"browser"`, `"source-control"`, `"notifications"`, `"tracker"`, `"quota"`), `surface: true` (with optional docked `panel.entry` via `panel.dock` / `panel.size`), `contributes.sessionEvents`, and `contributes.marks: true` (`host.setMark`). An extension cannot be both a Git host (`source-control`) and a `tracker`.
 
 ## Actions without opening a panel
 
-Set `mode: "background"` on a message or session action to run it without opening the rail or a dialog:
-
-```json
-{ "id": "message-length", "label": "Show message length", "where": "message", "mode": "background" }
-```
-
-Register `onAction` immediately after `connectHost` in your background script, or your panel script when no background entry is declared:
+Set `mode: "background"` on a message or session action to call `host.onAction` in a fresh hidden iframe after `connectHost()`:
 
 ```ts
 const host = connectHost();
@@ -134,11 +111,7 @@ host.onAction(async (item) => {
 });
 ```
 
-Each click runs in a fresh hidden iframe. Await all work inside the handler, including the toast. OhPiChamber removes the iframe when the handler finishes and reports thrown errors as toasts. Loading and execution together have a 20-second limit. A runtime switch, disabling the extension, or withdrawing approval also ends the invocation. Completed side effects are not rolled back or retried.
-
-`ctx.surface` is `"background"`; skip drawing your UI in that case. `ctx.item` stays `null`, so the action runs only through `onAction`, without repeated `onItem` snapshots. The session and directory context stay with the clicked target even if the user changes chats. OhPiChamber loads `background.entry` when declared and falls back to `panel.entry` for existing extensions. Omit `mode`, or use `"open"`, to open a visible panel or dialog. See `examples/hello-kit` for separate panel and background scripts.
-
-To remove the panel and its rail icon entirely, leave `panel` out and name the extension beside `contributes`:
+Await all work (including `host.toast`) inside `onAction`. Loading and execution together are bounded (the 20 s host request timeout plus a fixed load allowance); thrown errors surface as toasts, and a runtime switch, disable, or grant withdrawal aborts without rollback or retry. `ctx.surface` is `"background"` (skip rendering UI) and `ctx.item` is `null`; session/directory context stays bound to the clicked target. Loads `background.entry` if declared, else falls back to `panel.entry`. Omit `panel` to drop the rail icon (only `panel.entry` creates one; see `examples/hello-kit`):
 
 ```json
 {
@@ -154,31 +127,21 @@ To remove the panel and its rail icon entirely, leave `panel` out and name the e
 }
 ```
 
-Only `panel.entry` creates a rail icon.
-
-This addition requires a matching OhPiChamber build. For unreleased SDK preview builds, use the app built from the same revision.
-
 ## Toast buttons
 
-`host.toast` accepts three optional fields:
+`host.toast` accepts three optional button/lifetime fields:
 
-- `copy: true` adds Copy for the displayed message. Use `copy: { text: "..." }` to copy a different value, up to 32,000 characters. Whitespace in that value is preserved.
-- `dismiss: true` adds OK to close the toast.
-- `persistent: true` keeps the toast on screen until dismissed and always adds OK, even if `dismiss` is false.
+- `copy: true` (or `copy: { text }` up to 32,000 chars, preserving whitespace): copies text while keeping the toast open and showing Copied or a retry error on failure.
+- `dismiss: true`: adds an OK button.
+- `persistent: true`: keeps the toast until dismissed and always adds OK.
 
-Copy keeps the toast open and shows Copied on success. A failed copy shows an error beside the button so the user can retry. OhPiChamber translates the buttons and handles clicks itself, so they work after a background action's iframe has closed. `await host.toast(...)` waits only for the host to show the toast, not for a button click. Omit these fields for an ordinary timed toast.
+OhPiChamber translates buttons and handles clicks after a background iframe closes; `await host.toast(...)` resolves once displayed.
 
 ## In the page
 
-For a full-screen board, add `"page": true` under `contributes`, or `"page": { "entry": "panel/page.html", "title": "Board" }` for separate HTML. Users open it from the Extension pages menu above the session list. `ctx.surface` is `"page"`. The extension cannot open the page itself.
+Full-screen boards use `"page": true` or `"page": { "entry": "panel/page.html", "title": "Board" }` (`ctx.surface === "page"`, opened from the Extension pages menu; extensions cannot open it themselves). Work Status readouts use `"statusSection": { "entry": "status/index.html", "title": "Recent commits", "defaultExpanded"?: false, "requiresProject"?: true }` (`ctx.surface === "status"`, no `panel.entry` needed, `host.setHeight(px)` clamped at 480 px; see `examples/git-graph-status`).
 
-For a small readout in the chat's Work Status panel, add `"statusSection": { "entry": "status/index.html", "title": "Recent commits" }`. It needs no `panel.entry`, so a section-only extension has no rail icon. `ctx.surface` is `"status"`. Call `host.setHeight(px)` when your content changes size; the host stops growing the frame at 480 px and your page scrolls after that. Object-form sections can opt into `defaultExpanded: false` or `requiresProject: true`; omitted fields keep the existing expanded, directory-independent behavior. `examples/git-graph-status` is a complete section with a local service.
-
-With `sessions` approved, use `listProjects()`, `listWorktrees(projectId)`, and `listSessions(projectId)`. Subscribe through `await onProjects(listener)`, `await onWorktrees(projectId, listener)`, or `await onSessions(projectId, listener)` and retain the returned unsubscribe function. Snapshots distinguish loading, ready, and error; session activity and observed turn outcomes are separate from your task status.
-
-`startSession` accepts `projectId` and `worktree: { kind: "new", name: "fix-login", baseBranch: "main" }` or `{ kind: "existing", directory }`. It preserves the current screen by default. `openSession(sessionId)` explicitly opens the chat. `host.storage.get/set/delete/keys` stores your own JSON on the connected server without a file-access grant. See [API.md](./API.md) for limits and partial results. The `tasks-demo` page exercises these methods together.
-
-Pass `{ scope: 'device' }` only after `onReady` reports `features.deviceStorage: true`. Device storage stays in this browser profile and installation namespace instead of the connected server's instance storage. Older hosts reject that request with `UNSUPPORTED`; the SDK does not fall back to instance storage. It is for ordinary preferences, not secrets or single-sign-on state.
+With `sessions` approved, use `listProjects()`, `listWorktrees(projectId)`, `listSessions(projectId)`, and `onProjects`/`onWorktrees`/`onSessions` (retain the returned unsubscribe function); snapshots distinguish loading, ready, and error separately from live activity and turn outcomes. `startSession` takes `projectId` and `worktree: { kind: "new", name, baseBranch } | { kind: "existing", directory }`, keeping the current screen unless `openSession(sessionId)` is called. `host.storage` (`get/set/delete/keys`) persists server JSON without a file grant (see [API.md](./API.md) and `tasks-demo`). Pass `{ scope: 'device' }` only when `onReady` sets `features.deviceStorage: true`; older hosts reject with `UNSUPPORTED` without falling back to instance storage (not for secrets or SSO state).
 
 ```ts
 import { connectHost, HostRequestError } from 'ohpichamber-sdk';
@@ -240,15 +203,11 @@ Every method, its limits, and the error codes are on the [Host API](./API.md) pa
 
 ## Popovers outside the extension frame
 
-When `ready.features.popovers` is true, `host.openPopover` can show a bounded card outside your iframe. The host loads the same package entry in a second sandboxed frame, with `ready.surface === 'popover'` and `ready.popover.data` carrying your JSON. Branch on that surface before mounting your normal page. The popover has the same approved capabilities as your extension.
-
-Use `mountPopoverAnchor` from `ohpichamber-sdk/ui` to attach the preview to a DOM element. It handles hover, keyboard access, anchor removal and scrolling; dispose the binding when replacing the element. Keep your existing click action as a fallback for older hosts. The Git Graph example shows this with commit metadata, statistics and copy/link actions. See [Anchored popovers](./API.md#anchored-popovers) for the request, limits and lifecycle.
+When `ready.features.popovers` is true, `host.openPopover` opens a bounded card in a second sandboxed frame (`ready.surface === 'popover'`, `ready.popover.data` carrying your JSON, same capabilities). Attach triggers via `mountPopoverAnchor` from `ohpichamber-sdk/ui` (handles hover, keyboard, anchor removal, scrolling; keep a click fallback for older hosts). See [Anchored popovers](./API.md#anchored-popovers).
 
 ## UI kit
 
-`ohpichamber-sdk/ui` has buttons, fields, a searchable dropdown, checkboxes, tabs, badges, lists, empty states, spinners, banners, separators, progress bars, menus, and safe text, all drawn with the app's colours and fonts. Apply `applyHostReady` on every `onReady`, but mount controls and register listeners once. Repeated snapshots must not erase inputs or drafts. Every mount returns `{ update, dispose }`. Use `update` to pass changed values back to controls, including `tabs.update({ activeId })` and `select.update({ value })` inside `onChange`. See the [UI kit examples](./examples) for input state and tab switching.
-
-Theme snapshots may include optional syntax colors for keywords, strings, numbers, functions, types, comments, variables, and operators. `applyHostReady` publishes them as `--oc-syntax-*` variables and clears an optional variable when a later snapshot omits it. Existing semantic theme variables remain available for older hosts.
+`ohpichamber-sdk/ui` provides theme-matched buttons, inputs, searchable selects, checkboxes, tabs, badges, lists, empty states, spinners, banners, separators, progress bars, menus, and safe text. Call `applyHostReady(ctx, document.documentElement)` on every `onReady` (which also publishes optional `--oc-syntax-*` variables and clears omitted ones), but mount controls and register listeners once. Every mount returns `{ update, dispose }` (call `tabs.update({ activeId })` / `select.update({ value })` inside `onChange`; see [./examples](./examples)).
 
 ```ts
 import { applyHostReady, mountList } from 'ohpichamber-sdk/ui';
@@ -268,14 +227,10 @@ host.onReady((ctx) => {
 });
 ```
 
-OhPiChamber supplies thin, theme-aware native scrollbars inside extension documents, including nested lists, tabs, and textareas. Like the app's own, they stay hidden until you hover or scroll. The UI kit includes the same defaults for development previews. Existing installed bundles get the host stylesheet without rebuilding. Custom rendering hosts can use `GUEST_SCROLLBAR_CSS` from `ohpichamber-sdk`. Authors can override these default rules; an extension's CSP still applies.
+OhPiChamber injects thin theme-aware scrollbars (`GUEST_SCROLLBAR_CSS`) and updates kit colors, borders, radii, and states across app updates without rebuilding your bundle; sizing and spacing stay pinned to the SDK version you bundled. Override kit styles with higher specificity (e.g. `#root .oc-sdk-btn`), respecting your CSP. Custom hosts can use `GUEST_SCROLLBAR_CSS` (`ohpichamber-sdk`) and `GUEST_UI_LOOK_CSS` (`ohpichamber-sdk/ui`).
 
-The kit's look comes from the OhPiChamber version that runs your extension: colours, borders, corner radii, and hover, selected and focus states follow the app after an update, with no rebuild on your side. Sizes and spacing stay the ones your bundle was built with, so a layout built around them doesn't shift; they change when you rebuild against a newer SDK. The app adds its look after your document, so to restyle a kit control, use a selector more specific than the kit's, such as `#root .oc-sdk-btn`. Custom rendering hosts can use `GUEST_UI_LOOK_CSS` from `ohpichamber-sdk/ui`.
+## Schemas & scope
 
-## Schemas
+`ohpichamber-sdk/schemas` exports Zod schemas for manifests and wire messages without adding Zod to the main runtime entry.
 
-`ohpichamber-sdk/schemas` exports the zod schemas for the manifest and the messages, for tools that validate extensions. The main entry has no zod dependency, so a page bundle stays small.
-
-## Scope
-
-This package covers the page, the manifest, the messages, and the UI kit. The page gets no terminal, no git, no files outside what it declared, and no access to OhPiChamber's React tree. A declared `service` is different: it is a real process with the user's rights, so it can do anything the user can, and the approval dialog says so. `apiVersion` 1 is frozen; new methods arrive with the app's releases and this package's version.
+This package covers pages, manifests, messages, and the UI kit. Pages have no terminal, git, undeclared file access, or React tree access; declared `service` processes run unsandboxed with full user privileges. `apiVersion` 1 is frozen; new host methods ship with app releases.

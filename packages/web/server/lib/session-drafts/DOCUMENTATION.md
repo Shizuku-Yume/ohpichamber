@@ -42,22 +42,4 @@ sidebar on the phone too and opens there with its attachments.
 - `GET /api/session-drafts/:id/attachments/:attachmentId`: a stored
   attachment's bytes.
 
-Writes are serialized, and each one that changes the store sends
-`openchamber:session-drafts-changed` to every connected client, which reads
-the drafts again. The client side is `packages/ui/src/stores/useSessionDraftsStore.ts`
-and the sidebar's Drafts section (`packages/ui/src/components/session/sidebar/DOCUMENTATION.md`).
-VS Code has no OpenChamber server and does not use these routes.
-If the change callback throws, the completed write remains saved and clients
-read it on their next load.
-
-## TypeScript conversion boundary
-
-`routes.ts` imports Express for its JSON middleware and receives the Express app
-from `server-frame/feature-routes-runtime.js`. Its conversion uses
-`../shared/http-contracts.js` for the app, request, response and handlers.
-`../shared/express.d.ts` supplies the existing factory and JSON middleware
-declarations. Request bodies retain their external types until validated.
-Stored draft and attachment types are inferred from their Zod schemas. Files
-must pass those schemas before their contents enter the typed store.
-The missing-file error guard checks unknown filesystem failures, including
-objects and functions carrying an `ENOENT` code.
+Writes are serialized (`routes.ts`), and each mutation that changes the store triggers `onChanged` to emit `openchamber:session-drafts-changed` to connected clients (`packages/ui/src/stores/useSessionDraftsStore.ts`, `packages/ui/src/components/session/sidebar/DOCUMENTATION.md`). If the change callback throws, the completed write remains saved and clients read it on their next load.

@@ -2,238 +2,71 @@
 
 ## Ownership
 
-`packages/ui/src/hooks` holds React hooks that connect shared surfaces to app state: session activity and status, the chat timeline's scroll ownership, TTS and dictation playback, URL routing, keyboard shortcuts, directory and project resolution, worktree resolution, background synchronization, and the desktop tray bridge.
-
-A hook here owns the lifetime of what it subscribes to. Mechanics that another module already documents stay there: chat scroll detail in `components/chat/lib/scroll/DOCUMENTATION.md`, read-aloud playback in `lib/voice/DOCUMENTATION.md`, URL semantics in `lib/router/DOCUMENTATION.md`, worktree reads in `lib/worktrees/DOCUMENTATION.md`, and provider registries in `lib/source-control/DOCUMENTATION.md`.
+`packages/ui/src/hooks` holds React hooks connecting shared surfaces to app state: session activity/status, timeline scroll ownership, TTS/dictation, URL routing, shortcuts, directory/project/worktree resolution, background sync, and the desktop tray bridge. Hooks own subscription lifetimes; domain mechanics live in `components/chat/lib/scroll/DOCUMENTATION.md`, `lib/voice/DOCUMENTATION.md`, `lib/dictation/DOCUMENTATION.md`, `lib/router/DOCUMENTATION.md`, `lib/worktrees/DOCUMENTATION.md`, and `lib/source-control/DOCUMENTATION.md`.
 
 ## Invariants
 
-Extension quota cards reload their provider catalog on the Host's
-`guests-changed` invalidation and control-stream reconnect. The quota store
-coalesces repeated reads, rejects stale runtime completions and retains the
-last catalog on failed reads; unrelated control events do not trigger reads.
-
-The Guest-marks, quota-provider and tracker-provider invalidation consumers —
-the listeners for a Guest mark written through a guest service, a provider
-credential, a quota-provider lifecycle change, the server's tracker registry
-changing — mount through the single composition `useHostInvalidationSync` in
-both app roots (`App` and `MobileApp`), never as per-root ad hoc lists. The
-composition takes the root's `apis.trackers` as a required key (possibly
-undefined where the server predates the tracker API) so a root cannot forget
-to wire it. The composition exists because the quota sync shipped unmounted
-for a whole release cycle when every root composed its own list, and the
-tracker sync was lost the same way in a merge resolution: one mount point
-keeps web, Electron and mobile on the same invalidations, and its test
-renders the composition itself so removing a member fails the suite.
+- **Host invalidation sync**: Quota cards reload their provider catalog on `guests-changed` and control-stream reconnect (coalescing reads, rejecting stale runtimes, keeping the prior catalog on failure). `useHostInvalidationSync` mounts once in both app roots (`App` and `MobileApp`) for Guest marks, quota providers, and `apis.trackers` (required key, possibly `undefined` on older servers) so all surfaces share the same invalidations.
 
 ### Per-turn diff reads
 
-- `useCanonicalTurnDiff` reads the Canonical per-turn diff contract and nothing else: no workspace diff, no transcript tool-history parsing. `ready`, `empty` and `unsupported` are terminal because a finished turn and the append-only journal behind it never change, so they are cached per runtime and turn for the module's life. `failed` contract reads and transport failures are never cached, so opening the surface again, the session settling or pressing retry reads them again.
-- A read is mutable until the target turn provably finished: the runtime status is authoritatively `idle` (every turn of the session is closed), or the transcript resolved with a newer turn than the target. Nothing is cached while mutable and every idle transition refetches, because the turn may still be writing. An unknown or unavailable status never earns a terminal cache entry, so a read that lands mid-turn cannot pin a partial diff — including a pinned read of the session's live turn through the transcript pills, which mutates exactly like the unpinned last-turn read. Pinned reads of historical turns are immutable.
-- A transport failure is not a contract state: it surfaces through `error` with `diff` null, never as an empty file list. The contract's own `failed` state carries its detail in `diff.error`; both render the same retry affordance.
-- When no turn can be addressed at all — no session, or the transcript is resolved (or the runtime status has answered) without any turn — the surfaces settle as the empty state without issuing a read, exactly as the design's "no turns yet" rule requires; the spinner never persists for a target that cannot exist.
-
-- `useTurnFileRequestRouting` completes a pending pill-driven file request once the pinned turn diff has settled: the request resolves to the file inside the turn's own list through `openTurnFile`, or it clears when the turn cannot offer it. The request is intra-React navigation state, but the resolution waits on an external read, so the coordination lives in a named hook rather than the surface.
-
-- `useTurnFileMissedDetection` (in `useMobileChangedFileOpen.ts`) marks a turn-file request `missed` once the settled turn diff and the working list both lack the file — an older or collapsed change, or a file already committed. A file the working list holds routes to its working diff instead, and the request ends. After a repository repick the surface is in working mode under the file's repository: the working list settles there and the chain resumes; before it, the request routes only out of turn mode. A file whose working entry lives in a nested repository is invisible to the list while another repository is selected, so the surface routes to that repository once instead of opening the raw file over its live diff.
-- `useMobileChangedFileOpen` is the phone's fallback for a file chip neither the turn diff nor the working list holds: it opens the file itself in the Files surface, scoped to its session folder. A file outside that folder, one the open refuses (deleted, binary, too large) or a tap superseded before the read ends stays on the Changes list — only a successful open brings Files forward. A read that ends after the surface hid (drawer closed, another tab, a newer tap) opens nothing and shows no toast: only a tap still on screen may bring Files forward. The surface marks the request `missed` once both lists settled without the file; this hook owns the open attempt and its lifecycle.
+- `useCanonicalTurnDiff` reads only the Canonical per-turn diff contract. `ready`, `empty`, and `unsupported` are terminal and cached per runtime and turn; `failed` states (`diff.error`) and transport failures (`error` with `diff` null, never an empty file list) are uncached so retry/reopen/settle reads again.
+- Reads stay mutable (uncached, refetching on every idle transition) until the turn provably finished (`idle` status or transcript settled with a newer turn); `unknown`/`unavailable` status never caches, including pinned live turns (pinned historical turns are immutable).
+- Missing sessions or settled empty transcripts resolve empty without reading.
+- `useTurnFileRequestRouting` settles pending pill file requests via `openTurnFile` or clears when unavailable. `useTurnFileMissedDetection` (`useMobileChangedFileOpen.ts`) marks requests `missed` when absent from both settled turn diff and working list, switching nested repositories once if needed; on phones, `useMobileChangedFileOpen` falls back to opening the file in Files scoped to its session folder (bringing Files forward only on a still-shown successful open).
 
 ### Session activity and queued sends
 
-- A pending permission or a form that still holds the turn makes a session idle, so the send button stays a send and the user can supersede the prompt. A form whose tool call has ended holds nothing, and the turn keeps Stop and Queue.
-- The trailing assistant message is a transient fallback only until the directory's status snapshot arrives. OpenCode lists only running sessions, so once the snapshot has landed an omitted status means idle. A turn OpenCode was stopped under keeps its assistant message incomplete forever, and must not read as busy.
-- A running background subagent does not hold the prompt queue: the parent session is idle and accepts a prompt, as the server queue does.
-- The queue re-reads its state at dispatch time instead of trusting the render-time snapshot, and keys in-flight sends by session rather than directory, so a session that moves mid-send cannot start a second send from its new directory.
-- A queued message is delivered as captured: mentions resolved, attachments kept, and the send configuration recorded at queue time. Legacy items without captured configuration retry until configuration hydration finishes instead of being stranded.
-- OpenCode v2 writes the provider and model on the assistant message, and a send switches the session record before the prompt goes out. The session record therefore names the next turn's model before any answer exists, and the composer's model only counts before the first answer.
-- A running compaction (`snapshot.compacting !== null`) names no model until it ends, because the compactor can differ from the thread's last assistant model.
-- A provider's rate-limit reset comes from the 429 body, top level or under `error`, as an ISO date or epoch seconds or milliseconds. OpenCode caps a retry at 15 minutes, so a limit that lifts later otherwise shows a retry bound to fail again. Reset headers stay inside OpenCode and never reach the client.
-- The tray merges status by session: a missing or idle entry from one store never overwrites a busy or retry entry from another. A session counts as active when either the synced child stores or the cross-project status map says so.
+- Pending permissions or active forms report idle in `useSessionActivity` so Send stays available to supersede the prompt; ended forms hold nothing and keep Stop and Queue.
+- Live status (`running`, `awaiting_approval`, `awaiting_input`) or active compaction (`snapshot.compacting !== null`) marks the session busy; `idle` marks it idle. Missing or `unavailable` status resolves to `unknown` (keeping Stop) only when a native `activeRunId` binding exists (preferring `snapshot.session.activeRunId` over the projected session), and `idle` otherwise.
+- Background subagents run in child sessions without blocking parent prompt admission.
+- Queued message persistence/delivery are server-owned (`stores/DOCUMENTATION.md`); `useMessageQueueHoldSync` holds the server queue during auto-review runs and re-asserts every 2 minutes until end or unmount.
+- In `useAssistantStatus`, `activeModel` reads the latest assistant message unless a newer user prompt follows it (null until the next assistant message) or compaction is active. `retryInfoOf` reads the newest `auto_retry_start` notice on the active assistant message and clears once a tool call or non-empty text part follows.
+- `useTraySync` merges status across synced child stores and `useGlobalSessionStatusStore` so missing/idle entries never overwrite busy/retry entries.
 
-### Agent memory
+### Agent memory, terminal keepalive & catalogs
 
-- The client memory store feeds the Project notes panel, the Work status memory count and OpenChamber tools settings. What a session is told about memory is decided server-side by `packages/web/server/lib/session-knowledge`, so this store is not the session index.
-- The session directory is resolved to its project before the store is keyed. A session in a worktree carries the worktree's path, and keying by it files memories under a project nothing reads.
-- The directory is a parameter, not a read of `useEffectiveDirectory`: the hook runs above `SyncProvider`, and that hook throws outside the sync context, which blanked the whole app.
-- The store reloads on `agent-memory-changed`, because the agent writes mid-turn through its own tool.
+- The client memory store feeds Project notes, Work status memory counts, and OpenChamber tools settings (server `packages/web/server/lib/session-knowledge` decides what sessions receive). Directories resolve to their project before keying (preventing worktree-path splits), pass as an explicit parameter because the hook runs above `SyncProvider` (where `useEffectiveDirectory` throws), and reload on `agent-memory-changed`.
+- `useTerminalSessionKeepalive` touches active non-exited terminal session IDs per directory via `terminal.touchSessions` every 10 minutes while online.
+- `useSettingsModels` and `useSettingsImageModels` read directory-scoped catalogs from `useConfigStore`, calling `loadProviders({ directory })` only when unloaded or empty (retaining prior catalogs on failure). `useCallableModelProviders` unions configured catalog providers with `ompSettings.modelRoles`.
 
-### Terminal keepalive
+### Live readouts & on-demand loading
 
-- Terminals are touched once per directory. A terminal inside an isolated space is touched in that space, so its own runtime sees the activity and does not idle-reap a session whose tab is still open.
+- One shared clock drives all live readouts and waiting indicators to batch frames: spinners step every 250 ms, counters/blinks step every 1 s, and idle pages draw 0 frames.
+- `useOnDemandComponent` loads modules before rendering instead of using `React.lazy`/`Suspense` (avoiding React's 300 ms minimum fallback delay on first open).
+- Provider logo discovery wraps `import.meta.glob` fallibly so non-Vite runtimes (e.g. Bun tests) fall back to remote URLs. Custom brand aliases (`BRAND_LOGO_ALIAS`: `GLM`, `Grok`, `Kimi`) map to bundled artwork while staying out of `providerLogoIds` so extension `glm` logos are not replaced by `zhipuai`; `REMOTE_LOGO_ALIAS` bridges models.dev naming differences.
 
-### Catalog reads
+### Chat timeline & list scroll memory
 
-- A failed catalog or model-list request keeps the previous answer. An empty successful answer and a failed request are different states and never look the same.
-- Model lists are re-read when the provider catalog changes, on a provider login and on a runtime switch. A panel restored at launch otherwise keeps the empty answer OpenCode gave while it was still starting.
-- Directory-scoped lists name the current directory. Without one, the answer describes OpenCode's own working location, which need not hold the project's models.
+- `useChatTimelineScroll` owns `following-end` vs `free-scrolling` with `maintainScrollAtEnd` disabled. Real user gestures (wheel, touchmove, pointerdown, key, frame scroll, row expand) bump a generation counter so in-flight automatic movement aborts on mismatch without guard, settle, or entry-stick timers.
+- Reading positions are captured before hiding (before ref cleanup clears geometry); unknown at-end reads never clear saved records, and hidden containers never overwrite them. Message links page history until found or exhausted (ruling out typos/reverts), whereas remembered positions stop after a few batches.
+- `useListScrollMemory` handles scrollers that unmount with their list (`ScrollableOverlay` `memoryKey`/`memoryReady`, `ChangesPanel`, `ReceivedPagesTab`), recording per-key scroll offsets and restoring once in a layout effect before short placeholders clamp scroll. Unready/loading/failed/stale-query views neither record nor restore; `null` keys start at top, `undefined` keys do nothing, keys include `(runtime, directory, session, query, filter)`, and refreshing lists keep rows mounted. Highlighted-row alignment (e.g. directory picker) runs only on selection change. The module-level map survives panel unmounts (callers passing a custom `memory` map must pass a stable reference); virtualizers receive `initialOffset` via `savedListScrollOffset`. Swapped-content single scrollers use `usePreviewReturnScroll` (`components/references`).
 
-### Live readouts
+### Read-aloud, TTS & dictation
 
-- One shared clock drives every live readout and waiting indicator. Spinners step on a 250 ms beat; everything else changes on every fourth beat. A page with only a counter or a blink draws one frame a second, and a page with no indicator draws none.
+- Audio unlock, foreground eligibility, and active-reading ownership live in `lib/voice/DOCUMENTATION.md`; dictation capture, replay, and salvage live in `lib/dictation/DOCUMENTATION.md`.
+- Local TTS pipelines sentence synthesis (playing chunk 1 while synthesizing chunk 2) and splits only the first chunk at a clause boundary (reducing time-to-first-audio without chopping prosody later).
+- Cancelling dictation dismisses the overlay immediately without awaiting mobile WebView audio-graph teardown (~1 s).
+- Read-aloud automation adds every finished message present at session open to its baseline (never auto-playing on open or trim-back), and a reply claimed in one window is skipped by others.
 
-### Chat timeline scroll
+### Polling, control-stream sync & settings
 
-- `useChatTimelineScroll` decides which of two modes is active, `following-end` or `free-scrolling`, and issues one deterministic scroll command for the list. The list's own `maintainScrollAtEnd` stays off so only one writer moves the viewport.
-- Opting out of automatic movement follows real gestures (wheel, touchmove, pointerdown, key, frame scroll, row expand), not inferred intent from scroll positions. Each gesture bumps a generation counter; in-flight automatic movement compares its captured generation and aborts when they differ. There are no guard, settle or entry-stick timers.
-- A remembered reading position is captured before the list is hidden, because ref cleanup can run after the hide when nothing measurable is left. An unknown at-end measurement never clears the record, and a hidden container never overwrites it.
-- A message link is an explicit request: it loads history until the message is found or the history ends. A remembered position is a convenience and gives up after a few batches.
+- Live streams are authoritative for the session list; timed snapshots only catch missed deletions while visible (desktop shells use shell visibility events rather than `document.visibilityState`, because disabled background throttling keeps hidden windows reporting visible and a hidden-start window would never start polling). After a stream gap, only the head of the list is read; deletions wait for the next full sweep.
+- Catalog hooks (guests, marks, source control, trackers, quota providers) re-read on control-stream reconnect; hooks that only read stores leave loading/switching to the owning surface. Notifications share the single control stream (avoiding extra HTTP/1.1 `EventSource` slots).
+- When an active `browserProvider` extension is paused, removed, or loses approval, the server resets it to `builtin` and announces the reset; the hook mirrors the store and notifies the user.
+- `useConversationSearch` discards stale non-current responses; `useMessageSearch` keeps prior hits visible while the next query loads to avoid flashing empty.
+- `useFallbackPrefill` prefills an empty routing fallback once from the first loaded server config; clearing saves `fallback: null` and consumes the prefill so later config reloads never resurrect it.
+- `useSettingsFileSync` listens for `settings-files-changed` and reconnects, invalidating the settings cache immediately on event arrival (advancing the read revision so in-flight reads cannot commit stale documents or discard racing save echoes) and coalescing sync + theme adoption to one follow-up read.
 
-### List scroll memory
+### Routing, directories & worktrees
 
-- `useListScrollMemory` covers a list that leaves the screen together with its scroller: a file preview, a diff tab. It records the offset per key from the scroller's own scroll events and restores it in a layout effect, so a short replacement cannot clamp the browser's restore to its own height. Lists opt in through `ScrollableOverlay`'s `memoryKey` and `memoryReady` props or `ChangesPanel`'s for its own scroller; only a raw scroller outside those primitives (`ReceivedPagesTab`) binds the hook itself.
-- Content that is not the key's own (a list still loading, a loading placeholder, a failed read or search, rows a previous query left on screen) neither restores nor records (`ready`), or an offset the browser clamped to the placeholder would be saved as the list's. A binding restores once: a later `ready` flip must not move a list already on screen, which would yank it under the user. A null key is a view without a list and starts at its top; an undefined key keeps no memory and attaches no scroll listener. Each folder, search, mode and repository is its own key. A key carries what makes a list its own (runtime, directory, session, query, filter) and nothing it shares with another list; a list that refreshes keeps its rows on screen rather than a placeholder.
-- A list that aligns a row of its own, the directory picker's highlighted row, does that only when the selection moves. Alignment on every content change lands after the restore and takes the position back.
-- The offset map is module-level, so an offset outlives the panel that held the list. `memory` exists for a caller that needs its own map, such as a test, and must be stable: a map created per render rebinds the scroller's listener on every render.
-- A virtualizer computes its first offset while rendering, before the scroller mounts, and writes it on attach; it takes the saved offset as `initialOffset` (`savedListScrollOffset`).
-- The other shape, one scroller that stays mounted while a preview swaps its content, is `usePreviewReturnScroll` in `components/references`; it restores on the same node only.
+- Route writes suppress during route application, and only the latest applied request normalizes history. URL-named sessions wait for bootstrap without being dropped early; empty routes supersede pending startup and close Settings.
+- Directory priority: `session > worktree attachment/metadata > draft override > chat root > global directory` (shared by hook and imperative resolver). Managed chat drafts carry no directory until named by the server (never inheriting the active project's files/commands/skills); concrete directories resolving to no project also never fall back to the active project. Settings keeps its own project selector without calling `setActiveProject`.
+- Secondary worktrees probe at git toplevel; opening a surface re-probes cached "not a repository" / "no commits yet" states and submodules (no polling). Unresolvable selected repositories drop and trigger re-discovery without auto-reselecting failed probes. Established roots keep their own data and offer submodules in the picker (only roots with no repository temporarily auto-select a nested one until their first commit). Change surfaces suppress uncommitted noise while a worktree's setup/reset is pending.
 
-### Read-aloud, TTS and dictation
+### Keyboard, focus & platform behavior
 
-- Mobile Safari only unlocks audio inside a user gesture. Playback uses one shared `AudioContext`, resumes it when suspended, and plays a silent buffer to unlock; preparation must happen before the first asynchronous step.
-- Local TTS synthesizes sentence chunks in a pipeline: the first chunk plays while the next synthesizes. Only the first chunk gets a clause split; splitting every sentence would chop prosody once playback hides synthesis time.
-- Dictation streams microphone chunks while recording and keeps the server's partial transcript plus the audio segments so a failed dictation can be salvaged or retried instead of recording again.
-- Cancelling dictation dismisses the overlay immediately. Tearing down the audio graph can take about a second on mobile WebViews and must not delay the visible response.
-
-### Polling and control-stream synchronization
-
-- The live event stream is authoritative for the session list. The timed snapshot only finds deletions the stream could not report, and runs while the app is visible.
-- On desktop a hidden window still reports the document as visible because background throttling is off, so the poll follows the shell's own visibility events. A queried starting state can leave a window that starts hidden stopped for good.
-- After a stream gap the head of the list is read, because sessions created during the gap arrive in no event. Deletions wait for the next full sweep.
-- Hooks that mirror server-owned catalogs (guests, marks, source control, trackers, quota providers) re-read after a control-stream reconnect. A change made during the gap was announced to nobody.
-- The server owns the browser provider choice. When the chosen extension is paused, removed or loses approval, the server writes `builtin` back and announces a reset; the hook mirrors that into the store and tells the user.
-- Notifications read the app's control stream; a separate `EventSource` would consume another HTTP/1.1 connection slot in every browser tab.
-- A hook that only reads a store leaves catalog loading and runtime switching to the surface that owns it.
-- A search drops an answer to anything but the current request. `useConversationSearch` never shows content from an earlier key, while `useMessageSearch` keeps the previous hits visible while the next query loads so the list does not flash empty.
-
-### Read-aloud automation
-
-- Every finished answer present when a session opens belongs to the baseline. Opening a conversation never starts playback, and trimming back to an older answer does not read it for the first time.
-- A reply claimed in one window is not read by another.
-
-### Routing
-
-- A route write is suppressed while a route is being applied, and only the latest applied request may normalize the current history entry.
-- The session named in the URL is retained until directory and message bootstrap catch up. A route that startup would drop is not acknowledged.
-- An empty route supersedes pending startup and closes Settings.
-
-### Directories and projects
-
-- Directory priority is session, worktree attachment or metadata, draft override, chat root, then the global directory. The hook and the imperative resolver share this one ordering.
-- A managed chat never falls back to the active project, because that project's files, commands and skills would leak into the chat, and project actions would run inside the chat folder.
-- A concrete directory that resolves to no project owns nothing. Falling back to the active project there shows one project's knowledge under another project's name; the fallback exists only for states with no directory at all.
-- Settings has its own project selector and never activates a project, so reading another project's MCP servers does not relocate the rest of the app.
-
-### Worktrees and git surfaces
-
-- A secondary worktree is probed at its toplevel, not the active subdirectory, so worktree operations receive a valid root.
-- A cached "not a repository" answer goes stale when a terminal or agent runs `git init`, and a cached "no commits yet" goes stale at the first commit. Opening the surface probes again; it does not poll.
-- Repository discovery runs per opening because a submodule added outside the app leaves no event behind.
-- A selected repository that no longer resolves is dropped and discovery runs again. Repositories that already failed a probe are not auto-picked again, which would loop probe and discovery.
-- An established root keeps its own data and offers its submodules in the picker. Only a root with no repository auto-selects a nested one. That guess is not persisted and yields once the root has its own commit.
-- A worktree whose creation has not finished looks dirty: its setup commands and initial git reset are still running. Surfaces that report uncommitted changes consult the pending state and show nothing instead of reporting bootstrap noise.
-
-### Keyboard, focus and window behavior
-
-- Shortcut handling is scoped by surface: VS Code, the phone shell and the desktop app each receive only the chords their UI can act on.
-- A completion key typed into an editable target is a deliberate sequence only when the prefix was armed from that same target. Otherwise it is typing and must not be swallowed.
-- Double Escape from a chat's composer stops that chat's run; the first press arms the prompt and the second within three seconds stops it. An Escape already prevented was spent by the composer itself.
-- The Shift flag follows `shiftKey` on every keyboard and pointer event rather than pairing Shift keydown with keyup, because a keyup can be swallowed. Window blur resets it.
-- The document root never scrolls. Chromium still scrolls hidden-overflow ancestors programmatically, most visibly to reveal a textarea caret, so root scroll is snapped back to zero.
-
-### Desktop and mobile platform
-
-- The tray and dock badge admit only sessions with a sidebar row. Sessions from unconfigured directories cannot be opened or cleared from there, and pending approvals follow the same rule.
-- Tray status comes from the status map, not the session list: a session can have a live status before it appears in a list, and several stores can list it. A session is active when either the synced child stores or the cross-project map says so.
-- Push visibility on the native app follows `App.appStateChange`. Web visibility signals are unreliable in a WKWebView, where `hasFocus()` can report false while the app is active, which leaked push notifications.
-- iOS grants `navigator.wakeLock` only inside a tap, so the native app uses its own idle-timer plugin. Android drops the wake lock when the app leaves the screen, so it is requested again on visibility.
-- In-flight archive retries stay quiet and never open a trust prompt from a background pass.
-
-## Decisions
-
-### Why the chat timeline uses gesture generations and not timer windows
-
-Timer windows had to infer whether a scroll write came from the hook or the user. A generation counter records the user's gesture directly, so in-flight automatic movement can abort on its next frame. This removed the guard, settle and entry-stick timers.
-
-### Why a form whose tool call ended no longer holds the turn
-
-The permission and form indicators take priority so the user can answer a blocking prompt. Using the mere presence of a form as a hold kept the status idle after the tool call had ended, which took Stop and Queue away from a running turn (#5391).
-
-### Why the queue falls back to the trailing assistant message
-
-A missed busy event leaves no status entry while a turn still streams. The trailing in-flight assistant message is live evidence of that turn, so the queue treats it as busy and drains when the message completes or an idle status lands.
-
-### Why Settings reads a project without activating it
-
-Selecting a project in Settings used to call `setActiveProject`, which moves chat, sessions, files and git. Reading another project's MCP servers silently relocated the user, so Settings keeps its own selected project and leaves activation to the rest of the app.
-
-### Why a chat draft never inherits the app's project directory
-
-The chat root is managed by the server and is not the project the user was last in. Inheriting the active project exposed its files, commands and skills inside a managed chat. Until the server names the root, the draft has no directory.
-
-### Why the native app uses `appStateChange` for push visibility
-
-`document.visibilityState` and `hasFocus()` are unreliable in a WKWebView. The app reported itself hidden while foregrounded, and the server's focus gate stopped suppressing push. The shell event is authoritative.
-
-### Why local TTS splits only the first chunk at a clause boundary
-
-A long opening sentence delays the first audio. Splitting it at a comma or semicolon helps only there; clause splits inside every sentence chop prosody, and later chunks are hidden by playback of the previous one.
-
-### Why the timeline loads a message link until the message or the history start
-
-A link is an explicit request, so a typo or a reverted message has to be ruled out rather than silently leaving the reader at the end. A remembered reading position is a convenience and stops after a few history batches.
-
-### Why `useOnDemandComponent` exists instead of `React.lazy` and `Suspense`
-
-React keeps content that replaces a fallback hidden for at least 300 ms. Loading the module before rendering shows no fallback, so the first open of an on-demand surface is not held back.
-
-### Why the provider logo glob is failable
-
-Vite rewrites `import.meta.glob` at build time; a runtime without that transform, such as the Bun test runner, throws on the call. Keeping the call failable lets the hook fall back to the remote logo URL.
-
-### Why provider brand names alias to bundled plan artwork but stay out of `providerLogoIds`
-
-Brand names users give custom providers (`GLM`, `Grok`, `Kimi`) pick the app's own artwork for the provider behind the brand through `BRAND_LOGO_ALIAS`. They stay out of `providerLogoIds`, so an extension's logo for `glm` is not replaced by one it ships for `zhipuai`. The remote lookup adds `REMOTE_LOGO_ALIAS` because models.dev names some artwork after the provider rather than the plan the bundled file is named for.
-
-### Why old worktree archive failures retry quietly
-
-One toast per failing worktree is enough. A background pass also never opens the trust prompt, which belongs to a foreground action.
-
-### Why the tray counts only sessions with a sidebar row
-
-A session without a row cannot be opened or removed from the tray, and its dock count could never be cleared. It would also take one of the tray's limited slots.
-
-### Why the tray reads the cross-project status map and not `/session/status`
-
-The per-directory endpoint creates an OpenCode instance for every directory it is asked about. The host's seeded map covers the same startup gap without those instances, and live events keep it current.
-
-### Why agent memory is keyed by project and not by session directory
-
-A worktree session directory is not where memories are stored. The sync resolves the session to its project first, using the same authority as the Project notes panel; keying by the worktree path files memories under a project nothing reads.
-
-### Why a failed model-list request keeps the previous answer
-
-An empty list reads as "nothing available" and leaves a restored walkthrough picker broken. A transport failure is not an answer, so the known list stands until a read succeeds.
-
-### Why one clock drives every live readout
-
-Each indicator with its own timer drew on its own schedule, and a page with many indicators produced a frame for each. One clock puts them in the same frames: a spinner beat every 250 ms, and one second for counters and blinks.
-
-### Model routing settings
-
-`useFallbackPrefill` fills an empty routing fallback once from the first loaded
-server config so the picker shows the current model as a starting point. Its
-picker handler saves a cleared pick as `fallback: null` rather than an empty
-provider/model pair, and once the user unsets the fallback the prefill is
-consumed — a later config load must not resurrect it.
-
-### External settings file edits
-
-`useSettingsFileSync` subscribes to the control stream for the host's
-reconciled `settings-files-changed` announcements (and for stream reconnects),
-invalidates the settings cache as each event arrives and re-syncs with theme
-adoption. Runs are coalesced: a change arriving mid-sync triggers exactly one
-follow-up read. The invalidation must happen at event arrival, not at the
-follow-up run's start: each invalidation advances the settings read revision,
-which is what stops the outstanding read from committing its older document —
-a second invalidation after that read committed would discard a save echo
-that races the events.
+- Shortcut handling is scoped to desktop vs mobile UI capabilities. Editable-target completion keys consume sequences only when the prefix was armed from that target; double Escape in a chat composer stops the run (first press arms for 3 s; composer-handled Escapes do not arm).
+- Shift tracking reads `shiftKey` on every keyboard/pointer event and resets on window blur (keyup events can be swallowed). Document root scroll snaps back to `0` against Chromium caret-reveal scrolling.
+- Tray and dock badges admit only sessions with a sidebar row (so counts can be opened/cleared); tray status unions synced child stores and the cross-project status map rather than polling per directory.
+- Native push visibility tracks `App.appStateChange` because WKWebView `hasFocus()` can falsely report false while active. Native apps use a custom idle-timer plugin on iOS (`navigator.wakeLock` requires tap) and re-request Android wake lock on visibility. Background worktree archive retries stay quiet (at most one toast per failing worktree) and never open foreground trust prompts.

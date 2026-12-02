@@ -2,56 +2,36 @@
 
 Use this guide when running OhPiChamber behind Nginx, Nginx Proxy Manager, Caddy, Cloudflare, or another reverse proxy.
 
-## Before you proxy it
+## Before you proxy
 
-1. Confirm OhPiChamber works directly first.
-2. Open `http://<server-ip>:3000` or your custom port from the same network.
-3. Only add the reverse proxy after the direct connection works.
+Confirm OhPiChamber works directly on the LAN (`http://<server-ip>:3000` or your custom port) before placing a proxy in front of it.
 
-## What the proxy must support
+## Proxy requirements
 
-- SSE without buffering:
-  - `/api/agent/v1/sessions/:sessionId/events` (main live session event stream; the Host sets `X-Accel-Buffering: no`)
+- **SSE without buffering, caching, or gzip** (`proxy_buffering off`, `proxy_cache off`, `gzip off`; the Host sets `X-Accel-Buffering: no`):
+  - `/api/agent/v1/sessions/:sessionId/events` (main live session event stream)
   - `/api/openchamber/events` (control, scheduled tasks, and web notifications event stream)
-  - `/api/notifications/stream` (legacy notification stream)
-- WebSockets:
+  - `/api/notifications/stream` (compatibility notification stream)
+- **WebSockets (`Upgrade` and `Connection` headers)**:
   - `/api/terminal/ws` (integrated PTY terminal)
   - `/api/dictation/ws` (voice dictation)
   - `/api/guests/:guestId/surface/ws` (extension live surface)
   - `/api/dev-tunnel` (dev-tunnel WebSocket forwarding)
-  - `/api/event/ws` and `/api/global/event/ws` also exist server-side for legacy/hub compatibility; the live UI uses `/api/agent/v1/sessions/:sessionId/events`
-- Large request bodies for attachments and file operations
-- Long-lived read timeouts for live streams and terminal sessions
-- Forwarded client IP headers when using UI login rate-limiting behind a non-loopback proxy
-
-## Rules that matter
-
-- Enable WebSocket proxying (`Upgrade` and `Connection` headers).
-- Disable buffering and caching on SSE routes.
-- Keep compression enabled in only one layer (disable gzip on the proxy/CDN when OhPiChamber compresses, or disable compression on the Host).
-- Forward `Host`, `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`.
-- Set `OPENCHAMBER_TRUSTED_PROXIES` when the proxy connects from a non-loopback address so login rate-limiting sees the real client IP.
-- Increase body size limits if users upload files.
-
-## Quick checklist
-
-- OhPiChamber reachable directly on LAN
-- WebSocket upgrade headers configured for `/api/terminal/ws`, `/api/dictation/ws`, `/api/guests/:guestId/surface/ws`, and `/api/dev-tunnel`
-- SSE routes have `proxy_buffering off`, `proxy_cache off`, and `gzip off`
-- `gzip off` on the proxy host if OhPiChamber compresses HTTP responses
-- `client_max_body_size` large enough for attachments
-- `proxy_read_timeout` long enough for streams
-- `OPENCHAMBER_TRUSTED_PROXIES` configured if the proxy is not on loopback
+  - `/api/event/ws` and `/api/global/event/ws` (compatibility streams; the live UI uses `/api/agent/v1/sessions/:sessionId/events`)
+- **Forwarded headers**: pass `Host`, `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`.
+- **Request bodies and timeouts**: raise body limits (such as `client_max_body_size 50M`) for attachments and file uploads, and use long read/send timeouts (such as `3600s`) for live streams and terminal sessions.
+- **Single-layer compression**: compress at either the Host or the proxy/CDN, never both.
 
 ## Trusted proxies and login rate-limiting
 
 By default, OhPiChamber trusts `X-Forwarded-For` only from loopback addresses (`127.0.0.0/8`, `::1`). If your reverse proxy runs on another host, container bridge, or private subnet, set `OPENCHAMBER_TRUSTED_PROXIES` to a comma-separated list of proxy IPs or CIDR ranges (for example, `10.0.0.0/24, 172.18.0.2, fd00::5`). Without it, failed login attempts from different users behind the proxy share the proxy's IP in the rate-limiter.
 
-## Compression
+## Compression and CDNs
 
-- Web runtime enables gzip with a 1 KB (`1024` bytes) threshold and automatically skips `Accept: text/event-stream` requests, SSE endpoints, and `Content-Type: text/event-stream` responses.
+- Web runtime enables gzip with a `1024`-byte threshold and skips `Accept: text/event-stream` requests, SSE endpoints, and `Content-Type: text/event-stream` responses.
 - Desktop runtime (`OPENCHAMBER_RUNTIME=desktop`) disables HTTP compression by default.
-- `OPENCHAMBER_SKIP_API_COMPRESSION=true` disables gzip compression on `/api/*` responses; `OPENCHAMBER_COMPRESS_API=true` forces `/api/*` compression (or `false` disables it).
+- Set `OPENCHAMBER_SKIP_API_COMPRESSION=true` to disable gzip on `/api/*` responses, or `OPENCHAMBER_COMPRESS_API=true` / `false` to override the default.
+- If a CDN (such as Cloudflare) sits in front of your proxy, disable compression at one layer to prevent broken responses or mismatched `Content-Encoding` headers (Cloudflare: Rules → Compression → disable or Passthrough; Nginx: `gzip off`; Caddy does not re-compress already compressed responses). Also check CDN settings so SSE routes are never buffered.
 
 ## Example: Nginx
 
@@ -283,11 +263,6 @@ location / {
 
 - `client_max_body_size` is too small
 
-### Everything works locally, but breaks only behind the proxy
-
-- the proxy is compressing or buffering live SSE traffic
-- the proxy is stripping WebSocket upgrade headers
-
 ## Example: Caddy
 
 <details>
@@ -317,20 +292,3 @@ reverse_proxy 127.0.0.1:3000 {
 </details>
 
 Caddy handles WebSocket upgrades automatically. `flush_interval -1` forwards SSE chunks immediately without buffering.
-
-## CDN and double-compression warning
-
-If you place a CDN (such as Cloudflare) in front of your reverse proxy, avoid double compression:
-
-- OhPiChamber web runtime compresses HTTP responses with gzip (1 KB threshold) by default.
-- Cloudflare and other CDNs also compress responses by default.
-- Compressing twice can produce broken responses or mismatched `Content-Encoding` headers.
-
-Disable compression at **one** layer:
-
-- **Cloudflare:** Rules → Compression → disable (or use "Passthrough" mode).
-- **Nginx:** `gzip off` (shown in the examples above).
-- **Caddy:** Caddy does not re-compress when the upstream already sends compressed content.
-- **OhPiChamber:** set `OPENCHAMBER_SKIP_API_COMPRESSION=true` to disable `/api/*` gzip compression on the Host.
-
-OhPiChamber excludes SSE routes from compression, but a CDN may still buffer them. Check your CDN settings for disabling buffering on SSE paths.

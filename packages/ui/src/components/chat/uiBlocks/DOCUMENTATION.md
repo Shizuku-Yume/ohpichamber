@@ -2,189 +2,110 @@
 
 ## Ownership
 
-An assistant reply can carry fenced `openui-lang` blocks. This module owns the catalog of components those blocks may use (`catalog.ts`), how a block is parsed and drawn (`UiBlock.tsx`), and the text that tells an agent how to write one (`guidance.ts`). The Markdown renderer decides where a block draws (`MarkdownCode`, `MarkdownUiBlock`). The Agent Service delivers the generated built-in guidance in the native `openchamber_render` tool description, not a session prompt or an OpenCode plugin.
+An assistant reply can carry fenced `openui-lang` blocks. This module owns the component catalog (`catalog.ts`), block parsing and rendering (`UiBlock.tsx`), reply submission (`replyAnswer.ts`), and the built-in guidance text (`guidance.ts`). The Markdown renderer decides where a block draws (`MarkdownCode`, `MarkdownUiBlock`). The Agent Service delivers the generated guidance inside the native `openchamber_render` tool description.
 
 ## Invariants
 
-- Only an assistant reply on screen draws interactive blocks: `MarkdownRenderer` sets `uiBlocks` for the `assistant` variant. Copies keep the source; image exports draw built-in blocks with the captured Markdown theme and retain unavailable extension source. Export roots do not mount another theme service. User messages, reasoning, tool output and documents show the fence as code.
-- The catalog in `catalog.ts` is the one source for the parser, validation and the agent's signatures of the built-in components. An extension's component never takes a catalog name or one an earlier extension holds. After changing it, run `bun run --cwd packages/ui ui-blocks:generate`; `guidance.test.ts` fails while the worker copy is stale.
-- A finished block that has any parser error, an undefined or unused name, state, a query or a mutation, or no `Stack` root draws nothing but its source and a short note. One exception: a reply's block with no fields, Buttons or expressions that is not cut short draws its sound parts and says what it lost, under the block. A block never shows with parts silently dropped.
-- While a block streams, a node keeps drawing its last props that parsed against its schema; a node that never parsed draws nothing.
-- Fields and Buttons act only once a block is finished and has somewhere to answer: an assistant reply that has settled, or a page whose call still waits. Anywhere else they show disabled.
-- A page takes one answer: a press answers the waiting call at once, and the block freezes.
-- In a reply a press only chooses. A decision is the buttons of one card whose title no other card in the block shares, named by the title; elsewhere, the buttons that share a `value` (buttons without one make one more). Each decision takes one answer: a button, the card's note alone, or both. Once every decision has one, or the user presses "Send chosen", the answers go to the agent in one piece and the block freezes. An answered card without fields folds with its answer and a way to change it before sending. Narrow cards give the title its own row.
-- A reply block with fields and no Button has no press to send them, so it gets the "Send" button a waiting form gets and the same Sent / Not sent line. It stays disabled until a field has a value and is gone after the send. After a failed send, clearing every field leaves it disabled and hides only the "Not sent" line, which returns with a value; a block with a frame that answers keeps the line. A block with any Button sends through its buttons alone, so it gets no second one.
-- A primary button is the agent's pick and is tinted until its decision has an answer; then only the chosen button is, with a check.
-- `@openuidev/lang-core` is a dependency of this private package only, bundled at build time. It never goes into `packages/web`'s dependencies.
-- The renderer also runs outside the app, in a page shared with other people (`../../../share-document/DOCUMENTATION.md`), built with the app's stores, runtime and Markdown renderer swapped for small stand-ins. A new import in its subtree lands in every shared page and may need a stand-in there.
-- Finished trees pass the runtime schemas even when the parser accepts them: object-literal elements, partial nodes and chart series with a different value count from their labels remain invalid.
-- An answer is claimed synchronously before React state updates, because an extension frame can submit twice within one render. Only a failed send releases the claim; an answer arriving through session sync also freezes the mounted block.
-- A note sits outside a button Row, which moves as one unit. A tab's content container stays mounted even without a selected tab so an inserted Send remains reachable.
-- A missing chart point stays missing: lines break there and bars omit it. An isolated point always has a dot because no line reaches it.
-- Chart focus and pinned labels clear when streamed edits or tab changes shrink their data, so they never reference removed entries. Pointer exit has a short delay so slipping off a line and back does not make its focus blink.
-- The kit's theme variables reach the root before paint and update with theme changes, so blocks share the page's colours on their first frame.
-- Choice controls own keyboard focus and stop their click from bubbling to the clickable option row, so one press changes the selection once. Disabling a date field includes its time inputs and menu.
+- Only an assistant reply on screen draws interactive blocks (`MarkdownRenderer` sets `uiBlocks` for the `assistant` variant). Copies keep the source; image exports draw built-in blocks with the captured Markdown theme and keep unavailable extension source. Export roots do not mount a theme service. User messages, reasoning, tool output, and document previews show the fence as code.
+- `catalog.ts` is the single source for the parser, validation, and agent component signatures. Extension components (`contributes.blocks`) cannot claim a built-in name or one already claimed by an earlier extension. After changing the catalog, run `bun run --cwd packages/ui ui-blocks:generate`; `guidance.test.ts` fails while the worker copy is stale.
+- A finished block with any parser error, undefined or unused name, `$state`/query/mutation, or no `Stack` root draws only its source and diagnostic reasons, except a reply block with no fields, Buttons, or expressions (and not cut short) renders its sound parts with the lost-part notice beneath it. A block never drops parts silently.
+- While streaming, a node renders the last props that parsed against its schema; nodes that have never parsed draw nothing.
+- Fields and Buttons are active only once a block is finished inside a settled assistant reply or a waiting `openchamber_render` page; elsewhere they render disabled.
+- A waiting page takes one answer: pressing a button submits immediately and freezes the block.
+- In a reply block, presses select choices rather than sending immediately. Each card with a unique title is one decision named by that title; elsewhere buttons sharing a `value` form a decision (buttons without a `value` form one group). Each decision takes a button, the card's note alone, or both. Once every decision has an answer, or the user presses "Send chosen", all answers submit together and the block freezes. Answered cards without fields fold with their answer and a Change toggle; narrow cards put the title on its own row.
+- A reply block with fields and no Button gets a "Send" button and Sent / Not sent status line; it stays disabled until a field has a value and disappears after send. On a failed send, clearing every field disables Send and hides "Not sent" until a value is entered (blocks with an answering extension frame keep the line). Blocks with any Button send through those buttons alone.
+- A primary button marks the agent's recommendation and stays tinted until its decision is answered, when only the chosen button carries the tint and check.
+- `@openuidev/lang-core` is a dependency of `packages/ui` only and must stay out of `packages/web`'s dependencies.
+- `UiBlock` also runs standalone inside shared pages (`../../../share-document/DOCUMENTATION.md`) where stores, runtime APIs, and Markdown rendering are replaced by shims; new imports under `uiBlocks/` enter shared-page bundles and may require shims there.
+- Finished trees must pass runtime schemas even when accepted by the parser: object-literal elements, partial nodes, and chart series whose value count differs from labels remain invalid.
+- Submissions are claimed synchronously before React state updates so extension frames cannot double-submit within one render; only a failed send releases the claim, and answers arriving via session sync freeze the mounted block.
+- Card notes sit outside button `Row`s so the row moves as one unit. A `Tabs` content container stays mounted even without a selected tab so an injected Send remains reachable.
+- Missing chart points break lines and omit bars; isolated points still draw a dot. Chart focus and pinned labels clear when streaming edits or tab changes shrink data, and pointer exit debounces briefly to prevent hover flicker across lines.
+- Kit theme variables apply at the root before paint and update with theme changes.
+- Choice controls own keyboard focus and stop click propagation to the option row; disabling a date field disables its time inputs and menu.
 
 ## Decisions
 
 ### Why image exports draw an inert block
 
-Detached exports use `UiBlock` because they have no session provider. Nested Markdown inherits the image purpose, theme and highlighting. Both renderers load before capture; animations stop so bars retain their full size.
-
-Extension frames have no offscreen snapshot, so exports keep their source and diagnostic beside sound built-in parts. A failed chunk also keeps source. Export loading retries without navigation because a reload would cancel capture ([on-demand imports](../../../lib/DOCUMENTATION.md#on-demand-imports)).
+Detached exports use `UiBlock` without a session provider; nested Markdown inherits the `image` purpose, theme, and syntax highlighting. Animations pause so progress bars render at full size. Extension frames have no offscreen snapshot, so exports keep their source and notice beside sound built-in parts; failed chunks fall back to source and retry without page reloads ([on-demand imports](../../../lib/DOCUMENTATION.md#on-demand-imports)).
 
 ### Why an extension's component is a frame in the block
 
-An active extension adds components to the block's language (`contributes.blocks`): `parseUiBlock` takes the set, and the agent reads their signatures from the session's `openchamber.extensions` entry, which the server formats because `lang-core` stays out of its package. `ExtensionBlockFrame` draws a call in the extension's own sandboxed page, mounted once the block is finished and on screen, and a row that scrolls away gives the frame back and keeps its height. A name without its extension is an unknown component: a reply draws the rest and says what it lost, as with any other broken part. The phone draws extension components like the desktop, with no manifest opt-in: the server teaches the agent their signatures whatever the client, so a phone that left them out lost part of a reply and failed every waiting page that used one (`notDrawn`). Only VS Code, which loads no extensions, leaves them out. Templates over the catalog were the first design and were dropped, since they draw nothing an agent could not write itself (`packages/sdk/DOCUMENTATION.md`).
+Active extensions add components to `parseUiBlock` (`contributes.blocks`), and the server formats their signatures into `openchamber.extensions` so `lang-core` stays out of `packages/web`. `ExtensionBlockFrame` mounts each call inside the extension's sandboxed frame once the block is finished and first scrolled into view (`IntersectionObserver`); once mounted it stays mounted, and remembered heights restore the frame's geometry across virtualization remounts. When an extension is absent, its component is unknown and the reply renders remaining sound parts with an unavailability notice. Mobile surfaces (hosted mobile web and Capacitor) mark the guest catalog unsupported, so extension components never resolve there and draw as unknown.
 
-### Why OpenUI's language and not our own JSON format
+### Why OpenUI's language and only `lang-core`
 
-The language streams well: the parser returns a partial tree for any prefix, so a block grows while the reply arrives, and its diagnostics name the component, argument and signature. Positional arguments are the risk for weaker models; the catalog keeps argument lists short and close to OpenUI's standard catalog.
-
-### Why only `lang-core` and not OpenUI's React renderer or component kit
-
-`@openuidev/react-lang` brings devtools with a second lucide version, and `@openuidev/react-ui` a whole component kit (Radix, d3, Markdown, syntax highlighting) that we would override anyway. Drawing the evaluated tree with our own components keeps the look in our theme and the bundle small.
+`lang-core` streams prefix-by-prefix so blocks grow live and diagnostics identify component, argument, and signature. `@openuidev/react-lang` and `@openuidev/react-ui` bundle competing UI/icon stacks and override styling; rendering the evaluated tree with OpenChamber components preserves theme consistency and bundle size.
 
 ### Why the worker gets generated text and not the catalog
 
-The renderer's catalog and language parser stay in the UI workspace. The worker imports only the generated string, so it does not load browser modules or acquire a runtime dependency on the renderer's catalog packages.
+Exporting a generated signature string keeps the catalog, parser, and browser dependencies out of the Agent Service worker.
 
-### Why a reply's answer is synthetic input and not a user message
+### Why a reply's answer records metadata and sends synthetic context
 
-The choices in a reply's block reach the agent as OpenCode synthetic input with `resume: true` (`replyAnswer.ts`), which starts the agent's next turn without a user bubble. Sending each press as a user message, as the first version did, gave the agent a turn per press: with four cards it answered the first choice and drew the other three again. Collected into one input, the agent gets the whole decision at once. The input's metadata (`openchamberUiBlockAnswer`: message id, block key, answer) is the authoritative record. A block on a waiting `openchamber_render` call answers that call through `/api/openchamber/render/answer`, like an HTML page.
+`sendUiBlockReplyAnswer` (`replyAnswer.ts`) writes the answer into `session.metadata.openchamber.uiBlockAnswers` via `patchSessionMetadata` so every client renders the block as answered after reload, then sends `sendMessage` with `context: [{ kind: 'synthetic', text }]` using the session's last model selection (`resolveReplyOptions`) so the agent continues without a visible user bubble. Sending per-press user messages would trigger a turn per card instead of collecting all decisions together. A waiting `openchamber_render` call submits through `/api/openchamber/render/answer` instead.
 
-### Why unsent reply choices stay in the current browser session
+### Why unsent reply choices stay in `sessionStorage`
 
-The reply host saves drafts in session storage so switching threads or reloading does not lose a partially answered block. Drafts are scoped to the runtime, directory, session, message and block. Sending successfully or loading a recorded answer clears the draft. Closing the browser session ends draft retention; waiting pages and exports do not use this storage.
-
-A restored draft can be sent again after a send whose response was lost, so the synthetic input's ID is kept in session storage under the same scope (`stableReplyInputId` in `answer.ts`). OpenCode admits an input ID once, and a retry with the same ID returns the first admission: the block gets one answer and the agent one turn.
+`ReplyUiBlock.tsx` persists unsent drafts in `sessionStorage` keyed by `[runtimeKey, directory, sessionId, messageId, blockKey]` so thread switches and reloads preserve partial selections, clearing the draft on send or recorded answer. Waiting pages and exports do not persist drafts.
 
 ### Why Table draws as a Markdown table
 
-A `Table` in a block becomes a GFM table string drawn by the chat's Markdown renderer, so it gets the same column fitting, copy and download as a table written straight into a reply; a second table implementation drifted from it in every detail. Cells escape the pipes that would split them and keep their own backslashes.
+`Table` renders a GFM table string through the chat's Markdown renderer so column fitting, copy, and download match reply Markdown tables without a second table implementation. Cells escape `|` and preserve backslashes.
 
 ### Why text with a block stays out of a collapsed Activity
 
-Text the agent wrote before a later step counts as a step, so a collapsed Activity used to fold it away, blocks included: a showcase of eight blocks followed by one question showed only the question. `getShownPages` lists such text with the pages, so it stays in view like them (`message/parts/DOCUMENTATION.md`).
+`getShownPages` includes non-final assistant text containing an interactive `openui-lang` fence so collapsed Activity keeps earlier blocks visible in place (`../message/parts/DOCUMENTATION.md`).
 
 ### Why blocks and HTML pages share one visual kit
 
-Chart series colours, badges and their tones, legend dots, bars on their track and boxes come from `../lib/visualKit.ts` in both a block and an HTML page an agent draws (`message/parts/htmlRender.ts`). They drifted apart before: a mockup page coloured its first series with the theme's accent while a block drew a fixed blue, and a badge was a pill on a page and a square in a block. The module holds the values (`kitVariables`, `chartSeriesColors`) and the CSS (`KIT_SHARED_CSS`); a page carries both in its document, a block sets the variables on its root and the CSS is added to the app's document once. On a page the kit's variables alias the public `--chart-N` and status names, so a page that sets its own recolours the kit too. A visual change to one of these goes into the module, never into one side.
+Chart series colors, badge tones, legend dots, bars, and boxes share `../lib/visualKit.ts` (`kitVariables`, `chartSeriesColors`, `KIT_SHARED_CSS`) across UI blocks and generated HTML pages (`../message/parts/htmlRender.ts`). Pages alias `--chart-N` and status variables so custom page CSS recolors the kit consistently.
 
-### Why charts look the way they do
+### Why components follow app idioms
 
-Each chart was picked by the maintainer from variants drawn on the same data. A single LineChart series is an area with its last value and its change since the first point on top, on an axis that spans its own values. Several series stay lines from zero; the legend and the lines bring one forward (a line only after the pointer rests on it, so a sweep does not flicker; a tap on the legend pins it), with a crosshair and a tooltip of every value. BarChart is a ranked list: name and value on a line, a thin bar under them, one series in the accent stronger as the value grows, with its largest and average on top; several series keep their colours. A chart's unit follows each number ("126 k", "42%", "$41.2"), since alone in a corner it read as nothing. Sum and shares show only when the agent marks the values as parts of one whole (`whole`): then the summary is the total and the largest, each bar is its share of the total and shows the percent. They are not inferred, because for percentages or averages a sum is false.
+- **Charts:** Single-series `LineChart` uses an area spanning its own values with latest value and delta; multi-series lines start from zero with hover/tap legend focus, crosshair, and tooltip. `BarChart` renders a ranked list with unit suffixes; totals and shares render only when `whole` is set, avoiding invalid sums on percentages or averages.
+- **Stat and Progress:** `Stat` tiles sit in equal-column grids; `Progress` displays counts (unless max is `100`) and turns green with a check at completion.
+- **Steps:** Connected marks avoid continuous pulse animations (long-lived blocks would keep the compositor busy); unstarted steps render at normal contrast unless marked `todo`.
+- **Forms and controls:** `Choice` uses app Radio/Checkbox controls with no hover row fill; text fields use app `Input`/`Textarea`; `DateInput` reuses `components/ui/date-time.tsx` (inheriting 12/24h and week-start preferences); `Slider` reuses the voice slider snapped to valid steps; `Details` keeps closed field values mounted; `Callout` reserves tinted boxes for warnings/errors; `KeyValue` uses dotted leaders with wrapped values inside the column; `Tabs` wrap content in a card tile; `Table` inside a card/tab spans cleanly without a second border.
 
-Stat and Progress were picked the same way. A Stat is a tile: label, large value, and its change as a kit badge with an arrow from the sign and the agent's tone; a Row of Stats is a grid of equal columns, so the last one on a wrapped line does not stretch. A Progress shows its percent on the right (never 100% before it is done) and the count beside it unless the max is 100; a done bar turns success-green with a check.
+### Why a waiting form always offers a note and Send
 
-Steps are marks joined by a line, left to right in a row and top to bottom in a column, the line green after a done step. The current step is an accent disc with a halo and an accent title, and it does not move: a pulse was the first proposal, but a block can stay on screen for a whole session and a loop that never ends keeps the compositor working all that time. A step with no status is a static step: it is not running, so its mark and title stay at normal contrast. Only an explicit `todo` reads as faded and unstarted, because a flow an agent draws to explain an architecture used to look like a progress bar that had stalled (#6606).
+Waiting `openchamber_render` forms always include an "Add a note" slot before their trailing button row (`noteSlot` -> `data.note`) and append a "Send" button when no `Button` is present, ensuring users can qualify or submit choices even if the agent omitted them. Reply blocks with fields and no `Button` get the same Send button (requiring at least one non-empty value) and remove it after send; per-card note toggles sit at the end of card button rows and reveal "Answer with the note only".
 
-A form looks like the question tool's: a Choice is one option per line with our Radio or Checkbox, so one-or-several is told by the control, and an option may carry a description under its label as the tool's do. Chips were tried first: the chosen state of a chip barely shows in some themes, and a single choice looked the same as a multiple one. The option rows get no fill on hover or when chosen (no hover fills on rows anywhere in the app); the control and a heavier label show the choice. Text fields are the app's own Input and Textarea, the card and page notes too: a flat box of the chat's own looked like no field the app has.
+### Why a waiting form steps through Tabs
 
-A DateInput is the scheduled task editor's calendar and time field (`components/ui/date-time.tsx`), not a copy, so the 12/24-hour and week-start settings hold in both. A Slider is the voice settings' slider with its value beside the label. A field the agent prefills, or a slider's starting point, is part of the answer until the user changes it, normalised to what the answer carries: a date field holds a time only when it asks for one, and a slider starts on a step its thumb can stand on. Details folds a section under its title, as Markdown folds `<details>`; its fields stay mounted while it is closed.
+On a waiting `openchamber_render` page, `Tabs` renders Next on every tab except the last (and moves the note/Send to the last tab when no trailing buttons exist). Next focuses the opened tab (`preventScroll`) and emits `openchamber:tab-step` (`../lib/scroll/DOCUMENTATION.md`) so the timeline scrolls the tab start into view while keeping host controls (such as Decline) below the block.
 
-The chat is where a person and an agent decide things together, so the catalog has controls for what they decide (a date to schedule, an amount, a section to read later), not only what an agent needs to show code. Switches stay out: a Choice with several options already asks several yes-or-no questions.
+### Why a titled card is one decision
 
-A Callout is a tinted banner only for a warning or an error, with its title in the tone, as the git and MCP banners are; a note, info or success is an icon and text with no box, since five tinted boxes in a reply read as stripes. KeyValue is two columns, labels and values at the end, joined by a dotted leader, as the shortcuts dialog lists keys, and stays narrow so the eye does not cross a wide reply. A long value wraps inside its column: in one flex row a wrapped label or value kept its box wider than its lines, and the leader stopped short of the text; moving the value to a line of its own left it dangling under the label. A tab's content sits in a tile under the strip and frames what it holds as a card does. A Table inside a card or tab spans it without its own frame or column lines; a Table elsewhere, and every table written in a reply's Markdown, stays the chat's table.
+Agents often assign distinct values to each option button on a card (`Card` per item). Keying the decision on a unique card title groups those buttons into one foldable decision while leaving duplicate-title cards and waiting pages (which submit on first press via `data.value`) keyed by `value`. Answered cards fold with a Change control so remaining undecided cards stay prominent.
 
-### Why a waiting form always offers a note
+### Why `<openui-lang>` tags and `openui` fences draw as blocks
 
-A form an agent waits on (`openchamber_render` with `ui` and `awaitAnswer`) shows "Add a note" whether or not the agent asked for one. Users pick an option that is close but not exact and need to add conditions to it ("the minimal fix, with a regression test"); the question tool only takes an option or free text instead of it. Agents do not reliably add such a field themselves, so the form does. The note sits before the form's last run of buttons (`noteSlot`), so it is written before one of them is pressed, and reaches the agent as `data.note` and as the last line of the summary.
+`taggedBlocks.ts` normalizes line-leading `<openui-lang>...</openui-lang>` wrappers and `openui` code fences (outside existing fences) into `openui-lang` fences before rendering so valid model output still renders despite fence-label drift.
 
-For the same reason a waiting form with no Button gets a "Send" button after the note. Only a press answers a page, and an agent that wrote two Choices and no Button left the user with a form that could not be sent while the agent waited on it.
+### Why broken blocks show reasons and fold source
 
-A reply's block with fields and no Button gets the same "Send": with no Button it has no decision, so nothing would ever send its fields, and the user was left picking options that went nowhere. An empty answer would start an agent turn with nothing in it and freeze the block, so the button needs a value. It leaves after the send because a block read back after a reload would otherwise show a dead control beside Sent. The failure line needs something to retry: with the fields cleared, "Not sent. Try again." would point at a disabled button.
+Blocks with errors show parser reasons with a collapsed "Source" disclosure instead of dumping the full program inline. In a reply (where the agent has finished), non-form display blocks render their sound parts and list errors below; forms and waiting pages fail atomically so partial questions cannot take ambiguous answers, and waiting pages return the errors to the agent to retry.
 
-In a reply each decision card takes its own note. Its toggle is an icon at the end of the card's buttons, so a card is no taller until the user wants a note; the note opens above the buttons, and "Answer with the note only" takes the icon's place at once, disabled until the note has text, so the row does not shift while typing. A note alone answers the card: the user can say "not like this, ask the author first" without picking an option that does not fit.
+### Why named arguments and stray quotes have dedicated errors
 
-### Why a waiting form steps through Tabs and has no Pages component
+- **Named arguments:** Positional signatures like `label: string` lead agents to write `label: "Pick"`, shifting all following positional arguments. When a finished block reports excess arguments or undefined names, a tokenizer scan surfaces one named-argument error instead of cascading positional errors.
+- **Stray quotes:** Unescaped `"` inside strings splits expressions with misleading token errors. `escapeStrayQuotes` (`strayQuote.ts`) speculatively escapes glued string breaks that keep balanced brackets and compares parser diagnostics; if errors drop without cutting the block short, `STRAY_QUOTE_ERROR` precedes remaining errors (never rendering the repaired source). Known gap: stray quotes inside object-literal values (e.g. `Steps([{title: "Run "build" first"}])`) are not flagged by `lang-core` and render truncated.
 
-Users wanted several questions one at a time, as the question tool asks them. Agents already split such a form into Tabs, so in a form an agent waits on each tab but the last gets Next, and a form that ends with Tabs and has no buttons of its own gets its note and Send on the last tab, where Next stood. A `Pages` component drawn like the question tool's dock was built first and dropped: it was Tabs with other navigation, and every component costs a line in the guidance every session reads. In a reply, or on a page that only shows data, Tabs keep only their strip. Next moves focus to the tab it opens; otherwise the next Tab key leaves the box, and on the second-to-last tab focus is lost when Send takes Next's place. Next sat at the end of the tab the reader left, so the new tab can start above the viewport: focus does not scroll, and the Tabs ask the timeline to bring their start into view (`openchamber:tab-step`, `lib/scroll/DOCUMENTATION.md`). The first draw and the tab strip never ask. The host's own controls, such as Decline, stay under the block, so a form can be declined from any tab. A form whose answering frame sits in Tabs keeps its note and Send under the block too: Send appears with the note's first letter, and moving the note into the tab then would take the field away mid-word.
+### Why OpenUI state, bindings, and actions are disallowed
 
-### Why a titled card is one decision whatever its buttons' values say
+`$state`, field bindings, and action mutations require reactive stores and separate security review; finished blocks declaring state, queries, or mutations are rejected.
 
-The guidance asks for one `value` per item, but in the triage benchmark four of five blocks gave every option its own value ("#6101: investigate", "#6101: defer"). Read by value, each button was a decision of its own: no card folded, and the answers waited for every button of every card to be pressed. A card is the item in the guidance's own words ("a Card per item, a Button per option"), so its title names the decision. Two cards that share a title fall back to their values, so they never merge into one answer. A page keeps telling buttons apart by value: it answers on the first press, and the agent reads `data.value`.
+### Why `Card` requires a title and guidance shares vocabulary
 
-### Why an answered card folds
+Positional binding requires a first argument on `Card` (pass `""` for untitled cards). Guidance states child-list and tone rules once and uses only valid block examples so agents learn the exact grammar `lang-core` accepts.
 
-A triage of five cards was a wall of buttons in which the undecided cards were hard to find. A card folds once answered, so what is left to decide stays open. The answer and "Change" sit below the title when the card is too narrow to show them side by side without squeezing the question. The recommended button is tinted rather than marked by its text colour, which did not read as a recommendation; with the chosen card folded, a tint no longer looks like a choice already made.
+### Why loaded renderers, parsers, and frame heights stay cached
 
-### Why an `<openui-lang>` tag, an `openui` fence and a bare fence draw as a block
+`UiBlock` and `ExtensionBlockFrame` load lazily on first use, and extension parsers cache by catalog across streaming re-parses. Remembered frame heights restore virtualized frame geometry before load, with zero inline padding overriding `.oc-box`. Blocks resolve their directory independently because they also render on pages without reply Markdown context, and embedded rules keep card tables unframed and badges fixed-width inside flex columns.
 
-The guidance reaches the agent inside XML context tags, and weaker models (GLM Flash) answered with the block wrapped in `<openui-lang>…</openui-lang>`: the program was valid, but the chat showed it as one paragraph. Other models open the fence as `openui`, the library's name, and the chat showed the program as code. The guidance spells the fence out, and `taggedBlocks.ts` turns both into an `openui-lang` fence before an assistant reply renders, so replies already written that way draw too. Only a tag or fence at the start of a line outside other code fences counts. Rejecting them as model errors was the alternative; the program inside is correct, and the user loses the reply over a label.
+### Why numeric rendering, axes, charts, and answer summaries behave consistently
 
-### Why a block that cannot be drawn shows its reasons and folds its source
-
-A block with an error shows the parser's reasons and a folded "Source". The source used to show in full under "Its source:": a form of several options filled the reply, and the reasons were nowhere, so users read it as a crash of the whole feature. On a page the chat sends those reasons to the agent, which usually draws the page again at once; the failed page's status line says it went back to the agent, so the two pages in a row read as a retry.
-
-### Why a reply's block draws without its broken parts and a form does not
-
-One bad part used to cost the whole block: GLM wrote two charts and a table, then a `Details("Method notes")` with no children, and the user got an error in their place. A `Details` with no children is not an error at all now and draws nothing, since it holds nothing to lose. A reply has no second try, since the agent has finished and never hears of it, so a block that only shows things draws what is sound, with the reasons and the folded source under it. A form stays whole, because a form that lost an option or a button takes an answer to a different question. A page stays whole too: its reasons go back to the agent, which draws it again. Repairing each mistake in the program was the alternative; dropping the broken part handles all of them.
-
-### Why a named argument gets its own error and stays unsupported
-
-Signatures print as `label: string`, so agents write `Choice("a", [...], label: "Pick")`. The parser reads `label` as a variable and the value as one more argument, and its errors ("takes 4 arg(s), got 5", "Undefined names: label") never name the cause: agents repeated the same call. A finished block with errors is scanned with the library's tokenizer for a key where a call takes an argument, and that one error replaces the rest, since a key shifts every argument after it and the others mislead. The scan also reads what the parser skips, such as comments, so it counts only when the parser reports an excess argument or the key as an undefined name. A reply's block that keeps its sound parts lists this line under them. Supporting the keys was the alternative; the language's spec binds by position and the guidance says so.
-
-### Why a stray quote gets its own error
-
-A `"` inside a `"..."` string ends the string there, and the parser reads the rest as code: the words become extra arguments or undefined names, and an odd last quote opens a string that runs to the end of the block. Its errors never name the quote, so the agent had nothing to fix it by (#7491). When a finished block has errors, `escapeStrayQuotes` escapes the quotes that look stray and the block is parsed again, only to compare: the hint goes first, followed by the errors that escaping would still leave, in the words the next try would report them. If none go away, or the escaped block is still cut short, the parser's errors stand. The escaped program is never drawn, since repairing is what the reply rule above leaves out.
-
-Matching token shapes was the alternative; it hid unrelated errors, since a string followed by a word is also what arguments without commas look like (`Badge("x" tone)`). So text between two strings counts only when it touches one of the quotes, and not when its brackets are unbalanced: escaping would then swallow part of another call along with its errors. Text glued to quotes on both sides is scanned as text even when it holds a comment marker, as in `"Open "#7500" now"`; other comments are skipped. A missing closing quote can still read the same way, as in `["Keep, "Drop"]`, which is why the hint says a quote may be missing. The agent gets the hint in English (`STRAY_QUOTE_ERROR`); the block and a shared page show it in the reader's language.
-
-Known gap: a stray quote in an object value, as in `Steps([{title: "Run "build" first"}])`, gets no error from lang-core, so the cut title draws without a hint.
-
-### Why OpenUI's state, bindings and actions are left out
-
-The language can declare `$state`, bind fields and run action plans. Each needs a reactive store and its own security review, while a question needs only fields whose values a Button sends. A finished block that declares state, a query or a mutation is invalid.
-
-### Why Card requires a title and not an optional first argument
-
-Arguments bind by position, so a missing first argument cannot express a titleless card. An empty title preserves the position of the children.
-
-### Why guidance shares vocabulary and not repeated signature details
-
-Every session reads the guidance, so child-list rules and tones appear once, and descriptions cover only what signatures leave unclear. Its examples remain valid blocks so the agent learns the same language the parser accepts.
-
-### Why loaded renderers and parsers stay cached
-
-The first visible block loads its renderer, and the first extension block loads its panel, keeping session sync and extension UI out of ordinary Markdown loading. Loaded renderers survive virtualized remounts, and the extension parser is reused for the same catalog because every streaming update parses again while catalog changes are rare.
-
-### Why extension frames retain height and use inline padding
-
-Remembered measurements restore a virtualized frame's height before its page loads, keeping the chat from jumping. Inline zero padding overrides the kit's later `.oc-box` rule so padding does not consume the requested frame height.
-
-### Why the block reads its own directory
-
-Blocks render both in replies and on agent pages, where a reply's Markdown context is unavailable. The block resolves its directory independently for nested Markdown.
-
-### Why embedded styles override the shared kit
-
-Tables inside cards need important utilities because the Markdown table rules are unlayered. Kit badges keep their own width inside flex columns so the column does not stretch them.
-
-### Why numeric rendering preserves values and controls rounding
-
-Tables and stats preserve the agent's numbers, with narrow-space grouping in every UI language because the agent's language can differ from the UI's. Progress multiplies before dividing so floating-point error does not turn 29 of 100 into 28 percent; slider starts clear float noise so the answer matches the thumb.
-
-### Why axis ticks use indexed steps and bounded generation
-
-Each tick is computed from the first and rounded at the step's precision so accumulated float noise and large bases do not merge distinct ticks; very small steps use significant digits beyond the fixed-decimal threshold. Finite data can approach `Number.MAX_VALUE`, so overflow falls back to the data bounds and a tick limit bounds generation.
-
-### Why chart dots use HTML and steps use their own layout
-
-HTML dots stay circular while the SVG stretches, and chart time stays left to right in every UI language. Steps switch to a column when a row cannot fit because sideways scrolling hides later steps; plain divs avoid surrounding Markdown list styles, and padding protects the current mark's halo from the reply's clipping.
-
-### Why source updates reset failures without remounting
-
-A new source clears a drawing failure while preserving a working tree. Streaming updates therefore keep the user's selected tab.
-
-### Why answer summaries omit send controls and keep full data separately
-
-A form's Send and a lone button beneath fields only dispatch the values, so naming them adds no answer information. The server limits the summary's length, while the answer data retains the full values.
-
-### Image-export scope
-
-Image exports use the captured theme and export presentation for nested Markdown,
-without resolving a live session or probing files. Extension frames are not run
-for a snapshot: built-in content still draws and omitted source is expanded with
-its notice. Source-reveal controls carry `data-export-ignore`; model-authored
-buttons remain part of the read-only drawing.
+Tables and stats use narrow-space grouping regardless of UI locale so agent numbers stay readable. `Progress` multiplies before dividing and slider starts snap to step precision to avoid float drift; `axisTicks.ts` rounds per indexed step and caps generation near `Number.MAX_VALUE`. HTML chart dots stay circular when SVG stretches, charts stay LTR, and `Steps` wrap to columns when narrow. Source edits clear errors in place without remounting tabs. Answer summaries omit lone Send controls while retaining full `data.values`.

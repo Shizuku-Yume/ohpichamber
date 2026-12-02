@@ -43,12 +43,10 @@ The 64 KiB threshold lets small files and diffs paint highlighted in their first
 ### External theme adoption
 
 `ThemeSystemContext` owns selection readiness: `applySyncedTheme` resolves the
-variant the window will actually render (checking the current OS preference
-under system following, since a forced-light window can run on a dark OS) and
-verifies the target palette is loaded before adopting. When it is not, the
-detail stays in `pendingSettingsThemeRef` keyed by runtime and settings read
-revision; the effect retries it whenever the available palettes or the variant
-change, and `useSettingsFileSync`'s invalidations retire it when a newer read
-supersedes the file edit. `resolveThemePreferencesFromSettingsSync` then maps
-the adopted document into the palette slots, letting a recognized explicit
-`themeId` decide the variant from its own metadata.
+rendered variant (checking the OS preference under system following) and verifies
+that the target palette is loaded before adopting. Unloaded palettes wait in
+`pendingSettingsThemeRef` keyed by runtime and settings read revision until
+palettes or variant update, or until a newer `useSettingsFileSync` invalidation
+supersedes the read. `resolveThemePreferencesFromSettingsSync` maps the
+adopted document into palette slots, letting a recognized explicit `themeId`
+decide the variant from its own metadata.

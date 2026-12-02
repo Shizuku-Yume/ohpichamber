@@ -139,8 +139,7 @@ Optional `config.fonts` accepts `sans`, `mono` and `heading`. Optional `config.t
 - Set `markdown.inlineCode` to a distinct, readable accent and use
   `markdown.inlineCodeBackground` for its quiet background. Leave
   `markdown.bold` out: bold then uses the body text color and stands out
-  through weight. Retired heading-color
-  fields do not affect the theme.
+  through weight.
 - Add a little of your accent to `chat.userMessageBackground`. Keep the tint
   faint enough that messages do not compete with buttons and selected rows.
 - Use blue for info, green for success, red for errors and amber for warnings.

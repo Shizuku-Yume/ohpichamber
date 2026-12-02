@@ -79,12 +79,6 @@ chat link still closes them, only sooner.
 The router registers the shared session opener so the session store stays
 independent of routing.
 
-### Why VS Code keeps its URL and not serialized route parameters
-
-VS Code webviews carry session identity outside route parameters through
-`__VSCODE_CONFIG__`. Rebuilding their URL strips that identity, so browser URL
-updates are disabled in this context.
-
 ### Why a `/btw` fork opens its parent
 
 A fork is hidden from session lists and rendered inside its parent's panel.

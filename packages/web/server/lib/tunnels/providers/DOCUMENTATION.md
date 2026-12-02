@@ -24,20 +24,12 @@ process startup and cleanup.
 [Funnel permits only specific HTTPS ports](https://tailscale.com/kb/1223/funnel).
 Serve shares that list so switching modes preserves the saved port.
 
-### Provider conversion contracts
+### Provider contracts
 
-The Cloudflare helper accepts explicit undefined for config, hostname and token
-options and the quick provider's unused port. Ngrok accepts a missing or null
-port at entry, retaining dependency, authentication and finite-port checks in
-that order. Provider conversion preserves the existing calls.
+Cloudflare accepts explicit `undefined` for config, hostname and token options, and the quick provider's unused port. Ngrok accepts a missing or null port at entry, retaining dependency, authentication and finite-port checks in that order.
 
-Cloudflare and ngrok use the parent module's controller, request and context
-contracts. Cloudflare doctor accepts partial requests because direct calls omit
-fields. Its token and mode string guards preserve validation of doctor input,
-including absent values, before calling string methods.
+Cloudflare and ngrok use the parent module's controller, request and context contracts. Cloudflare doctor accepts partial requests because direct calls omit fields, and guards token and mode strings before calling string methods.
 
 ### Why optional port fields include undefined
 
-The service explicitly passes `activePort` as null before a local port exists,
-and normalized requests explicitly include an undefined `httpsPort`. Direct
-provider calls also omit the context and HTTPS port.
+The service passes `activePort` as null before a local port exists, and normalized requests explicitly include an undefined `httpsPort`. Direct provider calls also omit the context and HTTPS port.

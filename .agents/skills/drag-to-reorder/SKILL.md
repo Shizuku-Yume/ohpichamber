@@ -2,7 +2,6 @@
 name: drag-to-reorder
 description: Use when implementing or modifying OpenChamber sortable or drag-to-reorder behavior, especially `@dnd-kit`, touch/mobile interactions, variable-width items, or wrapping layouts.
 license: MIT
-compatibility: opencode
 ---
 
 ## Overview
@@ -109,7 +108,7 @@ A clickable element can be draggable at the same time: keep `onClick` on the but
 |---------|-------|-----|
 | Dragged item **stretches** to the target slot width | Scale from `CSS.Transform.toString` | Rule 1 |
 | On narrow/multi-row: items **don't reflow to other rows, overlap**, unclear drop target | Single-row strategy on wrapping layout | Rule 2 |
-| **"Maximum update depth exceeded"** during drag + dragged element floats **offset from the cursor** | Live-reorder in `onDragOver` (empty strategy + `setState` each over) oscillates A↔B with variable sizes; the empty `DragOverlay` we paired with it was mispositioned | Don't reorder in `onDragOver`. Reorder once in `onDragEnd` (Rule 5). Only reach for live-reorder if you truly need physical row-reflow, and then guard against oscillation. |
+| **"Maximum update depth exceeded"** during drag + dragged element floats **offset from the cursor** | Live-reorder in `onDragOver` (empty strategy + `setState` each over) oscillates A↔B with variable sizes; an empty `DragOverlay` mispositions the dragged element | Don't reorder in `onDragOver`. Reorder once in `onDragEnd` (Rule 5). Only reach for live-reorder if you truly need physical row-reflow, and then guard against oscillation. |
 | Touch drag scrolls the page instead of dragging | Missing touch ownership | Rule 4 |
 | Touch: every finger move drags, or tap doesn't register | One sensor for mouse and touch | Rule 3 |
 

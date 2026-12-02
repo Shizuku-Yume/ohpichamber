@@ -13,12 +13,9 @@ This module owns locale selection, message formatting, locale loading and shared
 - Numeric display uses Western digits alongside code, token counts and identifiers.
 
 ## Logical properties and reactive integration
-
-
-
 1. **Direction Authority**: `getLocaleDirection(locale)` is the single authority for UI direction (`'rtl'` for `'ar'` and `'he'`, `'ltr'` for all others). `I18nProvider` sets `document.documentElement.dir = direction` and binds `@base-ui/react/direction-provider`.
 2. **Logical Properties**: All layout styling must use logical CSS properties (`start`, `end`, `ms-`, `me-`, `ps-`, `pe-`, `inset-inline-start`, etc.) rather than physical sides (`left`, `right`, `pl-`, `pr-`, `ml-`, `mr-`). Physical sides are reserved for fixed hardware/window chrome controls.
 3. **Reactive Text Resolution**: UI strings are resolved dynamically within React components via `useI18n()` (`const { t, direction, locale } = useI18n()`). Do not resolve translations at module scope.
 4. **Fallback Chain**: `formatMessage(dictionary, key, params)` looks up keys in `dictionary[key]`, then falls back to `enDict[key]`, then returns the literal `key`.
 5. **Dictionary Code Splitting**: The default English dictionary is bundled synchronously; non-English locales are loaded on demand via `useI18nStore.setLocale(locale)`.
-6. **Build-time locale slices**: the all-locale `messages/*.i18n.ts` aggregates stay in their upstream source layout. Under Vite, `packages/web/vite-locale-slices.ts` resolves each locale dictionary's aggregate imports to a virtual module holding only that locale's object, so a dictionary chunk carries one language. A sliced module that is not a single exported locale-keyed object fails the build. Type-checks and the key-parity tests read the unsliced sources; `store.ts` keeps the full timeline-notices aggregate because it indexes it by the runtime locale.
+6. **Build-time locale slices**: the all-locale `messages/*.i18n.ts` aggregates hold every language in one module. Under Vite, `packages/web/vite-locale-slices.ts` resolves each locale dictionary's aggregate imports to a virtual module holding only that locale's object, so a dictionary chunk carries one language. A sliced module that is not a single exported locale-keyed object fails the build. Type-checks and the key-parity tests read the unsliced sources; `store.ts` keeps the full timeline-notices aggregate because it indexes it by the runtime locale.

@@ -2,33 +2,21 @@
 
 ## Ownership
 
-This folder parses Git remotes, applies the neighboring host-trust policy and
-resolves the repository's parent/source network through Octokit. Git execution,
-credentials and HTTP resource mapping remain owned by their existing modules.
+This folder parses Git remotes, applies the neighboring host-trust policy, and resolves the repository's parent/source network through Octokit. Git execution, credentials, and HTTP resource mapping remain owned by their respective modules.
 
 ## Invariants
 
-- Remote input retains JavaScript string coercion. Missing or unreadable remotes
-  return both fields as null; an untrusted host retains its remote URL.
-- Network entries retain origin-first order and inherit the origin host.
-  Parent/source duplicates are compared by normalized host, owner and name.
-- Metadata caching remains credential-scoped, bounded to 200 entries and fresh
-  for 5 minutes. Clients without a cache identity do not reuse metadata.
-- Strict reads reject malformed metadata and propagate provider failures.
-  Best-effort reads suppress 403/404 and directory-resolution failures.
+- Remote input applies `String(raw ?? '').trim()`. Missing or unreadable remotes return `{ repo: null, remoteUrl: null }`; an untrusted host returns `{ repo: null, remoteUrl }`.
+- Network entries are ordered origin-first and inherit the origin host. Parent/source duplicates are deduplicated by normalized host, owner, and name.
+- Metadata caching is credential-scoped, bounded to 200 entries, and fresh for 5 minutes. Clients without a cache identity do not reuse metadata.
+- Strict reads (`strictErrors: true`) reject malformed metadata and propagate provider failures. Best-effort reads suppress 403/404 and directory-resolution failures.
 
 ## Decisions
 
-### Why provider checks retain their original acceptance rules
+### Why provider checks use distinct string guards
 
-Octokit supplies the repository response type; it does not replace the existing
-runtime checks. Related-repository validation accepts boxed strings through its
-string tag check, while cache-key normalization accepts only primitive strings.
-Keeping both checks preserves malformed-response and best-effort behavior.
+Related-repository validation (`parent`/`source`) checks `Object.prototype.toString.call(value) === '[object String]'` (accepting boxed strings), while cache-key normalization accepts only primitive strings (`typeof value === 'string'`).
 
 ### Why repository types follow their owning boundaries
 
-Parsed remotes have validated, required coordinates and URLs. Provider metadata
-uses Octokit's response type without asserting that the strict validation
-establishes a complete repository response. External errors retain their original
-status comparisons through a property guard.
+Parsed remotes provide validated coordinates and URLs, while provider metadata uses Octokit's response type without claiming strict validation establishes a full repository schema. External error checks read `.status` via a non-null object/function property guard.

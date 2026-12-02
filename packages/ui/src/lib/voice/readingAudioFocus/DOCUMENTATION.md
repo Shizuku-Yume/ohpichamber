@@ -11,7 +11,7 @@ This adapter owns a reading-scoped lease on the app-local Android `ReadingAudioF
 - End, error, stop, replacement, unmount, and native teardown release focus. Reading ids prevent stale releases and focus-loss events from affecting a newer reading.
 - An acquisition that completes after disposal releases its id again because the earlier release can cross the native bridge before acquisition completes.
 - Transient loss, including MAY_DUCK, pauses playback. Gain resumes the same player. Permanent loss stops it. Preparation that finishes during a pause waits for gain and rechecks ownership before starting. No delayed focus request is queued.
-- Web, Electron, VS Code, hosted mobile, and iOS retain their existing audio policy. Android integration uses an app-local plugin, like the existing clipboard and image-paste adapters; it adds no server API or dependency.
+- Web, Electron, hosted mobile, and iOS retain their existing audio policy. Android integration uses an app-local plugin, like the existing clipboard and image-paste adapters; it adds no server API or dependency.
 
 ## Decisions
 

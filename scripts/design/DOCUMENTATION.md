@@ -18,11 +18,10 @@ scratch project's files. The isolation rules in `scripts/perf/DOCUMENTATION.md`
 
 - Two runs of the same build on the same day produce the same pixels, apart
   from rasterization noise in blurred backdrops (a few pixels off by one level).
-- Nothing touches the user's `~/.config/openchamber`, OpenCode data or git
+- Nothing touches the user's `~/.config/ohpichamber`, `~/.config/openchamber`, or git
   config; ports are picked free on every run.
-- Every process the run starts (fixture, server and its OpenCode, Chrome) is
+- Every process the run starts (fixture, server and its child processes, Chrome) is
   stopped on exit, failure and Ctrl-C included.
-- A shot is taken only once the page is still: fonts loaded, no finite
   animation running, no loading indicator or "Loading..." text in view, no
   layout change for a few frames and no data request in flight. A shot that
   times out waiting is still written and marked `settled: false` in the
@@ -34,30 +33,15 @@ scratch project's files. The isolation rules in `scripts/perf/DOCUMENTATION.md`
 
 ### Why the seed is cached and the times are stamped on every run
 
-Seeding replays fifteen sessions through OpenCode, which takes about a minute,
-so the resulting state is copied to `seed/` and restored on later runs; its key
-covers the conversations, the project files, the fixture and the server setup.
-Seeding runs at fixture speed, so every session would read "now" and every turn
-"0s". After each restore the run rewrites the timestamps in OpenCode's database
-relative to a fixed moment, which keeps relative ages and turn durations the
-same on every run without reseeding.
+Seeding replays fifteen sessions, so the resulting state is copied to `seed/` and restored on later runs; its key covers the conversations, project files, fixture and server setup. Seeding runs at fixture speed, so `stampTimes` rewrites timestamps in `home/.local/share/opencode/opencode.db` relative to a fixed moment to preserve relative ages and turn durations across runs without reseeding.
 
 ### Why the page clock is fixed and Math.random is seeded
 
-The draft screen's greeting depends on the time of day and a random pick. The
-page starts its clock at the latest 08:42 UTC before the real time and uses a
-seeded generator for `Math.random`. The fixed moment is never in the future,
-so the server never sees timestamps ahead of its own clock; the cost is that
-dates follow the calendar day of the run.
+The draft screen's greeting depends on the time of day and a random pick. The page starts its clock at the latest 08:42 UTC before the real time and uses a seeded generator for `Math.random`. The fixed moment is never in the future, so the server never sees timestamps ahead of its own clock; dates follow the calendar day of the run.
 
 ### Why model fetching is off and the providers are real ones
 
-The model picker should show names a reviewer recognises. The scratch
-project's `opencode.json` points the real Anthropic, OpenAI and Google provider
-IDs at the fixture provider, and `OPENCODE_DISABLE_MODELS_FETCH=1` makes
-OpenCode list the catalog bundled with its binary, so the picker changes only
-when the OpenCode version does. The fixture's own rate-named provider is
-disabled for this project.
+To keep familiar provider names in the model picker, the scratch project writes `opencode.json` pointing Anthropic, OpenAI and Google provider IDs at the fixture provider and configures `OPENCODE_DISABLE_MODELS_FETCH: "1"` (with `disabled_providers: ["perf"]`), while `isolated-server.mjs` configures the OMP agent directory (`PI_CONFIG_DIR`) with `models.yml` and `config.yml`.
 
 ### Why only data requests count toward a still page
 
@@ -118,4 +102,3 @@ the configured model, so the composer names it; that is the harness, not the
 product. The web app has no onboarding screen of its own (the first-launch
 chooser belongs to the desktop shell), so there is no separate shot of a
 dismissed onboarding.
-

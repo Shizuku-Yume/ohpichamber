@@ -1,71 +1,58 @@
 # Permission Auto-Accept Runtime
 
-This module owns the authoritative Host-side per-session permission policy (`ask`, `safety`, `auto`) and the seam the Agent Service uses to have tool execution approvals answered without a card.
-
-`contracts.ts` describes those Host policy callbacks, including parent lookup
-and policy-change notification. It does not expose SDK clients, directory
-headers or a separate OpenCode event subscription/approval authority.
+This module owns the authoritative Host-side per-session permission policy (`ask`, `safety`, `auto`) and the seam the Agent Service uses to answer tool execution approvals without prompting the user. `contracts.ts` defines the Host policy callbacks, parent lookup, and policy-change notifications.
 
 ## Modes
 
 - `ask`: every tool execution request waits for the user.
-- `safety`: the Host safety net (`routingRuntime.evaluatePermission`, Jev) decides. Only an `accept` verdict answers the request; `hold`, a missing classifier, a timeout and any error leave the card on screen.
+- `safety`: the Host safety net (`routingRuntime.evaluatePermission`, Jev) decides. Only an `accept` verdict approves the request; `hold`, a missing classifier, a timeout, and errors leave the card on screen.
 - `auto`: tool execution requests are approved immediately.
 
 An explicit workspace or session deny always wins: it rejects at request time and is re-checked immediately before every programmatic approval, including after an asynchronous safety verdict.
 
 ## Which approvals participate
 
-Only tool execution approvals. The Agent Service marks them with `permissionRequest: true`, set by the native ACP permission gate and by the native approval extension's shared `requestApproval` path (`approveBash`, `ui.approve`, an observed `ui.select`). Questions, plan review, unobserved `ui.select` and `confirm`/`input`/`askDialog` never reach that path, so this module never answers them.
+Only tool execution approvals marked `permissionRequest: true` by the Agent Service's native ACP permission gate or native approval extension (`approveBash`, `ui.approve`, observed `ui.select`) participate. Questions, plan review, unobserved `ui.select`, and `confirm`/`input`/`askDialog` never enter this path.
 
 ## State and persistence
 
-The policy lives under the `permissionAutoAccept` settings key:
+Policy state lives under the `permissionAutoAccept` settings key:
 
 ```json
 { "permissionAutoAccept": { "sessions": { "ses_root_1": "auto", "ses_root_2": "safety" }, "revision": 3 } }
 ```
 
-Pre-modes `true`/`false` entries are converted on first read; `true` becomes `safety` when the old global safety net was on, otherwise `auto`. Writes are serialized and each one increments `revision`.
+Boolean entries (`true`/`false`) convert on first read (`true` becomes `safety` when the legacy global safety net was enabled, otherwise `auto`). Writes are serialized and increment `revision`.
 
-## Fork inheritance
+## Inheritance and defaults
 
-A fork created through the Canonical API carries its source session as `parentSessionId`, so the runtime's lineage walk resolves it to the source's nearest explicit mode; a fork with no explicit ancestor resolves to `ask`. An explicit policy set on the fork wins over the inherited one. Inverse of that: the Settings default enrolls only a new top-level session, never a fork or a subagent.
-
-A new top-level session enrolls once, at creation, in the `permissionDefaultMode` setting (default `ask`); a mode the creating flow already set wins. Subagents inherit the nearest explicit ancestor mode through `parentSessionId` lineage. A failed lineage lookup is unknown lineage: it writes nothing and does not cache a root, so a transient error cannot stop inheritance.
-
-`GET /api/permission-auto-accept` returns `{ sessions, modes, revision }`, where `sessions` is the boolean compatibility map (`isAutoAnsweringMode`) and `modes` the typed modes.
-
-`PUT /api/permission-auto-accept/sessions/:sessionId` takes `{ mode, directory? }` or, from pre-modes clients, `{ enabled }`. It persists the write, broadcasts `openchamber:permission-auto-accept.updated` with the snapshot, and pushes the new mode to the Agent Service at `POST /internal/sessions/:sessionId/permission-mode` so approvals already waiting are reconsidered. An invalid mode is a 400.
-
-Events published by this module:
-
-- `openchamber:permission-auto-accept.updated` — `{ sessions, modes, revision }`.
-- `openchamber:permission-auto-accept.left-for-user` — `{ permissionId, sessionId, directory }`, emitted once per held safety request so the UI can explain why a card appeared.
+- New top-level sessions enroll once at creation in `permissionDefaultMode` (default `ask`); an explicit mode set by the creating flow wins.
+- Forks (carrying source session `parentSessionId`) and subagents inherit their nearest explicit ancestor mode through `parentSessionId` lineage and never enroll in `permissionDefaultMode`. A fork or session with no explicit ancestor resolves to `ask`.
+- An explicit policy on a session overrides inherited modes.
+- A failed lineage lookup returns unknown lineage without writing or caching a root, so a transient failure cannot block inheritance.
 
 ## Supervisor seam (`host-channel.ts`)
 
-The supervisor is constructed before this runtime and is built elsewhere, so it cannot import it. `host-channel.ts` carries the registration instead:
+Because the supervisor is constructed before this runtime, `host-channel.ts` registers the runtime after construction (`registerHostPermissionRuntime`) and exposes `resolveHostPermissionMode` and `evaluateHostPermission`. Before registration and on any thrown error, queries fail closed (`mode: 'ask'`, `null` evaluation).
 
-- `registerHostPermissionRuntime(runtime)` — called from `index.js` right after construction.
-- `resolveHostPermissionMode(sessionId)` — the mode this session's lineage resolves to.
-- `evaluateHostPermission(approval)` — the safety verdict for one request.
+## Routes and events
 
-Before registration and on any thrown error every answer fails closed: `mode: 'ask'`, `verdict: 'unavailable'` / no verdict. Nothing is ever accepted without a live policy runtime.
+- `GET /api/permission-auto-accept` returns `{ sessions, modes, revision }`, where `modes` holds the typed modes and `sessions` provides the boolean compatibility map (`isAutoAnsweringMode`).
+- `PUT /api/permission-auto-accept/sessions/:sessionId` takes `{ mode, directory? }` (or `{ enabled }` for boolean compatibility), persists the write, broadcasts `openchamber:permission-auto-accept.updated`, and pushes the mode to the Agent Service (`POST /internal/sessions/:sessionId/permission-mode`) so waiting approvals are reconsidered. Invalid modes return `400`.
 
-## Routes
+Events published:
 
-- `GET /api/permission-auto-accept` answers `{ sessions, modes, revision }`. `modes` is the policy; `sessions` is its on/off view (`ask` is off) for clients from before the modes.
-- `PUT /api/permission-auto-accept/sessions/:sessionId` takes `{ mode, directory }`; a body with only `enabled` (older clients) means `auto` or `ask`.
+- `openchamber:permission-auto-accept.updated` — `{ sessions, modes, revision }`.
+- `openchamber:permission-auto-accept.left-for-user` — `{ permissionId, sessionId, directory }`, emitted once per held safety request so the UI can explain why an approval card appeared.
 
-These are normal authenticated OpenChamber runtime routes. They must not be added to browser URL-token allowlists.
+These routes use normal authenticated runtime auth and must never be added to browser URL-token allowlists.
 
 ## UI ownership
 
-`packages/ui/src/stores/permissionStore.ts` is a projection of server policy and does not persist an independent policy. The host runtime sees Canonical Agent Service events; the server is the sole responder and the UI renders pending requests until the authoritative event arrives. The composer's shield button cycles ask → safety → auto, skipping `safety` while no classification provider can run it (a `safety` session then behaves as `ask`).
+`packages/ui/src/stores/permissionStore.ts` renders a projection of server policy and pending requests without persisting an independent policy. The composer's shield button cycles `ask -> safety -> auto`, skipping `safety` while no classification provider is available (a `safety` session then behaves as `ask`).
 
-The permission mode answers prompts; it never decides which tools prompt. That decision belongs to the worker's `tools.approvalMode` OMP setting (default `write` when the user has not configured one), exposed in Settings → Sessions beside the default permission mode.
+Permission mode answers prompts; `tools.approvalMode` (OMP worker setting, default `write`, exposed in Settings → Sessions beside the default permission mode) decides which tools prompt.
 
 ## Tests
 
-`runtime.test.js` covers restart persistence, on/off requests, the one-time conversion of pre-modes policies, the default mode on new sessions, explicit modes, nearest explicit ancestor inheritance, and which outcomes notifications may skip.
+`runtime.test.js` covers restart persistence, legacy boolean conversion, default-mode enrollment, explicit overrides, ancestor inheritance, and notification outcomes.

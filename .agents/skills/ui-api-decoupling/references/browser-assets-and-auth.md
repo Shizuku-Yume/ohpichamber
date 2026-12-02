@@ -25,7 +25,7 @@ Browser-owned URLs cannot attach the normal `Authorization` header. Use short-li
 - Never manually append `oc_url_token`.
 - Never place a long-lived client bearer token in a URL.
 - Treat `oc_client_token` query use as legacy stripping/rejection only.
-- Add browser-readable GET or realtime paths to the narrow allowlist in `packages/web/server/lib/ui-auth/ui-auth.js`.
+- Add browser-readable GET or realtime paths to the narrow allowlist in `packages/web/server/lib/ui-auth/ui-auth.ts`.
 - Add allowlist tests; never allow arbitrary `/api/*` URL-token access.
 
 ## Showing Somebody Else's Page

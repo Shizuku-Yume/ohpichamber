@@ -2,51 +2,26 @@
 
 ## Ownership
 
-This module owns bind-address helpers and browser-origin decisions shared by
-HTTP and WebSocket consumers. `../ui-auth` owns credentials and session cookies;
-`../enterprise-mode.js` owns administrator policy.
+This module owns bind-address helpers (`bind-host.ts`), rate-limit client-address resolution (`client-address.ts`), and browser-origin/CORS/CSP helpers (`request-security.ts`). `../ui-auth` owns credentials and session cookies; `../enterprise-mode.js` owns administrator policy.
 
 ## Invariants
 
-- `Origin: null` is refused even without a UI password. Sandboxed untrusted
-  previews and extension frames produce it, and no OpenChamber client needs it.
-- Passwordless sockets still validate a supplied browser origin. A browser
-  supplies Origin and can send ambient cookies; a non-browser client can omit
-  it, so omission and an untrusted browser origin have different meanings.
-- Only development servers trust arbitrary loopback UI ports. Released servers
-  cannot let another local dev server or preview act with the user's cookie.
-- Packaged origins include desktop, iOS `capacitor://localhost` and Android
-  `https://localhost`. Omitting one breaks that client's socket upgrades while
-  its SSE traffic can continue.
-- Client CORS preflights allow `Idempotency-Key` so packaged shells can send
-  canonical prompt commands with their delivery identity.
-- Session identity uses the same host-port cookie resolver as issuance and
-  validation. Extracted notification identity is not a CSRF token.
-- Frame ancestors contain the app and packaged shells plus development origins
-  only in development. Configured additions must be plain origins or the
-  explicit wildcard; untrusted documents supply their own response policy.
-- `OPENCHAMBER_LAN_URL` is an HTTP(S) origin override for hosts whose reachable
-  LAN address is invisible inside a container. An invalid value is ignored.
-- Bind helpers receive strings already resolved by server startup or the CLI.
-  HTTP headers and the stored `publicOrigin` retain string validation at use.
-- Origin decisions always return a promise, including the packaged-origin and same-host fast paths, and `RequestOriginChecker` says so. A consumer awaits the decision; reading the return value directly would treat a pending lookup as allowed, which is the regression the contract exists to prevent; the `openchamber/origin-check-awaited` lint rule rejects an unawaited check in a condition. Malformed headers reject the promise instead of throwing.
-- Forwarded-host and host arrays use their first entry. Empty arrays still fail
-  instead of becoming an absent header. Malformed cookie escapes return their
-  raw value.
-- A failed settings read preserves request-derived origins. Upgrade rejection
-  still destroys the socket after a failed write and ignores destruction errors.
+- `Origin: null` is refused even without a UI password (sandboxed untrusted previews and extension frames produce it).
+- Passwordless sockets still validate a supplied browser `Origin`; non-browser clients may omit it, whereas an untrusted browser `Origin` is rejected.
+- Only development servers (`OPENCHAMBER_ELECTRON_DEV=1` or `OPENCHAMBER_ALLOW_DEV_ORIGINS=1`) trust arbitrary loopback UI ports.
+- Packaged origins include `openchamber-ui://app`, `capacitor://localhost`, `http://localhost` (CORS), and `https://localhost`.
+- Client CORS preflights allow `Idempotency-Key` so packaged shells can send canonical prompt commands with their delivery identity.
+- Session cookie extraction uses the host-port cookie resolver (`sessionCookieNameForRequest`); extracted tokens are not CSRF tokens.
+- `buildFrameAncestorsPolicy` includes `'self'` and packaged origins (`openchamber-ui://app`, `capacitor://localhost`, `https://localhost`), adding loopback dev origins only when `allowLocalDevOrigins` is true, and validates configured `extra` additions as plain origins or `*`.
+- `OPENCHAMBER_LAN_URL` overrides the advertised LAN origin (HTTP/HTTPS origin without path, query, or hash); invalid values warn and are ignored.
+- `OPENCHAMBER_ALLOW_UNAUTHENTICATED_LAN=true` is required to bind a non-loopback address without UI authentication.
+- `rateLimitKey` keys loopback requests with verified relay provenance (`hasRelayProvenance`) to a single `'relay'` bucket and walks `X-Forwarded-For` right-to-left only across loopback and `OPENCHAMBER_TRUSTED_PROXIES` CIDRs.
+- Origin decisions always return a promise (`RequestOriginChecker`). Consumers must await it (enforced by `openchamber/origin-check-awaited`); malformed headers reject the promise.
+- Invalid or unreadable `publicOrigin` settings are ignored so request-derived origin candidates remain intact.
+- `rejectWebSocketUpgrade` ignores write and socket-destruction errors.
 
 ## Decisions
 
 ### Why origin checks compare the external host and not the upstream protocol
 
-TLS can end at a cloud edge before a plain HTTP reverse-proxy hop. The browser's
-HTTPS origin remains valid when its external host matches, even if that hop
-does not preserve the original protocol.
-
-### Why stored origins retain runtime validation
-
-The settings reader is an unconverted JavaScript dependency. Its expected
-`publicOrigin` contract is optional text, but file contents still need validation
-before URL parsing. Invalid or unreadable settings leave request-derived
-candidates intact.
+TLS can end at a cloud edge before a plain HTTP reverse-proxy hop. The browser's HTTPS origin remains valid when its external host matches, even if that hop does not preserve the original protocol.

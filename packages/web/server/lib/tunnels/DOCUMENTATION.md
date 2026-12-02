@@ -8,7 +8,7 @@ While a tunnel is active, a local Host header and socket do not grant local
 scope when the forwarded chain names a non-loopback client. Such requests stay
 unknown-public instead of bypassing tunnel authentication as local traffic.
 
-In enterprise mode (`../enterprise-mode.js`) no tunnel starts at all: Cloudflare and ngrok terminate TLS at their edge and see plain text, and Tailscale opens this machine to other devices. The same shared start operation refuses first (so `--tunnel` at startup fails too), the HTTP route answers 403 `enterprise_mode` ahead of the password check, and an inactive status reports `enterpriseMode` so Settings shows why.
+In enterprise mode (`../enterprise-mode.ts`) no tunnel starts at all: Cloudflare and ngrok terminate TLS at their edge and see plain text, and Tailscale opens this machine to other devices. The same shared start operation refuses first (so `--tunnel` at startup fails too), the HTTP route answers 403 `enterprise_mode` ahead of the password check, and an inactive status reports `enterpriseMode` so Settings shows why.
 
 ## Entrypoints and structure
 - `packages/web/server/lib/tunnels/index.ts`: tunnel service orchestration.
@@ -19,11 +19,10 @@ In enterprise mode (`../enterprise-mode.js`) no tunnel starts at all: Cloudflare
 - `packages/web/server/lib/tunnels/routes.ts`: tunnel API route registration and request orchestration runtime.
 - `packages/web/server/lib/tunnels/types.ts`: tunnel constants, normalization, and shared type helpers.
 - `packages/web/server/lib/tunnels/contracts.ts`: controller and provider contracts shared by the registry and service.
-- `packages/web/server/lib/tunnels/providers/cloudflare.js`: Cloudflare tunnel provider implementation.
-- `packages/web/server/lib/tunnels/providers/ngrok.js`: Ngrok quick tunnel provider implementation.
-- `packages/web/server/lib/tunnels/providers/tailscale.js`: Tailscale Serve (tailnet only) and Funnel (public) provider; the process itself lives in `../tailscale-tunnel.js`.
+- `packages/web/server/lib/tunnels/providers/cloudflare.ts`: Cloudflare tunnel provider implementation.
+- `packages/web/server/lib/tunnels/providers/ngrok.ts`: Ngrok quick tunnel provider implementation.
+- `packages/web/server/lib/tunnels/providers/tailscale.ts`: Tailscale Serve (tailnet only) and Funnel (public) provider; the process wrapper lives in `../tailscale-tunnel.ts`.
 - `packages/web/server/lib/tunnels/tunnel-wiring-runtime.ts`: tunnel service/routes composition runtime and active-port wiring for main server startup.
-
 ## Invariants
 
 - Tunnel starts run under one mutex so concurrent starts cannot orphan child
@@ -37,76 +36,12 @@ In enterprise mode (`../enterprise-mode.js`) no tunnel starts at all: Cloudflare
 - Tunnel-locality checks account for forwarded client addresses even when the Host header says localhost. Tailscale passes Host through, so a remote caller can choose it; forwarded non-loopback addresses can only reduce trust. The bootstrap-exchange budget keys on the client the same way as login (`../ui-auth/DOCUMENTATION.md`): `X-Forwarded-For` counts only through loopback or `OPENCHAMBER_TRUSTED_PROXIES` peers. `/connect` is outside the relay's HTTP allowlist, so the exchange never arrives through the relay.
 - Raw WebSocket upgrades have no Express hostname. While a tunnel is active, a forwarded public host can require tunnel authentication; a forwarded local name cannot lift it. An open host terminal is bound to its tunnel session until disconnect, revocation, replacement or expiry. Expiry timers recheck the deadline because the supported 30-day lifetime exceeds a single Node timer.
 
-## TypeScript boundaries
+## Boundary contracts
 
-The converted files import Node filesystem, path and home-directory APIs and
-folder-local normalization and install metadata. External inputs are environment
-variables, filesystem stat/access results, request/default fields and registered
-provider implementations. Providers own process output parsing; the service
-owns the normalized start request and the controller returned by a provider.
-
-`routes.ts` and `tunnel-auth.ts` use the Express and HTTP contracts in
-`../shared`. Request body properties and settings fields remain unchecked
-until their text, numeric or normalization checks. Managed config reads return
-validated entries, so the routes use their token strings directly.
-`setActiveTunnel` accepts an optional string-or-null mode and stores
-`string | null`, matching both startup and route callers.
-
-The wiring dependencies reuse the route dependency contract. The server's
-Node entry registers source resolution before loading the runtime; Electron
-loads the server through that entry, and VS Code does not import these runtimes.
-
-### Why request guards remain
-
-HTTP provider, mode, preset, hostname, token, path and TTL fields still need
-validation. Header text checks preserve handling of missing or array headers;
-cookie and connect-token text checks preserve malformed-input behavior.
-Host and IP normalization accept missing values and reject non-text inputs.
-The generic doctor checks retain their text predicate because provider-required
-field names index a dictionary, including inherited members such as
-`constructor`. A non-text truthy value still satisfies the original presence
-check.
-
-Internal cookie ages are always numbers, bootstrap expiry is number-or-null,
-provider diagnosis is an optional callable, capability keys are strings and
-managed-config tokens have already passed file validation. Their redundant
-type checks are removed. Bootstrap/session revocation and expiration state
-retain explicit nulls.
-
-`managed-config.ts` owns the persisted entry and config contracts. Its injected
-filesystem reads JSON as unchecked data; object, array, text and finite timestamp
-checks establish the stored entry shape. Invalid input still produces an empty
-list, and only ENOENT starts legacy migration. Filesystem errors retain their
-existing warning and empty-result behavior.
-
-### Why preset inputs follow the injected normalizer
-
-`../settings/settings-runtime.js` forwards raw presets and token fields from
-existing settings. The config runtime preserves that boundary: token fields
-remain unchecked until its text guards, and the generic preset input is passed
-unchanged to the injected normalizer. The normalizer determines which input it
-accepts and returns validated preset fields. The generic links the forwarding
-method to that exact input contract without promising that settings are already
-validated. The hostname normalizer's type comes from its owning settings module.
-
-Both production callers of `resolveManagedRemoteTunnelToken` build `presetId`
-with a request text check and a string fallback. Its internal text recheck is
-removed; token upsert and file-entry text checks remain because those fields
-still come from unchecked settings or files.
-
-### Why boundary guards remain
-
-Exported normalizers and path validation still accept calls from unconverted
-JavaScript. Their text/object guards preserve rejection and default behavior.
-Registry guards validate provider ids and required methods at registration,
-and ids at lookup. Environment lookup retains its text guard because environment
-values are external and an object lookup can also find an inherited member.
-These guards are type predicates; they do not assert unchecked domain shapes.
-
-The service no longer rechecks the types of controller mode/provider or an
-availability message. Those values belong to the provider contract. Executable
-names are string literals at every production caller, and search directories
-come from splitting PATH, so their internal text rechecks are removed.
+- `routes.ts` and `tunnel-auth.ts` accept unchecked HTTP headers, query/body fields, and settings values until their text, numeric, or normalization checks run. Generic doctor checks require string-typed or truthy values only for provider-declared required fields.
+- `managed-config.ts` validates persisted JSON entries with object, array, string, and finite-timestamp checks; invalid files yield an empty list, and only `ENOENT` triggers legacy migration.
+- Exported normalizers, path checks, and environment lookups guard against non-string inputs and missing values.
+- `../settings/settings-runtime.ts` forwards raw presets and token fields to `managed-config.ts`, which passes preset inputs through the injected normalizer unchanged.
 
 ### Why Windows aliases have a launch fallback
 
@@ -120,20 +55,15 @@ A mode that takes an HTTPS port lists the allowed ones in its capability descrip
 ## Tailscale
 Facts below come from Tailscale's documentation and CLI source, not from observation alone.
 - OpenChamber runs `tailscale serve|funnel --https=<port> http://127.0.0.1:<port>` in the foreground. Tailscale ties a foreground config to the CLI's session and deletes it when the process ends (`DeleteForegroundSession` in `ipn/ipnlocal`), so killing the child is the whole cleanup on every platform; OpenChamber never resets or edits the user's other Serve config.
-- Tailscale routes by TLS SNI and forwards the client's `Host` unchanged from loopback, so a remote client could send `Host: localhost` and pass as a local visitor (password login instead of the connect-link lock). It always overwrites `X-Forwarded-For` with the real client address, so while a tunnel runs, `classifyRequestScope` in `tunnel-auth.js` never treats a loopback request with a non-loopback `X-Forwarded-For` as local. Funnel's lock depends on that rule; it also applies to a reverse proxy on the same machine while a tunnel runs, and to nothing when no tunnel runs.
+- Tailscale routes by TLS SNI and forwards the client's `Host` unchanged from loopback, so a remote client could send `Host: localhost` and pass as a local visitor (password login instead of the connect-link lock). It always overwrites `X-Forwarded-For` with the real client address, so while a tunnel runs, `classifyRequestScope` in `tunnel-auth.ts` never treats a loopback request with a non-loopback `X-Forwarded-For` as local. Funnel's lock depends on that rule; it also applies to a reverse proxy on the same machine while a tunnel runs, and to nothing when no tunnel runs.
 - Before HTTPS (Serve) or Funnel is turned on for the tailnet, the CLI prints an approval link and waits. The start fails fast with code `approval_required` and the link as `approvalUrl`; Settings shows it as an “Open approval page” action, and the CLI prints the link in its error.
 - The Mac App Store and Standalone apps keep the CLI inside `/Applications/Tailscale.app`, and that binary opens the app window unless `TAILSCALE_BE_CLI=1` is set. Their "CLI integration" adds `/usr/local/bin/tailscale`, a `/bin/sh` wrapper that runs the binary as a child: a signal sent to the wrapper never reaches Tailscale, so Stop would leave the tunnel up. `resolveTailscaleTarget` runs the bundle binary directly whenever the app exists (seen live on 1.104.2).
 
 ### Why Serve offers only Funnel's three ports
-Serve accepts any port, but one saved port that is valid in both modes means switching modes never loses or silently rewrites the user's choice. The three ports also cover the realistic reason to move off 443: another Serve config already on it.
+Serve accepts any port, but keeping one saved port valid in both modes ensures switching modes preserves the user's choice.
 
-## Public exports (routes.js)
-- `createTunnelRoutesRuntime(dependencies)`: creates tunnel routes runtime and helpers.
-- Returned API:
-  - `registerRoutes(app)`
-  - `startTunnelWithNormalizedRequest(request)`
+## Public exports (`routes.ts`)
+- `createTunnelRoutesRuntime(dependencies)`: returns `{ registerRoutes(app), startTunnelWithNormalizedRequest(request) }`.
 
-## Public exports (tunnel-wiring-runtime.js)
-- `createTunnelWiringRuntime(dependencies)`: creates runtime for tunnel service construction and tunnel route registration.
-- Returned API:
-  - `initialize(app, initialPort, hasUiPassword)`
+## Public exports (`tunnel-wiring-runtime.ts`)
+- `createTunnelWiringRuntime(dependencies)`: returns `{ initialize(app, initialPort, hasUiPassword) }`.

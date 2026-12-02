@@ -38,16 +38,18 @@ reports whether `trace.json` finished writing.
 
 The HAR omits response bodies and redacts cookies, authorization headers, and
 sensitive URL parameters. The trace applies the same key and URL-parameter
-redaction, but profiling artifacts can still reveal project paths and endpoint
-names. Do not publish them without review.
+redaction, though artifacts can still reveal project paths and endpoint names.
 
-`summary.json.sessionLoadPerformance.events` contains the bounded session-loading
-operation timeline without runtime keys, directories, session IDs, message
-content, or credentials. It includes recording-relative timing, caller, outcome,
-retry count, and downloaded record count where available.
+`summary.json.sessionLoadPerformance.events` records the bounded session-loading
+timeline (recording-relative timing, caller, outcome, retry count, downloaded
+record count) without runtime keys, directories, session IDs, message content,
+or credentials.
 
-The capture bypasses the PWA service worker and reloads without the browser cache before recording, so repeated optimization runs execute the current local build instead of a previously cached bundle. By default, network recording begins after that preparation reload. Pass `--reload` to perform another cache-bypassing reload after recording starts and include startup requests in the HAR and session-load timeline.
-
+The capture bypasses the PWA service worker and reloads without the browser
+cache before recording so runs execute the current local build. Network
+recording starts after that preparation reload by default; pass `--reload` to
+record an additional cache-bypassing reload for startup requests and the
+session-load timeline.
 Useful options:
 
 ```bash

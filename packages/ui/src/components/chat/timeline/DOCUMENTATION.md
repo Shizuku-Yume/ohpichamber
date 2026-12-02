@@ -6,7 +6,7 @@ This module owns the shared virtualized transcript, row rendering, live-tail sub
 
 ## Invariants
 
-- History and the live tail share one virtualized list on every surface. A separate small-list path remounts history when a prepend crosses its threshold.
+- History and the live tail share one virtualized list on every surface; a separate small-list path is avoided because crossing its threshold would remount history on prepend.
 - Rows keep their React component identity when entering or leaving the live tail. A remount resets expansion state for a commit and lets the list measure a transient height that leaves following rows misplaced.
 - Row containers do not recycle into other rows because expanded tools and reveal animations hold row-local state. Row types keep prompts, folds and messages in separate sizing pools to avoid repeated measurement across different shapes.
 - `useChatTimelineScroll` owns end-following. The list's automatic end-following stays disabled because concurrent writers compete against unsettled content lengths. Visible-content compensation preserves the reader's row through prepends and subsequent measurements while end pinning is released; touch layouts defer size corrections until scrolling stops.
@@ -20,7 +20,7 @@ This module owns the shared virtualized transcript, row rendering, live-tail sub
 - A loaded reply can lack a row while its opening prompt remains in unloaded history. Navigation includes the live tail, maps folded messages to their fold or prompt, and opens folded Activity before alignment. Reasoning targets reveal the reasoning block, including reasoning in the final assistant message. Hoisted pages render once at turn level even when messages render under a fold.
 - Anchors name a message slice when available and fall back to the message's first row if that slice disappears. Alignment reports `moved` after a scroll toward a potentially estimated position, `aligned` at the requested position or a clamped boundary, and `missing` when no row or container is available. `restoreViewportAnchor` accepts both available alignment states. `isHistoryVirtualized` remains available for callers that branch on it.
 - Height estimates use the chat column's text content width and the layout's tool-line height. The fallback width calculation must track `.chat-message-column` in `typography.css`, and touch line heights must track the raised targets in `mobile.css`.
-- Authoritative streaming completion comes from `useStreamingStore` (`streamingMessageId`), never from `message.timing?.completedAt` or legacy `finish` fields.
+- Authoritative streaming completion comes from `useStreamingStore` (`streamingMessageIds` / `messageStreamStates`), never from message timing or finish fields.
 
 ## Decisions
 

@@ -2,7 +2,6 @@
 name: clack-cli-patterns
 description: Use when creating or modifying OpenChamber CLI commands, prompts, terminal output, non-TTY behavior, `--quiet`, or `--json` behavior.
 license: MIT
-compatibility: opencode
 ---
 
 ## Overview
@@ -46,7 +45,7 @@ Handle prompt cancellation with `isCancel` + `cancel(...)` and SIGINT with consi
 
 ## Preferred Pattern
 
-Centralize Clack imports and formatting helpers in one adapter module (for example `cli-output.js`) so command logic stays focused on behavior and policy.
+Centralize Clack imports and formatting helpers in `packages/web/bin/cli-output.ts` so command logic stays focused on behavior and policy.
 
 ### Thin framework (recommended)
 
@@ -110,18 +109,11 @@ Quiet output should still be complete enough for scripts and quick human scannin
 - Split long guidance into multiple detail lines.
 - Use warning/info codes (`[CODE]`) when the message has follow-up docs or repeat use.
 
-### Guidance tone
+### Guidance rendering
 
-- Use `Optional Tips` for non-required next actions.
-- Avoid wording that implies mandatory follow-up unless it is truly required.
-
-### Guidance rendering style (preferred)
-
-- Prefer structured status lines for reusable hints:
-  - `logStatus('info', '[CODE]', '<actionable command or short guidance>')`
-- Use short, stable codes (for example `[START_PROFILE]`, `[PORT_MISMATCH]`) so users can quickly scan and recognize repeated guidance.
-- Prefer this style over boxed notes for routine follow-up actions.
-- Reserve `note`/boxed callouts for rare, high-context guidance where a long paragraph is truly necessary.
+- Use `Optional Tips` for non-required next actions; avoid wording that implies mandatory follow-up unless it is truly required.
+- Prefer structured status lines with short, stable codes (for example `[START_PROFILE]`, `[PORT_MISMATCH]`): `logStatus('info', '[CODE]', '<actionable command or short guidance>')`.
+- Reserve `note`/boxed callouts for rare, high-context guidance where a long paragraph is necessary.
 
 ## Completion Criteria
 
@@ -142,5 +134,5 @@ Implementation is complete when validators run before every mode branch, interac
 ## References
 
 - This skill is the canonical CLI parity and safety policy.
-- Terminal CLI precedent: `packages/web/bin/cli.js`
-- Output adapter precedent: `packages/web/bin/cli-output.js`
+- Terminal CLI precedent: `packages/web/bin/cli-runtime.ts` (entrypoint: `packages/web/bin/cli.js`)
+- Output adapter precedent: `packages/web/bin/cli-output.ts`

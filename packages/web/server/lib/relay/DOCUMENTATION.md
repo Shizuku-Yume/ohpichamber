@@ -19,16 +19,16 @@ Traffic is modeled as three stacked layers. The relay understands only Layer 1; 
 ## Entrypoints and structure
 
 Host side (`packages/web/server/lib/relay/`):
-- `service.js` — thin entrypoint: relay config (enabled flag + relay URL), the management routes (`GET/POST /api/openchamber/relay/{status,enable,disable,reset-identity}`), `isConfigured()`, a `getPairingCandidate()` accessor (the relay transport candidate folded into pairing-v2 links when enabled, consumed by the pairing-session route in `core-routes.js`), and lifecycle wiring. Started from `packages/web/server/index.js` only when the user has explicitly enabled the relay. There is no built-in default relay URL: a relay URL must be configured via `pinnedRelayUrl` (`relayUrl` in the machine policy file, else the `OPENCHAMBER_RELAY_URL` env var; see `../enterprise-mode.js`; must be `ws://`/`wss://`, an invalid value pins nothing) or stored in `settings.privateRelay.relayUrl` (including via `POST /api/openchamber/relay/enable`). When `pinnedRelayUrl()` is set, it overrides the stored setting for the host connection, the pairing candidate, and status, so paired clients inherit the endpoint automatically. When no relay URL is configured, `getStatus()` reports `relayUrl: null` and `state: 'disabled'`, `startIfEnabled()` and `reconcile()` stay disabled with `lastError` and dial nothing, `getPairingCandidate()` returns `null`, `ensureEnabledForPairing()` rejects with status 400, `POST /api/openchamber/relay/enable` rejects with 400 unless a valid `ws://`/`wss://` URL is configured or supplied, and `resolvePairingTransports` in `index.js` reports `relayAvailable: false`. In enterprise mode (`../enterprise-mode.js`) the relay runs only with a pinned endpoint (`relayBlockedByEnterprise`): `start()` refuses otherwise (every path in passes through it), `enable` answers 403, `getPairingCandidate()` is null, `ensureEnabledForPairing()` throws (the pairing route drops the candidate and direct pairing still works), status carries `blockedByEnterprise`, and `resolvePairingTransports` in `index.js` reports `relayAvailable: false`.
-- `identity.js` — the host's stable identity: the long-lived signing keypair (shared with the push relay, defines the routing id) plus a long-lived encryption keypair (the E2EE trust anchor). Reused across restarts; never rotated implicitly. The only rotation is the user's: Settings shows a notice while the host reports `identityConflict` (two `4001` evictions within 10 minutes, so another copy of the data dir, usually on another machine, keeps taking the slot), and its button calls `reset-identity`. That drops both keypairs through `key-store.js`, restarts the host if it was running, and leaves the other copy with the old identity: devices paired through the relay keep reaching it until they are paired here again, and devices paired for the home network only are unaffected. Callers that cache derived keys (this runtime and the push relay's) compare the store's `generation()`, so the reset reaches both without a restart.
-- `signing-key.js` — the signing keypair and the routing id derivation, shared with the notifications runtime.
-- `key-store.js` — where both keypairs live: `<data-dir>/relay-identity.json` (`0600`), never `settings.json`, so the private keys do not travel with every copy of the settings file. Installs that kept them in `settings.json` (`relaySigningKey` / `relayEncryptionKey`) have them moved on first load, unchanged so `serverId` and the trust anchor survive, then stripped from settings; an older build sharing the data dir then mints its own identity. A key is minted only when neither file holds it, and both are read strictly so a corrupt or unreadable file fails instead of reading as first run. `index.js` builds one store for the push relay and the private relay, so their concurrent first loads mint one key.
-- `host-client.js` — the long-lived connection manager: one outbound control connection to the relay, a per-client data connection for each connected device, reconnect/backoff, and the E2EE responder handshake per connection. A control socket the relay closes with `4001: Control replaced` waits 60 s before reconnecting: another host holding the same identity took the slot (a copied data dir, a second machine, a container replica), and the usual 1 s reconnect would evict it in turn, so the pair would trade the slot every second for as long as both run. The relay also answers a host that reconnects its control socket more than 10 times a minute with HTTP 429, which older builds treat as a failed dial and back off from. A control connection dial whose upgrade gets no response within 15 s is terminated and redialed on the usual backoff: such a dial stays connecting without an error or close, and the ping keepalive only watches an open socket, so without the timeout the host stays unregistered until it restarts. The host times the open itself because Bun's `ws` ignores the `handshakeTimeout` option. Both dials go through the proxy the environment names (`HTTPS_PROXY` for `wss:`, `HTTP_PROXY` for `ws:`) unless `NO_PROXY` covers the relay host; loopback (`localhost`, `127.0.0.0/8`, `::1`) is always direct. The host checks the bypass itself with Node's `NO_PROXY` rules (`*`, an exact host or `host:port`, `.domain` for the domain and its subdomains, `*.domain` for its subdomains, an IPv4 range `a.b.c.d-e.f.g.h`), so both runtimes pick the same route. On Node and Electron a proxied dial passes the global agent that `applyOutboundProxyFromEnv` installs, because `ws` always passes `createConnection` and Node never falls back to that agent on its own. Bun's `ws` ignores `agent` and takes a `proxy` URL instead, without reading `NO_PROXY`. A `wss:` relay is tunnelled with `CONNECT` on both runtimes. A `ws:` relay is tunnelled with `CONNECT` on Bun, but Node sends the upgrade to the proxy as a forward request, which a proxy that only tunnels `CONNECT` refuses. A data connection dial that never opens (refused, or no answer within 5 s, doubling to 15 s per failure) is retried after 1 s, doubling to 8 s, for as long as the relay still reports that client and the control connection is up. The relay sends no second `connected` for a waiting client, so without the retry the device waits for the relay's 15 s stuck-control reset or its own 30 s handshake timeout. A data connection that opened and then closed is not retried: the relay closes the client with it, and the client's reconnect arrives as a new `connected`. Every control and data socket close is logged at info level with its close code and lifetime (`[Relay] control socket closed`, `[Relay] data socket closed`), so a host whose devices keep dropping shows the pattern in its log. The control socket also carries the relay's `{ type: 'share-state', shareId }` nudge when a page this host shared was opened or answered; it goes to `onShareState` (`../share-pages/`, which reads the share at once) and never touches the tunnel. Shares themselves are plain signed HTTPS calls with the same signing identity (`../share-pages/relay-client.js`), made whether or not the private relay host runs.
-- `host-lock.js` — the host claim shared through the data dir. Every instance using the data dir shares the relay identity (same serverId), so concurrent relay hosts evict each other at the relay worker (`4001: Control replaced`) and paired devices land on whichever process won last. The claim file (`<data-dir>/relay-host.lock`, `{ pid, instance, host, refreshedAt }`) makes this deterministic: `service.js` only starts the host when no LIVE process holds the claim, goes to `standby` otherwise, and a 30s watcher both takes over when the claimant dies and stands down when another process claims; while hosting, the same check refreshes the claim. The holder is named by a random per-process instance id, never by pid alone, because a data dir is not always private to one process table: containers mounting one volume all run as pid 1, and a synced or network folder is shared with processes on other machines. A claimant is live only while its `refreshedAt` is under 90 s old; one on this host must also still answer on its pid, so a holder that exits is replaced without waiting for the claim to age. The pid alone proves nothing: Windows reuses a dead host's pid for unrelated processes (`svchost.exe` in #4953), and a claim judged by pid alone held the relay in `standby` until the user re-enabled it. A claim from an older build has no `refreshedAt` and reads as stale; an older build still hosting sees the newer claim by its pid and stands down. A standby watcher waits a 2-minute grace after the claim frees before taking over, so a cleanly restarting host (app update/relaunch) — which reclaims at boot with no wait — always wins the restart window over a bystander instance. Explicit user intent — creating a pairing link or hitting `/relay/enable` — force-claims; the previous holder's watcher sees the takeover and backs off instead of fighting. Instances created with `allowPassiveHost: false` (dev servers via `OPENCHAMBER_RELAY_HOST=off`, the Electron dev shell via `OPENCHAMBER_ELECTRON_DEV`; `OPENCHAMBER_RELAY_HOST=on` overrides) never start the host passively at all — boot, demand reconcile, and watcher takeover leave them in `standby`; only explicit enable/pairing hosts there. The claim is cooperative (the relay worker still enforces the single host slot); it only decides which process keeps retrying.
-- `tunnel-host.js` — the per-connection dispatcher: decrypts tunnel frames and forwards HTTP/SSE/WS to the local server over loopback, then streams responses back. Enforces a path allowlist and never injects credentials. Every forwarded request and WebSocket dial carries `x-openchamber-relay-connection` and the relay proof from `provenance.js`, replacing any value the client sent. It does not follow redirects: a followed redirect would resend the proof to whatever origin the `Location` names, so the device receives the redirect response itself.
-- `provenance.js` — the relay proof: a random secret minted per process, never persisted or sent to a client. `hasRelayProvenance` is the only way the server tells a relay-carried request from a direct one where that changes stored state (`../client-auth/`). `consumeRelayProof` runs as the server's first `request` and `upgrade` listener, prepended by `service.js` `registerRoutes`, which `runtime.ts` calls after every other prepended listener (the spaces upgrade handler); a listener prepended later would see the proof: it deletes the header and remembers a matching request, so no proxy (OpenCode, spaces, http-proxy's `Expect` path that skips `proxyReq` hooks) ever sees the proof, and `hasRelayProvenance(req)` reads that memory, not the headers.
-- `downstream-scheduler.js` owns end-client delivery credit and round-robin transmission across response streams. It selects plaintext frames before encryption.
-- `e2ee.js`, `tunnel-codec.js` are host-side mirrors of the shared crypto and framing. See "Two implementations".
+- `service.ts` — relay config (enabled flag + URL), management routes (`GET /api/openchamber/relay/status`, `POST /api/openchamber/relay/{enable,disable,reset-identity}`), `isConfigured()`, `getPairingCandidate()`, and lifecycle wiring. Started only when enabled. A relay URL comes from `pinnedRelayUrl` (`relayUrl` in policy file or `OPENCHAMBER_RELAY_URL`; must be `ws://`/`wss://`) or `settings.privateRelay.relayUrl`. When `pinnedRelayUrl()` is set, it overrides the stored setting everywhere. Without a valid URL, `getStatus()` reports `relayUrl: null` and `state: 'disabled'`, `startIfEnabled()` / `reconcile()` dial nothing, `getPairingCandidate()` returns `null`, and `enable` rejects with 400. In enterprise mode (`../enterprise-mode.js`), the relay runs only with a pinned endpoint: `start()` refuses otherwise, `enable` returns 403, `getPairingCandidate()` returns `null`, and status sets `blockedByEnterprise: true`.
+- `identity.ts` — host signing keypair (shared with push relay; defines `serverId`) plus long-lived E2EE encryption keypair. Reused across restarts; rotated only by explicit `reset-identity`, which Settings offers when `identityConflict` is true (two `4001` evictions within 10 minutes). Resetting drops both keypairs via `key-store.ts`, bumps store `generation()` so both relay and push caches observe it, and restarts the host if running.
+- `signing-key.ts` — signing keypair and routing ID derivation, shared with notifications.
+- `key-store.ts` — stores both keypairs in `<data-dir>/relay-identity.json` (`0600`), never `settings.json` (migrating legacy keys out of `settings.json` once on first load). A key is minted only when neither file holds it; corrupt or unreadable files fail rather than minting a new identity.
+- `host-client.ts` — outbound control socket, per-client data sockets, reconnect/backoff, and E2EE responder handshake. `4001: Control replaced` waits 60 s before reconnecting (the relay also rate-limits >10 control reconnects/minute with HTTP 429). Control dials without an open within 15 s are terminated and redialed (Bun's `ws` ignores `handshakeTimeout`). Both dials honor `HTTPS_PROXY`/`HTTP_PROXY` and `NO_PROXY` (`*`, host/host:port, `.domain`, `*.domain`, IPv4 ranges; loopback is always direct). Data dials that fail to open within 5 s (doubling to 15 s) retry after 1 s (doubling to 8 s) while the client remains announced and the control socket is open; opened-then-closed data sockets are not retried. Control and data socket closes log at info level with code and lifetime (`[Relay] control socket closed`, `[Relay] data socket closed`). Control sockets also forward `{ type: 'share-state', shareId }` nudges to `onShareState` (`../share-pages/`).
+- `host-lock.ts` — cooperative host claim (`<data-dir>/relay-host.lock`, `{ pid, instance, host, refreshedAt }`) preventing concurrent hosts sharing a data dir from trading `4001` evictions. `service.ts` starts the host only when no live process holds the claim, otherwise entering `standby`, and a 30 s watcher refreshes held claims and takes over after a 2-minute grace window (`CLAIM_TAKEOVER_GRACE_MS`) when a claim lapses. Liveness requires `refreshedAt` under 90 s old and, on the same host, a live PID (`EPERM` counts as live). Explicit enable/pairing force-claims; `allowPassiveHost: false` (dev servers via `OPENCHAMBER_RELAY_HOST=off` or `OPENCHAMBER_ELECTRON_DEV`; overridden by `OPENCHAMBER_RELAY_HOST=on`) prevents passive startup/takeover.
+- `tunnel-host.ts` — decrypts tunnel frames, forwards allowlisted HTTP/SSE/WS over loopback, and streams responses back without following redirects or injecting credentials. Stamps `x-openchamber-relay-connection` and `provenance.ts` proof headers on forwarded requests/upgrades.
+- `provenance.ts` — per-process random `x-openchamber-relay-proof` secret. `consumeRelayProof` runs as the first `request` and `upgrade` listener (prepended after other prepended listeners), strips the header, and records verified requests in a `WeakSet` so `hasRelayProvenance(req)` distinguishes relay traffic without exposing the secret to downstream routes or proxies.
+- `downstream-scheduler.ts` — end-client delivery credit and round-robin frame selection across response streams before encryption.
+- `e2ee.ts`, `tunnel-codec.ts` — host-side mirrors of shared crypto and framing.
 
 Client side (`packages/ui/src/lib/relay/`):
 - `protocol.ts` — the shared contract: constants, frame types, message shapes. The normative source both implementations follow.
@@ -42,7 +42,7 @@ Relay is not a separate link format: it is one transport candidate inside the un
 ## What travels the tunnel
 
 Everything a client normally sends to the single OpenChamber origin:
-- **HTTP** — REST endpoints and proxied OpenCode SDK calls under `/api/*`, plus `/auth/*` and `/health`.
+- **HTTP** — REST endpoints and canonical agent calls under `/api/*`, plus `/auth/*` and `/health`.
 - **SSE** — long-lived streamed responses (the event stream and notifications). These are just HTTP responses whose body streams; the tunnel needs no special SSE handling.
 - **WebSocket** — the endpoints that use a real socket (the global event stream on platforms that support WS, terminal I/O, dictation, and desktop dev-server previews).
 
@@ -127,10 +127,7 @@ It does not replace a physical iOS/LTE check.
 
 Host-control, host-data and client upgrades include optional `appId`,
 `appVersion` and `platform` query parameters. OpenChamber sends `openchamber`,
-the local package version and the local runtime. Client platforms use the
-existing presence values: `desktop` for Electron, `vscode`, `ios`, `android`
-and `web` for browsers, including hosted mobile. Hosts use
-`OPENCHAMBER_RUNTIME`, defaulting to `web`, so SSH hosts report `ssh-remote`.
+the local package version, and the local runtime. Client platforms use `desktop`, `ios`, `android`, and `web`; hosts use `OPENCHAMBER_RUNTIME`, defaulting to `web` (`ssh-remote` for SSH hosts).
 These labels describe the connecting process, not its remote target.
 
 These fields are diagnostics only, outside the signed auth payload. Older
@@ -144,7 +141,7 @@ No credentials, device names or application contents are added to diagnostics.
 ### Access checks
 
 - The tunnel is **transport only**. The OpenChamber server still authenticates every tunneled request exactly as it authenticates a direct remote client. The relay path grants reachability, not authorization.
-- Clients carry their normal credential. HTTP and SSE requests authenticate with the client's bearer token (a header). **WebSocket upgrades cannot send headers**, so they authenticate with a short-lived URL-scoped token minted beforehand and passed as a query parameter. This asymmetry is important when adding new WebSocket features (see the skill).
+- Clients carry their normal credential. HTTP and SSE requests authenticate with the client's bearer token (a header). **WebSocket upgrades cannot send headers**, so they authenticate with a short-lived URL-scoped token minted beforehand and passed as a query parameter (see the `relay-transport` skill when adding WebSocket features).
 - The host authenticates itself to the relay with a signed handshake using its long-lived signing key.
 - Enabling the relay is explicit opt-in and disabled by default; disabling it severs all relay reachability immediately.
 
@@ -195,21 +192,7 @@ with `terminal: true` and the relay's `closeCode`, so callers can tell it apart
 from a pending reconnect, and `retry()` makes the same one fresh attempt on
 request.
 
-The relay may ask a peer to close instead of closing the socket itself: a
-plaintext `{ "type": "relay-retire", "code", "reason" }` frame
-(`parseRelayRetire` in `protocol.ts`, mirrored in `host-client.js`). A close the
-relay sends to a peer that is gone, such as a phone asleep or a laptop with its
-lid shut, holds the relay's handler until the closing handshake times out,
-minutes later, and the relay is billed for the wait; measured on 2026-10-17,
-six such closes cost ~900 s of Durable Object time and six retire frames ~1 s.
-The tunnel client treats a retire frame exactly like a relay close with that
-code, at any stage of the connection; a host data socket drops itself, and the
-host control socket closes and takes the frame's code as its close code, so a
-retire with `4001: Control replaced` keeps the 60 s hold-off and counts toward
-the identity conflict, and any other code reconnects as after any drop. Peers that predate
-the frame fail closed on unknown plaintext once the E2EE handshake is done,
-which ends in the same reconnect; before the handshake they ignore it and
-reconnect on their own handshake timeout.
+The relay may ask a peer to close via a plaintext `{ "type": "relay-retire", "code", "reason" }` frame (`parseRelayRetire` in `protocol.ts`, mirrored in `host-client.ts`) instead of holding a closing handshake open against a sleeping or disconnected peer. Both client and host handle `relay-retire` identically to a relay close with that code (e.g., `4001: Control replaced` triggers the 60 s hold-off and counts toward `identityConflict`). Older peers fail closed or time out and reconnect.
 
 The limit refusal (4029: more than 16 clients at once, or more than 60 client
 connects a minute, per server) gets its own user-facing state, read from
@@ -245,113 +228,30 @@ A URL the browser loads itself (`<img src>`, `<video src>`, an iframe) never ent
 
 - The relay never sees plaintext application traffic; it sees only routing metadata (routing id, connection identifiers, timestamps, coarse counts).
 - Pairing secrets travel in URL fragments only, never in query strings, never logged.
-- Host dial URLs carry the signed relay auth in their query string, and Bun's WebSocket copies the whole URL into its error messages. Relay errors reach logs and the relay status only through `describeRelayError` in `host-client.js`, which strips query strings and userinfo from every URL in the text.
+- Host dial URLs carry signed relay auth in their query string, and Bun's WebSocket copies URLs into error messages; relay errors reach logs and status only through `describeRelayError` in `host-client.ts`, which strips query strings and userinfo.
 - The host dispatcher never injects credentials; the server authenticates each tunneled request.
 - The tunnel is transparent to the app: adding relay support to a feature should not require the feature to know the relay exists — it goes through the shared runtime transport helpers.
 - The two implementations stay byte-compatible and the wire format is versioned/negotiated so mixed client/host app versions degrade gracefully rather than break.
 - Signing and encryption use separate keypairs because WebCrypto keys have a single purpose. Generating either key emits a warning because changing the signing identity or encryption trust anchor orphans existing pairings; the signing identity also binds push tokens.
 - Public signing JWKs use the fixed field order `crv`, `kty`, `x`, `y` before hashing or encoding. The website's relay auth uses the same canonical bytes, and relay signatures use ECDSA-SHA256 with IEEE P1363 raw `r||s` encoding so WebCrypto can verify them.
 - Key-store rewrites preserve unknown fields so additions from newer builds survive. Store operations serialize within the process, and creation re-reads the identity file after reading legacy settings so an intervening write can supply the existing key.
-- Legacy settings cleanup is best effort after the identity file holds the keys. A failed cleanup leaves the identity valid and retries on the next load; generation-aware caches observe an explicit reset in both relay runtimes.
-- Host claims coordinate retry ownership cooperatively. The relay worker remains the authority for the single host slot, so an unwritable claim file permits hosting and worker arbitration. Releasing a claim only removes the current instance's claim.
+- Legacy settings cleanup is best effort after the identity file holds the keys; generation-aware caches observe an explicit reset in both relay and push runtimes.
+- Host claims coordinate retry ownership cooperatively; the relay worker enforces the single host slot. Releasing a claim removes only the current instance's claim.
 - Inbound decryption and outbound encryption plus sending serialize independently per direction. Each encrypted WebSocket message consumes 1 consecutive counter, whether it carries 1 frame or a batch; scheduling and reordering happen before encryption.
 - A repeated `hello` with the accepted public key re-sends the cached `ready` to tolerate client retries. A different key fails with 1008; unexpected plaintext after establishment, encrypted traffic before establishment, and decryption failures close the channel with 1011. Missing capability flags retain legacy behavior.
 - Status and share-state listeners cannot break the transport. Data-channel failure logs contain connection identifiers and reasons only, without application payloads.
 - A late socket callback only tears down the entry it still owns. A replacement dial can already hold the same connection id, so callbacks from the old socket must leave it intact.
-- Relay management routes precede the generic OpenCode proxy and remain behind the global UI auth gate. Hosting belongs to the web server, including Electron's embedded server; shared UI treats these routes as web-runtime capabilities because VS Code does not host a relay.
+- Relay management routes sit behind the global UI auth gate; hosting runs in the web server, including Electron's embedded server.
 - Device and pending-pairing demand drives lifecycle reconciliation, and creating a relay pairing link supplies that demand without a separate toggle. Relay candidates have last-resort priority after direct LAN and tunnel candidates. Enterprise pinning keeps routing metadata and the access path inside the deployment even though traffic is encrypted on either endpoint.
 - A request body sink exists before body frames arrive and stops accepting bytes after completion or abort. `StreamEnd` half-closes the request body while the response continues. Synthetic HTTP responses include an explicit reason and `source: 'relay-tunnel-host'` so callers can distinguish a host-generated error from an upstream response.
 - Tunneled HTTP requests keep the remote client's headers, `X-Forwarded-For` included, and reach the server from loopback. The host stamps each request with the relay proof (`provenance.ts`), and the sign-in limit (`../security/client-address.ts`) keys every request with relay provenance to one shared relay budget, so forwarding headers from a relay client never pick a bucket. `x-openchamber-relay-connection` is not proof of relay provenance: a same-host reverse proxy can pass it through.
 
 ## Decisions
 
-### Host conversion contracts
+### Why the host validates wire shapes strictly at boundaries
 
-`host-client.js` and `tunnel-host.js` use the constructors, lifecycle events,
-raw-data union and backpressure methods in `../shared/websocket-contracts.js`.
-`service.js` uses the application, handler, request and response contracts in
-`../shared/http-contracts.js`. The shared package declarations supply the
-existing `ws` imports and Express JSON middleware factory.
-
-The socket contract retains the full raw-data union for sockets whose mode is
-unspecified. Newly constructed sockets use `nodebuffer` mode, so their message
-contract is `Buffer`; the generic mode also constrains `binaryType`. The relay
-never changes that mode. The existing Buffer check in the loopback dispatcher
-remains unchanged.
-
-`describeRelayError` reads a thrown value's unchecked `message` field and applies
-the redactor's existing `String(value || '')` coercion before calling its
-string-typed boundary. This preserves primitive, nullish and non-string error
-messages without changing the source-control module.
-
-`platform.d.ts` connects server-native streams to the installed Node contracts
-for BYOB readers and `pipeThrough`. DOM and Node stream declarations disagree
-on BYOB readers and completed read results even though native `fetch` supplies
-the same runtime stream that `Readable.fromWeb` accepts. The overloads use the
-Node-owned reader, transform and result types without replacing constructors or
-declaring another stream implementation. Loopback fetch options retain the existing explicit undefined
-`duplex` value. The downstream scheduler preserves each submitted frame's buffer
-type through its queue, so ArrayBuffer-backed frames reach WebCrypto without
-assertions or copies.
-
-The dispatcher also accepts arbitrary entries in a
-wire `protocols` array and lets `ws` validate them. A `string[]` type would claim
-validation the dispatcher does not perform; tightening its validator changes
-the wire acceptance rules. The shared constructor accepts unchecked protocol
-arrays and retains the library's runtime validation.
-
-### Why service inputs retain optional property reads
-
-Settings and HTTP bodies remain unchecked at their read boundaries. Guards for
-optional fields exclude only null and undefined, preserving JavaScript's boxed
-property access on primitive values and leaving each field unknown until its
-own check. Relay URL checks retain their non-string fallback, whitespace
-normalization and protocol validation. Thrown values likewise keep an unchecked
-`message` field so route errors retain the existing nullish fallback.
-
-Host options include the existing share-state callback, batching controls and
-socket factory. The optional legacy local port stays undefined when neither port
-source is supplied. Package version data remains unchecked until URL string
-coercion. Loggers may omit `info` on the optional close-log paths; idle reaping
-retains its existing TypeError when that method is absent.
-
-Wire guards retain their object, string and array checks, including array-valued
-header containers and unchecked protocol-array elements. Header names from
-`Object.entries` are already strings, but header values and WebSocket close
-reasons still require their original primitive-string checks. Node/Bun timer
-handles provide `unref`; an internally supplied port accessor is already typed
-as a function.
-
-The request-body controller is installed synchronously by `ReadableStream.start`.
-A checked accessor expresses that invariant, and a failure accessor exposes
-closure writes made while awaiting body completion. Empty scheduler batches and
-dispatch before tunnel establishment remain invariant failures. Ignored cleanup
-and listener errors stay ignored.
-
-### Why key and handshake types preserve partial input
-
-The identity-file schema requires only each JWK's nonempty `kty`; WebCrypto and
-Node crypto validate key material when importing it. Public-point extraction
-explicitly supplies `kty`, `crv`, `x` and `y`, including undefined when a field
-is absent. The public-point contract preserves those explicit values. Legacy
-settings and identity rewrites preserve fields owned by other modules or newer
-versions. Schema-derived settings types retain those fields without interpreting
-them here.
-
-Handshake guards preserve the existing object and string checks, including
-ignored unknown messages, absent capability flags and malformed keys rejected
-during import. File and process errors retain their original `code` and
-`message` handling. An `EPERM` pid probe keeps a claimant live, and a failed
-claim release remains best effort.
-
-### Why occupied entries have checked accessors
-
-Frame-length checks, loop bounds, queued-frame insertion and key creation
-establish occupied byte, queue, acknowledgement and key slots. Checked reads
-express those invariants under `noUncheckedIndexedAccess` without assertions
-or fallback data. The batcher's unchecked empty-frame type byte retains its
-existing bitwise-zero behavior.
-
+- `key-store.ts` requires only each JWK's nonempty `kty` (crypto import validates full key material) and preserves unknown JSON fields across rewrites so additions from newer builds survive.
+- `tunnel-host.ts` keeps `protocols` unchecked and lets `ws` validate subprotocols, allocates request-body sinks before body frames arrive, and rejects malformed or out-of-order handshake/counter frames (`1008` for mismatched `hello` key, `1011` for unexpected plaintext or decryption failure).
 ### Why separate control and data liveness checks and not socket state alone
 
 A silently dead control path can leave the host apparently registered while new clients wait forever, so pings and received traffic establish liveness independently of the open timeout. Idle data sockets expire after 3 client ping intervals because the relay can retain a dead client leg long enough to leak resources and inflate the connected-device count.

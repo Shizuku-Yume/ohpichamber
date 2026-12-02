@@ -11,23 +11,23 @@ Action factories receive the same store's `set`, `get`, and API. Calls between
 groups go through `get()` so they use the current state and actions.
 `contextTabs.ts` normalizes tab identities and targets. `contextPanelState.ts`
 owns directory-panel transformations and saved-panel sanitization.
-Neighbouring stores still own terminal state and the files view's open paths.
+Neighbouring stores own terminal state (`../useTerminalStore.ts`) and files view open paths (`../useFilesViewTabsStore.ts`).
 
 ## Invariants
 
 - There is one `useUIStore` instance for all action groups.
 - Initial arrays, maps, templates, and keyboard preferences are created when
   the store initializer runs.
-- Persistence keeps the `ui-store` key, version 30, migration ordering, and
-  the same saved fields.
+- Persistence uses the `ui-store` key at version 31 with migration ordering
+  and `partialize` field allowlisting.
 - Context-tab actions retain their terminal and files-view side effects.
 - Browser tab IDs share one module-level sequence across user and agent tabs.
-- Consumers continue to import the store, public types, constants, and helpers
-  from `../useUIStore.ts`.
+- Consumers import the store, public types, constants, and helpers from
+  `../useUIStore.ts`.
 - Native modes, reasoning-effort keys, draft/render preferences, browser ownership,
-  and same-version persisted-layout sanitization live in these owners too.
-- Runtime status dialog state is transient; no OpenCode updater preference is
-  initialized or persisted.
+  and same-version persisted-layout sanitization live in these owners.
+- Runtime status dialog state (`isRuntimeStatusDialogOpen`, `runtimeStatusText`,
+  `isOpenCodeStatusDialogOpen`, `openCodeStatusText`) is transient and not persisted.
 - In a context panel window the store is wrapped by `withContextWindowRouting` (`../../lib/contextWindow/routing.ts`): the routed context actions forward to the owning main window over the panel channel instead of applying locally. Persistence switches to `contextWindowPersistOptions` (`../../lib/contextWindow/storage.ts`): shared preferences merge back field by field while zone placement and open tabs persist in the context-window record, so the panel window never moves surfaces in the main window.
 - Expanded chat sizes and goal turn caps ignore non-finite updates before
   rounding or clamping, so live state cannot acquire `NaN` or infinity.

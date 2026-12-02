@@ -2,160 +2,63 @@
 
 ## Purpose
 
-Project directory activation and server-owned project config storage.
-`POST /api/openchamber/directory` validates a path, adds it to OpenChamber's
-project list if needed, and saves `activeProjectId` and `lastDirectory`.
-`{ create: true }` creates the directory before validation, including outside
-the previously active workspace. It does not restart OpenCode. If creation
-succeeds but validation or settings persistence fails, the directory remains;
-the route reports failure rather than removing files it may not own.
+Project directory activation and server-owned project config storage. `POST /api/openchamber/directory` validates a path, registers it in OpenChamber's project list if absent, and persists `activeProjectId` and `lastDirectory`. With `{ create: true }`, it creates the directory before validation (including outside the active workspace); if validation or settings persistence fails afterward, the created directory remains on disk.
 
-Server-owned storage for a project's per-user config file,
-`~/.config/ohpichamber/projects/<projectId>.json`. The file holds two
-families of keys with different writers, and this module is the only place
-that writes it:
+Each project's personal config lives at `~/.config/ohpichamber/projects/<projectId>.json` (this module is its sole writer):
 
 | Keys | Owner | Reached through |
 |---|---|---|
-| `version`, `scheduledTasks`, `scheduledWorktreeCleanups` | `project-config.js` (scheduled-task runtime) | `/api/projects/:projectId/scheduled-tasks/*` and internal cleanup recovery |
-| `setup-worktree`, `setup-worktree-wait`, `teardownWorktree`, `createWorktreeCommand`, `projectActions`, `projectActionsPrimaryId`, `draftStarters`, `notesTodosInRepository`, `projectPath` | `project-setup.js` via `readProjectSetup` / `updateProjectSetup` on the same runtime | `GET/PUT /api/projects/:projectId/config` (`routes.js`) |
+| `version`, `scheduledTasks`, `scheduledWorktreeCleanups` | `project-config.js` | `/api/projects/:projectId/scheduled-tasks/*` and cleanup recovery |
+| `setup-worktree`, `setup-worktree-wait`, `teardownWorktree`, `createWorktreeCommand`, `projectActions`, `projectActionsPrimaryId`, `draftStarters`, `notesTodosInRepository`, `projectPath` | `project-setup.js` (`readProjectSetup` / `updateProjectSetup`) | `GET/PUT /api/projects/:projectId/config` (`routes.js`) |
 
-Notes, todos, and plans moved out of this file to `packages/web/server/lib/project-context`.
-`notesTodosInRepository` (personal only, absent when off) tells that module to keep notes and todos in `<repo>/.openchamber/notes-todos.json`; `resolveNotesTodosFile` answers the path, and `updateProjectSetup` calls `onNotesTodosStorageChanged` when the value flips.
-A project's environment variables and environment command are not in this file either: values can be secrets, so they live in `environment.json` (mode 0600, `packages/web/server/lib/environment`).
+Notes, todos, and plans live in `packages/web/server/lib/project-context` (`notesTodosInRepository` switches notes/todos to `<repo>/.openchamber/notes-todos.json`, resolved by `resolveNotesTodosFile`, notifying `onNotesTodosStorageChanged` on toggle). Project environment variables/commands live in `environment.json` (`0600`, `packages/web/server/lib/environment`).
 
-A second, optional source is the team's shared file, `<repo>/.openchamber/project.json`
-(`version: 1`; `setupWorktree`, `setupWorktreeWait`, `teardownWorktree`, `projectActions`, `draftStarters`,
-`plansDir`, and `magicPrompts`, which `../magic-prompts` owns). The server reads it from the checkout the project id names
-(`projectPathFromId`). `GET /api/projects/:projectId/config`
-returns one merged view: what runs at the top level, plus `shared` and `personal`
-blocks so a page can edit the personal file without copying a teammate's entry into it.
+Optional team config lives at `<repo>/.openchamber/project.json` (`version: 1`; `setupWorktree`, `setupWorktreeWait`, `teardownWorktree`, `projectActions`, `draftStarters`, `plansDir`, and `magicPrompts`, owned by `../magic-prompts`). `GET /api/projects/:projectId/config` returns the merged top-level view alongside separate `shared` and `personal` blocks:
 
 | Field | Merge rule |
 |---|---|
-| `setupWorktree` | shared first, then personal; personal `setupWorktreeMode: "replace"` uses the personal list only |
-| `setupWorktreeWait` | personal when the personal file sets it, else shared, else `false` |
-| `teardownWorktree` | shared first, then personal; `setupWorktreeMode` does not apply, so a user who skips the team's setup still stops what the team's setup may have started |
-| `projectActions` | union by `id`; a personal action replaces the shared one with the same id; ids in personal `hiddenSharedActionIds` are dropped; every entry carries `source` |
+| `setupWorktree` | shared first, then personal; personal `setupWorktreeMode: "replace"` uses personal only |
+| `setupWorktreeWait` | personal when set, else shared, else `false` |
+| `teardownWorktree` | shared first, then personal (`setupWorktreeMode` does not apply so team teardown still runs) |
+| `projectActions` | union by `id` (personal replaces same `id`, `hiddenSharedActionIds` dropped); entries carry `source` |
 | `projectActionsPrimaryId` | personal only |
-| `createWorktreeCommand` | personal only (`personal.createWorktreeCommand`, `''` when unset); see below |
-| `draftStarters` | union by `type:name`, shared first, every entry carries `source` |
+| `createWorktreeCommand` | personal only (`''` when unset); replaces `git worktree add` (`../git/DOCUMENTATION.md`) so shared pulls cannot inject machine-specific worktree commands |
+| `draftStarters` | union by `type:name`, shared first; entries carry `source` |
 | `plansDir` | shared only |
 
-`createWorktreeCommand` replaces `git worktree add` for this project's new
-worktrees (`../git/DOCUMENTATION.md`, *Worktree create command*). Clients send
-it with each creation as `createCommand`; the server's own creations
-(`session.create`, `session.moveToWorktree`) take it from `worktreeSetupOf`.
-
-### Why the create command is personal only
-
-It names a tool installed on one machine, such as a copy-on-write worktree
-tool. A shared value would make every teammate who pulls the repository create
-worktrees with a command they may not have, and every creation would fail for
-them. Personal only also keeps it out of the trust prompt: nothing a `git pull`
-brings in can change how worktrees are made.
-
-A shared file that exists but cannot be parsed (or names a `plansDir` outside the
-repo) is `shared.status: "invalid"` with a `reason`; the personal setup is still
-served. It is never treated as "no shared setup".
+A malformed shared file or a `plansDir` outside the repo sets `shared.status: "invalid"` with `reason` while still serving personal setup.
 
 ### Writing the shared file
 
-The file has two writers: `updateSharedProjectSetup` for the setup keys and
-`updateSharedProjectEntry` for one key it does not own (`magicPrompts`). Both
-take the project's write lock (the in-process chain and the
-`<projectsDir>/<id>.json.lock` file) and replace the file through a temporary
-sibling, so a setup save and a prompt save never clobber each other. The lock
-covers only writers sharing one projects dir and project id; a server with
-another data dir, the VS Code extension host and a hand edit are last write wins.
+`updateSharedProjectSetup` (`PUT /api/projects/:projectId/config/shared`) and `updateSharedProjectEntry` (for `magicPrompts`) both take the project write lock (`<projectsDir>/<id>.json.lock`) and write atomically via a temporary sibling.
 
-The Host resolves the selected checkout to its canonical root and rejects a
-symlinked `.openchamber` directory or `project.json` on read, write and reset.
-It rechecks after creating a missing directory and before replacement/removal;
-temporary siblings are created exclusively. Unsafe paths are invalid, not an
-empty project override. These checks do not make concurrent namespace changes
-by an unrelated same-user process atomic; the lock covers cooperating writers.
+The Host resolves the checkout to its canonical root and rejects symlinked `.openchamber` directories or `project.json` files on read, write, and reset (rechecking after directory creation and using exclusive temp files). Unsafe paths fail as invalid rather than silently acting as empty config.
 
-`PUT /api/projects/:projectId/config/shared` (`updateSharedProjectSetup`) writes
-the setup keys. The patch replaces the keys it names over the current file
-(a broken file counts as empty, so a write repairs it); the result is written
-pretty-printed with `version` first and only the setup keys that carry something
-(`serializeSharedProjectConfig`), because the file is committed and reviewed.
-Every other key follows unchanged, also through a repair; only unparsable JSON,
-a non-object or another version is replaced whole. A result with nothing in it
-and no other key removes the file and the `.openchamber` folder
-when that leaves it empty, so unsharing the last item leaves no trace. The
-write refuses a checkout that does not exist and a `plansDir` outside the
-repo. The writer has seen what it shared, so its personal trust record is set
-to the new hash; teammates still get the prompt. The shared UI moves an
-entry between the files as a write to the destination followed by a removal
-from the source (`packages/ui/src/components/sections/projects/projectSetupModel.ts`),
-so a failed second write leaves the entry in both files, never in neither.
-
-`updateSharedProjectEntry` never repairs. It refuses any file that is not valid
-version-1 setup (`shared_config_invalid`) and leaves its bytes, writes the rest
-of the document as read, never touches the personal file or its trust record,
-and removes the file when only `version` is left.
+`updateSharedProjectSetup` replaces supplied setup keys (treating broken JSON as empty for repair, preserving unknown keys), formats with `version` first, updates the writer's `sharedTrustHash` so the writer is not re-prompted (teammates still are), and removes the file (and empty `.openchamber` dir) if empty. It refuses a checkout that does not exist. Moving entries between shared and personal writes destination before removing source (`packages/ui/src/components/sections/projects/projectSetupModel.ts`), so a failed second write leaves the entry in both files, never in neither. `updateSharedProjectEntry` never repairs invalid files (`shared_config_invalid`), leaves unknown fields intact, and removes the file if only `version` remains.
 
 ### Trust
 
-Shared setup commands and shared actions run on the machine of whoever pulls
-the repo, so they run only after the user has seen them. The view carries
-`trust: { hash, trusted }`: `hash` is `sharedTrustHashOf(shared)`, a SHA-256
-over the executable parts (`setupWorktree`, `teardownWorktree` when it is not
-empty, and each action's `id`, `command`, `runIn`, actions sorted by id; names
-and icons do not count), or `null` when nothing executes. An empty teardown list
-stays out of the hashed document, so an answer recorded before teardown
-commands existed still matches. `trusted` is true when nothing executes or the personal
-file's `sharedTrust.hash` equals the current hash, so a pull that changes a
-command brings the prompt back. The client records an answer with a PUT of
-`sharedTrustHash` (`null` forgets it). The prompt itself lives in the shared
-UI (`packages/ui/src/lib/sharedTrustConfirmation.ts`). A worktree the server
-makes for an agent has no client to ask, so `worktree-setup.js` gives the
-prompt's "skip" answer when the shared commands are not trusted: it leaves
-them out and returns them for the caller to report. It resolves the same
-commands as the client's New worktree dialog (`resolveWorktreeSetupCommands`
-in `packages/ui/src/lib/sharedTrustConfirmation.ts`).
+`trust: { hash, trusted }` guards shared setup/teardown/action commands. `sharedTrustHashOf(shared)` hashes `setupWorktree`, non-empty `teardownWorktree`, and sorted action `{ id, command, runIn }` entries (`null` when empty). `trusted` is true when empty or matching personal `sharedTrust.hash`. Clients record trust with `sharedTrustHash` (`packages/ui/src/lib/sharedTrustConfirmation.ts`); server-initiated agent worktrees skip untrusted shared commands (`worktree-setup.js`) and return them to the caller.
 
 ## Modules
 
-`project-context-id.ts` maps a session directory to its primary worktree's
-project-context id. Git resolution returns a `{ root }` record; only its path
-is passed to the project-id encoder. A failed Git lookup uses the session
-directory. Every Host prompt capture uses this mapping through Session Knowledge,
-including a new session with no pinned context.
-
-### Why project registration uses the settings write queue
-
-A background session and another window can update settings together. Resolving
-the project against the latest registry inside its write queue preserves other
-projects and metadata. Reading settings before enqueueing a whole replacement
-would lose an intervening append. A malformed registry fails without repair.
-
-- `project-id.js` — `createProjectIdFromPath` / `projectPathFromId`: the path-derived id (`path_<base64url>`) that names the file, and the checkout path back from it. The shared UI derives the same id (`packages/ui/src/lib/projectId.ts`); both sides must agree. `projectConfigFileStemOf`: the stem that names the file and the sibling folder for an id, see the file name invariant below.
-- `project-config.js` — `createProjectConfigRuntime`: raw read, atomic write, the cross-process file lock (Electron and a CLI `serve` can share one projects dir), scheduled-task normalization, and the project-setup read/update.
-- `task-text-limits.ts` — the scheduled-task name (80) and prompt (20,000) limits. `upsertScheduledTask` checks them before normalizing a task for storage. A longer value is refused with an error naming the limit and the submitted task is not stored. Reads of a stored task still cut to the limit, so one old long task cannot hide the others.
-- `project-setup.js` — sanitizers, the shared-file parser (`parseSharedProjectConfig`, `normalizePlansDir`), the merge (`mergeProjectSetup`), and the personal view for the setup keys. Mirrored in the VS Code extension host (`packages/vscode/src/project-setup.ts`), which owns the same file when the webview has no OpenChamber server; keep the two in sync.
-- `routes.js` — directory activation and setup routes. `/api/openchamber/directory` and `/api/projects` are on the JSON-body allowlist in `server-frame/core-routes.js`. Both register before the generic OpenCode proxy. Web, Electron, hosted mobile, and Capacitor use the server route. VS Code handles the directory route locally through `api:openchamber/directory` and keeps its existing manager-owned directory selection.
+- `project-context-id.ts` — maps a session directory to its primary worktree's project-context id via Git `{ root }` (falling back to session directory on Git failure).
+- `project-id.js` — `createProjectIdFromPath` / `projectPathFromId` (`path_<base64url>`, matching `packages/ui/src/lib/projectId.ts`) and `projectConfigFileStemOf`.
+- `project-config.js` — `createProjectConfigRuntime`: atomic read/write, cross-process file lock, scheduled-task normalization, project-setup access.
+- `task-text-limits.ts` — enforces 80-char task name and 20,000-char prompt limits on `upsertScheduledTask` (clamping older stored tasks on read).
+- `project-setup.js` — sanitizers, `parseSharedProjectConfig`, `normalizePlansDir`, `mergeProjectSetup`, and personal views.
+- `routes.js` — `/api/openchamber/directory` and `/api/projects/:projectId/config*` (both on `server-frame/core-routes.ts` JSON-body allowlist).
 
 ## Invariants
 
-- `project-id`, `project-config`, `project-setup`, `worktree-setup`, `session-directory`, `routes`, and `project-directory-runtime` have TypeScript
-  implementations and retain their `.js` import specifiers. Setup contracts live
-  in `contracts.ts`. Raw shared documents have arbitrary, unvalidated values;
-  only the sanitized setup view carries the executable setup contract.
-
-- Scheduled worktree cleanup records are keyed by session id and survive task deletion. Each captures the created branch and directory identity. Scanning the project config files recovers runs even when their project is no longer registered; an unreadable file or malformed record does not erase other records. Claims and journal changes use the project lock, but Git removal runs outside it. A `removing` record carries both `ownerPID` and the native `ownerInstance` creation fingerprint until completion; PID reuse does not retain ownership. Failure releases ownership and a dead instance can be reclaimed. Unreadable process identity fails closed. Successful cleanup clears only that run's record. See `../scheduled-tasks/DOCUMENTATION.md` for the execution, goal and background-command gates.
-- Cleanup finalization accepts an abort signal and checks it after acquiring the project lock, after awaited claim checks, and before clearing the journal. An aborted claimed operation releases ownership without discarding the record; that release is allowed to finish after cancellation.
-
-- **Every write is a locked read-modify-write of the whole document.** Keys the writer does not own, and keys from newer builds, come back out unchanged. A setup update and a scheduled-task update never clobber each other.
-- **The project file lock recovers from a dead or unreadable owner, and only its owner removes it.** A lock whose PID is not running, or that is older than 60 seconds, is removed and retried; a process that answers EPERM is alive because it exists and belongs to another user. A lock file left unparseable by a crash between create and write falls back to its modification time. Release unlinks the file only while it still names this process, because a stale-recovery steal may have replaced it.
-- **A key named `__proto__` in a shared file is data.** Every shared key is set with `defineOwnEntry`; plain assignment would change the object's prototype and `JSON.stringify` would then drop the key, so a foreign `__proto__` entry would disappear on the next write.
-- **Enabling or disabling `notesTodosInRepository` moves the entries and commits the option through `switchNotesTodosStorage`.** That module holds its own lock while it moves the entries and calls back to write the option, so a write cannot land between the two.
-  The Host composes that callback with `project-context` and passes the exported
-  `resolveNotesTodosFile` back to it; the setting and the selected data file have
-  one authority.
-- **A wrongly shaped key is a 400, not a silent drop.** `projectSetupPatchToStored` throws; the file is untouched. Values inside a well-shaped key are sanitized (trimmed, capped, deduplicated) rather than rejected.
-- **The file name is bounded, and so is the folder beside it.** The file is `<projectId>.json` and the per-project folder is `<projectId>/` while the id is at most 200 characters. The 200-character ceiling leaves room in the 255-byte name limit for the atomic-write `.tmp-<pid>-<ms>-<random>` suffix and the `.json.lock` sibling; ids are ASCII, so characters are bytes. A `path_<base64url>` id grows with the checkout path, so a deeply nested project (a path of roughly 150 characters or more) would otherwise get a name beyond the 255-byte limit and every write, lock, and temp file would fail with ENAMETOOLONG. Such an id is stored as `path_sha256_<hex digest of the id>.json` instead, with the folder `path_sha256_<digest>/` beside it (`projectConfigFileStemOf`; every composer of either path goes through it: `project-config.js`, `project-context/runtime.js`, `agent-memory/runtime.js`, and the id migration and orphan recovery in `settings/settings-runtime.js`). The digest keeps the `path_` prefix so orphan recovery skips it. A file an older build managed to write under the long name is still read when the bounded file is missing and is moved to the bounded name by the next write; a malformed one is a read failure, not an empty project. Reading that legacy name treats ENAMETOOLONG as "no such file", because the name may be longer than the filesystem accepts; on the bounded path the same error is a real failure of the projects directory. A folder an older build created under the raw id (possible only for ids of 201 to 255 characters; longer names never got one) is moved into the bounded folder once at startup, by the project id migration in `settings/settings-runtime.js`, with `context.json` merged by entry identity when both exist. The VS Code extension host mirrors both the naming rule and the legacy read-then-move for the file (`bridge-project-setup-runtime.ts`), because a VS Code-only user has no server to do it; it never touches the folder.
-- **The client never composes the path.** `packages/ui/src/lib/openchamberConfig.ts` speaks only HTTP; the same code serves web, desktop, VS Code, and the phone, including a phone on a remote instance.
-- **`OPENCHAMBER_DATA_DIR` moves this directory too.** Every OpenChamber folder hangs off the one root; a custom root gets `projects/`, `themes/`, and `speech-models/` copied in from `~/.config/ohpichamber` once at startup (copied, not moved: a second instance beside the default one must not strip it) (`lib/data-dir-migration.js`). A scratch server started with its own data dir therefore never touches the real project configs.
+- `project-id`, `project-config`, `project-setup`, `worktree-setup`, `session-directory`, `routes`, and `project-directory-runtime` are TypeScript modules retaining `.js` import specifiers (`contracts.ts` owns setup contracts).
+- Project registration uses the settings write queue so concurrent updates preserve other projects and metadata; malformed registries fail without repair.
+- Scheduled worktree cleanup records are keyed by session ID, survive task deletion, and recover across config scans even if the project is unregistered (ignoring unreadable files/records without erasing others). Claims/journal updates hold the project lock; Git removal runs outside it. `removing` records hold `ownerPID` and native `ownerInstance` fingerprint (reclaimed only on failure or verified dead instance; unreadable identity fails closed). Finalization checks `AbortSignal` around lock/claim steps and releases ownership on abort without discarding the record (`../scheduled-tasks/DOCUMENTATION.md`).
+- Writes are locked whole-document read-modify-writes preserving unknown keys, so a setup update and a scheduled-task update never clobber each other and keys from newer builds survive.
+- Lock acquisition waits up to 10 s (`PROJECT_FILE_LOCK_WAIT_MS`, 20 ms retry interval); recovery reclaims dead PIDs (`EPERM` means alive) or locks older than 60 s (falling back to mtime for half-written locks) and unlinks only when the lock file still names the releasing process.
+- Shared keys are assigned via `defineOwnEntry` so `__proto__` survives `JSON.stringify` as data.
+- Toggling `notesTodosInRepository` delegates to `project-context`'s `switchNotesTodosStorage` under its lock.
+- Malformed keys return `400` (`projectSetupPatchToStored`) without modifying disk; well-shaped keys sanitize values.
+- Config filenames and sibling folders use `projectConfigFileStemOf`: raw id up to 200 chars, `path_sha256_<hex>` beyond that (preventing `ENAMETOOLONG` with `.tmp-*` and `.json.lock` suffixes while preserving the `path_` prefix for orphan recovery). Legacy long-named files are read when bounded files are absent (treating `ENAMETOOLONG` as missing on the legacy path only) and migrated on next write; legacy 201–255-char folders are merged into bounded folders at startup by `settings/settings-runtime.js`.
+- Clients never compose config paths (`packages/ui/src/lib/openchamberConfig.ts` uses HTTP across web, desktop, and mobile).
+- `OPENCHAMBER_DATA_DIR` relocates project configs; custom roots receive a one-time copy of `projects/`, `themes/`, and `speech-models/` from `~/.config/ohpichamber` (`lib/data-dir-migration.js`).

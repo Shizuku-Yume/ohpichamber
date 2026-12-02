@@ -10,55 +10,18 @@ thinking variant and agent. In a session whose permission mode is `safety`
 (`../permission-auto-accept/DOCUMENTATION.md`), the same kind of call decides
 whether a permission is accepted or stays on screen for the user.
 
-Routing needs the OpenChamber server, so it is present wherever that server is.
-There is no env gate — the feature shipped dark behind
-`OPENCHAMBER_ROUTING_ENABLE` until Jev stopped needing a key of the user's own
-(see "Where a Jev request goes"), which was the reason to hide it.
+Routing runs in the OpenChamber server with no env gate.
 
 ## Files
 
-- `defaults.js` — the Auto sentinel, the Jev endpoints and models, built-in
-  categories, the question wording for routing and for the safety net, history
-  excerpt limits.
-- `classifier.js` — the classification providers: `resolveClassifier` (the
-  user's pick, what is usable, and the source that actually answers) and
-  `classifierEndpoint` (where a request for a source goes),
-  `legacyClassifier` (the view older clients parse) and
-  `parseCustomEndpointUrl` (the custom endpoint's request URL).
-- `store.js` — `routing.json` (only deviations from the built-ins),
-  `routing-auth.json` (the TypeSafe key alone, mode 0600),
-  `classification.json` (the classification provider pick) and
-  `classifier-endpoint.json` (the custom endpoint, mode 0600) in the
-  OpenChamber data dir. An unreadable pick file reads as no pick, an
-  unreadable endpoint file as no endpoint. `resolveEffectiveConfig` merges built-ins with stored overrides;
-  `toStoredConfig` is its inverse. A missing file is the defaults, a malformed
-  one throws.
-- `jev.js` — request builders, answer parsing, and the HTTP call with a
-  timeout to the endpoint `classifierEndpoint` chose.
-- `history.js` — bounded text excerpts from settled turns, with Host-owned
-  `HistoryEntry`/`RoutingHistory` types (role and text only). `runtime.js` reads
-  chronological canonical session history through session assist's
-  `loadSettledTurns`. Only `Turn.status === 'completed'` settles an answer;
-  the matching Turn's `finishedAt` establishes the prompt-cache age. It keeps
-  the last three turns oldest first. Tool payloads and unfinished answers do
-  not establish a warm model.
-- `cache.js` — "Try to preserve cache usage": `cacheHoldCategory` chooses
-  whether a downward move should stay on the current settled model.
-- `runtime.js` — `createRoutingRuntime`, Auto resolution, permission verdicts,
-  durable settings, availability and decision events. It requires the Agent
-  Service, Host session/workspace scope resolvers and the selected private
-  credential resolver. `describe(workspaceId)` reads only catalog presence;
-  `classifierEndpoint(workspaceId)` requires an authorized workspace; it and
-  `testClassifier(draft, workspaceId)` resolve a selected native provider's
-  credential only for execution. Session consumers pass their Host-resolved
-  workspace identity, never an unscoped classifier fallback. The classifier
-  judges the user's text plus one attachment fact for sends with images
-  (`attachmentHint`, `routingRequestTextOf` in `runtime.js`); that fact never
-  reaches the Agent Service.
-- `routes.js` — `/api/routing` (GET, PUT), `/api/routing/token` (PUT, DELETE),
-  `/api/routing/classifier` (PUT), `/api/routing/classifier/custom` (PUT,
-  DELETE), and `/api/routing/classifier/test` (POST). State and probe requests
-  accept `workspaceId` in the query for workspace-scoped provider availability.
+- `defaults.ts` — the Auto sentinel (`openchamber/auto`), Jev endpoints and models, built-in categories (`trivial`, `research`, `implement`, `hard`), `ROUTING_INSTRUCTIONS`, `SAFETY_INSTRUCTIONS`, and history excerpt limits (`3` turns, `600` user chars, `300+300` answer chars).
+- `classifier.ts` — classification provider resolution (`resolveClassifier`, `classifierEndpoint`, `legacyClassifier`, `parseCustomEndpointUrl`, `readPinnedCustomEndpoint`).
+- `store.ts` — persists `routing.json` (only overrides from built-ins), `routing-auth.json` (TypeSafe key, mode `0600`), `classification.json` (provider pick), `classifier-endpoint.json` (custom endpoint, mode `0600`), and `classifier-gemini-key.json` (Gemini key, mode `0600`) in the data directory. Missing files read as defaults; unreadable pick/endpoint/key files read as absent; malformed `routing.json` throws.
+- `jev.ts` — request builders, answer parsing, and timeout-bounded HTTP calls (`4,000 ms`) to `classifierEndpoint`.
+- `history.ts` — bounded text excerpts from settled turns (`loadSettledTurns` in `../session-assist/context.ts`). Only `Turn.status === 'completed'` settles an answer, and its `finishedAt` sets prompt-cache age; tool payloads and unfinished answers never establish a warm model.
+- `cache.ts` — `cacheHoldCategory` ("Try to preserve cache usage") and `PROMPT_CACHE_TTL_MS` (`5` minutes).
+- `runtime.ts` — `createRoutingRuntime`: Auto selection (`resolveAutoSelection`), permission safety verdicts (`evaluatePermission`), settings updates, availability (`describe`), and decision events. Requires the Agent Service, Host session/workspace scope resolvers, and selected credential resolver. `describe(workspaceId)` reads catalog presence only; `classifierEndpoint(workspaceId)` and `testClassifier(draft, workspaceId)` require an authorized workspace and resolve native credentials only at execution time. Image attachment metadata produces an `attachmentHint` for the classifier (`routingRequestTextOf`) without reaching the Agent Service.
+- `routes.ts` — registers `/api/routing` (`GET`, `PUT`), `/api/routing/token` (`PUT`, `DELETE`), `/api/routing/classifier` (`PUT`), `/api/routing/classifier/gemini` (`PUT`, `DELETE`), `/api/routing/classifier/custom` (`PUT`, `DELETE`), and `/api/routing/classifier/test` (`POST`), accepting `workspaceId` in query for workspace-scoped provider availability.
 
 ## Invariants
 
@@ -82,10 +45,7 @@ There is no env gate — the feature shipped dark behind
 - Routing failures keep the user's own behaviour: a Jev error, timeout, unknown
   category or low confidence routes to the fallback model, and the decision
   carries the reason.
-- The routing question sends `ROUTING_INSTRUCTIONS` as one string, the same
-  form as the Test probe. TypeSafe also accepts a list there, but a
-  self-hosted System One server may not: Kev answers a list with 400, so Auto
-  fell back on every send while Test passed (#4175).
+- The routing question sends `ROUTING_INSTRUCTIONS` as one string (matching Test), because self-hosted System One servers may reject instruction arrays with 400.
 - The safety net accepts only on a verdict from Jev. With no usable
   classification provider it holds quietly (the session behaves like `ask`);
   when Jev fails it holds, broadcasts `openchamber:routing.safety-skipped` with
@@ -94,9 +54,7 @@ There is no env gate — the feature shipped dark behind
   `safetyNet.enabled` is no longer read except once, by
   `legacySafetyNetEnabled`, when the permission policy converts pre-modes
   entries. `safetyNet.threshold` still applies.
-- A category without a model uses the fallback model *and* variant; a variant
-  only travels with the model it was chosen for. A category agent replaces the
-  composer's agent; an empty one keeps it.
+- A category without a model uses the fallback model *and* variant; a variant travels only with the model it was chosen for. `resolveAutoSelection` always returns `agent: null` (category config retains `agent` in storage and `cacheHoldCategory` compares it, without switching session agents).
 - A variant the canonical model catalog excludes is dropped before capture,
   so execution uses the model's default thinking level. An unreadable catalog,
   or one that does not know the model yet, cannot invalidate a saved variant.
@@ -109,10 +67,7 @@ There is no env gate — the feature shipped dark behind
   category whose model wrote the last settled answer. Moving up is never held,
   and neither is a send routed to a user category, a fallback for low
   confidence or an error, or a hold that would change the agent (another
-  agent is another system prompt, which misses the cache anyway). Warm means
-  strictly less than 5 minutes since the last settled answer completed. No
-  retired OpenCode warming/config reader extends this native window. The
-  decision names the category used and `cacheHold.requested`, the one Jev chose.
+  agent is another system prompt, which misses the cache anyway). Warm means strictly less than 5 minutes since the last settled answer completed. The decision names the category used and `cacheHold.requested`, the one Jev chose.
 - Auto is offered (`autoReady`) with a usable classification provider
   (`jevAvailable`), `enabled`, a fallback model and at least two enabled
   categories.
@@ -136,23 +91,17 @@ Classification providers:
   provider `openrouter` with configured API-key authentication.
 - `vercel`: `ai-gateway.vercel.sh/typesafe/v1/systemone` as `typesafe-ai/jev`,
   using native provider `vercel-ai-gateway` with configured API-key authentication.
-  All gateways use the same System One request and response shapes.
+- `gemini`: `generativelanguage.googleapis.com/v1beta/decisions` as
+  `gemini-decision-1` with `x-goog-api-key` from `classifier-gemini-key.json`
+  (mode `0600`) and `format: 'gemini'`.
 - `typesafe`: `api.typesafe.ai/v1/systemone` as `jev-latest` with the key saved
   in `routing-auth.json`. Saving a key also picks it.
-- `custom`: any endpoint that speaks the System One API, with the URL, model
-  and optional key the user saved (`classifier-endpoint.json`, mode 0600, its
-  own file so a token write never rewrites it). The key goes as a bearer when
-  present; `describe` returns `customEndpoint` as URL, model and `keyPresent`,
-  never the key. `setCustomEndpoint` stores the request URL exactly as pasted
-  (trimmed, without a `#fragment`) and appends nothing: a company proxy can
-  serve System One on any path, so only the user knows the full address. Before
-  2026-10-05 a `/v1` base or an API root got `/v1/systemone` appended; URLs
-  saved then are already full and read back unchanged, but a pin written in
-  that short form now needs the full address. Only http(s), no credentials in
-  the URL. It does not go through the TTS remote-URL gate: a remote classifier is
-  the user's explicit choice, the same as the hosted sources. Saving picks it;
-  a missing `key` keeps the saved one, null removes it without changing the
-  pick.
+- `custom`: any System One endpoint with URL, model, and optional key saved in
+  `classifier-endpoint.json` (mode `0600`). `setCustomEndpoint` stores the full
+  `http(s)` URL as entered (trimmed, `#fragment` stripped, no URL credentials
+  and no path segments appended), bypassing the TTS remote-URL gate. Saving
+  selects `custom` unless `key` is `null`; an omitted or empty `key` keeps the
+  existing key, while `null` removes it without changing the pick.
   An administrator can pin the endpoint (`readPinnedCustomEndpoint`): `jev` in
   the machine policy file, else `OPENCHAMBER_JEV_URL`, `OPENCHAMBER_JEV_MODEL`
   defaulting to `jev-latest`, optional `OPENCHAMBER_JEV_API_KEY` (source rules
@@ -169,23 +118,9 @@ endpoint it is the administrator's own infrastructure, so it becomes the
 default (`custom` unless the stored pick is `off`) and `custom` is the one
 other pick allowed.
 
-Jev reads conversation excerpts, so it is opt-in. Without a stored pick the
-default is `typesafe` when a key is saved (saving a key is choosing it, and it
-always won before the pick existed) and `off` otherwise. A retired saved pick
-(`zen-promo` or `zen-key`) normalizes on read to the first usable fallback key
-(`typesafe`, `custom`, `openrouter`, `vercel`) or `off`, never failing routing
-state. A pick that cannot be used falls back to the first usable key
-(`typesafe`, `custom`, `openrouter`, `vercel`: OpenChamber's own Jev settings
-before native workspace keys); none usable means no Jev.
+Jev reads conversation excerpts, so it defaults to `off` unless a TypeSafe key is saved (which defaults to `typesafe`). Retired picks (`zen-promo`, `zen-key`) normalize on read to the first usable key in fallback order (`typesafe`, `custom`, `openrouter`, `vercel`) or `off`; an unusable selected source falls back along the same order.
 
-Native availability comes from
-`GET /api/agent/v1/workspaces/:workspaceId/providers`: configured API-key
-presence identifies the provider and opaque credential reference, never a raw
-key. Execution resolves only the chosen provider with the authorized workspace,
-agent-directory, provider ID, credential reference and purpose `routing`.
-Each execution rechecks presence and enterprise policy. No retired credential
-file, OpenCode config or Host environment key reader participates. Unscoped
-calls can use Host TypeSafe/custom settings but cannot borrow workspace keys.
+Native availability comes from `GET /api/agent/v1/workspaces/:workspaceId/providers` (presence and opaque `credentialRef` only). Execution resolves only the chosen provider with the authorized workspace, agent-directory, provider ID, credential reference, and purpose `routing`, rechecking presence and enterprise policy on every call. Unscoped calls can use Host TypeSafe/Gemini/custom settings but cannot borrow workspace keys.
 
 ## Events
 
@@ -196,14 +131,7 @@ send), `openchamber:routing.permission-held`,
 routing's job: the permission auto-accept runtime reports every request it
 left for the user (`../permission-auto-accept/DOCUMENTATION.md`).
 
-`/api/routing` keeps `jevSource` (`typesafe` or `zen-free`) for clients from
-before the classifier pick and adds `jevAvailable`, `classifier` and
-`classification` (both `selected`, `effective`, `sources`). `classification`
-is the full picture. `classifier` is what v2.0.2 clients parse: their schema
-knows only `typesafe` among retained sources and rejects the whole state
-on any other id, so it lists only `typesafe` and is null while OpenRouter,
-Vercel, Gemini or a custom endpoint is picked or answering (`legacyClassifier`). Current clients read
-`classification` and drop source ids they do not know.
+`/api/routing` exposes `classification` (`selected`, `effective`, `sources`) as the full state, plus compatibility projections `jevSource` (`typesafe` or `zen-free`) and `classifier` (non-null only when both `selected` and `effective` are `typesafe` or null).
 
 ## UI
 

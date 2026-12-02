@@ -2,8 +2,7 @@
 
 ## Ownership
 
-This module owns the frame around the feature runtimes: CLI options and the direct-execution entry, base bootstrap, common request middleware, the status, auth and access routes, static and feature route composition, the startup pipeline, listening and process handlers, and graceful shutdown. `../../runtime.js` composes the server from these pieces (`../../DOCUMENTATION.md`); each feature owns its routes in its own folder.
-
+This module owns the frame around feature runtimes: CLI options and entry (`cli-options.ts`, `cli-entry-runtime.ts`), base bootstrap (`bootstrap-runtime.ts`), common middleware and core status/auth/settings routes (`core-routes.ts`, `api-auth-gate.ts`, `health-route.ts`, `free-port-route.ts`), static/SPA routes (`static-routes-runtime.ts`), feature route composition (`feature-routes-runtime.ts`), startup (`startup-pipeline-runtime.ts`, `server-startup-runtime.ts`), and graceful shutdown (`shutdown-runtime.ts`). `../../runtime.ts` composes the server (`../../DOCUMENTATION.md`).
 ## Invariants
 
 - Private diagnostic exports check the socket peer and reject relayed requests because forwarding headers do not prove that the caller is on this machine. Pairing redemption rate limits also use the socket peer because that endpoint is unauthenticated and forwarding headers can change a bucket.
@@ -52,132 +51,48 @@ An HTML document in the dist root (`index.html`, `mobile.html`, `mini-chat.html`
 
 A server embedded in Desktop or launched manually may have no supervisor to restart it after a stray socket exception. It logs isolated exceptions and keeps serving; a sustained exception storm triggers shutdown because continued operation is no longer reliable.
 
-### Why route inputs remain unchecked fields
-
-The core routes forward client and pairing inputs to their owning validators.
-The body accessor checks only presence and keeps each field unknown, including
-properties inherited from non-null values. URL, header, query, boolean and
-error-status checks still establish the specific values used here.
-
-### Why absent passkey handlers still fail
-
-The password-free auth controller has no passkey rename handler. Calling that
-route still forwards a TypeError through the existing error path. A null or
-undefined configuration-refresh rejection likewise retains its property-access
-TypeError after setting status 500.
-
-### Why a missing diagnostic port is omitted
-
-The server port getter returns null before a port is known. The local-file
-collector accepts an optional number and selects a web log only for a positive
-integer, so omitting the null port preserves its source selection.
-
 ### Why `/health` answers remote callers from an allowlist
 
-The endpoint serves both unauthenticated liveness/identity probes and local Agent Service diagnostics. Remote, tunnel, relay, and reverse-proxied callers need only liveness and `serverId`, not the Agent Service's PID, internal port, OMP version, or host mode flags. The tunnel scope classifies a loopback request as local whenever no built-in tunnel runs, so `isLocalPeer` also rejects any request carrying `Forwarded`, `X-Real-IP`, or `X-Forwarded-*` headers for both `/health` and `/api/diagnostics/local-files`.
+The endpoint serves both unauthenticated liveness/identity probes and local Agent Service diagnostics. Remote, tunnel, relay, and reverse-proxied callers need only liveness and `serverId`, not the Agent Service's PID, internal port, OMP version, or host mode flags. `isLocalPeer` rejects non-loopback sockets, `x-openchamber-relay-connection`, any `Forwarded`/`X-Real-IP`/`X-Forwarded-*` header, and non-local tunnel scopes for both `/health` and `/api/diagnostics/local-files`.
 
 ## Modules
 
 - `cli-options.ts`: CLI and environment option parsing for server startup.
-- `cli-entry-runtime.ts`: direct-execution detection, option parsing and server bootstrap.
-- `bootstrap-runtime.ts`: base app route wiring.
-- `core-routes.ts`: status, auth, access and settings utility routes.
-- `free-port-route.ts`: `GET /api/system/free-port`, which hands the UI's dev-server detection an unused loopback port.
-- `health-route.ts`: the public health route and the allowlisted liveness response for non-local callers.
-- `server-utils-runtime.ts`: OpenCode proxy wiring, readiness, path and snapshot helpers.
-- `static-routes-runtime.ts`: static assets, SPA fallback and manifest route wiring.
-- `packages/web/server/lib/server-frame/feature-routes-runtime.ts`: feature route composition runtime for dynamic import-backed config/skill/provider route registration. Source-control provider registration is delegated to `lib/source-control/routes.js`. One exact persisted-credential resolver, including optional revision pinning, is shared by transport binding, clone planning, contributor transfer, execution, and safe HTTPS binding-read presentation. The managed SSH inventory supplies the matching verified-fingerprint projection without exposing its key record or path. Server composition supplies one durable worktree-bootstrap store to both Git and OpenChamber-session routes; the runtime exposes a lazy bound-checkout hydration adapter so session-created worktrees use the same local inspection and exact parent authority rules as Git-route worktrees.
-- `startup-pipeline-runtime.ts`: startup orchestration for terminal, proxy, static routes and listener.
-- `server-startup-runtime.ts`: listener startup, tunnel startup and process handlers.
-- `shutdown-runtime.ts`: graceful teardown. It stops [chat-directory cleanup](../chat-directories/DOCUMENTATION.md) before the watcher and OpenCode so pending checks cannot start a removal during teardown.
+- `cli-entry-runtime.ts`: direct-execution detection, option parsing, and server bootstrap.
+- `bootstrap-runtime.ts`: `createBootstrapRuntime` wiring base routes, `uiAuthController`, canonical host routes, `/api` directory gate, notifications, TTS, and openchamber routes.
+- `api-auth-gate.ts`: `isRouteGatedApiRequest` and `createApiAuthGate` middleware.
+- `core-routes.ts`: `isRequestAuthorized`, `registerServerStatusRoutes`, `registerAuthAndAccessRoutes`, `registerSettingsUtilityRoutes`, and `registerCommonRequestMiddleware`.
+- `free-port-route.ts`: `registerFreePortRoute` (`GET /api/system/free-port`).
+- `health-route.ts`: `registerHealthRoute` (`/health` allowlist vs local diagnostics snapshot).
+- `server-utils-runtime.ts`: `createServerUtilsRuntime` exporting `buildAugmentedPath`, `searchPathFor`, and `isExecutable`.
+- `static-routes-runtime.ts`: `createStaticRoutesRuntime` serving dist assets, SPA fallback, PWA manifest, and API-only headless page.
+- `feature-routes-runtime.ts`: `createFeatureRoutesRuntime` composing feature routes and lazy `hydrateBoundCheckout`.
+- `startup-pipeline-runtime.ts`: `createStartupPipelineRuntime` wiring terminal, dictation, message-stream WS, static routes, HTTP listener, and `startAgentService()`.
+- `server-startup-runtime.ts`: `createServerStartupRuntime` (`resolveBindHost`, `startListeningAndMaybeTunnel`, `attachProcessHandlers`).
+- `shutdown-runtime.ts`: `createGracefulShutdownRuntime` (`gracefulShutdown`, `trackServerConnections`).
 
-## Public exports (bootstrap-runtime.js)
-- `createBootstrapRuntime(dependencies)`: creates runtime for base app route bootstrap and UI auth controller initialization.
-- Returned API:
-  - `setupBaseRoutes(app, options)`
+## Routes (`core-routes.ts` and sibling modules)
 
-## Public exports (core-routes.js)
-- `registerServerStatusRoutes(app, dependencies)`: registers status/system endpoints:
-  - `GET /health`
-  - `POST /api/system/shutdown`
-  - `GET /api/system/info`: open before login, because the CLI matches `pid` against its pid file to recognise its own server. `port` and `tunnelUrl` are included only for a caller `isRequestAuthorized` accepts.
-- `isRequestAuthorized(req, res, { tunnelAuthController, uiAuthController })`: whether a request carries credentials `/api` would accept, without refusing it. Routes open before login use it to leave private details out.
- - `registerAuthAndAccessRoutes(app, dependencies)`: registers browser auth/session exchange and API access middleware, and returns `{ requireApiAuth }`, the gate it mounts on `/api`, so a route registered later can carry the same check instead of relying on mount order. The `/api` mount lets `POST /api/notifications/emit` and `GET /api/system/free-port` through to their routes, which carry this gate themselves, so the request's credentials are read once:
-   - `GET /auth/session`
-   - `POST /auth/session`
-   - `GET /auth/passkey/status`
-   - `POST /auth/passkey/authenticate/options`
-   - `POST /auth/passkey/authenticate/verify`
-   - `POST /auth/passkey/register/options`
-   - `POST /auth/passkey/register/verify`
-   - `GET /api/passkeys`
-   - `PATCH /api/passkeys/:id`
-   - `DELETE /api/passkeys/:id`
-   - `POST /api/auth/reset`
-   - `GET /connect`
-   - `POST /api/system/probe-url`
-   - `app.use('/api', ...)` auth/tunnel guard. It lets through only the repository credential helper, guest/tracker OAuth callbacks, the MCP OAuth callback, html previews and extension frame reads, each by its exact GET path; the owning route then checks the grant, secret or state.
-- `registerSettingsUtilityRoutes(app, dependencies)`: registers small settings utility endpoints:
-  - `GET /api/config/themes`
-  - `POST /api/config/reload` — restarts OpenCode on request. Config edits no longer need it; it stays for the changes that cannot be hot-applied (OpenCode binary, port, managed/external switch) and as a manual recovery. Managed OpenCode restarts and returns `requiresReload: true`. External OpenCode returns `requiresManualRestart: true` (changes are already on disk; the connected server must be restarted outside OpenChamber).
-- `registerCommonRequestMiddleware(app, dependencies)`: registers shared request middleware stack:
-  - conditional JSON body parser behavior for `/api/*` vs non-API requests
-  - URL-encoded parser setup
-  - request logging middleware
-  - `dependencies.skipBodyParsing(req)` names a request both parsers leave alone, so its body reaches its route untouched; the isolated-spaces dispatcher uses it for a request to a space, by the space directory its query or headers name or by the `/api/spaces/<id>/...` prefix, which it streams into a space
+- **Status & system (`registerServerStatusRoutes`):**
+  - `GET /health` (full local snapshot only for `isLocalPeer`; allowlisted liveness elsewhere)
+  - `GET /api/diagnostics/local-files` (loopback-only + UI auth)
+  - `GET /api/version`
+  - `POST /api/system/shutdown` (requires `requireShutdownAuth`)
+  - `POST /api/system/dev-shutdown` (requires `OPENCHAMBER_DEV_SHUTDOWN=true`, same-origin, and `requireShutdownAuth`; kills preview loopback ports and process groups)
+  - `GET /api/system/info` (open before login for CLI PID matching; `port` and `tunnelUrl` included only when `isRequestAuthorized`)
+- **Auth & access (`registerAuthAndAccessRoutes`):**
+  - `GET/POST /auth/session`, `POST /auth/url-token`, `GET /auth/passkey/status`, `POST /auth/passkey/{authenticate,register}/{options,verify}`, `GET/PATCH/DELETE /api/passkeys/:id`, `POST /api/auth/reset`, `GET /connect`
+  - `GET/POST/DELETE /api/client-auth/clients`, `POST/GET/DELETE /api/client-auth/pairing/sessions`, `POST /api/client-auth/pairing/redeem`, `GET /api/client-auth/connection/candidates`, `GET /api/client-auth/pairing/transports`
+  - `POST /api/system/probe-url` (loopback HTTP(S) only), `GET /api/host/legacy-data`
+  - `app.use('/api', ...)` auth/tunnel guard (`api-auth-gate.ts` exempts `/api/git/repository-credential`, guest/tracker/MCP OAuth callbacks, `/fs/preview/...`, `/guest-files/...`, and self-authenticated `POST /api/notifications/emit` and `GET|HEAD /api/system/free-port`).
+- **Settings utility (`registerSettingsUtilityRoutes`):**
+  - `GET /api/config/themes`, `POST /api/config/themes`, `DELETE /api/config/themes/:id`, and `registerThemeCatalogRoutes(app)`.
+- **Free port (`free-port-route.ts`):**
+  - `GET /api/system/free-port` binds port `0` on `127.0.0.1`, closes it, and returns `{ port }` (authenticated via `requireApiAuth`, skipped by the `/api` mount for GET/HEAD).
+- **Common middleware (`registerCommonRequestMiddleware`):**
+  - Per-prefix JSON body limits (`1mb` themes/behavior, `256kb` source-control, `16kb` TTS speak/voices, `50mb` other feature prefixes, skipped for `/api/agent/v1` and `skipBodyParsing(req)` such as space proxy streams), URL-encoded parser (skipped for `/api/agent/v1` and `skipBodyParsing`), and optional verbose request logging.
 
-## Public exports (free-port-route.js)
-- `registerFreePortRoute({ app, requireAuth })`: registers `GET /api/system/free-port`, which binds port 0 on `127.0.0.1`, closes it and answers `{ port }`. `requireAuth` is the `requireApiAuth` that `registerAuthAndAccessRoutes` returns; it is the request's only check, because the `/api` mount skips this path. The UI's static-preview fallback in `packages/ui/src/lib/detectDevServer.ts` is the only caller, reached through the project actions runner that Web and Electron mount (authenticating via browser session cookie or client bearer token); the mobile entrypoint does not mount it, though mobile clients still use this server for its other routes. The `/api` mount skips every request Express routes here: GET and HEAD, any letter case, with or without one trailing slash.
+## Startup and shutdown
 
-## Public exports (cli-options.js)
-- `parseServeCliOptions(options)`: parses serve CLI flags and environment-derived defaults:
-  - Port/host/ui-password
-  - Tunnel provider/mode/config/token/hostname
-  - Legacy `--tunnel` shorthand normalization
-
-## Public exports (cli-entry-runtime.js)
-- `runCliEntryIfMain(dependencies)`: detects direct CLI execution and runs server startup with parsed CLI options.
-
-## Public exports (server-utils-runtime.js)
-- `createServerUtilsRuntime(dependencies)`: creates server utility runtime for OpenCode orchestration helpers.
-- Returned API:
-  - `setOpenCodePort(port)`
-  - `waitForOpenCodePort(timeoutMs?)`
-  - `buildAugmentedPath()`
-  - `parseSseDataPayload(block)`
-  - `setupProxy(app)`
-
-## Public exports (shutdown-runtime.js)
-- `createGracefulShutdownRuntime(dependencies)`: creates graceful shutdown runtime for managed OpenCode and web server teardown sequencing.
-- Daemon signals, `POST /api/system/shutdown`, and embedded `stop()` share one shutdown promise. Guest admission closes synchronously before any await. Cleanup first kills the process groups of running `/api/fs/exec` commands (`../fs/DOCUMENTATION.md`), which spawn detached and miss the server group's signal, then stops the relay reconciliation timer, guest viewers, realtime proxy, relay host, dictation worker and session runtimes before draining guest services, including pending starts. Each cleanup is best-effort and runs once per shutdown, including after partial startup. A hard kill skips all of this. Guest services it leaves running are stopped by the next host start through the guest service registry (`../guests/DOCUMENTATION.md`, Crash recovery); managed OpenCode has its own registry (`../opencode/DOCUMENTATION.md`).
-- Register TCP connection tracking before the HTTP server starts listening. After stopping owned runtimes and OpenCode, HTTP shutdown closes the listener and all remaining sockets, including WebSocket upgrades and unanswered upgrade requests accepted during cleanup. This prevents client reconnects from holding Desktop open until the HTTP close deadline. Each runtime still owns its protocol cleanup; socket teardown runs afterwards and preserves the existing terminal and process grace periods.
-- Returned API:
-  - `gracefulShutdown(options?)`
-  - `trackServerConnections(server)`: call once before listening; closed sockets leave the tracking set, and the server close event removes the connection listener.
-
-## Public exports (server-startup-runtime.js)
-- `createServerStartupRuntime(dependencies)`: creates runtime for server bind/startup tunnel and process handler wiring.
-- Returned API:
-  - `resolveBindHost(host)`
-  - `startListeningAndMaybeTunnel(options)`
-  - `attachProcessHandlers(options)`
-
-## Public exports (static-routes-runtime.js)
-- `createStaticRoutesRuntime(dependencies)`: creates runtime for static dist resolution and static route registration.
-- Returned API:
-  - `registerStaticRoutes(app)`
-
-## Public exports (feature-routes-runtime.ts)
-- `createFeatureRoutesRuntime(dependencies)`: creates runtime for main feature route registration orchestration.
-- Returned API:
-  - `registerRoutes(app, routeDependencies)`
-  - `hydrateBoundCheckout({ directory, parentDirectory, parentRemoteName })`: resolves the parent repository's current binding authority at call time, then delegates local inspection and any explicit hydration to the runtime's existing Git network-operation service.
-
-## Public exports (startup-pipeline-runtime.js)
-- `createStartupPipelineRuntime(dependencies)`: creates runtime for terminal wiring, proxy/bootstrap scheduling, static route registration, and server startup/listen flow.
-- Returned API:
-  - `run(options)`
-
-The pipeline binds the OpenChamber listener and publishes its active port
-before starting managed OpenCode. The managed custom tool therefore receives
-an authoritative loopback callback URL even when OpenChamber binds port `0`.
+- `startup-pipeline-runtime.ts` binds the listener and publishes `activePort` (`tunnelRuntimeContext.setActivePort`) before calling `onListenerReady` and `startAgentService()`.
+- `shutdown-runtime.ts` shares one `shutdownPromise` across signals, `POST /api/system/shutdown`, and embedded `stop()`. Guest admission closes synchronously first, followed by best-effort cleanup: `stopExecCommands` (active `/api/fs/exec` process groups), relay reconciliation timer, guest surface runtime, realtime proxy, spaces host, relay service, dictation runtime, [chat-directory cleanup](../chat-directories/DOCUMENTATION.md), session services/runtimes, global event hub, all guest services, terminal runtime, and message-stream WS runtime. It then closes the HTTP server and tracked sockets (`trackServerConnections`), closes `hostAgentRuntime` and `hostSessionState`, disposes `uiAuthController`, and stops any active tunnel.

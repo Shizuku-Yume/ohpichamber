@@ -4,8 +4,7 @@
 //
 // A space's code lives at `/spaces/<id>/<folder>` on both sides, and the server reserves that
 // shape: with the feature on, an unprefixed request that names such a directory is refused. So
-// the directory alone says where a request goes, and the dispatcher never guesses. See
-// .workflow/isolated-spaces/DESIGN.md, "Dispatcher, sessions, events".
+// the directory alone says where a request goes, and the dispatcher never guesses.
 const SPACE_DIRECTORY = /^\/spaces\/([0-9a-f]{12})(?:\/|$)/;
 const API_PREFIX = '/api/';
 const SPACE_ROUTE_PREFIX = '/api/spaces/';

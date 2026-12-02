@@ -28,6 +28,7 @@ resolves the complete runtime palette. Keep syntax inheritance in `syntax.ts`.
 
 ```typescript
 import { requireTheme } from '../definition';
+import { withPrColors } from './prColors';
 import mytheme_light_Raw from './mytheme-light.json';
 import mytheme_dark_Raw from './mytheme-dark.json';
 
@@ -35,7 +36,7 @@ export const presetThemes: Theme[] = [
   // ... existing themes
   mytheme_light_Raw,
   mytheme_dark_Raw,
-].map(requireTheme);
+].map((theme) => withPrColors(requireTheme(theme)));
 ```
 
 ### 3. Validate

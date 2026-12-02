@@ -2,7 +2,7 @@
 
 ## Ownership
 
-This module owns release-note parsing and presentation shared by Settings > About and the stable desktop update dialog. The Electron updater owns release availability, downloading and installation through the fork's GitHub Releases feed. Other runtimes install updates outside the app; upstream CLI checks, download mirrors, canary channels and OpenCode compatibility gates are not update sources.
+This module owns release-note parsing and presentation shared by Settings > About and the stable desktop update dialog. The Electron updater owns release availability, downloading and installation through the fork's GitHub Releases feed. Other runtimes install updates outside the app.
 
 ## Surfaces
 
@@ -21,4 +21,4 @@ This module owns release-note parsing and presentation shared by Settings > Abou
 
 ## Decisions
 
-The recorded 2026-11-16 release decisions cut upstream-hosted update services off and retain only stable desktop updates. Release notes use the current Host's bundled changelog rather than an upstream service.
+Updates use only the fork's stable desktop releases, and release notes come from the current Host's bundled changelog rather than an external update service.

@@ -32,7 +32,7 @@ A shared form has to behave like the one in the chat: the note and Send the chat
 
 The renderer reads the theme, the language, the calendar settings and the project through the app's hooks, like every other chat component. Replacing those few modules in the bundle keeps the renderer one component for both places; threading the values through props would change every block component for a document most users never send. `shims.ts` is the one list of replacements, and the bundle build and the string collector both read it.
 
-The shims answer what the renderer asks about its runtime: a browser that is neither the desktop shell nor VS Code, and so carries no auth or transport; no project directory; no extensions, so a page naming one draws it as an unknown component and `ExtensionBlockFrame` never draws; a plain text field instead of the `:shortcode` picker's emoji table; and the app store's few settings at a reader's defaults, with the calendar following the reader's locale.
+The shims answer what the renderer asks about its runtime: a plain browser (`isDesktopShell()` and `isVSCodeRuntime()` return `false`) with no auth or transport; no project directory; no extensions, so a page naming one draws it as an unknown component and `ExtensionBlockFrame` never draws; a plain text field instead of the `:shortcode` picker's emoji table; and the app store's few settings at a reader's defaults, with the calendar following the reader's locale.
 
 ### Why the string table is generated
 
@@ -46,4 +46,4 @@ A `ui` page that takes an answer reads in a 48rem column; one the recipients onl
 
 ### Why the share is generic and named by `kind`
 
-The relay's share (ciphertext, expiry, PIN gate, openings, an answer slot only when the page asks for one) is not specific to questions: read-only pages, and later hosted walkthroughs, take the same path. So the link host and routes are neutral (`share.openchamber.dev`, `/p/<id>#<key>`) and name no single use. The share carries one plaintext field about its content, `kind` (questionnaire, page, walkthrough), so the PIN screen can say whether it opens a question or a document; a fully opaque PIN screen could not.
+The relay's share (ciphertext, expiry, PIN gate, openings, an answer slot only when the page asks for one) is not specific to questions: read-only pages take the same path. So the link host and routes are neutral (`share.openchamber.dev`, `/p/<id>#<key>`) and name no single use. The share carries one plaintext field about its content, `kind` (`questionnaire`, `page`, `walkthrough`), so the PIN screen can say whether it opens a question or a document; a fully opaque PIN screen could not.

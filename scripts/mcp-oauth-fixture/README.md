@@ -20,8 +20,8 @@ bun scripts/mcp-oauth-fixture/server.mjs --port 41441
 | `--no-dcr` | Advertise `registration_endpoint` but answer `POST /register` with `403 {"error":"unapproved_client"}`. Models Figma, whose registration endpoint only accepts catalog-approved clients. Authorization still works for the pre-registered client id `fixture-preregistered` with any `http://localhost`/`http://127.0.0.1` redirect, so the manual client-ID path can be exercised. |
 | `--challenge-403` | Answer an unauthenticated MCP request with `403` instead of `401`, keeping the same `WWW-Authenticate` challenge. Reproduces servers that answer 403 before OAuth. |
 | `--consent-page` | Serve a one-button HTML consent page at `/authorize` instead of redirecting at once. For screenshots and for watching a human click through. |
+| `--deny` | Redirect back with `error=access_denied` instead of issuing an authorization code. |
 | `--help` | Print the flags. |
-
 The server prints its MCP URL and the discovery document URL on startup, then
 one line per authorize request and per MCP method. Authorize logging lists the
 parameters a provider would see, with `code_challenge` truncated.

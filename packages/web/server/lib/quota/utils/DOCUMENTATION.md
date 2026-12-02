@@ -2,41 +2,14 @@
 
 ## Ownership
 
-Shared quota helpers normalize provider JSON, select credentials and format quota
-windows and result envelopes. Provider modules own HTTP reads and credential
-discovery. `contracts.ts` owns the helpers' data types.
+Shared quota helpers normalize provider JSON and format quota windows and result envelopes. Provider modules own HTTP requests and credential extraction. `contracts.ts` owns the data types.
 
 ## Invariants
 
-- Object normalization accepts arrays and retains object identity.
-- External object and scalar inputs enter through unknown-value parsers.
-  Object normalization promises only `object`, so providers validate their own
-  fields without assuming that every object is recursive JSON.
-- Numeric conversion accepts finite numbers and numeric strings, including blank
-  strings as zero. Timestamp parsing treats numeric zero as absent, while numeric
-  timestamp normalization retains zero and nonfinite numeric values.
-- Missing usage percentages and reset timestamps remain explicit undefined
-  properties. Missing window durations become null. Empty labels are omitted;
-  zero credits remain present.
-- Unit lookup is sparse: unsupported units and absent counts have no duration.
-  Numeric-string unit keys retain JavaScript's original property lookup.
-  Provider JSON supplies the unit and count.
-- `asNonEmptyString` remains the shared JavaScript guard re-export, with its
-  existing acceptance rules.
-
-## Decisions
-
-### Why auth lookups keep their loose results
-
-`readJsonFile` returns parsed JSON and `normalizeAuthEntry` promises only
-`object`: neither checks fields, so each provider validates the fields it
-reads. `getAuthEntry` returns the first truthy entry with the caller's own
-entry type.
-
-### Why external scalar guards remain
-
-Provider and credential JSON reaches the transformer helpers before scalar
-validation. The number, string and object predicates retain the original
-acceptance rules, including arrays, rather than trusting an unconverted caller.
-Money and percentage formatting retain nonfinite checks after their redundant
-numeric `typeof` checks are removed.
+- `asObject` accepts arrays and retains object identity (`value !== null && typeof value === 'object'`).
+- `toNumber` accepts finite numbers and numeric strings (including blank strings as `0`).
+- `toTimestamp` treats numeric zero as absent (`null`) and converts seconds below `1_000_000_000_000` to milliseconds; `normalizeTimestamp` accepts only numbers (including `0`) and scales seconds to milliseconds.
+- `toUsageWindow` keeps `resetAt` as provided when absent (`undefined` or `null`), sets missing `windowSeconds` to `null`, omits falsy `valueLabel` / `value` / `credits`, and preserves `creditsUsed: 0`.
+- `resolveWindowSeconds` and `durationToSeconds` return `null` for unsupported units or absent/zero durations.
+- `readJsonFile` parses a JSON file via `z.json()` and returns `null` when missing, empty, or invalid.
+- `formatMoney` and `formatCredits` return `null` for `null` or non-finite values.

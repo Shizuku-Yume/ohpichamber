@@ -53,12 +53,7 @@ This is least exposure, not a sandbox: an approved service runs as the user.
 
 ## Version floor
 
-`engines.openchamber` is `>=1.0.0`: a floor names the first app release that
-ships the capability, and in OhPiChamber the role ships in the fork's first
-release. An upstream host that predates the role refuses the manifest as
-`invalid-service`, since it does not know the role; one that knows the role but
-is older than the floor refuses it as `host-too-old`. A development build
-reports the version of this repository, so the example installs there.
+`engines.openchamber` is `>=1.0.0`. Hosts older than the declared floor refuse the manifest as `host-too-old`, and hosts that do not support the `source-control` role refuse it as `invalid-service`.
 
 ## Try it
 
@@ -84,9 +79,6 @@ the following contribution and implements `auth.status`. It can also keep
   "hint": "Run forge auth login on the OhPiChamber server"
 }
 ```
-
-`login` ships in OhPiChamber 1.0.0, the fork's first release, so its floor is
-the same `>=1.0.0` the token-only example carries.
 
 `auth.status` receives `session.instance`, an empty `input` and no candidate
 token. Return `{ user: null }` for an origin the CLI is not signed in to;
@@ -150,12 +142,7 @@ Gerrit does, adds them to `contributes.sourceControl`:
   OhPiChamber sends `Basic base64(<login>:<token>)` on every forge request.
 - `changeRequestStatus` may add `localRevision` and `stack`.
 
-OhPiChamber sends `revision` and `votes` only to a host that declares the
-capability, so Teahouse never sees them. Creating a change by pushing to
-`refs/for/<branch>` stays with OhPiChamber's built-in hosts; an extension's
-host opens one through `/pr/create`. Older OhPiChamber builds refuse a manifest
-with these fields, so raise `engines.openchamber` to the first release that
-has them. The full contract is in `GUEST_SERVICES.md`.
+OhPiChamber sends `revision` and `votes` only to a host that declares the capability, so Teahouse never sees them. Creating a change by pushing to `refs/for/<branch>` stays host-only; an extension's host opens one through `/pr/create`. Set `engines.openchamber: ">=1.0.0"` when using these fields; older hosts refuse them. See [GUEST_SERVICES.md](../../GUEST_SERVICES.md#source-control-provider-provides-source-control) for the full contract.
 
 ## Tests
 
@@ -172,7 +159,7 @@ Rebuild after editing the service or the SDK. The service loads the reviewer
 state, reference, and diff mappings from their own bundles:
 
 ```bash
-for entry in main reviewer-states references diff; do
+for entry in main reviewer-states references diff review-drafts; do
   bun packages/sdk/scripts/bundle-guest.ts --node "packages/sdk/examples/source-control-provider/service/$entry.ts" "packages/sdk/examples/source-control-provider/service/$entry.js"
 done
 ```

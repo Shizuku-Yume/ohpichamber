@@ -36,8 +36,8 @@ published pull request snapshots, comment origins and shared diff search.
   nothing, and a new generated result clears visited stops because it defines
   a new reading path.
 - Model and language mismatch banners require a settled read. An in-flight read
-  still shows the previous answer, and an absent language on an older result
-  provides no evidence of a mismatch.
+  keeps the previous answer on screen, and an absent language on an older
+  result provides no evidence of a mismatch.
 - Merged hunk patches preserve original `@@` headers so inline comments capture
   real file line numbers. Consecutive hunks form continuous code within each
   file run.

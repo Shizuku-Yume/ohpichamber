@@ -356,7 +356,7 @@ const hasIconComposerTools = () => {
 };
 
 // The iOS Control Center button needs a custom SF Symbol, built by swiftdraw
-// (packages/mobile/HANDOFF.md).
+// (packages/mobile/DOCUMENTATION.md).
 const SYMBOL_PATH = at('packages/mobile/ios/App/OpenChamberWidget/Assets.xcassets/OCLogoSymbol.symbolset/oclogo-symbol.svg');
 const writeControlCenterSymbol = () => {
   try {

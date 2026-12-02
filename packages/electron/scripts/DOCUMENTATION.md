@@ -17,15 +17,12 @@ These scripts own desktop asset staging, Electron bundling and native-module rep
   preloads the source registration hook using an absolute path so subprocesses
   can change directories without requiring emitted web server artifacts.
 
-- The web package contributes `build/server` and `build/bin` to the archive.
-  Its original source trees stay out. Server source maps remain packaged while
-  maps from other dependencies are stripped.
+- The web package contributes `build/server` and `build/bin` to the archive. Its original source trees, TypeScript sources, and source maps across dependencies stay out.
 
 - Packaging rebuilds the SDK before the web server is bundled because the server imports its built exports. Asset-copy failure removes partially staged output so a later package cannot consume it.
 - `early-startup.mjs` remains a shared runtime import of both main bundles. Inlining it gives entry and main separate handoff slots. The web server and native dependencies remain external: inlining the server can promote bun-pty's guarded dynamic import into a load-time `bun:ffi` import that Node cannot resolve.
-- Canary and Stable keep the same app identity, installation, profile, and protocol handler so updates replace each other. Channel-specific icon paths remain complete when the release configuration gains another icon.
 - macOS executable UUIDs derive from appId and remain stable across versions so Local Network consent survives updates. Rewriting the UUID precedes signing. ARM64 receives an ad-hoc signature after the rewrite so unsigned builds launch; x64 runs unsigned and its unsigned Electron framework prevents the same codesign operation.
-- macOS icon assets for old and new OS versions come from the same icon document and the selected channel's directory.
+- `generate-macos-icon-assets.cjs` compiles `AppIcon.icon` into `Assets.car` and `icon.icns` from `resources/icons` (or a passed icon directory) for both old and current macOS versions.
 - Package-content validation checks both accidental inclusions and missing runtime inputs. The UI ships once in Resources/web-dist; helper executables used by git and SSH exist outside ASAR, and the server's package manifest remains available for version reads. Target-specific ripgrep binaries ship in resources while build-host platform packages stay out of the archive.
 - Electron repair validates executable architecture as well as version and presence. A same-version binary for another architecture still cannot launch. Repair removes partial extraction and stale path metadata before rerunning postinstall, preferring Bun extraction and retaining the Node fallback. Architecture selection follows Electron's Rosetta behavior.
 - Native rebuilding uses the hoisted workspace node_modules and forces relinking against Electron. Prebuilt Node-API addons used by the separate speech worker receive architecture verification rather than an Electron rebuild.
@@ -36,7 +33,7 @@ These scripts own desktop asset staging, Electron bundling and native-module rep
 - Archive extraction uses paths relative to the destination because GNU tar under Git Bash interprets an absolute Windows drive path as a remote host.
 - A macOS update manifest contains both architectures. Otherwise electron-updater can choose Intel files for Apple Silicon through its x64 fallback. Minimum system versions use Darwin kernel versions because electron-updater compares with `os.release()`; Darwin 22 is the floor for Electron 45.
 - Release finalization can reconstruct Windows manifests from uploaded installers when earlier manifest artifacts are unavailable. Draft release assets are addressed by release id. Manifest hashes and blockmaps describe the final signed bytes, and Linux feeds contain each supported installer format for their architecture.
-- SignPath signs only app-owned executables. The two signing requests bracket the app build and installer build; upstream binaries keep their upstream signatures. The second pass reuses the unpacked app because the signed executable contains its ASAR hash. The sign hook swaps the uninstaller at the point between NSIS generation and embedding.
+- `windows-signpath.mjs` implements a two-pass SignPath signing flow (app build then installer build) that signs only app-owned executables while keeping upstream binaries with their upstream signatures. The second pass reuses the unpacked app because the signed executable contains its ASAR hash, and the sign hook swaps the uninstaller between NSIS generation and embedding.
 
 ## Decisions
 

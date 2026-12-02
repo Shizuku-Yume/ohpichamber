@@ -4,9 +4,8 @@
 
 This module owns session dialogs, project and worktree entry points, scheduled-task
 editing, and shared session controls. The sidebar owns work projection and row
-interactions in `sidebar/DOCUMENTATION.md`. Project knowledge and project discovery
-own their contracts in `project-context/DOCUMENTATION.md` and
-`project-import/DOCUMENTATION.md`. Space UI contracts live in
+interactions in `sidebar/DOCUMENTATION.md`. Project knowledge owns its contract
+in `project-context/DOCUMENTATION.md`. Space UI contracts live in
 `spaces/DOCUMENTATION.md`; host enforcement stays in `lib/spaces` and the server.
 
 ## Invariants
@@ -41,12 +40,10 @@ own their contracts in `project-context/DOCUMENTATION.md` and
   address. An incompatible identity remains visible with its reason and is never
   proposed or used for a clone. A host change resets the proposal, while a user
   choice for the same host stays selected.
-- VS Code adds workspace folders through its host and offers no clone or OpenCode
-  import entry. Mobile sheets keep the shared overlay width and avoid autofocus
+- Mobile sheets keep the shared overlay width (`max-w-lg`) and avoid autofocus
   that would cover the folder list with the keyboard.
 - Forks inside an isolated space stay there because a host worktree contains none
-  of the space's changes. Goal and review loops require the OpenChamber server,
-  so VS Code only displays their state.
+  of the space's changes. Goal and review loops require the OpenChamber server.
 - Dialog defaults reset on opening. Background configuration refreshes and goal
   toggles preserve user-edited instructions; closing retains fields through the
   exit animation.
@@ -65,41 +62,23 @@ own their contracts in `project-context/DOCUMENTATION.md` and
   the item's context. The resulting chip targets that draft only. Change-request
   fetches use the chosen repository account and verify the selected revision;
   contributor setup commands require consent after checkout.
-- Scheduled-task eligibility comes from the scheduler's membership rule. Failed
-  eligibility reads remain errors because an empty picker would claim the project
-  has no sessions. Request identity depends on session directories and IDs, so
-  streaming record updates do not restart eligibility reads.
-- The target picker's candidates take the global session cache as authority; a
-  live directory copy only adds a session the cache holds neither as active nor
-  as archived, through the stores' own gap-fill helper
-  (`addUnlistedLiveSessions` in `stores/globalSessions.ts`). Until the cache's first
-  full load is done (`hasLoaded`) and an eligibility read started after it has
-  answered, the picker reads as loading, even when live sessions are already
-  checked, so a partial list never looks complete. Candidates that no read has
-  started for yet also read as loading; only an empty candidate set is an empty
-  project. A later refresh keeps the shown list.
-- The target picker lists root sessions while its search is empty and subagents
-  only through a search, each named as its parent's subagent. Review sessions
-  count as roots and `ownWork` workers never appear. A query equal to a whole
-  session id finds that session; anything else, `ses_`-prefixed text included,
-  searches titles. The saved target shows first on the empty list, even when it
-  is a subagent, ineligible or not loaded; a saved target that became an
-  `ownWork` worker stays on the field but is not offered as a row. Ctrl+N/P in
-  the search box moves the highlight by physical key, so it works on any
-  keyboard layout.
-- The selected scheduled-task scope is mirrored synchronously for async work.
-  Only the newest request for the scope on screen can replace the list or finish
-  its spinner. Task actions retain the scope of the displayed list, and an editor
-  retains the task owner captured when it opened. A scope reorder changes neither.
-- Moving a task writes its destination copy before deleting its source. A failed
-  source deletion leaves 2 copies and reports them, preserving at least 1 task.
-  After a mutation, refresh targets the scope currently on screen.
-- A task's target session and base branch belong to its selected project and clear
-  on a project change. Non-Git projects save in-directory runs; switching isolation
-  off sends explicit choices so the stored task cannot retain isolation.
-- Opening a scheduled run uses the session's own directory, including linked
-  worktrees. A session missing from the global cache is fetched before routing,
-  since a run can create it after that cache last loaded.
+- `ScheduledTaskTargetPicker` and `scheduledTaskTargetResults.ts` (standalone
+  helpers not currently wired into `ScheduledTaskEditorDialog.tsx`) merge
+  active cached sessions with unlisted live sessions (like `addUnlistedLiveSessions`
+  in `stores/useGlobalSessionsStore.ts`), wait for both global cache load
+  (`hasLoaded`) and eligibility reads covering the candidate set before marking
+  the picker ready, show root sessions plus review sessions at rest, reveal
+  subagents on search (each labeled with its parent title), match exact session
+  IDs or fuzzy title queries, pin the saved target at top when not searching,
+  cap rendered rows at 100, and support Ctrl+N/P highlight navigation.
+- `ScheduledTaskEditorDialog.tsx` filters active global and live sessions to the
+  task's project and worktree roots in a `Select` control.
+- `buildScheduledTaskPayload` (`scheduledTaskEditorDraft.ts`) explicitly sends
+  `runInWorktree`, `baseBranch`, and `cleanupWorktree` when `sessionMode === 'new'`
+  so clearing isolation overwrites any prior stored isolation fields.
+- `scheduledTasksRequests.ts` implements `createTaskRequestGate`,
+  `mayCommitTaskList`, and `mayEndTaskLoad` to prevent stale per-project task
+  list responses from overwriting a newer request or scope.
 - Worktree removal reads current global and live sessions at each step, including
   subdirectories, and reads the current navigation state after slow teardown.
   Kept sessions move before removal; archived sessions are archived while the
@@ -151,11 +130,10 @@ items, so focus-triggered hints would open immediately while scanning the menu.
 
 ### Why the target picker hides subagents until a search
 
-A task may target a subagent session (#3340), so hiding subagents outright would
-remove an accepted feature, and listing them all buried the root sessions under
-hundreds of runs. The maintainer chose roots at rest with subagents one search
-away. The list stops at 100 rows with a line asking for a sharper query, because
-cmdk renders every row it navigates and a project can hold thousands of sessions.
+A task may target a subagent session, while listing every subagent at rest would
+bury root sessions under past runs. `ScheduledTaskTargetPicker` shows roots at
+rest and reveals subagents during search, stopping at 100 rows because `cmdk`
+renders every navigable row.
 
 ### Why the switcher orders by recency
 

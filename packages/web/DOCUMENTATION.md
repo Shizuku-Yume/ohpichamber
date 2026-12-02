@@ -7,11 +7,11 @@ This package owns the browser build, Vite plugins, development launchers and web
 ## Invariants
 
 - `type-check:server` strictly checks all `.ts` server/CLI modules against
-  `tsconfig.server-check.json` with no legacy no-check project. Paired
-  handwritten declarations are still rejected for TypeScript modules.
+  `tsconfig.server-check.json`. Paired handwritten `.d.ts` files and
+  unconverted `.js` modules (outside `JAVASCRIPT_ENTRIES` in
+  `scripts/check-server-types.mjs`) are rejected.
 - `lint:server` enforces TypeScript, anti-slop, and OpenChamber rules on all
-  server/CLI `.ts` modules via `check-server-types.mjs --lint`. Conversion workers
-  follow [the server conversion brief](server/DOCUMENTATION.md#converting-a-folder-to-typescript).
+  server/CLI `.ts` modules via `check-server-types.mjs --lint`.
 - `build:server` emits JavaScript, declarations and inline-source maps into
   `build/{server,bin}`. The UI build owns `dist` and cannot erase server output.
   `build` and `prepack` run the server build; development and tests read sources.
@@ -35,12 +35,12 @@ This package owns the browser build, Vite plugins, development launchers and web
   SDK too and points the install at that tarball, because the web package
   depends on an SDK version that may not be on npm yet. Patches of UI
   dependencies need no entry: Vite bundles them into `dist`.
-- Local and remote `oc-dev` deployment resolves the installed executable from
-  the package's `bin.openchamber`, including when stopping the previous layout.
-- Runtime JSON, text and CJS siblings are copied beside their emitted importers,
-  including built-in extensions. Tests and test-support files are excluded.
-  Paired handwritten declarations remain source-side; the 2 declaration-only
-  tracker and source-control contracts are copied for emitted type references.
+- Local and remote `oc-dev` deployment runs the installed CLI at
+  `node_modules/ohpichamber/bin/cli.js`.
+- Runtime JSON, text, `.sh`, `.cmd`, and CJS siblings are copied beside their
+  emitted importers, including built-in extensions. Tests and test-support
+  files are excluded. Declaration-only `.d.ts` contracts are copied without
+  overwriting compiler-emitted declarations.
 
 - Theme hot updates publish through the runtime listener and return no Vite modules, which prevents a full-page reload. Invalid or incomplete JSON preserves the last valid theme until a valid save.
 - Each development server uses its own dependency cache. Module matching uses the checkout's real path because Vite module ids resolve symlinks.
@@ -52,15 +52,16 @@ This package owns the browser build, Vite plugins, development launchers and web
 - Test aliases match the application's shared-UI aliases so mock factories can resolve real exports. The `@/` alias is anchored so scoped dependencies remain resolvable.
 - Test workers leave capacity for loopback handshakes and Git subprocesses. Git operations need a timeout above Vitest's default because subprocess round trips vary with machine load.
 - UI fixtures that import Vite assets execute through Vitest because Bun's raw TypeScript loader cannot load those assets.
-- Tests use isolated configuration and loopback binds. Inherited enterprise policy, pinned endpoints and OpenCode skill-discovery switches cannot determine a test's result; cases that need those settings provide them explicitly.
+- Tests use isolated configuration and loopback binds. Inherited enterprise policy, pinned endpoints, and `OPENCODE_DISABLE_*` skill-discovery switches cleared in `vitest.config.ts` cannot determine a test's result; cases that need those settings provide them explicitly.
 - The development launcher removes names recorded in `OPENCHAMBER_INJECTED_ENV`, including inline replacements, so an app-owned password, desktop runtime or asset path cannot leak into the dev instance. Removing that record from the launch environment preserves inherited values. With the inherited bind removed, the server defaults to loopback; the Vite UI has a separate allowed loopback origin.
 
 ## Decisions
 
-### Why declarations are generated separately from the source contracts
+### Why declarations are copied separately from compiler output
 
-The handwritten `.d.ts` files still type source consumers such as VS Code.
-They stay in place and never overwrite inferred declarations in `build`.
+Declaration-only `.d.ts` contracts (such as tracker, source-control, and ambient
+runtime declarations) are not emitted by `tsc`. Copying them with `COPYFILE_EXCL`
+preserves emitted type references without overwriting `tsc`-generated declarations.
 `preserveSymlinks` keeps inferred dependency names portable with Bun's isolated
 install layout. JavaScript checking stays disabled during the build-only step.
 

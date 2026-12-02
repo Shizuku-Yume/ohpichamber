@@ -2,225 +2,67 @@
 
 ## Build and device tooling
 
-### Ownership
+`scripts/` owns native build, device launch, and simulator-stream orchestration; `packages/web` owns the web bundle; `ios/` and `android/` own packaged apps.
 
-`scripts/` owns local native build, device launch and simulator-stream orchestration. The web package owns the web bundle; the native projects own the packaged app.
+- **Simulator Podfile swap**: `ios-sim-build.mjs` runs `cap copy ios` (updating web assets without regenerating pods), strips `CapacitorMlkitBarcodeScanning` (ML Kit lacks an arm64 simulator slice for arm64-only iOS 26+ simulators; `mobileQrScan` reports unsupported when absent), and restores `Podfile` + runs `pod install` in `finally` so device/TestFlight builds keep scanning even on failure.
+- **Capacitor & Bun paths**: native dependencies use `packages/mobile/node_modules` symlinks rather than Bun's store (preserved by the `@capacitor/cli` Bun patch — retain until upstream preserves symlinks). Uses CocoaPods (no `Package.swift`). `with-mobile-env.mjs` honors `DEVELOPER_DIR` / `xcode-select` (avoiding fixed Xcode paths) and sets `LANG`/`LC_ALL=en_US.UTF-8` on macOS for CocoaPods; `ios-sim-dev.mjs` prepends `node_modules/.bin` to `PATH`.
+- **`capacitor.config.json`**: stays JSON because TypeScript 7 drops `transpileModule`. Key settings: `android.allowMixedContent: true` (`https://` WebView reaching plain-HTTP LAN hosts), `Keyboard.resize: "none"` (layouts handle `keyboardWillShow` once via compositor transform), `StatusBar.overlaysWebView: true`, `PushNotifications.presentationOptions: []`.
+- **iOS bridge/scripts & styling**: `BridgeViewController.capacitorDidLoad()` (`ios/App/App/AppDelegate.swift`) registers document-start scripts and plugins after Capacitor replaces `userContentController` (scripts in `webViewConfiguration(for:)` are discarded). Touch-target floors in `packages/ui/src/styles/mobile.css` (`min-height: 36px` under `:root.mobile-pointer:not(.desktop-runtime)`) outrank Tailwind `h-*` utilities unless overridden (`h-9` or `minHeight: 0`). Android WebView needs Chromium 111+ for `color-mix()`. `OCLogoSymbol` (`OpenChamberControl.swift`, `swiftdraw --format sfsymbol`) is cached system-wide by Control Center (reboot required on change).
 
-### Invariants
+## Native shell surfaces and plugins
 
-- The simulator build restores the original Podfile and reinstalls its pods in `finally` so device and TestFlight builds retain the barcode scanner, including after a build failure.
-- Native dependency paths use package links under `packages/mobile/node_modules`, not Bun's versioned store directories. The Bun patch for `@capacitor/cli` preserves those links during CocoaPods, SwiftPM and Android dependency generation; keep it when upgrading Capacitor until upstream preserves symlink paths. This project uses CocoaPods and has no committed `Package.swift`.
-- On macOS, `with-mobile-env.mjs` sets `LANG` and `LC_ALL` to `en_US.UTF-8` for CocoaPods, including simulator builds and native sync.
+JS connection/auth/header-storage/routing mechanics live in [packages/ui/src/apps/DOCUMENTATION.md](../ui/src/apps/DOCUMENTATION.md).
 
-### Why the simulator build omits the scanner and not the device build
-
-The scanner's ML Kit dependency lacks an arm64 simulator slice, and an x86_64-only app cannot install on arm64-only iOS 26+ simulators. Simulator QR scanning has no camera to use, and `mobileQrScan` reports scanning unsupported when the native plugin is absent, so omitting the pod preserves the available simulator functionality.
-
-### Why Capacitor copy and not sync during simulator builds
-
-The simulator build uses `cap copy ios` to update bundled web assets without regenerating pods before the temporary scanner exclusion.
-
-### Why the selected Xcode and not a fixed application path
-
-`with-mobile-env.mjs` respects `DEVELOPER_DIR`, then `xcode-select`, so beta and non-default Xcode installations keep their matching simulator runtimes. A fixed Xcode path can select an installation that cannot find the chosen simulator.
-
-### Why the simulator loop adds the package bin directory to PATH
-
-`ios-sim-dev.mjs` resolves the package-local `serve-sim` executable even when invoked outside `bun run`, where the package bin directory is absent from PATH.
+- **Tablet & foldable layout (`useTabletLayout`)**: short side `>= 600px` enables tablet layout (sidebar + anchored popovers). Width `>= 1000px` (landscape) shows sidebar + workspace + chat; `>= 900px` shows side panels one at a time with phone composer; narrower tablets/square foldables keep guest sidebar + full-cover workspace drawer. Android `configChanges` resizes WebView on fold; short-side calculation adds soft-keyboard height back so typing on an unfolded foldable stays in tablet mode.
+- **Additional headers & media**: proxy headers persist in native secure storage scoped to the entered address (`Authorization` reserved for client token; custom-header requests refuse redirects). Files media previews and prepared chat images buffer via header-aware HTTP up to 10 MiB / 30 s; HTML previews and inline Markdown video use browser URLs and can fail behind header-protected proxies.
+- **Terminal clipboard & touch**: touch drag scrolls; long-press drag selects text. Paste uses web Clipboard API on iOS (system Paste bubble) and `ClipboardTextPlugin.java` on Android (`navigator.clipboard.readText()` fails with no prompt).
+- **Downloads**: iOS uses Web Share API; Android uses `FileSharePlugin.java` (cache dir + `FileProvider`) via `packages/ui/src/lib/nativeFileShare.ts`.
+- **Android IME image paste**: `MainActivity.load()` inflates `OpenChamberWebView.java`, declaring image `EditorInfo.contentMimeTypes` and emitting `openchamber-native-image-paste` (`packages/ui/src/lib/nativeImagePaste.ts`). `ImagePastePlugin` restricts the declaration to composer focus/blur and restarts the input connection on focus; MIME comes from bytes; Gboard is the only confirmed IME (Android Chrome refuses).
+- **Android audio focus**: `ReadingAudioFocusPlugin.java` requests transient audio focus for manual/auto reading and voice previews. Transient/`MAY_DUCK` loss pauses and resumes from the same position; permanent loss stops. Leases survive app switches and release on completion, stop, error, or teardown (no background playback service).
+- **iOS Shortcuts/Siri (`OpenChamberAppShortcuts.swift`)**: project picker lists the widget snapshot (`mobileWidgetSnapshot.ts`, reset when another server pushes); missing projects open unsent drafts; non-empty drafts append unsent; delivered via `ShortcutRequests` (`nativeShortcutRequests.ts`), never `ohpichamber://`.
+- **Android Quick Settings (`NewSessionTileService.java`)**: always inactive `TileService`, opens `ohpichamber://new` (prompts unlock if locked); localized labels in `res/values-*`, icon from `scripts/brand/generate.mjs`.
+- **Android status bar (`WindowLayoutPlugin.get`)**: reports edge-to-edge enforcement and contrasting icon style. Pre-API 35 keeps explicit status-bar color; `!edgeToEdge` adds `oc-android-below-status-bar` (`mobile.css` zeroes `--safe-area-inset-top` on WebView 140+ where UA checks fail e.g. GrapheneOS Vanadium; Android 14 emulators ship WebView 113). Without native top padding the WebView draws behind the status bar and `mobileNativeChrome` follows the document theme; theme changes, system appearance changes, and resume re-read ownership. iOS keeps its transparent overlay/default style; hosted mobile makes no native calls.
 
 ## Dev-server preview
 
-The workspace drawer's Browser tab (id `preview`) shows a dev server running on
-the OhPiChamber host. It exists only in the native app: hosted mobile cannot
-reach the host's `localhost`, so there the tab is not offered, not in the strip
-and not in Settings (`lib/mobileWorkspaceTabs.ts`).
+Capacitor only (`lib/mobileWorkspaceTabs.ts` omits `preview` on hosted mobile because it cannot reach host `localhost`).
 
-- A loopback URL resolves to an app-owned TCP listener on `127.0.0.1`, one per
-  remote port. Each accepted connection is carried by the renderer over the
-  authenticated `/api/dev-tunnel` WebSocket, through the relay when the
-  connection is a relay one. A relay runtime counts as remote whatever base URL
-  it names: on the phone it is the shell's own `https://localhost`.
-- Native code moves opaque bytes only (Android `MobileDevTunnelPlugin`,
-  ServerSocket; iOS `MobileDevTunnel.swift`, NWListener). Nothing rewrites the
-  page or its headers, so absolute paths, cookies and HMR sockets keep the
-  preview's own origin. The server limits destinations to the discovery
-  allowlist.
-- Native reads wait for the renderer's credit, one read in flight per
-  connection. When the dev server closes a connection, the bytes already queued
-  for the native socket are written before it closes.
-- A runtime switch stops every listener and connection, also one still being
-  opened.
-- A listener that dies without a stop (iOS reclaims the listening sockets of a
-  suspended app) reports `stopped`; its port leaves the cache, and the next
-  navigation or Reload opens a new listener. Reload in the phone preview
-  resolves the address again for that reason, and so also retries a tunnel
-  that failed.
-- The page is opaque to the app, so its own navigations are invisible to the
-  toolbar. While a page shows, the preview keeps a guard entry on top of the
-  app's history (`pushPreviewFrameGuard`); the page's navigations land above
-  it in the WebView's history. Back, the toolbar's and Android's, asks the
-  WebView to go back: inside the page while it has history, and off the guard
-  once it has none, which takes the preview's own step to the previous address
-  or the server list. At the server list Android Back closes the drawer.
-- The page is for viewing: annotation and agent page control stay on desktop.
-- Only the app's own document reaches native plugins. WebKit exposes
-  Capacitor's `bridge` message handler to every frame, so the iOS shell
-  replaces it with one that drops messages from other frames
-  (`MainFrameBridgeHandler`, `AppDelegate.swift`); without it a previewed page
-  or an extension panel could call any plugin. Android's Capacitor accepts
-  main-frame messages only through a web message listener; on a WebView
-  without one it falls back to a JavaScript interface every frame can call.
-  There `isolatesFrames` answers false, the Browser tab shows no pages and
-  says to update the WebView, and the native listener refuses to start.
-- A chat switch while the preview holds its guard writes the route over it
-  (`pushRouteEntry`). Back then takes the preview's own step and skips the
-  page's history, because walking back under a route entry would make the app
-  apply the older route.
+- Loopback URLs map to app-owned `127.0.0.1` TCP listeners (one per remote port; Android `MobileDevTunnelPlugin` `ServerSocket`, iOS `MobileDevTunnel.swift` `NWListener`) over `/api/dev-tunnel` WebSocket (through relay when on relay; relay counts as remote even for `https://localhost`). Native code forwards opaque bytes (server enforces discovery allowlist) keeping origins, cookies, and HMR sockets intact.
+- Native reads use renderer credit (one read in flight per connection); server closes flush queued writes first. Runtime switches stop all listeners and connections (including pending opens). Unexpected deaths (e.g. iOS suspend) emit `stopped` and evict the port so Reload re-resolves and retries failed tunnels.
+- Because cross-origin frames hide `pushState` and over-count reloads, `pushPreviewFrameGuard` places a guard above app history so Back walks WebView history inside the page, then off the guard to the prior preview or server list (Android Back at the list closes the drawer). Chat switches write over the guard via `pushRouteEntry` so Back skips stale page history. Annotation and agent page control stay desktop-only.
+- **Frame isolation**: iOS replaces Capacitor's `bridge` handler with `MainFrameBridgeHandler` (`AppDelegate.swift`) so subframes cannot call native plugins; Android relies on Capacitor's web-message listener (`isolatesFrames` false disables the Browser tab and refuses listener start on legacy WebViews exposing a multi-frame JS interface).
 
-### Why the WebView's history and not a count of the page's navigations
+## Push notifications
 
-A cross-origin frame reports full loads at most, never `pushState`, so a
-count misses every navigation of a single-page app and over-counts a reload.
-An over-count walks back into the app's own routes. The WebView's history
-holds every navigation, and the guard marks where the page's part of it starts.
+- Registers device tokens (APNs/FCM) with `platform` and iOS `apnsEnvironment` (`development`/`production` from `embedded.mobileprovision` decoded `.isoLatin1`; `OPENCHAMBER_APNS_ENVIRONMENT` overrides server-side). Android requires `android/app/google-services.json` (Firebase `openchamber-8bf7e`, conditional `com.google.gms.google-services`); `SealedPushMessagingService` decrypts sealed payloads.
+- Presence suppression skips mobile pushes while an interactive desktop/web client is visible; iOS suppresses foreground banners (`presentationOptions: []`). Native HTTP always sends WebView cookies, so `/auth/session` evaluates explicit `Authorization: Bearer` headers independently (`401` on revoked bearer even with valid `oc_ui_session`).
+- App-local `PushBanners` (`PushBanners.swift` / `PushBannersPlugin.java`) lists deliveries and clears opened session banners (`packages/ui/src/lib/nativeNotifications.ts`; PR banners have no session and stay). iOS removes by identifier only while still holding the listed `nid` (delivery races cannot be locked); Android stores `sessionId`/`serverId`/`nid` in extras + `SeenBanners.LOCK` so replacement pushes survive.
+- **Local checks**: iOS Simulator `xcrun simctl push <udid> dev.ohpichamber.app payload.json` delivers visible pushes only (no background push or notification service extension; test background handler and `getDeliveredNotificationsWithCompletionHandler:` via lldb; simulator lacks `aps-environment`, so prompt uses `PushNotifications.requestPermissions()` in WebView). Android emulators read only Play Services' queue (`am startservice` fails); test via temporary `Instrumentation` calling `onMessageReceived` on a separate AVD (wait after async `notify`/`cancel`).
 
-# Checking push handling without a device
+## Android home-screen widgets
 
-What the shells do with a push (sealed text, clearing handled notifications, see the server's `packages/web/server/lib/notifications/DOCUMENTATION.md`) can be checked locally, within limits:
+`WidgetRenderer` and the two `AppWidgetProvider`s render scrolling `RemoteViews` (Sessions, Usage) from app-private preferences pushed by `useNativeWidgetSync.ts` via `WidgetBridge` (`buildMobileWidgetSnapshot`, `createWidgetUsageSnapshot` + `lib/quota` formatting).
 
-- **iOS Simulator.** `xcrun simctl push <udid> dev.ohpichamber.app payload.json` delivers visible pushes, but it refuses a background push ("no user visible content") and does not run the notification service extension. Call the background handler through lldb instead: `[(id)[[UIApplication sharedApplication] delegate] application:... didReceiveRemoteNotification:@{...} fetchCompletionHandler:^(unsigned long r){}]`, and read `getDeliveredNotificationsWithCompletionHandler:` the same way. A simulator build has no `aps-environment`, so the push plugin's own calls fail; the notification permission prompt comes from `PushNotifications.requestPermissions()` evaluated in the WebView. The extension's path needs a device. What Notification Center holds can be read and pruned without the server's clearing push: the app-local `PushBanners` plugin (`ios/App/App/PushBanners.swift`) lists `UNUserNotificationCenter` deliveries and removes the session banners the web layer saw once the user opened their session (`packages/ui/src/lib/nativeNotifications.ts`). It exists because the push plugin refuses to list until APNs registration ran in this launch, and the app registers only after the server answers — exactly the cold-start case the clear exists for. Removal takes an identifier only while it still carries the listed push id (`nid`): a newer push that took over the same collapse id keeps the identifier and replaces the content, and iOS offers no lock against delivery, so a push landing between the list read and the removal can go with it. Pull-request banners carry no session and stay.
-- **Android emulator.** `am startservice` cannot hand a message to the messaging service: Firebase takes messages from its own queue, which only Google Play services fills. A temporary `Instrumentation` class (declared in the manifest, run with `am instrument -w`) can build a `RemoteMessage` from a `Bundle` and call `onMessageReceived` on the service in the app's process. `notify` and `cancel` reach the system asynchronously, so wait before reading `getActiveNotifications()`. A debug build cannot replace an installed release build; use a separate AVD. The app-local `PushBannersPlugin` (`android/.../PushBannersPlugin.java`) cancels a banner only while its slot still shows the push the web layer listed: `SealedPushMessagingService` copies `sessionId`, `serverId` and the push id into the notification extras and records each post under `SeenBanners.LOCK`, and the removal checks the push the slot last got, so a newer push that replaced the listed banner — even one the system has not shown yet — survives.
+- Hold no credentials and make no network calls; taps increment a refresh counter in preferences fulfilled by the app. Sync skips while `WidgetBridge.installed` is false and waits until stores load (avoiding false "No sessions yet").
+- Snapshots carry active theme colors (`setColorFilter`-tinted single layout avoids light/dark resource drift) and app language strings. Live-activity pushes keep Sessions status (`running`/`retrying`/`error`) current in the background (iOS widgets pull unread state on background refresh).
 
-# Android home-screen widgets
+## Native WebSocket transport
 
-## Ownership
+Capacitor runs `MobileApp` against `/api/agent/v1` with no embedded Host or OMP Agent Service; `loadGuestCatalog` (`packages/ui/src/lib/guests/load-catalog.ts`) marks mobile `unsupported` so Guest extensions stay disabled.
 
-`WidgetRenderer` and the two `AppWidgetProvider`s under `android/app/src/main/java/dev/ohpichamber/app/` draw the Sessions and Usage widgets with `RemoteViews`. They read only snapshots in app-private preferences. `packages/ui/src/apps/useNativeWidgetSync.ts` writes those snapshots through the `WidgetBridge` plugin. Sessions come from `buildMobileWidgetSnapshot` (`mobileWidgetSnapshot.ts`, the snapshot the iOS widgets read too); usage comes from `createWidgetUsageSnapshot` over the quota store.
+- Passwordless native connections bootstrap a signed Host bearer via `POST /auth/session` into per-instance secure storage before switching runtimes (`SameSite=Strict` cookies cannot cross Capacitor's origin; Host rejects if password/client-only auth is enabled; anonymous canonical access stays forbidden).
+- `RuntimeWebSocket` plugins (`native-websocket.ts`, `runtime-socket.ts`, `openRuntimeWebSocket`) run only for Capacitor connections with custom headers after private-relay selection (browser WebSockets cannot attach proxy headers; SSE stays in fetch for stream/cancel/reconnect support and needs CORS preflights).
+- Targets must match active runtime origin and base path before crossing the bridge; native clients refuse redirects, verify TLS, send packaged Origin, omit proxy headers from query params, and pass short-lived URL tokens.
+- Listeners attach before opening; binary frames bridge base64 → `ArrayBuffer`; sends are ordered (16 MiB queue cap) and close follows accepted sends; closing removes native socket and JS listener (late callbacks cannot reopen; errors hide URLs/credentials); iOS raises message receive limit to 4 MiB (512 KiB snapshots expand up to 6x in JSON).
+- Android uses OkHttp 5.5 (`compileSdkVersion = 37`, `targetSdkVersion = 35`, AGP 9.5+) with unpinned Kotlin stdlib (pinning 1.9 broke AGP 9 lint). iOS splits out a Foundation task factory so `node --test scripts/runtime-websocket.test.mjs` (macOS + Swift) verifies large receives without a WebView; `node --test scripts/with-mobile-env.test.mjs` tests toolchain resolution.
 
-## Invariants
+## Share intake (iOS and Android)
 
-- The widgets never hold credentials or reach the network. Every fetch runs in the connected app; a refresh tapped on a widget is a counter in preferences that the app picks up, then acknowledges or reports failed. While the app is not connected the footer says so.
-- Nothing syncs while no widget is placed (`WidgetBridge.installed`). Placing or removing one notifies the running app.
-- A store that has not loaded yet is not written: an empty list before the first load would read as "No sessions yet".
-- Colors come from the app's active theme and text from the app's language, both inside each snapshot; English and the default dark theme apply only until the first snapshot.
-- The session row matches the iOS widget (unread mark, title, project) plus one live status from the global status channel: running, retrying or error.
-- Both widgets are scrolling lists. A Usage row repeats the Usage page's window card: the app formats the value, reset text and bar tone with the page's own helpers (`lib/quota`), so the widget and the page never disagree; the native side only draws the bar.
+- **iOS (`ios/App/OhPiChamberShare`, `ShareInbox.swift`, `SharedFiles.swift`)**: copies provider files via `FileManager.copyItem` (no memory load, no network) into `<id>.partial` in the App Group inbox before atomic rename (sweeping partials > 10 min on plugin load), posts a local notification (alert fallback if off, plus ~1s "Saved to OhPiChamber" card for Focus modes), and queues FIFO (`takePending` holds oldest until `accept(id)`, deleting broken manifests; tapped notification goes last). Uses 7 Swift strings in `ShareStrings.swift` (`Bundle.preferredLocalizations`); prefers JPEG over HEIC when Photos offers both.
+- **Android (`MainActivity`, `SharedIntentReader`, `SharedPayloadStore`, `SharedFilesPlugin.java`)**: accepts `ACTION_SEND`/`ACTION_SEND_MULTIPLE` (other apps' `content://` URIs only) on one `SHARE_READER` thread (single waiting slot superseded by newer shares, max 3 concurrent blocked provider reads, last 16 accepted/superseded signatures in saved state so accepted shares never replay on restore while pre-accept losses reread).
+- **Limits & UI (`nativeSharedFiles.ts`, `usePendingSharedDraftContent`)**: max 8 files, 10 MB/file, 32 MB/share, 15 s/item, 30 s/share; refusals emit `too-many|too-large|batch-limit|unsupported-type|unreadable|timed-out`; logs carry counts/reasons only; `ohpichamber://` carries no share data; nothing writes to Host before Send (Office docs prompt "Attach as is" / "Convert to text"). `usePendingSharedDraftContent` waits for `sessionId === null` so draft restore cannot wipe incoming shares.
+- **Tests**: `node --test scripts/share-inbox.test.mjs` (macOS), `./gradlew :app:testDebugUnitTest` (`SharedPayloadTest`), `./gradlew :app:connectedDebugAndroidTest` (`SharedIntentReaderTest` + debug `TestFilesProvider`).
 
-## Decisions
+## Home-screen quick actions
 
-### Why one layout tinted from code and not a dark and a light copy of each
-
-Every surface is a shape recolored with `setColorFilter` and every text color is set by the renderer, so a theme change needs no new resources and the two copies cannot drift apart, as the earlier light empty state did with white text on a light background.
-
-### Why the app pushes snapshots and not a native pull on background, as on iOS
-
-The Sessions widget shows live activity, which changes while the app sits in the background with its WebView still running. Store subscriptions keep the widget current without polling; the iOS widgets only show unread state, which a pull on background covers.
-
-# Native runtime integrations
-
-
-## Android status-bar ownership
-
-`WindowLayoutPlugin.get` reports edge-to-edge enforcement and, when Capacitor
-SystemBars pads the native decor view, the icon style contrasting with that
-view's background. On older WebViews that native strip follows Android's theme,
-not the document's dark class. Without native top padding the WebView draws
-behind the status bar and `mobileNativeChrome` follows the document theme.
-Android before API 35 keeps its explicit status-bar background color. Theme
-changes, system appearance changes and resume re-read ownership; iOS keeps its
-transparent overlay/default style, and hosted mobile makes no native calls.
-
-## WebSocket ownership
-
-The Capacitor shell runs `MobileApp` on the Canonical Client against a Host Gateway serving `/api/agent/v1` and embeds neither the Host server nor the OMP Agent Service. Guest panels and pages need their mobile opt-in; extension services run on the connected Host, never inside the shell.
-
-Within that shell, the app-local `RuntimeWebSocket` plugins own header-bearing direct WebSockets on iOS and Android. Shared selection and socket lifecycle live in `packages/ui/src/lib/relay/native-websocket.ts` and `runtime-socket.ts`. Feature callers use `openRuntimeWebSocket`; SSE remains in the fetch-based event reader.
-
-## WebSocket invariants
-
-- Passwordless native connections explicitly bootstrap a signed Host session bearer through `POST /auth/session`, persist it in per-instance secure storage before switching runtimes, and reuse the existing header-bearing fetch/SSE transport. The packaged WebView cannot use the Host's SameSite=Strict cookie cross-site. The Host owns expiry and rejects that credential if password or client-only authentication is enabled; canonical anonymous access stays forbidden.
-
-- Only Capacitor connections with custom headers use the native adapter. Private relay selection happens first. The target must match the active runtime origin and base path before headers cross the bridge.
-- Native clients refuse redirects, use platform TLS verification and send their packaged-client Origin. Proxy headers never enter query parameters. OhPiChamber authentication continues to use the resolver's short-lived URL token.
-- A listener is installed before opening. Text stays text; binary frames cross the JSON bridge as base64 and reach consumers as ArrayBuffer. Sends are ordered and queued payloads are bounded at 16 MiB. Close follows accepted sends; cancellation during open cannot leave an active socket behind.
-- Closing removes native socket ownership and the JS listener. Late native callbacks cannot reopen a closed socket. Native failures expose no URL or credential details.
-- iOS receives messages up to 4 MiB. Terminal snapshots can expand the server's 512 KiB history sixfold through JSON escaping, so the platform's default 1 MiB limit is insufficient. The task factory sets the bound before resume.
-
-## WebSocket decisions
-
-### Why the socket task factory is separate from the Capacitor plugin
-
-The Foundation-only factory lets the native regression test receive large snapshots through the production URLSession task configuration without loading a WebView or building the app. Run `node --test scripts/runtime-websocket.test.mjs` from `packages/mobile` on macOS with Swift installed, and `node --test scripts/with-mobile-env.test.mjs` for toolchain resolution on Linux and macOS. `runtime-websocket.test.mjs` covers Foundation receive behavior; plugin bridge delivery, physical-device reconnect, and app-level runtime verification belong to M7 (`.workflow/specs/m7-release-verification.md`).
-
-### Why native sockets and not browser WebSockets
-
-Browser WebSockets cannot attach proxy headers. OkHttp on Android and URLSessionWebSocketTask on iOS can send them without adding a local proxy server or changing feature callers. OkHttp 5.5 requires compile SDK 37, which needs Android Gradle plugin 9.5 or later; the app compiles against 37 and still targets 35.
-
-The Android build leaves the Kotlin standard library to Gradle's resolution. A forced version applies to every configuration: a pin to 1.9 pulled OkHttp and AndroidX below the 2.x stdlib they are compiled against, and crashed AGP 9's lint.
-
-### Why SSE stays in fetch and not a native stream plugin
-
-The existing fetch reader supports headers, streaming and cancellation. It also preserves the event pipeline's reconnect behavior. The proxy must permit browser CORS preflight requests.
-
-# iOS share extension
-
-## Ownership
-
-`ios/App/OhPiChamberShare` is the share extension: it reads what another app shares and writes it into the App Group inbox (`ShareInbox.swift`, compiled into the extension and the app). The app-local `SharedFiles` plugin (`ios/App/App/SharedFiles.swift`) hands inbox shares to the page with the same contract as Android's `SharedFilesPlugin`. What happens on the page (a draft of its own, the composer's attachment policy, the refusal toast) belongs to `packages/ui` (`lib/nativeSharedFiles.ts`, composer `DOCUMENTATION.md`).
-
-## Invariants
-
-- The extension never sends anything anywhere and never talks to a server. It copies files with `FileManager.copyItem` from the provider's file representation, so no file is read into the extension's memory.
-- Limits are Android's: eight files (items past the eighth are refused without reading them), 10 MB per file, 32 MB per share, 15 s per item and 30 s per share. Every refused item reaches the page with a name and a reason from the page's list (`too-many`, `too-large`, `batch-limit`, `unsupported-type`, `unreadable`, `timed-out`).
-- A share is written under `<id>.partial` and renamed into place after its manifest is written, so the app never reads half a share. Abandoned partial shares older than ten minutes are swept when the plugin loads.
-- `takePending` returns the oldest share until the page calls `accept` with its id; only then is the share deleted and its notification taken down. A share whose manifest cannot be read is deleted instead of handed over, so it cannot block the ones behind it.
-- Logs carry counts and reasons only, never a file name, text or URL.
-
-## Decisions
-
-### Why a notification and not opening the app from the extension
-
-iOS gives share extensions no supported way to open their app: `NSExtensionContext.open` works only for Today and iMessage extensions, and reaching `UIApplication` through the responder chain is unsupported and a review risk (Guideline 2.5.1). The extension posts a local notification ("Tap to open the draft in OhPiChamber"), whose tap opens the app on the share's draft. With notifications off it shows a one-button alert, and the share waits in the inbox for the next time the app becomes active, however it is opened.
-
-### Why a confirmation card even when the notification is posted
-
-A Focus holds banners back without telling the extension: on a device in a Work Focus the notification was posted and SpringBoard dropped the banner, so the sheet closed and nothing on screen said the share had landed. The extension shows "Saved to OhPiChamber" for about a second before it closes, whatever the notification does; the notification stays in Notification Center until the page takes the share.
-
-### Why a queue of shares and not Android's single waiting slot
-
-On Android the system opens the app with every share, so a newer share replacing an untaken one loses nothing the user was promised. On iOS the extension has already told the user the share was saved, and several shares can pile up before the app opens. They are kept and handed over one at a time, oldest first; the share whose notification the user tapped goes last, so its draft is the one left on screen.
-
-### Why the extension's strings live in Swift and not in strings tables
-
-The extension shows at most a notification line or an alert, seven strings in all. A table per language would add a variant group per file to the hand-maintained Xcode project; `ShareStrings.swift` picks the phone's language with `Bundle.preferredLocalizations` and falls back to English. The page's toast follows the app's own language setting; the extension, running outside the app, follows the phone's.
-
-### Why JPEG when Photos offers both JPEG and HEIC
-
-Photos lists HEIC first. A shared HEIC goes through the composer's decoder, which refuses one it cannot read; the JPEG Photos also offers attaches without a conversion.
-
-Run `node --test scripts/share-inbox.test.mjs` from `packages/mobile` on macOS for the inbox (admission, commit, order, broken shares, sweep) and the strings. Reading real providers, the notification and the plugin bridge need a simulator or device run.
-
-# Home-screen quick actions
-
-## Ownership
-
-The app icon's long-press menu is declared natively on each shell: static `UIApplicationShortcutItem`s in `ios/App/App/Info.plist` and entries in `android/app/src/main/res/xml/shortcuts.xml`, mounted on the launcher activity. *New session* is forwarded by `SceneDelegate` as a URL on iOS and is an `ACTION_VIEW` intent on Android; both carry the same `ohpichamber://new` link, and the route it opens belongs to `packages/ui` (`apps/deepLinks.ts`), so a navigation action is a plist or XML entry and never a second list of destinations. *Dictate* is the exception: it starts the microphone, so it never travels as a link (see the decision below).
-
-## Invariants
-
-- No `ohpichamber://` link, notification tap or intent another app can send starts or confirms a recording. Only the Dictate quick action does, through the native `ShortcutRequests` channel.
-- A Dictate request is delivered once: a restored or Recents-relaunched Android activity, and Capacitor's replay of the launch intent into `onNewIntent`, do not deliver it again.
-
-## Decisions
-
-### Why Dictate goes through the ShortcutRequests plugin and not a link
-
-Any app or web page can open an `ohpichamber://` link, and a link that starts the microphone would let it record the user, so Dictate carries no link. iOS delivers a quick action only from SpringBoard: `SceneDelegate` recognizes the Dictate item by its type and puts it in the `ShortcutRequests` inbox (`ShortcutRequests.swift`), the channel Siri and Shortcuts requests already use. On Android the shortcut targets the unexported `DictateShortcut` activity alias of `MainActivity`; another app cannot start an unexported component, while the launcher starts shortcuts as this app and may. `MainActivity` checks the intent's component (`DictateShortcut.java`) and hands the request to `ShortcutRequestsPlugin.java`. The page (`packages/ui/src/lib/nativeShortcutRequests.ts`) takes it from there.
-
-### Why the Android title lives in `values-*/strings.xml`
-
-`shortcuts.xml` points `android:shortcutShortLabel` at `@string/shortcut_new_session` and `@string/shortcut_dictate`, so the launcher reads the title from the app's resources and Android resolves it per device language without the app running. The keys therefore exist in the default `values/strings.xml` and in every shipped `values-*` file, New session carrying the same wording as that locale's `tile_new_session` (the quick-settings tile) so the two home-screen-adjacent surfaces say one thing. The file lists are not identical by name across the shells: iOS spells Hebrew `he` where the Android resources use `iw`.
-
-### Why the iOS title is an InfoPlist.strings key and not the Swift table the share extension uses
-
-SpringBoard builds the menu before the app runs, so only iOS can translate the title, and it does so by looking the plist value up in the phone's `InfoPlist.strings`. A title built at runtime would replace the static item the system already registered and would stay English until the first launch. Each shipped language therefore has a `<lang>.lproj/InfoPlist.strings`, and `SHORTCUT_NEW_SESSION_TITLE` and `SHORTCUT_DICTATE_TITLE` in the plist are the keys they answer. The share extension's lines are runtime copy rather than plist values, which is why those stay in Swift (`ShareStrings.swift`). Xcode spells Hebrew `he` where the Android resources use `iw`; both are the same language.
+Static launcher entries (`Info.plist` `UIApplicationShortcutItem`, `android/app/src/main/res/xml/shortcuts.xml` on launcher activity): *New session* routes `ohpichamber://new` (`apps/deepLinks.ts`). *Dictate* starts the mic and never travels as a link (SpringBoard `SceneDelegate` → `ShortcutRequests.swift` on iOS; unexported `DictateShortcut` alias → `MainActivity` → `ShortcutRequestsPlugin.java` on Android; delivered once per launch/restore without confirming an active recording). Titles live in `InfoPlist.strings` (`SHORTCUT_NEW_SESSION_TITLE`, `SHORTCUT_DICTATE_TITLE`, `he` for Hebrew) and `values-*/strings.xml` (`shortcut_new_session` matching `tile_new_session`, `shortcut_dictate`, `iw` for Hebrew).

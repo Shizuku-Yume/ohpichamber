@@ -2,61 +2,76 @@
 
 ## Ownership
 
-This folder owns suggestions that open while someone types in a text field (emoji on `:`, snippets on `#` in comments) and where every such list sits, the composer's included:
+This folder owns inline suggestion pickers triggered while typing in text fields
+and shared caret-popup placement (`placement.ts`):
 
-- `placement.ts`: `placeCaretPopup`, the one placement rule, and `textareaCaretCoords`, which measures a caret a textarea cannot report.
-- `useInlinePicker.tsx`: the host for any field that reports its own text and caret, such as the CodeMirror comment editors. It handles opening, keys, writing the choice and the portal.
-- `useTextareaInlinePicker.tsx`: the same host wired to a plain `<textarea>` through native listeners, with no change to the field's props. The shared `Textarea` primitive and the hand-rolled textareas use it through `useEmojiPicker`.
+- `placement.ts`: `placeCaretPopup` and off-screen `textareaCaretCoords`
+  measurement.
+- `useInlinePicker.tsx`: host for fields reporting their own text and caret
+  (such as CodeMirror comment editors).
+- `useTextareaInlinePicker.tsx`: native-listener host for plain `<textarea>`
+  elements (`Textarea` primitive and `useEmojiPicker`).
 
-A kind of suggestion is an `InlinePicker`: a match rule (where the trigger starts, and the query after it) and a list component. The list exposes `handleKeyDown` and, optionally, `hasResults`. The emoji picker lives in `components/emoji/`, the comment snippet picker in `components/comments/`.
-
-The chat composer keeps its own trigger resolver (`chat/composer/language/triggers.ts`), because its triggers interact (commands, skills, mentions, snippets, emoji) and drive its chips. It places its lists with the same `placeCaretPopup`, through `useAutocompletePosition`.
+Each picker is an `InlinePicker` (match rule + list component exposing
+`handleKeyDown` and optional `hasResults`). Emoji lives in `components/emoji/`,
+comment snippets in `components/comments/`. The chat composer keeps its own
+trigger resolver (`chat/composer/language/triggers.ts`) and uses
+`placeCaretPopup` via `useAutocompletePosition`.
 
 ## Adding a picker
 
-Write the list component (the existing autocompletes are the model) and an `InlinePicker` beside it, then add it to the host's picker array: `COMMENT_PICKERS`, a field's own array for `useTextareaInlinePicker`, or a composer trigger kind. Placement, keys, the Escape and Enter precedence, writing and undo come with the host.
+Implement the list component and `InlinePicker` descriptor, then add it to
+`COMMENT_PICKERS`, a textarea's picker array for `useTextareaInlinePicker`, or a
+composer trigger kind.
 
 ## Invariants
 
-- A list rises right above the line being typed, starting at its trigger, and stays within the field's width. It drops below the line only when the room above is short of its full height and less than the room below, as near the top of the screen. The room below ends where the user can see: on the phone, at the top of the keyboard, which covers the page without shrinking the window. It may extend past the field vertically, for example over the transcript above the composer.
-- It is anchored at the trigger, so it does not move while the query grows.
-- Every list has the same shape, so they read as one family: 420px wide (the composer's `@` list, which also shows file paths, and its `/` list, whose command descriptions need the room, 560px; emoji, a glyph and a short name per row, 280px), a 4px inset around its rows, rows rounded one step less than the list, the description muted on one line after the name, and the scope at the end edge.
-- The field's keys are untouched until the list reports results. After that, the list takes only the arrows, Ctrl+N/P, Enter, Tab and Escape, and none of them during an IME composition.
-- A `typedOnly` picker opens only on typing. A paste, a drop or a caret move keeps an open list in step or closes it.
-- The choice is written over the trigger and query that the field holds at that moment. If that text changed from outside while the list was open, nothing is written.
-- On the phone the composer's lists take its whole width, still right above the line being typed.
-- Placement uses viewport coordinates. For an above-line placement, `top` denotes the popup's bottom edge. Below-line placement uses the current caret line's bottom so a wrapped query stays clear of the list.
-- Query changes trigger a fresh measurement because wrapping can move the trigger itself. The horizontal inset aligns the trigger with row text in either text direction.
-- Picker arrays stay stable and their order resolves overlapping matches. A list without `hasResults` takes keys immediately; a host ignores a key when `handleKeyDown` returns true. Replacement leaves the caret after the inserted text.
-- Presses inside a list preserve field focus and stay inside the field's interaction boundary so an enclosing host does not close on an outside press.
-- Textarea listeners follow the current element behind the ref because a field can remount.
+- Popups open above the typed line starting at the trigger within field bounds,
+  dropping below only when space above is shorter than preferred height and
+  less than space below (accounting for `--oc-keyboard-inset` on mobile).
+- Anchored at the trigger so the popup stays put as the query grows.
+- Lists share consistent styling: 420px wide (560px for `@`/`/` in the
+  composer, 280px for emoji; full composer width on mobile), 4px inset, nested
+  row radius, muted one-line description, trailing scope.
+- Key interception runs only once results exist (`hasResults` or omitted),
+  handling arrows, Ctrl+N/P, Enter, Tab, and Escape, and never during IME
+  composition.
+- `typedOnly` pickers open only on typed input; pastes, drops, and caret moves
+  update or close an open list.
+- Selection replaces the matched trigger + query only if the field text still
+  matches what was open; replacement places the caret after inserted text.
+- In `placement.ts`, `top` for above-line placement denotes the popup's bottom
+  edge; below-line placement uses the caret line bottom. Query changes
+  remeasure to account for line wrapping.
+- Picker array order resolves overlapping matches. Pressing inside a popup keeps
+  field focus and stays inside the enclosing host's interaction boundary.
+- Textarea listeners track `fieldRef.current` across remounts.
 
 ## Decisions
 
-### Why at the caret and not at the field's edge
+### Why at the caret and not the field edge
 
-A list pinned to the field's edge can open a whole composer away from the word being typed, and the eye has to travel there and back for every suggestion. Placed at the trigger, the list sits where the person is already looking.
+Anchoring at the trigger keeps suggestions where the user is looking rather than
+at a distant field corner.
 
-### Why the textarea host listens natively and not through the field's props
+### Why native listeners on textareas
 
-Wiring it through each field's `onChange`/`onKeyDown` would touch every caller of `Textarea` and keep them in step forever. Native listeners on the element see input and caret changes just as well. Keys are read on the window in the capture phase, filtered to the field, which runs before every React handler, capture ones included. So with a list open, Enter does not also send a reply, and Escape does not reach a surface around the field that closes on it.
+Attaching native listeners (`input`, `keyup`, `click`, `blur`, plus window
+capture-phase `keydown` filtered to the active field) avoids changing
+`Textarea` props and ensures Enter/Escape are intercepted before React send or
+close handlers run.
 
-### Why the choice is typed with `execCommand('insertText')`
+### Why `execCommand('insertText')` for replacement
 
-It goes through the browser's own editing path, so the field's React `onChange` runs as it does for typing, and Cmd+Z undoes the choice. Writing `value` directly loses the undo step, so it is only the fallback where the command is missing.
+Inserting via `execCommand('insertText')` triggers React `onChange` and
+preserves browser undo history, falling back to the native value setter +
+`input` event only when unavailable.
 
-### Why lists are portalled, into a dialog when there is one
+### Why portals and fixed placement rules
 
-Fields sit in glass popovers, where a nested backdrop filter renders transparent, and in panels that clip. A modal dialog treats the rest of the page as outside, so a field inside one portals its list into the dialog.
-
-### Why fixed placement resets the right edge
-
-Lists carry `inset-s-0`, which sets `right: 0` in right-to-left layouts and can override the measured left position. Fixed placement resets `right` to `auto` so the measured anchor controls placement.
-
-### Why viewport limits also read the app's keyboard inset
-
-The iOS app's keyboard overlays a full-height view and the app lifts its UI through `--oc-keyboard-inset`. Visual viewport height alone leaves room behind that keyboard, so the visible bottom also respects the inset owned by `lib/mobileKeyboardInsets.ts`.
-
-### Why textarea measurement includes the rest of the word
-
-A textarea cannot report caret coordinates, so an off-screen copy measures its layout. The copy uses the field's wrapping styles and text width excluding the scrollbar, and its marker includes the rest of the word because wrapping moves a whole word to the next line.
+Pickers portal out of glass/overflow containers (and into the enclosing modal
+dialog when inside one so modal outside-click rules do not treat them as
+outside). Fixed placement sets `right: 'auto'` to override `inset-s-0` in RTL,
+respects `--oc-keyboard-inset` (`lib/mobileKeyboardInsets.ts`), and includes
+the rest of the current word in `textareaCaretCoords` mirror measurement so line
+wrapping matches the visible textarea.

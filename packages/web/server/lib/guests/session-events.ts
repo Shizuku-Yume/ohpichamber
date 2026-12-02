@@ -71,10 +71,37 @@ export const SESSION_EVENT_ARCHIVE_DEDUPE_MS = 5_000;
 const TRACKED_SESSIONS_MAX = 2_000;
 const DELIVERED_PERMISSIONS_MAX = 2_000;
 const RESULT_MAX = 4_096;
+/** One free-text field of event content never exceeds this (approval summaries are 200; the wire picks its own). */
+export const SESSION_EVENT_TEXT_MAX = 2_000;
+/** A preparation read that takes longer cannot stall the ordered flush; the event is prepared with what is known. */
+export const SESSION_EVENT_PROBE_TIMEOUT_MS = 5_000;
+/** Linked items per event, so metadata corruption cannot grow a request without bound. */
+const SESSION_EVENT_LINKED_MAX = 32;
 /** Proxy failures that mean "not a subscriber right now", never a broken service. */
 const INELIGIBLE_CODES = new Set(['NO_SERVICE', 'DISABLED', 'CANCELLED']);
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
+
+/**
+ * One line of at most `max` characters, control characters stripped: free
+ * text crosses a process boundary into a service log or a notification, and a
+ * newline in it would forge entries there.
+ */
+const capText = (value: string, max = SESSION_EVENT_TEXT_MAX): string => {
+  // Filtered by code point rather than a control-character regex: intentional
+  // and obvious, and the linter's control-regex guard does not apply.
+  let clean = '';
+  let lastWasSpace = false;
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    const printable = code > 31 && code !== 127;
+    if (printable && !(character === ' ' && lastWasSpace)) clean += character;
+    else if (!printable && !lastWasSpace) clean += ' ';
+    lastWasSpace = !printable || character === ' ';
+  }
+  clean = clean.trim();
+  return clean.length > max ? clean.slice(0, max) : clean;
+};
 
 type SessionEventGuestRecord = GuestRecord & {
   sessionEvents: NonNullable<GuestRecord['sessionEvents']>;
@@ -114,11 +141,13 @@ export interface PreparedSessionEvent {
   guest: SessionEventGuestRecord;
   type: GuestSessionEventType;
   body: string;
+  /** True when the serialized request carries `content` (transcript-gated text). */
+  hasContent: boolean;
 }
 
 interface SessionEventQueue {
   guest: SessionEventGuestRecord;
-  items: Array<{ type: GuestSessionEventType; body: string }>;
+  items: Array<{ type: GuestSessionEventType; body: string; hasContent: boolean }>;
   running: boolean;
   backoffUntil: number;
   warnedFull: boolean;
@@ -150,12 +179,13 @@ const linkedItemsOf = (metadata: SessionMetadata | null | undefined): GuestSessi
   if (!Array.isArray(linked)) return [];
   const items: GuestSessionLinkedItem[] = [];
   for (const entry of linked) {
+    if (items.length >= SESSION_EVENT_LINKED_MAX) break;
     if (!entry || typeof entry !== 'object') continue;
     const record = entry as Record<string, unknown>;
     if (!isText(record.id) || !isText(record.kind) || !isText(record.url)) continue;
-    const item: GuestSessionLinkedItem = { id: record.id, kind: record.kind, url: record.url };
-    if (isText(record.provider)) item.provider = record.provider;
-    if (isText(record.identifier)) item.identifier = record.identifier;
+    const item: GuestSessionLinkedItem = { id: capText(record.id), kind: capText(record.kind), url: capText(record.url) };
+    if (isText(record.provider)) item.provider = capText(record.provider);
+    if (isText(record.identifier)) item.identifier = capText(record.identifier);
     if (Number.isSafeInteger(record.number)) item.number = record.number as number;
     items.push(item);
   }
@@ -182,12 +212,12 @@ type AskControl = {
 const formFieldOf = (control: AskControl): GuestFormField => {
   const options = control.options
     .filter((option) => isText(option?.label))
-    .map((option) => ({ value: option.label, label: isText(option.displayLabel) ? option.displayLabel : option.label }));
+    .map((option) => ({ value: capText(option.label), label: capText(isText(option.displayLabel) ? option.displayLabel : option.label) }));
   return {
-    key: control.id,
+    key: capText(control.id),
     type: control.multi === true ? 'multiselect' : 'string',
-    title: isText(control.header) ? control.header : isText(control.question) ? control.question : '',
-    description: isText(control.context) ? control.context : null,
+    title: capText(isText(control.header) ? control.header : isText(control.question) ? control.question : ''),
+    description: isText(control.context) ? capText(control.context) : null,
     required: control.required === true,
     ...(options.length > 0 ? { options } : {}),
     ...(control.multi === true && control.allowCustom === true ? { custom: true } : {}),
@@ -307,11 +337,31 @@ export const createExtensionSessionEvents = ({
     deliveredPermissions.add(key);
   };
 
+  /**
+   * A preparation read with a deadline: one hung read cannot stall the
+   * ordered flush; the event is prepared with what is known (a missed probe
+   * counts as its negative answer, exactly like a failed one).
+   */
+  const withDeadline = async <T, F>(read: Promise<T>, fallback: F): Promise<T | F> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Executor form: the resolver is captured where the timer is armed.
+    const deadline = new Promise<F>((resolve) => {
+      timer = timers.setTimeout(() => resolve(fallback), SESSION_EVENT_PROBE_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([read, deadline]);
+    } catch {
+      return fallback;
+    } finally {
+      if (timer !== undefined) timers.clearTimeout(timer);
+    }
+  };
+
   /** The session's own snapshot, or null when it could not be read. */
   const fetchSessionSnapshot = async (sessionId: string): Promise<SessionSnapshot | null> => {
     if (stopped) return null;
     try {
-      const parsed = SessionSnapshotSchema.safeParse(await sessionService.open(sessionId));
+      const parsed = SessionSnapshotSchema.safeParse(await withDeadline(sessionService.open(sessionId), null));
       return parsed.success ? parsed.data : null;
     } catch {
       return null;
@@ -346,11 +396,7 @@ export const createExtensionSessionEvents = ({
 
   const readMetadata = async (sessionId: string): Promise<SessionMetadata | null> => {
     if (stopped || typeof readSessionMetadata !== 'function') return null;
-    try {
-      return (await readSessionMetadata(sessionId)) ?? null;
-    } catch {
-      return null;
-    }
+    return (await withDeadline(Promise.resolve(readSessionMetadata(sessionId)), null)) ?? null;
   };
 
   const ACTIVE_STATUSES = new Set(['running', 'awaiting_approval', 'awaiting_input']);
@@ -359,7 +405,7 @@ export const createExtensionSessionEvents = ({
   const hasWorkingChildren = async (sessionId: string, snapshot: SessionSnapshot | null): Promise<boolean> => {
     if (stopped || !snapshot) return false;
     try {
-      const listed = await sessionService.list(snapshot.session.workspaceId);
+      const listed = await withDeadline(sessionService.list(snapshot.session.workspaceId), null);
       if (stopped || !listed || !Array.isArray(listed.items)) return false;
       const children = new Map<string, typeof listed.items>();
       for (const item of listed.items) {
@@ -438,10 +484,12 @@ export const createExtensionSessionEvents = ({
     if (question) event.question = question;
     const content = wantsContent ? await contentOf(record) : null;
     if (stopped) return [];
+    if (content && typeof content.sessionTitle === 'string') content.sessionTitle = capText(content.sessionTitle);
     return subscribers.map((guest) => {
       const request: GuestSessionEventRequest = { v: SESSION_EVENTS_WIRE_VERSION, requestId: createId(), event };
-      if (content && holdsTranscript(guest)) request.content = content;
-      return { guest, type, body: JSON.stringify(request) };
+      const gated = content !== null && holdsTranscript(guest);
+      if (content && gated) request.content = content;
+      return { guest, type, body: JSON.stringify(request), hasContent: gated };
     });
   };
 
@@ -451,12 +499,12 @@ export const createExtensionSessionEvents = ({
       queue = { guest, items: [], running: false, backoffUntil: 0, warnedFull: false, warnedNoService: false };
       queues.set(guest.id, queue);
     }
-    // The latest catalog row: the package may have moved or been re-approved since the last event.
-    queue.guest = guest;
+    // The prepared row only seeds a new queue; delivery re-reads the catalog,
+    // so a stale preparation never replaces the fresher row delivery set.
     return queue;
   };
 
-  const enqueue = (guest: SessionEventGuestRecord, type: GuestSessionEventType, body: string) => {
+  const enqueue = (guest: SessionEventGuestRecord, type: GuestSessionEventType, body: string, hasContent: boolean) => {
     if (stopped) return;
     const queue = queueOf(guest);
     if (queue.backoffUntil > now()) return;
@@ -467,7 +515,7 @@ export const createExtensionSessionEvents = ({
       }
       return;
     }
-    queue.items.push({ type, body });
+    queue.items.push({ type, body, hasContent });
     void pump(queue);
   };
 
@@ -496,8 +544,38 @@ export const createExtensionSessionEvents = ({
     warn(`[session-events] ${queue.guest.id}: its service cannot be started (${errorFields(error).message ?? error}); no event reaches it until that is fixed`);
   };
 
-  const deliver = async (queue: SessionEventQueue, { type, body }: { type: GuestSessionEventType; body: string }) => {
-    const { guest } = queue;
+  /**
+   * The catalog is consulted again at delivery, never trusted from
+   * preparation: an approval withdrawn, a pause, a removal or an enterprise
+   * policy that started blocking the package while the event waited all take
+   * effect before anything is sent. An event whose content the guest is no
+   * longer approved to read is dropped with it — rebuilding it without the
+   * content would announce half an event.
+   */
+  const deliver = async (queue: SessionEventQueue, { type, body, hasContent }: { type: GuestSessionEventType; body: string; hasContent: boolean }): Promise<'done' | 'pause'> => {
+    if (stopped) return 'done';
+    let fresh: GuestRecord | undefined;
+    try {
+      const guests = await listGuests();
+      fresh = Array.isArray(guests) ? guests.find((entry) => entry.id === queue.guest.id) : undefined;
+    } catch {
+      // A catalog that cannot be read is not an empty catalog: the item goes
+      // back and this pump ends, so a persistently unreadable catalog does
+      // not spin; the next event or reconcile starts another pump.
+      queue.items.unshift({ type, body, hasContent });
+      return 'pause';
+    }
+    if (!isSessionEventSubscriber(fresh) || !fresh.sessionEvents.events.includes(type)) {
+      queue.items.length = 0;
+      queues.delete(queue.guest.id);
+      return 'done';
+    }
+    if (hasContent && !holdsTranscript(fresh)) {
+      // Content was prepared under a transcript grant that no longer holds.
+      return 'done';
+    }
+    queue.guest = fresh;
+    const guest = fresh;
     let answer;
     try {
       answer = await proxyServiceRequest({
@@ -521,17 +599,18 @@ export const createExtensionSessionEvents = ({
       if (code !== undefined && INELIGIBLE_CODES.has(code)) {
         queue.items.length = 0;
         if (code === 'NO_SERVICE') await explainNoService(queue, error);
-        return;
+        return 'done';
       }
       fail(queue, type, `${code ?? 'error'}: ${message ?? error}`);
-      return;
+      return 'done';
     }
     const parsed = answer.status === 200 ? sessionEventResultSchema.safeParse(parseJson(answer.body)) : null;
     if (parsed?.success && parsed.data.ok) {
       queue.warnedNoService = false;
-      return;
+      return 'done';
     }
-    fail(queue, type, parsed?.success && !parsed.data.ok ? `the service answered "${parsed.data.error}"` : `HTTP ${answer.status} with an unexpected body`);
+    fail(queue, type, parsed?.success && !parsed.data.ok ? 'the service reported the event as failed' : `HTTP ${answer.status} with an unexpected body`);
+    return 'done';
   };
 
   const pump = async (queue: SessionEventQueue) => {
@@ -541,7 +620,7 @@ export const createExtensionSessionEvents = ({
       while (queue.items.length > 0 && !stopped) {
         const item = queue.items.shift();
         if (!item) break;
-        await deliver(queue, item);
+        if ((await deliver(queue, item)) === 'pause') break;
       }
     } finally {
       queue.running = false;
@@ -574,7 +653,7 @@ export const createExtensionSessionEvents = ({
         while (preparations[0]?.items) {
           const head = preparations.shift();
           if (!head?.items) break;
-          for (const item of head.items) enqueue(item.guest, item.type, item.body);
+          for (const item of head.items) enqueue(item.guest, item.type, item.body, item.hasContent);
           warnedPreparationFull = false;
         }
       })
@@ -587,12 +666,51 @@ export const createExtensionSessionEvents = ({
 
   const directoryOfScope = (scope: EventScope): string | null => (isText(scope?.cwd) && scope.cwd !== 'global' ? scope.cwd : null);
 
+  /**
+   * The turn-end probes and announcement, shared by a run completion and by
+   * the re-evaluation when the last child settles after it. Returns the
+   * prepared events, or undefined when the session still waits on something
+   * (or nothing subscribes).
+   */
+  const evaluateTurnEnd = async (sessionId: string, scope: EventScope, finishedAt: number, turnEndedAt: number): Promise<PreparedSessionEvent[] | undefined> => {
+    if (openAsks.has(sessionId)) return undefined;
+    // Cheapest gate first: without a subscriber an idle costs no read.
+    const subscribers = await subscribersFor('turn-finished');
+    if (subscribers.length === 0) return undefined;
+    // The session waits for nothing: the probes read one fresh snapshot.
+    const snapshot = await fetchSessionSnapshot(sessionId);
+    if (stopped) return undefined;
+    if (snapshot && snapshot.session.runtimeStatus !== 'idle') return undefined;
+    if (snapshot?.session.mode.kind === 'goal' && snapshot.session.mode.status === 'active') return undefined;
+    if (await hasWorkingChildren(sessionId, snapshot)) return undefined;
+    if (isInAutoReview(sessionId, turnEndedAt)) return undefined;
+    return announce({
+      type: 'turn-finished',
+      sessionId,
+      eventId: `oc-${createId()}`,
+      at: finishedAt,
+      directory: directoryOfScope(scope),
+      subscribers,
+      snapshot,
+      contentOf: async (record) => {
+        const raw = await withDeadline(fetchLastAssistantMessageText(sessionId, undefined, SESSION_EVENT_REPLY_MAX + 1), '');
+        const text = typeof raw === 'string' ? raw : '';
+        const truncated = text.length > SESSION_EVENT_REPLY_MAX;
+        return {
+          type: 'turn-finished',
+          sessionTitle: record?.session.title ?? null,
+          reply: truncated ? text.slice(0, SESSION_EVENT_REPLY_MAX) : text,
+          replyTruncated: truncated,
+        };
+      },
+    });
+  };
+
   const onRunCompleted = async (event: CanonicalEvent & { type: 'run.completed' }, scope: EventScope, admitted: boolean) => {
     const sessionId = event.sessionId;
     if (!admitted) return;
     // Taken on arrival: an auto-review may settle meanwhile.
     const turnEndedAt = now();
-    if (openAsks.has(sessionId)) return;
     // Keep this turn's claim even if a new run starts while a read is in flight.
     let turn = lastTerminalAt.get(sessionId);
     if (!turn) {
@@ -604,36 +722,35 @@ export const createExtensionSessionEvents = ({
     turn.at = turnEndedAt;
     let announced = false;
     try {
-      // Cheapest gate first: without a subscriber an idle costs no read.
-      const subscribers = await subscribersFor('turn-finished');
-      if (subscribers.length === 0) return;
-      // The session waits for nothing: the probes read one fresh snapshot.
-      const snapshot = await fetchSessionSnapshot(sessionId);
-      if (stopped) return;
-      if (snapshot?.session.mode.kind === 'goal' && snapshot.session.mode.status === 'active') return;
-      if (await hasWorkingChildren(sessionId, snapshot)) return;
-      if (isInAutoReview(sessionId, turnEndedAt)) return;
-      const prepared = await announce({
-        type: 'turn-finished',
-        sessionId,
-        eventId: `oc-${createId()}`,
-        at: Number.isFinite(event.finishedAt) ? event.finishedAt : now(),
-        directory: directoryOfScope(scope),
-        subscribers,
-        snapshot,
-        contentOf: async (record) => {
-          const raw = await fetchLastAssistantMessageText(sessionId, undefined, SESSION_EVENT_REPLY_MAX + 1);
-          const text = typeof raw === 'string' ? raw : '';
-          const truncated = text.length > SESSION_EVENT_REPLY_MAX;
-          return {
-            type: 'turn-finished',
-            sessionTitle: record?.session.title ?? null,
-            reply: truncated ? text.slice(0, SESSION_EVENT_REPLY_MAX) : text,
-            replyTruncated: truncated,
-          };
-        },
-      });
-      announced = true;
+      const prepared = await evaluateTurnEnd(sessionId, scope, Number.isFinite(event.finishedAt) ? event.finishedAt : now(), turnEndedAt);
+      announced = prepared !== undefined;
+      return prepared;
+    } finally {
+      if (!announced) turn.at = undefined;
+    }
+  };
+
+  /**
+   * The parent's run completed while a detached child still ran, so its turn
+   * end was never announced. The child has now settled: ask again, once per
+   * turn — the same dedupe window as a repeated completion applies, and a new
+   * turn start (`run.started`) clears the claim first.
+   */
+  const reevaluateTurnEnd = async (sessionId: string, scope: EventScope): Promise<PreparedSessionEvent[] | undefined> => {
+    if (busySessions.has(sessionId)) return undefined;
+    const turnEndedAt = now();
+    let turn = lastTerminalAt.get(sessionId);
+    if (!turn) {
+      bound(lastTerminalAt);
+      turn = { at: undefined };
+      lastTerminalAt.set(sessionId, turn);
+    }
+    if (turn.at !== undefined && turnEndedAt - turn.at < SESSION_EVENT_IDLE_DEDUPE_MS) return undefined;
+    turn.at = turnEndedAt;
+    let announced = false;
+    try {
+      const prepared = await evaluateTurnEnd(sessionId, scope, turnEndedAt, turnEndedAt);
+      announced = prepared !== undefined;
       return prepared;
     } finally {
       if (!announced) turn.at = undefined;
@@ -656,7 +773,7 @@ export const createExtensionSessionEvents = ({
         type: 'turn-failed',
         sessionTitle: record?.session.title ?? null,
         // The failing step ended without a reply: the error is the content.
-        error: { type: 'Error', message: typeof event.error === 'string' ? event.error : '' },
+        error: { type: 'Error', message: capText(typeof event.error === 'string' ? event.error : '') },
       }),
     });
   };
@@ -664,10 +781,10 @@ export const createExtensionSessionEvents = ({
   const approvalResourcesOf = (details: Record<string, unknown> | undefined): string[] => {
     if (!details) return [];
     const resources: string[] = [];
-    if (isText(details.command)) resources.push(details.command);
-    else if (isText(details.path)) resources.push(details.path);
+    if (isText(details.command)) resources.push(capText(details.command));
+    else if (isText(details.path)) resources.push(capText(details.path));
     if (Array.isArray(details.options)) {
-      for (const option of details.options) if (typeof option === 'string' && !resources.includes(option)) resources.push(option);
+      for (const option of details.options) if (typeof option === 'string' && !resources.includes(capText(option))) resources.push(capText(option));
     }
     return resources;
   };
@@ -714,9 +831,9 @@ export const createExtensionSessionEvents = ({
           contentOf: async (record) => ({
             type: 'permission-asked',
             sessionTitle: record?.session.title ?? null,
-            action: isText(approval.actionType) ? approval.actionType : '',
+            action: capText(isText(approval.actionType) ? approval.actionType : ''),
             resources: approvalResourcesOf(details),
-            message: isText(details?.reason) ? details.reason : isText(approval.commandSummary) ? approval.commandSummary : null,
+            message: capText(isText(details?.reason) ? details.reason : isText(approval.commandSummary) ? approval.commandSummary : '') || null,
           }),
         });
       });
@@ -738,7 +855,7 @@ export const createExtensionSessionEvents = ({
         ask: {
           kind: 'form',
           id: question.questionId,
-          title: isText(question.prompt) ? question.prompt : '',
+          title: capText(isText(question.prompt) ? question.prompt : ''),
           fields: (schema.questions as AskControl[]).filter((control) => control && isText(control.id)).map(formFieldOf),
         },
       };
@@ -748,7 +865,7 @@ export const createExtensionSessionEvents = ({
     // fields, so they can point the user at the session.
     return {
       askKey: `question:${question.questionId}`,
-      ask: { kind: 'form', id: question.questionId, title: isText(question.prompt) ? question.prompt : '', fields: [] },
+      ask: { kind: 'form', id: question.questionId, title: capText(isText(question.prompt) ? question.prompt : ''), fields: [] },
     };
   };
 
@@ -917,6 +1034,27 @@ export const createExtensionSessionEvents = ({
     if (event.type === 'session.deleted') {
       for (const id of event.deletedSessionIds) clearAllAsks(id);
     }
+    if (event.type === 'subagent.updated') {
+      // A subagent's child session is created inside the Agent Service, so the
+      // Host creation feed never sees it: the first canonical frame that names
+      // it is its session-created. And when the child settles, the parent's
+      // turn end is re-evaluated — its own run may have completed while the
+      // child still ran, and nothing else will ask again.
+      const childId = event.subagent.childSessionId;
+      if (isText(childId) && !createdSessions.has(childId)) {
+        bound(createdSessions);
+        createdSessions.set(childId, true);
+        sessionCache.set(childId, { at: now(), parentId: event.subagent.parentSessionId ?? event.sessionId, title: null });
+        const directory = directoryOfScope(scope);
+        prepareInOrder((admitted) => onLifecycle('session-created', childId, now(), directory, admitted));
+      }
+      if (event.subagent.status === 'completed' || event.subagent.status === 'failed' || event.subagent.status === 'cancelled') {
+        prepareInOrder(async (admitted) => {
+          if (!admitted) return;
+          return reevaluateTurnEnd(event.sessionId, scope);
+        });
+      }
+    }
     if (ANNOUNCEMENT_EVENTS.has(event.type)) {
       prepareInOrder((admitted) => handle(event, scope, admitted));
     }
@@ -953,7 +1091,7 @@ export const createExtensionSessionEvents = ({
       if (!admitted) return;
       const subscribers = await subscribersFor('question-asked');
       if (subscribers.length === 0) return;
-      const ask: SessionAsk = { kind: 'page', id: page.id, title: isText(page.title) ? page.title : '' };
+      const ask: SessionAsk = { kind: 'page', id: page.id, title: capText(isText(page.title) ? page.title : '') };
       return announce({
         type: 'question-asked',
         sessionId,

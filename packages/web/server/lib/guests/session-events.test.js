@@ -72,6 +72,13 @@ const questionResolved = (sessionId = 'ses_1', questionId = 'q_1') => canonical(
   },
 });
 
+const subagentUpdated = (parentSessionId = 'ses_1', overrides = {}) => canonical('subagent.updated', parentSessionId, {
+  subagent: {
+    subagentId: 'sub_1', parentSessionId, childSessionId: 'ses_child',
+    role: 'worker', status: 'running', ...overrides,
+  },
+});
+
 const askSchema = {
   type: 'omp.ask', form: true,
   questions: [
@@ -86,7 +93,7 @@ const snap = (sessionId = 'ses_1', overrides = {}) => snapshotFixture([], [], {
 });
 
 /** The fakes one runtime needs: a catalog, a service proxy, canonical session reads and manual timers. */
-const harness = ({ catalog = [subscriber()], sessions = {}, listItems = {}, metadata = {}, reply = 'Done.', autoAnswer = async () => false, inAutoReview = () => false, answer, listGate } = {}) => {
+const harness = ({ catalog = [subscriber()], sessions = {}, listItems = {}, metadata = {}, reply = 'Done.', autoAnswer = async () => false, inAutoReview = () => false, answer, listGate, reads = {} } = {}) => {
   const calls = [];
   const warnings = [];
   const timers = [];
@@ -97,19 +104,19 @@ const harness = ({ catalog = [subscriber()], sessions = {}, listItems = {}, meta
     return { status: 200, body: JSON.stringify({ ok: true }) };
   };
   const sessionService = {
-    open: async (sessionId) => {
+    open: reads.open ?? (async (sessionId) => {
       const record = sessions[sessionId];
       if (!record) throw Object.assign(new Error('not found'), { statusCode: 404 });
       return record;
-    },
-    list: async () => ({ items: Object.values(listItems), errors: {} }),
+    }),
+    list: reads.list ?? (async () => ({ items: Object.values(listItems), errors: {} })),
   };
   const runtime = createExtensionSessionEvents({
-    listGuests: async () => { if (listGate) await listGate; return catalog; },
+    listGuests: async () => { if (listGate) await listGate; return typeof catalog === 'function' ? catalog() : catalog; },
     proxyServiceRequest: proxy,
     persistPath: '/data/extensions.json',
     sessionService,
-    fetchLastAssistantMessageText: async () => reply,
+    fetchLastAssistantMessageText: reads.reply ?? (async () => reply),
     readSessionMetadata: (sessionId) => metadata[sessionId] ?? null,
     isPermissionAutoAnswered: autoAnswer,
     isInAutoReview: inAutoReview,
@@ -531,5 +538,199 @@ describe('delivery', () => {
     await settle();
     // The backoff was cleared: the delivery was attempted again (and failed again, but that proves the attempt).
     expect(h.calls.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('delivery-time eligibility', () => {
+  test('an approval withdrawn while an event waits in the queue stops its delivery', async () => {
+    // The catalog is consulted again at delivery: an event prepared and
+    // queued under a grant that no longer holds is never sent. The turn-started
+    // delivery is held open so the completion sits in the queue, already
+    // prepared, when the grant is withdrawn.
+    let approved = true;
+    let releaseFirst;
+    const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+    let deliveries = 0;
+    const h = harness({
+      catalog: () => approved ? [subscriber()] : [],
+      sessions: { ses_1: snap() },
+      answer: async () => {
+        deliveries += 1;
+        if (deliveries === 1) await firstGate;
+        return { status: 200, body: JSON.stringify({ ok: true }) };
+      },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    await settle();
+    // turn-started is in flight; the completion is prepared and queued behind it.
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    approved = false;
+    releaseFirst();
+    await settle();
+    const types = h.bodies().map((body) => body.event.type);
+    expect(types).toContain('turn-started');
+    expect(types).not.toContain('turn-finished');
+  });
+
+  test('an enterprise-blocked guest (grants stripped from the fresh catalog row) loses its queued events', async () => {
+    // Enterprise policy applies inside listInstalledGuests: the fresh row the
+    // delivery reads already carries the policy effect, modelled here as the
+    // grants disappearing.
+    let blocked = false;
+    const h = harness({
+      catalog: () => blocked ? [subscriber({ capabilityGrants: [] })] : [subscriber()],
+      sessions: { ses_1: snap() },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
+    // Hold the next delivery open so the completion sits prepared in the queue.
+    blocked = true;
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
+  });
+
+  test('an event prepared with content is dropped when the transcript grant is withdrawn before delivery', async () => {
+    let granted = ['service', 'transcript'];
+    const h = harness({
+      catalog: () => [reader({ capabilityGrants: [...granted] })],
+      sessions: { ses_1: snap() },
+      answer: async () => {
+        deliveries += 1;
+        if (deliveries === 1) await firstGate;
+        return { status: 200, body: JSON.stringify({ ok: true }) };
+      },
+    });
+    let releaseFirst;
+    const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+    let deliveries = 0;
+    h.runtime.processCanonicalEvent(runStarted());
+    await settle();
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    // turn-started is in flight; turn-finished is prepared (with content) and queued.
+    granted = ['service'];
+    releaseFirst();
+    await settle();
+    // turn-started (no content) may deliver; turn-finished (content) must not.
+    const types = h.bodies().map((body) => body.event.type);
+    expect(types).not.toContain('turn-finished');
+    // turn-started was already in flight when the grant changed; nothing queued after it is sent.
+    expect(types).toEqual(['turn-started']);
+  });
+});
+
+describe('subagent sessions', () => {
+  test('a child session named by subagent.updated is announced once as session-created', async () => {
+    const h = harness({ sessions: { ses_child: snap('ses_child', { parentId: 'ses_1' }) } });
+    h.runtime.processCanonicalEvent(subagentUpdated(), scope);
+    h.runtime.processCanonicalEvent(subagentUpdated(), scope);
+    await settle();
+    const created = h.bodies().filter((body) => body.event.type === 'session-created');
+    expect(created).toHaveLength(1);
+    expect(created[0].event.session).toEqual({ id: 'ses_child', parentId: 'ses_1' });
+    expect(created[0].event.project).toEqual({ directory: '/repo' });
+  });
+
+  test('the parent turn end is announced when its detached child settles after the parent run completed', async () => {
+    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
+    const h = harness({
+      sessions: { ses_1: snap() },
+      listItems: { ses_child: child },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    // The child still runs: no turn-finished.
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
+    // The child settles; the workspace now shows it idle.
+    child.runtimeStatus = 'idle';
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'session-created', 'turn-finished']);
+  });
+
+  test('a child settling while the parent turn still runs announces nothing early', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'session-created']);
+  });
+});
+
+describe('free-text caps', () => {
+  test('control characters and length are capped in approval, question and error content', async () => {
+    const longText = `evil\nforged-line${'x'.repeat(5_000)}`;
+    const h = harness({
+      catalog: [reader()],
+      sessions: { ses_1: snap('ses_1', { title: longText }) },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(approvalRequested('ses_1', 'perm_1', {
+      commandSummary: longText,
+      details: { command: longText, reason: longText },
+    }));
+    h.runtime.processCanonicalEvent(questionRequested('ses_1', 'q_1', {
+      type: 'omp.ask', form: true,
+      questions: [{ id: 'f', question: longText, header: longText, options: [{ label: longText }] }],
+    }));
+    h.runtime.processCanonicalEvent(runFailed('ses_1', 'run_1', longText));
+    await settle();
+    h.fireTimers();
+    await settle();
+    for (const body of h.bodies()) {
+      const serialized = JSON.stringify(body.content ?? {});
+      // No raw newline/control character survives into any content field.
+      expect(serialized).not.toMatch(/\\n/);
+      expect(serialized).not.toContain('evil\nforged');
+      if (body.content?.message) expect(body.content.message.length).toBeLessThanOrEqual(2_000);
+      if (body.content?.error) expect(body.content.error.message.length).toBeLessThanOrEqual(2_000);
+      if (typeof body.content?.sessionTitle === 'string') expect(body.content.sessionTitle.length).toBeLessThanOrEqual(2_000);
+      if (body.content?.resources) for (const resource of body.content.resources) expect(resource.length).toBeLessThanOrEqual(2_000);
+      if (body.content?.ask) expect(body.content.ask.title.length).toBeLessThanOrEqual(2_000);
+    }
+  });
+
+  test('the service error string never reaches the host log', async () => {
+    const h = harness({
+      sessions: { ses_1: snap() },
+      answer: async () => ({ status: 200, body: JSON.stringify({ ok: false, error: 'service-secret\nwith-lines' }) }),
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    await settle();
+    expect(h.warnings.some((line) => line.includes('service-secret'))).toBe(false);
+    expect(h.warnings.some((line) => line.includes('reported the event as failed'))).toBe(true);
+  });
+});
+
+describe('preparation deadlines', () => {
+  test('a hung snapshot read does not stall the ordered flush', async () => {
+    let openCalls = 0;
+    const h = harness({
+      sessions: {},
+      reads: {
+        open: async (sessionId) => {
+          openCalls += 1;
+          if (sessionId === 'ses_hang') return new Promise(() => { });
+          throw Object.assign(new Error('not found'), { statusCode: 404 });
+        },
+      },
+    });
+    // ses_hang's turn-finished preparation hangs on the snapshot read; a later
+    // event for another session must still flush once the probe deadline passes.
+    h.runtime.processCanonicalEvent(runStarted('ses_hang', 'run_h'));
+    h.runtime.processCanonicalEvent(runCompleted('ses_hang', 'run_h'));
+    h.runtime.processCanonicalEvent(runStarted('ses_free', 'run_f'));
+    await settle();
+    // Nothing yet: the flush is ordered and the first preparation is still waiting.
+    expect(h.calls).toHaveLength(0);
+    // The probe deadline fires (5 s) — the fake timers fire it.
+    h.fireTimers();
+    await settle();
+    expect(openCalls).toBeGreaterThan(0);
+    expect(h.bodies().some((body) => body.event.session.id === 'ses_free' && body.event.type === 'turn-started')).toBe(true);
   });
 });

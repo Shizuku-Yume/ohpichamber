@@ -863,7 +863,7 @@ const openChamberSessionService = createOpenChamberSessionService({
   // A run was accepted at the real dispatch boundary: observe the session
   // before its first frames can pass. `steer`/`followUp` ride the session's
   // existing lease (`receipt.run` is present only on a fresh `send` run).
-  if (receipt && 'run' in receipt && receipt.run) extensionSessionEvents.runAccepted({ sessionId: scope.sessionId });
+  if (receipt && 'run' in receipt && receipt.run) extensionSessionEvents.runAccepted({ sessionId: scope.sessionId, runId: receipt.run.runId });
   const result = await hostPromptDeliveryRuntime.onPromptAccepted(scope, capture.request, receipt);
   try {
    if (globalMessageStreamHub.retainSession) {
@@ -1223,7 +1223,7 @@ const messageQueueRuntime = createCanonicalQueueRuntime({
  onPromptAccepted: (scope, capture) => {
   // The queue dispatches fresh runs only (`type: 'prompt'` with its own
   // run id): its acceptance is the same dispatch boundary as a direct send.
-  extensionSessionEvents.runAccepted({ sessionId: scope.sessionId });
+  extensionSessionEvents.runAccepted({ sessionId: scope.sessionId, runId: capture.runId });
   return hostPromptDeliveryRuntime.onPromptAccepted({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request, { runId: capture.runId });
  },
  onScheduledTaskResult: async (...args: Parameters<typeof scheduledTasksRuntime.onScheduledTaskResult>) => { await scheduledTasksRuntime.onScheduledTaskResult(...args); },

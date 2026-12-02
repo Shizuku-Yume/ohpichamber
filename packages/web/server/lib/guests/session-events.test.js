@@ -1320,6 +1320,45 @@ describe('run-observation dispatch boundary', () => {
   });
 });
 
+describe('receipt-announced turn start', () => {
+  test('the accepted receipt announces turn-started even when no canonical frame ever arrives', async () => {
+    // The stream opens past the start frame: the receipt is the only proof
+    // the turn began, and it is enough.
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1' });
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
+  });
+
+  test('the receipt and the canonical frame announce the turn start once between them', async () => {
+    // Both proofs of the same run's start arrive: one event total.
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1' });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'), scope);
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'turn-started')).toHaveLength(1);
+    // And in the opposite order.
+    const h2 = harness({ sessions: { ses_1: snap() } });
+    h2.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'), scope);
+    h2.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1' });
+    await settle();
+    expect(h2.bodies().filter((body) => body.event.type === 'turn-started')).toHaveLength(1);
+  });
+
+  test('a distinct run on the same session announces its own start after the first settles', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1' });
+    await settle();
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'), scope);
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_1'), scope);
+    await settle();
+    h.advance(SESSION_EVENT_IDLE_DEDUPE_MS + 1_000);
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_2' });
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'turn-started')).toHaveLength(2);
+  });
+});
+
 describe('lease release when the snapshot goes idle', () => {
   const makeLeaseHarness = (h) => {
     const retainCalls = [];

@@ -362,6 +362,8 @@ export const createExtensionSessionEvents = ({
   const announcedRuns = new Set<string>();
   /** Runs whose evaluation is in flight, so a repeated completion of one run never evaluates twice. */
   const evaluatingRuns = new Set<string>();
+  /** Runs whose turn start was announced (bounded): whether it came from the accepted receipt or the canonical frame, it is one event per run. */
+  const startedRuns = new Set<string>();
   /** Sessions this runtime observes (one lease each, boolean — never counted per prompt). */
   const observedSessions = new Map<string, { lease?: { release: () => Promise<void> | void } | undefined; retaining: boolean }>();
   /** The sweep timer, alive only while a lease or a deferral exists. */
@@ -1328,12 +1330,14 @@ export const createExtensionSessionEvents = ({
     }
     if (event.type === 'run.started') {
       // A new turn started: its end is announced however soon it follows the
-      // last one. A replayed stream can repeat the start of one turn;
-      // `busySessions` keeps one event for each.
+      // last one. The start is one event per run — whether the accepted
+      // receipt already announced it or a replayed stream repeats it.
       lastTerminalAt.delete(event.sessionId);
+      if (isText(event.runId) && startedRuns.has(event.runId)) return;
       if (busySessions.has(event.sessionId)) return;
       bound(busySessions);
       busySessions.set(event.sessionId, true);
+      if (isText(event.runId)) { boundSet(startedRuns); startedRuns.add(event.runId); }
     }
     if (event.type === 'session.updated') {
       if (event.archivedAt === null) {
@@ -1464,9 +1468,20 @@ export const createExtensionSessionEvents = ({
    * worker's first frame can pass: the hub replays what landed before the
    * lease resolved, and ingestion deduplicates the replay.
    */
-  const runAccepted = ({ sessionId }: { sessionId: string }) => {
+  const runAccepted = ({ sessionId, runId }: { sessionId: string; runId?: string | undefined }) => {
     if (stopped || !isText(sessionId)) return;
     observeSession(sessionId);
+    // The stream attaches after dispatch and opens at a cursor past the
+    // start frame: the accepted receipt is the authoritative proof the turn
+    // started, announced here and deduplicated by run id against the frame a
+    // stream may still deliver.
+    if (isText(runId) && !startedRuns.has(runId) && !busySessions.has(sessionId)) {
+      boundSet(startedRuns);
+      startedRuns.add(runId);
+      bound(busySessions);
+      busySessions.set(sessionId, true);
+      prepareInOrder((admitted) => onLifecycle('turn-started', sessionId, now(), null, admitted));
+    }
   };
 
   /**
@@ -1524,6 +1539,7 @@ export const createExtensionSessionEvents = ({
     deferredTurnEnds.clear();
     announcedRuns.clear();
     evaluatingRuns.clear();
+    startedRuns.clear();
     deletedSessions.clear();
     createdSessions.clear();
     busySessions.clear();
@@ -1556,7 +1572,7 @@ export interface ExtensionSessionEventsRuntime {
   sessionDeleted: (deleted: { sessionIds: readonly string[]; directory?: string | null }) => void;
   pageWaiting: (waiting: { sessionId: string; page: { id: string; title?: string }; directory?: string | null }) => void;
   pageSettled: (settled: { sessionId: string; pageId: string }) => void;
-  runAccepted: (accepted: { sessionId: string }) => void;
+  runAccepted: (accepted: { sessionId: string; runId?: string | undefined }) => void;
   reconcile: () => Promise<void>;
   start: (globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent' | 'retainSession' | 'releaseSession'>) => void;
   stop: () => void;

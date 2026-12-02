@@ -10,13 +10,13 @@ keeps.
 The service (`service/main.ts`, built to `service/main.js`) reads each request
 with `readSessionEventRequest`, appends it as one JSON line to
 `~/.openchamber-session-events.log`, and answers `{ "ok": true }`. The manifest
-asks for all four events and for their content, so each line carries what the
+asks for every event type and for their content, so each line carries what the
 agent said or asked, not only that it did.
 
 ## Install and watch
 
 1. In **Settings → Extensions**, add this folder.
-2. In the approval dialog, allow the local service. The dialog lists the four
+2. In the approval dialog, allow the local service. The dialog lists the
    events under it and a separate line, **Read what the agent says in the
    background**, for the content. Nothing arrives before you allow both.
 3. In a terminal, `tail -f ~/.openchamber-session-events.log`.

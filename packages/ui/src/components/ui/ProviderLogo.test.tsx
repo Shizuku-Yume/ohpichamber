@@ -134,20 +134,9 @@ afterAll(() => {
 });
 
 describe('ProviderLogo precedence', () => {
-  test('a chosen icon outranks the upload, which is not even fetched', async () => {
+  test('draws an uploaded logo over a chosen icon, in its own colours', async () => {
     useUIStore.setState({
       customProviderIcons: { acme: 'server' },
-      customProviderLogos: { acme: { mime: 'image/png', updatedAt: version } },
-    });
-    const view = await render(<ProviderLogo providerId="acme" className="size-4" />);
-
-    expect(view.querySelector('img')).toBeNull();
-    expect(view.querySelector('use')?.getAttribute('href')).toBe('#oc-server');
-    expect(requests).toEqual([]);
-  });
-
-  test('draws an uploaded logo in its own colours when no icon is chosen', async () => {
-    useUIStore.setState({
       customProviderLogos: { acme: { mime: 'image/png', updatedAt: version } },
     });
     const view = await render(<ProviderLogo providerId="acme" className="size-4" />);
@@ -174,26 +163,19 @@ describe('ProviderLogo precedence', () => {
     expect(view.querySelector('img')?.getAttribute('src')?.startsWith('data:image/svg+xml;base64,')).toBe(true);
   });
 
-  test('falls through to the extension logo when the browser cannot draw the upload', async () => {
-    useGuestsStore.setState({
-      guests: [{
-        id: 'logos', name: 'Logos', icon: 'window', capabilities: { requested: [], granted: [] }, source: 'path', version: String(version), providerLogos: { acme: 'acme.png' },
-      }]
-    });
+  test('falls back to the chosen icon when the browser cannot draw the upload', async () => {
     useUIStore.setState({
+      customProviderIcons: { acme: 'server' },
       customProviderLogos: { acme: { mime: 'image/svg+xml', updatedAt: version } },
     });
     const view = await render(<ProviderLogo providerId="acme" />);
-    expect(view.querySelector('img')?.getAttribute('src')?.startsWith('blob:')).toBe(true);
-    expect(requests).toEqual([`/api/provider/acme/logo?v=${version}&theme=dark`]);
 
     await act(async () => { view.querySelector('img')?.dispatchEvent(new Event('error')); });
-    for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    expect(requests).toContain(`/api/guests/logos/acme.png?v=${version}.0`);
-    expect(view.querySelector('img')?.getAttribute('src')?.startsWith('blob:')).toBe(true);
+    expect(view.querySelector('img')).toBeNull();
+    expect(view.querySelector('use')?.getAttribute('href')).toBe('#oc-server');
   });
 
-  test('the chosen icon still wins when the uploaded logo cannot be read', async () => {
+  test('falls back to the chosen icon when the uploaded logo cannot be read', async () => {
     answer = () => Response.json({ error: 'Provider logo not found' }, { status: 404 });
     useUIStore.setState({
       customProviderIcons: { acme: 'server' },
@@ -201,16 +183,16 @@ describe('ProviderLogo precedence', () => {
     });
     const view = await render(<ProviderLogo providerId="acme" />);
 
+    expect(view.querySelector('img')).toBeNull();
     expect(view.querySelector('use')?.getAttribute('href')).toBe('#oc-server');
-    expect(requests).toEqual([]);
   });
 
-  test('ignoreCustomIcon still shows the upload: it is the provider\'s own logo', async () => {
+  test('ignoreCustomIcon shows the provider\'s own logo without asking for the upload', async () => {
     useUIStore.setState({ customProviderLogos: { anthropic: { mime: 'image/png', updatedAt: version } } });
     const view = await render(<ProviderLogo providerId="anthropic" ignoreCustomIcon />);
 
-    expect(requests).toEqual([`/api/provider/anthropic/logo?v=${version}`]);
-    expect(view.querySelector('img')?.getAttribute('src')?.startsWith('blob:')).toBe(true);
+    expect(requests).toEqual([]);
+    expect(view.querySelector('img')?.className).toContain('dark:invert');
   });
 
   test('a re-upload busts the cache: the new version is fetched, the old one never again', async () => {
@@ -228,25 +210,19 @@ describe('ProviderLogo precedence', () => {
   });
 
   test('removing the upload falls back to the next source without a reload', async () => {
-    useGuestsStore.setState({
-      guests: [{
-        id: 'logos', name: 'Logos', icon: 'window', capabilities: { requested: [], granted: [] }, source: 'path', version: String(version), providerLogos: { acme: 'acme.png' },
-      }]
-    });
     useUIStore.setState({
+      customProviderIcons: { acme: 'cloud' },
       customProviderLogos: { acme: { mime: 'image/png', updatedAt: version } },
     });
     const view = await render(<ProviderLogo providerId="acme" />);
     expect(view.querySelector('img')?.getAttribute('src')?.startsWith('blob:')).toBe(true);
-    expect(requests).toEqual([`/api/provider/acme/logo?v=${version}`]);
 
     await act(async () => {
       useUIStore.setState({ customProviderLogos: {} });
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    // The upload is gone, so the extension logo behind it is fetched and drawn.
-    expect(requests).toContain(`/api/guests/logos/acme.png?v=${version}.0`);
-    expect(view.querySelector('img')?.getAttribute('src')?.startsWith('blob:')).toBe(true);
+    expect(view.querySelector('img')).toBeNull();
+    expect(view.querySelector('use')?.getAttribute('href')).toBe('#oc-cloud');
   });
 });
 

@@ -23,9 +23,9 @@ interface ProviderLogoProps {
 const NO_URLS: ReadonlySet<string> = new Set();
 
 /**
- * A provider's mark, first match wins: the icon the user picked, the logo they
- * uploaded, an active extension's logo, the bundled logo, the models.dev logo,
- * the generic fallback.
+ * A provider's mark, first match wins: the logo the user uploaded, the icon
+ * they picked, an active extension's logo, the bundled logo, the models.dev
+ * logo, the generic fallback.
  */
 export const ProviderLogo: React.FC<ProviderLogoProps> = ({
     providerId,
@@ -39,15 +39,14 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
     const { src, onError: handleInternalError, hasLogo, isBundled } = useProviderLogo(providerId);
     const customIcon = useUIStore((state) => state.customProviderIcons[providerId]);
     const storedLogo = useUIStore((state) => state.customProviderLogos[providerId]);
-    const chosenIcon = ignoreCustomIcon ? undefined : customIcon;
+    const wantsUploadedLogo = Boolean(storedLogo) && !ignoreCustomIcon && providerLogoUploadSupported();
     const themeVariant = useOptionalThemeSystem()?.currentTheme.metadata.variant === 'light' ? 'light' : 'dark';
-    // The icon outranks the upload, so while one is chosen the upload is not even fetched.
-    const wantsUploadedLogo = Boolean(storedLogo) && !chosenIcon && providerLogoUploadSupported();
     const uploadedLogo = useUploadedProviderLogoUrl(providerId, wantsUploadedLogo ? storedLogo : undefined, themeVariant);
     // Images the browser fetched but cannot draw (an SVG without its namespace).
     const [undrawableUrls, setUndrawableUrls] = React.useState(NO_URLS);
     const standsIn = (image: RuntimeObjectUrl) => !image.failed && !(image.url && undrawableUrls.has(image.url));
     const showsUpload = wantsUploadedLogo && standsIn(uploadedLogo);
+    const chosenIcon = ignoreCustomIcon ? undefined : customIcon;
     const guestLogo = useGuestProviderLogo(providerLogoIds(providerId));
     const wantsGuestLogo = guestLogo !== null && !showsUpload && !chosenIcon;
     const guestLogoUrl = useGuestProviderLogoUrl(wantsGuestLogo ? guestLogo : null, themeVariant);
@@ -73,11 +72,11 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
     );
     const slot = <span aria-hidden className={cn('inline-block', className)} />;
 
+    if (showsUpload) return uploadedLogo.url ? drawnImage(uploadedLogo.url) : slot;
+
     if (chosenIcon) {
         return <Icon name={customProviderIconName(chosenIcon)} className={cn('text-muted-foreground', className)} />;
     }
-
-    if (showsUpload) return uploadedLogo.url ? drawnImage(uploadedLogo.url) : slot;
 
     if (wantsGuestLogo && standsIn(guestLogoUrl)) {
         if (guestLogoUrl.url) return drawnImage(guestLogoUrl.url);

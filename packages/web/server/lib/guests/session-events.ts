@@ -1476,7 +1476,10 @@ export const createExtensionSessionEvents = ({
     // started, announced here and deduplicated by run id against the frame a
     // stream may still deliver. The directory comes from the dispatch scope —
     // the stream is not open yet to name it.
-    if (isText(runId) && !startedRuns.has(runId) && !busySessions.has(sessionId)) {
+    // Keyed by run id, never blocked by the session's busy marker: a prior
+    // turn whose terminal frame never arrived must not swallow this run's
+    // start. Each accepted run is its own turn.
+    if (isText(runId) && !startedRuns.has(runId)) {
       boundSet(startedRuns);
       startedRuns.add(runId);
       bound(busySessions);

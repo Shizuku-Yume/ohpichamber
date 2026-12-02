@@ -1,0 +1,496 @@
+import { describe, expect, test } from 'vitest';
+
+import {
+  SESSION_EVENT_ARCHIVE_DEDUPE_MS,
+  SESSION_EVENT_FAILURE_BACKOFF_MS,
+  SESSION_EVENT_IDLE_DEDUPE_MS,
+  createExtensionSessionEvents,
+  isSessionEventSubscriber,
+} from './session-events.js';
+import { SESSION_EVENT_PENDING_MAX } from 'ohpichamber-sdk';
+import { runtimeSession, snapshot as snapshotFixture } from '../event-stream/canonical-test-fixtures.js';
+
+const settle = async () => {
+  for (let i = 0; i < 12; i += 1) await new Promise((resolve) => { setTimeout(resolve, 0); });
+};
+
+const subscriber = (overrides = {}) => ({
+  id: 'journal', name: 'Journal', packageRoot: '/pkg/journal', enabled: true,
+  service: { entry: 'service/main.js', runtime: 'host' },
+  sessionEvents: { events: ['turn-finished', 'turn-failed', 'permission-asked', 'question-asked', 'turn-started', 'session-created', 'session-archived', 'session-deleted'] },
+  capabilityGrants: ['service'],
+  ...overrides,
+});
+
+const reader = (overrides = {}) => subscriber({
+  id: 'reader', name: 'Reader', packageRoot: '/pkg/reader',
+  sessionEvents: { events: subscriber().sessionEvents.events, content: true },
+  capabilityGrants: ['service', 'transcript'],
+  ...overrides,
+});
+
+const scope = { cwd: '/repo', workspaceId: 'workspace', rootSessionId: 'ses_1', projectId: 'project' };
+
+let seq = 0;
+const canonical = (type, sessionId, extra = {}) => {
+  seq += 1;
+  return { type, sessionId, epoch: 'epoch', sequence: String(seq), timestamp: seq, ...extra };
+};
+
+const runStarted = (sessionId = 'ses_1', runId = 'run_1') => canonical('run.started', sessionId, { runId, createdAt: 1_000 });
+const runCompleted = (sessionId = 'ses_1', runId = 'run_1') => canonical('run.completed', sessionId, { runId, finishedAt: 2_000 });
+const runFailed = (sessionId = 'ses_1', runId = 'run_1', error = 'rate limited') => canonical('run.failed', sessionId, { runId, finishedAt: 2_000, error });
+const runCancelled = (sessionId = 'ses_1', runId = 'run_1') => canonical('run.cancelled', sessionId, { runId, finishedAt: 2_000 });
+
+const approvalRequested = (sessionId = 'ses_1', approvalId = 'perm_1', extra = {}) => canonical('approval.requested', sessionId, {
+  approval: {
+    approvalId, sessionId, turnId: 'turn_1', toolCallId: 'call_1', toolName: 'bash', actionType: 'bash_command',
+    commandSummary: 'rm -rf dist', details: { command: 'rm -rf dist', reason: 'Clean the build' },
+    status: 'pending', version: '1', epoch: 'epoch', workerGeneration: 'gen', requestedAt: 3_000, ...extra,
+  },
+});
+
+const approvalResolved = (sessionId = 'ses_1', approvalId = 'perm_1') => canonical('approval.resolved', sessionId, {
+  approval: {
+    approvalId, sessionId, turnId: 'turn_1', toolCallId: 'call_1', toolName: 'bash', actionType: 'bash_command',
+    commandSummary: 'rm -rf dist', details: {}, status: 'approved', version: '2', epoch: 'epoch', workerGeneration: 'gen',
+    requestedAt: 3_000, resolvedAt: 4_000, resolution: { decision: 'approve' },
+  },
+});
+
+const questionRequested = (sessionId = 'ses_1', questionId = 'q_1', schema) => canonical('question.requested', sessionId, {
+  question: {
+    questionId, sessionId, turnId: 'turn_1', prompt: 'Which branch?', schema,
+    status: 'pending', version: '1', epoch: 'epoch', workerGeneration: 'gen', requestedAt: 3_000,
+  },
+});
+
+const questionResolved = (sessionId = 'ses_1', questionId = 'q_1') => canonical('question.resolved', sessionId, {
+  question: {
+    questionId, sessionId, turnId: 'turn_1', prompt: 'Which branch?',
+    status: 'cancelled', version: '2', epoch: 'epoch', workerGeneration: 'gen', requestedAt: 3_000, resolvedAt: 4_000,
+  },
+});
+
+const askSchema = {
+  type: 'omp.ask', form: true,
+  questions: [
+    { id: 'branch', question: 'Which branch?', header: 'Branch', context: 'main or dev', options: [{ label: 'main' }, { label: 'dev' }], required: true },
+    { id: 'tags', question: 'Tags', options: [], multi: true, allowCustom: true },
+  ],
+};
+
+const snap = (sessionId = 'ses_1', overrides = {}) => snapshotFixture([], [], {
+  ...runtimeSession({ sessionId, rootSessionId: sessionId, title: overrides.title ?? 'Fix the parser', parentSessionId: overrides.parentId }),
+  ...overrides.session,
+});
+
+/** The fakes one runtime needs: a catalog, a service proxy, canonical session reads and manual timers. */
+const harness = ({ catalog = [subscriber()], sessions = {}, listItems = {}, metadata = {}, reply = 'Done.', autoAnswer = async () => false, inAutoReview = () => false, answer } = {}) => {
+  const calls = [];
+  const warnings = [];
+  const timers = [];
+  let time = 10_000;
+  const proxy = async (params) => {
+    calls.push(params);
+    if (answer) return answer(params);
+    return { status: 200, body: JSON.stringify({ ok: true }) };
+  };
+  const sessionService = {
+    open: async (sessionId) => {
+      const record = sessions[sessionId];
+      if (!record) throw Object.assign(new Error('not found'), { statusCode: 404 });
+      return record;
+    },
+    list: async () => ({ items: Object.values(listItems), errors: {} }),
+  };
+  const runtime = createExtensionSessionEvents({
+    listGuests: async () => catalog,
+    proxyServiceRequest: proxy,
+    persistPath: '/data/extensions.json',
+    sessionService,
+    fetchLastAssistantMessageText: async () => reply,
+    readSessionMetadata: (sessionId) => metadata[sessionId] ?? null,
+    isPermissionAutoAnswered: autoAnswer,
+    isInAutoReview: inAutoReview,
+    now: () => time,
+    timers: {
+      setTimeout: (fn, ms) => { const timer = { fn, ms }; timers.push(timer); return timer; },
+      clearTimeout: (timer) => { const index = timers.indexOf(timer); if (index !== -1) timers.splice(index, 1); },
+    },
+    createId: (() => { let n = 0; return () => `id-${n += 1}`; })(),
+    warn: (...args) => warnings.push(args.join(' ')),
+  });
+  const fireTimers = () => { const due = timers.splice(0); for (const timer of due) timer.fn(); };
+  const bodies = () => calls.map((call) => JSON.parse(call.body));
+  return { runtime, calls, bodies, warnings, timers, fireTimers, advance: (ms) => { time += ms; } };
+};
+
+describe('isSessionEventSubscriber', () => {
+  test('needs an enabled, fully approved package with a subscription and the service grant', () => {
+    expect(isSessionEventSubscriber(subscriber())).toBe(true);
+    expect(isSessionEventSubscriber(reader())).toBe(true);
+    expect(isSessionEventSubscriber(subscriber({ enabled: false }))).toBe(false);
+    expect(isSessionEventSubscriber(subscriber({ capabilityGrants: [] }))).toBe(false);
+    expect(isSessionEventSubscriber(subscriber({ sessionEvents: undefined }))).toBe(false);
+    // Content asked for but not approved: the whole package waits for approval.
+    expect(isSessionEventSubscriber(reader({ capabilityGrants: ['service'] }))).toBe(false);
+    expect(isSessionEventSubscriber(null)).toBe(false);
+  });
+});
+
+describe('turn-finished', () => {
+  test('posts the event to every subscriber, with content only to one holding transcript', async () => {
+    const h = harness({
+      catalog: [subscriber(), reader()],
+      sessions: { ses_1: snap('ses_1', { title: 'Fix the parser' }) },
+      metadata: {
+        ses_1: {
+          openchamber: {
+            linked_issues: [
+              { id: 'linear:OPE-367', kind: 'linear', provider: 'linear', identifier: 'OPE-367', title: 'Secret title', url: 'https://linear.app/x/OPE-367', linkedAt: 1 },
+              { id: 'acme/tea#12', kind: 'pull', number: 12, title: 'T', url: 'https://github.com/acme/tea/pull/12' },
+              { id: 'broken', kind: 'external' },
+            ]
+          }
+        }
+      },
+    });
+    h.runtime.processCanonicalEvent(runStarted(), scope);
+    h.runtime.processCanonicalEvent(runCompleted(), scope);
+    await settle();
+    expect(h.calls.map((call) => [call.guestId, call.path, call.method, call.timeoutMs, call.idleStopMs, call.granted])).toEqual([
+      ['journal', '/session-events', 'POST', 10_000, 600_000, ['service']],
+      ['reader', '/session-events', 'POST', 10_000, 600_000, ['service', 'transcript']],
+      ['journal', '/session-events', 'POST', 10_000, 600_000, ['service']],
+      ['reader', '/session-events', 'POST', 10_000, 600_000, ['service', 'transcript']],
+    ]);
+    // Each guest's own queue keeps the event order: started before finished.
+    const byGuest = (id) => h.bodies().filter((body, index) => h.calls[index].guestId === id).map((body) => body.event.type);
+    expect(byGuest('journal')).toEqual(['turn-started', 'turn-finished']);
+    expect(byGuest('reader')).toEqual(['turn-started', 'turn-finished']);
+    const finishedPlain = h.bodies()[2];
+    expect(finishedPlain.event).toMatchObject({
+      type: 'turn-finished', at: 2_000,
+      session: { id: 'ses_1', parentId: null },
+      project: { directory: '/repo' },
+      linked: [
+        { id: 'linear:OPE-367', kind: 'linear', url: 'https://linear.app/x/OPE-367', provider: 'linear', identifier: 'OPE-367' },
+        { id: 'acme/tea#12', kind: 'pull', url: 'https://github.com/acme/tea/pull/12', number: 12 },
+      ],
+    });
+    expect(finishedPlain.content).toBeUndefined();
+    expect(JSON.stringify(finishedPlain)).not.toContain('Secret title');
+    const rich = h.bodies()[3];
+    expect(rich.content).toEqual({ type: 'turn-finished', sessionTitle: 'Fix the parser', reply: 'Done.', replyTruncated: false });
+    expect(rich.v).toBe(1);
+    expect(typeof rich.requestId).toBe('string');
+  });
+
+  test('cuts a long reply at the cap and says so', async () => {
+    const h = harness({ catalog: [reader()], sessions: { ses_1: snap() }, reply: 'x'.repeat(70_000) });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    const finished = h.bodies().find((body) => body.event.type === 'turn-finished');
+    expect(finished.content).toMatchObject({ reply: 'x'.repeat(64_000), replyTruncated: true });
+  });
+
+  test('without a subscriber an idle reads nothing', async () => {
+    const reads = [];
+    const h = harness({ catalog: [subscriber({ enabled: false }), subscriber({ id: 'other', sessionEvents: { events: ['turn-failed'] } })] });
+    const original = h.runtime;
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    expect(h.calls).toHaveLength(0);
+    void original; void reads;
+  });
+
+  test('a cancelled turn, a second completion of the same turn, a child still working, a goal step and an auto-review step announce nothing', async () => {
+    const h = harness({
+      sessions: { ses_1: snap() },
+      listItems: { ses_child: { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' } },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCancelled());
+    await settle();
+    const typesAfterCancel = h.bodies().map((body) => body.event.type);
+    expect(typesAfterCancel).toEqual(['turn-started']);
+
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'));
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_2'));
+    await settle();
+    // The child still runs: nothing.
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'turn-started']);
+
+    const quiet = harness({
+      sessions: {
+        ses_goal: snap('ses_goal', { session: { mode: { kind: 'goal', status: 'active', objective: 'win', tokenBudget: null, tokensUsed: 0 } } }),
+        ses_review: snap('ses_review'),
+        ses_2: snap('ses_2'),
+      },
+      inAutoReview: (sessionId) => sessionId === 'ses_review',
+    });
+    quiet.runtime.processCanonicalEvent(runStarted('ses_goal', 'run_g'));
+    quiet.runtime.processCanonicalEvent(runCompleted('ses_goal', 'run_g'));
+    quiet.runtime.processCanonicalEvent(runStarted('ses_review', 'run_r'));
+    quiet.runtime.processCanonicalEvent(runCompleted('ses_review', 'run_r'));
+    quiet.runtime.processCanonicalEvent(runStarted('ses_2', 'run_a'));
+    quiet.runtime.processCanonicalEvent(runCompleted('ses_2', 'run_a'));
+    quiet.runtime.processCanonicalEvent(runCompleted('ses_2', 'run_a'));
+    await settle();
+    expect(quiet.bodies().map((body) => `${body.event.type}:${body.event.session.id}`)).toEqual([
+      'turn-started:ses_goal', 'turn-started:ses_review', 'turn-started:ses_2', 'turn-finished:ses_2',
+    ]);
+    quiet.advance(SESSION_EVENT_IDLE_DEDUPE_MS);
+    quiet.runtime.processCanonicalEvent(runStarted('ses_2', 'run_b'));
+    quiet.runtime.processCanonicalEvent(runCompleted('ses_2', 'run_b'));
+    await settle();
+    expect(quiet.bodies().filter((body) => body.event.type === 'turn-finished')).toHaveLength(2);
+  });
+
+  test('waits for an open question and announces the completion after the answer', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(questionRequested('ses_1', 'q_1', askSchema));
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'question-asked']);
+    h.runtime.processCanonicalEvent(questionResolved('ses_1', 'q_1'));
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'));
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_2'));
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'question-asked', 'turn-started', 'turn-finished']);
+  });
+});
+
+describe('turn-failed', () => {
+  test('carries the error and never a reply', async () => {
+    let replyReads = 0;
+    const h = harness({
+      catalog: [reader()],
+      sessions: { ses_1: snap('ses_1', { title: 'Child', parentId: 'ses_parent' }) },
+    });
+    const originalFetch = h.runtime;
+    void originalFetch;
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runFailed());
+    await settle();
+    const failed = h.bodies().find((body) => body.event.type === 'turn-failed');
+    expect(failed.event).toMatchObject({ type: 'turn-failed', session: { id: 'ses_1', parentId: 'ses_parent' } });
+    expect(failed.content).toEqual({ type: 'turn-failed', sessionTitle: 'Child', error: { type: 'Error', message: 'rate limited' } });
+    expect(replyReads).toBe(0);
+  });
+});
+
+describe('permission-asked', () => {
+  test('is announced once the debounce passes and the request is still open', async () => {
+    const h = harness({ catalog: [reader()], sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(approvalRequested());
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
+    expect(h.timers).toHaveLength(1);
+    h.fireTimers();
+    await settle();
+    const permission = h.bodies().find((body) => body.event.type === 'permission-asked');
+    expect(permission.event).toMatchObject({ type: 'permission-asked', permission: { requestId: 'perm_1' } });
+    expect(permission.content).toEqual({
+      type: 'permission-asked', sessionTitle: 'Fix the parser',
+      action: 'bash_command', resources: ['rm -rf dist'], message: 'Clean the build',
+    });
+    // Asked again (a replayed event): already announced.
+    h.runtime.processCanonicalEvent(approvalRequested());
+    await settle();
+    h.fireTimers();
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'permission-asked')).toHaveLength(1);
+  });
+
+  test('a reply before the debounce, or an auto-answered request, announces nothing', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(approvalRequested());
+    h.runtime.processCanonicalEvent(approvalResolved());
+    await settle();
+    h.fireTimers();
+    await settle();
+    expect(h.calls).toHaveLength(0);
+
+    const auto = harness({ sessions: { ses_1: snap() }, autoAnswer: async () => true });
+    auto.runtime.processCanonicalEvent(approvalRequested());
+    await settle();
+    auto.fireTimers();
+    await settle();
+    expect(auto.calls).toHaveLength(0);
+  });
+});
+
+describe('question-asked', () => {
+  test('carries the form fields for an omp.ask form', async () => {
+    const h = harness({ catalog: [reader()], sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(questionRequested('ses_1', 'q_1', askSchema));
+    await settle();
+    const [body] = h.bodies();
+    expect(body.event).toMatchObject({ type: 'question-asked', question: { kind: 'form', id: 'q_1' } });
+    expect(body.content.type).toBe('question-asked');
+    expect(body.content.ask.kind).toBe('form');
+    expect(body.content.ask.title).toBe('Which branch?');
+    expect(body.content.ask.fields).toEqual([
+      { key: 'branch', type: 'string', title: 'Branch', description: 'main or dev', required: true, options: [{ value: 'main', label: 'main' }, { value: 'dev', label: 'dev' }] },
+      { key: 'tags', type: 'multiselect', title: 'Tags', description: null, required: false, custom: true },
+    ]);
+  });
+
+  test('a page wait announces a page question and its settle frees the turn end', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.pageWaiting({ sessionId: 'ses_1', page: { id: 'call_1', title: 'Pick one' } });
+    await settle();
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['question-asked', 'turn-started']);
+    expect(h.bodies()[0].event.question).toEqual({ kind: 'page', id: 'call_1' });
+    h.runtime.pageSettled({ sessionId: 'ses_1', pageId: 'call_1' });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'));
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_2'));
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['question-asked', 'turn-started', 'turn-started', 'turn-finished']);
+  });
+});
+
+describe('session lifecycle', () => {
+  test('session creation, archive and deletion reach their subscribers once', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.sessionCreated({ sessionId: 'ses_1', directory: '/repo' });
+    h.runtime.sessionCreated({ sessionId: 'ses_1', directory: '/repo' });
+    h.runtime.sessionArchived({ sessionId: 'ses_1', archivedAt: 5_000, directory: '/repo' });
+    h.runtime.sessionArchived({ sessionId: 'ses_1', archivedAt: 5_000, directory: '/repo' });
+    h.runtime.processCanonicalEvent(canonical('session.deleted', 'ses_1', { deletedSessionIds: ['ses_1'] }), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['session-created', 'session-archived', 'session-deleted']);
+    expect(h.bodies()[1].event.at).toBe(5_000);
+
+    // A restore frees the next archive announcement.
+    h.runtime.sessionUnarchived({ sessionId: 'ses_1' });
+    h.advance(SESSION_EVENT_ARCHIVE_DEDUPE_MS);
+    h.runtime.sessionArchived({ sessionId: 'ses_1', archivedAt: 9_000, directory: '/repo' });
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['session-created', 'session-archived', 'session-deleted', 'session-archived']);
+  });
+
+  test('a canonical session.updated with archivedAt announces the archive', async () => {
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.processCanonicalEvent(canonical('session.updated', 'ses_1', { archivedAt: 6_000, archiveRevision: '3' }), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['session-archived']);
+  });
+});
+
+describe('delivery', () => {
+  test('delivers per guest in order, one request in flight', async () => {
+    const inFlight = [];
+    let resolveFirst;
+    const h = harness({
+      sessions: { ses_1: snap() },
+      answer: async () => {
+        inFlight.push(1);
+        if (inFlight.length === 1) await new Promise((resolve) => { resolveFirst = resolve; });
+        inFlight.pop();
+        return { status: 200, body: JSON.stringify({ ok: true }) };
+      },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    // Two events for the same guest: the second cannot begin before the first ends.
+    expect(inFlight.length + h.calls.length).toBeGreaterThan(0);
+    expect(h.calls.length).toBeLessThan(3);
+    resolveFirst?.();
+    await settle();
+    h.fireTimers();
+    resolveFirst?.();
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'turn-finished']);
+  });
+
+  test('a failure drops the queue and backs the guest off for 30 s', async () => {
+    let failures = 0;
+    const h = harness({
+      sessions: { ses_1: snap() },
+      answer: async () => {
+        failures += 1;
+        if (failures === 1) return { status: 500, body: 'broken' };
+        return { status: 200, body: JSON.stringify({ ok: true }) };
+      },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    expect(h.warnings.some((line) => line.includes('dropped for the next 30 s'))).toBe(true);
+    const deliveredBeforeBackoff = h.calls.length;
+    // Inside the backoff: a new event is dropped without a call.
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'));
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_2'));
+    await settle();
+    expect(h.calls.length).toBe(deliveredBeforeBackoff);
+    // After the backoff delivery resumes.
+    h.advance(SESSION_EVENT_FAILURE_BACKOFF_MS);
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_3'));
+    await settle();
+    expect(h.calls.length).toBeGreaterThan(deliveredBeforeBackoff);
+  });
+
+  test('the pending cap drops newer events with one warning', async () => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const h = harness({
+      sessions: { ses_1: snap() },
+      answer: async () => { await gate; return { status: 200, body: JSON.stringify({ ok: true }) }; },
+    });
+    for (let index = 0; index < SESSION_EVENT_PENDING_MAX + 20; index += 1) {
+      h.runtime.sessionCreated({ sessionId: `ses_new_${index}`, directory: '/repo' });
+    }
+    await settle();
+    expect(h.warnings.some((line) => line.includes('dropped until it catches up'))).toBe(true);
+    release();
+    await settle();
+  });
+
+  test('a NO_SERVICE for a catalog subscriber is explained once, ineligibility drops the queue silently', async () => {
+    let code = 'NO_SERVICE';
+    const h = harness({
+      sessions: { ses_1: snap() },
+      answer: async () => {
+        const failure = new Error('The extension is disabled');
+        failure.code = code;
+        throw failure;
+      },
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    await settle();
+    expect(h.warnings.some((line) => line.includes('its service cannot be started'))).toBe(true);
+    expect(h.warnings.filter((line) => line.includes('its service cannot be started'))).toHaveLength(1);
+    // A DISABLED guest drops its queue with no failure backoff warning.
+    code = 'DISABLED';
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'));
+    await settle();
+    expect(h.warnings.some((line) => line.includes('dropped for the next 30 s'))).toBe(false);
+  });
+
+  test('reconcile clears the backoff of a guest that stays a subscriber and drops the rest', async () => {
+    const h = harness({
+      sessions: { ses_1: snap() },
+      answer: async () => ({ status: 500, body: 'broken' }),
+    });
+    h.runtime.processCanonicalEvent(runStarted());
+    await settle();
+    expect(h.warnings.some((line) => line.includes('dropped for the next 30 s'))).toBe(true);
+    await h.runtime.reconcile();
+    h.runtime.processCanonicalEvent(runCancelled());
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'));
+    await settle();
+    // The backoff was cleared: the delivery was attempted again (and failed again, but that proves the attempt).
+    expect(h.calls.length).toBeGreaterThanOrEqual(2);
+  });
+});

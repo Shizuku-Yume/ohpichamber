@@ -417,6 +417,7 @@ export interface OpenChamberSessionServiceDependencies {
   broadcastGlobalUiEvent?: (event: SessionUiEvent) => void;
   onArchiveDeleted?: (scope: HostSessionScope, ack: SessionDeleteAck) => Promise<void> | void;
   onSessionsRetired?: (sessionIds: readonly string[]) => void;
+  onSessionArchiveChanged?: (change: { archived: Array<{ id: string; archivedAt: number | null }> }) => void;
   resolveHostTools?: () => Promise<Record<string, boolean> | undefined>;
   readSettings?: () => Promise<z.infer<typeof SettingsToolsSchema> | null>;
   worktreeMove?: { [Key in keyof Omit<WorktreeMoverDependencies, 'resolveStartDirectory' | 'moveSession' | 'resolveWorktreeSetup'>]?: WorktreeMoverDependencies[Key] | undefined };
@@ -725,6 +726,7 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     broadcastGlobalUiEvent,
     onArchiveDeleted,
     onSessionsRetired,
+    onSessionArchiveChanged,
     agentScopeStore,
     resolveHostRelocationScope,
   } = dependencies;
@@ -1678,6 +1680,9 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     try {
       onSessionsRetired?.(parsed.ids);
     } catch { void 0; }
+    try {
+      if (archived.archived.length > 0) onSessionArchiveChanged?.({ archived: archived.archived.map((entry) => ({ id: entry.id, archivedAt: entry.archivedAt })) });
+    } catch { void 0; }
     return archived;
   };
 
@@ -1686,7 +1691,11 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     if (!parsed.ok) throw new OpenChamberControlError(parsed.error, 400);
     const scopes = await Promise.all(parsed.ids.map((id) => hostScopeFor(id)));
     scopes.forEach(assertWritableScope);
-    return archiveStore.unarchive(parsed.ids);
+    const restored = await archiveStore.unarchive(parsed.ids);
+    try {
+      if (restored.restored.length > 0) onSessionArchiveChanged?.({ archived: restored.restored.map((entry) => ({ id: entry.id, archivedAt: null })) });
+    } catch { void 0; }
+    return restored;
   };
 
   const getMetadata = async (id: string): Promise<SessionMetadataState> => {

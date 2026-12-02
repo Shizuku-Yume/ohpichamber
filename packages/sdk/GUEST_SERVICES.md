@@ -474,8 +474,6 @@ Reports quota windows alongside built-in providers under `ext-<panel.id>` (`pane
 
 ## Session events (`contributes.sessionEvents`)
 
-> **Current limit:** this host accepts and grants `contributes.sessionEvents` but does not deliver any events yet. A subscribed service receives no `SESSION_EVENTS_PATH` requests.
-
 Subscribes a `service` to session lifecycle events (`invalid-session-events` without `service`; declare an `engines.openchamber` floor). `events` lists 1–8 distinct types:
 
 | Type | Trigger |

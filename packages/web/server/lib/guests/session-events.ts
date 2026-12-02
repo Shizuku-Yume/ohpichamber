@@ -1,0 +1,1038 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  SESSION_EVENTS_IDLE_MS,
+  SESSION_EVENTS_PATH,
+  SESSION_EVENTS_WIRE_VERSION,
+  SESSION_EVENT_PENDING_MAX,
+  SESSION_EVENT_REPLY_MAX,
+  SESSION_EVENT_TIMEOUT_MS,
+  isGuestApproved,
+  requestedGuestCapabilities,
+} from 'ohpichamber-sdk';
+import { sessionEventResultSchema } from 'ohpichamber-sdk/schemas';
+import { SessionSnapshotSchema } from '@openchamber/agent-contract';
+
+import type { CanonicalEvent, SessionSnapshot } from '@openchamber/agent-contract';
+import type {
+  GuestSessionEventContent,
+  GuestSessionEventRequest,
+  GuestSessionEventType,
+  GuestSessionLinkedItem,
+  GuestFormField,
+} from 'ohpichamber-sdk';
+import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
+import type { GuestRecord } from './contracts.js';
+import type { proxyGuestServiceRequest } from './service.js';
+import type { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import type { SessionMetadata } from '../openchamber-sessions/session-metadata-store.js';
+
+/**
+ * Session events for extension services (`contributes.sessionEvents`): the
+ * server-side subscriber that turns the canonical Agent Service event stream
+ * into one HTTP request per event per subscribed service, with no window
+ * involved.
+ *
+ * The catalog is the authority, never an event: a guest receives an event
+ * when, at delivery time, it is enabled, fully approved with an effective
+ * `service` grant, and declares that event type; the text of the event
+ * (`content`) goes only to a guest holding `transcript`. Which projects an
+ * extension acts on is its own business: every project's events are sent,
+ * each with its directory.
+ *
+ * `turn-finished` means the session waits for nothing: no running subagent
+ * (a canonical listing of the workspace), no open approval, question or page
+ * (tracked here from the requested/resolved events), no goal driving the
+ * session and no auto-review step. One delivery per turn end: a second
+ * terminal completion within `SESSION_EVENT_IDLE_DEDUPE_MS` with no turn
+ * start (a `run.started`) between them is dropped, and `run.cancelled` (the
+ * user stopped the turn) announces nothing and drops the turn's open asks.
+ *
+ * Delivery is per guest, in order, one request in flight, at most once, with
+ * no persistence: a failure drops that guest's events for
+ * `SESSION_EVENT_FAILURE_BACKOFF_MS` (they are time-sensitive, and a flood
+ * after recovery would be stale), while a guest that is not eligible right
+ * now (paused, removed, approval withdrawn, the host shutting down) drops its
+ * queue with no log and no backoff. The one exception: a `NO_SERVICE` for a
+ * guest the catalog still lists as a subscriber means its service entry is
+ * missing or outside the package, and that is said once. Nothing here logs
+ * event content.
+ */
+
+/** After a failed delivery a guest's events are dropped for this long. */
+export const SESSION_EVENT_FAILURE_BACKOFF_MS = 30_000;
+/** A second terminal completion of one session within this window is the same turn end. */
+export const SESSION_EVENT_IDLE_DEDUPE_MS = 5_000;
+/** A permission request is announced only when it is still open this long after it was asked. */
+export const SESSION_EVENT_PERMISSION_DEBOUNCE_MS = 500;
+/** A second archive of one session within this window, with no restore between, is the same archive. */
+export const SESSION_EVENT_ARCHIVE_DEDUPE_MS = 5_000;
+
+const TRACKED_SESSIONS_MAX = 2_000;
+const DELIVERED_PERMISSIONS_MAX = 2_000;
+const RESULT_MAX = 4_096;
+/** Proxy failures that mean "not a subscriber right now", never a broken service. */
+const INELIGIBLE_CODES = new Set(['NO_SERVICE', 'DISABLED', 'CANCELLED']);
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
+
+type SessionEventGuestRecord = GuestRecord & {
+  sessionEvents: NonNullable<GuestRecord['sessionEvents']>;
+  capabilityGrants: NonNullable<GuestRecord['capabilityGrants']>;
+};
+
+/** Whether a catalog row receives session events at all; the runtime asks again on every event. */
+export const isSessionEventSubscriber = (guest: GuestRecord | null | undefined): guest is SessionEventGuestRecord => {
+  const granted = Array.isArray(guest?.capabilityGrants) ? guest.capabilityGrants : [];
+  return Boolean(guest)
+    && guest?.enabled !== false
+    && Array.isArray(guest?.sessionEvents?.events)
+    && granted.includes('service')
+    && isGuestApproved({ requested: requestedGuestCapabilities(guest ?? {}), granted });
+};
+
+type EventScope = { cwd?: string | undefined } | null | undefined;
+
+type ProxyRequest = Omit<Parameters<typeof proxyGuestServiceRequest>[0], 'service'> & { service: GuestRecord['service'] };
+
+export interface SessionEventsOptions {
+  listGuests: () => Promise<GuestRecord[]>;
+  proxyServiceRequest: (request: ProxyRequest) => ReturnType<typeof proxyGuestServiceRequest>;
+  persistPath: string;
+  sessionService: Pick<ReturnType<typeof createOpenChamberSessionService>, 'open' | 'list'>;
+  fetchLastAssistantMessageText: (sessionId: string, messageId: string | undefined, maxLength: number) => Promise<string>;
+  readSessionMetadata?: ((sessionId: string) => SessionMetadata | null | undefined | Promise<SessionMetadata | null | undefined>) | null;
+  isPermissionAutoAnswered?: (sessionId: string, permissionId: string, directory: string | null) => Promise<boolean> | boolean;
+  isInAutoReview?: (sessionId: string, turnEndedAt: number) => boolean;
+  now?: () => number;
+  timers?: { setTimeout: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>; clearTimeout: (timer: ReturnType<typeof setTimeout>) => void };
+  createId?: () => string;
+  warn?: (...args: unknown[]) => void;
+}
+
+export interface PreparedSessionEvent {
+  guest: SessionEventGuestRecord;
+  type: GuestSessionEventType;
+  body: string;
+}
+
+interface SessionEventQueue {
+  guest: SessionEventGuestRecord;
+  items: Array<{ type: GuestSessionEventType; body: string }>;
+  running: boolean;
+  backoffUntil: number;
+  warnedFull: boolean;
+  warnedNoService: boolean;
+}
+
+interface SessionCacheEntry {
+  at: number;
+  pending?: Promise<SessionSnapshot | null>;
+  parentId?: string | null;
+  title?: string | null;
+}
+
+type SessionAsk = Extract<GuestSessionEventContent, { type: 'question-asked' }>['ask'];
+
+
+const bound = <T>(map: Map<string, T>) => {
+  if (map.size >= TRACKED_SESSIONS_MAX) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+};
+
+/** The stored link entries, identifiers and the link only; an entry without them is left out. */
+const linkedItemsOf = (metadata: SessionMetadata | null | undefined): GuestSessionLinkedItem[] => {
+  const openchamber = metadata?.openchamber;
+  if (!openchamber || typeof openchamber !== 'object') return [];
+  const linked = (openchamber as Record<string, unknown>).linked_issues;
+  if (!Array.isArray(linked)) return [];
+  const items: GuestSessionLinkedItem[] = [];
+  for (const entry of linked) {
+    if (!entry || typeof entry !== 'object') continue;
+    const record = entry as Record<string, unknown>;
+    if (!isText(record.id) || !isText(record.kind) || !isText(record.url)) continue;
+    const item: GuestSessionLinkedItem = { id: record.id, kind: record.kind, url: record.url };
+    if (isText(record.provider)) item.provider = record.provider;
+    if (isText(record.identifier)) item.identifier = record.identifier;
+    if (Number.isSafeInteger(record.number)) item.number = record.number as number;
+    items.push(item);
+  }
+  return items;
+};
+
+type AskControl = {
+  id: string;
+  question?: string | undefined;
+  header?: string | undefined;
+  context?: string | undefined;
+  options: Array<{ label: string; displayLabel?: string | undefined }>;
+  multi?: boolean | undefined;
+  required?: boolean | undefined;
+  allowCustom?: boolean | undefined;
+};
+
+/**
+ * What a service needs to ask a control elsewhere and answer it
+ * (`GuestFormField`). OMP's ask controls map onto the form contract: a
+ * multi-select control is a `multiselect`, any other control a `string`,
+ * whose options carry the choices when it has them.
+ */
+const formFieldOf = (control: AskControl): GuestFormField => {
+  const options = control.options
+    .filter((option) => isText(option?.label))
+    .map((option) => ({ value: option.label, label: isText(option.displayLabel) ? option.displayLabel : option.label }));
+  return {
+    key: control.id,
+    type: control.multi === true ? 'multiselect' : 'string',
+    title: isText(control.header) ? control.header : isText(control.question) ? control.question : '',
+    description: isText(control.context) ? control.context : null,
+    required: control.required === true,
+    ...(options.length > 0 ? { options } : {}),
+    ...(control.multi === true && control.allowCustom === true ? { custom: true } : {}),
+  };
+};
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+const errorFields = (cause: unknown): { code: string | undefined; message: string | undefined } => {
+  if (!cause || typeof cause !== 'object') return { code: undefined, message: undefined };
+  const record = cause as Record<string, unknown>;
+  return {
+    code: typeof record.code === 'string' ? record.code : undefined,
+    message: typeof record.message === 'string' ? record.message : undefined,
+  };
+};
+
+/**
+ * @param deps `listGuests` is the catalog listing (cached by the server);
+ * `sessionService` is the canonical session reader used for the turn-end
+ * probes (running subagents, active goal) and for the session's title and
+ * parent; `readSessionMetadata` is OpenChamber's own session metadata
+ * (linked items); `isPermissionAutoAnswered` is the permission-auto-accept
+ * runtime's predicate; `isInAutoReview` the auto-review runtime's.
+ */
+export const createExtensionSessionEvents = ({
+  listGuests,
+  proxyServiceRequest,
+  persistPath,
+  sessionService,
+  fetchLastAssistantMessageText,
+  readSessionMetadata = null,
+  isPermissionAutoAnswered = async () => false,
+  isInAutoReview = () => false,
+  now = Date.now,
+  timers = { setTimeout, clearTimeout },
+  createId = () => randomUUID(),
+  warn = (...args: unknown[]) => console.warn(...args),
+}: SessionEventsOptions): ExtensionSessionEventsRuntime => {
+  let stopped = false;
+  let unsubscribeEvent: (() => boolean) | undefined;
+
+  /** Per session: the asks (`permission:<id>`, `question:<id>`, `page:<id>`) the user has not answered. */
+  const openAsks = new Map<string, Set<string>>();
+  /** Per `<sessionId>:<requestId>`: the debounce timer of a permission request. */
+  const permissionTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** `<sessionId>:<requestId>` of every permission request announced or auto-answered, newest last. */
+  const deliveredPermissions = new Set<string>();
+  /** Per session: its current turn's terminal claim, captured before asynchronous preparation. */
+  const lastTerminalAt = new Map<string, { at: number | undefined }>();
+  /** Per session: cached snapshot fields (parent, title) for events that need them. */
+  const sessionCache = new Map<string, SessionCacheEntry>();
+  /** Sessions whose running turn was announced, so a repeated start of one turn is one event. */
+  const busySessions = new Map<string, true>();
+  /** Per session: when its archive was announced, so a repeated archive signal is one event. */
+  const archivedSessions = new Map<string, number>();
+  /** Sessions already announced as created. */
+  const createdSessions = new Map<string, true>();
+  /** Per guest: its ordered queue and backoff. */
+  const queues = new Map<string, SessionEventQueue>();
+
+  const addAsk = (sessionId: string, key: string) => {
+    let asks = openAsks.get(sessionId);
+    if (!asks) {
+      bound(openAsks);
+      asks = new Set();
+      openAsks.set(sessionId, asks);
+    }
+    asks.add(key);
+  };
+
+  const removeAsk = (sessionId: string, key: string) => {
+    const asks = openAsks.get(sessionId);
+    if (!asks) return;
+    asks.delete(key);
+    if (asks.size === 0) openAsks.delete(sessionId);
+  };
+
+  const hasAsk = (sessionId: string, key: string) => Boolean(openAsks.get(sessionId)?.has(key));
+
+  const cancelPermissionTimer = (key: string) => {
+    const timer = permissionTimers.get(key);
+    if (timer === undefined) return;
+    timers.clearTimeout(timer);
+    permissionTimers.delete(key);
+  };
+
+  /** Every permission the session has open is answered or gone: nothing waits on it any more. */
+  const clearPermissionAsks = (sessionId: string) => {
+    const asks = openAsks.get(sessionId);
+    if (asks) {
+      for (const key of [...asks]) if (key.startsWith('permission:')) asks.delete(key);
+      if (asks.size === 0) openAsks.delete(sessionId);
+    }
+    for (const key of [...permissionTimers.keys()]) {
+      if (key.startsWith(`${sessionId}:`)) cancelPermissionTimer(key);
+    }
+  };
+
+  /** Every ask of the session is gone with its turn: nothing waits on it any more. */
+  const clearAllAsks = (sessionId: string) => {
+    openAsks.delete(sessionId);
+    clearPermissionAsks(sessionId);
+  };
+
+  const markPermissionDelivered = (key: string) => {
+    if (deliveredPermissions.size >= DELIVERED_PERMISSIONS_MAX) {
+      const oldest = deliveredPermissions.values().next().value;
+      if (oldest !== undefined) deliveredPermissions.delete(oldest);
+    }
+    deliveredPermissions.add(key);
+  };
+
+  /** The session's own snapshot, or null when it could not be read. */
+  const fetchSessionSnapshot = async (sessionId: string): Promise<SessionSnapshot | null> => {
+    if (stopped) return null;
+    try {
+      const parsed = SessionSnapshotSchema.safeParse(await sessionService.open(sessionId));
+      return parsed.success ? parsed.data : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * The session's snapshot fields, cached briefly: a burst of events around a
+   * turn end asks for the same record. A session update or deletion during
+   * the read invalidates the entry, so a stale read never repopulates it.
+   */
+  const readSessionSnapshot = async (sessionId: string): Promise<SessionSnapshot | null> => {
+    const cached = sessionCache.get(sessionId);
+    if (cached?.pending) return cached.pending;
+    const loading: SessionCacheEntry = { at: now(), pending: fetchSessionSnapshot(sessionId) };
+    bound(sessionCache);
+    sessionCache.set(sessionId, loading);
+    const record = (await loading.pending) ?? null;
+    if (sessionCache.get(sessionId) === loading) {
+      if (record) {
+        sessionCache.set(sessionId, {
+          at: now(),
+          parentId: record.session.parentSessionId ?? null,
+          title: record.session.title ?? null,
+        });
+      } else {
+        sessionCache.delete(sessionId);
+      }
+    }
+    return record;
+  };
+
+  const readMetadata = async (sessionId: string): Promise<SessionMetadata | null> => {
+    if (stopped || typeof readSessionMetadata !== 'function') return null;
+    try {
+      return (await readSessionMetadata(sessionId)) ?? null;
+    } catch {
+      return null;
+    }
+  };
+
+  const ACTIVE_STATUSES = new Set(['running', 'awaiting_approval', 'awaiting_input']);
+
+  /** True when a subagent of the session still runs; a check that cannot be made counts as "no". */
+  const hasWorkingChildren = async (sessionId: string, snapshot: SessionSnapshot | null): Promise<boolean> => {
+    if (stopped || !snapshot) return false;
+    try {
+      const listed = await sessionService.list(snapshot.session.workspaceId);
+      if (stopped || !listed || !Array.isArray(listed.items)) return false;
+      const children = new Map<string, typeof listed.items>();
+      for (const item of listed.items) {
+        if (!item.parentSessionId) continue;
+        children.set(item.parentSessionId, [...(children.get(item.parentSessionId) ?? []), item]);
+      }
+      const seen = new Set<string>([sessionId]);
+      const pending: string[] = [sessionId];
+      while (pending.length > 0) {
+        const next = pending.shift();
+        if (next === undefined) continue;
+        for (const child of children.get(next) ?? []) {
+          if (ACTIVE_STATUSES.has(child.runtimeStatus)) return true;
+          if (seen.has(child.sessionId)) continue;
+          seen.add(child.sessionId);
+          pending.push(child.sessionId);
+        }
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const subscribersFor = async (type: GuestSessionEventType): Promise<SessionEventGuestRecord[]> => {
+    if (stopped) return [];
+    let guests;
+    try {
+      guests = await listGuests();
+    } catch (error) {
+      warn('[session-events] the extension catalog could not be read:', errorFields(error).message ?? error);
+      return [];
+    }
+    if (!Array.isArray(guests)) return [];
+    return guests.filter((guest): guest is SessionEventGuestRecord => isSessionEventSubscriber(guest) && guest.sessionEvents.events.includes(type));
+  };
+
+  // `transcript` also covers `sessionControl.content`; this subscription asks on its own.
+  const holdsTranscript = (guest: SessionEventGuestRecord) => guest.sessionEvents.content === true && guest.capabilityGrants.includes('transcript');
+
+  interface AnnounceInput {
+    type: GuestSessionEventType;
+    sessionId: string;
+    eventId: string;
+    at: number;
+    directory: string | null;
+    subscribers: SessionEventGuestRecord[];
+    permission?: { requestId: string };
+    question?: { kind: 'form' | 'page'; id: string };
+    snapshot?: SessionSnapshot | null;
+    contentOf: (snapshot: SessionSnapshot | null) => Promise<GuestSessionEventContent>;
+  }
+
+  /**
+   * Builds the event once for every subscriber of `type` and queues one
+   * request per subscriber; `content` is built once, only when a subscriber
+   * holds `transcript`, from `contentOf(snapshot)`.
+   */
+  const announce = async ({ type, sessionId, eventId, at, directory, subscribers, permission, question, snapshot, contentOf }: AnnounceInput): Promise<PreparedSessionEvent[]> => {
+    if (stopped) return [];
+    const wantsContent = subscribers.some(holdsTranscript);
+    const record = snapshot !== undefined ? snapshot : (wantsContent || !sessionCache.get(sessionId)?.parentId) ? await readSessionSnapshot(sessionId) : null;
+    if (stopped) return [];
+    const parentId = record?.session.parentSessionId ?? sessionCache.get(sessionId)?.parentId ?? null;
+    const linked = linkedItemsOf(await readMetadata(sessionId));
+    if (stopped) return [];
+    const event: GuestSessionEventRequest['event'] = {
+      id: eventId,
+      type,
+      at,
+      session: { id: sessionId, parentId },
+      project: { directory },
+      linked,
+    };
+    if (permission) event.permission = permission;
+    if (question) event.question = question;
+    const content = wantsContent ? await contentOf(record) : null;
+    if (stopped) return [];
+    return subscribers.map((guest) => {
+      const request: GuestSessionEventRequest = { v: SESSION_EVENTS_WIRE_VERSION, requestId: createId(), event };
+      if (content && holdsTranscript(guest)) request.content = content;
+      return { guest, type, body: JSON.stringify(request) };
+    });
+  };
+
+  const queueOf = (guest: SessionEventGuestRecord): SessionEventQueue => {
+    let queue = queues.get(guest.id);
+    if (!queue) {
+      queue = { guest, items: [], running: false, backoffUntil: 0, warnedFull: false, warnedNoService: false };
+      queues.set(guest.id, queue);
+    }
+    // The latest catalog row: the package may have moved or been re-approved since the last event.
+    queue.guest = guest;
+    return queue;
+  };
+
+  const enqueue = (guest: SessionEventGuestRecord, type: GuestSessionEventType, body: string) => {
+    if (stopped) return;
+    const queue = queueOf(guest);
+    if (queue.backoffUntil > now()) return;
+    if (queue.items.length >= SESSION_EVENT_PENDING_MAX) {
+      if (!queue.warnedFull) {
+        warn(`[session-events] ${guest.id}: more than ${SESSION_EVENT_PENDING_MAX} events are waiting for its service; newer ones are dropped until it catches up`);
+        queue.warnedFull = true;
+      }
+      return;
+    }
+    queue.items.push({ type, body });
+    void pump(queue);
+  };
+
+  const fail = (queue: SessionEventQueue, type: GuestSessionEventType, reason: string) => {
+    queue.items.length = 0;
+    queue.backoffUntil = now() + SESSION_EVENT_FAILURE_BACKOFF_MS;
+    warn(`[session-events] ${queue.guest.id}: delivering ${type} failed (${reason}); its events are dropped for the next ${SESSION_EVENT_FAILURE_BACKOFF_MS / 1000} s`);
+  };
+
+  /**
+   * The proxy answers `NO_SERVICE` for a pause, a removal or a withdrawn
+   * approval; when the catalog still lists the guest as a subscriber, the
+   * service entry itself is the problem, and the user would otherwise never
+   * learn why nothing arrives. Said once, until the catalog changes.
+   */
+  const explainNoService = async (queue: SessionEventQueue, error: unknown) => {
+    if (queue.warnedNoService) return;
+    let guests;
+    try {
+      guests = await listGuests();
+    } catch {
+      return;
+    }
+    if (!Array.isArray(guests) || !guests.some((guest) => guest.id === queue.guest.id && isSessionEventSubscriber(guest))) return;
+    queue.warnedNoService = true;
+    warn(`[session-events] ${queue.guest.id}: its service cannot be started (${errorFields(error).message ?? error}); no event reaches it until that is fixed`);
+  };
+
+  const deliver = async (queue: SessionEventQueue, { type, body }: { type: GuestSessionEventType; body: string }) => {
+    const { guest } = queue;
+    let answer;
+    try {
+      answer = await proxyServiceRequest({
+        guestId: guest.id,
+        guestName: guest.name,
+        packageRoot: guest.packageRoot,
+        service: guest.service,
+        granted: guest.capabilityGrants,
+        persistPath,
+        method: 'POST',
+        path: SESSION_EVENTS_PATH,
+        body,
+        timeoutMs: SESSION_EVENT_TIMEOUT_MS,
+        idleStopMs: SESSION_EVENTS_IDLE_MS,
+        responseMax: RESULT_MAX,
+      });
+    } catch (error) {
+      // Paused, removed, approval withdrawn, the host shutting down, or our
+      // own stop: not a subscriber right now, so nothing to log or to back off from.
+      const { code, message } = errorFields(error);
+      if (code !== undefined && INELIGIBLE_CODES.has(code)) {
+        queue.items.length = 0;
+        if (code === 'NO_SERVICE') await explainNoService(queue, error);
+        return;
+      }
+      fail(queue, type, `${code ?? 'error'}: ${message ?? error}`);
+      return;
+    }
+    const parsed = answer.status === 200 ? sessionEventResultSchema.safeParse(parseJson(answer.body)) : null;
+    if (parsed?.success && parsed.data.ok) {
+      queue.warnedNoService = false;
+      return;
+    }
+    fail(queue, type, parsed?.success && !parsed.data.ok ? `the service answered "${parsed.data.error}"` : `HTTP ${answer.status} with an unexpected body`);
+  };
+
+  const pump = async (queue: SessionEventQueue) => {
+    if (queue.running) return;
+    queue.running = true;
+    try {
+      while (queue.items.length > 0 && !stopped) {
+        const item = queue.items.shift();
+        if (!item) break;
+        await deliver(queue, item);
+      }
+    } finally {
+      queue.running = false;
+      queue.warnedFull = false;
+    }
+  };
+
+  const preparations: Array<{ items: PreparedSessionEvent[] | null }> = [];
+  let warnedPreparationFull = false;
+  // The oldest preparation can hold at most SESSION_EVENT_PENDING_MAX later ones.
+  // Admission happens before reads; even a dropped announcement still tracks asks synchronously.
+  const prepareInOrder = (prepare: (admitted: boolean) => Promise<PreparedSessionEvent[] | undefined | void> | undefined) => {
+    if (stopped) return;
+    if (preparations.length > SESSION_EVENT_PENDING_MAX) {
+      if (!warnedPreparationFull) {
+        warn(`[session-events] more than ${SESSION_EVENT_PENDING_MAX} events are waiting for preparation; newer announcements are dropped until it catches up`);
+        warnedPreparationFull = true;
+      }
+      Promise.resolve(prepare(false)).catch(reportFailure);
+      return;
+    }
+    const entry: { items: PreparedSessionEvent[] | null } = { items: null };
+    preparations.push(entry);
+    Promise.resolve()
+      .then(() => prepare(true))
+      .catch((error) => { reportFailure(error); return [] as PreparedSessionEvent[]; })
+      .then((items) => {
+        if (stopped) return;
+        entry.items = items ?? [];
+        while (preparations[0]?.items) {
+          const head = preparations.shift();
+          if (!head?.items) break;
+          for (const item of head.items) enqueue(item.guest, item.type, item.body);
+          warnedPreparationFull = false;
+        }
+      })
+      .catch(reportFailure);
+  };
+
+  const reportFailure = (error: unknown) => {
+    warn('[session-events] an event could not be handled:', errorFields(error).message ?? error);
+  };
+
+  const directoryOfScope = (scope: EventScope): string | null => (isText(scope?.cwd) && scope.cwd !== 'global' ? scope.cwd : null);
+
+  const onRunCompleted = async (event: CanonicalEvent & { type: 'run.completed' }, scope: EventScope, admitted: boolean) => {
+    const sessionId = event.sessionId;
+    if (!admitted) return;
+    // Taken on arrival: an auto-review may settle meanwhile.
+    const turnEndedAt = now();
+    if (openAsks.has(sessionId)) return;
+    // Keep this turn's claim even if a new run starts while a read is in flight.
+    let turn = lastTerminalAt.get(sessionId);
+    if (!turn) {
+      bound(lastTerminalAt);
+      turn = { at: undefined };
+      lastTerminalAt.set(sessionId, turn);
+    }
+    if (turn.at !== undefined && turnEndedAt - turn.at < SESSION_EVENT_IDLE_DEDUPE_MS) return;
+    turn.at = turnEndedAt;
+    let announced = false;
+    try {
+      // Cheapest gate first: without a subscriber an idle costs no read.
+      const subscribers = await subscribersFor('turn-finished');
+      if (subscribers.length === 0) return;
+      // The session waits for nothing: the probes read one fresh snapshot.
+      const snapshot = await fetchSessionSnapshot(sessionId);
+      if (stopped) return;
+      if (snapshot?.session.mode.kind === 'goal' && snapshot.session.mode.status === 'active') return;
+      if (await hasWorkingChildren(sessionId, snapshot)) return;
+      if (isInAutoReview(sessionId, turnEndedAt)) return;
+      const prepared = await announce({
+        type: 'turn-finished',
+        sessionId,
+        eventId: `oc-${createId()}`,
+        at: Number.isFinite(event.finishedAt) ? event.finishedAt : now(),
+        directory: directoryOfScope(scope),
+        subscribers,
+        snapshot,
+        contentOf: async (record) => {
+          const raw = await fetchLastAssistantMessageText(sessionId, undefined, SESSION_EVENT_REPLY_MAX + 1);
+          const text = typeof raw === 'string' ? raw : '';
+          const truncated = text.length > SESSION_EVENT_REPLY_MAX;
+          return {
+            type: 'turn-finished',
+            sessionTitle: record?.session.title ?? null,
+            reply: truncated ? text.slice(0, SESSION_EVENT_REPLY_MAX) : text,
+            replyTruncated: truncated,
+          };
+        },
+      });
+      announced = true;
+      return prepared;
+    } finally {
+      if (!announced) turn.at = undefined;
+    }
+  };
+
+  const onRunFailed = async (event: CanonicalEvent & { type: 'run.failed' }, scope: EventScope, admitted: boolean) => {
+    const sessionId = event.sessionId;
+    if (!admitted) return;
+    const subscribers = await subscribersFor('turn-failed');
+    if (subscribers.length === 0) return;
+    return announce({
+      type: 'turn-failed',
+      sessionId,
+      eventId: `oc-${createId()}`,
+      at: Number.isFinite(event.finishedAt) ? event.finishedAt : now(),
+      directory: directoryOfScope(scope),
+      subscribers,
+      contentOf: async (record) => ({
+        type: 'turn-failed',
+        sessionTitle: record?.session.title ?? null,
+        // The failing step ended without a reply: the error is the content.
+        error: { type: 'Error', message: typeof event.error === 'string' ? event.error : '' },
+      }),
+    });
+  };
+
+  const approvalResourcesOf = (details: Record<string, unknown> | undefined): string[] => {
+    if (!details) return [];
+    const resources: string[] = [];
+    if (isText(details.command)) resources.push(details.command);
+    else if (isText(details.path)) resources.push(details.path);
+    if (Array.isArray(details.options)) {
+      for (const option of details.options) if (typeof option === 'string' && !resources.includes(option)) resources.push(option);
+    }
+    return resources;
+  };
+
+  const onApprovalRequested = async (event: CanonicalEvent & { type: 'approval.requested' }, scope: EventScope, admitted: boolean) => {
+    const sessionId = event.sessionId;
+    const requestId = event.approval.approvalId;
+    const askKey = `permission:${requestId}`;
+    const key = `${sessionId}:${requestId}`;
+    addAsk(sessionId, askKey);
+    if (!admitted) return;
+    if (deliveredPermissions.has(key) || permissionTimers.has(key)) return;
+    const projectDirectory = directoryOfScope(scope);
+    // The session (or an ancestor) answers permissions by itself: nothing for a
+    // person to see. Checked before arming and again when the timer fires, as the
+    // notification does, because the policy can decide a moment after the ask.
+    if (await isPermissionAutoAnswered(sessionId, requestId, projectDirectory)) {
+      markPermissionDelivered(key);
+      return;
+    }
+    if (stopped || permissionTimers.has(key) || !hasAsk(sessionId, askKey)) return;
+    const approval = event.approval;
+    const timer = timers.setTimeout(() => {
+      permissionTimers.delete(key);
+      prepareInOrder(async (admittedInner) => {
+        if (!admittedInner) return;
+        // Answered while the timer ran: nothing waits any more.
+        if (!hasAsk(sessionId, askKey) || deliveredPermissions.has(key)) return;
+        if (await isPermissionAutoAnswered(sessionId, requestId, projectDirectory)) {
+          markPermissionDelivered(key);
+          return;
+        }
+        const subscribers = await subscribersFor('permission-asked');
+        markPermissionDelivered(key);
+        if (subscribers.length === 0) return;
+        const details = approval.details as Record<string, unknown> | undefined;
+        return announce({
+          type: 'permission-asked',
+          sessionId,
+          eventId: `oc-${createId()}`,
+          at: Number.isFinite(approval.requestedAt) ? approval.requestedAt : now(),
+          directory: projectDirectory,
+          subscribers,
+          permission: { requestId },
+          contentOf: async (record) => ({
+            type: 'permission-asked',
+            sessionTitle: record?.session.title ?? null,
+            action: isText(approval.actionType) ? approval.actionType : '',
+            resources: approvalResourcesOf(details),
+            message: isText(details?.reason) ? details.reason : isText(approval.commandSummary) ? approval.commandSummary : null,
+          }),
+        });
+      });
+    }, SESSION_EVENT_PERMISSION_DEBOUNCE_MS);
+    permissionTimers.set(key, timer);
+  };
+
+  const onApprovalResolved = (event: CanonicalEvent & { type: 'approval.resolved' }) => {
+    const sessionId = event.sessionId;
+    removeAsk(sessionId, `permission:${event.approval.approvalId}`);
+    cancelPermissionTimer(`${sessionId}:${event.approval.approvalId}`);
+  };
+
+  const questionAskOf = (question: Extract<CanonicalEvent, { type: 'question.requested' }>['question']): { askKey: string; ask: SessionAsk } => {
+    const schema = question.schema as { type?: unknown; form?: unknown; questions?: unknown } | undefined;
+    if (schema?.type === 'omp.ask' && Array.isArray(schema.questions)) {
+      return {
+        askKey: `question:${question.questionId}`,
+        ask: {
+          kind: 'form',
+          id: question.questionId,
+          title: isText(question.prompt) ? question.prompt : '',
+          fields: (schema.questions as AskControl[]).filter((control) => control && isText(control.id)).map(formFieldOf),
+        },
+      };
+    }
+    // A question without an ask form (a plan review, a plain prompt) is still a
+    // question the session waits on; it reaches services as a form without
+    // fields, so they can point the user at the session.
+    return {
+      askKey: `question:${question.questionId}`,
+      ask: { kind: 'form', id: question.questionId, title: isText(question.prompt) ? question.prompt : '', fields: [] },
+    };
+  };
+
+  const onQuestionRequested = async (event: CanonicalEvent & { type: 'question.requested' }, scope: EventScope, admitted: boolean) => {
+    const sessionId = event.sessionId;
+    const question = event.question;
+    const parsed = questionAskOf(question);
+    addAsk(sessionId, parsed.askKey);
+    if (!admitted) return;
+    const subscribers = await subscribersFor('question-asked');
+    if (subscribers.length === 0) return;
+    return announce({
+      type: 'question-asked',
+      sessionId,
+      eventId: `oc-${createId()}`,
+      at: Number.isFinite(question.requestedAt) ? question.requestedAt : now(),
+      directory: directoryOfScope(scope),
+      subscribers,
+      question: { kind: parsed.ask.kind, id: parsed.ask.id },
+      contentOf: async (record) => ({ type: 'question-asked', sessionTitle: record?.session.title ?? null, ask: parsed.ask }),
+    });
+  };
+
+  const onQuestionResolved = (event: CanonicalEvent & { type: 'question.resolved' }) => {
+    removeAsk(event.sessionId, `question:${event.question.questionId}`);
+  };
+
+  /** One of the events with nothing to it but the session; content is its title. */
+  const onLifecycle = async (
+    type: GuestSessionEventType,
+    sessionId: string,
+    at: number,
+    directory: string | null,
+    admitted: boolean,
+  ): Promise<PreparedSessionEvent[] | undefined> => {
+    if (!admitted) return undefined;
+    const subscribers = await subscribersFor(type);
+    if (subscribers.length === 0) return undefined;
+    return announce({
+      type,
+      sessionId,
+      eventId: `oc-${createId()}`,
+      at,
+      directory,
+      subscribers,
+      contentOf: async (record) => ({ type, sessionTitle: record?.session.title ?? null } as GuestSessionEventContent),
+    });
+  };
+
+  /**
+   * One archive can be reported by the archive write and, close after, by a
+   * projected session update. A window, so a restore lost between them cannot
+   * silence the next archive for good.
+   */
+  const onArchived = (sessionId: string, archivedAt: number, directory: string | null, admitted: boolean) => {
+    if (!admitted) return undefined;
+    const at = now();
+    const announcedAt = archivedSessions.get(sessionId);
+    if (announcedAt !== undefined && at - announcedAt < SESSION_EVENT_ARCHIVE_DEDUPE_MS) return undefined;
+    bound(archivedSessions);
+    archivedSessions.set(sessionId, at);
+    return onLifecycle('session-archived', sessionId, archivedAt, directory, admitted);
+  };
+
+  const dropSessionState = (sessionId: string) => {
+    sessionCache.delete(sessionId);
+    busySessions.delete(sessionId);
+    archivedSessions.delete(sessionId);
+    createdSessions.delete(sessionId);
+    lastTerminalAt.delete(sessionId);
+    openAsks.delete(sessionId);
+    for (const key of [...permissionTimers.keys()]) {
+      if (key.startsWith(`${sessionId}:`)) cancelPermissionTimer(key);
+    }
+  };
+
+  const handle = (event: CanonicalEvent, scope: EventScope, admitted: boolean): Promise<PreparedSessionEvent[] | undefined | void> | undefined => {
+    const sessionId = event.sessionId;
+    switch (event.type) {
+      case 'run.started': {
+        // A new turn started: its end is announced however soon it follows the last one.
+        lastTerminalAt.delete(sessionId);
+        // A replayed stream can repeat the start of one turn; `busySessions` keeps one event for each.
+        if (busySessions.has(sessionId)) return undefined;
+        bound(busySessions);
+        busySessions.set(sessionId, true);
+        return onLifecycle('turn-started', sessionId, Number.isFinite(event.createdAt) ? event.createdAt : now(), directoryOfScope(scope), admitted);
+      }
+      case 'run.completed':
+        return onRunCompleted(event, scope, admitted);
+      case 'run.failed':
+        return onRunFailed(event, scope, admitted);
+      case 'approval.requested':
+        return onApprovalRequested(event, scope, admitted);
+      case 'question.requested':
+        return onQuestionRequested(event, scope, admitted);
+      case 'session.deleted':
+        return (async () => {
+          const prepared: PreparedSessionEvent[] = [];
+          for (const id of event.deletedSessionIds) {
+            const items = await onLifecycle('session-deleted', id, now(), directoryOfScope(scope), admitted);
+            if (Array.isArray(items)) prepared.push(...items);
+            dropSessionState(id);
+          }
+          return prepared;
+        })();
+      case 'session.updated':
+        // A move, retitle or mode change invalidates the cached snapshot fields.
+        sessionCache.delete(sessionId);
+        if (event.archivedAt !== undefined && event.archivedAt !== null) {
+          return onArchived(sessionId, event.archivedAt, directoryOfScope(scope), admitted);
+        }
+        return undefined;
+      default:
+        return undefined;
+    }
+  };
+
+  const ANNOUNCEMENT_EVENTS = new Set([
+    'run.started', 'run.completed', 'run.failed',
+    'approval.requested', 'question.requested',
+    'session.deleted', 'session.updated',
+  ]);
+
+  /**
+   * One canonical event with the scope its stream named. Returns at once;
+   * delivery runs on the queues.
+   */
+  const processCanonicalEvent = (event: CanonicalEvent, scope?: EventScope) => {
+    if (stopped || !event || typeof event !== 'object') return;
+    if (!isText(event.sessionId) && event.type !== 'session.deleted') return;
+    // Terminal events settle the turn's asks and busy marker synchronously,
+    // even when the announcement itself is dropped under backlog.
+    if (event.type === 'run.completed' || event.type === 'run.failed' || event.type === 'run.cancelled') {
+      busySessions.delete(event.sessionId);
+    }
+    if (event.type === 'run.failed' || event.type === 'run.cancelled') {
+      clearAllAsks(event.sessionId);
+    }
+    if (event.type === 'run.cancelled') return;
+    if (event.type === 'approval.resolved') { onApprovalResolved(event); return; }
+    if (event.type === 'question.resolved') { onQuestionResolved(event); return; }
+    if (event.type === 'session.updated') {
+      if (event.archivedAt === null) {
+        // A restore frees the next archive announcement.
+        archivedSessions.delete(event.sessionId);
+        sessionCache.delete(event.sessionId);
+        return;
+      }
+      if (event.archivedAt === undefined) {
+        sessionCache.delete(event.sessionId);
+        return;
+      }
+    }
+    if (event.type === 'session.deleted') {
+      for (const id of event.deletedSessionIds) clearAllAsks(id);
+    }
+    if (ANNOUNCEMENT_EVENTS.has(event.type)) {
+      const prepare = handle(event, scope, true);
+      if (prepare) prepareInOrder(() => prepare);
+    }
+  };
+
+  /** Host-side session creation, wired where the Host publishes `openchamber:session-created`. */
+  const sessionCreated = ({ sessionId, directory, parentId }: { sessionId: string; directory?: string | null; parentId?: string | null }) => {
+    if (stopped || !isText(sessionId) || createdSessions.has(sessionId)) return;
+    bound(createdSessions);
+    createdSessions.set(sessionId, true);
+    if (parentId !== undefined) {
+      const cached = sessionCache.get(sessionId);
+      sessionCache.set(sessionId, { at: cached?.at ?? now(), parentId: parentId ?? null, title: cached?.title ?? null });
+    }
+    prepareInOrder((admitted) => onLifecycle('session-created', sessionId, now(), isText(directory) ? directory : null, admitted));
+  };
+
+  /** Host-side archive write, wired where the Host applies `sessions/archive`. */
+  const sessionArchived = ({ sessionId, archivedAt, directory }: { sessionId: string; archivedAt: number; directory?: string | null }) => {
+    if (stopped || !isText(sessionId)) return;
+    prepareInOrder((admitted) => onArchived(sessionId, archivedAt, isText(directory) ? directory : null, admitted));
+  };
+
+  /** Host-side restore, wired where the Host applies `sessions/unarchive`. */
+  const sessionUnarchived = ({ sessionId }: { sessionId: string }) => {
+    archivedSessions.delete(sessionId);
+  };
+
+  /** Host-side page wait, wired where the render tool starts waiting (`openchamber:page-waiting`). */
+  const pageWaiting = ({ sessionId, page, directory }: { sessionId: string; page: { id: string; title?: string }; directory?: string | null }) => {
+    if (stopped || !isText(sessionId) || !isText(page?.id)) return;
+    addAsk(sessionId, `page:${page.id}`);
+    prepareInOrder(async (admitted) => {
+      if (!admitted) return;
+      const subscribers = await subscribersFor('question-asked');
+      if (subscribers.length === 0) return;
+      const ask: SessionAsk = { kind: 'page', id: page.id, title: isText(page.title) ? page.title : '' };
+      return announce({
+        type: 'question-asked',
+        sessionId,
+        eventId: `oc-${createId()}`,
+        at: now(),
+        directory: isText(directory) ? directory : null,
+        subscribers,
+        question: { kind: 'page', id: page.id },
+        contentOf: async (record) => ({ type: 'question-asked', sessionTitle: record?.session.title ?? null, ask }),
+      });
+    });
+  };
+
+  /** Host-side page settle, wired where the render tool stops waiting (`openchamber:page-settled`). */
+  const pageSettled = ({ sessionId, pageId }: { sessionId: string; pageId: string }) => {
+    if (!isText(sessionId) || !isText(pageId)) return;
+    removeAsk(sessionId, `page:${pageId}`);
+  };
+
+  /**
+   * The catalog changed (approval, enable, install, update, pause, removal):
+   * drop what waits for a guest that is no longer a subscriber, and let a
+   * guest that is one deliver again at once.
+   */
+  const reconcile = async () => {
+    let guests;
+    try {
+      guests = await listGuests();
+    } catch {
+      // A catalog that cannot be read changes nothing: it is not an empty catalog.
+      return;
+    }
+    const subscribers = new Map((Array.isArray(guests) ? guests : []).filter(isSessionEventSubscriber).map((guest) => [guest.id, guest]));
+    for (const [id, queue] of queues) {
+      const guest = subscribers.get(id);
+      if (guest) {
+        queue.guest = guest as SessionEventGuestRecord;
+        queue.backoffUntil = 0;
+        queue.warnedNoService = false;
+      } else {
+        queue.items.length = 0;
+        queues.delete(id);
+      }
+    }
+  };
+
+  const start = (globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent'>) => {
+    if (unsubscribeEvent) return;
+    unsubscribeEvent = globalEventHub.subscribeEvent((event, scope) => {
+      processCanonicalEvent(event, scope);
+    });
+  };
+
+  /** Host shutdown: in-flight deliveries end as `CANCELLED` and are dropped; nothing is sent afterwards. */
+  const stop = () => {
+    stopped = true;
+    unsubscribeEvent?.();
+    unsubscribeEvent = undefined;
+    for (const timer of permissionTimers.values()) timers.clearTimeout(timer);
+    permissionTimers.clear();
+    for (const queue of queues.values()) queue.items.length = 0;
+    queues.clear();
+    preparations.length = 0;
+    sessionCache.clear();
+    openAsks.clear();
+  };
+
+  return {
+    processCanonicalEvent,
+    sessionCreated,
+    sessionArchived,
+    sessionUnarchived,
+    pageWaiting,
+    pageSettled,
+    reconcile,
+    start,
+    stop,
+  };
+};
+
+export interface ExtensionSessionEventsRuntime {
+  processCanonicalEvent: (event: CanonicalEvent, scope?: EventScope) => void;
+  sessionCreated: (created: { sessionId: string; directory?: string | null; parentId?: string | null }) => void;
+  sessionArchived: (archived: { sessionId: string; archivedAt: number; directory?: string | null }) => void;
+  sessionUnarchived: (restored: { sessionId: string }) => void;
+  pageWaiting: (waiting: { sessionId: string; page: { id: string; title?: string }; directory?: string | null }) => void;
+  pageSettled: (settled: { sessionId: string; pageId: string }) => void;
+  reconcile: () => Promise<void>;
+  start: (globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent'>) => void;
+  stop: () => void;
+}

@@ -206,6 +206,7 @@ import { createAutoReviewRuntime } from './lib/auto-review/runtime.js';
 import { createPrWatchRuntime } from './lib/pr-watch/runtime.js';
 import { collectDesktopUpdateIdle } from './lib/desktop-update-idle-status.js';
 import { createExtensionWaitsRuntime } from './lib/extension-waits/runtime.js';
+import { createExtensionSessionEvents } from './lib/guests/session-events.js';
 import { createClientPushAccess } from './lib/notifications/client-push-access.js';
 import { proxyGuestServiceRequest } from './lib/guests/service.js';
 import { setHostCallbackRoute } from './lib/guests/host-callback.js';
@@ -885,6 +886,12 @@ const openChamberSessionService = createOpenChamberSessionService({
    if (event?.type === 'openchamber:session-created') {
     void permissionAutoAcceptRuntime?.applyDefaultMode(sessionId)
      .catch((error) => console.warn('[permission-auto-accept] failed to apply the default mode:', error instanceof Error ? error.message : String(error)));
+    const properties = event?.properties as { sessionId?: unknown; directory?: unknown; parentSessionId?: unknown } | undefined;
+    extensionSessionEvents.sessionCreated({
+     sessionId,
+     directory: typeof properties?.directory === 'string' ? properties.directory : null,
+     parentId: typeof properties?.parentSessionId === 'string' ? properties.parentSessionId : null,
+    });
    }
   }
  },
@@ -902,6 +909,12 @@ const openChamberSessionService = createOpenChamberSessionService({
  onSessionsRetired: (sessionIds) => {
   for (const sessionId of sessionIds) {
    void openChamberControlService.stopProjectActionRuns(sessionId).catch(() => { });
+  }
+ },
+ onSessionArchiveChanged: ({ archived }) => {
+  for (const entry of archived) {
+   if (entry.archivedAt === null) extensionSessionEvents.sessionUnarchived({ sessionId: entry.id });
+   else extensionSessionEvents.sessionArchived({ sessionId: entry.id, archivedAt: entry.archivedAt });
   }
  },
 });
@@ -1164,6 +1177,17 @@ registerHostPermissionRuntime(permissionAutoAcceptRuntime);
 notificationTriggerRuntime.setGetIsSessionAutoAccepting(
  (sessionId, scope, approvalId) => permissionAutoAcceptRuntime.isPermissionAutoAnswered(sessionId, approvalId, scope?.cwd),
 );
+const extensionSessionEvents = createExtensionSessionEvents({
+ listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(OPENCHAMBER_DATA_DIR) }),
+ proxyServiceRequest: proxyGuestServiceRequest,
+ persistPath: extensionsPersistPath(OPENCHAMBER_DATA_DIR),
+ sessionService: openChamberSessionService,
+ fetchLastAssistantMessageText,
+ readSessionMetadata: readStoredSessionMetadata,
+ isPermissionAutoAnswered: (sessionId, permissionId, directory) => permissionAutoAcceptRuntime.isPermissionAutoAnswered(sessionId, permissionId, directory ?? undefined),
+ isInAutoReview: (sessionId, turnEndedAt) => autoReviewRuntime?.speaksFor(sessionId, turnEndedAt) === true,
+});
+extensionSessionEvents.start(globalMessageStreamHub);
 const sessionWorkRuntime = createSessionWorkRuntime({
  activityProbe: createCanonicalActivityProbe({ service: hostAgentRuntime.service }),
  sessionService: openChamberSessionService,
@@ -1615,12 +1639,14 @@ const openChamberControlService = createOpenChamberControlService({
  onPageWaitChange: (change) => {
   sessionRuntime.trackWaitingPage(change);
   if (change.type === 'waiting') {
+   extensionSessionEvents.pageWaiting({ sessionId: change.sessionId, page: { id: change.callId, title: change.title } });
    broadcastOpenChamberUiEvent({
     type: 'openchamber:page-waiting',
     properties: { sessionId: change.sessionId, page: { id: change.callId, title: change.title } },
    });
    return;
   }
+  extensionSessionEvents.pageSettled({ sessionId: change.sessionId, pageId: change.callId });
   broadcastOpenChamberUiEvent({
    type: 'openchamber:page-settled',
    properties: { sessionId: change.sessionId, pageId: change.callId },
@@ -1687,6 +1713,7 @@ const gracefulShutdownRuntime = createGracefulShutdownRuntime({
  autoReviewRuntime,
  prWatchRuntime,
  extensionWaitsRuntime,
+ extensionSessionEvents,
  messageQueueRuntime,
  dispatchResultsRuntime,
  messageSearchRuntime,
@@ -2237,6 +2264,7 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   autoReviewRuntime,
   prWatchRuntime,
   extensionWaitsRuntime,
+  extensionSessionEvents,
   laterPagesRuntime,
   sharePagesRuntime,
   receivedPagesRuntime,

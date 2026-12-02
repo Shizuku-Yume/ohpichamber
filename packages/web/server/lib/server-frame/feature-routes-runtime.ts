@@ -202,6 +202,7 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   autoReviewRuntime?: ReturnType<typeof createAutoReviewRuntime> | null;
   prWatchRuntime?: ReturnType<typeof createPrWatchRuntime> | null;
   extensionWaitsRuntime?: ReturnType<typeof createExtensionWaitsRuntime> | null;
+  extensionSessionEvents?: { reconcile: () => Promise<void> | void } | null;
   getActivePort?: () => number | null;
   getActiveHost?: () => string | null;
   builtInExtensionsDir?: string | undefined;
@@ -815,6 +816,7 @@ export const createFeatureRoutesRuntime = () => {
         { name: 'withdraw an extension notification channel', listener: (event) => routeDependencies.extensionNotificationChannels?.deactivated(event) },
         { name: 'withdraw an extension tracker', listener: (event) => extensionTrackers.deactivated(event) },
         { name: 'end an extension’s waits', listener: () => routeDependencies.extensionWaitsRuntime?.reconcile() },
+        { name: 'drop an extension’s session events', listener: () => routeDependencies.extensionSessionEvents?.reconcile() },
       ]),
       onGuestActivated: async () => {
         await Promise.allSettled([
@@ -822,6 +824,7 @@ export const createFeatureRoutesRuntime = () => {
           routeDependencies.extensionNotificationChannels?.reconcile(),
           extensionTrackers.reconcile(),
           routeDependencies.extensionWaitsRuntime?.reconcile(),
+          routeDependencies.extensionSessionEvents?.reconcile(),
         ]);
       },
       onGuestsChanged: () => {

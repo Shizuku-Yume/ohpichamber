@@ -123,7 +123,7 @@
     },
     "packages/electron": {
       "name": "@ohpichamber/electron",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "electron-context-menu": "^4.1.2",
         "electron-log": "^5.4.3",
@@ -140,7 +140,7 @@
     },
     "packages/mobile": {
       "name": "@ohpichamber/mobile",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@aparajita/capacitor-secure-storage": "^8.0.0",
         "@capacitor-mlkit/barcode-scanning": "^8.1.0",
@@ -161,7 +161,7 @@
     },
     "packages/sdk": {
       "name": "ohpichamber-sdk",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "bin": {
         "ohpichamber-guest-bundle": "./scripts/bundle-guest.ts",
         "ohpichamber-guest-check": "./scripts/check-guest.ts",
@@ -179,98 +179,98 @@
     },
     "packages/sdk/examples/browser-provider-stub": {
       "name": "@ohpichamber/example-browser-provider-stub",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/checklist-editor": {
       "name": "@ohpichamber/example-checklist-editor",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/config-editor": {
       "name": "@ohpichamber/example-config-editor",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/git-graph-status": {
       "name": "@ohpichamber/example-git-graph-status",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/github-token": {
       "name": "@ohpichamber/example-github-token",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/hello-kit": {
       "name": "@ohpichamber/example-hello-kit",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/notification-webhook": {
       "name": "@ohpichamber/example-notification-webhook",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/quota-provider": {
       "name": "@ohpichamber/example-quota-provider",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/service-echo": {
       "name": "@ohpichamber/example-service-echo",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/session-events-log": {
       "name": "@ohpichamber/example-session-events-log",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/source-control-provider": {
       "name": "@ohpichamber/example-source-control-provider",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/tasks-demo": {
       "name": "@ohpichamber/example-tasks-demo",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/tools-only": {
       "name": "@ohpichamber/example-tools-only",
-      "version": "1.2.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/tracker-provider": {
       "name": "@ohpichamber/example-tracker-provider",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
@@ -284,7 +284,7 @@
     },
     "packages/ui": {
       "name": "@ohpichamber/ui",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@aparajita/capacitor-secure-storage": "^8.0.0",
         "@base-ui/react": "^1.4.0",
@@ -398,7 +398,7 @@
     },
     "packages/web": {
       "name": "ohpichamber",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "bin": {
         "ohpichamber": "./build/bin/cli.js",
       },

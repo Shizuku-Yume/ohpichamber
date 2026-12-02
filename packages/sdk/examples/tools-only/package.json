@@ -1,6 +1,6 @@
 {
   "name": "@ohpichamber/example-tools-only",
-  "version": "1.2.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "ohpichamber": {
@@ -16,7 +16,7 @@
           "match": "mcp__example_findings",
           "name": "Code review",
           "icon": "search",
-          "title": "Review \u00b7 {input.scope}",
+          "title": "Review · {input.scope}",
           "subtitle": "{output.summary}",
           "output": "table",
           "columns": [
@@ -29,7 +29,7 @@
           "match": "mcp__example_checks",
           "name": "Project checks",
           "icon": "checkbox-circle",
-          "title": "Checks \u00b7 {input.project}",
+          "title": "Checks · {input.project}",
           "subtitle": "{output.summary}",
           "output": "table",
           "columns": [
@@ -49,13 +49,26 @@
             "title": "{output.fields.summary}",
             "status": {
               "value": "{output.fields.status.name}",
-              "tones": { "In Progress": "info", "Blocked": "error", "Done": "success" }
+              "tones": {
+                "In Progress": "info",
+                "Blocked": "error",
+                "Done": "success"
+              }
             },
             "fields": [
-              { "label": "Assignee", "value": "{output.fields.assignee.displayName}" },
-              { "label": "Priority", "value": "{output.fields.priority.name}" }
+              {
+                "label": "Assignee",
+                "value": "{output.fields.assignee.displayName}"
+              },
+              {
+                "label": "Priority",
+                "value": "{output.fields.priority.name}"
+              }
             ],
-            "link": { "label": "Open in tracker", "url": "{output.url}" }
+            "link": {
+              "label": "Open in tracker",
+              "url": "{output.url}"
+            }
           }
         },
         {
@@ -70,9 +83,18 @@
             "title": "{output.fields.summary}",
             "status": {
               "value": "{output.fields.status.name}",
-              "tones": { "In Progress": "info", "Blocked": "error", "Done": "success" }
+              "tones": {
+                "In Progress": "info",
+                "Blocked": "error",
+                "Done": "success"
+              }
             },
-            "fields": [{ "label": "Assignee", "value": "{output.fields.assignee.displayName}" }]
+            "fields": [
+              {
+                "label": "Assignee",
+                "value": "{output.fields.assignee.displayName}"
+              }
+            ]
           }
         },
         {

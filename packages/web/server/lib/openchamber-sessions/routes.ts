@@ -1641,6 +1641,16 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     try {
       binding = await agentScopeStore.archiveWorktreeSessions(key, claimId, archivedAt);
       if (!binding) throw new OpenChamberControlError('Worktree archive binding is unavailable', 503);
+      try {
+        // The worktree archive route writes `session_archive` directly: no
+        // Host archive callback and no canonical frame report it, so the
+        // archive facts are published here with the worktree directory the
+        // family lives under.
+        const archivedSessions = binding.sessions
+          .filter((item) => item.progress === 'archived')
+          .map((item) => ({ id: item.sessionId, archivedAt, directory: worktreeDirectory }));
+        if (archivedSessions.length > 0) onSessionArchiveChanged?.({ archived: archivedSessions });
+      } catch { void 0; }
       return { key, claimId, revision: binding.revision };
     } catch (error) {
       await agentScopeStore.rollbackWorktreeSessions(key, claimId, false);
@@ -2304,6 +2314,10 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
       if (ack.sessionId !== rootId || ack.operationId !== operationId) {
         throw new OpenChamberControlError('Session deletion acknowledgement identified another operation', 502);
       }
+      // Capture the family's directory before completion removes the Host
+      // session rows: afterwards the scope is unrecoverable, and the deletion
+      // facts would carry no project directory.
+      const familyDirectory = await resolveHostSessionScope(rootId).then((scope) => scope?.cwd || null).catch(() => null);
       const completed = await agentScopeStore.completeWorktreeArchiveDeleteFamily(
         owner.key,
         owner.claimId,
@@ -2313,11 +2327,7 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
       if (!completed) throw new OpenChamberControlError('Archive deletion completion failed', 503);
       binding = completed;
       try {
-        // Archived families are already gone from the scope store: resolve
-        // what scope is left and fall back to no directory rather than drop
-        // the deletion fact.
-        const resolved = await resolveHostSessionScope(rootId).catch(() => null);
-        onSessionDeleted?.({ sessionIds: [rootId, ...ack.deletedSessionIds], directory: resolved?.cwd || null });
+        onSessionDeleted?.({ sessionIds: [rootId, ...ack.deletedSessionIds], directory: familyDirectory });
       } catch { void 0; }
       await request(`/internal/sessions/${encodeURIComponent(rootId)}/worktree-archive-delete/retire`, {
         method: 'POST',

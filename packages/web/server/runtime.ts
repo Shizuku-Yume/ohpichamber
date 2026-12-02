@@ -857,16 +857,13 @@ const openChamberSessionService = createOpenChamberSessionService({
  listWorkspaceScopes,
  registerSessionScope: async (session) => Boolean(await agentScopeRuntime.registerSessionScope(session)),
  resolveAttachments,
- capturePrompt: async (...args: Parameters<typeof hostPromptDeliveryRuntime.capturePrompt>) => {
-  // Observation attaches before the dispatch: the worker can emit
-  // `run.started` before its acceptance reply, and a stream opened only at
-  // acceptance starts after that frame. Every prompt path (direct and queued)
-  // captures before it dispatches.
-  extensionSessionEvents.promptPending({ sessionId: args[0]?.sessionId ?? '' });
-  return hostPromptDeliveryRuntime.capturePrompt(...args);
- },
+ capturePrompt: (scope, request) => hostPromptDeliveryRuntime.capturePrompt(scope, request),
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch(scope, capture.request),
  onPromptAccepted: async (scope, capture, receipt) => {
+  // A run was accepted at the real dispatch boundary: observe the session
+  // before its first frames can pass. `steer`/`followUp` ride the session's
+  // existing lease (`receipt.run` is present only on a fresh `send` run).
+  if (receipt && 'run' in receipt && receipt.run) extensionSessionEvents.runAccepted({ sessionId: scope.sessionId });
   const result = await hostPromptDeliveryRuntime.onPromptAccepted(scope, capture.request, receipt);
   try {
    if (globalMessageStreamHub.retainSession) {
@@ -1223,7 +1220,12 @@ const messageQueueRuntime = createCanonicalQueueRuntime({
  }, attachments),
  capturePrompt: (scope, request) => hostPromptDeliveryRuntime.capturePrompt({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, request),
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request),
- onPromptAccepted: (scope, capture) => hostPromptDeliveryRuntime.onPromptAccepted({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request, { runId: capture.runId }),
+ onPromptAccepted: (scope, capture) => {
+  // The queue dispatches fresh runs only (`type: 'prompt'` with its own
+  // run id): its acceptance is the same dispatch boundary as a direct send.
+  extensionSessionEvents.runAccepted({ sessionId: scope.sessionId });
+  return hostPromptDeliveryRuntime.onPromptAccepted({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request, { runId: capture.runId });
+ },
  onScheduledTaskResult: async (...args: Parameters<typeof scheduledTasksRuntime.onScheduledTaskResult>) => { await scheduledTasksRuntime.onScheduledTaskResult(...args); },
  publishQueue: (properties: { sessionId: string; queue: JsonValue }) => broadcastOpenChamberUiEvent({ type: 'openchamber:message-queue.updated', properties }),
  reportFailure: ({ sessionId, code }: { sessionId?: string; code: string }) => {

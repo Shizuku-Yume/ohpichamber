@@ -41,14 +41,19 @@ import type { SessionMetadata } from '../openchamber-sessions/session-metadata-s
  * each with its directory.
  *
  * Observation: the hub only reads a session's stream while something leases
- * it, so the runtime holds its own lease (`session-events`) on every session
- * with a turn pending or a turn end deferred on detached children. The Host
- * feed (`capturePrompt`) attaches it before the prompt is dispatched, so a
- * headless run's `run.started` is never lost to a late-attaching stream, and
- * the lease is released when nothing is pending any more. Host-originated
- * facts (creation, archive, deletion, page waits) reach the runtime through
- * the Host routes with their project directory; only the canonical stream
- * needs the lease.
+ * it, so the runtime holds one lease (`session-events`) per observed session
+ * — never counted per prompt. The lease attaches when a run is accepted at
+ * the real dispatch boundary (`runAccepted`, wired in the direct send/create
+ * path and in the queue's dispatch), with the hub's snapshot cursor taken
+ * before the dispatch so a `run.started` that lands first is never lost; a
+ * steer or follow-up rides the observed session's existing lease. The lease
+ * is released from authoritative state, never from enumerated terminal
+ * paths: a sweep (alive only while a lease or deferral exists) reads the
+ * observed snapshots and releases a session whose snapshot is idle with no
+ * deferred turn end, re-evaluating deferrals whose children are settled per
+ * the workspace listing. Host-originated facts (creation, archive, deletion,
+ * page waits) reach the runtime through the Host routes with their project
+ * directory; only the canonical stream needs the lease.
  *
  * `turn-finished` means the session waits for nothing: no running subagent
  * (a canonical listing of the workspace), no open approval, question or page
@@ -94,8 +99,12 @@ export const SESSION_EVENT_PROBE_TIMEOUT_MS = 5_000;
 const SESSION_EVENT_LINKED_MAX = 32;
 /** Proxy failures that mean "not a subscriber right now", never a broken service. */
 const INELIGIBLE_CODES = new Set(['NO_SERVICE', 'DISABLED', 'CANCELLED']);
-/** The hub lease key this runtime holds on a session while a turn or a deferred turn end is pending. */
+/** The hub lease key this runtime holds on an observed session (one per session, never counted per prompt). */
 export const SESSION_EVENTS_LEASE_KEY = 'session-events';
+/** How often the sweep re-reads observed sessions; alive only while a lease or deferral exists. */
+export const SESSION_EVENT_SWEEP_INTERVAL_MS = 15_000;
+/** Retained bookkeeping (deleted ids, announced ids) never grows past this; newest entries are never the victim. */
+export const SESSION_EVENT_RETAINED_MAX = 1_000;
 
 /**
  * `sessions.answerForm` (`service-host-schemas.ts`) bounds what a service can
@@ -200,6 +209,15 @@ const bound = <T>(map: Map<string, T>) => {
   }
 };
 
+/** Bounded insertion for the retained id sets: the oldest entry leaves first, the newest insertion is never the victim. */
+const boundSet = <T>(set: Set<T>, max = SESSION_EVENT_RETAINED_MAX) => {
+  while (set.size >= max) {
+    const oldest = set.values().next().value;
+    if (oldest === undefined) break;
+    set.delete(oldest);
+  }
+};
+
 /** The stored link entries, identifiers and the link only; an entry without them is left out. */
 const linkedItemsOf = (metadata: SessionMetadata | null | undefined): GuestSessionLinkedItem[] => {
   const openchamber = metadata?.openchamber;
@@ -261,12 +279,17 @@ const formFieldOf = (control: AskControl): GuestFormField | null => {
     if (option.label.length > SESSION_EVENT_FORM_OPTION_VALUE_MAX) continue;
     options.push({ value: option.label, label: capText(isText(option.displayLabel) ? option.displayLabel : option.label) });
   }
+  // Canonical answer validation (`interaction/manager.ts`) treats a
+  // single-choice control as required unless `required === false`; the
+  // advertised default must match it, or a service that follows the event and
+  // omits the field answers 400 against the session's real form.
+  const required = control.multi === true ? control.required === true : control.required !== false;
   return {
     key: control.id,
     type: control.multi === true ? 'multiselect' : 'string',
     title: capText(isText(control.header) ? control.header : isText(control.question) ? control.question : ''),
     description: isText(control.context) ? capText(control.context) : null,
-    required: control.required === true,
+    required,
     ...(options.length > 0 ? { options } : {}),
     ...(control.multi === true && control.allowCustom === true ? { custom: true } : {}),
   };
@@ -328,12 +351,21 @@ export const createExtensionSessionEvents = ({
   /** Sessions whose running turn was announced, so a repeated start of one turn is one event. */
   const busySessions = new Map<string, true>();
   /**
-   * Sessions owed a deferred turn end because their completed run still had a
-   * child running. The entry carries the completing run's id (so the reply
-   * stays bound to it) and the settles that arrived while the completion
-   * probe was in flight; consumed exactly once, when the turn end announces.
+   * Deferred turn ends, keyed by the completing run's id: a run that finished
+   * while a detached child still ran owes its announcement once the child
+   * settles. Each entry is evaluated under its own in-flight claim and
+   * announced at most once (`announcedRuns`); no session-wide slot a second
+   * run can overwrite.
    */
-  const pendingChildSettle = new Map<string, { runId: string; settles: number }>();
+  const deferredTurnEnds = new Map<string, { sessionId: string; runId: string; evaluating: boolean }>();
+  /** Runs whose turn end already announced (bounded): a repeated completion or late settle never re-announces. */
+  const announcedRuns = new Set<string>();
+  /** Runs whose evaluation is in flight, so a repeated completion of one run never evaluates twice. */
+  const evaluatingRuns = new Set<string>();
+  /** Sessions this runtime observes (one lease each, boolean — never counted per prompt). */
+  const observedSessions = new Map<string, { lease?: { release: () => Promise<void> | void } | undefined; retaining: boolean }>();
+  /** The sweep timer, alive only while a lease or a deferral exists. */
+  let sweepTimer: ReturnType<typeof setTimeout> | undefined;
   /** Per session: when its archive was announced, so a repeated archive signal is one event. */
   const archivedSessions = new Map<string, number>();
   /** Sessions already announced as created. */
@@ -342,8 +374,6 @@ export const createExtensionSessionEvents = ({
   const deletedSessions = new Set<string>();
   /** Per guest: its ordered queue and backoff. */
   const queues = new Map<string, SessionEventQueue>();
-  /** Per session: the hub leases this runtime holds, so an observation attempt in flight never double-retains. */
-  const sessionLeases = new Map<string, { claims: Array<{ lease?: { release: () => Promise<void> | void } | undefined }> }>();
 
   const addAsk = (sessionId: string, key: string) => {
     let asks = openAsks.get(sessionId);
@@ -422,61 +452,105 @@ export const createExtensionSessionEvents = ({
     withDeadline(Promise.resolve().then(() => isPermissionAutoAnswered(sessionId, permissionId, directory)), false);
 
   /**
-   * This runtime's own stream observation. The hub reads a session's stream
-   * only while something leases it; a UI, session-assist or queue lease is
-   * none of this runtime's business, so a session with a turn pending (or a
-   * turn end deferred on detached children) is leased here under
-   * `SESSION_EVENTS_LEASE_KEY` and released when nothing is pending any more.
-   * Leases are reference-counted per turn and per deferral, so overlapping
-   * turns end independently.
+   * This runtime's own stream observation — one lease per session, boolean.
+   * The hub reads a session's stream only while something leases it; a UI,
+   * session-assist or queue lease is none of this runtime's business, so a
+   * session with a run accepted at the dispatch boundary is leased here under
+   * `SESSION_EVENTS_LEASE_KEY` exactly once, and released when its snapshot
+   * reads idle with no deferred turn end — from the authoritative snapshot,
+   * never from enumerated terminal paths.
    */
-  const acquireObservation = (sessionId: string): void => {
+  const observeSession = (sessionId: string): void => {
     if (stopped || !eventHub || typeof eventHub.retainSession !== 'function' || !isText(sessionId)) return;
-    let entry = sessionLeases.get(sessionId);
-    if (!entry) {
-      entry = { claims: [] };
-      sessionLeases.set(sessionId, entry);
-    }
-    // One holder per claim, filled asynchronously: the hub reference-counts
-    // `SESSION_EVENTS_LEASE_KEY` internally, so each successful retain is
-    // matched by exactly one release when its claim ends.
-    const holder: { lease?: { release: () => Promise<void> | void } | undefined } = {};
-    entry.claims.push(holder);
+    if (observedSessions.has(sessionId)) return;
+    const entry: { lease?: { release: () => Promise<void> | void } | undefined; retaining: boolean } = { retaining: true };
+    observedSessions.set(sessionId, entry);
+    scheduleSweep();
+    // The stream opens at the snapshot cursor the hub already has; frames
+    // that landed before this attach replay through it, so a `run.started`
+    // that landed before the lease resolved is still seen — and deduplicated
+    // at ingestion (`busySessions`) because the direct ingestion path already
+    // tracked it.
     void Promise.resolve()
       .then(() => eventHub?.retainSession(sessionId, SESSION_EVENTS_LEASE_KEY))
       .then((lease) => {
-        if (stopped || sessionLeases.get(sessionId) !== entry || !entry.claims.includes(holder)) {
-          // Released or dropped while the retain was in flight: nothing else
-          // will release this lease.
+        entry.retaining = false;
+        if (stopped || observedSessions.get(sessionId) !== entry) {
           void lease?.release?.().catch(() => { void 0; });
           return;
         }
-        if (lease) holder.lease = lease;
+        if (lease) entry.lease = lease;
       })
       .catch(() => {
+        entry.retaining = false;
         // Observation is best-effort: the canonical events of an unobserved
-        // session never arrive, exactly as before the lease existed, and the
-        // terminal housekeeping still settles bookkeeping.
+        // session never arrive, exactly as before the lease existed. The
+        // sweep still reads the snapshot and ends the lease when idle.
       });
   };
 
-  /** One turn's or deferral's claim on the stream ends, releasing the hub lease behind it when it has landed. */
+  /** End one session's observation, releasing the hub lease behind it when it has landed. */
   const releaseObservation = (sessionId: string): void => {
-    const entry = sessionLeases.get(sessionId);
+    const entry = observedSessions.get(sessionId);
     if (!entry) return;
-    const holder = entry.claims.shift();
-    if (!holder) return;
-    if (holder.lease) void Promise.resolve(holder.lease.release()).catch(() => { void 0; });
-    if (entry.claims.length === 0) sessionLeases.delete(sessionId);
+    observedSessions.delete(sessionId);
+    if (entry.lease) void Promise.resolve(entry.lease.release()).catch(() => { void 0; });
   };
 
-  const dropObservation = (sessionId: string): void => {
-    const entry = sessionLeases.get(sessionId);
-    sessionLeases.delete(sessionId);
-    if (!entry) return;
-    for (const holder of entry.claims.splice(0)) {
-      if (holder.lease) void Promise.resolve(holder.lease.release()).catch(() => { void 0; });
+  /** True when anything still needs the sweep: an observed session or a pending deferral. */
+  const sweepWanted = (): boolean => observedSessions.size > 0 || deferredTurnEnds.size > 0;
+
+  const scheduleSweep = (): void => {
+    if (stopped || sweepTimer !== undefined || !sweepWanted()) return;
+    sweepTimer = timers.setTimeout(() => {
+      sweepTimer = undefined;
+      void sweep();
+    }, SESSION_EVENT_SWEEP_INTERVAL_MS);
+  };
+
+  /**
+   * The lease sweeper, alive only while a lease or deferral exists. It heals
+   * what terminal bookkeeping cannot: a dropped admission, a completion
+   * deduped inside its window, a settle that landed during the probe, two
+   * completions while a child runs. Releases come from the authoritative
+   * snapshot — idle, no deferred turn end — never from the events that were
+   * or were not ingested, and never depend on whether an announcement was
+   * admitted.
+   */
+  const sweep = async (): Promise<void> => {
+    if (stopped) return;
+    // Deferred turn ends whose children have all settled: re-evaluate once
+    // each, keyed by run id.
+    for (const [key, deferral] of [...deferredTurnEnds]) {
+      if (stopped) break;
+      if (deferral.evaluating) continue;
+      deferral.evaluating = true;
+      try {
+        const snapshot = await fetchSessionSnapshot(deferral.sessionId);
+        if (stopped) return;
+        if (snapshot && snapshot.session.runtimeStatus !== 'idle') { deferral.evaluating = false; continue; }
+        if (await hasWorkingChildren(deferral.sessionId, snapshot)) { deferral.evaluating = false; continue; }
+        prepareInOrder(async (admitted) => {
+          if (!admitted) return;
+          return evaluateDeferred(deferral.sessionId, null, now(), deferral.runId, key);
+        });
+      } finally {
+        // The claim is held through evaluation; the announce path clears it.
+      }
     }
+    // Observed sessions: idle snapshot, nothing deferred, nothing busy — the
+    // lease ends.
+    for (const [sessionId] of [...observedSessions]) {
+      if (stopped) break;
+      if (busySessions.has(sessionId)) continue;
+      if ([...deferredTurnEnds.values()].some((deferral) => deferral.sessionId === sessionId)) continue;
+      const snapshot = await fetchSessionSnapshot(sessionId);
+      if (stopped) return;
+      if (!snapshot || snapshot.session.runtimeStatus === 'idle') {
+        releaseObservation(sessionId);
+      }
+    }
+    if (sweepWanted()) scheduleSweep();
   };
 
   /** The session's own snapshot, or null when it could not be read. */
@@ -826,7 +900,12 @@ export const createExtensionSessionEvents = ({
         }
       }
     }
-    const raw = await withDeadline(fetchLastAssistantMessageText(sessionId, isText(messageId) ? messageId : undefined, SESSION_EVENT_REPLY_MAX + 1), null);
+    // The dedicated reader is the fallback only when the run's message id is
+    // known: it reads that message, never "the latest". An unresolvable
+    // binding (the run aged out of the snapshot before its id was read) drops
+    // the content rather than borrowing another run's reply.
+    if (!isText(messageId)) return null;
+    const raw = await withDeadline(fetchLastAssistantMessageText(sessionId, messageId, SESSION_EVENT_REPLY_MAX + 1), null);
     return typeof raw === 'string' ? raw : null;
   };
 
@@ -878,90 +957,108 @@ export const createExtensionSessionEvents = ({
     if (!admitted) return;
     // Taken on arrival: an auto-review may settle meanwhile.
     const turnEndedAt = now();
-    // Keep this turn's claim even if a new run starts while a read is in flight.
+    // One evaluation per run: a repeated completion of the same run (the
+    // stream re-sent it) never evaluates twice, and two runs of one session
+    // defer independently — keyed by run id, no session-wide slot to overwrite.
+    if (evaluatingRuns.has(event.runId) || announcedRuns.has(event.runId)) return;
+    evaluatingRuns.add(event.runId);
     let turn = lastTerminalAt.get(sessionId);
     if (!turn) {
       bound(lastTerminalAt);
       turn = { at: undefined };
       lastTerminalAt.set(sessionId, turn);
     }
-    if (turn.at !== undefined && turnEndedAt - turn.at < SESSION_EVENT_IDLE_DEDUPE_MS) return;
     turn.at = turnEndedAt;
-    // The deferral is booked before the probe runs: a child settle arriving
-    // while the workspace listing is in flight lands on the pending entry and
-    // is never lost behind it.
-    bound(pendingChildSettle);
-    let pending = pendingChildSettle.get(sessionId);
-    if (!pending) {
-      pending = { runId: event.runId, settles: 0 };
-      pendingChildSettle.set(sessionId, pending);
-    } else {
-      pending.runId = event.runId;
-    }
-    let announced = false;
     try {
       const result = await evaluateTurnEnd(sessionId, scope, Number.isFinite(event.finishedAt) ? event.finishedAt : now(), turnEndedAt, event.runId);
-      announced = result !== undefined && !result.waitingOnChildren;
-      if (announced) {
-        // The turn end is announced at most once: the deferral is consumed,
-        // its lease released, and a later terminal child frame asks nothing.
-        pendingChildSettle.delete(sessionId);
-        releaseObservation(sessionId);
-      } else if (result?.waitingOnChildren) {
-        // The turn end is owed once the last child settles — and only then.
-        // The lease stays: the stream must outlive the run's own terminal
-        // bookkeeping or the detached child's settle never arrives.
-      } else {
-        pendingChildSettle.delete(sessionId);
-        releaseObservation(sessionId);
+      if (result === undefined) {
+        // The session still waits on something that is not a child (an open
+        // ask, a goal, auto-review): no turn end is owed, and the sweeper
+        // ends the lease when the snapshot reads idle.
+        return undefined;
       }
-      return result && !result.waitingOnChildren ? result.prepared : undefined;
+      if (result.waitingOnChildren) {
+        // The turn end is owed once the last child settles — booked by run id
+        // before this evaluation ends, so a settle arriving meanwhile is
+        // never lost behind the probe.
+        const key = `${sessionId}:${event.runId}`;
+        if (!deferredTurnEnds.has(key)) {
+          bound(deferredTurnEnds);
+          deferredTurnEnds.set(key, { sessionId, runId: event.runId, evaluating: false });
+          scheduleSweep();
+        }
+        return undefined;
+      }
+      markRunAnnounced(event.runId);
+      return result.prepared;
     } finally {
-      if (!announced) turn.at = undefined;
+      evaluatingRuns.delete(event.runId);
+      turn.at = undefined;
+    }
+  };
+
+  /** A run's turn end is announced at most once, however many settles or replays follow. */
+  const markRunAnnounced = (runId: string): void => {
+    boundSet(announcedRuns);
+    announcedRuns.add(runId);
+    for (const [key, deferral] of [...deferredTurnEnds]) {
+      if (deferral.runId === runId) deferredTurnEnds.delete(key);
     }
   };
 
   /**
-   * The parent's run completed while a detached child still ran, so its turn
-   * end was never announced. The child has now settled: ask again, once per
-   * turn — the same dedupe window as a repeated completion applies, and a new
-   * turn start (`run.started`) clears the claim first.
+   * The completing run's deferred turn end, evaluated once its children have
+   * settled — by a terminal child frame or by the sweeper's authoritative
+   * workspace listing. The reply stays bound to the run that completed; the
+   * entry is consumed exactly once, when the turn end announces.
    */
-  const reevaluateTurnEnd = async (sessionId: string, scope: EventScope): Promise<PreparedSessionEvent[] | undefined> => {
-    // Only a run completion that deferred on working children is owed a
-    // second look; every other settle (a failed or cancelled turn, a turn
-    // that never waited on a child) announces nothing.
-    const pending = pendingChildSettle.get(sessionId);
-    if (!pending) return undefined;
+  const evaluateDeferred = async (sessionId: string, scope: EventScope, turnEndedAt: number, runId: string, key: string): Promise<PreparedSessionEvent[] | undefined> => {
+    if (announcedRuns.has(runId)) return undefined;
+    if (evaluatingRuns.has(runId)) return undefined;
     if (busySessions.has(sessionId)) return undefined;
-    const turnEndedAt = now();
+    evaluatingRuns.add(runId);
     let turn = lastTerminalAt.get(sessionId);
     if (!turn) {
       bound(lastTerminalAt);
       turn = { at: undefined };
       lastTerminalAt.set(sessionId, turn);
     }
-    if (turn.at !== undefined && turnEndedAt - turn.at < SESSION_EVENT_IDLE_DEDUPE_MS) return undefined;
     turn.at = turnEndedAt;
-    let announced = false;
     try {
-      // The reply stays bound to the completing run, not to whatever turn is
-      // latest when the child finally settles.
-      const result = await evaluateTurnEnd(sessionId, scope, turnEndedAt, turnEndedAt, pending.runId);
-      announced = result !== undefined && !result.waitingOnChildren;
-      // Consumed only once announced: while the session waits on anything
-      // else the turn end stays owed, and a later settle asks again.
-      if (announced) {
-        pendingChildSettle.delete(sessionId);
-        releaseObservation(sessionId);
+      const result = await evaluateTurnEnd(sessionId, scope, turnEndedAt, turnEndedAt, runId);
+      if (result !== undefined && !result.waitingOnChildren) {
+        markRunAnnounced(runId);
+        return result.prepared;
       }
-      return result && !result.waitingOnChildren ? result.prepared : undefined;
+      // Still waiting (on children or anything else): the deferral stays.
+      const deferral = deferredTurnEnds.get(key);
+      if (deferral) deferral.evaluating = false;
+      return undefined;
     } finally {
-      if (!announced) turn.at = undefined;
+      evaluatingRuns.delete(runId);
+      turn.at = undefined;
     }
   };
 
-  const onRunFailed = async (event: CanonicalEvent & { type: 'run.failed' }, scope: EventScope, admitted: boolean) => {
+  /**
+   * A terminal child frame asks again for every deferred turn end of the
+   * parent session — the same evaluation the sweeper runs, so a settle
+   * arriving during the probe and a settle the frame stream dropped both end
+   * in the same place.
+   */
+  const reevaluateTurnEnd = async (sessionId: string, scope: EventScope): Promise<PreparedSessionEvent[] | undefined> => {
+    const prepared: PreparedSessionEvent[] = [];
+    const turnEndedAt = now();
+    for (const [key, deferral] of [...deferredTurnEnds]) {
+      if (deferral.sessionId !== sessionId || deferral.evaluating) continue;
+      deferral.evaluating = true;
+      const items = await evaluateDeferred(sessionId, scope, turnEndedAt, deferral.runId, key);
+      if (Array.isArray(items)) prepared.push(...items);
+    }
+    return prepared.length > 0 ? prepared : undefined;
+  };
+
+    const onRunFailed = async (event: CanonicalEvent & { type: 'run.failed' }, scope: EventScope, admitted: boolean) => {
     const sessionId = event.sessionId;
     if (!admitted) return;
     const subscribers = await subscribersFor('turn-failed');
@@ -1142,9 +1239,11 @@ export const createExtensionSessionEvents = ({
     archivedSessions.delete(sessionId);
     createdSessions.delete(sessionId);
     lastTerminalAt.delete(sessionId);
-    pendingChildSettle.delete(sessionId);
     openAsks.delete(sessionId);
-    dropObservation(sessionId);
+    releaseObservation(sessionId);
+    for (const [key, deferral] of [...deferredTurnEnds]) {
+      if (deferral.sessionId === sessionId) deferredTurnEnds.delete(key);
+    }
     for (const key of [...permissionTimers.keys()]) {
       if (key.startsWith(`${sessionId}:`)) cancelPermissionTimer(key);
     }
@@ -1169,6 +1268,7 @@ export const createExtensionSessionEvents = ({
           const prepared: PreparedSessionEvent[] = [];
           for (const id of event.deletedSessionIds) {
             if (deletedSessions.has(id)) continue;
+            boundSet(deletedSessions);
             deletedSessions.add(id);
             const items = await onLifecycle('session-deleted', id, now(), directoryOfScope(scope), admitted);
             if (Array.isArray(items)) prepared.push(...items);
@@ -1207,9 +1307,11 @@ export const createExtensionSessionEvents = ({
       busySessions.delete(event.sessionId);
     }
     if (event.type === 'run.failed' || event.type === 'run.cancelled') {
-      // A turn that ends without completion owes no deferral and holds no stream.
-      pendingChildSettle.delete(event.sessionId);
-      releaseObservation(event.sessionId);
+      // A turn that ends without completion owes no deferral; its lease ends
+      // with the sweeper's idle read, not here.
+      for (const [key, deferral] of [...deferredTurnEnds]) {
+        if (deferral.sessionId === event.sessionId) deferredTurnEnds.delete(key);
+      }
       clearAllAsks(event.sessionId);
     }
     if (event.type === 'run.cancelled') return;
@@ -1258,16 +1360,12 @@ export const createExtensionSessionEvents = ({
       if (isText(childId) && !createdSessions.has(childId)) {
         bound(createdSessions);
         createdSessions.set(childId, true);
+        bound(sessionCache);
         sessionCache.set(childId, { at: now(), parentId: event.subagent.parentSessionId ?? event.sessionId, title: null });
         const directory = directoryOfScope(scope);
         prepareInOrder((admitted) => onLifecycle('session-created', childId, now(), directory, admitted));
       }
       if (event.subagent.status === 'completed' || event.subagent.status === 'failed' || event.subagent.status === 'cancelled') {
-        // A settle arriving while the completion probe still runs is folded
-        // into the deferral, never lost behind it; the probe's own workspace
-        // listing decides what the deferral already knows.
-        const pending = pendingChildSettle.get(event.sessionId);
-        if (pending) pending.settles += 1;
         prepareInOrder(async (admitted) => {
           if (!admitted) return;
           return reevaluateTurnEnd(event.sessionId, scope);
@@ -1286,6 +1384,7 @@ export const createExtensionSessionEvents = ({
     createdSessions.set(sessionId, true);
     if (parentId !== undefined) {
       const cached = sessionCache.get(sessionId);
+      bound(sessionCache);
       sessionCache.set(sessionId, { at: cached?.at ?? now(), parentId: parentId ?? null, title: cached?.title ?? null });
     }
     prepareInOrder((admitted) => onLifecycle('session-created', sessionId, now(), isText(directory) ? directory : null, admitted));
@@ -1319,6 +1418,7 @@ export const createExtensionSessionEvents = ({
       const prepared: PreparedSessionEvent[] = [];
       for (const id of ids) {
         if (deletedSessions.has(id)) continue;
+        boundSet(deletedSessions);
         deletedSessions.add(id);
         const items = await onLifecycle('session-deleted', id, now(), projectDirectory, admitted);
         if (Array.isArray(items)) prepared.push(...items);
@@ -1357,15 +1457,16 @@ export const createExtensionSessionEvents = ({
   };
 
   /**
-   * A prompt is being dispatched to the session (Host feed, wired where the
-   * delivery pipeline captures it — before the dispatch itself). Observation
-   * attaches here rather than at acceptance: the worker can emit `run.started`
-   * before its acceptance reply, and a stream opened only then starts after
-   * that frame. Attaching before the dispatch keeps the headless turn whole.
+   * A run was accepted at the dispatch boundary (Host feed, wired in the
+   * direct send/create path and in the queue's dispatch — a steer or
+   * follow-up rides the session's existing lease, a refused dispatch never
+   * feeds this). Observation attaches here, once per session, before the
+   * worker's first frame can pass: the hub replays what landed before the
+   * lease resolved, and ingestion deduplicates the replay.
    */
-  const promptPending = ({ sessionId }: { sessionId: string }) => {
+  const runAccepted = ({ sessionId }: { sessionId: string }) => {
     if (stopped || !isText(sessionId)) return;
-    acquireObservation(sessionId);
+    observeSession(sessionId);
   };
 
   /**
@@ -1418,7 +1519,17 @@ export const createExtensionSessionEvents = ({
     preparations.length = 0;
     sessionCache.clear();
     openAsks.clear();
-    for (const sessionId of [...sessionLeases.keys()]) dropObservation(sessionId);
+    if (sweepTimer !== undefined) { timers.clearTimeout(sweepTimer); sweepTimer = undefined; }
+    for (const sessionId of [...observedSessions.keys()]) releaseObservation(sessionId);
+    deferredTurnEnds.clear();
+    announcedRuns.clear();
+    evaluatingRuns.clear();
+    deletedSessions.clear();
+    createdSessions.clear();
+    busySessions.clear();
+    archivedSessions.clear();
+    lastTerminalAt.clear();
+    deliveredPermissions.clear();
     eventHub = null;
   };
 
@@ -1430,7 +1541,7 @@ export const createExtensionSessionEvents = ({
     sessionDeleted,
     pageWaiting,
     pageSettled,
-    promptPending,
+    runAccepted,
     reconcile,
     start,
     stop,
@@ -1445,7 +1556,7 @@ export interface ExtensionSessionEventsRuntime {
   sessionDeleted: (deleted: { sessionIds: readonly string[]; directory?: string | null }) => void;
   pageWaiting: (waiting: { sessionId: string; page: { id: string; title?: string }; directory?: string | null }) => void;
   pageSettled: (settled: { sessionId: string; pageId: string }) => void;
-  promptPending: (pending: { sessionId: string }) => void;
+  runAccepted: (accepted: { sessionId: string }) => void;
   reconcile: () => Promise<void>;
   start: (globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent' | 'retainSession' | 'releaseSession'>) => void;
   stop: () => void;

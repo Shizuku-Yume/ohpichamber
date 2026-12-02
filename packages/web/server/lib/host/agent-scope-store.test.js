@@ -7,7 +7,7 @@ import { createHostSessionState } from './session-state.js';
 
 const roots = [];
 const fixture = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-agent-scope-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-agent-scope-'));
   roots.push(root);
   const projectDirectory = path.join(root, 'project');
   const agentDirectory = path.join(root, 'agent');

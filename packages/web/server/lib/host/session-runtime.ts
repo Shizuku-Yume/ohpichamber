@@ -7,7 +7,7 @@ import {
   type QuestionRequest,
   type SessionRuntimeStatus,
   type SessionSnapshot,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { parseCanonicalEvent } from '../event-stream/validated-event.js';
 import type { JsonValue } from '../shared/json-values.js';
 
@@ -24,7 +24,7 @@ export type SessionStateMetadata = {
 
 export type SessionRuntimeBroadcastEvent =
   | {
-    type: 'openchamber:session-status';
+    type: 'ohpichamber:session-status';
     properties: {
       sessionId: string;
       status: SessionRuntimeStatus;
@@ -34,14 +34,14 @@ export type SessionRuntimeBroadcastEvent =
     };
   }
   | {
-    type: 'openchamber:session-activity';
+    type: 'ohpichamber:session-activity';
     properties: {
       sessionId: string;
       phase: SessionActivityPhase;
     };
   }
   | {
-    type: 'openchamber:session-interrupted';
+    type: 'ohpichamber:session-interrupted';
     properties: {
       sessionId: string;
       reason: string;
@@ -111,7 +111,7 @@ export const createSessionRuntime = ({ broadcastEvent, now = Date.now }: Session
     const state = states.get(sessionId);
     if (!state) return;
     broadcastEvent({
-      type: 'openchamber:session-status',
+      type: 'ohpichamber:session-status',
       properties: {
         sessionId,
         status: state.status,
@@ -137,7 +137,7 @@ export const createSessionRuntime = ({ broadcastEvent, now = Date.now }: Session
       cooldowns.set(sessionId, timer);
       timer.unref?.();
     }
-    broadcastEvent({ type: 'openchamber:session-activity', properties: { sessionId, phase } });
+    broadcastEvent({ type: 'ohpichamber:session-activity', properties: { sessionId, phase } });
   };
 
   const updateState = (
@@ -298,7 +298,7 @@ export const createSessionRuntime = ({ broadcastEvent, now = Date.now }: Session
       pending.clear();
       for (const sessionId of sessionIds) {
         updateState(sessionId, 'unavailable', null, `host-restart-${now()}`, { reason: 'agent-service-restart' });
-        broadcastEvent({ type: 'openchamber:session-interrupted', properties: { sessionId, reason: 'agent-service-restart' } });
+        broadcastEvent({ type: 'ohpichamber:session-interrupted', properties: { sessionId, reason: 'agent-service-restart' } });
       }
       for (const sessionId of phases.keys()) {
         if (phases.get(sessionId)?.phase === 'cooldown') setPhase(sessionId, 'idle');

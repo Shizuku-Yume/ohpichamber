@@ -3,7 +3,7 @@ import { toast } from '@/components/ui';
 import {
   parseModelSelector,
   modelRefKey
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { useI18n } from '@/lib/i18n';
 import type { ProjectEntry } from '@/lib/api/types';
 import { useProjectsStore } from '@/stores/useProjectsStore';

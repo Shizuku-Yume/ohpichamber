@@ -4,7 +4,7 @@
 import { useCallback } from 'react';
 import { operatorChildParentId } from '@/lib/sessionOperatorChild';
 import { workflowAgentParentId } from '@/lib/sessionWorkflowMetadata';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { patchSessionMetadata } from './session-actions';
@@ -15,7 +15,7 @@ function withWorkbenchViewedAt(
  viewedAt: number | undefined,
 ): SessionMetadata {
  const current = metadata ?? {};
- const currentOc = current.openchamber ?? {};
+ const currentOc = current.ohpichamber ?? {};
  const currentWb = currentOc.workbench ?? {};
 
  const nextWorkbench = {
@@ -29,7 +29,7 @@ function withWorkbenchViewedAt(
 
  return {
   ...current,
-  openchamber: {
+  ohpichamber: {
    ...currentOc,
    workbench: nextWorkbench,
   },
@@ -52,7 +52,7 @@ export const isSessionUnread = (session: Session | undefined): boolean => (
  */
 export const isUnreadTurn = (session: Session | null | undefined): boolean => {
  if (!session) return false;
- const workbench = session.metadata?.openchamber?.workbench;
+ const workbench = session.metadata?.ohpichamber?.workbench;
  const lastIdleAt = workbench?.lastIdleAt;
  const viewedAt = workbench?.viewedAt;
  return lastIdleAt !== undefined && (viewedAt === undefined || viewedAt < lastIdleAt);
@@ -61,7 +61,7 @@ export const isUnreadTurn = (session: Session | null | undefined): boolean => {
 /** Unread, and the turn that left it unread failed. */
 export const isSessionUnreadWithError = (session: Session | undefined): boolean => {
  if (!isSessionUnread(session)) return false;
- const workbench = session?.metadata?.openchamber?.workbench;
+ const workbench = session?.metadata?.ohpichamber?.workbench;
  return workbench?.lastTurnOutcome === 'failed';
 };
 
@@ -85,7 +85,7 @@ export const markSessionUnreadSeen = (sessionId: string, options?: { explicit?: 
  const key = `${runtimeKey}\n${sessionId}`;
  if (options?.explicit) keptMarks.delete(key);
  if (keptMarks.has(key)) return;
- const workbench = session.metadata?.openchamber?.workbench;
+ const workbench = session.metadata?.ohpichamber?.workbench;
  const lastIdleAt = workbench?.lastIdleAt;
  if (lastIdleAt === undefined || pendingViews.get(key) === lastIdleAt) return;
 
@@ -110,7 +110,7 @@ export const markSessionUnreadSeen = (sessionId: string, options?: { explicit?: 
    if (runtimeKey !== getRuntimeKey()) return;
    const current = useGlobalSessionsStore.getState().entityById.get(sessionId);
    if (!current) return;
-   const currentWb = current.metadata?.openchamber?.workbench;
+   const currentWb = current.metadata?.ohpichamber?.workbench;
    const currentViewed = currentWb?.viewedAt;
    if (currentViewed !== lastIdleAt) return;
 
@@ -147,8 +147,8 @@ export const markSessionUnread = (sessionId: string): Promise<boolean> => {
   const store = useGlobalSessionsStore.getState()
   const session = store.entityById.get(sessionId)
   if (!canSessionBeUnread(session)) return Promise.resolve(false)
-  const previousViewed = session.metadata?.openchamber?.workbench?.viewedAt
-  const lastIdleAt = session.metadata?.openchamber?.workbench?.lastIdleAt ?? session.updatedAt
+  const previousViewed = session.metadata?.ohpichamber?.workbench?.viewedAt
+  const lastIdleAt = session.metadata?.ohpichamber?.workbench?.lastIdleAt ?? session.updatedAt
   keptMarks.add(key)
   store.upsertSession({ ...session, metadata: withWorkbenchViewedAt(session.metadata, lastIdleAt, undefined) })
   const request = patchSessionMetadata(
@@ -161,7 +161,7 @@ export const markSessionUnread = (sessionId: string): Promise<boolean> => {
     if (runtimeKey !== getRuntimeKey()) return false
     keptMarks.delete(key)
     const current = useGlobalSessionsStore.getState().entityById.get(sessionId)
-    const workbench = current?.metadata?.openchamber?.workbench
+    const workbench = current?.metadata?.ohpichamber?.workbench
     if (current && workbench?.lastIdleAt === lastIdleAt && workbench.viewedAt === undefined) {
       useGlobalSessionsStore.getState().upsertSession({
         ...current,

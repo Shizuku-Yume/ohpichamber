@@ -2,9 +2,9 @@
 import http from "node:http";
 import { deflateSync } from "node:zlib";
 // packages/sdk/src/bootstrap.ts
-var GUEST_BOOTSTRAP_CHANNEL = "openchamber.guest-bootstrap";
+var GUEST_BOOTSTRAP_CHANNEL = "ohpichamber.guest-bootstrap";
 var GUEST_BOOTSTRAP_API_VERSION = 2;
-var GUEST_BOOTSTRAP_EVENT = "openchamber:guest-bootstrap";
+var GUEST_BOOTSTRAP_EVENT = "ohpichamber:guest-bootstrap";
 var bootstrap = (channelName, apiVersion, eventName) => {
   const hostWindow = globalThis.window;
   const Channel = globalThis.MessageChannel;
@@ -374,10 +374,10 @@ var readSurfaceResizeRequest = (body) => {
   return { width: Math.round(width), height: Math.round(height) };
 };
 // packages/sdk/examples/browser-provider-stub/service/main.ts
-var port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-var token = process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
+var port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+var token = process.env.OHPICHAMBER_SERVICE_TOKEN ?? "";
 if (!port || !token) {
-  console.error("OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required");
+  console.error("OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required");
   process.exit(1);
 }
 var VIEWPORTS = {

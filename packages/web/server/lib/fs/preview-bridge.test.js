@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { injectPreviewBridge } from './preview-bridge.js';
 
-const BRIDGE_START = '<script data-openchamber-preview-bridge>';
+const BRIDGE_START = '<script data-ohpichamber-preview-bridge>';
 
 const inject = (html) => injectPreviewBridge(Buffer.from(html, 'latin1')).toString('latin1');
 
@@ -53,7 +53,7 @@ describe('injectPreviewBridge', () => {
 
 describe('storage in a page without an origin', () => {
   const run = (page) => {
-    const script = /<script data-openchamber-preview-bridge>([\s\S]*?)<\/script>/.exec(inject('<p>x</p>'))[1];
+    const script = /<script data-ohpichamber-preview-bridge>([\s\S]*?)<\/script>/.exec(inject('<p>x</p>'))[1];
     page.window.parent = page.window;
     new Function('window', 'document', script)(page.window, page.document);
     return page;

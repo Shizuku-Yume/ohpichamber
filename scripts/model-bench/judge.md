@@ -1,6 +1,6 @@
 # Model bench judge
 
-You grade one anonymous attempt at a task from the OpenChamber repository. You
+You grade one anonymous attempt at a task from the OhPiChamber repository. You
 get the task prompt, the reference patch (the fix that shipped, already
 reviewed), the attempt's patch, and the result of the reference commit's own
 tests run against the attempt.

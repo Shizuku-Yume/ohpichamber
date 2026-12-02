@@ -6,7 +6,7 @@ import path from 'node:path';
 import express from 'express';
 import request from 'supertest';
 import { z } from 'zod';
-import { CounterSchema, EntityIdSchema, ProviderAccountSchema } from '@openchamber/agent-contract';
+import { CounterSchema, EntityIdSchema, ProviderAccountSchema } from '@ohpichamber/agent-contract';
 import { registerCanonicalHostRoutes } from '../host/canonical-routes.js';
 import { createAgentServiceSupervisor } from '../host/agent-service-supervisor.js';
 import { createSelectedCredentialHandoff } from '../host/private-credential.js';
@@ -17,12 +17,12 @@ import { registerCommonRequestMiddleware } from '../server-frame/core-routes.js'
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-canonical-host-'));
 const OldProviderAccountsSchema = z.strictObject({ revision: CounterSchema, providerId: EntityIdSchema, accounts: z.array(ProviderAccountSchema) });
-const originalDataDir = process.env.OPENCHAMBER_DATA_DIR;
-process.env.OPENCHAMBER_DATA_DIR = root;
+const originalDataDir = process.env.OHPICHAMBER_DATA_DIR;
+process.env.OHPICHAMBER_DATA_DIR = root;
 const { createUiAuth } = await import('./ui-auth.js');
 afterAll(() => {
-  if (originalDataDir === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-  else process.env.OPENCHAMBER_DATA_DIR = originalDataDir;
+  if (originalDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+  else process.env.OHPICHAMBER_DATA_DIR = originalDataDir;
   fs.rmSync(root, { recursive: true, force: true });
 });
 const intent = (selections = [{ providerId: 'custom-proxy', source: 'stored-credential', credentialType: 'key' }]) => ({
@@ -504,7 +504,7 @@ describe('canonical Host authenticated real-service boundary', () => {
     assertProblem(await request(app).post('/api/agent/v1/credentials/preflight').set('Host', 'localhost:3000').set('Cookie', cookie).send(intent()), 403, 'INVALID_ORIGIN');
     assertProblem(await pairedPreflight(), 503, 'SERVICE_UNAVAILABLE');
     assertProblem(await pairedPreflight().set('Origin', 'null'), 403, 'INVALID_ORIGIN');
-    for (const origin of ['openchamber-ui://app', 'capacitor://localhost', 'https://localhost'])
+    for (const origin of ['ohpichamber-ui://app', 'capacitor://localhost', 'https://localhost'])
       assertProblem(await pairedPreflight().set('Origin', origin), 503, 'SERVICE_UNAVAILABLE');
     tunnel.setActiveTunnel({ tunnelId: 'test-tunnel', publicUrl: 'https://tunnel.example' });
     assertProblem(await request(app).get('/api/agent/v1/capabilities').set('Host', 'tunnel.example').set('Authorization', `Bearer ${token}`), 401, 'UNAUTHORIZED');

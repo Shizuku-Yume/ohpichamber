@@ -16,7 +16,7 @@ import type {
  ProviderCatalog,
  AgentCatalog,
  SessionMetadataState,
-} from "@openchamber/agent-contract"
+} from "@ohpichamber/agent-contract"
 
 export type Path = {
  directory: string

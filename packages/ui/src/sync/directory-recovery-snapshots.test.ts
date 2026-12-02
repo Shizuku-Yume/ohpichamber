@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { ApprovalRequest, CanonicalEvent, QuestionRequest, SessionSnapshot } from "@openchamber/agent-contract"
+import type { ApprovalRequest, CanonicalEvent, QuestionRequest, SessionSnapshot } from "@ohpichamber/agent-contract"
 import { applyDirectoryEvent, installSessionSnapshot } from "./event-reducer"
 import { INITIAL_STATE, type State } from "./types"
 

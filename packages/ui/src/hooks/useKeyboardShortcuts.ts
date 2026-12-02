@@ -153,7 +153,7 @@ export const useKeyboardShortcuts = () => {
         return;
       }
       if (state.isSidebarOpen) {
-        window.dispatchEvent(new CustomEvent('openchamber:sidebar-session-search'));
+        window.dispatchEvent(new CustomEvent('ohpichamber:sidebar-session-search'));
         return;
       }
       state.setSessionDropdownOpen(true);
@@ -306,7 +306,7 @@ export const useKeyboardShortcuts = () => {
       ) {
         return false;
       }
-      window.dispatchEvent(new CustomEvent('openchamber:dictation-toggle'));
+      window.dispatchEvent(new CustomEvent('ohpichamber:dictation-toggle'));
     },
     abort_run: () => {
       if (sessionPhase === 'idle' || !currentSessionId) return false;
@@ -371,7 +371,7 @@ export const useKeyboardShortcuts = () => {
           event.preventDefault();
           event.stopPropagation();
           terminalZoomKeyCodes.add(event.code);
-          window.dispatchEvent(new CustomEvent('openchamber:zoom', { detail: zoom }));
+          window.dispatchEvent(new CustomEvent('ohpichamber:zoom', { detail: zoom }));
           return;
         }
       }

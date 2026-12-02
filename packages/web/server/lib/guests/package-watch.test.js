@@ -25,7 +25,7 @@ const folderInstall = async ({ fail = false } = {}) => {
   await write(root, 'package.json', JSON.stringify({
     name: 'hello',
     version: '1.0.0',
-    openchamber: {
+    ohpichamber: {
       apiVersion: 1,
       contributes: {
         panel: { id: 'hello', name: 'Hello', icon: 'window', entry: 'panel/index.html' },

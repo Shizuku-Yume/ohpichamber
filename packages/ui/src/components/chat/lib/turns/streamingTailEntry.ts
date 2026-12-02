@@ -1,4 +1,4 @@
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 
 import { getNormalizedMessageForDisplay } from '../messageDisplayNormalization';
 import { projectTurnRecords } from './projectTurnRecords';

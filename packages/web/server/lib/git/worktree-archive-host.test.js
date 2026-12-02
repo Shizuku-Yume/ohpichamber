@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from '../host/session-state.js';
 import { createHostAgentScopeRuntime } from '../host/agent-scope-runtime.js';
 import { DatabaseSync } from 'node:sqlite';
-import { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 import { archiveWorktree } from './service.js';
 import { registerGitRoutes } from './routes.js';
 
@@ -48,7 +48,7 @@ describe('Host-owned worktree archive capture', () => {
     const safe = !archiveUpdate && !progress;
     if (!safe) await store.bindSession({ sessionId: 'session', rootSessionId: 'session', workspaceId: scope.workspaceId });
     const key = { hostProjectId: 'project', archiveId: 'archive' };
-    const binding = await store.createWorktreeArchive({ ...key, archiveRef: 'refs/openchamber/archive/archive', snapshotCommit: 'a'.repeat(40), anchorWorkspaceId: scope.workspaceId, claimId: 'claim', claimGeneration: `host_${process.pid}_claim`, branchName: 'branch', branchOid: null });
+    const binding = await store.createWorktreeArchive({ ...key, archiveRef: 'refs/ohpichamber/archive/archive', snapshotCommit: 'a'.repeat(40), anchorWorkspaceId: scope.workspaceId, claimId: 'claim', claimGeneration: `host_${process.pid}_claim`, branchName: 'branch', branchOid: null });
     await store.setWorktreeArchivePhase(key, 'claim', binding.revision, 'restoring');
     const db = new DatabaseSync(owner.databasePath);
     if (archiveUpdate) db.exec(`UPDATE host_worktree_archives SET ${archiveUpdate}`);
@@ -84,7 +84,7 @@ describe('Host-owned worktree archive capture', () => {
     };
     await register(project);
     let runtime;
-    const createService = () => createOpenChamberSessionService({
+    const createService = () => createOhPiChamberSessionService({
       service: { getState: () => ({ phase: 'ready' }), request: async (url) => {
         const workspaceId = new URL(url, 'http://host').searchParams.get('workspaceId');
         const sessions = await Promise.all(['restore', 'control'].map((id) => owner.agentScopeStore.getSession(id)));
@@ -201,13 +201,13 @@ describe('Host-owned worktree archive capture', () => {
     const deleting = await store.reserveSessionDelete('nested-active');
     await expect(store.createWorktreeArchive({
       hostProjectId: 'settings-project', archiveId: 'delete-race',
-      archiveRef: 'refs/openchamber/archive/delete-race', snapshotCommit: git(project, 'rev-parse', 'HEAD'),
+      archiveRef: 'refs/ohpichamber/archive/delete-race', snapshotCommit: git(project, 'rev-parse', 'HEAD'),
       anchorWorkspaceId: checkoutScope.workspaceId, claimId: 'race-claim', claimGeneration: 'fixture', branchName: 'archive-fixture', branchOid: git(project, 'rev-parse', 'HEAD')
     }))
       .rejects.toThrow('deletion is in progress');
     store.releaseSessionDelete(deleting);
     const scopes = new Map([[pathKey(project), projectScope], [pathKey(checkout), checkoutScope], [pathKey(nested), nestedScope]]);
-    const service = createOpenChamberSessionService({
+    const service = createOhPiChamberSessionService({
       service: { getState: () => ({ phase: 'ready' }), request: async (url) => {
         const id = /^\/api\/agent\/v1\/sessions\/(restore-[^/]+)$/.exec(new URL(url, 'http://host').pathname)?.[1];
         if (!id) throw new Error('Unexpected native runtime request');
@@ -279,7 +279,7 @@ describe('Host-owned worktree archive capture', () => {
     expect(fs.existsSync(path.join(second, 'second.txt'))).toBe(true);
     expect(await owner.archiveStore.isArchived('second-active')).toBe(false);
     expect(await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'recheck-failure' })).toBeNull();
-    expect(git(project, 'for-each-ref', '--format=%(refname)', 'refs/openchamber/archive/recheck-failure')).toBe('');
+    expect(git(project, 'for-each-ref', '--format=%(refname)', 'refs/ohpichamber/archive/recheck-failure')).toBe('');
     if (process.platform !== 'win32') {
       const third = path.join(root, 'partial-checkout');
       git(project, 'worktree', 'add', '-q', '-b', 'partial-fixture', third);
@@ -304,7 +304,7 @@ describe('Host-owned worktree archive capture', () => {
       expect(await owner.archiveStore.isArchived('partial-active')).toBe(false);
       expect(await owner.archiveStore.getState('partial-archived')).toMatchObject({ archivedAt: 2345, revision: '1' });
       expect(await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'partial-fixture' })).toMatchObject({ phase: 'partial', claimId: null });
-      expect(git(project, 'rev-parse', '--verify', 'refs/openchamber/archive/partial-fixture')).toMatch(/^[a-f0-9]+$/);
+      expect(git(project, 'rev-parse', '--verify', 'refs/ohpichamber/archive/partial-fixture')).toMatch(/^[a-f0-9]+$/);
       await expect(store.bindSession({ sessionId: 'after-partial', rootSessionId: 'after-partial', workspaceId: thirdScope.workspaceId })).resolves.toMatchObject({ sessionId: 'after-partial' });
     }
     const emptySource = path.join(root, 'restore-source');
@@ -450,13 +450,13 @@ describe('Host-owned worktree archive capture', () => {
     expect(cleanupCrash.status).toBe(500);
     const finalBinding = await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'final-fixture' });
     expect(finalBinding.phase).toBe('finalizing');
-    expect(git(project, 'for-each-ref', '--format=%(refname)', 'refs/openchamber/archive/final-fixture')).toBe('');
-    git(project, 'update-ref', 'refs/openchamber/archive/final-fixture', finalBinding.snapshotCommit);
+    expect(git(project, 'for-each-ref', '--format=%(refname)', 'refs/ohpichamber/archive/final-fixture')).toBe('');
+    git(project, 'update-ref', 'refs/ohpichamber/archive/final-fixture', finalBinding.snapshotCommit);
     const spuriousRefRes = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: finalTarget }).send({ id: 'final-fixture' });
     expect(spuriousRefRes.status).toBe(409);
     expect(spuriousRefRes.body.code).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
     expect((await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'final-fixture' })).phase).toBe('finalizing');
-    git(project, 'update-ref', '-d', 'refs/openchamber/archive/final-fixture');
+    git(project, 'update-ref', '-d', 'refs/ohpichamber/archive/final-fixture');
     const recoveredCleanup = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: finalTarget }).send({ id: 'final-fixture' });
     expect(recoveredCleanup.status, JSON.stringify(recoveredCleanup.body)).toBe(200);
     expect(await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'final-fixture' })).toBeNull();
@@ -478,23 +478,23 @@ describe('Host-owned worktree archive capture', () => {
     const retryBinding = await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'retry-fixture' });
     expect(retryBinding.phase).toBe('finalizing');
     expect(retryBinding.restoreCasCompleted).toBe(0);
-    expect(git(project, 'for-each-ref', '--format=%(refname)', 'refs/openchamber/archive/retry-fixture')).toBe('refs/openchamber/archive/retry-fixture');
+    expect(git(project, 'for-each-ref', '--format=%(refname)', 'refs/ohpichamber/archive/retry-fixture')).toBe('refs/ohpichamber/archive/retry-fixture');
     const realCommit = retryBinding.snapshotCommit;
     const baseCommit = git(project, 'rev-parse', 'HEAD');
-    git(project, 'update-ref', 'refs/openchamber/archive/retry-fixture', baseCommit);
+    git(project, 'update-ref', 'refs/ohpichamber/archive/retry-fixture', baseCommit);
     const mismatchRes = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: retryTarget }).send({ id: 'retry-fixture' });
     expect(mismatchRes.status).toBe(409);
     expect(mismatchRes.body.code).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
     expect((await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'retry-fixture' })).phase).toBe('finalizing');
-    git(project, 'update-ref', '-d', 'refs/openchamber/archive/retry-fixture');
+    git(project, 'update-ref', '-d', 'refs/ohpichamber/archive/retry-fixture');
     const absentRes = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: retryTarget }).send({ id: 'retry-fixture' });
     expect(absentRes.status).toBe(409);
     expect(absentRes.body.code).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
     expect((await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'retry-fixture' })).phase).toBe('finalizing');
-    git(project, 'update-ref', 'refs/openchamber/archive/retry-fixture', realCommit);
+    git(project, 'update-ref', 'refs/ohpichamber/archive/retry-fixture', realCommit);
     const retryRecovered = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: retryTarget }).send({ id: 'retry-fixture' });
     expect(retryRecovered.status, JSON.stringify(retryRecovered.body)).toBe(200);
-    expect(git(project, 'for-each-ref', '--format=%(refname)', 'refs/openchamber/archive/retry-fixture')).toBe('');
+    expect(git(project, 'for-each-ref', '--format=%(refname)', 'refs/ohpichamber/archive/retry-fixture')).toBe('');
     expect(await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'retry-fixture' })).toBeNull();
     const deleteSource = path.join(root, 'delete-source');
     git(project, 'worktree', 'add', '-q', '-b', 'delete-fixture', deleteSource);
@@ -517,7 +517,7 @@ describe('Host-owned worktree archive capture', () => {
     expect(await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'delete-fixture' })).toBeNull();
     const exitedPid = Number(execFileSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).trim());
     const deadClaim = await store.createWorktreeArchive({
-      hostProjectId: 'settings-project', archiveId: 'restart-fence', archiveRef: 'refs/openchamber/archive/restart-fence',
+      hostProjectId: 'settings-project', archiveId: 'restart-fence', archiveRef: 'refs/ohpichamber/archive/restart-fence',
       snapshotCommit: git(project, 'rev-parse', 'HEAD'), anchorWorkspaceId: secondScope.workspaceId,
       claimId: 'restart-claim', claimGeneration: `host_${exitedPid}_old`, branchName: 'second-fixture', branchOid: git(project, 'rev-parse', 'HEAD'),
     });
@@ -558,7 +558,7 @@ describe('Host-owned worktree archive capture', () => {
     await store.bindSession({ sessionId: 'source-root', rootSessionId: 'source-root', workspaceId: nestedScope.workspaceId });
     await store.bindSession({ sessionId: 'target-root', rootSessionId: 'target-root', workspaceId: targetNestedScope.workspaceId });
     const key = { hostProjectId: 'project', archiveId: 'fence' };
-    const create = () => store.createWorktreeArchive({ ...key, archiveRef: 'refs/openchamber/archive/fence', snapshotCommit: 'a'.repeat(40), anchorWorkspaceId: sourceScope.workspaceId, claimId: 'capture', claimGeneration: `host_${process.pid}_capture`, branchName: 'branch', branchOid: null });
+    const create = () => store.createWorktreeArchive({ ...key, archiveRef: 'refs/ohpichamber/archive/fence', snapshotCommit: 'a'.repeat(40), anchorWorkspaceId: sourceScope.workspaceId, claimId: 'capture', claimGeneration: `host_${process.pid}_capture`, branchName: 'branch', branchOid: null });
     const admission = await store.reserveSessionAdmission(nestedScope.workspaceId, 'create', 'new-root');
     await expect(create()).rejects.toMatchObject({ code: 'COMMAND_IN_FLIGHT' });
     await store.releaseSessionAdmission(admission);
@@ -614,7 +614,7 @@ describe('Host-owned worktree archive capture', () => {
     await store.bindSession({ sessionId: active, rootSessionId: active, workspaceId: scope.workspaceId });
     const exitedPid = Number(execFileSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).trim());
     const deadOwner = `host_${exitedPid}_dead`;
-    let binding = await store.createWorktreeArchive({ ...key, archiveRef: 'refs/openchamber/archive/removal-recovery', snapshotCommit: 'a'.repeat(40), anchorWorkspaceId: scope.workspaceId, claimId: deadOwner, claimGeneration: deadOwner, branchName: 'branch', branchOid: null });
+    let binding = await store.createWorktreeArchive({ ...key, archiveRef: 'refs/ohpichamber/archive/removal-recovery', snapshotCommit: 'a'.repeat(40), anchorWorkspaceId: scope.workspaceId, claimId: deadOwner, claimGeneration: deadOwner, branchName: 'branch', branchOid: null });
     binding = await store.archiveWorktreeSessions(key, deadOwner, 5678);
     binding = await store.setWorktreeArchivePhase(key, deadOwner, binding.revision, 'removal_pending');
     await expect(store.claimWorktreeArchive(key, { claimId: 'recovered', claimGeneration: `host_${process.pid}_recovered`, revision: binding.revision, phase: 'deleting' })).rejects.toMatchObject({ code: 'METADATA_WRITE_FAILED' });
@@ -634,7 +634,7 @@ describe('Host-owned worktree archive capture', () => {
     const scope = await store.ensureWorkspace({ hostProjectId: 'project', projectDirectory: project, workspaceDirectory: checkout, agentDirectory: agent, name: 'Project' });
     const key = { hostProjectId: 'project', archiveId: 'delete-recovery' };
     const exitedPid = Number(execFileSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).trim());
-    let binding = await store.createWorktreeArchive({ ...key, archiveRef: 'refs/openchamber/archive/delete-recovery', snapshotCommit: 'a'.repeat(40), anchorWorkspaceId: scope.workspaceId, claimId: 'capture', claimGeneration: `host_${exitedPid}_capture`, branchName: 'branch', branchOid: null });
+    let binding = await store.createWorktreeArchive({ ...key, archiveRef: 'refs/ohpichamber/archive/delete-recovery', snapshotCommit: 'a'.repeat(40), anchorWorkspaceId: scope.workspaceId, claimId: 'capture', claimGeneration: `host_${exitedPid}_capture`, branchName: 'branch', branchOid: null });
     binding = await store.setWorktreeArchivePhase(key, 'capture', binding.revision, 'archived');
     const claimed = await store.claimWorktreeArchive(key, { claimId: 'delete', claimGeneration: `host_${exitedPid}_delete`, revision: binding.revision, phase: 'deleting' });
     const finalizing = await store.markWorktreeArchiveDeleteFinalizing(key, 'delete', claimed.revision, true);

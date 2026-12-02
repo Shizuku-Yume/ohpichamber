@@ -1,5 +1,5 @@
-import { modelRefKey } from '@openchamber/agent-contract';
-import type { Message } from '@openchamber/agent-contract';
+import { modelRefKey } from '@ohpichamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { getCurrentIntlLocale } from '@/lib/i18n';
 import { openDesktopPath, revealDesktopPath, saveDesktopMarkdownFile } from '@/lib/desktop';

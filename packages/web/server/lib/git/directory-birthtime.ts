@@ -11,7 +11,7 @@ const PROBE_RETRY_MS = 10;
 async function touchDirectory(fsImpl: ProbeFs, pathImpl: Pick<typeof path, 'join'>, directory: string) {
   let probe;
   try {
-    probe = await fsImpl.mkdtemp(pathImpl.join(directory, '.openchamber-birthtime-'));
+    probe = await fsImpl.mkdtemp(pathImpl.join(directory, '.ohpichamber-birthtime-'));
     await fsImpl.rmdir(probe);
     probe = undefined;
     return await fsImpl.stat(directory);

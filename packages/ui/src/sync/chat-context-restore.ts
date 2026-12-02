@@ -1,4 +1,4 @@
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import type { ComposerReference } from '@/components/chat/composer/composerReferences';
 import { useLinkedReferenceDrafts } from '@/components/chat/composer/linkedReferenceDrafts';
 import type { SessionReference } from '@/components/chat/composer/sessionReferences';
@@ -21,7 +21,7 @@ export function chipsFromMessageParts(parts: readonly Part[]): RestoredContextCh
         if (part.type !== 'text') continue;
         const payload = readContextPart(part);
         if (!payload) {
-            if (part.metadata && 'openchamberContext' in part.metadata) restored.synthetic.push({ text: part.content, synthetic: true });
+            if (part.metadata && 'ohpichamberContext' in part.metadata) restored.synthetic.push({ text: part.content, synthetic: true });
             continue;
         }
         switch (payload.kind) {

@@ -1,5 +1,5 @@
 import { canonicalClient } from '@/api/canonicalClient';
-import type { Message, ModelSelection, PromptAttachment, Turn, TurnStatus } from '@openchamber/agent-contract';
+import type { Message, ModelSelection, PromptAttachment, Turn, TurnStatus } from '@ohpichamber/agent-contract';
 import { getGitStatus } from '@/lib/gitApi';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { omitKeys } from '@/lib/omitKeys';

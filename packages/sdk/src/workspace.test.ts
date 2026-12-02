@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { OPENCHAMBER_SDK_API_VERSION } from './api-version.ts';
+import { OHPICHAMBER_SDK_API_VERSION } from './api-version.ts';
 import { guestMessageSchema, hostMessageSchema } from './protocol.ts';
 import { parseManifestJson } from './parse.ts';
 import { resolvePageEntry } from './manifest.ts';
 import { GUEST_STORAGE_VALUE_BYTES } from './workspace.ts';
 import { guestWorkspaceSnapshotSchema } from './workspace-schemas.ts';
 
-const envelope = { channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, id: 'test' };
+const envelope = { channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, id: 'test' };
 describe('extension workspace contracts', () => {
   test('session snapshots preserve agent names and accept older hosts without them', () => {
     const session = { id: 'session', title: 'Session', projectId: 'project', directory: '/project',

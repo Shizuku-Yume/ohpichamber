@@ -1,7 +1,7 @@
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
-import type { ToolCatalogEntry } from '@openchamber/agent-contract';
+import type { ToolCatalogEntry } from '@ohpichamber/agent-contract';
 import { Window } from 'happy-dom';
 
 const browser = new Window({ url: 'http://localhost/' });
@@ -70,14 +70,14 @@ test('a tool whose catalog label only repeats its id renders its name once', asy
   const view = await render([
     // The service builds a Host tool's label by capitalising the id.
     { name: 'bash', label: 'Bash', description: 'Run commands', tier: 'exec', availability: true },
-    { name: 'openchamber', label: 'Openchamber', description: 'Host actions', tier: 'exec', availability: true },
+    { name: 'ohpichamber', label: 'Ohpichamber', description: 'Host actions', tier: 'exec', availability: true },
   ]);
   expect(view.textContent).not.toContain('(bash)');
   expect(view.textContent).not.toContain('Bash (bash)');
   expect(view.textContent).toContain('Bash');
   // The host tool keeps its rebranded presentation label beside the raw tool id.
   expect(view.textContent).toContain('OhPiChamber');
-  expect(view.textContent).toContain('(openchamber)');
+  expect(view.textContent).toContain('(ohpichamber)');
 });
 
 test('a tool whose label adds information keeps the id beside it', async () => {
@@ -116,7 +116,7 @@ test('renders zero hardcoded emerald, amber, rose, or divide-y classes', async (
       { name: 'write', label: 'Write', description: 'Write files', tier: 'write', availability: true },
       { name: 'bash', label: 'Bash', description: 'Run commands', tier: 'exec', availability: true },
       { name: 'ida', label: 'IDA Pro', description: 'Disassembler', tier: 'exec', availability: false },
-      { name: 'openchamber', label: 'OpenChamber', description: 'Host actions', tier: 'exec', availability: true },
+      { name: 'ohpichamber', label: 'OhPiChamber', description: 'Host actions', tier: 'exec', availability: true },
       { name: 'custom-tool', label: 'Custom', description: 'Custom tool', tier: 'exec', availability: true },
     ],
     ['read', 'ida'],

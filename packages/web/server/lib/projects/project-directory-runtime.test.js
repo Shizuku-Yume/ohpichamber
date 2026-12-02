@@ -123,7 +123,7 @@ describe('project directory runtime', () => {
   });
 
   describe('resolveProjectDirectory', () => {
-    it('resolves symlinks in x-openchamber-directory header', async () => {
+    it('resolves symlinks in x-ohpichamber-directory header', async () => {
       const runtime = createTestRuntime({
         fsPromises: {
           stat: async () => ({ isDirectory: () => true }),
@@ -132,7 +132,7 @@ describe('project directory runtime', () => {
       });
 
       const req = {
-        get: (header) => header === 'x-openchamber-directory' ? '/home/user/workspace/project' : null,
+        get: (header) => header === 'x-ohpichamber-directory' ? '/home/user/workspace/project' : null,
         query: {},
       };
 
@@ -145,7 +145,7 @@ describe('project directory runtime', () => {
       });
     });
 
-    it('decodes marked x-openchamber-directory header values', async () => {
+    it('decodes marked x-ohpichamber-directory header values', async () => {
       const pathWithUnicode = '/home/user/测试项目';
       let validatedPath = null;
       const runtime = createTestRuntime({
@@ -160,8 +160,8 @@ describe('project directory runtime', () => {
 
       const req = {
         get: (header) => {
-          if (header === 'x-openchamber-directory') return encodeURIComponent(pathWithUnicode);
-          if (header === 'x-openchamber-directory-encoding') return 'uri';
+          if (header === 'x-ohpichamber-directory') return encodeURIComponent(pathWithUnicode);
+          if (header === 'x-ohpichamber-directory-encoding') return 'uri';
           return null;
         },
         query: {},
@@ -187,7 +187,7 @@ describe('project directory runtime', () => {
       });
 
       const req = {
-        get: (header) => header === 'x-openchamber-directory' ? rawPath : null,
+        get: (header) => header === 'x-ohpichamber-directory' ? rawPath : null,
         query: {},
       };
 
@@ -210,7 +210,7 @@ describe('project directory runtime', () => {
       });
 
       const req = {
-        get: (header) => header === 'x-openchamber-directory' ? encodeURIComponent(validPath) : null,
+        get: (header) => header === 'x-ohpichamber-directory' ? encodeURIComponent(validPath) : null,
         query: { directory: validPath },
       };
 
@@ -220,7 +220,7 @@ describe('project directory runtime', () => {
       expect(result).toEqual({ directory: validPath, requestedDirectory: validPath, error: null });
     });
 
-    it('prefers x-openchamber-directory over x-opencode-directory and falls back to x-opencode-directory', async () => {
+    it('prefers x-ohpichamber-directory over x-opencode-directory and falls back to x-opencode-directory', async () => {
       const runtime = createTestRuntime({
         fsPromises: {
           stat: async () => ({ isDirectory: () => true }),
@@ -230,7 +230,7 @@ describe('project directory runtime', () => {
 
       const both = await runtime.resolveProjectDirectory({
         get: (header) => {
-          if (header === 'x-openchamber-directory') return '/primary/dir';
+          if (header === 'x-ohpichamber-directory') return '/primary/dir';
           if (header === 'x-opencode-directory') return '/legacy/dir';
           return null;
         },
@@ -343,7 +343,7 @@ describe('project directory runtime', () => {
       });
 
       const req = {
-        get: (header) => header === 'x-openchamber-directory' ? '/symlink/workspace/project' : null,
+        get: (header) => header === 'x-ohpichamber-directory' ? '/symlink/workspace/project' : null,
         query: {},
       };
 
@@ -370,7 +370,7 @@ describe('project directory runtime', () => {
       });
 
       const req = {
-        get: (header) => header === 'x-openchamber-directory' ? rawPath : null,
+        get: (header) => header === 'x-ohpichamber-directory' ? rawPath : null,
         query: {},
       };
 

@@ -3,10 +3,10 @@ import { z } from 'zod';
 /**
  * The report of a workflow run, as the session that proposed it sees it.
  *
- * When a run ends the OpenChamber server
+ * When a run ends the OhPiChamber server
  * (`web/server/lib/workflows/runtime.js`) appends one synthetic message to the
  * session, the way a dispatched session reports back: the text wraps the report
- * in an `<openchamber-workflow …>` envelope that names the run and its state.
+ * in an `<ohpichamber-workflow …>` envelope that names the run and its state.
  */
 
 type WorkflowReportState = 'completed' | 'failed' | 'stopped' | 'declined';
@@ -18,7 +18,7 @@ export type WorkflowReport = {
   output: string;
 };
 
-const ENVELOPE = /^\s*<openchamber-workflow\b([^>]*)>\n?([\s\S]*?)\n?<\/openchamber-workflow>\s*$/;
+const ENVELOPE = /^\s*<ohpichamber-workflow\b([^>]*)>\n?([\s\S]*?)\n?<\/ohpichamber-workflow>\s*$/;
 const ATTRIBUTE = /([a-zA-Z]+)="([^"]*)"/g;
 
 /** The report's attributes, as the runtime writes them. */

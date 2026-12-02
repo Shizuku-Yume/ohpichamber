@@ -1,5 +1,5 @@
 
-import type { Message, Part } from "@openchamber/agent-contract"
+import type { Message, Part } from "@ohpichamber/agent-contract"
 import type { State } from "./types"
 
 type UserMessageHistoryRecord = { message: Message; parts: Part[] }

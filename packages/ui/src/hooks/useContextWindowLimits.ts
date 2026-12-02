@@ -1,5 +1,5 @@
 import React from 'react';
-import { parseModelString } from '@openchamber/agent-contract';
+import { parseModelString } from '@ohpichamber/agent-contract';
 
 import {
   findAnsweringModelKey,

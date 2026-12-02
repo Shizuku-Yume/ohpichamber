@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import type { RuntimeAPIs } from '@/lib/api/types';
@@ -33,7 +33,7 @@ const contextPart: Part = {
   partId: 'msg:context:0',
   content: 'The user selected `src/app.ts` lines 40-40:\n> export const value40 = 4000;',
   metadata: {
-    openchamberContext: {
+    ohpichamberContext: {
       kind: 'code-comment', source: 'diff', fileLabel: 'src/app.ts', startLine: 40, endLine: 40,
       language: 'typescript', code: 'export const value40 = 4000; // changed on feature',
       text: 'This rename deserves a second look.',

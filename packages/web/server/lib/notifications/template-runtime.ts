@@ -1,8 +1,8 @@
 import { directoryReachability, type Reachability } from '../directory-reachability/index.js';
 import { GIT_LAUNCH_DIRECTORY, launchesFrom } from '../git/git-launch.js';
 import path from 'node:path';
-import { HistoryPageSchema, SessionSnapshotSchema } from '@openchamber/agent-contract';
-import type { CanonicalEvent, HistoryPage, SessionSnapshot } from '@openchamber/agent-contract';
+import { HistoryPageSchema, SessionSnapshotSchema } from '@ohpichamber/agent-contract';
+import type { CanonicalEvent, HistoryPage, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { isString } from './inputs.js';
 
 const BODY_MAX_CHARS = 1000;

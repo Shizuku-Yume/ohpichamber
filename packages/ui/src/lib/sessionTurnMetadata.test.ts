@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { getRecordedTurnDurationMs } from './sessionTurnMetadata';
 
 type TestSession = Session & { time?: { idle?: number } };
@@ -28,7 +28,7 @@ const session = (idle: number | undefined, metadata?: SessionMetadata): Session 
 
 describe('getRecordedTurnDurationMs', () => {
   test('reads the length recorded for the turn that ended at time.idle', () => {
-    const recorded = { openchamber: { turn: { endedAt: 50_000, durationMs: 2_417_000 } } } as unknown as SessionMetadata;
+    const recorded = { ohpichamber: { turn: { endedAt: 50_000, durationMs: 2_417_000 } } } as unknown as SessionMetadata;
     expect(getRecordedTurnDurationMs(session(50_000, recorded))).toBe(2_417_000);
     // Monotone idle drift tolerance
     expect(getRecordedTurnDurationMs(session(50_001, recorded))).toBe(2_417_000);
@@ -36,7 +36,7 @@ describe('getRecordedTurnDurationMs', () => {
 
   test('matches turn against workbench.lastIdleAt', () => {
     const recorded = {
-      openchamber: {
+      ohpichamber: {
         workbench: { lastIdleAt: 60_000 },
         turn: { endedAt: 60_000, durationMs: 1_500_000 },
       },
@@ -46,14 +46,14 @@ describe('getRecordedTurnDurationMs', () => {
   });
 
   test("ignores a record left by an older turn", () => {
-    const recorded = { openchamber: { turn: { endedAt: 50_000, durationMs: 2_417_000 } } } as unknown as SessionMetadata;
+    const recorded = { ohpichamber: { turn: { endedAt: 50_000, durationMs: 2_417_000 } } } as unknown as SessionMetadata;
     expect(getRecordedTurnDurationMs(session(90_000, recorded))).toBeUndefined();
     expect(getRecordedTurnDurationMs(session(undefined, recorded))).toBeUndefined();
   });
 
   test('ignores missing or malformed records', () => {
     expect(getRecordedTurnDurationMs(session(50_000))).toBeUndefined();
-    expect(getRecordedTurnDurationMs(session(50_000, { openchamber: { turn: { endedAt: 50_000 } } } as unknown as SessionMetadata))).toBeUndefined();
-    expect(getRecordedTurnDurationMs(session(50_000, { openchamber: { turn: { endedAt: 50_000, durationMs: -1 } } } as unknown as SessionMetadata))).toBeUndefined();
+    expect(getRecordedTurnDurationMs(session(50_000, { ohpichamber: { turn: { endedAt: 50_000 } } } as unknown as SessionMetadata))).toBeUndefined();
+    expect(getRecordedTurnDurationMs(session(50_000, { ohpichamber: { turn: { endedAt: 50_000, durationMs: -1 } } } as unknown as SessionMetadata))).toBeUndefined();
   });
 });

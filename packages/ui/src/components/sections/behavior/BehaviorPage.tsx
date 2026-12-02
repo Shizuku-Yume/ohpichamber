@@ -1,6 +1,6 @@
 import React from 'react';
 import { z } from 'zod';
-import type { BehaviorFileCatalog, OmpSettingValue } from '@openchamber/agent-contract';
+import type { BehaviorFileCatalog, OmpSettingValue } from '@ohpichamber/agent-contract';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -76,7 +76,7 @@ const AGENTS_MD_FILE_NAME = 'AGENTS.md';
 type RulesScope = 'global' | 'project';
 
 const RESPONSE_STYLE_OPTION_LABEL_KEYS: Record<ResponseStylePreset, I18nKey> = {
-  default: 'settings.openchamber.defaults.option.default',
+  default: 'settings.ohpichamber.defaults.option.default',
   concise: 'settings.behavior.page.responseStyle.option.concise',
   detailed: 'settings.behavior.page.responseStyle.option.detailed',
   mentor: 'settings.behavior.page.responseStyle.option.mentor',

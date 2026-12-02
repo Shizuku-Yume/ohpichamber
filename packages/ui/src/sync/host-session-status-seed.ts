@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { canonicalClient, type SessionList } from '@/api/canonicalClient';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';

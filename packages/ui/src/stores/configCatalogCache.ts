@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Model, Provider } from '@openchamber/agent-contract';
+import type { Model, Provider } from '@ohpichamber/agent-contract';
 export type CachedProvider = Provider & { models: Model[] };
 
 export type CachedCatalog = {
@@ -7,7 +7,7 @@ export type CachedCatalog = {
   defaultProviders?: Record<string, string>;
 };
 
-const DATABASE = 'openchamber-config-catalog';
+const DATABASE = 'ohpichamber-config-catalog';
 const DATABASE_VERSION = 1;
 const STORE = 'catalogs';
 const SAVED_AT_INDEX = 'savedAt';
@@ -178,7 +178,7 @@ export const writeCachedCatalogWhenSettled = (
  * model picker before any IndexedDB read resolves; the async store stays the
  * durable owner and the live load still replaces it.
  */
-const LOCAL_PREFIX = 'openchamber-config-catalog:';
+const LOCAL_PREFIX = 'ohpichamber-config-catalog:';
 const LOCAL_MAX_BYTES = 1_000_000;
 const localRecordKey = (runtimeKey: string, directoryKey: string): string =>
   `${LOCAL_PREFIX}${CATALOG_CACHE_SCHEMA}:${runtimeKey}\n${directoryKey}`;

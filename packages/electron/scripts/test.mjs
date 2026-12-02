@@ -8,8 +8,8 @@ const result = spawnSync(process.execPath, [runner, '.', '--exclude', 'resources
   stdio: 'inherit',
   env: {
     ...process.env,
-    NODE_OPTIONS: [process.env.NODE_OPTIONS, `--import=${JSON.stringify(sourceRegistration)}`, '--conditions=openchamber-source'].filter(Boolean).join(' '),
-    BUN_OPTIONS: [process.env.BUN_OPTIONS, '--conditions=openchamber-source'].filter(Boolean).join(' '),
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, `--import=${JSON.stringify(sourceRegistration)}`, '--conditions=ohpichamber-source'].filter(Boolean).join(' '),
+    BUN_OPTIONS: [process.env.BUN_OPTIONS, '--conditions=ohpichamber-source'].filter(Boolean).join(' '),
   },
 });
 

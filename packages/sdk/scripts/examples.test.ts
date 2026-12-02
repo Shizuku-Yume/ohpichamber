@@ -99,8 +99,8 @@ describe('checked-in SDK examples', () => {
       const guide = await readFile(new URL(`${prefix}sdk.mdx`, docs), 'utf8');
       const guideJson = /```json\n([\s\S]*?)```/.exec(guide);
       if (!guideJson?.[1]) throw new Error(`${locale || 'en'} SDK guide has no JSON manifest block`);
-      const guideManifest = JSON.parse(guideJson[1]) as { openchamber?: { engines?: { openchamber?: string } } };
-      expect(guideManifest.openchamber?.engines?.openchamber).toBe(`>=${sdk.version}`);
+      const guideManifest = JSON.parse(guideJson[1]) as { ohpichamber?: { engines?: { ohpichamber?: string } } };
+      expect(guideManifest.ohpichamber?.engines?.ohpichamber).toBe(`>=${sdk.version}`);
     }
   });
 

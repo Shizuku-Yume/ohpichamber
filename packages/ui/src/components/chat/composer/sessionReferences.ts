@@ -15,14 +15,14 @@ export const sessionReference = (session: { id: string; title: string }): Sessio
     sessionId: session.id,
     title: session.title,
     contextText: `The user referenced another OhPiChamber session, "${session.title}" (${session.id}). `
-        + `Its messages can be read with the openchamber tool (session.messages, sessionId ${session.id}).`,
+        + `Its messages can be read with the ohpichamber tool (session.messages, sessionId ${session.id}).`,
 });
 
-export type SessionReferencePart = { type?: string; text?: string; content?: string; metadata?: { openchamberContext?: unknown } };
+export type SessionReferencePart = { type?: string; text?: string; content?: string; metadata?: { ohpichamberContext?: unknown } };
 
 /** The text a person reads in a message: its own text parts, without context the app attached or tool output. */
 export const messageText = (parts: readonly SessionReferencePart[]): string => parts
-    .flatMap((part) => (part.type === 'text' && !part.metadata?.openchamberContext ? [(part.text ?? part.content ?? '').trim()] : []))
+    .flatMap((part) => (part.type === 'text' && !part.metadata?.ohpichamberContext ? [(part.text ?? part.content ?? '').trim()] : []))
     .filter(Boolean)
     .join('\n\n');
 

@@ -11,7 +11,7 @@ The managed Chats root (`~/.config/ohpichamber/chats`) is also a context owner: 
 |---|---|---|
 | `<projectsDir>/<projectId>.json` | `packages/web/server/lib/projects` (`project-setup.js` for `/api/projects/:projectId/config`; `project-config.js` for `version` / `scheduledTasks`), shared write lock | worktree setup, draft starters, project actions, scheduled tasks |
 | `<projectsDir>/<projectId>/context.json` | **this module, exclusively** | notes, todos, plan manifest |
-| `<repo>/.openchamber/notes-todos.json` | this module while `notesTodosInRepository` is enabled | notes and todos |
+| `<repo>/.ohpichamber/notes-todos.json` | this module while `notesTodosInRepository` is enabled | notes and todos |
 | `<projectsDir>/<projectId>/plans/*.md` | **this module, exclusively** | plan bodies |
 | `<repo>/<plansDir>/*.md` | this module (read, edit, delete, move) when team config sets `plansDir` | shared plan bodies |
 
@@ -40,16 +40,16 @@ Plan links store a base filename (`PLAN_FILE_PATTERN`), never a path, keeping re
 
 ## Notes and todos in the repository
 
-When personal project option `notesTodosInRepository` is enabled (`packages/web/server/lib/projects`, `resolveNotesTodosFile`), notes and todos live in `<repo>/.openchamber/notes-todos.json` (`{ version: 1, notes, todos }`) so Git carries them across machines. Plans, `planSessions`, and legacy migration stay in `context.json`.
+When personal project option `notesTodosInRepository` is enabled (`packages/web/server/lib/projects`, `resolveNotesTodosFile`), notes and todos live in `<repo>/.ohpichamber/notes-todos.json` (`{ version: 1, notes, todos }`) so Git carries them across machines. Plans, `planSessions`, and legacy migration stay in `context.json`.
 
 - **Personal option**: each machine opts in independently; pulling the file does not change another machine's storage location. Unresolved links to another machine's personal plan stay intact.
-- **Switching moves/copies entries under lock**: `switchNotesTodosStorage` runs under the project write lock and commits the option itself. Enabling merges `context.json` entries into `.openchamber/notes-todos.json` (by id, moved entry winning), writes the repo file, commits the option, and clears local notes/todos — a failure before the option commit leaves the switch undone and a retry finishes the move. Disabling merges repo entries into `context.json` without deleting the Git-shared repo file. Turning on over a conflicted/malformed repo file fails; turning off ignores malformed repo content so users can switch back. A merge exceeding the 200-note/500-todo caps is refused (`400`).
+- **Switching moves/copies entries under lock**: `switchNotesTodosStorage` runs under the project write lock and commits the option itself. Enabling merges `context.json` entries into `.ohpichamber/notes-todos.json` (by id, moved entry winning), writes the repo file, commits the option, and clears local notes/todos — a failure before the option commit leaves the switch undone and a retry finishes the move. Disabling merges repo entries into `context.json` without deleting the Git-shared repo file. Turning on over a conflicted/malformed repo file fails; turning off ignores malformed repo content so users can switch back. A merge exceeding the 200-note/500-todo caps is refused (`400`).
 - **Store tokens (`notesTodosStore`)**: every read returns `<local|repository>:<run-prefix>.<switch-count>`; a whole-list todo write (`PUT .../todos`) carrying a token that no longer matches — including one read before any switch, or before two switches landing on the same store — is refused with `409` so one store's list never replaces the other's. The run prefix keeps tokens from a previous server run from matching.
-- **Scoped writes**: each locked write resolves the store once; plan-only writes leave `.openchamber/notes-todos.json` untouched, and a notes/todos write touches `context.json` only when plans or `planSessions` changed — an unchanged repository file is not rewritten, so Git shows no diff.
+- **Scoped writes**: each locked write resolves the store once; plan-only writes leave `.ohpichamber/notes-todos.json` untouched, and a notes/todos write touches `context.json` only when plans or `planSessions` changed — an unchanged repository file is not rewritten, so Git shows no diff.
 - **Deleting a linked personal plan**: when notes/todos live in the repo, deletion unlinks repo entries in one write, then removes the plan from `context.json` in a second write, then deletes the markdown. A failure mid-sequence still lists the plan, so deleting again completes it.
 - **Failure handling**: missing files/keys read as empty; conflicted or malformed JSON (`notes`/`todos` not arrays) fails reads and writes with `500` rather than overwriting disk state.
 
-Switching announces `openchamber:project-context-changed` so open panels reload.
+Switching announces `ohpichamber:project-context-changed` so open panels reload.
 
 ## Plan progress
 
@@ -70,7 +70,7 @@ Every todo write validates the full candidate list under the project lock:
 
 ## Shared plans
 
-Every `.md` file in `.openchamber/plans` (or team-configured `plansDir` in `<repo>/.openchamber/project.json`) is listed with `source: "shared"` after personal plans (`sharedPlansDir` is reported). Unclaimed files are addressed as `shared:<file>` and edited raw; `setPlanPinned` returns `404` for them. `sharePlan` moves the file into the shared folder while keeping its manifest ID (`shared: true`); `unsharePlan` moves it back (assigning a manifest ID if needed, colliding names get numeric suffixes, and migrating linked notes/todos/`planSessions`).
+Every `.md` file in `.ohpichamber/plans` (or team-configured `plansDir` in `<repo>/.ohpichamber/project.json`) is listed with `source: "shared"` after personal plans (`sharedPlansDir` is reported). Unclaimed files are addressed as `shared:<file>` and edited raw; `setPlanPinned` returns `404` for them. `sharePlan` moves the file into the shared folder while keeping its manifest ID (`shared: true`); `unsharePlan` moves it back (assigning a manifest ID if needed, colliding names get numeric suffixes, and migrating linked notes/todos/`planSessions`).
 
 ## Routes
 

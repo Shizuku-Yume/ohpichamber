@@ -1,4 +1,4 @@
-import type { CanonicalEvent, StreamInvalidated } from '@openchamber/agent-contract';
+import type { CanonicalEvent, StreamInvalidated } from '@ohpichamber/agent-contract';
 import type { SessionJournal } from '../projection/journal.ts';
 
 // Kept above the journal's retained replay (1000 events) so a paused reader can

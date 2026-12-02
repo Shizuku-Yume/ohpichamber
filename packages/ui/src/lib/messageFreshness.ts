@@ -1,4 +1,4 @@
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 
 export class MessageFreshnessDetector {
     private static instance: MessageFreshnessDetector;

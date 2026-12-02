@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test, type Mo
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Agent } from '@openchamber/agent-contract';
+import type { Agent } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import type { CanonicalClient } from '@/api/canonicalClient';
 

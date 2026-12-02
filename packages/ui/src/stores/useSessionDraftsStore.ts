@@ -100,7 +100,7 @@ const enqueue = (draftId: string, task: () => Promise<void>): Promise<void> => {
 
 const finishedDraftKeys = new Set<string>();
 
-const UNSYNCED_STORAGE_KEY = 'openchamber.sessionDrafts.unsynced.v1';
+const UNSYNCED_STORAGE_KEY = 'ohpichamber.sessionDrafts.unsynced.v1';
 const storage = getDeferredSafeStorage();
 
 const readStoredUnsynced = (): Map<string, UnsyncedDraft> => {

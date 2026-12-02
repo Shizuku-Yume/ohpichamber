@@ -14,7 +14,7 @@ import {
   type OmpSettingsChange,
   type OmpSettingsState,
   type ProblemDetails,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { I18nKey } from '@/lib/i18n';
 import { toast } from '@/components/ui';
 

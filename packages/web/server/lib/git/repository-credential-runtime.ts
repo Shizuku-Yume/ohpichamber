@@ -122,7 +122,7 @@ export function createGitRepositoryCredentialRuntime({
   }
   const { callbackHost, isSameMachineAddress } = createCallbackAddress(getActiveHost);
   const endpointFilePath = path.join(dataDir, 'git-credential-endpoint.json');
-  const launcherPath = path.join(dataDir, 'bin', 'git-credential-openchamber');
+  const launcherPath = path.join(dataDir, 'bin', 'git-credential-ohpichamber');
   let activeSecret: string | null = null;
 
   const answer = async <Payload>(payload: Payload) => {

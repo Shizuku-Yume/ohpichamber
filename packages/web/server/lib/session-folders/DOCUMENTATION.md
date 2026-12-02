@@ -2,7 +2,7 @@
 
 ## Ownership
 
-This module owns the chat folders of one OpenChamber Host: their storage in
+This module owns the chat folders of one OhPiChamber Host: their storage in
 the Host metadata database (`host-metadata.sqlite`), the change semantics, and
 the HTTP contract every client of that Host reads and writes. A second Host
 has its own data directory and its own folders. The UI keeps a cache and a
@@ -20,7 +20,7 @@ which the Host stores like a session id.
 - `GET /api/session-folders` returns the stored snapshot with `exists: true`, or `{ exists: false }` when nothing is stored. A corrupt scope is reported in `errors` (`METADATA_CORRUPT`) and never replaces other scopes with an empty map.
 - `PATCH /api/session-folders` takes `{ changes: [...] }` (1–1,000 changes), applies them in order under the write queue, persists when anything changed, and returns `{ snapshot, revision }`.
 - `POST /api/session-folders` handles whole-copy writes for legacy clients; current clients use it only against servers without `PATCH`.
-- Committed writes emit `openchamber:session-folders-changed` with `updatedAt` on the OpenChamber control stream (`packages/ui/src/lib/openchamberEvents.ts`). Clients read on mount, on local changes, and on stream reconnect (`handleSessionFoldersStreamReady`).
+- Committed writes emit `ohpichamber:session-folders-changed` with `updatedAt` on the OhPiChamber control stream (`packages/ui/src/lib/ohpichamberEvents.ts`). Clients read on mount, on local changes, and on stream reconnect (`handleSessionFoldersStreamReady`).
 ## Invariants
 
 - Writes are serialized through the metadata lifecycle; each one reads the

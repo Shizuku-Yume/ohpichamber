@@ -3,7 +3,7 @@ import {
   RunningShellSchema, ShellOutputRequestSchema, ShellOutputSchema, ShellSnapshotSchema,
   ShellStartRequestSchema, ShellStopRequestSchema, ShellStopResultSchema,
   ShellStreamRequestSchema, ShellStreamResponseSchema, ShellStdinRequestSchema, ShellStdinResultSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 export const ShellOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('start'), request: ShellStartRequestSchema }),
   z.strictObject({ type: z.literal('output'), request: ShellOutputRequestSchema }),

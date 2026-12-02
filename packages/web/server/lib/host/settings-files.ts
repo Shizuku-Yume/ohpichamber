@@ -39,7 +39,7 @@ export const normalizeSettingsSurface = (value: SettingsDocument[string]) => {
 };
 
 export const settingsSurfaceOf = (req: { query?: Query; get?(header: string): string | string[] | undefined }) => (
-  normalizeSettingsSurface(req.query?.surface) ?? normalizeSettingsSurface(req.get?.('x-openchamber-surface'))
+  normalizeSettingsSurface(req.query?.surface) ?? normalizeSettingsSurface(req.get?.('x-ohpichamber-surface'))
 );
 
 export const preferencesFilePathFor = (settingsFilePath: string, path: Pick<typeof pathModule, 'join' | 'dirname'>) => (

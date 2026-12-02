@@ -36,7 +36,7 @@ const TOKEN = '0123456789abcdef0123456789abcdef';
 const OTHER_TOKEN = 'fedcba9876543210fedcba9876543210';
 const ORIGINAL_PLATFORM = Object.getOwnPropertyDescriptor(process, 'platform');
 const ORIGINAL_KILL = process.kill;
-const ORIGINAL_REGISTRY_ENV = process.env.OPENCHAMBER_MANAGED_PROCESS_REGISTRY;
+const ORIGINAL_REGISTRY_ENV = process.env.OHPICHAMBER_MANAGED_PROCESS_REGISTRY;
 const killMock = vi.fn();
 
 let alive;
@@ -103,7 +103,7 @@ beforeEach(() => {
   mkdirMock.mockResolvedValue();
   writeFileMock.mockResolvedValue();
   renameMock.mockResolvedValue();
-  delete process.env.OPENCHAMBER_MANAGED_PROCESS_REGISTRY;
+  delete process.env.OHPICHAMBER_MANAGED_PROCESS_REGISTRY;
   Object.defineProperty(process, 'kill', { value: killMock, configurable: true });
   killMock.mockImplementation((pid, signal) => {
     if (signal === 0 || signal === undefined) {
@@ -126,8 +126,8 @@ beforeEach(() => {
 afterEach(() => {
   Object.defineProperty(process, 'kill', { value: ORIGINAL_KILL, configurable: true });
   if (ORIGINAL_PLATFORM) Object.defineProperty(process, 'platform', ORIGINAL_PLATFORM);
-  if (ORIGINAL_REGISTRY_ENV === undefined) delete process.env.OPENCHAMBER_MANAGED_PROCESS_REGISTRY;
-  else process.env.OPENCHAMBER_MANAGED_PROCESS_REGISTRY = ORIGINAL_REGISTRY_ENV;
+  if (ORIGINAL_REGISTRY_ENV === undefined) delete process.env.OHPICHAMBER_MANAGED_PROCESS_REGISTRY;
+  else process.env.OHPICHAMBER_MANAGED_PROCESS_REGISTRY = ORIGINAL_REGISTRY_ENV;
 });
 
 const numericSignalCalls = () => killMock.mock.calls.filter(([, signal]) => signal !== 0 && signal !== undefined);

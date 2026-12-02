@@ -10,7 +10,7 @@ import {
   type OmpProviderAuthMode,
   type ProviderConfigurationRead,
   type ProviderConfigureRequest,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { I18nKey } from '@/lib/i18n';
 import type { CustomProviderIcon } from '@/lib/customProviderIcons';
 import {

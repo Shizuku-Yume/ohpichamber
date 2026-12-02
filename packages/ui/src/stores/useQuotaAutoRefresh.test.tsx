@@ -255,8 +255,8 @@ test('hidden native windows stop quota requests even when Chromium reports visib
   const descriptors = new Map<string, PropertyDescriptor | undefined>();
   const events = new EventTarget();
   const nativeWindowProperties = {
-    __OPENCHAMBER_ELECTRON__: { configurable: true, value: { runtime: 'electron' } },
-    __OPENCHAMBER_DESKTOP__: { configurable: true, value: { invoke: async () => ({ visible: false }) } },
+    __OHPICHAMBER_ELECTRON__: { configurable: true, value: { runtime: 'electron' } },
+    __OHPICHAMBER_DESKTOP__: { configurable: true, value: { invoke: async () => ({ visible: false }) } },
     addEventListener: { configurable: true, value: events.addEventListener.bind(events) },
     removeEventListener: { configurable: true, value: events.removeEventListener.bind(events) },
   };
@@ -286,7 +286,7 @@ test('hidden native windows stop quota requests even when Chromium reports visib
   const Readout = () => { useQuotaAutoRefresh(); return null; };
   const nativeVisibility = async (visible: boolean) => {
     await act(async () => {
-      events.dispatchEvent(new CustomEvent('openchamber:window-visibility', { detail: visible }));
+      events.dispatchEvent(new CustomEvent('ohpichamber:window-visibility', { detail: visible }));
     });
   };
   try {

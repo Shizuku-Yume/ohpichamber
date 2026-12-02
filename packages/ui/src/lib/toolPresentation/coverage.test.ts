@@ -100,7 +100,7 @@ const ompNames = (): OmpToolNames => {
 };
 
 /** The fork's own tools: the Agent Service registers these beside OMP's. */
-const HOST_TOOL_NAMES = ['openchamber', 'openchamber_knowledge', 'web', 'notify', 'openchamber_render', 'openchamber_workflow', 'openchamber_usage'] as const;
+const HOST_TOOL_NAMES = ['ohpichamber', 'ohpichamber_knowledge', 'web', 'notify', 'ohpichamber_render', 'ohpichamber_workflow', 'ohpichamber_usage'] as const;
 
 describe('OMP tool presentation coverage', () => {
     test('resolve, reject, and propose parse OMP reason/title and details.action without inventing malformed values', () => {
@@ -384,7 +384,7 @@ describe('OMP tool presentation coverage', () => {
         expect(list.describeResult({ op: 'list', screens: [] })).toBe('0 sessions');
     });
 
-    test('yield, think, new_context, report_issue, glob, generate_image, and openchamber_usage presentations match OMP 19.1 shapes', () => {
+    test('yield, think, new_context, report_issue, glob, generate_image, and ohpichamber_usage presentations match OMP 19.1 shapes', () => {
         const yieldTool = toolPresentation('yield');
         expect(yieldTool.describeCall({ type: ['findings', 'summary'], data: { ok: true } })).toBe('findings, summary');
         expect(yieldTool.describeCall({ key: 2, data: 'done' })).toBe('#2');
@@ -414,7 +414,7 @@ describe('OMP tool presentation coverage', () => {
             imagePaths: ['/tmp/1.png', '/tmp/2.png'],
         })).toBe('2 images · openai/gpt-image-1');
 
-        const usage = toolPresentation('openchamber_usage');
+        const usage = toolPresentation('ohpichamber_usage');
         expect(usage.label).toBe('Usage');
         expect(usage.icon).toBe('bar-chart');
         expect(usage.describeCall({ action: 'usage.read', input: { providerId: 'claude' } })).toBe('usage.read: claude');

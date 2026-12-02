@@ -5,17 +5,17 @@ import { nativeHostSession } from '@/sync/session-message-loader-test-fixtures';
 
 describe('operator child sessions', () => {
   test('reads the link the server writes and nothing else', () => {
-    expect(operatorChildParentId({ openchamber: { kind: 'operator-child', parentID: 'ses_operator' } })).toBe('ses_operator');
-    expect(operatorChildParentId({ openchamber: { kind: 'operator-child' } })).toBeUndefined();
-    expect(operatorChildParentId({ openchamber: { kind: 'workflow-agent', parentID: 'ses_run' } })).toBeUndefined();
+    expect(operatorChildParentId({ ohpichamber: { kind: 'operator-child', parentID: 'ses_operator' } })).toBe('ses_operator');
+    expect(operatorChildParentId({ ohpichamber: { kind: 'operator-child' } })).toBeUndefined();
+    expect(operatorChildParentId({ ohpichamber: { kind: 'workflow-agent', parentID: 'ses_run' } })).toBeUndefined();
     expect(isOperatorChildSession(nativeHostSession())).toBe(false);
   });
 
   test('taking a session over drops the link, keeps the rest and puts it in work', () => {
-    const metadata = { notes: 'keep', openchamber: { pinned: { at: 1 } } };
+    const metadata = { notes: 'keep', ohpichamber: { pinned: { at: 1 } } };
     expect(metadataAfterTakeOver(metadata, 42)).toEqual({
       notes: 'keep',
-      openchamber: { pinned: { at: 1 }, work: { state: 'open', openedAt: 42, openedBy: 'user' } },
+      ohpichamber: { pinned: { at: 1 }, work: { state: 'open', openedAt: 42, openedBy: 'user' } },
     });
   });
 
@@ -24,7 +24,7 @@ describe('operator child sessions', () => {
       { action: 'bash', resource: '*', effect: 'ask' as const },
       { action: 'question', resource: '*', effect: 'deny' as const },
       { action: 'question', resource: 'x', effect: 'deny' as const },
-      { action: 'openchamber_secret', resource: '*', effect: 'deny' as const },
+      { action: 'ohpichamber_secret', resource: '*', effect: 'deny' as const },
     ];
     expect(permissionsAfterTakeOver(rules)).toEqual([rules[0], rules[2]]);
     expect(permissionsAfterTakeOver(undefined)).toEqual([]);

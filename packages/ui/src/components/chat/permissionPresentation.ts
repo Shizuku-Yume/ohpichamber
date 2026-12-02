@@ -1,4 +1,4 @@
-import type { ApprovalRequest } from '@openchamber/agent-contract';
+import type { ApprovalRequest } from '@ohpichamber/agent-contract';
 import type { I18nKey } from '@/lib/i18n';
 import type { IconName } from '@/components/icon/icons';
 

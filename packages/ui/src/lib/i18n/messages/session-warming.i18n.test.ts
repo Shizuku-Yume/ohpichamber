@@ -22,7 +22,7 @@ describe('session warming translations', () => {
         }
       }
 
-      expect(dictionary.get('settings.openchamber.defaults.sessionWarming.inherit')).toContain('{mode}');
+      expect(dictionary.get('settings.ohpichamber.defaults.sessionWarming.inherit')).toContain('{mode}');
     }
   });
 });

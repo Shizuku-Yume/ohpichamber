@@ -15,7 +15,7 @@ Tous les endroits où une extension peut ajouter quelque chose sont listés sur 
 
 Un dossier avec trois fichiers :
 
-- `package.json` avec un bloc `openchamber` (le manifeste)
+- `package.json` avec un bloc `ohpichamber` (le manifeste)
 - `panel/index.html`, la page qu'OhPiChamber affiche
 - `panel/main.js`, votre script, compilé en un seul fichier classique (un IIFE, pas un module ES, car la page se charge dans une iframe sandboxée)
 
@@ -23,7 +23,7 @@ OhPiChamber ne compile jamais votre code. Livrez le fichier `.js` déjà constru
 
 ```bash
 npm install ohpichamber-sdk
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
+bunx ohpichamber-guest-bundle panel/main.ts panel/main.js
 ```
 
 La commande de bundling tourne sur Bun. Sans Bun, utilisez esbuild ou tout autre bundler avec `--format=iife --platform=browser`.
@@ -48,9 +48,9 @@ Vous pouvez aussi ajouter un `.zip` local ou un lien https vers un dépôt git o
 {
   "name": "@acme/hello",
   "version": "1.0.0",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
-    "engines": { "openchamber": ">=1.0.0" },
+    "engines": { "ohpichamber": ">=1.0.0" },
     "id": "acme-hello",
     "name": "Hello",
     "icon": "window",
@@ -80,7 +80,7 @@ Vous pouvez aussi ajouter un `.zip` local ou un lien https vers un dépôt git o
 
 SDK 3 remplace le transport par fenêtre parente de SDK 2 par un amorçage `MessagePort` privé et versionné. Un panneau qui envoie encore le `hello` de fenêtre hérité v1 ne peut pas se connecter : OhPiChamber affiche un message d’incompatibilité de version dans son panneau et ne lui accorde ni port ni état de l’hôte. Une annonce d’amorçage v1 est ignorée sans rien accorder. Reconstruisez le panneau avec `ohpichamber-sdk` 3. `apiVersion` reste `1`, car le schéma du manifeste n’a pas changé.
 
-`engines.openchamber` est optionnel. Indiquez la version d'OhPiChamber la plus ancienne avec laquelle votre extension fonctionne, sous la forme `1.0.0` ou `>=1.0.0`. Les versions plus anciennes refusent de l'installer au lieu d'échouer plus tard.
+`engines.ohpichamber` est optionnel. Indiquez la version d'OhPiChamber la plus ancienne avec laquelle votre extension fonctionne, sous la forme `1.0.0` ou `>=1.0.0`. Les versions plus anciennes refusent de l'installer au lieu d'échouer plus tard.
 
 `id`, `name` et `icon` nomment l'extension. `id` est en kebab-case et doit être unique parmi les extensions installées. `icon` est un nom Remixicon (`RiWindowLine` devient `window`) ou un fichier SVG dans votre dossier, comme `icon.svg`. `contributes.panel` est le panneau de l'extension dans la barre latérale : son `entry` est le fichier HTML dans votre dossier. Une extension sans panneau dans la barre latérale omet `panel`. Les anciens paquets gardent `id`, `name` et `icon` dans `panel`, et cela continue de fonctionner.
 
@@ -368,7 +368,7 @@ Une partie dont la valeur n'est pas dans la sortie est omise. Si rien de ce que 
 
 Le lien n'ouvre qu'une adresse `https`. `"{output.url}"` reprend l'adresse de la sortie telle quelle. Vous pouvez aussi écrire l'adresse vous-même autour de valeurs, comme `"https://tracker.example.com/browse/{output.key}"`. Chaque valeur est alors encodée en pourcent, elle ne peut donc pas changer l'hôte ni le chemin que vous avez écrits. Une extension avec des `settings` d'intégration (voir Comptes et réseau plus haut) peut aussi lire un paramètre qui n'est pas secret : `"https://{settings.site}/browse/{output.key}"`, où l'utilisateur a enregistré un nom d'hôte comme `acme.atlassian.net` sous `site`. Un paramètre qui contient une adresse complète, un port ou un chemin ne donne aucun lien, et une valeur manquante non plus.
 
-`card` existe depuis OhPiChamber 1.0.0, la première version du fork ; déclarez `engines.openchamber` `>=1.0.0` quand vous l'utilisez. Un hôte amont antérieur à cette capacité refuse l'extension comme invalide, et `engines.openchamber` n'y change rien.
+`card` existe depuis OhPiChamber 1.0.0, la première version du fork ; déclarez `engines.ohpichamber` `>=1.0.0` quand vous l'utilisez. Un hôte amont antérieur à cette capacité refuse l'extension comme invalide, et `engines.ohpichamber` n'y change rien.
 
 ## Le logo de votre fournisseur
 

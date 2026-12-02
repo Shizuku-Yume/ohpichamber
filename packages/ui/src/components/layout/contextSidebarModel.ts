@@ -1,4 +1,4 @@
-import type { Message, Provider, Model } from '@openchamber/agent-contract';
+import type { Message, Provider, Model } from '@ohpichamber/agent-contract';
 
 /** The window a session is measured against when its catalog omits one. */
 export const DEFAULT_CONTEXT_LIMIT = 200_000;

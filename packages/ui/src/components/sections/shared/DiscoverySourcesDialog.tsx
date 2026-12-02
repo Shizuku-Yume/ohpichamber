@@ -1,5 +1,5 @@
 import React from 'react';
-import type { OmpSetting, OmpSettingValue } from '@openchamber/agent-contract';
+import type { OmpSetting, OmpSettingValue } from '@ohpichamber/agent-contract';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

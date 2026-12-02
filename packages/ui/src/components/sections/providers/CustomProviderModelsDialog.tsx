@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ModelCatalogInfo, ProviderModelDiscoveryResult } from '@openchamber/agent-contract';
+import type { ModelCatalogInfo, ProviderModelDiscoveryResult } from '@ohpichamber/agent-contract';
 import {
   SettingsChipGroup,
   SettingsGroupTitle,

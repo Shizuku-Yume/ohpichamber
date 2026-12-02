@@ -1,6 +1,6 @@
 
 import { create } from 'zustand';
-import type { WebSearchConfigState, WebSearchMutationResult, WebSearchUpdateRequest } from '@openchamber/agent-contract';
+import type { WebSearchConfigState, WebSearchMutationResult, WebSearchUpdateRequest } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { reportSettingsSaveState } from '@/lib/persistence';

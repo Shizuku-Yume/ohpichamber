@@ -20,10 +20,10 @@
       const baseUrl = location.origin;
       const defaultAppName = 'OhPiChamber';
       const defaultShortName = 'OhPiChamber';
-      const pwaNameStorageKey = 'openchamber.pwaName';
-      const pwaOrientationStorageKey = 'openchamber.pwaOrientation';
-      const mobileKeyboardModeStorageKey = 'openchamber.mobileKeyboardMode';
-      const pwaRecentSessionsStorageKey = 'openchamber.pwaRecentSessions';
+      const pwaNameStorageKey = 'ohpichamber.pwaName';
+      const pwaOrientationStorageKey = 'ohpichamber.pwaOrientation';
+      const mobileKeyboardModeStorageKey = 'ohpichamber.mobileKeyboardMode';
+      const pwaRecentSessionsStorageKey = 'ohpichamber.pwaRecentSessions';
       const viewportBaseContent = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
 
       const normalizePwaName = (value, fallback) => {
@@ -353,18 +353,18 @@
       const initialInstallNameOverride = getQueryInstallNameOverride();
       void updateManifest(initialInstallNameOverride);
 
-      window.__OPENCHAMBER_GET_PWA_INSTALL_NAME__ = () => getStoredInstallName();
-      window.__OPENCHAMBER_SET_PWA_INSTALL_NAME__ = (value) => {
+      window.__OHPICHAMBER_GET_PWA_INSTALL_NAME__ = () => getStoredInstallName();
+      window.__OHPICHAMBER_SET_PWA_INSTALL_NAME__ = (value) => {
         const resolvedName = setStoredInstallName(value);
         void updateManifest(resolvedName);
         return resolvedName;
       };
-      window.__OPENCHAMBER_SET_PWA_ORIENTATION__ = (value) => {
+      window.__OHPICHAMBER_SET_PWA_ORIENTATION__ = (value) => {
         const resolvedOrientation = setStoredOrientation(value);
         void updateManifest(null, resolvedOrientation);
         return resolvedOrientation;
       };
-      window.__OPENCHAMBER_UPDATE_PWA_MANIFEST__ = () => {
+      window.__OHPICHAMBER_UPDATE_PWA_MANIFEST__ = () => {
         refreshManifestFromStorage();
       };
     </script>
@@ -492,14 +492,14 @@
       // Fallback: hide loading screen after 10 seconds if React fails to load.
       // Desktop shells manage their own splash via the injected boot outcome;
       // do not force-remove for desktop windows. Electron's preload sets
-      // __OPENCHAMBER_ELECTRON__ before any page script; a packaged launch can
+      // __OHPICHAMBER_ELECTRON__ before any page script; a packaged launch can
       // hold the parser on /__runtime-config.js longer than 10s while the
       // local server starts, and removing the splash then leaves a blank window.
       setTimeout(function() {
-        if (window.__OPENCHAMBER_ELECTRON__) {
+        if (window.__OHPICHAMBER_ELECTRON__) {
           return;
         }
-        if (typeof window.__OPENCHAMBER_LOCAL_ORIGIN__ === 'string' && window.__OPENCHAMBER_LOCAL_ORIGIN__.length > 0) {
+        if (typeof window.__OHPICHAMBER_LOCAL_ORIGIN__ === 'string' && window.__OHPICHAMBER_LOCAL_ORIGIN__.length > 0) {
           return;
         }
         var loading = document.getElementById('initial-loading');

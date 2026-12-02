@@ -19,16 +19,16 @@ import {
 // the tracker UI task, so the Linear URL table and the expected descriptor are
 // kept here until then; the UI test will read the same cases from its side.
 const LINEAR_URL_CASES = [
-  ['https://linear.app/openchamber/issue/ENG-12', 'ENG-12'],
-  ['https://linear.app/openchamber/issue/eng-12/broken-login', 'ENG-12'],
-  ['https://www.linear.app/openchamber/issue/OPE-282?foo=1#c', 'OPE-282'],
-  ['http://LINEAR.app/openchamber/issue/a1-7/', 'A1-7'],
+  ['https://linear.app/ohpichamber/issue/ENG-12', 'ENG-12'],
+  ['https://linear.app/ohpichamber/issue/eng-12/broken-login', 'ENG-12'],
+  ['https://www.linear.app/ohpichamber/issue/OPE-282?foo=1#c', 'OPE-282'],
+  ['http://LINEAR.app/ohpichamber/issue/a1-7/', 'A1-7'],
   ['https://linear.app/issue/ENG-12', null],
-  ['https://linear.app/openchamber/project/ENG-12', null],
-  ['https://linear.app/openchamber/issue/12', null],
-  ['https://linear.app.evil.test/openchamber/issue/ENG-12', null],
-  ['https://example.com/openchamber/issue/ENG-12', null],
-  ['linear://openchamber/issue/ENG-12', null],
+  ['https://linear.app/ohpichamber/project/ENG-12', null],
+  ['https://linear.app/ohpichamber/issue/12', null],
+  ['https://linear.app.evil.test/ohpichamber/issue/ENG-12', null],
+  ['https://example.com/ohpichamber/issue/ENG-12', null],
+  ['linear://ohpichamber/issue/ENG-12', null],
   ['ENG-12', null],
   ['', null],
 ];
@@ -62,7 +62,7 @@ const relatedNode = (identifier, type) => ({
   id: `uuid-${identifier}`,
   identifier,
   title: `Title ${identifier}`,
-  url: `https://linear.app/openchamber/issue/${identifier}`,
+  url: `https://linear.app/ohpichamber/issue/${identifier}`,
   priority: 3,
   updatedAt: '2026-09-30T10:00:00.000Z',
   state: { id: `state-${type}`, name: type, type },
@@ -135,17 +135,17 @@ describe('Linear tracker mapping rules', () => {
     const status = toTrackerAuthStatus({
       connected: true,
       user: { id: 'u', name: 'Ada Lovelace', displayName: 'ada', email: 'ada@example.com', avatarUrl: null },
-      organization: { id: 'org-1', name: 'OpenChamber' },
+      organization: { id: 'org-1', name: 'OhPiChamber' },
       workspaces: [
-        { id: 'org-1', name: 'OpenChamber', urlKey: 'oc', current: true, user: { id: 'u', name: 'Ada Lovelace', displayName: 'ada', email: 'ada@example.com', avatarUrl: null }, authorizedAt: 10 },
+        { id: 'org-1', name: 'OhPiChamber', urlKey: 'oc', current: true, user: { id: 'u', name: 'Ada Lovelace', displayName: 'ada', email: 'ada@example.com', avatarUrl: null }, authorizedAt: 10 },
         { id: 'org-2', name: null, urlKey: null, current: false, user: null, authorizedAt: null },
       ],
     });
     expect(status).toEqual({
       connected: true,
-      account: { id: 'org-1', name: 'OpenChamber', user: { name: 'Ada Lovelace', avatarUrl: null }, current: true, authorizedAt: 10 },
+      account: { id: 'org-1', name: 'OhPiChamber', user: { name: 'Ada Lovelace', avatarUrl: null }, current: true, authorizedAt: 10 },
       accounts: [
-        { id: 'org-1', name: 'OpenChamber', user: { name: 'Ada Lovelace', avatarUrl: null }, current: true, authorizedAt: 10 },
+        { id: 'org-1', name: 'OhPiChamber', user: { name: 'Ada Lovelace', avatarUrl: null }, current: true, authorizedAt: 10 },
         { id: 'org-2', name: null, user: null, current: false, authorizedAt: null },
       ],
     });
@@ -159,9 +159,9 @@ describe('Linear tracker over the Linear libraries', () => {
   let tracker;
 
   beforeEach(async () => {
-    previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-linear-tracker-'));
-    process.env.OPENCHAMBER_DATA_DIR = dataDir;
+    previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-linear-tracker-'));
+    process.env.OHPICHAMBER_DATA_DIR = dataDir;
     setLinearAuth({
       accessToken: 'access-1',
       refreshToken: 'refresh-1',
@@ -175,8 +175,8 @@ describe('Linear tracker over the Linear libraries', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     clearLinearAuth();
-    if (previousDataDir === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-    else process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
+    if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+    else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
@@ -203,7 +203,7 @@ describe('Linear tracker over the Linear libraries', () => {
         id: 'uuid-ENG-12',
         identifier: 'ENG-12',
         title: 'Broken login',
-        url: 'https://linear.app/openchamber/issue/ENG-12',
+        url: 'https://linear.app/ohpichamber/issue/ENG-12',
         state: { id: 'state-started', name: 'In Progress', category: 'in-progress' },
         priority: 'urgent',
         assignee: { name: 'Ada Lovelace', avatarUrl: 'https://example.com/a.png' },
@@ -215,7 +215,7 @@ describe('Linear tracker over the Linear libraries', () => {
           id: 'uuid-ENG-1',
           identifier: 'ENG-1',
           title: 'Title ENG-1',
-          url: 'https://linear.app/openchamber/issue/ENG-1',
+          url: 'https://linear.app/ohpichamber/issue/ENG-1',
           state: { id: 'state-unstarted', name: 'unstarted', category: 'todo' },
           priority: 'medium',
           assignee: null,
@@ -353,7 +353,7 @@ describe('Linear tracker auth', () => {
       connected: false,
       signIn: {
         reason: 'broker-url-missing',
-        setting: 'OPENCHAMBER_LINEAR_BROKER_URL',
+        setting: 'OHPICHAMBER_LINEAR_BROKER_URL',
         settingsKey: 'linearBrokerUrl',
       },
     });
@@ -366,13 +366,13 @@ describe('Linear tracker auth', () => {
   it('maps a missing broker on start to a user error naming the setting', async () => {
     const libs = libraries();
     libs.startAuthorization.mockRejectedValueOnce(Object.assign(
-      new Error('Linear sign-in needs an OAuth broker. Set OPENCHAMBER_LINEAR_BROKER_URL, or settings.json linearBrokerUrl.'),
+      new Error('Linear sign-in needs an OAuth broker. Set OHPICHAMBER_LINEAR_BROKER_URL, or settings.json linearBrokerUrl.'),
       { code: 'LINEAR_BROKER_NOT_CONFIGURED' },
     ));
     await expect(createLinearTracker(libs).auth.start()).rejects.toMatchObject({
       code: 'INVALID',
       userError: true,
-      message: expect.stringContaining('OPENCHAMBER_LINEAR_BROKER_URL'),
+      message: expect.stringContaining('OHPICHAMBER_LINEAR_BROKER_URL'),
     });
   });
 
@@ -393,7 +393,7 @@ describe('Linear tracker auth', () => {
       getLinearAuth: vi.fn(() => ({
         accessToken: 'tok',
         user: { id: 'u', name: 'Ada Lovelace', displayName: 'ada', email: null, avatarUrl: null },
-        organization: { id: 'org-1', name: 'OpenChamber' },
+        organization: { id: 'org-1', name: 'OhPiChamber' },
       })),
     });
     const tracker = createLinearTracker(libs);

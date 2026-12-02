@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AuthStorage, SqliteAuthCredentialStore, registerOAuthProvider, unregisterOAuthProvider, type OAuthLoginCallbacks, type OAuthCredentials } from '@oh-my-pi/pi-ai';
-import type { ProviderOAuthResult } from '@openchamber/agent-contract';
+import type { ProviderOAuthResult } from '@ohpichamber/agent-contract';
 import { NativeProviderOAuth } from './provider-oauth.ts';
 
 const methodId = 'task49-local-login';

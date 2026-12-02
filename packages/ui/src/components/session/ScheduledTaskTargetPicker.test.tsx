@@ -3,7 +3,7 @@ import React, { act } from 'react';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 const dom = new Window({ url: 'http://localhost' });
 const originals = new Map<string, PropertyDescriptor | undefined>();

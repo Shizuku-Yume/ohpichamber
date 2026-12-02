@@ -1,4 +1,4 @@
-import type { ToolCallPart } from '@openchamber/agent-contract';
+import type { ToolCallPart } from '@ohpichamber/agent-contract';
 import { detectToolOutputLanguage, isShellTool } from '@/lib/toolHelpers';
 import { capToolOutputText } from '../../toolRenderers';
 import { renderTerminalOutput } from '../toolOutput';

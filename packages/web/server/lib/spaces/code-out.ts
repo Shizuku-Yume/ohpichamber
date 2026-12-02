@@ -44,8 +44,8 @@ const APPLY_OUTPUT_TAIL_BYTES = 64 * 1024;
 const READ_BACK_TIMEOUT_MS = 5 * 60_000;
 const SIZE_POLL_MS = 100;
 
-const INSIDE_RESULT = 'refs/openchamber/result';
-const QUARANTINE_RESULT = 'refs/openchamber/result';
+const INSIDE_RESULT = 'refs/ohpichamber/result';
+const QUARANTINE_RESULT = 'refs/ohpichamber/result';
 const resultRef = (spaceId: string): string => `${spaceRefPrefix(spaceId)}result`;
 const appliedRef = (spaceId: string): string => `${spaceRefPrefix(spaceId)}applied`;
 const closedRef = (spaceId: string): string => `${spaceRefPrefix(spaceId)}changes-closed`;
@@ -57,7 +57,7 @@ const applyingHeadRef = (spaceId: string): string => `${spaceRefPrefix(spaceId)}
 
 const BRANCH_FROM_NOW_ON = 'From now on this space is applied as a branch, which holds its whole work, the rounds you already applied included.';
 
-const UNCOMMITTED_MESSAGE = 'openchamber: uncommitted changes from the space\n\nWhat was uncommitted in the space when its work was brought out. Some of it may be the work you had uncommitted when the space was made.';
+const UNCOMMITTED_MESSAGE = 'ohpichamber: uncommitted changes from the space\n\nWhat was uncommitted in the space when its work was brought out. Some of it may be the work you had uncommitted when the space was made.';
 
 const MAX_REPORTED_PATHS = 100;
 const MAX_REPORT_BYTES = 256 * 1024;
@@ -67,10 +67,10 @@ const SNAPSHOT_SCRIPT = [
   'exec 3>&1 >/dev/null;',
   '{',
   'cd "$1" || exit 1;',
-  'report=$(git rev-parse --git-path openchamber-unmerged) || exit 1;',
+  'report=$(git rev-parse --git-path ohpichamber-unmerged) || exit 1;',
   `git ls-files --unmerged -z | head -c ${MAX_REPORT_BYTES} > "$report";`,
   'head=$(git rev-parse --verify --quiet "HEAD^{commit}") || { echo "The repository in the space has no commit at HEAD." >&2; exit 1; };',
-  'index=$(git rev-parse --git-path index) && copy=$(git rev-parse --git-path openchamber-result-index) || exit 1;',
+  'index=$(git rev-parse --git-path index) && copy=$(git rev-parse --git-path ohpichamber-result-index) || exit 1;',
   'rm -f "$copy";',
   'if [ -e "$index" ]; then cp "$index" "$copy" || exit 1; fi;',
   'GIT_INDEX_FILE="$copy" git -c core.splitIndex=false add --all && tree=$(GIT_INDEX_FILE="$copy" git -c core.splitIndex=false write-tree);',
@@ -996,7 +996,7 @@ export function createCodeOut({
       if (await readRef(g, top, `refs/heads/${name}`)) throw existsErr();
       const created = await g.run(top, [
         'update-ref',
-        '-m', `openchamber: work of space ${spaceId}`,
+        '-m', `ohpichamber: work of space ${spaceId}`,
         `refs/heads/${name}`,
         result,
         zeroObjectId(objectFormat),
@@ -1616,7 +1616,7 @@ export function createCodeOut({
         `The work of this space is no longer applied as uncommitted changes: it and your project went apart. ${BRANCH_FROM_NOW_ON}`,
       );
     }
-    const closing = `openchamber: the work of space ${spaceId} is applied as a branch now`;
+    const closing = `ohpichamber: the work of space ${spaceId} is applied as a branch now`;
     const close = (): Promise<RunCommandResult> => g.run(top, ['update-ref', '-m', closing, closedRef(spaceId), result]);
     const forgetIntent = (at: string, base: string | null, head: string | null): string => [
       `delete ${applyingRef(spaceId)} ${at}\n`,
@@ -1654,7 +1654,7 @@ export function createCodeOut({
         const record = state === 'finished'
           ? `update ${appliedRef(spaceId)} ${intent.at}\nupdate ${appliedFromRef(spaceId)} ${base}\n${headRecord(intent.head)}${forgetIntent(intent.at, intent.base, intent.head)}`
           : forgetIntent(intent.at, intent.base, intent.head);
-        await g.output(top, ['update-ref', '-m', `openchamber: sorted out an interrupted apply of space ${spaceId}`, '--stdin'], { stdin: record });
+        await g.output(top, ['update-ref', '-m', `ohpichamber: sorted out an interrupted apply of space ${spaceId}`, '--stdin'], { stdin: record });
         if (state === 'finished') {
           applied = intent.at;
           appliedFrom = base;
@@ -1735,7 +1735,7 @@ export function createCodeOut({
         { exitCode: check.code },
       );
     }
-    await g.output(top, ['update-ref', '-m', `openchamber: applying the work of space ${spaceId}`, '--stdin'], {
+    await g.output(top, ['update-ref', '-m', `ohpichamber: applying the work of space ${spaceId}`, '--stdin'], {
       stdin: `update ${applyingRef(spaceId)} ${result}\nupdate ${applyingFromRef(spaceId)} ${from}\n${head ? `update ${applyingHeadRef(spaceId)} ${head}\n` : ''}`,
     });
     const done = await g.run(top, [...APPLY_ARGS, patch], {
@@ -1753,7 +1753,7 @@ export function createCodeOut({
         { exitCode: done.code, recorded },
       );
     }
-    const remembered = await g.run(top, ['update-ref', '-m', `openchamber: applied the work of space ${spaceId}`, '--stdin'], {
+    const remembered = await g.run(top, ['update-ref', '-m', `ohpichamber: applied the work of space ${spaceId}`, '--stdin'], {
       stdin: `update ${appliedRef(spaceId)} ${result}\nupdate ${appliedFromRef(spaceId)} ${from}\n${headRecord(head)}${forgetIntent(result, from, head)}`,
     });
     return {

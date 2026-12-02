@@ -1,5 +1,5 @@
 import { mergeSessionDirectoryMetadata } from "@/stores/globalSessionStructure"
-import type { Session } from "@openchamber/agent-contract"
+import type { Session } from "@ohpichamber/agent-contract"
 import { Binary } from "./binary"
 
 function areSessionsEqual(left: Session, right: Session): boolean {

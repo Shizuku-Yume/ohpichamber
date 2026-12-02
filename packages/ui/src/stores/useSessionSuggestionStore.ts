@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { SessionSuggestionEvent } from '@openchamber/agent-contract';
+import type { SessionSuggestionEvent } from '@ohpichamber/agent-contract';
 
 interface SessionSuggestionState {
   /** Newest prediction suggestion per session, published transiently by the worker. */

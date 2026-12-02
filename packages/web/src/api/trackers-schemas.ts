@@ -1,6 +1,6 @@
 
 import { z } from 'zod';
-import type { RuntimeFetchOptions } from '@openchamber/ui/lib/runtime-fetch';
+import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import type {
   TrackerAccount,
   TrackerAuthStart,
@@ -19,8 +19,8 @@ import type {
   TrackerSignInUnavailable,
   TrackerStatesResult,
   TrackerWorkflowState,
-} from '@openchamber/ui/lib/api/types';
-import type { TrackerConnectInfo } from '@openchamber/ui/lib/trackers/types';
+} from '@ohpichamber/ui/lib/api/types';
+import type { TrackerConnectInfo } from '@ohpichamber/ui/lib/trackers/types';
 
 export type TrackerFetch = (input: string, init?: RuntimeFetchOptions) => Promise<Response>;
 

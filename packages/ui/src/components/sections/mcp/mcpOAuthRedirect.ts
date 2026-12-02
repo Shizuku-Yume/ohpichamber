@@ -1,4 +1,4 @@
-import { MCP_OAUTH_HOST_CALLBACK_PATH, MCP_OAUTH_LOOPBACK_REDIRECT_URI } from '@openchamber/agent-contract';
+import { MCP_OAUTH_HOST_CALLBACK_PATH, MCP_OAUTH_LOOPBACK_REDIRECT_URI } from '@ohpichamber/agent-contract';
 import { isDesktopShell } from '@/lib/desktop';
 import { isRelayModeActive } from '@/lib/relay/runtime-tunnel';
 import { getRuntimeApiBaseUrl, getRuntimeKey } from '@/lib/runtime-switch';

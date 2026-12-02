@@ -13,7 +13,7 @@ import { resolveEngineThreads } from './engine-threads.js';
 import { WORKER_REQUEST_TYPES, requestHeadSchema, workerRequestSchema } from './worker-protocol.js';
 import type { CommittedPayload, TranscriptPayload, WorkerRequest, WorkerResult } from './worker-protocol.js';
 
-process.title = 'OpenChamber Dictation';
+process.title = 'OhPiChamber Dictation';
 
 const ENGINE_THREADS = resolveEngineThreads();
 

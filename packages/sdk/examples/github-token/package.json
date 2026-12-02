@@ -1,8 +1,8 @@
 {
-  "name": "@openchamber/example-github-token",
+  "name": "@ohpichamber/example-github-token",
   "version": "1.0.0",
   "private": true,
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
     "contributes": {
       "panel": {

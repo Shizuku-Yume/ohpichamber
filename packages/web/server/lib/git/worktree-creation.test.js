@@ -474,7 +474,7 @@ describe('the first worktree from a contributor fork, with real Git', () => {
   const childReadme = (created) => fs.readFileSync(path.join(created.path, 'vendor/child/README.md'), 'utf8');
 
   beforeEach(() => {
-    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-fork-worktree-')));
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-fork-worktree-')));
     vi.stubEnv('HOME', root);
     vi.stubEnv('XDG_DATA_HOME', path.join(root, 'data'));
     vi.stubEnv('XDG_CONFIG_HOME', path.join(root, 'config'));

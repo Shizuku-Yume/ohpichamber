@@ -77,7 +77,7 @@ ohpichamber --ui-password your-strong-password
 ### Docker
 
 ```bash
-export OPENCHAMBER_UI_PASSWORD=your-strong-password
+export OHPICHAMBER_UI_PASSWORD=your-strong-password
 mkdir -p data/ohpichamber data/omp data/ssh workspaces
 sudo chown -R 1000:1000 data/ohpichamber data/omp data/ssh workspaces
 docker compose up -d --build

@@ -5,7 +5,7 @@ import {
   type MarketplaceErrorDetails,
   type MarketplaceSourceFailure,
   type ProblemDetails,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { I18nKey } from '@/lib/i18n';
 
 export type MarketplaceTranslateFn = (key: I18nKey, params?: Record<string, string | number>) => string;

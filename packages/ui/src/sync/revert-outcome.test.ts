@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
 import { toast } from "sonner"
-import type { Message, Session } from "@openchamber/agent-contract"
+import type { Message, Session } from "@ohpichamber/agent-contract"
 import { canonicalClient } from "@/api/canonicalClient"
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/lib/runtime-switch"
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from "@/stores/globalSessions"

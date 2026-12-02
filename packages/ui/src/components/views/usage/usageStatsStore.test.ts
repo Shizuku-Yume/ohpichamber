@@ -1,6 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 
-import type { UsageStats, UsageToolsResponse } from '@openchamber/agent-contract';
+import type { UsageStats, UsageToolsResponse } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 
 import { createUsageStatsStore, useUsageStatsStore, usageStatsKey, type UsageStatsRequest } from './usageStatsStore';

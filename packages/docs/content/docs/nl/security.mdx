@@ -15,7 +15,7 @@ Start OhPiChamber met een wachtwoord om de browserinterface daarom te laten vrag
 ohpichamber --ui-password be-creative-here
 ```
 
-U kunt het ook instellen via de omgevingsvariabele `OPENCHAMBER_UI_PASSWORD` in plaats van op de opdrachtregel. Na het aanmelden onthoudt OhPiChamber het apparaat een tijd, zodat u niet telkens opnieuw hoeft in te loggen.
+U kunt het ook instellen via de omgevingsvariabele `OHPICHAMBER_UI_PASSWORD` in plaats van op de opdrachtregel. Na het aanmelden onthoudt OhPiChamber het apparaat een tijd, zodat u niet telkens opnieuw hoeft in te loggen.
 
 Stel altijd een wachtwoord in als anderen de instantie kunnen bereiken, zeker via een [tunnel](/nl/tunnels/) of het openbare internet.
 
@@ -49,7 +49,7 @@ Gebruik dit op laptops die u beheert. Plaats een bestand met de naam `policy.jso
 |---|---|
 | macOS | `/Library/Application Support/OhPiChamber/policy.json` |
 | Windows | `C:\ProgramData\OhPiChamber\policy.json` |
-| Linux | `/etc/openchamber/policy.json` |
+| Linux | `/etc/ohpichamber/policy.json` |
 
 Het pad is onafhankelijk van de installatie van OhPiChamber. De desktopapp, de via npm gestarte webserver en de CLI lezen hetzelfde bestand. U kunt het verspreiden met uw apparaatbeheer, zoals Jamf of Intune. Koppel het bestand voor een Docker-server op het Linux-pad.
 
@@ -81,12 +81,12 @@ Alleen `enterpriseMode` is verplicht. `organization` verschijnt in Instellingen 
 Op een server of in een container waarvan u de omgeving beheert, is dit voldoende:
 
 ```bash
-OPENCHAMBER_ENTERPRISE_MODE=1
+OHPICHAMBER_ENTERPRISE_MODE=1
 ```
 
 Op een laptop is dit een zwakkere beperking. De desktopapp leest de waarde uit het profiel van de aanmeldshell, bijvoorbeeld `~/.zshrc`, en de gebruiker kan dat bewerken. Gebruik daar het beleidsbestand.
 
-Met de variabele komen de relay, Jev, netwerktoegang en toegestane extensies ook uit hun eigen variabelen: `OPENCHAMBER_RELAY_URL`, `OPENCHAMBER_JEV_URL`, `OPENCHAMBER_ALLOW_NETWORK_ACCESS=1`, `OPENCHAMBER_ALLOWED_EXTENSIONS` (repository-URL's gescheiden door komma's) en `OPENCHAMBER_ALLOW_LOCAL_EXTENSIONS=1`. In Docker hebt u die voor netwerktoegang nodig, omdat de server ook buiten de container moet luisteren.
+Met de variabele komen de relay, Jev, netwerktoegang en toegestane extensies ook uit hun eigen variabelen: `OHPICHAMBER_RELAY_URL`, `OHPICHAMBER_JEV_URL`, `OHPICHAMBER_ALLOW_NETWORK_ACCESS=1`, `OHPICHAMBER_ALLOWED_EXTENSIONS` (repository-URL's gescheiden door komma's) en `OHPICHAMBER_ALLOW_LOCAL_EXTENSIONS=1`. In Docker hebt u die voor netwerktoegang nodig, omdat de server ook buiten de container moet luisteren.
 
 ### Ingebouwde skillcatalogi verbergen
 
@@ -114,7 +114,7 @@ sudo tee "/Library/Application Support/OhPiChamber/policy.json" > /dev/null <<'J
 JSON
 ```
 
-Op Linux werkt het hetzelfde, met `/etc/openchamber` als map.
+Op Linux werkt het hetzelfde, met `/etc/ohpichamber` als map.
 
 Start op Windows PowerShell als administrator. De laatste regel zorgt dat alleen beheerders en het systeem in de map kunnen schrijven:
 
@@ -133,15 +133,15 @@ Een server in Docker, toegevoegd aan de `environment` van `docker-compose.yml`. 
 
 ```yaml
 environment:
-  OPENCHAMBER_UI_PASSWORD: ${OPENCHAMBER_UI_PASSWORD}
-  OPENCHAMBER_ENTERPRISE_MODE: "1"
-  OPENCHAMBER_ALLOW_NETWORK_ACCESS: "1"
+  OHPICHAMBER_UI_PASSWORD: ${OHPICHAMBER_UI_PASSWORD}
+  OHPICHAMBER_ENTERPRISE_MODE: "1"
+  OHPICHAMBER_ALLOW_NETWORK_ACCESS: "1"
   # Optional:
-  OPENCHAMBER_RELAY_URL: wss://relay.acme.com/ws
-  OPENCHAMBER_JEV_URL: https://llm.acme.com/v1/systemone
-  OPENCHAMBER_JEV_MODEL: acme-classifier
-  OPENCHAMBER_JEV_API_KEY: ${ACME_JEV_KEY}
-  OPENCHAMBER_ALLOWED_EXTENSIONS: https://github.com/acme/
+  OHPICHAMBER_RELAY_URL: wss://relay.acme.com/ws
+  OHPICHAMBER_JEV_URL: https://llm.acme.com/v1/systemone
+  OHPICHAMBER_JEV_MODEL: acme-classifier
+  OHPICHAMBER_JEV_API_KEY: ${ACME_JEV_KEY}
+  OHPICHAMBER_ALLOWED_EXTENSIONS: https://github.com/acme/
 ```
 
 Open Instellingen → Providers om te controleren of het werkt: bovenaan verschijnt een melding over de enterprise-modus met de naam van uw organisatie.
@@ -154,18 +154,18 @@ Open Instellingen → Providers om te controleren of het werkt: bovenaan verschi
 - Native webzoekopdrachten worden in de agent zelf uitgeschakeld: de Host zet OMP's eigen `web_search.enabled` voor elke sessie op uit, zodat het gereedschap niet eens verschijnt, en blokkeert het toevoegen of vervangen van zoekreferenties. U kunt zoekinstellingen nog wel wijzigen en opgeslagen referenties verwijderen; sleutels zijn alleen schrijfbaar en worden nooit teruggestuurd.
 - Het geheugensubsysteem draait niet: de Host zet OMP's eigen `memory.backend` voor elke sessie op uit, zodat nooit een geheugen- of embedding-pipeline start en er niets naar een geheugen-endpoint wordt verzonden. Beide vastzettingen zijn runtime-overrides en winnen daardoor van elke instellingslaag die een gebruiker of projectbestand kan schrijven.
 - Enterprise mode bemiddelt niet meer welke MCP-servers, modellen of providers de agent mag gebruiken. Elke MCP-server die de gebruiker configureert maakt verbinding, met of zonder enterprise mode, en MCP-aanmelding blijft alleen bij de bovenstaande Host-routes geweigerd. Elke geconfigureerde referentie kan elke sessie aansturen, inclusief kindsessies die de agent start; de belofte van de modus is de weigering van provider-entry en de egress-schakelaars hierboven, geen allowlist per sessie.
-- [Classificatieproviders en Jev](/nl/classification-providers/) blijven uit, ook een aangepast adres dat iemand in Instellingen invoert. Het vangnet en Auto worden niet aangeboden en sessies worden alleen handmatig naar In bewerking verplaatst. Leg voor Jev via uw eigen infrastructuur een adres vast met `jev` in het beleidsbestand of met `OPENCHAMBER_JEV_URL`, plus `OPENCHAMBER_JEV_MODEL` en zo nodig `OPENCHAMBER_JEV_API_KEY`. Dit wordt de standaard. Gebruikers kunnen Jev nog uitschakelen, maar geen andere bron kiezen.
+- [Classificatieproviders en Jev](/nl/classification-providers/) blijven uit, ook een aangepast adres dat iemand in Instellingen invoert. Het vangnet en Auto worden niet aangeboden en sessies worden alleen handmatig naar In bewerking verplaatst. Leg voor Jev via uw eigen infrastructuur een adres vast met `jev` in het beleidsbestand of met `OHPICHAMBER_JEV_URL`, plus `OHPICHAMBER_JEV_MODEL` en zo nodig `OHPICHAMBER_JEV_API_KEY`. Dit wordt de standaard. Gebruikers kunnen Jev nog uitschakelen, maar geen andere bron kiezen.
 - Voorlezen via OpenAI staat uit. Een aangepaste spraak- of transcriptieserver moet op dezelfde computer draaien. Lokale stemmen en lokale dicteermodellen blijven werken.
 - Pushmeldingen naar telefoons en browsers bevatten alleen een algemene titel, zoals 'Antwoord van de agent is klaar', zonder berichttekst of sessienaam. Desktopmeldingen blijven op uw computer en behouden de volledige tekst.
 - [Externe tunnels](/nl/tunnels/) via Cloudflare, ngrok of Tailscale staan uit. Cloudflare en ngrok ontsleutelen het verkeer aan de rand van hun netwerk en kunnen elk verzoek lezen; Tailscale Serve en Funnel stellen deze computer open voor andere apparaten.
 - `.drawio`-diagrammen openen als XML-tekst. De diagrameditor is een pagina van diagrams.net, en een diagram daarin openen geeft het bestand aan die pagina.
 - De integratiecatalogus in de zijbalk is verborgen. Die installeert externe diensten uit een lijst die met OhPiChamber wordt meegeleverd. MCP-servers, plug-ins en skills toevoegen in Instellingen werkt zoals voorheen.
 - Lettertypen voor interface en code die van een openbaar CDN laden, vallen terug op de systeemlettertypen. Uw keuze blijft bewaard voor als de modus uit staat.
-- De [Privérelay](/nl/private-relay/) werkt alleen via een zelfgehoste relay die u instelt met `relayUrl` in het beleidsbestand of `OPENCHAMBER_RELAY_URL=wss://relay.example.com/ws`. OhPiChamber heeft geen ingebouwde gedeelde relay (en remote iOS-push vereist `OPENCHAMBER_PUSH_RELAY_URL` of directe APNs-configuratie), zodat uw eigen relay de verbindingsmetadata en de toegang tot deze computer binnen uw netwerk houdt. Zonder geconfigureerde relay-URL kunt u geen apparaten via de relay koppelen.
-- Pagina’s die de agent met een link en pincode met anderen deelt, lopen alleen via uw eigen relay, die u instelt met `relayUrl` of `OPENCHAMBER_RELAY_URL`. De relay bewaart alleen de versleutelde pagina en het antwoord, maar de link leidt ernaartoe. Zonder eigen relay bestaat delen niet: de agent krijgt het niet aangeboden en de server weigert het. Een pagina openen die iemand anders deelde werkt hetzelfde: OhPiChamber opent alleen links van uw eigen relay, en zonder die blijft een geplakte link gewone tekst.
-- OhPiChamber luistert alleen op de computer waarop het draait. De desktopinstelling waarmee andere apparaten op het lokale netwerk de app kunnen openen staat uit, en de server weigert te starten op een netwerkadres, via de CLI (`--host`, `--lan`) of via de omgeving. Verschijnt het beleidsbestand terwijl de app draait, dan worden verbindingen van andere computers verbroken tot de volgende start. Sta netwerktoegang toe met `"allowNetworkAccess": true` in het beleidsbestand, of met `OPENCHAMBER_ALLOW_NETWORK_ACCESS=1` als de omgeving de enterprise-modus inschakelt. Houd er rekening mee dat de verbinding onversleuteld HTTP is, dus op een gedeeld netwerk kan iedereen meelezen. Zet een server die anderen bereiken achter [uw eigen HTTPS](/nl/reverse-proxy/).
+- De [Privérelay](/nl/private-relay/) werkt alleen via een zelfgehoste relay die u instelt met `relayUrl` in het beleidsbestand of `OHPICHAMBER_RELAY_URL=wss://relay.example.com/ws`. OhPiChamber heeft geen ingebouwde gedeelde relay (en remote iOS-push vereist `OHPICHAMBER_PUSH_RELAY_URL` of directe APNs-configuratie), zodat uw eigen relay de verbindingsmetadata en de toegang tot deze computer binnen uw netwerk houdt. Zonder geconfigureerde relay-URL kunt u geen apparaten via de relay koppelen.
+- Pagina’s die de agent met een link en pincode met anderen deelt, lopen alleen via uw eigen relay, die u instelt met `relayUrl` of `OHPICHAMBER_RELAY_URL`. De relay bewaart alleen de versleutelde pagina en het antwoord, maar de link leidt ernaartoe. Zonder eigen relay bestaat delen niet: de agent krijgt het niet aangeboden en de server weigert het. Een pagina openen die iemand anders deelde werkt hetzelfde: OhPiChamber opent alleen links van uw eigen relay, en zonder die blijft een geplakte link gewone tekst.
+- OhPiChamber luistert alleen op de computer waarop het draait. De desktopinstelling waarmee andere apparaten op het lokale netwerk de app kunnen openen staat uit, en de server weigert te starten op een netwerkadres, via de CLI (`--host`, `--lan`) of via de omgeving. Verschijnt het beleidsbestand terwijl de app draait, dan worden verbindingen van andere computers verbroken tot de volgende start. Sta netwerktoegang toe met `"allowNetworkAccess": true` in het beleidsbestand, of met `OHPICHAMBER_ALLOW_NETWORK_ACCESS=1` als de omgeving de enterprise-modus inschakelt. Houd er rekening mee dat de verbinding onversleuteld HTTP is, dus op een gedeeld netwerk kan iedereen meelezen. Zet een server die anderen bereiken achter [uw eigen HTTPS](/nl/reverse-proxy/).
 - [Extensies](/nl/extensions/) die gegevens buiten de computer kunnen sturen (omdat ze met een externe API praten, van externe adressen laden, een achtergronddienst draaien, wat de agent in sessies zegt naar die dienst laten sturen, sessies uit de Host lezen of sessies starten, toestemmingsverzoeken van de agent beantwoorden, instructies toevoegen), worden alleen geïnstalleerd vanuit een Git-repository die in `allowedExtensions` staat. Een toegestane extensie die meldingen bezorgt, krijgt alleen de algemene titel, zonder berichttekst, sessienaam of project, net als de telefoon. Een toegestane extensie die als tracker werkt, krijgt uw zoekopdrachten en de identificaties van de items die u opent, en de sessiereacties die ze plaatst dragen een vast label en een link naar de sessie, nooit wat er in de sessie is gezegd. Een toegestane extensie die het verbruik rapporteert, krijgt de aanmeldgegevens die de Host bewaart voor de providers die haar manifest noemt en waarmee u in haar dialoog instemde, en niets uit uw sessies. Extensies die niets hiervan doen, installeert u zoals altijd. Een geïnstalleerde extensie van een andere bron blijft uit, en Instellingen vermeldt waarom. De lijst bevat repository-URL's, omdat een extensie zelf haar naam kiest; een vermelding die eindigt op `/`, zoals `https://github.com/acme/`, staat elke repository daaronder toe. Op de computers van mensen die extensies bouwen, staat `"allowLocalExtensions": true` ook installeren vanuit een lokale map toe. Een ZIP blijft hoe dan ook geblokkeerd.
-- Scriptwaits blijven uit. Scriptwaits voeren de JavaScript die de agent schrijft om de paar minuten op deze machine uit; buiten de ondernemingsmodus kan een gebruiker ze aanzetten in **Instellingen → Algemeen → OhPiChamber-tools**, maar de modus houdt ze overal uit, en de server weigert er een te starten of uit te voeren, zelfs als de instelling aan staat. Een beheerder die ze wil kan ze toestaan met `"allowScriptWaits": true` in het beleidsbestand, of met `OPENCHAMBER_ALLOW_SCRIPT_WAITS=1` waar de omgeving de ondernemingsmodus aanzet.
+- Scriptwaits blijven uit. Scriptwaits voeren de JavaScript die de agent schrijft om de paar minuten op deze machine uit; buiten de ondernemingsmodus kan een gebruiker ze aanzetten in **Instellingen → Algemeen → OhPiChamber-tools**, maar de modus houdt ze overal uit, en de server weigert er een te starten of uit te voeren, zelfs als de instelling aan staat. Een beheerder die ze wil kan ze toestaan met `"allowScriptWaits": true` in het beleidsbestand, of met `OHPICHAMBER_ALLOW_SCRIPT_WAITS=1` waar de omgeving de ondernemingsmodus aanzet.
 - Omgevingsvariabelen uit **Instellingen → Algemeen** bereiken OMP niet, omdat er een providersleutel tussen kan zitten. Git, de terminal en projectacties krijgen ze nog wel.
 
 Taken voor kleine modellen, zoals sessietitels, samenvattingen, commitberichten en rondleidingen door diffs, vereisen geen speciale modus. Ze gebruiken altijd het kleine model dat u in Instellingen kiest, een klein model van de provider waarmee u werkt, of het in de Host geconfigureerde standaardmodel. Ze vallen nooit terug op een andere provider die toevallig verbonden is.

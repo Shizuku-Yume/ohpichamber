@@ -666,24 +666,24 @@ describe('settings helpers', () => {
 
   it('includes transient desktop LAN access runtime status in desktop settings response', () => {
     const helpers = createTestHelpers();
-    const previousRuntime = process.env.OPENCHAMBER_RUNTIME;
-    const previousActive = process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_ACTIVE;
-    const previousReason = process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
+    const previousRuntime = process.env.OHPICHAMBER_RUNTIME;
+    const previousActive = process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_ACTIVE;
+    const previousReason = process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
     try {
-      process.env.OPENCHAMBER_RUNTIME = 'desktop';
-      process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_ACTIVE = 'false';
-      process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON = 'missing-password';
+      process.env.OHPICHAMBER_RUNTIME = 'desktop';
+      process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_ACTIVE = 'false';
+      process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON = 'missing-password';
 
       const response = helpers.formatSettingsResponse({ desktopLanAccessEnabled: true });
       expect(response.desktopLanAccessActive).toBe(false);
       expect(response.desktopLanAccessBlockedReason).toBe('missing-password');
     } finally {
-      if (typeof previousRuntime === 'string') process.env.OPENCHAMBER_RUNTIME = previousRuntime;
-      else delete process.env.OPENCHAMBER_RUNTIME;
-      if (typeof previousActive === 'string') process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_ACTIVE = previousActive;
-      else delete process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_ACTIVE;
-      if (typeof previousReason === 'string') process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON = previousReason;
-      else delete process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
+      if (typeof previousRuntime === 'string') process.env.OHPICHAMBER_RUNTIME = previousRuntime;
+      else delete process.env.OHPICHAMBER_RUNTIME;
+      if (typeof previousActive === 'string') process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_ACTIVE = previousActive;
+      else delete process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_ACTIVE;
+      if (typeof previousReason === 'string') process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON = previousReason;
+      else delete process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
     }
   });
 
@@ -877,7 +877,7 @@ describe('settings registry gate', () => {
     recentAgents: ['agent_1'], recentEfforts: { 'anthropic/claude': ['high'] },
     usageCollapsedFamilies: { anthropic: ['claude'] },
     usageModelGroups: { anthropic: { modelAssignments: { claude: 'group_1' } } }, accountSwitchProviders: ['anthropic'],
-    themeId: 'openchamber-dark', locale: 'zh-CN', useSystemTheme: true, themeVariant: 'dark', lightThemeId: 'openchamber-light', darkThemeId: 'openchamber-dark',
+    themeId: 'ohpichamber-dark', locale: 'zh-CN', useSystemTheme: true, themeVariant: 'dark', lightThemeId: 'ohpichamber-light', darkThemeId: 'ohpichamber-dark',
     splashBgLight: '#fff', splashFgLight: '#000', splashBgDark: '#000', splashFgDark: '#fff',
     lastDirectory: '/home/testuser/project', homeDirectory: '/home/testuser',
     projects: [{ id: 'p', path: '/home/testuser/project' }], activeProjectId: 'p',

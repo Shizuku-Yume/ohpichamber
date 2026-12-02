@@ -1,6 +1,6 @@
 import type { MergeMethod } from '@/lib/source-control/types';
 
-const KEY = 'openchamber:pr-merge-method:v1';
+const KEY = 'ohpichamber:pr-merge-method:v1';
 
 export type RememberedMergeMethod = Exclude<MergeMethod, 'submit'>;
 

@@ -1,5 +1,5 @@
 
-import type { QuestionRequest } from '@openchamber/agent-contract';
+import type { QuestionRequest } from '@ohpichamber/agent-contract';
 import type { AskAnswerState } from './questionRequest';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 

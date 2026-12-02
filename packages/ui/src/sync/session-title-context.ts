@@ -1,4 +1,4 @@
-import type { Message, Turn } from "@openchamber/agent-contract"
+import type { Message, Turn } from "@ohpichamber/agent-contract"
 import type { SessionMessageLoader, SessionMessageTarget } from './session-message-loader';
 
 /** A completed user/assistant pair used by native title generation. */

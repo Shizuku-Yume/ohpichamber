@@ -17,7 +17,7 @@ This folder is the UI half of the in-app browser and agent browser control. The 
 - **Navigation and driver boundaries:** `loading` and `failed` statuses carry their URL so superseded late events are discarded. Every desktop driver and page-script response is parsed at the boundary before callers read it; dropped control results report an explicit failure instead of hitting the 20-second timeout.
 - **Annotation safety and lifecycle:**
   - `isBrowserAnnotationPayload` validates every dereferenced field at the boundary.
-  - The overlay runs inside one closed shadow root on a single host element, imports nothing, reads no OpenChamber CSS variable, never mutates the underlying document, and tears down plus waits for a repaint before screenshot capture.
+  - The overlay runs inside one closed shadow root on a single host element, imports nothing, reads no OhPiChamber CSS variable, never mutates the underlying document, and tears down plus waits for a repaint before screenshot capture.
   - Colors and labels are pre-resolved: `overlayTheme.ts` resolves tokens in any color space via a probe element (`getComputedStyle`), and translucent fills are resolved by the caller rather than appending hex alpha suffixes.
   - Dictation uses `ANNOTATION_BINDING`, exposed by the desktop shell only to the overlay's isolated world; without it, the overlay opens without a microphone.
   - `previewFrameHost.ts` posts overlay code with a wildcard target origin because preview frames have an opaque origin, and disables frame plugins on older Android WebViews. Preview URL grants are stripped from prompts so only paths reach the agent.

@@ -92,7 +92,7 @@ afterEach(async () => {
 
 const focus = (session: string) => document.querySelector<HTMLElement>(`#${session} .cm-content`)!.focus();
 const toggle = async (composer?: HTMLFormElement) => {
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:dictation-toggle', { detail: { composer } })));
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:dictation-toggle', { detail: { composer } })));
 };
 const finish = async () => {
     expect(completions).toHaveLength(1);
@@ -194,7 +194,7 @@ test('auto-send disabled inserts only in the selected composer', async () => {
 
 test('a start-only request starts an idle composer but never confirms its recording', async () => {
     const main = document.querySelector<HTMLFormElement>('#main')!;
-    const startOnly = () => act(async () => { window.dispatchEvent(new CustomEvent('openchamber:dictation-toggle', { detail: { composer: main, startOnly: true } })); });
+    const startOnly = () => act(async () => { window.dispatchEvent(new CustomEvent('ohpichamber:dictation-toggle', { detail: { composer: main, startOnly: true } })); });
     await startOnly();
     expect(starts).toEqual([0]);
     await startOnly();

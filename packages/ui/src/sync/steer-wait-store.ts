@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { z } from 'zod';
-import { JsonObjectSchema } from '@openchamber/agent-contract';
+import { JsonObjectSchema } from '@ohpichamber/agent-contract';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
 const SteerWaitAttachmentSchema = z.strictObject({
@@ -33,7 +33,7 @@ type SteerWaitState = {
     records: ReadonlyMap<string, SteerWaitRecord>;
 };
 
-const STORAGE_KEY = 'openchamber.steerWaits.v1';
+const STORAGE_KEY = 'ohpichamber.steerWaits.v1';
 
 const steerWaitKey = (runtimeKey: string, sessionId: string, messageId: string): string =>
     `${runtimeKey}\n${sessionId}\n${messageId}`;

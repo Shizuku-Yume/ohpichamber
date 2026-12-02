@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import type { ComponentProps } from 'react';
 import type { Root } from 'react-dom/client';
 import type { ModelPickerEntry, ModelPickerProvider } from './ModelPickerList';
-import type { Model } from '@openchamber/agent-contract';
+import type { Model } from '@ohpichamber/agent-contract';
 
 // react-dom freezes canUseDOM/globalDocument at module evaluation, so a DOM
 // must exist before it loads; the per-test Window below replaces this one.
@@ -59,9 +59,9 @@ const favorites = providers.map((provider) => ({
   model: provider.models![0],
 }));
 const autoEntry: ModelPickerEntry = {
-  providerId: 'openchamber-auto',
+  providerId: 'ohpichamber-auto',
   modelId: 'auto',
-  model: makeModel('openchamber-auto', 'auto', 'Auto'),
+  model: makeModel('ohpichamber-auto', 'auto', 'Auto'),
 };
 
 const labels = {

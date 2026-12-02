@@ -5,7 +5,7 @@
 This module owns Stats page presentation, calendar-range calculations and the
 in-memory report cache (`usageStatsStore.ts`). Usage and tool data come from
 the Canonical API (`canonicalClient.resolveWorkspace`, `canonicalClient.getUsageStats`,
-`canonicalClient.getUsageTools`) typed by `@openchamber/agent-contract`.
+`canonicalClient.getUsageTools`) typed by `@ohpichamber/agent-contract`.
 
 ## Invariants
 

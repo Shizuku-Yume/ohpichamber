@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { CanonicalApiError } from '@/api/canonicalClient';
 import type { useI18n } from '@/lib/i18n';

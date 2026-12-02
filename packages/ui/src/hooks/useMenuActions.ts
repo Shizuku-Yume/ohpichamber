@@ -59,9 +59,9 @@ const copyCurrentSelectionFallback = async (): Promise<boolean> => {
   return document.execCommand('copy');
 };
 
-const MENU_ACTION_EVENT = 'openchamber:menu-action';
+const MENU_ACTION_EVENT = 'ohpichamber:menu-action';
 // Electron's menu item emits this; the desktop app is the only updater.
-const CHECK_FOR_UPDATES_EVENT = 'openchamber:check-for-updates';
+const CHECK_FOR_UPDATES_EVENT = 'ohpichamber:check-for-updates';
 
 type DesktopBridgeGlobal = {
   listen?: (
@@ -248,7 +248,7 @@ export const useMenuActions = (
         }
 
         case 'copy': {
-          const copyEvent = new Event('openchamber:copy', { cancelable: true });
+          const copyEvent = new Event('ohpichamber:copy', { cancelable: true });
           const wasHandled = !window.dispatchEvent(copyEvent);
           if (!wasHandled) {
             void copyCurrentSelectionFallback();
@@ -346,25 +346,25 @@ export const useMenuActions = (
     };
 
     window.addEventListener(MENU_ACTION_EVENT, handleMenuAction);
-    window.addEventListener('openchamber:history-action', handleNativeHistoryMenu);
+    window.addEventListener('ohpichamber:history-action', handleNativeHistoryMenu);
     window.addEventListener(CHECK_FOR_UPDATES_EVENT, handleCheckForUpdatesEvent);
     return () => {
       window.removeEventListener(MENU_ACTION_EVENT, handleMenuAction);
-      window.removeEventListener('openchamber:history-action', handleNativeHistoryMenu);
+      window.removeEventListener('ohpichamber:history-action', handleNativeHistoryMenu);
       window.removeEventListener(CHECK_FOR_UPDATES_EVENT, handleCheckForUpdatesEvent);
     };
   }, [handleAction, handleCheckForUpdates]);
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    const desktop = (window as unknown as { __OPENCHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OPENCHAMBER_DESKTOP__;
+    const desktop = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
     const listen = desktop?.listen;
     if (typeof listen !== 'function') return;
 
     let unlistenMenu: null | (() => void | Promise<void>) = null;
     let unlistenUpdate: null | (() => void | Promise<void>) = null;
 
-    listen('openchamber:menu-action', (evt) => {
+    listen('ohpichamber:menu-action', (evt) => {
       const action = evt?.payload;
       if (typeof action !== 'string') return;
       handleAction(action as MenuAction);
@@ -376,7 +376,7 @@ export const useMenuActions = (
         // ignore
       });
 
-    listen('openchamber:check-for-updates', () => {
+    listen('ohpichamber:check-for-updates', () => {
       window.dispatchEvent(new Event(CHECK_FOR_UPDATES_EVENT));
     })
       .then((fn) => {

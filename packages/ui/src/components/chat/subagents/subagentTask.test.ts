@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { findSubagentTask } from './subagentTask';
 
 const assistant = (messageId: string, sessionId: string, parts: Message['parts']): Message => ({

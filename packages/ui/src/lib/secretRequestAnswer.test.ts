@@ -15,7 +15,7 @@ describe('secret Host transport', () => {
     const controller = new AbortController();
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
-      expect(url.origin + url.pathname).toBe('https://host.example/api/openchamber/secret/fields');
+      expect(url.origin + url.pathname).toBe('https://host.example/api/ohpichamber/secret/fields');
       expect(url.searchParams.get('sessionId')).toBe(identity.sessionId);
       expect(url.searchParams.get('callId')).toBe(identity.callId);
       expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer test-runtime-token');
@@ -50,7 +50,7 @@ describe('secret Host transport', () => {
     for (const answer of [{ values: { TOKEN: 'test-value' }, remember: ['TOKEN'] }, { declined: true as const }]) {
       const payload = { ...identity, ...answer };
       globalThis.fetch = async (input, init) => {
-        expect(String(input)).toBe('https://host.example/api/openchamber/secret/answer');
+        expect(String(input)).toBe('https://host.example/api/ohpichamber/secret/answer');
         expect(init?.method).toBe('POST');
         expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json');
         expect(JSON.parse(String(init?.body))).toEqual(payload);

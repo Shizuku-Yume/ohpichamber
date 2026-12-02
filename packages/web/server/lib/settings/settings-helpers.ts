@@ -1867,12 +1867,12 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
             if (pwaAppName) {
                   response.pwaAppName = pwaAppName;
             }
-            if (process.env.OPENCHAMBER_RUNTIME === 'desktop') {
-                  response.desktopLanAccessActive = process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_ACTIVE === 'true';
+            if (process.env.OHPICHAMBER_RUNTIME === 'desktop') {
+                  response.desktopLanAccessActive = process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_ACTIVE === 'true';
                   response.desktopLanAccessBlockedReason =
-                        process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON === 'missing-password'
-                              || process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON === 'enterprise-mode'
-                              ? process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON
+                        process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON === 'missing-password'
+                              || process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON === 'enterprise-mode'
+                              ? process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON
                               : null;
             }
 

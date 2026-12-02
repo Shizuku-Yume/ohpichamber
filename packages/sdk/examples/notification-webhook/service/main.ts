@@ -12,10 +12,10 @@ import {
   type NotificationsProviderResult,
 } from 'ohpichamber-sdk';
 
-const port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-const serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
+const port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+const serviceToken = process.env.OHPICHAMBER_SERVICE_TOKEN ?? '';
 if (!port || !serviceToken) {
-  console.error('OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required');
+  console.error('OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required');
   process.exit(1);
 }
 const outbound = createNotificationsOutbound({ env: process.env });
@@ -37,7 +37,7 @@ const readBody = (req: http.IncomingMessage): Promise<string> => new Promise((re
 type Failure = Extract<NotificationsProviderResult, { ok: false }>;
 
 const failure = (message: string, status?: number): Failure => {
-  // OpenChamber rejects an error message over this cap as "not a notifications
+  // OhPiChamber rejects an error message over this cap as "not a notifications
   // answer", which hides the real failure, so every message is bounded here, at
   // the one place a failure is built, including the relayed exception text.
   const error: Failure['error'] = { message: message.slice(0, NOTIFICATIONS_PROVIDER_ERROR_MESSAGE_MAX) || 'Unexpected failure' };
@@ -121,7 +121,7 @@ const server = http.createServer((req, res) => {
           json(res, 200, await whoami(session.handle));
           return;
         }
-        // SAFETY: on `notify` OpenChamber puts the notification under `input.notification`
+        // SAFETY: on `notify` OhPiChamber puts the notification under `input.notification`
         // (`notificationsProviderSchemasV1.input.notify`); the service reads it under that shape.
         const { notification } = input as { notification?: GuestNotification };
         if (!notification) {

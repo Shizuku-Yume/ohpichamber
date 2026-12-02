@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import { z } from 'zod';
-import { TurnDiffSchema } from '@openchamber/agent-contract';
+import { TurnDiffSchema } from '@ohpichamber/agent-contract';
 import { contentSum } from './turn-diff-core.ts';
 import { mutationEvidenceInMessages } from './turn-diff.ts';
 import { AgentService } from '../supervisor/service.ts';

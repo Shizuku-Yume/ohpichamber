@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Screenshots of a fixed set of OpenChamber screens for design review.
+ * Screenshots of a fixed set of OhPiChamber screens for design review.
  *
  *   node scripts/design/shots.mjs --label <name>
  *
@@ -216,8 +216,8 @@ const stampTimes = (ids, now) => {
       }
       const remapJson = (text) => (text ? JSON.stringify(JSON.parse(text, remap)) : text)
       const metadata = JSON.parse(row.metadata ?? "{}", remap)
-      metadata.openchamber = { ...metadata.openchamber }
-      metadata.openchamber.work = session.inWork
+      metadata.ohpichamber = { ...metadata.ohpichamber }
+      metadata.ohpichamber.work = session.inWork
         ? { state: "open", openedAt: map(start), openedBy: "auto" }
         : { state: "done", openedAt: map(start), openedBy: "auto", doneAt: newEnd + 60_000 }
       const timeOrNull = (value) => (value === null ? null : map(value))
@@ -271,10 +271,10 @@ const seedSessions = async (server, port) => {
       runCli(port, ["send", "--session", created.sessionId, "--prompt", turn.prompt, "--model", SEED_MODEL, "--wait", "--timeout", "120"])
     }
     if (session.pinned) {
-      const response = await fetch(`${server.url}/api/openchamber/sessions/${encodeURIComponent(created.sessionId)}/metadata`, {
+      const response = await fetch(`${server.url}/api/ohpichamber/sessions/${encodeURIComponent(created.sessionId)}/metadata`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ patch: { openchamber: { pinned: { at: Date.now() } } } }),
+        body: JSON.stringify({ patch: { ohpichamber: { pinned: { at: Date.now() } } } }),
       })
       if (!response.ok) throw new Error(`Pinning ${session.key} failed with ${response.status}: ${await response.text()}`)
     }
@@ -320,7 +320,7 @@ const startServer = async (ports) => {
   return server
 }
 
-/** OpenChamber's own settings for the scratch state, written before its first start. */
+/** OhPiChamber's own settings for the scratch state, written before its first start. */
 const writeSettings = () => {
   const dataDir = join(STATE, "oc-data")
   mkdirSync(dataDir, { recursive: true })

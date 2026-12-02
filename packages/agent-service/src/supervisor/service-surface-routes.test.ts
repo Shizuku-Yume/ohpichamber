@@ -13,7 +13,7 @@ import {
  SubagentTreeCostResponseSchema,
  SessionControlAckSchema,
  SessionToolsCatalogSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { AgentService } from './service.ts';
 
 import type { HostSkillSourceResult } from './file-resources-host-protocol.ts';
@@ -186,7 +186,7 @@ test('workspace tools catalog reports hostTools enablement configured at workspa
    method: 'POST',
    body: JSON.stringify({
     projectId, cwd, agentDirectory, agentDirectoryId: 'tools-owner', env,
-    hostTools: { web: false, openchamber: false, notify: true },
+    hostTools: { web: false, ohpichamber: false, notify: true },
    }),
   });
   expect(workspace.status).toBe(201);
@@ -195,12 +195,12 @@ test('workspace tools catalog reports hostTools enablement configured at workspa
   expect(toolsResponse.status).toBe(200);
   const catalog = SessionToolsCatalogSchema.parse(toolsResponse.body);
   const webTool = catalog.tools.find(t => t.name === 'web');
-  const openchamberTool = catalog.tools.find(t => t.name === 'openchamber');
+  const ohpichamberTool = catalog.tools.find(t => t.name === 'ohpichamber');
   const notifyTool = catalog.tools.find(t => t.name === 'notify');
   expect(webTool).toBeDefined();
   expect(webTool?.availability).toBe(false);
-  expect(openchamberTool).toBeDefined();
-  expect(openchamberTool?.availability).toBe(false);
+  expect(ohpichamberTool).toBeDefined();
+  expect(ohpichamberTool?.availability).toBe(false);
   expect(notifyTool).toBeDefined();
   expect(notifyTool?.availability).toBe(true);
  } finally {

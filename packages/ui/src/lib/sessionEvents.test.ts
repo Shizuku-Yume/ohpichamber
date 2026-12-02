@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
-import type { ToolCallPart, ToolResultPart, ToolStatus } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart, ToolStatus } from '@ohpichamber/agent-contract';
 import { Window } from 'happy-dom';
 import { sessionEvents } from './sessionEvents';
 import { handleEvents } from '@/sync/sync-context';

@@ -3,11 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { isAbsolute } from 'node:path';
 import { z, type ZodType } from 'zod';
-import * as C from '@openchamber/agent-contract';
+import * as C from '@ohpichamber/agent-contract';
 import {
   SelectedCredentialHandoffRequestSchema,
   SelectedCredentialHandoffResultSchema,
-} from '@openchamber/agent-service/private-protocol';
+} from '@ohpichamber/agent-service/private-protocol';
 import { isEnterpriseMode, type EnterprisePolicyOptions } from '../enterprise-mode.js';
 import type { Application, ErrorRequestHandler, ExpressFactory, Response, Router } from '../shared/http-contracts.js';
 import type { SelectedCredentialHandoffRequest, SelectedCredentialHandoffResult } from './private-credential.js';

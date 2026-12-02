@@ -158,15 +158,15 @@ export const createApnsRuntime = (deps: ApnsDependencies) => {
   let warnedUnconfigured = false;
 
   const resolveUnavailableReason = () =>
-  (trimmedEnv('OPENCHAMBER_PUSH_RELAY_DISABLED') === 'true' ? 'direct-config-missing' : 'relay-url-missing');
+  (trimmedEnv('OHPICHAMBER_PUSH_RELAY_DISABLED') === 'true' ? 'direct-config-missing' : 'relay-url-missing');
 
   const warnUnavailableOnce = (reason: 'direct-config-missing' | 'relay-url-missing') => {
     if (warnedUnavailable) return;
     warnedUnavailable = true;
     console.warn(
       reason === 'direct-config-missing'
-        ? '[APNs] Remote push is unavailable: the relay is disabled and no direct APNs key is set. Set OPENCHAMBER_APNS_KEY_ID / OPENCHAMBER_APNS_TEAM_ID / OPENCHAMBER_APNS_P8, or unset OPENCHAMBER_PUSH_RELAY_DISABLED and set OPENCHAMBER_PUSH_RELAY_URL.'
-        : '[APNs] Remote push is unavailable: no push relay is configured. Set OPENCHAMBER_PUSH_RELAY_URL on this server to turn it on, or set OPENCHAMBER_PUSH_RELAY_DISABLED=true with OPENCHAMBER_APNS_KEY_ID / OPENCHAMBER_APNS_TEAM_ID / OPENCHAMBER_APNS_P8 for direct send.',
+        ? '[APNs] Remote push is unavailable: the relay is disabled and no direct APNs key is set. Set OHPICHAMBER_APNS_KEY_ID / OHPICHAMBER_APNS_TEAM_ID / OHPICHAMBER_APNS_P8, or unset OHPICHAMBER_PUSH_RELAY_DISABLED and set OHPICHAMBER_PUSH_RELAY_URL.'
+        : '[APNs] Remote push is unavailable: no push relay is configured. Set OHPICHAMBER_PUSH_RELAY_URL on this server to turn it on, or set OHPICHAMBER_PUSH_RELAY_DISABLED=true with OHPICHAMBER_APNS_KEY_ID / OHPICHAMBER_APNS_TEAM_ID / OHPICHAMBER_APNS_P8 for direct send.',
     );
   };
 
@@ -382,18 +382,18 @@ export const createApnsRuntime = (deps: ApnsDependencies) => {
 
 
   const resolveApnsConfig = async (): Promise<ApnsConfig | null> => {
-    let keyId = trimmedEnv('OPENCHAMBER_APNS_KEY_ID');
-    let teamId = trimmedEnv('OPENCHAMBER_APNS_TEAM_ID');
-    let bundleId = trimmedEnv('OPENCHAMBER_APNS_BUNDLE_ID');
-    let environment = (trimmedEnv('OPENCHAMBER_APNS_ENVIRONMENT') || '').toLowerCase();
-    let p8 = normalizePem(process.env.OPENCHAMBER_APNS_P8 || '');
+    let keyId = trimmedEnv('OHPICHAMBER_APNS_KEY_ID');
+    let teamId = trimmedEnv('OHPICHAMBER_APNS_TEAM_ID');
+    let bundleId = trimmedEnv('OHPICHAMBER_APNS_BUNDLE_ID');
+    let environment = (trimmedEnv('OHPICHAMBER_APNS_ENVIRONMENT') || '').toLowerCase();
+    let p8 = normalizePem(process.env.OHPICHAMBER_APNS_P8 || '');
 
-    const p8Path = trimmedEnv('OPENCHAMBER_APNS_P8_PATH');
+    const p8Path = trimmedEnv('OHPICHAMBER_APNS_P8_PATH');
     if (!p8 && p8Path) {
       try {
         p8 = (await fsPromises.readFile(p8Path, 'utf8')).trim();
       } catch (error) {
-        console.warn('[APNs] Failed to read OPENCHAMBER_APNS_P8_PATH:', hasErrorProperties(error) ? error.message ?? error : error);
+        console.warn('[APNs] Failed to read OHPICHAMBER_APNS_P8_PATH:', hasErrorProperties(error) ? error.message ?? error : error);
       }
     }
 
@@ -529,10 +529,10 @@ export const createApnsRuntime = (deps: ApnsDependencies) => {
     });
 
   const resolveRelayConfig = (): RelayConfig | null => {
-    if (trimmedEnv('OPENCHAMBER_PUSH_RELAY_DISABLED') === 'true') return null;
-    const url = trimmedEnv('OPENCHAMBER_PUSH_RELAY_URL');
+    if (trimmedEnv('OHPICHAMBER_PUSH_RELAY_DISABLED') === 'true') return null;
+    const url = trimmedEnv('OHPICHAMBER_PUSH_RELAY_URL');
     if (!url) return null;
-    const override = (trimmedEnv('OPENCHAMBER_APNS_ENVIRONMENT') || '').toLowerCase();
+    const override = (trimmedEnv('OHPICHAMBER_APNS_ENVIRONMENT') || '').toLowerCase();
     return {
       url,
       registerUrl: url.replace(/\/send$/, '/register-token'),
@@ -590,7 +590,7 @@ export const createApnsRuntime = (deps: ApnsDependencies) => {
       if (!warnedUnconfigured) {
         warnedUnconfigured = true;
         console.warn(
-          '[APNs] Relay disabled and no direct config; set OPENCHAMBER_APNS_KEY_ID / OPENCHAMBER_APNS_TEAM_ID / OPENCHAMBER_APNS_P8 for direct send.',
+          '[APNs] Relay disabled and no direct config; set OHPICHAMBER_APNS_KEY_ID / OHPICHAMBER_APNS_TEAM_ID / OHPICHAMBER_APNS_P8 for direct send.',
         );
       }
       return;

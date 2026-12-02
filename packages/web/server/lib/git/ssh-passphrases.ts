@@ -14,7 +14,7 @@ interface SshPassphraseSource {
   remove(id: string): Promise<void>;
 }
 
-const INTEGRATION_ID = 'openchamber-git-ssh';
+const INTEGRATION_ID = 'ohpichamber-git-ssh';
 
 export function createSshPassphraseStore(source: SshPassphraseSource) {
   return {

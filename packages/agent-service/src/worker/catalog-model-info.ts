@@ -11,7 +11,7 @@ import {
   getBundledModelReferenceIndex, getBundledModels, isGeneratedProvider, resolveModelReference,
   type Model as CatalogModel,
 } from '@oh-my-pi/pi-catalog';
-import { ModelCatalogInfoSchema, OmpThinkingConfigSchema, type ModelCatalogInfo } from '@openchamber/agent-contract';
+import { ModelCatalogInfoSchema, OmpThinkingConfigSchema, type ModelCatalogInfo } from '@ohpichamber/agent-contract';
 
 // Keyed by provider id: a provider's bundled rows change only with the pinned
 // package, so one lowercase lookup per provider is built and reused.

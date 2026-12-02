@@ -7,7 +7,7 @@ import path from 'path';
 import { registerLinearRoutes } from './routes.js';
 import { setLinearAuth, setLinearSessionCommentsEnabled } from './auth.js';
 
-const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-linear-routes-'));
+const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-linear-routes-'));
 
 const createApp = () => {
   const app = express();
@@ -25,23 +25,23 @@ describe('Linear auth routes', () => {
   let previousDataDir;
 
   beforeEach(() => {
-    previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
+    previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
     dataDir = makeTempDir();
-    process.env.OPENCHAMBER_DATA_DIR = dataDir;
-    process.env.OPENCHAMBER_PORT = '3001';
-    process.env.OPENCHAMBER_LINEAR_REDIRECT_URI = 'http://127.0.0.1:3001/linear/oauth/callback';
-    delete process.env.OPENCHAMBER_LINEAR_CLIENT_ID;
+    process.env.OHPICHAMBER_DATA_DIR = dataDir;
+    process.env.OHPICHAMBER_PORT = '3001';
+    process.env.OHPICHAMBER_LINEAR_REDIRECT_URI = 'http://127.0.0.1:3001/linear/oauth/callback';
+    delete process.env.OHPICHAMBER_LINEAR_CLIENT_ID;
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     if (previousDataDir === undefined) {
-      delete process.env.OPENCHAMBER_DATA_DIR;
+      delete process.env.OHPICHAMBER_DATA_DIR;
     } else {
-      process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
+      process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
     }
-    delete process.env.OPENCHAMBER_PORT;
-    delete process.env.OPENCHAMBER_LINEAR_REDIRECT_URI;
+    delete process.env.OHPICHAMBER_PORT;
+    delete process.env.OHPICHAMBER_LINEAR_REDIRECT_URI;
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
@@ -76,7 +76,7 @@ describe('Linear auth routes', () => {
               email: 'ada@example.com',
               avatarUrl: 'https://example.com/a.png',
             },
-            organization: { id: 'org-1', name: 'OpenChamber', urlKey: 'openchamber' },
+            organization: { id: 'org-1', name: 'OhPiChamber', urlKey: 'ohpichamber' },
           },
         });
       }
@@ -100,12 +100,12 @@ describe('Linear auth routes', () => {
       email: 'ada@example.com',
       avatarUrl: 'https://example.com/a.png',
     });
-    expect(status.body.organization).toEqual({ id: 'org-1', name: 'OpenChamber', urlKey: 'openchamber' });
+    expect(status.body.organization).toEqual({ id: 'org-1', name: 'OhPiChamber', urlKey: 'ohpichamber' });
     expect(status.body.scope).toBe('read,write,comments:create');
     expect(status.body.workspaces).toEqual([{
       id: 'org-1',
-      name: 'OpenChamber',
-      urlKey: 'openchamber',
+      name: 'OhPiChamber',
+      urlKey: 'ohpichamber',
       current: true,
       user: {
         id: 'user-1',
@@ -295,7 +295,7 @@ describe('Linear auth routes', () => {
               id: 'issue-1',
               identifier: 'ENG-12',
               title: 'Broken login',
-              url: 'https://linear.app/openchamber/issue/ENG-12',
+              url: 'https://linear.app/ohpichamber/issue/ENG-12',
               state: { name: 'Todo', type: 'unstarted' },
               assignee: null,
               description: 'Users cannot sign in.',
@@ -311,7 +311,7 @@ describe('Linear auth routes', () => {
               id: 'issue-1',
               identifier: 'ENG-12',
               title: 'Broken login',
-              url: 'https://linear.app/openchamber/issue/ENG-12',
+              url: 'https://linear.app/ohpichamber/issue/ENG-12',
               state: { name: 'Todo', type: 'unstarted' },
               assignee: null,
             }],
@@ -412,7 +412,7 @@ describe('Linear auth routes', () => {
               id: 'issue-uuid-1',
               identifier: 'ENG-12',
               title: 'Broken login',
-              url: 'https://linear.app/openchamber/issue/ENG-12',
+              url: 'https://linear.app/ohpichamber/issue/ENG-12',
               state: { id: 'state-done', name: 'Done', type: 'completed' },
               assignee: null,
               description: null,
@@ -496,8 +496,8 @@ describe('Linear auth routes', () => {
   });
 
   it('reports Linear sign-in unavailable, and refuses start, with no broker configured', async () => {
-    delete process.env.OPENCHAMBER_LINEAR_REDIRECT_URI;
-    delete process.env.OPENCHAMBER_LINEAR_BROKER_URL;
+    delete process.env.OHPICHAMBER_LINEAR_REDIRECT_URI;
+    delete process.env.OHPICHAMBER_LINEAR_BROKER_URL;
     const app = createApp();
 
     const status = await request(app).get('/api/linear/auth/status').expect(200);
@@ -505,7 +505,7 @@ describe('Linear auth routes', () => {
       connected: false,
       signIn: {
         reason: 'broker-url-missing',
-        setting: 'OPENCHAMBER_LINEAR_BROKER_URL',
+        setting: 'OHPICHAMBER_LINEAR_BROKER_URL',
         settingsKey: 'linearBrokerUrl',
       },
     });
@@ -514,7 +514,7 @@ describe('Linear auth routes', () => {
     vi.stubGlobal('fetch', fetchMock);
     const start = await request(app).post('/api/linear/auth/start').send({}).expect(400);
     expect(start.body.code).toBe('LINEAR_BROKER_NOT_CONFIGURED');
-    expect(start.body.error).toContain('OPENCHAMBER_LINEAR_BROKER_URL');
+    expect(start.body.error).toContain('OHPICHAMBER_LINEAR_BROKER_URL');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -582,12 +582,12 @@ describe('Linear auth routes', () => {
     expect(JSON.stringify(empty.body)).not.toContain('access-1');
 
     const saved = await request(app).put('/api/linear/mapping').send({
-      defaultProjectPath: '/Users/ada/openchamber',
+      defaultProjectPath: '/Users/ada/ohpichamber',
       teamProjectPaths: { 'team-eng': '/Users/ada/eng' },
     }).expect(200);
     expect(saved.body).toEqual({
       connected: true,
-      defaultProjectPath: '/Users/ada/openchamber',
+      defaultProjectPath: '/Users/ada/ohpichamber',
       teams: [
         { id: 'team-eng', key: 'ENG', name: 'Engineering', projectPath: '/Users/ada/eng' },
         { id: 'team-des', key: 'DES', name: 'Design', projectPath: null },
@@ -596,7 +596,7 @@ describe('Linear auth routes', () => {
     expect(JSON.stringify(saved.body)).not.toContain('access-1');
 
     const reread = await request(app).get('/api/linear/mapping').expect(200);
-    expect(reread.body.defaultProjectPath).toBe('/Users/ada/openchamber');
+    expect(reread.body.defaultProjectPath).toBe('/Users/ada/ohpichamber');
     expect(reread.body.teams[0].projectPath).toBe('/Users/ada/eng');
   });
 
@@ -618,7 +618,7 @@ describe('Linear auth routes', () => {
               id: 'issue-1',
               identifier: 'ENG-12',
               title: 'Broken login',
-              url: 'https://linear.app/openchamber/issue/ENG-12',
+              url: 'https://linear.app/ohpichamber/issue/ENG-12',
               state: { name: 'Todo', type: 'unstarted' },
               assignee: null,
               description: null,

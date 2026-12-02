@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { SkillRepositorySource, SkillRepositoryItem, SkillRepositoryScanRequest, SkillRepositoryError, SkillRepositoryInstallRequest, SkillRepositoryInstallResult } from '@openchamber/agent-contract';
-import { SkillRepositoryInstallFailureDetailsSchema } from '@openchamber/agent-contract';
+import type { SkillRepositorySource, SkillRepositoryItem, SkillRepositoryScanRequest, SkillRepositoryError, SkillRepositoryInstallRequest, SkillRepositoryInstallResult } from '@ohpichamber/agent-contract';
+import { SkillRepositoryInstallFailureDetailsSchema } from '@ohpichamber/agent-contract';
 import { CanonicalApiError, canonicalClient } from '@/api/canonicalClient';
 import { invalidateSkillsLoadCache, useSkillsStore } from './useSkillsStore';
 import { useProjectsStore } from './useProjectsStore';

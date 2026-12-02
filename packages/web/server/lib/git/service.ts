@@ -396,7 +396,7 @@ const listWindowsGitInstallCandidates = () => {
 };
 
 const resolveExplicitGitBinary = () => {
-  const explicit = [process.env.GIT_BINARY, process.env.OPENCHAMBER_GIT_BINARY]
+  const explicit = [process.env.GIT_BINARY, process.env.OHPICHAMBER_GIT_BINARY]
     .map((value) => (isPrimitiveString(value) ? value.trim() : ''))
     .filter(Boolean);
   for (const candidate of explicit) {
@@ -871,9 +871,9 @@ const OPENCODE_NOUNS = [
 
 const OPENCODE_WORKTREE_ATTEMPTS = 26;
 
-const getOpenChamberDataPath = () => (
-  process.env.OPENCHAMBER_DATA_DIR
-    ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+const getOhPiChamberDataPath = () => (
+  process.env.OHPICHAMBER_DATA_DIR
+    ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
     : path.join(os.homedir(), '.config', 'ohpichamber')
 );
 
@@ -1585,7 +1585,7 @@ const integrateCheckouts = createIntegrateCheckouts({
   runGitOrThrow: runGitCommandOrThrow,
   publishChange: (repoRoot) => publishWorktreeTopologyChange(repoRoot),
   registry: worktreeRegistry,
-  getDataDir: getOpenChamberDataPath,
+  getDataDir: getOhPiChamberDataPath,
 });
 
 const integratePublisher = createIntegratePublisher({
@@ -1686,7 +1686,7 @@ const resolveWorktreeProjectContext = async (
   const primaryWorktree = derivePrimaryWorktreeRootFromGitDir(commonDir) || sandbox;
   const projectID = await ensureOpenCodeProjectId(primaryWorktree);
   const projectConfigID = createProjectIdFromPath(primaryWorktree);
-  const defaultWorktreeRoot = path.join(getOpenChamberDataPath(), 'worktree', projectID);
+  const defaultWorktreeRoot = path.join(getOhPiChamberDataPath(), 'worktree', projectID);
   let configuredWorktreeRoot: string | null = null;
   try {
     if (projectWorktreeDirectoryReader) {
@@ -1743,7 +1743,7 @@ const resolveCandidateDirectory = async (worktreeRoot: string, preferredName: st
       return { name, directory, branch: explicitBranchName };
     }
 
-    const branch = `openchamber/${name}`;
+    const branch = `ohpichamber/${name}`;
     const branchRef = `refs/heads/${branch}`;
     const branchExists = await runGitCommand(primaryWorktree, ['show-ref', '--verify', '--quiet', branchRef]);
     if (branchExists.success) {
@@ -1982,7 +1982,7 @@ const findWorktreeAtPath = async (primaryWorktree: string, directory: string) =>
   return null;
 };
 
-const CREATED_BY_COMMAND_MARK = 'openchamber-created-by-command';
+const CREATED_BY_COMMAND_MARK = 'ohpichamber-created-by-command';
 
 const worktreeCreatedByCommandMarkPath = async (worktreeDirectory: string) => {
   const gitDir = await runGitCommand(worktreeDirectory, ['rev-parse', '--absolute-git-dir']);
@@ -2540,7 +2540,7 @@ export async function configureRepositoryTransport(directory: string, { credenti
   const directoryPath = normalizeDirectoryPath(directory);
   if (!isPrimitiveString(directoryPath) || !directoryPath.trim()) throw new Error('Git directory is required');
   const config = (args: string[]) => runGitCommand(directoryPath, ['config', '--local', ...args]);
-  const ourHelper = (value: string) => value.startsWith('!') && /git-credential-openchamber/.test(value);
+  const ourHelper = (value: string) => value.startsWith('!') && /git-credential-ohpichamber/.test(value);
   const helpers = await config(['--get-all', 'credential.helper']);
   if (!helpers.success && helpers.exitCode !== 1) throw new Error(helpers.stderr || 'Failed to read the repository credential helper');
   const current = helpers.success ? helpers.stdout.replace(/\n$/, '').split('\n') : [];
@@ -2558,7 +2558,7 @@ export async function configureRepositoryTransport(directory: string, { credenti
       if (!added.success) throw new Error(added.stderr || 'Failed to write the repository credential helper');
     }
   }
-  const ownedPathKey = 'openchamber.credentialusehttppath';
+  const ownedPathKey = 'ohpichamber.credentialusehttppath';
   const owned = (await config(['--get', ownedPathKey])).success;
   if (credentialHelper && !owned) {
     const existingPath = await config(['--get', 'credential.useHttpPath']);
@@ -3265,7 +3265,7 @@ async function runWorkingTreeRangeDiff(context: RepositoryGitContext, baseRef: s
   const untracked = await git.raw(['--literal-pathspecs', 'ls-files', '--others', '--exclude-standard', '-z', '--', ...paths]);
   if (!untracked) return readDiff(git);
 
-  const temporaryDirectory = await fsp.mkdtemp(path.join(os.tmpdir(), 'openchamber-branch-diff-'));
+  const temporaryDirectory = await fsp.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-branch-diff-'));
   try {
     const indexPath = (await git.raw(['rev-parse', '--git-path', 'index'])).trim();
     const temporaryIndex = path.join(temporaryDirectory, 'index');
@@ -3876,7 +3876,7 @@ const extractPatchTargetPath = (patch: string) => {
 
 const writeTempPatchFile = async (patch: string) => {
   const tmpDir = os.tmpdir();
-  const tmpPath = path.join(tmpDir, `openchamber-hunk-${Date.now()}-${Math.random().toString(36).slice(2)}.patch`);
+  const tmpPath = path.join(tmpDir, `ohpichamber-hunk-${Date.now()}-${Math.random().toString(36).slice(2)}.patch`);
   await fsp.writeFile(tmpPath, patch, 'utf8');
   return tmpPath;
 };
@@ -4737,9 +4737,9 @@ const readBranchTitles = async (repositoryDirectory: string) => {
   return titles;
 };
 
-const BRANCH_PIN_KEY_PATTERN = '^branch\\..*\\.openchamberpinned$';
+const BRANCH_PIN_KEY_PATTERN = '^branch\\..*\\.ohpichamberpinned$';
 
-const BRANCH_PIN_KEY_SUFFIX = '.openchamberpinned';
+const BRANCH_PIN_KEY_SUFFIX = '.ohpichamberpinned';
 
 const readBranchPins = async (repositoryDirectory: string) => {
   const pins = new Map<string, NonNullable<ReturnType<typeof parseBranchPin>>>();
@@ -4784,7 +4784,7 @@ export async function setWorktreePinned(directory: string, pinned: boolean, list
       throw error;
     });
   const branch = String(head.stdout || '').trim();
-  const key = `branch.${branch}.openchamberPinned`;
+  const key = `branch.${branch}.ohpichamberPinned`;
   const current = parseBranchPin(await readGitConfigValue(directoryPath, key));
   const next = pinned ? [String(current?.pinnedAt ?? now), ...(list ? [list] : [])].join(' ') : '';
   const stored = current ? [String(current.pinnedAt), ...(current.list ? [current.list] : [])].join(' ') : '';
@@ -4802,7 +4802,7 @@ export async function isWorktreeDirectoryPinned(directory: string) {
   if (!result.success) return false;
   const [gitDir, commonDir, branch] = String(result.stdout || '').split(/\r?\n/);
   if (!gitDir || !commonDir || gitDir === commonDir || !branch || branch === 'HEAD') return false;
-  return parseBranchPin(await readGitConfigValue(directoryPath, `branch.${branch}.openchamberPinned`)) !== null;
+  return parseBranchPin(await readGitConfigValue(directoryPath, `branch.${branch}.ohpichamberPinned`)) !== null;
 }
 
 const readGitConfigValue = async (directory: string, key: string) => {
@@ -4860,7 +4860,7 @@ export async function setWorktreeTaskTitle(directory: string, input: { by?: stri
 
 const applyBranchTaskTitle = async (directory: string, branch: string, by: string, title: string) => {
   const descriptionKey = `branch.${branch}.description`;
-  const agentTitleKey = `branch.${branch}.openchamberAgentTitle`;
+  const agentTitleKey = `branch.${branch}.ohpichamberAgentTitle`;
   const current = toTaskTitle(await readGitConfigValue(directory, descriptionKey));
   if (by === 'agent') {
     const agentTitle = toTaskTitle(await readGitConfigValue(directory, agentTitleKey));
@@ -4885,9 +4885,9 @@ export async function markGeneratedBranchName(directory: string, branch: string,
   if (!branchName || !directoryPath) return;
   const keep = String(prefix || '').trim();
   try {
-    await writeGitConfigValue(directoryPath, `branch.${branchName}.openchamberGeneratedName`, branchName);
+    await writeGitConfigValue(directoryPath, `branch.${branchName}.ohpichamberGeneratedName`, branchName);
     if (keep && keep.length < branchName.length && branchName.startsWith(keep)) {
-      await writeGitConfigValue(directoryPath, `branch.${branchName}.openchamberGeneratedPrefix`, keep);
+      await writeGitConfigValue(directoryPath, `branch.${branchName}.ohpichamberGeneratedPrefix`, keep);
     }
   } catch (error) {
     console.warn('Failed to mark a generated branch name:', error instanceof Error ? error.message : String(error));
@@ -4903,7 +4903,7 @@ export async function readRenameableGeneratedBranch(directory: string, checkedOu
     branch = head.success ? String(head.stdout || '').trim() : '';
   }
   if (!branch) return null;
-  if ((await readGitConfigValue(directoryPath, `branch.${branch}.openchamberGeneratedName`)).trim() !== branch) return null;
+  if ((await readGitConfigValue(directoryPath, `branch.${branch}.ohpichamberGeneratedName`)).trim() !== branch) return null;
   if ((await readGitConfigValue(directoryPath, `branch.${branch}.remote`)).trim()) return null;
   const remote = await runGitCommand(directoryPath, ['for-each-ref', '--format=%(refname)', `refs/remotes/*/${branch}`]);
   if (!remote.success || String(remote.stdout || '').trim()) return null;
@@ -4925,7 +4925,7 @@ export async function renameGeneratedWorktreeBranch(directory: string, newName: 
   const directoryPath = normalizeDirectoryPath(directory);
   const current = directoryPath ? await readRenameableGeneratedBranch(directoryPath) : null;
   if (!current) return null;
-  const prefix = (await readGitConfigValue(directoryPath, `branch.${current}.openchamberGeneratedPrefix`)).trim();
+  const prefix = (await readGitConfigValue(directoryPath, `branch.${current}.ohpichamberGeneratedPrefix`)).trim();
   const name = withItemKey(String(newName || '').trim(), prefix);
   const fail = (message: string, status: number) => Object.assign(new Error(message), { status });
   if (!name || name === current) throw fail(`Name the branch after the task, not \`${current}\``, 400);
@@ -6103,8 +6103,8 @@ const replaceWorktreeGitDirectoryLink = async (primaryWorktree: string, worktree
     return false;
   };
   const contents = `gitdir: ${process.platform === 'win32' ? toGitPath(metadataDirectory) : metadataDirectory}\n`;
-  const temporaryEntry = `${gitEntry}.openchamber-${randomUUID()}`;
-  const claimedLinkEntry = `${gitEntry}.openchamber-${randomUUID()}`;
+  const temporaryEntry = `${gitEntry}.ohpichamber-${randomUUID()}`;
+  const claimedLinkEntry = `${gitEntry}.ohpichamber-${randomUUID()}`;
   let temporaryIdentity;
   let claimedLink = false;
   let releaseLinkClaim: boolean | undefined = false;
@@ -6162,7 +6162,7 @@ const replaceWorktreeGitDirectoryLink = async (primaryWorktree: string, worktree
     };
     if (!await sameDirectoriesExist() || !await isTemporaryFile(gitEntry)) return;
 
-    const claimedEntry = `${gitEntry}.openchamber-${randomUUID()}`;
+    const claimedEntry = `${gitEntry}.ohpichamber-${randomUUID()}`;
     try {
       await fsp.rename(gitEntry, claimedEntry);
     } catch (error) {
@@ -6410,7 +6410,7 @@ export async function removeWorktree(
   return true;
 }
 
-const RUN_SNAPSHOT_REF_PATTERN = /^refs\/openchamber\/runs\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+const RUN_SNAPSHOT_REF_PATTERN = /^refs\/ohpichamber\/runs\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
 const assertRunSnapshotRef = <Ref>(ref: Ref) => {
   const value = isPrimitiveString(ref) ? ref.trim() : '';
@@ -6422,14 +6422,14 @@ const assertRunSnapshotRef = <Ref>(ref: Ref) => {
 
 const SNAPSHOT_IDENTITY_ENV = {
   GIT_AUTHOR_NAME: 'OhPiChamber',
-  GIT_AUTHOR_EMAIL: 'snapshot@openchamber.local',
+  GIT_AUTHOR_EMAIL: 'snapshot@ohpichamber.local',
   GIT_COMMITTER_NAME: 'OhPiChamber',
-  GIT_COMMITTER_EMAIL: 'snapshot@openchamber.local',
+  GIT_COMMITTER_EMAIL: 'snapshot@ohpichamber.local',
 };
 
 const readWorktreeStateTree = async (worktreeDirectory: string) => {
   const head = (await runGitCommandOrThrow(worktreeDirectory, ['rev-parse', '--verify', 'HEAD'], 'Worktree has no HEAD commit')).stdout.trim();
-  const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'openchamber-snapshot-'));
+  const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-snapshot-'));
   const env = { ...(await buildGitEnv(worktreeDirectory)), GIT_INDEX_FILE: path.join(tempDir, 'index') };
   try {
     for (const args of [['read-tree', head], ['add', '-A']]) {
@@ -6517,7 +6517,7 @@ export async function snapshotWorktree(directory: string, input: { ref?: unknown
   return writeWorktreeSnapshot(worktreeDirectory, { ref, message: 'OhPiChamber run snapshot' });
 }
 
-const WORKTREE_ARCHIVE_REF_PREFIX = 'refs/openchamber/archive/';
+const WORKTREE_ARCHIVE_REF_PREFIX = 'refs/ohpichamber/archive/';
 
 const WORKTREE_ARCHIVE_SUBJECT = 'OhPiChamber worktree archive';
 
@@ -6811,7 +6811,7 @@ const prospectiveWorktreeRestore = async (
   archive: { head: string; commit: string },
   before: RestoreFingerprint,
 ) => {
-  const temporary = await fsp.mkdtemp(path.join(os.tmpdir(), 'openchamber-restore-'));
+  const temporary = await fsp.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-restore-'));
   const checkout = path.join(temporary, 'checkout');
   let linked = false;
   try {
@@ -7611,7 +7611,7 @@ async function readRebaseParent(git: SimpleGit, repoRoot: string, onto: string) 
   return remote ? { branch, parent: remoteRef.slice(remote.length + 1) } : null;
 }
 
-const REBASE_PARENT_FILE = 'openchamber-parent.json';
+const REBASE_PARENT_FILE = 'ohpichamber-parent.json';
 
 async function rebaseStateDirectory(git: SimpleGit, repoRoot: string) {
   for (const name of ['rebase-merge', 'rebase-apply']) {

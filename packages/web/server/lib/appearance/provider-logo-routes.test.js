@@ -20,7 +20,7 @@ const createHarness = (dataDir, { persist = 'ok', unlinkFails = false } = {}) =>
     fsPromises: unlinkFails ? { ...fsPromises, unlink } : fsPromises,
     path,
     crypto,
-    openchamberDataDir: dataDir,
+    ohpichamberDataDir: dataDir,
     readSettingsFromDiskMigrated: async () => settings,
     persistResolvedSettings: async (resolve) => {
       if (persist === 'fails') throw new Error('disk full');

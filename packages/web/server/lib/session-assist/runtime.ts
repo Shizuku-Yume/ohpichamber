@@ -1,4 +1,4 @@
-import type { CanonicalEvent, HistoryPage, RuntimeSession, SessionSnapshot } from '@openchamber/agent-contract';
+import type { CanonicalEvent, HistoryPage, RuntimeSession, SessionSnapshot } from '@ohpichamber/agent-contract';
 import type { SessionLineage } from '../session-lineage.js';
 
 export interface AssistSessionScope {

@@ -58,7 +58,7 @@ patch --fuzz=0 -d "$work/verify/package" -p1 < "$work/omp-sdk.patch"
 diff -r "$next/src" "$work/verify/package/src"
 ```
 
-Copy `$work/omp-sdk.patch` to the new `patchedDependencies` destination. Update the vendor pins, manifests and lockfile for the new archive, then run the frozen check from the repository root in an isolated environment with `HOME`, `OPENCHAMBER_DATA_DIR` and `OPENCHAMBER_DESKTOP_USER_DATA_DIR` set to disposable directories.
+Copy `$work/omp-sdk.patch` to the new `patchedDependencies` destination. Update the vendor pins, manifests and lockfile for the new archive, then run the frozen check from the repository root in an isolated environment with `HOME`, `OHPICHAMBER_DATA_DIR` and `OHPICHAMBER_DESKTOP_USER_DATA_DIR` set to disposable directories.
 
 ```sh
 bun install --frozen-lockfile

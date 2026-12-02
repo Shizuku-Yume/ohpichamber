@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { selectAvailableSkillsForDirectory, useSkillsStore, type AuthoredSkillReference, type PendingFile } from '@/stores/useSkillsStore';
-import { FileResourcePathSchema } from '@openchamber/agent-contract';
+import { FileResourcePathSchema } from '@ohpichamber/agent-contract';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
 import { useShallow } from 'zustand/react/shallow';
 import { cn } from '@/lib/utils';

@@ -1,9 +1,9 @@
 {
-  "name": "@openchamber/example-tools-only",
+  "name": "@ohpichamber/example-tools-only",
   "version": "1.2.0",
   "private": true,
   "type": "module",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
     "contributes": {
       "panel": {

@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'bun:test';
 import { createInitialUIState } from './ui/initialState';
 import { uiStorePersistOptions } from './ui/persistence';
 import { useUIStore } from './useUIStore';
-import { modelRefKey } from '@openchamber/agent-contract';
+import { modelRefKey } from '@ohpichamber/agent-contract';
 
 beforeEach(() => {
   useUIStore.setState(createInitialUIState());

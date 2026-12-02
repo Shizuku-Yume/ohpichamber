@@ -85,7 +85,7 @@ const view = (projectId: string): Response => {
   if (!project) return json({ error: 'Project not found', code: 'project_not_found' }, 404);
   return json({
     version: 1,
-    project: { id: projectId, path: project.path, file: '.openchamber/project.json' },
+    project: { id: projectId, path: project.path, file: '.ohpichamber/project.json' },
     scopes: { global: scopeState(server.global), project: scopeState(project.stored) },
   });
 };

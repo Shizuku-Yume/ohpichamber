@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import type { PromptTemplateCatalogState, PromptTemplateEntry } from '@openchamber/agent-contract';
+import type { PromptTemplateCatalogState, PromptTemplateEntry } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { useDirectoryStore } from './useDirectoryStore';
 import { useUIStore } from './useUIStore';

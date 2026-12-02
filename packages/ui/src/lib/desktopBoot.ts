@@ -192,8 +192,8 @@ export function getInjectedBootOutcome(): DesktopBootOutcome | null {
     return null;
   }
 
-  const raw = (window as { __OPENCHAMBER_DESKTOP_BOOT_OUTCOME__?: unknown })
-    .__OPENCHAMBER_DESKTOP_BOOT_OUTCOME__;
+  const raw = (window as { __OHPICHAMBER_DESKTOP_BOOT_OUTCOME__?: unknown })
+    .__OHPICHAMBER_DESKTOP_BOOT_OUTCOME__;
 
   const result = validateBootOutcome(raw);
   return result.valid ? result.outcome : null;
@@ -204,8 +204,8 @@ export function getBootInjectionStatus(): BootInjectionStatus {
     return 'not-injected';
   }
 
-  const raw = (window as { __OPENCHAMBER_DESKTOP_BOOT_OUTCOME__?: unknown })
-    .__OPENCHAMBER_DESKTOP_BOOT_OUTCOME__;
+  const raw = (window as { __OHPICHAMBER_DESKTOP_BOOT_OUTCOME__?: unknown })
+    .__OHPICHAMBER_DESKTOP_BOOT_OUTCOME__;
 
   if (raw === undefined || raw === null) {
     return 'not-injected';

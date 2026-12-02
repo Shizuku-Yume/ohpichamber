@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { ApprovalRequest, CanonicalEvent, QuestionRequest } from '@openchamber/agent-contract';
+import type { ApprovalRequest, CanonicalEvent, QuestionRequest } from '@ohpichamber/agent-contract';
 import { ChildStoreManager } from './child-store';
 import { applyGlobalBlockingRequestEvents, resetGlobalBlockingRequests } from './global-blocking-requests';
 import { findBlockingRequestTarget, openBlockingRequestTarget } from './blocking-request-target';

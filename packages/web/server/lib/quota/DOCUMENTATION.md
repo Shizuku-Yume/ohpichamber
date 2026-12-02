@@ -63,7 +63,7 @@ Live quota fetches resolve provider credentials dynamically from the workspace c
 
 ## Change events
 
-Extension usage providers come from the extension catalog; committed lifecycle writes to an extension declaring `contributes.quota` emit `openchamber:quota-providers-changed` (`{ providerId: 'ext-<guestId>' }`) validated against `quotaProvidersChangedPropertiesSchema` in `extension-registry.ts`. Built-in logical provider ids (`{ providerId: 'claude' }`, etc.) emit the same event when a committed canonical provider write (`quotaMutation` in `packages/web/server/lib/host/canonical-routes.ts`) changes account selection, OAuth authentication, provider configuration, deletion, or credentials. Failed writes and incomplete OAuth flows emit nothing. `packages/ui/src/lib/quota/extensionProviders.ts` mirrors the schema; `extension-registry-events.test.js` covers parity and emission.
+Extension usage providers come from the extension catalog; committed lifecycle writes to an extension declaring `contributes.quota` emit `ohpichamber:quota-providers-changed` (`{ providerId: 'ext-<guestId>' }`) validated against `quotaProvidersChangedPropertiesSchema` in `extension-registry.ts`. Built-in logical provider ids (`{ providerId: 'claude' }`, etc.) emit the same event when a committed canonical provider write (`quotaMutation` in `packages/web/server/lib/host/canonical-routes.ts`) changes account selection, OAuth authentication, provider configuration, deletion, or credentials. Failed writes and incomplete OAuth flows emit nothing. `packages/ui/src/lib/quota/extensionProviders.ts` mirrors the schema; `extension-registry-events.test.js` covers parity and emission.
 
 ## Supported provider IDs (dispatcher)
 

@@ -7,7 +7,7 @@ import { resolveProjectForSessionDirectory } from './projectResolution';
 import { useSpacesStore } from './spaces/spaces-store';
 
 const projects = [
-  { id: 'openchamber', path: '/workspace/openchamber', label: 'OpenChamber' },
+  { id: 'ohpichamber', path: '/workspace/ohpichamber', label: 'OhPiChamber' },
 ];
 
 describe('resolveProjectForSessionDirectory', () => {
@@ -20,15 +20,15 @@ describe('resolveProjectForSessionDirectory', () => {
 
   test('resolves a sibling worktree to its registered project', () => {
     const worktrees = new Map([
-      ['/workspace/openchamber', [{
-        path: '/workspace/openchamber-feature',
-        projectDirectory: '/workspace/openchamber',
+      ['/workspace/ohpichamber', [{
+        path: '/workspace/ohpichamber-feature',
+        projectDirectory: '/workspace/ohpichamber',
         branch: 'feature',
         label: 'feature',
       }]],
     ]);
 
-    expect(resolveProjectForSessionDirectory(projects, worktrees, '/workspace/openchamber-feature')).toEqual(projects[0]);
+    expect(resolveProjectForSessionDirectory(projects, worktrees, '/workspace/ohpichamber-feature')).toEqual(projects[0]);
   });
 
   test('prefers registered worktree ownership over a containing project', () => {
@@ -54,9 +54,9 @@ describe('resolveProjectForSessionDirectory', () => {
     const initial = useSpacesStore.getState();
     try {
       // Unknown space: no project, rather than a guess from the path.
-      expect(resolveProjectForSessionDirectory(projects, new Map(), `/spaces/${space}/openchamber/src`)).toBeNull();
-      useSpacesStore.setState({ spaces: new Map([[space, { id: space, name: 'quick-falcon', state: 'complete', projectDirectory: '/workspace/openchamber', directory: `/spaces/${space}/openchamber` }]]) });
-      expect(resolveProjectForSessionDirectory(projects, new Map(), `/spaces/${space}/openchamber/src`)).toEqual(projects[0]);
+      expect(resolveProjectForSessionDirectory(projects, new Map(), `/spaces/${space}/ohpichamber/src`)).toBeNull();
+      useSpacesStore.setState({ spaces: new Map([[space, { id: space, name: 'quick-falcon', state: 'complete', projectDirectory: '/workspace/ohpichamber', directory: `/spaces/${space}/ohpichamber` }]]) });
+      expect(resolveProjectForSessionDirectory(projects, new Map(), `/spaces/${space}/ohpichamber/src`)).toEqual(projects[0]);
     } finally {
       useSpacesStore.setState(initial, true);
     }

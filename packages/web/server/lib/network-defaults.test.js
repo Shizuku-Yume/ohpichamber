@@ -12,7 +12,7 @@ describe('applyConnectAttemptTimeout', () => {
     const serverUrl = new URL('../index.js', import.meta.url).href;
     // A developer's real data directory may hold a newer schema; the spawned
     // server must not read or migrate it.
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'openchamber-network-defaults-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-network-defaults-'));
     try {
       const result = spawnSync('node', ['--input-type=module', '--eval', `
       import net from 'node:net';
@@ -23,7 +23,7 @@ describe('applyConnectAttemptTimeout', () => {
       assert.equal(net.getDefaultAutoSelectFamilyAttemptTimeout(), 5000);
       assert.equal(net.getDefaultAutoSelectFamily(), family);
       process.exit(0);
-    `], { encoding: 'utf8', timeout: 15_000, windowsHide: true, env: { ...process.env, OPENCHAMBER_DATA_DIR: dataDir } });
+    `], { encoding: 'utf8', timeout: 15_000, windowsHide: true, env: { ...process.env, OHPICHAMBER_DATA_DIR: dataDir } });
       expect(result.status, result.stderr).toBe(0);
     } finally {
       rmSync(dataDir, { recursive: true, force: true });

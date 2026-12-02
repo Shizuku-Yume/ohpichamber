@@ -478,7 +478,7 @@ export const analyzeSoak = async (runDir) => {
       }))
 
     const externalText = existsSync(join(dir, "external.txt")) ? await readFile(join(dir, "external.txt"), "utf8") : ""
-    const connections = parseExternal(externalText).filter((entry) => inWindow(entry.t) && (treePids.has(entry.pid) || /OpenChamber|opencode|git/.test(entry.process)))
+    const connections = parseExternal(externalText).filter((entry) => inWindow(entry.t) && (treePids.has(entry.pid) || /OhPiChamber|opencode|git/.test(entry.process)))
     const hosts = new Map()
     for (const entry of connections) {
       const key = `${entry.process} ${entry.host}:${entry.port}`

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
 import { useI18n } from '@/lib/i18n';
-import type { AdvisorNote } from '@openchamber/agent-contract';
+import type { AdvisorNote } from '@ohpichamber/agent-contract';
 import { useAdvisorStore } from '@/stores/useAdvisorStore';
 
 interface AdvisorMessageProps {

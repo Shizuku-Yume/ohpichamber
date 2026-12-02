@@ -400,12 +400,12 @@ describe('unconfirmedSends', () => {
 
     test('of another open window is never touched', async () => {
       const runtime = nextRuntime();
-      heldLocks.add('openchamber.page.other-window');
+      heldLocks.add('ohpichamber.page.other-window');
       storage.setItem(`${PREPARED_CHAT_FOLDER_KEY_PREFIX}other`, JSON.stringify({ id: 'other', pageId: 'other-window', runtimeKey: runtime, directory: folder, seen: true }));
       const { server, deleted } = fakeServer();
 
       await recoverInto(runtime, server);
-      heldLocks.delete('openchamber.page.other-window');
+      heldLocks.delete('ohpichamber.page.other-window');
       expect(deleted).toEqual([]);
       expect(folders()).toMatchObject([{ pageId: 'other-window', seen: true }]);
     });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { Message, Part, Run, Turn } from '@openchamber/agent-contract'
+import type { Message, Part, Run, Turn } from '@ohpichamber/agent-contract'
 
 import {
   extractAssistantModelChoice,
@@ -170,15 +170,15 @@ describe('resolveActiveRunModelSelection', () => {
     })).toEqual({ providerId: 'cliproxy', modelId: 'devin-swe-2' })
   })
 
-  test('preserves openchamber/auto while routing is ready', () => {
+  test('preserves ohpichamber/auto while routing is ready', () => {
     expect(resolveActiveRunModelSelection({
       isRunActive: true,
       activeRun: activeRun('r1'),
       turns: [runningTurn('t1', 'r1', ['a1'])],
       messages: [assistantMessage('a1', 'devin-swe-2', 'cliproxy')],
-      sessionSavedModel: { providerId: 'openchamber', modelId: 'auto' },
+      sessionSavedModel: { providerId: 'ohpichamber', modelId: 'auto' },
       autoReady: true,
       isStaleAuto: false,
-    })).toEqual({ providerId: 'openchamber', modelId: 'auto' })
+    })).toEqual({ providerId: 'ohpichamber', modelId: 'auto' })
   })
 })

@@ -4,7 +4,7 @@ import { currentLiveTool, useSessionLiveWorkStore } from '@/sync/session-live-wo
 import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests';
 import { findAnsweringModelKey, findSessionModelKey, limitsForAnsweringModel } from '@/lib/routing/contextWindowLimits';
 import { HostRequestError, type GuestLoadState, type GuestSessionRecord, type GuestWorkspaceQuery, type GuestWorkspaceSnapshot, type GuestWorktree } from 'ohpichamber-sdk';
-import type { Session as CanonicalSession } from '@openchamber/agent-contract';
+import type { Session as CanonicalSession } from '@ohpichamber/agent-contract';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';

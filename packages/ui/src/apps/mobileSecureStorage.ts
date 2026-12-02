@@ -4,7 +4,7 @@ import { isCapacitorApp } from '@/lib/platform';
 
 import { recordMobileConnectDebug } from './mobileConnectionDebug';
 
-export const MOBILE_SECURE_STORAGE_PREFIX = 'openchamber.mobile.';
+export const MOBILE_SECURE_STORAGE_PREFIX = 'ohpichamber.mobile.';
 const MOBILE_SECURE_TIMEOUT_MS = 3000;
 
 export const logDetail = (detail: Record<string, unknown>): string => {

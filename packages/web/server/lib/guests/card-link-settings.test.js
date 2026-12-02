@@ -28,7 +28,7 @@ const installed = async (tools = [linkTool]) => {
   roots.push(root);
   const packageRoot = path.join(root, 'package');
   await fs.mkdir(packageRoot);
-  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'tracker-test', version: '1.0.0', openchamber: {
+  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'tracker-test', version: '1.0.0', ohpichamber: {
     apiVersion: 1,
     contributes: { panel: { id: 'tracker-test', name: 'Tracker Test', icon: 'apps', entry: 'index.html' }, integration, tools },
   } }));
@@ -36,7 +36,7 @@ const installed = async (tools = [linkTool]) => {
   await fs.writeFile(path.join(packageRoot, 'main.js'), 'void 0;');
   const app = express();
   const onGuestsChanged = vi.fn();
-  registerGuestRoutes(app, { openchamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', onGuestsChanged });
+  registerGuestRoutes(app, { ohpichamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', onGuestsChanged });
   await request(app).post('/api/guests').send({ path: packageRoot }).expect(201);
   onGuestsChanged.mockClear();
   const save = (settings) => request(app).put('/api/guests/tracker-test/settings').send(settings).expect(200);

@@ -10,7 +10,7 @@ import { TimelineNoticeCard } from './TimelineNoticeCard';
 import { SyncProvider } from '@/sync/sync-context';
 import { I18nProvider } from '@/lib/i18n';
 import { ChatColumnActionsContext, ChatColumnSessionContext } from '@/components/chat/chatColumnSession';
-import type { NoticePart } from '@openchamber/agent-contract';
+import type { NoticePart } from '@ohpichamber/agent-contract';
 
 const renderCard = (notice: NoticePart) => renderToStaticMarkup(
   <I18nProvider>

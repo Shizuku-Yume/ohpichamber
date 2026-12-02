@@ -7,10 +7,10 @@ import type {
   RepositoryReferenceQuery,
   RepositoryReferencesAcrossResult,
   SourceControlReadContext,
-} from '@openchamber/ui/lib/api/types';
-import type { ChangeRequestReviewStateResult } from '@openchamber/ui/lib/source-control/types';
-import type { RepositoryReferenceReview } from '@openchamber/ui/lib/source-control/reviewSummary';
-import type { RuntimeFetchOptions } from '@openchamber/ui/lib/runtime-fetch';
+} from '@ohpichamber/ui/lib/api/types';
+import type { ChangeRequestReviewStateResult } from '@ohpichamber/ui/lib/source-control/types';
+import type { RepositoryReferenceReview } from '@ohpichamber/ui/lib/source-control/reviewSummary';
+import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import { z } from 'zod';
 import { providerPath } from './source-control-providers';
 import { parseSourceReferenceLinks } from './source-reference-link';

@@ -7,7 +7,7 @@
     tools:context=".MainActivity">
 
     <!-- The id is set in the constructor: the Capacitor bridge looks the WebView up by it. -->
-    <dev.ohpichamber.app.OpenChamberWebView
+    <dev.ohpichamber.app.OhPiChamberWebView
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

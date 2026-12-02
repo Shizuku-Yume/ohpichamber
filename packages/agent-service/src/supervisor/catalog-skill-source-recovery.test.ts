@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { CounterSchema, type SkillSourceRevisions, type SkillsCatalogState } from '@openchamber/agent-contract';
+import { CounterSchema, type SkillSourceRevisions, type SkillsCatalogState } from '@ohpichamber/agent-contract';
 import { CatalogCoordinator, type CatalogWorker } from './catalog.ts';
 
 const HostSourcesSchema = z.strictObject({ a: CounterSchema, b: CounterSchema, agent: CounterSchema });

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type { Message, Session } from '@openchamber/agent-contract'
+import type { Message, Session } from '@ohpichamber/agent-contract'
 import { useSessionUIStore } from '@/sync/session-ui-store'
 import { SyncProvider, useDirectoryStore } from '@/sync/sync-context'
 import { installHookTestDom } from '../session/sidebar/test-utils/testDom'
@@ -67,7 +67,7 @@ describe('useCurrentContextReading', () => {
   let dom: ReturnType<typeof installHookTestDom>
   let root: Root
   let restoreSpies: Array<() => void>
-  let previousSurface: typeof window.__OPENCHAMBER_SURFACE__
+  let previousSurface: typeof window.__OHPICHAMBER_SURFACE__
   let previousSessionUI: ReturnType<typeof useSessionUIStore.getState>
 
   const seed = async (sessions: Session[], messages: Message[]) => {
@@ -76,8 +76,8 @@ describe('useCurrentContextReading', () => {
 
   beforeEach(async () => {
     dom = installHookTestDom()
-    previousSurface = window.__OPENCHAMBER_SURFACE__
-    window.__OPENCHAMBER_SURFACE__ = 'desktop'
+    previousSurface = window.__OHPICHAMBER_SURFACE__
+    window.__OHPICHAMBER_SURFACE__ = 'desktop'
     restoreSpies = []
     previousSessionUI = useSessionUIStore.getState()
     useProjectsStore.setState({ projects: [{ id: 'repo', path: DIR }] })
@@ -102,7 +102,7 @@ describe('useCurrentContextReading', () => {
       currentSessionDirectory: previousSessionUI.currentSessionDirectory,
     })
     restoreSpies.forEach((restore) => restore())
-    window.__OPENCHAMBER_SURFACE__ = previousSurface
+    window.__OHPICHAMBER_SURFACE__ = previousSurface
     dom.restore()
   })
 

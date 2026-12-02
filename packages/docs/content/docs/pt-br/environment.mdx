@@ -20,23 +20,23 @@ Tudo abaixo é lido pelo próprio OhPiChamber na inicialização.
 
 ## Servidor OhPiChamber
 
-### `OPENCHAMBER_HOST`
+### `OHPICHAMBER_HOST`
 
 Endereço onde o servidor web do OhPiChamber escuta. Use `0.0.0.0` para permitir acesso de outras máquinas.
 
-### `OPENCHAMBER_LAN_URL`
+### `OHPICHAMBER_LAN_URL`
 
 O endereço que outros dispositivos da sua rede usam para acessar o OhPiChamber, por exemplo `http://192.168.1.20:3000`. Links e QR codes de pareamento oferecem esse endereço em vez do que o OhPiChamber detecta sozinho. Defina quando essa detecção errar, por exemplo no Docker, onde o OhPiChamber só vê o endereço interno do contêiner.
 
-### `OPENCHAMBER_UI_PASSWORD`
+### `OHPICHAMBER_UI_PASSWORD`
 
 Senha da interface no navegador. Use quando expor fora do localhost, por túnel ou por proxy reverso.
 
-### `OPENCHAMBER_UI_SESSION_TTL_HOURS`
+### `OHPICHAMBER_UI_SESSION_TTL_HOURS`
 
 Quanto tempo dura o login no navegador, em horas, quando "confiar neste dispositivo" está desligado. O padrão é `12`.
 
-### `OPENCHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
+### `OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
 
 Quanto tempo dura o login, em dias, num dispositivo marcado como confiável. O padrão é `7`.
 
@@ -44,37 +44,37 @@ Quanto tempo dura o login, em dias, num dispositivo marcado como confiável. O p
 
 Nome legado da variável de ambiente que sobrescreve o segredo usado para assinar os tokens de sessão da Host UI. Configura a assinatura de sessão da Host, e não o runtime do agente. Mantenha este segredo em sigilo. Quando definido, o logout global fica indisponível porque o OhPiChamber não pode rotacionar o segredo de assinatura.
 
-### `OPENCHAMBER_API_ONLY`
+### `OHPICHAMBER_API_ONLY`
 
 Inicia o OhPiChamber em modo headless quando definido como `true` ou `1`. As rotas de API continuam disponíveis para clientes desktop e mobile, mas a UI do navegador não é servida.
 
-### `OPENCHAMBER_FRAME_ANCESTORS`
+### `OHPICHAMBER_FRAME_ANCESTORS`
 
 Origens que podem mostrar o OhPiChamber dentro de um frame na própria página, separadas por espaços, por exemplo `https://dash.example.com`. `*` permite qualquer site. Por padrão só o próprio OhPiChamber e seus apps desktop e mobile podem incorporá-lo, o que impede outros sites de sobrepor os botões dele.
 
-### `OPENCHAMBER_TRUSTED_PROXIES`
+### `OHPICHAMBER_TRUSTED_PROXIES`
 
 Endereços de proxies reversos que rodam em outra máquina ou em outro contêiner, separados por vírgulas, como `192.168.1.10` ou `172.18.0.0/16`. O OhPiChamber limita as tentativas de login com falha por cliente e só lê o endereço do cliente em `X-Forwarded-For` quando a requisição vem desta máquina ou de um endereço desta lista. Um proxy fora da lista conta como um único cliente, então as tentativas com falha de uma pessoa podem impedir por um tempo que todos atrás dele façam login.
 
-### `OPENCHAMBER_DATA_DIR`
+### `OHPICHAMBER_DATA_DIR`
 
 Altera o diretório de dados do OhPiChamber. O padrão é `~/.config/ohpichamber`.
 
 Tudo o que o OhPiChamber armazena vive sob este diretório: configurações, autenticação, configurações de projetos, temas, planos e modelos de fala. Ao iniciar com um diretório de dados personalizado, as pastas `projects`, `themes` e `speech-models` que faltam são copiadas uma vez de `~/.config/ohpichamber`; pastas existentes no diretório personalizado nunca são sobrescritas ou mescladas, e os originais permanecem no lugar.
 
-### `OPENCHAMBER_CHATS_DIR`
+### `OHPICHAMBER_CHATS_DIR`
 
 Move os diretórios gerenciados de conversa que o OhPiChamber cria para conversas sem projeto. O padrão é `~/.config/ohpichamber/chats`. As conversas existentes não são movidas.
 
-### `OPENCHAMBER_COMPRESS_API`
+### `OHPICHAMBER_COMPRESS_API`
 
 Controla a compressão das respostas da API. `true` ou `1` ativa; `false` ou `0` desativa.
 
-### `OPENCHAMBER_SKIP_API_COMPRESSION`
+### `OHPICHAMBER_SKIP_API_COMPRESSION`
 
-Desativa a compressão das respostas da API quando definido como `true` ou `1`. Tem prioridade sobre `OPENCHAMBER_COMPRESS_API`.
+Desativa a compressão das respostas da API quando definido como `true` ou `1`. Tem prioridade sobre `OHPICHAMBER_COMPRESS_API`.
 
-### `OPENCHAMBER_VERBOSE_REQUEST_LOGS`
+### `OHPICHAMBER_VERBOSE_REQUEST_LOGS`
 
 Ativa logs HTTP detalhados quando definido como `true` ou `1`.
 
@@ -86,19 +86,19 @@ Envia por um proxy as requisições de saída do próprio OhPiChamber, como limi
 
 ## Terminal e Git
 
-### `OPENCHAMBER_TERMINAL_SHELL`
+### `OHPICHAMBER_TERMINAL_SHELL`
 
 Executável de shell usado nas sessões de terminal do OhPiChamber.
 
-### `OPENCHAMBER_GIT_BINARY`
+### `OHPICHAMBER_GIT_BINARY`
 
 Executável do Git usado pelos recursos Git do OhPiChamber.
 
 ### `GIT_BINARY`
 
-Override alternativo para o executável do Git. Para configuração específica do OhPiChamber, prefira `OPENCHAMBER_GIT_BINARY`.
+Override alternativo para o executável do Git. Para configuração específica do OhPiChamber, prefira `OHPICHAMBER_GIT_BINARY`.
 
-### `OPENCHAMBER_GIT_READ_CACHE_TTL_MS`
+### `OHPICHAMBER_GIT_READ_CACHE_TTL_MS`
 
 TTL, em milissegundos, para leituras de arquivos em cache baseadas em Git. Use `0` para desativar o cache durante depuração.
 
@@ -108,7 +108,7 @@ TTL, em milissegundos, para leituras de arquivos em cache baseadas em Git. Use `
 
 API key usada pelos recursos de voz do OhPiChamber quando chamam a própria OpenAI. Ela nunca é enviada a um servidor próprio compatível com OpenAI: dê a esse servidor uma chave própria nas Configurações.
 
-### `OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
+### `OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
 
 Permite base URLs remotas compatíveis com OpenAI para recursos de voz quando definido como `true` ou `1`.
 

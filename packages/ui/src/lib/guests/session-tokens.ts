@@ -1,4 +1,4 @@
-import type { Message, SessionSnapshot } from '@openchamber/agent-contract';
+import type { Message, SessionSnapshot } from '@ohpichamber/agent-contract';
 import type { GuestSessionTokenTotals } from 'ohpichamber-sdk';
 
 export const computeGuestSessionTokens = (

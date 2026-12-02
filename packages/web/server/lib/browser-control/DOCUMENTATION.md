@@ -9,13 +9,13 @@ Routes agent browser actions from the server to the client owning the in-app bro
 - `broker.js`: owns pending request lifetime—publishes one action via `emitRequest` and settles on a client result, timeout, or abort signal. Transport-agnostic.
 - `routes.js`: registers `POST /api/browser-control/active` (4 KB JSON limit), `POST /api/browser-control/claim` (4 KB), and `POST /api/browser-control/result` (2 MB, sized for full page snapshots).
 - `uploads.js`: validates `browser.upload` paths (max 10 files, 25 MB total) and serves them under a 2-minute token at `GET /api/browser-control/uploads/:token/:index` (`Cache-Control: no-store`). Reads only the calling session's directory or `os.tmpdir()/opencode` via `realpath` checks; model-supplied directory overrides cannot widen scope.
-- `../../index.js`: supplies `emitRequest`, broadcasting to OpenChamber SSE clients with `{ directory, sessionId }` context (`null` when unknown).
+- `../../index.js`: supplies `emitRequest`, broadcasting to OhPiChamber SSE clients with `{ directory, sessionId }` context (`null` when unknown).
 - `provider.js`: reads `browserProvider` on every action (`builtin` → broker; extension ID → `POST /browser-control` on its service via `../guests/service.js` with `ohpichamber-sdk` timeouts, response cap, and idle stop).
   - Reads settings and catalog freshly per action; settings or catalog read failures return `503` without running anywhere.
-  - An invalid/unapproved/disabled provider resets `browserProvider` to `builtin`, emits `openchamber:browser-provider-reset`, and runs the action in-app; `handleGuestDeactivated` performs the same reset when a guest is paused, removed, or loses approval.
+  - An invalid/unapproved/disabled provider resets `browserProvider` to `builtin`, emits `ohpichamber:browser-provider-reset`, and runs the action in-app; `handleGuestDeactivated` performs the same reset when a guest is paused, removed, or loses approval.
   - `REQUEST_FAILED` / `CANCELLED` reports that the action may or may not have run (read the page first); `RESPONSE_TOO_LARGE` reports that it ran. If the extension holds a shared surface (`../guests/surface.js`), actions return `409` while the user controls it, and running actions report agent activity.
-- `preferred-client.js` & `packages/ui/src/lib/browser/preferredClient.ts`: tracks the most recently active `browser=1` stream connection via `POST /api/browser-control/active` and broadcasts `openchamber:browser-control-preferred` (`preferredConnectionId`, `null` when disconnected or unclaimed). Reconnecting windows pass `previousConnectionId` and regain preference only if no other window took it meanwhile — a window that took it counts even after its own stream closed, so the hand-back is refused and nobody is preferred. Failed reports retry on next input except `404`/`405` (asked once per connection). Reloaded windows start unpreferred.
-- `../openchamber-control/service.js`: sole caller; maps `web` (`browser.*`) actions to the router's `request()` and validates parameters.
+- `preferred-client.js` & `packages/ui/src/lib/browser/preferredClient.ts`: tracks the most recently active `browser=1` stream connection via `POST /api/browser-control/active` and broadcasts `ohpichamber:browser-control-preferred` (`preferredConnectionId`, `null` when disconnected or unclaimed). Reconnecting windows pass `previousConnectionId` and regain preference only if no other window took it meanwhile — a window that took it counts even after its own stream closed, so the hand-back is refused and nobody is preferred. Failed reports retry on next input except `404`/`405` (asked once per connection). Reloaded windows start unpreferred.
+- `../ohpichamber-control/service.js`: sole caller; maps `web` (`browser.*`) actions to the router's `request()` and validates parameters.
 - `packages/ui/src/lib/browser/controlClient.ts`: client tab routing. Actions with `tabId` target that tab. Without `tabId`, a session uses its own shown tab, else its most recently active tab, else its newest, else the user's unowned shown tab in the same project (claimed after `PREFERRED_CLIENT_HEAD_START_MS` so a client holding the session's own tab wins); un-scoped requests use the shown tab else newest in the active project. Actions never switch the user's active tab. `browser.open` without `tabId` opens a new background tab owned by the calling session; `browser.close` closes only a tab owned by the calling session (unowned or another session's tabs—and un-scoped calls—are refused). Missing `tabId` answers "no such tab" after the claim delay.
 
 ## Annotation overlay
@@ -30,13 +30,13 @@ User annotation (`annotationOverlay.ts`, `annotationSession.ts`, `BrowserPane`) 
 Panel changes (`BrowserPane`, `controlClient`, `pageActions`, `pageDriver`, desktop driver) require rebuilding the Electron app or running `electron:dev` and posting to its API port:
 
 ```sh
-curl -s -X POST http://127.0.0.1:<api-port>/api/openchamber/control \
+curl -s -X POST http://127.0.0.1:<api-port>/api/ohpichamber/control \
   -H 'content-type: application/json' \
   -d '{"action":"browser.open","input":{"url":"http://localhost:<ui-port>/mobile.html","viewport":"mobile"},"contextDirectory":"<repo>"}'
 ```
 
-Subsequent actions (`browser.capture`, `browser.snapshot`, etc.) take `{"tabId":"<tabId>"}`. Multi-window claiming can be tested against `bun run dev` using a web tab alongside a small script subscribed to `GET /api/openchamber/events?browser=1`.
-The claiming test script reads `GET /api/openchamber/events?browser=1`, posts its `connectionId` to `/api/browser-control/active`, claims each `openchamber:browser-control-request` after a delay, and posts a result; the `browser.open` answer then says who served it (the script's own data or `drivable: false` from the web tab).
+Subsequent actions (`browser.capture`, `browser.snapshot`, etc.) take `{"tabId":"<tabId>"}`. Multi-window claiming can be tested against `bun run dev` using a web tab alongside a small script subscribed to `GET /api/ohpichamber/events?browser=1`.
+The claiming test script reads `GET /api/ohpichamber/events?browser=1`, posts its `connectionId` to `/api/browser-control/active`, claims each `ohpichamber:browser-control-request` after a delay, and posts a result; the `browser.open` answer then says who served it (the script's own data or `drivable: false` from the web tab).
 
 ## Invariants
 

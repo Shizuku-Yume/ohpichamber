@@ -86,16 +86,16 @@ const isSend = ([url]) => String(url) === 'https://relay.test/v1/push/send';
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  delete process.env.OPENCHAMBER_PUSH_RELAY_URL;
-  delete process.env.OPENCHAMBER_PUSH_RELAY_DISABLED;
-  delete process.env.OPENCHAMBER_APNS_ENVIRONMENT;
+  delete process.env.OHPICHAMBER_PUSH_RELAY_URL;
+  delete process.env.OHPICHAMBER_PUSH_RELAY_DISABLED;
+  delete process.env.OHPICHAMBER_APNS_ENVIRONMENT;
 });
 
 describe('apns runtime relay mode (default)', () => {
   it('removing a token unbinds it on the relay once no session on this server holds it, and never sends a token it did not hold', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ ok: true }));
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
     const isUnregister = ([url]) => String(url) === 'https://relay.test/v1/push/unregister-token';
 
     const runtime = createApnsRuntime(makeDeps());
@@ -129,7 +129,7 @@ describe('apns runtime relay mode (default)', () => {
           }),
     );
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
 
     const runtime = createApnsRuntime(makeDeps());
     await runtime.addOrUpdateApnsToken('s1', 'tokenA');
@@ -177,7 +177,7 @@ describe('apns runtime relay mode (default)', () => {
   it('reuses one persisted keypair (same serverId) across register + send', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ ok: true, results: [] }));
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
 
     const deps = makeDeps();
     const runtime = createApnsRuntime(deps);
@@ -194,8 +194,8 @@ describe('apns runtime relay mode (default)', () => {
   it('honors an explicit sandbox environment override for every token', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ ok: true, results: [] }));
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
-    process.env.OPENCHAMBER_APNS_ENVIRONMENT = 'sandbox';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_APNS_ENVIRONMENT = 'sandbox';
 
     const runtime = createApnsRuntime(makeDeps());
     await runtime.addOrUpdateApnsToken('s1', 'tokenA', undefined, 'ios', 'production');
@@ -208,7 +208,7 @@ describe('apns runtime relay mode (default)', () => {
   it('routes each token to its registered environment (dev build sandbox, release production)', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ ok: true, results: [] }));
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
 
     const runtime = createApnsRuntime(makeDeps());
     await runtime.addOrUpdateApnsToken('s1', 'tokenXcode', undefined, 'ios', 'sandbox');
@@ -228,7 +228,7 @@ describe('apns runtime relay mode (default)', () => {
   it('seals the text for a device that gave a key, and only for that device', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ ok: true, results: [] }));
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
     const pushKey = crypto.randomBytes(32).toString('base64');
 
     const runtime = createApnsRuntime(makeDeps());
@@ -256,7 +256,7 @@ describe('apns runtime relay mode (default)', () => {
   it('seals the richer phone text when one is given, and sends it nowhere else', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ ok: true, results: [] }));
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
     const pushKey = crypto.randomBytes(32).toString('base64');
 
     const runtime = createApnsRuntime(makeDeps());
@@ -285,7 +285,7 @@ describe('apns runtime relay mode (default)', () => {
 
     // There is no built-in relay: these exercise a relay the operator configured.
     beforeEach(() => {
-      process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+      process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
     });
 
     afterEach(() => {
@@ -405,7 +405,7 @@ describe('apns runtime relay mode (default)', () => {
   });
 
   it('no-ops (no relay call) when no tokens are registered', async () => {
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const runtime = createApnsRuntime(makeDeps());
@@ -421,7 +421,7 @@ describe('apns runtime with no relay configured', () => {
   });
 
   it('reports available once a relay URL is configured', async () => {
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
     const runtime = createApnsRuntime(makeDeps());
     await expect(runtime.resolveApnsStatus()).resolves.toEqual({ available: true, reason: null });
   });
@@ -444,12 +444,12 @@ describe('apns runtime with no relay configured', () => {
     // The reason is surfaced once, not per send.
     await runtime.sendApnsToAllUiSessions({ title: 'ready', body: 'My session' });
     expect(warn.mock.calls.map((call) => call.join(' ')).filter(message => message.startsWith('[APNs]'))).toEqual([
-      '[APNs] Remote push is unavailable: no push relay is configured. Set OPENCHAMBER_PUSH_RELAY_URL on this server to turn it on, or set OPENCHAMBER_PUSH_RELAY_DISABLED=true with OPENCHAMBER_APNS_KEY_ID / OPENCHAMBER_APNS_TEAM_ID / OPENCHAMBER_APNS_P8 for direct send.',
+      '[APNs] Remote push is unavailable: no push relay is configured. Set OHPICHAMBER_PUSH_RELAY_URL on this server to turn it on, or set OHPICHAMBER_PUSH_RELAY_DISABLED=true with OHPICHAMBER_APNS_KEY_ID / OHPICHAMBER_APNS_TEAM_ID / OHPICHAMBER_APNS_P8 for direct send.',
     ]);
   });
 
   it('reports the direct-config reason when the relay is disabled and no key is set', async () => {
-    process.env.OPENCHAMBER_PUSH_RELAY_DISABLED = 'true';
+    process.env.OHPICHAMBER_PUSH_RELAY_DISABLED = 'true';
     const runtime = createApnsRuntime(makeDeps());
     await expect(runtime.resolveApnsStatus()).resolves.toEqual({ available: false, reason: 'direct-config-missing' });
   });
@@ -466,7 +466,7 @@ describe('apns runtime direct fallback (relay disabled)', () => {
   });
 
   it('sends each token to the APNs host of its registered environment', async () => {
-    process.env.OPENCHAMBER_PUSH_RELAY_DISABLED = 'true';
+    process.env.OHPICHAMBER_PUSH_RELAY_DISABLED = 'true';
     const { environment: _environment, ...configWithoutEnvironment } = APNS_CONFIG;
     const hosts = [];
     const http2 = {
@@ -517,7 +517,7 @@ describe('apns runtime direct fallback (relay disabled)', () => {
 
 describe('apns token persistence', () => {
   it('saves the next token after a write fails on a full disk', async () => {
-    process.env.OPENCHAMBER_PUSH_RELAY_DISABLED = 'true';
+    process.env.OHPICHAMBER_PUSH_RELAY_DISABLED = 'true';
     const fsPromises = createMemoryFs();
     fsPromises.writeFile.mockImplementationOnce(async () => {
       const error = new Error('ENOSPC: no space left on device, write');
@@ -541,7 +541,7 @@ describe('clearing handled notifications from the phones', () => {
     const fetchMock = vi.fn(async (url) =>
       isRegister([url]) ? jsonResponse({ ok: true }) : jsonResponse({ results: [{ token: 'tokenGone', ok: false, drop: true }] }));
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
     const runtime = createApnsRuntime(makeDeps());
     await runtime.addOrUpdateApnsToken('s1', 'tokenPlain');
     await runtime.addOrUpdateApnsToken('s2', 'tokenSealed', undefined, 'android', undefined, crypto.randomBytes(32).toString('base64'));
@@ -569,7 +569,7 @@ describe('clearing handled notifications from the phones', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetchMock = vi.fn(async (url) => (isRegister([url]) ? jsonResponse({ ok: true }) : new Response('not found', { status: 404 })));
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
     const runtime = createApnsRuntime(makeDeps());
     await runtime.addOrUpdateApnsToken('s1', 'tokenA');
 
@@ -584,7 +584,7 @@ describe('clearing handled notifications from the phones', () => {
   it('clears more tags than the relay accepts per request', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ ok: true }));
     vi.stubGlobal('fetch', fetchMock);
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = 'https://relay.test/v1/push/send';
     const runtime = createApnsRuntime(makeDeps());
     await runtime.addOrUpdateApnsToken('s1', 'tokenA');
     const tags = Array.from({ length: 21 }, (_, index) => `question-ses_${index}@${index + 1}`);
@@ -598,7 +598,7 @@ describe('clearing handled notifications from the phones', () => {
   });
 
   it('sends a background push without an alert in direct mode', async () => {
-    process.env.OPENCHAMBER_PUSH_RELAY_DISABLED = 'true';
+    process.env.OHPICHAMBER_PUSH_RELAY_DISABLED = 'true';
     const requests = [];
     const http2 = {
       connect: () => ({

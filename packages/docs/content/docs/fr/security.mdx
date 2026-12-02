@@ -15,7 +15,7 @@ Démarrez OhPiChamber avec un mot de passe et l’UI navigateur le demandera :
 ohpichamber --ui-password be-creative-here
 ```
 
-Vous pouvez aussi le définir avec la variable d’environnement `OPENCHAMBER_UI_PASSWORD` au lieu de le mettre en ligne de commande. Après connexion, OhPiChamber mémorise l’appareil pendant un moment pour ne pas vous le redemander à chaque fois.
+Vous pouvez aussi le définir avec la variable d’environnement `OHPICHAMBER_UI_PASSWORD` au lieu de le mettre en ligne de commande. Après connexion, OhPiChamber mémorise l’appareil pendant un moment pour ne pas vous le redemander à chaque fois.
 
 Définissez toujours un mot de passe si l’instance est joignable par quelqu’un d’autre — surtout via un [tunnel](/fr/tunnels/) ou internet public.
 
@@ -49,7 +49,7 @@ C’est la méthode à utiliser sur les portables que vous gérez. Placez un fic
 |---|---|
 | macOS | `/Library/Application Support/OhPiChamber/policy.json` |
 | Windows | `C:\ProgramData\OhPiChamber\policy.json` |
-| Linux | `/etc/openchamber/policy.json` |
+| Linux | `/etc/ohpichamber/policy.json` |
 
 Le chemin ne dépend pas de la façon dont OhPiChamber est installé. L’application de bureau, le serveur web lancé depuis npm et la CLI lisent tous le même fichier. Vous pouvez le déployer avec votre outil de gestion des appareils (Jamf, Intune et autres). Pour un serveur dans Docker, montez le fichier au chemin Linux.
 
@@ -81,12 +81,12 @@ Seul `enterpriseMode` est nécessaire. `organization` s’affiche dans les Param
 Sur un serveur ou dans un conteneur, où vous maîtrisez l’environnement, ceci suffit :
 
 ```bash
-OPENCHAMBER_ENTERPRISE_MODE=1
+OHPICHAMBER_ENTERPRISE_MODE=1
 ```
 
 Sur un portable, c’est un verrou plus faible : l’application de bureau la lit dans le profil du shell de connexion (par exemple `~/.zshrc`), et l’utilisateur peut le modifier. Utilisez plutôt le fichier de politique.
 
-Avec la variable, le relais, Jev, l’accès réseau et les extensions autorisées viennent eux aussi de leurs propres variables : `OPENCHAMBER_RELAY_URL`, `OPENCHAMBER_JEV_URL`, `OPENCHAMBER_ALLOW_NETWORK_ACCESS=1`, `OPENCHAMBER_ALLOWED_EXTENSIONS` (des URL de dépôts séparées par des virgules) et `OPENCHAMBER_ALLOW_LOCAL_EXTENSIONS=1`. Dans Docker, il vous faudra celle de l’accès réseau, puisque le serveur doit écouter au-delà du conteneur.
+Avec la variable, le relais, Jev, l’accès réseau et les extensions autorisées viennent eux aussi de leurs propres variables : `OHPICHAMBER_RELAY_URL`, `OHPICHAMBER_JEV_URL`, `OHPICHAMBER_ALLOW_NETWORK_ACCESS=1`, `OHPICHAMBER_ALLOWED_EXTENSIONS` (des URL de dépôts séparées par des virgules) et `OHPICHAMBER_ALLOW_LOCAL_EXTENSIONS=1`. Dans Docker, il vous faudra celle de l’accès réseau, puisque le serveur doit écouter au-delà du conteneur.
 
 ### Masquer les catalogues de skills intégrés
 
@@ -114,7 +114,7 @@ sudo tee "/Library/Application Support/OhPiChamber/policy.json" > /dev/null <<'J
 JSON
 ```
 
-Sous Linux, c’est pareil avec `/etc/openchamber` comme dossier.
+Sous Linux, c’est pareil avec `/etc/ohpichamber` comme dossier.
 
 Sous Windows, lancez PowerShell en tant qu’administrateur. La dernière ligne ne laisse le dossier accessible en écriture qu’aux administrateurs et au système :
 
@@ -133,15 +133,15 @@ Un serveur dans Docker, ajouté à l’`environment` de `docker-compose.yml`. Le
 
 ```yaml
 environment:
-  OPENCHAMBER_UI_PASSWORD: ${OPENCHAMBER_UI_PASSWORD}
-  OPENCHAMBER_ENTERPRISE_MODE: "1"
-  OPENCHAMBER_ALLOW_NETWORK_ACCESS: "1"
+  OHPICHAMBER_UI_PASSWORD: ${OHPICHAMBER_UI_PASSWORD}
+  OHPICHAMBER_ENTERPRISE_MODE: "1"
+  OHPICHAMBER_ALLOW_NETWORK_ACCESS: "1"
   # Optional:
-  OPENCHAMBER_RELAY_URL: wss://relay.acme.com/ws
-  OPENCHAMBER_JEV_URL: https://llm.acme.com/v1/systemone
-  OPENCHAMBER_JEV_MODEL: acme-classifier
-  OPENCHAMBER_JEV_API_KEY: ${ACME_JEV_KEY}
-  OPENCHAMBER_ALLOWED_EXTENSIONS: https://github.com/acme/
+  OHPICHAMBER_RELAY_URL: wss://relay.acme.com/ws
+  OHPICHAMBER_JEV_URL: https://llm.acme.com/v1/systemone
+  OHPICHAMBER_JEV_MODEL: acme-classifier
+  OHPICHAMBER_JEV_API_KEY: ${ACME_JEV_KEY}
+  OHPICHAMBER_ALLOWED_EXTENSIONS: https://github.com/acme/
 ```
 
 Pour vérifier que ça a marché, ouvrez Paramètres → Fournisseurs : un avis sur le mode entreprise avec le nom de votre organisation apparaît en haut.
@@ -154,18 +154,18 @@ Pour vérifier que ça a marché, ouvrez Paramètres → Fournisseurs : un avis 
 - La recherche web native est désactivée dans l’agent lui-même : le Host épingle le `web_search.enabled` de OMP à off pour chaque session, donc l’outil n’apparaît même pas, et l’ajout ou le remplacement d’identifiants de recherche est empêché. Vous pouvez toujours modifier les paramètres de recherche ou supprimer les identifiants enregistrés ; les clés sont en écriture seule et ne sont jamais renvoyées.
 - Le sous-système de mémoire ne fonctionne pas : le Host épingle le `memory.backend` de OMP à off pour chaque session, donc aucun pipeline de mémoire ou d’embedding ne démarre jamais et rien n’est envoyé vers un point de terminaison de mémoire. Les deux épingles sont des overrides d’exécution, elles l’emportent donc sur toute couche de paramètres qu’un utilisateur ou un fichier de projet peut écrire.
 - Le mode entreprise ne sert plus d’intermédiaire pour décider quels serveurs MCP, modèles ou fournisseurs l’agent peut utiliser. Tout serveur MCP configuré par l’utilisateur se connecte, en mode entreprise ou non, et la connexion MCP reste refusée uniquement aux routes du Host ci-dessus. Tout identifiant configuré peut alimenter n’importe quelle session, y compris les sessions enfants lancées par l’agent ; la promesse du mode est le refus de l’entrée de fournisseurs et les interrupteurs d’égress ci-dessus, pas une liste d’autorisation par session.
-- Les [Fournisseurs de classification (Jev)](/classification-providers/) restent désactivés, y compris un point de terminaison personnalisé que quelqu’un saisit dans les Paramètres. Le filet de sécurité et Auto ne sont pas proposés, et les sessions ne passent en cours qu’à la main. Pour utiliser Jev via votre propre infrastructure, fixez un point de terminaison avec `jev` dans le fichier de politique, ou avec `OPENCHAMBER_JEV_URL` (plus `OPENCHAMBER_JEV_MODEL` et, s’il en faut une, `OPENCHAMBER_JEV_API_KEY`). Il devient le choix par défaut, on peut toujours le désactiver, et rien d’autre ne peut être choisi.
+- Les [Fournisseurs de classification (Jev)](/classification-providers/) restent désactivés, y compris un point de terminaison personnalisé que quelqu’un saisit dans les Paramètres. Le filet de sécurité et Auto ne sont pas proposés, et les sessions ne passent en cours qu’à la main. Pour utiliser Jev via votre propre infrastructure, fixez un point de terminaison avec `jev` dans le fichier de politique, ou avec `OHPICHAMBER_JEV_URL` (plus `OHPICHAMBER_JEV_MODEL` et, s’il en faut une, `OHPICHAMBER_JEV_API_KEY`). Il devient le choix par défaut, on peut toujours le désactiver, et rien d’autre ne peut être choisi.
 - La lecture à voix haute via OpenAI est désactivée. Un serveur personnalisé de synthèse vocale ou de transcription doit tourner sur la même machine. Les voix locales et les modèles de dictée locaux continuent de fonctionner.
 - Les notifications push vers les téléphones et les navigateurs ne portent qu’un titre générique comme « Agent response is ready », sans texte de message ni nom de session. Les notifications de bureau restent sur votre machine et gardent le texte complet.
 - Les [tunnels externes](/fr/tunnels/) (Cloudflare, ngrok, Tailscale) sont désactivés. Cloudflare et ngrok déchiffrent le trafic à leur périphérie et voient chaque requête en clair ; Tailscale Serve et Funnel ouvrent cette machine à d’autres appareils.
 - Les diagrammes `.drawio` s’ouvrent sous forme de texte XML. L’éditeur de diagrammes est une page de diagrams.net, et y ouvrir un diagramme lui transmet le fichier.
 - Le catalogue d’intégrations de la barre latérale est masqué. Il installe des services externes depuis une liste fournie avec OhPiChamber. Ajouter des serveurs MCP, des plugins et des skills dans les réglages fonctionne comme avant.
 - Les polices d’interface et de code chargées depuis un CDN public reviennent aux polices du système. Votre choix est conservé pour le jour où le mode est désactivé.
-- Le [Relais privé](/fr/private-relay/) ne fonctionne qu’avec un relais auto-hébergé configuré via `relayUrl` dans le fichier de politique ou `OPENCHAMBER_RELAY_URL=wss://relay.example.com/ws`. OhPiChamber n’inclut aucun relais partagé intégré (et les notifications push iOS distantes nécessitent `OPENCHAMBER_PUSH_RELAY_URL` ou une configuration APNs directe) : votre propre relais garde ainsi les métadonnées de connexion et l’accès à cette machine à l’intérieur de votre réseau. Sans URL de relais configurée, aucun appareil ne peut être associé via le relais.
-- Les pages que l’agent partage avec d’autres personnes par lien et code PIN passent uniquement par votre propre relais, celui défini avec `relayUrl` ou `OPENCHAMBER_RELAY_URL`. Le relais ne garde que la page et la réponse chiffrées, mais le lien y mène. Sans votre propre relais, le partage n’existe pas : l’agent ne se le voit pas proposer et le serveur le refuse. Ouvrir une page qu’une autre personne a partagée fonctionne de la même façon : OhPiChamber n’ouvre que les liens de votre propre relais, et sans lui un lien collé reste du texte.
-- OhPiChamber n’écoute que sur la machine où il tourne. Le réglage de bureau qui permet aux autres appareils du réseau local d’ouvrir l’application est désactivé, et le serveur refuse de démarrer sur une adresse réseau, que ce soit via la CLI (`--host`, `--lan`) ou via l’environnement. Si le fichier de politique apparaît pendant que l’application tourne, les connexions depuis d’autres machines sont coupées jusqu’au prochain démarrage. Autorisez l’accès réseau avec `"allowNetworkAccess": true` dans le fichier de politique, ou avec `OPENCHAMBER_ALLOW_NETWORK_ACCESS=1` là où l’environnement active le mode entreprise. Gardez en tête que la connexion passe en HTTP simple, donc sur un réseau partagé n’importe qui peut la lire ; placez un serveur que d’autres atteignent derrière [votre propre HTTPS](/fr/reverse-proxy/).
+- Le [Relais privé](/fr/private-relay/) ne fonctionne qu’avec un relais auto-hébergé configuré via `relayUrl` dans le fichier de politique ou `OHPICHAMBER_RELAY_URL=wss://relay.example.com/ws`. OhPiChamber n’inclut aucun relais partagé intégré (et les notifications push iOS distantes nécessitent `OHPICHAMBER_PUSH_RELAY_URL` ou une configuration APNs directe) : votre propre relais garde ainsi les métadonnées de connexion et l’accès à cette machine à l’intérieur de votre réseau. Sans URL de relais configurée, aucun appareil ne peut être associé via le relais.
+- Les pages que l’agent partage avec d’autres personnes par lien et code PIN passent uniquement par votre propre relais, celui défini avec `relayUrl` ou `OHPICHAMBER_RELAY_URL`. Le relais ne garde que la page et la réponse chiffrées, mais le lien y mène. Sans votre propre relais, le partage n’existe pas : l’agent ne se le voit pas proposer et le serveur le refuse. Ouvrir une page qu’une autre personne a partagée fonctionne de la même façon : OhPiChamber n’ouvre que les liens de votre propre relais, et sans lui un lien collé reste du texte.
+- OhPiChamber n’écoute que sur la machine où il tourne. Le réglage de bureau qui permet aux autres appareils du réseau local d’ouvrir l’application est désactivé, et le serveur refuse de démarrer sur une adresse réseau, que ce soit via la CLI (`--host`, `--lan`) ou via l’environnement. Si le fichier de politique apparaît pendant que l’application tourne, les connexions depuis d’autres machines sont coupées jusqu’au prochain démarrage. Autorisez l’accès réseau avec `"allowNetworkAccess": true` dans le fichier de politique, ou avec `OHPICHAMBER_ALLOW_NETWORK_ACCESS=1` là où l’environnement active le mode entreprise. Gardez en tête que la connexion passe en HTTP simple, donc sur un réseau partagé n’importe qui peut la lire ; placez un serveur que d’autres atteignent derrière [votre propre HTTPS](/fr/reverse-proxy/).
 - Les [extensions](/fr/extensions/) qui peuvent envoyer des données hors de la machine (celles qui parlent à une API externe, chargent depuis des adresses externes, font tourner un service en arrière-plan, font envoyer à ce service ce que l’agent dit dans les sessions, lisent les sessions du Host ou démarrent des sessions, répondent aux demandes d’autorisation de l’agent, ajoutent des instructions, fournissent des skills aux agents) ne s’installent que depuis un dépôt Git listé dans `allowedExtensions`. Une extension autorisée qui transmet des notifications ne reçoit que le titre générique, sans texte de message, nom de session ni projet, comme le téléphone. Une extension autorisée qui sert d’outil de suivi reçoit vos recherches et les identifiants des éléments que vous ouvrez, et les commentaires de session qu’elle publie portent un libellé fixe et un lien vers la session, jamais ce qui s’y est dit. Une extension autorisée qui rapporte la consommation reçoit les identifiants que le Host conserve pour les fournisseurs listés dans son manifeste, que vous avez approuvés dans son dialogue, et rien de vos sessions. Les extensions qui ne font rien de tout cela s’installent comme d’habitude. Une extension installée depuis n’importe où ailleurs reste désactivée, et les Paramètres expliquent pourquoi. La liste contient des URL de dépôts, puisqu’une extension choisit elle-même son nom ; une entrée qui se termine par `/`, comme `https://github.com/acme/`, autorise tous les dépôts en dessous. Sur les machines des personnes qui développent des extensions, `"allowLocalExtensions": true` autorise aussi l’installation depuis un dossier local. Un ZIP reste bloqué dans tous les cas.
-- Les attentes de script restent désactivées. Les attentes de script exécutent sur cette machine, toutes les quelques minutes, le JavaScript que l’agent écrit ; hors du mode entreprise, un utilisateur peut les activer dans **Paramètres → Général → OhPiChamber Tools**, mais le mode les maintient désactivées partout, et le serveur refuse d’en démarrer ou d’en exécuter une même quand le réglage est activé. Un administrateur qui les veut peut les autoriser avec `"allowScriptWaits": true` dans le fichier de politique, ou avec `OPENCHAMBER_ALLOW_SCRIPT_WAITS=1` là où l’environnement active le mode entreprise.
+- Les attentes de script restent désactivées. Les attentes de script exécutent sur cette machine, toutes les quelques minutes, le JavaScript que l’agent écrit ; hors du mode entreprise, un utilisateur peut les activer dans **Paramètres → Général → OhPiChamber Tools**, mais le mode les maintient désactivées partout, et le serveur refuse d’en démarrer ou d’en exécuter une même quand le réglage est activé. Un administrateur qui les veut peut les autoriser avec `"allowScriptWaits": true` dans le fichier de politique, ou avec `OHPICHAMBER_ALLOW_SCRIPT_WAITS=1` là où l’environnement active le mode entreprise.
 - Les variables d’environnement de **Paramètres → Général** n’atteignent pas OMP, car l’une d’elles pourrait contenir une clé de fournisseur. Git, le terminal et les actions de projet les reçoivent toujours.
 
 Les tâches du petit modèle (titres de session, récapitulatifs, messages de commit, la revue guidée des modifications) n’ont besoin d’aucun mode particulier. Elles tournent toujours sur le petit modèle choisi dans les Paramètres, sur un petit modèle du fournisseur avec lequel vous travaillez, ou sur le modèle par défaut configuré dans le Host. Elles ne se rabattent jamais sur un autre fournisseur qui se trouve simplement connecté.

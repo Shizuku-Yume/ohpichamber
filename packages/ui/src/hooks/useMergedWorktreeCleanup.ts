@@ -27,7 +27,7 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import { readSourceControlProvider } from '@/lib/source-control/providers/registry';
 
-const HANDLED_STORAGE_KEY = 'openchamber.mergedWorktreeCleanup.handled';
+const HANDLED_STORAGE_KEY = 'ohpichamber.mergedWorktreeCleanup.handled';
 const HANDLED_LIMIT = 200;
 const PASS_INTERVAL_MS = 60_000;
 const PASS_DEBOUNCE_MS = 2_000;

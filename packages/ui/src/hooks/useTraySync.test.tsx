@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { useTraySync } from './useTraySync';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -32,14 +32,14 @@ describe('Dock badge with the macOS menu bar disabled', () => {
     if (args?.dockBadgeCount !== undefined) counts.push(args.dockBadgeCount);
     return null;
   };
-  const listen = async (event: string) => { if (event === 'openchamber:tray-action') listenerCount += 1; return () => {}; };
+  const listen = async (event: string) => { if (event === 'ohpichamber:tray-action') listenerCount += 1; return () => {}; };
   const intervals = () => { intervalCount += 1; return 1; };
   // Unread state lives on the session's metadata now: an idle turn whose
   // viewed watermark never caught up is what raises the badge.
   // Upserting through the store keeps its record map and its ordered view in
   // agreement, so the badge reads the same unread state the row does.
   const append = (id: string) => {
-    const unread = { openchamber: { workbench: { lastIdleAt: Date.now(), viewedAt: undefined } } };
+    const unread = { ohpichamber: { workbench: { lastIdleAt: Date.now(), viewedAt: undefined } } };
     const existing = useGlobalSessionsStore.getState().entityById.get(id) ?? session(id);
     useGlobalSessionsStore.getState().upsertSession({ ...existing, metadata: unread });
   };
@@ -50,9 +50,9 @@ describe('Dock badge with the macOS menu bar disabled', () => {
   beforeEach(() => {
     dom = new Window({ url: 'http://localhost/' });
     Object.assign(dom, {
-      __OPENCHAMBER_PLATFORM__: 'darwin',
-      __OPENCHAMBER_ELECTRON__: { runtime: 'electron', trayEnabled: false },
-      __OPENCHAMBER_DESKTOP__: { invoke, listen },
+      __OHPICHAMBER_PLATFORM__: 'darwin',
+      __OHPICHAMBER_ELECTRON__: { runtime: 'electron', trayEnabled: false },
+      __OHPICHAMBER_DESKTOP__: { invoke, listen },
       setInterval: intervals,
       setTimeout: globalThis.setTimeout,
       clearTimeout: globalThis.clearTimeout,
@@ -69,10 +69,10 @@ describe('Dock badge with the macOS menu bar disabled', () => {
       const method = (init?.method ?? 'GET').toUpperCase();
       const metadata = /\/api\/agent\/v1\/sessions\/[^/]+\/metadata$/.test(url);
       if (metadata && method === 'GET') {
-        return Response.json({ sessionId: 'root', revision: '1', metadata: { openchamber: { workbench: { lastIdleAt: 1, viewedAt: 1 } } } });
+        return Response.json({ sessionId: 'root', revision: '1', metadata: { ohpichamber: { workbench: { lastIdleAt: 1, viewedAt: 1 } } } });
       }
       if (metadata && method === 'PATCH') {
-        return Response.json({ sessionId: 'root', revision: '2', metadata: { openchamber: { workbench: { lastIdleAt: 1, viewedAt: 1 } } } });
+        return Response.json({ sessionId: 'root', revision: '2', metadata: { ohpichamber: { workbench: { lastIdleAt: 1, viewedAt: 1 } } } });
       }
       if (method === 'POST' && /\/api\/sessions\/[^/]+\/view$/.test(url)) {
         return new Response(null, { status: 204 });
@@ -167,7 +167,7 @@ describe('Dock badge with the macOS menu bar disabled', () => {
   });
 
   test('does not publish desktop state outside Electron', async () => {
-    Object.assign(dom, { __OPENCHAMBER_ELECTRON__: undefined });
+    Object.assign(dom, { __OHPICHAMBER_ELECTRON__: undefined });
     await act(async () => root.render(<Harness />));
     append('root');
     await flush();

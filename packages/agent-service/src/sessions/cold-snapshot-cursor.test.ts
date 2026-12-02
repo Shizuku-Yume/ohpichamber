@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import { z } from 'zod';
-import { RuntimeSessionSchema, SessionSnapshotSchema } from '@openchamber/agent-contract';
+import { RuntimeSessionSchema, SessionSnapshotSchema } from '@ohpichamber/agent-contract';
 import { AgentService } from '../supervisor/service.ts';
 const ListeningPortSchema = z.object({ port: z.number().int().positive() });
 

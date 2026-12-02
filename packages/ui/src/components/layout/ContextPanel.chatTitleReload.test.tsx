@@ -2,7 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 import { OpenSubtaskButton } from '@/components/chat/message/parts/toolRow/OpenSubtaskButton';
 import { TooltipProvider } from '@/components/ui/tooltip';

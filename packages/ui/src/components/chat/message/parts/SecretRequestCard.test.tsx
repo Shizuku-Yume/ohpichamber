@@ -31,8 +31,8 @@ mock.module('./ToolPart', () => ({ default: () => <div data-tool-row /> }));
 const { createRoot } = await import('react-dom/client');
 const { SecretRequestCard, SecretRunCard } = await import('./SecretRequestCard');
 const part: CanonicalToolView = {
-  id: 'part-1', sessionID: 'ses-1', messageID: 'msg-1', callID: 'call-1', tool: 'openchamber_secret',
-  call: { type: 'tool_call', partId: 'part-1', toolCallId: 'call-1', toolName: 'openchamber_secret', input: {}, status: 'running' },
+  id: 'part-1', sessionID: 'ses-1', messageID: 'msg-1', callID: 'call-1', tool: 'ohpichamber_secret',
+  call: { type: 'tool_call', partId: 'part-1', toolCallId: 'call-1', toolName: 'ohpichamber_secret', input: {}, status: 'running' },
   result: undefined,
   state: { status: 'running', input: {}, metadata: {}, time: { start: 0 } },
 };

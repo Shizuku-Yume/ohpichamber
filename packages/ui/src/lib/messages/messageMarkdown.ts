@@ -1,4 +1,4 @@
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { extractTerminalContexts } from './terminalContext';
 
 export function excerptMarkdown(text: string, limit: number): string {

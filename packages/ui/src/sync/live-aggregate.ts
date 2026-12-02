@@ -1,4 +1,4 @@
-import type { Session, SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { Session, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import type { State } from './types';
 import { countSyncPerformance } from './performance-diagnostics';
 

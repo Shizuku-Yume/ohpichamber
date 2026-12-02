@@ -25,7 +25,7 @@ beforeEach(() => {
   dom = installHookTestDom();
   root = createRoot(dom.container);
   spyOn(Date, 'now').mockImplementation(() => now);
-  getSafeStorage().removeItem('openchamber.sessionRetention.clock');
+  getSafeStorage().removeItem('ohpichamber.sessionRetention.clock');
   run = spyOn(retention, 'runSessionRetentionCleanup').mockImplementation(async () => {
     useUIStore.setState({ autoDeleteLastRunAt: Date.now() });
     return { completedIds: [], failedIds: [], action: 'delete' };

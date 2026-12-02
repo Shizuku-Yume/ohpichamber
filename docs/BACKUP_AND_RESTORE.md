@@ -7,7 +7,7 @@ Operator procedure for backing up and restoring OhPiChamber Host state and Oh My
 OhPiChamber state is divided between the **Host Gateway data directory** and the **OMP Agent directory**.
 
 ### Host Gateway Data Directory
-Default location: `~/.config/ohpichamber` (or the directory specified by `OPENCHAMBER_DATA_DIR`).
+Default location: `~/.config/ohpichamber` (or the directory specified by `OHPICHAMBER_DATA_DIR`).
 
 - **`host-metadata.sqlite`** (plus `-wal` and `-shm` sidecars):
   - Schema: Managed by `packages/web/server/lib/host/metadata-sqlite.ts` with `PRAGMA user_version = 9` (9 ordered migrations).
@@ -27,7 +27,7 @@ Default location: `~/.config/ohpichamber` (or the directory specified by `OPENCH
   - **`remote-clients.json`**: Hashed remote client tokens (`oc_client_...`).
   - **`push-subscriptions.json`**, **`apns-tokens.json`**: Web push and APNs notification registrations.
   - **`cloudflare-managed-remote-tunnels.json`**, **`cloudflare-named-tunnels.json`**: Saved Cloudflare tunnel configurations and presets.
-  - **`chats/`**: Managed chat working directories (moved by `OPENCHAMBER_CHATS_DIR`; if set, back up that directory too).
+  - **`chats/`**: Managed chat working directories (moved by `OHPICHAMBER_CHATS_DIR`; if set, back up that directory too).
 - **`jwt-secret`** (optional, mode `0600`): Signing secret for browser UI session cookies. Omitting it rotates the secret on next start and signs out active UI sessions; include it only when preserving sessions on a trusted host.
 - **`speech-models/`** (optional/large): Downloaded local dictation models; can be re-downloaded from Settings.
 - **`message-queue.json`** (legacy): Immutable conversion source for prompt queues.
@@ -97,14 +97,14 @@ Host SQLite databases run in WAL mode (`PRAGMA journal_mode = WAL`). Sequential 
 
 3. **Archive Host Gateway data**:
    ```bash
-   DATA_DIR="${OPENCHAMBER_DATA_DIR:-$HOME/.config/ohpichamber}"
+   DATA_DIR="${OHPICHAMBER_DATA_DIR:-$HOME/.config/ohpichamber}"
    if [ ! -d "$DATA_DIR" ]; then
      echo "Error: Host data directory not found or not a directory: $DATA_DIR" >&2
      exit 1
    fi
 
-   # Define concrete backup root (default to $HOME/ohpichamber-backups, override with OPENCHAMBER_BACKUP_DIR):
-   BACKUP_ROOT="${OPENCHAMBER_BACKUP_DIR:-$HOME/ohpichamber-backups}"
+   # Define concrete backup root (default to $HOME/ohpichamber-backups, override with OHPICHAMBER_BACKUP_DIR):
+   BACKUP_ROOT="${OHPICHAMBER_BACKUP_DIR:-$HOME/ohpichamber-backups}"
    mkdir -p "$BACKUP_ROOT" || { echo "Error: Failed to create backup root directory: $BACKUP_ROOT" >&2; exit 1; }
    if [ ! -w "$BACKUP_ROOT" ]; then
      echo "Error: Backup root directory is not writable: $BACKUP_ROOT" >&2
@@ -143,9 +143,9 @@ Host SQLite databases run in WAL mode (`PRAGMA journal_mode = WAL`). Sequential 
      fi
    done
 
-   # If OPENCHAMBER_CHATS_DIR relocates chats outside DATA_DIR, back it up separately
-   if [ -n "${OPENCHAMBER_CHATS_DIR:-}" ] && [ -d "$OPENCHAMBER_CHATS_DIR" ]; then
-     cp -rp "$OPENCHAMBER_CHATS_DIR" "$BACKUP_DEST/chats-external" || { echo "Error: Failed to copy OPENCHAMBER_CHATS_DIR" >&2; exit 1; }
+   # If OHPICHAMBER_CHATS_DIR relocates chats outside DATA_DIR, back it up separately
+   if [ -n "${OHPICHAMBER_CHATS_DIR:-}" ] && [ -d "$OHPICHAMBER_CHATS_DIR" ]; then
+     cp -rp "$OHPICHAMBER_CHATS_DIR" "$BACKUP_DEST/chats-external" || { echo "Error: Failed to copy OHPICHAMBER_CHATS_DIR" >&2; exit 1; }
    fi
 
    # Copy persistent JSON files when present
@@ -200,7 +200,7 @@ Host SQLite databases run in WAL mode (`PRAGMA journal_mode = WAL`). Sequential 
      exit 1
    fi
 
-   BACKUP_ROOT="${OPENCHAMBER_BACKUP_DIR:-$HOME/ohpichamber-backups}"
+   BACKUP_ROOT="${OHPICHAMBER_BACKUP_DIR:-$HOME/ohpichamber-backups}"
    OMP_BACKUP_DEST="$BACKUP_ROOT/omp-sessions-${TIMESTAMP:-$(date +%Y%m%d%H%M%S)}"
    mkdir -p "$OMP_BACKUP_DEST" || { echo "Error: Failed to create OMP backup destination directory: $OMP_BACKUP_DEST" >&2; exit 1; }
    if [ ! -w "$OMP_BACKUP_DEST" ]; then
@@ -262,7 +262,7 @@ Host SQLite databases run in WAL mode (`PRAGMA journal_mode = WAL`). Sequential 
      exit 1
    fi
 
-   RESTORE_DIR="${OPENCHAMBER_DATA_DIR:-$HOME/.config/ohpichamber}"
+   RESTORE_DIR="${OHPICHAMBER_DATA_DIR:-$HOME/.config/ohpichamber}"
    mkdir -p "$RESTORE_DIR" || { echo "Error: Failed to create restore directory: $RESTORE_DIR" >&2; exit 1; }
    if [ ! -w "$RESTORE_DIR" ]; then
      echo "Error: Restore directory is not writable: $RESTORE_DIR" >&2
@@ -381,9 +381,9 @@ Host SQLite databases run in WAL mode (`PRAGMA journal_mode = WAL`). Sequential 
      fi
    done
 
-   if [ -n "${OPENCHAMBER_CHATS_DIR:-}" ] && [ -d "$BACKUP_DEST/chats-external" ]; then
-     mkdir -p "$OPENCHAMBER_CHATS_DIR" || { echo "Error: Failed to create OPENCHAMBER_CHATS_DIR" >&2; exit 1; }
-     cp -rp "$BACKUP_DEST/chats-external/." "$OPENCHAMBER_CHATS_DIR/" || { echo "Error: Failed to restore OPENCHAMBER_CHATS_DIR" >&2; exit 1; }
+   if [ -n "${OHPICHAMBER_CHATS_DIR:-}" ] && [ -d "$BACKUP_DEST/chats-external" ]; then
+     mkdir -p "$OHPICHAMBER_CHATS_DIR" || { echo "Error: Failed to create OHPICHAMBER_CHATS_DIR" >&2; exit 1; }
+     cp -rp "$BACKUP_DEST/chats-external/." "$OHPICHAMBER_CHATS_DIR/" || { echo "Error: Failed to restore OHPICHAMBER_CHATS_DIR" >&2; exit 1; }
    fi
 
    for host_file in \

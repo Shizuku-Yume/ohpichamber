@@ -1,5 +1,5 @@
-import { parseModelSelector } from '@openchamber/agent-contract';
-import type { CapturedSendOptions } from '@openchamber/agent-contract';
+import { parseModelSelector } from '@ohpichamber/agent-contract';
+import type { CapturedSendOptions } from '@ohpichamber/agent-contract';
 import type { SettingsDocument } from '../settings/settings-helpers.js';
 import { asNonEmptyString } from '../shared/guards.js';
 

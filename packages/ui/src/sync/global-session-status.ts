@@ -1,7 +1,7 @@
 
 
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
-import type { CanonicalEvent, RuntimeSession, Session, SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { CanonicalEvent, RuntimeSession, Session, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import {
   applySessionOrderingMutations,
   reconcileSessionActivitySnapshot,

@@ -2,11 +2,11 @@
 
 ## Purpose
 
-A workflow is a JavaScript script an agent writes to fan a task out across child sessions (reviews, audits, migrations, cross-checked research). OpenChamber runs the script on the Host server so the proposing session stays free. Each run is stored in `awaiting-approval` until the user approves it, and its report is delivered back into the proposing session when the run ends.
+A workflow is a JavaScript script an agent writes to fan a task out across child sessions (reviews, audits, migrations, cross-checked research). OhPiChamber runs the script on the Host server so the proposing session stays free. Each run is stored in `awaiting-approval` until the user approves it, and its report is delivered back into the proposing session when the run ends.
 
 Workflow agents nest under the proposing session through `parentSessionId`. The sidebar leaves them out of its subagent rows (one run can start a hundred), keyed on the run records' agent session IDs; the run's chat card and the Workflows panel open them.
 
-The `openchamber_workflow` tool is controlled by `agentWorkflowToolEnabled` (`Settings → General → OpenChamber Tools`, enabled unless `false`; `isWorkflowFeatureAvailable()` returns `true`). When disabled, the Host withholds the tool and UI hides the Workflows surfaces (`packages/ui/src/lib/workflows/availability.ts`).
+The `ohpichamber_workflow` tool is controlled by `agentWorkflowToolEnabled` (`Settings → General → OhPiChamber Tools`, enabled unless `false`; `isWorkflowFeatureAvailable()` returns `true`). When disabled, the Host withholds the tool and UI hides the Workflows surfaces (`packages/ui/src/lib/workflows/availability.ts`).
 
 ## Ownership
 
@@ -15,28 +15,28 @@ The `openchamber_workflow` tool is controlled by `agentWorkflowToolEnabled` (`Se
 - `agent-session.ts`: creates each workflow agent as a canonical child session (`sessionService.create` with `parentSessionId: run.parentSessionId` and `agentId: null` at Host admission, ignoring any script `agent` persona while retaining `model`, `label`, and `schema`), prompts once with `sessionService.send`, polls `sessionService.history` for the terminal turn by `runId` (`followUp` for schema retries), interrupts active runs on stop, reads last assistant usage (`readUsage`), and posts completed/failed reports via `postSynthetic`.
 - `json-schema.ts`: JSON Schema subset checked for `agent({ schema })` (`type`, `properties`, `required`, `additionalProperties: false`, `items`, `enum`) and contradiction detection.
 - `store.ts`: persists runs under `<data-dir>/workflow-runs/`, mode `0o600`, max 100 runs.
-- `runtime.ts`: run lifecycle, limits, prompt-keyed replay, report delivery, recovery (`start`/`deliverPending`), and `openchamber` / `workflow.*` actions (`executeAction`).
+- `runtime.ts`: run lifecycle, limits, prompt-keyed replay, report delivery, recovery (`start`/`deliverPending`), and `ohpichamber` / `workflow.*` actions (`executeAction`).
 - `routes.ts`: `createWorkflowsModule` and `registerWorkflowRoutes`:
-  - `GET /api/openchamber/workflows?sessionId=` or `?directory=` (repeatable for project + worktrees)
-  - `GET /api/openchamber/workflows/saved?directory=`
-  - `POST /api/openchamber/workflows/start` `{ directory, scriptDirectory?, sessionId?, name, args? }` (starts a saved workflow immediately)
-  - `GET /api/openchamber/workflows/:runId` (logs, script, args, result)
-  - `GET /api/openchamber/workflows/:runId/agents/:key` (prompt, schema, result, error)
-  - `POST /api/openchamber/workflows/:runId/{approve,decline,stop,resume}`
-  - `DELETE /api/openchamber/workflows/:runId` (finished runs only — a running or waiting run is stopped or declined first; the agents' sessions stay). Cancels the throttled broadcast and emits `openchamber:workflow-run-removed`. The agent tool has no delete action: removing a run is the user's call.
+  - `GET /api/ohpichamber/workflows?sessionId=` or `?directory=` (repeatable for project + worktrees)
+  - `GET /api/ohpichamber/workflows/saved?directory=`
+  - `POST /api/ohpichamber/workflows/start` `{ directory, scriptDirectory?, sessionId?, name, args? }` (starts a saved workflow immediately)
+  - `GET /api/ohpichamber/workflows/:runId` (logs, script, args, result)
+  - `GET /api/ohpichamber/workflows/:runId/agents/:key` (prompt, schema, result, error)
+  - `POST /api/ohpichamber/workflows/:runId/{approve,decline,stop,resume}`
+  - `DELETE /api/ohpichamber/workflows/:runId` (finished runs only — a running or waiting run is stopped or declined first; the agents' sessions stay). Cancels the throttled broadcast and emits `ohpichamber:workflow-run-removed`. The agent tool has no delete action: removing a run is the user's call.
 - `contracts.ts`: shared runtime and store boundary types.
 
-Tool declarations live in `packages/agent-service/src/worker/host-tool.ts`, action definitions in `../openchamber-control/actions.ts`, and `WORKFLOW_GUIDANCE` in `../session-knowledge/runtime.ts`.
+Tool declarations live in `packages/agent-service/src/worker/host-tool.ts`, action definitions in `../ohpichamber-control/actions.ts`, and `WORKFLOW_GUIDANCE` in `../session-knowledge/runtime.ts`.
 
 ## Lifecycle
 
-1. `workflow.run` parses the script (or loads `.openchamber/workflows/<name>.js`), saves a run in `awaiting-approval`, and returns `runId` immediately.
+1. `workflow.run` parses the script (or loads `.ohpichamber/workflows/<name>.js`), saves a run in `awaiting-approval`, and returns `runId` immediately.
 2. Approve starts the run (`running`); decline settles it as `declined`.
-3. Each `agent()` acquires a concurrency slot (`MAX_CONCURRENT_AGENTS = 8`), creates its child session, persists `sessionId` immediately, and awaits turn completion. State changes broadcast `openchamber:workflow-run` (throttled per run at 250 ms).
+3. Each `agent()` acquires a concurrency slot (`MAX_CONCURRENT_AGENTS = 8`), creates its child session, persists `sessionId` immediately, and awaits turn completion. State changes broadcast `ohpichamber:workflow-run` (throttled per run at 250 ms).
 4. Script return settles as `completed` (`resume: true`); throwing settles as `failed` (`resume: true`); stopping interrupts active sessions and settles as `stopped` (`resume: false`).
-5. `deliverReport` posts `<openchamber-workflow runId name state>` into `parentSessionId` via `sessionService.send` with `[{ kind: 'synthetic', text }]` only when `report.resume` is `true` (completed or failed runs; declined/stopped reports stay in the run record, because the canonical send always starts a turn and the user is the one who acted). The message carries metadata `{ source: 'openchamber-workflow', runId, name, state }`. Completed-run reports cut the result text at `RESULT_CHAR_LIMIT = 50_000` with a pointer to `workflow.result`.
+5. `deliverReport` posts `<ohpichamber-workflow runId name state>` into `parentSessionId` via `sessionService.send` with `[{ kind: 'synthetic', text }]` only when `report.resume` is `true` (completed or failed runs; declined/stopped reports stay in the run record, because the canonical send always starts a turn and the user is the one who acted). The message carries metadata `{ source: 'ohpichamber-workflow', runId, name, state }`. Completed-run reports cut the result text at `RESULT_CHAR_LIMIT = 50_000` with a pointer to `workflow.result`.
 
-`workflow.status` and `workflow.result` inspect runs owned by the calling session. `workflow.save` writes `.openchamber/workflows/<name>.js`.
+`workflow.status` and `workflow.result` inspect runs owned by the calling session. `workflow.save` writes `.ohpichamber/workflows/<name>.js`.
 
 ## Invariants
 
@@ -46,7 +46,7 @@ Tool declarations live in `packages/agent-service/src/worker/host-tool.ts`, acti
 - `agent()` resolves to response text, parsed JSON (when `schema` is given), or `null` on failure, stop, schema contradiction, or exhausting 3 schema attempts; only a non-string/empty prompt rejects with `TypeError`.
 - `parallel(tasks)` runs all tasks through the limiter and maps throwing tasks to `null`. `pipeline(items, ...stages)` chains `(previous, item, index)` per item and short-circuits on `null`/`undefined`.
 - An agent's phase is the `phase` option of its `agent()` call, else the last `phase()` the script ran; it moves the run's `currentPhase` when the agent starts, and a phase not in `meta.phases` joins `phases`, so a pipeline that files agents under phases shows progress like a script that calls `phase()`. The phase is presentation only and excluded from the replay key.
-- Schema answers come from the `openchamber` tool's `workflow.answer` action (`runtime.ts` `answer()`) or bare JSON in the final assistant text (up to 2 `followUp` retries). An accepted `workflow.answer` stands even if the turn later errors, unless the run is stopped.
+- Schema answers come from the `ohpichamber` tool's `workflow.answer` action (`runtime.ts` `answer()`) or bare JSON in the final assistant text (up to 2 `followUp` retries). An accepted `workflow.answer` stands even if the turn later errors, unless the run is stopped.
 - Reports mint `messageId` and commit before delivery; `409` and `404` mark the report delivered. Delivery re-checks report identity on every attempt so a concurrent `resume` supersedes older attempts.
 - Lightened (settled, persisted) runs keep one character past the preview limit so `truncate` adds its ellipsis exactly when the full text would have; the preview is copied through JSON so a slice of a long answer cannot keep the whole string alive. Settled runs read via `get()` stay whole until the next save lightens them.
 - `deliverPending()` waits for recovery to finish (so reports of runs it just settled go too) and can be called again while it runs; one stale run's recovery failure withholds that report without blocking other runs. Restart never reruns agents automatically.
@@ -58,7 +58,7 @@ Tool declarations live in `packages/agent-service/src/worker/host-tool.ts`, acti
 - On startup, `running` runs are recovered as `stopped` unless `ownerPid` is alive in another process whose `ownerStartedAt` matches (Linux `/proc/<pid>/stat` boot ID + start ticks after the final `)`, macOS `ps` UTC start, Windows PowerShell start ticks; `EPERM` counts as alive). Missing `ownerStartedAt` preserves a live PID conservatively.
 - Replay keys on `sha256([prompt, options])` plus occurrence index. `Math.random()`, `Date.now()`, and `new Date()` without arguments throw in the sandbox so prompts stay deterministic across resumes.
 - Model inheritance uses the proposing session's last assistant `providerId`/`modelId` when `options.model` is omitted. `readUsage` records the agent's last assistant `modelUsed` and `usage` after completion.
-- `routes.ts` registers `/api/openchamber/workflows/saved` before `/:runId` so Express does not treat `saved` as a run id.
+- `routes.ts` registers `/api/ohpichamber/workflows/saved` before `/:runId` so Express does not treat `saved` as a run id.
 
 ## Decisions
 

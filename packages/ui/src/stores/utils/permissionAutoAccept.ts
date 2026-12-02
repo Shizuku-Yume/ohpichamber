@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 const permissionModeSchema = z.enum(["ask", "safety", "auto"]);
 

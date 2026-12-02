@@ -7,7 +7,7 @@ const LC_UUID = 0x1b;
 const MACH_HEADER_64_SIZE = 32;
 
 const deriveExecutableUuid = (appId) => {
-  const bytes = crypto.createHash('sha256').update(`openchamber-executable-uuid:${appId}`).digest().subarray(0, 16);
+  const bytes = crypto.createHash('sha256').update(`ohpichamber-executable-uuid:${appId}`).digest().subarray(0, 16);
   // external: https://www.rfc-editor.org/rfc/rfc9562.html#section-5.8 Set UUID version 8 and variant bits for the app-derived identifier.
   bytes[6] = (bytes[6] & 0x0f) | 0x80;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;

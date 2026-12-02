@@ -1,4 +1,4 @@
-import { SessionSchema, type Session } from "@openchamber/agent-contract"
+import { SessionSchema, type Session } from "@ohpichamber/agent-contract"
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from "@/lib/runtime-switch"
 import { countSyncPersistenceSerialization, countSyncPersistenceStorageWrite } from "./performance-diagnostics"
 import type { ProjectMeta } from "./types"
@@ -7,7 +7,7 @@ import { z } from "zod"
 const PERSISTED_SESSION_LIMIT = 50
 const SESSION_CACHE_FALLBACK_LIMITS = [PERSISTED_SESSION_LIMIT, 25, 10, 5, 1] as const
 const SESSION_PERSIST_THROTTLE_MS = 2_000
-const MANAGED_CHATS_CACHE_SCOPE = "openchamber:managed-chats"
+const MANAGED_CHATS_CACHE_SCOPE = "ohpichamber:managed-chats"
 const GLOBAL_SNAPSHOT_LIMITS = [200, 100, 50, 25, 10] as const
 const GLOBAL_SNAPSHOT_MAX_CHARS = 256 * 1024
 const GLOBAL_SNAPSHOT_VERSION = 1
@@ -162,7 +162,7 @@ subscribeRuntimeEndpointWillChange(({ previousRuntimeKey }) => cancelPendingSess
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", flushPendingSessionWrites, { capture: true })
   window.addEventListener("beforeunload", flushPendingSessionWrites, { capture: true })
-  window.addEventListener("openchamber:flush-persisted-state", flushPendingSessionWrites)
+  window.addEventListener("ohpichamber:flush-persisted-state", flushPendingSessionWrites)
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushPendingSessionWrites() })
     document.addEventListener("freeze", flushPendingSessionWrites)

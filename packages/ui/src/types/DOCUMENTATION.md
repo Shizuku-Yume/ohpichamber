@@ -32,13 +32,13 @@ serve arrives as an extension id.
 
 ### Quota results
 
-- Built-in provider ids are the ones OpenChamber reads itself. An installed
+- Built-in provider ids are the ones OhPiChamber reads itself. An installed
   extension that provides quota is named `ext-<extension id>` by the server.
 - `UsageWindowGiftReset.grantType` is the z.ai grant kind delivered per record
   by the list API. It is sent back unchanged on activation, and an absent value
   makes the runtimes fall back to `GLOBAL`.
 - `accountLabel` names the sign-in the numbers came from when that is not the
-  sign-in OpenChamber chats as.
+  sign-in OhPiChamber chats as.
 
 ### Worktree metadata
 

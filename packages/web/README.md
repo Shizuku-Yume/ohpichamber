@@ -1,4 +1,4 @@
-# <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/Shizuku-Yume/ohpichamber/raw/HEAD/docs/references/badges/openchamber-logo-dark.svg"><img src="https://github.com/Shizuku-Yume/ohpichamber/raw/HEAD/docs/references/badges/openchamber-logo-light.svg" width="32" height="32" align="absmiddle" /></picture> ohpichamber
+# <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/Shizuku-Yume/ohpichamber/raw/HEAD/docs/references/badges/ohpichamber-logo-dark.svg"><img src="https://github.com/Shizuku-Yume/ohpichamber/raw/HEAD/docs/references/badges/ohpichamber-logo-light.svg" width="32" height="32" align="absmiddle" /></picture> ohpichamber
 
 [![GitHub stars](https://img.shields.io/github/stars/Shizuku-Yume/ohpichamber?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgZmlsbD0iI2YxZWNlYyIgdmlld0JveD0iMCAwIDI1NiAyNTYiPjxwYXRoIGQ9Ik0yMjkuMDYsMTA4Ljc5bC00OC43LDQyLDE0Ljg4LDYyLjc5YTguNCw4LjQsMCwwLDEtMTIuNTIsOS4xN0wxMjgsMTg5LjA5LDczLjI4LDIyMi43NGE4LjQsOC40LDAsMCwxLTEyLjUyLTkuMTdsMTQuODgtNjIuNzktNDguNy00MkE4LjQ2LDguNDYsMCwwLDEsMzEuNzMsOTRMOTUuNjQsODguOGwyNC42Mi01OS42YTguMzYsOC4zNiwwLDAsMSwxNS40OCwwbDI0LjYyLDU5LjZMMjI0LjI3LDk0QTguNDYsOC40NiwwLDAsMSwyMjkuMDYsMTA4Ljc5WiIgb3BhY2l0eT0iMC4yIj48L3BhdGg%2BPHBhdGggZD0iTTIzOS4xOCw5Ny4yNkExNi4zOCwxNi4zOCwwLDAsMCwyMjQuOTIsODZsLTU5LTQuNzZMMTQzLjE0LDI2LjE1YTE2LjM2LDE2LjM2LDAsMCwwLTMwLjI3LDBMOTAuMTEsODEuMjMsMzEuMDgsODZhMTYuNDYsMTYuNDYsMCwwLDAtOS4zNywyOC44Nmw0NSwzOC44M0w1MywyMTEuNzVhMTYuMzgsMTYuMzgsMCwwLDAsMjQuNSwxNy44MkwxMjgsMTk4LjQ5bDUwLjUzLDMxLjA4QTE2LjQsMTYuNCwwLDAsMCwyMDMsMjExLjc1bC0xMy43Ni01OC4wNyw0NS0zOC44M0ExNi40MywxNi40MywwLDAsMCwyMzkuMTgsOTcuMjZabS0xNS4zNCw1LjQ3LTQ4LjcsNDJhOCw4LDAsMCwwLTIuNTYsNy45MWwxNC44OCw2Mi44YS4zNy4zNywwLDAsMS0uMTcuNDhjLS4xOC4xNC0uMjMuMTEtLjM4LDBsLTU0LjcyLTMzLjY1YTgsOCwwLDAsMC04LjM4LDBMNjkuMDksMjE1Ljk0Yy0uMTUuMDktLjE5LjEyLS4zOCwwYS4zNy4zNywwLDAsMS0uMTctLjQ4bDE0Ljg4LTYyLjhhOCw4LDAsMCwwLTIuNTYtNy45MWwtNDguNy00MmMtLjEyLS4xLS4yMy0uMTktLjEzLS41cy4xOC0uMjcuMzMtLjI5bDYzLjkyLTUuMTZBOCw4LDAsMCwwLDEwMyw5MS44NmwyNC42Mi01OS42MWMuMDgtLjE3LjExLS4yNS4zNS0uMjVzLjI3LjA4LjM1LjI1TDE1Myw5MS44NmE4LDgsMCwwLDAsNi43NSw0LjkybDYzLjkyLDUuMTZjLjE1LDAsLjI0LDAsLjMzLjI5UzIyNCwxMDIuNjMsMjIzLjg0LDEwMi43M1oiPjwvcGF0aD48L3N2Zz4%3D&logoColor=FFFCF0&labelColor=100F0F&color=66800B)](https://github.com/Shizuku-Yume/ohpichamber/stargazers)
 [![GitHub release](https://img.shields.io/github/v/release/Shizuku-Yume/ohpichamber?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgZmlsbD0iI2YxZWNlYyIgdmlld0JveD0iMCAwIDI1NiAyNTYiPjxwYXRoIGQ9Ik0xMjgsMTI5LjA5VjIzMmE4LDgsMCwwLDEtMy44NC0xbC04OC00OC4xOGE4LDgsMCwwLDEtNC4xNi03VjgwLjE4YTgsOCwwLDAsMSwuNy0zLjI1WiIgb3BhY2l0eT0iMC4yIj48L3BhdGg%2BPHBhdGggZD0iTTIyMy42OCw2Ni4xNSwxMzUuNjgsMThhMTUuODgsMTUuODgsMCwwLDAtMTUuMzYsMGwtODgsNDguMTdhMTYsMTYsMCwwLDAtOC4zMiwxNHY5NS42NGExNiwxNiwwLDAsMCw4LjMyLDE0bDg4LDQ4LjE3YTE1Ljg4LDE1Ljg4LDAsMCwwLDE1LjM2LDBsODgtNDguMTdhMTYsMTYsMCwwLDAsOC4zMi0xNFY4MC4xOEExNiwxNiwwLDAsMCwyMjMuNjgsNjYuMTVaTTEyOCwzMmw4MC4zNCw0NC0yOS43NywxNi4zLTgwLjM1LTQ0Wk0xMjgsMTIwLDQ3LjY2LDc2bDMzLjktMTguNTYsODAuMzQsNDRaTTQwLDkwbDgwLDQzLjc4djg1Ljc5TDQwLDE3NS44MlptMTc2LDg1Ljc4aDBsLTgwLDQzLjc5VjEzMy44MmwzMi0xNy41MVYxNTJhOCw4LDAsMCwwLDE2LDBWMTA3LjU1TDIxNiw5MHY4NS43N1oiPjwvcGF0aD48L3N2Zz4%3D&logoColor=FFFCF0&labelColor=100F0F&color=205EA6)](https://github.com/Shizuku-Yume/ohpichamber/releases/latest)
@@ -23,7 +23,7 @@ If no other `omp` is on `PATH`, the `ohpichamber` CLI installs a launcher on fir
 
 ### Monorepo development scripts
 
-Source server runs need built `@openchamber/agent-contract` and `@openchamber/agent-service` (`dist` exports); direct embedders of `server/index.js` run `bun run --cwd packages/web dev:server:prepare` from the repo root first.
+Source server runs need built `@ohpichamber/agent-contract` and `@ohpichamber/agent-service` (`dist` exports); direct embedders of `server/index.js` run `bun run --cwd packages/web dev:server:prepare` from the repo root first.
 
 ```bash
 # Repository root
@@ -51,7 +51,7 @@ ohpichamber --port 8080              # Custom port
 ohpichamber --lan --port 3000        # Listen on 0.0.0.0 (LAN)
 ohpichamber --ui-password secret     # Password-protect browser UI
 ohpichamber startup enable           # Install and start native user service
-OPENCHAMBER_UI_PASSWORD=secret ohpichamber startup enable
+OHPICHAMBER_UI_PASSWORD=secret ohpichamber startup enable
 ohpichamber startup status           # Show native service status
 ohpichamber startup disable          # Remove native service
 ohpichamber tunnel help              # Tunnel subcommands
@@ -95,13 +95,13 @@ ohpichamber connect-url --port 3000 --api-only --lan --server http://workstation
 
 | Variable | Description |
 |----------|-------------|
-| `OPENCHAMBER_HOST` | Bind hostname (default: `127.0.0.1`; `0.0.0.0` for LAN/remote on trusted networks) |
-| `OPENCHAMBER_VERBOSE_REQUEST_LOGS` | `true` to log every HTTP request (off by default) |
-| `OPENCHAMBER_GITLAB_CLIENT_ID` | OAuth app ID for GitLab device flow (overrides built-in `gitlab.com` app for self-managed instances; PAT and `glab` work without it) |
-| `OPENCHAMBER_SKIP_API_COMPRESSION` | `true` to disable gzip on `/api/*` |
-| `OPENCHAMBER_COMPRESS_API` | `true`/`false` to force or disable `/api/*` compression (disabled by default in Desktop) |
-| `OPENCHAMBER_FS_UPLOAD_MAX_BYTES` | Max file upload size in bytes (default: 100 MiB) |
-| `OPENCHAMBER_TERMINAL_SHELL` | Preferred shell executable for the `Auto` setting before platform defaults |
+| `OHPICHAMBER_HOST` | Bind hostname (default: `127.0.0.1`; `0.0.0.0` for LAN/remote on trusted networks) |
+| `OHPICHAMBER_VERBOSE_REQUEST_LOGS` | `true` to log every HTTP request (off by default) |
+| `OHPICHAMBER_GITLAB_CLIENT_ID` | OAuth app ID for GitLab device flow (overrides built-in `gitlab.com` app for self-managed instances; PAT and `glab` work without it) |
+| `OHPICHAMBER_SKIP_API_COMPRESSION` | `true` to disable gzip on `/api/*` |
+| `OHPICHAMBER_COMPRESS_API` | `true`/`false` to force or disable `/api/*` compression (disabled by default in Desktop) |
+| `OHPICHAMBER_FS_UPLOAD_MAX_BYTES` | Max file upload size in bytes (default: 100 MiB) |
+| `OHPICHAMBER_TERMINAL_SHELL` | Preferred shell executable for the `Auto` setting before platform defaults |
 
 </details>
 
@@ -122,7 +122,7 @@ The Agent Service remains on loopback behind the authenticated Host; pair `--hos
 ```bash
 mkdir -p data/ohpichamber data/omp data/ssh workspaces
 chown -R 1000:1000 data/ workspaces
-OPENCHAMBER_UI_PASSWORD="your-strong-password" docker compose up -d
+OHPICHAMBER_UI_PASSWORD="your-strong-password" docker compose up -d
 ```
 
 Mounted volumes:
@@ -131,7 +131,7 @@ Mounted volumes:
 - `./data/ssh:/home/ohpichamber/.ssh`: SSH keys and config
 - `./workspaces:/home/ohpichamber/workspaces`: project repositories
 
-Optional environment variables (`OPENCHAMBER_UI_PASSWORD`, `OPENCHAMBER_HOST`, `OPENCHAMBER_TUNNEL_MODE=quick|managed-remote|managed-local`, `OPENCHAMBER_TUNNEL_PROVIDER=cloudflare`). `managed-remote` also takes `OPENCHAMBER_TUNNEL_HOSTNAME` and `OPENCHAMBER_TUNNEL_TOKEN`; `managed-local` takes `OPENCHAMBER_TUNNEL_CONFIG` pointing inside `/home/ohpichamber/...` (plus any mounted `credentials-file`).
+Optional environment variables (`OHPICHAMBER_UI_PASSWORD`, `OHPICHAMBER_HOST`, `OHPICHAMBER_TUNNEL_MODE=quick|managed-remote|managed-local`, `OHPICHAMBER_TUNNEL_PROVIDER=cloudflare`). `managed-remote` also takes `OHPICHAMBER_TUNNEL_HOSTNAME` and `OHPICHAMBER_TUNNEL_TOKEN`; `managed-local` takes `OHPICHAMBER_TUNNEL_CONFIG` pointing inside `/home/ohpichamber/...` (plus any mounted `credentials-file`).
 
 Verify both processes after startup:
 

@@ -21,7 +21,7 @@ import {
   OMP_MODEL_TOKENIZERS,
   OMP_THINKING_EFFORTS,
   OMP_THINKING_MODES,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import {
   COMPAT_BOOLEAN_FLAGS,
   COMPAT_MAX_TOKENS_FIELDS,

@@ -2,7 +2,7 @@ import type {
   Model,
   ModelCatalogInfo,
   ProviderModelDiscoveryResult,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import {
   catalogInputs,
   createModelRow,

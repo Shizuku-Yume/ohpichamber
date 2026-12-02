@@ -92,7 +92,7 @@ const ACTIVE_PROJECT_STORAGE_KEY = 'activeProjectId';
 
 const getLocalRuntimeOrigin = (): string => {
   if (typeof window === 'undefined') return '';
-  const value = (window as typeof window & { __OPENCHAMBER_LOCAL_ORIGIN__?: string }).__OPENCHAMBER_LOCAL_ORIGIN__;
+  const value = (window as typeof window & { __OHPICHAMBER_LOCAL_ORIGIN__?: string }).__OHPICHAMBER_LOCAL_ORIGIN__;
   return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
 };
 
@@ -885,10 +885,10 @@ export const useProjectsStore = create<ProjectsStore>()(
 );
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('openchamber:settings-sync-failed', () => {
+  window.addEventListener('ohpichamber:settings-sync-failed', () => {
     useProjectsStore.setState({ serverSnapshotFailed: true });
   });
-  window.addEventListener('openchamber:settings-synced', (event: Event) => {
+  window.addEventListener('ohpichamber:settings-synced', (event: Event) => {
     const detail = (event as CustomEvent<SettingsSyncedDetail>).detail;
     if (detail && typeof detail === 'object' && detail.settings) {
       useProjectsStore.getState().synchronizeFromSettings(detail.settings, {

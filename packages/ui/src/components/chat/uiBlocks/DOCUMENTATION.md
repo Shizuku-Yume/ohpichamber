@@ -2,7 +2,7 @@
 
 ## Ownership
 
-An assistant reply can carry fenced `openui-lang` blocks. This module owns the component catalog (`catalog.ts`), block parsing and rendering (`UiBlock.tsx`), reply submission (`replyAnswer.ts`), and the built-in guidance text (`guidance.ts`). The Markdown renderer decides where a block draws (`MarkdownCode`, `MarkdownUiBlock`). The Agent Service delivers the generated guidance inside the native `openchamber_render` tool description.
+An assistant reply can carry fenced `openui-lang` blocks. This module owns the component catalog (`catalog.ts`), block parsing and rendering (`UiBlock.tsx`), reply submission (`replyAnswer.ts`), and the built-in guidance text (`guidance.ts`). The Markdown renderer decides where a block draws (`MarkdownCode`, `MarkdownUiBlock`). The Agent Service delivers the generated guidance inside the native `ohpichamber_render` tool description.
 
 ## Invariants
 
@@ -10,7 +10,7 @@ An assistant reply can carry fenced `openui-lang` blocks. This module owns the c
 - `catalog.ts` is the single source for the parser, validation, and agent component signatures. Extension components (`contributes.blocks`) cannot claim a built-in name or one already claimed by an earlier extension. After changing the catalog, run `bun run --cwd packages/ui ui-blocks:generate`; `guidance.test.ts` fails while the worker copy is stale.
 - A finished block with any parser error, undefined or unused name, `$state`/query/mutation, or no `Stack` root draws only its source and diagnostic reasons, except a reply block with no fields, Buttons, or expressions (and not cut short) renders its sound parts with the lost-part notice beneath it. A block never drops parts silently.
 - While streaming, a node renders the last props that parsed against its schema; nodes that have never parsed draw nothing.
-- Fields and Buttons are active only once a block is finished inside a settled assistant reply or a waiting `openchamber_render` page; elsewhere they render disabled.
+- Fields and Buttons are active only once a block is finished inside a settled assistant reply or a waiting `ohpichamber_render` page; elsewhere they render disabled.
 - A waiting page takes one answer: pressing a button submits immediately and freezes the block.
 - In a reply block, presses select choices rather than sending immediately. Each card with a unique title is one decision named by that title; elsewhere buttons sharing a `value` form a decision (buttons without a `value` form one group). Each decision takes a button, the card's note alone, or both. Once every decision has an answer, or the user presses "Send chosen", all answers submit together and the block freezes. Answered cards without fields fold with their answer and a Change toggle; narrow cards put the title on its own row.
 - A reply block with fields and no Button gets a "Send" button and Sent / Not sent status line; it stays disabled until a field has a value and disappears after send. On a failed send, clearing every field disables Send and hides "Not sent" until a value is entered (blocks with an answering extension frame keep the line). Blocks with any Button send through those buttons alone.
@@ -32,11 +32,11 @@ Detached exports use `UiBlock` without a session provider; nested Markdown inher
 
 ### Why an extension's component is a frame in the block
 
-Active extensions add components to `parseUiBlock` (`contributes.blocks`), and the server formats their signatures into `openchamber.extensions` so `lang-core` stays out of `packages/web`. `ExtensionBlockFrame` mounts each call inside the extension's sandboxed frame once the block is finished and first scrolled into view (`IntersectionObserver`); once mounted it stays mounted, and remembered heights restore the frame's geometry across virtualization remounts. When an extension is absent, its component is unknown and the reply renders remaining sound parts with an unavailability notice. Mobile surfaces (hosted mobile web and Capacitor) mark the guest catalog unsupported, so extension components never resolve there and draw as unknown.
+Active extensions add components to `parseUiBlock` (`contributes.blocks`), and the server formats their signatures into `ohpichamber.extensions` so `lang-core` stays out of `packages/web`. `ExtensionBlockFrame` mounts each call inside the extension's sandboxed frame once the block is finished and first scrolled into view (`IntersectionObserver`); once mounted it stays mounted, and remembered heights restore the frame's geometry across virtualization remounts. When an extension is absent, its component is unknown and the reply renders remaining sound parts with an unavailability notice. Mobile surfaces (hosted mobile web and Capacitor) mark the guest catalog unsupported, so extension components never resolve there and draw as unknown.
 
 ### Why OpenUI's language and only `lang-core`
 
-`lang-core` streams prefix-by-prefix so blocks grow live and diagnostics identify component, argument, and signature. `@openuidev/react-lang` and `@openuidev/react-ui` bundle competing UI/icon stacks and override styling; rendering the evaluated tree with OpenChamber components preserves theme consistency and bundle size.
+`lang-core` streams prefix-by-prefix so blocks grow live and diagnostics identify component, argument, and signature. `@openuidev/react-lang` and `@openuidev/react-ui` bundle competing UI/icon stacks and override styling; rendering the evaluated tree with OhPiChamber components preserves theme consistency and bundle size.
 
 ### Why the worker gets generated text and not the catalog
 
@@ -44,7 +44,7 @@ Exporting a generated signature string keeps the catalog, parser, and browser de
 
 ### Why a reply's answer records metadata and sends synthetic context
 
-`sendUiBlockReplyAnswer` (`replyAnswer.ts`) writes the answer into `session.metadata.openchamber.uiBlockAnswers` via `patchSessionMetadata` so every client renders the block as answered after reload, then sends `sendMessage` with `context: [{ kind: 'synthetic', text }]` using the session's last model selection (`resolveReplyOptions`) so the agent continues without a visible user bubble. Sending per-press user messages would trigger a turn per card instead of collecting all decisions together. A waiting `openchamber_render` call submits through `/api/openchamber/render/answer` instead.
+`sendUiBlockReplyAnswer` (`replyAnswer.ts`) writes the answer into `session.metadata.ohpichamber.uiBlockAnswers` via `patchSessionMetadata` so every client renders the block as answered after reload, then sends `sendMessage` with `context: [{ kind: 'synthetic', text }]` using the session's last model selection (`resolveReplyOptions`) so the agent continues without a visible user bubble. Sending per-press user messages would trigger a turn per card instead of collecting all decisions together. A waiting `ohpichamber_render` call submits through `/api/ohpichamber/render/answer` instead.
 
 ### Why unsent reply choices stay in `sessionStorage`
 
@@ -71,11 +71,11 @@ Chart series colors, badge tones, legend dots, bars, and boxes share `../lib/vis
 
 ### Why a waiting form always offers a note and Send
 
-Waiting `openchamber_render` forms always include an "Add a note" slot before their trailing button row (`noteSlot` -> `data.note`) and append a "Send" button when no `Button` is present, ensuring users can qualify or submit choices even if the agent omitted them. Reply blocks with fields and no `Button` get the same Send button (requiring at least one non-empty value) and remove it after send; per-card note toggles sit at the end of card button rows and reveal "Answer with the note only".
+Waiting `ohpichamber_render` forms always include an "Add a note" slot before their trailing button row (`noteSlot` -> `data.note`) and append a "Send" button when no `Button` is present, ensuring users can qualify or submit choices even if the agent omitted them. Reply blocks with fields and no `Button` get the same Send button (requiring at least one non-empty value) and remove it after send; per-card note toggles sit at the end of card button rows and reveal "Answer with the note only".
 
 ### Why a waiting form steps through Tabs
 
-On a waiting `openchamber_render` page, `Tabs` renders Next on every tab except the last (and moves the note/Send to the last tab when no trailing buttons exist). Next focuses the opened tab (`preventScroll`) and emits `openchamber:tab-step` (`../lib/scroll/DOCUMENTATION.md`) so the timeline scrolls the tab start into view while keeping host controls (such as Decline) below the block.
+On a waiting `ohpichamber_render` page, `Tabs` renders Next on every tab except the last (and moves the note/Send to the last tab when no trailing buttons exist). Next focuses the opened tab (`preventScroll`) and emits `ohpichamber:tab-step` (`../lib/scroll/DOCUMENTATION.md`) so the timeline scrolls the tab start into view while keeping host controls (such as Decline) below the block.
 
 ### Why a titled card is one decision
 

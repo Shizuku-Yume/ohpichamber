@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { hostTurnEndedAt } from './sessionSourceClock';
 
 export interface SessionAssistPayload {
@@ -9,7 +9,7 @@ export interface SessionAssistPayload {
 }
 
 function getSessionAssist(session: Session | null | undefined): SessionAssistPayload | null {
-  const assist = session?.metadata?.openchamber?.assist;
+  const assist = session?.metadata?.ohpichamber?.assist;
   if (!assist) return null;
   const recap = assist.recap.trim();
   const suggestion = assist.suggestion.trim();

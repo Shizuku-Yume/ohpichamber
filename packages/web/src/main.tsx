@@ -1,16 +1,16 @@
 import { createConfiguredWebAPIs, getDesktopRelayRestoreReady } from './runtimeConfig';
 import { registerSW } from 'virtual:pwa-register';
 
-import type { RuntimeAPIs } from '@openchamber/ui/lib/api/types';
-import { resolveHostedSurface, watchHostedSurfaceViewport, type HostedSurface } from '@openchamber/ui/lib/runtimeSurface';
-import { importWithChunkRecovery } from '@openchamber/ui/lib/chunkLoadRecovery';
-import '@openchamber/ui/index.css';
-import '@openchamber/ui/styles/fonts';
+import type { RuntimeAPIs } from '@ohpichamber/ui/lib/api/types';
+import { resolveHostedSurface, watchHostedSurfaceViewport, type HostedSurface } from '@ohpichamber/ui/lib/runtimeSurface';
+import { importWithChunkRecovery } from '@ohpichamber/ui/lib/chunkLoadRecovery';
+import '@ohpichamber/ui/index.css';
+import '@ohpichamber/ui/styles/fonts';
 
 declare global {
   interface Window {
-    __OPENCHAMBER_RUNTIME_APIS__?: RuntimeAPIs;
-    __OPENCHAMBER_SURFACE__?: HostedSurface;
+    __OHPICHAMBER_RUNTIME_APIS__?: RuntimeAPIs;
+    __OHPICHAMBER_SURFACE__?: HostedSurface;
   }
 }
 
@@ -82,15 +82,15 @@ const unregisterDevelopmentServiceWorkers = (): void => {
 };
 
 const start = async (): Promise<void> => {
-  window.__OPENCHAMBER_RUNTIME_APIS__ = createConfiguredWebAPIs();
+  window.__OHPICHAMBER_RUNTIME_APIS__ = createConfiguredWebAPIs();
 
 
 
   watchHostedSurfaceViewport();
 
   if (hostedSurface === 'mobile') {
-    const { renderMobileApp } = await importWithChunkRecovery(() => import('@openchamber/ui/apps/renderMobileApp'));
-    renderMobileApp(window.__OPENCHAMBER_RUNTIME_APIS__);
+    const { renderMobileApp } = await importWithChunkRecovery(() => import('@ohpichamber/ui/apps/renderMobileApp'));
+    renderMobileApp(window.__OHPICHAMBER_RUNTIME_APIS__);
     return;
   }
 
@@ -99,14 +99,14 @@ const start = async (): Promise<void> => {
 
 
 
-  await importWithChunkRecovery(() => import('@openchamber/ui/main'));
+  await importWithChunkRecovery(() => import('@ohpichamber/ui/main'));
 };
 
 void start();
 
 if (import.meta.hot) {
-  import.meta.hot.on('openchamber:theme-updated', (theme: unknown) => {
-    window.dispatchEvent(new CustomEvent('openchamber:theme-hmr', { detail: theme }));
+  import.meta.hot.on('ohpichamber:theme-updated', (theme: unknown) => {
+    window.dispatchEvent(new CustomEvent('ohpichamber:theme-hmr', { detail: theme }));
   });
 }
 

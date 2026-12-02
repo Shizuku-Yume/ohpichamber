@@ -107,7 +107,7 @@ describe('annotation overlay script', () => {
     const run = new Function('window', 'document', 'requestAnimationFrame', `return ${script}`);
     try {
       const completion = run(win, win.document, (callback: FrameRequestCallback) => callback(0));
-      const host = win.document.querySelector('[data-openchamber-annotation]');
+      const host = win.document.querySelector('[data-ohpichamber-annotation]');
       expect(host?.getAttribute('popover')).toBe('manual');
 
       let reachedPage = 0;
@@ -169,7 +169,7 @@ describe('annotation overlay script', () => {
     const run = new Function('window', 'document', 'requestAnimationFrame', `return ${script}`);
     try {
       const completion = run(win, win.document, (callback: FrameRequestCallback) => callback(0));
-      const layer = win.document.querySelector('[data-openchamber-annotation-input]');
+      const layer = win.document.querySelector('[data-ohpichamber-annotation-input]');
       expect(layer).not.toBeNull();
       expect(win.document.activeElement).toBe(layer);
       const tools = [...shadow.root!.querySelectorAll('.tools button')];
@@ -178,7 +178,7 @@ describe('annotation overlay script', () => {
 
       win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       expect(await completion).toBeNull();
-      expect(win.document.querySelector('[data-openchamber-annotation-input]')).toBeNull();
+      expect(win.document.querySelector('[data-ohpichamber-annotation-input]')).toBeNull();
     } finally {
       await win.happyDOM.close();
     }
@@ -198,7 +198,7 @@ describe('annotation overlay script', () => {
     const win = new Window({ url: 'http://annotation.test' });
     const shadow = captureShadowRoots(win);
     const asked: string[] = [];
-    Object.assign(win, { __openchamberAnnotationSend: (message: string) => { asked.push(message); } });
+    Object.assign(win, { __ohpichamberAnnotationSend: (message: string) => { asked.push(message); } });
     const run = new Function('window', 'document', 'requestAnimationFrame', `return ${voiceScript}`);
     try {
       const completion = run(win, win.document, (callback: FrameRequestCallback) => callback(0));
@@ -237,7 +237,7 @@ describe('annotation overlay script', () => {
       const toggle = new win.Event('toggle');
       Object.defineProperty(toggle, 'newState', { value: 'open' });
       button.dispatchEvent(toggle);
-      expect(win.document.querySelector('[data-openchamber-annotation]')).toBeNull();
+      expect(win.document.querySelector('[data-ohpichamber-annotation]')).toBeNull();
 
       button.click();
       expect(pageClicks).toBe(1);

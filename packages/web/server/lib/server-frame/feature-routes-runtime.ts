@@ -32,8 +32,8 @@ import { createProviderReadCache } from '../provider-read-cache/index.js';
 import { createTrackedItemReaders } from '../tracked-items/readers.js';
 import { createTrackedItemsPersistence } from '../tracked-items/persistence.js';
 import { registerTrackedItemsRoutes } from '../tracked-items/routes.js';
-import { registerOpenChamberSessionRoutes } from '../openchamber-sessions/routes.js';
-import { registerOpenChamberControlRoutes } from '../openchamber-control/routes.js';
+import { registerOhPiChamberSessionRoutes } from '../ohpichamber-sessions/routes.js';
+import { registerOhPiChamberControlRoutes } from '../ohpichamber-control/routes.js';
 import { registerOmpCommandRoutes } from '../omp-command/routes.js';
 import { buildHostOmpCommandContext } from '../omp-command/host-context.js';
 import { registerMarkdownImageGrantRoutes } from '../markdown-image-grants/routes.js';
@@ -49,7 +49,7 @@ import type { Application } from '../shared/http-contracts.js';
 import { isString } from '../shared/object-guards.js';
 import type * as quotaIndex from '../quota/index.js';
 import type * as smallModelIndex from '../small-model/index.js';
-import type { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 import type { createExtensionNotificationChannels } from '../notifications/extension-channels.js';
 import type { QuotaRoutesDependencies } from '../quota/routes.js';
 import type { InstalledGuest } from '../guests/catalog.js';
@@ -62,7 +62,7 @@ import type { createProjectConfigRuntime } from '../projects/project-config.js';
 import type { createProjectContextRuntime } from '../project-context/runtime.js';
 import type { createScheduledTaskService } from '../scheduled-tasks/service.js';
 import type { createWorktreeBootstrapStore } from '../git/worktree-bootstrap-storage.js';
-import type { createLaterPages } from '../openchamber-control/later-pages.js';
+import type { createLaterPages } from '../ohpichamber-control/later-pages.js';
 import type { createSharePagesRuntime } from '../share-pages/runtime.js';
 import type { createReceivedPagesRuntime } from '../share-pages/received-runtime.js';
 import type { createWorkflowsModule } from '../workflows/routes.js';
@@ -117,8 +117,8 @@ import {
   stashApply as gitStashApplyService, stashDrop as gitStashDropService,
   listStashes as gitListStashesService, getBranches as gitBranchesService,
 } from '../git/service.js';
-import { fillSessionWorktreeMoveBridge } from '../openchamber-sessions/worktree-move-bridge.js';
-import { OpenChamberControlError } from '../openchamber-control/error.js';
+import { fillSessionWorktreeMoveBridge } from '../ohpichamber-sessions/worktree-move-bridge.js';
+import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import { worktreeSetupOf } from '../projects/worktree-setup.js';
 import { createPrivateRepositoryIdentityResolver } from '../source-control/repository-identity.js';
 import { createSourceControlAuditStore } from '../source-control/audit-storage.js';
@@ -141,10 +141,10 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   spawn: typeof nodeChildProcess.spawn;
   resolveGitBinaryForSpawn: () => string;
   createFsSearchRuntime: typeof createFsSearchRuntime;
-  openchamberDataDir: string;
+  ohpichamberDataDir: string;
   onGuestDeactivated: (event: { guestId: string; removed?: boolean }) => Promise<void> | void;
   surfaceViewerHeaders: Parameters<typeof registerGuestRoutes>[1]['surfaceViewerHeaders'];
-  openchamberUserConfigRoot: string;
+  ohpichamberUserConfigRoot: string;
   managedChatsRoot: string;
   normalizeDirectoryPath: Parameters<typeof registerFsRoutes>[1]['normalizeDirectoryPath'];
   resolveProjectDirectory: Parameters<typeof registerFsRoutes>[1]['resolveProjectDirectory'];
@@ -167,9 +167,9 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   sessionKnowledgeRuntime: Parameters<typeof registerSessionKnowledgeRoutes>[1]['sessionKnowledgeRuntime'];
   scheduledTasksRuntime: Parameters<typeof registerScheduledTaskRoutes>[1]['scheduledTasksRuntime'];
   scheduledTaskService: ReturnType<typeof createScheduledTaskService>;
-  openChamberSessionService: ReturnType<typeof createOpenChamberSessionService>;
-  openChamberControlService: Parameters<typeof registerOpenChamberControlRoutes>[1]['controlService'];
-  getOpenChamberEventClients: Parameters<typeof registerScheduledTaskRoutes>[1]['getOpenChamberEventClients'];
+  ohPiChamberSessionService: ReturnType<typeof createOhPiChamberSessionService>;
+  ohPiChamberControlService: Parameters<typeof registerOhPiChamberControlRoutes>[1]['controlService'];
+  getOhPiChamberEventClients: Parameters<typeof registerScheduledTaskRoutes>[1]['getOhPiChamberEventClients'];
   writeSseEvent: Parameters<typeof registerScheduledTaskRoutes>[1]['writeSseEvent'];
   worktreeBootstrapStore: ReturnType<typeof createWorktreeBootstrapStore>;
   messageQueueRuntime: Parameters<typeof registerMessageQueueRoutes>[1];
@@ -192,7 +192,7 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   sessionWorktreeMoveBridge: Parameters<typeof fillSessionWorktreeMoveBridge>[0];
   scheduledWorktreeBridge?: Parameters<typeof fillScheduledWorktreeBridge>[0];
   readWorktreeSetup?: ((projectId: string) => Promise<WorktreeSetupInput>) | undefined;
-  openchamberVersion: string;
+  ohpichamberVersion: string;
   themesDir?: string | null;
   isRequestOriginAllowed: RequestOriginChecker;
   laterPagesRuntime?: ReturnType<typeof createLaterPages> | null;
@@ -230,7 +230,7 @@ export const createFeatureRoutesRuntime = () => {
   let stopTrackerSessionStatus = () => { };
   const gitRuntimeIdentity = Object.freeze({
     id: `server_${crypto.randomUUID()}`,
-    platform: process.env.OPENCHAMBER_RUNTIME === 'desktop' ? 'desktop' : 'web',
+    platform: process.env.OHPICHAMBER_RUNTIME === 'desktop' ? 'desktop' : 'web',
   });
 
   let quotaProviders: typeof quotaIndex | null = null;
@@ -307,10 +307,10 @@ export const createFeatureRoutesRuntime = () => {
       spawn,
       resolveGitBinaryForSpawn,
       createFsSearchRuntime,
-      openchamberDataDir,
+      ohpichamberDataDir,
       onGuestDeactivated,
       surfaceViewerHeaders,
-      openchamberUserConfigRoot,
+      ohpichamberUserConfigRoot,
       managedChatsRoot,
       normalizeDirectoryPath,
       resolveProjectDirectory,
@@ -335,9 +335,9 @@ export const createFeatureRoutesRuntime = () => {
       sessionKnowledgeRuntime,
       scheduledTasksRuntime,
       scheduledTaskService,
-      openChamberSessionService,
-      openChamberControlService,
-      getOpenChamberEventClients,
+      ohPiChamberSessionService,
+      ohPiChamberControlService,
+      getOhPiChamberEventClients,
       writeSseEvent,
       worktreeBootstrapStore,
       messageQueueRuntime,
@@ -356,7 +356,7 @@ export const createFeatureRoutesRuntime = () => {
       readNativeReports,
       resolvePrimaryWorktreeRoot,
       resolveWorktreeTopLevel,
-      openchamberVersion,
+      ohpichamberVersion,
     } = routeDependencies;
 
     registerSettingsUtilityRoutes(app, {
@@ -365,7 +365,7 @@ export const createFeatureRoutesRuntime = () => {
       deleteImportedTheme,
     });
 
-    const customThemesDir = routeDependencies.themesDir ?? (openchamberUserConfigRoot ? path.join(openchamberUserConfigRoot, 'themes') : null);
+    const customThemesDir = routeDependencies.themesDir ?? (ohpichamberUserConfigRoot ? path.join(ohpichamberUserConfigRoot, 'themes') : null);
     themeFolderWatch?.stop();
     themeFolderWatch = customThemesDir
       ? createThemeFolderWatch({
@@ -373,10 +373,10 @@ export const createFeatureRoutesRuntime = () => {
         path,
         themesDir: customThemesDir,
         onChange: () => {
-          const clients = getOpenChamberEventClients();
+          const clients = getOhPiChamberEventClients();
           for (const client of clients) {
             try {
-              writeSseEvent(client, { type: 'openchamber:themes-changed', properties: {} });
+              writeSseEvent(client, { type: 'ohpichamber:themes-changed', properties: {} });
             } catch {
               clients.delete(client);
             }
@@ -394,7 +394,7 @@ export const createFeatureRoutesRuntime = () => {
       fsPromises,
       path,
       crypto: routeCrypto,
-      openchamberDataDir,
+      ohpichamberDataDir,
       sanitizeProjects,
       readSettingsFromDiskMigrated,
       persistSettings,
@@ -410,16 +410,16 @@ export const createFeatureRoutesRuntime = () => {
       projectConfigRuntime,
       scheduledTasksRuntime,
       scheduledTaskService,
-      getOpenChamberEventClients,
+      getOhPiChamberEventClients,
       writeSseEvent,
     });
 
-    registerOpenChamberSessionRoutes(app, {
+    registerOhPiChamberSessionRoutes(app, {
       isRequestOriginAllowed: routeDependencies.isRequestOriginAllowed,
-      sessionService: openChamberSessionService,
+      sessionService: ohPiChamberSessionService,
     });
 
-    registerOpenChamberControlRoutes(app, { controlService: openChamberControlService, laterPages: routeDependencies.laterPagesRuntime ?? null });
+    registerOhPiChamberControlRoutes(app, { controlService: ohPiChamberControlService, laterPages: routeDependencies.laterPagesRuntime ?? null });
 
     registerOmpCommandRoutes(app, {
       buildContext: () => buildHostOmpCommandContext(),
@@ -436,7 +436,7 @@ export const createFeatureRoutesRuntime = () => {
       fsPromises,
       path,
       crypto: routeCrypto,
-      openchamberDataDir,
+      ohpichamberDataDir,
       readSettingsFromDiskMigrated,
       persistResolvedSettings: routeDependencies.persistResolvedSettings,
     });
@@ -444,7 +444,7 @@ export const createFeatureRoutesRuntime = () => {
       fsPromises,
       path,
       crypto: routeCrypto,
-      sessionService: openChamberSessionService,
+      sessionService: ohPiChamberSessionService,
       resolveSessionScope,
       approvedTempRoot: os.tmpdir(),
     });
@@ -453,7 +453,7 @@ export const createFeatureRoutesRuntime = () => {
 
     const { getProfile, getGlobalIdentity, resolveRepositoryGitPaths, spawnOutsideProjects } = await import('../git/index.js');
 
-    const extensionQuotaGuests = () => listInstalledGuests({ persistPath: extensionsPersistPath(openchamberDataDir) });
+    const extensionQuotaGuests = () => listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) });
     const readExtensionCredential: NonNullable<QuotaRoutesDependencies<InstalledGuest>['readExtensionCredential']> = async (req, _guest, nativeProviderId) => {
       const selections = await listQuotaSelections(req).catch(() => []);
       const selection = selections.find((entry) => entry.providerId === nativeProviderId) ?? null;
@@ -469,7 +469,7 @@ export const createFeatureRoutesRuntime = () => {
         packageRoot: guest.packageRoot,
         service: guest.service,
         granted: guest.capabilityGrants,
-        persistPath: extensionsPersistPath(openchamberDataDir),
+        persistPath: extensionsPersistPath(ohpichamberDataDir),
         idleStopMs: guest.service.keepRunning ? undefined : 10 * 60_000,
         ...params,
       });
@@ -486,7 +486,7 @@ export const createFeatureRoutesRuntime = () => {
     });
     const gitBinary = resolveGitBinaryForSpawn();
     const sourceControlAuthStore = createSourceControlAuthStore({
-      filePath: path.join(openchamberDataDir, 'source-control-auth.json'),
+      filePath: path.join(ohpichamberDataDir, 'source-control-auth.json'),
       refreshOAuthToken: async ({ provider, origin, refreshToken }) => {
         const impl = await sourceControlProviders.implementation(provider);
         if (!(impl?.auth.refreshOAuthToken instanceof Function)) throw new Error('Source control OAuth renewal is unavailable');
@@ -502,13 +502,13 @@ export const createFeatureRoutesRuntime = () => {
       authStore: sourceControlAuthStore,
       extensionServices: {
         handles: sourceControlOutboundHandles,
-        persistPath: extensionsPersistPath(openchamberDataDir),
-        currentGuest: async (guestId) => (await listInstalledGuests({ persistPath: extensionsPersistPath(openchamberDataDir) }))
+        persistPath: extensionsPersistPath(ohpichamberDataDir),
+        currentGuest: async (guestId) => (await listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) }))
           .find((guest) => guest.id === guestId) ?? null,
         reconcile: () => extensionSourceControlProviders.reconcile(),
       },
       readSettings: readSettingsFromDisk,
-      configRoot: openchamberDataDir,
+      configRoot: ohpichamberDataDir,
       hostServices: {
         github: {
           readContributorProvenance: (directory) => contributorProvenance.read(directory),
@@ -528,23 +528,23 @@ export const createFeatureRoutesRuntime = () => {
       getTransportRevision: (directory) => readEffectiveGitTransportRevision(directory, { gitBinary }),
     });
     const contributorProvenance = createContributorProvenanceStore({
-      filePath: path.join(openchamberDataDir, 'git-contributor-provenance.json'),
+      filePath: path.join(ohpichamberDataDir, 'git-contributor-provenance.json'),
       resolveRepositoryIdentity: resolveTransportRepository,
       resolveGitPaths: resolveRepositoryGitPaths,
       fsImpl: fsPromises,
     });
     const sourceControlAuditStore = createSourceControlAuditStore({
-      filePath: path.join(openchamberDataDir, 'source-control-audit.json'),
+      filePath: path.join(ohpichamberDataDir, 'source-control-audit.json'),
       fsImpl: fsPromises,
     });
     const sshCredentialStore = createManagedSshCredentialStore({
-      filePath: path.join(openchamberDataDir, 'git-ssh-credentials.json'),
+      filePath: path.join(ohpichamberDataDir, 'git-ssh-credentials.json'),
       fsImpl: fsPromises,
     });
     const sshPassphraseSource: SshPassphraseSource = {
       list: async (): Promise<ListedPassphraseEntry[]> => {
         try {
-          const raw = await fsPromises.readFile(path.join(openchamberDataDir, 'git-ssh-passphrases.json'), 'utf8');
+          const raw = await fsPromises.readFile(path.join(ohpichamberDataDir, 'git-ssh-passphrases.json'), 'utf8');
           const parsed = z.array(passphraseEntrySchema).safeParse(JSON.parse(raw));
           return parsed.success ? parsed.data : [];
         } catch (err) {
@@ -553,7 +553,7 @@ export const createFeatureRoutesRuntime = () => {
         }
       },
       create: async (entry: PassphraseEntry) => {
-        const p = path.join(openchamberDataDir, 'git-ssh-passphrases.json');
+        const p = path.join(ohpichamberDataDir, 'git-ssh-passphrases.json');
         let list: ListedPassphraseEntry[] = [];
         try {
           const raw = await fsPromises.readFile(p, 'utf8');
@@ -570,7 +570,7 @@ export const createFeatureRoutesRuntime = () => {
         await fsPromises.rename(tmp, p);
       },
       remove: async (id: string) => {
-        const p = path.join(openchamberDataDir, 'git-ssh-passphrases.json');
+        const p = path.join(ohpichamberDataDir, 'git-ssh-passphrases.json');
         let list: ListedPassphraseEntry[] = [];
         try {
           const raw = await fsPromises.readFile(p, 'utf8');
@@ -589,9 +589,9 @@ export const createFeatureRoutesRuntime = () => {
     const managedSshInventory = createManagedSshInventory({
       passphrases: sshPassphrases,
       store: sshCredentialStore,
-      snapshotRoot: path.join(openchamberDataDir, 'git-ssh-operation-keys'),
+      snapshotRoot: path.join(ohpichamberDataDir, 'git-ssh-operation-keys'),
       discoveryRoot: path.join(os.homedir(), '.ssh'),
-      managedKeyRoot: path.join(openchamberDataDir, 'git-ssh-private-keys'),
+      managedKeyRoot: path.join(ohpichamberDataDir, 'git-ssh-private-keys'),
       fsImpl: fsPromises,
     });
     const syncRepositoryTransport: NonNullable<SourceControlRouteOptions['onRepositoryTransportChanged']> = async (directory, read) => {
@@ -625,7 +625,7 @@ export const createFeatureRoutesRuntime = () => {
       onRepositoryTransportChanged: syncRepositoryTransport,
       validateManagedSshCredential: managedSshInventory.assertAvailable,
       readManagedSshCredentialPresentation: managedSshInventory.presentation,
-      configRoot: openchamberDataDir,
+      configRoot: ohpichamberDataDir,
       resolveTransportRepository,
       auditStore: sourceControlAuditStore,
       runtimeIdentity: gitRuntimeIdentity,
@@ -649,15 +649,15 @@ export const createFeatureRoutesRuntime = () => {
       validateReadContext: walkthroughBindingService.validateReadContext,
     });
     const findEventClient = (connectionId: string) => {
-      for (const client of getOpenChamberEventClients()) {
-        if (client.openchamberConnectionId === connectionId) return client;
+      for (const client of getOhPiChamberEventClients()) {
+        if (client.ohpichamberConnectionId === connectionId) return client;
       }
       return null;
     };
     const trackedItemReaders = createTrackedItemReaders({ readLiveSummaries: walkthroughBindingService.readLiveSummaries, trackers });
     trackedItemsService = createTrackedItemsService({
       readers: trackedItemReaders,
-      persistence: createTrackedItemsPersistence({ dataDir: openchamberDataDir }),
+      persistence: createTrackedItemsPersistence({ dataDir: ohpichamberDataDir }),
       isConnectionOpen: (connectionId: string) => findEventClient(connectionId) !== null,
       send: (connectionId: string, event: FeatureSseEvent) => {
         const client = findEventClient(connectionId);
@@ -666,7 +666,7 @@ export const createFeatureRoutesRuntime = () => {
           writeSseEvent(client, event);
           return true;
         } catch {
-          getOpenChamberEventClients().delete(client);
+          getOhPiChamberEventClients().delete(client);
           return false;
         }
       },
@@ -677,10 +677,10 @@ export const createFeatureRoutesRuntime = () => {
       if (settlingDirectories.has(directory)) return;
       settlingDirectories.set(directory, setTimeout(() => {
         settlingDirectories.delete(directory);
-        const clients = getOpenChamberEventClients();
+        const clients = getOhPiChamberEventClients();
         for (const client of clients) {
           try {
-            writeSseEvent(client, { type: 'openchamber:source-control.activity', properties: { directory } });
+            writeSseEvent(client, { type: 'ohpichamber:source-control.activity', properties: { directory } });
           } catch {
             clients.delete(client);
           }
@@ -710,7 +710,7 @@ export const createFeatureRoutesRuntime = () => {
       return profile;
     };
     const networkOperationStore = createGitNetworkOperationStore({
-      filePath: path.join(openchamberDataDir, 'git-network-operations.json'),
+      filePath: path.join(ohpichamberDataDir, 'git-network-operations.json'),
       fsImpl: fsPromises,
     });
     const gitCredentialResolver = createGitCredentialResolver({
@@ -719,7 +719,7 @@ export const createFeatureRoutesRuntime = () => {
       lookupManagedSshKey: sshCredentialStore.lookup,
       passphrases: sshPassphrases,
       fsImpl: fsPromises,
-      snapshotRoot: path.join(openchamberDataDir, 'git-ssh-operation-keys'),
+      snapshotRoot: path.join(ohpichamberDataDir, 'git-ssh-operation-keys'),
     });
     skillRepositoryDependencies = {
       readSettingsFromDisk,
@@ -731,7 +731,7 @@ export const createFeatureRoutesRuntime = () => {
     gitRepositoryCredentialRuntime = createGitRepositoryCredentialRuntime({
       readBinding: (directory) => binding.get(directory),
       credentialResolver: gitCredentialResolver,
-      dataDir: openchamberDataDir,
+      dataDir: ohpichamberDataDir,
       fsPromises,
       getActivePort: routeDependencies.getActivePort ?? (() => null),
       getActiveHost: routeDependencies.getActiveHost ?? (() => null),
@@ -760,17 +760,17 @@ export const createFeatureRoutesRuntime = () => {
       resolveGitIdentity,
       trustedDirectoriesConfig: createTrustedDirectoriesConfig({ gitBinary }),
     });
-    await registerBuiltInGuests({ persistPath: extensionsPersistPath(openchamberDataDir), root: routeDependencies.builtInExtensionsDir });
+    await registerBuiltInGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir), root: routeDependencies.builtInExtensionsDir });
     const extensionSourceControlProviders = createExtensionProviders({
-      listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(openchamberDataDir) }),
+      listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) }),
       register: walkthroughBindingService.registerExtensionProvider,
       unregister: walkthroughBindingService.unregisterExtensionProvider,
       dropSection: (id) => sourceControlAuthStore.dropSection(id),
       emitChanged: () => {
-        const clients = getOpenChamberEventClients();
+        const clients = getOhPiChamberEventClients();
         for (const client of clients) {
           try {
-            writeSseEvent(client, { type: 'openchamber:source-control-providers-changed', properties: {} });
+            writeSseEvent(client, { type: 'ohpichamber:source-control-providers-changed', properties: {} });
           } catch {
             clients.delete(client);
           }
@@ -783,20 +783,20 @@ export const createFeatureRoutesRuntime = () => {
       serve: trackerOutboundHandles.serve,
     });
     const extensionTrackers = createExtensionTrackers({
-      listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(openchamberDataDir) }),
-      currentGuest: async (guestId: string) => (await listInstalledGuests({ persistPath: extensionsPersistPath(openchamberDataDir) }))
+      listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) }),
+      currentGuest: async (guestId: string) => (await listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) }))
         .find((guest) => guest.id === guestId) ?? null,
       registry: trackers,
-      accounts: createTrackerAccounts({ persistPath: trackerAccountsPersistPath(openchamberDataDir) }),
+      accounts: createTrackerAccounts({ persistPath: trackerAccountsPersistPath(ohpichamberDataDir) }),
       handles: trackerOutboundHandles,
       oauth: createTrackerOAuth(),
       sessionStatus: trackerSessionStatus,
-      persistPath: extensionsPersistPath(openchamberDataDir),
+      persistPath: extensionsPersistPath(ohpichamberDataDir),
       emitChanged: () => {
-        const clients = getOpenChamberEventClients();
+        const clients = getOhPiChamberEventClients();
         for (const client of clients) {
           try {
-            writeSseEvent(client, { type: 'openchamber:tracker-providers-changed', properties: {} });
+            writeSseEvent(client, { type: 'ohpichamber:tracker-providers-changed', properties: {} });
           } catch {
             clients.delete(client);
           }
@@ -805,8 +805,8 @@ export const createFeatureRoutesRuntime = () => {
     });
 
     registerGuestRoutes(app, {
-      openchamberDataDir,
-      openchamberVersion,
+      ohpichamberDataDir,
+      ohpichamberVersion,
       resolveGitBinaryForSpawn,
       getSmallModelService,
       onGuestDeactivated: settleGuestDeactivationListeners([
@@ -825,20 +825,20 @@ export const createFeatureRoutesRuntime = () => {
         ]);
       },
       onGuestsChanged: () => {
-        const clients = getOpenChamberEventClients();
+        const clients = getOhPiChamberEventClients();
         for (const client of clients) {
           try {
-            writeSseEvent(client, { type: 'openchamber:guests-changed', properties: {} });
+            writeSseEvent(client, { type: 'ohpichamber:guests-changed', properties: {} });
           } catch {
             clients.delete(client);
           }
         }
       },
       onQuotaProviderChanged: ({ providerId }: { providerId: string }) => {
-        const clients = getOpenChamberEventClients();
+        const clients = getOhPiChamberEventClients();
         for (const client of clients) {
           try {
-            writeSseEvent(client, { type: 'openchamber:quota-providers-changed', properties: { providerId } });
+            writeSseEvent(client, { type: 'ohpichamber:quota-providers-changed', properties: { providerId } });
           } catch {
             clients.delete(client);
           }
@@ -871,16 +871,16 @@ export const createFeatureRoutesRuntime = () => {
       getSourceControlBinding: walkthroughBindingService.get,
       onBranchRewritten: walkthroughBindingService.invalidateBranchStatus,
       resolveSourceControlAccount,
-      errorRedactionSecrets: [openchamberDataDir],
+      errorRedactionSecrets: [ohpichamberDataDir],
       worktreeBootstrapStore,
       worktreeLeaseControl: routeDependencies.worktreeLeaseControl,
       worktreeArchiveSessionService: routeDependencies.worktreeArchiveSessionService,
       emitWorktreeChanged: ({ directories, at }: { directories: string[]; at: number }) => {
-        const clients = getOpenChamberEventClients();
+        const clients = getOhPiChamberEventClients();
         for (const client of clients) {
           try {
             writeSseEvent(client, {
-              type: 'openchamber:worktree-changed',
+              type: 'ohpichamber:worktree-changed',
               properties: { directories, at },
             });
           } catch {
@@ -910,9 +910,9 @@ export const createFeatureRoutesRuntime = () => {
         waitForWorktreeReady: async (directory: string) => {
           await waitForActiveWorktreeBootstrap(directory);
           const status = await getWorktreeBootstrapStatus(directory, { bootstrapStore: worktreeBootstrapStore });
-          if (status?.status === 'failed') throw new OpenChamberControlError(`Worktree bootstrap failed: ${status.error || 'unknown error'}`, 500);
+          if (status?.status === 'failed') throw new OhPiChamberControlError(`Worktree bootstrap failed: ${status.error || 'unknown error'}`, 500);
           if (status?.status !== 'ready' || status?.phase !== 'setup-ready') {
-            throw new OpenChamberControlError('Worktree bootstrap has not completed', 503);
+            throw new OhPiChamberControlError('Worktree bootstrap has not completed', 503);
           }
           return { setupStillRunning: false };
         },
@@ -944,7 +944,7 @@ export const createFeatureRoutesRuntime = () => {
     ({ overridesForDirectory: magicPromptOverridesForDirectory } = registerMagicPromptRoutes(app, {
       fsPromises,
       path,
-      openchamberDataDir,
+      ohpichamberDataDir,
       projectConfigRuntime,
       readSettingsFromDisk,
       sanitizeProjects,
@@ -967,17 +967,17 @@ export const createFeatureRoutesRuntime = () => {
     if (!routeDependencies.sessionFoldersStore) throw new Error('Feature routes require the Host session folder store');
     registerSessionFoldersRoutes(app, {
       sessionFoldersStore: routeDependencies.sessionFoldersStore,
-      openchamberDataDir,
+      ohpichamberDataDir,
     });
     registerSessionDraftRoutes(app, {
       fsPromises,
       path,
-      openchamberDataDir,
+      ohpichamberDataDir,
       onChanged: (updatedAt: number) => {
-        const clients = getOpenChamberEventClients();
+        const clients = getOhPiChamberEventClients();
         for (const client of clients) {
           try {
-            writeSseEvent(client, { type: 'openchamber:session-drafts-changed', properties: { updatedAt } });
+            writeSseEvent(client, { type: 'ohpichamber:session-drafts-changed', properties: { updatedAt } });
           } catch {
             clients.delete(client);
           }
@@ -995,7 +995,7 @@ export const createFeatureRoutesRuntime = () => {
       buildAugmentedPath,
       resolveGitBinaryForSpawn,
       resolveRipgrepBinary: createRipgrepResolver({ fs, path, buildSearchPath: buildAugmentedPath }).resolveRipgrepBinary,
-      openchamberUserConfigRoot,
+      ohpichamberUserConfigRoot,
       cloneRepository: networkOperations.cloneRepository,
       managedChatsRoot,
       environmentRuntime,

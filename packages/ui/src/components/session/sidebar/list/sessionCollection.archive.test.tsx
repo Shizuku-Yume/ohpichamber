@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { resetSessionOrdering } from '@/sync/session-ordering';
@@ -61,7 +61,7 @@ describe('useSessionProjectCollection archive coverage', () => {
   let restoreSpies: Array<() => void>;
   let restoreWarmingRefresh: () => void;
   let initialGlobalState: ReturnType<typeof useGlobalSessionsStore.getState>;
-  let previousSurface: typeof window.__OPENCHAMBER_SURFACE__;
+  let previousSurface: typeof window.__OHPICHAMBER_SURFACE__;
 
   const render = async () => {
     await act(async () => root.render(
@@ -81,8 +81,8 @@ describe('useSessionProjectCollection archive coverage', () => {
 
   beforeEach(() => {
     dom = installHookTestDom();
-    previousSurface = window.__OPENCHAMBER_SURFACE__;
-    window.__OPENCHAMBER_SURFACE__ = 'desktop';
+    previousSurface = window.__OHPICHAMBER_SURFACE__;
+    window.__OHPICHAMBER_SURFACE__ = 'desktop';
     initialGlobalState = useGlobalSessionsStore.getState();
     resetSessionOrdering();
     restoreSpies = [];
@@ -98,7 +98,7 @@ describe('useSessionProjectCollection archive coverage', () => {
     resetSessionOrdering();
     restoreSpies.forEach((restore) => restore());
     restoreWarmingRefresh();
-    window.__OPENCHAMBER_SURFACE__ = previousSurface;
+    window.__OHPICHAMBER_SURFACE__ = previousSurface;
     dom.restore();
   });
 

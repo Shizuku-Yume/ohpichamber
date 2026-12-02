@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { getCurrentSessionAssist } from './sessionAssistMetadata';
 
 const session = (endedAt: number, assist: { forMessageID: string; recap: string; suggestion: string; generatedAt: number }): Session => ({
   sessionId: 'ses_1', projectId: 'prj', workspaceId: 'ws', displayPath: 'repo', rootSessionId: 'ses_1',
   createdAt: 1, updatedAt: 1, epoch: 'e', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
-  metadata: { openchamber: { assist, workbench: { lastIdleAt: endedAt } } } satisfies SessionMetadata, metadataRevision: '1', archiveRevision: '0',
+  metadata: { ohpichamber: { assist, workbench: { lastIdleAt: endedAt } } } satisfies SessionMetadata, metadataRevision: '1', archiveRevision: '0',
 });
 
 describe('getCurrentSessionAssist', () => {
@@ -25,7 +25,7 @@ describe('getCurrentSessionAssist', () => {
   });
 
   test('with no Host turn end recorded the payload is kept, since absence is not staleness', () => {
-    const noStamp = { ...session(200, { forMessageID: 'msg_1', recap: 'r', suggestion: 'Run the tests', generatedAt: 100 }), metadata: { openchamber: { assist: { forMessageID: 'msg_1', recap: 'r', suggestion: 'Run the tests', generatedAt: 100 } } } as SessionMetadata };
+    const noStamp = { ...session(200, { forMessageID: 'msg_1', recap: 'r', suggestion: 'Run the tests', generatedAt: 100 }), metadata: { ohpichamber: { assist: { forMessageID: 'msg_1', recap: 'r', suggestion: 'Run the tests', generatedAt: 100 } } } as SessionMetadata };
     expect(getCurrentSessionAssist(noStamp)?.suggestion).toBe('Run the tests');
   });
 

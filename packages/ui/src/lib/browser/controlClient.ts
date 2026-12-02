@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { runtimeFetch } from '@/lib/runtime-fetch';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import type { BrowserControlRequestContext } from './controlEvents';
 import { normalizeContextPanelDirectoryKey } from '@/stores/useUIStore';
 import { canDriveBrowserPage } from './hostCapability';
@@ -455,7 +455,7 @@ const runAction = async (
 const ensureSubscribed = (): void => {
   if (unsubscribe) return;
   startReportingBrowserInput();
-  unsubscribe = subscribeOpenchamberEvents((event) => {
+  unsubscribe = subscribeOhpichamberEvents((event) => {
     if (event.type === 'event-stream-ready') {
       noteBrowserStreamConnection(event.connectionId);
       return;

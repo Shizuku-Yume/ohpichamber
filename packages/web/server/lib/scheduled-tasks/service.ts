@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { asNonEmptyString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { assertTaskTextWithinLimits } from '../projects/task-text-limits.js';
-import { OpenChamberControlError } from '../openchamber-control/error.js';
+import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import { discoverLoopFiles, loopFingerprint, parseLoopDefinition, setLoopFileEnabled } from './loops.js';
 import type { ScheduledTask, ScheduledTaskInput, SessionProject } from '../projects/contracts.js';
 import type { createProjectConfigRuntime } from '../projects/project-config.js';
@@ -55,27 +55,27 @@ export const createScheduledTaskService = (dependencies: ScheduledTaskServiceDep
 
   const findProjectByID = async (projectID: string): Promise<SessionProject> => {
     const requested = asNonEmptyString(projectID);
-    if (!requested) throw new OpenChamberControlError('projectId is required', 400);
+    if (!requested) throw new OhPiChamberControlError('projectId is required', 400);
     const normalized = chatsScope ? chatsScope.toStorageID(requested) : requested;
     const projects = await listProjects();
     const project = projects.find((entry) => entry.id === normalized) || null;
     if (project) return project;
     if (chatsScope && normalized === chatsScope.id) return { id: chatsScope.id, path: chatsScope.root };
-    throw new OpenChamberControlError('Project not found', 404);
+    throw new OhPiChamberControlError('Project not found', 404);
   };
 
   const resolveProjectID = async ({ projectId, workspaceId }: ResolveProjectIdInput = {}): Promise<string> => {
     const requestedProjectID = asNonEmptyString(projectId);
     const requestedWorkspaceID = asNonEmptyString(workspaceId);
     if (Boolean(requestedProjectID) === Boolean(requestedWorkspaceID)) {
-      throw new OpenChamberControlError('Provide exactly one of projectId or workspaceId', 400);
+      throw new OhPiChamberControlError('Provide exactly one of projectId or workspaceId', 400);
     }
     if (requestedProjectID) return (await findProjectByID(requestedProjectID)).id;
-    if (!requestedWorkspaceID) throw new OpenChamberControlError('Provide exactly one of projectId or workspaceId', 400);
-    if (!resolveWorkspaceScope) throw new OpenChamberControlError('Workspace scope service is unavailable', 503);
+    if (!requestedWorkspaceID) throw new OhPiChamberControlError('Provide exactly one of projectId or workspaceId', 400);
+    if (!resolveWorkspaceScope) throw new OhPiChamberControlError('Workspace scope service is unavailable', 503);
     const scope = await resolveWorkspaceScope(requestedWorkspaceID);
     if (!scope || scope.workspaceId !== requestedWorkspaceID || !scope.hostProjectId) {
-      throw new OpenChamberControlError('Workspace is not authorized', 404);
+      throw new OhPiChamberControlError('Workspace is not authorized', 404);
     }
     return (await findProjectByID(scope.hostProjectId)).id;
   };
@@ -88,29 +88,29 @@ export const createScheduledTaskService = (dependencies: ScheduledTaskServiceDep
   const findLoopTask = async (projectID: string, taskID: string): Promise<{ id: string; task: ScheduledTask & { loopFile: string } }> => {
     const { id } = await findProjectByID(projectID);
     const normalizedTaskID = asNonEmptyString(taskID);
-    if (!normalizedTaskID) throw new OpenChamberControlError('taskId is required', 400);
+    if (!normalizedTaskID) throw new OhPiChamberControlError('taskId is required', 400);
     const tasks = await scheduledTasksRuntime.syncProject(id);
     const task = tasks.find((entry) => entry?.id === normalizedTaskID) || null;
-    if (!task) throw new OpenChamberControlError('Task not found', 404);
-    if (!task.loopFile) throw new OpenChamberControlError('Task is not managed by a loop file', 400);
-    if (!fs.existsSync(task.loopFile)) throw new OpenChamberControlError('Loop file not found', 404);
+    if (!task) throw new OhPiChamberControlError('Task not found', 404);
+    if (!task.loopFile) throw new OhPiChamberControlError('Task is not managed by a loop file', 400);
+    if (!fs.existsSync(task.loopFile)) throw new OhPiChamberControlError('Loop file not found', 404);
     return { id, task: { ...task, loopFile: task.loopFile } };
   };
 
   const setLoopEnabled = async (projectID: string, taskID: string, enabled: JsonValue | undefined): Promise<ScheduledTask | null> => {
     const parsedEnabled = z.boolean().safeParse(enabled);
     if (!parsedEnabled.success) {
-      throw new OpenChamberControlError('enabled must be a boolean', 400);
+      throw new OhPiChamberControlError('enabled must be a boolean', 400);
     }
     const { id, task } = await findLoopTask(projectID, taskID);
     try {
       if (!setLoopFileEnabled(task.loopFile, parsedEnabled.data)) {
-        throw new OpenChamberControlError('Loop file must be valid before changing its enabled state', 400);
+        throw new OhPiChamberControlError('Loop file must be valid before changing its enabled state', 400);
       }
     } catch (error) {
-      if (error instanceof OpenChamberControlError) throw error;
+      if (error instanceof OhPiChamberControlError) throw error;
       const message = error instanceof Error ? error.message : 'Failed to update loop file';
-      throw new OpenChamberControlError(message, 500);
+      throw new OhPiChamberControlError(message, 500);
     }
     const definition = parsedEnabled.data ? parseLoopDefinition(task.loopFile) : null;
     await projectConfigRuntime.setLoopApproval(id, task.loopFile, definition ? loopFingerprint(definition) : null);
@@ -124,7 +124,7 @@ export const createScheduledTaskService = (dependencies: ScheduledTaskServiceDep
       fs.unlinkSync(task.loopFile);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to delete loop file';
-      throw new OpenChamberControlError(message, 500);
+      throw new OhPiChamberControlError(message, 500);
     }
     return scheduledTasksRuntime.syncProject(id);
   };
@@ -136,12 +136,12 @@ export const createScheduledTaskService = (dependencies: ScheduledTaskServiceDep
     const { id } = await findProjectByID(projectID);
     const parsedInput = TaskInputObjectSchema.safeParse(taskInput);
     if (!parsedInput.success) {
-      throw new OpenChamberControlError('task payload is required', 400);
+      throw new OhPiChamberControlError('task payload is required', 400);
     }
     try {
       assertTaskTextWithinLimits(taskInput);
     } catch (error) {
-      throw new OpenChamberControlError(error instanceof Error ? error.message : 'Task text is too long', 400);
+      throw new OhPiChamberControlError(error instanceof Error ? error.message : 'Task text is too long', 400);
     }
     const inputId = asNonEmptyString(taskInput.id);
     const previous = inputId ? (await projectConfigRuntime.listScheduledTasks(id)).find((task) => task.id === inputId) : null;
@@ -155,7 +155,7 @@ export const createScheduledTaskService = (dependencies: ScheduledTaskServiceDep
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to save scheduled task';
       const invalid = message.toLowerCase().includes('required') || message.toLowerCase().includes('invalid');
-      throw new OpenChamberControlError(message, invalid ? 400 : 500);
+      throw new OhPiChamberControlError(message, invalid ? 400 : 500);
     }
     if (previous?.targetSessionId
       && inputId
@@ -174,17 +174,17 @@ export const createScheduledTaskService = (dependencies: ScheduledTaskServiceDep
   const remove = async (projectID: string, taskID: string): Promise<ScheduledTask[]> => {
     const { id } = await findProjectByID(projectID);
     const normalizedTaskID = asNonEmptyString(taskID);
-    if (!normalizedTaskID) throw new OpenChamberControlError('taskId is required', 400);
+    if (!normalizedTaskID) throw new OhPiChamberControlError('taskId is required', 400);
     const current = await projectConfigRuntime.listScheduledTasks(id);
     const existing = current.find((task) => task.id === normalizedTaskID) || null;
     if (existing?.loopFile && fs.existsSync(existing.loopFile)) {
-      throw new OpenChamberControlError(
+      throw new OhPiChamberControlError(
         'Loop task is managed by its .agents/loops markdown file; delete the file to remove the task',
         400,
       );
     }
     const result = await projectConfigRuntime.deleteScheduledTask(id, normalizedTaskID);
-    if (!result.deleted) throw new OpenChamberControlError('Task not found', 404);
+    if (!result.deleted) throw new OhPiChamberControlError('Task not found', 404);
     await scheduledTasksRuntime.cancelWaitingPrompt?.(id, normalizedTaskID);
     await scheduledTasksRuntime.syncProject(id);
     return projectConfigRuntime.listScheduledTasks(id);
@@ -193,14 +193,14 @@ export const createScheduledTaskService = (dependencies: ScheduledTaskServiceDep
   const run = async (projectID: string, taskID: string): Promise<ScheduledTaskRunResponse> => {
     const { id } = await findProjectByID(projectID);
     const normalizedTaskID = asNonEmptyString(taskID);
-    if (!normalizedTaskID) throw new OpenChamberControlError('taskId is required', 400);
+    if (!normalizedTaskID) throw new OhPiChamberControlError('taskId is required', 400);
     const result = await scheduledTasksRuntime.runNow(id, normalizedTaskID);
     if (result.running || result.queued) {
-      throw new OpenChamberControlError(result.error || 'Task already running', 409, { busy: result.queued ? 'queued' : 'running' });
+      throw new OhPiChamberControlError(result.error || 'Task already running', 409, { busy: result.queued ? 'queued' : 'running' });
     }
-    if (result.skipped) throw new OpenChamberControlError('Task not found or disabled', 404);
+    if (result.skipped) throw new OhPiChamberControlError('Task not found or disabled', 404);
     if (!result.ok) {
-      throw new OpenChamberControlError(result.error || 'Task run failed', result.statusCode || 500, { task: result.task });
+      throw new OhPiChamberControlError(result.error || 'Task run failed', result.statusCode || 500, { task: result.task });
     }
     const response: ScheduledTaskRunResponse = {
       task: result.task,
@@ -217,14 +217,14 @@ export const createScheduledTaskService = (dependencies: ScheduledTaskServiceDep
     const project = await findProjectByID(projectID);
     const tasks = await scheduledTasksRuntime.syncProject(project.id);
     const task = tasks.find((entry) => entry?.id === taskID);
-    if (!task) throw new OpenChamberControlError('Task not found', 404);
+    if (!task) throw new OhPiChamberControlError('Task not found', 404);
     if (!task.loopFile) {
       const result = await upsert(project.id, { ...task, enabled });
       return result.task;
     }
     if (enabled === task.enabled) return task;
     if (enabled && isRepositoryLoop(project.path, task.loopFile)) {
-      throw new OpenChamberControlError(`"${task.name}" comes from this repository. Enable it in Scheduled tasks.`, 409);
+      throw new OhPiChamberControlError(`"${task.name}" comes from this repository. Enable it in Scheduled tasks.`, 409);
     }
     return setLoopEnabled(project.id, task.id, enabled);
   };

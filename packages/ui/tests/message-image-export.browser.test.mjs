@@ -1,5 +1,5 @@
-// Opt in with OPENCHAMBER_TEST_CHROME=/path/to/chrome node --test packages/ui/tests/message-image-export.browser.test.mjs
-// Starts an isolated Vite fixture, never the OpenChamber application server.
+// Opt in with OHPICHAMBER_TEST_CHROME=/path/to/chrome node --test packages/ui/tests/message-image-export.browser.test.mjs
+// Starts an isolated Vite fixture, never the OhPiChamber application server.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { CdpClient, createPageTarget, launchChrome, reservePort, resolveChrome, 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 
 test('message image export contains wide tables and formulas without reflowing prose in LTR and RTL', {
-    skip: !process.env.OPENCHAMBER_TEST_CHROME && 'Set OPENCHAMBER_TEST_CHROME to run the browser regression',
+    skip: !process.env.OHPICHAMBER_TEST_CHROME && 'Set OHPICHAMBER_TEST_CHROME to run the browser regression',
     timeout: 120_000,
 }, async (t) => {
     const { createServer } = await import('vite');
@@ -86,7 +86,7 @@ test('message image export contains wide tables and formulas without reflowing p
         });
         await server.listen();
         const port = await reservePort();
-        browser = launchChrome({ chrome: resolveChrome(process.env.OPENCHAMBER_TEST_CHROME), port, profileDir: path.join(fixture, 'profile'), headless: true });
+        browser = launchChrome({ chrome: resolveChrome(process.env.OHPICHAMBER_TEST_CHROME), port, profileDir: path.join(fixture, 'profile'), headless: true });
         const target = await createPageTarget(port);
         client = new CdpClient(target.webSocketDebuggerUrl);
         await client.connect();

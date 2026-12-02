@@ -26,7 +26,7 @@
 
 ### Agent memory, terminal keepalive & catalogs
 
-- The client memory store feeds Project notes, Work status memory counts, and OpenChamber tools settings (server `packages/web/server/lib/session-knowledge` decides what sessions receive). Directories resolve to their project before keying (preventing worktree-path splits), pass as an explicit parameter because the hook runs above `SyncProvider` (where `useEffectiveDirectory` throws), and reload on `agent-memory-changed`.
+- The client memory store feeds Project notes, Work status memory counts, and OhPiChamber tools settings (server `packages/web/server/lib/session-knowledge` decides what sessions receive). Directories resolve to their project before keying (preventing worktree-path splits), pass as an explicit parameter because the hook runs above `SyncProvider` (where `useEffectiveDirectory` throws), and reload on `agent-memory-changed`.
 - `useTerminalSessionKeepalive` touches active non-exited terminal session IDs per directory via `terminal.touchSessions` every 10 minutes while online.
 - `useSettingsModels` and `useSettingsImageModels` read directory-scoped catalogs from `useConfigStore`, calling `loadProviders({ directory })` only when unloaded or empty (retaining prior catalogs on failure). `useCallableModelProviders` unions configured catalog providers with `ompSettings.modelRoles`.
 

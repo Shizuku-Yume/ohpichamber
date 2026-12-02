@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import {
-  GUEST_REQUEST_TIMEOUT_MS, HostRequestError, OPENCHAMBER_SDK_API_VERSION, OPENCHAMBER_SDK_CHANNEL,
+  GUEST_REQUEST_TIMEOUT_MS, HostRequestError, OHPICHAMBER_SDK_API_VERSION, OHPICHAMBER_SDK_CHANNEL,
   type HostMessage,
 } from 'ohpichamber-sdk';
 import { CanonicalApiError, canonicalClient } from '@/api/canonicalClient';
@@ -122,7 +122,7 @@ describe('guest shell failures stay failures', () => {
 
 describe('guest shell reply delivery', () => {
   const reply: HostMessage = {
-    channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: 'oc-1', ok: true,
+    channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: 'oc-1', ok: true,
   };
   const target = () => {
     const posted: HostMessage[] = [];

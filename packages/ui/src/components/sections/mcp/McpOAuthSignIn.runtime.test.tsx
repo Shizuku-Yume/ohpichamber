@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import type { MCPOAuthResult, MCPOAuthRequest } from '@openchamber/agent-contract';
+import type { MCPOAuthResult, MCPOAuthRequest } from '@ohpichamber/agent-contract';
 import { Window } from 'happy-dom';
 import type { Root } from 'react-dom/client';
 

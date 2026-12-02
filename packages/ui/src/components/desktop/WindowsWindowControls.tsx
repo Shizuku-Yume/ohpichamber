@@ -93,10 +93,10 @@ export const WindowsWindowControls = React.memo(function WindowsWindowControls({
       setIsMaximized(Boolean(detail?.maximized));
     };
 
-    window.addEventListener('openchamber:window-maximized-changed', handleMaximizedChange);
+    window.addEventListener('ohpichamber:window-maximized-changed', handleMaximizedChange);
     return () => {
       disposed = true;
-      window.removeEventListener('openchamber:window-maximized-changed', handleMaximizedChange);
+      window.removeEventListener('ohpichamber:window-maximized-changed', handleMaximizedChange);
     };
   }, [visible]);
 

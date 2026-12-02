@@ -1,5 +1,5 @@
-import type { ApnsTokenPayload, NativePushStatus, PushAPI, PushSubscribePayload, PushUnsubscribePayload } from '@openchamber/ui/lib/api/types';
-import { runtimeFetch } from '@openchamber/ui/lib/runtime-fetch';
+import type { ApnsTokenPayload, NativePushStatus, PushAPI, PushSubscribePayload, PushUnsubscribePayload } from '@ohpichamber/ui/lib/api/types';
+import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
 
 const fetchJson = async <T>(input: string | URL | Request, init?: RequestInit): Promise<T | null> => {
   try {
@@ -67,13 +67,13 @@ export const createWebPushAPI = (): PushAPI => ({
     const status = await fetchJson<{ available?: boolean; reason?: string; relaySetting?: string; disabledSetting?: string }>('/api/push/native-status');
     if (!status || typeof status.available !== 'boolean') return null;
     if (status.available) return { available: true };
-    const relaySetting = status.relaySetting?.trim() || 'OPENCHAMBER_PUSH_RELAY_URL';
+    const relaySetting = status.relaySetting?.trim() || 'OHPICHAMBER_PUSH_RELAY_URL';
     if (status.reason === 'direct-config-missing') {
       return {
         available: false,
         reason: 'direct-config-missing',
         relaySetting,
-        disabledSetting: status.disabledSetting?.trim() || 'OPENCHAMBER_PUSH_RELAY_DISABLED',
+        disabledSetting: status.disabledSetting?.trim() || 'OHPICHAMBER_PUSH_RELAY_DISABLED',
       };
     }
     // Any other reason still means this server cannot deliver remote push. There is

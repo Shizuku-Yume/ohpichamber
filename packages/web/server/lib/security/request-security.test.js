@@ -12,11 +12,11 @@ test('allows packaged desktop prompt preflight with the canonical command identi
   app.use(createClientCorsMiddleware(false));
   const path = '/api/agent/v1/sessions/session-id/runs';
   const response = await request(app).options(path)
-    .set('Origin', 'openchamber-ui://app')
+    .set('Origin', 'ohpichamber-ui://app')
     .set('Access-Control-Request-Method', 'POST')
     .set('Access-Control-Request-Headers', 'content-type,idempotency-key')
     .expect(204)
-    .expect('Access-Control-Allow-Origin', 'openchamber-ui://app');
+    .expect('Access-Control-Allow-Origin', 'ohpichamber-ui://app');
   expect(response.headers['access-control-allow-headers'].toLowerCase().split(',')).toContain('idempotency-key');
 });
 
@@ -26,7 +26,7 @@ describe('request security runtime', () => {
 
     expect(await runtime.isRequestOriginAllowed({
       headers: {
-        origin: 'openchamber-ui://app',
+        origin: 'ohpichamber-ui://app',
         host: '192.168.1.130:1202',
       },
       socket: {},
@@ -140,8 +140,8 @@ describe('request security runtime', () => {
     expect(await devRuntime.isRequestOriginAllowed(devPage)).toBe(true);
 
     expect(allowsLocalDevOrigins({})).toBe(false);
-    expect(allowsLocalDevOrigins({ OPENCHAMBER_ALLOW_DEV_ORIGINS: '1' })).toBe(true);
-    expect(allowsLocalDevOrigins({ OPENCHAMBER_ELECTRON_DEV: '1' })).toBe(true);
+    expect(allowsLocalDevOrigins({ OHPICHAMBER_ALLOW_DEV_ORIGINS: '1' })).toBe(true);
+    expect(allowsLocalDevOrigins({ OHPICHAMBER_ELECTRON_DEV: '1' })).toBe(true);
   });
 
   test('without a UI password, refuses a socket a foreign page opens and keeps non-browser clients', async () => {
@@ -154,7 +154,7 @@ describe('request security runtime', () => {
     expect(await allowed({ origin: 'http://localhost:5173', host: '127.0.0.1:3000' })).toBe(false);
     // The app itself, the desktop shell and the relay host's loopback dial pass.
     expect(await allowed({ origin: 'http://127.0.0.1:3000', host: '127.0.0.1:3000' })).toBe(true);
-    expect(await allowed({ origin: 'openchamber-ui://app', host: '127.0.0.1:3000' })).toBe(true);
+    expect(await allowed({ origin: 'ohpichamber-ui://app', host: '127.0.0.1:3000' })).toBe(true);
     // A client that is not a page sends no origin.
     expect(await allowed({ host: '127.0.0.1:3000' })).toBe(true);
   });
@@ -163,7 +163,7 @@ describe('request security runtime', () => {
     const runtime = createRuntime();
 
     const fastPath = runtime.isRequestOriginAllowed({
-      headers: { origin: 'openchamber-ui://app', host: '192.168.1.130:1202' },
+      headers: { origin: 'ohpichamber-ui://app', host: '192.168.1.130:1202' },
       socket: {},
     });
     expect(fastPath).toBeInstanceOf(Promise);
@@ -178,7 +178,7 @@ describe('request security runtime', () => {
   });
 
   test('lets only the app, its shells and named embedders frame it', () => {
-    expect(buildFrameAncestorsPolicy()).toBe("frame-ancestors 'self' openchamber-ui://app capacitor://localhost https://localhost");
+    expect(buildFrameAncestorsPolicy()).toBe("frame-ancestors 'self' ohpichamber-ui://app capacitor://localhost https://localhost");
     expect(buildFrameAncestorsPolicy({ allowLocalDevOrigins: true })).toContain('http://127.0.0.1:*');
     expect(buildFrameAncestorsPolicy({ extra: 'https://dash.example.com, *' })).toMatch(/ https:\/\/dash\.example\.com \*$/);
     // Anything that is not a plain origin stays out of the policy.

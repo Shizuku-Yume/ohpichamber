@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { MCPConfigurationState, MCPServerConfig } from '@openchamber/agent-contract';
+import type { MCPConfigurationState, MCPServerConfig } from '@ohpichamber/agent-contract';
 import { resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import type { CompletionWorkerBootstrap } from '../protocol.ts';
 import { StatelessWorker } from './stateless.ts';
@@ -192,7 +192,7 @@ test('an unchanged entry whose credential no longer resolves is carried byte-for
     // Re-entering the credential clears the report on the next save.
     const runtimeReenter = await openNativeRuntime(bootstrap);
     try {
-      const provider = `openchamber-mcp-${createHash('sha256').update('workspace').digest('hex')}-${reference}`;
+      const provider = `ohpichamber-mcp-${createHash('sha256').update('workspace').digest('hex')}-${reference}`;
       await runtimeReenter.authStorage.credentials.set(provider, { type: 'api_key', key: 'carrier-private-value', source: 'login' });
     } finally { runtimeReenter.authStorage.close(); }
     const resolved = await persistServers(worker, [carrier], '4');
@@ -238,9 +238,9 @@ test('a malformed user MCP file never blocks a project-only persist, while a use
     // fails closed with the read failure instead of guessing its entries.
     const userServer: MCPServerConfig = { serverId: 'shared', label: 'Shared', enabled: false, scope: 'user', transport: { type: 'stdio', command: 'mcp-shared', args: [] } };
     await expect(persistServers(worker, [projectServer, userServer], '2')).rejects.toMatchObject({ code: 'MCP_CONFIG_READ_FAILED' });
-    // A wrong-typed OpenChamber key in otherwise valid JSON is the same class:
+    // A wrong-typed OhPiChamber key in otherwise valid JSON is the same class:
     // project-only saves proceed, user-scope saves fail closed.
-    await writeFile(join(bootstrap.agentDirectory, 'mcp.json'), JSON.stringify({ mcpServers: {}, openchamber: { credentials: 'not-a-map' } }), 'utf8');
+    await writeFile(join(bootstrap.agentDirectory, 'mcp.json'), JSON.stringify({ mcpServers: {}, ohpichamber: { credentials: 'not-a-map' } }), 'utf8');
     const third = await persistServers(worker, [{ ...projectServer, label: 'Proj edited again' }], '2');
     if (third.type !== 'mcp' || third.result.type !== 'persisted') throw new Error('Expected persisted result');
     expect(third.result.configuration.persistedRevision).toBe('3');

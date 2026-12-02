@@ -64,10 +64,10 @@ export function ensureAgentRuntimeSymlinks(root) {
   // standalone install has.
   const targetWebRoot = path.resolve(root, '../..');
   const packageNm = path.join(targetWebRoot, 'node_modules');
-  const webNm = path.join(packageNm, '@openchamber');
+  const webNm = path.join(packageNm, '@ohpichamber');
   try {
     fs.mkdirSync(webNm, { recursive: true });
-    const contractPkg = manifest.packages?.find((p) => p.name === '@openchamber/agent-contract');
+    const contractPkg = manifest.packages?.find((p) => p.name === '@ohpichamber/agent-contract');
     if (contractPkg) {
       const contractDest = path.join(webNm, 'agent-contract');
       const contractTarget = path.join(root, contractPkg.path);
@@ -116,8 +116,8 @@ export function registerStandaloneLoader({ packageRoot = webRoot, runtimeRoot, s
   const runtime = configuredRuntimeRoot;
   if (!runtime) return;
 
-  if (globalThis.__openchamberStandaloneLoaderRegistered) return;
-  globalThis.__openchamberStandaloneLoaderRegistered = true;
+  if (globalThis.__ohpichamberStandaloneLoaderRegistered) return;
+  globalThis.__ohpichamberStandaloneLoaderRegistered = true;
 
   ensureAgentRuntimeSymlinks(runtime);
 
@@ -146,13 +146,13 @@ if (detectedRuntime) {
 export async function resolve(specifier, context, nextResolve) {
   const runtime = configuredRuntimeRoot ?? findRuntimeRoot();
   if (runtime) {
-    if (specifier === '@openchamber/agent-contract') {
-      const candidate = path.join(runtime, 'service', 'node_modules', '@openchamber', 'agent-contract', 'dist', 'index.js');
+    if (specifier === '@ohpichamber/agent-contract') {
+      const candidate = path.join(runtime, 'service', 'node_modules', '@ohpichamber', 'agent-contract', 'dist', 'index.js');
       if (fs.existsSync(candidate)) {
         return { format: 'module', shortCircuit: true, url: pathToFileURL(candidate).href };
       }
     }
-    if (specifier === '@openchamber/agent-service/private-protocol') {
+    if (specifier === '@ohpichamber/agent-service/private-protocol') {
       const candidate = path.join(runtime, 'service', 'dist', 'supervisor', 'host-protocol.js');
       if (fs.existsSync(candidate)) {
         return { format: 'module', shortCircuit: true, url: pathToFileURL(candidate).href };

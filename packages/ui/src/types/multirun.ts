@@ -1,4 +1,4 @@
-import type { ModelSelection, PromptAttachment } from '@openchamber/agent-contract';
+import type { ModelSelection, PromptAttachment } from '@ohpichamber/agent-contract';
 
 export type MultiRunModelSelection = ModelSelection & {
   displayName?: string;

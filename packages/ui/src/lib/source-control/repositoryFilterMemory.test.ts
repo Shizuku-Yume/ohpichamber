@@ -8,7 +8,7 @@ import {
   savedRepositoryFilter,
 } from './repositoryFilterMemory';
 
-const STORAGE_KEY = 'openchamber.repositoryFilters.v1';
+const STORAGE_KEY = 'ohpichamber.repositoryFilters.v1';
 const store = new Map<string, string>();
 const fakeStorage = {
   getItem: (key: string) => store.get(key) ?? null,

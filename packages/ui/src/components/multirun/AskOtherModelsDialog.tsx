@@ -3,7 +3,7 @@ import { toast } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/lib/i18n';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { loadLaneFirstPrompt } from '@/lib/multirun/laneData';
 import { askOtherModels, NotFirstTurnError } from '@/lib/multirun/runActions';
 import { useUIStore } from '@/stores/useUIStore';

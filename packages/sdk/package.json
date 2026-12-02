@@ -28,8 +28,8 @@
     }
   },
   "bin": {
-    "openchamber-guest-bundle": "./scripts/bundle-guest.ts",
-    "openchamber-guest-check": "./scripts/check-guest.ts"
+    "ohpichamber-guest-bundle": "./scripts/bundle-guest.ts",
+    "ohpichamber-guest-check": "./scripts/check-guest.ts"
   },
   "publishConfig": {
     "access": "public"

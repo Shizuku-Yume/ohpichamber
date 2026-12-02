@@ -20,12 +20,12 @@ type ConversationPage = {
 type SearchResponse = ConversationPage | { status: 'query-too-short' } | { status: 'unavailable' } | { state: 'unsupported' | 'off' | 'on' | 'failed'; sizeBytes: number; index: SearchIndex } | { error: string };
 
 const DEBOUNCE_MS = 150;
-const CONTENT_PATH = '/api/openchamber/message-search/sessions';
-const STATUS_PATH = '/api/openchamber/message-search/status';
+const CONTENT_PATH = '/api/ohpichamber/message-search/sessions';
+const STATUS_PATH = '/api/ohpichamber/message-search/status';
 
 const ITEMS: ConversationMetadata[] = [
-  { sessionId: 'ses_a', title: 'Alpha plan', projectLabel: 'openchamber', worktreeLabel: 'main', directory: '/repo/a', archived: false },
-  { sessionId: 'ses_b', title: 'Alpha notes', projectLabel: 'openchamber', worktreeLabel: null, directory: '/repo/a', archived: false },
+  { sessionId: 'ses_a', title: 'Alpha plan', projectLabel: 'ohpichamber', worktreeLabel: 'main', directory: '/repo/a', archived: false },
+  { sessionId: 'ses_b', title: 'Alpha notes', projectLabel: 'ohpichamber', worktreeLabel: null, directory: '/repo/a', archived: false },
   { sessionId: 'ses_c', title: 'Alpha review', projectLabel: 'other', worktreeLabel: null, directory: '/repo/b', archived: true },
 ];
 const NO_ITEMS: ConversationMetadata[] = [];
@@ -148,7 +148,7 @@ const setup = async () => {
     await act(async () => { useUIStore.setState({ messageSearchReasoningEnabled, showReasoningTraces }); });
   };
   const setVSCodeRuntime = () => {
-    Object.defineProperty(dom, '__OPENCHAMBER_RUNTIME_APIS__', { configurable: true, value: { runtime: { isVSCode: true } } });
+    Object.defineProperty(dom, '__OHPICHAMBER_RUNTIME_APIS__', { configurable: true, value: { runtime: { isVSCode: true } } });
   };
 
   const dispose = async () => {
@@ -790,10 +790,10 @@ test('while content is loading or failed, counts stay metadata-only', async () =
 test('titles only keeps metadata results to title matches and makes no content request', async () => {
   const f = await setup();
   try {
-    // ses_a and ses_b match "openchamber" only through their project label.
-    await f.render({ text: 'openchamber' });
+    // ses_a and ses_b match "ohpichamber" only through their project label.
+    await f.render({ text: 'ohpichamber' });
     expect(ids(f.state().results).sort()).toEqual(['ses_a', 'ses_b']);
-    await f.render({ text: 'openchamber', searchIn: 'titles' });
+    await f.render({ text: 'ohpichamber', searchIn: 'titles' });
     expect(ids(f.state().results)).toEqual([]);
     expect(f.state().totalCount).toBe(0);
     await f.fireTimers(DEBOUNCE_MS);

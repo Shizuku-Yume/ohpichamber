@@ -1,4 +1,4 @@
-import type { ToolCallPart } from '@openchamber/agent-contract';
+import type { ToolCallPart } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { normalizeFilePath, toAbsoluteFilePath } from '@/lib/path-utils';
 import { isEditTool, isExplorationTool, isShellTool, isSubagentTool, isWebTool } from '@/lib/toolHelpers';

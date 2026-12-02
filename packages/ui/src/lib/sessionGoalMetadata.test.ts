@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { getSessionGoal } from './sessionGoalMetadata';
 import { sessionGoalStatusColor } from './sessionGoalPresentation';
 
@@ -12,13 +12,13 @@ const session = (mode: Session['mode'], metadata: Session['metadata'] = null): S
 describe('Session goal presentation', () => {
   test('reads OMP mode and ignores legacy Host goal metadata', () => {
     const goal = getSessionGoal(session({ kind: 'goal', status: 'active', objective: 'Ship it', tokenBudget: 12000, tokensUsed: 20 }, {
-      openchamber: { goal: { id: 'legacy', objective: 'Old goal', status: 'complete' } },
+      ohpichamber: { goal: { id: 'legacy', objective: 'Old goal', status: 'complete' } },
     }));
     expect(goal).toEqual({ objective: 'Ship it', status: 'active', tokenBudget: 12000, tokensUsed: 20 });
   });
 
   test('does not show a legacy metadata goal when OMP mode is main', () => {
-    expect(getSessionGoal(session({ kind: 'main' }, { openchamber: { goal: { id: 'legacy', objective: 'Old goal', status: 'active' } } }))).toBeNull();
+    expect(getSessionGoal(session({ kind: 'main' }, { ohpichamber: { goal: { id: 'legacy', objective: 'Old goal', status: 'active' } } }))).toBeNull();
   });
 
   test('maps OMP budget-limited state to the existing budget presentation', () => {

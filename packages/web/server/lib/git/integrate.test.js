@@ -45,7 +45,7 @@ const integrateIntoConflict = async (targetBranch = 'main') => {
 };
 
 beforeEach(() => {
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-integrate-')));
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-integrate-')));
   vi.stubEnv('HOME', root);
   vi.stubEnv('USERPROFILE', root);
   vi.stubEnv('GIT_CONFIG_GLOBAL', path.join(root, 'gitconfig'));
@@ -454,7 +454,7 @@ describe('restoring a conflict from the record beside the checkout', () => {
     write(state.tempWorktreePath, 'shared.txt', 'resolved\n');
     git(state.tempWorktreePath, 'add', 'shared.txt');
   };
-  const recordOf = (state) => path.join(git(state.tempWorktreePath, 'rev-parse', '--absolute-git-dir'), 'openchamber-integrate');
+  const recordOf = (state) => path.join(git(state.tempWorktreePath, 'rev-parse', '--absolute-git-dir'), 'ohpichamber-integrate');
 
   it('lists it from any checkout of the repository after a restart, and finishes it', async () => {
     const state = await startConflict();
@@ -579,7 +579,7 @@ describe('restoring a conflict from the record beside the checkout', () => {
     const other = path.join(root, 'other');
     git(repo, 'worktree', 'add', '-q', '-b', 'other', other);
     const started = await startConflict();
-    const marker = path.join(git(started.tempWorktreePath, 'rev-parse', '--absolute-git-dir'), 'openchamber-integrate');
+    const marker = path.join(git(started.tempWorktreePath, 'rev-parse', '--absolute-git-dir'), 'ohpichamber-integrate');
     const record = JSON.parse(fs.readFileSync(marker, 'utf8'));
     fs.writeFileSync(marker, JSON.stringify({ ...record, repoRoot: other }));
     const original = directoryReachability.assertReachable;
@@ -651,7 +651,7 @@ describe('restoring a conflict from the record beside the checkout', () => {
 
   it('says another window is busy while the lock is held', async () => {
     const state = await startConflict();
-    write(path.join(repo, '.git'), 'openchamber-integrate.lock', JSON.stringify({ pid: process.pid, host: os.hostname(), at: Date.now() }));
+    write(path.join(repo, '.git'), 'ohpichamber-integrate.lock', JSON.stringify({ pid: process.pid, host: os.hostname(), at: Date.now() }));
     await expect(abortIntegrate(state)).resolves.toEqual({ kind: 'busy' });
     expect(fs.existsSync(state.tempWorktreePath)).toBe(true);
   });
@@ -660,7 +660,7 @@ describe('restoring a conflict from the record beside the checkout', () => {
 describe('sessions in the temporary checkout', () => {
   // Sessions live behind the Canonical API: a workspace directory holds sessions whose
   // active runs stop through abortRun before relocateSession moves the root session.
-  const openChamber = (sessions, { stopsAfter = 0, down = () => false } = {}) => {
+  const ohPiChamber = (sessions, { stopsAfter = 0, down = () => false } = {}) => {
     const aborts = [];
     let refusals = stopsAfter;
     const inRoots = (roots) => sessions
@@ -719,7 +719,7 @@ describe('sessions in the temporary checkout', () => {
       { id: 'elsewhere', directory: source, busy: true },
       { id: 'sibling', directory: `${state.tempWorktreePath}-mine` },
     ];
-    const fake = openChamber(sessions);
+    const fake = ohPiChamber(sessions);
     connect({ configureIntegrateSessions }, fake);
 
     const result = await (action === 'abort' ? abortIntegrate : continueIntegrate)(state);
@@ -738,7 +738,7 @@ describe('sessions in the temporary checkout', () => {
       const sessions = [{ id: 'nested', directory: path.join(state.tempWorktreePath, 'packages', 'ui') }];
       const other = path.join(repo, 'docs');
       fs.mkdirSync(other, { recursive: true });
-      const fake = openChamber(sessions);
+      const fake = ohPiChamber(sessions);
       fake.projects = project === source ? [root, missing, project] : [root, missing, other, project];
       connect({ configureIntegrateSessions }, fake);
       await abortIntegrate(state);
@@ -751,7 +751,7 @@ describe('sessions in the temporary checkout', () => {
     resolve(state);
     const sessions = [{ id: 'resolver', directory: state.tempWorktreePath, busy: true }];
     let down = true;
-    const fake = openChamber(sessions, { down: () => down });
+    const fake = ohPiChamber(sessions, { down: () => down });
     connect({ configureIntegrateSessions }, fake);
 
     expect(await continueIntegrate(state)).toMatchObject({ kind: 'conflict', reason: 'sessionsHeld', state: { finish: { outcome: 'published', moved: 1 } } });
@@ -776,7 +776,7 @@ describe('sessions in the temporary checkout', () => {
     const state = await startConflict();
     resolve(state);
     const sessions = [{ id: 'resolver', directory: state.tempWorktreePath, busy: true }];
-    const fake = openChamber(sessions);
+    const fake = ohPiChamber(sessions);
     const base = fake.dependencies();
     fake.dependencies = () => ({ ...base, abortRun: async (sessionId, runId, signal) => {
       write(state.tempWorktreePath, 'late.txt', 'mine\n');
@@ -797,13 +797,13 @@ describe('sessions in the temporary checkout', () => {
       git(repo, 'merge', '-q', '--ff-only', result);
       commitFile(repo, 'later.txt', 'main\n');
     }
-    const file = path.join(git(state.tempWorktreePath, 'rev-parse', '--absolute-git-dir'), 'openchamber-integrate');
+    const file = path.join(git(state.tempWorktreePath, 'rev-parse', '--absolute-git-dir'), 'ohpichamber-integrate');
     fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), finish: { outcome: 'publishing', moved: 1, result } }));
     const sessions = [{ id: 'resolver', directory: state.tempWorktreePath }];
     vi.resetModules();
     const restarted = await import('./service.js');
     const ready = await import('./integrate-sessions.js');
-    connect(ready, openChamber(sessions));
+    connect(ready, ohPiChamber(sessions));
     await vi.waitFor(async () => expect((await restarted.listIntegrateConflicts(repo)).map((conflict) => conflict.state.finish)).toEqual(published ? [] : [undefined]), { timeout: 10_000 });
     expect([sessions[0].directory, fs.existsSync(state.tempWorktreePath)]).toEqual(published ? [repo, false] : [state.tempWorktreePath, true]);
     if (!published) expect((await restarted.continueIntegrate((await restarted.listIntegrateConflicts(repo))[0].state)).kind).toBe('success');
@@ -836,7 +836,7 @@ describe('sessions in the temporary checkout', () => {
   it.each(['the checkout', 'the repository'])('leaves them alone while %s is offline, and moves them once it answers', async (what) => {
     const state = await startConflict();
     const sessions = [{ id: 'idle', directory: state.tempWorktreePath }, { id: 'busy', directory: state.tempWorktreePath, busy: true }];
-    const fake = openChamber(sessions, { down: () => down });
+    const fake = ohPiChamber(sessions, { down: () => down });
     let down = true;
     connect({ configureIntegrateSessions }, fake);
     expect(await abortIntegrate(state)).toMatchObject({ reason: 'sessionsHeld' });
@@ -859,7 +859,7 @@ describe('sessions in the temporary checkout', () => {
   it('waits for the offline project they belong to and stops no agent meanwhile', async () => {
     const state = await startConflict();
     const sessions = [{ id: 'busy', directory: state.tempWorktreePath, busy: true }];
-    const fake = openChamber(sessions);
+    const fake = ohPiChamber(sessions);
     fake.projects = [source];
     connect({ configureIntegrateSessions }, fake);
     const restore = takeOffline(source);
@@ -877,7 +877,7 @@ describe('sessions in the temporary checkout', () => {
     const [ui, docs] = ['ui', 'docs'].map((name) => path.join(repo, name));
     for (const folder of [ui, docs]) fs.mkdirSync(folder);
     const sessions = [{ id: 'nested', directory: path.join(state.tempWorktreePath, 'ui', 'src') }];
-    const fake = openChamber(sessions);
+    const fake = ohPiChamber(sessions);
     fake.projects = [docs, ui];
     connect({ configureIntegrateSessions }, fake);
     const restore = takeOffline(ui);
@@ -893,7 +893,7 @@ describe('sessions in the temporary checkout', () => {
     const docs = path.join(repo, 'docs');
     fs.mkdirSync(docs);
     const sessions = [{ id: 'top', directory: state.tempWorktreePath }];
-    const fake = openChamber(sessions);
+    const fake = ohPiChamber(sessions);
     fake.projects = [source, docs];
     connect({ configureIntegrateSessions }, fake);
     const restore = takeOffline(source);
@@ -910,7 +910,7 @@ describe('sessions in the temporary checkout', () => {
     fs.mkdirSync(docs);
     const record = path.join(git(source, 'rev-parse', '--absolute-git-dir'), 'gitdir');
     const sessions = [{ id: 'top', directory: state.tempWorktreePath }];
-    const fake = openChamber(sessions);
+    const fake = ohPiChamber(sessions);
     fake.projects = [source, docs];
     connect({ configureIntegrateSessions }, fake);
     const restore = takeOffline(source);
@@ -944,7 +944,7 @@ describe('sessions in the temporary checkout', () => {
     const other = path.join(root, 'elsewhere');
     fs.mkdirSync(other);
     const sessions = [{ id: 'idle', directory: state.tempWorktreePath }];
-    const fake = openChamber(sessions);
+    const fake = ohPiChamber(sessions);
     fake.projects = [other, source];
     connect({ configureIntegrateSessions }, fake);
     const restore = takeOffline(other);
@@ -959,11 +959,11 @@ describe('sessions in the temporary checkout', () => {
     git(state.tempWorktreePath, '-c', 'core.editor=true', 'cherry-pick', '--continue');
     const result = git(state.tempWorktreePath, 'rev-parse', 'HEAD');
     git(repo, 'merge', '-q', '--ff-only', result);
-    const file = path.join(git(state.tempWorktreePath, 'rev-parse', '--absolute-git-dir'), 'openchamber-integrate');
+    const file = path.join(git(state.tempWorktreePath, 'rev-parse', '--absolute-git-dir'), 'ohpichamber-integrate');
     const record = { ...JSON.parse(fs.readFileSync(file, 'utf8')), finish: { outcome: 'publishing', moved: 1, result } };
     fs.writeFileSync(file, JSON.stringify(record));
     const sessions = [{ id: 'idle', directory: state.tempWorktreePath }];
-    connect({ configureIntegrateSessions }, openChamber(sessions));
+    connect({ configureIntegrateSessions }, ohPiChamber(sessions));
     const restore = takeOffline(repo);
     await listIntegrateConflicts(source).catch(() => undefined);
     await expect(continueIntegrate(state)).rejects.toThrow();

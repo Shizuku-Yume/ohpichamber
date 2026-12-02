@@ -2,7 +2,7 @@ import { act } from 'react';
 import { expect, test } from 'bun:test';
 import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { JsonObject, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { JsonObject, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { nativeClient } from '@/sync/session-message-loader-test-fixtures';
 import { SyncProvider } from '@/sync/sync-context';
 import { I18nProvider } from '@/lib/i18n';

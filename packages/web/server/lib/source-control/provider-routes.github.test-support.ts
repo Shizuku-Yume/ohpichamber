@@ -22,7 +22,7 @@ export interface GitHubRoutesOptions extends GitHubProviderOptions {
 }
 export function registerGitHubRoutes(app: Application, options: GitHubRoutesOptions = {}) {
   const providers = createSourceControlProviders({
-    authStore: createSourceControlAuthStore({ filePath: path.join(os.tmpdir(), 'openchamber-github-route-tests', 'source-control-auth.json') }),
+    authStore: createSourceControlAuthStore({ filePath: path.join(os.tmpdir(), 'ohpichamber-github-route-tests', 'source-control-auth.json') }),
     descriptors: createProviderDescriptors([githubDescriptor]),
     hostServices: { github: options },
   });

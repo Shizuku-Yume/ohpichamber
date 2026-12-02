@@ -3,7 +3,7 @@ import { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import { CanonicalClient } from '@/api/canonicalClient';
-import type { Message, Part, Session } from '@openchamber/agent-contract';
+import type { Message, Part, Session } from '@ohpichamber/agent-contract';
 import { I18nProvider } from '@/lib/i18n';
 import { SyncProvider } from '@/sync/sync-context';
 import { getSyncChildStores } from '@/sync/sync-refs';

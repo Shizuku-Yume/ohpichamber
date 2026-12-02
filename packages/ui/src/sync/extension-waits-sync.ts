@@ -1,5 +1,5 @@
 import { isVSCodeRuntime } from '@/lib/desktop';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { seedGlobalSessionStatusFromHost } from './host-session-status-seed';
@@ -29,10 +29,10 @@ export const subscribeExtensionWaitsSync = (runtimeKey: string): (() => void) =>
   if (!isExtensionWaitsAvailable()) return () => undefined;
   const isCurrent = captureRuntimeInstance();
   void hydrateExtensionWaits().catch(() => undefined);
-  return subscribeOpenchamberEvents((event) => {
+  return subscribeOhpichamberEvents((event) => {
     if (runtimeKey !== getRuntimeKey() || !isCurrent()) return;
     if (event.type === 'event-stream-ready') void hydrateExtensionWaits().catch(() => undefined);
-    else if (event.type === 'openchamber:extension-waits.updated') {
+    else if (event.type === 'ohpichamber:extension-waits.updated') {
       const { revision, sessionID, waits } = event.properties;
       applyExtensionWaits(revision, sessionID, waits);
     }

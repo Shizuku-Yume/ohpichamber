@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
 /** The app's side of a received page: what it hands the shell, and what it does with an answer. */
 
@@ -78,7 +78,7 @@ describe('a received page in the app', () => {
     });
   };
 
-  const submit = { source: 'openchamber-share-document', type: 'submit', data: { pick: 'b' }, summary: 'Pick B' };
+  const submit = { source: 'ohpichamber-share-document', type: 'submit', data: { pick: 'b' }, summary: 'Pick B' };
 
   test('asks before sending an answer the shell could not tie to a click, and sends nothing on Cancel', async () => {
     await load(await render(null));

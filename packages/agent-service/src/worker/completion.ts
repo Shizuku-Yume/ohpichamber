@@ -1,5 +1,5 @@
-import type { CompletionRequest, CompletionResult, JsonValue, ModelSelection } from '@openchamber/agent-contract';
-import { CompletionRequestSchema, JsonValueSchema } from '@openchamber/agent-contract';
+import type { CompletionRequest, CompletionResult, JsonValue, ModelSelection } from '@ohpichamber/agent-contract';
+import { CompletionRequestSchema, JsonValueSchema } from '@ohpichamber/agent-contract';
 import { completeSimple, validateToolArguments } from '@oh-my-pi/pi-ai';
 import * as NativeError from '@oh-my-pi/pi-ai/error';
 import type { Context, SimpleStreamOptions, Tool } from '@oh-my-pi/pi-ai';

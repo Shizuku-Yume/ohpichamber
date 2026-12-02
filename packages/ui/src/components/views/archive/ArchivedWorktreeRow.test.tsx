@@ -19,7 +19,7 @@ const { ArchivedWorktreeRow } = await import('./ArchivedWorktreeRow');
 
 const archive: GitWorktreeArchive = {
   id: 'a1',
-  ref: 'refs/openchamber/archive/a1',
+  ref: 'refs/ohpichamber/archive/a1',
   commit: 'commit-a1',
   head: 'head-a1',
   path: '/worktrees/login-fix',

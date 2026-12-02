@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { selectNewChildSessions } from './child-session-discovery';
 
 const session = (sessionId: string, parentSessionId?: string, archivedAt?: number): Session => ({

@@ -1,7 +1,7 @@
 import type { JsonValue } from '../shared/json-values.js';
 import { z } from 'zod';
-import { UsageStatsSchema, UsageQuerySchema } from '@openchamber/agent-contract';
-import type { UsageAuthReport, UsageAuthLimit } from '@openchamber/agent-contract';
+import { UsageStatsSchema, UsageQuerySchema } from '@ohpichamber/agent-contract';
+import type { UsageAuthReport, UsageAuthLimit } from '@ohpichamber/agent-contract';
 import { buildResult, toUsageWindow } from './utils/index.js';
 import type { ProviderUsage, QuotaResult, UsageWindow, UsageWindowInput } from './utils/contracts.js';
 

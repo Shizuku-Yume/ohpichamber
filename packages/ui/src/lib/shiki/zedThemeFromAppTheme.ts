@@ -138,7 +138,7 @@ export function buildZedThemeFromAppTheme(theme: Theme): ZedTheme {
 }
 
 export const MARKDOWN_HIGHLIGHTS_THEME: ZedTheme = {
-  name: 'openchamber-md',
+  name: 'ohpichamber-md',
   appearance: 'dark',
   cssVariables: {
     prefix: '--md-',

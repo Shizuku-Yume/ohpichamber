@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import type { ReviewTransferDirection } from '@/lib/reviewFlow';
 import type { StreamPhase, ToolPopupContent, AgentMentionInfo } from '../types';
 import type { TurnGroupingContext } from '../../lib/turns/types';

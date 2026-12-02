@@ -1,7 +1,7 @@
 import { nativeHostSession, nativeSnapshot } from '@/sync/session-message-loader-test-fixtures';
 import { describe, expect, test } from 'bun:test';
 
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { SCHEDULED_TASK_TARGET_LIMIT, scheduledTaskTargetCandidates, scheduledTaskTargetLoad, scheduledTaskTargetResults } from './scheduledTaskTargetResults';
 
 // SAFETY: sessions as the stores hold them; the results read id, title, parentID, metadata and time.
@@ -18,7 +18,7 @@ const sessions = [
   session('ses_r3', 'Retry the flaky test', 5),
   session('ses_c1', 'Explore retry logic', 7, { parentSessionId: 'ses_r1' }),
   session('ses_c2', 'Audit lockfile', 3, { parentSessionId: 'ses_gone' }),
-  session('ses_review', 'Review of retry logic', 8, { parentSessionId: 'ses_r3', metadata: { openchamber: { kind: 'review', originalSessionID: 'ses_r3' } } }),
+  session('ses_review', 'Review of retry logic', 8, { parentSessionId: 'ses_r3', metadata: { ohpichamber: { kind: 'review', originalSessionID: 'ses_r3' } } }),
 ];
 
 const results = (query: string, selectedId = '', eligible: readonly Session[] = sessions) => scheduledTaskTargetResults({

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
@@ -21,7 +21,7 @@ const session = (id: string, extra: Partial<Session> = {}, workbench?: { lastIdl
   metadataRevision: '1',
   archiveRevision: '0',
   title: `Session ${id}`,
-  metadata: (workbench ? { openchamber: { workbench } } : null) as unknown as SessionMetadata,
+  metadata: (workbench ? { ohpichamber: { workbench } } : null) as unknown as SessionMetadata,
   ...extra,
 });
 
@@ -54,7 +54,7 @@ describe('mobileWidgetSnapshot', () => {
 
   test('bridge installs on window and returns valid JSON', () => {
     installMobileWidgetSnapshotBridge();
-    const bridge = (window as unknown as { __OPENCHAMBER_WIDGET_SNAPSHOT__?: () => string | null }).__OPENCHAMBER_WIDGET_SNAPSHOT__;
+    const bridge = (window as unknown as { __OHPICHAMBER_WIDGET_SNAPSHOT__?: () => string | null }).__OHPICHAMBER_WIDGET_SNAPSHOT__;
     expect(typeof bridge).toBe('function');
     const raw = bridge?.();
     expect(raw).not.toBeNull();

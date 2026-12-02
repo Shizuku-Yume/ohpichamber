@@ -8,7 +8,7 @@ import { fetchSystemInfoFromPort } from './cli-http.js';
 import { isPortAvailable, resolveAvailablePort } from './cli-ports.js';
 import { ensureLogsDir, getLogFilePath } from './cli-paths.js';
 import { rotateLogFile } from './cli-log-files.js';
-import { discoverOpenChamberInstanceOnPort, isDesktopRuntimeForPort } from './cli-lifecycle.js';
+import { discoverOhPiChamberInstanceOnPort, isDesktopRuntimeForPort } from './cli-lifecycle.js';
 import { getPidFilePath, getInstanceFilePath, writePidFile, writeInstanceOptions, removePidFile, removeInstanceFile, isProcessRunning, terminateProcessTree, type CliNotice } from './cli-process.js';
 import { isNetworkExposedBindHost } from '../../server/lib/security/bind-host.js';
 import { assignInjectedEnv, injectedEnvKeys, withoutInjectedEnv } from '../../server/lib/injected-env.js';
@@ -71,7 +71,7 @@ type ServeJsonPayload = {
 };
 
 const daemonReadyMessageSchema = z.object({
-  type: z.literal('openchamber:ready'),
+  type: z.literal('ohpichamber:ready'),
   port: z.number(),
 });
 
@@ -122,7 +122,7 @@ function createServeCommand({
     }
 
     if (targetPort !== 0) {
-      const existingInstance = await discoverOpenChamberInstanceOnPort(targetPort, { host: effectiveHost });
+      const existingInstance = await discoverOhPiChamberInstanceOnPort(targetPort, { host: effectiveHost });
       if (existingInstance?.runtime === 'desktop') {
         throw new Error(
           `Port ${targetPort} is used by OhPiChamber Desktop app. Choose another port or stop the desktop app.`
@@ -169,11 +169,11 @@ function createServeCommand({
     if (!effectiveUiPassword && !options.suppressUiPasswordWarning) {
       const bindHost = effectiveHost;
       const networkExposed = isNetworkExposedBindHost(bindHost);
-      const warningLine = 'OPENCHAMBER_UI_PASSWORD is not set';
+      const warningLine = 'OHPICHAMBER_UI_PASSWORD is not set';
       const warningDetail = networkExposed
         ? `server is bound to ${bindHost} and reachable on your network with no UI auth. `
-        + 'Set --ui-password or OPENCHAMBER_UI_PASSWORD before exposing it over LAN.'
-        : 'browser UI is unsecured. Use --ui-password or OPENCHAMBER_UI_PASSWORD.';
+        + 'Set --ui-password or OHPICHAMBER_UI_PASSWORD before exposing it over LAN.'
+        : 'browser UI is unsecured. Use --ui-password or OHPICHAMBER_UI_PASSWORD.';
       if (showOutput) {
         logStatus('warning', warningLine, warningDetail);
       } else if (isJsonMode(options)) {
@@ -196,9 +196,9 @@ function createServeCommand({
 
       for (const key of injectedEnvKeys(process.env)) delete process.env[key];
       assignInjectedEnv(process.env, {
-        OPENCHAMBER_UI_PASSWORD: effectiveUiPassword || undefined,
-        OPENCHAMBER_HOST: effectiveHost,
-        OPENCHAMBER_RUNTIME: 'web',
+        OHPICHAMBER_UI_PASSWORD: effectiveUiPassword || undefined,
+        OHPICHAMBER_HOST: effectiveHost,
+        OHPICHAMBER_RUNTIME: 'web',
       });
 
       const suppressServerOutput = isQuietMode(options);
@@ -302,11 +302,11 @@ function createServeCommand({
       windowsHide: true,
       stdio: ['ignore', logFd, logFd, 'ipc'],
       env: assignInjectedEnv({ ...withoutInjectedEnv(process.env) }, {
-        OPENCHAMBER_PORT: String(targetPort),
-        OPENCHAMBER_RUNTIME: 'web',
-        OPENCHAMBER_HOST: effectiveHost,
-        OPENCHAMBER_UI_PASSWORD: effectiveUiPassword || undefined,
-        OPENCHAMBER_API_ONLY: options.apiOnly === true ? 'true' : undefined,
+        OHPICHAMBER_PORT: String(targetPort),
+        OHPICHAMBER_RUNTIME: 'web',
+        OHPICHAMBER_HOST: effectiveHost,
+        OHPICHAMBER_UI_PASSWORD: effectiveUiPassword || undefined,
+        OHPICHAMBER_API_ONLY: options.apiOnly === true ? 'true' : undefined,
       }),
     });
 

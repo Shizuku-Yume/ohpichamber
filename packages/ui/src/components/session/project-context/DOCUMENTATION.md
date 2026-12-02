@@ -177,7 +177,7 @@ only) every 10 seconds while mounted and visible.
 never block sending.
 
 `ProjectNotesTodoPanel` passes `savedProjectPlan={{ projectRef, planId }}` so
-load and autosave target the authoritative project owner (including `openchamber:chats`
+load and autosave target the authoritative project owner (including `ohpichamber:chats`
 and worktrees) without re-deriving it from the active directory.
 
 ## Pins belong to one session

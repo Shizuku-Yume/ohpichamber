@@ -44,9 +44,9 @@ Two entrypoints:
 Bundle with the SDK helper from the guest folder (`--node` targets Node for the service):
 
 ```bash
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
-bunx openchamber-guest-bundle --node service/main.ts service/main.js
-bunx openchamber-guest-check   # says what the host would refuse
+bunx ohpichamber-guest-bundle panel/main.ts panel/main.js
+bunx ohpichamber-guest-bundle --node service/main.ts service/main.js
+bunx ohpichamber-guest-check   # says what the host would refuse
 ```
 
 Zip or folder for install should include at least: `package.json`, `panel/index.html`, `panel/main.js`, and any declared `icon.svg` / `service/main.js`. Skip `node_modules` and TypeScript sources. Zip and git installs land in `{dataDir}/extensions/{id}`. See [GUEST_SERVICES.md](./GUEST_SERVICES.md).
@@ -498,9 +498,9 @@ Used by the OhPiChamber host and by tools that validate packages. Guests rarely 
 {
   "name": "@acme/hello-panel",
   "version": "1.0.0",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
-    "engines": { "openchamber": ">=1.0.0" },
+    "engines": { "ohpichamber": ">=1.0.0" },
     "id": "acme-hello",
     "name": "Hello",
     "icon": "window",
@@ -527,7 +527,7 @@ Used by the OhPiChamber host and by tools that validate packages. Guests rarely 
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `version`             | Semver required on install (`1.0.0`)                                                                                                                                                 |
 | `apiVersion`          | Must be `1`                                                                                                                                                                          |
-| `engines.openchamber` | Optional. Only `1.0.0` or `>=1.0.0`. Older host → `host-too-old`                                                                                                                   |
+| `engines.ohpichamber` | Optional. Only `1.0.0` or `>=1.0.0`. Older host → `host-too-old`                                                                                                                   |
 | `id`, `name`, `icon`  | Beside `contributes`. Older packages keep them in `panel`, and that still works. `id` is kebab-case                                                                                 |
 | `icon`                | Remixicon kebab name (`window`) **or** package `.svg` path. Remixicon needs no file. An `.svg` path must exist on disk or install fails (`invalid-manifest`). No URLs/absolute paths |
 | `panel.entry` | Optional visible-panel HTML path inside the package. No `..`, absolute path, or URL. Its scripts must be built. Omitting it removes the rail icon and visible views; `background.entry` can still run code. With neither entry, only `tools` and `providerLogos` plus package identity/version/engines are allowed. `hasGuestPage` means a visible panel, not background execution |
@@ -605,10 +605,10 @@ At least one of `label`, `title`, `status`, `fields`. Unknown keys are refused. 
 | `resolveIntegrationAuth` / `resolveIntegrationApi` | Auth kind and API origin                                  |
 | `toPublicIntegration` / `toPublicService`            | Catalog-safe public slices                                |
 | `isGuestPackageSvgIcon`                            | Whether icon is a package SVG path                        |
-| `compareOpenChamberVersions`                       | Semver compare                                            |
-| `hostMeetsOpenChamberEngine`                       | Host vs `engines.openchamber` floor                       |
-| `openChamberEngineMinimum`                         | Normalize `>=1.0.0` → floor string                       |
-| `parseOpenChamberVersion`                          | Parse `x.y.z`                                             |
+| `compareOhPiChamberVersions`                       | Semver compare                                            |
+| `hostMeetsOhPiChamberEngine`                       | Host vs `engines.ohpichamber` floor                       |
+| `ohPiChamberEngineMinimum`                         | Normalize `>=1.0.0` → floor string                       |
+| `parseOhPiChamberVersion`                          | Parse `x.y.z`                                             |
 
 
 ### 3.3 Protocol helpers (host + guest tooling)
@@ -626,7 +626,7 @@ At least one of `label`, `title`, `status`, `fields`. Unknown keys are refused. 
 | `isHostRequestErrorCode` / `resolveHostRequestErrorCode`                                                          | Error code validation              |
 
 
-Constants: `OPENCHAMBER_SDK_CHANNEL`, `OPENCHAMBER_SDK_API_VERSION`, `HOST_LINEAR_API_ORIGIN`, `GUEST_*_MAX`, `GUEST_REQUEST_TIMEOUT_MS`, `GUEST_ACTIONS_MAX`, `GUEST_COMMANDS_MAX`, `GUEST_COMMAND_NAME`, `GUEST_TOOLS_MAX`, `GUEST_TOOL_MATCH`, `GUEST_TOOL_OUTPUTS`, `HOST_REQUEST_ERROR_CODES`, `SERVICE_STATUS_VALUES`, `SESSION_LIFECYCLE_PHASES`, `START_SESSION_SENT`.
+Constants: `OHPICHAMBER_SDK_CHANNEL`, `OHPICHAMBER_SDK_API_VERSION`, `HOST_LINEAR_API_ORIGIN`, `GUEST_*_MAX`, `GUEST_REQUEST_TIMEOUT_MS`, `GUEST_ACTIONS_MAX`, `GUEST_COMMANDS_MAX`, `GUEST_COMMAND_NAME`, `GUEST_TOOLS_MAX`, `GUEST_TOOL_MATCH`, `GUEST_TOOL_OUTPUTS`, `HOST_REQUEST_ERROR_CODES`, `SERVICE_STATUS_VALUES`, `SESSION_LIFECYCLE_PHASES`, `START_SESSION_SENT`.
 
 Wire messages added for these: host → guest `resolve` (`{ id, payload: { command, args } }`), guest → host `resolve-result` (`{ id, payload: { item } | { error } }`, no `result` comes back) and `badge` (`{ count }`).
 
@@ -655,14 +655,14 @@ Provider HTTP entrypoints and SDK helpers at a glance:
 - `provides: ["notifications"]` → `POST /notifications` (`NOTIFICATIONS_PROVIDER_PATH`), `readNotificationsProviderRequest`, `createNotificationsOutbound`, `notificationsProviderSchemasV1` ([notification channel](./GUEST_SERVICES.md#notification-channel-provides-notifications), `examples/notification-webhook`)
 - `provides: ["tracker"]` → `POST /tracker` (`TRACKER_PROVIDER_PATH`), `readTrackerProviderRequest`, `createTrackerOutbound`, `trackerProviderSchemasV1` ([tracker](./GUEST_SERVICES.md#tracker-provides-tracker), `examples/tracker-provider`)
 - `provides: ["quota"]` → `POST /quota` (`QUOTA_PROVIDER_PATH`), `readQuotaProviderRequest`, `quotaProviderSchemasV1` ([usage provider](./GUEST_SERVICES.md#usage-provider-provides-quota), `examples/quota-provider`)
-- Host callbacks, marks, schedules, mentions → `createServiceHost`, `readServiceScheduleRequest`, `POST /schedule`, `MENTIONS_SEARCH_PATH`, `MENTIONS_RESOLVE_PATH` ([calling OhPiChamber](./GUEST_SERVICES.md#calling-openchamber))
+- Host callbacks, marks, schedules, mentions → `createServiceHost`, `readServiceScheduleRequest`, `POST /schedule`, `MENTIONS_SEARCH_PATH`, `MENTIONS_RESOLVE_PATH` ([calling OhPiChamber](./GUEST_SERVICES.md#calling-ohpichamber))
 - Session events (`contributes.sessionEvents`) → `POST /session-events` (`SESSION_EVENTS_PATH`), `readSessionEventRequest`, `sessionEventResultSchema` ([session events](./GUEST_SERVICES.md#session-events-contributessessionevents), `examples/session-events-log`)
 - Shared surface (`surface: true`) → `GET /surface/frame`, `POST /surface/input`, `readSurface*` ([shared surface](./GUEST_SERVICES.md#shared-surface-surface-true))
 
 Bundle the service with the Node target:
 
 ```bash
-bunx openchamber-guest-bundle --node service/main.ts service/main.js
+bunx ohpichamber-guest-bundle --node service/main.ts service/main.js
 ```
 
 ---

@@ -1,5 +1,5 @@
 import { describe, expect, spyOn, test } from "bun:test"
-import type { CanonicalEvent, SessionSnapshot } from "@openchamber/agent-contract"
+import type { CanonicalEvent, SessionSnapshot } from "@ohpichamber/agent-contract"
 import type { CanonicalClient } from "@/api/canonicalClient"
 import { createEventPipeline } from "./event-pipeline"
 import type { SessionMessageTarget } from "./session-message-loader"

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { SessionSchema, type Session } from '@openchamber/agent-contract';
+import { SessionSchema, type Session } from '@ohpichamber/agent-contract';
 import { getMultiRunIdentity, sameMultiRunIdentity, withMultiRunMembership, type MultiRunMembership } from './identity';
 import { getMultiRunSessionTitle, getFusionSessionTitle, parseMultiRunSessionTitle } from './title';
 import { buildMultiRunIndex } from './runs';
@@ -35,7 +35,7 @@ describe('multi-run identity', () => {
     expect(getMultiRunIdentity({ ...original, sessionId: 'fork' })).toBeNull();
     expect(getMultiRunIdentity(session('s1', { ...membership('s1'), sessionID: null }))).toBeNull();
     for (const marker of [null, {}, { ...membership('s1'), version: 2 }, { ...membership('s1'), group: { kind: 'id', id: '../other' } }]) {
-      expect(SessionSchema.safeParse({ ...original, metadata: { openchamber: { multirun: marker } } }).success).toBe(false);
+      expect(SessionSchema.safeParse({ ...original, metadata: { ohpichamber: { multirun: marker } } }).success).toBe(false);
     }
   });
 
@@ -82,8 +82,8 @@ describe('multi-run identity', () => {
     const fusion = session('fusion', { ...membership('fusion'), group: anchor.group, runGroup: undefined, role: 'fusion' });
     expect(getMultiRunIdentity(fusion)!.key).toBe(anchor.key);
     expect(getMultiRunIdentity(old, 'different-project')!.key).not.toBe(anchor.key);
-    expect(old.metadata?.openchamber?.multirun).toBeUndefined();
-    expect(getMultiRunIdentity({ ...old, metadata: { openchamber: { kind: 'review' } } })).toBeNull();
+    expect(old.metadata?.ohpichamber?.multirun).toBeUndefined();
+    expect(getMultiRunIdentity({ ...old, metadata: { ohpichamber: { kind: 'review' } } })).toBeNull();
   });
 
   test('title and auto-fusion round-trip; markers without them stay valid', () => {
@@ -102,8 +102,8 @@ describe('multi-run identity', () => {
     expect(sameMultiRunIdentity(original, changed)).toBe(false);
     expect(sameMultiRunIdentity(original, { ...original, metadata: { ...original.metadata, notes: 'unrelated' } })).toBe(true);
     expect(sameMultiRunIdentity(original, { ...original, sessionId: 'fork' })).toBe(false);
-    const metadata = withMultiRunMembership({ metadata: { notes: 'preserve', openchamber: { goal: { status: 'active' } } } }, membership('s1'));
+    const metadata = withMultiRunMembership({ metadata: { notes: 'preserve', ohpichamber: { goal: { status: 'active' } } } }, membership('s1'));
     expect(metadata.notes).toBe('preserve');
-    expect(metadata.openchamber).toMatchObject({ goal: { status: 'active' } });
+    expect(metadata.ohpichamber).toMatchObject({ goal: { status: 'active' } });
   });
 });

@@ -18,7 +18,7 @@ import { SessionAuthGate } from '@/components/auth/SessionAuthGate';
 import { MobileApp } from './MobileApp';
 
 export function renderMobileApp(apis: RuntimeAPIs) {
-  window.__OPENCHAMBER_SURFACE__ = 'mobile';
+  window.__OHPICHAMBER_SURFACE__ = 'mobile';
   preloadMarkdownRenderer();
   initializeSharedPreferences({
     logLabel: '[mobile-main]',

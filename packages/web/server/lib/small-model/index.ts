@@ -11,7 +11,7 @@ import {
   type ConfiguredThinkingLevel,
   type JsonObject,
   type Model,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import {
   completeSmallModel,
   findModelInfo,

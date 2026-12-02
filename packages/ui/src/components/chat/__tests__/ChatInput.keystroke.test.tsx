@@ -126,7 +126,7 @@ spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
   if (path.startsWith('/api/projects/') && path.endsWith('/config')) return Response.json({
     trust: { hash: null, trusted: true }, setupWorktree: [], setupWorktreeWait: false,
     projectActions: [], projectActionsPrimaryId: null, draftStarters: [],
-    shared: { status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null, projectActions: [], draftStarters: [], plansDir: null },
+    shared: { status: 'missing', path: '.ohpichamber/project.json', setupWorktree: [], setupWorktreeWait: null, projectActions: [], draftStarters: [], plansDir: null },
     personal: { setupWorktree: [], setupWorktreeWait: null, setupWorktreeMode: 'append', worktreeDirectory: null, projectActions: [], projectActionsPrimaryId: null, draftStarters: [], hiddenSharedActionIds: [], sharedTrust: null },
   });
   if (path === '/api/agent/v1/workspaces/resolve') return Response.json({ workspaceId: 'workspace', projectId: 'project', name: 'Workspace' });
@@ -213,7 +213,7 @@ const mountComposer = async (onRender: ProfilerOnRenderCallback = () => undefine
 const measureTyping = async (scenario: 'session' | 'draft'): Promise<TypingCost> => {
   // Both scenarios share one process: text persisted by the previous one
   // would be restored into this composer and measured as typing.
-  localStorage.removeItem('openchamber.chatDrafts.v2');
+  localStorage.removeItem('ohpichamber.chatDrafts.v2');
   useDirectoryStore.setState({ currentDirectory: '/workspace' });
   useSessionUIStore.setState(scenario === 'session'
     ? { currentSessionId: 'ses_typing', currentSessionDirectory: '/workspace' }

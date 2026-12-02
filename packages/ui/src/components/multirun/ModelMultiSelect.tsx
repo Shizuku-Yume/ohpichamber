@@ -1,4 +1,4 @@
-import { formatModelRef, modelRefInstanceKey } from '@openchamber/agent-contract';
+import { formatModelRef, modelRefInstanceKey } from '@ohpichamber/agent-contract';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';

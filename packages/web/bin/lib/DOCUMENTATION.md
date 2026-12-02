@@ -40,7 +40,7 @@ Command modules implement user-facing commands and preserve output contracts acr
   - Maps CLI options to shared control-service inputs and owns only human, quiet, and JSON presentation.
   - A `--wait` that ends because the session waits for the user exits non-zero, with a line on stderr outside `--json`.
   - Message projection matches Export Markdown semantics: only ordered `text` parts are exposed; tool, reasoning, file, and other parts are omitted.
-  - The Host control service (`cli-control.ts` -> `POST /api/openchamber/control`) owns create/worktree/prompt orchestration, Host session and control API reads, Goal Mode, wait semantics, and partial failures.
+  - The Host control service (`cli-control.ts` -> `POST /api/ohpichamber/control`) owns create/worktree/prompt orchestration, Host session and control API reads, Goal Mode, wait semantics, and partial failures.
 
 - `commands-schedule.ts`
   - Implements scheduled task status/list/create/run/delete/enable/disable.
@@ -59,14 +59,14 @@ Command modules implement user-facing commands and preserve output contracts acr
 - `commands-startup.ts`
   - Implements `ohpichamber startup`.
   - Handles startup subcommand dispatch and presentation around the lower-level startup service helpers.
-  - The standalone tarball carries the Agent runtime and a copy of the SDK under `resources/`; at startup `scripts/standalone-loader.mjs` links them into the package's `node_modules` (`ohpichamber-sdk`, `@openchamber/agent-contract`, `@openchamber/agent-service`). The daemon runs under the bundled Bun, which ignores `node:module` resolve hooks, so those links are the only resolution a packed install has.
+  - The standalone tarball carries the Agent runtime and a copy of the SDK under `resources/`; at startup `scripts/standalone-loader.mjs` links them into the package's `node_modules` (`ohpichamber-sdk`, `@ohpichamber/agent-contract`, `@ohpichamber/agent-service`). The daemon runs under the bundled Bun, which ignores `node:module` resolve hooks, so those links are the only resolution a packed install has.
   - Installs a user-level OS service named for the product: systemd `ohpichamber.service`, launchd label `dev.ohpichamber.web`, and the Windows task/wrapper `OhPiChamber`. Older unit names are not migrated.
 - `commands-connect-url.ts`
   - Implements `ohpichamber connect-url`.
   - Finds or starts a local instance and prints the browser/connect URL according to the selected output mode.
   - Emits a **pairing v2** link (`ohpichamber://connect?v=2&p=<base64url>`): it creates a one-time pairing session in the shared store (`client-pairing-sessions.json`) and encodes the pairing id + secret + transport candidates. The client redeems the secret over whichever candidate connects first (`/api/client-auth/pairing/redeem`). No standalone token is embedded; the QR itself is the single-use credential.
   - The default form advertises the resolved server URL as a direct (lan/tunnel) candidate and folds in a relay candidate when the host relay is enabled, so one link works on-LAN and off-network.
-  - `--relay` adds the relay transport candidate when sharing with a device that is not on the host's network. There is no built-in default relay URL: the endpoint follows the machine policy file / `OPENCHAMBER_RELAY_URL` / `settings.privateRelay.relayUrl`, matching the running host. With no relay URL configured, `--relay` fails fast with a usage error before starting a server, and plain links omit the relay candidate even when `privateRelay.enabled` is true.
+  - `--relay` adds the relay transport candidate when sharing with a device that is not on the host's network. There is no built-in default relay URL: the endpoint follows the machine policy file / `OHPICHAMBER_RELAY_URL` / `settings.privateRelay.relayUrl`, matching the running host. With no relay URL configured, `--relay` fails fast with a usage error before starting a server, and plain links omit the relay candidate even when `privateRelay.enabled` is true.
 
 - `commands-tunnel.ts`
   - Implements `ohpichamber tunnel` and its subcommands: `profile`, `providers`, `ready`, `doctor`, `status`, `start`, `stop`, and `completion`.
@@ -88,7 +88,7 @@ These modules hold reusable, non-presentational logic for commands.
 - `cli-process.ts`: PID files, instance registry files, process identity checks, runtime metadata checks, and process termination helpers.
 - `cli-lifecycle.ts`: instance discovery, live health probing, attachability checks, provider discovery, and status aggregation.
 - `cli-http.ts`: HTTP helpers for health checks, shutdown requests, JSON API calls, tunnel provider fetches, and system info fetches. Owns local desktop bearer auth and managed CLI-instance UI password retry. `requestJson` forwards only `method`, `headers`, and `body` to `fetch` because Bun (used in Docker) treats `session` as its own fetch option and rejects `--session`.
-- `cli-control.ts`: sends one typed action request to `/api/openchamber/control` and maps HTTP failures to CLI exit behavior without reproducing session, scheduled-task, project-resolution, or wait orchestration. Every session create reserves the provisioning HTTP window (including retries in an existing checkout); an explicit HTTP timeout remains authoritative.
+- `cli-control.ts`: sends one typed action request to `/api/ohpichamber/control` and maps HTTP failures to CLI exit behavior without reproducing session, scheduled-task, project-resolution, or wait orchestration. Every session create reserves the provisioning HTTP window (including retries in an existing checkout); an explicit HTTP timeout remains authoritative.
 - `cli-shell.ts`: quotes replay arguments for PowerShell on Windows and POSIX shells elsewhere.
 - `cli-api-target.ts`: resolves the target runtime for control-plane commands, preferring desktop unless a port is explicit.
 - `cli-goal.ts`: shared Goal Mode token-budget validation for session and schedule commands.
@@ -98,7 +98,7 @@ These modules hold reusable, non-presentational logic for commands.
 - `cli-startup.ts`: native startup service detection, install/uninstall/status helpers, and platform-specific startup command execution.
   - Resolves a pnpm global store entrypoint back to the stable `node_modules/ohpichamber` link when present. When started through pnpm 11+'s `global/v11/<hash>` link, keeps the unresolved link path so upgrades do not leave the unit pointing at a deleted version directory.
   - On Linux, `startup enable` restarts the unit after rewriting it (`enable --now` alone leaves a running unit active); macOS reloads with `kickstart -k` and leaves `ProcessType` unset so launchd does not force background-tier scheduling. Re-running `startup enable` replaces an existing plist.
-  - Environment snapshots drop variables recorded in `OPENCHAMBER_INJECTED_ENV` (`server/lib/injected-env.ts`), keeping user exports while stripping instance flags and UI passwords; `cli-args.ts` applies the same record to the `OPENCHAMBER_UI_PASSWORD` default.
+  - Environment snapshots drop variables recorded in `OHPICHAMBER_INJECTED_ENV` (`server/lib/injected-env.ts`), keeping user exports while stripping instance flags and UI passwords; `cli-args.ts` applies the same record to the `OHPICHAMBER_UI_PASSWORD` default.
 - `cli-tunnel-profiles.ts`: tunnel profile normalization, token resolution/redaction, profile storage, migration, file-permission warnings, and managed-remote pair persistence.
 - `cli-tunnel-utils.ts`: tunnel command string builders, TTL parsing/formatting, and replay command helpers.
 - `cli-omp-command.ts`: first-run install of the terminal `omp` command for the npm package. Runs before command dispatch (after `--version`/`--help` exit); writes only a user-owned PATH launcher through the Host `omp-command` module, never overwrites a foreign file, and never aborts the requested command. Notice output follows `--quiet` (suppressed), `--json` (stderr), and human (status line).

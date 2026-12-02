@@ -46,7 +46,7 @@ const HOST_ONLY_ROUTES: readonly string[] = Object.freeze([
   '/api/system',
   '/api/push',
   '/api/notifications',
-  '/api/openchamber/tunnel',
+  '/api/ohpichamber/tunnel',
 ]);
 
 const REFUSED_ACROSS_BOUNDARY_ROUTES: readonly string[] = Object.freeze([
@@ -225,7 +225,7 @@ export function requestedDirectories(req: IncomingMessage, url: URL): string[] {
     for (const value of url.searchParams.getAll(key)) directories.push(value);
   }
   const headerPairs: Array<[string, string]> = [
-    ['x-openchamber-directory', 'x-openchamber-directory-encoding'],
+    ['x-ohpichamber-directory', 'x-ohpichamber-directory-encoding'],
     ['x-opencode-directory', 'x-opencode-directory-encoding'],
   ];
   for (const [headerKey, encodingKey] of headerPairs) {

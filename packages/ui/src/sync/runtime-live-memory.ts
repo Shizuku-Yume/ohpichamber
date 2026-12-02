@@ -1,4 +1,4 @@
-import type { SessionRuntimeStatus } from "@openchamber/agent-contract"
+import type { SessionRuntimeStatus } from "@ohpichamber/agent-contract"
 
 const LIVE_STATUS_TTL_MS = 15_000
 

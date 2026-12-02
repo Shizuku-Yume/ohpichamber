@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import * as runtime from '@/lib/runtime-switch';
 import * as worktrees from '@/lib/worktrees/worktreeManager';

@@ -1,4 +1,4 @@
-Temporary OpenChamber patch for @codemirror/view 6.43.15 (issue #5746).
+Temporary OhPiChamber patch for @codemirror/view 6.43.15 (issue #5746).
 
 An iOS keyboard cleaning up dictation inserts a paragraph DIV and keeps writing
 into it. CodeMirror reads the paragraph at once and replaces the DIV with its
@@ -27,7 +27,7 @@ index a75cdaf6caef51a98adee80a57536a9ca12a1e85..fe6d15a787d1a095d9671564376aab5d
                  mutations.some(m => m.type == "childList" && m.removedNodes.length ||
                      m.type == "characterData" && m.oldValue.length > m.target.nodeValue.length))
                  this.flushSoon();
-+            // OpenChamber patch (temporary, drop once @codemirror/view fixes
++            // OhPiChamber patch (temporary, drop once @codemirror/view fixes
 +            // it upstream): an iOS keyboard that inserts a paragraph can keep
 +            // writing into the DIV it just created. Reading the change now
 +            // replaces that DIV with a line tile, and the keyboard's later
@@ -45,7 +45,7 @@ index a75cdaf6caef51a98adee80a57536a9ca12a1e85..fe6d15a787d1a095d9671564376aab5d
          }
      }
      ignore(f) {
-+        // OpenChamber patch: read a deferred iOS paragraph before the
++        // OhPiChamber patch: read a deferred iOS paragraph before the
 +        // records are cleared below.
 +        if (this.iosParagraphPending && this.view.updateState == 0 /* UpdateState.Idle */)
 +            this.forceFlush();
@@ -65,7 +65,7 @@ index a75cdaf6caef51a98adee80a57536a9ca12a1e85..fe6d15a787d1a095d9671564376aab5d
          // apply it after the given transactions.
          let pendingKey = this.observer.delayedAndroidKey, domChange = null;
 -        if (pendingKey) {
-+        // OpenChamber patch: a deferred iOS paragraph is read here like a
++        // OhPiChamber patch: a deferred iOS paragraph is read here like a
 +        // pending Android key, since clearing the observer would drop it.
 +        if (pendingKey || this.observer.iosParagraphPending) {
              this.observer.clearDelayedAndroidKey();
@@ -85,7 +85,7 @@ index a75cdaf6caef51a98adee80a57536a9ca12a1e85..fe6d15a787d1a095d9671564376aab5d
          }
          this.measureScheduled = 0; // Prevent requestMeasure calls from scheduling another animation frame
 -        if (flush)
-+        // OpenChamber patch: a layout read must not drop a deferred iOS paragraph.
++        // OhPiChamber patch: a layout read must not drop a deferred iOS paragraph.
 +        if (flush || this.observer.iosParagraphPending)
              this.observer.forceFlush();
          let updated = null;
@@ -106,7 +106,7 @@ index bda68ef32c8741c3c3f85bcf877953496ccf6e20..8608ea66d9c8dbf5d84c3ac73e219783
                  mutations.some(m => m.type == "childList" && m.removedNodes.length ||
                      m.type == "characterData" && m.oldValue.length > m.target.nodeValue.length))
                  this.flushSoon();
-+            // OpenChamber patch (temporary, drop once @codemirror/view fixes
++            // OhPiChamber patch (temporary, drop once @codemirror/view fixes
 +            // it upstream): an iOS keyboard that inserts a paragraph can keep
 +            // writing into the DIV it just created. Reading the change now
 +            // replaces that DIV with a line tile, and the keyboard's later
@@ -124,7 +124,7 @@ index bda68ef32c8741c3c3f85bcf877953496ccf6e20..8608ea66d9c8dbf5d84c3ac73e219783
          }
      }
      ignore(f) {
-+        // OpenChamber patch: read a deferred iOS paragraph before the
++        // OhPiChamber patch: read a deferred iOS paragraph before the
 +        // records are cleared below.
 +        if (this.iosParagraphPending && this.view.updateState == 0 /* UpdateState.Idle */)
 +            this.forceFlush();
@@ -144,7 +144,7 @@ index bda68ef32c8741c3c3f85bcf877953496ccf6e20..8608ea66d9c8dbf5d84c3ac73e219783
          // apply it after the given transactions.
          let pendingKey = this.observer.delayedAndroidKey, domChange = null;
 -        if (pendingKey) {
-+        // OpenChamber patch: a deferred iOS paragraph is read here like a
++        // OhPiChamber patch: a deferred iOS paragraph is read here like a
 +        // pending Android key, since clearing the observer would drop it.
 +        if (pendingKey || this.observer.iosParagraphPending) {
              this.observer.clearDelayedAndroidKey();
@@ -164,7 +164,7 @@ index bda68ef32c8741c3c3f85bcf877953496ccf6e20..8608ea66d9c8dbf5d84c3ac73e219783
          }
          this.measureScheduled = 0; // Prevent requestMeasure calls from scheduling another animation frame
 -        if (flush)
-+        // OpenChamber patch: a layout read must not drop a deferred iOS paragraph.
++        // OhPiChamber patch: a layout read must not drop a deferred iOS paragraph.
 +        if (flush || this.observer.iosParagraphPending)
              this.observer.forceFlush();
          let updated = null;

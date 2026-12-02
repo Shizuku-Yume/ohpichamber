@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { toast } from '@/components/ui';
 import { I18nProvider } from '@/lib/i18n';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { useSessionMultiSelectStore } from '@/stores/useSessionMultiSelectStore';
 import { installHookTestDom } from '../test-utils/testDom';
 import { SessionRowOrderProvider, type SessionRowOrderWork } from '../sessions/sessionRowOrder';
@@ -14,8 +14,8 @@ import type { SessionGroup } from '../types';
 import type { FinishWorktreeWorkOutcome } from '../works/workActions';
 import { selectSessionsToMarkDone, useSidebarBulkActions } from './useSidebarBulkActions';
 
-const open: NonNullable<Session['metadata']> = { openchamber: { work: { state: 'open', openedAt: 1, openedBy: 'user' } } };
-const done: NonNullable<Session['metadata']> = { openchamber: { work: { state: 'done', doneAt: 2 } } };
+const open: NonNullable<Session['metadata']> = { ohpichamber: { work: { state: 'open', openedAt: 1, openedBy: 'user' } } };
+const done: NonNullable<Session['metadata']> = { ohpichamber: { work: { state: 'done', doneAt: 2 } } };
 const session = (id: string, overrides: Partial<Session> = {}): Session => canonicalSession(id, '/repo', { metadata: open, ...overrides });
 
 const sessions = new Map([

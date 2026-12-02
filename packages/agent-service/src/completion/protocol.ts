@@ -4,7 +4,7 @@ import {
   CompletionCancelResultSchema,
   CompletionRequestSchema,
   CompletionResultSchema as CompletionWireResultSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 
 export const CompletionOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('completion.start'), request: CompletionRequestSchema }),

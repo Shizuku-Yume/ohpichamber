@@ -2,7 +2,7 @@ import React from 'react';
 
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import type { TurnFileRequestState } from './useTurnFileRequestRouting';
-import type { TurnDiff } from '@openchamber/agent-contract';
+import type { TurnDiff } from '@ohpichamber/agent-contract';
 import { findRepoFile, toAbsoluteFilePath, isFilePathWithinDirectory } from '@/lib/path-utils';
 import { findFileRepository } from '@/lib/nestedRepositories';
 import {

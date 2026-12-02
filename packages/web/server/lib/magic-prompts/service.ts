@@ -42,7 +42,7 @@ type ScopeChange = {
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 
-const PROJECT_FILE = '.openchamber/project.json';
+const PROJECT_FILE = '.ohpichamber/project.json';
 
 class SelectorError extends Error {
   status: number;

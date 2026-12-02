@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import type { Session, SessionSnapshot, SessionMoveToWorktreeRequest, SessionMoveToWorktreeResult, SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { Session, SessionSnapshot, SessionMoveToWorktreeRequest, SessionMoveToWorktreeResult, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
 import type { State } from '@/sync/types';
 import type { WorktreeMetadata } from '@/types/worktree';
@@ -61,7 +61,7 @@ const EMPTY_PROJECT_SETUP = {
   draftStarters: [] as unknown[],
   shared: {
     status: 'missing' as const,
-    path: '.openchamber/project.json',
+    path: '.ohpichamber/project.json',
     setupWorktree: [] as string[],
     setupWorktreeWait: null as boolean | null,
     teardownWorktree: [] as string[],
@@ -175,7 +175,7 @@ mock.module('@/lib/gitApi', () => ({
 
 let readSession: (sessionId: string) => Promise<SessionSnapshot>;
 
-mock.module('@/lib/openchamberConfig', () => ({
+mock.module('@/lib/ohpichamberConfig', () => ({
   getWorktreeCreateCommand: async () => '',
   substituteCommandVariables: (command: string) => command,
   // A removal resolves the project's teardown first; nothing is configured

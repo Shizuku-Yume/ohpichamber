@@ -1,6 +1,6 @@
 import React from 'react';
 import { useReducedMotion } from 'motion/react';
-import { OpenChamberLogo } from '@/components/ui/OpenChamberLogo';
+import { OhPiChamberLogo } from '@/components/ui/OhPiChamberLogo';
 import { LevitatingLogo } from '@/components/ui/LevitatingLogo';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
 
@@ -24,7 +24,7 @@ export const AboutLogo: React.FC<{ size?: number }> = ({ size = 64 }) => {
 
   return (
     <div className="relative select-none" onClick={handleTap}>
-      <OpenChamberLogo width={size} height={size} className={levitating ? 'invisible' : undefined} />
+      <OhPiChamberLogo width={size} height={size} className={levitating ? 'invisible' : undefined} />
       {levitating ? (
         <LevitatingLogo size={size} color={currentTheme.colors.surface.foreground} onDone={stopLevitating} />
       ) : null}

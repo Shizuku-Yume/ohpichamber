@@ -38,12 +38,12 @@ Because the supervisor is constructed before this runtime, `host-channel.ts` reg
 ## Routes and events
 
 - `GET /api/permission-auto-accept` returns `{ sessions, modes, revision }`, where `modes` holds the typed modes and `sessions` provides the boolean compatibility map (`isAutoAnsweringMode`).
-- `PUT /api/permission-auto-accept/sessions/:sessionId` takes `{ mode, directory? }` (or `{ enabled }` for boolean compatibility), persists the write, broadcasts `openchamber:permission-auto-accept.updated`, and pushes the mode to the Agent Service (`POST /internal/sessions/:sessionId/permission-mode`) so waiting approvals are reconsidered. Invalid modes return `400`.
+- `PUT /api/permission-auto-accept/sessions/:sessionId` takes `{ mode, directory? }` (or `{ enabled }` for boolean compatibility), persists the write, broadcasts `ohpichamber:permission-auto-accept.updated`, and pushes the mode to the Agent Service (`POST /internal/sessions/:sessionId/permission-mode`) so waiting approvals are reconsidered. Invalid modes return `400`.
 
 Events published:
 
-- `openchamber:permission-auto-accept.updated` — `{ sessions, modes, revision }`.
-- `openchamber:permission-auto-accept.left-for-user` — `{ permissionId, sessionId, directory }`, emitted once per held safety request so the UI can explain why an approval card appeared.
+- `ohpichamber:permission-auto-accept.updated` — `{ sessions, modes, revision }`.
+- `ohpichamber:permission-auto-accept.left-for-user` — `{ permissionId, sessionId, directory }`, emitted once per held safety request so the UI can explain why an approval card appeared.
 
 These routes use normal authenticated runtime auth and must never be added to browser URL-token allowlists.
 

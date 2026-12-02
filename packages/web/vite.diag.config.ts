@@ -20,7 +20,7 @@ const NOTIFY = 'listeners.forEach((listener) => listener(state, previousState));
 const API = /const api = \{[^}]*\};/;
 
 const zustandStoreProbe = (): Plugin => ({
-  name: 'openchamber-diag-zustand-store-probe',
+  name: 'ohpichamber-diag-zustand-store-probe',
   enforce: 'pre',
   transform(code, id) {
     if (!/zustand[\\/]esm[\\/]vanilla\.mjs$/.test(id)) return null;

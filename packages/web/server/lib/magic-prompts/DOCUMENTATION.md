@@ -2,7 +2,7 @@
 
 ## Ownership
 
-Server storage for Magic Prompt overrides in two scopes: global (`<data dir>/magic-prompts.json`) and project (`magicPrompts` in the checkout's `.openchamber/project.json`, written through `../projects`). Built-in prompt text lives only in the client (`packages/ui/src/lib/magicPrompts.ts`); the server answers which overrides apply to a directory.
+Server storage for Magic Prompt overrides in two scopes: global (`<data dir>/magic-prompts.json`) and project (`magicPrompts` in the checkout's `.ohpichamber/project.json`, written through `../projects`). Built-in prompt text lives only in the client (`packages/ui/src/lib/magicPrompts.ts`); the server answers which overrides apply to a directory.
 
 - `runtime.ts` and `service.ts` must stay free of runtime imports outside this folder (with `.js` relative import specifiers).
 - `routes.ts` adapts Express and returns `overridesForDirectory` for server features whose prompts run on the server (such as `walkthrough.instructions`).
@@ -12,7 +12,7 @@ Server storage for Magic Prompt overrides in two scopes: global (`<data dir>/mag
 - **Project over global over built-in, by key presence.** An empty string is a value and wins. A directory with no owning registered project gets the global map alone.
 - **Directory owner:** the deepest registered project holding the directory. In a linked git worktree, the corresponding path in the primary checkout decides unless a project registered at or inside that worktree holds the directory. Paths compare with symlinks resolved (through the nearest existing ancestor when a folder does not exist yet), and worktree mapping uses git's prefix.
 - **Read failure is not empty success.** A missing file or `magicPrompts` key means no overrides. An unreadable or invalid file is an error: directory reads fail, Settings reports that scope as `invalid` beside the readable scope, and writes to the invalid scope are refused without modifying the file.
-- **Global entries are filtered; project maps fail whole.** Global entries with an invalid id or non-string value are dropped on read. In `.openchamber/project.json`, any invalid `magicPrompts` entry marks the whole project scope `invalid` instead of silently changing which prompt applies.
+- **Global entries are filtered; project maps fail whole.** Global entries with an invalid id or non-string value are dropped on read. In `.ohpichamber/project.json`, any invalid `magicPrompts` entry marks the whole project scope `invalid` instead of silently changing which prompt applies.
 - **Own-property maps.** Override maps are rebuilt with `Object.defineProperty` so ids such as `__proto__` stay ordinary own properties; `undefined` deletes a key.
 - **Selectors name one scope.** Selectors (`projectId`, `scope`, `sessionDirectory`) live in query parameters. Any `scope` or `projectId` in the JSON body, or any repeated/nested/ambiguous selector, returns `400` (`invalid_selector`) with nothing written. Unknown `projectId` returns `404` (`project_not_found`), never falling back to global.
 - **Response shape follows the selector.** `GET` without `projectId` or `sessionDirectory` returns global state alone; with `projectId`, it returns both `global` and `project` scopes for that project.

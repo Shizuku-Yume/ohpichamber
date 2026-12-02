@@ -3,10 +3,10 @@ import {
   ApprovalReplySchema, ApprovalRequestSchema, EntityIdSchema, JsonObjectSchema, JsonValueSchema,
   QuestionReplySchema, QuestionRequestSchema, PlanReviewResponseSchema,
   AskAnswerSchema, AskQuestionSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type {
   ApprovalReply, ApprovalRequest, ApprovalResolution, JsonValue, QuestionReply, QuestionRequest,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { ProjectionInputSchema } from '../projection/protocol.ts';
 import type { ProjectionInput } from '../projection/protocol.ts';
 import type { WorkerInteraction, WorkerOperation } from '../protocol.ts';

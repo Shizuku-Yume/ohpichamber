@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Turn } from '@openchamber/agent-contract';
+import type { Turn } from '@ohpichamber/agent-contract';
 
 import { claimReplyForAutoRead } from '@/lib/messages/autoReadClaims';
 import type { LatestReply } from '@/lib/messages/latestReply';

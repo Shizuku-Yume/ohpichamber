@@ -4,7 +4,7 @@
 // Models what a hosted OAuth MCP server (Linear, Figma) exposes — protected
 // resource metadata, authorization-server metadata, dynamic client
 // registration, an authorization endpoint with PKCE S256, a token endpoint,
-// and a bearer-protected Streamable HTTP MCP endpoint — so the OpenChamber
+// and a bearer-protected Streamable HTTP MCP endpoint — so the OhPiChamber
 // MCP sign-in loop can be driven end to end without a vendor account.
 //
 // Usage: bun scripts/mcp-oauth-fixture/server.mjs [--port 41441] [--no-dcr]

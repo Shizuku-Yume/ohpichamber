@@ -69,17 +69,17 @@ listenForDesktopRelayDevTunnels(({ connectionId, remotePort, spaceId, message })
 });
 
 const isDesktopRuntime = (): boolean => (
-  typeof window !== 'undefined' && Boolean(window.__OPENCHAMBER_ELECTRON__)
+  typeof window !== 'undefined' && Boolean(window.__OHPICHAMBER_ELECTRON__)
 );
 
-const localOrigin = (): string => globalThis.window?.__OPENCHAMBER_LOCAL_ORIGIN__ ?? '';
+const localOrigin = (): string => globalThis.window?.__OHPICHAMBER_LOCAL_ORIGIN__ ?? '';
 
 const isRemoteRuntime = (baseUrl: string): boolean => {
   if (!baseUrl) return false;
   if (isRelayModeActive()) return true;
   try {
     const parsed = new URL(baseUrl, typeof window !== 'undefined' ? window.location.href : undefined);
-    const localOrigin = typeof window !== 'undefined' ? window.__OPENCHAMBER_LOCAL_ORIGIN__ : '';
+    const localOrigin = typeof window !== 'undefined' ? window.__OHPICHAMBER_LOCAL_ORIGIN__ : '';
     if (localOrigin && parsed.origin === localOrigin) return false;
     if (isDesktopRuntime() && isSshForwardedRuntime()) return true;
     return !isLoopbackUrl(parsed.toString());

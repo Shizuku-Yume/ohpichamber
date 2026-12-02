@@ -45,7 +45,7 @@ export const buildHostOmpCommandContext = (options: HostOmpCommandContextOptions
   const bunVersion = manifest.bunVersion?.trim() || 'unknown';
   const rawEnv = options.env ?? process.env;
   const env = withoutInjectedEnv(rawEnv);
-  const desktopRuntime = options.desktopRuntime ?? rawEnv.OPENCHAMBER_RUNTIME === 'desktop';
+  const desktopRuntime = options.desktopRuntime ?? rawEnv.OHPICHAMBER_RUNTIME === 'desktop';
   const context: OmpCommandContext = {
     platform: options.platform ?? process.platform,
     env,

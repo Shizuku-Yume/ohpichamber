@@ -76,7 +76,7 @@ function parseSettingsPath(params: URLSearchParams): string | null {
   // Handle aliases for the settings root. `general` is NOT one: it is the
   // real General page, and folding it to `home` stranded mobile deep links on
   // the navigation list (desktop then redirected home back to general).
-  if (normalized === 'openchamber' || normalized === 'preferences') {
+  if (normalized === 'ohpichamber' || normalized === 'preferences') {
     return 'home';
   }
 

@@ -159,7 +159,7 @@ describe('tunnel authentication lifecycle', () => {
 
   it('keeps separate exchange budgets for clients behind a configured LAN proxy', () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_000);
-    vi.stubEnv('OPENCHAMBER_TRUSTED_PROXIES', '172.18.0.2');
+    vi.stubEnv('OHPICHAMBER_TRUSTED_PROXIES', '172.18.0.2');
     const auth = activeAuth();
     auth.issueBootstrapToken({ ttlMs: null });
     const res = response();

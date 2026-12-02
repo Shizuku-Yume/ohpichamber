@@ -25,7 +25,7 @@ import type {
   ModelFieldErrors,
 } from './custom-provider-form';
 import type { AutoFillNotice } from './custom-provider-autofill';
-import type { ProviderModelDiscoveryResult } from '@openchamber/agent-contract';
+import type { ProviderModelDiscoveryResult } from '@ohpichamber/agent-contract';
 
 interface CustomProviderModelsSectionProps {
   form: CustomProviderFormState;

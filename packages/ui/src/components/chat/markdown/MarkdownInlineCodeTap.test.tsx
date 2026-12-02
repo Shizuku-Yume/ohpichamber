@@ -15,7 +15,7 @@ Object.assign(globalThis, {
   XMLSerializer: browser.XMLSerializer, IntersectionObserver: browser.IntersectionObserver,
   ResizeObserver: browser.ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true,
 });
-Object.assign(browser, { __OPENCHAMBER_SURFACE__: 'mobile' });
+Object.assign(browser, { __OHPICHAMBER_SURFACE__: 'mobile' });
 
 type StatAnswer = Response | Promise<Response> | 'network-error';
 let stat: () => StatAnswer = () => Response.json({ path: '/repo/x', isFile: true });
@@ -103,7 +103,7 @@ const openedPath = () => {
 test('asks nothing and looks like plain code until the tap', async () => {
   await render('Open `src/app.ts` first.');
   expect(asked).toEqual([]);
-  expect(code().getAttribute('data-openchamber-file-link')).toBeNull();
+  expect(code().getAttribute('data-ohpichamber-file-link')).toBeNull();
   expect(code().getAttribute('role')).toBeNull();
   expect(code().getAttribute('tabindex')).toBeNull();
 });

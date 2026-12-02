@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { BehaviorFileCatalog, BehaviorFileWrite } from '@openchamber/agent-contract';
+import type { BehaviorFileCatalog, BehaviorFileWrite } from '@ohpichamber/agent-contract';
 
 const browser = new Window({ url: 'http://localhost/' });
 Object.assign(globalThis, {

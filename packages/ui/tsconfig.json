@@ -29,7 +29,7 @@
       "@/*": [
         "./src/*"
       ],
-      "@openchamber/ui/*": [
+      "@ohpichamber/ui/*": [
         "./src/*"
       ]
     }

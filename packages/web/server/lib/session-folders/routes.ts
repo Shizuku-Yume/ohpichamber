@@ -3,7 +3,7 @@ import fsDefault from 'node:fs';
 import { z } from 'zod';
 import { isRecord as isObjectRecord, isString } from '../shared/guards.js';
 import { createLegacyMetadataConversion } from '../host/metadata-conversion.js';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { applyFolderChanges, folderChangesBodySchema } from './folder-changes.js';
 import type {
   FolderChange,
@@ -136,14 +136,14 @@ interface StoredSnapshotRecord {
 }
 
 export const createSessionFoldersStore = ({
-  openchamberDataDir,
+  ohpichamberDataDir,
   fsPromises = fsDefault.promises,
   path = pathDefault,
   now = Date.now,
   database = null,
   closeDatabase = database === null,
 }: SessionFoldersDependencies): SessionFoldersStore => {
-  const opened = database ? { db: database, filePath: path.join(openchamberDataDir, 'host-metadata.sqlite') } : openHostMetadataDatabase({ dataDir: openchamberDataDir, path });
+  const opened = database ? { db: database, filePath: path.join(ohpichamberDataDir, 'host-metadata.sqlite') } : openHostMetadataDatabase({ dataDir: ohpichamberDataDir, path });
   if (database) ensureHostMetadataSchema(database);
   const { db, filePath } = opened;
   const lifecycle = createMetadataLifecycle(db, closeDatabase);
@@ -176,7 +176,7 @@ export const createSessionFoldersStore = ({
     } catch (error) { throw classifyRead(error, 'Could not read session folders'); }
   };
   const conversion = createLegacyMetadataConversion({
-    db, dataDir: openchamberDataDir, fsPromises, nodePath: path, fileName: LEGACY_FILE_NAME,
+    db, dataDir: ohpichamberDataDir, fsPromises, nodePath: path, fileName: LEGACY_FILE_NAME,
     parse: (parsed: Parameters<typeof LegacySnapshotSchema.safeParse>[0]) => {
       const legacy = LegacySnapshotSchema.safeParse(parsed);
       if (!legacy.success) throw new MetadataCorruptError('Legacy folder header is corrupt');
@@ -294,7 +294,7 @@ export const createSessionFoldersStore = ({
 
 export interface SessionFoldersRouteDependencies {
   sessionFoldersStore: SessionFoldersStore;
-  openchamberDataDir?: string;
+  ohpichamberDataDir?: string;
 }
 
 export const registerSessionFoldersRoutes = (

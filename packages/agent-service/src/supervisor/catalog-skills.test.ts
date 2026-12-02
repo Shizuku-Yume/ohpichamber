@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SkillsApplyResult, SkillsCatalogState, SkillsWorkerApplyOutcome } from '@openchamber/agent-contract';
-import { SkillSourceRevisionsSchema } from '@openchamber/agent-contract';
+import type { SkillsApplyResult, SkillsCatalogState, SkillsWorkerApplyOutcome } from '@ohpichamber/agent-contract';
+import { SkillSourceRevisionsSchema } from '@ohpichamber/agent-contract';
 import { CatalogCoordinator, CatalogCoordinatorError, type CatalogWorker } from './catalog.ts';
 
 for (const scenario of [

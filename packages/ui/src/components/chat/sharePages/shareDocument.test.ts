@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { buildShareUiDocument } from '@/share-document/page';
 import { buildShareHtmlDocument } from './shareDocument';
 
 /**
  * What the relay's viewer gets: a document that needs nothing from the
- * network, and whose `openchamber.submit` speaks the viewer's frame protocol
+ * network, and whose `ohpichamber.submit` speaks the viewer's frame protocol
  * (apps/relay/src/share/viewer.ts in the website repository).
  */
 
@@ -18,11 +18,11 @@ const EXTERNAL = /\b(?:https?|wss?|ftp):\/\/|url\(\s*['"]?\/\/|(?:src|href)\s*=\
 
 type ShareApi = { answer: JsonValue; submit: (data: JsonValue | undefined, summary: string) => Promise<void> };
 
-/** The page's globals the script reads, as plain objects the test owns; the script sets `openchamber` on its window. */
+/** The page's globals the script reads, as plain objects the test owns; the script sets `ohpichamber` on its window. */
 type PageWindow = {
     parent: { postMessage: (message: JsonValue, targetOrigin: string) => void };
     addEventListener: EventTarget['addEventListener'];
-    openchamber?: ShareApi;
+    ohpichamber?: ShareApi;
 };
 
 const mountShareHtml = (html = PAGE, activation = true, savedAnswer?: string) => {
@@ -43,11 +43,11 @@ const mountShareHtml = (html = PAGE, activation = true, savedAnswer?: string) =>
         navigator: { userActivation: { isActive: activation } },
     };
     new Function(...Object.keys(globals), script)(...Object.values(globals));
-    const openchamber = page.openchamber;
-    if (!openchamber) throw new Error('the script set no openchamber');
+    const ohpichamber = page.ohpichamber;
+    if (!ohpichamber) throw new Error('the script set no ohpichamber');
     // A message from the viewer: what the browser would dispatch, its source the page's parent.
     const fromViewer = (data: JsonValue) => events.dispatchEvent(Object.assign(new Event('message'), { data, source: page.parent }));
-    return { source, sent, fromViewer, openchamber };
+    return { source, sent, fromViewer, ohpichamber };
 };
 
 const settled = (promise: Promise<void>) => promise.then(() => 'resolved', (error: Error) => `rejected: ${error.message}`);
@@ -65,51 +65,51 @@ describe('a shared html page', () => {
     });
 
     test('sends its answer to the viewer and settles on the viewer\'s reply', async () => {
-        const { sent, fromViewer, openchamber } = mountShareHtml();
-        expect(openchamber.answer).toBeNull();
-        fromViewer({ source: 'openchamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk' });
-        const answer = settled(openchamber.submit({ pick: 'b' }, ' Layout B '));
-        expect(sent).toEqual([{ source: 'openchamber-share-document', type: 'submit', data: { pick: 'b' }, summary: 'Layout B' }]);
+        const { sent, fromViewer, ohpichamber } = mountShareHtml();
+        expect(ohpichamber.answer).toBeNull();
+        fromViewer({ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk' });
+        const answer = settled(ohpichamber.submit({ pick: 'b' }, ' Layout B '));
+        expect(sent).toEqual([{ source: 'ohpichamber-share-document', type: 'submit', data: { pick: 'b' }, summary: 'Layout B' }]);
         // A second answer while the first is on its way is refused at once.
-        expect(await settled(openchamber.submit({ pick: 'a' }, 'Layout A'))).toBe('rejected: An answer is already on its way');
-        fromViewer({ source: 'openchamber-share-viewer', type: 'submit-result', ok: true });
+        expect(await settled(ohpichamber.submit({ pick: 'a' }, 'Layout A'))).toBe('rejected: An answer is already on its way');
+        fromViewer({ source: 'ohpichamber-share-viewer', type: 'submit-result', ok: true });
         expect(await answer).toBe('resolved');
-        expect(await settled(openchamber.submit({ pick: 'a' }, 'Layout A'))).toBe('rejected: The answer was already sent');
+        expect(await settled(ohpichamber.submit({ pick: 'a' }, 'Layout A'))).toBe('rejected: The answer was already sent');
         expect(sent).toHaveLength(1);
     });
 
     test('rejects with the viewer\'s reason, and can send again after a failure', async () => {
-        const { sent, fromViewer, openchamber } = mountShareHtml();
-        const first = settled(openchamber.submit(null, 'Yes'));
-        fromViewer({ source: 'openchamber-share-viewer', type: 'submit-result', ok: false, error: 'Network error' });
+        const { sent, fromViewer, ohpichamber } = mountShareHtml();
+        const first = settled(ohpichamber.submit(null, 'Yes'));
+        fromViewer({ source: 'ohpichamber-share-viewer', type: 'submit-result', ok: false, error: 'Network error' });
         expect(await first).toBe('rejected: Network error');
-        const second = settled(openchamber.submit(null, 'Yes'));
-        fromViewer({ source: 'openchamber-share-viewer', type: 'submit-result', ok: true });
+        const second = settled(ohpichamber.submit(null, 'Yes'));
+        fromViewer({ source: 'ohpichamber-share-viewer', type: 'submit-result', ok: true });
         expect(await second).toBe('resolved');
         expect(sent).toHaveLength(2);
     });
 
     test('refuses what the viewer would: no answer wanted, no click, no summary', async () => {
         const quiet = mountShareHtml();
-        quiet.fromViewer({ source: 'openchamber-share-viewer', type: 'init', wantsAnswer: false, locale: 'en' });
-        expect(await settled(quiet.openchamber.submit({}, 'Done'))).toBe('rejected: This page does not take an answer');
-        expect(await settled(mountShareHtml(PAGE, false).openchamber.submit({}, 'Done'))).toBe('rejected: openchamber.submit works only from a click');
-        expect(await settled(mountShareHtml().openchamber.submit({}, ' '))).toBe('rejected: summary is required: the choice in a few words');
+        quiet.fromViewer({ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: false, locale: 'en' });
+        expect(await settled(quiet.ohpichamber.submit({}, 'Done'))).toBe('rejected: This page does not take an answer');
+        expect(await settled(mountShareHtml(PAGE, false).ohpichamber.submit({}, 'Done'))).toBe('rejected: ohpichamber.submit works only from a click');
+        expect(await settled(mountShareHtml().ohpichamber.submit({}, ' '))).toBe('rejected: summary is required: the choice in a few words');
         // Messages from anyone but the viewer, or without its source, change nothing.
         const page = mountShareHtml();
-        const answer = settled(page.openchamber.submit({}, 'Done'));
+        const answer = settled(page.ohpichamber.submit({}, 'Done'));
         page.fromViewer({ type: 'submit-result', ok: true });
         page.fromViewer({ source: 'someone-else', type: 'submit-result', ok: true });
-        page.fromViewer({ source: 'openchamber-share-viewer', type: 'submit-result', ok: false, error: 'Expired' });
+        page.fromViewer({ source: 'ohpichamber-share-viewer', type: 'submit-result', ok: false, error: 'Expired' });
         expect(await answer).toBe('rejected: Expired');
     });
 });
 
 describe('a shared html page shown again with its answer', () => {
     test('reads the answer before its own scripts run and takes no other', async () => {
-        const { openchamber, sent } = mountShareHtml(PAGE, true, '{"pick":"b"}');
-        expect(openchamber.answer).toEqual({ pick: 'b' });
-        expect(await settled(openchamber.submit({ pick: 'a' }, 'Layout A'))).toBe('rejected: The answer was already sent');
+        const { ohpichamber, sent } = mountShareHtml(PAGE, true, '{"pick":"b"}');
+        expect(ohpichamber.answer).toEqual({ pick: 'b' });
+        expect(await settled(ohpichamber.submit({ pick: 'a' }, 'Layout A'))).toBe('rejected: The answer was already sent');
         expect(sent).toEqual([]);
     });
 });

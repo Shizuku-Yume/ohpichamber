@@ -13,7 +13,7 @@ import { fingerprintRemoteUrl, isDiskPathRemoteUrl, redactRemoteUrl, redactSensi
 
 const directories = [];
 const makeDirectory = () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-repository-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-repository-'));
   directories.push(directory);
   return directory;
 };

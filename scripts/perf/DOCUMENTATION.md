@@ -29,9 +29,9 @@ All captures except `profile:ios` drive a browser over CDP; pass `--help` to any
 
 **Measure a production build.** Development builds do not represent production rendering or bundle performance.
 
-- **Agent inside packaged Desktop:** explicitly set `OPENCHAMBER_DIST_DIR` to the checkout's `packages/web/dist` (otherwise the inherited env can point at the installed app's `web-dist`), and verify the loaded module script URL matches the checkout's built `index.html` bypassing service worker and HTTP cache.
-- **Fixture verification control:** `startFixture` disables request-observation controls by default; tests opt in with `verifyControl: true`, enabling `/__verify/active` for `x-openchamber-fixture-session-id` + prompt fragment checks (fixture-only, not a runtime API).
-- **Authenticated / heap isolation:** use an isolated `HOME`, `OPENCHAMBER_DATA_DIR`, generated `OPENCHAMBER_UI_PASSWORD` (passed via CDP input without logging), and a fresh Chrome profile per heap run (closing prior pages so bfcache does not inflate heap); compare the same selected session and label JS heap separately from process RSS.
+- **Agent inside packaged Desktop:** explicitly set `OHPICHAMBER_DIST_DIR` to the checkout's `packages/web/dist` (otherwise the inherited env can point at the installed app's `web-dist`), and verify the loaded module script URL matches the checkout's built `index.html` bypassing service worker and HTTP cache.
+- **Fixture verification control:** `startFixture` disables request-observation controls by default; tests opt in with `verifyControl: true`, enabling `/__verify/active` for `x-ohpichamber-fixture-session-id` + prompt fragment checks (fixture-only, not a runtime API).
+- **Authenticated / heap isolation:** use an isolated `HOME`, `OHPICHAMBER_DATA_DIR`, generated `OHPICHAMBER_UI_PASSWORD` (passed via CDP input without logging), and a fresh Chrome profile per heap run (closing prior pages so bfcache does not inflate heap); compare the same selected session and label JS heap separately from process RSS.
 
 ```bash
 bun run build:web
@@ -42,9 +42,9 @@ bun run profile:serve        # isolated server on :4799 with fixture provider
 
 ## Running An Isolated Copy
 
-- **Isolated env & data:** use scratch `OPENCHAMBER_DATA_DIR` and `HOME` (copy `settings.json` minus `desktopUiPassword` if saved projects/hosts are needed) and point `PI_CONFIG_DIR` at a scratch agent config dir. Shells inside the Desktop app inherit `OPENCHAMBER_*` and agent credentials: strip them (`env -i HOME USER PATH SHELL TMPDIR ...`) before starting a copy.
-- **Dev server:** `OPENCHAMBER_DATA_DIR=<scratch>/oc-data OPENCHAMBER_HMR_UI_PORT=5391 OPENCHAMBER_HMR_API_PORT=3991 bun run dev` (serves `http://127.0.0.1:5391/`, runs React `StrictMode`).
-- **Packaged-UI Electron:** `bun run --cwd packages/electron build:web-assets`, then from `packages/electron`: `env -i ... OPENCHAMBER_ELECTRON_DEV=1 OPENCHAMBER_ELECTRON_USE_BUNDLED_UI=1 OPENCHAMBER_DISABLE_PWA_DEV=1 OPENCHAMBER_DATA_DIR=<scratch>/oc-data OPENCHAMBER_DESKTOP_USER_DATA_DIR=<scratch>/electron-userdata bun x electron ./entry.mjs --remote-debugging-port=9339` (the userData override avoids the installed app's single-instance lock; logs still mix into `~/Library/Logs/OhPiChamber/main.log`).
+- **Isolated env & data:** use scratch `OHPICHAMBER_DATA_DIR` and `HOME` (copy `settings.json` minus `desktopUiPassword` if saved projects/hosts are needed) and point `PI_CONFIG_DIR` at a scratch agent config dir. Shells inside the Desktop app inherit `OHPICHAMBER_*` and agent credentials: strip them (`env -i HOME USER PATH SHELL TMPDIR ...`) before starting a copy.
+- **Dev server:** `OHPICHAMBER_DATA_DIR=<scratch>/oc-data OHPICHAMBER_HMR_UI_PORT=5391 OHPICHAMBER_HMR_API_PORT=3991 bun run dev` (serves `http://127.0.0.1:5391/`, runs React `StrictMode`).
+- **Packaged-UI Electron:** `bun run --cwd packages/electron build:web-assets`, then from `packages/electron`: `env -i ... OHPICHAMBER_ELECTRON_DEV=1 OHPICHAMBER_ELECTRON_USE_BUNDLED_UI=1 OHPICHAMBER_DISABLE_PWA_DEV=1 OHPICHAMBER_DATA_DIR=<scratch>/oc-data OHPICHAMBER_DESKTOP_USER_DATA_DIR=<scratch>/electron-userdata bun x electron ./entry.mjs --remote-debugging-port=9339` (the userData override avoids the installed app's single-instance lock; logs still mix into `~/Library/Logs/OhPiChamber/main.log`).
 - **Probes:** drive via `cdp.mjs` (`http://127.0.0.1:<port>/json/list`), wait ~10 s after load before clicking, and keep temporary scripts in gitignored `tmp/`. For chat scroll probes, sample `scrollTop`/`scrollHeight` every frame against `fixture-provider.mjs` (`perf/stream-300cps`) with the project outside `/tmp` (avoiding `/private/tmp` symlink differences), repeating 4–6 times. Never measure from the in-app browser panel or occluded tabs (~1 frame per 500 ms).
 - **Concurrency & cleanup:** run at most one heavy job (type-check, build, dev stack, headless Chrome) at a time. Record launched PIDs and kill only those process trees (never `pkill -f vite` or `pkill -f "cli.js serve"`); report any orphaned headless Chromes or stray `omp` processes before heavy runs.
 
@@ -72,8 +72,8 @@ Target mounted states via `--session`, `--tab`, `--panel <mode>`, `--expand-proj
 Observes the installed desktop app with the user's real profile for `--minutes` (default 15) without synthetic input, clicks, or sends (cloning the user data dir is unsafe because it duplicates relay identity, message queues, scheduled tasks, and worktree cleanup). Relaunch with `--remote-debugging-port` when no agent turns are active:
 
 ```bash
-osascript -e 'quit app "OpenChamber"'; sleep 5
-open -a OpenChamber --args --remote-debugging-port=9339
+osascript -e 'quit app "OhPiChamber"'; sleep 5
+open -a OhPiChamber --args --remote-debugging-port=9339
 sudo sh scripts/perf/soak-capture.sh tmp/soak/run1 15 &
 bun run profile:soak -- --minutes 15 --delay 0 --cdp-port 9339 --output tmp/soak/run1
 ```
@@ -90,7 +90,7 @@ Captures:
 
 ## profile:session
 
-Creates a session, dispatches one prompt via `openchamber session`, and records until idle, leading with long-task distribution, timeline breakdown, animations, stream counters, and output-normalised metrics.
+Creates a session, dispatches one prompt via `ohpichamber session`, and records until idle, leading with long-task distribution, timeline breakdown, animations, stream counters, and output-normalised metrics.
 
 ```bash
 bun run profile:session -- --url http://127.0.0.1:4599 --dir <project directory>
@@ -140,11 +140,11 @@ Seeded sessions open with only the last 10 turns mounted (`cold-navigation` wind
 - `--extra-categories <list>`: e.g. `disabled-by-default-devtools.timeline.invalidationTracking` with `--save-trace`.
 - `--render-probe`: per-component render counts.
 - Frame budget: counts `CrRendererMain` tasks > 50 ms (long tasks), > 16.7 ms (60 Hz), and > 8.33 ms (120 Hz); warns if `CrRendererMain` is missing.
-- `finalizeLongestTaskMs`: longest main-thread task within 1,000 ms after the session's first idle realtime WebSocket frame following a busy frame (`openchamber:session-status`, or legacy-named `session.status`/`session.idle`) after `perf:stream-start`. Missing/out-of-bounds edges report missing with a warning, never 0; keep `--tail` ≥ 1 s.
+- `finalizeLongestTaskMs`: longest main-thread task within 1,000 ms after the session's first idle realtime WebSocket frame following a busy frame (`ohpichamber:session-status`, or legacy-named `session.status`/`session.idle`) after `perf:stream-start`. Missing/out-of-bounds edges report missing with a warning, never 0; keep `--tail` ≥ 1 s.
 
 ### Measuring the desktop shell
 
-`--attach <port>` attaches to a packaged desktop build launched with `--remote-debugging-port=<port>` (pass `--url` matching `desktopLocalPort` and `OPENCHAMBER_DATA_DIR` pointing at its data dir). For an isolated desktop shell, put `HOME`, `XDG_*`, `OPENCHAMBER_DATA_DIR`, and `OPENCHAMBER_DESKTOP_USER_DATA_DIR` under one temp dir, strip `OPENCHAMBER_*`, `PI_*`, `OMP_*`, `OPENCODE_*`, and `ELECTRON_*` from env, seed `settings.json` + unused `desktopLocalPort`, and configure `PI_CONFIG_DIR` for the fixture provider. Check frame liveness on Electron/macOS because hidden/minimized windows keep `document.visibilityState === 'visible'` and rAF ticking while the GPU process stops drawing.
+`--attach <port>` attaches to a packaged desktop build launched with `--remote-debugging-port=<port>` (pass `--url` matching `desktopLocalPort` and `OHPICHAMBER_DATA_DIR` pointing at its data dir). For an isolated desktop shell, put `HOME`, `XDG_*`, `OHPICHAMBER_DATA_DIR`, and `OHPICHAMBER_DESKTOP_USER_DATA_DIR` under one temp dir, strip `OHPICHAMBER_*`, `PI_*`, `OMP_*`, `OPENCODE_*`, and `ELECTRON_*` from env, seed `settings.json` + unused `desktopLocalPort`, and configure `PI_CONFIG_DIR` for the fixture provider. Check frame liveness on Electron/macOS because hidden/minimized windows keep `document.visibilityState === 'visible'` and rAF ticking while the GPU process stops drawing.
 
 ## profile:animation
 
@@ -185,20 +185,20 @@ bun run profile:switch -- --url http://127.0.0.1:4599 --title "perf: long 120" -
 
 Measures packaged Desktop launches from spawn (logging `[startup-performance]` marks) or web `--url` launches from navigation start (plus bytes until `usable`) using `startup-probe.mjs`:
 
-- `reactMounted` (`#root` child with React fiber expando, distinct from `#initial-loading` HTML splash), `splashGone`, `overlayGone` (`AppStartupOverlay`; `overlaySeen: false` means stale selector), `composerHittable`, `composerEditable`, `usable` (all in one frame), `modelPickerReady` (`ModelControls:ready`), `trace:<name>` (`OPENCHAMBER_STARTUP_TRACE` enabled), `rendererIdle` (`--settle-ms`).
+- `reactMounted` (`#root` child with React fiber expando, distinct from `#initial-loading` HTML splash), `splashGone`, `overlayGone` (`AppStartupOverlay`; `overlaySeen: false` means stale selector), `composerHittable`, `composerEditable`, `usable` (all in one frame), `modelPickerReady` (`ModelControls:ready`), `trace:<name>` (`OHPICHAMBER_STARTUP_TRACE` enabled), `rendererIdle` (`--settle-ms`).
 
-Reports median, p95, and min…max. Exits non-zero if any launch (including `--warmup` to absorb Gatekeeper scans) exits early, fails to mount, or misses `--timeout-ms`. `--fresh` wipes the isolated `--home` temp dir before each run (uses `OPENCHAMBER_DESKTOP_USER_DATA_DIR` on macOS, strips `OPENCHAMBER_*`, `OPENCODE_*`, `ELECTRON_*`, `NODE_OPTIONS`). `--shell-delay-ms <ms>` slows the isolated home's login shell (a rc file that sleeps) to reproduce slow shell startup, because the app probes the login shell for PATH before starting the backend. `--compare` alternates two builds; `--screen` (macOS with `--window-at`, requires Screen Recording permission) samples visible screen pixels. (Legacy `--opencode` in `profile-startup.mjs` targets the removed OpenCode CLI and is unused on OMP builds.)
+Reports median, p95, and min…max. Exits non-zero if any launch (including `--warmup` to absorb Gatekeeper scans) exits early, fails to mount, or misses `--timeout-ms`. `--fresh` wipes the isolated `--home` temp dir before each run (uses `OHPICHAMBER_DESKTOP_USER_DATA_DIR` on macOS, strips `OHPICHAMBER_*`, `OPENCODE_*`, `ELECTRON_*`, `NODE_OPTIONS`). `--shell-delay-ms <ms>` slows the isolated home's login shell (a rc file that sleeps) to reproduce slow shell startup, because the app probes the login shell for PATH before starting the backend. `--compare` alternates two builds; `--screen` (macOS with `--window-at`, requires Screen Recording permission) samples visible screen pixels. (Legacy `--opencode` in `profile-startup.mjs` targets the removed OpenCode CLI and is unused on OMP builds.)
 
 ```bash
 bun run profile:startup -- --url http://127.0.0.1:4599 --runs 10 --warmup 1 --cache cold
 bun run electron:build
 bun run profile:startup -- --runs 5 --warmup 1 --window-at 1400,100
-bun run profile:startup -- --app dist-a/OpenChamber.app --compare dist-b/OpenChamber.app
+bun run profile:startup -- --app dist-a/OhPiChamber.app --compare dist-b/OhPiChamber.app
 ```
 
 ## Browser layout regression tests
 
-All three tests run on loopback in isolated Vite fixtures, clean up their processes, skip if Chrome is absent, and fail on an invalid `OPENCHAMBER_TEST_CHROME`:
+All three tests run on loopback in isolated Vite fixtures, clean up their processes, skip if Chrome is absent, and fail on an invalid `OHPICHAMBER_TEST_CHROME`:
 
 - `json-tree-view.browser.test.mjs`: checks the 200-row virtualization boundary, 26,000 entries, tail reachability, collapse/expand, resize, hide/show, toolbar focus, and chat height caps.
 - `chat-quote-popover.browser.test.mjs`: checks `ChatQuoteMarkPopover` across left/right edges, 320/390/1024 px widths, both text directions, and two saves within a 12 px viewport margin.
@@ -206,7 +206,7 @@ All three tests run on loopback in isolated Vite fixtures, clean up their proces
 
 ```bash
 node --test scripts/perf/json-tree-view.browser.test.mjs
-OPENCHAMBER_TEST_CHROME=/path/to/chrome node --test scripts/perf/chat-quote-popover.browser.test.mjs
+OHPICHAMBER_TEST_CHROME=/path/to/chrome node --test scripts/perf/chat-quote-popover.browser.test.mjs
 ```
 
 ## profile:heap, profile:composer, profile:toggle
@@ -270,11 +270,11 @@ Scripts fail loudly or flag runs rather than silently reporting zero:
 
 | File | Responsibility |
 |---|---|
-| `cdp.mjs` | Chrome launch, anti-throttling flags, target discovery, minimal CDP client, `resolveProfileDir` cleanup of dead `openchamber-perf-*` `SingletonLock` dirs (`profile:browser` keeps a reusable profile). |
+| `cdp.mjs` | Chrome launch, anti-throttling flags, target discovery, minimal CDP client, `resolveProfileDir` cleanup of dead `ohpichamber-perf-*` `SingletonLock` dirs (`profile:browser` keeps a reusable profile). |
 | `metrics.mjs` | Growth rates, percentiles, long-task, frame-budget, windowed longest-task, and trace/thread summaries. |
 | `process-cpu.mjs` | Browser `SystemInfo`, server/child `ps` CPU, and macOS `top` context switches/wakeups (missing reported as missing, never 0). |
 | `fixture-provider.mjs` | Deterministic OpenAI-compatible SSE fixture provider. |
-| `seed-long-session.mjs` | Multi-turn session seeder via `openchamber session` CLI and fixture `*-20000cps` models. |
+| `seed-long-session.mjs` | Multi-turn session seeder via `ohpichamber session` CLI and fixture `*-20000cps` models. |
 | `aggregate-runs.mjs` | Aggregates repeated single runs, excluding invalid runs. |
 | `network.mjs` | CDP Network request/byte accounting grouped by endpoint pattern. |
 | `startup-probe.mjs` | Page-side startup milestone and `markStartupTrace` observer. |
@@ -282,7 +282,7 @@ Scripts fail loudly or flag runs rather than silently reporting zero:
 | `idle-probe.mjs` | Pre-app timer/rAF/observer call-site attribution. |
 | `scenario.mjs` | Sidebar expansion and `settlePage` quiet wait before measurement. |
 | `animation-fixture.html` | Isolated animation fixture for `profile:animation`. |
-| `isolated-server.mjs` | `profile:serve` and `profile:compare` server/fixture/seed/bundle-check lifecycle (strips `OPENCHAMBER_*`, `PI_*`, `OMP_*`, `ELECTRON_*`). |
+| `isolated-server.mjs` | `profile:serve` and `profile:compare` server/fixture/seed/bundle-check lifecycle (strips `OHPICHAMBER_*`, `PI_*`, `OMP_*`, `ELECTRON_*`). |
 | `render-probe.mjs` | Pre-app React commit hook, store probe, and DOM mutation observer. |
 | `run-summary.mjs` | Summary reader and invalid/modified run classification. |
 | `compare-runs.mjs` | Paired comparison table, primary metrics, and verdict formatting. |

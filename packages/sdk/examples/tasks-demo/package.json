@@ -1,8 +1,8 @@
 {
-  "name": "@openchamber/example-tasks-demo",
+  "name": "@ohpichamber/example-tasks-demo",
   "version": "1.0.0",
   "private": true,
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
     "contributes": {
       "panel": {

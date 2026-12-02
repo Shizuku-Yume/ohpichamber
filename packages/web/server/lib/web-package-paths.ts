@@ -63,7 +63,7 @@ export function findWebCheckoutRoot(webRoot = webPackagePaths.root) {
     if (path.join(directory, 'packages', 'web') === webRoot) {
       try {
         const manifest: PackageManifest = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
-        if (manifest.name === 'openchamber-monorepo') return directory;
+        if (manifest.name === 'ohpichamber-monorepo') return directory;
       } catch (error) {
         if (!isMissingFileError(error)) throw error;
       }

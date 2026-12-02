@@ -1,4 +1,4 @@
-import { type Model, parseModelSelector } from "@openchamber/agent-contract";
+import { type Model, parseModelSelector } from "@ohpichamber/agent-contract";
 import { type ProviderWithModelList, type ProviderModelSelection, type DefaultAgentModelSelection, type GitModelSelection, type CurrentVariantSelection, type ConfigStore, type DirectoryScopedConfig } from "./types";
 import { isAutoModel } from "@/lib/routing/autoModel";
 import { selectAutoReady, useRoutingStore } from "@/stores/useRoutingStore";
@@ -28,7 +28,7 @@ export const hasProviderModel = (providers: ProviderWithModelList[], providerId:
 };
 
 /**
-  * An `openchamber/auto` selection that this server cannot honour. Auto is a
+  * An `ohpichamber/auto` selection that this server cannot honour. Auto is a
   * valid choice only while the server says routing is available and ready;
   * a selection saved under another build (or before the token was removed)
   * must not be kept, or the sentinel would be sent to OpenCode as a model.

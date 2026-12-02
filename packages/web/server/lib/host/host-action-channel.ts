@@ -13,7 +13,7 @@ import {
   type HostActionRequest,
   type HostActionResult,
   type HostAuthorizationScope,
-} from '@openchamber/agent-service/private-protocol';
+} from '@ohpichamber/agent-service/private-protocol';
 import type { JsonValue } from '../shared/json-values.js';
 
 const actionUnavailable: HostActionResult = { ok: false, code: 'SERVICE_UNAVAILABLE', status: 503 };

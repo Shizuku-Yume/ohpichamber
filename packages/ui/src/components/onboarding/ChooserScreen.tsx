@@ -1,4 +1,4 @@
-import { OpenChamberLogo } from '@/components/ui/OpenChamberLogo';
+import { OhPiChamberLogo } from '@/components/ui/OhPiChamberLogo';
 import React from 'react';
 import { isDesktopShell, startDesktopWindowDrag } from '@/lib/desktop';
 import { Button } from '@/components/ui/button';
@@ -62,7 +62,7 @@ export function ChooserScreen({ onChooseLocal, localAvailable = true }: ChooserS
     >
       <div className="w-full max-w-md">
         <header className="flex flex-col items-center text-center">
-          <OpenChamberLogo width={48} height={48} />
+          <OhPiChamberLogo width={48} height={48} />
           <h1 className="mt-6 text-xl font-semibold tracking-tight text-foreground">
             {t('onboarding.chooser.title')}
           </h1>

@@ -40,7 +40,7 @@ test('Linear links open the board only with an available connected integration',
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  const url = 'https://linear.app/openchamber/issue/OPE-282/some-title';
+  const url = 'https://linear.app/ohpichamber/issue/OPE-282/some-title';
   function Link() {
     const open = useOpenTrackerItem();
     return React.createElement('button', { onClick: () => open(url, '/repo') }, 'Open issue');
@@ -94,7 +94,7 @@ describe('trackerTargetOfUrl', () => {
     expect(trackerTargetOfUrl('https://github.com/openchamber/openchamber/issues/4483', urls, trackers)).toEqual({ source: 'repository', kind: 'issue' });
     expect(trackerTargetOfUrl('https://gitlab.com/group/sub/app/-/merge_requests/7', urls, trackers)).toEqual({ source: 'repository', kind: 'pull' });
     expect(trackerTargetOfUrl('https://gitlab.com/group/sub/app/-/issues/3', urls, trackers)).toEqual({ source: 'repository', kind: 'issue' });
-    expect(trackerTargetOfUrl('https://linear.app/openchamber/issue/ope-282/some-title', urls, trackers)).toEqual({ source: 'tracker', provider: 'linear', identifier: 'OPE-282' });
+    expect(trackerTargetOfUrl('https://linear.app/ohpichamber/issue/ope-282/some-title', urls, trackers)).toEqual({ source: 'tracker', provider: 'linear', identifier: 'OPE-282' });
   });
 
   test('leaves anything else to the browser', () => {
@@ -126,14 +126,14 @@ describe('trackerItemLabel', () => {
     expect(trackerItemLabel('https://github.com/openchamber/openchamber/pull/4500/files', urls, trackers)).toBe('#4500');
     expect(trackerItemLabel('https://gitlab.com/group/app/-/merge_requests/7', urls, trackers)).toBe('!7');
     expect(trackerItemLabel('https://gitlab.com/group/app/-/issues/7', urls, trackers)).toBe('#7');
-    expect(trackerItemLabel('https://linear.app/openchamber/issue/ope-282/some-title', urls, trackers)).toBe('OPE-282');
+    expect(trackerItemLabel('https://linear.app/ohpichamber/issue/ope-282/some-title', urls, trackers)).toBe('OPE-282');
     expect(trackerItemLabel('https://example.com/tickets/12', urls, trackers)).toBeNull();
   });
 });
 
 describe('tracker links', () => {
   test('a tracker link is the tracker\'s only while the server serves that tracker', () => {
-    const link = 'https://linear.app/openchamber/issue/ope-282/some-title';
+    const link = 'https://linear.app/ohpichamber/issue/ope-282/some-title';
     expect(trackerTargetOfUrl(link, urls, noTrackers)).toBeNull();
     expect(trackerItemLabel(link, urls, noTrackers)).toBeNull();
   });

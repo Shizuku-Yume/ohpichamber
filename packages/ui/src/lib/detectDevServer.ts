@@ -1,4 +1,4 @@
-import type { OpenChamberProjectAction } from './openchamberConfig';
+import type { OhPiChamberProjectAction } from './ohpichamberConfig';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
@@ -27,7 +27,7 @@ const isDevScriptName = (name: string): boolean => DEV_COMMAND_PATTERNS.some(({ 
 
 export async function detectDevServerCommand(
   directory: string,
-  projectActions: OpenChamberProjectAction[],
+  projectActions: OhPiChamberProjectAction[],
   packageJsonScripts: Record<string, string> | null,
 ): Promise<DevServerInfo | null> {
   if (!directory) return null;
@@ -85,7 +85,7 @@ async function allocatePreviewPort(): Promise<number | null> {
   }
 }
 
-function findDevServerAction(actions: OpenChamberProjectAction[]): OpenChamberProjectAction | null {
+function findDevServerAction(actions: OhPiChamberProjectAction[]): OhPiChamberProjectAction | null {
   for (const action of actions) {
     const scriptName = DEV_SCRIPT_COMMAND_PATTERN.exec(action.command.trim())?.[1];
     if ((scriptName && isDevScriptName(scriptName))

@@ -145,7 +145,7 @@ mock.module('@/lib/worktrees/worktreeManager', () => ({
 }));
 mock.module('@/lib/worktrees/worktreeCreate', () => ({ createWorktreeWithDefaults: async () => null }));
 mock.module('@/lib/worktrees/worktreeBootstrap', () => ({ waitForWorktreeBootstrap: async () => undefined }));
-mock.module('@/lib/openchamberConfig', () => ({
+mock.module('@/lib/ohpichamberConfig', () => ({
   getWorktreeCreateCommand: async () => '',
   getProjectSetup: async () => ({ setupWorktree: ['bun install'] }),
   getWorktreeSetupCommands: async () => [],
@@ -250,7 +250,7 @@ describe('NewWorktreeDialog from a Linear issue', () => {
                 id: '11111111-2222-3333-4444-555555555555',
                 identifier: 'ENG-12',
                 title: 'Broken login',
-                url: 'https://linear.app/openchamber/issue/ENG-12/broken-login',
+                url: 'https://linear.app/ohpichamber/issue/ENG-12/broken-login',
                 state: { id: 'state-started', name: 'In Progress', category: 'in-progress' },
               },
             }}

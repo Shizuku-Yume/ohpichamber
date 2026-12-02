@@ -1,6 +1,6 @@
 import { describe, expect, test, beforeEach } from 'bun:test';
 import { useAdvisorStore } from './useAdvisorStore';
-import type { AdvisorYieldedEvent } from '@openchamber/agent-contract';
+import type { AdvisorYieldedEvent } from '@ohpichamber/agent-contract';
 
 describe('useAdvisorStore', () => {
   beforeEach(() => {

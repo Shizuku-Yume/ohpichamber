@@ -1,4 +1,4 @@
-import type { Model } from '@openchamber/agent-contract';
+import type { Model } from '@ohpichamber/agent-contract';
 
 /**
  * The effort a send carries.

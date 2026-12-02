@@ -76,7 +76,7 @@ Uses a named Cloudflare Tunnel, a hostname (e.g. `oc.example.com`), and an Acces
 1. Create a Service Token in **Zero Trust → Access controls → Service credentials → Service tokens** and save Client ID + Client Secret.
 2. Add a self-hosted Application for `oc.example.com` (no path restriction) with a **Service Auth** policy including that token.
 3. Map the tunnel's published route to the OhPiChamber server (e.g. `http://127.0.0.1:3000`).
-4. Under **Advanced settings → CORS settings** (since preflights carry header names without token values), set allowed origins `capacitor://localhost` and `https://localhost`, allow credentials `true`, methods `GET, POST, PUT, PATCH, DELETE, OPTIONS`, **Bypass OPTIONS requests to origin** `off` (or turn **on** to let OpenChamber answer preflights for those origins/headers), and allow headers:
+4. Under **Advanced settings → CORS settings** (since preflights carry header names without token values), set allowed origins `capacitor://localhost` and `https://localhost`, allow credentials `true`, methods `GET, POST, PUT, PATCH, DELETE, OPTIONS`, **Bypass OPTIONS requests to origin** `off` (or turn **on** to let OhPiChamber answer preflights for those origins/headers), and allow headers:
 
    ```text
    Content-Type
@@ -85,12 +85,12 @@ Uses a named Cloudflare Tunnel, a hostname (e.g. `oc.example.com`), and an Acces
    X-Requested-With
    Cache-Control
    Last-Event-ID
-   X-OpenChamber-Directory
-   X-OpenChamber-Directory-Encoding
+   X-OhPiChamber-Directory
+   X-OhPiChamber-Directory-Encoding
    Ngrok-Skip-Browser-Warning
-   X-OpenChamber-Surface
-   X-OpenChamber-Provider
-   X-OpenChamber-Model
+   X-OhPiChamber-Surface
+   X-OhPiChamber-Provider
+   X-OhPiChamber-Model
    CF-Access-Client-Id
    CF-Access-Client-Secret
    ```
@@ -120,7 +120,7 @@ Requests with custom headers refuse redirects so proxy credentials cannot forwar
 - **Targets**: Android debug APK (`assembleDebug`), release APK (`assembleRelease`), Play Store AAB (`bundleRelease`); iOS Simulator debug bundle (`iphonesimulator`, Apple Silicon) and release `.ipa` / `.xcarchive`.
 - **Android APK**: install directly via `adb install packages/mobile/android/app/build/outputs/apk/debug/app-debug.apk` (enable "Install unknown apps" on physical devices).
 - **iOS unsigned/ad-hoc `.ipa`**: install via Sideloadly / AltStore / SideStore or Xcode **Window → Devices and Simulators**, trust the developer cert under **Settings → General → VPN & Device Management**, and enable **Settings → Privacy & Security → Developer Mode** (iOS 16+).
-- **CI & release**: `.github/workflows/mobile-ci.yml` runs `type-check:mobile`, `lint:mobile`, Android debug APK (`ubuntu-24.04`), and iOS simulator app (`macos-15`). `.github/workflows/mobile-release.yml` builds Android APK/AAB (signed when `ANDROID_KEYSTORE_*` populates `OPENCHAMBER_ANDROID_*`) and iOS `.ipa` (signed + TestFlight when `IOS_DISTRIBUTION_CERTIFICATE_*` and profiles for `dev.ohpichamber.app`, `.OpenChamberWidget`, `.OpenChamberNotificationService`, and `.OhPiChamberShare` are configured, otherwise unsigned). Metadata: `ios/App/App/PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption = false` in `ios/App/App/Info.plist`, and `minSdkVersion = 24`, `targetSdkVersion = 35`, `compileSdkVersion = 37` in `android/variables.gradle`.
+- **CI & release**: `.github/workflows/mobile-ci.yml` runs `type-check:mobile`, `lint:mobile`, Android debug APK (`ubuntu-24.04`), and iOS simulator app (`macos-15`). `.github/workflows/mobile-release.yml` builds Android APK/AAB (signed when `ANDROID_KEYSTORE_*` populates `OHPICHAMBER_ANDROID_*`) and iOS `.ipa` (signed + TestFlight when `IOS_DISTRIBUTION_CERTIFICATE_*` and profiles for `dev.ohpichamber.app`, `.OhPiChamberWidget`, `.OhPiChamberNotificationService`, and `.OhPiChamberShare` are configured, otherwise unsigned). Metadata: `ios/App/App/PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption = false` in `ios/App/App/Info.plist`, and `minSdkVersion = 24`, `targetSdkVersion = 35`, `compileSdkVersion = 37` in `android/variables.gradle`.
 
 ## Generated Assets
 

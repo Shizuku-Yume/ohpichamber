@@ -16,7 +16,7 @@ import {
 
 type DeviceGuestStorageIdentity = { runtimeKey: string; guestId: string; storageId: string };
 
-const DATABASE = 'openchamber-guest-device-storage';
+const DATABASE = 'ohpichamber-guest-device-storage';
 const VERSION = 1;
 const NAMESPACES = 'namespaces';
 const META = 'meta';

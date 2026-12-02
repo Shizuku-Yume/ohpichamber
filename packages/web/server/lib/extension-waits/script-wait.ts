@@ -17,7 +17,7 @@ const WORKER_HEAP_MB = 128;
 
 export const SCRIPT = {
   source: SCRIPT_SOURCE,
-  extension: 'OpenChamber',
+  extension: 'OhPiChamber',
   title: 'Script',
   description: [
     'Runs a JavaScript script every few minutes without a model and wakes the session when it says so.',
@@ -54,20 +54,20 @@ export const parseScriptArgs = (given: ScriptArgsInput): { ok: true; args: Scrip
 };
 
 export const wrapScript = (code: string) => [
-  'let __openchamberResult;',
+  'let __ohpichamberResult;',
   'try {',
-  '  __openchamberResult = await (async (state) => {',
+  '  __ohpichamberResult = await (async (state) => {',
   code,
-  '  })(globalThis.__openchamberState ?? null);',
-  '} catch (__openchamberError) {',
-  '  throw __openchamberError;',
+  '  })(globalThis.__ohpichamberState ?? null);',
+  '} catch (__ohpichamberError) {',
+  '  throw __ohpichamberError;',
   '}',
-  'const __openchamberIsObject = __openchamberResult !== null && typeof __openchamberResult === "object";',
-  'const __openchamberHasState = __openchamberIsObject && "state" in __openchamberResult;',
-  'const __openchamberWake = typeof __openchamberResult === "string" ? __openchamberResult : (__openchamberIsObject ? __openchamberResult.wake : undefined);',
-  'const __openchamberState = __openchamberHasState ? __openchamberResult.state : undefined;',
-  'if (typeof __openchamberWake === "string" && __openchamberWake.trim()) return { kind: "wake", wake: __openchamberWake.trim(), state: __openchamberState };',
-  'return { kind: "continue", state: __openchamberState };',
+  'const __ohpichamberIsObject = __ohpichamberResult !== null && typeof __ohpichamberResult === "object";',
+  'const __ohpichamberHasState = __ohpichamberIsObject && "state" in __ohpichamberResult;',
+  'const __ohpichamberWake = typeof __ohpichamberResult === "string" ? __ohpichamberResult : (__ohpichamberIsObject ? __ohpichamberResult.wake : undefined);',
+  'const __ohpichamberState = __ohpichamberHasState ? __ohpichamberResult.state : undefined;',
+  'if (typeof __ohpichamberWake === "string" && __ohpichamberWake.trim()) return { kind: "wake", wake: __ohpichamberWake.trim(), state: __ohpichamberState };',
+  'return { kind: "continue", state: __ohpichamberState };',
 ].join('\n');
 
 const WORKER_SOURCE = `
@@ -86,7 +86,7 @@ const stateLiteral = (stateJson) => JSON.stringify(typeof stateJson === 'string'
 parentPort.on('message', (message) => {
   if (!message || message.type !== 'run') return;
   const context = vm.createContext(Object.create(null));
-  const prelude = 'globalThis.__openchamberState = JSON.parse(' + stateLiteral(message.stateJson) + ');';
+  const prelude = 'globalThis.__ohpichamberState = JSON.parse(' + stateLiteral(message.stateJson) + ');';
   const wrapped = '(async () => {\\n' + message.wrapped + '\\n})()';
   let running;
   try {
@@ -176,7 +176,7 @@ export const runScriptOnce = (code: string, options: ScriptRunOptions = {}): Pro
   worker.on('message', (raw: WorkerReplyInput) => {
     const reply = replySchema.safeParse(raw);
     if (!reply.success) {
-      settle({ kind: 'threw', error: 'the script answered in a shape OpenChamber could not read' });
+      settle({ kind: 'threw', error: 'the script answered in a shape OhPiChamber could not read' });
       return;
     }
     if (reply.data.type === 'threw') {

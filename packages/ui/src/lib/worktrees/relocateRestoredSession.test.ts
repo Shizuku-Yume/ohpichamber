@@ -3,7 +3,7 @@ mock.module('@/stores/useGlobalSessionsStore', () => ({
   resolveGlobalSessionDirectory: () => null,
   useGlobalSessionsStore: () => undefined,
 }));
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { relocateRestoredSessionIfDirectoryMissing } from './relocateRestoredSession';
 
 const WORKTREE = '/worktrees/feature';

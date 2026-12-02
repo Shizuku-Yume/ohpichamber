@@ -6,7 +6,7 @@ import {
   CommandExpandRequestSchema, PromptTemplateExpandRequestSchema, FileResourceExpandTextRequestSchema,
   FileResourceSkillExpandRequestSchema,
   BehaviorFileWriteSchema, BehaviorFileDeleteSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { WorkspaceCatalogs } from './workspaces.ts';
 import type { FileResourceOperation } from '../catalogs/file-resources-protocol.ts';
 import { WorkerOperationError } from './workers.ts';

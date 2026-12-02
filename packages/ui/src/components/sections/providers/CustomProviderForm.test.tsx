@@ -1,7 +1,7 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
-import type { ProviderConfigurationRead } from '@openchamber/agent-contract';
+import type { ProviderConfigurationRead } from '@ohpichamber/agent-contract';
 import type { CustomProviderPersistPlan } from './custom-provider-form';
 
 const dom = new Window({ url: 'http://localhost' });

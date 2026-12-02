@@ -1,4 +1,4 @@
-import { modelRefKey } from '@openchamber/agent-contract';
+import { modelRefKey } from '@ohpichamber/agent-contract';
 import type { UIStoreSlice } from './types';
 
 const MAX_LAST_USED_EFFORTS = 512;

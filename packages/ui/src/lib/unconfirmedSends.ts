@@ -11,10 +11,10 @@ import { rememberDraftAttachmentNames } from '@/lib/draftAttachmentNames';
 import { withoutShareLinkKeys } from '@/lib/received-pages/link';
 import { flushDeferredStorage, getSafeSessionStorage, getSafeStorage, listStorageKeys } from '@/stores/utils/safeStorage';
 
-export const UNCONFIRMED_SEND_KEY_PREFIX = 'openchamber.unconfirmedSend.v1.';
-export const PREPARED_CHAT_FOLDER_KEY_PREFIX = 'openchamber.preparedChatFolder.v1.';
-const PAGE_LOCK_PREFIX = 'openchamber.page.';
-const RECOVERY_LOCK = 'openchamber.unconfirmedSends.recovery';
+export const UNCONFIRMED_SEND_KEY_PREFIX = 'ohpichamber.unconfirmedSend.v1.';
+export const PREPARED_CHAT_FOLDER_KEY_PREFIX = 'ohpichamber.preparedChatFolder.v1.';
+const PAGE_LOCK_PREFIX = 'ohpichamber.page.';
+const RECOVERY_LOCK = 'ohpichamber.unconfirmedSends.recovery';
 
 const recordSchema = z.object({
   id: z.string(),

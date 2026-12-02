@@ -33,7 +33,7 @@ const multirun = {
 };
 const metadata = {
   folder: 'folder_1', isPinned: true, color: 'blue', icon: 'star', notes: 'Notes',
-  openchamber: {
+  ohpichamber: {
     knowledge_context_delivered: 'cursor', context_obligatory_last_compaction_message_id: 'message_1',
     project_context_pins: { notes: ['note_1'], plans: ['plan_1'] },
     context_obligatory_messages: [{ id: 'message_1', createdAt: 1, role: 'user' }], linked_issues: links,
@@ -46,36 +46,36 @@ const metadata = {
 
 test('metadata preserves presentation and all operational shapes', () => {
   expect(SessionMetadataSchema.parse(metadata)).toEqual(metadata);
-  const emptyAssist = { openchamber: { assist: { recap: '', suggestion: '', forMessageID: 'message_1', generatedAt: 1 } } };
+  const emptyAssist = { ohpichamber: { assist: { recap: '', suggestion: '', forMessageID: 'message_1', generatedAt: 1 } } };
   expect(SessionMetadataSchema.parse(emptyAssist)).toEqual(emptyAssist);
-  expect(SessionMetadataSchema.parse({ openchamber: { knowledge_context_delivered: '' } })).toEqual({ openchamber: { knowledge_context_delivered: '' } });
-  expect(SessionMetadataSchema.parse({ openchamber: { goal: { objective: 'partial' } } })).toEqual({ openchamber: { goal: { objective: 'partial' } } });
-  const pausedGoal = { openchamber: { goal: { status: 'paused', statusReason: 'paused in fork' } } };
+  expect(SessionMetadataSchema.parse({ ohpichamber: { knowledge_context_delivered: '' } })).toEqual({ ohpichamber: { knowledge_context_delivered: '' } });
+  expect(SessionMetadataSchema.parse({ ohpichamber: { goal: { objective: 'partial' } } })).toEqual({ ohpichamber: { goal: { objective: 'partial' } } });
+  const pausedGoal = { ohpichamber: { goal: { status: 'paused', statusReason: 'paused in fork' } } };
   expect(SessionMetadataSchema.parse(pausedGoal)).toEqual(pausedGoal);
-  const legacyFusion = { openchamber: { multirun: { ...multirun, group: { kind: 'legacy', scope: 'opaque_scope' }, role: 'fusion' } } };
+  const legacyFusion = { ohpichamber: { multirun: { ...multirun, group: { kind: 'legacy', scope: 'opaque_scope' }, role: 'fusion' } } };
   expect(SessionMetadataSchema.parse(legacyFusion)).toEqual(legacyFusion);
-  const multirunInitialNull = { openchamber: { multirun: { ...multirun, sessionID: null } } };
+  const multirunInitialNull = { ohpichamber: { multirun: { ...multirun, sessionID: null } } };
   expect(SessionMetadataSchema.parse(multirunInitialNull)).toEqual(multirunInitialNull);
-  const multirunInitialOmitted = { openchamber: { multirun: { ...multirun, sessionID: undefined } } };
-  expect(SessionMetadataSchema.parse(multirunInitialOmitted)).toEqual({ openchamber: { multirun: { ...multirun, sessionID: undefined } } });
+  const multirunInitialOmitted = { ohpichamber: { multirun: { ...multirun, sessionID: undefined } } };
+  expect(SessionMetadataSchema.parse(multirunInitialOmitted)).toEqual({ ohpichamber: { multirun: { ...multirun, sessionID: undefined } } });
 });
 
 test('metadata rejects host-owned and malformed values', () => {
   for (const invalid of [
-    { ...metadata, openchamber: { ...metadata.openchamber, goal: 'goal' } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, goal: 'goal' } },
     { ...metadata, directory: '/tmp' }, { ...metadata, projectID: 'project_1' },
-    { ...metadata, openchamber: { ...metadata.openchamber, unknown: true } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, unknown: true } },
     { ...metadata, goal: 'scalar alias' },
-    { ...metadata, openchamber: { ...metadata.openchamber, kind: 'other' } },
-    { ...metadata, openchamber: { ...metadata.openchamber, goal: { ...goal, status: 'unknown' } } },
-    { ...metadata, openchamber: { ...metadata.openchamber, goal: { ...goal, tokenBudget: 1.5 } } },
-    { ...metadata, openchamber: { ...metadata.openchamber, linked_issues: [{ ...links[0], number: 0 }] } },
-    { ...metadata, openchamber: { ...metadata.openchamber, linked_issues: [{ ...links[3], data: { unsupported: undefined } }] } },
-    { ...metadata, openchamber: { ...metadata.openchamber, work: { state: 'bad' } } },
-    { ...metadata, openchamber: { ...metadata.openchamber, multirun: { ...multirun, group: { kind: 'legacy', scope: '/absolute' }, role: 'fusion' } } },
-    { ...metadata, openchamber: { ...metadata.openchamber, multirun: { ...multirun, group: { kind: 'legacy', scope: 'opaque' }, role: 'run' } } },
-    { ...metadata, openchamber: { ...metadata.openchamber, multirun: { ...multirun, sessionID: '' } } },
-    { ...metadata, openchamber: { ...metadata.openchamber, multirun: { ...multirun, sessionID: 123 } } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, kind: 'other' } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, goal: { ...goal, status: 'unknown' } } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, goal: { ...goal, tokenBudget: 1.5 } } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, linked_issues: [{ ...links[0], number: 0 }] } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, linked_issues: [{ ...links[3], data: { unsupported: undefined } }] } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, work: { state: 'bad' } } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, multirun: { ...multirun, group: { kind: 'legacy', scope: '/absolute' }, role: 'fusion' } } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, multirun: { ...multirun, group: { kind: 'legacy', scope: 'opaque' }, role: 'run' } } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, multirun: { ...multirun, sessionID: '' } } },
+    { ...metadata, ohpichamber: { ...metadata.ohpichamber, multirun: { ...multirun, sessionID: 123 } } },
   ]) expect(SessionMetadataSchema.safeParse(invalid).success).toBe(false);
 });
 
@@ -89,7 +89,7 @@ test('metadata state distinguishes missing null revision zero from present empty
 test('metadata patches support typed null deletion and reject malformed patch values', () => {
   const cleared = {
     changes: {
-      folder: null, isPinned: null, color: null, icon: null, notes: null, openchamber: {
+      folder: null, isPinned: null, color: null, icon: null, notes: null, ohpichamber: {
         goal: null, assist: null, knowledge_context_delivered: null, context_obligatory_last_compaction_message_id: null,
         project_context_pins: null, context_obligatory_messages: null, linked_issues: null, work: null, reviewOffer: null,
         pinned: null, workbench: null, turn: null,
@@ -99,15 +99,15 @@ test('metadata patches support typed null deletion and reject malformed patch va
   };
   expect(SessionMetadataPatchSchema.parse(cleared)).toEqual(cleared);
   for (const invalid of [
-    { changes: { folder: 1 } }, { changes: { openchamber: { goal: 'bad' } } },
-    { changes: { openchamber: { assist: { suggestion: 1 } } } },
-    { changes: { openchamber: { reviewOffer: { at: 'bad' } } } },
-    { changes: { openchamber: { knowledge_context_delivered: 1 } } },
-    { changes: { openchamber: { unknown: null } } },
+    { changes: { folder: 1 } }, { changes: { ohpichamber: { goal: 'bad' } } },
+    { changes: { ohpichamber: { assist: { suggestion: 1 } } } },
+    { changes: { ohpichamber: { reviewOffer: { at: 'bad' } } } },
+    { changes: { ohpichamber: { knowledge_context_delivered: 1 } } },
+    { changes: { ohpichamber: { unknown: null } } },
   ]) expect(SessionMetadataPatchSchema.safeParse(invalid).success).toBe(false);
   const nestedDeletion = {
     changes: {
-      openchamber: {
+      ohpichamber: {
         goal: { objective: null, note: null }, assist: { suggestion: null },
         project_context_pins: { notes: null }, work: { openedAt: null }, reviewOffer: { at: null },
       }
@@ -115,7 +115,7 @@ test('metadata patches support typed null deletion and reject malformed patch va
   };
   expect(SessionMetadataPatchSchema.parse(nestedDeletion)).toEqual(nestedDeletion);
   expect(SessionMetadataSchema.safeParse({
-    openchamber: {
+    ohpichamber: {
       goal: { objective: null }, assist: { suggestion: null }, project_context_pins: { notes: null },
       work: { openedAt: null }, reviewOffer: { at: null },
     }
@@ -128,36 +128,36 @@ test('workbench metadata pins a session, carries the unread watermark and the la
     workbench: { lastIdleAt: 1_700_000_000_000, lastTurnOutcome: 'failed' },
     turn: { endedAt: 1_700_000_000_000, durationMs: 1_500.5 },
   };
-  expect(SessionMetadataSchema.parse({ openchamber: operational })).toEqual({ openchamber: operational });
+  expect(SessionMetadataSchema.parse({ ohpichamber: operational })).toEqual({ ohpichamber: operational });
   // The view watermark is only written after the ending it acknowledges.
-  const viewed = { openchamber: { workbench: { lastIdleAt: 9, viewedAt: 9 } } };
+  const viewed = { ohpichamber: { workbench: { lastIdleAt: 9, viewedAt: 9 } } };
   expect(SessionMetadataSchema.parse(viewed)).toEqual(viewed);
   // A cancelled turn is an outcome too.
-  const cancelled = { openchamber: { workbench: { lastTurnOutcome: 'cancelled' } } };
+  const cancelled = { ohpichamber: { workbench: { lastTurnOutcome: 'cancelled' } } };
   expect(SessionMetadataSchema.parse(cancelled)).toEqual(cancelled);
   // A pin can name the list it sits in; the id bound matches the Host settings
   // schema's 64 characters.
-  const listed = { openchamber: { pinned: { at: 1, list: 'a'.repeat(64) } } };
+  const listed = { ohpichamber: { pinned: { at: 1, list: 'a'.repeat(64) } } };
   expect(SessionMetadataSchema.parse(listed)).toEqual(listed);
   for (const invalid of [
-    { openchamber: { pinned: { at: -1 } } },
-    { openchamber: { pinned: {} } },
-    { openchamber: { pinned: 1_700 } },
-    { openchamber: { pinned: { at: 1, list: '' } } },
-    { openchamber: { pinned: { at: 1, list: 'a'.repeat(65) } } },
-    { openchamber: { workbench: { lastTurnOutcome: 'aborted' } } },
-    { openchamber: { workbench: { lastIdleAt: 1.5 } } },
-    { openchamber: { workbench: { viewedAt: 'now' } } },
-    { openchamber: { turn: { endedAt: 5 } } },
-    { openchamber: { turn: { endedAt: 5, durationMs: -1 } } },
-    { openchamber: { turn: { durationMs: 5 } } },
+    { ohpichamber: { pinned: { at: -1 } } },
+    { ohpichamber: { pinned: {} } },
+    { ohpichamber: { pinned: 1_700 } },
+    { ohpichamber: { pinned: { at: 1, list: '' } } },
+    { ohpichamber: { pinned: { at: 1, list: 'a'.repeat(65) } } },
+    { ohpichamber: { workbench: { lastTurnOutcome: 'aborted' } } },
+    { ohpichamber: { workbench: { lastIdleAt: 1.5 } } },
+    { ohpichamber: { workbench: { viewedAt: 'now' } } },
+    { ohpichamber: { turn: { endedAt: 5 } } },
+    { ohpichamber: { turn: { endedAt: 5, durationMs: -1 } } },
+    { ohpichamber: { turn: { durationMs: 5 } } },
   ]) expect(SessionMetadataSchema.safeParse(invalid).success).toBe(false);
 });
 
 test('workbench patches advance a watermark, replace a pin and delete each field', () => {
   const patch = {
     changes: {
-      openchamber: {
+      ohpichamber: {
         pinned: { at: 10 },
         workbench: { viewedAt: 9, lastTurnOutcome: null },
         turn: { endedAt: 9, durationMs: 2_000 },
@@ -165,16 +165,16 @@ test('workbench patches advance a watermark, replace a pin and delete each field
     },
   };
   expect(SessionMetadataPatchSchema.parse(patch)).toEqual(patch);
-  expect(SessionMetadataPatchSchema.parse({ changes: { openchamber: { workbench: { viewedAt: null } } } }))
-    .toEqual({ changes: { openchamber: { workbench: { viewedAt: null } } } });
-  const pinListPatch = { changes: { openchamber: { pinned: { at: 1, list: 'b'.repeat(64) } } } };
+  expect(SessionMetadataPatchSchema.parse({ changes: { ohpichamber: { workbench: { viewedAt: null } } } }))
+    .toEqual({ changes: { ohpichamber: { workbench: { viewedAt: null } } } });
+  const pinListPatch = { changes: { ohpichamber: { pinned: { at: 1, list: 'b'.repeat(64) } } } };
   expect(SessionMetadataPatchSchema.parse(pinListPatch)).toEqual(pinListPatch);
   for (const invalid of [
-    { changes: { openchamber: { pinned: { at: 'now' } } } },
-    { changes: { openchamber: { pinned: { at: 1, list: 'b'.repeat(65) } } } },
-    { changes: { openchamber: { workbench: { lastTurnOutcome: 'aborted' } } } },
-    { changes: { openchamber: { workbench: { unknown: null } } } },
-    { changes: { openchamber: { turn: { endedAt: 1 } } } },
-    { changes: { openchamber: { turn: { endedAt: 1, durationMs: -5 } } } },
+    { changes: { ohpichamber: { pinned: { at: 'now' } } } },
+    { changes: { ohpichamber: { pinned: { at: 1, list: 'b'.repeat(65) } } } },
+    { changes: { ohpichamber: { workbench: { lastTurnOutcome: 'aborted' } } } },
+    { changes: { ohpichamber: { workbench: { unknown: null } } } },
+    { changes: { ohpichamber: { turn: { endedAt: 1 } } } },
+    { changes: { ohpichamber: { turn: { endedAt: 1, durationMs: -5 } } } },
   ]) expect(SessionMetadataPatchSchema.safeParse(invalid).success).toBe(false);
 });

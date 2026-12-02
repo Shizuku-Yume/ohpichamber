@@ -40,17 +40,17 @@ app.userAgentFallback = plainChromeUserAgent(app.userAgentFallback);
 if (isDev) {
   app.setPath('userData', path.join(app.getPath('appData'), 'OhPiChamber Dev'));
 }
-const userDataOverride = String(process.env.OPENCHAMBER_DESKTOP_USER_DATA_DIR || '').trim();
+const userDataOverride = String(process.env.OHPICHAMBER_DESKTOP_USER_DATA_DIR || '').trim();
 if (userDataOverride) {
   app.setPath('userData', userDataOverride);
 }
 enableMainProcessCompileCache({ packaged: app.isPackaged, userDataDir: app.getPath('userData') });
 app.setAppUserModelId(APP_USER_MODEL_ID);
-app.commandLine.appendSwitch('proxy-bypass-list', '<-loopback>;openchamber-preview.localhost');
+app.commandLine.appendSwitch('proxy-bypass-list', '<-loopback>;ohpichamber-preview.localhost');
 // external: https://www.electronjs.org/docs/latest/api/command-line-switches#ignore-connections-limitdomains Lift connection limits only for bundled UI; uncapped Vite requests overwhelm transforms, and localhost also matches preview subdomains.
 if (shouldIgnoreLoopbackConnectionLimit({
   development: isDev,
-  packagedUi: process.env.OPENCHAMBER_ELECTRON_USE_BUNDLED_UI === '1',
+  packagedUi: process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI === '1',
 })) {
   app.commandLine.appendSwitch('ignore-connections-limit', '127.0.0.1');
 }
@@ -59,7 +59,7 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 if (!app.commandLine.hasSwitch('js-flags')) {
   app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=4');
 }
-const devRemoteDebuggingPort = String(process.env.OPENCHAMBER_ELECTRON_REMOTE_DEBUGGING_PORT || '').trim();
+const devRemoteDebuggingPort = String(process.env.OHPICHAMBER_ELECTRON_REMOTE_DEBUGGING_PORT || '').trim();
 if (isDev && /^\d+$/.test(devRemoteDebuggingPort)) {
   app.commandLine.appendSwitch('remote-debugging-port', devRemoteDebuggingPort);
 }
@@ -90,7 +90,7 @@ app.whenReady().then(async () => {
     await createEarlyWindow().whenShown;
   }
   if (shellEnvironmentProbeDelaysWindow) void startShellEnvironmentProbe().catch(() => {});
-  const hmrStartFile = process.env.OPENCHAMBER_ELECTRON_HMR_START_FILE;
+  const hmrStartFile = process.env.OHPICHAMBER_ELECTRON_HMR_START_FILE;
   if (!app.isPackaged && hmrStartFile) {
     const deadline = Date.now() + 75_000;
     while (!fs.existsSync(hmrStartFile)) {
@@ -99,14 +99,14 @@ app.whenReady().then(async () => {
     }
     const data = JSON.parse(fs.readFileSync(hmrStartFile, 'utf8'));
     if (!data.directory?.trim()) throw new Error('Invalid HMR data directory');
-    if (data.injected) assignInjectedEnv(process.env, { OPENCHAMBER_DATA_DIR: data.directory });
-    else process.env.OPENCHAMBER_DATA_DIR = data.directory;
-    delete process.env.OPENCHAMBER_ELECTRON_HMR_START_FILE;
+    if (data.injected) assignInjectedEnv(process.env, { OHPICHAMBER_DATA_DIR: data.directory });
+    else process.env.OHPICHAMBER_DATA_DIR = data.directory;
+    delete process.env.OHPICHAMBER_ELECTRON_HMR_START_FILE;
   }
-  if (!app.isPackaged && !process.env.OPENCHAMBER_DATA_DIR?.trim()) {
+  if (!app.isPackaged && !process.env.OHPICHAMBER_DATA_DIR?.trim()) {
     const shellEnv = await startShellEnvironmentProbe();
-    if (shellEnv?.OPENCHAMBER_DATA_DIR?.trim()) {
-      process.env.OPENCHAMBER_DATA_DIR = shellEnv.OPENCHAMBER_DATA_DIR;
+    if (shellEnv?.OHPICHAMBER_DATA_DIR?.trim()) {
+      process.env.OHPICHAMBER_DATA_DIR = shellEnv.OHPICHAMBER_DATA_DIR;
     }
     configureDevDataDir(process.env, false);
   }

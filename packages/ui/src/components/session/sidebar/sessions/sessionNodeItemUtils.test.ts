@@ -1,7 +1,7 @@
 import { ensureChatsRootDirectory } from '@/lib/chatDirectories';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { getRuntimeKey } from '@/lib/runtime-switch';
@@ -99,7 +99,7 @@ describe('selectBlockingBadgeSessionScopes', () => {
     const agent = withDirectory({
       session: {
         ...session('agent', 'Agent'),
-        metadata: JSON.parse('{"openchamber":{"kind":"workflow-agent"}}'),
+        metadata: JSON.parse('{"ohpichamber":{"kind":"workflow-agent"}}'),
         metadataRevision: '1',
       },
       children: [agentChild],
@@ -131,7 +131,7 @@ describe('selectBlockingBadgeSessionScopes', () => {
     const reviewBase = withDirectory({
       session: {
         ...session('review', 'Review'),
-        metadata: { openchamber: { kind: 'review', originalSessionID: 'root' } },
+        metadata: { ohpichamber: { kind: 'review', originalSessionID: 'root' } },
         metadataRevision: '1',
       },
       children: [],

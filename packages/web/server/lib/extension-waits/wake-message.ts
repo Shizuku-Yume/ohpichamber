@@ -24,7 +24,7 @@ export interface WakingWait extends WaitSubject {
 
 export type WaitArgs = z.output<ReturnType<typeof waitArgsSchema>>;
 
-export const EXTENSION_WAIT_SOURCE = 'openchamber-wait';
+export const EXTENSION_WAIT_SOURCE = 'ohpichamber-wait';
 
 
 const cleanText = (text: string) => text.replace(/[<>]/g, '').trim();
@@ -54,7 +54,7 @@ export const buildWakeMessage = (wait: WakingWait, source: string, builtIn: stri
     ];
   const firstLine = (summary.split('\n')[0] ?? '').slice(0, 160);
   return {
-    text: `<openchamber-wait source="${escapeAttribute(source)}" wait="${escapeAttribute(wait.id)}" outcome="${wait.wake.outcome}">\n${lines.join('\n')}\n</openchamber-wait>`,
+    text: `<ohpichamber-wait source="${escapeAttribute(source)}" wait="${escapeAttribute(wait.id)}" outcome="${wait.wake.outcome}">\n${lines.join('\n')}\n</ohpichamber-wait>`,
     description: fired ? `${subject}: ${firstLine}` : `${subject} ended: ${firstLine}`,
     metadata: {
       source: EXTENSION_WAIT_SOURCE,

@@ -52,7 +52,7 @@ export type { HealthSnapshot };
 export interface ServerStatusRouteDependencies {
   express: Pick<ExpressFactory, 'json'>;
   process: Pick<NodeJS.Process, 'env' | 'platform' | 'pid' | 'ppid' | 'kill' | 'exit'>;
-  openchamberVersion: string;
+  ohpichamberVersion: string;
   runtimeName: string;
   serverStartedAt: string;
   gracefulShutdown: (options?: { exitProcess?: boolean }) => Promise<void>;
@@ -177,7 +177,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
   const {
     express,
     process,
-    openchamberVersion,
+    ohpichamberVersion,
     runtimeName,
     serverStartedAt,
     gracefulShutdown,
@@ -217,7 +217,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
     ],
   };
 
-  const isDevShutdownAllowed = () => process.env.OPENCHAMBER_DEV_SHUTDOWN === 'true';
+  const isDevShutdownAllowed = () => process.env.OHPICHAMBER_DEV_SHUTDOWN === 'true';
 
   const isSameOriginRequest = (req: Request) => {
     const originHeader = req.get?.('origin');
@@ -332,12 +332,12 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
   const isLocalPeer = (req: Request) => {
     const remoteAddress = req.socket?.remoteAddress;
     return Boolean(remoteAddress && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress))
-      && !req.headers['x-openchamber-relay-connection']
+      && !req.headers['x-ohpichamber-relay-connection']
       && !hasForwardingHeaders(req)
       && (!tunnelAuthController?.classifyRequestScope || tunnelAuthController.classifyRequestScope(req) === 'local');
   };
 
-  registerHealthRoute({ app, getHealthSnapshot, resolveServerId, openchamberVersion, runtimeName, compatibility, isLocalPeer });
+  registerHealthRoute({ app, getHealthSnapshot, resolveServerId, ohpichamberVersion, runtimeName, compatibility, isLocalPeer });
 
   const requireLocalDiagnostics = (req: Request, res: Response, next: NextFunction) => {
     if (!isLocalPeer(req)) {
@@ -361,7 +361,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
     const serverId = await resolveServerId();
     interface VersionResponse {
       status: string;
-      openchamberVersion: string;
+      ohpichamberVersion: string;
       runtime: string;
       startedAt: string;
       compatibility: typeof compatibility;
@@ -369,7 +369,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
     }
     const body: VersionResponse = {
       status: 'ok',
-      openchamberVersion,
+      ohpichamberVersion,
       runtime: runtimeName,
       startedAt: serverStartedAt,
       compatibility,
@@ -493,7 +493,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
       return null;
     };
     interface SystemInfoResponse {
-      openchamberVersion: string;
+      ohpichamberVersion: string;
       ompVersion: string | null;
       runtime: string;
       pid: number;
@@ -502,7 +502,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
       tunnelUrl?: string | null;
     }
     const info: SystemInfoResponse = {
-      openchamberVersion,
+      ohpichamberVersion,
       ompVersion: resolveOmpVersion(),
       runtime: runtimeName,
       pid: process.pid,
@@ -1196,7 +1196,7 @@ export const registerCommonRequestMiddleware = (app: Application, dependencies: 
       req.path.startsWith('/api/prompts') ||
       req.path.startsWith('/api/terminal') ||
       req.path.startsWith('/api/opencode') ||
-      req.path === '/api/openchamber/directory' ||
+      req.path === '/api/ohpichamber/directory' ||
       req.path.startsWith('/api/push') ||
       req.path.startsWith('/api/notifications') ||
       req.path.startsWith('/api/message-queue') ||
@@ -1207,8 +1207,8 @@ export const registerCommonRequestMiddleware = (app: Application, dependencies: 
       req.path.startsWith('/api/voice') ||
       req.path.startsWith('/api/environment') ||
       req.path.startsWith('/api/tts') ||
-      req.path.startsWith('/api/openchamber/tunnel') ||
-      req.path.startsWith('/api/openchamber/spaces')
+      req.path.startsWith('/api/ohpichamber/tunnel') ||
+      req.path.startsWith('/api/ohpichamber/spaces')
     ) {
       express.json({ limit: '50mb' })(req, res, next);
     } else if (req.path.startsWith('/api')) {

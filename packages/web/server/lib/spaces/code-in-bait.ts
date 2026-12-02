@@ -58,7 +58,7 @@ const unconfiguredCodeOutPlace: CodeOutPlace = {
 };
 
 export function createTestHost({ config = '', identity = true, ownHome = true }: CreateTestHostOptions = {}): TestHost {
-  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-code-in-test-')));
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-code-in-test-')));
   roots.push(root);
   const globalIgnore = path.join(root, 'global-ignore');
   fs.writeFileSync(globalIgnore, 'secret-by-global-ignore.txt\n');
@@ -190,10 +190,10 @@ export const hostState = (directory: string) => {
 const LOOSE_OBJECT = /^\.git\/objects\/[0-9a-f]{2}(?:\/(?:[0-9a-f]{38}|[0-9a-f]{62}))?$/;
 const NEW_PACK = /^\.git\/objects\/pack\/pack-(?:[0-9a-f]{40}|[0-9a-f]{64})\.(?:pack|idx|rev)$/;
 const spaceRefPaths = (spaceId: string): string[] => [
-  '.git/refs/openchamber',
-  '.git/refs/openchamber/spaces',
-  `.git/refs/openchamber/spaces/${spaceId}`,
-  `.git/refs/openchamber/spaces/${spaceId}/start`,
+  '.git/refs/ohpichamber',
+  '.git/refs/ohpichamber/spaces',
+  `.git/refs/ohpichamber/spaces/${spaceId}`,
+  `.git/refs/ohpichamber/spaces/${spaceId}/start`,
 ];
 
 export const unexpectedChanges = (
@@ -203,7 +203,7 @@ export const unexpectedChanges = (
 ): string[] => {
   const ownRefs = new Set(spaceIds.flatMap(spaceRefPaths));
   const resultRefs = new Set(codeOut
-    ? spaceIds.flatMap((spaceId) => ['result', 'applied', 'applied-from', 'applied-head', 'applying', 'applying-from', 'applying-head', 'changes-closed'].map((name) => `.git/refs/openchamber/spaces/${spaceId}/${name}`))
+    ? spaceIds.flatMap((spaceId) => ['result', 'applied', 'applied-from', 'applied-head', 'applying', 'applying-from', 'applying-head', 'changes-closed'].map((name) => `.git/refs/ohpichamber/spaces/${spaceId}/${name}`))
     : []);
   const names = new Set([...Object.keys(before), ...Object.keys(after)]);
   return [...names].filter((name) => {
@@ -308,7 +308,7 @@ export function createLocalPlace(
     },
     lastCommand: () => z.array(z.string()).parse(JSON.parse(fs.readFileSync(path.join(root, 'last-command.json'), 'utf8'))),
     historyPushes: () => (fs.existsSync(path.join(root, 'commands.log'))
-      ? fs.readFileSync(path.join(root, 'commands.log'), 'utf8').split('\n').filter((entry) => entry.endsWith('.openchamber-history.git')).length
+      ? fs.readFileSync(path.join(root, 'commands.log'), 'utf8').split('\n').filter((entry) => entry.endsWith('.ohpichamber-history.git')).length
       : 0),
     hangPid: () => Number(fs.readFileSync(path.join(root, 'hang.pid'), 'utf8')),
     uploadPackExit: () => (fs.existsSync(path.join(root, 'upload-pack.exit'))

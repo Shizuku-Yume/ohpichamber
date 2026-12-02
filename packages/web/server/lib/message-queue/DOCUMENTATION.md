@@ -40,7 +40,7 @@ Records without `draft` (including converted legacy items) report `originalAvail
 3. Leased item (in delivery) returns `409 QUEUE_CONFLICT` while delivery continues.
 4. Otherwise the row is deleted and the revision increments in the same transaction; any error rolls back.
 
-The response `{ queue, draft, text, content, createdAt }` returns the post-take queue and preserved draft (`null` for pre-draft rows). Attachment bytes remain readable by reference through `readAttachment`. Because `take` and `claimHead` serialize in SQLite, whichever commits first wins with no duplicate delivery. After a successful take, the runtime broadcasts `openchamber:message-queue.updated` and re-arms dispatch if removing a blocked head unblocks the next item.
+The response `{ queue, draft, text, content, createdAt }` returns the post-take queue and preserved draft (`null` for pre-draft rows). Attachment bytes remain readable by reference through `readAttachment`. Because `take` and `claimHead` serialize in SQLite, whichever commits first wins with no duplicate delivery. After a successful take, the runtime broadcasts `ohpichamber:message-queue.updated` and re-arms dispatch if removing a blocked head unblocks the next item.
 
 ## Delivery loop
 

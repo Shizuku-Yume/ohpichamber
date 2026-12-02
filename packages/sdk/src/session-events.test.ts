@@ -31,7 +31,7 @@ describe('session events contract', () => {
     expect(isGuestSessionEventType('turn-aborted')).toBe(false);
   });
 
-  test('reads the body OpenChamber posts, with or without content', () => {
+  test('reads the body OhPiChamber posts, with or without content', () => {
     expect(readSessionEventRequest(body())).toEqual(request);
     const child = readSessionEventRequest(event({ session: { id: 'ses_2', parentId: 'ses_1' }, project: { directory: null } }));
     expect(child?.event.session).toEqual({ id: 'ses_2', parentId: 'ses_1' });

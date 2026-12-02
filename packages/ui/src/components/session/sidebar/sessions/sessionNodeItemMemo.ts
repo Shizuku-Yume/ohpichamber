@@ -1,5 +1,5 @@
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { sameMultiRunIdentity } from '@/lib/multirun/identity';
 import { streamPerfCount } from '@/stores/utils/streamDebug';
 import type { SessionNode } from '../types';
@@ -94,7 +94,7 @@ const areSessionRenderSemanticsEqual = (prev: Session, next: Session): boolean =
   && prev.createdAt === next.createdAt
   && prev.updatedAt === next.updatedAt
   && prev.archivedAt === next.archivedAt
-  && prev.metadata?.openchamber?.workbench?.lastIdleAt === next.metadata?.openchamber?.workbench?.lastIdleAt
+  && prev.metadata?.ohpichamber?.workbench?.lastIdleAt === next.metadata?.ohpichamber?.workbench?.lastIdleAt
   && prev.metadata === next.metadata
   && sameMultiRunIdentity(prev, next)
 );

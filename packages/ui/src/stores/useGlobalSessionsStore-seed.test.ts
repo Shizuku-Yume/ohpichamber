@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
@@ -24,7 +24,7 @@ const deferred = <T>() => Promise.withResolvers<T>();
 const session = (sessionId: string, workspaceId: string, updatedAt: number): Session => ({
   sessionId, projectId: 'pro_project', workspaceId, displayPath: 'repo', rootSessionId: sessionId,
   createdAt: updatedAt - 1, updatedAt, epoch: 'epoch', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
-  title: sessionId, metadata: {openchamber: { assist: { recap: 'Recap', suggestion: 'Continue', forMessageID: 'msg_one', generatedAt: 1 } }},
+  title: sessionId, metadata: {ohpichamber: { assist: { recap: 'Recap', suggestion: 'Continue', forMessageID: 'msg_one', generatedAt: 1 } }},
   metadataRevision: '1', archiveRevision: '0',
 });
 const worktree = session('ses_worktree', 'wsp_worktree', 30);
@@ -74,7 +74,7 @@ describe('persisted native global seed', () => {
     expect(state.sessionsByDirectory.size).toBe(0);
     expect(state.hasLoaded).toBe(false);
     expect(state.status).toBe('idle');
-    expect(state.entityById.get('ses_worktree')?.metadata?.openchamber?.assist?.recap).toBe('Recap');
+    expect(state.entityById.get('ses_worktree')?.metadata?.ohpichamber?.assist?.recap).toBe('Recap');
   });
 
   test('failed discovery preserves the seed and the last-session pointer without cleanup authority', async () => {

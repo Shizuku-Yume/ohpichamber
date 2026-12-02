@@ -1,4 +1,4 @@
-import { modelRefKey } from '@openchamber/agent-contract';
+import { modelRefKey } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 import { detailNumber, detailText, inputText, text, tt } from './helpers';

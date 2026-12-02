@@ -54,8 +54,8 @@ export const guestGenerate = async (
 ): Promise<GuestGenerateProxyResult> => {
   const headers = new Headers({ 'Content-Type': 'application/json' });
   if (composer.providerID) {
-    headers.set('x-openchamber-provider', composer.providerID);
-    if (composer.modelID) headers.set('x-openchamber-model', composer.modelID);
+    headers.set('x-ohpichamber-provider', composer.providerID);
+    if (composer.modelID) headers.set('x-ohpichamber-model', composer.modelID);
   }
   let changed = false;
   const unsubscribe = subscribeRuntimeEndpointWillChange(() => { changed = true; });

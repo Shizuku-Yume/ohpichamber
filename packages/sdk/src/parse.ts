@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-import { OPENCHAMBER_SDK_MANIFEST_API_VERSIONS } from './api-version.ts';
+import { OHPICHAMBER_SDK_MANIFEST_API_VERSIONS } from './api-version.ts';
 import { sourceControlCapabilitiesSchema } from './source-control-capabilities.ts';
-import { OPENCHAMBER_ENGINE_PATTERN } from './host-version.ts';
+import { OHPICHAMBER_ENGINE_PATTERN } from './host-version.ts';
 import {
   DECLARED_GUEST_CAPABILITIES,
   GUEST_ACTIONS_MAX,
@@ -798,10 +798,10 @@ const runtimeContributions = (contributes: z.output<typeof contributesSchema>): 
   return declared;
 };
 
-export const openChamberManifestSchema = z.object({
-  apiVersion: z.literal(OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0]),
+export const ohPiChamberManifestSchema = z.object({
+  apiVersion: z.literal(OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0]),
   engines: z.object({
-    openchamber: z.string().trim().regex(OPENCHAMBER_ENGINE_PATTERN),
+    ohpichamber: z.string().trim().regex(OHPICHAMBER_ENGINE_PATTERN),
   }).strict().optional(),
   contributes: contributesSchema.superRefine((contributes, ctx) => {
     const settingFields = new Map((contributes.integration?.settings ?? []).map((field) => [field.id, field]));
@@ -969,15 +969,15 @@ const packageVersionSchema = z.string().trim().regex(PACKAGE_VERSION_PATTERN).ma
 
 export const packageManifestSchema = z.object({
   version: packageVersionSchema.optional(),
-  openchamber: openChamberManifestSchema,
+  ohpichamber: ohPiChamberManifestSchema,
 });
 
 const packageEnvelopeSchema = z.union([
-  z.object({ openchamber: z.null() }),
-  z.object({ openchamber: z.object({}).passthrough() }),
+  z.object({ ohpichamber: z.null() }),
+  z.object({ ohpichamber: z.object({}).passthrough() }),
 ]);
 
-export type ManifestDocument = z.input<typeof openChamberManifestSchema> | z.input<typeof packageManifestSchema>;
+export type ManifestDocument = z.input<typeof ohPiChamberManifestSchema> | z.input<typeof packageManifestSchema>;
 
 const identityBlockSchema = z.looseObject({
   id: z.string().optional(),
@@ -995,13 +995,13 @@ const liftIdentity = (block: z.input<typeof identityBlockSchema>): z.input<typeo
   return { ...rest, contributes: { ...contributes, panel: { ...contributes?.panel, ...identity } } };
 };
 
-const envelopeBlockSchema = z.looseObject({ openchamber: identityBlockSchema });
+const envelopeBlockSchema = z.looseObject({ ohpichamber: identityBlockSchema });
 
 const withLiftedIdentity = (document: ManifestDocument): ManifestDocument | z.input<typeof identityBlockSchema> => {
   const envelope = envelopeBlockSchema.safeParse(document);
-  if (envelope.success) return { ...envelope.data, openchamber: liftIdentity(envelope.data.openchamber) };
+  if (envelope.success) return { ...envelope.data, ohpichamber: liftIdentity(envelope.data.ohpichamber) };
   const bare = identityBlockSchema.safeParse(document);
-  return bare.success && !('openchamber' in bare.data) ? liftIdentity(bare.data) : document;
+  return bare.success && !('ohpichamber' in bare.data) ? liftIdentity(bare.data) : document;
 };
 
 const fail = (code: ParseManifestErrorCode, message: string): ParseManifestFailure => ({
@@ -1010,16 +1010,16 @@ const fail = (code: ParseManifestErrorCode, message: string): ParseManifestFailu
   message,
 });
 
-const fieldPath = (issuePath: ReadonlyArray<PropertyKey>): string => (issuePath[0] === 'openchamber' ? issuePath.slice(1) : issuePath)
+const fieldPath = (issuePath: ReadonlyArray<PropertyKey>): string => (issuePath[0] === 'ohpichamber' ? issuePath.slice(1) : issuePath)
   .reduce<string>((field, segment) => (Number.isInteger(segment) ? `${field}[${String(segment)}]` : `${field ? `${field}.` : ''}${String(segment)}`), '');
 
 const failureFromIssue = (issue: { path: ReadonlyArray<PropertyKey>; code: string; message: string }): ParseManifestFailure => {
   const segments = issue.path.map(String);
-  const path = (segments[0] === 'openchamber' ? segments.slice(1) : segments).join('.');
-  const isPackageEnvelope = segments[0] === 'openchamber';
+  const path = (segments[0] === 'ohpichamber' ? segments.slice(1) : segments).join('.');
+  const isPackageEnvelope = segments[0] === 'ohpichamber';
   if (!path && issue.code === 'invalid_type') {
     return isPackageEnvelope
-      ? fail('missing-openchamber', 'package.json openchamber must be a plain object.')
+      ? fail('missing-ohpichamber', 'package.json ohpichamber must be a plain object.')
       : fail('not-object', 'Manifest must be a plain object.');
   }
   if (segments.length === 1 && segments[0] === 'version') {
@@ -1028,11 +1028,11 @@ const failureFromIssue = (issue: { path: ReadonlyArray<PropertyKey>; code: strin
   if (path === 'apiVersion') {
     return fail(
       'unsupported-api-version',
-      `Unsupported apiVersion. This host accepts ${OPENCHAMBER_SDK_MANIFEST_API_VERSIONS.join(' and ')}.`,
+      `Unsupported apiVersion. This host accepts ${OHPICHAMBER_SDK_MANIFEST_API_VERSIONS.join(' and ')}.`,
     );
   }
   if (path === 'engines' || path.startsWith('engines.')) {
-    return fail('invalid-engines', 'engines.openchamber must be a version like 1.22.0 or >=1.22.0.');
+    return fail('invalid-engines', 'engines.ohpichamber must be a version like 1.22.0 or >=1.22.0.');
   }
   if (path === 'contributes.panel' && issue.code === 'custom') {
     return fail('invalid-panel', issue.message);
@@ -1198,7 +1198,7 @@ const failureFromIssue = (issue: { path: ReadonlyArray<PropertyKey>; code: strin
   return fail('missing-panel', 'The manifest needs id, name and icon.');
 };
 
-const decodeManifest = (parsed: ReturnType<typeof openChamberManifestSchema.safeParse>): ParseManifestResult => {
+const decodeManifest = (parsed: ReturnType<typeof ohPiChamberManifestSchema.safeParse>): ParseManifestResult => {
   if (parsed.success) {
     return { ok: true, manifest: parsed.data };
   }
@@ -1210,12 +1210,12 @@ const decodeManifest = (parsed: ReturnType<typeof openChamberManifestSchema.safe
 };
 
 export const parseManifest = (document: ManifestDocument): ParseManifestResult => {
-  if ('openchamber' in document) {
+  if ('ohpichamber' in document) {
     const parsed = packageManifestSchema.safeParse(withLiftedIdentity(document));
     if (parsed.success) {
       const success: ParseManifestSuccess = {
         ok: true,
-        manifest: parsed.data.openchamber,
+        manifest: parsed.data.ohpichamber,
       };
       if (parsed.data.version) {
         success.version = parsed.data.version;
@@ -1228,7 +1228,7 @@ export const parseManifest = (document: ManifestDocument): ParseManifestResult =
     }
     return failureFromIssue(issue);
   }
-  return decodeManifest(openChamberManifestSchema.safeParse(withLiftedIdentity(document)));
+  return decodeManifest(ohPiChamberManifestSchema.safeParse(withLiftedIdentity(document)));
 };
 
 export const parseManifestJson = (json: string): ParseManifestResult => {
@@ -1239,7 +1239,7 @@ export const parseManifestJson = (json: string): ParseManifestResult => {
       if (parsed.success) {
         const success: ParseManifestSuccess = {
           ok: true,
-          manifest: parsed.data.openchamber,
+          manifest: parsed.data.ohpichamber,
         };
         if (parsed.data.version) {
           success.version = parsed.data.version;
@@ -1252,7 +1252,7 @@ export const parseManifestJson = (json: string): ParseManifestResult => {
       }
       return failureFromIssue(issue);
     }
-    return decodeManifest(openChamberManifestSchema.safeParse(raw));
+    return decodeManifest(ohPiChamberManifestSchema.safeParse(raw));
   } catch {
     return fail('not-object', 'Manifest must be a plain object.');
   }

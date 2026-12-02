@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { Window } from 'happy-dom';
 import type { Root } from 'react-dom/client';
 import type { StoreApi } from 'zustand';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { RuntimeAPIs } from '@/lib/api/types';
 import type { DirectoryStore } from '@/sync/child-store';
 
@@ -69,7 +69,7 @@ spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     trust: { hash: null, trusted: true }, setupWorktree: [], setupWorktreeWait: false,
     teardownWorktree: [], projectActions: [], projectActionsPrimaryId: null, draftStarters: [],
     shared: {
-      status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null,
+      status: 'missing', path: '.ohpichamber/project.json', setupWorktree: [], setupWorktreeWait: null,
       teardownWorktree: [], projectActions: [], draftStarters: [], plansDir: null,
     },
     personal: {

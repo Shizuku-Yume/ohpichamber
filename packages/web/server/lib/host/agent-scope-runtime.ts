@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { ProjectSchema, RuntimeSessionSchema, type Project, type RuntimeSession, type Workspace } from '@openchamber/agent-contract';
+import { ProjectSchema, RuntimeSessionSchema, type Project, type RuntimeSession, type Workspace } from '@ohpichamber/agent-contract';
 import { MetadataReadError, MetadataWriteError, HostMetadataError } from './metadata-sqlite.js';
 import type { AgentScopeStore, HostSessionScopeRecord, HostWorkspaceScopeRecord } from './agent-scope-store.js';
 import type { DirectoryValidation } from '../projects/contracts.js';

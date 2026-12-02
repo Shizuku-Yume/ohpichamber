@@ -3,10 +3,10 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import express from 'express';
-import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import { readDispatchOutcome, type DispatchHistoryPage } from '../dispatch-results/runtime.js';
 import { createCanonicalSessionState, retainSessions } from '../canonical-session-state.js';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -117,7 +117,7 @@ export interface AutoReviewSnapshot {
 }
 
 export interface AutoReviewUpdatedEvent {
-  type: 'openchamber:auto-review.updated';
+  type: 'ohpichamber:auto-review.updated';
   properties: {
     revision: number;
     originalSessionID: string;
@@ -375,7 +375,7 @@ export function createAutoReviewRuntime({
     revision += 1;
     const run = runs.get(originalSessionID) ?? null;
     broadcastUiEvent?.({
-      type: 'openchamber:auto-review.updated',
+      type: 'ohpichamber:auto-review.updated',
       properties: { revision, originalSessionID, directory, run: run ? toPublicRun(run) : null },
     });
     return persist();

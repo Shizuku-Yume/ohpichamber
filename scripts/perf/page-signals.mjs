@@ -9,7 +9,7 @@
 import { evaluateValue } from "./cdp.mjs"
 import { round } from "./metrics.mjs"
 
-const GLOBAL = "__openchamberPageSignals"
+const GLOBAL = "__ohpichamberPageSignals"
 
 /** Installed before application code; counts only between `start()` and `stop()`. */
 export const buildPageSignalsSource = () => `(() => {

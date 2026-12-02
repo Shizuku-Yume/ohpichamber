@@ -35,7 +35,7 @@ interface IntegrationDependencies {
 
 const NO_DETAILS: IntegrateConflictDetails = { statusPorcelain: '', unmergedFiles: [], diff: '', currentPatchMeta: '', currentPatch: '' };
 
-const LOCK_FILE = 'openchamber-integrate.lock';
+const LOCK_FILE = 'ohpichamber-integrate.lock';
 
 const stdoutText = (result: GitCommandResult) => String(result.stdout || '').trim();
 const stderrText = (result: GitCommandResult) => String(result.stderr || result.message || '').trim();
@@ -397,7 +397,7 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
         const pick = await pickOrSkipEmpty([sha]);
         if (!pick.success) {
           return stopOnFailedPick(remaining, pick, commits.indexOf(sha) <= commits.indexOf(record.currentCommit)
-            ? `Commit ${sha.slice(0, 7)} was aborted or skipped outside OpenChamber and is missing from the result, so it was picked again. Resolve it and continue. To leave it out, resolve to the version ${targetBranch} already has.`
+            ? `Commit ${sha.slice(0, 7)} was aborted or skipped outside OhPiChamber and is missing from the result, so it was picked again. Resolve it and continue. To leave it out, resolve to the version ${targetBranch} already has.`
             : undefined);
         }
         remaining.shift();

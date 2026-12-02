@@ -311,8 +311,8 @@ export function createGitIdentityStore({
 const stores = new Map<string, ReturnType<typeof createGitIdentityStore>>();
 const defaultStore = () => {
   const oldFilePath = path.join(legacyDataDir(), FILE_NAME);
-  const dataDir = process.env.OPENCHAMBER_DATA_DIR
-    ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+  const dataDir = process.env.OHPICHAMBER_DATA_DIR
+    ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
     : legacyDataDir();
   const filePath = path.join(dataDir, FILE_NAME);
   let store = stores.get(filePath);

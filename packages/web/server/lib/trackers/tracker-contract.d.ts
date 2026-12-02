@@ -1,5 +1,5 @@
 import type { RegisteredTrackerImplementation } from './registry.js';
-import type { CanonicalEvent } from '@openchamber/agent-contract';
+import type { CanonicalEvent } from '@ohpichamber/agent-contract';
 export type TrackerProviderId = string;
 export type TrackerStateCategory = 'triage' | 'backlog' | 'todo' | 'in-progress' | 'done' | 'canceled';
 export type TrackerPriority = 'none' | 'urgent' | 'high' | 'medium' | 'low';

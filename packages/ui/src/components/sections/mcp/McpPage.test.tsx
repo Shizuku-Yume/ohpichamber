@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import type { MCPApplyResult, MCPServerConfig } from '@openchamber/agent-contract';
+import type { MCPApplyResult, MCPServerConfig } from '@ohpichamber/agent-contract';
 import { Window } from 'happy-dom';
 
 const browser = new Window({ url: 'http://localhost/' });

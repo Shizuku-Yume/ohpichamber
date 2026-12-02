@@ -7,7 +7,7 @@ description: 把项目操作、工作树设置命令、启动项和计划放进�
 
 项目操作、工作树设置命令和草稿启动项默认保存在你自己的 OhPiChamber 设置里。别人看不到它们。如果你希望克隆仓库的队友也拥有同样的开发服务器操作，以及每个新工作树里同样的 `bun install`，就把这些项目移到仓库中。
 
-OhPiChamber 把它们存放在仓库根目录的 `.openchamber/project.json` 里。只有当你把第一个项目移进去时这个文件才会出现，移出最后一个项目时它会消失。像提交其他文件一样提交它即可。
+OhPiChamber 把它们存放在仓库根目录的 `.ohpichamber/project.json` 里。只有当你把第一个项目移进去时这个文件才会出现，移出最后一个项目时它会消失。像提交其他文件一样提交它即可。
 
 ## 什么放在哪里
 
@@ -72,7 +72,7 @@ OhPiChamber 把它们存放在仓库根目录的 `.openchamber/project.json` 里
 
 `draftStarters` 把命令和技能固定到新会话界面。每一项形如 `{ "type": "command" | "skill", "name": "..." }`，引用工作区或智能体目录（如 `.omp/commands/` 或 `.omp/skills/`）或内置启动项中定义的命令或技能。项目配置只存储这些引用，不包含命令或技能本身的定义。
 
-`plansDir` 是仓库计划所在的位置。省略则使用 `.openchamber/plans`。见下文。
+`plansDir` 是仓库计划所在的位置。省略则使用 `.ohpichamber/plans`。见下文。
 
 这个文件可以手写。某个键的形状不对会使整个文件无效，Projects 页面会告诉你原因，而不是悄悄忽略它。
 
@@ -94,7 +94,7 @@ OhPiChamber 把它们存放在仓库根目录的 `.openchamber/project.json` 里
 
 ## 仓库中的计划
 
-“计划”标签中的计划也可以作为 Markdown 文件放在仓库里。默认文件夹是 `.openchamber/plans`。如果团队已经把计划放在例如 `docs/plans` 中，可在项目设置里的 **Plans folder** 指定仓库内的另一个文件夹。自定义文件夹会完全替代默认值：OhPiChamber 只读写该文件夹，所以更改时请自行移动现有文件。
+“计划”标签中的计划也可以作为 Markdown 文件放在仓库里。默认文件夹是 `.ohpichamber/plans`。如果团队已经把计划放在例如 `docs/plans` 中，可在项目设置里的 **Plans folder** 指定仓库内的另一个文件夹。自定义文件夹会完全替代默认值：OhPiChamber 只读写该文件夹，所以更改时请自行移动现有文件。
 
 该文件夹中的每个 `.md` 文件都会显示在“计划”标签中，包括其他工具写的文件。在 OhPiChamber 中编辑会按你输入的内容原样保存文件。移到仓库的计划保持其身份，之前附加了它的会话仍能找到它。
 

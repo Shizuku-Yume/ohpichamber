@@ -4,7 +4,7 @@ import {
   type BehaviorFileEntry,
   type BehaviorFileFields,
   type FileResourceScope,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 
 export type InterruptMode = NonNullable<BehaviorFileFields['interruptMode']>;
 export type RepeatMode = NonNullable<BehaviorFileFields['repeatMode']>;

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { JsonValueSchema } from '@openchamber/agent-contract';
+import { JsonValueSchema } from '@ohpichamber/agent-contract';
 import { cfgToolsApprovalMode, cfgWebSearchEnabled } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { cfgProvidersWebSearchTimeoutSeconds, cfgRetryFallbackChains } from '@oh-my-pi/pi-coding-agent/session/settings';
 import { cfgModelRoles } from '@oh-my-pi/pi-coding-agent/config/model-settings';

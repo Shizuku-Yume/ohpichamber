@@ -78,7 +78,7 @@ describe('permission auto-accept runtime', () => {
     // No classifier configured: safety holds rather than guessing.
     await expect(runtime.evaluateSessionPermission('safe', { approvalId: 's1' }, '/repo')).resolves.toEqual({ mode: 'safety', action: 'hold' });
     expect(broadcastGlobalUiEvent).toHaveBeenCalledWith({
-      type: 'openchamber:permission-auto-accept.left-for-user',
+      type: 'ohpichamber:permission-auto-accept.left-for-user',
       properties: { permissionId: 's1', sessionId: 'safe', directory: '/repo' },
     });
     const accept = createRuntime({ stored: { permissionAutoAccept: { sessions: { safe: 'safety' } } }, evaluatePermission: async () => ({ action: 'accept' }) });
@@ -132,7 +132,7 @@ describe('permission auto-accept runtime', () => {
     const { runtime } = createRuntime({ broadcastGlobalUiEvent, onSessionPolicyChanged });
     await runtime.setSessionPolicy('root', 'auto', '/repo');
     expect(broadcastGlobalUiEvent).toHaveBeenCalledWith({
-      type: 'openchamber:permission-auto-accept.updated',
+      type: 'ohpichamber:permission-auto-accept.updated',
       properties: expect.objectContaining({ modes: { root: 'auto' }, sessions: { root: true }, revision: 1 }),
     });
     expect(onSessionPolicyChanged).toHaveBeenCalledWith('root', 'auto', '/repo');

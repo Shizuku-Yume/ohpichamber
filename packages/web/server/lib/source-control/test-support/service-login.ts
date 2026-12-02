@@ -22,7 +22,7 @@ const readField = (value: SourceControlJson | undefined, field: FixtureField) =>
 const stateUrl = new URL('./login-state.json', import.meta.url);
 const sha = 'b'.repeat(40);
 const server = http.createServer(async (req, res) => {
-  if (req.headers.authorization !== `Bearer ${process.env.OPENCHAMBER_SERVICE_TOKEN}`) {
+  if (req.headers.authorization !== `Bearer ${process.env.OHPICHAMBER_SERVICE_TOKEN}`) {
     res.writeHead(401).end();
     return;
   }
@@ -75,4 +75,4 @@ const server = http.createServer(async (req, res) => {
   if (call.method === 'mutation.perform') return answer({});
   return failure('This fixture does not provide that operation', 501, 'UNSUPPORTED');
 });
-server.listen(Number(process.env.OPENCHAMBER_SERVICE_PORT), '127.0.0.1');
+server.listen(Number(process.env.OHPICHAMBER_SERVICE_PORT), '127.0.0.1');

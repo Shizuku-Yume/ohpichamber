@@ -18,7 +18,7 @@ import { canonicalClient } from '@/api/canonicalClient';
 import type {
   JobWidgetBlock,
   JobWidgetView,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { EndedShell, TrackedShell } from '@/sync/background-shells';
 import { problemMessage } from '@/lib/problemMessage';
 

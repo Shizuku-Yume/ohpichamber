@@ -28,7 +28,7 @@ Manages user-configured environment variables for Host-spawned tools and process
 - **`forDirectory` never throws:** Broken stores, failing commands, or failed lookups apply whatever resolved and warn once per distinct message.
 - **Command failures surface in status:** Non-zero exits, timeouts (`15 s`), oversized output (`4 MB`), or unparseable output apply zero command variables and record `projectStatus` for Settings.
 - **User-action gating (`refresh-scope.ts`):** `AsyncLocalStorage` (`runAsUserAction` / `isUserAction`) ensures environment commands run only on user-initiated actions (Git mutations, terminals, project actions, non-cacheable exec, Settings Reload), never on background polling (e.g. Git status). Results cache for `5` minutes (stale cache returns immediately while refreshing in the background); editing project settings invalidates cached/in-flight runs.
-- **Personal command only:** Commands are read solely from `environment.json`, never `.openchamber/project.json`, so cloned repos cannot inject commands.
+- **Personal command only:** Commands are read solely from `environment.json`, never `.ohpichamber/project.json`, so cloned repos cannot inject commands.
 - **Git protections:** `EDITOR`, `PAGER`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`, `GIT_CONFIG_*`, and repository-location variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, ...) are stripped from Git overlays; `GIT_TERMINAL_PROMPT` stays `0`.
 
 ## Runtimes

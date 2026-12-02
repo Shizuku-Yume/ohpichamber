@@ -51,7 +51,7 @@ describe('shortcut schema', () => {
     const customizable = getCustomizableShortcutActions();
     expect(customizable.length).toBeGreaterThan(0);
     expect(customizable.every((action) => (
-      action.settingsLabelKey === `settings.openchamber.keyboardShortcuts.action.${action.id}.label`
+      action.settingsLabelKey === `settings.ohpichamber.keyboardShortcuts.action.${action.id}.label`
     ))).toBe(true);
   });
 
@@ -82,7 +82,7 @@ describe('shortcut schema', () => {
     expect(action?.customizable).toBe(true);
     if (action?.customizable !== true) throw new Error('search_prompt_history must be customizable');
     expect(action.settingsLabelKey)
-      .toBe('settings.openchamber.keyboardShortcuts.action.search_prompt_history.label');
+      .toBe('settings.ohpichamber.keyboardShortcuts.action.search_prompt_history.label');
   });
 
   test('splits the held digit prefixes between session tabs and surfaces', () => {

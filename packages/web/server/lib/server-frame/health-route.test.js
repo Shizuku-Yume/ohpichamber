@@ -19,7 +19,7 @@ const snapshot = () => ({
 const dependencies = (overrides = {}) => ({
   getHealthSnapshot: snapshot,
   resolveServerId: async () => 'srv-1',
-  openchamberVersion: '1.2.3',
+  ohpichamberVersion: '1.2.3',
   runtimeName: 'web',
   compatibility: {
     apiVersion: 1,
@@ -40,7 +40,7 @@ describe('health route', () => {
     expect(Number.isNaN(Date.parse(timestamp))).toBe(false);
     expect(rest).toEqual({
       status: 'ok',
-      openchamberVersion: '1.2.3',
+      ohpichamberVersion: '1.2.3',
       runtime: 'web',
       compatibility: {
         apiVersion: 1,

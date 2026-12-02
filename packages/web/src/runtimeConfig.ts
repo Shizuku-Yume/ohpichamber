@@ -1,10 +1,10 @@
-import { getRuntimeExtraHeadersSync, refreshLocalRuntimeUrlAuthToken, refreshRuntimeUrlAuthToken, setRuntimeBearerToken, setRuntimeExtraHeaders } from '@openchamber/ui/lib/runtime-auth';
-import { installRuntimeFetchBridge } from '@openchamber/ui/lib/runtime-fetch';
-import { getRuntimeKey, initializeRuntimeEndpoint, subscribeRuntimeEndpointChanged } from '@openchamber/ui/lib/runtime-switch';
-import { warmDesktopHostStatuses } from '@openchamber/ui/lib/desktopHostStatus';
-import { restoreDesktopRelayRuntime } from '@openchamber/ui/lib/desktopRelayRestore';
-import { getInjectedBootOutcome } from '@openchamber/ui/lib/desktopBoot';
-import { configureRuntimeUrlResolver } from '@openchamber/ui/lib/runtime-url';
+import { getRuntimeExtraHeadersSync, refreshLocalRuntimeUrlAuthToken, refreshRuntimeUrlAuthToken, setRuntimeBearerToken, setRuntimeExtraHeaders } from '@ohpichamber/ui/lib/runtime-auth';
+import { installRuntimeFetchBridge } from '@ohpichamber/ui/lib/runtime-fetch';
+import { getRuntimeKey, initializeRuntimeEndpoint, subscribeRuntimeEndpointChanged } from '@ohpichamber/ui/lib/runtime-switch';
+import { warmDesktopHostStatuses } from '@ohpichamber/ui/lib/desktopHostStatus';
+import { restoreDesktopRelayRuntime } from '@ohpichamber/ui/lib/desktopRelayRestore';
+import { getInjectedBootOutcome } from '@ohpichamber/ui/lib/desktopBoot';
+import { configureRuntimeUrlResolver } from '@ohpichamber/ui/lib/runtime-url';
 import { createWebAPIs } from './api';
 
 // The switcher's statuses are warmed after boot settles, not during it.
@@ -21,14 +21,14 @@ const sameOrigin = (left: string, right: string): boolean => {
 
 declare global {
   interface Window {
-    __OPENCHAMBER_API_BASE_URL__?: string;
-    __OPENCHAMBER_CLIENT_TOKEN__?: string;
-    __OPENCHAMBER_RUNTIME_HEADERS__?: Record<string, string>;
-    __OPENCHAMBER_LOCAL_ORIGIN__?: string;
-    __OPENCHAMBER_RELAY_HOST_ID__?: string;
-    __OPENCHAMBER_EXPLICIT_RUNTIME__?: boolean;
+    __OHPICHAMBER_API_BASE_URL__?: string;
+    __OHPICHAMBER_CLIENT_TOKEN__?: string;
+    __OHPICHAMBER_RUNTIME_HEADERS__?: Record<string, string>;
+    __OHPICHAMBER_LOCAL_ORIGIN__?: string;
+    __OHPICHAMBER_RELAY_HOST_ID__?: string;
+    __OHPICHAMBER_EXPLICIT_RUNTIME__?: boolean;
     /** The Electron preload bridge, present only in the desktop renderer. */
-    __OPENCHAMBER_DESKTOP__?: {
+    __OHPICHAMBER_DESKTOP__?: {
       invoke?: (cmd: string, args?: Record<string, string>) => Promise<void>;
     };
   }
@@ -47,12 +47,12 @@ export const readRuntimeBootstrapConfig = (): RuntimeBootstrapConfig => {
   const readString = (value: unknown): string => typeof value === 'string' ? value.trim() : '';
 
   return {
-    apiBaseUrl: readString(window.__OPENCHAMBER_API_BASE_URL__),
-    clientToken: readString(window.__OPENCHAMBER_CLIENT_TOKEN__),
-    localOrigin: readString(window.__OPENCHAMBER_LOCAL_ORIGIN__),
-    runtimeHeaders: window.__OPENCHAMBER_RUNTIME_HEADERS__,
-    relayHostId: readString(window.__OPENCHAMBER_RELAY_HOST_ID__),
-    explicitRuntime: window.__OPENCHAMBER_EXPLICIT_RUNTIME__ === true,
+    apiBaseUrl: readString(window.__OHPICHAMBER_API_BASE_URL__),
+    clientToken: readString(window.__OHPICHAMBER_CLIENT_TOKEN__),
+    localOrigin: readString(window.__OHPICHAMBER_LOCAL_ORIGIN__),
+    runtimeHeaders: window.__OHPICHAMBER_RUNTIME_HEADERS__,
+    relayHostId: readString(window.__OHPICHAMBER_RELAY_HOST_ID__),
+    explicitRuntime: window.__OHPICHAMBER_EXPLICIT_RUNTIME__ === true,
   };
 };
 
@@ -78,7 +78,7 @@ export const createConfiguredWebAPIs = () => {
   // the report is a no-op there.
   const reportWindowRuntimeKey = (runtimeKey: string): void => {
     const key = runtimeKey.trim();
-    const invoke = window.__OPENCHAMBER_DESKTOP__?.invoke;
+    const invoke = window.__OHPICHAMBER_DESKTOP__?.invoke;
     if (!key || !invoke) return;
     void invoke('desktop_set_window_runtime_key', { runtimeKey: key }).catch(() => {});
   };

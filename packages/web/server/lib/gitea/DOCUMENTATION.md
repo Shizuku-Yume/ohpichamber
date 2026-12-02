@@ -73,7 +73,7 @@ Known unverified cases:
 
 ## Decisions
 
-### Why the provider icon is OpenChamber's own mark
+### Why the provider icon is OhPiChamber's own mark
 
 The descriptor draws a 24×24 teacup-on-saucer path (`TEACUP_PATH`) instead of bundling Gitea's logo artwork.
 

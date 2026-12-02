@@ -21,7 +21,7 @@ import javax.crypto.spec.SecretKeySpec;
  */
 final class PushSealKey {
 
-    private static final String PREFERENCES = "openchamber_push";
+    private static final String PREFERENCES = "ohpichamber_push";
     private static final String KEY_NAME = "pushSealKey";
     private static final String SEAL_VERSION = "v1.";
     private static final int KEY_BYTES = 32;

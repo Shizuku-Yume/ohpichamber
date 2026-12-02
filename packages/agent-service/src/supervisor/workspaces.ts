@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
-import { CounterSchema, EntityIdSchema, type JsonValue, CacheWarmingApplyResultSchema, CacheWarmingUpdateRequestSchema, type CacheWarmingMode, type CacheWarmingState, type CacheWarmingUpdateRequest, type CacheWarmingApplyResult, type CacheWarmingWorkerApplyOutcome } from '@openchamber/agent-contract';
-import { CacheWarmingPartialWriteDetailsSchema } from '@openchamber/agent-contract';
+import { CounterSchema, EntityIdSchema, type JsonValue, CacheWarmingApplyResultSchema, CacheWarmingUpdateRequestSchema, type CacheWarmingMode, type CacheWarmingState, type CacheWarmingUpdateRequest, type CacheWarmingApplyResult, type CacheWarmingWorkerApplyOutcome } from '@ohpichamber/agent-contract';
+import { CacheWarmingPartialWriteDetailsSchema } from '@ohpichamber/agent-contract';
 import type { CatalogOperation, CatalogResult } from '../catalogs/protocol.ts';
 import { WorkerOperationError, type WorkerDiagnostic, type WorkerRegistry, type StatelessWorkerInput } from './workers.ts';
 import { HostWorkspaceBootstrapSchema } from './host-protocol.ts';
-import { PluginMutationResultSchema, type PluginApplyRequest, type PluginMutationResult, type CatalogWorkerIdentity, type PluginWorkerApplyOutcome, type PluginRuntimeState } from '@openchamber/agent-contract';
+import { PluginMutationResultSchema, type PluginApplyRequest, type PluginMutationResult, type CatalogWorkerIdentity, type PluginWorkerApplyOutcome, type PluginRuntimeState } from '@ohpichamber/agent-contract';
 import type { CatalogCoordinator, CatalogAdmission } from './catalog.ts';
 import { NativePluginOperationSchema, type NativePluginOperation } from '../catalogs/plugins.ts';
 

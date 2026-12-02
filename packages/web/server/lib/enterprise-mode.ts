@@ -70,7 +70,7 @@ export const policyFilePaths = ({ platform = process.platform, env = process.env
   const fromEnv = programData ? path.win32.join(programData, 'OhPiChamber', 'policy.json') : null;
   return fromEnv && fromEnv.toLowerCase() !== fixed.toLowerCase() ? [fixed, fromEnv] : [fixed];
  }
- return ['/etc/openchamber/policy.json'];
+ return ['/etc/ohpichamber/policy.json'];
 };
 
 const optionalText = z.string().trim().transform((value) => value || undefined).optional();
@@ -204,22 +204,22 @@ export const readEnterprisePolicy = (options: EnterprisePolicyOptions = {}): Ent
 
  const fromFile = file.status === 'ok' ? file.policy : null;
  const fileGoverns = fromFile?.enterpriseMode === true;
- const enterpriseMode = fileGoverns || envFlag(env, 'OPENCHAMBER_ENTERPRISE_MODE');
+ const enterpriseMode = fileGoverns || envFlag(env, 'OHPICHAMBER_ENTERPRISE_MODE');
 
- const envJevUrl = fileGoverns ? null : envString(env, 'OPENCHAMBER_JEV_URL');
+ const envJevUrl = fileGoverns ? null : envString(env, 'OHPICHAMBER_JEV_URL');
  const jev = fromFile?.jev
   ?? (envJevUrl
-   ? { url: envJevUrl, model: envString(env, 'OPENCHAMBER_JEV_MODEL'), apiKey: envString(env, 'OPENCHAMBER_JEV_API_KEY') }
+   ? { url: envJevUrl, model: envString(env, 'OHPICHAMBER_JEV_MODEL'), apiKey: envString(env, 'OHPICHAMBER_JEV_API_KEY') }
    : null);
- const relayUrl = fromFile?.relayUrl ?? (fileGoverns ? null : envString(env, 'OPENCHAMBER_RELAY_URL'));
+ const relayUrl = fromFile?.relayUrl ?? (fileGoverns ? null : envString(env, 'OHPICHAMBER_RELAY_URL'));
  const allowNetworkAccess = fromFile?.allowNetworkAccess
-  ?? (fileGoverns ? false : envFlag(env, 'OPENCHAMBER_ALLOW_NETWORK_ACCESS'));
+  ?? (fileGoverns ? false : envFlag(env, 'OHPICHAMBER_ALLOW_NETWORK_ACCESS'));
  const allowedExtensions = fromFile?.allowedExtensions
-  ?? (fileGoverns ? [] : envList(env, 'OPENCHAMBER_ALLOWED_EXTENSIONS'));
+  ?? (fileGoverns ? [] : envList(env, 'OHPICHAMBER_ALLOWED_EXTENSIONS'));
  const allowLocalExtensions = fromFile?.allowLocalExtensions
-  ?? (fileGoverns ? false : envFlag(env, 'OPENCHAMBER_ALLOW_LOCAL_EXTENSIONS'));
+  ?? (fileGoverns ? false : envFlag(env, 'OHPICHAMBER_ALLOW_LOCAL_EXTENSIONS'));
  const allowScriptWaits = fromFile?.allowScriptWaits
-  ?? (fileGoverns ? false : envFlag(env, 'OPENCHAMBER_ALLOW_SCRIPT_WAITS'));
+  ?? (fileGoverns ? false : envFlag(env, 'OHPICHAMBER_ALLOW_SCRIPT_WAITS'));
 
  return {
   enterpriseMode,
@@ -246,7 +246,7 @@ export const isNetworkAccessBlocked = (options: EnterprisePolicyOptions = {}): b
 export const ENTERPRISE_MODE_ERROR = 'Not available in enterprise mode: this operation is blocked by enterprise policy.';
 
 export const NETWORK_ACCESS_BLOCKED_ERROR = 'Enterprise mode keeps OhPiChamber on this machine: it does not listen on a network address. '
- + 'An administrator can allow it with "allowNetworkAccess": true in the policy file, or OPENCHAMBER_ALLOW_NETWORK_ACCESS=1 where the environment turns enterprise mode on.';
+ + 'An administrator can allow it with "allowNetworkAccess": true in the policy file, or OHPICHAMBER_ALLOW_NETWORK_ACCESS=1 where the environment turns enterprise mode on.';
 
 export const publicEnterprisePolicy = (options: EnterprisePolicyOptions = {}): PublicEnterprisePolicy => {
  const { enterpriseMode, source, organization, policyError, allowNetworkAccess } = readEnterprisePolicy(options);

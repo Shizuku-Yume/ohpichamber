@@ -1,7 +1,7 @@
 
 import type { ChildStoreManager } from '@/sync/child-store';
 import { aggregateLiveSessions } from '@/sync/live-aggregate';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { normalizePath } from '@/lib/pathNormalization';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 

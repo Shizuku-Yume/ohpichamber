@@ -5,8 +5,8 @@ import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import { configureAgentService, resetAgentService, completeSmallModel } from './client.js';
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'canonical-small-model-'));
-const previousDataDirectory = process.env.OPENCHAMBER_DATA_DIR;
-process.env.OPENCHAMBER_DATA_DIR = directory;
+const previousDataDirectory = process.env.OHPICHAMBER_DATA_DIR;
+process.env.OHPICHAMBER_DATA_DIR = directory;
 const { generateSmallModelText, describeSmallModel } = await import('./index.js');
 const model = (provider, modelId) => ({ provider, modelId, name: modelId, modalities: ['text'], contextWindow: 8000, maxOutputTokens: 2000, reasoningEffortSupported: false, reasoningOptions: [], variants: [], pricing: null });
 let models;
@@ -45,8 +45,8 @@ beforeEach(() => {
 });
 afterAll(() => {
   resetAgentService();
-  if (previousDataDirectory === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-  else process.env.OPENCHAMBER_DATA_DIR = previousDataDirectory;
+  if (previousDataDirectory === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+  else process.env.OHPICHAMBER_DATA_DIR = previousDataDirectory;
   fs.rmSync(directory, { recursive: true, force: true });
 });
 

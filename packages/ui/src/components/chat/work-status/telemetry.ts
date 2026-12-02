@@ -1,4 +1,4 @@
-import type { Message, Turn } from '@openchamber/agent-contract';
+import type { Message, Turn } from '@ohpichamber/agent-contract';
 import { computeCacheHitRate } from '@/stores/utils/tokenUtils';
 
 export type CompletedTurnStats = {

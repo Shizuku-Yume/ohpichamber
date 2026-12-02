@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { CleanseStatusBoard, CleanseTimelineBoard } from './CleanseStatusBoard';
 import { useCleanseStore } from '@/stores/useCleanseStore';
 import { I18nProvider } from '@/lib/i18n';
-import type { CleanseProgressEvent } from '@openchamber/agent-contract';
+import type { CleanseProgressEvent } from '@ohpichamber/agent-contract';
 
 describe('CleanseStatusBoard and CleanseTimelineBoard', () => {
   let host: HTMLDivElement;

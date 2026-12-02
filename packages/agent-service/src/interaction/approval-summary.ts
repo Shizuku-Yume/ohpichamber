@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 
 /** One-line summaries are narrow enough for a card and a policy label. */
 export const APPROVAL_SUMMARY_MAX_CHARS = 200;

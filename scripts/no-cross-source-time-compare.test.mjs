@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const repoRoot = path.resolve(import.meta.dir, '..');
-const pluginPath = path.join(repoRoot, 'tools/oxlint/openchamber/index.ts');
+const pluginPath = path.join(repoRoot, 'tools/oxlint/ohpichamber/index.ts');
 const oxlintBin = path.join(repoRoot, 'node_modules/.bin/oxlint');
 
 const roots = [];
@@ -21,8 +21,8 @@ const lint = async (source) => {
   roots.push(root);
   await fs.writeFile(path.join(root, 'fixture.ts'), source);
   await fs.writeFile(path.join(root, 'oxlint.json'), JSON.stringify({
-    jsPlugins: [{ name: 'openchamber', specifier: pluginPath }],
-    overrides: [{ files: ['**/*.ts'], rules: { 'openchamber/no-cross-source-time-compare': 'error' } }],
+    jsPlugins: [{ name: 'ohpichamber', specifier: pluginPath }],
+    overrides: [{ files: ['**/*.ts'], rules: { 'ohpichamber/no-cross-source-time-compare': 'error' } }],
   }));
   const result = spawnSync(oxlintBin, ['--format', 'unix', '-c', 'oxlint.json', 'fixture.ts'], { cwd: root, encoding: 'utf8' });
   return `${result.stdout}${result.stderr}`

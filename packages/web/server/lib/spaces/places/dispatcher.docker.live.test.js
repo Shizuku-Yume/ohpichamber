@@ -1,5 +1,5 @@
 // The dispatcher in front of a real space on a real Docker daemon. Runs only with
-// OPENCHAMBER_TEST_DOCKER=1. Two parts: the dispatcher over the Docker place, mounted in an
+// OHPICHAMBER_TEST_DOCKER=1. Two parts: the dispatcher over the Docker place, mounted in an
 // Express app the way `server/index.js` mounts it; and the real server started headless, once
 // with the switch off and once with it on, in front of a stand-in Docker daemon that records
 // whether anything ever spoke to it.
@@ -55,7 +55,7 @@ describe.skipIf(!LIVE_DOCKER_ENABLED)('dispatcher over a real space: docker (liv
     ({ place, dispose } = createLiveDockerPlace());
     await place.create(spec);
     await shell(`mkdir -p ${repo} && cd ${repo} && git init -q . && git -c user.email=space@example.invalid -c user.name=Space commit -q --allow-empty -m init`);
-    dataDir = temporary('openchamber-dispatcher-live-');
+    dataDir = temporary('ohpichamber-dispatcher-live-');
     host = createSpacesHost({ dataDir, place, requireReleased: () => {}, logger: { warn: () => {} } });
     const app = express();
     // The host's auth gate stands in front of the dispatcher in the real server; here the request
@@ -103,7 +103,7 @@ describe.skipIf(!LIVE_DOCKER_ENABLED)('dispatcher over a real space: docker (liv
 
   it('streams an event stream of the server inside', async () => {
     const controller = new AbortController();
-    const response = await fetch(url(`/api/spaces/${spec.id}/openchamber/events`), { signal: controller.signal, headers: { accept: 'text/event-stream' } });
+    const response = await fetch(url(`/api/spaces/${spec.id}/ohpichamber/events`), { signal: controller.signal, headers: { accept: 'text/event-stream' } });
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/event-stream');
     const reader = response.body.getReader();
@@ -202,7 +202,7 @@ const freePort = () => new Promise((resolve) => {
 
 const startServer = async ({ dataDir, dockerHost, port }) => {
   const child = spawn(process.execPath, [SERVER_ENTRY, '--port', String(port), '--api-only'], {
-    env: { ...process.env, OPENCHAMBER_DATA_DIR: dataDir, DOCKER_HOST: dockerHost, OPENCHAMBER_RELAY_HOST: 'off' },
+    env: { ...process.env, OHPICHAMBER_DATA_DIR: dataDir, DOCKER_HOST: dockerHost, OHPICHAMBER_RELAY_HOST: 'off' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';
@@ -247,7 +247,7 @@ describe.skipIf(!LIVE_DOCKER_ENABLED)('the switch, on the real server (live)', (
   });
 
   const startWith = async (enabled) => {
-    const folder = temporary('openchamber-switch-live-');
+    const folder = temporary('ohpichamber-switch-live-');
     folders.push(folder);
     const dataDir = path.join(folder, 'data');
     fs.mkdirSync(dataDir, { recursive: true });
@@ -291,8 +291,8 @@ describe.skipIf(!LIVE_DOCKER_ENABLED)('the switch, on the real server (live)', (
       expect(run.server.output()).toContain('not released yet');
 
       // The switch route exists and answers off; turning it on is refused before the setting is written.
-      expect(await (await run.server.get('/api/openchamber/spaces/switch')).json()).toEqual({ enabled: false, spaces: [] });
-      const turnedOn = await fetch(`${run.server.base}/api/openchamber/spaces/switch`, {
+      expect(await (await run.server.get('/api/ohpichamber/spaces/switch')).json()).toEqual({ enabled: false, spaces: [] });
+      const turnedOn = await fetch(`${run.server.base}/api/ohpichamber/spaces/switch`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ enabled: true }),

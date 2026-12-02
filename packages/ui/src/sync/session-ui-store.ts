@@ -7,7 +7,7 @@ export type CanonicalSkillMentions = {
 import type { ContextPartMetadata } from "@/lib/messages/contextParts"
 import { create } from "zustand"
 import type { StoreApi, UseBoundStore } from "zustand"
-import type { FileResourceExpandResult, PromptAttachment, PromptContext, PromptRequest, Session, SessionMetadata, Message as CanonicalMessage, Workspace } from "@openchamber/agent-contract"
+import type { FileResourceExpandResult, PromptAttachment, PromptContext, PromptRequest, Session, SessionMetadata, Message as CanonicalMessage, Workspace } from "@ohpichamber/agent-contract"
 import type { AttachedFile, SessionWorktreeAttachment } from "@/stores/types/sessionTypes"
 import type { WorktreeMetadata } from "@/types/worktree"
 import { runtimeFetch } from "@/lib/runtime-fetch"
@@ -38,7 +38,7 @@ import { waitForWorktreeBootstrap } from "@/lib/worktrees/worktreeBootstrap"
 import { isCheckoutRoot } from "@/lib/worktrees/integrateCheckouts"
 import { resolveWorktreeStartDirectory } from "@/lib/worktrees/worktreeStartDirectory"
 import { isDirectoryInRemovingWorktree } from "@/lib/worktrees/worktreeRemovalState"
-import { getWorktreeSetupWaitEnabled } from "@/lib/openchamberConfig"
+import { getWorktreeSetupWaitEnabled } from "@/lib/ohpichamberConfig"
 import { createSessionDraftId } from "@/stores/useSessionDraftsStore"
 import { resolveProjectForSessionDirectory } from "@/lib/projectResolution"
 import {
@@ -485,8 +485,8 @@ export type SessionUIState = {
   clearAbortPrompt: () => void
   armAbortPrompt: (durationMs?: number, sessionId?: string) => number | null
   clearError: () => void
-  markSessionAsOpenChamberCreated: (sessionId: string) => void
-  isOpenChamberCreatedSession: (sessionId: string) => boolean
+  markSessionAsOhPiChamberCreated: (sessionId: string) => void
+  isOhPiChamberCreatedSession: (sessionId: string) => boolean
   setWorktreeMetadata: (sessionId: string, metadata: WorktreeMetadata | null, cwd?: string) => void
   overrideNewSessionDraftTarget: (options: Record<string, unknown>) => void
   resolvePendingDraftWorktreeTarget: (requestId: string, directory: string | null, options?: Record<string, unknown>) => void
@@ -519,7 +519,7 @@ export type SessionUIState = {
    * authoritative record stays with the session; this only fills the composer
    * state that `sendMessage` reads for a session nothing has opened yet.
    */
-  initializeNewOpenChamberSession: (sessionId: string, agents: readonly unknown[]) => void
+  initializeNewOhPiChamberSession: (sessionId: string, agents: readonly unknown[]) => void
   deleteSession: (sessionId: string, options?: DeleteSessionOptions) => Promise<boolean>
   deleteSessions: (sessionIds: string[], options?: DeleteSessionsOptions) => Promise<{ deletedIds: string[]; failedIds: string[] }>
   archiveSession: (sessionId: string) => Promise<boolean>
@@ -1736,14 +1736,14 @@ export const useSessionUIStore: UseBoundStore<StoreApi<SessionUIState>> = create
 
   clearError: () => set({ error: null }),
 
-  markSessionAsOpenChamberCreated: (sessionId) =>
+  markSessionAsOhPiChamberCreated: (sessionId) =>
     set((s) => {
       const next = new Set(s.webUICreatedSessions)
       next.add(sessionId)
       return { webUICreatedSessions: next }
     }),
 
-  isOpenChamberCreatedSession: (sessionId) => get().webUICreatedSessions.has(sessionId),
+  isOhPiChamberCreatedSession: (sessionId) => get().webUICreatedSessions.has(sessionId),
 
 
   setWorktreeMetadata: (sessionId, metadata, cwd) => {
@@ -1787,7 +1787,7 @@ export const useSessionUIStore: UseBoundStore<StoreApi<SessionUIState>> = create
     }
   },
 
-  initializeNewOpenChamberSession: (sessionId, _agents) => {
+  initializeNewOhPiChamberSession: (sessionId, _agents) => {
     // A session the flow created but has not opened yet: its composer reads
     // the per-session selection, so start it from the config store's resolved
     // defaults rather than leaving it empty.
@@ -2215,7 +2215,7 @@ export const useSessionUIStore: UseBoundStore<StoreApi<SessionUIState>> = create
 
       const [branchNameModule, configModule, trustModule, createModule] = await Promise.all([
         import("@/lib/git/branchNameGenerator"),
-        import("@/lib/openchamberConfig"),
+        import("@/lib/ohpichamberConfig"),
         import("@/lib/sharedTrustConfirmation"),
         import("@/lib/worktrees/worktreeCreate"),
       ])

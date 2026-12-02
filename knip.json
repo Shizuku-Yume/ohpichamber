@@ -102,7 +102,7 @@
         "src/**/*.{test,spec}.ts",
         "scripts/*.mjs",
         "src/interaction/host-policy.ipc.child.ts",
-        // Published as `@openchamber/agent-service/private-protocol` through a package.json export that points at dist/ build output; the Host in packages/web imports the wire contract through it and static analysis cannot follow the built files back to this source.
+        // Published as `@ohpichamber/agent-service/private-protocol` through a package.json export that points at dist/ build output; the Host in packages/web imports the wire contract through it and static analysis cannot follow the built files back to this source.
         "src/supervisor/host-protocol.ts"
       ],
       "project": [

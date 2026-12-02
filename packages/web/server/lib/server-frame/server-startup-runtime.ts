@@ -60,8 +60,8 @@ export const createServerStartupRuntime = (dependencies: ServerStartupDependenci
 
   const resolveBindHost = (host: string | undefined) =>
     host
-    || (isString(process.env.OPENCHAMBER_HOST) && process.env.OPENCHAMBER_HOST.trim().length > 0
-      ? process.env.OPENCHAMBER_HOST.trim()
+    || (isString(process.env.OHPICHAMBER_HOST) && process.env.OHPICHAMBER_HOST.trim().length > 0
+      ? process.env.OHPICHAMBER_HOST.trim()
       : '127.0.0.1');
 
   const startListeningAndMaybeTunnel = async ({
@@ -92,7 +92,7 @@ export const createServerStartupRuntime = (dependencies: ServerStartupDependenci
 
             await new Promise<void>((resolveReadyNotification, rejectReadyNotification) => {
               try {
-                send.call(process, { type: 'openchamber:ready', port: activePort }, (error: Error | null) => {
+                send.call(process, { type: 'ohpichamber:ready', port: activePort }, (error: Error | null) => {
                   if (error) {
                     rejectReadyNotification(error);
                     return;

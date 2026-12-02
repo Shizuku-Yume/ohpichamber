@@ -4,7 +4,7 @@ import { getCurrentSessionAssist, type SessionAssistPayload } from '@/lib/sessio
 import { selectBoundRunId, sessionActivityPhase } from '@/hooks/useSessionActivity';
 import { useUIStore } from '@/stores/useUIStore';
 import { runtimeFetch } from '@/lib/runtime-fetch';
-import { SessionRecapListResponseSchema } from '@openchamber/agent-contract';
+import { SessionRecapListResponseSchema } from '@ohpichamber/agent-contract';
 import { useSessionRecapStore } from '@/stores/useSessionRecapStore';
 import { useSessionSuggestionStore } from '@/stores/useSessionSuggestionStore';
 

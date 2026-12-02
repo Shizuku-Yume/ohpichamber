@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { JsonObjectSchema, type JsonObject, type JsonValue } from '@openchamber/agent-contract';
+import { JsonObjectSchema, type JsonObject, type JsonValue } from '@ohpichamber/agent-contract';
 import type { I18nKey } from '@/lib/i18n/store';
 
 /**

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
-import type { Model, OmpSettingsState } from '@openchamber/agent-contract';
+import type { Model, OmpSettingsState } from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 
@@ -27,7 +27,7 @@ const { createRoot } = await import('react-dom/client');
 
 const { I18nProvider } = await import('@/lib/i18n');
 const { ModelRoleLinkRow } = await import('./ModelRoleLinkRow');
-const { GitSettings } = await import('@/components/sections/openchamber/GitSettings');
+const { GitSettings } = await import('@/components/sections/ohpichamber/GitSettings');
 const { MemoryPage } = await import('@/components/sections/memory/MemoryPage');
 const omp = await import('@/components/sections/shared/useOmpPageSettings');
 const dir = await import('@/hooks/useSettingsDirectory');

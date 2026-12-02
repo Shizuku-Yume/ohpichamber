@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { CanonicalEvent, HistoryPage, RuntimeSession } from '@openchamber/agent-contract';
+import type { CanonicalEvent, HistoryPage, RuntimeSession } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { readMergedSettingsSync } from '../host/settings-files.js';
 import { loadAssistContext, loadSettledTurns } from '../session-assist/context.js';
@@ -11,7 +11,7 @@ import type { JevAnswers, JevRequest } from '../routing/jev.js';
 import { isRecord, isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { SessionLineage } from '../session-lineage.js';
-import type { SessionMetadata } from '../openchamber-sessions/session-metadata-store.js';
+import type { SessionMetadata } from '../ohpichamber-sessions/session-metadata-store.js';
 import type { SessionActivityProbe } from './activity-probe.js';
 import {
   buildSendRequest,
@@ -25,9 +25,9 @@ import type { AssistGateDecision } from './questions.js';
 import { clearSuggestionPatch, offerReviewPatch, openByJevPatch, readWork, suggestDonePatch } from './state.js';
 import { readWorkSettings } from './settings.js';
 
-const OPENCHAMBER_SETTINGS_FILE = path.join(
-  process.env.OPENCHAMBER_DATA_DIR
-    ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+const OHPICHAMBER_SETTINGS_FILE = path.join(
+  process.env.OHPICHAMBER_DATA_DIR
+    ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
     : path.join(os.homedir(), '.config', 'ohpichamber'),
   'settings.json',
 );
@@ -40,7 +40,7 @@ export interface SessionWorkSettings {
 }
 
 const readSessionWorkSettings = (): SessionWorkSettings => {
-  const settings = readMergedSettingsSync({ fs, path, settingsFilePath: OPENCHAMBER_SETTINGS_FILE });
+  const settings = readMergedSettingsSync({ fs, path, settingsFilePath: OHPICHAMBER_SETTINGS_FILE });
   return {
     ...readWorkSettings(settings),
     autoOpen: settings.sessionWorkAutoOpen !== false,
@@ -211,7 +211,7 @@ export function createSessionWorkRuntime({
     if (isChatDirectory(scope.cwd)) return null;
     if (!getSettings().pinnedInWork && await isWorktreePinned(scope.cwd)) return null;
     const metadata = await readMetadata(sessionId, scope.cwd);
-    if (isRecord(metadata?.openchamber) && metadata.openchamber.kind === 'review') return null;
+    if (isRecord(metadata?.ohpichamber) && metadata.ohpichamber.kind === 'review') return null;
     if (await isSessionArchived(sessionId)) return null;
     lineage?.remember(session.sessionId, session.rootSessionId);
     return session;

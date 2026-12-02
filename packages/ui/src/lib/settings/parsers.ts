@@ -1,4 +1,4 @@
-import { modelRefKey } from '@openchamber/agent-contract';
+import { modelRefKey } from '@ohpichamber/agent-contract';
 /**
  * Boundary parsers for settings values. Every value that arrives from the
  * server, the VS Code bridge, or browser storage passes through one of these

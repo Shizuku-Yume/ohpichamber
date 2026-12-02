@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { z } from 'zod';
 import { getSafeStorage } from '@/stores/utils/safeStorage';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { isSessionPinned, useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -16,7 +16,7 @@ export const RETENTION_INTERVAL_MS = DAY_MS;
 
 export type RetentionAbsence = readonly [from: number, to: number];
 
-const RETENTION_CLOCK_KEY = 'openchamber.sessionRetention.clock';
+const RETENTION_CLOCK_KEY = 'ohpichamber.sessionRetention.clock';
 const timestampSchema = z.number().finite().positive();
 const retentionClockSchema = z.object({
   lastRunAt: timestampSchema.nullable(),
@@ -122,7 +122,7 @@ export const isSessionKeptByUser = (
   directory: string | null = resolveGlobalSessionDirectory(session),
   workKeeps: boolean = inWorkKeepsSessions(useUIStore.getState()),
 ): boolean => (
-  (workKeeps && session.metadata?.openchamber?.work?.state === 'open')
+  (workKeeps && session.metadata?.ohpichamber?.work?.state === 'open')
   || session.metadata?.isPinned === true
   || isSessionPinned(pinnedIds, directory, session.sessionId)
 );

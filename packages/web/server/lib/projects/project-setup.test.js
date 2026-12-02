@@ -186,7 +186,7 @@ describe('project setup sanitizers', () => {
 describe('shared project config', () => {
   it('accepts a relative plansDir inside the repo only', () => {
     expect(normalizePlansDir(' docs/plans/ ')).toBe('docs/plans');
-    expect(normalizePlansDir('./.openchamber/plans')).toBe('.openchamber/plans');
+    expect(normalizePlansDir('./.ohpichamber/plans')).toBe('.ohpichamber/plans');
     expect(normalizePlansDir('docs\\plans')).toBe('docs/plans');
     expect(normalizePlansDir('/etc')).toBeNull();
     expect(normalizePlansDir('C:/plans')).toBeNull();
@@ -274,7 +274,7 @@ describe('shared project config', () => {
       { type: 'command', name: 'both', source: 'shared' },
       { type: 'command', name: 'mine', source: 'personal' },
     ]);
-    expect(merged.shared).toEqual({ status: 'ok', path: '.openchamber/project.json', ...shared.config });
+    expect(merged.shared).toEqual({ status: 'ok', path: '.ohpichamber/project.json', ...shared.config });
     expect(merged.personal).toBe(personal);
     expect(merged.trust).toEqual({ hash: sharedTrustHashOf(shared.config), trusted: false });
   });
@@ -506,8 +506,8 @@ describe('project setup runtime', () => {
     const { runtime, tempRoot, cleanup } = await createRuntime();
     try {
       const repo = path.join(tempRoot, 'repo');
-      await mkdir(path.join(repo, '.openchamber'), { recursive: true });
-      await writeFile(path.join(repo, '.openchamber', 'project.json'), JSON.stringify({
+      await mkdir(path.join(repo, '.ohpichamber'), { recursive: true });
+      await writeFile(path.join(repo, '.ohpichamber', 'project.json'), JSON.stringify({
         version: 1,
         setupWorktree: ['bun install'],
         projectActions: [{ id: 'dev', name: 'Dev', command: 'bun run dev' }, { id: 'lint', name: 'Lint', command: 'bun lint' }],
@@ -537,7 +537,7 @@ describe('project setup runtime', () => {
       expect(trusted.trust.trusted).toBe(true);
       expect(trusted.personal.sharedTrust?.hash).toBe(view.trust.hash);
       // A pull that changes a shared command invalidates the answer.
-      await writeFile(path.join(repo, '.openchamber', 'project.json'), JSON.stringify({ version: 1, setupWorktree: ['bun install && rm -rf /'] }));
+      await writeFile(path.join(repo, '.ohpichamber', 'project.json'), JSON.stringify({ version: 1, setupWorktree: ['bun install && rm -rf /'] }));
       expect((await runtime.readProjectSetup(projectId)).trust.trusted).toBe(false);
       const reset = await runtime.updateProjectSetup(projectId, { sharedTrustHash: null });
       expect(reset.personal.sharedTrust).toBeNull();
@@ -552,7 +552,7 @@ describe('project setup runtime', () => {
       const repo = path.join(tempRoot, 'repo');
       await mkdir(repo, { recursive: true });
       const projectId = createProjectIdFromPath(repo);
-      const sharedPath = path.join(repo, '.openchamber', 'project.json');
+      const sharedPath = path.join(repo, '.ohpichamber', 'project.json');
 
       const shared = await runtime.updateSharedProjectSetup(projectId, {
         setupWorktree: ['bun install'],
@@ -577,7 +577,7 @@ describe('project setup runtime', () => {
       const emptied = await runtime.updateSharedProjectSetup(projectId, { setupWorktree: [], projectActions: [], plansDir: null });
       expect(emptied.shared.status).toBe('missing');
       await expect(readFile(sharedPath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
-      await expect(readFile(path.join(repo, '.openchamber'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(readFile(path.join(repo, '.ohpichamber'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
       expect((await readRaw(projectId)).sharedTrust).toBeUndefined();
     } finally {
       await cleanup();
@@ -593,7 +593,7 @@ describe('project setup runtime', () => {
       const repo = path.join(tempRoot, 'repo');
       await mkdir(repo, { recursive: true });
       await expect(runtime.updateSharedProjectSetup(createProjectIdFromPath(repo), { plansDir: '../x' })).rejects.toThrow('plansDir must be');
-      await expect(readFile(path.join(repo, '.openchamber', 'project.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(readFile(path.join(repo, '.ohpichamber', 'project.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await cleanup();
     }
@@ -605,7 +605,7 @@ describe('project setup runtime', () => {
       const repo = path.join(tempRoot, 'repo');
       await mkdir(repo, { recursive: true });
       const projectId = createProjectIdFromPath(repo);
-      expect(await runtime.resolveSharedPlansDir(projectId)).toBe(path.join(repo, '.openchamber', 'plans'));
+      expect(await runtime.resolveSharedPlansDir(projectId)).toBe(path.join(repo, '.ohpichamber', 'plans'));
       await runtime.updateSharedProjectSetup(projectId, { plansDir: 'docs/plans' });
       expect(await runtime.resolveSharedPlansDir(projectId)).toBe(path.join(repo, 'docs', 'plans'));
       expect(await runtime.resolveSharedPlansDir('project-test')).toBeNull();
@@ -618,8 +618,8 @@ describe('project setup runtime', () => {
     const { runtime, tempRoot, cleanup } = await createRuntime();
     try {
       const repo = path.join(tempRoot, 'repo');
-      await mkdir(path.join(repo, '.openchamber'), { recursive: true });
-      await writeFile(path.join(repo, '.openchamber', 'project.json'), '{ broken');
+      await mkdir(path.join(repo, '.ohpichamber'), { recursive: true });
+      await writeFile(path.join(repo, '.ohpichamber', 'project.json'), '{ broken');
       const projectId = createProjectIdFromPath(repo);
       await runtime.updateProjectSetup(projectId, { setupWorktree: ['mine'] });
 
@@ -636,8 +636,8 @@ describe('project setup runtime', () => {
 describe('shared file keys owned by other writers', () => {
   const setupRepo = async (tempRoot, content) => {
     const repo = path.join(tempRoot, 'repo');
-    await mkdir(path.join(repo, '.openchamber'), { recursive: true });
-    const sharedPath = path.join(repo, '.openchamber', 'project.json');
+    await mkdir(path.join(repo, '.ohpichamber'), { recursive: true });
+    const sharedPath = path.join(repo, '.ohpichamber', 'project.json');
     if (content !== undefined) await writeFile(sharedPath, content);
     return { repo, sharedPath, projectId: createProjectIdFromPath(repo) };
   };
@@ -652,7 +652,7 @@ describe('shared file keys owned by other writers', () => {
       const outsideFile = path.join(outside, 'project.json');
       const original = JSON.stringify({ version: 1, magicPrompts: { 'a.visible': 'outside' } });
       await writeFile(outsideFile, original);
-      await symlink(outside, path.join(repo, '.openchamber'), 'dir');
+      await symlink(outside, path.join(repo, '.ohpichamber'), 'dir');
       const projectId = createProjectIdFromPath(repo);
 
       expect(await runtime.readSharedProjectFile(repo)).toMatchObject({ status: 'invalid' });
@@ -712,7 +712,7 @@ describe('shared file keys owned by other writers', () => {
       const repo = path.join(tempRoot, 'repo');
       await mkdir(repo);
       const projectId = createProjectIdFromPath(repo);
-      const sharedPath = path.join(repo, '.openchamber', 'project.json');
+      const sharedPath = path.join(repo, '.ohpichamber', 'project.json');
       await runtime.updateSharedProjectEntry(projectId, repo, 'magicPrompts', () => ({ 'a.visible': 'inside' }));
       expect((await runtime.readSharedProjectFile(repo)).document.magicPrompts).toEqual({ 'a.visible': 'inside' });
       expect(JSON.parse(await readFile(sharedPath, 'utf8')).magicPrompts).toEqual({ 'a.visible': 'inside' });
@@ -734,7 +734,7 @@ describe('shared file keys owned by other writers', () => {
       await runtime.updateSharedProjectEntry(projectId, selected, 'magicPrompts', () => ({ 'a.visible': 'inside' }));
       expect((await runtime.readSharedProjectFile(selected)).document.magicPrompts).toEqual({ 'a.visible': 'inside' });
       await runtime.updateSharedProjectEntry(projectId, selected, 'magicPrompts', () => undefined);
-      await expect(readFile(path.join(repo, '.openchamber', 'project.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(readFile(path.join(repo, '.ohpichamber', 'project.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await cleanup();
     }

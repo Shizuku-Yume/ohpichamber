@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { createStore } from "zustand/vanilla"
 import { CanonicalApiError, type CanonicalClient } from "@/api/canonicalClient"
-import type { ShellSnapshot, Workspace } from "@openchamber/agent-contract"
+import type { ShellSnapshot, Workspace } from "@ohpichamber/agent-contract"
 import { bootstrapDirectory, bootstrapGlobal } from "./bootstrap"
 import { INITIAL_GLOBAL_STATE, INITIAL_STATE, type GlobalState, type State } from "./types"
 

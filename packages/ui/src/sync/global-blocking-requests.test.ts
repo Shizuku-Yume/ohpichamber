@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { ApprovalRequest, CanonicalEvent, QuestionRequest, Session } from '@openchamber/agent-contract';
+import type { ApprovalRequest, CanonicalEvent, QuestionRequest, Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { applyGlobalBlockingRequestEvents, applyGlobalPendingPages, applyWaitingPageEvent, captureGlobalPendingPagesRevisions, replaceGlobalBlockingRequestSnapshot, resetGlobalBlockingRequests, seedGlobalBlockingRequests, settleSeededBlockingRequestsForSettledSessions, useGlobalBlockingRequestsStore } from './global-blocking-requests';

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { sourceControlProviderListSchema } from '@openchamber/ui/lib/source-control/providers/descriptor';
+import { sourceControlProviderListSchema } from '@ohpichamber/ui/lib/source-control/providers/descriptor';
 import { buildExtensionDescriptor } from './extension-descriptor.js';
 import { publicProviderDescriptor, sourceControlProviderDescriptors } from './provider-descriptors.js';
 import { detachExtensionDescriptors } from './provider-descriptors.test-support.js';
@@ -37,7 +37,7 @@ const contribution = (overrides = {}) => ({
   },
   ...overrides,
 });
-const guest = { name: 'Forge for OpenChamber', version: '1.2.0' };
+const guest = { name: 'Forge for OhPiChamber', version: '1.2.0' };
 const build = (overrides, guestId = 'forge') => buildExtensionDescriptor({ guestId, contribution: contribution(overrides), guest });
 const threadPatternOf = (overrides) => build(overrides).urls.thread.pattern;
 

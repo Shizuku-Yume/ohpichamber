@@ -50,7 +50,7 @@ export const escapeRegexLiterals = (code: string): string | null => {
 };
 
 export const oneByteChunksPlugin = (): Plugin => ({
-  name: 'openchamber-one-byte-chunks',
+  name: 'ohpichamber-one-byte-chunks',
   apply: 'build',
   enforce: 'post',
   async generateBundle(_options, bundle) {

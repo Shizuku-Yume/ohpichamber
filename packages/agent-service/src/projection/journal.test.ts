@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { CanonicalEvent, StreamInvalidated } from '@openchamber/agent-contract';
+import type { CanonicalEvent, StreamInvalidated } from '@ohpichamber/agent-contract';
 import { ProjectionError, SessionJournal } from './journal.ts';
 import type { ProjectionEvent, ProjectionInput, ProjectionSeed } from './protocol.ts';
 import { ProjectionInputSchema, ProjectionSeedSchema } from './protocol.ts';

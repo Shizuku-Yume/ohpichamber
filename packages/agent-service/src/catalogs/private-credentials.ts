@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CounterSchema, EntityIdSchema } from '@openchamber/agent-contract';
+import { CounterSchema, EntityIdSchema } from '@ohpichamber/agent-contract';
 
 const PrivateCredentialPurposeSchema = z.enum(['quota', 'tts', 'routing']);
 export const PrivateCredentialResolveRequestSchema = z.strictObject({

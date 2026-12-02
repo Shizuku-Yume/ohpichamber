@@ -1,8 +1,8 @@
 import type nodeFsPromises from 'node:fs/promises';
 import nodePath from 'node:path';
 import { openHostMetadataDatabase, type OpenHostMetadataDatabaseOptions } from './metadata-sqlite.js';
-import { createSessionMetadataStore, type SessionMetadataStoreOptions } from '../openchamber-sessions/session-metadata-store.js';
-import { createArchiveStore, type ArchiveStoreOptions } from '../openchamber-sessions/archive-store.js';
+import { createSessionMetadataStore, type SessionMetadataStoreOptions } from '../ohpichamber-sessions/session-metadata-store.js';
+import { createArchiveStore, type ArchiveStoreOptions } from '../ohpichamber-sessions/archive-store.js';
 import { createSessionFoldersStore } from '../session-folders/routes.js';
 import type { SessionFoldersDependencies } from '../session-folders/contracts.js';
 import { createAgentScopeStore } from './agent-scope-store.js';
@@ -50,7 +50,7 @@ export const createHostSessionState = ({ dataDir, fsPromises, path, now }: HostS
   if (now !== undefined) archiveOptions.now = now;
   const archiveStore = createArchiveStore(archiveOptions);
 
-  const foldersOptions: SessionFoldersDependencies = { openchamberDataDir: dataDir, database: db };
+  const foldersOptions: SessionFoldersDependencies = { ohpichamberDataDir: dataDir, database: db };
   if (fsPromises !== undefined) foldersOptions.fsPromises = fsPromises;
   if (path !== undefined) foldersOptions.path = path;
   if (now !== undefined) foldersOptions.now = now;

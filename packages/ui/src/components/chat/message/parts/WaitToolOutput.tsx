@@ -3,16 +3,16 @@ import * as React from 'react';
 import { Icon } from '@/components/icon/Icon';
 import { useI18n } from '@/lib/i18n';
 import { waitOrigin, waitSubject } from '../../waitPresentation';
-import { prWatchedSchema, waitListedSchema, waitStartedSchema, type WaitEntry } from './openChamberToolEnvelope';
+import { prWatchedSchema, waitListedSchema, waitStartedSchema, type WaitEntry } from './ohPiChamberToolEnvelope';
 import { Actions, List, ListRow, Section, WebLinkRow } from './ToolResultParts';
 
 const PR_STATUS_KEYS = {
-    waking: 'chat.toolPart.openchamber.pr.status.waking',
-    unknown: 'chat.toolPart.openchamber.pr.status.unknown',
-    pending: 'chat.toolPart.openchamber.pr.status.pending',
-    passed: 'chat.toolPart.openchamber.pr.status.passed',
-    failed: 'chat.toolPart.openchamber.pr.status.failed',
-    open: 'chat.toolPart.openchamber.pr.status.open',
+    waking: 'chat.toolPart.ohpichamber.pr.status.waking',
+    unknown: 'chat.toolPart.ohpichamber.pr.status.unknown',
+    pending: 'chat.toolPart.ohpichamber.pr.status.pending',
+    passed: 'chat.toolPart.ohpichamber.pr.status.passed',
+    failed: 'chat.toolPart.ohpichamber.pr.status.failed',
+    open: 'chat.toolPart.ohpichamber.pr.status.open',
 } as const;
 
 const PR_SOURCE = 'pr';
@@ -80,11 +80,11 @@ export const WaitListedBody: React.FC<{ data: unknown }> = ({ data }) => {
     return (
         <>
             {waiting.length > 0 ? (
-                <Section label={t('chat.toolPart.openchamber.wait.waiting')}>
+                <Section label={t('chat.toolPart.ohpichamber.wait.waiting')}>
                     <ul className="min-w-0 space-y-0.5">{waiting.map((wait) => <WaitRow key={wait.waitId} wait={wait} />)}</ul>
                 </Section>
             ) : null}
-            <Section label={t('chat.toolPart.openchamber.wait.sources')}>
+            <Section label={t('chat.toolPart.ohpichamber.wait.sources')}>
                 <List count={sources.length}>
                     {sources.map((source) => <ListRow key={source.source} primary={sourceTitle(source)} secondary={waitOrigin(source)} />)}
                 </List>

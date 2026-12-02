@@ -6,7 +6,7 @@ import { Window } from 'happy-dom';
 import { I18nProvider } from '@/lib/i18n';
 import type { CreateTerminalOptions, TerminalHandlers, TerminalStreamEvent } from '@/lib/api/types';
 import { useTerminalStore } from '@/stores/useTerminalStore';
-import type { OpenChamberProjectAction } from '@/lib/openchamberConfig';
+import type { OhPiChamberProjectAction } from '@/lib/ohpichamberConfig';
 import { getSafeStorage } from '@/stores/utils/safeStorage';
 
 const toastCalls = {
@@ -51,7 +51,7 @@ type SubscriptionRecord = {
 };
 
 interface MockedActionsState {
-  actions: OpenChamberProjectAction[];
+  actions: OhPiChamberProjectAction[];
 }
 
 interface MockedDetectedDevServer {
@@ -161,7 +161,7 @@ const projectSetupResponse = () => ({
   projectActions: mockedActionsState.actions.map((action) => ({ ...action, source: action.source ?? 'personal' })),
   projectActionsPrimaryId: null,
   draftStarters: [],
-  shared: { status: 'missing', path: '.openchamber/project.json', setupWorktree: [], setupWorktreeWait: null, teardownWorktree: [], projectActions: mockedActionsState.actions.filter((action) => action.source === 'shared'), draftStarters: [], plansDir: null },
+  shared: { status: 'missing', path: '.ohpichamber/project.json', setupWorktree: [], setupWorktreeWait: null, teardownWorktree: [], projectActions: mockedActionsState.actions.filter((action) => action.source === 'shared'), draftStarters: [], plansDir: null },
   personal: { setupWorktree: [], setupWorktreeWait: null, setupWorktreeMode: 'append', worktreeDirectory: null, teardownWorktree: [], createWorktreeCommand: '', projectActions: mockedActionsState.actions.filter((action) => action.source !== 'shared'), projectActionsPrimaryId: null, draftStarters: [], hiddenSharedActionIds: [], sharedTrust: null },
 });
 const realFetch = globalThis.fetch;
@@ -635,7 +635,7 @@ describe('HeaderProjectAction lifecycle', () => {
     });
 
     const autoDiscoverTab = useTerminalStore.getState().getDirectoryState('/repo')?.tabs.find((tab) => (
-      tab.purpose.type === 'project-action' && tab.purpose.actionId === '__openchamber_auto_discover_preview__'
+      tab.purpose.type === 'project-action' && tab.purpose.actionId === '__ohpichamber_auto_discover_preview__'
     ));
     expect(autoDiscoverTab?.terminalSessionId).toBe(firstSessionId());
 

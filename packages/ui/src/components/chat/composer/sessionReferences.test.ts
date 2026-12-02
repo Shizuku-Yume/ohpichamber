@@ -8,13 +8,13 @@ import { nativeHistory, nativeHostSession, nativeMessage, nativeSnapshot } from 
 import { loadSessionLinkReference, messageText, sessionMessageReference, sessionReference, sessionReferencesInText, type SessionReferencePart } from './sessionReferences';
 
 const text = (value: string): SessionReferencePart => ({ type: 'text', text: value });
-const context = { type: 'text', text: 'ctx', metadata: { openchamberContext: {} } };
+const context = { type: 'text', text: 'ctx', metadata: { ohpichamberContext: {} } };
 const tool = { type: 'tool' };
 
 describe('session references', () => {
   test('a mentioned session names itself and how to read it, with no request attached', () => {
     const reference = sessionReference({ id: 'ses_a', title: 'Tweet writing' });
-    expect(reference.contextText).toBe('The user referenced another OhPiChamber session, "Tweet writing" (ses_a). Its messages can be read with the openchamber tool (session.messages, sessionId ses_a).');
+    expect(reference.contextText).toBe('The user referenced another OhPiChamber session, "Tweet writing" (ses_a). Its messages can be read with the ohpichamber tool (session.messages, sessionId ses_a).');
     expect(sessionMentionChip(reference)).toEqual({ label: 'Tweet writing', title: 'Tweet writing', icon: 'chat-3' });
   });
 

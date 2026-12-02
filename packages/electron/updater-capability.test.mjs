@@ -12,7 +12,7 @@ test('macOS direct-Contents updates leave other platforms untouched', () => {
     const calls = [];
     enableMacosDirectContentsUpdates({
       platform,
-      app: { getPath: () => { calls.push('getPath'); return '/Applications/OpenChamber.app/Contents/MacOS/OpenChamber'; } },
+      app: { getPath: () => { calls.push('getPath'); return '/Applications/OhPiChamber.app/Contents/MacOS/OhPiChamber'; } },
       access: () => { calls.push('access'); },
       realpath: (target) => { calls.push('realpath'); return target; },
       list: () => { calls.push('list'); return ''; },
@@ -25,14 +25,14 @@ test('macOS direct-Contents updates leave other platforms untouched', () => {
   }
 });
 
-const BUNDLE = '/Applications/OpenChamber.app';
+const BUNDLE = '/Applications/OhPiChamber.app';
 const CONTENTS = `${BUNDLE}/Contents`;
 
 // writable: the set of paths that pass a W_OK probe. stored: the string read of
 // the preference ('' when unset, '1' or '0' for a stored boolean).
 const PLAIN_LISTING = (targets) => targets.map((target) => `drwxr-xr-x  3 501  80  - 96 Nov 21 01:00 ${target}`).join('\n') + '\n';
 
-const runDirectContents = ({ writable = [BUNDLE, CONTENTS], stored = '', exe = `${CONTENTS}/MacOS/OpenChamber`, realpath = (target) => target, list = PLAIN_LISTING } = {}) => {
+const runDirectContents = ({ writable = [BUNDLE, CONTENTS], stored = '', exe = `${CONTENTS}/MacOS/OhPiChamber`, realpath = (target) => target, list = PLAIN_LISTING } = {}) => {
   const probes = [];
   const writes = [];
   enableMacosDirectContentsUpdates({
@@ -70,7 +70,7 @@ test('macOS direct-Contents updates turn on when only the parent folder blocks t
 
 test('macOS direct-Contents updates follow the real bundle path behind a symlink', () => {
   const { writes } = runDirectContents({
-    exe: '/Users/me/Apps/OpenChamber.app/Contents/MacOS/OpenChamber',
+    exe: '/Users/me/Apps/OhPiChamber.app/Contents/MacOS/OhPiChamber',
     realpath: (target) => target.replace('/Users/me/Apps', '/Applications'),
   });
   assert.equal(writes.length, 1);
@@ -104,13 +104,13 @@ test('ACL entries, file flags or a sticky bundle keep the usual privileged path'
 test('a real bundle whose Contents denies deletion keeps the usual privileged path', { skip: process.platform !== 'darwin' || process.getuid?.() === 0 }, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-direct-contents-'));
   const parent = path.join(root, 'Applications');
-  const contents = path.join(parent, 'OpenChamber.app', 'Contents');
+  const contents = path.join(parent, 'OhPiChamber.app', 'Contents');
   fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
   const run = () => {
     const writes = [];
     enableMacosDirectContentsUpdates({
       platform: 'darwin',
-      app: { getPath: () => path.join(contents, 'MacOS', 'OpenChamber') },
+      app: { getPath: () => path.join(contents, 'MacOS', 'OhPiChamber') },
       systemPreferences: { getUserDefault: () => '', setUserDefault: (...args) => writes.push(args) },
     });
     return writes;
@@ -136,7 +136,7 @@ test('a stored preference is never overwritten, including the explicit false opt
 });
 
 test('a path outside an app bundle is left alone', () => {
-  const { writes } = runDirectContents({ exe: '/usr/local/lib/openchamber/bin/OpenChamber', writable: ['/usr/local/lib/openchamber'] });
+  const { writes } = runDirectContents({ exe: '/usr/local/lib/ohpichamber/bin/OhPiChamber', writable: ['/usr/local/lib/ohpichamber'] });
   assert.deepEqual(writes, []);
 });
 
@@ -145,12 +145,12 @@ test('failed probes and preference reads never interrupt startup', () => {
   const systemPreferences = (read) => ({ getUserDefault: read, setUserDefault: (...args) => writes.push(args) });
   assert.doesNotThrow(() => enableMacosDirectContentsUpdates({
     platform: 'darwin',
-    app: { getPath: () => `${CONTENTS}/MacOS/OpenChamber` },
+    app: { getPath: () => `${CONTENTS}/MacOS/OhPiChamber` },
     systemPreferences: systemPreferences(() => { throw new Error('defaults unavailable'); }),
   }));
   assert.doesNotThrow(() => enableMacosDirectContentsUpdates({
     platform: 'darwin',
-    app: { getPath: () => `${CONTENTS}/MacOS/OpenChamber` },
+    app: { getPath: () => `${CONTENTS}/MacOS/OhPiChamber` },
     realpath: () => { throw Object.assign(new Error('gone'), { code: 'ENOENT' }); },
     systemPreferences: systemPreferences(() => ''),
   }));
@@ -185,7 +185,7 @@ test('rejects missing and non-writable AppImages with actionable errors', () => 
     () => assertUpdaterCapability({
       platform: 'linux',
       packaged: true,
-      appImagePath: '/opt/OpenChamber.AppImage',
+      appImagePath: '/opt/OhPiChamber.AppImage',
       stat: () => { throw new Error('missing'); },
     }),
     /cannot be found.*valid \.AppImage file/,
@@ -194,7 +194,7 @@ test('rejects missing and non-writable AppImages with actionable errors', () => 
     () => assertUpdaterCapability({
       platform: 'linux',
       packaged: true,
-      appImagePath: '/opt/OpenChamber.AppImage',
+      appImagePath: '/opt/OhPiChamber.AppImage',
       stat: () => ({ isFile: () => true }),
       access: () => { throw new Error('read-only'); },
     }),
@@ -206,7 +206,7 @@ test('accepts a writable packaged AppImage', () => {
   assert.doesNotThrow(() => assertUpdaterCapability({
     platform: 'linux',
     packaged: true,
-    appImagePath: '/home/user/OpenChamber.AppImage',
+    appImagePath: '/home/user/OhPiChamber.AppImage',
     stat: () => ({ isFile: () => true }),
     access: () => {},
   }));

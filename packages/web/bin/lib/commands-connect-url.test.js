@@ -16,8 +16,8 @@ const createTempDataDir = (settings = {}) => {
 };
 
 afterEach(() => {
-  delete process.env.OPENCHAMBER_DATA_DIR;
-  delete process.env.OPENCHAMBER_RELAY_URL;
+  delete process.env.OHPICHAMBER_DATA_DIR;
+  delete process.env.OHPICHAMBER_RELAY_URL;
   while (tempDirs.length > 0) {
     fs.rmSync(tempDirs.pop(), { recursive: true, force: true });
   }
@@ -26,8 +26,8 @@ afterEach(() => {
 
 describe('commands-connect-url relay configuration', () => {
   it('fails fast with USAGE_ERROR when --relay is passed without a configured relay URL', async () => {
-    process.env.OPENCHAMBER_DATA_DIR = createTempDataDir({});
-    delete process.env.OPENCHAMBER_RELAY_URL;
+    process.env.OHPICHAMBER_DATA_DIR = createTempDataDir({});
+    delete process.env.OHPICHAMBER_RELAY_URL;
     const serveCommand = vi.fn(async () => { });
     const command = createConnectUrlCommand({ serveCommand });
 
@@ -41,8 +41,8 @@ describe('commands-connect-url relay configuration', () => {
   });
 
   it('omits the relay candidate on plain connect-url when privateRelay.enabled is true without a relayUrl', async () => {
-    process.env.OPENCHAMBER_DATA_DIR = createTempDataDir({ privateRelay: { enabled: true } });
-    delete process.env.OPENCHAMBER_RELAY_URL;
+    process.env.OHPICHAMBER_DATA_DIR = createTempDataDir({ privateRelay: { enabled: true } });
+    delete process.env.OHPICHAMBER_RELAY_URL;
     const serveCommand = vi.fn(async () => { });
     let output = '';
     vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
@@ -60,8 +60,8 @@ describe('commands-connect-url relay configuration', () => {
   });
 
   it('keeps privateRelay.enabled when the stored relayUrl is mistyped', async () => {
-    process.env.OPENCHAMBER_DATA_DIR = createTempDataDir({ privateRelay: { enabled: true, relayUrl: 42 } });
-    process.env.OPENCHAMBER_RELAY_URL = 'wss://relay.selfhosted.test/ws';
+    process.env.OHPICHAMBER_DATA_DIR = createTempDataDir({ privateRelay: { enabled: true, relayUrl: 42 } });
+    process.env.OHPICHAMBER_RELAY_URL = 'wss://relay.selfhosted.test/ws';
     const serveCommand = vi.fn(async () => { });
     let output = '';
     vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
@@ -80,9 +80,9 @@ describe('commands-connect-url relay configuration', () => {
     expect(payload.candidates[1]).toMatchObject({ type: 'relay', relayUrl: 'wss://relay.selfhosted.test/ws' });
   });
 
-  it('includes the configured relay candidate when OPENCHAMBER_RELAY_URL is set', async () => {
-    process.env.OPENCHAMBER_DATA_DIR = createTempDataDir({});
-    process.env.OPENCHAMBER_RELAY_URL = 'wss://relay.selfhosted.test/ws';
+  it('includes the configured relay candidate when OHPICHAMBER_RELAY_URL is set', async () => {
+    process.env.OHPICHAMBER_DATA_DIR = createTempDataDir({});
+    process.env.OHPICHAMBER_RELAY_URL = 'wss://relay.selfhosted.test/ws';
     const serveCommand = vi.fn(async () => { });
     let output = '';
     vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {

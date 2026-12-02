@@ -2,13 +2,13 @@ import type { BrowserControlRequest } from './broker.js';
 import { createPreferredBrowserClient, type BrowserEventClient } from './preferred-client.js';
 
 export type BrowserClientEvent =
-  | { type: 'openchamber:browser-control-preferred'; properties: { connectionId: string } }
+  | { type: 'ohpichamber:browser-control-preferred'; properties: { connectionId: string } }
   | {
-    type: 'openchamber:browser-control-request';
+    type: 'ohpichamber:browser-control-request';
     properties: BrowserControlRequest & { preferredConnectionId: string | null };
   };
 
-const canDrivePage = (client: BrowserEventClient): boolean => client.openchamberBrowserCapable === true;
+const canDrivePage = (client: BrowserEventClient): boolean => client.ohpichamberBrowserCapable === true;
 const anyClient = (): boolean => true;
 
 export const createBrowserClientEvents = <Client extends BrowserEventClient>({ clients, writeEvent }: {
@@ -32,14 +32,14 @@ export const createBrowserClientEvents = <Client extends BrowserEventClient>({ c
   const preferredClient = createPreferredBrowserClient({
     getClients: () => clients,
     broadcast: (connectionId) => send(
-      { type: 'openchamber:browser-control-preferred', properties: { connectionId } },
+      { type: 'ohpichamber:browser-control-preferred', properties: { connectionId } },
       canDrivePage,
     ),
   });
 
   const emitRequest = (request: BrowserControlRequest): number => send(
     {
-      type: 'openchamber:browser-control-request',
+      type: 'ohpichamber:browser-control-request',
       properties: {
         requestId: request.requestId,
         action: request.action,

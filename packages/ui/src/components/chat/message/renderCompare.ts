@@ -1,4 +1,4 @@
-import type { Message, Part, SessionMention } from '@openchamber/agent-contract';
+import type { Message, Part, SessionMention } from '@ohpichamber/agent-contract';
 import type { TurnActivityGroup, TurnActivityRecord, TurnChangedFile, TurnDiffStats, TurnGroupingContext } from '../lib/turns/types';
 
 type MessageRecord = {

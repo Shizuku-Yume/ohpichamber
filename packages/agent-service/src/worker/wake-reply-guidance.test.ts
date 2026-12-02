@@ -5,7 +5,7 @@ import { attachWakeReplyGuidance, WAKE_REPLY_NOTE, WAKE_REPLY_NOTE_TYPE, wakeRep
 
 const wakeMessage: UserMessage = {
   role: 'user',
-  content: '<openchamber-wait source="openchamber-wait" wait="w1" outcome="fired">\nTimer fired: 5 minutes passed.\nThe wait is over. Act on it.\n</openchamber-wait>',
+  content: '<ohpichamber-wait source="ohpichamber-wait" wait="w1" outcome="fired">\nTimer fired: 5 minutes passed.\nThe wait is over. Act on it.\n</ohpichamber-wait>',
   synthetic: true,
   timestamp: 100,
 };
@@ -48,9 +48,9 @@ describe('wake reply guidance', () => {
   });
 
   test('array-shaped user content is read for the wake marker', () => {
-    const arrayContent: UserMessage = { role: 'user', content: [{ type: 'text', text: '<openchamber-wait source="x" wait="w" outcome="fired">' }], timestamp: 102 };
+    const arrayContent: UserMessage = { role: 'user', content: [{ type: 'text', text: '<ohpichamber-wait source="x" wait="w" outcome="fired">' }], timestamp: 102 };
     expect(attachWakeReplyGuidance([arrayContent])).toBeDefined();
-    const plain: CustomMessage = { role: 'custom', customType: 'other', content: '<openchamber-wait not a user message', display: false, timestamp: 103 };
+    const plain: CustomMessage = { role: 'custom', customType: 'other', content: '<ohpichamber-wait not a user message', display: false, timestamp: 103 };
     expect(attachWakeReplyGuidance([plain])).toBeUndefined();
   });
 });

@@ -3,7 +3,7 @@ import type {
   ReviewerStateValue,
   SourceControlIdentity,
   SourceControlUser,
-} from '@openchamber/ui/lib/api/types';
+} from '@ohpichamber/ui/lib/api/types';
 
 interface UserWire {
   id: string | number;

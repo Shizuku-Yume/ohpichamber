@@ -1,6 +1,6 @@
 import { subscribeRuntimeEndpointChanged } from "@/lib/runtime-switch";
 import { configRuntime } from "./runtime";
-import { invalidateOpenChamberDefaultsCache } from "./defaults";
+import { invalidateOhPiChamberDefaultsCache } from "./defaults";
 import { _providersLoadedAt } from "./catalogLifecycle";
 import { _inFlightProviders } from "./catalogRequests";
 import { resetConfigInitialization } from "./connection";
@@ -27,7 +27,7 @@ export const subscribeConfigRuntimeChanges = (): void => {
     runtimeSubscribed = true;
     subscribeRuntimeEndpointChanged(detail => {
         configRuntime.generation += 1;
-        invalidateOpenChamberDefaultsCache();
+        invalidateOhPiChamberDefaultsCache();
         _providersLoadedAt.clear();
         _inFlightProviders.clear();
         resetConfigInitialization();

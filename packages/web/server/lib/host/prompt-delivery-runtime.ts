@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { JsonObjectSchema, PromptRequestSchema, type PromptContext, type PromptRequest } from '@openchamber/agent-contract';
+import { JsonObjectSchema, PromptRequestSchema, type PromptContext, type PromptRequest } from '@ohpichamber/agent-contract';
 import { routingRequestTextOf, type RoutingRuntime } from '../routing/runtime.js';
 import type { SessionKnowledgeRuntime } from '../session-knowledge/runtime.js';
 import type { JsonValue } from '../shared/json-values.js';

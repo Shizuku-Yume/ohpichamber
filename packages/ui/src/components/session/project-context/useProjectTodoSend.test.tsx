@@ -56,7 +56,7 @@ const sessionState = {
     // The fork creates a session and answers its contract record.
     return session('session-plain', directory);
   },
-  initializeNewOpenChamberSession: () => undefined,
+  initializeNewOhPiChamberSession: () => undefined,
   sendMessage: async (
     _content: string,
     providerID: string,

@@ -20,7 +20,7 @@ const failure = async (response: Response, fallback: string): Promise<Error> => 
 };
 
 export async function fetchWorkflowRuns(sessionId: string): Promise<WorkflowRun[]> {
-  const response = await runtimeFetch('/api/openchamber/workflows', { query: { sessionId } });
+  const response = await runtimeFetch('/api/ohpichamber/workflows', { query: { sessionId } });
   if (!response.ok) throw await failure(response, 'Could not read workflow runs');
   return workflowRunListSchema.parse(await response.json()).runs;
 }
@@ -28,7 +28,7 @@ export async function fetchWorkflowRuns(sessionId: string): Promise<WorkflowRun[
 export async function fetchProjectWorkflowRuns(directories: readonly string[]): Promise<WorkflowRun[]> {
   const query = new URLSearchParams();
   for (const directory of directories) query.append('directory', directory);
-  const response = await runtimeFetch(`/api/openchamber/workflows?${query.toString()}`);
+  const response = await runtimeFetch(`/api/ohpichamber/workflows?${query.toString()}`);
   if (!response.ok) throw await failure(response, 'Could not read workflow runs');
   return workflowRunListSchema.parse(await response.json()).runs;
 }
@@ -40,7 +40,7 @@ const savedWorkflowListSchema = z.object({
 export type SavedWorkflow = z.infer<typeof savedWorkflowListSchema>['workflows'][number];
 
 export async function fetchSavedWorkflows(directory: string): Promise<SavedWorkflow[]> {
-  const response = await runtimeFetch('/api/openchamber/workflows/saved', { query: { directory } });
+  const response = await runtimeFetch('/api/ohpichamber/workflows/saved', { query: { directory } });
   if (!response.ok) throw await failure(response, 'Could not read saved workflows');
   return savedWorkflowListSchema.parse(await response.json()).workflows;
 }
@@ -48,7 +48,7 @@ export async function fetchSavedWorkflows(directory: string): Promise<SavedWorkf
 const startedSchema = z.object({ runId: z.string().min(1), sessionId: z.string().min(1) });
 
 export async function startSavedWorkflow(input: { directory: string; scriptDirectory: string; sessionId: string | null; name: string }): Promise<z.infer<typeof startedSchema>> {
-  const response = await runtimeFetch('/api/openchamber/workflows/start', {
+  const response = await runtimeFetch('/api/ohpichamber/workflows/start', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -58,24 +58,24 @@ export async function startSavedWorkflow(input: { directory: string; scriptDirec
 }
 
 export async function fetchWorkflowRunDetail(runId: string): Promise<WorkflowRunDetail> {
-  const response = await runtimeFetch(`/api/openchamber/workflows/${encodeURIComponent(runId)}`);
+  const response = await runtimeFetch(`/api/ohpichamber/workflows/${encodeURIComponent(runId)}`);
   if (!response.ok) throw await failure(response, 'Could not read the workflow run');
   return workflowRunDetailSchema.parse(await response.json());
 }
 
 export async function fetchWorkflowAgentDetail(runId: string, key: string): Promise<WorkflowAgentDetail> {
-  const response = await runtimeFetch(`/api/openchamber/workflows/${encodeURIComponent(runId)}/agents/${encodeURIComponent(key)}`);
+  const response = await runtimeFetch(`/api/ohpichamber/workflows/${encodeURIComponent(runId)}/agents/${encodeURIComponent(key)}`);
   if (!response.ok) throw await failure(response, 'Could not read the workflow agent');
   return workflowAgentDetailSchema.parse(await response.json());
 }
 
 export async function deleteWorkflowRun(runId: string): Promise<void> {
-  const response = await runtimeFetch(`/api/openchamber/workflows/${encodeURIComponent(runId)}`, { method: 'DELETE' });
+  const response = await runtimeFetch(`/api/ohpichamber/workflows/${encodeURIComponent(runId)}`, { method: 'DELETE' });
   if (!response.ok) throw await failure(response, 'Could not delete the workflow run');
 }
 
 export async function sendWorkflowRunAction(runId: string, action: WorkflowRunAction): Promise<void> {
-  const response = await runtimeFetch(`/api/openchamber/workflows/${encodeURIComponent(runId)}/${action}`, {
+  const response = await runtimeFetch(`/api/ohpichamber/workflows/${encodeURIComponent(runId)}/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',

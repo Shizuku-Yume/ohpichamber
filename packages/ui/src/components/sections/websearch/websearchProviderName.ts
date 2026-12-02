@@ -1,4 +1,4 @@
-import type { WebSearchProviderEntry } from '@openchamber/agent-contract';
+import type { WebSearchProviderEntry } from '@ohpichamber/agent-contract';
 import type { I18nKey } from '@/lib/i18n';
 
 /** Native search providers whose service-side name needs the UI's own wording. */

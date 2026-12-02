@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { useSessionMessageLoader } from '@/sync/sync-context';
 import { useChatTimelineController } from '../hooks/useChatTimelineController';
 import type { MessageListHandle } from '../timeline/types';

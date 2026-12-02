@@ -35,8 +35,8 @@ describe('opening a project in an editor over SSH', () => {
     runtime.apiBaseUrl = SSH_A;
     runtime.sshForwardApiUrl = options.sshForwardApiUrl;
     globalThis.window = Object.assign(Object.create(null), {
-      __OPENCHAMBER_ELECTRON__: { runtime: 'electron' },
-      __OPENCHAMBER_DESKTOP__: {
+      __OHPICHAMBER_ELECTRON__: { runtime: 'electron' },
+      __OHPICHAMBER_DESKTOP__: {
         invoke: async (command: string, args: OpenArgs) => {
           calls.push({ command, args });
           return options.reply ? options.reply(args) : { opened: true };
@@ -44,8 +44,8 @@ describe('opening a project in an editor over SSH', () => {
       },
     });
     Object.defineProperties(globalThis.window, {
-      __OPENCHAMBER_API_BASE_URL__: { get: () => runtime.apiBaseUrl },
-      __OPENCHAMBER_SSH_FORWARD_API_URL__: { get: () => runtime.sshForwardApiUrl },
+      __OHPICHAMBER_API_BASE_URL__: { get: () => runtime.apiBaseUrl },
+      __OHPICHAMBER_SSH_FORWARD_API_URL__: { get: () => runtime.sshForwardApiUrl },
     });
     return calls;
   };

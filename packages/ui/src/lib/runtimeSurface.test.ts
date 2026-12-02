@@ -45,8 +45,8 @@ const configureBrowser = (config: BrowserConfig): void => {
     value: config.screenHeight,
   });
   browser.happyDOM.settings.navigator.maxTouchPoints = config.touchPoints;
-  Object.assign(browser, { Capacitor: undefined, __OPENCHAMBER_ELECTRON__: undefined });
-  window.__OPENCHAMBER_SURFACE__ = undefined;
+  Object.assign(browser, { Capacitor: undefined, __OHPICHAMBER_ELECTRON__: undefined });
+  window.__OHPICHAMBER_SURFACE__ = undefined;
   setPointerQueries(config.coarse, config.noHover);
 };
 
@@ -77,7 +77,7 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
   for (const restore of restoreMocks.splice(0)) restore();
   jest.useRealTimers();
-  window.__OPENCHAMBER_SURFACE__ = undefined;
+  window.__OHPICHAMBER_SURFACE__ = undefined;
 });
 
 afterAll(() => browser.close());
@@ -166,11 +166,11 @@ describe('hosted surface detection', () => {
     expect(resolveHostedSurface()).toBe('desktop');
 
     browser.happyDOM.setViewport({ width: 768, height: 700 });
-    window.__OPENCHAMBER_SURFACE__ = undefined;
+    window.__OHPICHAMBER_SURFACE__ = undefined;
     expect(resolveHostedSurface()).toBe('mobile');
 
     browser.happyDOM.setViewport({ width: 1200, height: 700 });
-    window.__OPENCHAMBER_SURFACE__ = undefined;
+    window.__OHPICHAMBER_SURFACE__ = undefined;
     expect(resolveHostedSurface()).toBe('desktop');
   });
 
@@ -288,7 +288,7 @@ describe('hosted surface detection', () => {
     expect(resolveHostedSurface()).toBe('mobile');
 
     phone({ url: 'http://localhost/?surface=desktop', width: 1200, screenWidth: 1920, screenHeight: 1080 });
-    window.__OPENCHAMBER_SURFACE__ = 'mobile';
+    window.__OHPICHAMBER_SURFACE__ = 'mobile';
     expect(resolveHostedSurface()).toBe('mobile');
   });
 

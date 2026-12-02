@@ -55,7 +55,7 @@ const run = {
 };
 
 const directory = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-canonical-queue-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-canonical-queue-'));
   roots.push(root);
   return root;
 };

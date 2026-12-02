@@ -11,7 +11,7 @@ import type {
   PluginLifecycleState,
   PluginMutationResult,
   PluginRuntimeState,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 import { fetchSpy, installTestDomGlobals, testBrowser } from './testDom';
 

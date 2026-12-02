@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { CanonicalEvent } from '@openchamber/agent-contract';
+import type { CanonicalEvent } from '@ohpichamber/agent-contract';
 import { applyDirectoryEvent, installSessionMetadata } from '../event-reducer';
 import { INITIAL_STATE, type State } from '../types';
 import { nativeSnapshot } from '../session-message-loader-test-fixtures';

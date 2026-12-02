@@ -107,7 +107,7 @@ describe('useFileImageFullscreen', () => {
   test('the desktop close-tab event (Electron Ctrl/⌘+W) closes it', async () => {
     await show(IMAGE);
     await openIt();
-    await act(async () => { window.dispatchEvent(new Event('openchamber:close-tab')); });
+    await act(async () => { window.dispatchEvent(new Event('ohpichamber:close-tab')); });
     expect(current().open).toBe(false);
   });
 

@@ -13,7 +13,7 @@ const TYPESCRIPT_FILES = ["**/*.ts", "**/*.tsx"];
 export default defineConfig({
   plugins: ["eslint", "typescript", "react"],
   jsPlugins: [
-    { name: "openchamber", specifier: "./tools/oxlint/openchamber/index.ts" },
+    { name: "ohpichamber", specifier: "./tools/oxlint/ohpichamber/index.ts" },
   ],
   categories: {
     correctness: "off",
@@ -28,12 +28,12 @@ export default defineConfig({
     // One grammar owns a model selector; this finds ad-hoc `/`/`:` splits and
     // template joins outside packages/agent-contract/src/modelSelector.ts. It
     // sits at the top level because the Host's parsers are `.js`.
-    "openchamber/no-model-ref-splitting": "error",
+    "ohpichamber/no-model-ref-splitting": "error",
     // One registry owns tool names and their presentation; this finds literal
     // `toolName === "read"` comparisons outside it.
-    "openchamber/no-tool-name-literal": "error",
+    "ohpichamber/no-tool-name-literal": "error",
     // Explanatory prose on SettingsCheckboxRow and SettingsFieldRow goes behind info=.
-    "openchamber/no-static-row-description": "error",
+    "ohpichamber/no-static-row-description": "error",
   },
   overrides: [
     {
@@ -112,8 +112,8 @@ export default defineConfig({
     {
       files: ["packages/web/server/**/*.ts", "packages/web/bin/**/*.ts"],
       rules: {
-        "openchamber/server-js-specifiers": "error",
-        "openchamber/origin-check-awaited": "error",
+        "ohpichamber/server-js-specifiers": "error",
+        "ohpichamber/origin-check-awaited": "error",
         "typescript/no-non-null-assertion": "error",
         "typescript/ban-ts-comment": ["error", {
           "ts-ignore": "allow-with-description",
@@ -130,11 +130,11 @@ export default defineConfig({
         // physical side classes; enabling it now would fail every build with
         // findings the RTL conversion owns. Task 20 of the upstream refresh
         // converts the layout and flips this to the upstream setting.
-        "openchamber/no-physical-sides": "off",
+        "ohpichamber/no-physical-sides": "off",
         // Freshness must compare one clock with itself. The rule landed with
         // the fixes that removed the last cross-clock comparison; keep it on so
         // a new `>= session.updatedAt` cannot return silently.
-        "openchamber/no-cross-source-time-compare": "error",
+        "ohpichamber/no-cross-source-time-compare": "error",
       },
     },
   ],

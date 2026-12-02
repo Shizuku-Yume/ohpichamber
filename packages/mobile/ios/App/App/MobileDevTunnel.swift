@@ -34,7 +34,7 @@ public class MobileDevTunnelPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // All listener and socket state belongs to one serial queue.
-    private let queue = DispatchQueue(label: "com.openchamber.mobile-dev-tunnel", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.ohpichamber.mobile-dev-tunnel", qos: .userInitiated)
     private var listeners: [String: NWListener] = [:]
     private var connections: [String: Channel] = [:]
     private let maxConnections = 64

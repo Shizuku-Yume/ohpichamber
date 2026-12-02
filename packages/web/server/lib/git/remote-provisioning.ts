@@ -44,7 +44,7 @@ export const createRemoteProvisioning = ({ runGitCommand, runGitCommandOrThrow }
 
   const isSameRemoteUrl = async (primaryWorktree: string, effectiveUrl: string, url: string) => {
     if (effectiveUrl === url) return true;
-    const probe = `openchamber-url-probe-${randomUUID()}`;
+    const probe = `ohpichamber-url-probe-${randomUUID()}`;
     const rewritten = await runGitCommand(primaryWorktree, [
       '-c', `remote.${probe}.url=${url}`, 'ls-remote', '--get-url', probe,
     ]);

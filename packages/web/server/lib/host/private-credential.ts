@@ -6,8 +6,8 @@ import {
   type PrivateCredentialResolveRequest,
   type PrivateCredentialResolveResult,
   type SelectedCredentialHandoffOutcome,
-} from '@openchamber/agent-service/private-protocol';
-import { ProviderCatalogSchema, EntityIdSchema } from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-service/private-protocol';
+import { ProviderCatalogSchema, EntityIdSchema } from '@ohpichamber/agent-contract';
 import type { JsonValue } from '../shared/json-values.js';
 import type { Query, Request } from '../shared/http-contracts.js';
 

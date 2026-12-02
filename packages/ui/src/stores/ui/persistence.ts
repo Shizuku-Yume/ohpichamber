@@ -128,10 +128,10 @@ export const uiStorePersistOptions = {
         let legacyEnabled = true;
         try {
           if (typeof localStorage !== 'undefined') {
-            const legacy = localStorage.getItem('openchamber:files:auto-save-enabled');
+            const legacy = localStorage.getItem('ohpichamber:files:auto-save-enabled');
             if (legacy !== null) {
               legacyEnabled = legacy !== 'false';
-              localStorage.removeItem('openchamber:files:auto-save-enabled');
+              localStorage.removeItem('ohpichamber:files:auto-save-enabled');
             }
           }
         } catch {

@@ -25,7 +25,7 @@ const normalization = createSettingsNormalizationRuntime({
   },
 });
 const fixture = async ({ managedChats = false } = {}) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-scope-authority-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-scope-authority-'));
   const projectDirectory = path.join(root, 'project');
   const agentDirectory = path.join(root, 'agent');
   const settingsFile = path.join(root, 'settings.json');
@@ -422,7 +422,7 @@ describe('configured Host scope authority', () => {
     const key = { hostProjectId: 'host-project', archiveId: 'arc_deleted_wt' };
     let binding = await owner.agentScopeStore.createWorktreeArchive({
       ...key,
-      archiveRef: 'refs/openchamber/archive/arc_deleted_wt',
+      archiveRef: 'refs/ohpichamber/archive/arc_deleted_wt',
       snapshotCommit: 'a'.repeat(40),
       anchorWorkspaceId: scope.workspaceId,
       claimId: 'claim_archived',

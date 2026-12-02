@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
-import type { ProviderOAuthRequest, ProviderOAuthResult } from '@openchamber/agent-contract';
+import type { ProviderOAuthRequest, ProviderOAuthResult } from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 

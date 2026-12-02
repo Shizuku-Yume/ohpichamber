@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ProviderOAuthMethods as Methods, ProviderOAuthRequest, ProviderOAuthResult } from '@openchamber/agent-contract';
+import type { ProviderOAuthMethods as Methods, ProviderOAuthRequest, ProviderOAuthResult } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

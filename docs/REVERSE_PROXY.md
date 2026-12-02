@@ -10,7 +10,7 @@ Confirm OhPiChamber works directly on the LAN (`http://<server-ip>:3000` or your
 
 - **SSE without buffering, caching, or gzip** (`proxy_buffering off`, `proxy_cache off`, `gzip off`; the Host sets `X-Accel-Buffering: no`):
   - `/api/agent/v1/sessions/:sessionId/events` (main live session event stream)
-  - `/api/openchamber/events` (control, scheduled tasks, and web notifications event stream)
+  - `/api/ohpichamber/events` (control, scheduled tasks, and web notifications event stream)
   - `/api/notifications/stream` (compatibility notification stream)
 - **WebSockets (`Upgrade` and `Connection` headers)**:
   - `/api/terminal/ws` (integrated PTY terminal)
@@ -24,13 +24,13 @@ Confirm OhPiChamber works directly on the LAN (`http://<server-ip>:3000` or your
 
 ## Trusted proxies and login rate-limiting
 
-By default, OhPiChamber trusts `X-Forwarded-For` only from loopback addresses (`127.0.0.0/8`, `::1`). If your reverse proxy runs on another host, container bridge, or private subnet, set `OPENCHAMBER_TRUSTED_PROXIES` to a comma-separated list of proxy IPs or CIDR ranges (for example, `10.0.0.0/24, 172.18.0.2, fd00::5`). Without it, failed login attempts from different users behind the proxy share the proxy's IP in the rate-limiter.
+By default, OhPiChamber trusts `X-Forwarded-For` only from loopback addresses (`127.0.0.0/8`, `::1`). If your reverse proxy runs on another host, container bridge, or private subnet, set `OHPICHAMBER_TRUSTED_PROXIES` to a comma-separated list of proxy IPs or CIDR ranges (for example, `10.0.0.0/24, 172.18.0.2, fd00::5`). Without it, failed login attempts from different users behind the proxy share the proxy's IP in the rate-limiter.
 
 ## Compression and CDNs
 
 - Web runtime enables gzip with a `1024`-byte threshold and skips `Accept: text/event-stream` requests, SSE endpoints, and `Content-Type: text/event-stream` responses.
-- Desktop runtime (`OPENCHAMBER_RUNTIME=desktop`) disables HTTP compression by default.
-- Set `OPENCHAMBER_SKIP_API_COMPRESSION=true` to disable gzip on `/api/*` responses, or `OPENCHAMBER_COMPRESS_API=true` / `false` to override the default.
+- Desktop runtime (`OHPICHAMBER_RUNTIME=desktop`) disables HTTP compression by default.
+- Set `OHPICHAMBER_SKIP_API_COMPRESSION=true` to disable gzip on `/api/*` responses, or `OHPICHAMBER_COMPRESS_API=true` / `false` to override the default.
 - If a CDN (such as Cloudflare) sits in front of your proxy, disable compression at one layer to prevent broken responses or mismatched `Content-Encoding` headers (Cloudflare: Rules → Compression → disable or Passthrough; Nginx: `gzip off`; Caddy does not re-compress already compressed responses). Also check CDN settings so SSE routes are never buffered.
 
 ## Example: Nginx
@@ -61,7 +61,7 @@ proxy_set_header X-Forwarded-Host $host;
 
 gzip off;
 
-location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Connection "";
     proxy_set_header Accept "text/event-stream";
@@ -194,7 +194,7 @@ location ~ ^/api/agent/v1/sessions/[^/]+/events$ {
     proxy_connect_timeout 30s;
 }
 
-location = /api/openchamber/events {
+location = /api/ohpichamber/events {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Accept "text/event-stream";
     proxy_set_header Cache-Control "no-cache";
@@ -251,12 +251,12 @@ location / {
 
 ### Notifications or scheduled task events do not update
 
-- `/api/openchamber/events` or `/api/notifications/stream` is buffered or cached
+- `/api/ohpichamber/events` or `/api/notifications/stream` is buffered or cached
 - `X-Accel-Buffering "no"` is missing
 
 ### Login rate-limiting triggers unexpectedly
 
-- The proxy connects from a non-loopback IP and `OPENCHAMBER_TRUSTED_PROXIES` is unset
+- The proxy connects from a non-loopback IP and `OHPICHAMBER_TRUSTED_PROXIES` is unset
 - `X-Forwarded-For` is not forwarded by the proxy
 
 ### File uploads fail

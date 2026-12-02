@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import { setAgentDir } from '@oh-my-pi/pi-utils';
-import type { RuntimeSession } from '@openchamber/agent-contract';
+import type { RuntimeSession } from '@ohpichamber/agent-contract';
 import { WorkerRegistry } from '../supervisor/workers.ts';
 import { SessionReferences } from './references.ts';
 import { SessionRegistry } from './registry.ts';

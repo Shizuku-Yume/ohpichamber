@@ -7,7 +7,7 @@ import type {
 import type { GuestRecord } from './contracts.js';
 import type { GuestServiceRequest } from './service.js';
 import type { JsonValue, JsonObject } from '../shared/json-values.js';
-import type { SessionMetadata } from '../openchamber-sessions/session-metadata-store.js';
+import type { SessionMetadata } from '../ohpichamber-sessions/session-metadata-store.js';
 
 export type StoredMetadata = SessionMetadata | JsonValue | undefined;
 

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { JsonValueSchema, SubagentSchema, type ApprovalRequest, type QuestionRequest, type JsonObject, type JsonValue, type PromptRequest } from '@openchamber/agent-contract';
+import { JsonValueSchema, SubagentSchema, type ApprovalRequest, type QuestionRequest, type JsonObject, type JsonValue, type PromptRequest } from '@ohpichamber/agent-contract';
 import { cfgBashPatterns } from '@oh-my-pi/pi-coding-agent/exec/settings';
 import { TASK_SUBAGENT_EVENT_CHANNEL, TASK_SUBAGENT_PROGRESS_CHANNEL, TASK_SUBAGENT_LIFECYCLE_CHANNEL, type SubagentLifecyclePayload } from '@oh-my-pi/pi-coding-agent/task';
 import { renderStepsBrief } from '@oh-my-pi/pi-coding-agent/task/steps';
@@ -92,8 +92,8 @@ function instructionMessages(request: ProviderRequest): Array<{ role: string; co
  return request.messages.filter(message => message.role === 'system' || message.role === 'developer')
   .map(message => ({ role: message.role, content: message.content }));
 }
-const HOST_TOOL_NAMES = ['openchamber', 'web', 'openchamber_knowledge', 'notify', 'openchamber_render', 'openchamber_secret', 'openchamber_workflow'] as const;
-const ENABLED_HOST_TOOL_NAMES = ['openchamber', 'web', 'openchamber_knowledge', 'openchamber_render', 'openchamber_secret', 'openchamber_workflow'] as const;
+const HOST_TOOL_NAMES = ['ohpichamber', 'web', 'ohpichamber_knowledge', 'notify', 'ohpichamber_render', 'ohpichamber_secret', 'ohpichamber_workflow'] as const;
+const ENABLED_HOST_TOOL_NAMES = ['ohpichamber', 'web', 'ohpichamber_knowledge', 'ohpichamber_render', 'ohpichamber_secret', 'ohpichamber_workflow'] as const;
 /**
  * Callable Host tools necessarily appear in OMP's tool inventory. That listing
  * is the tools' own presentation, the one difference W4 allows alongside pins
@@ -588,8 +588,8 @@ test('aborting a goal pauses continuation until resume', async () => {
 }, 30000);
 
 test('a resumed goal gets a fresh turn budget instead of the cap it already hit', async () => {
- const previousCap = process.env.OPENCHAMBER_SESSION_GOAL_MAX_AUTO_TURNS;
- process.env.OPENCHAMBER_SESSION_GOAL_MAX_AUTO_TURNS = '1';
+ const previousCap = process.env.OHPICHAMBER_SESSION_GOAL_MAX_AUTO_TURNS;
+ process.env.OHPICHAMBER_SESSION_GOAL_MAX_AUTO_TURNS = '1';
  const harness = await fixture({ respond: () => completion() });
  try {
   await harness.worker.operation({ type: 'goal', op: 'create', objective: 'One bounded turn at a time' });
@@ -609,8 +609,8 @@ test('a resumed goal gets a fresh turn budget instead of the cap it already hit'
   expect(harness.worker.continuationPending).toBe(false);
   expect(harness.journal.runtime().activeRunId).toBeNull();
  } finally {
-  if (previousCap === undefined) delete process.env.OPENCHAMBER_SESSION_GOAL_MAX_AUTO_TURNS;
-  else process.env.OPENCHAMBER_SESSION_GOAL_MAX_AUTO_TURNS = previousCap;
+  if (previousCap === undefined) delete process.env.OHPICHAMBER_SESSION_GOAL_MAX_AUTO_TURNS;
+  else process.env.OHPICHAMBER_SESSION_GOAL_MAX_AUTO_TURNS = previousCap;
   await harness.close();
  }
 }, 30000);
@@ -802,7 +802,7 @@ test('actual SDK Host tool executes with Host-supplied first-use MCP storage and
  const harness = await fixture({
   respond(payload) {
    const messages = payload.messages;
-   return messages.at(-1)?.role === 'tool' ? completion() : completion({ name: 'openchamber_workflow', id: 'host-workflow', input: { action: 'workflow.run', input: { script: 'workflow.js' } } });
+   return messages.at(-1)?.role === 'tool' ? completion() : completion({ name: 'ohpichamber_workflow', id: 'host-workflow', input: { action: 'workflow.run', input: { script: 'workflow.js' } } });
   }, async invoke(request, signal, root) {
    signal.throwIfAborted();
    invoked = request;
@@ -819,10 +819,10 @@ test('actual SDK Host tool executes with Host-supplied first-use MCP storage and
   expect(harness.worker.session.getAllToolInfos().map(tool => tool.name)).toEqual(expect.arrayContaining([...ENABLED_HOST_TOOL_NAMES]));
   expect(harness.worker.session.getActiveToolNames()).not.toContain('notify');
   expect(harness.worker.session.getActiveToolNames()).not.toContain('memory');
-  expect(harness.worker.session.getActiveToolNames()).not.toContain('openchamber_image');
+  expect(harness.worker.session.getActiveToolNames()).not.toContain('ohpichamber_image');
   await harness.worker.operation({ type: 'prompt', runId: 'host-run', request: prompt('Start the workflow with the workflow tool.') });
   await terminal.promise;
-  expect(invoked).toEqual({ sessionId: rootSessionId, toolName: 'openchamber_workflow', action: 'workflow.run', input: { script: 'workflow.js' } });
+  expect(invoked).toEqual({ sessionId: rootSessionId, toolName: 'ohpichamber_workflow', action: 'workflow.run', input: { script: 'workflow.js' } });
   expect(await readFile(join(harness.root, 'workflow.txt'), 'utf8')).toBe('workflow.js');
   expect(JSON.stringify(harness.requests)).toContain('workflow.js');
   expect(harness.events.some(input => input.event.type === 'tool.completed' && input.event.toolCallId === 'host-workflow' && input.event.status === 'completed')).toBe(true);
@@ -1047,7 +1047,7 @@ test('worker sends plain OMP system and developer context plus only the user pin
   expect(withoutHostToolInventory(workerInstructions)).toEqual(plainInstructions);
   for (const toolName of ENABLED_HOST_TOOL_NAMES) expect(JSON.stringify(workerInstructions)).toContain(`, ${toolName}`);
   expect(JSON.stringify(workerInstructions)).not.toContain(', notify');
-  expect(JSON.stringify(plainInstructions)).not.toContain('openchamber');
+  expect(JSON.stringify(plainInstructions)).not.toContain('ohpichamber');
   expect(JSON.stringify(workerRequest.messages)).toContain('USER_PIN_MARKER');
   expect(JSON.stringify(instructionMessages(workerRequest))).not.toContain('USER_PIN_MARKER');
   expect(JSON.stringify(workerRequest)).not.toContain('ohpichamber.context');
@@ -1094,7 +1094,7 @@ test('actual SDK steer/follow-up admission retains queued identity, captured con
    type: 'prompt', runId: 'streaming-run', request: {
     ...prompt('Keep this initial turn open.'), input: {
      text: 'Keep this initial turn open.', attachments: [], context: [
-      { kind: 'context', text: 'DIRECT_CONTEXT_ENTRY', metadata: { openchamberContext: directMention }, instructions: 'DIRECT_ASSOCIATED_INSTRUCTION' },
+      { kind: 'context', text: 'DIRECT_CONTEXT_ENTRY', metadata: { ohpichamberContext: directMention }, instructions: 'DIRECT_ASSOCIATED_INSTRUCTION' },
       { kind: 'instruction', text: 'DIRECT_LATER_INSTRUCTION' },
       { kind: 'synthetic', text: 'DIRECT_SYNTHETIC_ENTRY' },
       { kind: 'context', text: 'DIRECT_LAST_CONTEXT', metadata: {} },
@@ -1118,7 +1118,7 @@ test('actual SDK steer/follow-up admission retains queued identity, captured con
    type: 'follow-up', request: {
     ...prompt('FOLLOW_UP_MARKER'), input: {
      text: 'FOLLOW_UP_MARKER', attachments: [attachment], context: [
-      { kind: 'context', text: 'FOLLOW_UP_CONTEXT', metadata: { openchamberContext: queuedMention }, deliveryReceiptId: 'delivery', instructions: 'FOLLOW_UP_ASSOCIATED_INSTRUCTION' },
+      { kind: 'context', text: 'FOLLOW_UP_CONTEXT', metadata: { ohpichamberContext: queuedMention }, deliveryReceiptId: 'delivery', instructions: 'FOLLOW_UP_ASSOCIATED_INSTRUCTION' },
       { kind: 'instruction', text: 'FOLLOW_UP_LATER_INSTRUCTION' },
       { kind: 'synthetic', text: 'FOLLOW_UP_SYNTHETIC_ENTRY' },
       { kind: 'context', text: 'FOLLOW_UP_LAST_CONTEXT', metadata: {} },
@@ -1275,7 +1275,7 @@ test('revert drops hidden context companions so a re-sent prompt never answers w
    type: 'prompt', runId: 'context-run', request: {
     ...prompt('Look at this chip.'), input: {
      text: 'Look at this chip.', attachments: [], context: [
-      { kind: 'context', text: 'REVERT_CONTEXT_ONE', metadata: { openchamberContext: mention } },
+      { kind: 'context', text: 'REVERT_CONTEXT_ONE', metadata: { ohpichamberContext: mention } },
       { kind: 'context', text: 'REVERT_CONTEXT_TWO', metadata: {} },
      ]
     },

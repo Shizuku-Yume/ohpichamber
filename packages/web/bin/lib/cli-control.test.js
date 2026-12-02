@@ -38,7 +38,7 @@ describe('requestControlAction', () => {
   it('keeps an existing-checkout retry alive through bootstrap and discovery', async () => {
     vi.mocked(requestJson).mockResolvedValueOnce({ response: { ok: true }, body: { sessionId: 'ses_retry' } });
     await requestControlAction(3000, 'session.create', { directory: '/fixture/checkout/ai', prompt: 'Review this' });
-    expect(requestJson).toHaveBeenLastCalledWith(3000, '/api/openchamber/control', expect.objectContaining({ timeoutMs: 360_000 }));
+    expect(requestJson).toHaveBeenLastCalledWith(3000, '/api/ohpichamber/control', expect.objectContaining({ timeoutMs: 360_000 }));
   });
 });
 

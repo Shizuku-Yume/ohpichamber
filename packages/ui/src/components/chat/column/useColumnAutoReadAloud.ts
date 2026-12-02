@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Message, SessionRuntimeStatus, Turn } from '@openchamber/agent-contract';
+import type { Message, SessionRuntimeStatus, Turn } from '@ohpichamber/agent-contract';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useMessageTTS } from '@/hooks/useMessageTTS';
 import { useAutoReadAloud } from '@/hooks/useAutoReadAloud';

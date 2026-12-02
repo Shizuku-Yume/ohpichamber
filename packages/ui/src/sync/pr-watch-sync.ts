@@ -1,5 +1,5 @@
 import { isVSCodeRuntime } from '@/lib/desktop';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { seedGlobalSessionStatusFromHost } from './host-session-status-seed';
@@ -22,10 +22,10 @@ const hydratePrWatches = async (): Promise<void> => {
 export const subscribePrWatchSync = (runtimeKey: string): (() => void) => {
   if (!isPrWatchAvailable()) return () => undefined;
   void hydratePrWatches().catch(() => undefined);
-  return subscribeOpenchamberEvents((event) => {
+  return subscribeOhpichamberEvents((event) => {
     if (runtimeKey !== getRuntimeKey()) return;
     if (event.type === 'event-stream-ready') void hydratePrWatches().catch(() => undefined);
-    else if (event.type === 'openchamber:pr-watch.updated') {
+    else if (event.type === 'ohpichamber:pr-watch.updated') {
       const { revision, sessionID, watch, watches } = event.properties;
       applyPrWatches(revision, sessionID, watches ?? (watch ? [watch] : []));
     }

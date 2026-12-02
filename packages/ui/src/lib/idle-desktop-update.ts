@@ -29,7 +29,7 @@ export const listenIdleDesktopUpdate = async (
 ): Promise<() => void> => {
   const bridge = getDesktopBridge();
   if (!bridge?.listen || !isDesktopLocalOriginActive()) return () => {};
-  const unlisten = await bridge.listen('openchamber:idle-update', (evt) => {
+  const unlisten = await bridge.listen('ohpichamber:idle-update', (evt) => {
     const parsed = idleDesktopUpdateSchema.safeParse(evt?.payload);
     if (parsed.success) handler(parsed.data);
   });

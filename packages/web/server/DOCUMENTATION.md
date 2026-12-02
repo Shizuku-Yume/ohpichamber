@@ -1,4 +1,4 @@
-# OpenChamber server
+# OhPiChamber server
 
 ## Ownership
 
@@ -36,12 +36,12 @@ Electron, and mobile clients. Each feature owns its contract in
 - Package-owned paths come from `lib/web-package-paths.ts`, which locates the
   ancestor manifest named `ohpichamber` and caches the resolved paths. Server
   and CLI entries follow that manifest (`main` and `bin.ohpichamber`); UI assets
-  remain in package-root `dist`, with `OPENCHAMBER_DIST_DIR` taking precedence.
-- Host events use `broadcastGlobalUiEvent` and `broadcastOpenChamberUiEvent`
+  remain in package-root `dist`, with `OHPICHAMBER_DIST_DIR` taking precedence.
+- Host events use `broadcastGlobalUiEvent` and `broadcastOhPiChamberUiEvent`
   across SSE clients and WebSocket fan-out. `laterPagesRuntime` seeds waiting
   page state before clients reconnect.
 - Metadata writes (`updateSessionMetadataWith`, `persistSessionMetadataPatch`)
-  broadcast `openchamber:session-metadata` when `changed` is true and leave
+  broadcast `ohpichamber:session-metadata` when `changed` is true and leave
   goal/assist/work hooks consistent with persisted revisions.
 - Runtime host-tool toggles (`onSettingsUpdated`) push tool flags to the Agent
   Service at `/internal/workers/host-tools` so settings changes take effect
@@ -50,22 +50,22 @@ Electron, and mobile clients. Each feature owns its contract in
   the listener port is known and before `startAgentService()` starts the Agent
   Service and its shells.
 - Pairing LAN candidates (`resolvePairingTransports`, `resolveDirectLanUrls`)
-  derive from the active bind host (and `OPENCHAMBER_LAN_URL` if set to a valid
+  derive from the active bind host (and `OHPICHAMBER_LAN_URL` if set to a valid
   origin). A loopback-only bind advertises no LAN path; wildcard binds prefer
   the request's reached IPv4 address over interface scanning.
 - A data directory has one relay identity and one hosting owner. Electron dev
-  instances (`OPENCHAMBER_ELECTRON_DEV=1`) suppress passive relay hosting unless
-  `OPENCHAMBER_RELAY_HOST=on`; `hasRelayDemand` checks both pairing sessions and
+  instances (`OHPICHAMBER_ELECTRON_DEV=1`) suppress passive relay hosting unless
+  `OHPICHAMBER_RELAY_HOST=on`; `hasRelayDemand` checks both pairing sessions and
   relay clients, any affirmative answer wins, and a rejected store read aborts
   the reconciliation instead of stopping hosting on masked errors.
 - Space dispatch (`spaceArchive.guard`, `spacesHost.middleware`, and
   `spacesHost.upgradeHandler`) precedes directory routes and `attachRealtimeProxy`.
   When `ISOLATED_SPACES_RELEASED` is false, `spacesHost` stays null and no space
   containers run.
-- Every OpenChamber-owned user folder follows `OPENCHAMBER_DATA_DIR`.
+- Every OhPiChamber-owned user folder follows `OHPICHAMBER_DATA_DIR`.
   `migrateLegacyUserDirs` copies `projects`, `themes`, and `speech-models` only
   into absent destinations, removing partial copies on failure while startup
-  continues. `ensureChatsDir` prepares `OPENCHAMBER_CHATS_DIR` before routes
+  continues. `ensureChatsDir` prepares `OHPICHAMBER_CHATS_DIR` before routes
   serve workspace reads.
 - Environment, proxy, TLS, and session-lineage helper invariants live in
   `lib/DOCUMENTATION.md`.
@@ -127,7 +127,7 @@ that Node, Git, or child processes invoke directly by filename: `bin/cli.js`,
 
 - Relative imports and re-exports keep `.js` specifiers. Bun and Vitest resolve
   `.js` imports to `.ts` files directly; plain Node source consumers preload
-  `scripts/register-server-sources.mjs` and use the `openchamber-source` export
+  `scripts/register-server-sources.mjs` and use the `ohpichamber-source` export
   condition.
 - Keep server and bin implementation imports inside `packages/web` (shared
   workspace packages supply built declarations). Both `type-check:server` and
@@ -152,7 +152,7 @@ while keeping the same exports and CLI entry identity.
 
 Server files can run at different depths in a checkout or an installed package.
 The named ancestor manifest establishes ownership without counting parent folders.
-Checkout-only tools and the registry user agent recognize `openchamber-monorepo`
+Checkout-only tools and the registry user agent recognize `ohpichamber-monorepo`
 only when it owns this package at `packages/web`. An npm install has no local
 tools checkout and keeps the registry user agent's `dev` fallback.
 

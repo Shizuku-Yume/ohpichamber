@@ -40,7 +40,7 @@ const runFixture = async (lines: string[]) => {
 
 test('a worker diagnostic keeps its level, root and generation while dropping free text', async () => {
   const diagnostics = await runFixture([
-    JSON.stringify({ type: 'openchamber.diagnostic', level: 'warn', code: 'TEST_SENTINEL', secret: 'sentinel-secret-value' }),
+    JSON.stringify({ type: 'ohpichamber.diagnostic', level: 'warn', code: 'TEST_SENTINEL', secret: 'sentinel-secret-value' }),
     'PROMPT_SENTINEL this free-form stderr must never be logged',
   ]);
   expect(diagnostics).toHaveLength(1);

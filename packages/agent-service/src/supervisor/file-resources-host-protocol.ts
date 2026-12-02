@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CounterSchema, EntityIdSchema, SkillSourceRevisionsSchema } from '@openchamber/agent-contract';
+import { CounterSchema, EntityIdSchema, SkillSourceRevisionsSchema } from '@ohpichamber/agent-contract';
 
 const owner = { projectId: EntityIdSchema, workspaceId: EntityIdSchema, agentDirectoryId: EntityIdSchema };
 export const HostSkillSourceCommitSchema = z.strictObject({

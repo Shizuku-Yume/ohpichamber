@@ -4,7 +4,7 @@ import { z } from 'zod';
 import {
   EntityIdSchema, JsonValueSchema,
   type MCPConfigurationState, type MCPServerConfig,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { readMCPConfigFile, writeMCPConfigFile } from '@oh-my-pi/pi-coding-agent/mcp/config-writer';
 import type { MCPConfigFile, MCPServerConfig as SDKMCPServerConfig } from '@oh-my-pi/pi-coding-agent/mcp/types';
 import { withFileLock } from '@oh-my-pi/pi-utils/file-lock';
@@ -16,7 +16,7 @@ export function definition(server: MCPServerConfig): SDKMCPServerConfig {
     : { type: server.transport.type, url: server.transport.url, enabled: server.enabled };
 }
 
-/** Credential references OpenChamber keeps beside a server's native entry (references only, never values). */
+/** Credential references OhPiChamber keeps beside a server's native entry (references only, never values). */
 const CredentialMappingSchema = z.strictObject({
   credentialRef: EntityIdSchema.optional(),
   headerCredentialRefs: z.record(z.string().min(1), EntityIdSchema).optional(),
@@ -25,20 +25,20 @@ const CredentialMappingSchema = z.strictObject({
 type CredentialMapping = z.infer<typeof CredentialMappingSchema>;
 /**
  * The user file is OMP's native format and OMP reads only `mcpServers` and its
- * override lists. OpenChamber keeps its credential map and each server's own
+ * override lists. OhPiChamber keeps its credential map and each server's own
  * identity under one top-level key OMP ignores, so a reread or a second session
  * finds the same references and the same `label`/`managed` the user committed.
  * A native entry cannot express either, and the Host authorizes a server by
  * comparing it with the projection of this file.
  */
 const UserServerIdentitySchema = z.strictObject({ label: z.string().min(1), managed: z.boolean().optional() });
-const UserOpenchamberSchema = z.strictObject({
+const UserOhpichamberSchema = z.strictObject({
   credentials: z.record(z.string().min(1), CredentialMappingSchema).optional(),
   servers: z.record(z.string().min(1), UserServerIdentitySchema).optional(),
   migratedCredentials: z.array(EntityIdSchema).optional(),
 });
-const UserCredentialFileSchema = z.looseObject({ openchamber: UserOpenchamberSchema.optional() });
-type UserFile = MCPConfigFile & { openchamber?: z.infer<typeof UserOpenchamberSchema> };
+const UserCredentialFileSchema = z.looseObject({ ohpichamber: UserOhpichamberSchema.optional() });
+type UserFile = MCPConfigFile & { ohpichamber?: z.infer<typeof UserOhpichamberSchema> };
 
 /** Host-owned identity: the native key when valid, otherwise its sanitized form. */
 function serverIdForKey(key: string): string {
@@ -138,7 +138,7 @@ export function projectUnmanagedMcpConfiguration(
   return { workspaceId, persistedRevision: '0', config: { servers } };
 }
 
-/** Credential references of one server, as stored in the user file's OpenChamber key. */
+/** Credential references of one server, as stored in the user file's OhPiChamber key. */
 function credentialMapping(server: MCPServerConfig): CredentialMapping | undefined {
   const { transport } = server;
   if (transport.type === 'stdio') {
@@ -164,8 +164,8 @@ function nativeTransport(transport: MCPServerConfig['transport']) {
 export function projectUserServers(raw: MCPConfigFile, workspaceId: string): MCPServerConfig[] {
   const parsed = UserCredentialFileSchema.safeParse(raw);
   if (!parsed.success) throw new NativeMcpError('MCP_CONFIG_READ_FAILED', 'User MCP configuration is absent, invalid or unreadable.', true);
-  const credentials = parsed.data.openchamber?.credentials ?? {};
-  const identities = parsed.data.openchamber?.servers ?? {};
+  const credentials = parsed.data.ohpichamber?.credentials ?? {};
+  const identities = parsed.data.ohpichamber?.servers ?? {};
   return projectUnmanagedMcpConfiguration(raw, workspaceId, 'user', true).config.servers
     .map(server => {
       const identity = identities[server.serverId];
@@ -174,7 +174,7 @@ export function projectUserServers(raw: MCPConfigFile, workspaceId: string): MCP
         return mapping ? { ...server, transport: { ...server.transport, ...mapping } } : server;
       }
       // The native entry carries only transport and enabled-ness: `label` and
-      // `managed` are OpenChamber's, so a reread must return exactly what the
+      // `managed` are OhPiChamber's, so a reread must return exactly what the
       // writer committed. The unmanaged projection marks every entry it builds
       // as unmanaged, and the Host authorizes a server by deep-comparing it with
       // this projection, so a managed entry's real flag (or its absence) wins.
@@ -220,8 +220,8 @@ export async function writeUserServers(
       });
       if (removed.length === 0 && changed.length === 0) return;
 
-      const credentials: Record<string, CredentialMapping> = { ...UserCredentialFileSchema.parse(raw).openchamber?.credentials };
-      const identities: Record<string, { label: string; managed?: boolean }> = { ...UserCredentialFileSchema.parse(raw).openchamber?.servers };
+      const credentials: Record<string, CredentialMapping> = { ...UserCredentialFileSchema.parse(raw).ohpichamber?.credentials };
+      const identities: Record<string, { label: string; managed?: boolean }> = { ...UserCredentialFileSchema.parse(raw).ohpichamber?.servers };
       const servers: NonNullable<MCPConfigFile['mcpServers']> = { ...raw.mcpServers ?? {} };
       const disabled = new Set(raw.disabledServers ?? []);
       const keysFor = (id: string) => Object.keys(servers).filter(key => serverIdForKey(key) === id);
@@ -264,14 +264,14 @@ export async function writeUserServers(
 
       const file: UserFile = { ...raw, mcpServers: servers };
       if (JSON.stringify([...disabled]) !== JSON.stringify(raw.disabledServers ?? [])) file.disabledServers = [...disabled].sort();
-      const migratedCredentials = UserCredentialFileSchema.parse(raw).openchamber?.migratedCredentials;
+      const migratedCredentials = UserCredentialFileSchema.parse(raw).ohpichamber?.migratedCredentials;
       if (Object.keys(credentials).length > 0 || Object.keys(identities).length > 0 || migratedCredentials !== undefined) {
-        const openchamber: NonNullable<UserFile['openchamber']> = {};
-        if (Object.keys(credentials).length > 0) openchamber.credentials = credentials;
-        if (Object.keys(identities).length > 0) openchamber.servers = identities;
-        if (migratedCredentials !== undefined) openchamber.migratedCredentials = migratedCredentials;
-        file.openchamber = openchamber;
-      } else delete file.openchamber;
+        const ohpichamber: NonNullable<UserFile['ohpichamber']> = {};
+        if (Object.keys(credentials).length > 0) ohpichamber.credentials = credentials;
+        if (Object.keys(identities).length > 0) ohpichamber.servers = identities;
+        if (migratedCredentials !== undefined) ohpichamber.migratedCredentials = migratedCredentials;
+        file.ohpichamber = ohpichamber;
+      } else delete file.ohpichamber;
       await writeMCPConfigFile(userConfigPath, file);
     });
   } catch (error) {

@@ -114,14 +114,14 @@ function collectStartupEnv(options: StartupServiceOptions = {}) {
 
   const uiPassword = hasUiPasswordConfigured(options.uiPassword) ? options.uiPassword : undefined;
   if (uiPassword) {
-    env.OPENCHAMBER_UI_PASSWORD = uiPassword;
+    env.OHPICHAMBER_UI_PASSWORD = uiPassword;
   }
   if (options.apiOnly === true) {
-    env.OPENCHAMBER_API_ONLY = 'true';
+    env.OHPICHAMBER_API_ONLY = 'true';
   }
-  const dataDirEnv = process.env.OPENCHAMBER_DATA_DIR;
+  const dataDirEnv = process.env.OHPICHAMBER_DATA_DIR;
   if (isString(dataDirEnv) && dataDirEnv.trim().length > 0) {
-    env.OPENCHAMBER_DATA_DIR = path.resolve(dataDirEnv.trim());
+    env.OHPICHAMBER_DATA_DIR = path.resolve(dataDirEnv.trim());
   }
   return env;
 }

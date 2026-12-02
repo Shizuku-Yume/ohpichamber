@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Part, ToolCallPart, ToolStatus } from '@openchamber/agent-contract';
+import type { Part, ToolCallPart, ToolStatus } from '@ohpichamber/agent-contract';
 
 import { activityRowParts, planActivityTrim } from './activityRows';
 

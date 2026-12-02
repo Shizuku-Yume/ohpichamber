@@ -43,7 +43,7 @@ const installedPanel = async () => {
   const packageRoot = path.join(root, 'package');
   await fs.mkdir(path.join(packageRoot, 'data'), { recursive: true });
   await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({
-    name: 'frame-test', version: '1.0.0', openchamber: {
+    name: 'frame-test', version: '1.0.0', ohpichamber: {
       apiVersion: 1, contributes: { panel: { id: 'frame-test', name: 'Frame Test', icon: 'apps', entry: 'index.html' } },
     }
   }));
@@ -52,7 +52,7 @@ const installedPanel = async () => {
   await fs.writeFile(path.join(packageRoot, 'data', 'items.json'), '[]');
   await fs.writeFile(path.join(root, 'secret.txt'), 'outside');
   const app = express();
-  registerGuestRoutes(app, { openchamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', resolveWorkspaceScope: async () => null });
+  registerGuestRoutes(app, { ohpichamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', resolveWorkspaceScope: async () => null });
   await request(app).post('/api/guests').send({ path: packageRoot }).expect(201);
   return { app };
 };
@@ -71,8 +71,8 @@ describe('extension files by grant', () => {
     expect(html.text).toContain('src="main.js"');
     expect(html.text).not.toContain('oc_url_token');
     // The host bootstrap precedes the authored script so the document-local handshake can start.
-    expect(html.text).toContain(`<script data-openchamber-guest-bootstrap>${GUEST_BOOTSTRAP_SCRIPT}</script>`);
-    expect(html.text.indexOf('data-openchamber-guest-bootstrap')).toBeLessThan(html.text.indexOf('<script src="main.js">'));
+    expect(html.text).toContain(`<script data-ohpichamber-guest-bootstrap>${GUEST_BOOTSTRAP_SCRIPT}</script>`);
+    expect(html.text.indexOf('data-ohpichamber-guest-bootstrap')).toBeLessThan(html.text.indexOf('<script src="main.js">'));
 
     expect((await request(app).get(`/api/guest-files/${grant}/main.js`).expect(200)).text).toBe("fetch('data/items.json');");
     expect((await request(app).get(`/api/guest-files/${grant}/data/items.json`).expect(200)).text).toBe('[]');

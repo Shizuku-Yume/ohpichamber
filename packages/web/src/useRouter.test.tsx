@@ -2,14 +2,14 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { Session } from '@openchamber/agent-contract';
-import { useRouter } from '@openchamber/ui/hooks/useRouter';
-import { navigateFromNotification } from '@openchamber/ui/lib/router/notificationNavigation';
-import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@openchamber/ui/stores/globalSessions';
-import { useDirectoryStore } from '@openchamber/ui/stores/useDirectoryStore';
-import { useGlobalSessionsStore } from '@openchamber/ui/stores/useGlobalSessionsStore';
-import { useUIStore } from '@openchamber/ui/stores/useUIStore';
-import { useSessionUIStore } from '@openchamber/ui/sync/session-ui-store';
+import type { Session } from '@ohpichamber/agent-contract';
+import { useRouter } from '@ohpichamber/ui/hooks/useRouter';
+import { navigateFromNotification } from '@ohpichamber/ui/lib/router/notificationNavigation';
+import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@ohpichamber/ui/stores/globalSessions';
+import { useDirectoryStore } from '@ohpichamber/ui/stores/useDirectoryStore';
+import { useGlobalSessionsStore } from '@ohpichamber/ui/stores/useGlobalSessionsStore';
+import { useUIStore } from '@ohpichamber/ui/stores/useUIStore';
+import { useSessionUIStore } from '@ohpichamber/ui/sync/session-ui-store';
 
 vi.hoisted(() => {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {

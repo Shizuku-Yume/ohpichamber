@@ -55,7 +55,7 @@ const storedBinding = {
 const storeFile = { version: 2, repositories: { repo_one: { revision: 2, binding: storedBinding } } };
 
 const setup = async () => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-open-ids-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-open-ids-'));
   directories.push(directory);
   const filePath = path.join(directory, 'source-control-bindings.json');
   const encoded = `${JSON.stringify(storeFile, null, 2)}\n`;

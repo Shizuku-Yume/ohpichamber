@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { parseMetadata } from '@/lib/metadataParse';
 import { normalizePath } from '@/lib/pathNormalization';
 import { getOriginalSessionID, isReviewSession } from '@/lib/sessionReviewMetadata';
 
 
-const openchamberNamespaceSchema = z.object({ openchamber: z.record(z.string(), z.unknown()) });
+const ohpichamberNamespaceSchema = z.object({ ohpichamber: z.record(z.string(), z.unknown()) });
 
 const getSessionOriginId = (session: Session): string | null => {
  if (isReviewSession(session)) return getOriginalSessionID(session);
@@ -14,7 +14,7 @@ const getSessionOriginId = (session: Session): string | null => {
 };
 
 const isMultiRunLane = (session: Session): boolean => Object.hasOwn(
- parseMetadata(openchamberNamespaceSchema, session.metadata).data?.openchamber ?? {},
+ parseMetadata(ohpichamberNamespaceSchema, session.metadata).data?.ohpichamber ?? {},
  'multirun',
 );
 

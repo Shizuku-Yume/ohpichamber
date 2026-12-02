@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { SessionMenuSlots } from '@/components/session/sidebar/sessions/sessionMenuSlots';
 
 const browser = new Window({ url: 'http://localhost' });

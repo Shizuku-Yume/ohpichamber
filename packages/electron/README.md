@@ -82,7 +82,7 @@ Desktop starts the OhPiChamber web server in the same Electron main process. The
 
 `main.mjs` imports `ohpichamber/server/index.js` and calls `startWebUiServer()`. The Electron window then loads the UI from the local server in development, or from packaged `resources/web-dist` assets in packaged builds.
 
-Electron loads `entry.mjs`, not `main.mjs`. To keep pre-`ready` work minimal, `entry.mjs` handles pre-`ready` setup, the single-instance lock, and `early-startup.mjs` (which opens the first window on the splash at `openchamber-ui://app/__splash`, sharing the same origin as the packaged app and buffering early deep links and second launches), then imports `main.mjs`, which adopts the window via `takeEarlyWindow()`.
+Electron loads `entry.mjs`, not `main.mjs`. To keep pre-`ready` work minimal, `entry.mjs` handles pre-`ready` setup, the single-instance lock, and `early-startup.mjs` (which opens the first window on the splash at `ohpichamber-ui://app/__splash`, sharing the same origin as the packaged app and buffering early deep links and second launches), then imports `main.mjs`, which adopts the window via `takeEarlyWindow()`.
 
 Linux startup enables Chromium's speech-dispatcher backend before `ready` (`libspeechd` / `espeak-ng`) for browser read-aloud; Windows and macOS use native speech backends.
 
@@ -105,9 +105,9 @@ its timer is cleared when shutdown finishes.
 
 See [process ownership](./process-lifecycle.md) for child launch paths and shutdown ownership.
 
-Additional windows keep independent per-window runtime bootstrap; child pages (extension iframes, HTML/PDF previews, browser panel) never receive runtime credentials. The `openchamber-ui://` protocol rejects relative `/api`, `/auth`, and `/health` requests with JSON `503`. The shared `will-frame-navigate` guard (`window-navigation-guards.mjs`) restricts opaque guest/preview/PDF iframes to allowed app origins and grants (for Web/PWA initial-load caveats, see [Guest SDK notes](../sdk/DOCUMENTATION.md#host-hole)).
+Additional windows keep independent per-window runtime bootstrap; child pages (extension iframes, HTML/PDF previews, browser panel) never receive runtime credentials. The `ohpichamber-ui://` protocol rejects relative `/api`, `/auth`, and `/health` requests with JSON `503`. The shared `will-frame-navigate` guard (`window-navigation-guards.mjs`) restricts opaque guest/preview/PDF iframes to allowed app origins and grants (for Web/PWA initial-load caveats, see [Guest SDK notes](../sdk/DOCUMENTATION.md#host-hole)).
 
-The preload bridge exposes `window.__OPENCHAMBER_DESKTOP__`; remote pages receive only the `COMMANDS_SAFE_FOR_REMOTE` allowlist in `remote-page-policy.mjs`, while `desktop_open_external_url` (`external-url-policy.mjs`) and native pickers stay local-page-only. See [DOCUMENTATION.md](./DOCUMENTATION.md#privilege-and-host-boundaries) for privilege and URL guard invariants.
+The preload bridge exposes `window.__OHPICHAMBER_DESKTOP__`; remote pages receive only the `COMMANDS_SAFE_FOR_REMOTE` allowlist in `remote-page-policy.mjs`, while `desktop_open_external_url` (`external-url-policy.mjs`) and native pickers stay local-page-only. See [DOCUMENTATION.md](./DOCUMENTATION.md#privilege-and-host-boundaries) for privilege and URL guard invariants.
 
 Agent availability comes from the authenticated `/api/agent/v1` boundary. Web/PWA, Electron, hosted mobile, and Capacitor mount the canonical client through the existing authentication, bootstrap, and connection-recovery flow; Capacitor can mount connection selection without a Host.
 
@@ -150,7 +150,7 @@ A window whose renderer crashes is reloaded (`renderer-recovery.mjs`). A crash
 counts as one in a row when it comes within two minutes of the previous one.
 The first two in a row reload as they are. The third reloads once in a safe
 start: preload asks main over sync IPC before any page script runs and exposes
-`window.__OPENCHAMBER_SAFE_START__`. The shared UI then forgets expanded
+`window.__OHPICHAMBER_SAFE_START__`. The shared UI then forgets expanded
 folders, open files and open panels before the first render, saves that, and
 says so in a toast. A fourth crash in a row leaves the window alone; View >
 Reload is still there. A quiet spell of two minutes starts the count again.
@@ -162,7 +162,7 @@ A restored expanded directory with tens of thousands of entries can crash the re
 ## Main Files
 
 Edit > Undo/Redo explicitly query the focused app document's CodeMirror history
-through a cancelable `openchamber:history-action` DOM event. Cancellation means
+through a cancelable `ohpichamber:history-action` DOM event. Cancellation means
 the focused CodeMirror owns the command, even with empty history. Otherwise the
 focused webContents uses native history; DevTools and browser guests bypass the
 app query. Failed renderer queries never fall back to an unrelated native undo
@@ -246,9 +246,9 @@ bun install
 bun run electron:dev
 ```
 
-`bun run electron:dev` starts the web dev server with HMR, then launches Electron against `packages/electron/entry.mjs`. An in-app restart under this script skips `app.relaunch()`: Electron exits with the code the script passes in `OPENCHAMBER_ELECTRON_DEV_RELAUNCH_EXIT_CODE`, and the script starts Electron again while the HMR server keeps running. On Windows, the HMR launcher resolves npm's `bun.cmd` shim to the underlying `bun.exe` before spawning Bun child processes.
+`bun run electron:dev` starts the web dev server with HMR, then launches Electron against `packages/electron/entry.mjs`. An in-app restart under this script skips `app.relaunch()`: Electron exits with the code the script passes in `OHPICHAMBER_ELECTRON_DEV_RELAUNCH_EXIT_CODE`, and the script starts Electron again while the HMR server keeps running. On Windows, the HMR launcher resolves npm's `bun.cmd` shim to the underlying `bun.exe` before spawning Bun child processes.
 
-Unpackaged desktop and its HMR server default to `~/.config/openchamber-dev` for OhPiChamber data. An explicit `OPENCHAMBER_DATA_DIR` takes precedence. The existing custom-data-directory migration copies projects, themes and speech models when they are absent from the new directory; it does not copy `settings.json`.
+Unpackaged desktop and its HMR server default to `~/.config/ohpichamber-dev` for OhPiChamber data. An explicit `OHPICHAMBER_DATA_DIR` takes precedence. The existing custom-data-directory migration copies projects, themes and speech models when they are absent from the new directory; it does not copy `settings.json`.
 
 The HMR launcher starts the Electron splash while it resolves the login-shell environment and starts the dev server. It passes the resolved data directory through a temporary start file after the API is healthy. Electron waits for that file before loading main, so its settings and the HMR server use the same directory without racing an in-process fallback server.
 
@@ -294,14 +294,14 @@ That runs, in order:
 
 Build output goes to `packages/electron/dist`.
 
-Electron Builder copies the `ohpichamber` workspace package whole, ignoring its `files` field, so `build.files` in `package.json` excludes what the packaged runtime never loads: the web package's `dist` (packaged builds serve `Resources/web-dist` through `OPENCHAMBER_DIST_DIR`), its `src`, configs, tests and stray tarballs; TypeScript sources, source maps and Markdown other than licenses from every dependency; `bun-pty`, which only the Bun runtime imports; luxon builds other than `build/node` (CommonJS, for cron-parser) and `build/es6` (ESM, for the server); and `node-pty` prebuilds other than `${platform}-${arch}` (the Electron-rebuilt `build/Release` binary loads first; `${platform}` is the build host, which matches the target because `rebuild:native` already builds for the host OS). Keep these exclusions in the top-level `files`: Electron Builder treats a platform-level `files` list as its own file set, and one holding only exclusions copies the whole package directory into the archive. The `afterPack` hook then reads the `app.asar` header (`scripts/packaged-app-contents.cjs`) and fails the build when anything outside `node_modules` other than the bundled main files, `preload.mjs` and `package.json` is packed, when the web `dist` is packed, or when the bundled main files, the web server entry and manifest, or the unpacked git helpers are missing.
+Electron Builder copies the `ohpichamber` workspace package whole, ignoring its `files` field, so `build.files` in `package.json` excludes what the packaged runtime never loads: the web package's `dist` (packaged builds serve `Resources/web-dist` through `OHPICHAMBER_DIST_DIR`), its `src`, configs, tests and stray tarballs; TypeScript sources, source maps and Markdown other than licenses from every dependency; `bun-pty`, which only the Bun runtime imports; luxon builds other than `build/node` (CommonJS, for cron-parser) and `build/es6` (ESM, for the server); and `node-pty` prebuilds other than `${platform}-${arch}` (the Electron-rebuilt `build/Release` binary loads first; `${platform}` is the build host, which matches the target because `rebuild:native` already builds for the host OS). Keep these exclusions in the top-level `files`: Electron Builder treats a platform-level `files` list as its own file set, and one holding only exclusions copies the whole package directory into the archive. The `afterPack` hook then reads the `app.asar` header (`scripts/packaged-app-contents.cjs`) and fails the build when anything outside `node_modules` other than the bundled main files, `preload.mjs` and `package.json` is packed, when the web `dist` is packed, or when the bundled main files, the web server entry and manifest, or the unpacked git helpers are missing.
 
 Windows voice-model installation uses the native decoder from `7zip-bin`, a runtime dependency of the web backend. Its executable stays in `app.asar.unpacked` so the server can spawn it directly with a hidden window. Windows packaging keeps only the target decoder architecture; macOS and Linux packaging exclude all decoder binaries. The `afterPack` check requires the target Windows decoder in both the ASAR header and the unpacked directory, including ARM64 builds on x64 hosts. Extraction and staging remain owned by the [dictation module](../web/server/lib/dictation/DOCUMENTATION.md).
 
 Packaged desktop builds target six native architectures:
 
 - **macOS (`darwin-arm64`, `darwin-x64`)**: `.dmg` and `.zip` artifacts.
-- **Windows (`win32-x64`, `win32-arm64`)**: NSIS installer `.exe` packages. Keep the Agent Service's direct ONNX Runtime pin on a release with an Intel macOS binary. For Windows ARM64, `.github/workflows/release.yml` builds the missing tokenizer 0.6.0 N-API binding from checksum-verified upstream source using the checked-in Cargo lockfile; for local packaging or Fastembed development, build the same DLL and set `OPENCHAMBER_WIN_ARM64_TOKENIZER` before staging.
+- **Windows (`win32-x64`, `win32-arm64`)**: NSIS installer `.exe` packages. Keep the Agent Service's direct ONNX Runtime pin on a release with an Intel macOS binary. For Windows ARM64, `.github/workflows/release.yml` builds the missing tokenizer 0.6.0 N-API binding from checksum-verified upstream source using the checked-in Cargo lockfile; for local packaging or Fastembed development, build the same DLL and set `OHPICHAMBER_WIN_ARM64_TOKENIZER` before staging.
 - **Linux (`linux-x64`, `linux-arm64`)**: AppImage by default (`build.linux.target`), with `.deb` and `.rpm` configs available when explicitly targeted on a native build host (`.rpm` requires `rpmbuild`).
 
 ### Why the macOS executable gets its own UUID
@@ -329,7 +329,7 @@ macOS packaging supports both signed/notarized releases and unsigned ad-hoc buil
 
 Windows packaging produces NSIS installers for `win32-x64` and `win32-arm64`. If no Windows Authenticode signing credentials (`CSC_LINK` / `CSC_KEY_PASSWORD`) are supplied, `package.mjs` disables code signing (`CSC_IDENTITY_AUTO_DISCOVERY=false`, `--config.win.verifyUpdateCodeSignature=false`) and builds an unsigned installer cleanly. `build.nsis.include` adds `resources/installer.nsh`, which declares the installer and uninstaller DPI-aware so they render sharply above 100% display scaling. Windows updates use `latest.yml` for x64 and the `latest-arm64.yml` channel for ARM64 so each installation resolves an architecture-matching installer.
 
-Linux packages and AppImages must be built natively on the matching architecture host. Set `OPENCHAMBER_TARGET_ARCH=x64` or `OPENCHAMBER_TARGET_ARCH=arm64` when packaging; the build rejects a target that does not match the Linux host. The target selects native Electron rebuild, staged OMP Agent Runtime, and Electron Builder architecture. Linux identity is stable across architectures: executable `ohpichamber`, desktop file `ohpichamber.desktop`, icon `ohpichamber`, and `StartupWMClass=ohpichamber`.
+Linux packages and AppImages must be built natively on the matching architecture host. Set `OHPICHAMBER_TARGET_ARCH=x64` or `OHPICHAMBER_TARGET_ARCH=arm64` when packaging; the build rejects a target that does not match the Linux host. The target selects native Electron rebuild, staged OMP Agent Runtime, and Electron Builder architecture. Linux identity is stable across architectures: executable `ohpichamber`, desktop file `ohpichamber.desktop`, icon `ohpichamber`, and `StartupWMClass=ohpichamber`.
 
 The Linux icon is the 512x512 `resources/icons/app-icon.png`, which the AppImage carries at `usr/share/icons/hicolor/512x512/apps/ohpichamber.png`. Keep it a PNG of at most 512x512: electron-builder's default AppImage path puts an SVG at `hicolor/scalable/` without the `apps/` directory, and the hicolor theme declares no size above 512, so launchers cannot resolve `Icon=ohpichamber`. The verifier checks both the icon and `.DirIcon`.
 
@@ -339,7 +339,7 @@ Running a packaged Linux AppImage requires FUSE (`libfuse.so.2`, typically `libf
 
 Desktop clears AppImage `ARGV0` from `process.env` before probing the login shell and starting the in-process server. Leaving it set makes zsh rewrite argv[0] for integrated-terminal and agent child commands to the AppImage path.
 
-The variables Desktop sets for the in-process server (`OPENCHAMBER_RUNTIME`, `OPENCHAMBER_HOST`, the UI password, and the rest in `main.mjs`) go through `assignInjectedEnv` (`packages/web/server/lib/injected-env.js`), which records their names in `OPENCHAMBER_INJECTED_ENV`. The integrated terminal and agent shells inherit the record, so `ohpichamber startup enable` run from them keeps Desktop's configuration out of the startup service. Add a new variable the same way; a bare `process.env.X = ...` would leak into the service again.
+The variables Desktop sets for the in-process server (`OHPICHAMBER_RUNTIME`, `OHPICHAMBER_HOST`, the UI password, and the rest in `main.mjs`) go through `assignInjectedEnv` (`packages/web/server/lib/injected-env.js`), which records their names in `OHPICHAMBER_INJECTED_ENV`. The integrated terminal and agent shells inherit the record, so `ohpichamber startup enable` run from them keeps Desktop's configuration out of the startup service. Add a new variable the same way; a bare `process.env.X = ...` would leak into the service again.
 
 The AppImage launcher also prepends its own directories to `PATH`, `LD_LIBRARY_PATH`, `GSETTINGS_SCHEMA_DIR` and `XDG_DATA_DIRS`, leaving a trailing `:` when a variable was unset. Desktop keeps them in its own process and removes them only from the integrated terminal and the git environment the server builds (`stripAppImageLauncherEnv` in `packages/web/server/lib/inherited-env.js`), so user tools, agent commands and git hooks started from those paths see the user's values. `XDG_DATA_DIRS` keeps the standard system directories the launcher adds around the user's value.
 
@@ -377,7 +377,7 @@ executable needs a separate app-path argument to relaunch this checkout.
 
 An enabled tray loads the dropdown providers' quota once after renderer runtime
 initialization when no sample has loaded. The native Menu `menu-will-show` event
-requests a quota refresh through `openchamber:tray-action` before or as the menu
+requests a quota refresh through `ohpichamber:tray-action` before or as the menu
 opens on macOS, Windows and Linux. It shares the readouts' 15-second freshness
 window and works while the main window is hidden or minimized without revealing
 it. The menu can open with cached usage; the renderer pushes a new tray snapshot
@@ -406,24 +406,24 @@ The Desktop Host starts the staged Bun Agent Service from `resources/agent-runti
 
 ## Bundled ripgrep
 
-Find in files (the contents mode of the sidebar's file search) runs ripgrep. `prepare:ripgrep` copies an executable to `resources/ripgrep` for packaged Desktop builds (which exclude `@vscode/ripgrep-*` via `build.files`), using `OPENCHAMBER_RIPGREP` when set and failing if that executable does not run, or otherwise looking for `rg` on `PATH`. A cross-built app for another architecture must set `OPENCHAMBER_RIPGREP` to a binary for that target. The server (`packages/web/server/lib/fs/ripgrep.ts`) looks for ripgrep in this order: staged `resources/ripgrep` in a packaged build, the `@vscode/ripgrep` fallback declared in `packages/web/package.json` when present, then `rg` on `PATH`. Without any of them the search route answers 501 and the file tree says the server cannot search contents.
+Find in files (the contents mode of the sidebar's file search) runs ripgrep. `prepare:ripgrep` copies an executable to `resources/ripgrep` for packaged Desktop builds (which exclude `@vscode/ripgrep-*` via `build.files`), using `OHPICHAMBER_RIPGREP` when set and failing if that executable does not run, or otherwise looking for `rg` on `PATH`. A cross-built app for another architecture must set `OHPICHAMBER_RIPGREP` to a binary for that target. The server (`packages/web/server/lib/fs/ripgrep.ts`) looks for ripgrep in this order: staged `resources/ripgrep` in a packaged build, the `@vscode/ripgrep` fallback declared in `packages/web/package.json` when present, then `rg` on `PATH`. Without any of them the search route answers 501 and the file tree says the server cannot search contents.
 
 ## Common Env Vars
 
 | Variable | Use |
 |----------|-----|
-| `OPENCHAMBER_ELECTRON_DEV=1` | Marks the runtime as desktop development mode |
-| `OPENCHAMBER_ELECTRON_USE_BUNDLED_UI=1` | Uses staged web assets instead of the HMR dev server |
-| `OPENCHAMBER_SKIP_LOCAL_SERVER=1` | Skips the in-process local OhPiChamber server and uses the configured default remote instance; Desktop imports this from the user's login-shell environment, and packaged/bundled UI remains available for connection recovery. The host switcher then lists no Local entry and names the window's address as the current instance. Every start that skips the server, or opens `OPENCHAMBER_SERVER_URL`, says so in `main.log`, because a launcher that inherits these variables leaves no other trace |
-| `OPENCHAMBER_HMR_UI_PORT` | Preferred Vite UI port for desktop dev, default `5173` |
-| `OPENCHAMBER_HMR_API_PORT` | Preferred API port for desktop dev, default `3901` |
-| `OPENCHAMBER_ELECTRON_REMOTE_DEBUGGING_PORT` | Development only: opens Chromium's DevTools protocol on this loopback port so a debugger can attach to the dev window; ignored in packaged builds |
-| `OPENCHAMBER_RUNTIME=desktop` | Set by Electron before starting the web server |
-| `OPENCHAMBER_TARGET_ARCH` | Explicit desktop package architecture (`x64` or `arm64`); Linux requires it to match the native host |
-| `OPENCHAMBER_DESKTOP_NOTIFY=true` | Enables desktop notification flow in the web server |
-| `OPENCHAMBER_SKIP_API_COMPRESSION=true` | Defaulted by Desktop to reduce local CPU overhead |
-| `OPENCHAMBER_STARTUP_PERF=1` | Enables privacy-safe startup phase timings in Desktop/server logs; disabled by default |
-| `OPENCHAMBER_DESKTOP_USER_DATA_DIR` | Test hook used by `profile:startup`: moves the Electron profile (single-instance lock, Chromium caches) so a measured launch does not share it with the installed app |
+| `OHPICHAMBER_ELECTRON_DEV=1` | Marks the runtime as desktop development mode |
+| `OHPICHAMBER_ELECTRON_USE_BUNDLED_UI=1` | Uses staged web assets instead of the HMR dev server |
+| `OHPICHAMBER_SKIP_LOCAL_SERVER=1` | Skips the in-process local OhPiChamber server and uses the configured default remote instance; Desktop imports this from the user's login-shell environment, and packaged/bundled UI remains available for connection recovery. The host switcher then lists no Local entry and names the window's address as the current instance. Every start that skips the server, or opens `OHPICHAMBER_SERVER_URL`, says so in `main.log`, because a launcher that inherits these variables leaves no other trace |
+| `OHPICHAMBER_HMR_UI_PORT` | Preferred Vite UI port for desktop dev, default `5173` |
+| `OHPICHAMBER_HMR_API_PORT` | Preferred API port for desktop dev, default `3901` |
+| `OHPICHAMBER_ELECTRON_REMOTE_DEBUGGING_PORT` | Development only: opens Chromium's DevTools protocol on this loopback port so a debugger can attach to the dev window; ignored in packaged builds |
+| `OHPICHAMBER_RUNTIME=desktop` | Set by Electron before starting the web server |
+| `OHPICHAMBER_TARGET_ARCH` | Explicit desktop package architecture (`x64` or `arm64`); Linux requires it to match the native host |
+| `OHPICHAMBER_DESKTOP_NOTIFY=true` | Enables desktop notification flow in the web server |
+| `OHPICHAMBER_SKIP_API_COMPRESSION=true` | Defaulted by Desktop to reduce local CPU overhead |
+| `OHPICHAMBER_STARTUP_PERF=1` | Enables privacy-safe startup phase timings in Desktop/server logs; disabled by default |
+| `OHPICHAMBER_DESKTOP_USER_DATA_DIR` | Test hook used by `profile:startup`: moves the Electron profile (single-instance lock, Chromium caches) so a measured launch does not share it with the installed app |
 
 ## Native Features Owned Here
 
@@ -433,7 +433,7 @@ Find in files (the contents mode of the sidebar's file search) runs ripgrep. `pr
   (`resolveSplashBackgroundColor`, as the main window), and its document
   paints into it; it does not wait for `ready-to-show`.
 - Quake Mode (`quake-mode.mjs`, `desktop_*_quake_mode*` IPC): global hotkey (``Ctrl+` `` by default) toggles the main window between hidden and a top-attached dropdown (default fullscreen, adjustable down to 30%). Startup opens a normal window; closing hides only while Quake Mode is enabled and a hotkey is registered (`__unassigned__` disables fallback). See [DOCUMENTATION.md](./DOCUMENTATION.md#windows-and-navigation).
-- Mini Chat loads from the local UI origin in HMR dev and `openchamber-ui://` in packaged builds. Native zoom targets the focused window (interface scale in composer; font size in terminal and file editor).
+- Mini Chat loads from the local UI origin in HMR dev and `ohpichamber-ui://` in packaged builds. Native zoom targets the focused window (interface scale in composer; font size in terminal and file editor).
 - New Mini Chat windows default to the managed Chats target. Explicit project/worktree drafts retain their target, existing managed chat sessions reopen in their own directory, and the compact header omits project/branch metadata for Chats. Opening a managed draft back in the main window preserves that target.
 - Multiple native windows.
 - Native notifications. On macOS, viewing a session (the UI's
@@ -452,28 +452,28 @@ Find in files (the contents mode of the sidebar's file search) runs ripgrep. `pr
 - One-click open/reveal/open-in-app actions.
 - Desktop host switcher and deep-link imports.
 - Local and remote instance handling. The switcher lists Local only with the origin main reports for the local server, never with the page's own origin. A window can show another instance's own page, for example after a connect link redirects to that server. Such a page cannot switch to Local in place, because the local server answers only the app's own origins and the local token stays with local pages. The switcher asks main through the remote-safe `desktop_switch_to_local`, and main loads the Local UI into the main window the way `ohpichamber://host/local` does. The command acts only for the main window, because other windows keep the runtime they were opened with. Everywhere else it returns false and the switcher switches in place.
-- Which instance a new window opens on. The main window and the menu New Window open the default instance: on launch the renderer reconnects a relay-capable default host (`restoreDesktopRelayRuntime` with no target). A window opened for a specific instance (the switcher's "Open in new window", a host deep link, Mini Chat) is marked with `--openchamber-explicit-runtime` and keeps that instance. A direct instance arrives as an injected endpoint and skips the restore; a relay-capable one arrives as `--openchamber-relay-host-id`, and the renderer connects it with `reconnectActive`, because boot already set that host's runtime key and a plain restore would treat the window as connected. Mini Chat passes the parent's runtime key, so main resolves a relay-capable parent to its host id. Windows opened for a configured host carry the host's id as a tag (`__ocHostWindowId`), and the renderer reports its live runtime key to main at boot and on every switch (`desktop_set_window_runtime_key`), so `openHostWindow` finds the window to reuse by the live key first and the tag second: a link or notification click for a host that is already open lands in that window instead of opening another.
+- Which instance a new window opens on. The main window and the menu New Window open the default instance: on launch the renderer reconnects a relay-capable default host (`restoreDesktopRelayRuntime` with no target). A window opened for a specific instance (the switcher's "Open in new window", a host deep link, Mini Chat) is marked with `--ohpichamber-explicit-runtime` and keeps that instance. A direct instance arrives as an injected endpoint and skips the restore; a relay-capable one arrives as `--ohpichamber-relay-host-id`, and the renderer connects it with `reconnectActive`, because boot already set that host's runtime key and a plain restore would treat the window as connected. Mini Chat passes the parent's runtime key, so main resolves a relay-capable parent to its host id. Windows opened for a configured host carry the host's id as a tag (`__ocHostWindowId`), and the renderer reports its live runtime key to main at boot and on every switch (`desktop_set_window_runtime_key`), so `openHostWindow` finds the window to reuse by the live key first and the tag second: a link or notification click for a host that is already open lands in that window instead of opening another.
 - SSH host import, connections, logs, and port forwarding.
 - Managed SSH Hosts require OhPiChamber and its Node/Bun runtime. Remote discovery and installation resolve OhPiChamber, Bun, and npm from the user's home, XDG cache, and nvm locations; startup preserves those runtime paths and uses the same SSH authentication, password-protected network binding, and credential cleanup rules. This native SSH path does not apply to Web/PWA, hosted mobile, or Capacitor clients.
 - SSH uses OpenSSH ControlMaster on macOS/Linux. Windows uses independent hidden OpenSSH processes for setup commands and each long-lived forward because Win32 OpenSSH does not support ControlMaster reliably.
 - With ControlMaster, every forward, the main one included, is added with `ssh -O forward`: the master holds the listener, and that command's exit status is the answer. A `-N -L` client through the master would open a remote login shell and exit with that shell's status, which says nothing about the forward. The connection monitor then watches the local port and the master.
-- A managed SSH instance runs one server per remote host. The server outlives the SSH session by default (`keepRunning`), so every connect first asks the remote CLI (`ohpichamber status --json`) what is already running and reuses a server that fits the instance's password. `/api/system/info` is public, so an answer proves nothing about the password: the server has to accept it on `/auth/session`, or have none when the instance has none. An instance without a password starts servers with the `OPENCHAMBER_UI_PASSWORD` the remote login shell sets, so a protected server is checked against that one; the probe pipes it to curl on the remote, so the desktop never asks for it and it stays out of command lines. Among the servers that fit, a CLI-started daemon of another app version, or one whose bind address no longer matches the instance's network setting, is stopped and replaced. A registered server that is passed over gets a line in the connect log saying why. Foreground servers and servers with another password are neither reused nor stopped. With `keepRunning` off, disconnecting stops an adopted daemon the same way it stops one this session started. The server is shared by every client that fits it, so that stop also ends it for any other client still connected. Starting a server without this lookup leaks one server process per reconnect.
+- A managed SSH instance runs one server per remote host. The server outlives the SSH session by default (`keepRunning`), so every connect first asks the remote CLI (`ohpichamber status --json`) what is already running and reuses a server that fits the instance's password. `/api/system/info` is public, so an answer proves nothing about the password: the server has to accept it on `/auth/session`, or have none when the instance has none. An instance without a password starts servers with the `OHPICHAMBER_UI_PASSWORD` the remote login shell sets, so a protected server is checked against that one; the probe pipes it to curl on the remote, so the desktop never asks for it and it stays out of command lines. Among the servers that fit, a CLI-started daemon of another app version, or one whose bind address no longer matches the instance's network setting, is stopped and replaced. A registered server that is passed over gets a line in the connect log saying why. Foreground servers and servers with another password are neither reused nor stopped. With `keepRunning` off, disconnecting stops an adopted daemon the same way it stops one this session started. The server is shared by every client that fits it, so that stop also ends it for any other client still connected. Starting a server without this lookup leaks one server process per reconnect.
 - Tunnel lifecycle integration through the web server runtime.
 - Remote dev-server previews use a direct WebSocket tunnel when the instance has an HTTP address. Relay-only instances keep the encrypted relay transport in the renderer and bridge its raw bytes to the browser panel through a local Electron listener.
 - Auto-update checks, downloads, and restart/apply flow.
 - Browser keys and mouse buttons for a page in the browser panel (`browser-panel-navigation.mjs`): Cmd+R (Ctrl+R off macOS) reloads the page, with Shift past the cache, and a mouse's side buttons go back and forward in that page's history. A focused page takes the keyboard before the app's shortcuts and menu, so main reads these on the page's own `before-input-event` and `before-mouse-event`. The toolbar's Cmd+R is handled in the renderer (`BrowserPane.tsx`). Off macOS the View menu's Reload still reloads the whole window when the focus is outside the page.
-- The browser panel runs in a separate `persist:openchamber-browser` session (`browser-panel-security.mjs`, `browser-panel-cookies.mjs`, `browser-panel-navigation.mjs`). Storage clears only via the scoped clear-data command; device, location, and device-picker permissions are denied; clipboard reads require a focused literal `localhost` page; self-signed loopback HTTPS is allowed while external cert errors stay blocked; session cookies receive an expiry before quit; pages see a plain Chrome user agent except Google sign-in hosts (`accounts.google.com`, `accounts.youtube.com`) which retain `Electron/`; and `window.open` popups keep `window.opener` in a sandboxed child window (while `target=_blank` links open panel tabs and isolated-space links stay in place). See [DOCUMENTATION.md](./DOCUMENTATION.md#browser-panel) for the full invariants.
+- The browser panel runs in a separate `persist:ohpichamber-browser` session (`browser-panel-security.mjs`, `browser-panel-cookies.mjs`, `browser-panel-navigation.mjs`). Storage clears only via the scoped clear-data command; device, location, and device-picker permissions are denied; clipboard reads require a focused literal `localhost` page; self-signed loopback HTTPS is allowed while external cert errors stay blocked; session cookies receive an expiry before quit; pages see a plain Chrome user agent except Google sign-in hosts (`accounts.google.com`, `accounts.youtube.com`) which retain `Electron/`; and `window.open` popups keep `window.opener` in a sandboxed child window (while `target=_blank` links open panel tabs and isolated-space links stay in place). See [DOCUMENTATION.md](./DOCUMENTATION.md#browser-panel) for the full invariants.
 
 ## IPC Pattern
 
 `desktop_get_current_window_state` includes the native `visible` boolean, true
 only for a shown, non-minimized window. The read-only
-`openchamber:window-visibility` event carries that same boolean on show, hide,
+`ohpichamber:window-visibility` event carries that same boolean on show, hide,
 minimize and restore. Shared quota readouts use it to stop provider refresh in
 hidden windows. Focus changes do not change visibility. Chromium's document
 visibility is insufficient here because desktop disables background throttling.
 
-On macOS, `openchamber:window-resized` asks the renderer to refresh titlebar
+On macOS, `ohpichamber:window-resized` asks the renderer to refresh titlebar
 geometry after a resize and when the window enters or leaves fullscreen. Native
 fullscreen transitions can change the titlebar insets without changing window
 bounds.
@@ -483,7 +483,7 @@ Renderer code should call the desktop bridge exposed by `preload.mjs`. Do not im
 Add new native capabilities in this order:
 
 1. Add or update the `preload.mjs` bridge only if a new renderer-facing shape is needed.
-2. Add the real command handling in `main.mjs` under `openchamber:invoke`.
+2. Add the real command handling in `main.mjs` under `ohpichamber:invoke`.
 3. Gate privileged commands in main process logic so remote pages cannot access local filesystem or shell capabilities. A command added to `COMMANDS_SAFE_FOR_REMOTE` (`remote-page-policy.mjs`) takes input from, and answers, another server's page: parse what it stores and strip credentials from what it returns (`remote-page-policy.mjs`). Splash colours, for example, end up in the trusted splash page, and `desktop_hosts_get` hands remote pages the host list without tokens or auth headers.
 4. Keep shared UI runtime contracts in `packages/ui` and server/runtime APIs in `packages/web` when the behavior is not inherently native.
 
@@ -499,7 +499,7 @@ Linux `.deb` and `.rpm` installs keep manual updates through the system package 
 
 ### Testing the update path without publishing
 
-A build that carries the `OPENCHAMBER_UPDATER_E2E_BUILD=1` marker in its main bundle, run with `OPENCHAMBER_E2E=1` and `OPENCHAMBER_UPDATER_E2E_URL` pointing at a loopback feed, reads that feed instead of GitHub. `scripts/updater-e2e-fixture.mjs` stages and serves it. All three gates are required; the startup log line `updater feed configured { provider: 'generic', target: 'http://127.0.0.1:<port>/' }` is the only proof a run is reading the local feed rather than GitHub. See [`scripts/updater-e2e-fixture.md`](./scripts/updater-e2e-fixture.md) for the fixture steps.
+A build that carries the `OHPICHAMBER_UPDATER_E2E_BUILD=1` marker in its main bundle, run with `OHPICHAMBER_E2E=1` and `OHPICHAMBER_UPDATER_E2E_URL` pointing at a loopback feed, reads that feed instead of GitHub. `scripts/updater-e2e-fixture.mjs` stages and serves it. All three gates are required; the startup log line `updater feed configured { provider: 'generic', target: 'http://127.0.0.1:<port>/' }` is the only proof a run is reading the local feed rather than GitHub. See [`scripts/updater-e2e-fixture.md`](./scripts/updater-e2e-fixture.md) for the fixture steps.
 
 ## Logs And Data
 

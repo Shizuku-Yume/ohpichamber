@@ -46,7 +46,7 @@ const bindingRead: SourceControlBindingRead = {
 };
 
 const LABELS: Label[] = [{ name: 'bug', color: 'd73a4a' }, { name: 'docs' }];
-const STORAGE_KEY = 'openchamber.repositoryFilters.v1';
+const STORAGE_KEY = 'ohpichamber.repositoryFilters.v1';
 const LIST_FILTER_KEY = ['github', 'github.com', 'acme/app', 'issue'].join('\u0000');
 
 /** The `label` params of every list read the app sent, oldest first. */

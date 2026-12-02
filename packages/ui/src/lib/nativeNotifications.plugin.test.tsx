@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 
 import { installHookTestDom } from '@/components/session/sidebar/test-utils/testDom';
 import { canonicalSession } from '@/components/session/sidebar/test-utils/canonicalSession';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 // Run the real session actions on Android through the real Capacitor plugin
 // proxy, against an in-memory native bridge and notification shade. This file
@@ -55,7 +55,7 @@ const capacitorGlobal: CapacitorGlobal = {
       }
       // As PushBannersPlugin: a banner goes only while it shows the push the view listed.
       const seen = options.banners ?? [];
-      shade = shade.filter((shown) => !seen.some((banner) => sameSlot(banner, shown) && banner.nid === shown.data['openchamber.nid']));
+      shade = shade.filter((shown) => !seen.some((banner) => sameSlot(banner, shown) && banner.nid === shown.data['ohpichamber.nid']));
       onRemoval?.();
       return;
     }
@@ -83,7 +83,7 @@ globalThis.fetch = Object.assign((input: string | URL | Request) => {
   return Promise.reject(new TypeError('fetch failed'));
 }, { preconnect: () => { } });
 
-storage.set('openchamber.mobile.connections.v1', JSON.stringify([
+storage.set('ohpichamber.mobile.connections.v1', JSON.stringify([
   { id: 'a', label: 'A', candidates: [{ kind: 'direct', url: 'https://a.example' }], serverId: 'srv_a', lastUsedAt: 2 },
   { id: 'b', label: 'B', candidates: [{ kind: 'direct', url: 'https://b.example' }], serverId: 'srv_b', lastUsedAt: 1 },
 ]));
@@ -108,15 +108,15 @@ afterAll(() => {
 const session = (id: string, extra: Partial<Session> = {}) => canonicalSession(id, '/repo', extra);
 // SAFETY: workflow-agent/operator-child parentage predates the strict operational schema;
 // the store rows a paired server synced still carry it, and the clear resolves it as a superset.
-const linked = (id: string, kind: 'workflow-agent' | 'operator-child', parentID: string) => canonicalSession(id, '/repo', { metadata: { openchamber: { kind, parentID } } as never });
+const linked = (id: string, kind: 'workflow-agent' | 'operator-child', parentID: string) => canonicalSession(id, '/repo', { metadata: { ohpichamber: { kind, parentID } } as never });
 
 let nextNid = 1;
 const banner = (sessionId: string, serverId = 'srv_a'): Banner => ({
   id: 0,
   tag: `ready-${sessionId}@${serverId}`,
-  data: { sessionId, serverId, 'openchamber.nid': String(nextNid++) },
+  data: { sessionId, serverId, 'ohpichamber.nid': String(nextNid++) },
 });
-const pullRequestAlert: Banner = { id: 0, tag: 'pr-12', data: { serverId: 'srv_a', 'openchamber.nid': '900' } };
+const pullRequestAlert: Banner = { id: 0, tag: 'pr-12', data: { serverId: 'srv_a', 'ohpichamber.nid': '900' } };
 
 const nextRemoval = () => new Promise<void>((resolve) => {
   onRemoval = resolve;
@@ -132,7 +132,7 @@ beforeEach(() => {
     linked('workflow', 'workflow-agent', 'parent'),
     linked('operator', 'operator-child', 'workflow'),
     canonicalSession('nested', '/repo', { parentSessionId: 'operator' }),
-    canonicalSession('review', '/repo', { metadata: { openchamber: { kind: 'review', originalSessionID: 'parent' } } }),
+    canonicalSession('review', '/repo', { metadata: { ohpichamber: { kind: 'review', originalSessionID: 'parent' } } }),
     session('other'),
   ], [], 'ready');
 });

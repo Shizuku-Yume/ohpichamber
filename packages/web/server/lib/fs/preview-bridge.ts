@@ -1,5 +1,5 @@
 
-const PREVIEW_BRIDGE_CHANNEL = 'openchamber-preview-bridge';
+const PREVIEW_BRIDGE_CHANNEL = 'ohpichamber-preview-bridge';
 
 const BRIDGE_SOURCE = `(function () {
   if (window.parent === window) return;
@@ -69,7 +69,7 @@ const STORAGE_SOURCE = `(function () {
   }
 })();`;
 
-const BRIDGE_TAG = `<script data-openchamber-preview-bridge>${STORAGE_SOURCE}${BRIDGE_SOURCE}</script>`;
+const BRIDGE_TAG = `<script data-ohpichamber-preview-bridge>${STORAGE_SOURCE}${BRIDGE_SOURCE}</script>`;
 
 const UTF8_BOM = [0xef, 0xbb, 0xbf];
 

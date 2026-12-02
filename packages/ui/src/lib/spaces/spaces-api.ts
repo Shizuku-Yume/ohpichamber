@@ -1,4 +1,4 @@
-// The host's routes of the isolated-spaces journey, `/api/openchamber/spaces`, as the screens call
+// The host's routes of the isolated-spaces journey, `/api/ohpichamber/spaces`, as the screens call
 // them. Every answer is parsed here, once, into the types the screens use; a failure is a thrown
 // `SpacesRequestError` with the server's stable code, never an empty answer that would read as
 // "no spaces". The contract is `packages/web/server/lib/spaces/DOCUMENTATION.md`, "The journey".
@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
-const SPACES_ROUTE = '/api/openchamber/spaces';
+const SPACES_ROUTE = '/api/ohpichamber/spaces';
 
 const spaceIdSchema = z.string().regex(/^[0-9a-f]{12}$/);
 
@@ -95,7 +95,7 @@ const grantSchema = z.discriminatedUnion('kind', [
 
 export type SpaceGrant = z.infer<typeof grantSchema>;
 
-/** The steps of a creation, in order, as `openchamber:space-progress` announces them. */
+/** The steps of a creation, in order, as `ohpichamber:space-progress` announces them. */
 const SPACE_CREATION_STEPS = ['checking_place', 'creating', 'setting_network', 'bringing_code', 'ready'] as const;
 
 export type SpaceCreationStep = (typeof SPACE_CREATION_STEPS)[number];
@@ -228,7 +228,7 @@ type SpaceCleanUp = z.infer<typeof spaceCleanUpSchema>;
 export const readSpaceDisk = (placeId: string, signal?: AbortSignal): Promise<SpaceDisk> =>
   request(`${SPACES_ROUTE}/places/${encodeURIComponent(placeId)}/disk`, spaceDiskSchema, { signal });
 
-/** Removes what OpenChamber can make again on the place; Docker keeps whatever is in use. */
+/** Removes what OhPiChamber can make again on the place; Docker keeps whatever is in use. */
 export const cleanUpSpaceDisk = (placeId: string): Promise<SpaceCleanUp> =>
   request(`${SPACES_ROUTE}/places/${encodeURIComponent(placeId)}/clean-up`, spaceCleanUpSchema, { method: 'POST' });
 

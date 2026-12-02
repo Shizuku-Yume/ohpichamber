@@ -8,8 +8,8 @@ import {
   GUEST_REQUEST_RESPONSE_MAX,
   GUEST_REQUEST_TIMEOUT_MS,
   isGuestRequestPath,
-  OPENCHAMBER_HOST_CALLBACK_URL,
-  OPENCHAMBER_SERVICE_DATA_DIR,
+  OHPICHAMBER_HOST_CALLBACK_URL,
+  OHPICHAMBER_SERVICE_DATA_DIR,
 } from 'ohpichamber-sdk';
 
 import { isGuestPackageUnloaded } from './catalog.js';
@@ -27,7 +27,7 @@ const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const SERVICE_READY_TIMEOUT_MS = 15_000;
 const SERVICE_KILL_TIMEOUT_MS = 5_000;
 const SERVICE_HEALTH_PATH = '/health';
-const OPENCHAMBER_SERVICE_AUTH_HEADER = 'authorization';
+const OHPICHAMBER_SERVICE_AUTH_HEADER = 'authorization';
 type ServiceHeaders = { Accept: string; authorization: string; 'Content-Type'?: string };
 
 type ServiceRuntime = {
@@ -134,7 +134,7 @@ const waitForServiceReady = async (port: number, token: string, shouldStop = () 
         method: 'GET',
         headers: {
           Accept: 'application/json',
-          [OPENCHAMBER_SERVICE_AUTH_HEADER]: `Bearer ${token}`,
+          [OHPICHAMBER_SERVICE_AUTH_HEADER]: `Bearer ${token}`,
         },
         signal: AbortSignal.timeout(1_500),
       });
@@ -404,15 +404,15 @@ const startGuestService = async ({
   }
   const env: NodeJS.ProcessEnv = {
     ...inheritedServiceEnv(process.env),
-    OPENCHAMBER_SERVICE_PORT: String(port),
+    OHPICHAMBER_SERVICE_PORT: String(port),
     [SERVICE_TOKEN_ENV]: token,
-    [OPENCHAMBER_SERVICE_DATA_DIR]: dataDir,
+    [OHPICHAMBER_SERVICE_DATA_DIR]: dataDir,
     ELECTRON_RUN_AS_NODE: '1',
   };
   if (Object.keys(socketEnv).length > 0) {
-    env.OPENCHAMBER_SERVICE_SOCKETS = JSON.stringify(socketEnv);
+    env.OHPICHAMBER_SERVICE_SOCKETS = JSON.stringify(socketEnv);
   }
-  env[OPENCHAMBER_HOST_CALLBACK_URL] = await hostCallbackUrl();
+  env[OHPICHAMBER_HOST_CALLBACK_URL] = await hostCallbackUrl();
   if (cancelled()) {
     throw stoppedError();
   }
@@ -590,7 +590,7 @@ export const openGuestServiceRequest = async ({
   const headers: ServiceHeaders = {
     ...extraHeaders,
     Accept: accept,
-    [OPENCHAMBER_SERVICE_AUTH_HEADER]: `Bearer ${runtime.token}`,
+    [OHPICHAMBER_SERVICE_AUTH_HEADER]: `Bearer ${runtime.token}`,
   };
   if (body !== undefined && method !== 'GET') {
     headers['Content-Type'] = 'application/json';

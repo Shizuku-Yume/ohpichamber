@@ -8,7 +8,7 @@ import type {
  RuntimeAPIs,
  SourceControlAPI,
 } from '@/lib/api/types';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { buildLinkedIssue, getLinkedSidebarChanges, getLinkedSidebarIssues, withLinkedIssue } from '@/lib/linkedIssues';
 import { createRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { buildSessionIssueItems } from '@/components/session/sidebar/sessions/sessionPrSummaries';

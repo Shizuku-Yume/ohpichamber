@@ -116,7 +116,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 const mount = async () => {
-  localStorage.removeItem('openchamber.chatDrafts.v2');
+  localStorage.removeItem('ohpichamber.chatDrafts.v2');
   useDirectoryStore.setState({ currentDirectory: '/workspace' });
   useSessionUIStore.setState({ currentSessionId: SESSION_ID, currentSessionDirectory: '/workspace', newSessionDraft: { ...useSessionUIStore.getState().newSessionDraft, open: false } });
   useBtwStore.getState().clearPanelState(SESSION_ID);

@@ -7,8 +7,8 @@ import type {
   RemoteClientRecord,
   RemoteClientRevokeResult,
   RelayHostStatus,
-} from '@openchamber/ui/lib/api/types';
-import { runtimeFetch } from '@openchamber/ui/lib/runtime-fetch';
+} from '@ohpichamber/ui/lib/api/types';
+import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
 import { z } from 'zod';
 
 const jsonOrNull = async <T>(response: Response): Promise<T | null> => {
@@ -27,9 +27,9 @@ const requestRelayHostStatus = async (path: string, method: 'GET' | 'POST'): Pro
 };
 
 export const createWebClientAuthAPI = (): ClientAuthAPI => ({
-  getRelayHostStatus: () => requestRelayHostStatus('/api/openchamber/relay/status', 'GET'),
+  getRelayHostStatus: () => requestRelayHostStatus('/api/ohpichamber/relay/status', 'GET'),
 
-  resetRelayIdentity: () => requestRelayHostStatus('/api/openchamber/relay/reset-identity', 'POST'),
+  resetRelayIdentity: () => requestRelayHostStatus('/api/ohpichamber/relay/reset-identity', 'POST'),
 
   async listClients(): Promise<RemoteClientRecord[]> {
     const response = await runtimeFetch('/api/client-auth/clients', {

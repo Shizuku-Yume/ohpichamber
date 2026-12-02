@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ImageModel, Model } from '@openchamber/agent-contract';
+import type { ImageModel, Model } from '@ohpichamber/agent-contract';
 import { selectCatalogLoadedForDirectory, selectModelsForDirectory, useConfigStore } from '@/stores/useConfigStore';
 import { toConfigDirectoryKey } from '@/stores/config/directories';
 

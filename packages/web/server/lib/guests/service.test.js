@@ -28,8 +28,8 @@ const writeFixture = async () => {
   await fs.mkdir(path.join(packageRoot, 'service'), { recursive: true });
   await fs.writeFile(path.join(packageRoot, 'service', 'main.js'), `
 import http from 'node:http';
-const port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-const token = process.env.OPENCHAMBER_SERVICE_TOKEN;
+const port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+const token = process.env.OHPICHAMBER_SERVICE_TOKEN;
 http.createServer((req, res) => {
   if (req.headers.authorization !== \`Bearer \${token}\`) {
     res.writeHead(401);
@@ -38,7 +38,7 @@ http.createServer((req, res) => {
   }
   if (req.url === '/data-dir') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ dataDir: process.env.OPENCHAMBER_SERVICE_DATA_DIR }));
+    res.end(JSON.stringify({ dataDir: process.env.OHPICHAMBER_SERVICE_DATA_DIR }));
     return;
   }
   if (req.url === '/state-home') {
@@ -151,7 +151,7 @@ describe('guest service proxy', () => {
   test('does not start from a folder listed from its last loaded manifest', async () => {
     const { dir, persistPath, packageRoot } = await writeFixture();
     try {
-      const manifest = { name: 'docker', version: '1.0.0', openchamber: { apiVersion: 1, contributes: {
+      const manifest = { name: 'docker', version: '1.0.0', ohpichamber: { apiVersion: 1, contributes: {
         panel: { id: 'docker', name: 'Docker', icon: 'window', entry: 'panel/index.html' },
         service: { entry: 'service/main.js', runtime: 'host' },
       } } };

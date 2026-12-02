@@ -86,7 +86,7 @@ const LEGACY_WORKSPACE_ID = 'legacy';
 const SESSION_COMMENTS_SETTING_KEY = 'linearSessionComments';
 
 function resolveDataDir() {
-  const fromEnv = readEnv('OPENCHAMBER_DATA_DIR');
+  const fromEnv = readEnv('OHPICHAMBER_DATA_DIR');
   if (fromEnv) {
     return path.resolve(fromEnv);
   }
@@ -453,7 +453,7 @@ export function toLinearPublicStatus(auth: LinearAuth | null | undefined, worksp
 }
 
 export function getLinearClientId() {
-  const fromEnv = readEnv('OPENCHAMBER_LINEAR_CLIENT_ID');
+  const fromEnv = readEnv('OHPICHAMBER_LINEAR_CLIENT_ID');
   if (fromEnv) return fromEnv;
   const stored = readSettingString('linearClientId');
   if (stored) return stored;
@@ -461,13 +461,13 @@ export function getLinearClientId() {
 }
 
 export function getLinearClientSecret() {
-  const fromEnv = readEnv('OPENCHAMBER_LINEAR_CLIENT_SECRET');
+  const fromEnv = readEnv('OHPICHAMBER_LINEAR_CLIENT_SECRET');
   if (fromEnv) return fromEnv;
   return readSettingString('linearClientSecret');
 }
 
 export function getLinearScopes() {
-  const fromEnv = readEnv('OPENCHAMBER_LINEAR_SCOPES');
+  const fromEnv = readEnv('OHPICHAMBER_LINEAR_SCOPES');
   if (fromEnv) return fromEnv;
   const stored = readSettingString('linearScopes');
   if (stored) return stored;
@@ -476,11 +476,11 @@ export function getLinearScopes() {
 
 const trimTrailingSlashes = (value: string) => value.replace(/\/+$/, '');
 
-export const LINEAR_SIGN_IN_SETTING = 'OPENCHAMBER_LINEAR_BROKER_URL';
+export const LINEAR_SIGN_IN_SETTING = 'OHPICHAMBER_LINEAR_BROKER_URL';
 export const LINEAR_SIGN_IN_SETTINGS_KEY = 'linearBrokerUrl';
 
 export function getLinearBrokerUrl() {
-  const fromEnv = readEnv('OPENCHAMBER_LINEAR_BROKER_URL');
+  const fromEnv = readEnv('OHPICHAMBER_LINEAR_BROKER_URL');
   if (fromEnv) return trimTrailingSlashes(fromEnv);
   const stored = readSettingString('linearBrokerUrl');
   if (stored) return trimTrailingSlashes(stored);
@@ -488,7 +488,7 @@ export function getLinearBrokerUrl() {
 }
 
 function getExplicitLinearRedirectUri() {
-  const fromEnv = readEnv('OPENCHAMBER_LINEAR_REDIRECT_URI');
+  const fromEnv = readEnv('OHPICHAMBER_LINEAR_REDIRECT_URI');
   if (fromEnv) return fromEnv;
   const stored = readSettingString('linearRedirectUri');
   if (stored) return stored;

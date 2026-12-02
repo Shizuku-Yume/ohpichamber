@@ -1,6 +1,6 @@
 # Scheduled Tasks module
 
-Server-owned scheduled task runtime and routes for OpenChamber-only automation.
+Server-owned scheduled task runtime and routes for OhPiChamber-only automation.
 
 ## Scope
 
@@ -92,7 +92,7 @@ Missing project background is a smaller loss than skipping the task, so knowledg
 
 ### Why Auto selection passes through prompt options
 
-`resolveRunSelection` passes `CapturedSendOptions` (or `openchamber/auto` when configured as default/pinned) into `sessionService.create` and `sessionService.send`; Host prompt delivery resolves `openchamber/auto` before execution rather than sending the sentinel to the Agent Service.
+`resolveRunSelection` passes `CapturedSendOptions` (or `ohpichamber/auto` when configured as default/pinned) into `sessionService.create` and `sessionService.send`; Host prompt delivery resolves `ohpichamber/auto` before execution rather than sending the sentinel to the Agent Service.
 ### Why model checks reuse target validation and tolerate paused stale targets
 
 An enabled targeted save reuses its validated directory so the guard and catalog
@@ -116,12 +116,12 @@ follow requests live exactly as long as the connection receiving their changes.
 Chats (sessions outside any project) can have scheduled tasks too. They are
 scheduled like one more project, with four differences:
 
-- **Identity.** The UI and the routes address the scope as `openchamber:chats`
+- **Identity.** The UI and the routes address the scope as `ohpichamber:chats`
   (the UI's `CHAT_DRAFT_PROJECT_ID`). A colon is not a valid Windows file name,
   so tasks are stored under the chats root's path id
   (`createProjectIdFromPath(<chats root>)`, the same id agent memory uses for
   chats). The service maps the public id to the storage id on the way in, and
-  `openchamber:scheduled-task-ran` events map it back on the way out.
+  `ohpichamber:scheduled-task-ran` events map it back on the way out.
 - **One new chat per run.** A project run works in the project path. A chats run
   creates `<chats root>/<yyyy-mm-dd>/session-<uuid>`, the layout the UI uses for
   a new chat, and starts the session there, so each run lands in the sidebar's
@@ -131,14 +131,14 @@ scheduled like one more project, with four differences:
 - **No loop files.** The chats root is not a repository. User-scope loops
   already run once per project, so the chats scope never discovers loops.
 - **Scope resolution.** `resolveProjectID({ projectId, workspaceId })` maps
-  `openchamber:chats` to the chats storage id via `chatsScope.toStorageID` and
+  `ohpichamber:chats` to the chats storage id via `chatsScope.toStorageID` and
   resolves `workspaceId` through `resolveWorkspaceScope` (`hostProjectId`);
   unmatched projects or unauthorized workspaces fail with 404.
 
-The chats root is `OPENCHAMBER_CHATS_DIR` (default `<config root>/chats`).
+The chats root is `OHPICHAMBER_CHATS_DIR` (default `<config root>/chats`).
 ## Cross-instance occurrence claiming
 
-Multiple OpenChamber server processes can share the same on-disk project config
+Multiple OhPiChamber server processes can share the same on-disk project config
 (for example CLI `serve` on port 3000 and the Electron desktop server on port
 57123). Each process keeps its own timers, so without coordination a daily (or
 weekly / cron / once) slot would dispatch twice.
@@ -158,7 +158,7 @@ in shared project config under the project write lock:
   other project's tasks are still scheduled. Only `listProjects` failing
   aborts the sync as a whole. `syncProject` for one project still throws, so
   a route for that project reports the failure.
-- The sharing processes may run different OpenChamber versions. Normalization
+- The sharing processes may run different OhPiChamber versions. Normalization
   keeps only the fields a build knows, so every writer persists tasks it did
   not change verbatim from disk and swaps only `state` onto a task whose state
   it updated; a task goes out normalized only when it was deliberately
@@ -273,7 +273,7 @@ A task either pins model/variant (`execution.providerID`, `modelID`, `variant`) 
 
 ## Dispatch outcome
 
-A new-session run persists `lastStatus: 'success'` (or `'error'`) after dispatch and emits `openchamber:scheduled-task-ran` with that status; task status does not track the session's later completion. Worktree cleanup tracks execution settlement separately.
+A new-session run persists `lastStatus: 'success'` (or `'error'`) after dispatch and emits `ohpichamber:scheduled-task-ran` with that status; task status does not track the session's later completion. Worktree cleanup tracks execution settlement separately.
 
 ## Worktree isolation
 
@@ -341,7 +341,7 @@ last closing parenthesis before selecting the start-time field.
 
 - `packages/web/server/lib/scheduled-tasks/runtime.ts`: next-run computation, timers/queueing, concurrency controls (`maxGlobalConcurrency = 4`, `maxProjectConcurrency = 2`), session create + `sessionService.send` / `sessionService.control`, worktree cleanup waits, and task-run events.
 - `packages/web/server/lib/scheduled-tasks/loops.ts`: discovers `.agents/loops/*.md` (project scope up to worktree root via `../host/shared.js`) and `~/.agents/loops/*.md` (user scope); `syncProject` reconciles loops on startup, list load, save, and delete.
-- `packages/web/server/lib/scheduled-tasks/routes.ts`: CRUD, target eligibility, loop-file toggles/deletes, manual runs, status, and `/api/openchamber/events` SSE stream.
+- `packages/web/server/lib/scheduled-tasks/routes.ts`: CRUD, target eligibility, loop-file toggles/deletes, manual runs, status, and `/api/ohpichamber/events` SSE stream.
 
 ## Loop file format
 
@@ -420,7 +420,7 @@ project write lock on every `syncProject` when the project path is known:
   here) or `outdated` (enabled, then the file changed); the UI explains the
   pause from it. The field is never stored.
 - **Agent tool and CLI.** `setEnabled` (behind `schedule.toggle` and
-  `openchamber schedule enable|disable`) changes a loop task the way the
+  `ohpichamber schedule enable|disable`) changes a loop task the way the
   Scheduled tasks checkbox does, through the loop file. It refuses (409) to
   enable a paused project-scope loop: the approval is the user's decision in
   Scheduled tasks, never an agent's or a script's. Disabling works for every
@@ -453,9 +453,9 @@ project write lock on every `syncProject` when the project path is known:
   - `PATCH /api/projects/:projectId/scheduled-tasks/:taskId/loop-file`
   - `DELETE /api/projects/:projectId/scheduled-tasks/:taskId/loop-file`
   - `POST /api/projects/:projectId/scheduled-tasks/:taskId/run`
-  - `GET /api/openchamber/scheduled-tasks/status`
-  - `GET /api/openchamber/events`
+  - `GET /api/ohpichamber/scheduled-tasks/status`
+  - `GET /api/ohpichamber/events`
 
-The shared `/api/openchamber/events` stream also carries web notifications.
+The shared `/api/ohpichamber/events` stream also carries web notifications.
 Its connection ownership and browser capability flag stay unchanged. Delivery
 and duplicate handling are documented in `../notifications/DOCUMENTATION.md`.

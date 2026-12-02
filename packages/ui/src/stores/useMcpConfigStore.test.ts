@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { toast } from 'sonner';
-import type { MCPApplyResult, MCPConfigurationState, MCPConfigureRequest, MCPServerConfig } from '@openchamber/agent-contract';
-import { MCPApplyResultSchema } from '@openchamber/agent-contract';
+import type { MCPApplyResult, MCPConfigurationState, MCPConfigureRequest, MCPServerConfig } from '@ohpichamber/agent-contract';
+import { MCPApplyResultSchema } from '@ohpichamber/agent-contract';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 
 const server: MCPServerConfig = { serverId: 'tools', label: 'Tools', enabled: true, scope: 'project' as const, transport: { type: 'stdio', command: 'mcp-tools', args: [] } };

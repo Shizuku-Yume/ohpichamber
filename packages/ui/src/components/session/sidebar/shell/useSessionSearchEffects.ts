@@ -14,7 +14,7 @@ export const useSessionSearchEffects = ({ enabled = true, sessionSearchInputRef 
       sessionSearchInputRef.current?.focus();
       sessionSearchInputRef.current?.select();
     };
-    window.addEventListener('openchamber:sidebar-session-search', handleOpenRequest);
-    return () => window.removeEventListener('openchamber:sidebar-session-search', handleOpenRequest);
+    window.addEventListener('ohpichamber:sidebar-session-search', handleOpenRequest);
+    return () => window.removeEventListener('ohpichamber:sidebar-session-search', handleOpenRequest);
   }, [enabled, sessionSearchInputRef]);
 };

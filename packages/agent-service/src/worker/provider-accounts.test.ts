@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { YAML } from 'bun';
 import { z } from 'zod';
-import { CounterSchema, EntityIdSchema, ProviderAccountSchema } from '@openchamber/agent-contract';
+import { CounterSchema, EntityIdSchema, ProviderAccountSchema } from '@ohpichamber/agent-contract';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
@@ -34,7 +34,7 @@ for (const legacyPin of [false, true]) test(`removing a ${legacyPin ? 'legacy' :
     await credentials().account(providerId, { action: 'select', expectedRevision: '2', credentialRef: reference }, '3');
     if (legacyPin) {
       const state = YAML.parse(await readFile(runtime.modelsPath, 'utf8'));
-      delete state.openchamber.defaultCredentials[providerId];
+      delete state.ohpichamber.defaultCredentials[providerId];
       await writeFile(runtime.modelsPath, YAML.stringify(state));
       runtime.authStorage.close();
       resetSettingsForTest();
@@ -54,7 +54,7 @@ for (const legacyPin of [false, true]) test(`removing a ${legacyPin ? 'legacy' :
     let failed = false;
     const flush = spyOn(runtime.settings, 'flush').mockImplementation(async () => {
       const state = YAML.parse(await readFile(runtime.modelsPath, 'utf8'));
-      if (!failed && state.openchamber.defaultCredentials[providerId] === null) {
+      if (!failed && state.ohpichamber.defaultCredentials[providerId] === null) {
         failed = true;
         throw new Error('Fixture metadata refusal');
       }
@@ -70,7 +70,7 @@ for (const legacyPin of [false, true]) test(`removing a ${legacyPin ? 'legacy' :
 
     expect(OldProviderAccountsSchema.parse(await credentials().account(providerId, { action: 'remove', expectedRevision: '3', credentialRef: reference }, '4')).accounts).toEqual([]);
     expect(runtime.models.defaultCredentialRef(providerId)).toBeNull();
-    expect(YAML.parse(await readFile(runtime.modelsPath, 'utf8')).openchamber.defaultCredentials[providerId]).toBeNull();
+    expect(YAML.parse(await readFile(runtime.modelsPath, 'utf8')).ohpichamber.defaultCredentials[providerId]).toBeNull();
     expect(await credentials().selection(providerId, '4')).toMatchObject({ selectionMode: 'automatic', pinnedCredentialRef: null });
     runtime.authStorage.close();
     resetSettingsForTest();
@@ -106,7 +106,7 @@ test('automatic selection persists over legacy pins without changing private pro
     const reference = first.auth.credentialRef;
     await credentials().account(providerId, { action: 'select', expectedRevision: '4', credentialRef: reference }, '5');
     const legacy = YAML.parse(await readFile(runtime.modelsPath, 'utf8'));
-    delete legacy.openchamber.defaultCredentials[providerId];
+    delete legacy.ohpichamber.defaultCredentials[providerId];
     await writeFile(runtime.modelsPath, YAML.stringify(legacy));
     await reopen();
     expect(await credentials().selection(providerId, '5')).toMatchObject({ selectionMode: 'pinned', pinnedCredentialRef: reference });
@@ -119,7 +119,7 @@ test('automatic selection persists over legacy pins without changing private pro
     let failed = false;
     const flush = spyOn(runtime.settings, 'flush').mockImplementation(async () => {
       const current = YAML.parse(await readFile(runtime.modelsPath, 'utf8'));
-      if (!failed && current.openchamber.defaultCredentials[providerId] === null) {
+      if (!failed && current.ohpichamber.defaultCredentials[providerId] === null) {
         failed = true;
         throw new Error('Fixture settings flush failure');
       }
@@ -136,8 +136,8 @@ test('automatic selection persists over legacy pins without changing private pro
     expect(OldProviderAccountsSchema.parse(automatic).revision).toBe('6');
     expect(automatic.accounts.find(account => account.active)?.credentialRef).toBe(reference);
     const persisted = YAML.parse(await readFile(runtime.modelsPath, 'utf8'));
-    expect(persisted.openchamber.defaultCredentials[providerId]).toBeNull();
-    persisted.openchamber.providers[providerId].credentialRef = reference;
+    expect(persisted.ohpichamber.defaultCredentials[providerId]).toBeNull();
+    persisted.ohpichamber.providers[providerId].credentialRef = reference;
     await writeFile(runtime.modelsPath, YAML.stringify(persisted));
     await reopen();
     expect(await credentials().selection(providerId, '6')).toMatchObject({ selectionMode: 'automatic', pinnedCredentialRef: null, selectionOverriddenBy: null });

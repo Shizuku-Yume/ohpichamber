@@ -38,10 +38,10 @@ describe('spaceApiPath', () => {
 });
 
 describe('spaceDirectoryHeaders', () => {
-  test('emits x-openchamber-directory and encoding marker for space directories only', () => {
+  test('emits x-ohpichamber-directory and encoding marker for space directories only', () => {
     expect(spaceDirectoryHeaders(`/spaces/${ID}/repo`)).toEqual({
-      'x-openchamber-directory': encodeURIComponent(`/spaces/${ID}/repo`),
-      'x-openchamber-directory-encoding': 'uri',
+      'x-ohpichamber-directory': encodeURIComponent(`/spaces/${ID}/repo`),
+      'x-ohpichamber-directory-encoding': 'uri',
     });
     expect(spaceDirectoryHeaders('/home/me/project')).toBeNull();
     expect(spaceDirectoryHeaders(null)).toBeNull();

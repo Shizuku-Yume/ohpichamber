@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { resolveProjectActionsOwner } from './useProjectActionsContext';
 
 const projects = [
-  { id: 'openchamber', path: '/workspace/openchamber', label: 'OpenChamber' },
+  { id: 'ohpichamber', path: '/workspace/ohpichamber', label: 'OhPiChamber' },
 ];
 
 describe('resolveProjectActionsOwner', () => {
@@ -11,14 +11,14 @@ describe('resolveProjectActionsOwner', () => {
     const owner = resolveProjectActionsOwner({
       projects,
       worktreesByProject: new Map([
-        ['/workspace/openchamber', [{
-          path: '/workspace/openchamber-feature',
-          projectDirectory: '/workspace/openchamber',
+        ['/workspace/ohpichamber', [{
+          path: '/workspace/ohpichamber-feature',
+          projectDirectory: '/workspace/ohpichamber',
           branch: 'feature',
           label: 'feature',
         }]],
       ]),
-      directory: '/workspace/openchamber-feature',
+      directory: '/workspace/ohpichamber-feature',
       activeProjectId: null,
     });
 
@@ -29,7 +29,7 @@ describe('resolveProjectActionsOwner', () => {
     const owner = resolveProjectActionsOwner({
       projects,
       worktreesByProject: new Map(),
-      directory: '/workspace/openchamber/packages/ui',
+      directory: '/workspace/ohpichamber/packages/ui',
       activeProjectId: null,
     });
 
@@ -41,7 +41,7 @@ describe('resolveProjectActionsOwner', () => {
       projects,
       worktreesByProject: new Map(),
       directory: '/some/other/project',
-      activeProjectId: 'openchamber',
+      activeProjectId: 'ohpichamber',
     });
 
     expect(owner).toEqual(projects[0]);
@@ -52,14 +52,14 @@ describe('resolveProjectActionsOwner', () => {
       projects,
       worktreesByProject: new Map(),
       directory: '',
-      activeProjectId: 'openchamber',
+      activeProjectId: 'ohpichamber',
     })).toEqual(projects[0]);
 
     expect(resolveProjectActionsOwner({
       projects,
       worktreesByProject: new Map(),
       directory: null,
-      activeProjectId: 'openchamber',
+      activeProjectId: 'ohpichamber',
     })).toEqual(projects[0]);
   });
 

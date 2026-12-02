@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { z } from 'zod';
 
-import type { ApprovalRequest, Session, Subagent } from '@openchamber/agent-contract';
+import type { ApprovalRequest, Session, Subagent } from '@ohpichamber/agent-contract';
 import type { SubagentReport } from './useSubagentReports';
 import type { I18nKey, I18nParams } from '@/lib/i18n';
 import { deriveSubagentRows, isSubagentsSurfaceShown, resolveSubagentDisplayName, type DeriveSubagentRowsInput } from './useSubagentRows';
@@ -304,7 +304,7 @@ describe('isSubagentsSurfaceShown', () => {
     expect(isSubagentsSurfaceShown([], parentId, [])).toBe(false);
     expect(isSubagentsSurfaceShown([{ mode: 'subagents' }], null, [])).toBe(true);
     expect(isSubagentsSurfaceShown([], parentId, [session('child-1', { parentSessionId: parentId })])).toBe(true);
-    const workflowMetadata = z.custom<Session['metadata']>().parse({ openchamber: { kind: 'workflow-agent' } });
+    const workflowMetadata = z.custom<Session['metadata']>().parse({ ohpichamber: { kind: 'workflow-agent' } });
     expect(isSubagentsSurfaceShown([], parentId, [session('wf-1', {
       parentSessionId: parentId,
       metadata: workflowMetadata,

@@ -36,10 +36,10 @@ import org.json.JSONObject;
  */
 public class SealedPushMessagingService extends MessagingService {
 
-    private static final String CHANNEL_ID = "openchamber_sealed_push";
+    private static final String CHANNEL_ID = "ohpichamber_sealed_push";
     // A notification's tag is its collapse key, which the relay cuts to 64 characters.
     private static final int MAX_TAG_LENGTH = 64;
-    static final String NOTIFICATION_ID_EXTRA = "openchamber.nid";
+    static final String NOTIFICATION_ID_EXTRA = "ohpichamber.nid";
 
     @Override
     public void onMessageReceived(@NonNull RemoteMessage remoteMessage) {

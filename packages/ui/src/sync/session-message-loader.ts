@@ -1,5 +1,5 @@
 import type { StoreApi } from "zustand"
-import type { HistoryPage, Message, Run, Session, SessionSnapshot, Turn } from "@openchamber/agent-contract"
+import type { HistoryPage, Message, Run, Session, SessionSnapshot, Turn } from "@ohpichamber/agent-contract"
 import type { CanonicalClient } from "@/api/canonicalClient"
 import type { ChildStoreManager, DirectoryStore } from "./child-store"
 import { compareCounters, installHostSession, installQueue, installSessionMetadata, installSessionSnapshot } from "./event-reducer"

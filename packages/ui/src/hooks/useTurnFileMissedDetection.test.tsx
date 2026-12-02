@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import { TurnDiffSchema, type TurnDiff } from '@openchamber/agent-contract';
+import { TurnDiffSchema, type TurnDiff } from '@ohpichamber/agent-contract';
 
 import { useTurnFileMissedDetection } from './useMobileChangedFileOpen';
 import type { TurnFileRequestState } from './useTurnFileRequestRouting';

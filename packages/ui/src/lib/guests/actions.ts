@@ -9,7 +9,7 @@ import {
  type GuestSessionItemMessage,
 } from 'ohpichamber-sdk';
 
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import type { IconName } from '@/components/icon/icons';
 import { formatMessageRecordText } from '@/lib/exportSession';
 

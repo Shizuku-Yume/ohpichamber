@@ -173,7 +173,7 @@ describe('canonical notification triggers', () => {
   });
 
   it('strips conversation names and text at enterprise push egress while retaining local notifications', async () => {
-    vi.stubEnv('OPENCHAMBER_ENTERPRISE_MODE', '1');
+    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', '1');
     const f = fixture({ notificationTemplates: { completion: { title: '{session_name}', message: '{last_message}' } } });
     await f.runtime.processCanonicalEvent(terminal(), scope);
     expect(f.web[0].title).toBe('Agent response is ready'); expect(f.web[0].body).toBe('');

@@ -14,7 +14,7 @@ import {
   type SessionCacheWarmingApplyResult,
   type SessionCacheWarmingState,
   type SessionCacheWarmingUpdateRequest,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { WorkerOperationError, type WorkerRegistry } from './workers.ts';
 import type { WorkspaceCatalogs } from './workspaces.ts';
 

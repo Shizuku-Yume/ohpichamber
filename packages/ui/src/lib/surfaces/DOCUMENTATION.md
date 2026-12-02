@@ -30,7 +30,7 @@ Surfaces open in `right` (default), `left` (between session sidebar and chat), o
 ## Adding a surface
 
 1. **Built-in:** add a `ContextPanelMode` in `packages/ui/src/lib/surfaces/modes.ts` (validated by `isContextPanelMode`), register its descriptor here, render it in `ContextPanel.tsx`, and add label/hint i18n keys.
-2. **Guest panel:** ship `openchamber.contributes.panel` (listed via `GET /api/guests`, installed in Settings -> Extensions, rendered in `PluginPane` with Remixicon `panel.icon`; runtime switch clears the catalog). `contributes.attach: true | "panel"` adds a desktop/web chat + menu row opening `plugin:${id}`; `"dialog"` opens a host picker window for `attach` (also from New Worktree guest icons). Omitted on mobile. Never add a built-in mode for a guest.
+2. **Guest panel:** ship `ohpichamber.contributes.panel` (listed via `GET /api/guests`, installed in Settings -> Extensions, rendered in `PluginPane` with Remixicon `panel.icon`; runtime switch clears the catalog). `contributes.attach: true | "panel"` adds a desktop/web chat + menu row opening `plugin:${id}`; `"dialog"` opens a host picker window for `attach` (also from New Worktree guest icons). Omitted on mobile. Never add a built-in mode for a guest.
 
 ## Tracker
 

@@ -1,5 +1,5 @@
 import { canonicalClient } from '@/api/canonicalClient';
-import type { CapturedSendOptions, Session } from '@openchamber/agent-contract';
+import type { CapturedSendOptions, Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { getMultiRunMembership, multiRunMembershipPatch, withMultiRunMembership, type MultiRunIdentity } from './identity';
 

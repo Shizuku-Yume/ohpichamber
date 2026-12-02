@@ -1,4 +1,4 @@
-import { AskAnswerSchema, AskRequestSchema, type AskQuestion, type JsonObject, JsonObjectSchema } from '@openchamber/agent-contract';
+import { AskAnswerSchema, AskRequestSchema, type AskQuestion, type JsonObject, JsonObjectSchema } from '@ohpichamber/agent-contract';
 import type { ExtensionFormDialogResult } from '@oh-my-pi/pi-coding-agent/sdk';
 import { parseHtmlForm, spansText, type FormBlock, type HtmlForm } from '@oh-my-pi/pi-coding-agent/tools/html-form/parse';
 import { choiceValue, defaultFormData, fieldContexts, fieldError, fieldQuestions, textValue } from '@oh-my-pi/pi-coding-agent/tools/html-form/data';

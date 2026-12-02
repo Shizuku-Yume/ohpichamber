@@ -2,9 +2,9 @@
 import { execFile } from "node:child_process";
 import http from "node:http";
 // packages/sdk/src/bootstrap.ts
-var GUEST_BOOTSTRAP_CHANNEL = "openchamber.guest-bootstrap";
+var GUEST_BOOTSTRAP_CHANNEL = "ohpichamber.guest-bootstrap";
 var GUEST_BOOTSTRAP_API_VERSION = 2;
-var GUEST_BOOTSTRAP_EVENT = "openchamber:guest-bootstrap";
+var GUEST_BOOTSTRAP_EVENT = "ohpichamber:guest-bootstrap";
 var bootstrap = (channelName, apiVersion, eventName) => {
   const hostWindow = globalThis.window;
   const Channel = globalThis.MessageChannel;
@@ -252,7 +252,7 @@ var SOURCE_CONTROL_PROVIDER_METHODS = [
 ];
 var SOURCE_CONTROL_PROVIDER_ERROR_MESSAGE_MAX = 2000;
 var SOURCE_CONTROL_PROVIDER_IDLE_MS = 10 * 60000;
-var OPENCHAMBER_HOST_CALLBACK_URL = "OPENCHAMBER_HOST_CALLBACK_URL";
+var OHPICHAMBER_HOST_CALLBACK_URL = "OHPICHAMBER_HOST_CALLBACK_URL";
 var SOURCE_CONTROL_OUTBOUND_PATH = "/source-control/outbound";
 var SOURCE_CONTROL_OUTBOUND_TIMEOUT_MS = 20000;
 var isSourceControlProviderMethod = (value) => SOURCE_CONTROL_PROVIDER_METHODS.some((method) => method === value);
@@ -353,9 +353,9 @@ var postOutbound = async (url, handle, request, timeoutMs, fail) => {
   return { status: Number(answer.status), headers, body: answer.body };
 };
 var createSourceControlForge = ({ env }) => {
-  const base = env[OPENCHAMBER_HOST_CALLBACK_URL];
+  const base = env[OHPICHAMBER_HOST_CALLBACK_URL];
   if (!base)
-    throw new Error(`${OPENCHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "source-control" can reach a forge.`);
+    throw new Error(`${OHPICHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "source-control" can reach a forge.`);
   const url = `${base.replace(/\/+$/, "")}${SOURCE_CONTROL_OUTBOUND_PATH}`;
   return {
     request: (handle, request) => postOutbound(url, handle, request, SOURCE_CONTROL_OUTBOUND_TIMEOUT_MS, (message, code, status) => new SourceControlForgeError(message, code, status))
@@ -376,10 +376,10 @@ var diffPath = "./diff.js";
 var { mapChangedFile, splitUnifiedDiff } = await import(diffPath);
 var reviewDraftsPath = "./review-drafts.js";
 var { createReviewDrafts } = await import(reviewDraftsPath);
-var port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-var serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
+var port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+var serviceToken = process.env.OHPICHAMBER_SERVICE_TOKEN ?? "";
 if (!port || !serviceToken) {
-  console.error("OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required");
+  console.error("OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required");
   process.exit(1);
 }
 var forge = createSourceControlForge({ env: process.env });

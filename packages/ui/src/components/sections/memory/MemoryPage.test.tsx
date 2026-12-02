@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import type { Model, ModelCatalog, OmpSetting, OmpSettingsState, OmpSettingsUpdateRequest } from '@openchamber/agent-contract';
+import type { Model, ModelCatalog, OmpSetting, OmpSettingsState, OmpSettingsUpdateRequest } from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 

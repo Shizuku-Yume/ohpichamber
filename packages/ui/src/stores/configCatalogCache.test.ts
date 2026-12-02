@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import type { Model } from '@openchamber/agent-contract';
+import type { Model } from '@ohpichamber/agent-contract';
 import {
   type CachedProvider,
   CATALOG_CACHE_MAX_RECORDS,
@@ -266,11 +266,11 @@ describe('synchronous localStorage snapshot', () => {
   });
 
   test('malformed or foreign snapshots are dropped instead of painted', () => {
-    storage.setItem('openchamber-config-catalog:4:runtime-a\n/project', '{not json');
+    storage.setItem('ohpichamber-config-catalog:4:runtime-a\n/project', '{not json');
     expect(readLocalCatalogSnapshot('runtime-a', '/project')).toBeNull();
     const otherKey = [...Array(storage.length).keys()].map((index) => storage.key(index)).find((key) => key?.includes('/project'));
     expect(otherKey).toBeUndefined();
-    storage.setItem('openchamber-config-catalog:4:runtime-a\n/project', JSON.stringify({ key: 'x', schema: 1, runtimeKey: 'runtime-b', directoryKey: '/project', savedAt: 1, providers: [zen] }));
+    storage.setItem('ohpichamber-config-catalog:4:runtime-a\n/project', JSON.stringify({ key: 'x', schema: 1, runtimeKey: 'runtime-b', directoryKey: '/project', savedAt: 1, providers: [zen] }));
     expect(readLocalCatalogSnapshot('runtime-a', '/project')).toBeNull();
   });
 

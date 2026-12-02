@@ -12,7 +12,7 @@ import { WorkerSkills } from './catalog-skills.ts';
 beforeEach(resetSettingsForTest);
 afterEach(resetSettingsForTest);
 
-const fixtureHome = process.env.OPENCHAMBER_SKILL_FIXTURE_HOME;
+const fixtureHome = process.env.OHPICHAMBER_SKILL_FIXTURE_HOME;
 
 for (const source of ['native', 'agents', 'github', 'opencode', 'opencode-user'] as const) {
   if (fixtureHome && source !== 'opencode-user') continue;
@@ -22,7 +22,7 @@ for (const source of ['native', 'agents', 'github', 'opencode', 'opencode-user']
       try {
         // Bun caches os.homedir(); HOME must exist before this process imports the SDK.
         const child = Bun.spawn([process.execPath, 'test', import.meta.path], {
-          env: { ...process.env, HOME: home, OPENCHAMBER_SKILL_FIXTURE_HOME: home }, stdout: 'pipe', stderr: 'pipe',
+          env: { ...process.env, HOME: home, OHPICHAMBER_SKILL_FIXTURE_HOME: home }, stdout: 'pipe', stderr: 'pipe',
         });
         const [status, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
         if (status !== 0) throw new Error(`Fresh-HOME skill fixture failed (${status}):\n${stdout}\n${stderr}`);

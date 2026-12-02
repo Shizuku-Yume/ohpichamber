@@ -9,7 +9,7 @@ import {
   type OmpSetting,
   type OmpSettingsState,
   type OmpSettingsUpdateRequest,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { orderedSettings } from '@oh-my-pi/pi-coding-agent/config/all-settings';
 import { lookup, type AnySetting } from '@oh-my-pi/pi-coding-agent/config/registry';
 import { isKindRole } from '@oh-my-pi/pi-coding-agent/config/model-roles';

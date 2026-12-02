@@ -13,7 +13,7 @@ import {
   type MarketplaceSourceFailure, type PluginCatalogState, type PluginConfigureRequest, type PluginDoctorResult,
   type PluginInstallRequest, type PluginLifecycleState, type PluginMutationResult, type PluginTarget,
   type PluginUpgradePreviewEntry, type PluginUpdateCheckEntry,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { CanonicalApiError, canonicalClient } from '@/api/canonicalClient';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';

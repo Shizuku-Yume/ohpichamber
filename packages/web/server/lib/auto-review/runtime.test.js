@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 import { createHostSessionState } from '../host/session-state.js';
 import { runtimeSession, turn, message, snapshot as snapshotFixture, history as historyFixture } from '../event-stream/canonical-test-fixtures.js';
 
@@ -32,7 +32,7 @@ afterEach(async () => {
 });
 
 const makeDataDir = async () => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-auto-review-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-auto-review-'));
   temporaryDirectories.push(directory);
   return directory;
 };
@@ -378,7 +378,7 @@ describe('createAutoReviewRuntime', () => {
     expect(runtime.isRunning(ORIGINAL)).toBe(false);
     expect(runtime.snapshot().runs).toEqual([]);
     expect(broadcasts.at(-1)).toMatchObject({
-      type: 'openchamber:auto-review.updated',
+      type: 'ohpichamber:auto-review.updated',
       properties: { originalSessionID: ORIGINAL, directory: DIRECTORY, run: null },
     });
   });
@@ -510,7 +510,7 @@ describe('createAutoReviewRuntime', () => {
       unarchive: async () => ({ restored: [], failedIds: [] }),
     };
 
-    const realSessionService = createOpenChamberSessionService({
+    const realSessionService = createOhPiChamberSessionService({
       agentScopeStore: hostState.agentScopeStore,
       directCommandAdmissionStore: hostState.directCommandAdmissionStore,
       archiveStore,

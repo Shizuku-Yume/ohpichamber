@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { z } from 'zod';
-import { DisplayPathSchema, EntityIdSchema, ProjectSchema, type Project } from '@openchamber/agent-contract';
+import { DisplayPathSchema, EntityIdSchema, ProjectSchema, type Project } from '@ohpichamber/agent-contract';
 import {
   HostMetadataError,
   MetadataCorruptError,
@@ -538,8 +538,8 @@ export const createAgentScopeStore = ({
         db.prepare('UPDATE host_agent_sessions SET session_id = ?, root_session_id = ? WHERE session_id = ? AND root_session_id = ?')
           .run(to, to, from, from);
         db.prepare(`UPDATE session_metadata SET session_id = ?, payload = CASE
-          WHEN json_extract(CASE WHEN json_valid(payload) THEN payload END, '$.openchamber.multirun.sessionID') = ?
-          THEN json_set(payload, '$.openchamber.multirun.sessionID', ?)
+          WHEN json_extract(CASE WHEN json_valid(payload) THEN payload END, '$.ohpichamber.multirun.sessionID') = ?
+          THEN json_set(payload, '$.ohpichamber.multirun.sessionID', ?)
           ELSE payload END WHERE session_id = ?`).run(to, from, to, from);
         return readSession(to);
       });
@@ -641,7 +641,7 @@ export const createAgentScopeStore = ({
   const createWorktreeArchive = (input: WorktreeArchiveCreateInput): Promise<WorktreeArchiveBinding | null> => lifecycle.run(() => {
     try {
       const value = WorktreeArchiveCreateSchema.parse(input);
-      if (value.archiveRef !== `refs/openchamber/archive/${value.archiveId}`) {
+      if (value.archiveRef !== `refs/ohpichamber/archive/${value.archiveId}`) {
         throw new MetadataWriteError('Archive ref does not match its identity');
       }
       return withTransaction(db, () => {

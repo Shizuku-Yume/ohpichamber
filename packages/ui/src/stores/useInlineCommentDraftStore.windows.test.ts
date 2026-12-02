@@ -9,7 +9,7 @@ const { useInlineCommentDraftStore, getInlineCommentDraftKey } = await import('.
 const { getRuntimeKey } = await import('@/lib/runtime-switch');
 const { flushDeferredStorage } = await import('./utils/safeStorage');
 
-const STORAGE_KEY = 'openchamber-inline-comment-drafts';
+const STORAGE_KEY = 'ohpichamber-inline-comment-drafts';
 const comment = { source: 'diff' as const, fileLabel: 'a.ts', startLine: 1, endLine: 1, code: 'x', language: 'typescript' };
 const here = { directory: '/repo', sessionKey: 'session-1' };
 const elsewhere = { directory: '/repo', sessionKey: 'session-2' };

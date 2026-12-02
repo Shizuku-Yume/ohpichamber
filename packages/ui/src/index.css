@@ -324,8 +324,8 @@ button,
   [data-streamdown="code-block"],
   [data-streamdown="mermaid-block"],
   .katex,
-  [data-openchamber-file-link="true"],
-  [data-openchamber-agent-mention="true"],
+  [data-ohpichamber-file-link="true"],
+  [data-ohpichamber-agent-mention="true"],
   [data-skill-name]
 ) {
   direction: ltr;
@@ -1958,12 +1958,12 @@ diffs-container {
 }
 
 .markdown-content.markdown-reasoning a,
-.markdown-content.markdown-reasoning [data-openchamber-file-link="true"] {
+.markdown-content.markdown-reasoning [data-ohpichamber-file-link="true"] {
   color: var(--surface-muted-foreground) !important;
 }
 
 .markdown-content.markdown-reasoning a:hover,
-.markdown-content.markdown-reasoning [data-openchamber-file-link="true"]:hover {
+.markdown-content.markdown-reasoning [data-ohpichamber-file-link="true"]:hover {
   color: var(--surface-foreground) !important;
 }
 
@@ -2106,7 +2106,7 @@ diffs-container {
 /* A file reference is a link: its underline and the mono font say so. The
    chip fill on top was a second emphasis plain identifiers do not have, so
    the chip stays for identifiers only. */
-.markdown-content code[data-streamdown="inline-code"][data-openchamber-file-link="true"] {
+.markdown-content code[data-streamdown="inline-code"][data-ohpichamber-file-link="true"] {
   background-color: transparent !important;
   background-image: none;
   /* Without a fill the padding only gave the reference an edge that starts
@@ -2123,7 +2123,7 @@ diffs-container {
   color: var(--markdown-link-hover, var(--primary));
 }
 
-.markdown-content [data-openchamber-file-link="true"] {
+.markdown-content [data-ohpichamber-file-link="true"] {
   color: var(--markdown-link, var(--primary));
   cursor: pointer;
   text-decoration: underline;
@@ -2139,17 +2139,17 @@ diffs-container {
   -webkit-user-select: text !important;
 }
 
-.markdown-content [data-openchamber-file-link="true"]:hover {
+.markdown-content [data-ohpichamber-file-link="true"]:hover {
   color: var(--markdown-link-hover, var(--primary));
 }
 
 /* Agent/skill mentions use the primary accent, not the markdown link color */
-.markdown-content [data-openchamber-agent-mention="true"],
+.markdown-content [data-ohpichamber-agent-mention="true"],
 .markdown-content a[data-skill-name] {
   color: var(--primary);
 }
 
-.markdown-content [data-openchamber-agent-mention="true"]:hover,
+.markdown-content [data-ohpichamber-agent-mention="true"]:hover,
 .markdown-content a[data-skill-name]:hover {
   color: var(--primary);
 }
@@ -2965,7 +2965,7 @@ html.desktop-runtime
 html.desktop-runtime [class*="cursor-pointer"] {
   cursor: default !important;
 }
-html.desktop-runtime .markdown-content [data-openchamber-file-link="true"] {
+html.desktop-runtime .markdown-content [data-ohpichamber-file-link="true"] {
   cursor: default;
 }
 

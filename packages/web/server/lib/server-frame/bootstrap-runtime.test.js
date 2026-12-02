@@ -16,7 +16,7 @@ const setup = ({ context = {}, clearSessionPushNotifications, getContext = () =>
     registerCommonRequestMiddleware: vi.fn(),
     registerAuthAndAccessRoutes: vi.fn(),
     registerTtsRoutes: vi.fn(),
-    registerOpenChamberRoutes: vi.fn(),
+    registerOhPiChamberRoutes: vi.fn(),
     registerNotificationRoutes,
   }).setupBaseRoutes(app, {
     ensureGlobalWatcherStarted: async () => {},

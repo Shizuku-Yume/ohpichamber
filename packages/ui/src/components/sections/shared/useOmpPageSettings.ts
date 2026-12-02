@@ -5,7 +5,7 @@ import type {
   OmpSettingsState,
   OmpSettingValue,
   ProblemDetails,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { CanonicalApiError, canonicalClient } from '@/api/canonicalClient';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
 import { reportSettingsSaveState } from '@/lib/persistence';
@@ -40,7 +40,7 @@ type SettingsScope = {
 type PendingValue = { scope: SettingsScope; value: OmpSettingValue };
 
 /**
- * Loads, filters and updates OMP settings placed on a specific OpenChamber page.
+ * Loads, filters and updates OMP settings placed on a specific OhPiChamber page.
  * Serializes writes and reapplies their intent to the latest snapshot on a CAS conflict.
  */
 export function useOmpPageSettings(page: string): UseOmpPageSettingsResult {

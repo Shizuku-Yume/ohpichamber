@@ -1,7 +1,7 @@
 import { ensureChatsRootDirectory } from '@/lib/chatDirectories';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { describe, expect, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import {
   buildActiveSessionNode,
@@ -72,9 +72,9 @@ const childSession = (
  * `/btw` and workflow-agent markers reach the fork's sidebar helpers only
  * through their own parsers, so the fixture hands them over unparsed.
  */
-const withServerMetadata = (openchamber: Record<string, unknown>): Partial<Session> => ({
+const withServerMetadata = (ohpichamber: Record<string, unknown>): Partial<Session> => ({
   // SAFETY: the fixture stands in for a server record the sidebar parses itself.
-  metadata: { openchamber } as unknown as SessionMetadata,
+  metadata: { ohpichamber } as unknown as SessionMetadata,
   metadataRevision: '1',
 });
 

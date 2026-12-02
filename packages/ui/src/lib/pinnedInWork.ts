@@ -1,4 +1,4 @@
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { invalidateSettingsCache, loadDesktopSettings, updateDesktopSettings } from '@/lib/persistence';
 import { captureRuntimeInstance } from '@/lib/runtime-switch';
 import { withSessionPinned } from '@/lib/sessionPins';
@@ -35,7 +35,7 @@ export const withSessionPinChange = (
 };
 
 const isPinnedMetadataRecord = (metadata: SessionMetadata): boolean => (
-  Boolean(metadata.isPinned || metadata.openchamber?.pinned)
+  Boolean(metadata.isPinned || metadata.ohpichamber?.pinned)
 );
 
 export const withUserWorkState = (metadata: SessionMetadata, state: SessionWork['state'], now: number): SessionMetadata => (

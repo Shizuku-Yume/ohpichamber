@@ -1,4 +1,4 @@
-import type { JsonValue, ToolResultPart } from '@openchamber/agent-contract';
+import type { JsonValue, ToolResultPart } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 export const coerceToText = (value: unknown, fallback = ''): string => {

@@ -1,4 +1,4 @@
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
 export function mergeOmpSettings(
   bootstrapSettings: Record<string, JsonValue> | undefined,

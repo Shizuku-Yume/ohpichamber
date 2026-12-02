@@ -24,7 +24,7 @@ Nginx、Nginx Proxy Manager、Caddy、Cloudflare、その他のリバースプ�
   - `/api/global/event/ws`
 - バッファリングなしの SSE:
   - `/api/agent/v1/sessions/:sessionId/events`
-  - `/api/openchamber/events`
+  - `/api/ohpichamber/events`
   - `/api/notifications/stream`
 - 添付ファイルとファイル操作向けの大きなリクエストボディ
 - ライブストリームとターミナルセッション向けの長い read timeout
@@ -36,7 +36,7 @@ Nginx、Nginx Proxy Manager、Caddy、Cloudflare、その他のリバースプ�
 - OhPiChamber がすでにレスポンスを圧縮している場合、プロキシ側の gzip を無効にします。
 - 圧縮を有効にする層は 1 つだけにします。
 - `Host`、`X-Forwarded-For`、`X-Forwarded-Proto` など通常のプロキシヘッダーを転送します。
-- プロキシが別のマシンや別のコンテナで動いている場合は、そのアドレスを [`OPENCHAMBER_TRUSTED_PROXIES`](/ja/environment/#openchamber_trusted_proxies) に追加してください。追加しないと、背後の全員が失敗したサインインの上限を共有します。
+- プロキシが別のマシンや別のコンテナで動いている場合は、そのアドレスを [`OHPICHAMBER_TRUSTED_PROXIES`](/ja/environment/#ohpichamber_trusted_proxies) に追加してください。追加しないと、背後の全員が失敗したサインインの上限を共有します。
 - ユーザーがファイルをアップロードする場合は body size limit を増やします。
 
 ## クイックチェックリスト
@@ -88,7 +88,7 @@ server {
         proxy_send_timeout 3600s;
     }
 
-    location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+    location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Accept "text/event-stream";
         proxy_set_header Cache-Control "no-cache";
@@ -146,7 +146,7 @@ location ~ ^/api/(terminal/ws|dictation/ws|guests/[^/]+/surface/ws|dev-tunnel|ev
     proxy_connect_timeout 30s;
 }
 
-location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Accept "text/event-stream";
     proxy_set_header Cache-Control "no-cache";
@@ -184,7 +184,7 @@ location / {
 
 ### ストリーミング応答、通知、ライブ状態が止まる、または更新されない
 
-- SSE ルート（`/api/agent/v1/sessions/:sessionId/events`、`/api/openchamber/events`、`/api/notifications/stream`）のどれかがバッファリングまたはキャッシュされています
+- SSE ルート（`/api/agent/v1/sessions/:sessionId/events`、`/api/ohpichamber/events`、`/api/notifications/stream`）のどれかがバッファリングまたはキャッシュされています
 - `X-Accel-Buffering "no"` がありません
 
 ### ファイルアップロードに失敗する

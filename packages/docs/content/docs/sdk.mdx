@@ -15,7 +15,7 @@ Every place an extension can add something is listed in [Build an extension](/sd
 
 A folder with three files:
 
-- `package.json` with an `openchamber` block (the manifest)
+- `package.json` with an `ohpichamber` block (the manifest)
 - `panel/index.html`, the page OhPiChamber shows
 - `panel/main.js`, your script, built into a single classic file (an IIFE, not an ES module, because the page loads in a sandboxed iframe)
 
@@ -23,7 +23,7 @@ OhPiChamber never compiles your code. Ship the built `.js` file. The SDK include
 
 ```bash
 npm install ohpichamber-sdk
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
+bunx ohpichamber-guest-bundle panel/main.ts panel/main.js
 ```
 
 The bundler command runs on Bun. Without Bun, use esbuild or any other bundler with `--format=iife --platform=browser`.
@@ -48,9 +48,9 @@ You can also add a local `.zip` or an https link to a git repository or a zip fi
 {
   "name": "@acme/hello",
   "version": "1.0.0",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
-    "engines": { "openchamber": ">=1.0.0" },
+    "engines": { "ohpichamber": ">=1.0.0" },
     "id": "acme-hello",
     "name": "Hello",
     "icon": "window",
@@ -80,7 +80,7 @@ You can also add a local `.zip` or an https link to a git repository or a zip fi
 
 SDK 3 replaces the parent-window transport used by SDK 2 with a private, versioned `MessagePort` bootstrap. A panel that still sends the legacy v1 window `hello` cannot connect: OhPiChamber shows a version-mismatch message in its pane and never grants it a port or host state. A v1 bootstrap announcement is dropped without granting anything. Rebuild the panel with `ohpichamber-sdk` 3. `apiVersion` stays `1` because the manifest schema did not change.
 
-`engines.openchamber` is optional. Set the oldest OhPiChamber version your extension works with, as `1.0.0` or `>=1.0.0`. Older builds refuse to install it instead of failing later.
+`engines.ohpichamber` is optional. Set the oldest OhPiChamber version your extension works with, as `1.0.0` or `>=1.0.0`. Older builds refuse to install it instead of failing later.
 
 `id`, `name` and `icon` name the extension. `id` is kebab-case and must be unique among installed extensions. `icon` is a Remixicon name (`RiWindowLine` becomes `window`) or an SVG file inside your folder, like `icon.svg`. `contributes.panel` is the extension's panel on the rail: its `entry` is the HTML file inside your folder. An extension with no rail panel leaves `panel` out. Older packages keep `id`, `name` and `icon` inside `panel`, and that keeps working.
 
@@ -372,7 +372,7 @@ A part whose value is not in the output is left out. If nothing you named is the
 
 The link opens only an `https` address. `"{output.url}"` takes the address from the output as it is. You can also write the address yourself around values, as `"https://tracker.example.com/browse/{output.key}"`. Each value is then percent-encoded, so it cannot change the host or the path you wrote. An extension with integration `settings` (see Accounts and network above) can read a setting that is not secret too: `"https://{settings.site}/browse/{output.key}"`, where the user saved a host name like `acme.atlassian.net` as `site`. A setting that holds a full address, a port or a path gives no link, and neither does a value that is missing.
 
-`card` ships in OhPiChamber 1.0.0, the fork's first release; declare `engines.openchamber` `>=1.0.0` when you use it. An upstream host that predates the capability refuses the extension as invalid, and `engines.openchamber` does not change that.
+`card` ships in OhPiChamber 1.0.0, the fork's first release; declare `engines.ohpichamber` `>=1.0.0` when you use it. An upstream host that predates the capability refuses the extension as invalid, and `engines.ohpichamber` does not change that.
 
 ## Your provider's logo
 

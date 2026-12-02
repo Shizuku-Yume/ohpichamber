@@ -1,12 +1,12 @@
-import * as gitApiHttp from '@openchamber/ui/lib/gitApiHttp';
-import * as gitApi from '@openchamber/ui/lib/gitApi';
+import * as gitApiHttp from '@ohpichamber/ui/lib/gitApiHttp';
+import * as gitApi from '@ohpichamber/ui/lib/gitApi';
 import { configureWebAuxiliaryBinding, configureWebTransportBinding, removeWebTransportBinding } from './source-control';
 import { managedSshCredentials } from './managed-ssh';
 import type {
   GitAPI,
   CreateGitCommitOptions,
   GitLogOptions,
-} from '@openchamber/ui/lib/api/types';
+} from '@ohpichamber/ui/lib/api/types';
 
 export const createWebGitAPI = (): GitAPI => ({
   managedSshCredentials,

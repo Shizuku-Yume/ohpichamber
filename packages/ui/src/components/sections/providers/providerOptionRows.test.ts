@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { OmpSetting } from '@openchamber/agent-contract';
+import type { OmpSetting } from '@ohpichamber/agent-contract';
 import { providerOptionSettingIds, selectProviderOptionSettings } from './providerOptionRows';
 
 const setting = (

@@ -7,7 +7,7 @@ overview screen, one header tab.
 
 ## Authority
 
-`identity.ts` owns the version-1 `session.metadata.openchamber.multirun` contract.
+`identity.ts` owns the version-1 `session.metadata.ohpichamber.multirun` contract.
 Each launch gets a UUID group identity; its prompt variants keep their `g1`,
 `g2` names (`runGroup`, shown as A, B). Provider/model IDs and display labels
 are data, not keys. Members carry a `run` or `fusion` role and their owning
@@ -25,7 +25,7 @@ Canonical API and Host routes.
 and `selection`, because a session pins its model selection at creation, then
 binds the server-assigned ID with `canonicalClient.patchSessionMetadata`. That
 write applies an RFC 7386 merge patch, so only the marker travels and any
-other `openchamber` metadata survives. Callers register and dispatch only after
+other `ohpichamber` metadata survives. Callers register and dispatch only after
 the returned metadata confirms binding. Renaming a run patches `multirun.title`
 alone on every member; a member whose write fails keeps the old title and is
 reported.
@@ -93,7 +93,7 @@ the kept one:
 
 1. revalidates membership against the server record;
 2. snapshots its worktree (`snapshotGitWorktree`, see the git service
-   DOCUMENTATION) into `refs/openchamber/runs/<group>/<session>`: tracked,
+   DOCUMENTATION) into `refs/ohpichamber/runs/<group>/<session>`: tracked,
    staged, unstaged and untracked-but-not-ignored files, with the real index,
    HEAD and branch untouched;
 3. archives its chat;

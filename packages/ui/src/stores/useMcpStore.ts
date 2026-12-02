@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { MCPCatalogState, MCPServerConfig, MCPConnectionTestResult } from '@openchamber/agent-contract';
+import type { MCPCatalogState, MCPServerConfig, MCPConnectionTestResult } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { resolveMcpDirectory, useMcpConfigStore } from './useMcpConfigStore';
 import type { LoadPhase } from './loadPhase';

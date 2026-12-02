@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus } from '@openchamber/agent-contract';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 
 export const createMessageId = (): string => `msg_${randomUUID()}`;
@@ -19,7 +19,7 @@ const RETRY_BASE_DELAY_MS = 2_000;
 const RETRY_MAX_DELAY_MS = 60_000;
 const MESSAGE_PAGE_LIMIT = 50;
 const ANSWER_CHAR_LIMIT = 50_000;
-const DISPATCH_RESULT_SOURCE = 'openchamber-session';
+const DISPATCH_RESULT_SOURCE = 'ohpichamber-session';
 
 const sessionIdSchema = z.string().regex(/^[A-Za-z0-9_-]{4,128}$/);
 const messageIdSchema = z.string().min(1);
@@ -274,7 +274,7 @@ export const buildDispatchResultMessage = ({ sessionId, title, outcome }: Dispat
   const metadata: DispatchResultMessage['metadata'] = { source: DISPATCH_RESULT_SOURCE, sessionID: sessionId, state: outcome.state };
   if (title) metadata.title = title;
   return {
-    text: `<openchamber-session ${attributes}>\n${outcomeBody(outcome, sessionId)}\n</openchamber-session>`,
+    text: `<ohpichamber-session ${attributes}>\n${outcomeBody(outcome, sessionId)}\n</ohpichamber-session>`,
     description: label,
     metadata,
   };

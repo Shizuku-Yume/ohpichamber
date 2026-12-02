@@ -196,7 +196,7 @@ test('a runtime identity change closes the old expanded matches without another 
   try {
     await act(async () => switchRuntimeEndpoint({ apiBaseUrl: previous.apiBaseUrl, runtimeKey: 'sidebar-test-other-runtime' }));
     expect(Boolean(document.querySelector('[data-sidebar-other-matches]'))).toBe(false);
-    expect(requests.filter((url) => url.pathname === '/api/openchamber/message-search')).toHaveLength(count);
+    expect(requests.filter((url) => url.pathname === '/api/ohpichamber/message-search')).toHaveLength(count);
   } finally {
     await act(async () => switchRuntimeEndpoint(previous));
   }

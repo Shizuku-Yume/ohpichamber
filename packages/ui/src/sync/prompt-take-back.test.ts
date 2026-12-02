@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
-import type { Run, Session } from "@openchamber/agent-contract"
+import type { Run, Session } from "@ohpichamber/agent-contract"
 import { canonicalClient } from "@/api/canonicalClient"
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/lib/runtime-switch"
 import * as chatDirectories from "@/lib/chatDirectories"
@@ -95,7 +95,7 @@ describe("stopCurrentOperation prompt take-back", () => {
       { type: "text", partId: "part-text", content: "fix the typo in the readme" },
       {
         type: "text", partId: "part-context", content: "comment context body",
-        metadata: { openchamberContext: { kind: "file-quote", fileLabel: "src/app.ts", startLine: 4, endLine: 6, quote: "const a = 1", text: "what does this do" } },
+        metadata: { ohpichamberContext: { kind: "file-quote", fileLabel: "src/app.ts", startLine: 4, endLine: 6, quote: "const a = 1", text: "what does this do" } },
       },
       { type: "attachment", partId: "part-file", attachmentId: "attachment-a", name: "notes.txt", mediaType: "text/plain", size: 4, uri: "attachment://attachment-a" },
     ]

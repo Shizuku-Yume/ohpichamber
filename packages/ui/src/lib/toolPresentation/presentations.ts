@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 import type { ToolPresentation } from './types';
@@ -634,12 +634,12 @@ export const TOOL_PRESENTATIONS = {
         describeCall: (input) => inputText(input, 'append_idea', 'body'),
         describeResult: (result) => detailText(result, 'notes'),
     },
-    openchamber: {
-        label: 'OhPiChamber', icon: 'openchamber', group: 'call', outputLanguage: 'text',
+    ohpichamber: {
+        label: 'OhPiChamber', icon: 'ohpichamber', group: 'call', outputLanguage: 'text',
         describeCall: hostCall,
         describeResult: jsonSummary,
     },
-    openchamber_knowledge: {
+    ohpichamber_knowledge: {
         label: 'Project knowledge', icon: 'book-open', group: 'call', outputLanguage: 'text',
         describeCall: hostCall,
         describeResult: jsonSummary,
@@ -654,22 +654,22 @@ export const TOOL_PRESENTATIONS = {
         describeCall: hostCall,
         describeResult: jsonSummary,
     },
-    openchamber_workflow: {
+    ohpichamber_workflow: {
         label: 'Workflow', icon: 'flow-chart', group: 'call', outputLanguage: 'text',
         describeCall: hostCall,
         describeResult: jsonSummary,
     },
-    openchamber_render: {
+    ohpichamber_render: {
         label: 'Render', icon: 'layout', group: 'call', outputLanguage: 'text',
         describeCall: hostCall,
         describeResult: jsonSummary,
     },
-    openchamber_usage: {
+    ohpichamber_usage: {
         label: 'Usage', icon: 'bar-chart', group: 'call', outputLanguage: 'text',
         describeCall: hostCall,
         describeResult: jsonSummary,
     },
-    openchamber_actions: {
+    ohpichamber_actions: {
         label: 'Project actions', icon: 'play', group: 'call', outputLanguage: 'text',
         describeCall: hostCall,
         describeResult: jsonSummary,

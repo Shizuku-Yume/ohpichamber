@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
 import { capToolOutputText, formatInputForDisplay, TOOL_OUTPUT_MAX_CHARS, unwrapTextBlocks } from './toolRenderers';
 

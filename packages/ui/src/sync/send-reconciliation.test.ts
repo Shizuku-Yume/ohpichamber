@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test"
-import type { AcceptedPromptReceipt, PromptReceiptResult, RejectedPromptReceipt } from "@openchamber/agent-contract"
+import type { AcceptedPromptReceipt, PromptReceiptResult, RejectedPromptReceipt } from "@ohpichamber/agent-contract"
 import { getRuntimeApiBaseUrl, getRuntimeKey, getRuntimeSwitchRevision, switchRuntimeEndpoint } from "@/lib/runtime-switch"
 import {
   reconcileInterruptedSend,

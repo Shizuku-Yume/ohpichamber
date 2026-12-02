@@ -66,7 +66,7 @@ const BLOCKED_APP_LINK_SCHEMES = new Set([
   'ws', 'wss', 'ftp', 'ftps',
   'intent',
   'ms-msdt', 'search-ms', 'shell',
-  'ohpichamber', 'openchamber', 'openchamber-ui', 'capacitor',
+  'ohpichamber', 'ohpichamber', 'ohpichamber-ui', 'capacitor',
 ]);
 
 const APP_LINK_SCHEME_RE = /^[a-z][a-z0-9+.-]{1,31}$/;
@@ -150,7 +150,7 @@ const openValidatedExternalUrl = async (url: string, browserFallback = true): Pr
 
   const normalizedTarget = parsed.toString();
 
-  const desktop = (window as unknown as { __OPENCHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OPENCHAMBER_DESKTOP__;
+  const desktop = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
   if (desktop?.openExternal) {
     try {
       await desktop.openExternal(normalizedTarget);

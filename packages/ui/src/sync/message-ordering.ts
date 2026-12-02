@@ -1,4 +1,4 @@
-import type { Message } from "@openchamber/agent-contract"
+import type { Message } from "@ohpichamber/agent-contract"
 
 // Canonical authoring order inside one turn: the prompt header first, then the
 // assistant message, then independently authored tool results. This is the

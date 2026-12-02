@@ -8,7 +8,7 @@ import { trackedItemKey, trackedItemRecordSchema, type TrackedItem, type Tracked
 import { createDeferredSafeJSONStorage } from './utils/safeStorage';
 import { getLinkedChangeRequestVisualSummary, type PrVisualSummary } from './useGitHubPrStatusStore';
 
-const STORAGE_KEY = 'openchamber.tracked-items';
+const STORAGE_KEY = 'ohpichamber.tracked-items';
 const PERSIST_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_ENTRIES = 300;
 

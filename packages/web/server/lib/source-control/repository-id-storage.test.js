@@ -13,7 +13,7 @@ const storedPath = async () => path.join(dataDir, 'repository-identities',
   (await fs.readdir(path.join(dataDir, 'repository-identities'))).find((name) => name.endsWith('.json')));
 
 beforeEach(async () => {
-  dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-repository-id-'));
+  dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-repository-id-'));
   directory = path.join(dataDir, 'repo', '.git');
   stats = { ino: 12345, dev: 59, birthtimeMs: 1700000000123, ctimeMs: 1700000000123 };
   await fs.mkdir(directory, { recursive: true });
@@ -22,7 +22,7 @@ beforeEach(async () => {
     stats.ctimeMs += 1;
     return probe;
   } };
-  vi.stubEnv('OPENCHAMBER_DATA_DIR', dataDir);
+  vi.stubEnv('OHPICHAMBER_DATA_DIR', dataDir);
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -64,7 +64,7 @@ describe('persistent repository IDs', () => {
     await fs.mkdir(directory);
     expect(await resolve()).not.toBe(before);
     directory = directory.slice(0, -6);
-    vi.stubEnv('OPENCHAMBER_DATA_DIR', path.join(dataDir, 'other-instance'));
+    vi.stubEnv('OHPICHAMBER_DATA_DIR', path.join(dataDir, 'other-instance'));
     stats.dev = 63;
     expect(await resolve()).not.toBe(before);
   });
@@ -120,7 +120,7 @@ describe('persistent repository IDs', () => {
     });
 
   it('does not remove an existing probe entry when exclusive creation fails', async () => {
-    const existing = path.join(directory, '.openchamber-birthtime-existing');
+    const existing = path.join(directory, '.ohpichamber-birthtime-existing');
     await fs.mkdir(existing);
     await fs.writeFile(path.join(existing, 'keep'), 'user content');
     fsImpl.mkdtemp = async () => { throw Object.assign(new Error('already exists'), { code: 'EEXIST', path: existing }); };

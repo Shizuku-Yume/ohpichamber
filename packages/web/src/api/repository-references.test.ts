@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { RepositoryReferenceDetail, SourceControlReferenceLink, SourceControlReadContext } from '@openchamber/ui/lib/api/types';
-import type { RuntimeFetchOptions } from '@openchamber/ui/lib/runtime-fetch';
+import type { RepositoryReferenceDetail, SourceControlReferenceLink, SourceControlReadContext } from '@ohpichamber/ui/lib/api/types';
+import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import { fetchChangeRequestReviewState, fetchRepositoryReferenceDetail } from './repository-references';
 
 const identity = { provider: 'github' as const, instance: 'github.com' };

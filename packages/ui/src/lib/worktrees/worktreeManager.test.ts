@@ -72,7 +72,7 @@ const EMPTY_PROJECT_SETUP = {
   draftStarters: [],
   shared: {
     status: 'missing' as const,
-    path: '.openchamber/project.json',
+    path: '.ohpichamber/project.json',
     setupWorktree: [] as string[],
     setupWorktreeWait: null,
     teardownWorktree: [] as string[],
@@ -95,9 +95,9 @@ const EMPTY_PROJECT_SETUP = {
 };
 
 let createCommand = '';
-const realOpenchamberConfig = await import('@/lib/openchamberConfig');
-mock.module('@/lib/openchamberConfig', () => ({
-  ...realOpenchamberConfig,
+const realOhpichamberConfig = await import('@/lib/ohpichamberConfig');
+mock.module('@/lib/ohpichamberConfig', () => ({
+  ...realOhpichamberConfig,
   getWorktreeCreateCommand: async () => createCommand,
   substituteCommandVariables: (command: string) => command,
   // Removal asks the project what to run before the worktree goes; nothing

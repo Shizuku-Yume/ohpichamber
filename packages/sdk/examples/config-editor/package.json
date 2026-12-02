@@ -1,8 +1,8 @@
 {
-  "name": "@openchamber/example-config-editor",
+  "name": "@ohpichamber/example-config-editor",
   "version": "1.0.0",
   "private": true,
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
     "contributes": {
       "panel": {

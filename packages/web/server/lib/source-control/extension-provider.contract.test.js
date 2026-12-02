@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { SOURCE_CONTROL_OUTBOUND_PATH, createSourceControlForge, OPENCHAMBER_HOST_CALLBACK_URL } from 'ohpichamber-sdk';
+import { SOURCE_CONTROL_OUTBOUND_PATH, createSourceControlForge, OHPICHAMBER_HOST_CALLBACK_URL } from 'ohpichamber-sdk';
 import { startFakeForge } from '../../../../sdk/examples/source-control-provider/fake-forge.ts';
 import { listInstalledGuests } from '../guests/catalog.js';
 import { hostCallbackUrl, setHostCallbackRoute, stopHostCallbackListener } from '../guests/host-callback.js';
@@ -124,8 +124,8 @@ beforeAll(async () => {
     emitChanged: () => { changes += 1; },
   });
   registerGuestRoutes(app, {
-    openchamberDataDir: dataDir,
-    openchamberVersion: '99.0.0',
+    ohpichamberDataDir: dataDir,
+    ohpichamberVersion: '99.0.0',
     resolveGitBinaryForSpawn: () => 'git',
     resolveOptionalProjectDirectory: async () => null,
     resolveWorkspaceScope: async () => ({ workspaceId: null }),
@@ -331,7 +331,7 @@ describe('an extension as a Git host, end to end', () => {
   });
 
   it('keeps the service on the instance: other origins, expired and ended handles are refused', async () => {
-    const forgeClient = createSourceControlForge({ env: { [OPENCHAMBER_HOST_CALLBACK_URL]: await hostCallbackUrl() } });
+    const forgeClient = createSourceControlForge({ env: { [OHPICHAMBER_HOST_CALLBACK_URL]: await hostCallbackUrl() } });
     const live = handles.mint({ guestId: GUEST, providerId: PROVIDER, methods: ['GET'], origin: forge.origin, credential: null, deadline: Date.now() + 5_000 });
     await expect(forgeClient.request(live.handle, { method: 'GET', path: '/api/v1/version' })).resolves.toMatchObject({ status: 200 });
     await expect(forgeClient.request(live.handle, { method: 'GET', path: 'https://evil.example/api/v1/version' }))
@@ -361,7 +361,7 @@ describe('an extension as a Git host, end to end', () => {
 
   it('enterprise mode turned on at runtime stops the extension at its next call', async () => {
     expect((await read('/issues/list')).status).toBe(200);
-    process.env.OPENCHAMBER_ENTERPRISE_MODE = '1';
+    process.env.OHPICHAMBER_ENTERPRISE_MODE = '1';
     try {
       const refused = await read('/issues/list');
       expect(refused.status).not.toBe(200);
@@ -369,7 +369,7 @@ describe('an extension as a Git host, end to end', () => {
         expect((await request('GET', '/api/source-control/providers')).body.providers.map(({ id }) => id)).not.toContain(PROVIDER);
       });
     } finally {
-      delete process.env.OPENCHAMBER_ENTERPRISE_MODE;
+      delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
     }
     await extensionProviders.reconcile();
     expect((await read('/issues/list')).status).toBe(200);
@@ -404,11 +404,11 @@ describe('a service-owned source-control login through the running host', () => 
     const packageRoot = path.join(dataDir, 'service-login-fixture');
     fs.mkdirSync(packageRoot);
     const manifest = JSON.parse(fs.readFileSync(path.join(exampleDir, 'package.json'), 'utf8'));
-    manifest.openchamber.contributes.panel.id = guestId;
-    manifest.openchamber.contributes.service.entry = 'main.js';
-    const contribution = manifest.openchamber.contributes.sourceControl;
+    manifest.ohpichamber.contributes.panel.id = guestId;
+    manifest.ohpichamber.contributes.service.entry = 'main.js';
+    const contribution = manifest.ohpichamber.contributes.sourceControl;
     delete contribution.token;
-    contribution.login = { kind: 'service', hint: 'Run forge auth login on the OpenChamber server' };
+    contribution.login = { kind: 'service', hint: 'Run forge auth login on the OhPiChamber server' };
     fs.writeFileSync(path.join(packageRoot, 'package.json'), JSON.stringify(manifest));
     const build = spawnSync('bun', [fileURLToPath(new URL('../../../../sdk/scripts/bundle-guest.ts', import.meta.url)), '--node',
       fileURLToPath(new URL('./test-support/service-login.ts', import.meta.url)), path.join(packageRoot, 'main.js')], { encoding: 'utf8' });

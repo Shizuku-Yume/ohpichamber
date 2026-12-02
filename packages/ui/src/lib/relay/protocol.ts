@@ -19,7 +19,7 @@ export const parseRelayRetire = (raw: string): { code: number; reason: string } 
   }
 };
 
-export const RELAY_HKDF_INFO = 'openchamber-relay-v1';
+export const RELAY_HKDF_INFO = 'ohpichamber-relay-v1';
 
 export const ENCRYPTED_FRAME_VERSION = 1;
 export const ENCRYPTED_FRAME_IV_BYTES = 12;
@@ -37,8 +37,8 @@ const BATCH_ENVELOPE_RESERVED_BYTES = 1 + BATCH_FRAME_LENGTH_BYTES;
 export const MAX_TUNNEL_PAYLOAD_BYTES =
   MAX_PLAINTEXT_FRAME_BYTES - TUNNEL_FRAME_HEADER_BYTES - BATCH_ENVELOPE_RESERVED_BYTES;
 
-export const TUNNEL_ACCEPT_ENCODING_HEADER = 'x-openchamber-tunnel-accept-encoding';
-export const TUNNEL_CONTENT_ENCODING_HEADER = 'x-openchamber-tunnel-content-encoding';
+export const TUNNEL_ACCEPT_ENCODING_HEADER = 'x-ohpichamber-tunnel-accept-encoding';
+export const TUNNEL_CONTENT_ENCODING_HEADER = 'x-ohpichamber-tunnel-content-encoding';
 
 export const TunnelFrameType = {
   HttpRequest: 1,

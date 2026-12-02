@@ -30,7 +30,7 @@ export const preloadAppGraph = (options: {
 }): Plugin => {
   let base = '/';
   return {
-    name: 'openchamber-preload-app-graph',
+    name: 'ohpichamber-preload-app-graph',
     apply: 'build',
     configResolved(config) {
       base = config.base;

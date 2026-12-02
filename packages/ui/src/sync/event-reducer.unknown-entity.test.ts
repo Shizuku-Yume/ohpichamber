@@ -6,8 +6,8 @@
  * broke the whole batch.
  */
 import { describe, expect, test } from 'bun:test';
-import type { CanonicalEvent, SessionMetadataState, RuntimeSession } from '@openchamber/agent-contract';
-import { CanonicalEventSchema, SessionSchema } from '@openchamber/agent-contract';
+import type { CanonicalEvent, SessionMetadataState, RuntimeSession } from '@ohpichamber/agent-contract';
+import { CanonicalEventSchema, SessionSchema } from '@ohpichamber/agent-contract';
 import { applyDirectoryEvent, installHostSession, installSessionMetadata } from './event-reducer';
 import { INITIAL_STATE, type State } from './types';
 
@@ -20,7 +20,7 @@ const snapshotRecord = (): State['snapshot'][string] => ({
   window: { firstTurnId: null, lastTurnId: null, firstMessageId: null, lastMessageId: null, hasEarlier: false },
 });
 
-const sessionRecord = (overrides: Partial<import('@openchamber/agent-contract').Session> = {}): import('@openchamber/agent-contract').Session => SessionSchema.parse({
+const sessionRecord = (overrides: Partial<import('@ohpichamber/agent-contract').Session> = {}): import('@ohpichamber/agent-contract').Session => SessionSchema.parse({
   ...runtime(), metadata: null, metadataRevision: '0', archiveRevision: '0', ...overrides,
 });
 

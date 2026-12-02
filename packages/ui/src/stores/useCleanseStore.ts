@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { CleanseProgressEvent, CleanseProgressStatus } from '@openchamber/agent-contract';
+import type { CleanseProgressEvent, CleanseProgressStatus } from '@ohpichamber/agent-contract';
 import { compareCounters } from '@/sync/event-reducer';
 
 interface CleanseState {

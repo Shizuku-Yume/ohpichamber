@@ -1,6 +1,6 @@
 import { INLINE_SERVER_ATTACHMENT_ID_PREFIX } from './composer/attachments/inlineMentionAttachments';
 import React, { useRef, memo } from 'react';
-import type { AttachmentPart, Part } from '@openchamber/agent-contract';
+import type { AttachmentPart, Part } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { isCapacitorMobileApp } from '@/apps/mobileNativeChrome';
 import { shareFileFromNativeApp } from '@/lib/nativeFileShare';

@@ -22,7 +22,7 @@ for (const action of ['undo', 'redo']) {
     const received = [];
     for (const appWindow of [main, mini]) {
       const renderer = new EventTarget();
-      renderer.addEventListener('openchamber:history-action', (event) => {
+      renderer.addEventListener('ohpichamber:history-action', (event) => {
         received.push([appWindow, event.detail]);
         event.preventDefault();
       });
@@ -128,7 +128,7 @@ test('Mini Chat context Undo/Redo reaches only its focused composer document', a
   const mini = { webContents: pageContents() };
   const received = [];
   const renderer = new EventTarget();
-  renderer.addEventListener('openchamber:history-action', event => {
+  renderer.addEventListener('ohpichamber:history-action', event => {
     received.push(event.detail);
     event.preventDefault();
   });
@@ -163,7 +163,7 @@ for (const native of [false, true]) {
     const mini = { webContents: pageContents() };
     const received = [];
     const renderer = new EventTarget();
-    renderer.addEventListener('openchamber:history-action', event => {
+    renderer.addEventListener('ohpichamber:history-action', event => {
       received.push(event.detail);
       if (!native) event.preventDefault();
     });

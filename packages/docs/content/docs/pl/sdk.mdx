@@ -15,7 +15,7 @@ Wszystkie miejsca, w których rozszerzenie może coś dodać, znajdują się w [
 
 Folder z trzema plikami:
 
-- `package.json` z blokiem `openchamber` (manifest)
+- `package.json` z blokiem `ohpichamber` (manifest)
 - `panel/index.html`, strona, którą pokazuje OhPiChamber
 - `panel/main.js`, Twój skrypt, zbudowany do jednego klasycznego pliku (IIFE, nie moduł ES, bo strona ładuje się w iframe z sandboxem)
 
@@ -23,7 +23,7 @@ OhPiChamber nigdy nie kompiluje Twojego kodu. Dostarczaj gotowy, zbudowany plik 
 
 ```bash
 npm install ohpichamber-sdk
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
+bunx ohpichamber-guest-bundle panel/main.ts panel/main.js
 ```
 
 Polecenie bundlowania działa na Bun. Bez Buna użyj esbuild albo dowolnego innego bundlera z `--format=iife --platform=browser`.
@@ -48,9 +48,9 @@ Możesz też dodać lokalny plik `.zip` albo link https do repozytorium git lub 
 {
   "name": "@acme/hello",
   "version": "1.0.0",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
-    "engines": { "openchamber": ">=1.0.0" },
+    "engines": { "ohpichamber": ">=1.0.0" },
     "id": "acme-hello",
     "name": "Hello",
     "icon": "window",
@@ -80,7 +80,7 @@ Możesz też dodać lokalny plik `.zip` albo link https do repozytorium git lub 
 
 SDK 3 zastępuje transport przez okno nadrzędne z SDK 2 prywatnym, wersjonowanym bootstrapem `MessagePort`. Panel, który nadal wysyła `hello` legacy v1, nie może się połączyć: OhPiChamber pokazuje w panelu niezgodność wersji i nie przyznaje mu portu ani stanu hosta. Ogłoszenie bootstrapu v1 jest odrzucane bez przyznawania czegokolwiek. Zbuduj panel ponownie z `ohpichamber-sdk` 3. `apiVersion` pozostaje `1`, ponieważ schemat manifestu się nie zmienił.
 
-`engines.openchamber` jest opcjonalne. Podaj najstarszą wersję OhPiChamber, z którą działa Twoje rozszerzenie, jako `1.0.0` lub `>=1.0.0`. Starsze wersje odmówią instalacji zamiast zawieść później.
+`engines.ohpichamber` jest opcjonalne. Podaj najstarszą wersję OhPiChamber, z którą działa Twoje rozszerzenie, jako `1.0.0` lub `>=1.0.0`. Starsze wersje odmówią instalacji zamiast zawieść później.
 
 `id`, `name` i `icon` identyfikują rozszerzenie. `id` jest w kebab-case i musi być unikalne wśród zainstalowanych rozszerzeń. `icon` to nazwa ikony Remixicon (`RiWindowLine` staje się `window`) albo plik SVG w Twoim folderze, na przykład `icon.svg`. `contributes.panel` to panel rozszerzenia na pasku bocznym: jego `entry` to plik HTML w Twoim folderze. Rozszerzenie bez panelu na pasku bocznym pomija `panel`. Starsze pakiety trzymają `id`, `name` i `icon` w `panel` i to nadal działa.
 
@@ -368,7 +368,7 @@ Część, której wartości nie ma w wyniku, jest pomijana. Jeśli w wyniku nie 
 
 Link otwiera tylko adres `https`. `"{output.url}"` bierze adres z wyniku bez zmian. Możesz też napisać adres samodzielnie, wokół wartości, na przykład `"https://tracker.example.com/browse/{output.key}"`. Każda wartość jest wtedy kodowana procentowo, więc nie może zmienić hosta ani ścieżki, które wpisujesz. Rozszerzenie z `settings` integracji (zobacz Konta i sieć wyżej) może też odczytać ustawienie, które nie jest tajne: `"https://{settings.site}/browse/{output.key}"`, gdzie użytkownik zapisał jako `site` nazwę hosta, na przykład `acme.atlassian.net`. Ustawienie, które zawiera pełny adres, port albo ścieżkę, nie daje linku, tak samo jak wartość, której brakuje.
 
-`card` istnieje od OhPiChamber 1.0.0, pierwszego wydania forka; przy użyciu zadeklaruj `engines.openchamber` `>=1.0.0`. Starszy host z repozytorium macierzystego odrzuca rozszerzenie jako nieprawidłowe, a `engines.openchamber` tego nie zmienia.
+`card` istnieje od OhPiChamber 1.0.0, pierwszego wydania forka; przy użyciu zadeklaruj `engines.ohpichamber` `>=1.0.0`. Starszy host z repozytorium macierzystego odrzuca rozszerzenie jako nieprawidłowe, a `engines.ohpichamber` tego nie zmienia.
 
 ## Logo Twojego dostawcy
 

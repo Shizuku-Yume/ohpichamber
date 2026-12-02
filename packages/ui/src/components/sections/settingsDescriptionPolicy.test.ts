@@ -13,9 +13,9 @@ const SECTIONS_ROOT = join(dirname(fileURLToPath(import.meta.url)));
 
 const ALLOWLIST_KEYS: Record<string, true> = {
   // Destructive threshold: lowering the limit drops prompt history, so explanation stays visible (ChatSettings.tsx).
-  'settings.openchamber.visual.field.inputHistoryLimitDescription': true,
-  // Orientation hint: explains display mode differences across window environments (OpenChamberVisualSettings.tsx).
-  'settings.openchamber.visual.field.installOrientationHint': true,
+  'settings.ohpichamber.visual.field.inputHistoryLimitDescription': true,
+  // Orientation hint: explains display mode differences across window environments (OhPiChamberVisualSettings.tsx).
+  'settings.ohpichamber.visual.field.installOrientationHint': true,
 };
 
 function walkTsx(directory: string, files: string[] = []): string[] {
@@ -107,7 +107,7 @@ describe('settings row description policy', () => {
     const sampleCompliant = `
       <SettingsFieldRow
         label="Input history"
-        description={t('settings.openchamber.visual.field.inputHistoryLimitDescription')}
+        description={t('settings.ohpichamber.visual.field.inputHistoryLimitDescription')}
       />
     `;
     const violations = findStaticRowDescriptions(sampleCompliant, 'test.tsx');

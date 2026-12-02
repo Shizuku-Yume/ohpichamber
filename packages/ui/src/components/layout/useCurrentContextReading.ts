@@ -1,6 +1,6 @@
 import { DEFAULT_CONTEXT_LIMIT } from '@/components/chat/work-status/contextUsage';
 import { useContextWindowLimits } from '@/hooks/useContextWindowLimits';
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { findLatestContextFill } from '@/stores/utils/tokenUtils';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionMessagesSelector } from '@/sync/sync-context';

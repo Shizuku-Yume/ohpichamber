@@ -276,7 +276,7 @@ export async function buildDiagnosticLog(): Promise<string> {
 export async function downloadDiagnosticLog(): Promise<string> {
   const text = await buildDiagnosticLog();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const filename = `openchamber-diagnostics-${stamp}.txt`;
+  const filename = `ohpichamber-diagnostics-${stamp}.txt`;
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
   try {
     const anchor = document.createElement('a');

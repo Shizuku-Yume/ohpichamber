@@ -1,4 +1,4 @@
-import type { OmpSettingValue } from '@openchamber/agent-contract';
+import type { OmpSettingValue } from '@ohpichamber/agent-contract';
 
 /** Display unit of a free-form number row, chosen by the id's camelCase suffix. */
 export type OmpRowUnit =

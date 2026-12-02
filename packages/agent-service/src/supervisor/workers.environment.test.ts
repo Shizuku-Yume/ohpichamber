@@ -7,8 +7,8 @@ import { WorkerRegistry } from './workers.ts';
 import { WorkerBootstrapMessageSchema } from '../protocol.ts';
 
 const sentinels = {
-  OPENCHAMBER_UI_PASSWORD: 'ui-password-sentinel-1f3a',
-  OPENCHAMBER_UNRELATED_TOKEN: 'unrelated-token-sentinel-9c2b',
+  OHPICHAMBER_UI_PASSWORD: 'ui-password-sentinel-1f3a',
+  OHPICHAMBER_UNRELATED_TOKEN: 'unrelated-token-sentinel-9c2b',
   OHPICHAMBER_INTERNAL_SECRET: 'internal-secret-sentinel-4d7e',
   OPENAI_API_KEY: 'provider-key-sentinel-8a1c',
 };
@@ -84,7 +84,7 @@ test('a real worker shell sees the allowlist, the directory overlay and no Host 
     PATH: process.env.PATH,
     OMP_PROFILE: 'allowlisted-profile',
     PI_PROFILE: 'allowlisted-pi-profile',
-    OPENCHAMBER_MANAGED_PROCESS_TOKEN: 'tree-token',
+    OHPICHAMBER_MANAGED_PROCESS_TOKEN: 'tree-token',
     BUN_BE_BUN: '1',
     SystemRoot: 'C:\\Windows',
     PATHEXT: '.COM;.EXE;.BAT;.CMD',
@@ -94,7 +94,7 @@ test('a real worker shell sees the allowlist, the directory overlay and no Host 
     PATH: process.env.PATH ?? '/usr/bin:/bin',
     OMP_PROFILE: 'allowlisted-profile',
     PI_PROFILE: 'allowlisted-pi-profile',
-    OPENCHAMBER_MANAGED_PROCESS_TOKEN: 'tree-token',
+    OHPICHAMBER_MANAGED_PROCESS_TOKEN: 'tree-token',
     BUN_BE_BUN: '1',
     SystemRoot: 'C:\\Windows',
     PATHEXT: '.COM;.EXE;.BAT;.CMD',
@@ -114,7 +114,7 @@ test('a real worker shell sees the allowlist, the directory overlay and no Host 
         WORKER_ENV_REPORT: reportPath,
         OPENAI_API_KEY: 'overlay-key',
         OHPICHAMBER_INTERNAL_SECRET: 'overlay-secret',
-        OPENCHAMBER_MANAGED_PROCESS_TOKEN: 'overlay-token',
+        OHPICHAMBER_MANAGED_PROCESS_TOKEN: 'overlay-token',
         BUN_BE_BUN: '0',
         bun_be_bun: '0',
         PI_CODING_AGENT_DIR: '/overlay-agent-directory',
@@ -132,7 +132,7 @@ test('a real worker shell sees the allowlist, the directory overlay and no Host 
     expect(observed).toContain('WORKER_ENV_REPORT=');
     expect(observed).toContain('OPENAI_API_KEY=overlay-key');
     expect(observed).toContain(`PI_CODING_AGENT_DIR=${agentDirectory}`);
-    expect(observed).toContain('OPENCHAMBER_MANAGED_PROCESS_TOKEN=tree-token');
+    expect(observed).toContain('OHPICHAMBER_MANAGED_PROCESS_TOKEN=tree-token');
     expect(observed).toContain('BUN_BE_BUN=1');
     expect(observed.toLowerCase()).not.toContain('bun_be_bun=0');
 

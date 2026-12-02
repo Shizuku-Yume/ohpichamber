@@ -1,4 +1,4 @@
-import { modelRefKey } from '@openchamber/agent-contract';
+import { modelRefKey } from '@ohpichamber/agent-contract';
 import { useUIStore } from '@/stores/useUIStore';
 
 /**

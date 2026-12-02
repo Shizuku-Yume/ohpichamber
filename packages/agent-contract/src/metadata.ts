@@ -26,7 +26,7 @@ const workFields = {
 const workSchema = z.strictObject(workFields);
 const reviewOfferFields = { at: TimestampSchema };
 const reviewOfferSchema = z.strictObject(reviewOfferFields);
-// A pin is OpenChamber workbench state, not an agent runtime fact: the Host
+// A pin is OhPiChamber workbench state, not an agent runtime fact: the Host
 // keeps it so every device sees the same sidebar. `at` is when it was pinned.
 const pinnedFields = { at: TimestampSchema, list: z.string().min(1).max(64).optional() };
 const pinnedSchema = z.strictObject(pinnedFields);
@@ -102,7 +102,7 @@ const operationalSchema = z.strictObject({
 });
 export const SessionMetadataSchema = z.strictObject({
   folder: z.string().optional(), isPinned: z.boolean().optional(),
-  color: z.string().optional(), icon: z.string().optional(), notes: z.string().optional(), openchamber: operationalSchema.optional(),
+  color: z.string().optional(), icon: z.string().optional(), notes: z.string().optional(), ohpichamber: operationalSchema.optional(),
 });
 export type SessionMetadata = z.infer<typeof SessionMetadataSchema>;
 export const SessionMetadataStateSchema = z.strictObject({
@@ -116,7 +116,7 @@ export const SessionMetadataPatchSchema = z.strictObject({
   changes: z.strictObject({
     folder: z.string().nullable().optional(), isPinned: z.boolean().nullable().optional(),
     color: z.string().nullable().optional(), icon: z.string().nullable().optional(), notes: z.string().nullable().optional(),
-    openchamber: z.strictObject({
+    ohpichamber: z.strictObject({
       goal: z.strictObject({
         id: goalFields.id.nullable(), objective: goalFields.objective.nullable(), objectiveFile: goalFields.objectiveFile.nullable(),
         status: goalFields.status.nullable(), tokenBudget: goalFields.tokenBudget,

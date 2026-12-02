@@ -4,7 +4,7 @@ import { CONTEXT_ZONES } from '@/lib/workspace/zones';
 
 declare global {
   interface Window {
-    __OPENCHAMBER_SAFE_START__?: boolean;
+    __OHPICHAMBER_SAFE_START__?: boolean;
   }
 }
 

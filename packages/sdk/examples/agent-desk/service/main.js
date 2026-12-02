@@ -1,9 +1,9 @@
 // packages/sdk/examples/agent-desk/service/main.ts
 import http from "node:http";
 // packages/sdk/src/bootstrap.ts
-var GUEST_BOOTSTRAP_CHANNEL = "openchamber.guest-bootstrap";
+var GUEST_BOOTSTRAP_CHANNEL = "ohpichamber.guest-bootstrap";
 var GUEST_BOOTSTRAP_API_VERSION = 2;
-var GUEST_BOOTSTRAP_EVENT = "openchamber:guest-bootstrap";
+var GUEST_BOOTSTRAP_EVENT = "ohpichamber:guest-bootstrap";
 var bootstrap = (channelName, apiVersion, eventName) => {
   const hostWindow = globalThis.window;
   const Channel = globalThis.MessageChannel;
@@ -151,7 +151,7 @@ var SESSION_EVENTS_IDLE_MS = 10 * 60000;
 var EVENT_TYPES = new Set(GUEST_SESSION_EVENT_TYPES);
 // packages/sdk/src/service-host.ts
 var SERVICE_HOST_PATH = "/service/call";
-var OPENCHAMBER_HOST_CALLBACK_URL_ENV = "OPENCHAMBER_HOST_CALLBACK_URL";
+var OHPICHAMBER_HOST_CALLBACK_URL_ENV = "OHPICHAMBER_HOST_CALLBACK_URL";
 var SERVICE_HOST_TIMEOUT_MS = 30000;
 var SERVICE_SCHEDULE_PATH = "/schedule";
 var SERVICE_SCHEDULE_WIRE_VERSION = 1;
@@ -192,8 +192,8 @@ class ServiceHostError extends Error {
 }
 var createServiceHost = ({ env }) => {
   const call = async (method, input) => {
-    const base = env[OPENCHAMBER_HOST_CALLBACK_URL_ENV];
-    const token = env.OPENCHAMBER_SERVICE_TOKEN;
+    const base = env[OHPICHAMBER_HOST_CALLBACK_URL_ENV];
+    const token = env.OHPICHAMBER_SERVICE_TOKEN;
     if (!base || !token)
       throw new ServiceHostError("This service was not started by OhPiChamber.", "HOST_UNAVAILABLE", 0);
     let response;
@@ -309,10 +309,10 @@ var QUOTA_PROVIDER_IDLE_MS = 10 * 60000;
 var SURFACE_CONTROLLERS = ["none", "agent", "user"];
 var CONTROLLERS = new Set(SURFACE_CONTROLLERS);
 // packages/sdk/examples/agent-desk/service/main.ts
-var port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-var token = process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
+var port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+var token = process.env.OHPICHAMBER_SERVICE_TOKEN ?? "";
 if (!port || !token) {
-  console.error("OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required");
+  console.error("OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required");
   process.exit(1);
 }
 var host = createServiceHost({ env: process.env });

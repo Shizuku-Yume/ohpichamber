@@ -62,7 +62,7 @@ describe('subscribeSessionFoldersSync', () => {
     Date.now = originalNow;
   });
 
-  for (const signal of ['focus', 'pageshow', 'online', 'openchamber:system-resume']) {
+  for (const signal of ['focus', 'pageshow', 'online', 'ohpichamber:system-resume']) {
     test(`reads the folders on ${signal}`, () => {
       fakeWindow.dispatchEvent(new Event(signal));
       expect(reads).toBe(1);

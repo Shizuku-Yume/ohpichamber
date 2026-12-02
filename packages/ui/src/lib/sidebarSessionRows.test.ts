@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { sessionHasSidebarRow } from './sidebarSessionRows';
 
 const session: Session = {
   sessionId: 'row', projectId: 'project', workspaceId: 'workspace', displayPath: '/repo',
   rootSessionId: 'row', createdAt: 1, updatedAt: 1, epoch: 'epoch_1', headSequence: '0',
   runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
-  metadata: { openchamber: { work: { state: 'open' } } }, metadataRevision: '1', archiveRevision: '0',
+  metadata: { ohpichamber: { work: { state: 'open' } } }, metadataRevision: '1', archiveRevision: '0',
 };
 
 describe('sidebar row admission and section visibility', () => {

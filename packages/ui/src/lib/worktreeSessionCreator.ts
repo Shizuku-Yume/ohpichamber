@@ -8,9 +8,9 @@ import { useContextStore } from '@/stores/contextStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { checkIsGitRepository, resolveGitPrimaryRoot, resolveGitRepositoryPrefix } from '@/lib/gitApi';
 import { generateBranchName } from '@/lib/git/branchNameGenerator';
-import { parseModelSelector } from '@openchamber/agent-contract';
+import { parseModelSelector } from '@ohpichamber/agent-contract';
 import { getRootBranch } from '@/lib/worktrees/worktreeStatus';
-import { getWorktreeSetupWaitEnabled } from '@/lib/openchamberConfig';
+import { getWorktreeSetupWaitEnabled } from '@/lib/ohpichamberConfig';
 import {
   resolveWorktreeSetupCommands,
   resolveWorktreeSetupCommandsOrCancel,

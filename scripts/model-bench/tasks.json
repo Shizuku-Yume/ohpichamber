@@ -42,7 +42,7 @@
     "type": "server-logic",
     "level": 3,
     "commit": "7716b6bead",
-    "prompt": "Bug: when I create a worktree for an issue in the New worktree dialog, the agent is supposed to rename the generated branch (like issue-180-merry-salamander) after the task. Often it never does: the session is not asked to rename it, as if I had named the branch myself. The server log shows, right when the worktree is created:\n\nFailed to write branch.issue-180-merry-salamander.openchamberGeneratedName: error: could not lock config file .git/config: File exists\n\nFind the cause and fix it, with a test.",
+    "prompt": "Bug: when I create a worktree for an issue in the New worktree dialog, the agent is supposed to rename the generated branch (like issue-180-merry-salamander) after the task. Often it never does: the session is not asked to rename it, as if I had named the branch myself. The server log shows, right when the worktree is created:\n\nFailed to write branch.issue-180-merry-salamander.ohpichamberGeneratedName: error: could not lock config file .git/config: File exists\n\nFind the cause and fix it, with a test.",
     "hiddenTests": ["packages/web/server/lib/git/service.test.js"],
     "hiddenTestsFrom": "59e3cbf963",
     "testCommands": [
@@ -54,7 +54,7 @@
     "type": "server-logic",
     "level": 3,
     "commit": "a606c73faa",
-    "prompt": "Bug: my disk ran full once, and OpenChamber stopped saving settings. After I freed space, every change in Settings still failed with ENOSPC until I restarted the server. One failed save must not break the saves after it. Fix it, and check whether other server state that is saved the same way has the same problem. Add tests.",
+    "prompt": "Bug: my disk ran full once, and OhPiChamber stopped saving settings. After I freed space, every change in Settings still failed with ENOSPC until I restarted the server. One failed save must not break the saves after it. Fix it, and check whether other server state that is saved the same way has the same problem. Add tests.",
     "hiddenTests": [
       "packages/web/server/lib/opencode/settings-runtime.test.js",
       "packages/web/server/lib/permission-auto-accept/runtime.test.js",

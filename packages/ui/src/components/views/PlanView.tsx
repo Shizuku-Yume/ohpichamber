@@ -271,7 +271,7 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
   const editorWrapperRef = React.useRef<HTMLDivElement | null>(null);
   const previewRef = React.useRef<HTMLDivElement | null>(null);
 
-  const MD_VIEWER_MODE_KEY = 'openchamber:plan:md-viewer-mode';
+  const MD_VIEWER_MODE_KEY = 'ohpichamber:plan:md-viewer-mode';
 
   React.useEffect(() => {
     try {

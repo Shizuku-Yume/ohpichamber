@@ -15,6 +15,6 @@ Triggers:
 Outputs:
 
 - validates docs (`bun run docs:validate`)
-- creates `openchamber-docs-source-<sha>.tar.gz`
+- creates `ohpichamber-docs-source-<sha>.tar.gz`
 - uploads archive as workflow artifact
 - on release or manual `workflow_dispatch` with `release_tag`, uploads archive to release assets

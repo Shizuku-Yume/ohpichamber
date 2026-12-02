@@ -1,4 +1,4 @@
-import { AgentServiceReadySchema } from '@openchamber/agent-contract';
+import { AgentServiceReadySchema } from '@ohpichamber/agent-contract';
 import { runtimeFetch } from './runtime-fetch';
 import type { InitFailure } from '@/stores/useConfigStore';
 

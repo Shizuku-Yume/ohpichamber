@@ -14,10 +14,10 @@ import type { z } from 'zod';
 
 import { GuestServiceError, proxyGuestServiceRequest } from '../guests/service.js';
 import { BrowserControlError } from './broker.js';
-import type { GuestCapability, OpenChamberContributes, ServiceContribution } from 'ohpichamber-sdk';
+import type { GuestCapability, OhPiChamberContributes, ServiceContribution } from 'ohpichamber-sdk';
 import type { BrowserControlOptions, BrowserControlParameters, createBrowserControlBroker } from './broker.js';
 
-export interface BrowserProviderGuest extends Omit<OpenChamberContributes, 'panel'> {
+export interface BrowserProviderGuest extends Omit<OhPiChamberContributes, 'panel'> {
   id: string;
   name: string;
   packageRoot: string;

@@ -41,7 +41,7 @@ describe('parseSessionLink', () => {
         const href = 'https://chamber.example/?session=ses_a&message=msg_1';
         expect(parseSessionLink(href, ['https://chamber.example'])).toEqual({ sessionId: 'ses_a', messageId: 'msg_1' });
         // The desktop page lives on its own scheme; the connected instance's address counts too.
-        expect(parseSessionLink(href, ['openchamber-ui://app', 'https://chamber.example'])).toEqual({ sessionId: 'ses_a', messageId: 'msg_1' });
+        expect(parseSessionLink(href, ['ohpichamber-ui://app', 'https://chamber.example'])).toEqual({ sessionId: 'ses_a', messageId: 'msg_1' });
         expect(parseSessionLink(href, ['https://other.example'])).toBeNull();
         expect(parseSessionLink(href, [])).toBeNull();
     });

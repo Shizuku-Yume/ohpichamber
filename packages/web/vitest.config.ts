@@ -11,14 +11,14 @@ export default defineConfig({
     alias: [
       { find: 'bun:test', replacement: path.resolve(here, './test/bun-test-shim.ts') },
       // The same shared-UI aliases the app build uses. Without them a test can
-      // reference `@openchamber/ui/...` in a mock factory but not resolve the
+      // reference `@ohpichamber/ui/...` in a mock factory but not resolve the
       // real module behind it, which is what forced mocks to hand-copy export
       // lists that then fell behind the source.
-      { find: '@openchamber/agent-contract', replacement: path.resolve(here, '../agent-contract/src/index.ts') },
+      { find: '@ohpichamber/agent-contract', replacement: path.resolve(here, '../agent-contract/src/index.ts') },
       { find: 'ohpichamber-sdk/schemas', replacement: path.resolve(here, '../sdk/src/schemas.ts') },
       { find: 'ohpichamber-sdk/ui', replacement: path.resolve(here, '../sdk/src/ui/index.ts') },
       { find: 'ohpichamber-sdk', replacement: path.resolve(here, '../sdk/src/index.ts') },
-      { find: '@openchamber/ui', replacement: path.resolve(here, '../ui/src') },
+      { find: '@ohpichamber/ui', replacement: path.resolve(here, '../ui/src') },
       { find: '@web', replacement: path.resolve(here, './src') },
       { find: /^@\//, replacement: `${path.resolve(here, '../ui/src')}/` },
     ],
@@ -39,11 +39,11 @@ export default defineConfig({
     // supertest servers listen on the loopback address it sends to.
     setupFiles: ['./test/isolated-data-dir.ts', './test/loopback-supertest.js'],
     env: {
-      OPENCHAMBER_ENTERPRISE_MODE: '',
-      OPENCHAMBER_RELAY_URL: '',
-      OPENCHAMBER_JEV_URL: '',
-      OPENCHAMBER_JEV_MODEL: '',
-      OPENCHAMBER_JEV_API_KEY: '',
+      OHPICHAMBER_ENTERPRISE_MODE: '',
+      OHPICHAMBER_RELAY_URL: '',
+      OHPICHAMBER_JEV_URL: '',
+      OHPICHAMBER_JEV_MODEL: '',
+      OHPICHAMBER_JEV_API_KEY: '',
       OPENCODE_DISABLE_CLAUDE_CODE: '',
       OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: '',
       OPENCODE_DISABLE_EXTERNAL_SKILLS: '',

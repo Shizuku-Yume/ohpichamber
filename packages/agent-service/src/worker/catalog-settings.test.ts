@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { YAML } from 'bun';
 import { z } from 'zod';
 import './suggestion.ts';
-import * as contract from '@openchamber/agent-contract';
+import * as contract from '@ohpichamber/agent-contract';
 import { orderedSettings } from '@oh-my-pi/pi-coding-agent/config/all-settings';
 import { OMP_SETTING_EXPOSED_IDS, OMP_SETTING_PLACEMENTS } from './settings-ui.ts';
 import { Settings, resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';

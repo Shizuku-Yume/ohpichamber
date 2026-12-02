@@ -6,7 +6,7 @@ This module owns the frame around feature runtimes: CLI options and entry (`cli-
 ## Invariants
 
 - Private diagnostic exports check the socket peer and reject relayed requests because forwarding headers do not prove that the caller is on this machine. Pairing redemption rate limits also use the socket peer because that endpoint is unauthenticated and forwarding headers can change a bucket.
-- `/health` stays open so the CLI, Electron, and paired clients can read liveness without a session. Only a direct loopback caller (`isLocalPeer`) gets the full snapshot (`agentService` phase/pid/port/ompVersion, `desktopNotifyEnabled`, `planModeExperimentalEnabled`, `apiOnly`). Any other caller, including one behind a reverse proxy on this machine (carrying `Forwarded`, `X-Real-IP`, or any `X-Forwarded-*` header) or the private relay, gets a public answer built from an allowlist in `health-route.ts`: liveness (`status`, `timestamp`, `openchamberVersion`, `runtime`, `compatibility`) and `serverId`. A new snapshot field stays private until `publicHealthSchema` names it.
+- `/health` stays open so the CLI, Electron, and paired clients can read liveness without a session. Only a direct loopback caller (`isLocalPeer`) gets the full snapshot (`agentService` phase/pid/port/ompVersion, `desktopNotifyEnabled`, `planModeExperimentalEnabled`, `apiOnly`). Any other caller, including one behind a reverse proxy on this machine (carrying `Forwarded`, `X-Real-IP`, or any `X-Forwarded-*` header) or the private relay, gets a public answer built from an allowlist in `health-route.ts`: liveness (`status`, `timestamp`, `ohpichamberVersion`, `runtime`, `compatibility`) and `serverId`. A new snapshot field stays private until `publicHealthSchema` names it.
 - Learned server addresses carry the stable signing-key identity so clients can verify an address before sending it a bearer token. Reachable non-loopback browser origins supplement interface discovery because a reverse-proxy domain may be the only usable direct address.
 - UI sessions and the desktop shell's local client can manage all devices; other client tokens are limited to their own record. Push registrations are removed before revoked device rows, while their ownership can still be identified; cleanup failure preserves rows for retry. A revocation already persisted remains successful if its later push cleanup fails.
 - The repository credential helper authenticates with its own per-start secret and same-machine restriction. It cannot obtain a UI session, so the common session guard exempts its exact route and leaves authority checking to the helper route. Sandboxed preview and extension reads similarly rely on path grants, and OAuth callbacks rely on issued state.
@@ -53,13 +53,13 @@ A server embedded in Desktop or launched manually may have no supervisor to rest
 
 ### Why `/health` answers remote callers from an allowlist
 
-The endpoint serves both unauthenticated liveness/identity probes and local Agent Service diagnostics. Remote, tunnel, relay, and reverse-proxied callers need only liveness and `serverId`, not the Agent Service's PID, internal port, OMP version, or host mode flags. `isLocalPeer` rejects non-loopback sockets, `x-openchamber-relay-connection`, any `Forwarded`/`X-Real-IP`/`X-Forwarded-*` header, and non-local tunnel scopes for both `/health` and `/api/diagnostics/local-files`.
+The endpoint serves both unauthenticated liveness/identity probes and local Agent Service diagnostics. Remote, tunnel, relay, and reverse-proxied callers need only liveness and `serverId`, not the Agent Service's PID, internal port, OMP version, or host mode flags. `isLocalPeer` rejects non-loopback sockets, `x-ohpichamber-relay-connection`, any `Forwarded`/`X-Real-IP`/`X-Forwarded-*` header, and non-local tunnel scopes for both `/health` and `/api/diagnostics/local-files`.
 
 ## Modules
 
 - `cli-options.ts`: CLI and environment option parsing for server startup.
 - `cli-entry-runtime.ts`: direct-execution detection, option parsing, and server bootstrap.
-- `bootstrap-runtime.ts`: `createBootstrapRuntime` wiring base routes, `uiAuthController`, canonical host routes, `/api` directory gate, notifications, TTS, and openchamber routes.
+- `bootstrap-runtime.ts`: `createBootstrapRuntime` wiring base routes, `uiAuthController`, canonical host routes, `/api` directory gate, notifications, TTS, and ohpichamber routes.
 - `api-auth-gate.ts`: `isRouteGatedApiRequest` and `createApiAuthGate` middleware.
 - `core-routes.ts`: `isRequestAuthorized`, `registerServerStatusRoutes`, `registerAuthAndAccessRoutes`, `registerSettingsUtilityRoutes`, and `registerCommonRequestMiddleware`.
 - `free-port-route.ts`: `registerFreePortRoute` (`GET /api/system/free-port`).
@@ -78,7 +78,7 @@ The endpoint serves both unauthenticated liveness/identity probes and local Agen
   - `GET /api/diagnostics/local-files` (loopback-only + UI auth)
   - `GET /api/version`
   - `POST /api/system/shutdown` (requires `requireShutdownAuth`)
-  - `POST /api/system/dev-shutdown` (requires `OPENCHAMBER_DEV_SHUTDOWN=true`, same-origin, and `requireShutdownAuth`; kills preview loopback ports and process groups)
+  - `POST /api/system/dev-shutdown` (requires `OHPICHAMBER_DEV_SHUTDOWN=true`, same-origin, and `requireShutdownAuth`; kills preview loopback ports and process groups)
   - `GET /api/system/info` (open before login for CLI PID matching; `port` and `tunnelUrl` included only when `isRequestAuthorized`)
 - **Auth & access (`registerAuthAndAccessRoutes`):**
   - `GET/POST /auth/session`, `POST /auth/url-token`, `GET /auth/passkey/status`, `POST /auth/passkey/{authenticate,register}/{options,verify}`, `GET/PATCH/DELETE /api/passkeys/:id`, `POST /api/auth/reset`, `GET /connect`

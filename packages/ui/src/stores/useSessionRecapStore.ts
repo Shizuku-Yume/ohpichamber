@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { SessionRecapEvent } from '@openchamber/agent-contract';
+import type { SessionRecapEvent } from '@ohpichamber/agent-contract';
 
 interface SessionRecapState {
  /** Newest native recap per session, as published by the worker. */

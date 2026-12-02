@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { NativeProviderOAuth } from './provider-oauth.ts';
-import { CounterSchema, PositiveCounterSchema, MCPConfigurationStateSchema, type MCPConfigurationState, type ToolCatalogEntry } from '@openchamber/agent-contract';
+import { CounterSchema, PositiveCounterSchema, MCPConfigurationStateSchema, type MCPConfigurationState, type ToolCatalogEntry } from '@ohpichamber/agent-contract';
 import { stableStringifyJson } from '@oh-my-pi/pi-utils/json';
 import { BUILTIN_TOOL_NAMES } from '@oh-my-pi/pi-coding-agent/tools/builtin-names';
 import {

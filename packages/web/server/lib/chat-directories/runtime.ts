@@ -2,16 +2,16 @@ import fs from 'node:fs/promises';
 import type { BigIntStats } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { RuntimeSessionSchema, SessionSchema, SessionSnapshotSchema, ProblemCodeSchema } from '@openchamber/agent-contract';
+import { RuntimeSessionSchema, SessionSchema, SessionSnapshotSchema, ProblemCodeSchema } from '@ohpichamber/agent-contract';
 import { safeParseCanonicalEvent } from '../event-stream/validated-event.js';
-import type { CanonicalEvent, RuntimeSession, SessionSnapshot } from '@openchamber/agent-contract';
+import type { CanonicalEvent, RuntimeSession, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { canonicalDirectoryPath } from '../fs/canonical-path.js';
-import type { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 import type { createGlobalMessageStreamHub } from '../event-stream/global-hub.js';
 
 export interface ChatDirectoryCleanupOptions<Owner> {
   roots: string[];
-  sessionService: Pick<ReturnType<typeof createOpenChamberSessionService>, 'list' | 'open'>;
+  sessionService: Pick<ReturnType<typeof createOhPiChamberSessionService>, 'list' | 'open'>;
   resolveSessionScope: (sessionId: string) => Promise<SessionDirectoryScope | null>;
   getOwner: () => Owner | null;
   eventHub?: Pick<ReturnType<typeof createGlobalMessageStreamHub>, 'subscribeSnapshot' | 'subscribeEvent' | 'subscribeStatus'>;

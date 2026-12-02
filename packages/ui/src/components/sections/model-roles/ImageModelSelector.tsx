@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ImageModel } from '@openchamber/agent-contract';
+import type { ImageModel } from '@ohpichamber/agent-contract';
 import { Icon } from '@/components/icon/Icon';
 import {
   ModelPickerList,

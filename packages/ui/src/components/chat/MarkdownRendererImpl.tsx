@@ -12,7 +12,7 @@ import {
   type StreamdownProps,
 } from 'streamdown';
 import type { Pluggable } from 'unified';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { cn } from '@/lib/utils';
 import { useOptionalThemeSystem } from '@/contexts/useThemeSystem';
 import { getDefaultTheme } from '@/lib/theme/themes';
@@ -391,10 +391,10 @@ export function MarkdownContent({
     };
 
     element.ownerDocument.addEventListener('copy', copy, true);
-    element.ownerDocument.defaultView?.addEventListener('openchamber:copy', menuCopy);
+    element.ownerDocument.defaultView?.addEventListener('ohpichamber:copy', menuCopy);
     return () => {
       element.ownerDocument.removeEventListener('copy', copy, true);
-      element.ownerDocument.defaultView?.removeEventListener('openchamber:copy', menuCopy);
+      element.ownerDocument.defaultView?.removeEventListener('ohpichamber:copy', menuCopy);
     };
   }, [purpose]);
 

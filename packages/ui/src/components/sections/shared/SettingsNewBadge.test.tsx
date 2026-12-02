@@ -14,7 +14,7 @@ import {
   SettingsStackedField,
 } from './SettingsSection';
 
-const STORAGE_KEY = 'openchamber.settings.newBadgeSeen.v1';
+const STORAGE_KEY = 'ohpichamber.settings.newBadgeSeen.v1';
 const previousLocalStorage = globalThis.localStorage;
 
 beforeAll(() => {

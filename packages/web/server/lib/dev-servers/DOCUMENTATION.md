@@ -6,7 +6,7 @@ Answers `GET /api/dev-servers`: listening loopback/wildcard ports, optional proc
 
 ## Invariants
 
-- Only wildcard and loopback binds are returned; short built-in port exclusions avoid hiding real dev servers. OpenChamber's own listeners (`getOwnPorts`) are excluded.
+- Only wildcard and loopback binds are returned; short built-in port exclusions avoid hiding real dev servers. OhPiChamber's own listeners (`getOwnPorts`) are excluded.
 - Failed scans are never cached and return `503` (never an empty list).
 - Linux merges `lsof` and `/proc/net/tcp*` listeners by port (`lsof` PID/command wins so own-process exclusions and directories still apply, while `/proc/net/tcp*` catches root/Docker-published ports that unprivileged `lsof` omits); Windows uses `netstat`.
 - `directory` is optional (present only when batched `lsof -d cwd` succeeds; absent on Windows or `/proc/net/tcp*`-only listeners). Failed `lsof -d cwd` calls do not fail the scan. The panel compares resolved `lsof` paths against stored project/worktree paths.

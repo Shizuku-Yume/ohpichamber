@@ -86,8 +86,8 @@ const STRIPPED_REQUEST_HEADERS = new Set([
   'accept-encoding',
 ]);
 
-const TUNNEL_ACCEPT_ENCODING_HEADER = 'x-openchamber-tunnel-accept-encoding';
-const TUNNEL_CONTENT_ENCODING_HEADER = 'x-openchamber-tunnel-content-encoding';
+const TUNNEL_ACCEPT_ENCODING_HEADER = 'x-ohpichamber-tunnel-accept-encoding';
+const TUNNEL_CONTENT_ENCODING_HEADER = 'x-ohpichamber-tunnel-content-encoding';
 const COMPRESSION_MIN_BYTES = 1024;
 const COMPRESSIBLE_CONTENT_TYPE = /^(?:application\/(?:json|[\w.+-]+\+json|javascript|xml|[\w.+-]+\+xml)|text\/(?!event-stream)[\w.+-]+|image\/svg\+xml)\s*(?:;|$)/i;
 
@@ -199,7 +199,7 @@ export const createTunnelHost = ({ connectionId, getLocalPort, sendFrame, getBuf
       if (/[\r\n]/.test(name) || /[\r\n]/.test(value)) continue;
       headers[lower] = value;
     }
-    headers['x-openchamber-relay-connection'] = connectionId;
+    headers['x-ohpichamber-relay-connection'] = connectionId;
     Object.assign(headers, relayProofHeaders());
     headers['accept-encoding'] = 'identity';
     headers.origin = loopbackOrigin;
@@ -461,7 +461,7 @@ export const createTunnelHost = ({ connectionId, getLocalPort, sendFrame, getBuf
 
     const url = `ws://127.0.0.1:${getLocalPort()}${open.path}${open.query ? `?${open.query}` : ''}`;
     const dialHeaders = {
-      'x-openchamber-relay-connection': connectionId,
+      'x-ohpichamber-relay-connection': connectionId,
       ...relayProofHeaders(),
       origin: `http://127.0.0.1:${getLocalPort()}`,
     };

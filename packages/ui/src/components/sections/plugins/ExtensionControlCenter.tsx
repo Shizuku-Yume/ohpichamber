@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ExtensionInventory, ExtensionItem, ExtensionKind, ExtensionScope } from '@openchamber/agent-contract';
+import type { ExtensionInventory, ExtensionItem, ExtensionKind, ExtensionScope } from '@ohpichamber/agent-contract';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/icon/Icon';
 import type { IconName } from '@/components/icon/icons';

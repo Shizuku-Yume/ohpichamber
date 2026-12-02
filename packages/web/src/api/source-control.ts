@@ -80,13 +80,13 @@ import type {
   Label,
   RepositoryReferenceReviewer,
   RepositorySelector,
-} from '@openchamber/ui/lib/api/types';
-import { SourceControlInstanceAliasError, SourceControlInstanceOtherProviderError } from '@openchamber/ui/lib/api/types';
-import { runtimeFetch } from '@openchamber/ui/lib/runtime-fetch';
-import type { RuntimeFetchOptions } from '@openchamber/ui/lib/runtime-fetch';
+} from '@ohpichamber/ui/lib/api/types';
+import { SourceControlInstanceAliasError, SourceControlInstanceOtherProviderError } from '@ohpichamber/ui/lib/api/types';
+import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
+import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import { parseBindingResponse, resolveBindingReadiness } from '../../server/lib/source-control/binding-contract.js';
 import { isExtensionProviderId, isProviderUserId } from '../../server/lib/source-control/provider-id.js';
-import type { SourceControlProviderDescriptor } from '@openchamber/ui/lib/source-control/providers/descriptor';
+import type { SourceControlProviderDescriptor } from '@ohpichamber/ui/lib/source-control/providers/descriptor';
 import { fetchChangeRequestListStatuses, fetchChangeRequestReviewState, fetchRepositoryReferenceDetail, fetchRepositoryReferences, fetchRepositoryReferencesAcross, parseReviewSummaries } from './repository-references';
 import { isHttpUrl, parseSourceReferenceLinks } from './source-reference-link';
 import { parseRepositoryRemote } from './repository-remote';

@@ -143,7 +143,7 @@ export const readSessionEventRequest = (body: string): GuestSessionEventRequest 
   const directory = project.directory;
   if (directory !== null && (String(directory) !== directory || directory.length === 0)) return null;
   if (!Array.isArray(linked)) return null;
-  // SAFETY: OpenChamber built `linked` from the session's stored link entries;
+  // SAFETY: OhPiChamber built `linked` from the session's stored link entries;
   // a service reads each item under `GuestSessionLinkedItem`.
   const request: GuestSessionEventRequest = {
     v: SESSION_EVENTS_WIRE_VERSION,
@@ -165,7 +165,7 @@ export const readSessionEventRequest = (body: string): GuestSessionEventRequest 
   }
   if (content !== undefined) {
     if (Object(content) !== content || content.type !== type) return null;
-    // SAFETY: the content's `type` equals the event's, and OpenChamber built
+    // SAFETY: the content's `type` equals the event's, and OhPiChamber built
     // the rest of it for that type (`GuestSessionEventContent`).
     request.content = content as GuestSessionEventContent;
   }

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { PromptReceiptResultSchema } from '@openchamber/agent-contract';
+import { PromptReceiptResultSchema } from '@ohpichamber/agent-contract';
 import { AgentService } from './service.ts';
 import type { HostSkillSourceResult } from './file-resources-host-protocol.ts';
 

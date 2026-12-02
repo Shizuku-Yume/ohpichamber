@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 
 import type { IconName } from '@/components/icon/icons';
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Message, Session } from '@openchamber/agent-contract';
+import type { Message, Session } from '@ohpichamber/agent-contract';
 import { CanonicalClient } from '@/api/canonicalClient';
 import { I18nProvider } from '@/lib/i18n';
 import { SyncProvider } from '@/sync/sync-context';

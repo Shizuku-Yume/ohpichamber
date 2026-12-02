@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
-import { JsonValueSchema, RuntimeSessionSchema, SessionControlAckSchema, SubagentSchema, type RuntimeSession } from '@openchamber/agent-contract';
+import { JsonValueSchema, RuntimeSessionSchema, SessionControlAckSchema, SubagentSchema, type RuntimeSession } from '@ohpichamber/agent-contract';
 import type { WorkerBootstrap, WorkerOperationResult } from '../protocol.ts';
 import { z } from 'zod';
 import { WorkerRegistry } from '../supervisor/workers.ts';

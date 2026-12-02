@@ -1,4 +1,4 @@
-# @openchamber/agent-contract
+# @ohpichamber/agent-contract
 
 Shared JSON wire types and Zod validation for the Canonical Agent API at `/api/agent/v1`. The Host, Agent Service and clients import this package; OMP SDK objects stay private to the Agent Service. The separate `ohpichamber-sdk` package owns the Guest extension contract.
 
@@ -30,7 +30,7 @@ Provider account rosters keep the strict `{ revision, providerId, accounts }` sh
 
 Todos use `pending`, `in_progress`, `completed` and `abandoned` statuses without blocker metadata. Restored native todo snapshots and reminder notices map `blocked` to `pending`, and the UI applies the same normalization to tool-result details; live canonical writes reject `blocked`.
 
-Text parts accept optional `metadata` (a JSON object). The composer pins a context chip's `openchamberContext` payload onto the part carrying the chip's model-facing text so the chip identity survives projection, history and wire round-trips; consumers ignore unowned metadata keys.
+Text parts accept optional `metadata` (a JSON object). The composer pins a context chip's `ohpichamberContext` payload onto the part carrying the chip's model-facing text so the chip identity survives projection, history and wire round-trips; consumers ignore unowned metadata keys.
 
 `turn-diff.ts` owns `GET /api/agent/v1/sessions/:sessionId/turns/:turnId/diff`. `TurnDiff.state` is authoritative and every state answers HTTP 200: `ready` carries non-empty `files` rows, `empty` means the turn wrote nothing, `unsupported` means the turn predates OMP change-journal coverage while its transcript proves mutation evidence, and `failed` carries sanitized retryable detail in `error`. Provenance comes from OMP's append-only per-write journal (tool, `session` or `subagent` identity, epoch-ms `at`), never from tool-history guessing or a workspace diff. File rows publish workspace-relative POSIX paths only and exclude writes outside the session workspace. `before` and `after` hold replayed full contents (`null` when absent), `patch` holds the service-computed unified diff, and `truncated` / `incomplete` mark size-budget drops and unreplayable chains without erasing the row. A `renamed` row requires replayed content equality between delete and create. Cross-field refinements enforce rows only in `ready`, `error` only in `failed`, `previousPath` only on `renamed`, `subagentId` only on `subagent` provenance, and no replayed content on `incomplete` rows.
 

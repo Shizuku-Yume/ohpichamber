@@ -1,9 +1,9 @@
 {
-  "name": "@openchamber/example-git-graph-status",
+  "name": "@ohpichamber/example-git-graph-status",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
     "contributes": {
       "panel": {

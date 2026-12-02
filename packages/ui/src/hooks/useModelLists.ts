@@ -1,7 +1,7 @@
 import React from 'react';
 import { selectProvidersForDirectory, useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
-import type { Model, Provider } from '@openchamber/agent-contract';
+import type { Model, Provider } from '@ohpichamber/agent-contract';
 type ProviderModel = Model;
 type ProviderWithModelList = Provider & { models: ProviderModel[] };
 

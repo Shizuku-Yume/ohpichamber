@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { RepositoryReferenceKind, ProjectEntry } from '@/lib/api/types';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { I18nProvider } from '@/lib/i18n';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { ChildStoreManager } from '@/sync/child-store';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSourceBoardStore } from '@/stores/useSourceBoardStore';
@@ -76,7 +76,7 @@ const PROJECT: ProjectEntry = { id: 'proj-1', path: '/repo' };
 const WORKTREE_DIRECTORY = '/home/user/.local/share/opencode/worktree/abc';
 
 const linkedIssuesMetadata: SessionMetadata = {
-  openchamber: {
+  ohpichamber: {
     linked_issues: [{
       id: 'openchamber/openchamber#5028',
       kind: 'issue',

@@ -9,7 +9,7 @@ import {
   SkillsApplyRequestSchema, SkillExpandRequestSchema, SkillSourceRevisionsSchema,
   MCPWorkerApplyOutcomeSchema, SkillsWorkerApplyOutcomeSchema,
   MCPOAuthRequestSchema, MCPOAuthResultSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type {
   CatalogWorkerIdentity as ContractCatalogWorkerIdentity, MCPConfigurationState,
   MCPConfigureRequest, MCPApplyRequest, MCPReconnectRequest, MCPCatalogRead,
@@ -17,14 +17,14 @@ import type {
   SkillsWorkerApplyOutcome, SkillExpandRequest, SkillExpandResult, SkillSourceRevisions,
   SkillInstallResult, SkillSourceScope, CatalogOperationError, MCPOAuthRequest, MCPOAuthResult,
   MCPApplyOutcome,
-} from '@openchamber/agent-contract';
-import { MCPWorkspaceReconnectResultSchema } from '@openchamber/agent-contract';
-import type { MCPConnectionTestResult, MCPWorkspaceReconnectResult } from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
+import { MCPWorkspaceReconnectResultSchema } from '@ohpichamber/agent-contract';
+import type { MCPConnectionTestResult, MCPWorkspaceReconnectResult } from '@ohpichamber/agent-contract';
 import { MCPToolDiscoverySchema, type MCPDiscoveredTool, type MCPToolDiscovery } from '../worker/mcp/protocol.ts';
 import { mcpAuthRequired } from '../mcp-auth.ts';
 import { WorkerOperationError } from './workers.ts';
 import { aggregate, nextRevision, ownerIdentity, applyFailureCause } from './catalog-helpers.ts';
-import { PluginWorkerApplyOutcomeSchema, type PluginWorkerApplyOutcome, type PluginRuntimeState } from '@openchamber/agent-contract';
+import { PluginWorkerApplyOutcomeSchema, type PluginWorkerApplyOutcome, type PluginRuntimeState } from '@ohpichamber/agent-contract';
 import type { HostSkillSourceCommit } from './file-resources-host-protocol.ts';
 interface SkillSourcePublication { scope: 'workspace' | 'agent'; sourceRevision: string; expectedSourceRevision: string; agentDirectoryId?: string; }
 type SkillSourceReconciler = (workspaceId: string, agentDirectoryId: string) => Promise<SkillSourceRevisions>;

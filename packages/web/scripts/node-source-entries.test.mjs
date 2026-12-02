@@ -54,8 +54,8 @@ beforeAll(() => {
     fs.writeFileSync(file, `import ${JSON.stringify(relative)};\n${fs.readFileSync(file, 'utf8')}`);
   }
   env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    !/^(NODE_OPTIONS$|OPENCHAMBER_|OPENCODE_|GIT_|XDG_)/.test(key)));
-  Object.assign(env, { HOME: root, OPENCHAMBER_DATA_DIR: path.join(root, 'profile'), OPENCHAMBER_RELAY_HOST: 'off' });
+    !/^(NODE_OPTIONS$|OHPICHAMBER_|OPENCODE_|GIT_|XDG_)/.test(key)));
+  Object.assign(env, { HOME: root, OHPICHAMBER_DATA_DIR: path.join(root, 'profile'), OHPICHAMBER_RELAY_HOST: 'off' });
 });
 
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -114,9 +114,9 @@ test('importing the CLI preserves every compatibility export without dispatching
   expect(JSON.parse(result.stdout)).toContain('main');
 }, 25_000);
 
-test.skipIf(process.platform === 'win32')('the executable CLI and its openchamber symlink retain shebang dispatch', () => {
+test.skipIf(process.platform === 'win32')('the executable CLI and its ohpichamber symlink retain shebang dispatch', () => {
   const entry = path.join(root, 'packages/web/bin/cli.js');
-  const link = path.join(root, 'openchamber');
+  const link = path.join(root, 'ohpichamber');
   fs.symlinkSync(entry, link);
   const version = JSON.parse(fs.readFileSync(path.join(root, 'packages/web/package.json'), 'utf8')).version;
   for (const executable of [entry, link]) {

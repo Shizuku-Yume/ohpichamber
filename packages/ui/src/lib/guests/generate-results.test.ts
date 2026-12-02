@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import {
   GUEST_GENERATE_LATE_KEEP_MS,
   GUEST_GENERATE_LATE_MAX,
-  OPENCHAMBER_SDK_API_VERSION,
-  OPENCHAMBER_SDK_CHANNEL,
+  OHPICHAMBER_SDK_API_VERSION,
+  OHPICHAMBER_SDK_CHANNEL,
   type LateGenerateResult,
 } from 'ohpichamber-sdk';
 
@@ -162,7 +162,7 @@ describe('guest generate results', () => {
   });
 
   test('reads the outcome from the reply the frame would have got', () => {
-    const envelope = { channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: 'oc-1' } as const;
+    const envelope = { channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: 'oc-1' } as const;
     const request = { prompt: 'Summarize' };
     expect(lateGenerateResult(request, { ...envelope, ok: true, payload: { text: 'Short.' } })).toEqual({ request, ok: true, result: { text: 'Short.' } });
     expect(lateGenerateResult(request, { ...envelope, ok: false, code: 'NO_MODEL', error: 'No model.' })).toEqual({ request, ok: false, code: 'NO_MODEL', error: 'No model.' });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { CanonicalEvent, SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { CanonicalEvent, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import { applyGlobalSessionStatusEvent, applyGlobalSessionStatusEvents, applyGlobalSessionStatusSnapshot, hasActiveSubagent, replaceGlobalSessionStatusById, setSessionParentResolver, useGlobalSessionStatusStore } from './global-session-status';
 import { resetSessionActivityTiming, useSessionActivityTimingStore } from './session-activity-timing';
 import { resetSessionOrdering } from './session-ordering';

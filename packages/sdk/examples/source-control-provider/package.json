@@ -1,12 +1,12 @@
 {
-  "name": "@openchamber/example-source-control-provider",
+  "name": "@ohpichamber/example-source-control-provider",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
     "engines": {
-      "openchamber": ">=1.0.0"
+      "ohpichamber": ">=1.0.0"
     },
     "contributes": {
       "panel": {

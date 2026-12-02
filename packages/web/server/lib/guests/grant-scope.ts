@@ -1,5 +1,5 @@
 import { resolveIntegrationApi, serviceProvides } from 'ohpichamber-sdk';
-import type { GuestCapability, OpenChamberManifest } from 'ohpichamber-sdk';
+import type { GuestCapability, OhPiChamberManifest } from 'ohpichamber-sdk';
 import type { CapabilityScope } from './persist.js';
 
 
@@ -8,7 +8,7 @@ const sortedUnique = (values: string[]) => [...new Set(values)].sort();
 type ServiceScope = NonNullable<CapabilityScope['service']>;
 type OptionalScope<T> = T | null | undefined;
 
-export const guestGrantScope = (guest: Partial<OpenChamberManifest['contributes']>) => {
+export const guestGrantScope = (guest: Partial<OhPiChamberManifest['contributes']>) => {
   const scope: CapabilityScope = {};
   if (Array.isArray(guest.filesystem) && guest.filesystem.length > 0) {
     scope.filesystem = sortedUnique(guest.filesystem);

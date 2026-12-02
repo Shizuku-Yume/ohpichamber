@@ -116,7 +116,7 @@ export function gitHubMediaRequest(secret: string, instance: string, repository:
 const mediaHeaders = ({ token, authorized, range, raw }: MediaHeaders) => {
   const headers: MediaRequestHeaders = {
     accept: raw ? 'application/vnd.github.raw' : '*/*',
-    'user-agent': 'openchamber',
+    'user-agent': 'ohpichamber',
   };
   if (authorized && token) headers.authorization = `Bearer ${token}`;
   if (range) headers.range = range;

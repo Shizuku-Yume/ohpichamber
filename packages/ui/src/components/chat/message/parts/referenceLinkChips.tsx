@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { isSameRepositoryItemLink } from '@/components/sourceBoard/openTrackerItem';
-import { PromptContextSchema, type PromptContext, type SessionMetadata } from '@openchamber/agent-contract';
+import { PromptContextSchema, type PromptContext, type SessionMetadata } from '@ohpichamber/agent-contract';
 import { referenceLinkChip, type ReferenceLinkChip } from '@/lib/messages/referenceLinkChip';
 import { useRepositoryUrlMatcher, type RepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { useTrackerUrlMatcher, type TrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
@@ -63,7 +63,7 @@ export function referenceLinkChipsOf(
     return chips ?? NO_CHIPS;
 }
 
-type LinkedItems = NonNullable<NonNullable<SessionMetadata['openchamber']>['linked_issues']>;
+type LinkedItems = NonNullable<NonNullable<SessionMetadata['ohpichamber']>['linked_issues']>;
 
 export function referenceContextsOfLinks(links: LinkedItems | undefined, urls: RepositoryUrlMatcher): PromptContext[] {
     return (links ?? []).flatMap((link) => {

@@ -115,7 +115,7 @@ export const uploadUrls = (
         media: (path) => {
             if (isRelayModeActive()) {
                 if (isVideoSource(path)) return link(path);
-                const asset = new URL(route(path), 'http://openchamber.local');
+                const asset = new URL(route(path), 'http://ohpichamber.local');
                 for (const [key, value] of Object.entries(query)) asset.searchParams.set(key, String(value));
                 return `${asset.pathname}${asset.search}`;
             }

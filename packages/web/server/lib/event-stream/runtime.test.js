@@ -21,7 +21,7 @@ const fixture = () => {
 
 it('serializes a synthetic Host broadcast once per wire format and isolates failed clients', () => {
   let serializations = 0;
-  const payload = { toJSON() { serializations += 1; return { type: 'openchamber:test', properties: { value: 'same' } }; } };
+  const payload = { toJSON() { serializations += 1; return { type: 'ohpichamber:test', properties: { value: 'same' } }; } };
   const writes = [];
   const sseClients = new Set(Array.from({ length: 4 }, () => ({ write: (text) => writes.push(text) })));
   const sockets = Array.from({ length: 4 }, () => ({ readyState: 1, bufferedAmount: 0, send: (text) => writes.push(text) }));

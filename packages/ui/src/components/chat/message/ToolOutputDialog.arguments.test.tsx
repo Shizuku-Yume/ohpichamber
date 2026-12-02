@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import React, { act } from 'react';
 import type { ReactNode } from 'react';
 import { Window } from 'happy-dom';
-import type { ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolResultPart } from '@ohpichamber/agent-contract';
 
 // Load the production Markdown worker asset under Bun, without replacing modules.
 plugin({ name: 'dialog-arguments-worker-url', setup(build) {

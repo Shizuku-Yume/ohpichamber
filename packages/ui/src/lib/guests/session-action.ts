@@ -1,4 +1,4 @@
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 
 import { buildGuestSessionItem, guestActionWantsMessages, type GuestActionEntry } from './actions.ts';

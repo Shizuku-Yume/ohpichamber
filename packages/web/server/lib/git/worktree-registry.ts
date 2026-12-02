@@ -305,7 +305,7 @@ export const createWorktreeRegistry = (runGit: RunGit, { listDeadlineMs = LIST_D
       throw new Error(`${target} is already registered as a worktree`);
     }
     const run = (checkout: string) => runGit(directory, args.map((arg) => (arg === target ? checkout : arg)), failure);
-    const stage = path.join(path.dirname(target), `.openchamber-add-${crypto.randomUUID()}`);
+    const stage = path.join(path.dirname(target), `.ohpichamber-add-${crypto.randomUUID()}`);
     try {
       await assertFree(target);
       if (process.platform === 'win32') return await run([stage, '..', path.basename(target), ''].join(path.sep));

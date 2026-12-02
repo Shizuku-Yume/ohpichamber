@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { Message, Part } from "@openchamber/agent-contract"
+import type { Message, Part } from "@ohpichamber/agent-contract"
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { hasActiveFormToolInCurrentTurn, recoverPendingFormWithRetry, resolveRecoveryDirectory } from "./form-recovery"
 

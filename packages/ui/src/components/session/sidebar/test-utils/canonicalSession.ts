@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 
 export function canonicalSession(sessionId: string, directory = '/repo', overrides: Partial<Session> = {}): Session {

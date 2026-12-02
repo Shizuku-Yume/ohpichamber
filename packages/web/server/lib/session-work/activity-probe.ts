@@ -1,4 +1,4 @@
-import { ShellSnapshotSchema, SubagentListResponseSchema, type Subagent } from '@openchamber/agent-contract';
+import { ShellSnapshotSchema, SubagentListResponseSchema, type Subagent } from '@ohpichamber/agent-contract';
 
 export interface RunningSessionJob { kind: string; startedAt: number }
 export interface SessionActivityProbe {

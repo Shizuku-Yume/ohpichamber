@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
 import type { SourceControlProvider } from '@/lib/api/types';
 
-const STORAGE_KEY = 'openchamber.repositoryProvider.v1';
+const STORAGE_KEY = 'ohpichamber.repositoryProvider.v1';
 const MAX_ENTRIES = 500;
 
 const storedMemory = z.array(z.tuple([z.string(), sourceControlProviderIdSchema]).nullable().catch(null))

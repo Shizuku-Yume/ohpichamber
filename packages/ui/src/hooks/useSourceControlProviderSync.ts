@@ -2,7 +2,7 @@
 import React from 'react';
 
 import type { SourceControlAPI } from '@/lib/api/types';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
 import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
 
@@ -12,7 +12,7 @@ export const useSourceControlProviderSync = (
   const refresh = useSourceControlProviderRegistry((state) => state.refresh);
   const refreshAuth = useSourceControlAuthStore((state) => state.refreshAll);
 
-  React.useEffect(() => subscribeOpenchamberEvents((event) => {
+  React.useEffect(() => subscribeOhpichamberEvents((event) => {
     if (event.type !== 'source-control-providers-changed' && event.type !== 'event-stream-ready') return;
     void refresh(sourceControl);
     void refreshAuth(sourceControl, { force: true });

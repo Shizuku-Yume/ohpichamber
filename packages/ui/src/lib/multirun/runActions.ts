@@ -1,9 +1,9 @@
 import { canonicalClient } from '@/api/canonicalClient';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { MultiRunModelSelection } from '@/types/multirun';
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
 import { checkIsGitRepository, snapshotGitWorktree } from '@/lib/gitApi';
-import { getWorktreeSetupWaitEnabled } from '@/lib/openchamberConfig';
+import { getWorktreeSetupWaitEnabled } from '@/lib/ohpichamberConfig';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { resolveWorktreeSetupCommands } from '@/lib/sharedTrustConfirmation';
 import { waitForWorktreeBootstrap } from '@/lib/worktrees/worktreeBootstrap';
@@ -52,7 +52,7 @@ export async function detachFromRun(session: Session, runTitle: string): Promise
   const nextTitle = runTitle.trim() || session.title;
   if (!nextTitle) throw new Error('Run session title is unavailable');
   const metadata = await canonicalClient.patchSessionMetadata(session.sessionId, {
-    changes: { openchamber: { multirun: null } },
+    changes: { ohpichamber: { multirun: null } },
   });
   const renamed = await canonicalClient.renameSession(session.sessionId, session.workspaceId, nextTitle);
   if (getRuntimeKey() !== runtimeKey) throw new Error('Runtime changed');

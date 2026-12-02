@@ -3,7 +3,7 @@ import http from 'node:http';
 const MAX_INPUT_BYTES = 64 * 1024;
 
 const [brokerUrl, operation] = process.argv.slice(2);
-const nonce = process.env.OPENCHAMBER_GIT_CREDENTIAL_NONCE;
+const nonce = process.env.OHPICHAMBER_GIT_CREDENTIAL_NONCE;
 if (!brokerUrl || !nonce || operation !== 'get') process.exit(0);
 
 const chunks: Buffer[] = [];
@@ -27,8 +27,8 @@ const request = http.request(target, {
   headers: {
     'content-type': 'application/x-git-credential',
     'content-length': size,
-    'x-openchamber-git-nonce': nonce,
-    'x-openchamber-git-operation': operation,
+    'x-ohpichamber-git-nonce': nonce,
+    'x-ohpichamber-git-operation': operation,
   },
 });
 request.on('response', (response) => {

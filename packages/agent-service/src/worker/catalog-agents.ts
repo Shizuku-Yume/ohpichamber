@@ -19,7 +19,7 @@ import { resolveCliModel } from '@oh-my-pi/pi-coding-agent/config/model-resolver
 import { cfgTaskDisabledAgents, cfgTaskAgentModelOverrides } from '@oh-my-pi/pi-coding-agent/task/settings';
 import { replaceFileAtomically } from '@oh-my-pi/pi-coding-agent/utils/atomic-file';
 import { parseFrontmatter } from '@oh-my-pi/pi-utils';
-import { AgentSchema, AgentCatalogSchema, AgentCreateRequestSchema, AgentUpdateRequestSchema, AgentDeleteRequestSchema, AgentMutationResultSchema, parseModelSelector, parseRoleAlias, PositiveCounterSchema, type Agent, type AgentCatalog, type AgentCreateRequest, type AgentUpdateRequest, type AgentDeleteRequest, type AgentMutationResult, formatModelRef } from '@openchamber/agent-contract';
+import { AgentSchema, AgentCatalogSchema, AgentCreateRequestSchema, AgentUpdateRequestSchema, AgentDeleteRequestSchema, AgentMutationResultSchema, parseModelSelector, parseRoleAlias, PositiveCounterSchema, type Agent, type AgentCatalog, type AgentCreateRequest, type AgentUpdateRequest, type AgentDeleteRequest, type AgentMutationResult, formatModelRef } from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import type { NativeModels } from './catalog-models.ts';
 
@@ -32,12 +32,12 @@ export type NativeAgentsContext = {
   extensionRoots: EffectiveExtensionRoots;
   availableToolNames: () => readonly string[];
 };
-const LegacyOpenChamberMetadataSchema = z.object({
+const LegacyOhPiChamberMetadataSchema = z.object({
   permissionPresetId: z.string().optional(),
 }).passthrough().transform(({ permissionPresetId: _preset, ...rest }) => AgentSchema.parse(rest));
 
 const ProfileMetadataSchema = z.object({
-  openchamber: LegacyOpenChamberMetadataSchema.optional(),
+  ohpichamber: LegacyOhPiChamberMetadataSchema.optional(),
 });
 const FRONTMATTER_HEADER = /^((?:\s*<!--(?:(?!-->)[\s\S])*-->\s*)*)---((?=\r?\n)[\s\S]*?)\r?\n---/;
 
@@ -136,7 +136,7 @@ export class NativeAgents {
         model = { providerId: parsed.providerId, modelId: parsed.modelId };
       }
     }
-    const profile = metadata.openchamber;
+    const profile = metadata.ohpichamber;
     const availableToolNames = this.context.availableToolNames();
     const declaredTools = profile && 'allowedTools' in profile ? profile.allowedTools : undefined;
     const allowedTools = declaredTools !== undefined
@@ -242,7 +242,7 @@ export class NativeAgents {
         };
         fields.name = agent.agentId;
         fields.description = agent.description;
-        fields.openchamber = agent;
+        fields.ohpichamber = agent;
         if (!header || !isDeepStrictEqual(previous?.allowedTools, agent.allowedTools)) set('tools', agent.allowedTools ?? undefined);
         if (modelChanged) set('model', agent.model ? formatModelRef(agent.model) : undefined);
         else if (!header) set('model', existing?.model);

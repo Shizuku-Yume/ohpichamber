@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PromptRequestSchema } from '@openchamber/agent-contract';
+import { PromptRequestSchema } from '@ohpichamber/agent-contract';
 import { assertRootPromptAdmission } from '../message-queue/prompt-admission.js';
 import { createHostPromptDeliveryRuntime } from './prompt-delivery-runtime.js';
 
@@ -15,7 +15,7 @@ describe('createHostPromptDeliveryRuntime', () => {
   const setup = (overrides = {}) => {
     const resolveSessionScope = vi.fn(async (sessionId) => (sessionId === 'ses_1' ? scope : null));
     const resolveAutoSelection = vi.fn(async ({ model }) => {
-      if (model?.providerId !== 'openchamber' || model?.modelId !== 'auto') return null;
+      if (model?.providerId !== 'ohpichamber' || model?.modelId !== 'auto') return null;
       return {
         model: { providerId: 'anthropic', modelId: 'claude-3-7-sonnet', reasoningEffort: 'high' },
         agent: null,
@@ -47,13 +47,13 @@ describe('createHostPromptDeliveryRuntime', () => {
     };
   };
 
-  it('captures an openchamber/auto prompt by rewriting providerId, modelId, and reasoningEffort with null agentId', async () => {
+  it('captures an ohpichamber/auto prompt by rewriting providerId, modelId, and reasoningEffort with null agentId', async () => {
     const { runtime, resolveAutoSelection } = setup();
 
     const request = PromptRequestSchema.parse({
       input: { text: 'implement complex feature', attachments: [], context: [] },
       options: {
-        providerId: 'openchamber',
+        providerId: 'ohpichamber',
         modelId: 'auto',
         agentId: null,
         variant: null,
@@ -67,7 +67,7 @@ describe('createHostPromptDeliveryRuntime', () => {
       sessionId: 'ses_1',
       directory: '/repo',
       workspaceId: 'ws_1',
-      model: { providerId: 'openchamber', modelId: 'auto' },
+      model: { providerId: 'ohpichamber', modelId: 'auto' },
       agent: null,
       requestText: 'implement complex feature',
     });

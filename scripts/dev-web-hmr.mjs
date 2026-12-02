@@ -86,9 +86,9 @@ async function stopChildTree(child) {
   }
 }
 
-const uiPort = process.env.OPENCHAMBER_HMR_UI_PORT || '5180';
-const backendPort = process.env.OPENCHAMBER_HMR_API_PORT || '3902';
-const hmrHost = process.env.OPENCHAMBER_HMR_HOST || '127.0.0.1';
+const uiPort = process.env.OHPICHAMBER_HMR_UI_PORT || '5180';
+const backendPort = process.env.OHPICHAMBER_HMR_API_PORT || '3902';
+const hmrHost = process.env.OHPICHAMBER_HMR_HOST || '127.0.0.1';
 
 function getLanAddresses() {
   const addresses = [];
@@ -127,10 +127,10 @@ const api = run(
     'dev:server:watch',
   ],
   {
-    OPENCHAMBER_PORT: backendPort,
+    OHPICHAMBER_PORT: backendPort,
     // Dev backends share the relay identity with the production instance; never
     // let them capture the machine's relay host on their own.
-    OPENCHAMBER_RELAY_HOST: process.env.OPENCHAMBER_RELAY_HOST || 'off',
+    OHPICHAMBER_RELAY_HOST: process.env.OHPICHAMBER_RELAY_HOST || 'off',
   },
 );
 let vite = null;
@@ -165,9 +165,9 @@ function startVite() {
     bunExecutable,
     ['x', 'vite', '--force', '--host', hmrHost, '--port', uiPort, '--strictPort'],
     {
-      OPENCHAMBER_PORT: backendPort,
-      OPENCHAMBER_DISABLE_PWA_DEV: '1',
-      OPENCHAMBER_VITE_CACHE_DIR: viteCacheDir,
+      OHPICHAMBER_PORT: backendPort,
+      OHPICHAMBER_DISABLE_PWA_DEV: '1',
+      OHPICHAMBER_VITE_CACHE_DIR: viteCacheDir,
     },
     { cwd: webRoot },
   );

@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { FormEvent } from 'react';
-import type { AttachmentPart, Part } from '@openchamber/agent-contract';
+import type { AttachmentPart, Part } from '@ohpichamber/agent-contract';
 import type { ToolPopupContent } from './message/types';
 
 const browser = new Window({ url: 'http://localhost/' });

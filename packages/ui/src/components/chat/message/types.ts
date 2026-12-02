@@ -1,4 +1,4 @@
-import type { ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 
 export type StreamPhase = 'streaming' | 'completed';
 

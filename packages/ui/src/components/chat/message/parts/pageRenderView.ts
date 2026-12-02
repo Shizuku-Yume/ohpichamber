@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-import { ProposedWorkflowResultSchema, type JsonValue } from '@openchamber/agent-contract';
+import { ProposedWorkflowResultSchema, type JsonValue } from '@ohpichamber/agent-contract';
 import type { CanonicalToolState, CanonicalToolView, RenderedPageAsk, RequestedSecret, RequestedSecretRun } from './toolView';
 
 /**
- * Which of OpenChamber's own calls the chat draws in place instead of as a
- * tool row: the page `openchamber_render` showed, the run `openchamber_workflow`
- * proposed, the images `openchamber_image` saved, the card `openchamber_secret`
+ * Which of OhPiChamber's own calls the chat draws in place instead of as a
+ * tool row: the page `ohpichamber_render` showed, the run `ohpichamber_workflow`
+ * proposed, the images `ohpichamber_image` saved, the card `ohpichamber_secret`
  * asks on.
  *
  * The rules live here because the canonical contract stores a call and its
@@ -14,10 +14,10 @@ import type { CanonicalToolState, CanonicalToolView, RenderedPageAsk, RequestedS
  * and never an engine shape.
  */
 
-const OPENCHAMBER_RENDER_TOOL = 'openchamber_render';
-const OPENCHAMBER_SECRET_TOOL = 'openchamber_secret';
-const OPENCHAMBER_WORKFLOW_TOOL = 'openchamber_workflow';
-const OPENCHAMBER_IMAGE_TOOL = 'openchamber_image';
+const OHPICHAMBER_RENDER_TOOL = 'ohpichamber_render';
+const OHPICHAMBER_SECRET_TOOL = 'ohpichamber_secret';
+const OHPICHAMBER_WORKFLOW_TOOL = 'ohpichamber_workflow';
+const OHPICHAMBER_IMAGE_TOOL = 'ohpichamber_image';
 
 const optionalText = z.string().trim().min(1).optional().catch(undefined);
 const booleanish = z
@@ -25,7 +25,7 @@ const booleanish = z
     .optional()
     .catch(undefined);
 
-const openChamberCallAwaits = z
+const ohPiChamberCallAwaits = z
     .object({
         action: z.string().optional().catch(undefined),
         awaitAnswer: booleanish,
@@ -82,14 +82,14 @@ const pageAnswerSchema = z.object({
     reason: z.string().optional().catch(undefined),
 });
 
-const openChamberEnvelopeSchema = z.object({
+const ohPiChamberEnvelopeSchema = z.object({
     ok: z.boolean().optional().catch(undefined),
     answer: pageAnswerSchema.optional().catch(undefined),
 }).catch({});
 
-const openChamberResultSchema = z
+const ohPiChamberResultSchema = z
     .object({
-        openchamber: openChamberEnvelopeSchema.optional().catch(undefined),
+        ohpichamber: ohPiChamberEnvelopeSchema.optional().catch(undefined),
     })
     .catch({});
 
@@ -114,7 +114,7 @@ const pageTitleFromHtml = (html: string): string => (
     || elementText(html, /<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/i)
 ).slice(0, RENDER_PAGE_MAX_TITLE_LENGTH).trim();
 
-/** The structured envelope an OpenChamber tool result carries, if any. */
+/** The structured envelope an OhPiChamber tool result carries, if any. */
 const resultEnvelope = (state: CanonicalToolState, key: string): JsonValue | undefined => {
     if ('metadata' in state) {
         const value = state.metadata[key];
@@ -132,9 +132,9 @@ const resultEnvelope = (state: CanonicalToolState, key: string): JsonValue | und
     return undefined;
 };
 
-/** The page an `openchamber_render` call showed, else null. */
+/** The page an `ohpichamber_render` call showed, else null. */
 export const renderedPage = (view: CanonicalToolView): ({ html: string; ui?: string; title: string; ask: RenderedPageAsk }) | null => {
-    if (view.tool !== OPENCHAMBER_RENDER_TOOL) return null;
+    if (view.tool !== OHPICHAMBER_RENDER_TOOL) return null;
     const state = view.state;
     const parsed = renderPageInputSchema.parse(state.input ?? {});
     const html = parsed.input?.html ?? parsed.parameters?.html ?? parsed.html ?? '';
@@ -147,8 +147,8 @@ export const renderedPage = (view: CanonicalToolView): ({ html: string; ui?: str
         if (state.status === 'error') return { ...page, title, ask: { kind: 'unanswered' } };
     }
     if (state.status !== 'completed') return null;
-    const rawEnvelope = resultEnvelope(state, 'openchamber');
-    const envelope = openChamberResultSchema.parse(rawEnvelope ?? {}).openchamber ?? openChamberEnvelopeSchema.parse(rawEnvelope ?? {});
+    const rawEnvelope = resultEnvelope(state, 'ohpichamber');
+    const envelope = ohPiChamberResultSchema.parse(rawEnvelope ?? {}).ohpichamber ?? ohPiChamberEnvelopeSchema.parse(rawEnvelope ?? {});
     if (envelope?.ok !== true) return null;
     const answer = envelope.answer;
     if (answer?.answered === true) {
@@ -169,9 +169,9 @@ export const renderedPage = (view: CanonicalToolView): ({ html: string; ui?: str
     return { ...page, title, ask: { kind: 'show' } };
 };
 
-/** The workflow run an `openchamber_workflow` call proposed, else null. */
+/** The workflow run an `ohpichamber_workflow` call proposed, else null. */
 export const proposedWorkflowRunId = (view: CanonicalToolView): string | null => {
-    if (view.tool !== OPENCHAMBER_WORKFLOW_TOOL || view.state.status !== 'completed') return null;
+    if (view.tool !== OHPICHAMBER_WORKFLOW_TOOL || view.state.status !== 'completed') return null;
     let payload: unknown;
     if ('metadata' in view.state && view.state.metadata && typeof view.state.metadata === 'object' && Object.keys(view.state.metadata).length > 0) {
         payload = view.state.metadata;
@@ -188,7 +188,7 @@ export const proposedWorkflowRunId = (view: CanonicalToolView): string | null =>
 
 /** The files a `generate_image` call saved, in order. */
 export const generatedImagePaths = (view: CanonicalToolView): string[] => {
-    if (view.tool !== 'generate_image' && view.tool !== OPENCHAMBER_IMAGE_TOOL) return [];
+    if (view.tool !== 'generate_image' && view.tool !== OHPICHAMBER_IMAGE_TOOL) return [];
     if (view.state.status !== 'completed') return [];
     const details = resultEnvelope(view.state, 'details');
     if (details && typeof details === 'object' && !Array.isArray(details)) {
@@ -222,7 +222,7 @@ const secretRunCommandLine = (program: string, args: readonly string[]): string 
 
 /** The card a running `secret.run` call asks on, else null. */
 export const requestedSecretRun = (view: CanonicalToolView): RequestedSecretRun | null => {
-    if (view.tool !== OPENCHAMBER_SECRET_TOOL || view.state.status !== 'running') return null;
+    if (view.tool !== OHPICHAMBER_SECRET_TOOL || view.state.status !== 'running') return null;
     const parsed = secretRunInputSchema.parse(view.state.input ?? {});
     if (parsed.action !== 'secret.run' && parsed.action !== 'run') return null;
     const program = parsed.input?.program ?? parsed.parameters?.program ?? parsed.program;
@@ -240,7 +240,7 @@ export const requestedSecretRun = (view: CanonicalToolView): RequestedSecretRun 
 
 /** The card a running `secret.request` call asks on, else null. */
 export const requestedSecret = (view: CanonicalToolView): RequestedSecret | null => {
-    if (view.tool !== OPENCHAMBER_SECRET_TOOL || view.state.status !== 'running') return null;
+    if (view.tool !== OHPICHAMBER_SECRET_TOOL || view.state.status !== 'running') return null;
     const action = secretRunInputSchema.parse(view.state.input ?? {}).action;
     if (action === 'secret.run' || action === 'run' || action === 'secret.forget' || action === 'forget') return null;
     const parsed = secretRequestInputSchema.parse(view.state.input ?? {});
@@ -257,9 +257,9 @@ export const requestedSecret = (view: CanonicalToolView): RequestedSecret | null
  */
 export const isSettledAsk = (view: CanonicalToolView): boolean => (
     view.state.status !== 'running' && view.state.status !== 'pending'
-    && (view.tool === OPENCHAMBER_RENDER_TOOL || view.tool === OPENCHAMBER_SECRET_TOOL)
+    && (view.tool === OHPICHAMBER_RENDER_TOOL || view.tool === OHPICHAMBER_SECRET_TOOL)
     && (() => {
-        const parsed = openChamberCallAwaits.parse(view.state.input ?? {});
+        const parsed = ohPiChamberCallAwaits.parse(view.state.input ?? {});
         return (parsed.input?.awaitAnswer ?? parsed.parameters?.awaitAnswer ?? parsed.awaitAnswer) === true;
     })()
 );

@@ -33,7 +33,7 @@ const invoke = async (handler, request) => {
 };
 
 const setup = async (workspaces = {}) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'openchamber-behavior-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ohpichamber-behavior-'));
   const agentDirectory = path.join(root, 'agent');
   process.env.PI_CODING_AGENT_DIR = agentDirectory;
   const projectDirectory = path.join(root, 'project');

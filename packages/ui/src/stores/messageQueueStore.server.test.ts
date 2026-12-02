@@ -3,8 +3,8 @@ import { directoryEnvironment } from './test-support/directoryEnvironment'
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch'
 import type { AttachedFile } from "./types/sessionTypes"
 import type { MessageQueueUpdatedEvent } from "./messageQueueStore"
-import type { QueueItem, QueueState } from "@openchamber/agent-contract"
-import { QueueAppendRequestSchema } from "@openchamber/agent-contract"
+import type { QueueItem, QueueState } from "@ohpichamber/agent-contract"
+import { QueueAppendRequestSchema } from "@ohpichamber/agent-contract"
 import { registerWorkspaceDirectory } from './globalSessions'
 import { nativeHostSession, nativeSnapshot } from '@/sync/session-message-loader-test-fixtures'
 
@@ -22,7 +22,7 @@ environment.respond(async (url, init) => {
     method: init?.method ?? "GET",
     body: init?.body === undefined ? undefined : JSON.parse(String(init.body)),
   }
-  const directory = new Headers(init?.headers).get('x-openchamber-directory')
+  const directory = new Headers(init?.headers).get('x-ohpichamber-directory')
   if (directory) call.directory = decodeURIComponent(directory)
   calls.push(call)
   return respond(call)
@@ -88,7 +88,7 @@ const serverItem = (id: string, content: string, extra: Partial<QueueItem> = {})
   };
 };
 
-const issueMetadata = { openchamberContext: { kind: "repository-issue" as const, number: 3, title: "Bug", url: "https://x/issues/3" } }
+const issueMetadata = { ohpichamberContext: { kind: "repository-issue" as const, number: 3, title: "Bug", url: "https://x/issues/3" } }
 
 const queueState = (items: QueueItem[], revision = "1", sessionId = "session-1"): QueueState => ({
   sessionId,
@@ -103,7 +103,7 @@ const snapshot = (items: QueueState[] = [], revision = "0"): { items: QueueState
 })
 
 const updated = (revision: string, queue: QueueState, spaceId?: string): MessageQueueUpdatedEvent => ({
-  type: "openchamber:message-queue.updated",
+  type: "ohpichamber:message-queue.updated",
   properties: { sessionId: queue.sessionId, revision, queue, spaceId },
 })
 

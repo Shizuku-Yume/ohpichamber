@@ -65,7 +65,7 @@ const createFakeRelay = () => {
 };
 
 const createHarness = async ({ dataDir, relayFake = createFakeRelay(), available = () => true, allowed = () => true, postSynthetic = vi.fn(async () => {}), failSaves = () => false, onAnswerDelivered = vi.fn() } = {}) => {
-  const directory = dataDir ?? await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-share-pages-'));
+  const directory = dataDir ?? await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-share-pages-'));
   if (!dataDir) directories.push(directory);
   const diskStore = createSharePageStore({ fsPromises: fs, path, dataDir: directory });
   const store = {
@@ -146,10 +146,10 @@ describe('share pages runtime', () => {
     expect(message).toMatchObject({
       delivery: 'steer',
       resume: true,
-      metadata: { source: 'openchamber-share-answer', callId: 'call_1', recipientId: 'r1', label: 'Юля', title: 'Schema' },
+      metadata: { source: 'ohpichamber-share-answer', callId: 'call_1', recipientId: 'r1', label: 'Юля', title: 'Schema' },
     });
     expect(message.id).toMatch(/^msg_/);
-    expect(message.text).toContain('<openchamber-share-answer from="Юля" verified="false" page="Schema">');
+    expect(message.text).toContain('<ohpichamber-share-answer from="Юля" verified="false" page="Schema">');
     expect(message.text).toContain('Summary: "Picked B"');
     expect(message.text).toContain('Data: {"pick":"B"}');
     expect(message.text).not.toContain(yulia.pin);
@@ -158,7 +158,7 @@ describe('share pages runtime', () => {
     expect(after.recipients[0]).toMatchObject({ status: 'answered', answeredAt: 2000, answerSummary: 'Picked B', opens: [1000] });
     expect(after.recipients[1].status).toBe('open');
     expect(relayFake.relay.close).toHaveBeenCalledWith(BASE, yulia.link.split('/p/')[1].split('#')[0]);
-    expect(broadcast).toHaveBeenCalledWith({ type: 'openchamber:share-page', properties: { sessionId: 'ses_1', callId: 'call_1' } });
+    expect(broadcast).toHaveBeenCalledWith({ type: 'ohpichamber:share-page', properties: { sessionId: 'ses_1', callId: 'call_1' } });
 
     // Delivered once: the next poll sends nothing again.
     await runtime.poll();

@@ -73,7 +73,7 @@ const issue: TrackerItemSummary = {
     id: 'uuid-1',
     identifier: 'ENG-12',
     title: 'Broken login',
-    url: 'https://linear.app/openchamber/issue/ENG-12',
+    url: 'https://linear.app/ohpichamber/issue/ENG-12',
     state: { id: 's-progress', name: 'In Progress', category: 'in-progress' },
     container: { id: 'team-eng', key: 'ENG', name: 'Engineering' },
 };

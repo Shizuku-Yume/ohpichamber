@@ -23,10 +23,10 @@ import {
   type TrackerProviderWorkflowState,
 } from 'ohpichamber-sdk';
 
-const port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-const serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
+const port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+const serviceToken = process.env.OHPICHAMBER_SERVICE_TOKEN ?? '';
 if (!port || !serviceToken) {
-  console.error('OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required');
+  console.error('OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required');
   process.exit(1);
 }
 const outbound = createTrackerOutbound({ env: process.env });
@@ -223,7 +223,7 @@ const failureOf = (error: Error): TrackerProviderError => {
 
 const answer = async <M extends TrackerProviderMethod>(method: M, call: Call, input: SourceControlJsonObject): Promise<TrackerProviderResult> => {
   try {
-    // SAFETY: OpenChamber built and checked `input` for `method`; its shape is `TrackerProviderInputs[M]`.
+    // SAFETY: OhPiChamber built and checked `input` for `method`; its shape is `TrackerProviderInputs[M]`.
     const data = await handlers[method](call, input as TrackerProviderInputs[M]);
     return { ok: true, data };
   } catch (error) {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
-import type { MCPConfigurationState, MCPConnectionTestResult, MCPConfigureRequest } from '@openchamber/agent-contract';
+import type { MCPConfigurationState, MCPConnectionTestResult, MCPConfigureRequest } from '@ohpichamber/agent-contract';
 
 const configuration: MCPConfigurationState = { workspaceId: 'workspace', persistedRevision: '3', config: { servers: [{ serverId: 'tools', label: 'Tools', enabled: false, scope: 'project' as const, transport: { type: 'http', url: 'https://mcp.example.test' } }] } };
 let pending = Promise.withResolvers<MCPConfigurationState>();

@@ -56,7 +56,7 @@ describe('parseRoute settings', () => {
   });
 
   test('still folds the settings root aliases', () => {
-    expect(parseRoute(new URLSearchParams('settings=openchamber')).settingsPath).toBe('home');
+    expect(parseRoute(new URLSearchParams('settings=ohpichamber')).settingsPath).toBe('home');
     expect(parseRoute(new URLSearchParams('settings=preferences')).settingsPath).toBe('home');
   });
 });

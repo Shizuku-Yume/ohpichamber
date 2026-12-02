@@ -1,11 +1,11 @@
 import React from 'react';
 
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { isExtensionQuotaProviderId } from '@/lib/quota/extensionProviders';
 import { useQuotaStore } from '@/stores/useQuotaStore';
 
 export const useQuotaProviderSync = (): void => {
-  React.useEffect(() => subscribeOpenchamberEvents((event) => {
+  React.useEffect(() => subscribeOhpichamberEvents((event) => {
     if (event.type === 'event-stream-ready') void useQuotaStore.getState().refreshAfterCredentialChange();
     if (event.type === 'guests-changed' || event.type === 'event-stream-ready') {
       void useQuotaStore.getState().loadExtensionProviders();

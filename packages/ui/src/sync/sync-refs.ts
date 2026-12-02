@@ -1,5 +1,5 @@
 
-import type { Part, Subagent } from "@openchamber/agent-contract"
+import type { Part, Subagent } from "@ohpichamber/agent-contract"
 import { getRuntimeKey } from "@/lib/runtime-switch"
 import type { ChildStoreManager } from "./child-store"
 import { getSessionMaterializationStatus, type SessionMaterializationStatus } from "./materialization"

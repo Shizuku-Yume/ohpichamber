@@ -6,8 +6,8 @@ import { BlobStore, parseBlobRef } from '@oh-my-pi/pi-coding-agent/session/blob-
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import { isExternalizableImagePosition } from '@oh-my-pi/pi-coding-agent/session/session-persistence';
 import { getBlobsDir } from '@oh-my-pi/pi-utils';
-import { EntityIdSchema, JsonValueSchema, SubagentSchema, TimestampSchema } from '@openchamber/agent-contract';
-import type { JsonValue } from '@openchamber/agent-contract';
+import { EntityIdSchema, JsonValueSchema, SubagentSchema, TimestampSchema } from '@ohpichamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { SessionReferenceError, type ChildReference, type SessionReference } from './references.ts';
 

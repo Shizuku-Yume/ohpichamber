@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { CanonicalEvent, Session, SessionMetadataState, SessionSnapshot } from '@openchamber/agent-contract';
+import type { CanonicalEvent, Session, SessionMetadataState, SessionSnapshot } from '@ohpichamber/agent-contract';
 import type { CanonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useConfigStore } from '@/stores/useConfigStore';
@@ -193,7 +193,7 @@ describe('refreshSessionRecord', () => {
   });
 
   const links = (ids: number[]) => ({
-    openchamber: {
+    ohpichamber: {
       linked_issues: ids.map((n) => ({
         id: `issue-${n}`,
         kind: 'issue' as const,

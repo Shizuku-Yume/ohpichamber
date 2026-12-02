@@ -2,13 +2,13 @@ import crypto from 'node:crypto';
 
 import { SpaceError } from './errors.js';
 
-export const LABEL_MARKER = 'openchamber.space';
-const LABEL_ID = 'openchamber.space.id';
-const LABEL_ROLE = 'openchamber.space.role';
-export const LABEL_OWNER = 'openchamber.space.owner';
-const LABEL_PROJECT = 'openchamber.space.project';
-const LABEL_NAME = 'openchamber.space.name';
-const LABEL_CREATED = 'openchamber.space.created';
+export const LABEL_MARKER = 'ohpichamber.space';
+const LABEL_ID = 'ohpichamber.space.id';
+const LABEL_ROLE = 'ohpichamber.space.role';
+export const LABEL_OWNER = 'ohpichamber.space.owner';
+const LABEL_PROJECT = 'ohpichamber.space.project';
+const LABEL_NAME = 'ohpichamber.space.name';
+const LABEL_CREATED = 'ohpichamber.space.created';
 
 const MARKER_VALUE = 'true';
 
@@ -36,8 +36,8 @@ const ROLES: ReadonlySet<string> = new Set([
   ROLE_OUTER_NETWORK,
 ]);
 
-const LABEL_TOOLS_KEY = 'openchamber.space.tools.key';
-const LABEL_TOOLS_DESCRIPTION = 'openchamber.space.tools.description';
+const LABEL_TOOLS_KEY = 'ohpichamber.space.tools.key';
+const LABEL_TOOLS_DESCRIPTION = 'ohpichamber.space.tools.description';
 export const ROLE_TOOLS = 'tools';
 export const ROLE_TOOLS_FILL = 'tools-fill';
 export const ROLE_TOOLS_CHECK = 'tools-check';
@@ -151,7 +151,7 @@ export function hashProjectDirectory(directory: string | null | undefined): stri
 }
 
 export function spaceResourcePrefix(spaceId: string): string {
-  return `openchamber-space-${requireSpaceId(spaceId)}-`;
+  return `ohpichamber-space-${requireSpaceId(spaceId)}-`;
 }
 
 export function spaceResourceName(spaceId: string, role: SpaceRole, suffix = ''): string {
@@ -233,12 +233,12 @@ export function toolsResourceName(owner: string, key: string, role: ToolsRole = 
   if (!isToolsRole(role)) {
     throw new SpaceError('invalid_role', `Unknown tools resource role '${role}'`);
   }
-  const volume = `openchamber-tools-${requireOwner(owner)}-${requireToolsKey(key)}`;
+  const volume = `ohpichamber-tools-${requireOwner(owner)}-${requireToolsKey(key)}`;
   return role === ROLE_TOOLS ? volume : `${volume}-${role.slice(ROLE_TOOLS.length + 1)}`;
 }
 
 export function toolsKeyFromVolumeName(name: string | null | undefined, owner: string): string | null {
-  const prefix = `openchamber-tools-${requireOwner(owner)}-`;
+  const prefix = `ohpichamber-tools-${requireOwner(owner)}-`;
   const text = String(name ?? '');
   const key = text.slice(prefix.length);
   return text.startsWith(prefix) && isToolsKey(key) ? key : null;

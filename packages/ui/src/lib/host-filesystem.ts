@@ -173,7 +173,7 @@ class HostFilesystem {
    * Offline, permission, and other transport failures stay `unknown` so callers
    * do not treat a temporary outage as proof the path was deleted.
    *
-   * The probe is OpenChamber's own `/api/fs/directory-stat`, which asks the
+   * The probe is OhPiChamber's own `/api/fs/directory-stat`, which asks the
    * server to stat the path without listing its contents. A runtime without
    * that route (VS Code) answers `unknown`.
    */
@@ -207,7 +207,7 @@ class HostFilesystem {
     }
 
     if (options?.asProject) {
-      const response = await runtimeFetch('/api/openchamber/directory', {
+      const response = await runtimeFetch('/api/ohpichamber/directory', {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -452,7 +452,7 @@ class HostFilesystem {
       return null
     }
 
-    const url = '/api/openchamber/directory'
+    const url = '/api/ohpichamber/directory'
 
     try {
       const response = await runtimeFetch(url, {

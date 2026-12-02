@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { matchesRankQuery } from '@/lib/search/fuzzySearch';
 
 const isMentionable = (session: Session, currentSessionId: string | null): boolean => (

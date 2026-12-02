@@ -40,7 +40,7 @@ export interface WaitForProcessTreeExitOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-const REQUEST_ENV = 'OPENCHAMBER_PIDFD_REQUEST';
+const REQUEST_ENV = 'OHPICHAMBER_PIDFD_REQUEST';
 
 const IdentitySchema = z.object({
   pid: z.number().int().min(2),

@@ -81,9 +81,9 @@ describe('what opening a sent attachment does', () => {
 
     test('a tracker item link names its tracker; a Linear link from before trackers reads as Linear', () => {
         expect(getTrackerItemLinkProvider({ mime: trackerItemLinkMime('linear') })).toBe('linear');
-        expect(getTrackerItemLinkProvider({ mime: 'application/vnd.openchamber.linear-issue-link' })).toBe('linear');
+        expect(getTrackerItemLinkProvider({ mime: 'application/vnd.ohpichamber.linear-issue-link' })).toBe('linear');
         expect(getTrackerItemLinkProvider({ mime: 'application/vnd.github.issue-link' })).toBeNull();
-        expect(getIssueLinkKind({ mime: 'application/vnd.openchamber.linear-issue-link' })).toBe('tracker-item');
+        expect(getIssueLinkKind({ mime: 'application/vnd.ohpichamber.linear-issue-link' })).toBe('tracker-item');
         const item = file({ mime: trackerItemLinkMime('linear'), filename: 'ENG-1: Login', url: 'https://linear.app/x/issue/ENG-1' });
         expect(resolveAttachmentOpenTarget(item, [item])).toEqual({ kind: 'external', url: item.url });
     });

@@ -1,5 +1,5 @@
 import type { IconName } from '@/components/icon/icons';
-import type { TodoStatus } from '@openchamber/agent-contract';
+import type { TodoStatus } from '@ohpichamber/agent-contract';
 
 export const TODO_STATUS_ICON = {
   in_progress: { name: 'record-circle', color: 'var(--status-info)' },

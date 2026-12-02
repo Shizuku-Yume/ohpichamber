@@ -1,5 +1,5 @@
-import type { Session, Subagent } from '@openchamber/agent-contract';
-import { SessionSchema } from '@openchamber/agent-contract';
+import type { Session, Subagent } from '@ohpichamber/agent-contract';
+import { SessionSchema } from '@ohpichamber/agent-contract';
 
 const SUBAGENT_GENERIC_DESCRIPTION = /^vibe\s+(?:fast|good)\s+session$/i;
 const SUBAGENT_TASK_TITLE_MAX = 80;

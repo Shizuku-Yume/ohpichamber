@@ -27,7 +27,7 @@ import { validateWorktreeCreate } from '@/lib/worktrees/worktreeManager';
 import { createWorktreeWithDefaults } from '@/lib/worktrees/worktreeCreate';
 import { waitForWorktreeBootstrap } from '@/lib/worktrees/worktreeBootstrap';
 import { resolveWorktreeSetupCommands } from '@/lib/sharedTrustConfirmation';
-import { getWorktreeCreateCommand } from '@/lib/openchamberConfig';
+import { getWorktreeCreateCommand } from '@/lib/ohpichamberConfig';
 import { getRootBranch } from '@/lib/worktrees/worktreeStatus';
 import { generateBranchSlug } from '@/lib/git/branchNameGenerator';
 import { handleWorktreeCreateKeyDown } from './worktreeCreateKeyboard';

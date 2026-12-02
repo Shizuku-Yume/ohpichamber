@@ -258,8 +258,8 @@ export const sourceControlProviderTimeoutMs = (method: SourceControlProviderMeth
   return SOURCE_CONTROL_PROVIDER_READ_TIMEOUT_MS;
 };
 
-export const OPENCHAMBER_HOST_CALLBACK_URL = 'OPENCHAMBER_HOST_CALLBACK_URL';
-export const OPENCHAMBER_SERVICE_DATA_DIR = 'OPENCHAMBER_SERVICE_DATA_DIR';
+export const OHPICHAMBER_HOST_CALLBACK_URL = 'OHPICHAMBER_HOST_CALLBACK_URL';
+export const OHPICHAMBER_SERVICE_DATA_DIR = 'OHPICHAMBER_SERVICE_DATA_DIR';
 export const SOURCE_CONTROL_OUTBOUND_PATH = '/source-control/outbound';
 export const SOURCE_CONTROL_OUTBOUND_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 export type SourceControlOutboundMethod = (typeof SOURCE_CONTROL_OUTBOUND_METHODS)[number];
@@ -521,8 +521,8 @@ const postOutbound = async (
 };
 
 export const createSourceControlForge = ({ env }: { env: Record<string, string | undefined> }): SourceControlForge => {
-  const base = env[OPENCHAMBER_HOST_CALLBACK_URL];
-  if (!base) throw new Error(`${OPENCHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "source-control" can reach a forge.`);
+  const base = env[OHPICHAMBER_HOST_CALLBACK_URL];
+  if (!base) throw new Error(`${OHPICHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "source-control" can reach a forge.`);
   const url = `${base.replace(/\/+$/, '')}${SOURCE_CONTROL_OUTBOUND_PATH}`;
   return {
     request: (handle, request) => postOutbound(url, handle, request, SOURCE_CONTROL_OUTBOUND_TIMEOUT_MS,
@@ -654,8 +654,8 @@ export type NotificationsOutbound = {
 };
 
 export const createNotificationsOutbound = ({ env }: { env: Record<string, string | undefined> }): NotificationsOutbound => {
-  const base = env[OPENCHAMBER_HOST_CALLBACK_URL];
-  if (!base) throw new Error(`${OPENCHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "notifications" can reach a channel's server.`);
+  const base = env[OHPICHAMBER_HOST_CALLBACK_URL];
+  if (!base) throw new Error(`${OHPICHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "notifications" can reach a channel's server.`);
   const url = `${base.replace(/\/+$/, '')}${NOTIFICATIONS_OUTBOUND_PATH}`;
   return {
     request: (handle, request) => postOutbound(url, handle, request, NOTIFICATIONS_OUTBOUND_TIMEOUT_MS,
@@ -849,8 +849,8 @@ export type TrackerOutbound = {
 };
 
 export const createTrackerOutbound = ({ env }: { env: Record<string, string | undefined> }): TrackerOutbound => {
-  const base = env[OPENCHAMBER_HOST_CALLBACK_URL];
-  if (!base) throw new Error(`${OPENCHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "tracker" can reach a tracker's server.`);
+  const base = env[OHPICHAMBER_HOST_CALLBACK_URL];
+  if (!base) throw new Error(`${OHPICHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "tracker" can reach a tracker's server.`);
   const url = `${base.replace(/\/+$/, '')}${TRACKER_OUTBOUND_PATH}`;
   return {
     request: (handle, request) => postOutbound(url, handle, request, TRACKER_OUTBOUND_TIMEOUT_MS,
@@ -950,6 +950,6 @@ export const readQuotaProviderRequest = (body: string): QuotaProviderRequest | n
   const { credentials } = input;
   if (Object(credentials) !== credentials || credentials === null || Array.isArray(credentials)) return null;
   if (Object.values(Object(credentials)).some((credential) => Object(credential) !== credential || credential === null || Array.isArray(credential))) return null;
-  // SAFETY: `credentials` is a plain object of plain objects parsed from JSON, built by OpenChamber from OpenCode's store.
+  // SAFETY: `credentials` is a plain object of plain objects parsed from JSON, built by OhPiChamber from OpenCode's store.
   return { v: QUOTA_PROVIDER_WIRE_VERSION, requestId, method, provider, input: { credentials: credentials as Record<string, QuotaProviderCredential> } };
 };

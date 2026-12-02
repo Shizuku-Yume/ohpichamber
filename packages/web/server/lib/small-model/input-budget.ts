@@ -1,4 +1,4 @@
-import type { JsonObject, Model } from '@openchamber/agent-contract';
+import type { JsonObject, Model } from '@ohpichamber/agent-contract';
 
 const DEFAULT_CONTEXT_TOKENS = 64_000;
 const OUTPUT_RESERVE_TOKENS = 4_000;

@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import type { MessageListHandle } from '../MessageList';
 import type { TurnWindowModel } from '../lib/turns/windowTurns';
 import type { TurnHistorySignals } from '../lib/turns/historySignals';

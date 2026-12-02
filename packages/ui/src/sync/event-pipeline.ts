@@ -1,5 +1,5 @@
 import { isServerOffline } from "@/lib/server-offline"
-import type { CanonicalEvent, SessionRuntimeStatus, SessionSnapshot } from "@openchamber/agent-contract"
+import type { CanonicalEvent, SessionRuntimeStatus, SessionSnapshot } from "@ohpichamber/agent-contract"
 import type { CanonicalClient } from "@/api/canonicalClient"
 import type { SessionMessageTarget } from "./session-message-loader"
 

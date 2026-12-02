@@ -22,7 +22,7 @@ import {
   type CatalogWorkerIdentity, type PluginCatalogState, type MarketplaceEntry, type MarketplaceSource,
   type MarketplaceErrorCode, type MarketplaceErrorDetails, type MarketplaceSourceFailure,
   type PluginUpdateCheckEntry, type PluginUpgradePreviewEntry, type MarketplacePluginDetails, type PluginLifecycleState
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { NativePluginOperation, NativePluginResult } from '../catalogs/plugins.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import { PluginLocalSource } from './plugin-local-source.ts';

@@ -1,5 +1,5 @@
-import { JsonObjectSchema, WebSearchConfigStateSchema, WebSearchMutationResultSchema } from '@openchamber/agent-contract';
-import type { WebSearchConfigState, WebSearchMutationResult, WebSearchWorkerApplyOutcome } from '@openchamber/agent-contract';
+import { JsonObjectSchema, WebSearchConfigStateSchema, WebSearchMutationResultSchema } from '@ohpichamber/agent-contract';
+import type { WebSearchConfigState, WebSearchMutationResult, WebSearchWorkerApplyOutcome } from '@ohpichamber/agent-contract';
 import type { WebSearchOperation, WebSearchSettingsChange } from '../worker/websearch/protocol.ts';
 import type { WorkspaceCatalogs } from './workspaces.ts';
 import { WorkerOperationError, type WorkerRegistry } from './workers.ts';

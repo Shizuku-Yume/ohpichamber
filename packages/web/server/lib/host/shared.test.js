@@ -5,7 +5,7 @@ import path from 'path';
 
 import { parseMdFile, writeMdFile } from './shared.js';
 
-const FIXTURE_DIR = path.join(os.tmpdir(), `openchamber-shared-test-${process.pid}`);
+const FIXTURE_DIR = path.join(os.tmpdir(), `ohpichamber-shared-test-${process.pid}`);
 
 const STANDARD_MD = [
   '---',
@@ -47,7 +47,7 @@ describe('parseMdFile', () => {
   });
 
   it('parses frontmatter whose closing --- is at end-of-file without a trailing newline', () => {
-    // gray-matter (used by OpenCode) accepts this shape; OpenChamber must too,
+    // gray-matter (used by OpenCode) accepts this shape; OhPiChamber must too,
     // otherwise a later save duplicates the YAML block.
     const file = writeFixture('eof-close.md', [
       '---',

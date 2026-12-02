@@ -30,7 +30,7 @@ const DEFAULT_CAPACITY = 64;
 const DEFAULT_TTL_MS = 2 * 60 * 1000;
 const MAX_BODY_BYTES = 64 * 1024;
 const HELPER_PATH = fileURLToPath(new URL('./credential-helper.js', import.meta.url));
-export const GIT_CREDENTIAL_NONCE_ENV = 'OPENCHAMBER_GIT_CREDENTIAL_NONCE';
+export const GIT_CREDENTIAL_NONCE_ENV = 'OHPICHAMBER_GIT_CREDENTIAL_NONCE';
 
 export const parseGitCredentialQuery = (value: string) => {
   const result: Record<string, string> = {};
@@ -96,8 +96,8 @@ export function createGitCredentialBroker({
       response.writeHead(404).end();
       return;
     }
-    const nonce = request.headers['x-openchamber-git-nonce'];
-    const operation = request.headers['x-openchamber-git-operation'];
+    const nonce = request.headers['x-ohpichamber-git-nonce'];
+    const operation = request.headers['x-ohpichamber-git-operation'];
     cleanup();
     const lease = isString(nonce) ? leases.get(nonce) : null;
     if (!lease || operation !== 'get' || lease.used) {

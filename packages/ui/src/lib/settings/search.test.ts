@@ -3,7 +3,7 @@ import type { I18nKey } from '@/lib/i18n/store';
 import { dict as en } from '@/lib/i18n/messages/en';
 import { dict as zhCnDict } from '@/lib/i18n/messages/zh-CN';
 import { SETTINGS_SEARCH_ITEMS, buildSettingsSearchResults } from './search';
-import { ompSettingsTabForSearchTarget } from '@/components/sections/openchamber/ompSettingsLayout';
+import { ompSettingsTabForSearchTarget } from '@/components/sections/ohpichamber/ompSettingsLayout';
 
 const t = (key: I18nKey): string => key;
 
@@ -32,7 +32,7 @@ describe('settings search', () => {
   test('indexes worktree creation and keeps the mobile Return-key control mobile-only', () => {
     const create = SETTINGS_SEARCH_ITEMS.find((item) => item.id === 'projects.worktree.create');
     expect(create?.page).toBe('projects');
-    expect(create?.titleKey).toBe('settings.openchamber.worktrees.create.title');
+    expect(create?.titleKey).toBe('settings.ohpichamber.worktrees.create.title');
     const query = 'return send';
     const results = (isMobile: boolean) => buildSettingsSearchResults({ query, runtimeCtx: { ...runtimeCtx, isMobile }, t, getPageTitle: (page) => page });
     expect(results(true).some((item) => item.id === 'chat.mobile-return-key-sends')).toBe(true);
@@ -47,7 +47,7 @@ describe('settings search', () => {
     }
   });
   test('finds the Claude Code integration by name and package on retained surfaces', () => {
-    for (const query of ['claude', '@openchamber/opencode-claude']) {
+    for (const query of ['claude', '@ohpichamber/opencode-claude']) {
       for (const context of [runtimeCtx, { ...runtimeCtx, isDesktop: true }, { ...runtimeCtx, isMobile: true }]) {
         const results = buildSettingsSearchResults({
           query,

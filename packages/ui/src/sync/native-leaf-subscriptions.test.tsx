@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client'
-import type { Message, Session } from '@openchamber/agent-contract'
+import type { Message, Session } from '@ohpichamber/agent-contract'
 import type { StoreApi } from 'zustand'
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions'
 import { nativeClient, nativeMessage, nativeSnapshot } from './session-message-loader-test-fixtures'

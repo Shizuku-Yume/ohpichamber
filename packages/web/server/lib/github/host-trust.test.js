@@ -204,8 +204,8 @@ describe('isTrustedGitHubHostOrStored', () => {
   test('trusts a host the user stored a PAT for even with no gh login and no environment', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-gh-trust-stored-'));
     createdDirs.push(dir);
-    const previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
-    process.env.OPENCHAMBER_DATA_DIR = dir;
+    const previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
+    process.env.OHPICHAMBER_DATA_DIR = dir;
     try {
       const { createSourceControlAuthStore } = await import('../source-control/auth-storage.js');
       const store = createSourceControlAuthStore({ filePath: path.join(dir, 'source-control-auth.json') });
@@ -216,8 +216,8 @@ describe('isTrustedGitHubHostOrStored', () => {
       await expect(isTrustedGitHubHostOrStored('ghe.stored.example.com')).resolves.toBe(true);
       await expect(isTrustedGitHubHostOrStored('other.example.com')).resolves.toBe(false);
     } finally {
-      if (previousDataDir === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-      else process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
+      if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+      else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
     }
   });
 });

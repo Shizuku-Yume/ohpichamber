@@ -22,7 +22,7 @@ import {
 } from '@/lib/workflows/model';
 import { WorkflowAnswerBlock } from './WorkflowAnswerBlock';
 import { workflowAgentLook } from './workflowRunPresentation';
-import { parseModelString } from '@openchamber/agent-contract';
+import { parseModelString } from '@ohpichamber/agent-contract';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 
 type PhaseGroup = ReturnType<typeof groupWorkflowAgentsByPhase>[number];

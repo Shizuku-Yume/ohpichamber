@@ -10,8 +10,8 @@ type AppearanceChangedEvent =
   | ({ type: 'settings-files-changed' } & z.infer<typeof settingsChangedSchema>);
 
 export const parseAppearanceChangedEvent = (envelope: { type: string; properties: unknown }): AppearanceChangedEvent | null => {
-  if (envelope.type === 'openchamber:themes-changed') return { type: 'themes-changed' };
-  if (envelope.type !== 'openchamber:settings-changed') return null;
+  if (envelope.type === 'ohpichamber:themes-changed') return { type: 'themes-changed' };
+  if (envelope.type !== 'ohpichamber:settings-changed') return null;
   const parsed = settingsChangedSchema.safeParse(envelope.properties);
   return parsed.success ? { type: 'settings-files-changed', ...parsed.data } : null;
 };

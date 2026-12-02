@@ -11,9 +11,9 @@ import {
   type PromptRequest,
   type Run,
   type SteerAck,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { createMetadataLifecycle, MetadataCorruptError, MetadataWriteError, withTransaction } from './metadata-sqlite.js';
-import { OpenChamberControlError } from '../openchamber-control/error.js';
+import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { isRecord } from '../shared/guards.js';
 
@@ -62,8 +62,8 @@ const sortJsonValue = (entry: JsonValue | undefined): JsonValue | undefined => {
 
 const stableJson = (value: JsonValue): string => JSON.stringify(sortJsonValue(value));
 
-const inFlight = (): OpenChamberControlError =>
-  new OpenChamberControlError('Command admission is pending or its acceptance is uncertain', 409, { code: 'COMMAND_IN_FLIGHT', retryable: false });
+const inFlight = (): OhPiChamberControlError =>
+  new OhPiChamberControlError('Command admission is pending or its acceptance is uncertain', 409, { code: 'COMMAND_IN_FLIGHT', retryable: false });
 
 const parseAcknowledgment = (
   operation: DirectCommandOperation,
@@ -73,13 +73,13 @@ const parseAcknowledgment = (
   if (operation === 'send') {
     const parsed = SendAckSchema.parse(acknowledgment);
     if (parsed.run.sessionId !== sessionId) {
-      throw new OpenChamberControlError('Command acknowledgement identified another session', 502, { code: 'INTERNAL_ERROR', retryable: false });
+      throw new OhPiChamberControlError('Command acknowledgement identified another session', 502, { code: 'INTERNAL_ERROR', retryable: false });
     }
     return parsed;
   }
   const parsed = (operation === 'steer' ? SteerAckSchema : FollowUpAckSchema).parse(acknowledgment);
   if (parsed.sessionId !== sessionId) {
-    throw new OpenChamberControlError('Command acknowledgement identified another session', 502, { code: 'INTERNAL_ERROR', retryable: false });
+    throw new OhPiChamberControlError('Command acknowledgement identified another session', 502, { code: 'INTERNAL_ERROR', retryable: false });
   }
   return parsed;
 };
@@ -92,7 +92,7 @@ export function createDirectCommandAdmissionStore({
 }: DirectCommandAdmissionStoreOptions): DirectCommandAdmissionStore {
   const lifecycle = createMetadataLifecycle(database, false);
   const write = <Result>(work: () => Result): Promise<Result> => lifecycle.run(() => withTransaction(database, work)).catch((error) => {
-    if (error instanceof OpenChamberControlError || error instanceof MetadataCorruptError || error instanceof z.ZodError) throw error;
+    if (error instanceof OhPiChamberControlError || error instanceof MetadataCorruptError || error instanceof z.ZodError) throw error;
     throw Object.assign(new MetadataWriteError('Could not persist direct command admission', error), { statusCode: 503, retryable: false });
   });
   const sweepExpired = (timestamp: number): void => {
@@ -106,7 +106,7 @@ export function createDirectCommandAdmissionStore({
     if (!parsed.success) throw new MetadataCorruptError('Stored direct command admission has an invalid shape');
     const row = parsed.data;
     if (row.project_id !== scope.projectId || row.workspace_id !== scope.workspaceId) {
-      throw new OpenChamberControlError('Command does not belong to the authorized workspace', 404, { code: 'SESSION_NOT_FOUND' });
+      throw new OhPiChamberControlError('Command does not belong to the authorized workspace', 404, { code: 'SESSION_NOT_FOUND' });
     }
     return row;
   };
@@ -123,7 +123,7 @@ export function createDirectCommandAdmissionStore({
         database.prepare("DELETE FROM host_direct_command WHERE session_id = ? AND command_id = ? AND state = 'accepted'").run(scope.sessionId, commandId);
       } else if (row) {
         if (row.operation !== operation || row.payload_hash !== fingerprint) {
-          throw new OpenChamberControlError('Command key already identifies another request', 400, { code: 'IDEMPOTENCY_CONFLICT' });
+          throw new OhPiChamberControlError('Command key already identifies another request', 400, { code: 'IDEMPOTENCY_CONFLICT' });
         }
         if (row.state === 'pending') throw inFlight();
         if (row.state !== 'accepted') throw new MetadataCorruptError('Stored direct command admission has an invalid state');

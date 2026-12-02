@@ -4,7 +4,7 @@ import type fs from 'node:fs/promises';
 import type nodePath from 'node:path';
 import type nodeCrypto from 'node:crypto';
 import { z } from 'zod';
-import { EntityIdSchema, HistoryPageSchema, SessionSnapshotSchema, type HistoryPage, type Message, type SessionSnapshot } from '@openchamber/agent-contract';
+import { EntityIdSchema, HistoryPageSchema, SessionSnapshotSchema, type HistoryPage, type Message, type SessionSnapshot } from '@ohpichamber/agent-contract';
 import type { Application } from '../shared/http-contracts.js';
 import { isRecord, isString } from '../shared/object-guards.js';
 
@@ -353,7 +353,7 @@ export const registerMarkdownImageGrantRoutes = (app: Application, dependencies:
       grants.delete(oldest);
     }
   };
-  const route = '/api/openchamber/sessions/:sessionId/markdown-image-grants';
+  const route = '/api/ohpichamber/sessions/:sessionId/markdown-image-grants';
   app.post(route, express.json({ limit: '32kb' }), async (req, res) => {
     const sessionId = isString(req.params.sessionId) ? req.params.sessionId.trim() : '';
     const parsedBody = grantRequestBodySchema.safeParse(req.body);
@@ -382,7 +382,7 @@ export const registerMarkdownImageGrantRoutes = (app: Application, dependencies:
           });
           results.push({
             sourceIndex, status: 'ready', expiresAt,
-            assetPath: `/api/openchamber/sessions/${encodeURIComponent(sessionId)}/markdown-image-grants/${grantId}/raw`
+            assetPath: `/api/ohpichamber/sessions/${encodeURIComponent(sessionId)}/markdown-image-grants/${grantId}/raw`
           });
         } catch { results.push({ sourceIndex, status: 'error' }); }
       }

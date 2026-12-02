@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatModelRef, parseModelSelector, type PlanReviewResponse, type QuestionRequest } from '@openchamber/agent-contract';
+import { formatModelRef, parseModelSelector, type PlanReviewResponse, type QuestionRequest } from '@ohpichamber/agent-contract';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/icon/Icon';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';

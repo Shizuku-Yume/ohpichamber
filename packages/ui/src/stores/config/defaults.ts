@@ -9,7 +9,7 @@ import { useSessionUIStore } from "@/sync/session-ui-store";
 import { resolveGitGenerationModelSelection } from "./selectionResolution";
 import { canonicalClient } from "@/api/canonicalClient";
 
-interface OpenChamberDefaults {
+interface OhPiChamberDefaults {
     chatsDefaultModel?: string;
     chatsDefaultVariant?: string;
     autoCreateWorktree?: boolean;
@@ -36,42 +36,42 @@ const applyChatsDefaultsToDraft = (get: () => ConfigStore): void => {
     state.applyDefaultModelAgentSelection({ projectDefaultModel: state.chatsDefaultModel, projectDefaultVariant: state.chatsDefaultVariant });
 };
 
-// Directory activation re-reads the OpenChamber defaults, which are global,
+// Directory activation re-reads the OhPiChamber defaults, which are global,
 // not per directory: one request serves the switches that land inside this
 // window, and concurrent activations share the in-flight one.
-const OPENCHAMBER_DEFAULTS_FRESH_MS = 15_000;
-let openChamberDefaultsCache: {
+const OHPICHAMBER_DEFAULTS_FRESH_MS = 15_000;
+let ohPiChamberDefaultsCache: {
     at: number;
     context: ConfigRuntimeContext;
-    request: Promise<OpenChamberDefaults | null>;
+    request: Promise<OhPiChamberDefaults | null>;
 } | null = null;
-export const invalidateOpenChamberDefaultsCache = (): void => {
-    openChamberDefaultsCache = null;
+export const invalidateOhPiChamberDefaultsCache = (): void => {
+    ohPiChamberDefaultsCache = null;
 };
-const fetchOpenChamberDefaults = (context: ConfigRuntimeContext): Promise<OpenChamberDefaults | null> => {
+const fetchOhPiChamberDefaults = (context: ConfigRuntimeContext): Promise<OhPiChamberDefaults | null> => {
     const now = Date.now();
-    if (openChamberDefaultsCache && isSameConfigRuntimeContext(openChamberDefaultsCache.context, context) && now - openChamberDefaultsCache.at < OPENCHAMBER_DEFAULTS_FRESH_MS) {
-        return openChamberDefaultsCache.request;
+    if (ohPiChamberDefaultsCache && isSameConfigRuntimeContext(ohPiChamberDefaultsCache.context, context) && now - ohPiChamberDefaultsCache.at < OHPICHAMBER_DEFAULTS_FRESH_MS) {
+        return ohPiChamberDefaultsCache.request;
     }
-    const request = requestOpenChamberDefaults(context);
+    const request = requestOhPiChamberDefaults(context);
     const cacheEntry = {
         at: now,
         context,
         request
     };
-    openChamberDefaultsCache = cacheEntry;
+    ohPiChamberDefaultsCache = cacheEntry;
     void request.then(result => {
         // A failed settings read must not become a 15-second authoritative
         // empty result. The next directory activation should retry it.
-        if (result === null && openChamberDefaultsCache === cacheEntry) {
-            openChamberDefaultsCache = null;
+        if (result === null && ohPiChamberDefaultsCache === cacheEntry) {
+            ohPiChamberDefaultsCache = null;
         }
     }).catch(() => {
-        if (openChamberDefaultsCache === cacheEntry) openChamberDefaultsCache = null;
+        if (ohPiChamberDefaultsCache === cacheEntry) ohPiChamberDefaultsCache = null;
     });
     return request;
 };
-const toOpenChamberDefaults = (data: DesktopSettings): OpenChamberDefaults => {
+const toOhPiChamberDefaults = (data: DesktopSettings): OhPiChamberDefaults => {
     const zenModel = data.zenModel ?? '';
     return {
         chatsDefaultModel: data.chatsDefaultModel?.trim() || undefined,
@@ -91,10 +91,10 @@ const toOpenChamberDefaults = (data: DesktopSettings): OpenChamberDefaults => {
         sttCorrectTranscript: data.sttCorrectTranscript
     };
 };
-const requestOpenChamberDefaults = async (context: ConfigRuntimeContext): Promise<OpenChamberDefaults | null> => {
+const requestOhPiChamberDefaults = async (context: ConfigRuntimeContext): Promise<OhPiChamberDefaults | null> => {
     markStartupTrace('config.defaults:start');
     const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const finish = (source: string, result: OpenChamberDefaults | null) => {
+    const finish = (source: string, result: OhPiChamberDefaults | null) => {
         const ended = typeof performance !== 'undefined' ? performance.now() : Date.now();
         markStartupTrace('config.defaults:end', {
             source,
@@ -110,7 +110,7 @@ const requestOpenChamberDefaults = async (context: ConfigRuntimeContext): Promis
         if (!data) {
             return finish('settings-unavailable', null);
         }
-        return finish('settings', toOpenChamberDefaults(data));
+        return finish('settings', toOhPiChamberDefaults(data));
     } catch (error) {
         markStartupTrace('config.defaults:error', {
             error: error instanceof Error ? error.message : String(error)
@@ -122,7 +122,7 @@ export const createSettingsDefaults: ConfigSlice<"loadSessionDefaults" | "setCha
     loadSessionDefaults: async () => {
         const defaultsRevision = chatsDefaultsRevision;
         const runtimeContext = captureConfigRuntimeContext();
-        const defaults = await fetchOpenChamberDefaults(runtimeContext);
+        const defaults = await fetchOhPiChamberDefaults(runtimeContext);
         if (!isConfigRuntimeContextCurrent(runtimeContext) || !defaults) return false;
         set(state => {
             const next: Partial<ConfigStore> = {
@@ -158,13 +158,13 @@ export const createSettingsDefaults: ConfigSlice<"loadSessionDefaults" | "setCha
     },
     setChatsDefaultModel: (model: string | undefined) => {
         chatsDefaultsRevision += 1;
-        invalidateOpenChamberDefaultsCache();
+        invalidateOhPiChamberDefaultsCache();
         set({ chatsDefaultModel: model });
         applyChatsDefaultsToDraft(get);
     },
     setChatsDefaultVariant: (variant: string | undefined) => {
         chatsDefaultsRevision += 1;
-        invalidateOpenChamberDefaultsCache();
+        invalidateOhPiChamberDefaultsCache();
         set({ chatsDefaultVariant: variant });
         applyChatsDefaultsToDraft(get);
     },

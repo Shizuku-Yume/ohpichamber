@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
-import { ProblemDetailsSchema } from '@openchamber/agent-contract';
+import { ProblemDetailsSchema } from '@ohpichamber/agent-contract';
 
 import { CanonicalApiError } from '@/api/canonicalClient';
 import { Toaster } from '@/components/ui/sonner';

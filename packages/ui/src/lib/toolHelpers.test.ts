@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ToolCallPartSchema } from '@openchamber/agent-contract';
+import { ToolCallPartSchema } from '@ohpichamber/agent-contract';
 import {
   detectToolOutputLanguage, flatScalarInputRows, formatToolInput,
   isEvalTool,

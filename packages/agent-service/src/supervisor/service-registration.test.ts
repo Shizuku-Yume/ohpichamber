@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer, type Server } from 'node:net';
 import { z } from 'zod';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
-import { ProblemDetailsSchema } from '@openchamber/agent-contract';
+import { ProblemDetailsSchema } from '@ohpichamber/agent-contract';
 
 import { WorkerRegistry, WORKER_CAPACITY_POLICY } from './workers.ts';
 import { AgentService } from './service.ts';

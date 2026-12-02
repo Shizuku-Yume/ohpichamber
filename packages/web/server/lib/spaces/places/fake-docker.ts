@@ -207,7 +207,7 @@ const CONTROL_ANSWERS = new Map<string, string>([
   ['/grants', jsonAnswer('{"ok":true}')],
 ]);
 
-const roleOf = (args: readonly string[]): string | undefined => readPairs(args, '--label')['openchamber.space.role'];
+const roleOf = (args: readonly string[]): string | undefined => readPairs(args, '--label')['ohpichamber.space.role'];
 
 const readMounts = (args: readonly string[]): FakeDockerMountSpec[] => args
   .filter((_arg, index) => args[index - 1] === '--mount')
@@ -304,7 +304,7 @@ export function createFakeDocker({
     const argv = args.slice(args.indexOf('--user') + 3);
     const containerEntry = state.get(`container:${container}`)?.entry;
     if (!containerEntry?.State?.Running) return failed(`Error response from daemon: container ${container} is not running`);
-    if (containerEntry.Config?.Labels?.['openchamber.space.role'] === 'gatekeeper') {
+    if (containerEntry.Config?.Labels?.['ohpichamber.space.role'] === 'gatekeeper') {
       if (argv[0] === IMAGE_SH && (argv[2] ?? '').includes(`${GATEKEEPER_PROGRAM_PATH}.new`)) {
         programs.set(container, String(stdin ?? ''));
         return ok();
@@ -339,7 +339,7 @@ export function createFakeDocker({
     if (!stuck) state.delete(`container:${readFlag(args, '--name')}`);
     if (fails) return failed('Error response from daemon: simulated failure');
     if (role === 'tools-fill' && !stuck && toolsMount) {
-      const toolsKey = readPairs(args, '--label')['openchamber.space.tools.key'];
+      const toolsKey = readPairs(args, '--label')['ohpichamber.space.tools.key'];
       if (toolsKey !== undefined) filled.set(toolsMount.volume, toolsKey);
     }
     return result;

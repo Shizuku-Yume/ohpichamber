@@ -1,5 +1,5 @@
 import React from 'react';
-import { LocalExtensionIdSchema, type MarketplaceEntry, type MarketplaceSource } from '@openchamber/agent-contract';
+import { LocalExtensionIdSchema, type MarketplaceEntry, type MarketplaceSource } from '@ohpichamber/agent-contract';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

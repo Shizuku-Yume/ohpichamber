@@ -38,7 +38,7 @@ const respondWithError = (res: Response, cause: unknown, fallbackMessage: string
 export const registerProjectDirectoryRoutes = (app: Application, dependencies: ProjectDirectoryDependencies) => {
   const { fsPromises, validateDirectoryPath, readSettingsFromDisk, sanitizeProjects, persistSettings } = dependencies;
 
-  app.post('/api/openchamber/directory', async (req, res) => {
+  app.post('/api/ohpichamber/directory', async (req, res) => {
     try {
       const { path: requestedPath, create } = directoryRequestSchema.parse(req.body);
       if (!requestedPath) {

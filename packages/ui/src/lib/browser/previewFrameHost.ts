@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AnnotationHost, PageCapture } from './annotationSession';
 import type { BrowserRect } from './contract';
 
-export const PREVIEW_BRIDGE_CHANNEL = 'openchamber-preview-bridge';
+export const PREVIEW_BRIDGE_CHANNEL = 'ohpichamber-preview-bridge';
 
 const bridgeResultSchema = z.object({
   channel: z.literal(PREVIEW_BRIDGE_CHANNEL),

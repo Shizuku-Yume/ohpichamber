@@ -79,7 +79,7 @@ const createAuthorShare = async ({ wantsAnswer = true, document = { v: 1, title:
 };
 
 const createApp = async ({ relay, enterprise = false, pinned = null, now = Date.now }) => {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-received-'));
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-received-'));
   directories.push(dataDir);
   const policy = { enterprise, pinned };
   const events = [];
@@ -98,7 +98,7 @@ const createApp = async ({ relay, enterprise = false, pinned = null, now = Date.
   return { app, policy, events, dataDir };
 };
 
-const BASE = '/api/openchamber/received-pages';
+const BASE = '/api/ohpichamber/received-pages';
 
 describe('parseShareLink', () => {
   const key = toBase64Url(generateLinkKey());
@@ -181,7 +181,7 @@ describe('received page routes', () => {
     if (process.platform !== 'win32') expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
     const stored = await fs.readFile(file, 'utf8');
     expect(stored).not.toContain(PIN);
-    expect(events.every((event) => event.type === 'openchamber:received-page' && event.properties.receivedId === id)).toBe(true);
+    expect(events.every((event) => event.type === 'ohpichamber:received-page' && event.properties.receivedId === id)).toBe(true);
   });
 
   it('report a locked share after five wrong PINs and keep it locked for the right one', async () => {

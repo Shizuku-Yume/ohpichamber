@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 export type ForkedSessionDeps = {
   isKnown: (sessionId: string) => boolean;

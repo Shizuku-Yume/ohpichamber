@@ -24,7 +24,7 @@ Nginx, Nginx Proxy Manager, Caddy, Cloudflare 또는 다른 리버스 프록시 
   - `/api/global/event/ws`
 - 버퍼링 없는 SSE:
   - `/api/agent/v1/sessions/:sessionId/events`
-  - `/api/openchamber/events`
+  - `/api/ohpichamber/events`
   - `/api/notifications/stream`
 - 첨부 파일 및 파일 작업을 위한 대용량 요청 본문
 - 실시간 스트림과 터미널 세션을 위한 긴 읽기 타임아웃
@@ -36,7 +36,7 @@ Nginx, Nginx Proxy Manager, Caddy, Cloudflare 또는 다른 리버스 프록시 
 - OhPiChamber가 이미 응답을 압축한다면 프록시에서 gzip을 비활성화하세요.
 - 압축은 한 계층에서만 켜두세요.
 - `Host`, `X-Forwarded-For`, `X-Forwarded-Proto` 같은 일반 프록시 헤더를 전달하세요.
-- 프록시가 다른 컴퓨터나 다른 컨테이너에서 실행된다면 그 주소를 [`OPENCHAMBER_TRUSTED_PROXIES`](/ko/environment/#openchamber_trusted_proxies)에 추가하세요. 그렇지 않으면 그 뒤의 모든 사람이 실패한 로그인 시도 한도 하나를 함께 씁니다.
+- 프록시가 다른 컴퓨터나 다른 컨테이너에서 실행된다면 그 주소를 [`OHPICHAMBER_TRUSTED_PROXIES`](/ko/environment/#ohpichamber_trusted_proxies)에 추가하세요. 그렇지 않으면 그 뒤의 모든 사람이 실패한 로그인 시도 한도 하나를 함께 씁니다.
 - 사용자가 파일을 업로드한다면 본문 크기 제한을 늘리세요.
 
 ## 빠른 체크리스트
@@ -88,7 +88,7 @@ server {
         proxy_send_timeout 3600s;
     }
 
-    location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+    location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Accept "text/event-stream";
         proxy_set_header Cache-Control "no-cache";
@@ -146,7 +146,7 @@ location ~ ^/api/(terminal/ws|dictation/ws|guests/[^/]+/surface/ws|dev-tunnel|ev
     proxy_connect_timeout 30s;
 }
 
-location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Accept "text/event-stream";
     proxy_set_header Cache-Control "no-cache";
@@ -184,7 +184,7 @@ location / {
 
 ### 스트리밍 응답, 알림 또는 실시간 상태가 멈추거나 업데이트되지 않음
 
-- SSE 경로(`/api/agent/v1/sessions/:sessionId/events`, `/api/openchamber/events`, `/api/notifications/stream`) 중 하나가 버퍼링되거나 캐시됨
+- SSE 경로(`/api/agent/v1/sessions/:sessionId/events`, `/api/ohpichamber/events`, `/api/notifications/stream`) 중 하나가 버퍼링되거나 캐시됨
 - `X-Accel-Buffering "no"`가 누락됨
 
 ### 파일 업로드가 실패함

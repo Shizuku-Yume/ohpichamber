@@ -1,5 +1,5 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
-import type { Message } from '@openchamber/agent-contract'
+import type { Message } from '@ohpichamber/agent-contract'
 import { subscribeDirectorySessionMessages } from './child-store'
 import { useDirectoryStore } from './directory-sync-hooks'
 import type { State } from './types'

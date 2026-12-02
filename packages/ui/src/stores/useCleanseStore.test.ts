@@ -1,6 +1,6 @@
 import { describe, expect, test, beforeEach } from 'bun:test';
 import { useCleanseStore } from './useCleanseStore';
-import type { CleanseProgressEvent } from '@openchamber/agent-contract';
+import type { CleanseProgressEvent } from '@ohpichamber/agent-contract';
 
 describe('useCleanseStore', () => {
   beforeEach(() => {

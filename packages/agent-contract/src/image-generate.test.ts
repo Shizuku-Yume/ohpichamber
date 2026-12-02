@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 describe('image generate route contract', () => {
   test('request schema refuses unnamed models and oversized prompts', async () => {
-    const C = await import('@openchamber/agent-contract');
+    const C = await import('@ohpichamber/agent-contract');
     expect(C.ImageGenerateRequestSchema.safeParse({ workspaceId: 'workspace_1', prompt: 'a cat' }).success).toBe(false);
     expect(C.ImageGenerateRequestSchema.safeParse({ workspaceId: 'workspace_1', selection: { providerId: 'p', modelId: 'm' }, prompt: '' }).success).toBe(false);
     expect(C.ImageGenerateRequestSchema.safeParse({ workspaceId: 'workspace_1', selection: { providerId: 'p', modelId: 'm' }, prompt: 'a cat', count: 9 }).success).toBe(false);

@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 const turnMetadataSchema = z.object({
- openchamber: z.object({
+ ohpichamber: z.object({
   turn: z.object({
    endedAt: z.number(),
    durationMs: z.number().nonnegative(),
@@ -11,7 +11,7 @@ const turnMetadataSchema = z.object({
 });
 
 const workbenchSchema = z.object({
- openchamber: z.object({
+ ohpichamber: z.object({
   workbench: z.object({
    lastIdleAt: z.number().optional(),
   }).optional(),
@@ -25,7 +25,7 @@ const durationByRecord = new WeakMap<Session, { durationMs: number | undefined }
 const sessionTimeSchema = z.object({ idle: z.number().optional() });
 
 const readIdleTime = (session: Session): number | undefined => {
- const workbenchIdle = workbenchSchema.safeParse(session.metadata).data?.openchamber?.workbench?.lastIdleAt;
+ const workbenchIdle = workbenchSchema.safeParse(session.metadata).data?.ohpichamber?.workbench?.lastIdleAt;
  if (typeof workbenchIdle === 'number' && Number.isFinite(workbenchIdle)) {
   return workbenchIdle;
  }
@@ -43,7 +43,7 @@ const readRecordedTurnDurationMs = (session: Session): number | undefined => {
  if (idle === undefined) return undefined;
  const parsed = turnMetadataSchema.safeParse(session.metadata);
  if (!parsed.success) return undefined;
- const { endedAt, durationMs } = parsed.data.openchamber.turn;
+ const { endedAt, durationMs } = parsed.data.ohpichamber.turn;
  return Math.abs(idle - endedAt) <= SAME_TURN_TOLERANCE_MS ? durationMs : undefined;
 };
 

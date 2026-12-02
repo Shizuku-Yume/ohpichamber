@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { expect, spyOn, test } from 'bun:test';
 import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Message, Session, Subagent, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { Message, Session, Subagent, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { I18nProvider } from '@/lib/i18n';
 import { SyncProvider } from '@/sync/sync-context';

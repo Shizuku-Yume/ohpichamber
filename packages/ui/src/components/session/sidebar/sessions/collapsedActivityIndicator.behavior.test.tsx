@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { replaceGlobalSessionStatusById } from '@/sync/global-session-status';
 import { applyGlobalBlockingRequestEvents, resetGlobalBlockingRequests } from '@/sync/global-blocking-requests';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -34,7 +34,7 @@ const node = (sessionId: string, metadata: Session['metadata'] = null): SessionN
 
 /** Unread lives in the session's own metadata now, not the notification index. */
 const unreadMetadata = (lastIdleAt: number): Session['metadata'] => ({
-  openchamber: { workbench: { lastIdleAt } },
+  ohpichamber: { workbench: { lastIdleAt } },
 });
 
 describe('collapsed activity scalar selector', () => {

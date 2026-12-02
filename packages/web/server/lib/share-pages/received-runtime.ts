@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { OpenChamberControlError, controlErrorFields } from '../openchamber-control/error.js';
+import { OhPiChamberControlError, controlErrorFields } from '../ohpichamber-control/error.js';
 import type { Request } from '../shared/http-contracts.js';
 import type { createReceivedPageStore, ReceivedPage } from './received-store.js';
 import type { createShareViewerClient } from './relay-client.js';
@@ -26,8 +26,8 @@ const MAX_ANSWER_DATA_LENGTH = 16_000;
 const MAX_SOURCE_LENGTH = 200_000;
 
 const ENTERPRISE_ERROR = 'Opening shared pages is not available in enterprise mode without a relay the policy allows.';
-const enterpriseRefusal = () => new OpenChamberControlError(ENTERPRISE_ERROR, 403, { code: 'enterprise_mode' });
-const relayUnreachable = (cause: unknown) => new OpenChamberControlError(`Could not reach the share relay: ${controlErrorFields(cause)?.message ?? 'unknown error'}`, 502);
+const enterpriseRefusal = () => new OhPiChamberControlError(ENTERPRISE_ERROR, 403, { code: 'enterprise_mode' });
+const relayUnreachable = (cause: unknown) => new OhPiChamberControlError(`Could not reach the share relay: ${controlErrorFields(cause)?.message ?? 'unknown error'}`, 502);
 
 const documentSchema = z.object({
   v: z.literal(1),
@@ -47,7 +47,7 @@ export interface ReceivedPagesOptions {
   isAvailable: () => boolean;
   isEnterpriseMode: () => boolean;
   allowedBases: () => Promise<string[]>;
-  broadcast?: (event: { type: 'openchamber:received-page'; properties: { receivedId: string } }) => void;
+  broadcast?: (event: { type: 'ohpichamber:received-page'; properties: { receivedId: string } }) => void;
   now?: () => number;
   logger?: Pick<Console, 'warn'>;
 }
@@ -86,7 +86,7 @@ export const createReceivedPagesRuntime = ({
     record.updatedAt = now();
     await store.save(record);
     try {
-      broadcast({ type: 'openchamber:received-page', properties: { receivedId: record.id } });
+      broadcast({ type: 'ohpichamber:received-page', properties: { receivedId: record.id } });
     } catch (error) {
       logger.warn('[received-pages] broadcast failed:', controlErrorFields(error)?.message ?? error);
     }
@@ -112,9 +112,9 @@ export const createReceivedPagesRuntime = ({
 
   const findRecord = async (id: string | undefined) => {
     requireAvailable();
-    if (!isString(id) || !RECEIVED_ID_PATTERN.test(id)) throw new OpenChamberControlError('No such shared page', 404);
+    if (!isString(id) || !RECEIVED_ID_PATTERN.test(id)) throw new OhPiChamberControlError('No such shared page', 404);
     const record = await store.get(id);
-    if (!record) throw new OpenChamberControlError('No such shared page', 404);
+    if (!record) throw new OhPiChamberControlError('No such shared page', 404);
     if (isEnterpriseMode() && !(await allowedBases()).includes(record.base)) throw enterpriseRefusal();
     return record;
   };
@@ -148,7 +148,7 @@ export const createReceivedPagesRuntime = ({
     } catch (error) {
       if (error instanceof ShareLinkError) {
         if (error.code === 'link_not_allowed' && isEnterpriseMode()) throw enterpriseRefusal();
-        throw new OpenChamberControlError(error.message, 400, { code: error.code });
+        throw new OhPiChamberControlError(error.message, 400, { code: error.code });
       }
       throw error;
     }
@@ -209,7 +209,7 @@ export const createReceivedPagesRuntime = ({
   const document = async (id: string | undefined) => {
     const record = await findRecord(id);
     const html = record.secrets ? await store.readDocument(record.id) : null;
-    if (html === null) throw new OpenChamberControlError('The page has not been opened yet', 404);
+    if (html === null) throw new OhPiChamberControlError('The page has not been opened yet', 404);
     return { html };
   };
 
@@ -218,7 +218,7 @@ export const createReceivedPagesRuntime = ({
     : null);
 
   const open = async (id: string | undefined, pin: Request['body']) => {
-    if (!isString(pin) || !PIN_PATTERN.test(pin)) throw new OpenChamberControlError('pin must be six digits', 400);
+    if (!isString(pin) || !PIN_PATTERN.test(pin)) throw new OhPiChamberControlError('pin must be six digits', 400);
     const record = await findRecord(id);
     return withLock(id, async () => {
       if (record.secrets) return viewOf(record);
@@ -239,7 +239,7 @@ export const createReceivedPagesRuntime = ({
       try {
         value = documentSchema.parse(await openJson(await importEncKey(secrets.enc), opened.blob, DOCUMENT_AAD));
       } catch {
-        throw new OpenChamberControlError('The page could not be decrypted', 502);
+        throw new OhPiChamberControlError('The page could not be decrypted', 502);
       }
       await store.saveDocument(record.id, value.html);
       Object.assign(record, {
@@ -257,11 +257,11 @@ export const createReceivedPagesRuntime = ({
   const readAnswerInput = (input: Request['body']) => {
     const fields = answerInputFields(input);
     const summary = isString(fields?.summary) ? fields.summary.trim().slice(0, MAX_ANSWER_SUMMARY_LENGTH) : '';
-    if (!summary) throw new OpenChamberControlError('summary is required', 400);
+    if (!summary) throw new OhPiChamberControlError('summary is required', 400);
     const data = isPlainObject(input) && input.data !== undefined ? input.data : null;
     const encoded = JSON.stringify(data);
     if (encoded === undefined || encoded.length > MAX_ANSWER_DATA_LENGTH) {
-      throw new OpenChamberControlError(`The answer is larger than the ${MAX_ANSWER_DATA_LENGTH} characters a shared page takes`, 413);
+      throw new OhPiChamberControlError(`The answer is larger than the ${MAX_ANSWER_DATA_LENGTH} characters a shared page takes`, 413);
     }
     const parsed: JsonValue = JSON.parse(encoded);
     return { summary, data: parsed };
@@ -271,9 +271,9 @@ export const createReceivedPagesRuntime = ({
     const record = await findRecord(id);
     const { summary, data } = readAnswerInput(input);
     return withLock(id, async () => {
-      if (!record.secrets) throw new OpenChamberControlError('Open the page with its PIN first', 409);
-      if (record.answer) throw new OpenChamberControlError('The answer was already sent', 409);
-      if (!record.wantsAnswer) throw new OpenChamberControlError('This page does not take an answer', 409);
+      if (!record.secrets) throw new OhPiChamberControlError('Open the page with its PIN first', 409);
+      if (record.answer) throw new OhPiChamberControlError('The answer was already sent', 409);
+      if (!record.wantsAnswer) throw new OhPiChamberControlError('This page does not take an answer', 409);
       const submittedAt = now();
       const sealed = await sealJson(await importEncKey(fromBase64Url(record.secrets.enc)), { v: 1, data, summary, submittedAt }, ANSWER_AAD);
       let sent;
@@ -284,11 +284,11 @@ export const createReceivedPagesRuntime = ({
       }
       if (!sent.ok) {
         if (![409, 410, 423].includes(sent.httpStatus)) {
-          throw new OpenChamberControlError(`The share relay refused the answer (${sent.httpStatus})`, 502);
+          throw new OhPiChamberControlError(`The share relay refused the answer (${sent.httpStatus})`, 502);
         }
         applyPublicState(record, sent);
         await persist(record);
-        throw new OpenChamberControlError(`The page no longer takes an answer (${record.status})`, 409, { code: `page_${record.status}` });
+        throw new OhPiChamberControlError(`The page no longer takes an answer (${record.status})`, 409, { code: `page_${record.status}` });
       }
       Object.assign(record, { answer: { summary, data, submittedAt }, status: 'answered' });
       await persist(record);

@@ -5,9 +5,9 @@ import { Window } from 'happy-dom';
 import type { DesktopHost, HostProbeResult } from '@/lib/desktopHosts';
 
 const dom = (globalThis.window as unknown as Window | undefined) ?? new Window({ url: 'http://localhost/' });
-(dom as unknown as { __OPENCHAMBER_ELECTRON__: unknown }).__OPENCHAMBER_ELECTRON__ = { runtime: 'electron' };
+(dom as unknown as { __OHPICHAMBER_ELECTRON__: unknown }).__OHPICHAMBER_ELECTRON__ = { runtime: 'electron' };
 Object.assign(globalThis, {
-  __OPENCHAMBER_ELECTRON__: { runtime: 'electron' },
+  __OHPICHAMBER_ELECTRON__: { runtime: 'electron' },
   window: dom, document: dom.document, CustomEvent: dom.CustomEvent, navigator: dom.navigator, localStorage: dom.localStorage,
   Node: dom.Node, Element: dom.Element, HTMLElement: dom.HTMLElement,
   Event: dom.Event, MouseEvent: dom.MouseEvent, MutationObserver: dom.MutationObserver,

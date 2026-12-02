@@ -13,7 +13,7 @@ import { usePageDecline } from './usePageDecline';
 import { PageAskStatus } from './PageAskStatus';
 
 /**
- * A page an agent showed with `openchamber_render` as a `ui` program: drawn
+ * A page an agent showed with `ohpichamber_render` as a `ui` program: drawn
  * with the chat's own components, like a UI block in a reply. While the call
  * waits, a Button answers it; a program this client cannot draw answers it
  * with the parser's errors instead, so the agent is not left waiting on

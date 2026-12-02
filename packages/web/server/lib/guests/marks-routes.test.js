@@ -11,14 +11,14 @@ import { registerGuestRoutes } from './routes.js';
 
 const roots = [];
 afterEach(async () => {
-  delete process.env.OPENCHAMBER_ENTERPRISE_MODE;
+  delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
   await Promise.all(roots.splice(0).map((root) => fs.rm(root, { recursive: true, force: true })));
 });
 
 const writePackage = async (packageRoot, id, contributes = { marks: true }) => {
   await fs.mkdir(path.join(packageRoot, 'service'), { recursive: true });
   await fs.writeFile(path.join(packageRoot, 'service', 'main.js'), '');
-  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: id, version: '1.0.0', openchamber: {
+  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: id, version: '1.0.0', ohpichamber: {
     apiVersion: 1,
     contributes: { panel: { id, name: id, icon: 'cup' }, service: { entry: 'service/main.js', runtime: 'host', keepRunning: true }, ...contributes },
   } }));
@@ -32,7 +32,7 @@ const harness = async () => {
   // Each guest's process holds the token named after it.
   const marks = createGuestMarks({ guestIdOfToken: (token) => token.replace(/^token-/, '') });
   const app = express();
-  registerGuestRoutes(app, { openchamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', marks });
+  registerGuestRoutes(app, { ohpichamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', marks });
   const install = async (id, contributes) => {
     await writePackage(path.join(root, id), id, contributes);
     await request(app).post('/api/guests').send({ path: path.join(root, id) }).expect(201);
@@ -97,7 +97,7 @@ describe('extension marks on the guest routes', () => {
     await approve('desk');
     marks.set('desk', 'token-desk', { sessionId: 'ses_1' }, failed);
     expect((await listed()).marks).toHaveLength(1);
-    process.env.OPENCHAMBER_ENTERPRISE_MODE = '1';
+    process.env.OHPICHAMBER_ENTERPRISE_MODE = '1';
     expect(await listed()).toEqual({ marks: [] });
   });
 

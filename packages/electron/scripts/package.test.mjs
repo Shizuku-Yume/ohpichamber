@@ -85,10 +85,10 @@ test('Windows packaging: maps WINDOWS_CSC_LINK and WINDOWS_CSC_KEY_PASSWORD to C
   assert.ok(builderArgs.includes('--config.win.verifyUpdateCodeSignature=true'));
 });
 
-test('Windows packaging: OPENCHAMBER_REQUIRE_WINDOWS_SIGNING=1 throws when credentials are missing', () => {
+test('Windows packaging: OHPICHAMBER_REQUIRE_WINDOWS_SIGNING=1 throws when credentials are missing', () => {
   assert.throws(
     () => configurePackageBuild({
-      env: { OPENCHAMBER_REQUIRE_WINDOWS_SIGNING: '1' },
+      env: { OHPICHAMBER_REQUIRE_WINDOWS_SIGNING: '1' },
       builderArgs: ['--win'],
       platform: 'linux',
     }),
@@ -96,10 +96,10 @@ test('Windows packaging: OPENCHAMBER_REQUIRE_WINDOWS_SIGNING=1 throws when crede
   );
 });
 
-test('Windows packaging: OPENCHAMBER_REQUIRE_WINDOWS_SIGNING=1 succeeds when credentials are provided', () => {
+test('Windows packaging: OHPICHAMBER_REQUIRE_WINDOWS_SIGNING=1 succeeds when credentials are provided', () => {
   const { builderArgs } = configurePackageBuild({
     env: {
-      OPENCHAMBER_REQUIRE_WINDOWS_SIGNING: '1',
+      OHPICHAMBER_REQUIRE_WINDOWS_SIGNING: '1',
       CSC_LINK: 'pfx-data',
       CSC_KEY_PASSWORD: 'pw',
     },

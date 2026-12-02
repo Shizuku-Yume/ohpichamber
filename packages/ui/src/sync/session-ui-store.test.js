@@ -1287,7 +1287,7 @@ describe('native prompt routing', () => {
     fakeFileResources({ expand: () => Response.json({ kind: 'command', content: 'Inspect auth' }) });
     const primary = { attachmentId: 'image-a', uri: 'attachment://image-a', name: 'image.png', mediaType: 'image/png', size: 12 };
     const quoted = { attachmentId: 'quote-a', uri: 'attachment://quote-a', name: 'source.txt', mediaType: 'text/plain', size: 5 };
-    const metadata = { openchamberContext: { kind: 'file-quote', fileLabel: 'source.txt', quote: 'Selected code', text: 'Review this selection' } };
+    const metadata = { ohpichamberContext: { kind: 'file-quote', fileLabel: 'source.txt', quote: 'Selected code', text: 'Review this selection' } };
     await route({
       content: '/inspect auth', files: [primary],
       additionalParts: [
@@ -1312,7 +1312,7 @@ describe('native prompt routing', () => {
     const queued = queuedContextToParts(buildComposerContext(input, null));
     for (const additionalParts of [direct.additionalParts, queued]) {
       await route({ additionalParts });
-      expect(runCalls.at(-1).request.input.context).toContainEqual({ kind: 'context', text: 'Read target', metadata: { openchamberContext: expect.objectContaining({ kind: 'session', sessionId: 'target', title: 'Target' }) } });
+      expect(runCalls.at(-1).request.input.context).toContainEqual({ kind: 'context', text: 'Read target', metadata: { ohpichamberContext: expect.objectContaining({ kind: 'session', sessionId: 'target', title: 'Target' }) } });
     }
   });
   test('rejects a captured stale runtime before dispatch', async () => {

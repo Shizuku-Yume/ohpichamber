@@ -1,4 +1,4 @@
-import type { Message, Session, Subagent } from '@openchamber/agent-contract';
+import type { Message, Session, Subagent } from '@ohpichamber/agent-contract';
 import { sumMessagesCost, type SessionCostTree } from '@/components/chat/work-status/subagentCost';
 
 export type SessionSliceEntry = readonly [string, readonly Session[]];

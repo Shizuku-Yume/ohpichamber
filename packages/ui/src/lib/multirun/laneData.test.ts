@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import type { HistoryPage, Message, Turn } from '@openchamber/agent-contract';
+import type { HistoryPage, Message, Turn } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import * as runtime from '@/lib/runtime-switch';
 import { loadLaneFirstPrompt, loadLaneLastTurn, loadLaneTurnModel } from './laneData';

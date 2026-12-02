@@ -9,21 +9,21 @@ Eligibility reads Git worktree pins (`isWorktreePinned` / `isPinnedMetadata`). W
 ## Files
 
 - `questions.ts` — turn-end and send Jev questions (`CHANGE`, `TOWARD_CHANGE`, `WRAP_UP`, `REVIEW_READY`, `RECAP`), thresholds, and decision functions.
-- `state.ts` — `metadata.openchamber.work` and `metadata.openchamber.reviewOffer` merge patches.
+- `state.ts` — `metadata.ohpichamber.work` and `metadata.ohpichamber.reviewOffer` merge patches.
 - `settings.ts` — `sessionWorkEnabled` and `sessionWorkIncludesPinned` parser shared with the agent tool.
 - `activity-probe.ts` — `createCanonicalActivityProbe` reading Canonical shell jobs and subagents.
 - `runtime.ts` — `createSessionWorkRuntime`: `processCanonicalEvent`, `evaluateTurnEnd`, `stop`, and `flush` (drains in-flight async chains for tests).
 
 ## State
 
-`metadata.openchamber.work`:
+`metadata.ohpichamber.work`:
 
 - `state`: `open` | `done`
 - `openedAt`, `openedBy` (`jev` | `user`)
 - `doneAt` once the user closed it
 - `suggestDoneAt` while Jev thinks the last turn closed the work out
 
-`metadata.openchamber.reviewOffer`: `{ at }` while Jev thinks the last turn
+`metadata.ohpichamber.reviewOffer`: `{ at }` while Jev thinks the last turn
 handed over changes the user could look over. It lives outside `work` so it
 needs neither the In work block nor a session in work.
 
@@ -57,7 +57,7 @@ Background evaluation is tri-state: `true` when either source proves work is run
 - A hint is current while its time `>= session.time.idle` (the assist's
   freshness rule). This runtime also deletes a hint it wrote when the next
   turn starts; the rule covers hints written by another process.
-- Only top-level, unarchived project sessions (`session.rootSessionId === sessionId`, not under `chatRoots`, not `metadata.openchamber.kind === 'review'`) are eligible; known child sessions (`../session-lineage.js`) are skipped before any read or Jev call.
+- Only top-level, unarchived project sessions (`session.rootSessionId === sessionId`, not under `chatRoots`, not `metadata.ohpichamber.kind === 'review'`) are eligible; known child sessions (`../session-lineage.js`) are skipped before any read or Jev call.
 - Each classifier call resolves the session's Host scope first and passes `workspaceId` to `classifierEndpoint`; missing scope never selects a global endpoint. Canonical history pages are chronological, and `Turn.status === 'completed'` establishes a settled answer.
 - Every failure (no classification provider, Jev error or timeout, unreadable session) leaves state unchanged and returns `null`, letting session assist proceed normally.
 
@@ -69,7 +69,7 @@ Background evaluation is tri-state: `true` when either source proves work is run
 
 ## Settings
 
-Read from `settings.json` (`OPENCHAMBER_DATA_DIR` or `~/.config/ohpichamber/settings.json`):
+Read from `settings.json` (`OHPICHAMBER_DATA_DIR` or `~/.config/ohpichamber/settings.json`):
 
 - `sessionWorkEnabled`: enables In work and its actions (default `true`).
 - `sessionWorkAutoOpen`: enables Jev auto-opening sessions on user messages/turns (default `true`; inert without a classification provider).
@@ -88,4 +88,4 @@ call, the review offer with and without In work and looks done winning over
 it, a late answer after the next turn started, never closing, failure as
 unknown), plus the gate cases in
 `../session-assist/runtime.test.js`, and `updateSessionMetadata` in
-`../openchamber-sessions/session-metadata-store.test.js`.
+`../ohpichamber-sessions/session-metadata-store.test.js`.

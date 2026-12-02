@@ -39,7 +39,7 @@ for (const [name, value] of Object.entries(globals)) Object.defineProperty(globa
 
 // Bun's own fetch rejects a relative URL, and nothing here serves one: the API
 // base must be absolute so the mock below sees every request the stores fire.
-(browser as unknown as { __OPENCHAMBER_API_BASE_URL__: string }).__OPENCHAMBER_API_BASE_URL__ = 'http://localhost';
+(browser as unknown as { __OHPICHAMBER_API_BASE_URL__: string }).__OHPICHAMBER_API_BASE_URL__ = 'http://localhost';
 
 // Dynamic imports, not static ones: react-dom decides at load whether it runs
 // in a browser, and the stores read localStorage at creation — both must load

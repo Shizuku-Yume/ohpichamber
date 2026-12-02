@@ -55,11 +55,11 @@ const SSH_MESSAGES = [
   { pattern: /^Starting SSH connection$/, action: 'connection started' },
   { pattern: /^Connection already in progress$/, action: 'connection already in progress' },
   { pattern: /^Main tunnel helper exited after ControlMaster handoff$/, action: 'tunnel handoff' },
-  { pattern: /^Could not list OpenChamber servers on the remote host\b/, action: 'remote server discovery failed' },
+  { pattern: /^Could not list OhPiChamber servers on the remote host\b/, action: 'remote server discovery failed' },
   { pattern: /^The managed server on remote port \d{1,5} did not stop\b/, action: 'remote server stop failed' },
   { pattern: /^Not reusing the server on remote port \d{1,5}: it does not take this instance's UI password\b/, action: 'remote server authentication mismatch' },
   { pattern: /^Not reusing the server on remote port \d{1,5}: it runs in the foreground\b/, action: 'remote server left running' },
-  { pattern: /^Replacing the managed server on remote port \d{1,5}: it runs OpenChamber\b/, action: 'remote server version replaced' },
+  { pattern: /^Replacing the managed server on remote port \d{1,5}: it runs OhPiChamber\b/, action: 'remote server version replaced' },
   { pattern: /^Replacing the managed server on remote port \d{1,5}: it is bound to\b/, action: 'remote server bind replaced' },
 ];
 
@@ -216,10 +216,10 @@ const readKnownFile = async (file: string, source: string) => {
 };
 
 export async function collectLocalFileDiagnostics({ electronLogPath, home = os.homedir(), env = process.env, webPort, journal = serverDiagnosticJournal }: LocalFileDiagnosticOptions = {}): Promise<DiagnosticSnapshot> {
-  const dataDir = env.OPENCHAMBER_DATA_DIR || path.join(home, '.config', 'ohpichamber');
+  const dataDir = env.OHPICHAMBER_DATA_DIR || path.join(home, '.config', 'ohpichamber');
   const sources = [
     ...(electronLogPath ? [{ name: 'desktop', folder: path.dirname(electronLogPath), matches: (name: string) => /^main(?:\.\d+)?\.log$/.test(name) }] : []),
-    ...(webPort !== undefined && Number.isInteger(webPort) && webPort > 0 ? [{ name: 'web', folder: path.join(dataDir, 'logs'), matches: (name: string) => name === `openchamber-${webPort}.log` }] : []),
+    ...(webPort !== undefined && Number.isInteger(webPort) && webPort > 0 ? [{ name: 'web', folder: path.join(dataDir, 'logs'), matches: (name: string) => name === `ohpichamber-${webPort}.log` }] : []),
     ...(process.platform === 'darwin' ? [{ name: 'startup', folder: path.join(home, 'Library', 'Logs', 'OhPiChamber'), matches: (name: string) => /^startup(?:\.err)?\.log$/.test(name) }] : []),
     { name: 'update', folder: dataDir, matches: (name: string) => name === 'update-install.log' },
   ];

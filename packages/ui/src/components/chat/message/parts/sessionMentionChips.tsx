@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { isVSCodeRuntime } from '@/lib/desktop';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { appOwnOrigins } from '@/lib/router/appOrigins';
 import { findSessionLinks, sessionLinkKey } from '@/lib/sessionLinks';
 import { sessionMentionChip, type SessionMentionChip } from '@/lib/messages/sessionMentionChip';

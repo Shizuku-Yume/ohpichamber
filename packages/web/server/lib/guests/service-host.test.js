@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { SERVICE_HOST_PATH } from 'ohpichamber-sdk';
-import { ApprovalReplySchema, QuestionReplySchema } from '@openchamber/agent-contract';
+import { ApprovalReplySchema, QuestionReplySchema } from '@ohpichamber/agent-contract';
 
 import { guestAuthPersistPath, patchGuestAuth } from './auth-store.js';
 import { setGuestConfigurationNote, toPublicGuest } from './catalog.js';
@@ -13,7 +13,7 @@ import { guestMarks } from './marks.js';
 import { setCapabilityGrants, writeExtensionStore } from './persist.js';
 import { beginGuestServiceHost, guestIdOfServiceToken, proxyGuestServiceRequest, stopAllGuestServices } from './service.js';
 import { registerGuestServiceHost } from './service-host.js';
-import { OpenChamberControlError } from '../openchamber-control/error.js';
+import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 
 const identity = { version: '1', epoch: 'epoch_1', workerGeneration: 'worker_1' };
 const approval = { ...identity, approvalId: 'permission_1', sessionId: 'session_1', status: 'pending' };
@@ -45,12 +45,12 @@ describe('registered Guest service Host composition', () => {
     await fs.mkdir(packageRoot);
     await fs.writeFile(path.join(packageRoot, 'service.mjs'), `
 import http from 'node:http';
-const token = process.env.OPENCHAMBER_SERVICE_TOKEN;
+const token = process.env.OHPICHAMBER_SERVICE_TOKEN;
 http.createServer((req, res) => {
   if (req.headers.authorization !== 'Bearer ' + token) { res.writeHead(401); res.end(); return; }
   res.setHeader('content-type', 'application/json');
   res.end(JSON.stringify(req.url === '/token' ? { token } : { ok: true }));
-}).listen(Number(process.env.OPENCHAMBER_SERVICE_PORT), '127.0.0.1');
+}).listen(Number(process.env.OHPICHAMBER_SERVICE_PORT), '127.0.0.1');
 `);
     const persistPath = path.join(directory, 'extensions.json');
     await writeExtensionStore(persistPath, { paths: [packageRoot], sources: {}, capabilityGrants: {} });
@@ -131,7 +131,7 @@ http.createServer((req, res) => {
     expect(await post('instructions.set', { directory: '/repo', text: 'Read this' })).toMatchObject({ status: 200 });
     expect(await createGuestInstructions({ dataDir: directory }).forDirectory('/repo', new Set(['desk']))).toEqual([{ guestId: 'desk', text: 'Read this' }]);
     expect(await post('panels.emit', { topic: 'refresh', data: { count: 1 } })).toMatchObject({ status: 200 });
-    expect(broadcast).toHaveBeenCalledWith({ type: 'openchamber:guest-service-event', properties: { guestId: 'desk', topic: 'refresh', data: { count: 1 } } });
+    expect(broadcast).toHaveBeenCalledWith({ type: 'ohpichamber:guest-service-event', properties: { guestId: 'desk', topic: 'refresh', data: { count: 1 } } });
     expect(await post('settings.read', {})).toMatchObject({ body: { result: { settings: {} } } });
     await patchGuestAuth('desk', { settings: { password: 'private-setting-value' } }, guestAuthPersistPath(directory));
     expect(await post('settings.read', {})).toMatchObject({ body: { result: { settings: { password: 'private-setting-value' } } } });
@@ -143,7 +143,7 @@ http.createServer((req, res) => {
     expect(guestMarks.list('desk')).toHaveLength(1);
     expect(await post('marks.set', { target: { sessionId: 'session_1' }, mark: null })).toMatchObject({ status: 200 });
     expect(guestMarks.list('desk')).toEqual([]);
-    expect(broadcast).toHaveBeenCalledWith({ type: 'openchamber:guests-changed', properties: {} });
+    expect(broadcast).toHaveBeenCalledWith({ type: 'ohpichamber:guests-changed', properties: {} });
     expect(JSON.stringify(broadcast.mock.calls)).not.toContain('private-setting-value');
     expect(JSON.stringify(logs.flatMap(log => log.mock.calls))).not.toContain(bearer);
     expect(JSON.stringify(logs.flatMap(log => log.mock.calls))).not.toContain('private-setting-value');
@@ -166,7 +166,7 @@ http.createServer((req, res) => {
     expect(request).not.toHaveBeenCalled();
     control.execute.mockResolvedValueOnce({ messages: [] });
     expect(await post('sessions.retry', { sessionId: 'session_1' })).toMatchObject({ status: 409 });
-    sessions.open.mockRejectedValueOnce(new OpenChamberControlError('Session not found', 404));
+    sessions.open.mockRejectedValueOnce(new OhPiChamberControlError('Session not found', 404));
     expect(await post('sessions.stop', { sessionId: 'missing' })).toMatchObject({ status: 404 });
     snapshot.approvals = [approval];
     request.mockResolvedValueOnce(new Response('{}', { status: 409 }));

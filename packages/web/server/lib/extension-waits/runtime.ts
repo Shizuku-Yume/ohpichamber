@@ -18,16 +18,16 @@ import {
 import { waitArgsSchema, waitCheckOutcomeSchema, waitCheckResultSchema, waitStartResultSchema } from 'ohpichamber-sdk/schemas';
 
 import { retainSessions } from '../canonical-session-state.js';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { JsonValueSchema } from '../shared/json-values.js';
 import { isString } from '../shared/guards.js';
 import { buildWakeMessage, subjectOf } from './wake-message.js';
-import type { CanonicalEvent, PromptRequest } from '@openchamber/agent-contract';
+import type { CanonicalEvent, PromptRequest } from '@ohpichamber/agent-contract';
 import type { GuestWaitParam, WaitContribution } from 'ohpichamber-sdk';
 import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { GuestRecord } from '../guests/contracts.js';
 import type { proxyGuestServiceRequest } from '../guests/service.js';
-import type { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { WaitArgs, WakingWait } from './wake-message.js';
 
@@ -58,7 +58,7 @@ const TIMER = {
 const ENDED_REASONS = {
   unavailable: 'the extension was paused or removed, or its approval to wake sessions was withdrawn',
   dropped: 'the extension no longer offers this wait',
-  unreadable: 'the extension answered its check with something OpenChamber could not read',
+  unreadable: 'the extension answered its check with something OhPiChamber could not read',
   failing: 'every check of it failed for six hours',
 };
 
@@ -138,13 +138,13 @@ export interface StopWaitInput {
 }
 
 export interface ExtensionWaitsOptions {
-  sessionService: Pick<ReturnType<typeof createOpenChamberSessionService>, 'send'> & Partial<Pick<ReturnType<typeof createOpenChamberSessionService>, 'open' | 'steer'>>;
+  sessionService: Pick<ReturnType<typeof createOhPiChamberSessionService>, 'send'> & Partial<Pick<ReturnType<typeof createOhPiChamberSessionService>, 'open' | 'steer'>>;
   listGuests: () => Promise<GuestRecord[]>;
   proxyServiceRequest: (request: ProxyRequest) => ReturnType<typeof proxyGuestServiceRequest>;
   persistPath: string;
   dataDir: string;
   broadcastUiEvent?: ((event: {
-    type: 'openchamber:extension-waits.updated';
+    type: 'ohpichamber:extension-waits.updated';
     properties: ExtensionWaitsSnapshot & { sessionID: string };
   }) => void) | null;
   isSessionArchived?: (sessionID: string) => boolean | Promise<boolean>;
@@ -360,7 +360,7 @@ export function createExtensionWaitsRuntime({
   const broadcast = (sessionIDs: string[]) => {
     for (const sessionID of new Set(sessionIDs)) {
       broadcastUiEvent?.({
-        type: 'openchamber:extension-waits.updated',
+        type: 'ohpichamber:extension-waits.updated',
         properties: { revision, sessionID, waits: waitsOf(sessionID).map(toPublicWait) },
       });
     }
@@ -741,7 +741,7 @@ export function createExtensionWaitsRuntime({
     const name = isString(source) ? source.trim() : '';
     if (name === SCRIPT_SOURCE) await refreshScriptsEnabled();
     if (name === SCRIPT_SOURCE && !scriptsEnabledNow) {
-      throw httpError('Script waits are turned off. Tell the user: script waits run code the agent writes on this machine, so they stay off until the user turns them on in Settings > General > OpenChamber Tools.', 403);
+      throw httpError('Script waits are turned off. Tell the user: script waits run code the agent writes on this machine, so they stay off until the user turns them on in Settings > General > OhPiChamber Tools.', 403);
     }
     if (name === TIMER_SOURCE) return startTimer({ sessionID, directory, rawArgs });
     const builtInPrepare = builtIns.prepare(name, { sessionID, directory, rawArgs });
@@ -823,7 +823,7 @@ export function createExtensionWaitsRuntime({
     if (waitsOf(sessionID).length + held >= MAX_WAITS_PER_SESSION) {
       throw httpError(`This session already waits on ${MAX_WAITS_PER_SESSION} things; stop one with wait.stop first`, 409);
     }
-    if (waits.size + reservedTotal >= MAX_WAITS) throw httpError(`OpenChamber already follows ${MAX_WAITS} waits; try again once some have ended`, 409);
+    if (waits.size + reservedTotal >= MAX_WAITS) throw httpError(`OhPiChamber already follows ${MAX_WAITS} waits; try again once some have ended`, 409);
     reservations.set(sessionID, held + 1);
     reservedTotal += 1;
     let released = false;
@@ -881,7 +881,7 @@ export function createExtensionWaitsRuntime({
         };
       }, [record.sessionID]);
     } catch (error) {
-      throw httpError(`OpenChamber could not save the wait, so it is not waiting: ${failureMessage(error) ?? error}`, 500);
+      throw httpError(`OhPiChamber could not save the wait, so it is not waiting: ${failureMessage(error) ?? error}`, 500);
     }
     observe(record.sessionID);
     scheduleChecks();
@@ -897,7 +897,7 @@ export function createExtensionWaitsRuntime({
     try {
       await drop(...ending);
     } catch (error) {
-      throw httpError(`OpenChamber could not save the stop, so the wait goes on: ${failureMessage(error) ?? error}`, 500);
+      throw httpError(`OhPiChamber could not save the stop, so the wait goes on: ${failureMessage(error) ?? error}`, 500);
     }
     return { waiting: waitsOf(sessionID).map(toPublicWait), stopped: ending.length };
   };

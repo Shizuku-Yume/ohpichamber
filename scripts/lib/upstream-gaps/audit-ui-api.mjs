@@ -166,7 +166,7 @@ for (const file of activeServerFiles.filter(isMountedFile)) {
     if (!rawPath.startsWith('/')) continue;
     let fullPath = rawPath;
     if (targetObj === 'router') {
-      if (rel === 'packages/web/server/lib/openchamber-sessions/routes.js') {
+      if (rel === 'packages/web/server/lib/ohpichamber-sessions/routes.js') {
         fullPath = `/api/agent/v1/sessions${rawPath === '/' ? '' : rawPath}`;
       } else if (rel === 'packages/web/server/lib/message-queue/runtime.js') {
         fullPath = `/api/agent/v1${rawPath}`;
@@ -484,7 +484,7 @@ for (const file of callerFiles) {
     const line = lineOf(src, lit.start);
     const lineText = lines[line - 1]?.trim() ?? '';
     if (/^(import|export)\b/.test(lineText) && lineText.includes('from')) continue;
-    if (lit.value.startsWith('@/lib/api/') || lit.value.startsWith('@openchamber/') || lit.value.startsWith('./') || lit.value.startsWith('../')) continue;
+    if (lit.value.startsWith('@/lib/api/') || lit.value.startsWith('@ohpichamber/') || lit.value.startsWith('./') || lit.value.startsWith('../')) continue;
     if (/^https?:\/\//.test(lit.value) && !/^https?:\/\/(localhost|127\.0\.0\.1|\$\{)/.test(lit.value)) continue;
 
     const apiIdx = lit.value.indexOf('/api/');

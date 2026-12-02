@@ -1,7 +1,7 @@
 
 import { z } from 'zod';
 import type { SourceControlProvider } from '@/lib/source-control/types';
-import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import { chatQuoteAnchorSchema, type ChatQuoteAnchor } from '@/lib/chatQuoteAnchor';
 import { diffCommentOriginSchema, type DiffCommentOrigin } from '@/lib/diffCommentOrigin';
@@ -10,7 +10,7 @@ import { appendTerminalContexts } from './terminalContext';
 
 const sourceControlProviderIdSchema = z.enum(['github', 'gitlab']);
 
-export const CONTEXT_METADATA_KEY = 'openchamberContext';
+export const CONTEXT_METADATA_KEY = 'ohpichamberContext';
 const OPENCODE_COMMENT_METADATA_KEY = 'opencodeComment';
 
 export type CodeCommentContext = {

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import { z } from 'zod';
-import { RuntimeSessionSchema } from '@openchamber/agent-contract';
+import { RuntimeSessionSchema } from '@ohpichamber/agent-contract';
 import { SessionRegistry } from '../sessions/registry.ts';
 import { AgentService } from './service.ts';
 

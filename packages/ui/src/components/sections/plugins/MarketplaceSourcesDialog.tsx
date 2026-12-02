@@ -1,5 +1,5 @@
 import React from 'react';
-import type { MarketplaceSource, MarketplaceSourceFailure, PluginMutationResult } from '@openchamber/agent-contract';
+import type { MarketplaceSource, MarketplaceSourceFailure, PluginMutationResult } from '@ohpichamber/agent-contract';
 import { CanonicalApiError } from '@/api/canonicalClient';
 import { formatMarketplaceFailure, formatMarketplaceProblemLines } from './marketplaceError';
 import { Button } from '@/components/ui/button';

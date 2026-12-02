@@ -1,4 +1,4 @@
-export { OPENCHAMBER_SDK_API_VERSION, OPENCHAMBER_SDK_CHANNEL, OPENCHAMBER_SDK_MANIFEST_API_VERSIONS } from './api-version.ts';
+export { OHPICHAMBER_SDK_API_VERSION, OHPICHAMBER_SDK_CHANNEL, OHPICHAMBER_SDK_MANIFEST_API_VERSIONS } from './api-version.ts';
 export { GUEST_BOOTSTRAP_API_VERSION, GUEST_BOOTSTRAP_CHANNEL, GUEST_BOOTSTRAP_EVENT, GUEST_BOOTSTRAP_SCRIPT } from './bootstrap.ts';
 export { GUEST_SCROLLBAR_CSS, GUEST_SCROLLBAR_SCRIPT } from './scrollbar-style.ts';
 export { guestFramePolicy } from './frame-policy.ts';
@@ -56,13 +56,13 @@ export type {
   GuestStatusView,
   StatusSectionSource,
 } from './status-view.ts';
-export type { OpenChamberManifestApiVersion } from './api-version.ts';
+export type { OhPiChamberManifestApiVersion } from './api-version.ts';
 export {
-  compareOpenChamberVersions,
-  hostMeetsOpenChamberEngine,
-  openChamberEngineMinimum,
-  OPENCHAMBER_ENGINE_PATTERN,
-  parseOpenChamberVersion,
+  compareOhPiChamberVersions,
+  hostMeetsOhPiChamberEngine,
+  ohPiChamberEngineMinimum,
+  OHPICHAMBER_ENGINE_PATTERN,
+  parseOhPiChamberVersion,
 } from './host-version.ts';
 export {
   DECLARED_GUEST_CAPABILITIES,
@@ -205,7 +205,7 @@ export {
   MENTION_ID_MAX,
   MENTION_TEXT_MAX,
   MENTION_TITLE_MAX,
-  OPENCHAMBER_HOST_CALLBACK_URL_ENV,
+  OHPICHAMBER_HOST_CALLBACK_URL_ENV,
   SERVICE_ANSWER_MESSAGE_MAX,
   SERVICE_EVENT_DATA_MAX,
   SERVICE_EVENT_RATE_MAX,
@@ -338,9 +338,9 @@ export type {
   TrackerIdentifierKind,
   TrackerOAuth,
   TrackerTokenAuth,
-  OpenChamberContributes,
-  OpenChamberEngines,
-  OpenChamberManifest,
+  OhPiChamberContributes,
+  OhPiChamberEngines,
+  OhPiChamberManifest,
   PanelContribution,
   BackgroundContribution,
   PageContribution,
@@ -612,8 +612,8 @@ export {
   BROWSER_VIEWPORT_MODES,
   isBrowserControlAction,
   readBrowserProviderRequest,
-  OPENCHAMBER_HOST_CALLBACK_URL,
-  OPENCHAMBER_SERVICE_DATA_DIR,
+  OHPICHAMBER_HOST_CALLBACK_URL,
+  OHPICHAMBER_SERVICE_DATA_DIR,
   SOURCE_CONTROL_OUTBOUND_BODY_MAX,
   SOURCE_CONTROL_OUTBOUND_METHODS,
   SOURCE_CONTROL_OUTBOUND_PATH,

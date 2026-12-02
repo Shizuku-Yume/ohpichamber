@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { JsonValue } from '../shared/json-values.js';
 
-const AUTO_PROVIDER_ID = 'openchamber';
+const AUTO_PROVIDER_ID = 'ohpichamber';
 const AUTO_MODEL_ID = 'auto';
 
 const autoModelSchema = z.object({ providerID: z.literal(AUTO_PROVIDER_ID), id: z.literal(AUTO_MODEL_ID) });

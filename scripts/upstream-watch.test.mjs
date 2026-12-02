@@ -25,7 +25,7 @@ import {
   parseRevListLog,
   readPinnedOmpVersion,
   renderOmp,
-  renderOpenChamber,
+  renderOhPiChamber,
 } from './upstream-watch.mjs';
 
 const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'upstream-watch.mjs');
@@ -224,12 +224,12 @@ test('renderOmp lists only versions newer than the pin with dates', () => {
   ]);
 });
 
-test('renderOpenChamber names ported commits and their counts', () => {
+test('renderOhPiChamber names ported commits and their counts', () => {
   const upstreamSha = 'a'.repeat(40);
   const otherSha = 'b'.repeat(40);
   const forkSha = 'c'.repeat(40);
   const ported = new Map([[upstreamSha, forkSha]]);
-  const lines = renderOpenChamber({
+  const lines = renderOhPiChamber({
     forkVersion: '2.8.0',
     ported,
     releases: [
@@ -273,14 +273,14 @@ test('fixture run lists releases, ported commits, and newer OMP versions', async
   const result = await runScript({
     fork,
     env: {
-      UPSTREAM_WATCH_OPENCHAMBER_URL: fileUrl(upstream.work),
+      UPSTREAM_WATCH_OHPICHAMBER_URL: fileUrl(upstream.work),
       UPSTREAM_WATCH_NPM_URL: npmUrl,
       UPSTREAM_WATCH_CACHE_DIR: cacheDir,
     },
   });
 
   assert.equal(result.status, 0, `stderr: ${result.stderr}`);
-  assert.match(result.stdout, /OpenChamber releases after v2\.8\.0/);
+  assert.match(result.stdout, /OhPiChamber releases after v2\.8\.0/);
   assert.match(result.stdout, /v2\.8\.1 \(2026-11-27\)/);
   assert.match(result.stdout, /ported commits: 1\/2/);
   assert.match(result.stdout, new RegExp(`${portedUpstreamSha.slice(0, 10)} ported in`));
@@ -303,27 +303,27 @@ test('a failed source exits 1, names the source, and still prints the other', as
     time: { '19.1.0': '2026-11-21T14:42:15.434Z', '19.2.0': '2026-11-26T08:00:00.000Z' },
   }));
 
-  // The OpenChamber URL points at a repository that does not exist: the clone
-  // fails, the failure names the OpenChamber source, and the npm list prints.
+  // The OhPiChamber URL points at a repository that does not exist: the clone
+  // fails, the failure names the OhPiChamber source, and the npm list prints.
   const missing = fileUrl(path.join(root, 'no-such-remote'));
   const result = await runScript({
     fork,
     env: {
-      UPSTREAM_WATCH_OPENCHAMBER_URL: missing,
+      UPSTREAM_WATCH_OHPICHAMBER_URL: missing,
       UPSTREAM_WATCH_NPM_URL: npmUrl,
       UPSTREAM_WATCH_CACHE_DIR: cacheDir,
     },
   });
 
   assert.equal(result.status, 1, `stdout: ${result.stdout} stderr: ${result.stderr}`);
-  assert.match(result.stderr, /could not read OpenChamber releases/);
-  assert.match(result.stderr, /failed sources: OpenChamber releases/);
+  assert.match(result.stderr, /could not read OhPiChamber releases/);
+  assert.match(result.stderr, /failed sources: OhPiChamber releases/);
   assert.match(result.stdout, /@oh-my-pi\/pi-coding-agent versions newer than pinned 19\.1\.0/);
   assert.match(result.stdout, /19\.2\.0 \(2026-11-26\)/);
   assert.doesNotMatch(result.stdout, /v2\.8\.1/);
 });
 
-test('a failed npm source exits 1 and still prints the OpenChamber list', async () => {
+test('a failed npm source exits 1 and still prints the OhPiChamber list', async () => {
   const root = mkroot();
   const upstream = buildUpstream(root, [
     { message: 'fork point commit', tag: 'v2.8.0', date: '2026-11-22T02:19:13+02:00' },
@@ -335,7 +335,7 @@ test('a failed npm source exits 1 and still prints the OpenChamber list', async 
   const result = await runScript({
     fork,
     env: {
-      UPSTREAM_WATCH_OPENCHAMBER_URL: fileUrl(upstream.work),
+      UPSTREAM_WATCH_OHPICHAMBER_URL: fileUrl(upstream.work),
       UPSTREAM_WATCH_NPM_URL: 'http://127.0.0.1:9/unreachable',
       UPSTREAM_WATCH_CACHE_DIR: cacheDir,
       UPSTREAM_WATCH_NPM_TIMEOUT_MS: '5000',
@@ -348,12 +348,12 @@ test('a failed npm source exits 1 and still prints the OpenChamber list', async 
   assert.match(result.stdout, /v2\.8\.1 \(2026-11-27\)/);
 });
 
-// A release-range failure must fail the whole OpenChamber source (exit 1,
+// A release-range failure must fail the whole OhPiChamber source (exit 1,
 // named) rather than return a partial list as success. Here the fork-point sha
 // is a well-formed sha no upstream commit matches, so the first release has no
 // base tag and the range cannot be constructed; the failure persists across the
 // rebuild, and the npm list still prints.
-test('a release-range failure fails the OpenChamber source and still prints npm', async () => {
+test('a release-range failure fails the OhPiChamber source and still prints npm', async () => {
   const root = mkroot();
   const upstream = buildUpstream(root, [
     { message: 'fork point commit', tag: 'v2.8.0', date: '2026-11-22T02:19:13+02:00' },
@@ -371,15 +371,15 @@ test('a release-range failure fails the OpenChamber source and still prints npm'
   const result = await runScript({
     fork,
     env: {
-      UPSTREAM_WATCH_OPENCHAMBER_URL: fileUrl(upstream.work),
+      UPSTREAM_WATCH_OHPICHAMBER_URL: fileUrl(upstream.work),
       UPSTREAM_WATCH_NPM_URL: npmUrl,
       UPSTREAM_WATCH_CACHE_DIR: cacheDir,
     },
   });
 
   assert.equal(result.status, 1, `stdout: ${result.stdout} stderr: ${result.stderr}`);
-  assert.match(result.stderr, /could not read OpenChamber releases/);
-  assert.match(result.stderr, /failed sources: OpenChamber releases/);
+  assert.match(result.stderr, /could not read OhPiChamber releases/);
+  assert.match(result.stderr, /failed sources: OhPiChamber releases/);
   assert.match(result.stdout, /@oh-my-pi\/pi-coding-agent versions newer than pinned 19\.1\.0/);
   assert.match(result.stdout, /19\.2\.0 \(2026-11-26\)/);
 });
@@ -396,7 +396,7 @@ test('a damaged mirror with HEAD present is rebuilt and read', async () => {
   const cacheDir = path.join(root, 'cache');
 
   const url = fileUrl(upstream.work);
-  const mirror = path.join(cacheDir, mirrorKey(url), 'openchamber-partial.git');
+  const mirror = path.join(cacheDir, mirrorKey(url), 'ohpichamber-partial.git');
   mkdirSync(path.dirname(mirror), { recursive: true });
   execFileSync('git', ['clone', '-q', '--bare', upstream.work, mirror], { stdio: 'ignore' });
   rmSync(path.join(mirror, 'objects'), { recursive: true, force: true });
@@ -411,7 +411,7 @@ test('a damaged mirror with HEAD present is rebuilt and read', async () => {
   const result = await runScript({
     fork,
     env: {
-      UPSTREAM_WATCH_OPENCHAMBER_URL: url,
+      UPSTREAM_WATCH_OHPICHAMBER_URL: url,
       UPSTREAM_WATCH_NPM_URL: npmUrl,
       UPSTREAM_WATCH_CACHE_DIR: cacheDir,
     },
@@ -450,7 +450,7 @@ test('a lock with a dead owner pid is reclaimed', async () => {
   const result = await runScript({
     fork,
     env: {
-      UPSTREAM_WATCH_OPENCHAMBER_URL: url,
+      UPSTREAM_WATCH_OHPICHAMBER_URL: url,
       UPSTREAM_WATCH_NPM_URL: npmUrl,
       UPSTREAM_WATCH_CACHE_DIR: cacheDir,
     },

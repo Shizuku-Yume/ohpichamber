@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { OmpSetting, OmpSettingValue } from '@openchamber/agent-contract';
+import type { OmpSetting, OmpSettingValue } from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 
 const window = new Window({ url: 'http://localhost/' });

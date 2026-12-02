@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { computeContextUsage, DEFAULT_CONTEXT_LIMIT } from './contextUsage';
 
 const assistant = (usage: NonNullable<Message['usage']> | undefined, messageId = 'message'): Message => ({

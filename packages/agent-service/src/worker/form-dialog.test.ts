@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'bun:test';
-import { AskRequestSchema, type JsonValue } from '@openchamber/agent-contract';
+import { AskRequestSchema, type JsonValue } from '@ohpichamber/agent-contract';
 import { NativeFormDialog } from './form-dialog.ts';
 import { WorkerInteraction } from './interaction.ts';
 import { InteractionManager } from '../interaction/manager.ts';

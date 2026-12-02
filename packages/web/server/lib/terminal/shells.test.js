@@ -89,7 +89,7 @@ describe('terminal shell resolver', () => {
   it('probes the package-specific Store alias inside WindowsApps too', async () => {
     const alias = 'C:\\Users\\me\\AppData\\Local\\Microsoft\\WindowsApps\\Microsoft.PowerShell_8wekyb3d8bbwe\\pwsh.exe';
     const resolver = createTerminalShellResolver({
-      platform: 'win32', env: { OPENCHAMBER_TERMINAL_SHELL: alias },
+      platform: 'win32', env: { OHPICHAMBER_TERMINAL_SHELL: alias },
       path: { delimiter: ';', join: (...parts) => parts.join('\\') },
       fs: { statSync: () => { throw Object.assign(new Error('denied'), { code: 'EACCES' }); } },
       buildAugmentedPath: () => 'C:\\Tools',
@@ -103,7 +103,7 @@ describe('terminal shell resolver', () => {
 
   it('keeps a bare pwsh that is executable as given when PATH has no match', async () => {
     const resolver = createTerminalShellResolver({
-      platform: 'win32', env: { OPENCHAMBER_TERMINAL_SHELL: 'pwsh' },
+      platform: 'win32', env: { OHPICHAMBER_TERMINAL_SHELL: 'pwsh' },
       path: { delimiter: ';', join: (...parts) => parts.join('\\') },
       fs: { statSync: () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }); } },
       buildAugmentedPath: () => 'C:\\Tools',
@@ -141,7 +141,7 @@ describe('terminal shell resolver', () => {
     const alias = 'C:\\WindowsApps\\pwsh.exe';
     let probes = 0;
     const resolver = createTerminalShellResolver({
-      platform: 'win32', env: { OPENCHAMBER_TERMINAL_SHELL: alias },
+      platform: 'win32', env: { OHPICHAMBER_TERMINAL_SHELL: alias },
       path: { delimiter: ';', join: (...parts) => parts.join('\\') },
       fs: { statSync: () => { throw Object.assign(new Error('denied'), { code: 'EACCES' }); } },
       buildAugmentedPath: () => 'C:\\WindowsApps',
@@ -187,7 +187,7 @@ describe('terminal shell resolver', () => {
 
   it('uses environment overrides before platform defaults for auto', async () => {
     const { resolver } = createResolver({
-      env: { OPENCHAMBER_TERMINAL_SHELL: '/custom/zsh', SHELL: '/bin/bash' },
+      env: { OHPICHAMBER_TERMINAL_SHELL: '/custom/zsh', SHELL: '/bin/bash' },
       executables: ['/custom/zsh', '/bin/bash'],
     });
 

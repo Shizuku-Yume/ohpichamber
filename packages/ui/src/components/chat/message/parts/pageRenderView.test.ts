@@ -2,12 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { renderedPage, isSettledAsk } from './pageRenderView';
 import { proposedWorkflowRunId, isShownInPlace, requestedSecret, requestedSecretRun } from './pageRenderView';
 import { toToolView, type CanonicalToolView } from './toolView';
-import { ProposedWorkflowResultSchema } from '@openchamber/agent-contract';
-import type { JsonValue } from '@openchamber/agent-contract';
+import { ProposedWorkflowResultSchema } from '@ohpichamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
 const secretView = (input: Record<string, JsonValue>): CanonicalToolView => ({
-  id: 'secret-call', callID: 'secret-call', sessionID: 'session-1', messageID: 'message-1', tool: 'openchamber_secret',
-  call: { type: 'tool_call', partId: 'part-1', toolCallId: 'secret-call', toolName: 'openchamber_secret', input, status: 'running' },
+  id: 'secret-call', callID: 'secret-call', sessionID: 'session-1', messageID: 'message-1', tool: 'ohpichamber_secret',
+  call: { type: 'tool_call', partId: 'part-1', toolCallId: 'secret-call', toolName: 'ohpichamber_secret', input, status: 'running' },
   result: undefined,
   state: { status: 'running', input, metadata: {}, time: { start: 0 } },
 });
@@ -16,7 +16,7 @@ describe('canonical secret cards', () => {
   const parameters = { program: 'node', args: ['deploy.js', 'two words'], reason: 'Authenticate deploy', inputs: [{ env: 'TOKEN', label: 'API key' }] };
   test('native action/input arguments survive the canonical join and select the run card', () => {
     const view = toToolView({
-      type: 'tool_call', partId: 'native-part', toolCallId: 'native-call', toolName: 'openchamber_secret',
+      type: 'tool_call', partId: 'native-part', toolCallId: 'native-call', toolName: 'ohpichamber_secret',
       input: { action: 'secret.run', input: parameters }, status: 'running',
     }, undefined, { sessionID: 'session-1', messageID: 'message-1' });
     expect(requestedSecretRun(view)).toEqual({
@@ -73,11 +73,11 @@ describe('workflow chat card envelope and parser', () => {
     expect(ProposedWorkflowResultSchema.safeParse(envelope).success).toBe(true);
 
     const view: CanonicalToolView = {
-      call: { type: 'tool_call', partId: 'part-1', toolCallId: 'call-1', toolName: 'openchamber_workflow', input: { action: 'workflow.run' }, status: 'completed' },
-      result: { type: 'tool_result', partId: 'part-2', toolCallId: 'call-1', toolName: 'openchamber_workflow', output: JSON.stringify(envelope), isError: false },
+      call: { type: 'tool_call', partId: 'part-1', toolCallId: 'call-1', toolName: 'ohpichamber_workflow', input: { action: 'workflow.run' }, status: 'completed' },
+      result: { type: 'tool_result', partId: 'part-2', toolCallId: 'call-1', toolName: 'ohpichamber_workflow', output: JSON.stringify(envelope), isError: false },
       id: 'call-1',
       callID: 'call-1',
-      tool: 'openchamber_workflow',
+      tool: 'ohpichamber_workflow',
       state: {
         status: 'completed',
         input: { action: 'workflow.run' },
@@ -95,11 +95,11 @@ describe('workflow chat card envelope and parser', () => {
 
   test('parser returns null for non-run actions or failed status', () => {
     const view: CanonicalToolView = {
-      call: { type: 'tool_call', partId: 'part-3', toolCallId: 'call-2', toolName: 'openchamber_workflow', input: { action: 'workflow.status' }, status: 'completed' },
-      result: { type: 'tool_result', partId: 'part-4', toolCallId: 'call-2', toolName: 'openchamber_workflow', output: JSON.stringify({ ok: true, action: 'workflow.status', data: { runId: 'run-1' } }), isError: false },
+      call: { type: 'tool_call', partId: 'part-3', toolCallId: 'call-2', toolName: 'ohpichamber_workflow', input: { action: 'workflow.status' }, status: 'completed' },
+      result: { type: 'tool_result', partId: 'part-4', toolCallId: 'call-2', toolName: 'ohpichamber_workflow', output: JSON.stringify({ ok: true, action: 'workflow.status', data: { runId: 'run-1' } }), isError: false },
       id: 'call-2',
       callID: 'call-2',
-      tool: 'openchamber_workflow',
+      tool: 'ohpichamber_workflow',
       state: {
         status: 'completed',
         input: { action: 'workflow.status' },
@@ -120,7 +120,7 @@ describe('workflow chat card envelope and parser', () => {
         type: 'tool_call',
         partId: 'part-render',
         toolCallId: 'call-render',
-        toolName: 'openchamber_render',
+        toolName: 'ohpichamber_render',
         status: 'running',
         input: {
           action: 'render.page',
@@ -145,11 +145,11 @@ describe('workflow chat card envelope and parser', () => {
           type: 'tool_result',
           partId: 'part-render-result',
           toolCallId: 'call-render',
-          toolName: 'openchamber_render',
+          toolName: 'ohpichamber_render',
           isError: false,
           output: {
             content: [{ type: 'text', text: '{}' }],
-            openchamber: { ok: true, answer: { answered: false, reason: 'ui-not-drawn' } },
+            ohpichamber: { ok: true, answer: { answered: false, reason: 'ui-not-drawn' } },
           },
         },
         { sessionID: 'session-1', messageID: 'message-1' },

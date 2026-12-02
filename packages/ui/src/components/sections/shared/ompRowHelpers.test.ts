@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { OmpSettingValue } from '@openchamber/agent-contract';
+import type { OmpSettingValue } from '@ohpichamber/agent-contract';
 import {
   inferUnit,
   isSentinelOption,

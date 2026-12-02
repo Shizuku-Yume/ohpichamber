@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { z } from 'zod';
-import { EntityIdSchema, PromptRequestSchema, QueueAppendRequestSchema, SessionSnapshotSchema } from '@openchamber/agent-contract';
-import type { PromptRequest, QueueAppendRequest, QueueState, RuntimeSession, SessionSnapshot } from '@openchamber/agent-contract';
-import { OpenChamberControlError } from '../openchamber-control/error.js';
+import { EntityIdSchema, PromptRequestSchema, QueueAppendRequestSchema, SessionSnapshotSchema } from '@ohpichamber/agent-contract';
+import type { PromptRequest, QueueAppendRequest, QueueState, RuntimeSession, SessionSnapshot } from '@ohpichamber/agent-contract';
+import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import { sameSchedule } from './next-run.js';
 import { asNonEmptyString } from '../shared/guards.js';
 import { parseJsonObject } from '../shared/json-values.js';
@@ -126,26 +126,26 @@ export const createExistingSessionTasks = ({
     targetSessionId: string | undefined,
   ): Promise<{ session: RuntimeSession; scope: ScheduledTaskSessionScope; directory: string }> => {
     if (!targetSessionId || !EntityIdSchema.safeParse(targetSessionId).success) {
-      throw new OpenChamberControlError('targetSessionId is invalid', 400);
+      throw new OhPiChamberControlError('targetSessionId is invalid', 400);
     }
     if (!resolveSessionScope || !sessionService?.open || !isSessionArchived) {
-      throw new OpenChamberControlError('Scheduled target service is unavailable', 503);
+      throw new OhPiChamberControlError('Scheduled target service is unavailable', 503);
     }
     const scope = await resolveSessionScope(targetSessionId);
     if (!scope || scope.sessionId !== targetSessionId) {
-      throw new OpenChamberControlError('Scheduled target not found', 404);
+      throw new OhPiChamberControlError('Scheduled target not found', 404);
     }
     if (scope.hostProjectId !== projectId) {
-      throw new OpenChamberControlError('Scheduled target is outside the task project', 409);
+      throw new OhPiChamberControlError('Scheduled target is outside the task project', 409);
     }
     if (await isSessionArchived(targetSessionId)) {
-      throw new OpenChamberControlError('Scheduled target is archived', 409);
+      throw new OhPiChamberControlError('Scheduled target is archived', 409);
     }
     const snapshot = SessionSnapshotSchema.parse(await sessionService.open(targetSessionId));
     if (snapshot.session.sessionId !== targetSessionId
       || snapshot.session.projectId !== scope.projectId
       || snapshot.session.workspaceId !== scope.workspaceId) {
-      throw new OpenChamberControlError('Scheduled target scope mismatch', 409);
+      throw new OhPiChamberControlError('Scheduled target scope mismatch', 409);
     }
     return { session: snapshot.session, scope, directory: scope.cwd };
   };
@@ -161,7 +161,7 @@ export const createExistingSessionTasks = ({
       const sessionId = asNonEmptyString(candidate?.sessionId);
       const directory = asNonEmptyString(candidate?.directory);
       if (!sessionId || !directory || !EntityIdSchema.safeParse(sessionId).success) continue;
-      if (!resolveSessionScope) throw new OpenChamberControlError('Scheduled target service is unavailable', 503);
+      if (!resolveSessionScope) throw new OhPiChamberControlError('Scheduled target service is unavailable', 503);
       const scope = await resolveSessionScope(sessionId).catch(() => null);
       if (!scope || scope.sessionId !== sessionId || scope.hostProjectId !== projectId || !scope.cwd) continue;
       if (path.resolve(scope.cwd) !== path.resolve(directory)) continue;
@@ -226,13 +226,13 @@ export const createExistingSessionTasks = ({
         if (!claim.updated) return { ok: false, skipped: true };
       }
       const targetSessionId = task.targetSessionId;
-      if (!targetSessionId) throw new OpenChamberControlError('targetSessionId is invalid', 400);
+      if (!targetSessionId) throw new OhPiChamberControlError('targetSessionId is invalid', 400);
       const { scope, directory } = await validateTarget(projectId, targetSessionId);
       if (!messageQueueRuntime?.hasScheduledTask) {
-        throw new OpenChamberControlError('Scheduled queue provenance service is unavailable', 503);
+        throw new OhPiChamberControlError('Scheduled queue provenance service is unavailable', 503);
       }
       if (await messageQueueRuntime.hasScheduledTask(projectId, task.id)) {
-        throw new OpenChamberControlError('task is already queued', 409);
+        throw new OhPiChamberControlError('task is already queued', 409);
       }
       const options = task.execution.useDefaults
         ? { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null }
@@ -251,7 +251,7 @@ export const createExistingSessionTasks = ({
         mode: 'existing',
         triggeredAt,
       };
-      if (!expandPrompt) throw new OpenChamberControlError('Native scheduled prompt capture is unavailable', 503);
+      if (!expandPrompt) throw new OhPiChamberControlError('Native scheduled prompt capture is unavailable', 503);
       const request = PromptRequestSchema.parse(
         await expandPrompt(
           scope,
@@ -307,20 +307,20 @@ export const createExistingSessionTasks = ({
     if (!provenance) return;
     const { projectId, taskId } = provenance;
     const task = (await projectConfigRuntime.listScheduledTasks(projectId)).find((entry) => entry.id === taskId);
-    if (!task) throw new OpenChamberControlError('Scheduled task was removed', 409);
+    if (!task) throw new OhPiChamberControlError('Scheduled task was removed', 409);
     if (scope.hostProjectId !== projectId
       || (provenance.workspaceId && provenance.workspaceId !== scope.workspaceId)
       || (provenance.sessionId && provenance.sessionId !== scope.sessionId)) {
-      throw new OpenChamberControlError('Scheduled target scope changed', 409);
+      throw new OhPiChamberControlError('Scheduled target scope changed', 409);
     }
     if (provenance.mode === 'new') {
-      if (task.targetSessionId) throw new OpenChamberControlError('Scheduled task target changed', 409);
+      if (task.targetSessionId) throw new OhPiChamberControlError('Scheduled task target changed', 409);
       return;
     }
-    if (task.targetSessionId !== scope.sessionId) throw new OpenChamberControlError('Scheduled task target changed', 409);
+    if (task.targetSessionId !== scope.sessionId) throw new OhPiChamberControlError('Scheduled task target changed', 409);
     const target = await validateTarget(projectId, scope.sessionId);
     if (target.scope.workspaceId !== scope.workspaceId || target.scope.cwd !== scope.cwd) {
-      throw new OpenChamberControlError('Scheduled target moved', 409);
+      throw new OhPiChamberControlError('Scheduled target moved', 409);
     }
   };
 

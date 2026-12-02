@@ -25,7 +25,7 @@ export interface HealthRouteDependencies {
   app: Application;
   getHealthSnapshot: () => HealthSnapshot;
   resolveServerId: () => Promise<string | null>;
-  openchamberVersion: string;
+  ohpichamberVersion: string;
   runtimeName: string;
   compatibility: HealthCompatibility;
   isLocalPeer: (req: Request) => boolean;
@@ -33,7 +33,7 @@ export interface HealthRouteDependencies {
 interface HealthLiveness {
   status: string;
   timestamp: string;
-  openchamberVersion: string;
+  ohpichamberVersion: string;
   runtime: string;
   compatibility: HealthCompatibility;
   serverId?: string;
@@ -46,7 +46,7 @@ export const registerHealthRoute = ({
   app,
   getHealthSnapshot,
   resolveServerId,
-  openchamberVersion,
+  ohpichamberVersion,
   runtimeName,
   compatibility,
   isLocalPeer,
@@ -56,7 +56,7 @@ export const registerHealthRoute = ({
     const liveness: HealthLiveness = {
       status: 'ok',
       timestamp: new Date().toISOString(),
-      openchamberVersion,
+      ohpichamberVersion,
       runtime: runtimeName,
       compatibility,
     };

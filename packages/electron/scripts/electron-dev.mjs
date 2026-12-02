@@ -10,8 +10,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '../../..');
 const electronDir = path.join(repoRoot, 'packages/electron');
-const preferredHmrUiPort = Number(process.env.OPENCHAMBER_HMR_UI_PORT || '5173');
-const preferredHmrApiPort = Number(process.env.OPENCHAMBER_HMR_API_PORT || '3901');
+const preferredHmrUiPort = Number(process.env.OHPICHAMBER_HMR_UI_PORT || '5173');
+const preferredHmrApiPort = Number(process.env.OHPICHAMBER_HMR_API_PORT || '3901');
 
 const quoteWindowsCommandArg = (value) => `"${String(value).replace(/"/g, '""')}"`;
 
@@ -39,7 +39,7 @@ function spawnProcess(command, args, options = {}) {
 
   return spawn(spawnCommand, spawnArgs, {
     cwd: repoRoot,
-    env: { ...process.env, OPENCHAMBER_ELECTRON_DEV: '1' },
+    env: { ...process.env, OHPICHAMBER_ELECTRON_DEV: '1' },
     stdio: 'inherit',
     detached: process.platform !== 'win32',
     windowsVerbatimArguments: isWindowsCommandScript,
@@ -71,7 +71,7 @@ function runProcess(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: repoRoot,
-      env: { ...process.env, OPENCHAMBER_ELECTRON_DEV: '1' },
+      env: { ...process.env, OHPICHAMBER_ELECTRON_DEV: '1' },
       stdio: 'inherit',
       ...options,
     });
@@ -201,7 +201,7 @@ async function stopChildTree(child) {
 }
 
 async function main() {
-  const useBundledUi = process.env.OPENCHAMBER_ELECTRON_USE_BUNDLED_UI === '1';
+  const useBundledUi = process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI === '1';
   let devServer = null;
   let hmrApiPort = '';
   let hmrUiPort = '';
@@ -224,10 +224,10 @@ async function main() {
       env: {
         ...process.env,
         ...agentEnvironment,
-        OPENCHAMBER_ELECTRON_DEV: '1',
-        OPENCHAMBER_HMR_UI_PORT: hmrUiPort,
-        OPENCHAMBER_HMR_API_PORT: hmrApiPort,
-        OPENCHAMBER_DISABLE_PWA_DEV: '1',
+        OHPICHAMBER_ELECTRON_DEV: '1',
+        OHPICHAMBER_HMR_UI_PORT: hmrUiPort,
+        OHPICHAMBER_HMR_API_PORT: hmrApiPort,
+        OHPICHAMBER_DISABLE_PWA_DEV: '1',
       },
     });
   }
@@ -241,12 +241,12 @@ async function main() {
     env: {
       ...process.env,
       ...agentEnvironment,
-      OPENCHAMBER_ELECTRON_DEV: '1',
-      OPENCHAMBER_ELECTRON_DEV_RELAUNCH_EXIT_CODE: String(relaunchExitCode),
-      ...(useBundledUi ? { OPENCHAMBER_ELECTRON_USE_BUNDLED_UI: '1' } : {}),
-      OPENCHAMBER_HMR_UI_PORT: hmrUiPort,
-      OPENCHAMBER_HMR_API_PORT: hmrApiPort,
-      OPENCHAMBER_DISABLE_PWA_DEV: '1',
+      OHPICHAMBER_ELECTRON_DEV: '1',
+      OHPICHAMBER_ELECTRON_DEV_RELAUNCH_EXIT_CODE: String(relaunchExitCode),
+      ...(useBundledUi ? { OHPICHAMBER_ELECTRON_USE_BUNDLED_UI: '1' } : {}),
+      OHPICHAMBER_HMR_UI_PORT: hmrUiPort,
+      OHPICHAMBER_HMR_API_PORT: hmrApiPort,
+      OHPICHAMBER_DISABLE_PWA_DEV: '1',
     },
   });
 

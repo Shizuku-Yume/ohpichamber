@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const navigationRequest = z.object({
-  type: z.literal('openchamber:notification-navigation'),
+  type: z.literal('ohpichamber:notification-navigation'),
   url: z.string().url(),
   expiresAt: z.number().finite(),
 });

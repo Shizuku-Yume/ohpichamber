@@ -34,7 +34,7 @@ export interface GracefulShutdownDependencies {
   syncToHmrState: () => void;
   globalMessageStreamHub: Pick<GlobalMessageStreamHub, 'stop'>;
   hostAgentRuntime: Closeable;
-  openChamberSessionService?: Closeable | null;
+  ohPiChamberSessionService?: Closeable | null;
   chatDirectoryCleanupRuntime?: Stoppable | null;
   sessionRuntime: Disposable;
   sessionAssistRuntime?: Stoppable | null;
@@ -79,7 +79,7 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
     syncToHmrState,
     globalMessageStreamHub,
     hostAgentRuntime,
-    openChamberSessionService,
+    ohPiChamberSessionService,
     chatDirectoryCleanupRuntime,
     sessionRuntime,
     sessionAssistRuntime,
@@ -152,7 +152,7 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
       () => getRelayService()?.stop(),
       () => getDictationRuntime()?.stop(),
       () => chatDirectoryCleanupRuntime?.stop(),
-      () => openChamberSessionService?.close?.(),
+      () => ohPiChamberSessionService?.close?.(),
       () => sessionRuntime.dispose(),
       () => sessionAssistRuntime?.stop?.(),
       () => sessionWorkRuntime?.stop?.(),

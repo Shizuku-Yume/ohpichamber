@@ -86,9 +86,9 @@ function MarkdownInlineFileCode({ children, node: _node, className, ...props }: 
       className={className}
       dir="ltr"
       data-streamdown="inline-code"
-      data-openchamber-file-link={path ? 'true' : undefined}
-      data-openchamber-file-ref={path ? raw : undefined}
-      data-openchamber-file-path={path ?? undefined}
+      data-ohpichamber-file-link={path ? 'true' : undefined}
+      data-ohpichamber-file-ref={path ? raw : undefined}
+      data-ohpichamber-file-path={path ?? undefined}
       role={path ? 'button' : undefined}
       tabIndex={path ? 0 : undefined}
       onClick={path ? activate : checksOnTap ? tap : undefined}
@@ -289,7 +289,7 @@ function ScreenMarkdownHref({ href, children: originalChildren, node, ...props }
   }
   if (agent) {
     return (
-      <span data-openchamber-agent-mention="true" className="text-primary">
+      <span data-ohpichamber-agent-mention="true" className="text-primary">
         {children}
       </span>
     );
@@ -306,9 +306,9 @@ function ScreenMarkdownHref({ href, children: originalChildren, node, ...props }
         className={skill ? INTERACTIVE_REFERENCE_CHIP_CLASS : props.className}
         data-skill-name={skill ?? undefined}
         title={skill ? `$${skill}` : props.title}
-        data-openchamber-file-link={path ? 'true' : undefined}
-        data-openchamber-file-ref={path ? probe : undefined}
-        data-openchamber-file-path={path ?? undefined}
+        data-ohpichamber-file-link={path ? 'true' : undefined}
+        data-ohpichamber-file-ref={path ? probe : undefined}
+        data-ohpichamber-file-path={path ?? undefined}
         onClick={handleClick}
         onAuxClick={(event) => {
           if (desktopMailto) {

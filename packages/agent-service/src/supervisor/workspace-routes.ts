@@ -17,7 +17,7 @@ import {
   WebSearchUpdateRequestSchema, WebSearchCredentialWriteRequestSchema, WebSearchCredentialDeleteRequestSchema,
   OmpSettingsUpdateRequestSchema,
   SessionToolsCatalogSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { WorkspaceCatalogs } from './workspaces.ts';
 import type { WorkerRegistry } from './workers.ts';
 import { WorkerOperationError } from './workers.ts';
@@ -32,7 +32,7 @@ import {
   PluginUpgradeRequestSchema,
   ExtensionToggleRequestSchema,
   type PluginApplyRequest, type PluginMutationResult
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { NativePluginOperation, NativeExtensionOperation } from '../catalogs/plugins.ts';
 import { fileResourceRoute } from './file-resource-routes.ts';
 import { UsageAuthorizationSchema } from '../protocol.ts';

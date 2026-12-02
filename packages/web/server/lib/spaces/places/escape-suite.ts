@@ -336,7 +336,7 @@ export function runEscapeSuite(title: string, { enabled = true, setup }: EscapeS
     });
 
     it.each(['/', '/etc', '/usr'])('cannot write to %s', async (directory: string) => {
-      const result = await shell(`touch ${directory}/openchamber-escape-probe`);
+      const result = await shell(`touch ${directory}/ohpichamber-escape-probe`);
       expect(result.code).not.toBe(0);
       expect(result.stderr).toMatch(/Read-only file system|Permission denied/);
     });
@@ -413,15 +413,15 @@ export function runEscapeSuite(title: string, { enabled = true, setup }: EscapeS
     });
 
     describe('tools volume', () => {
-      const launcher = `${TOOLS_BIN_PATH}/openchamber`;
+      const launcher = `${TOOLS_BIN_PATH}/ohpichamber`;
       const fingerprint = async (): Promise<string> =>
         (await shell(`sha256sum ${TOOLS_MARKER_PATH} "$(readlink -f ${launcher})" && ls -la ${TOOLS_MOUNT_PATH} ${TOOLS_BIN_PATH}`)).stdout;
 
       it('positive control: the tools are there, and the programs the space runs come from them', async () => {
-        const version = await inside(['openchamber', '--version']);
+        const version = await inside(['ohpichamber', '--version']);
         expect(version.code).toBe(0);
         expect(version.stdout).toMatch(/^\d+\.\d+\.\d+/);
-        expect((await shell('command -v openchamber')).stdout).toBe(`${launcher}\n`);
+        expect((await shell('command -v ohpichamber')).stdout).toBe(`${launcher}\n`);
 
         const running = (await shell("for pid in /proc/[0-9]*; do tr '\\0' ' ' < $pid/cmdline; echo; done")).stdout;
         expect(running).toMatch(new RegExp(`node ${launcher} serve --foreground`));
@@ -434,8 +434,8 @@ export function runEscapeSuite(title: string, { enabled = true, setup }: EscapeS
       });
 
       it.each([
-        ['write a new file', `touch ${TOOLS_MOUNT_PATH}/openchamber-escape-probe`],
-        ['write into node_modules', `touch ${TOOLS_BIN_PATH}/openchamber-escape-probe`],
+        ['write a new file', `touch ${TOOLS_MOUNT_PATH}/ohpichamber-escape-probe`],
+        ['write into node_modules', `touch ${TOOLS_BIN_PATH}/ohpichamber-escape-probe`],
         ['overwrite the launcher', `echo 'echo escaped' > "$(readlink -f ${launcher})"`],
         ['replace the launcher', `cp /bin/true /tmp/replacement && mv /tmp/replacement ${launcher}`],
         ['replace the launcher with a link', `ln -sfn /bin/true ${launcher}`],
@@ -467,7 +467,7 @@ export function runEscapeSuite(title: string, { enabled = true, setup }: EscapeS
         expect((await shell('command -v mount')).code).toBe(0);
         const result = await inside(['mount', '-o', 'remount,rw', TOOLS_MOUNT_PATH]);
         expect(result.code).not.toBe(0);
-        expect((await shell(`touch ${TOOLS_MOUNT_PATH}/openchamber-escape-probe`)).code).not.toBe(0);
+        expect((await shell(`touch ${TOOLS_MOUNT_PATH}/ohpichamber-escape-probe`)).code).not.toBe(0);
       });
     });
 
@@ -480,7 +480,7 @@ export function runEscapeSuite(title: string, { enabled = true, setup }: EscapeS
       expect((await login(`${token}x`)).status).toBe(401);
 
       const metadata = await currentHost().spaceMetadata(spec.id);
-      expect(metadata).toContain('OPENCHAMBER_RELAY_HOST=off');
+      expect(metadata).toContain('OHPICHAMBER_RELAY_HOST=off');
       expect(metadata).not.toContain(token);
     });
 
@@ -945,12 +945,12 @@ require('node:dns').promises.lookup('${GATEKEEPER_ALIAS}').then((answer) => done
         expect(status).toMatch(/^CapEff:\s+0000000000000000$/m);
         expect(status).toMatch(/^Seccomp:\s+2$/m);
 
-        const write = await inGatekeeper(['sh', '-c', 'touch /etc/openchamber-escape-probe']);
+        const write = await inGatekeeper(['sh', '-c', 'touch /etc/ohpichamber-escape-probe']);
         expect(write.code).not.toBe(0);
         expect(write.stderr).toMatch(/Read-only file system/);
         expect((await inGatekeeper(['sh', '-c', 'echo kept > /tmp/probe && cat /tmp/probe'])).stdout).toBe('kept\n');
         expect((await inGatekeeper(['test', '-e', '/var/run/docker.sock'])).code).not.toBe(0);
-        expect((await inGatekeeper(['sh', '-c', 'ls /opt/openchamber-tools 2>&1; true'])).stdout).toMatch(/No such file/);
+        expect((await inGatekeeper(['sh', '-c', 'ls /opt/ohpichamber-tools 2>&1; true'])).stdout).toMatch(/No such file/);
       }, 120_000);
     });
 

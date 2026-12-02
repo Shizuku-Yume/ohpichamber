@@ -1,18 +1,18 @@
 import { z } from 'zod';
 import { parseMetadata } from '@/lib/metadataParse';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { GlobalSessionStructure } from '@/stores/globalSessionStructure';
 import { isDoneSuggested, isReviewSuggested } from '@/lib/sessionWorkMetadata';
 
-const openchamberSchema = z.object({ openchamber: z.record(z.string(), z.json()) });
+const ohpichamberSchema = z.object({ ohpichamber: z.record(z.string(), z.json()) });
 
 const structuralMetadata = (metadata: Session['metadata']): Session['metadata'] => {
   if (!metadata) return null;
-  const openchamber = parseMetadata(openchamberSchema, metadata).data?.openchamber;
-  const { openchamber: _openchamber, ...base } = metadata;
-  if (!openchamber) return metadata;
-  const { turn: _turn, ...rest } = metadata.openchamber ?? {};
-  const next = Object.keys(rest).length > 0 ? { ...base, openchamber: rest } : base;
+  const ohpichamber = parseMetadata(ohpichamberSchema, metadata).data?.ohpichamber;
+  const { ohpichamber: _ohpichamber, ...base } = metadata;
+  if (!ohpichamber) return metadata;
+  const { turn: _turn, ...rest } = metadata.ohpichamber ?? {};
+  const next = Object.keys(rest).length > 0 ? { ...base, ohpichamber: rest } : base;
   return Object.keys(next).length > 0 ? next : null;
 };
 

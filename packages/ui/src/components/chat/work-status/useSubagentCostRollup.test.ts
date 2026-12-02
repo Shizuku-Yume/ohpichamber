@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session, Subagent } from '@openchamber/agent-contract';
+import type { Session, Subagent } from '@ohpichamber/agent-contract';
 import type { SessionCostTree } from './subagentCost';
 import { computeRollup } from './useSubagentCostRollup';
 

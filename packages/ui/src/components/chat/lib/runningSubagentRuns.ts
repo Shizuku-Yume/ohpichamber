@@ -1,4 +1,4 @@
-import type { Message, Session } from '@openchamber/agent-contract';
+import type { Message, Session } from '@ohpichamber/agent-contract';
 import type { State } from '@/sync/types';
 
 /** A UI-only timeline row, never a fabricated canonical Message or turn. */

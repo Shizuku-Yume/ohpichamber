@@ -7,7 +7,7 @@ import { readWorktreeRecords, type WorktreeRegistry } from './worktree-registry.
 import { assertLinkedRepositoryReachable, assertPathReachable, assertRepositoryReachable, realpathOf } from './reachable-disk.js';
 import type { GitCommandResult } from './service-contracts.js';
 
-const MARKER_FILE = 'openchamber-integrate';
+const MARKER_FILE = 'ohpichamber-integrate';
 const PICKING_LIMIT_MS = 10 * 60_000;
 
 const sha = z.string().regex(/^[0-9a-fA-F]{4,64}$/);

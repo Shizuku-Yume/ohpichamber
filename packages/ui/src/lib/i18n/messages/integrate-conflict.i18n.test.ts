@@ -20,7 +20,7 @@ describe('integrate conflict i18n coverage', () => {
     for (const locale of ['en', ...locales] as const) {
       const text = integrateConflictI18n[locale]['gitView.integrate.conflict.sessionsHeld'];
       expect(text).toBeTruthy();
-      expect(text).toContain('OpenChamber');
+      expect(text).toContain('OhPiChamber');
     }
   });
 });

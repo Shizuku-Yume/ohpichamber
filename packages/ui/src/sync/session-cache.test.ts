@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { Message } from "@openchamber/agent-contract"
+import type { Message } from "@ohpichamber/agent-contract"
 import { dropSessionCaches, getProtectedSessionCacheIds } from "./session-cache"
 import { ChildStoreManager } from './child-store'
 import { SessionCacheRetention } from './session-cache-retention'

@@ -4,11 +4,11 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from './session-state.js';
-import { createSessionMetadataStore } from '../openchamber-sessions/session-metadata-store.js';
+import { createSessionMetadataStore } from '../ohpichamber-sessions/session-metadata-store.js';
 
 const roots = [];
 const makeDataDir = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-host-state-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-host-state-'));
   roots.push(dir);
   return dir;
 };

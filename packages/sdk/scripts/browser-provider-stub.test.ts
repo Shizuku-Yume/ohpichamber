@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { startExampleService } from './fixtures/example-service';
 import { SURFACE_FRAME_PATH, SURFACE_SEQ_HEADER } from '../src/service-surface';
 
-// Runs the checked-in browser provider stub the way OpenChamber does, and reads
+// Runs the checked-in browser provider stub the way OhPiChamber does, and reads
 // the state endpoint the stub exposes. The host long-polls /surface/frame and
 // polls again after every 204, so the stub's waiter list has to end each poll,
 // timed out or answered, where it started.

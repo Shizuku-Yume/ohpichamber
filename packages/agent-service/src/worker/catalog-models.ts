@@ -49,7 +49,7 @@ import {
  type OmpProviderConfigWrite,
  type OmpProviderDiscovery, type OmpRemoteCompaction, type OmpThinkingConfig,
  formatModelRef,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import { catalogModelInfo } from './catalog-model-info.ts';
 
@@ -87,7 +87,7 @@ const MetadataSchema = z.object({
  providerHeaders: z.record(z.string(), z.record(z.string(), z.string())).default({}),
  providerNames: z.record(z.string(), z.string()).default({}),
 }).default({ providers: {}, models: {}, imageModels: {}, defaultCredentials: {}, providerHeaders: {}, providerNames: {} });
-const FileMetadataSchema = z.object({ openchamber: MetadataSchema });
+const FileMetadataSchema = z.object({ ohpichamber: MetadataSchema });
 type CatalogMetadata = z.infer<typeof MetadataSchema>;
 type ConfigState = { config: ModelsConfig; metadata: CatalogMetadata; path: string; content: string | null };
 type NativeProviderConfig = NonNullable<ModelsConfig['providers']>[string];
@@ -162,7 +162,7 @@ function modelKey(selection: ModelSelection): string {
 function enabledModelSelectors(selectors: ReadonlySet<string>): string[] {
  // [] means unrestricted to OMP. A nonmatching glob keeps an explicit empty allowlist
  // on the native selector path without its fuzzy/substring fallback.
- return selectors.size > 0 ? [...selectors] : ['__openchamber_no_enabled_models__/*'];
+ return selectors.size > 0 ? [...selectors] : ['__ohpichamber_no_enabled_models__/*'];
 }
 
 export function credentialReference(providerId: string, id: number): string {
@@ -722,7 +722,7 @@ export class NativeModels {
     content = await readFile(file.path(), 'utf8');
     const parsedDocument = file.path().endsWith('.json') || file.path().endsWith('.jsonc') ? JSONC.parse(content) : YAML.parse(content);
     const parsedRecord = parsedDocument && typeof parsedDocument === 'object' ? parsedDocument : {};
-    metadata = FileMetadataSchema.parse(parsedRecord).openchamber;
+    metadata = FileMetadataSchema.parse(parsedRecord).ohpichamber;
    } catch {
     throw new ProjectionError(503, 'SERVICE_UNAVAILABLE', 'Native catalog metadata could not be read');
    }
@@ -942,7 +942,7 @@ export class NativeModels {
    const matchesConfigured = configured !== undefined
     && sameDiscoveryEndpoint(configured.endpoint, baseUrl)
     && configured.protocol === protocol;
-   // Native models.yml providers have no OpenChamber metadata entry, yet OMP
+   // Native models.yml providers have no OhPiChamber metadata entry, yet OMP
    // resolves their credentials and headers against this same base URL.
    const ownsEndpoint = request.providerId !== undefined && sameDiscoveryEndpoint(providerEndpoint, baseUrl);
    const headers = new Headers(ownsEndpoint ? {
@@ -1379,7 +1379,7 @@ export class NativeModels {
   const oldMetadata = this.metadata;
   const oldEnabled = [...cfgEnabledModels.get(this.context.settings)];
   const oldDisabled = [...cfgDisabledProviders.get(this.context.settings)];
-  const payload = this.hasMetadata(state.metadata) ? { ...config, openchamber: state.metadata } : config;
+  const payload = this.hasMetadata(state.metadata) ? { ...config, ohpichamber: state.metadata } : config;
   const content = state.path.endsWith('.json') || state.path.endsWith('.jsonc')
    ? JSON.stringify(payload, null, 2) : stringifyYamlConfig(payload);
   let published = false;

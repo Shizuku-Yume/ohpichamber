@@ -23,7 +23,7 @@ Client half of installed extensions: catalog parsing, the shared activity gate, 
 - Frame representations never carry runtime bearer tokens; icons fetch with current runtime credentials (not expiring CSS URL tokens). Secrets stay on server (status returns boolean/ids only; install diagnostics carry routes/codes only).
 - Active session frames receive derived context fill and cumulative token counters only (never conversation text) via `ready.session` / `onSession` (context unknown after compaction; counters cumulative; `limit` comes from the measured step's model in the frame's session directory catalog, compared numerically, `null` if missing). Usage-only updates send `session` without replaying `ready`/directory/connection/settings/item. Workspace projection uses `withDeferredGlobalUpdate` to track Context view totals during turns while sidebar waits for idle; fields are nullable/optional for older hosts.
 - `sessions` guests see all session links, never another guest's opaque `data`; tool targets stay relative to the session folder.
-- Live tools clear at turn end; `inWork` matches sidebar rules; pending forms and `awaitAnswer` pages/secret cards map to `waiting-question` (`openchamber:page-waiting`/`page-settled` → `sync/global-blocking-requests.ts` `pages`, cleared only on settle or session removal; `answerLater` excluded).
+- Live tools clear at turn end; `inWork` matches sidebar rules; pending forms and `awaitAnswer` pages/secret cards map to `waiting-question` (`ohpichamber:page-waiting`/`page-settled` → `sync/global-blocking-requests.ts` `pages`, cleared only on settle or session removal; `answerLater` excluded).
 - Global session records own membership including archives; subfolders run inside worktree subfolders. Shells read from the local store (project root + worktrees, per-directory eviction cap; stopped keeps none).
 - Device-local preferences are removed only after confirmed uninstall (cleanup failure does not undo removal; retired installation id isolates old keys). Badges live in memory only, clearing on panel open and runtime switch.
 - Late `generate` outcomes deliver once per window to matching `(runtime, installation, surface, project)` (revoked only by a loaded catalog of the same runtime).
@@ -171,7 +171,7 @@ Host handles `GET /api/linear/issues/get` with host auth so Linear credentials n
 
 ### Why the install link parser is pure
 
-`install-link.ts` has no DOM/runtime imports so the Markdown sanitizer can run it in workers; external `openchamber://extensions/install?url=…` links allow `?url=` only, while in-app chat links also allow `?path=…`.
+`install-link.ts` has no DOM/runtime imports so the Markdown sanitizer can run it in workers; external `ohpichamber://extensions/install?url=…` links allow `?url=` only, while in-app chat links also allow `?path=…`.
 
 ### Why one extension can name a Remixicon but not a product mark
 

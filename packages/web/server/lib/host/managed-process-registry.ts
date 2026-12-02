@@ -12,7 +12,7 @@ export type { PidfdSignalResult };
 
 const AGENT_SERVICE_KIND = 'agent-service';
 
-export const MANAGED_PROCESS_TOKEN_ENV = 'OPENCHAMBER_MANAGED_PROCESS_TOKEN';
+export const MANAGED_PROCESS_TOKEN_ENV = 'OHPICHAMBER_MANAGED_PROCESS_TOKEN';
 
 export interface ManagedProcessEntry {
   pid?: number;
@@ -100,11 +100,11 @@ const nonEmptyString = (value: string | null | undefined): string | null => {
 };
 
 const resolveRegistryDir = (registryDir: string | null | undefined): string => {
-  const override = nonEmptyString(process.env.OPENCHAMBER_MANAGED_PROCESS_REGISTRY);
+  const override = nonEmptyString(process.env.OHPICHAMBER_MANAGED_PROCESS_REGISTRY);
   if (override) return override;
   const configured = nonEmptyString(registryDir);
   if (configured) return path.resolve(configured);
-  const dataDir = nonEmptyString(process.env.OPENCHAMBER_DATA_DIR);
+  const dataDir = nonEmptyString(process.env.OHPICHAMBER_DATA_DIR);
   return path.join(dataDir ? path.resolve(dataDir) : path.join(os.homedir(), '.config', 'ohpichamber'), 'managed-processes');
 };
 

@@ -271,7 +271,7 @@ describe('session assist canonical context', () => {
           ...toolPair('bash', { command: 'false &' }, { exitCode: 0 }),
           ...toolPair('eval', {}, { error: true, toolCalls: [{ tool: 'write', status: 'completed' }, { tool: 'fetch', status: 'running' }], files: [{ file: 'kept.txt', status: 'added' }] }, true),
           ...toolPair('eval', {}, { jobID: 'cm_1', status: 'running' }),
-          ...toolPair('openchamber_image', {}, { jobID: 'im_1', status: 'running' }),
+          ...toolPair('ohpichamber_image', {}, { jobID: 'im_1', status: 'running' }),
           ...toolPair('bash', { command: 'cd gone && bun test' }, { exitCode: 1 }, true),
           ...toolPair('bash', { command: 'bun lint || true' }, { exitCode: 0 })),
         step('s4', 'turn-2', ...agent({ async: { jobId: 'ses_c3', state: 'running' } })),
@@ -282,7 +282,7 @@ describe('session assist canonical context', () => {
         ]),
         assistant('a', FALLBACK, 'turn-2'),
       ]);
-      for (const shown of ['"Round" (finished)', '"Round" (failed)', 'false (result unknown)', 'eval job (failed)', 'openchamber_image job (finished)', 'bun test (a step failed, exit 1)', 'bun lint (result unknown)', 'cat, bun test (result unknown)', '"Round" (stopped)', 'eval x1 (1 failed)', 'fetch (unfinished) x1', 'kept.txt']) expect(prompt).toContain(shown);
+      for (const shown of ['"Round" (finished)', '"Round" (failed)', 'false (result unknown)', 'eval job (failed)', 'ohpichamber_image job (finished)', 'bun test (a step failed, exit 1)', 'bun lint (result unknown)', 'cat, bun test (result unknown)', '"Round" (stopped)', 'eval x1 (1 failed)', 'fetch (unfinished) x1', 'kept.txt']) expect(prompt).toContain(shown);
     });
 
     it('says when nothing ran', async () => {

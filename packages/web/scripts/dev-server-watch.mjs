@@ -15,16 +15,16 @@ export function createDevServerWatchCommand(options = {}) {
   const platform = options.platform ?? process.platform;
   const env = options.env ?? process.env;
   const bunExecutable = options.bunExecutable ?? resolveBunExecutable({ env, platform });
-  const configuredPort = env.OPENCHAMBER_PORT?.trim();
+  const configuredPort = env.OHPICHAMBER_PORT?.trim();
   const port = configuredPort || '3001';
   const childEnv = withoutInjectedEnv(env);
-  if (env.OPENCHAMBER_ELECTRON_DEV === '1' && env.OPENCHAMBER_ELECTRON_DEV_DATA_DIR && injectedEnvKeys(env).has('OPENCHAMBER_DATA_DIR')) {
-    assignInjectedEnv(childEnv, { OPENCHAMBER_DATA_DIR: env.OPENCHAMBER_ELECTRON_DEV_DATA_DIR });
+  if (env.OHPICHAMBER_ELECTRON_DEV === '1' && env.OHPICHAMBER_ELECTRON_DEV_DATA_DIR && injectedEnvKeys(env).has('OHPICHAMBER_DATA_DIR')) {
+    assignInjectedEnv(childEnv, { OHPICHAMBER_DATA_DIR: env.OHPICHAMBER_ELECTRON_DEV_DATA_DIR });
   }
-  delete childEnv.OPENCHAMBER_ELECTRON_DEV_DATA_DIR;
+  delete childEnv.OHPICHAMBER_ELECTRON_DEV_DATA_DIR;
 
   if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
-    throw new Error(`Invalid OPENCHAMBER_PORT: ${port}`);
+    throw new Error(`Invalid OHPICHAMBER_PORT: ${port}`);
   }
 
   return {
@@ -46,8 +46,8 @@ export function createDevServerWatchCommand(options = {}) {
       stdio: 'inherit',
       env: {
         ...childEnv,
-        OPENCHAMBER_RELAY_HOST: env.OPENCHAMBER_RELAY_HOST || 'off',
-        OPENCHAMBER_ALLOW_DEV_ORIGINS: '1',
+        OHPICHAMBER_RELAY_HOST: env.OHPICHAMBER_RELAY_HOST || 'off',
+        OHPICHAMBER_ALLOW_DEV_ORIGINS: '1',
       },
       windowsHide: true,
     },

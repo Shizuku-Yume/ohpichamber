@@ -1,5 +1,5 @@
 import { assistantTextSegments } from '@/lib/messages/messageText';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import type { ChatMessageEntry } from './types';
 
 const segmentsByParts = new WeakMap<Part[], string[]>();

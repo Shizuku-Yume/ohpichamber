@@ -179,9 +179,9 @@ function parseArgs(argv: string[] = process.argv.slice(2)): ParsedCliArgs {
   const options: CliOptions = {
     port: DEFAULT_PORT,
     host: undefined,
-    uiPassword: injectedEnvKeys(process.env).has('OPENCHAMBER_UI_PASSWORD')
+    uiPassword: injectedEnvKeys(process.env).has('OHPICHAMBER_UI_PASSWORD')
       ? undefined
-      : process.env.OPENCHAMBER_UI_PASSWORD || undefined,
+      : process.env.OHPICHAMBER_UI_PASSWORD || undefined,
     json: false,
     all: false,
     follow: true,
@@ -759,13 +759,13 @@ OPTIONS:
   -v, --version           Show version
 
 ENVIRONMENT:
-  OPENCHAMBER_HOST             Bind address (e.g. 0.0.0.0 for all interfaces)
-  OPENCHAMBER_LAN_URL          LAN address pairing links offer (e.g. http://192.168.1.20:3000 in Docker)
-  OPENCHAMBER_UI_PASSWORD      Alternative to --ui-password flag
-  OPENCHAMBER_UI_SESSION_TTL_HOURS        Browser sign-in lifetime in hours (default: 12)
-  OPENCHAMBER_UI_TRUSTED_SESSION_TTL_DAYS Sign-in lifetime on a trusted device in days (default: 7)
-  OPENCHAMBER_API_ONLY         Set to true/1 to start API routes only
-  OPENCHAMBER_DATA_DIR         Override OhPiChamber data directory
+  OHPICHAMBER_HOST             Bind address (e.g. 0.0.0.0 for all interfaces)
+  OHPICHAMBER_LAN_URL          LAN address pairing links offer (e.g. http://192.168.1.20:3000 in Docker)
+  OHPICHAMBER_UI_PASSWORD      Alternative to --ui-password flag
+  OHPICHAMBER_UI_SESSION_TTL_HOURS        Browser sign-in lifetime in hours (default: 12)
+  OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS Sign-in lifetime on a trusted device in days (default: 7)
+  OHPICHAMBER_API_ONLY         Set to true/1 to start API routes only
+  OHPICHAMBER_DATA_DIR         Override OhPiChamber data directory
 
 EXAMPLES:
   ohpichamber                    # Start in daemon mode on default port 3000 (or free port)
@@ -871,7 +871,7 @@ OPTIONS:
                           so the link works away from the local network. The
                           device prefers the direct connection when reachable;
                           the instance brings the relay up on its own. Set
-                          OPENCHAMBER_RELAY_URL to use a self-hosted relay.
+                          OHPICHAMBER_RELAY_URL to use a self-hosted relay.
   --name <label>          Label saved with the remote client token
   --ui-password <value>   Protect browser access when UI routes are enabled
   --api-only              Start in headless/API-only mode when starting

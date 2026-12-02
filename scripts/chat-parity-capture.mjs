@@ -3,7 +3,7 @@
  * Deterministic parity fixture and headless Chromium capture for the chat
  * transcript surface.
  *
- * Stands up an isolated OpenChamber server under a scratch directory, seeds
+ * Stands up an isolated OhPiChamber server under a scratch directory, seeds
  * deterministic OMP `.jsonl` transcripts, subagent links, `changes.jsonl`
  * turn-diff blobs, and a live background shell, then captures screenshots at
  * 1600x1000 (desktop) and 390x844 (mobile) while verifying zero console errors
@@ -116,10 +116,10 @@ const VIEWPORTS = [
 ]
 
 const GIT_ENV = {
-  GIT_AUTHOR_NAME: "OpenChamber Parity",
-  GIT_AUTHOR_EMAIL: "parity@openchamber.local",
-  GIT_COMMITTER_NAME: "OpenChamber Parity",
-  GIT_COMMITTER_EMAIL: "parity@openchamber.local",
+  GIT_AUTHOR_NAME: "OhPiChamber Parity",
+  GIT_AUTHOR_EMAIL: "parity@ohpichamber.local",
+  GIT_COMMITTER_NAME: "OhPiChamber Parity",
+  GIT_COMMITTER_EMAIL: "parity@ohpichamber.local",
 }
 
 const parseArgs = (argv) => {
@@ -375,7 +375,7 @@ const populateMarkdownReasoningErrors = async ({ sessionFile, sessionsDir, proje
   const manager = await SessionManager.open(sessionFile, sessionsDir, undefined, { initialCwd: projectDir, throwIfMissing: true })
   await manager.setSessionName("01 Markdown, Reasoning, Compaction & Errors", "user")
 
-  // Turn 1: User context + rich Markdown + thinking + compaction + async_job_result + openchamber_secret + image
+  // Turn 1: User context + rich Markdown + thinking + compaction + async_job_result + ohpichamber_secret + image
   const firstUserText = [
     "Review the **bootServer** path and summarize what needs hardening.",
     "",
@@ -459,7 +459,7 @@ const populateMarkdownReasoningErrors = async ({ sessionFile, sessionsDir, proje
     baseTs + 500,
   )
 
-  // Turn 2: openchamber_secret (secret.run) + openchamber_image + image attachment + failed tool + provider error
+  // Turn 2: ohpichamber_secret (secret.run) + ohpichamber_image + image attachment + failed tool + provider error
   manager.appendMessage({
     role: "user",
     content: "Run the authenticated status probe, render the architecture diagram, and check missing-file handling.",
@@ -467,7 +467,7 @@ const populateMarkdownReasoningErrors = async ({ sessionFile, sessionsDir, proje
   })
 
   appendToolPair(manager, baseTs + 1100, {
-    toolName: "openchamber_secret",
+    toolName: "ohpichamber_secret",
     input: {
       action: "secret.run",
       program: "gh",
@@ -481,7 +481,7 @@ const populateMarkdownReasoningErrors = async ({ sessionFile, sessionsDir, proje
       data: { answer: { status: "ran", outcome: "exited", exitCode: 0 }, stdout: "Logged in to github.com", notSaved: ["GH_TOKEN"] },
     }),
     details: {
-      openchamber: {
+      ohpichamber: {
         ok: true,
         action: "secret.run",
         data: { answer: { status: "ran", outcome: "exited", exitCode: 0 }, stdout: "Logged in to github.com", notSaved: ["GH_TOKEN"] },
@@ -990,10 +990,10 @@ const populateStructuredCards = async ({ sessionFile, sessionsDir, projectDir })
     },
     {
       toolName: "github",
-      input: { repo: "openchamber/ohpichamber", branch: "release-hardening/10" },
+      input: { repo: "ohpichamber/ohpichamber", branch: "release-hardening/10" },
       text: "CI workflow passed",
       details: {
-        repo: "openchamber/ohpichamber",
+        repo: "ohpichamber/ohpichamber",
         branch: "release-hardening/10",
         headSha: "30c70496a5deadbeef",
         status: "completed",

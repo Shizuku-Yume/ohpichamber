@@ -3,7 +3,7 @@
 // and prints the Markdown to paste into the PR description. Evidence never goes
 // into the repository: committed, it ships in every clone.
 //
-//   node scripts/pr-evidence.mjs --title "openchamber #123 evidence" before.png after.png
+//   node scripts/pr-evidence.mjs --title "ohpichamber #123 evidence" before.png after.png
 //
 // Needs an authenticated `gh` and `git`. `gh gist create` refuses binary files,
 // so the gist is created with a text file and the images are pushed with git.
@@ -22,10 +22,10 @@ const fail = (message) => {
 
 const args = process.argv.slice(2);
 const titleIndex = args.indexOf('--title');
-const title = titleIndex === -1 ? 'openchamber PR evidence' : args[titleIndex + 1];
+const title = titleIndex === -1 ? 'ohpichamber PR evidence' : args[titleIndex + 1];
 const files = (titleIndex === -1 ? args : args.filter((_, index) => index !== titleIndex && index !== titleIndex + 1)).map((file) => resolve(file));
 
-if (files.length === 0) fail('Usage: node scripts/pr-evidence.mjs [--title "openchamber #123 evidence"] <image>...');
+if (files.length === 0) fail('Usage: node scripts/pr-evidence.mjs [--title "ohpichamber #123 evidence"] <image>...');
 for (const file of files) {
   if (!existsSync(file)) fail(`No such file: ${file}`);
   if (!IMAGE_EXTENSIONS.has(extname(file).toLowerCase())) {

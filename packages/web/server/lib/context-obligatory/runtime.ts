@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { CanonicalEvent, PromptRequest, Run } from '@openchamber/agent-contract';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import type { CanonicalEvent, PromptRequest, Run } from '@ohpichamber/agent-contract';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 
 const MESSAGE_FETCH_LIMIT = 100;
@@ -14,7 +14,7 @@ const PinnedMessageSchema = z.object({
 type PinnedMessage = z.infer<typeof PinnedMessageSchema>;
 
 const ContextMetadataSchema = z.object({
-  openchamber: z.object({
+  ohpichamber: z.object({
     context_obligatory_messages: z.array(z.unknown()).optional(),
     context_obligatory_last_compaction_id: z.string().optional(),
   }).optional(),
@@ -61,7 +61,7 @@ export interface ContextObligatoryDependencies {
   sessionService: ContextSessionService;
   resolveSessionScope: (sessionId: string) => Promise<ContextSessionScope | null>;
   sessionKnowledgeRuntime?: ContextSessionKnowledgeRuntime | null;
-  persistContextCursor?: ((sessionId: string, directory: string, patch: { openchamber: JsonObject }) => Promise<JsonValue | void>) | null;
+  persistContextCursor?: ((sessionId: string, directory: string, patch: { ohpichamber: JsonObject }) => Promise<JsonValue | void>) | null;
   readSessionMetadata?: ((sessionId: string) => Promise<JsonValue | null>) | null;
 }
 
@@ -72,15 +72,15 @@ export interface ContextObligatoryRuntime {
 
 const readContextState = (metadata: JsonValue | null | undefined) => {
   const parsed = ContextMetadataSchema.safeParse(metadata);
-  const openchamber = parsed.success ? parsed.data.openchamber : undefined;
-  const rawMessages = openchamber?.context_obligatory_messages ?? [];
+  const ohpichamber = parsed.success ? parsed.data.ohpichamber : undefined;
+  const rawMessages = ohpichamber?.context_obligatory_messages ?? [];
   const messages: PinnedMessage[] = [];
   for (const item of rawMessages) {
     const entry = PinnedMessageSchema.safeParse(item);
     if (entry.success) messages.push(entry.data);
   }
   return {
-    lastCompactionId: openchamber?.context_obligatory_last_compaction_id,
+    lastCompactionId: ohpichamber?.context_obligatory_last_compaction_id,
     messages,
   };
 };
@@ -165,7 +165,7 @@ export const createContextObligatoryRuntime = ({
     const patch = knowledge.signature && sessionKnowledgeRuntime
       ? { context_obligatory_last_compaction_id: compactionId, [sessionKnowledgeRuntime.metadataKey]: knowledge.signature }
       : { context_obligatory_last_compaction_id: compactionId };
-    await persistContextCursor(sessionId, scope.cwd, { openchamber: patch });
+    await persistContextCursor(sessionId, scope.cwd, { ohpichamber: patch });
   };
 
   const processCanonicalEvent = (event: CanonicalEvent, scope?: ContextSessionScope | null): Promise<void> | undefined => {

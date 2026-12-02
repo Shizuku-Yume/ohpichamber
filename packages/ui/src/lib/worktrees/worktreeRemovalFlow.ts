@@ -1,5 +1,5 @@
 import { resolveGlobalSessionDirectory } from '@/stores/globalSessionStructure';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { normalizePath } from '@/lib/pathNormalization';
 import { checkoutHoldsDirectory } from '@/lib/worktrees/worktreePaths';
 

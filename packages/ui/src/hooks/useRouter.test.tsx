@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { peekMessageFocus } from '@/lib/router/messageFocus';
 import { navigateFromNotification } from '@/lib/router/notificationNavigation';
 import { openSession } from '@/lib/router/openSessionFromRoute';

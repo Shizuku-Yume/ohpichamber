@@ -7,8 +7,8 @@ import type { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-m
 import type { CustomMessageEntry, SessionEntry } from '@oh-my-pi/pi-coding-agent/session/session-entries';
 import { getLatestTodoPhasesFromEntries, getTodoHudVisibility, isTodoPhase } from '@oh-my-pi/pi-coding-agent/tools/todo';
 import { isClosedTodo } from '@oh-my-pi/pi-coding-agent/tools/details/todo';
-import { CounterSchema, EntityIdSchema, HistoryPageRequestSchema, HistoryPageSchema, JsonObjectSchema, JsonValueSchema, NoticePartSchema, PromptAttachmentSchema, SessionMentionSchema, TokenUsageSchema, parseModelString } from '@openchamber/agent-contract';
-import type { AsyncJobResultJob, CompactionMethod, EditPreview, EditPreviewFile, HistoryPage, HistoryPageRequest, JsonObject, JsonValue, Message, NoticePart, Part, PromptAttachment, PromptContext, Run, RunOrigin, SessionCompacting, SessionMention, StepTiming, TodoPhase, TodoStatus, TokenUsage, Turn } from '@openchamber/agent-contract';
+import { CounterSchema, EntityIdSchema, HistoryPageRequestSchema, HistoryPageSchema, JsonObjectSchema, JsonValueSchema, NoticePartSchema, PromptAttachmentSchema, SessionMentionSchema, TokenUsageSchema, parseModelString } from '@ohpichamber/agent-contract';
+import type { AsyncJobResultJob, CompactionMethod, EditPreview, EditPreviewFile, HistoryPage, HistoryPageRequest, JsonObject, JsonValue, Message, NoticePart, Part, PromptAttachment, PromptContext, Run, RunOrigin, SessionCompacting, SessionMention, StepTiming, TodoPhase, TodoStatus, TokenUsage, Turn } from '@ohpichamber/agent-contract';
 import type { ProjectionEvent, ProjectionInput, ProjectionSeed } from '../projection/protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -19,7 +19,7 @@ type VisibleMessage = Extract<NativeMessage, { role: 'user' | 'assistant' | 'too
 function sessionMentions(context: readonly PromptContext[]): SessionMention[] {
   return context.flatMap(item => {
     if (item.kind !== 'context') return [];
-    const parsed = SessionMentionSchema.safeParse(item.metadata.openchamberContext);
+    const parsed = SessionMentionSchema.safeParse(item.metadata.ohpichamberContext);
     return parsed.success ? [parsed.data] : [];
   });
 }
@@ -246,7 +246,7 @@ const ToolFailureDetailsSchema = z.looseObject({
   async: z.looseObject({ state: z.string().optional() }).optional(),
 });
 const ToolTextBlockSchema = z.looseObject({ type: z.literal('text'), text: z.string() });
-const HostDetailsSchema = z.looseObject({ openchamber: z.json().optional() });
+const HostDetailsSchema = z.looseObject({ ohpichamber: z.json().optional() });
 const CompactionResultExtrasSchema = z.looseObject({
   tokensAfter: z.number().int().nonnegative().optional(),
   warning: z.string().optional(),
@@ -441,14 +441,14 @@ function isAsyncResultMessage(message: NativeMessage): message is Extract<Native
 
 /**
  * The canonical output object: the SDK's content and details verbatim, so a
- * tool card reads what the tool returned. An OpenChamber host tool carries its
- * envelope in `details.openchamber`; it is also hoisted to the top level,
- * which is where a card's `metadata.openchamber` looks.
+ * tool card reads what the tool returned. An OhPiChamber host tool carries its
+ * envelope in `details.ohpichamber`; it is also hoisted to the top level,
+ * which is where a card's `metadata.ohpichamber` looks.
  */
 function toolResultOutput(content: unknown, details: unknown): JsonValue {
   const host = HostDetailsSchema.safeParse(details ?? {});
-  const base: { content: unknown; details?: unknown; openchamber?: unknown } = details === undefined ? { content: content ?? [] } : { content: content ?? [], details };
-  if (host.success && host.data.openchamber !== undefined) base.openchamber = host.data.openchamber;
+  const base: { content: unknown; details?: unknown; ohpichamber?: unknown } = details === undefined ? { content: content ?? [] } : { content: content ?? [], details };
+  if (host.success && host.data.ohpichamber !== undefined) base.ohpichamber = host.data.ohpichamber;
   // SDK details can hold undefined fields; IPC and the wire carry JSON.
   return JsonValueSchema.parse(JSON.parse(JSON.stringify(base)));
 }
@@ -889,7 +889,7 @@ export class WorkerProjection {
     if (origin !== 'host') {
       // The turn's opaque user identity is all a non-host run needs: the
       // native prompt OMP writes for a plan or goal turn is the turn's own
-      // content, so OpenChamber must not author an empty user message beside it.
+      // content, so OhPiChamber must not author an empty user message beside it.
       const turnId = randomUUID(), userMessageId = randomUUID();
       this.turn = { turnId, userMessageId, open: true, startedAt: timestamp };
       this.manager.appendCustomEntry(WORKER_RUN_TYPE, { runId, origin, createdAt: timestamp, turnId, userMessageId });

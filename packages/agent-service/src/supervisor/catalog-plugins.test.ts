@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CatalogWorkerIdentity, PluginWorkerApplyOutcome } from '@openchamber/agent-contract';
+import type { CatalogWorkerIdentity, PluginWorkerApplyOutcome } from '@ohpichamber/agent-contract';
 import { CatalogCoordinator, type CatalogWorker } from './catalog.ts';
 
 function worker(rootSessionId: string, workspaceId: string, agentDirectoryId: string): CatalogWorker {

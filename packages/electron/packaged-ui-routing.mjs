@@ -1,4 +1,4 @@
-export const UI_PROTOCOL = 'openchamber-ui';
+export const UI_PROTOCOL = 'ohpichamber-ui';
 
 const RUNTIME_PATH = /^\/(?:api(?:\/|$)|auth(?:\/|$)|health$)/;
 

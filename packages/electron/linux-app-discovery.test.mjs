@@ -18,7 +18,7 @@ Name=抖音
 Exec=/usr/bin/example --app-url=https://www.douyin.com/
 Icon=example`;
 
-const TEST_ENV = { PATH: '/nonexistent-openchamber-test-bin' };
+const TEST_ENV = { PATH: '/nonexistent-ohpichamber-test-bin' };
 
 const parseEntryAt = (content, id) => parseDesktopEntry(content, `/usr/share/applications/${id}.desktop`);
 
@@ -75,7 +75,7 @@ Icon=code`, 'code');
 });
 
 const withUserAndSystemDirs = async (files, run) => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-desktop-shadow-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-desktop-shadow-'));
   try {
     const dirs = [];
     for (const [dir, name, content] of files) {
@@ -145,7 +145,7 @@ test('a malformed user-level entry does not shadow a valid system entry', async 
 // A binary value is its exit code or a shell script body. `runs` lists every
 // fixture run, so a test can assert what was and was not executed.
 const withTempBin = async (binaries, run) => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-linux-bin-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-linux-bin-'));
   const log = path.join(root, 'runs.log');
   try {
     for (const [binary, body] of Object.entries(binaries)) {

@@ -6,7 +6,7 @@ export async function answerSecretRequest(
     input: { sessionId: string; callId: string } & ({ values: Record<string, string>; remember: string[] } | { declined: true }),
     directory: string | undefined,
 ): Promise<void> {
-    const response = await runtimeFetch('/api/openchamber/secret/answer', {
+    const response = await runtimeFetch('/api/ohpichamber/secret/answer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -24,7 +24,7 @@ export async function readSecretRunFields(
     directory: string | undefined,
     signal?: AbortSignal,
 ): Promise<SecretRunFields | null> {
-    const response = await runtimeFetch('/api/openchamber/secret/fields', { query: input, directory, signal, cache: 'no-store' });
+    const response = await runtimeFetch('/api/ohpichamber/secret/fields', { query: input, directory, signal, cache: 'no-store' });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`The secret fields could not be read (${response.status})`);
     const parsed = secretRunFieldsSchema.safeParse(await response.json().catch(() => null));

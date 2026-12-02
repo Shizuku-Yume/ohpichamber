@@ -6,7 +6,7 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { ChildStoreManager } from './child-store';
 import { setSyncRefs } from './sync-refs';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
-import type { Session, SessionMetadataState } from '@openchamber/agent-contract';
+import type { Session, SessionMetadataState } from '@ohpichamber/agent-contract';
 
 describe('session-metadata-sync and applyCanonicalMetadataEvent', () => {
   let manager: ChildStoreManager;
@@ -64,7 +64,7 @@ describe('session-metadata-sync and applyCanonicalMetadataEvent', () => {
       sessionId,
       revision: '1',
       metadata: {
-        openchamber: {
+        ohpichamber: {
           assist: {
             recap: 'Finished implementing auth and session assist.',
             suggestion: 'Would you like to run the integration tests?',
@@ -79,7 +79,7 @@ describe('session-metadata-sync and applyCanonicalMetadataEvent', () => {
 
     expect(observedSession).toBeDefined();
     expect(observedSession?.metadataRevision).toBe('1');
-    expect(observedSession?.metadata?.openchamber?.assist).toEqual({
+    expect(observedSession?.metadata?.ohpichamber?.assist).toEqual({
       recap: 'Finished implementing auth and session assist.',
       suggestion: 'Would you like to run the integration tests?',
       forMessageID: 'msg_assistant_1',
@@ -89,7 +89,7 @@ describe('session-metadata-sync and applyCanonicalMetadataEvent', () => {
     // Check global store was also updated
     const globalSession = useGlobalSessionsStore.getState().entityById.get(sessionId);
     expect(globalSession?.metadataRevision).toBe('1');
-    expect(globalSession?.metadata?.openchamber?.assist?.recap).toBe(
+    expect(globalSession?.metadata?.ohpichamber?.assist?.recap).toBe(
       'Finished implementing auth and session assist.'
     );
 

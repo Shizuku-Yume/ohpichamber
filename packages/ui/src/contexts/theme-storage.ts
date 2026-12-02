@@ -9,7 +9,7 @@ type StoredThemePreferences = {
   darkThemeId: string;
 };
 
-const THEME_PREFERENCES_KEY_PREFIX = 'openchamber.theme.v2:';
+const THEME_PREFERENCES_KEY_PREFIX = 'ohpichamber.theme.v2:';
 
 export const getThemePreferencesStorageKey = (runtimeKey: string): string =>
   `${THEME_PREFERENCES_KEY_PREFIX}${encodeURIComponent(runtimeKey)}`;

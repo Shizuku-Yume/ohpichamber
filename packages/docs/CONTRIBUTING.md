@@ -304,7 +304,7 @@ A label with no translation for the active locale falls back to the English
 
 ### What not to translate
 
-- brand and product nouns: OhPiChamber, OpenChamber, OpenCode, OMP, PWA, GitHub,
+- brand and product nouns: OhPiChamber, OhPiChamber, OpenCode, OMP, PWA, GitHub,
   macOS, SSH
 - code blocks, shell commands, file paths, flags, and config keys
 - the page filename and the sidebar `link` (these stay identical across locales)
@@ -320,4 +320,4 @@ after adding or translating pages.
 
 Documentation source lives in `packages/docs/` and is read directly on GitHub; there is no separate website repository deployment.
 
-`.github/workflows/docs-source.yml` validates docs (`bun run docs:validate`) and packages `packages/docs/` into `openchamber-docs-source-<sha>.tar.gz` on pushes to `main`, published releases, or manual `workflow_dispatch`. See [DEPLOYMENT.md](./DEPLOYMENT.md).
+`.github/workflows/docs-source.yml` validates docs (`bun run docs:validate`) and packages `packages/docs/` into `ohpichamber-docs-source-<sha>.tar.gz` on pushes to `main`, published releases, or manual `workflow_dispatch`. See [DEPLOYMENT.md](./DEPLOYMENT.md).

@@ -18,7 +18,7 @@ import {
 } from './store.js';
 import { loadSourceSections, parseSource, sourceKey } from './sources.js';
 import { supportsChangeRequestPatch } from './pull-request.js';
-import { formatModelRef, modelRefKey } from '@openchamber/agent-contract';
+import { formatModelRef, modelRefKey } from '@ohpichamber/agent-contract';
 import type { ReadContext, WalkthroughSource } from './contracts.js';
 import type { DigestFile } from './digest.js';
 import type { Language } from './languages.js';

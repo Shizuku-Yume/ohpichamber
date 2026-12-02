@@ -34,13 +34,13 @@ import {
   worktreeMapsEqual,
 } from '@/lib/worktrees/worktreeManager';
 import { refreshWorktreeTopologyForChange } from '@/lib/worktrees/worktreeTopologyRefresh';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { CHAT_DRAFT_PROJECT_ID } from '@/lib/chatDirectories';
 import { handleNativeHistoryMenu } from '@/lib/codemirror/focusedHistory';
 import { readMiniChatConfig, type MiniChatConfig } from './miniChatConfig';
 
-const MINI_CHAT_PRESENCE_CHANNEL = 'openchamber:mini-chat-presence';
+const MINI_CHAT_PRESENCE_CHANNEL = 'ohpichamber:mini-chat-presence';
 
 type ElectronMiniChatAppProps = {
   apis: RuntimeAPIs;
@@ -153,8 +153,8 @@ const MiniChatBootstrap: React.FC<{ config: MiniChatConfig }> = ({ config }) => 
       void openSession(sessionId, { directory });
       sessionBootstrappedRef.current = true;
     };
-    window.addEventListener('openchamber:open-session', onOpenSession);
-    return () => window.removeEventListener('openchamber:open-session', onOpenSession);
+    window.addEventListener('ohpichamber:open-session', onOpenSession);
+    return () => window.removeEventListener('ohpichamber:open-session', onOpenSession);
   }, [sessions, setCurrentSession, sync]);
 
   React.useEffect(() => {
@@ -213,7 +213,7 @@ const MiniChatBootstrap: React.FC<{ config: MiniChatConfig }> = ({ config }) => 
   React.useEffect(() => {
     if (projects.length === 0) return;
     let cancelled = false;
-    const unsubscribe = subscribeOpenchamberEvents((event) => {
+    const unsubscribe = subscribeOhpichamberEvents((event) => {
       if (event.type !== 'worktree-changed') return;
       void refreshWorktreeTopologyForChange(projects, event.directories, () => cancelled);
     });
@@ -296,8 +296,8 @@ export function ElectronMiniChatApp({ apis }: ElectronMiniChatAppProps) {
   const currentDirectory = useDirectoryStore((state) => state.currentDirectory);
 
   React.useEffect(() => {
-    window.addEventListener('openchamber:history-action', handleNativeHistoryMenu);
-    return () => window.removeEventListener('openchamber:history-action', handleNativeHistoryMenu);
+    window.addEventListener('ohpichamber:history-action', handleNativeHistoryMenu);
+    return () => window.removeEventListener('ohpichamber:history-action', handleNativeHistoryMenu);
   }, []);
 
   React.useEffect(() => {

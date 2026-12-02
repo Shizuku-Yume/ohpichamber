@@ -10,7 +10,7 @@ import { localeSlicesPlugins } from './vite-locale-slices';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packageJson = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
-const pwaDevEnabled = process.env.OPENCHAMBER_DISABLE_PWA_DEV !== '1';
+const pwaDevEnabled = process.env.OHPICHAMBER_DISABLE_PWA_DEV !== '1';
 const reactScanToggle = (process.env.VITE_ENABLE_REACT_SCAN ?? '').toLowerCase();
 const enableReactScan = reactScanToggle === '1' || reactScanToggle === 'true' || reactScanToggle === 'on' || reactScanToggle === 'yes';
 const themeDirectory = path.resolve(__dirname, '../ui/src/lib/theme/themes');
@@ -18,7 +18,7 @@ const themeDirectory = path.resolve(__dirname, '../ui/src/lib/theme/themes');
 const reactBabel = { plugins: ['babel-plugin-react-compiler'] };
 
 const themeJsonHmrPlugin = () => ({
-  name: 'openchamber-theme-json-hmr',
+  name: 'ohpichamber-theme-json-hmr',
   handleHotUpdate({ file, server }: { file: string; server: { ws: { send: (payload: unknown) => void } } }) {
     if (!file.startsWith(`${themeDirectory}${path.sep}`) || path.extname(file) !== '.json') {
       return;
@@ -27,7 +27,7 @@ const themeJsonHmrPlugin = () => ({
     try {
       server.ws.send({
         type: 'custom',
-        event: 'openchamber:theme-updated',
+        event: 'ohpichamber:theme-updated',
         data: JSON.parse(readFileSync(file, 'utf-8')),
       });
       // Theme JSON is applied by the runtime event listener. Returning no
@@ -48,7 +48,7 @@ export default defineConfig({
     // disk for every checkout of the repository, so a restart or a new
     // worktree compiles only what changed.
     ...cacheReactBabel(react({ babel: reactBabel }), {
-      directory: path.join(os.homedir(), '.cache', 'openchamber', 'react-babel'),
+      directory: path.join(os.homedir(), '.cache', 'ohpichamber', 'react-babel'),
       // Real path: module ids are, and a checkout under a symlink (/tmp on macOS) would never match.
       root: realpathSync(path.resolve(__dirname, '../..')),
       setup: reactBabel,
@@ -101,7 +101,7 @@ export default defineConfig({
     alias: [
       { find: 'ohpichamber-sdk/schemas', replacement: path.resolve(__dirname, '../sdk/src/schemas.ts') },
       { find: 'ohpichamber-sdk', replacement: path.resolve(__dirname, '../sdk/src/index.ts') },
-      { find: '@openchamber/ui', replacement: path.resolve(__dirname, '../ui/src') },
+      { find: '@ohpichamber/ui', replacement: path.resolve(__dirname, '../ui/src') },
       { find: '@web', replacement: path.resolve(__dirname, './src') },
       { find: '@', replacement: path.resolve(__dirname, '../ui/src') },
     ],
@@ -118,19 +118,19 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/auth': {
-        target: `http://127.0.0.1:${process.env.OPENCHAMBER_PORT || 3001}`,
+        target: `http://127.0.0.1:${process.env.OHPICHAMBER_PORT || 3001}`,
         changeOrigin: true,
       },
       '/health': {
-        target: `http://127.0.0.1:${process.env.OPENCHAMBER_PORT || 3001}`,
+        target: `http://127.0.0.1:${process.env.OHPICHAMBER_PORT || 3001}`,
         changeOrigin: true,
       },
       '/linear': {
-        target: `http://127.0.0.1:${process.env.OPENCHAMBER_PORT || 3001}`,
+        target: `http://127.0.0.1:${process.env.OHPICHAMBER_PORT || 3001}`,
         changeOrigin: true,
       },
       '/api': {
-        target: `http://127.0.0.1:${process.env.OPENCHAMBER_PORT || 3001}`,
+        target: `http://127.0.0.1:${process.env.OHPICHAMBER_PORT || 3001}`,
         changeOrigin: true,
         ws: true,
       },

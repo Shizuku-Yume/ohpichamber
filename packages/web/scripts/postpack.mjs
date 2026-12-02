@@ -55,7 +55,7 @@ export function runPostpack() {
       if (typeof version === 'string' && version.includes('workspace:')) {
         throw new Error(`Tarball manifest contains invalid workspace dependency: ${name} -> ${version}`);
       }
-      if (name.startsWith('@openchamber/agent-')) {
+      if (name.startsWith('@ohpichamber/agent-')) {
         throw new Error(`Tarball manifest contains private agent package dependency: ${name}`);
       }
     }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { MCP_OAUTH_HOST_CALLBACK_PATH, MCP_OAUTH_LOOPBACK_CALLBACK_PORT, MCP_OAUTH_LOOPBACK_REDIRECT_URI } from '@openchamber/agent-contract';
+import { MCP_OAUTH_HOST_CALLBACK_PATH, MCP_OAUTH_LOOPBACK_CALLBACK_PORT, MCP_OAUTH_LOOPBACK_REDIRECT_URI } from '@ohpichamber/agent-contract';
 import { resolveMcpOAuthRedirect, shouldAutoOpenMcpAuthorization, type McpOAuthRedirectContext } from './mcpOAuthRedirect';
 
 const REMOTE = 'https://chamber.example.test';
@@ -67,8 +67,8 @@ describe('MCP OAuth redirect choice', () => {
 
 test('a Host served under a subpath keeps that prefix', () => {
   expect(resolveMcpOAuthRedirect(context({
-    runtimeKey: 'url:https://example.test/openchamber', apiBaseUrl: 'https://example.test/openchamber/', pageOrigin: 'https://example.test',
-  }))).toBe(`https://example.test/openchamber${MCP_OAUTH_HOST_CALLBACK_PATH}`);
+    runtimeKey: 'url:https://example.test/ohpichamber', apiBaseUrl: 'https://example.test/ohpichamber/', pageOrigin: 'https://example.test',
+  }))).toBe(`https://example.test/ohpichamber${MCP_OAUTH_HOST_CALLBACK_PATH}`);
 });
 
 describe('MCP OAuth automatic browser open', () => {

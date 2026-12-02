@@ -26,7 +26,7 @@ test('a release bump packs workspace dependencies at the new version after a fro
   for (const file of RELEASE_PACKAGE_FILES) {
     const directory = path.dirname(file);
     await fs.mkdir(path.join(root, directory), { recursive: true });
-    const name = FIXTURE_NAMES[file] ?? (file === 'package.json' ? 'release-fixture' : `@openchamber/${path.basename(directory)}`);
+    const name = FIXTURE_NAMES[file] ?? (file === 'package.json' ? 'release-fixture' : `@ohpichamber/${path.basename(directory)}`);
     const manifest = { name, version: '1.23.1' };
     if (file === 'package.json') {
       manifest.private = true;

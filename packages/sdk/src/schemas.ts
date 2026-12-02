@@ -1,6 +1,6 @@
 export {
   guestToolCardSchema,
-  openChamberManifestSchema,
+  ohPiChamberManifestSchema,
   PACKAGE_VERSION_PATTERN,
   packageManifestSchema,
   parseManifest,

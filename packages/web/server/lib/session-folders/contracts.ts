@@ -61,7 +61,7 @@ export interface SessionFoldersApp {
 export interface SessionFoldersDependencies {
   fsPromises?: typeof nodeFsPromises;
   path?: typeof nodePath;
-  openchamberDataDir: string;
+  ohpichamberDataDir: string;
   onChanged?: ((updatedAt: number) => void) | undefined;
   now?: (() => number) | undefined;
   database?: DatabaseSync | null;

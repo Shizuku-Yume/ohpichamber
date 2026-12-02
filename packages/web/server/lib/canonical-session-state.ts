@@ -1,6 +1,6 @@
 
 import { z } from 'zod';
-import type { SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 
 export interface CanonicalSessionSummary {
   sessionId: string;

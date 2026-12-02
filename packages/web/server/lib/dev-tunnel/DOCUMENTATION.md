@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Tunnels raw TCP bytes between a desktop or native mobile client and a dev server on the OpenChamber host so remote dev servers open in the browser panel without HTML, header, or URL rewriting. Serving from a real origin root preserves absolute URLs, cookies, HMR sockets, and dev tools.
+Tunnels raw TCP bytes between a desktop or native mobile client and a dev server on the OhPiChamber host so remote dev servers open in the browser panel without HTML, header, or URL rewriting. Serving from a real origin root preserves absolute URLs, cookies, HMR sockets, and dev tools.
 
 ## Boundaries
 

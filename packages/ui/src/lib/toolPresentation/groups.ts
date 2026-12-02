@@ -4,7 +4,7 @@ export type ToolPermissionGroupKey =
   | 'web_and_external'
   | 'planning_and_memory'
   | 'multi_agent'
-  | 'openchamber'
+  | 'ohpichamber'
   | 'mcp_and_extensions';
 
 export const TOOL_PERMISSION_GROUPS: readonly ToolPermissionGroupKey[] = [
@@ -13,13 +13,13 @@ export const TOOL_PERMISSION_GROUPS: readonly ToolPermissionGroupKey[] = [
   'web_and_external',
   'planning_and_memory',
   'multi_agent',
-  'openchamber',
+  'ohpichamber',
   'mcp_and_extensions',
 ] as const;
 
 export function categorizeTool(name: string): ToolPermissionGroupKey {
   if (name.startsWith('mcp__') || name.startsWith('mcp:') || name.includes('__')) return 'mcp_and_extensions';
-  if (name.startsWith('openchamber') || name === 'notify') return 'openchamber';
+  if (name.startsWith('ohpichamber') || name === 'notify') return 'ohpichamber';
   if (name.startsWith('vibe_') || name.startsWith('subagent_') || name === 'task' || name === 'wait') {
     return 'multi_agent';
   }
@@ -104,12 +104,12 @@ const TOOL_ONE_LINE_DESCRIPTIONS = {
   log_experiment: 'Log an experiment outcome and commit or revert changes',
   update_notes: 'Update the durable autoresearch notes and ideas backlog',
   notify: 'Display desktop and in-app notifications',
-  openchamber: 'Execute host workspace control actions',
-  openchamber_render: 'Render interactive UI components and views',
-  openchamber_knowledge: 'Query project documentation and knowledge context',
-  openchamber_workflow: 'Run and manage OhPiChamber workflows',
-  openchamber_usage: 'Read provider usage limits in this workspace',
-  openchamber_actions: 'Run, read and stop the project\'s saved actions',
+  ohpichamber: 'Execute host workspace control actions',
+  ohpichamber_render: 'Render interactive UI components and views',
+  ohpichamber_knowledge: 'Query project documentation and knowledge context',
+  ohpichamber_workflow: 'Run and manage OhPiChamber workflows',
+  ohpichamber_usage: 'Read provider usage limits in this workspace',
+  ohpichamber_actions: 'Run, read and stop the project\'s saved actions',
   vibe_spawn: 'Start a persistent fast or good worker session',
   vibe_send: 'Message or steer a vibe worker session',
   vibe_wait: 'Wait for running vibe worker sessions to finish a turn',

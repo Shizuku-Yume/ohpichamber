@@ -1,5 +1,5 @@
 {
-  "name": "@openchamber/agent-contract",
+  "name": "@ohpichamber/agent-contract",
   "version": "1.0.0",
   "private": true,
   "description": "JSON-safe Canonical Agent API records and wire validation.",

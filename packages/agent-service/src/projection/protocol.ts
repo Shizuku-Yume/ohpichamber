@@ -1,4 +1,4 @@
-import { AdvisorYieldedEventSchema, CanonicalEventSchema, CleanseProgressEventSchema, LoopStateSchema, MessageSchema, SessionRecapEventSchema, SessionSuggestionEventSchema, SessionModeSchema, SessionSnapshotStateSchema, SessionUpdatedPayloadSchema, SessionStatusPayloadSchema, SubagentUpdatedEventSchema, TimestampSchema, TurnSchema } from '@openchamber/agent-contract';
+import { AdvisorYieldedEventSchema, CanonicalEventSchema, CleanseProgressEventSchema, LoopStateSchema, MessageSchema, SessionRecapEventSchema, SessionSuggestionEventSchema, SessionModeSchema, SessionSnapshotStateSchema, SessionUpdatedPayloadSchema, SessionStatusPayloadSchema, SubagentUpdatedEventSchema, TimestampSchema, TurnSchema } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 // Preserve each tuple member's payload type; Array.map widens away its fields.

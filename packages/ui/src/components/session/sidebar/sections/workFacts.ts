@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { getLinkedIssues, isLinkedChange } from '@/lib/linkedIssues';
 import { getSessionGoal } from '@/lib/sessionGoalMetadata';
 import { getSessionPinList } from '@/lib/sessionPins';
@@ -15,7 +15,7 @@ export type SidebarLiveFacts = {
   failedIds: ReadonlySet<string>;
 };
 
-const scheduledRunSchema = z.object({ openchamber: z.object({ kind: z.literal('scheduled') }) });
+const scheduledRunSchema = z.object({ ohpichamber: z.object({ kind: z.literal('scheduled') }) });
 
 type SessionRecordFacts = {
   work: 'open' | 'done' | null;

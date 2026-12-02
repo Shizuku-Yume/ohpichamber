@@ -1,6 +1,6 @@
 import { LIVE_BROWSER_TABS_MAX, LIVE_BROWSER_TABS_MIN } from '@/lib/browser/liveTabs';
 /**
- * The settings registry: one table that names every OpenChamber setting, who
+ * The settings registry: one table that names every OhPiChamber setting, who
  * owns it (`scope`), how a value is parsed at the boundary, and where the UI
  * keeps its live copy.
  *
@@ -385,7 +385,7 @@ export const SETTINGS_REGISTRY = {
   effect: ['server'],
   parse: fromSchema(z.object({ enabled: z.boolean(), hours: z.number().int().min(1).max(168) }).strict()),
  }),
- // Server-owned: whether this build has agent workflows (`OPENCHAMBER_WORKFLOWS_ENABLE`).
+ // Server-owned: whether this build has agent workflows (`OHPICHAMBER_WORKFLOWS_ENABLE`).
  agentWorkflowFeatureAvailable: field({
   scope: 'instance',
   effect: ['ui'],
@@ -401,7 +401,7 @@ export const SETTINGS_REGISTRY = {
   ui: uiStore('routingFeatureAvailable', (v) => useUIStore.getState().setRoutingFeatureAvailable(v), { autoSave: false }),
  }),
  // Server-owned: whether this build mounts the overview page
- // (`OPENCHAMBER_OVERVIEW_ENABLED`). Without this field the server's answer never
+ // (`OHPICHAMBER_OVERVIEW_ENABLED`). Without this field the server's answer never
  // reaches the store, so the page and its command stay unreachable.
  overviewFeatureAvailable: field({
   scope: 'instance',

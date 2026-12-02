@@ -127,7 +127,7 @@ const createMutationSignature = (
   ...details,
 ]);
 
-const CREATE_AS_DRAFT_KEY = 'openchamber:pr-create-as-draft:v1';
+const CREATE_AS_DRAFT_KEY = 'ohpichamber:pr-create-as-draft:v1';
 
 const readCreateAsDraft = (): boolean => {
   try { return localStorage.getItem(CREATE_AS_DRAFT_KEY) === 'true'; } catch { return false; }

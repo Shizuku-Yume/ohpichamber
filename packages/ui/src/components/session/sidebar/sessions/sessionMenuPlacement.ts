@@ -1,4 +1,4 @@
-import type { Project, Session } from '@openchamber/agent-contract';
+import type { Project, Session } from '@ohpichamber/agent-contract';
 import { buildMultiRunIndex } from '@/lib/multirun/runs';
 import { resolveSessionNestingParentId } from '@/lib/sessionWorkLineage';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';

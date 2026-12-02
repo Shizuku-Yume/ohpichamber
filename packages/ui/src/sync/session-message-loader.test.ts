@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, jest, test } from "bun:test"
 import { CanonicalApiError } from "@/api/canonicalClient"
-import type { HistoryPage, SessionSnapshot } from "@openchamber/agent-contract"
+import type { HistoryPage, SessionSnapshot } from "@ohpichamber/agent-contract"
 import { ChildStoreManager } from "./child-store"
 import { SessionMessageLoader, type LoaderConfiguration } from "./session-message-loader"
 import { deferred, nativeApproval, nativeClient, nativeHistory, nativeHostSession, nativeMessage, nativeQuestion, nativeSnapshot } from "./session-message-loader-test-fixtures"

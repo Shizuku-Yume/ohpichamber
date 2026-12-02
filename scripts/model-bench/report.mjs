@@ -4,7 +4,7 @@
 //   node scripts/model-bench/report.mjs <workflow-run-id>
 //
 // Reads ~/.config/ohpichamber/workflow-runs/<id>.json and
-// ~/.cache/openchamber-model-bench/judge-map.txt, appends the joined grades to
+// ~/.cache/ohpichamber-model-bench/judge-map.txt, appends the joined grades to
 // ~/.config/ohpichamber/model-bench/judgments.jsonl, and prints JSON summaries.
 
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ if (!runId) {
 const home = os.homedir();
 const run = JSON.parse(readFileSync(path.join(home, '.config/ohpichamber/workflow-runs', `${runId}.json`), 'utf8'));
 const { result } = run;
-const map = new Map(readFileSync(path.join(home, '.cache/openchamber-model-bench/judge-map.txt'), 'utf8')
+const map = new Map(readFileSync(path.join(home, '.cache/ohpichamber-model-bench/judge-map.txt'), 'utf8')
   .trim().split('\n').map((line) => line.split(' ')));
 const records = new Map(readFileSync(path.join(home, '.config/ohpichamber/model-bench/results.jsonl'), 'utf8')
   .trim().split('\n').map((line) => JSON.parse(line)).map((r) => [path.basename(r.out), r]));

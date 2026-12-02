@@ -1,5 +1,5 @@
 
-import { SessionMetadataSchema, type SessionMetadata, type SessionMetadataPatch } from '@openchamber/agent-contract';
+import { SessionMetadataSchema, type SessionMetadata, type SessionMetadataPatch } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { z } from 'zod';
 import { toStoredLinkedIssue, type LinkedIssue } from '@/lib/linkedIssues';
@@ -23,7 +23,7 @@ export async function requestSessionArchiveBatch(
 ): Promise<SessionArchiveBatchResult> {
   let response: Response;
   try {
-    response = await runtimeFetch('/api/openchamber/sessions/archive', {
+    response = await runtimeFetch('/api/ohpichamber/sessions/archive', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ directory, ids: sessionIds, archivedAt }),
@@ -62,7 +62,7 @@ export async function requestSessionUnarchiveBatch(
 ): Promise<SessionUnarchiveBatchResult> {
   let response: Response;
   try {
-    response = await runtimeFetch('/api/openchamber/sessions/unarchive', {
+    response = await runtimeFetch('/api/ohpichamber/sessions/unarchive', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ids: sessionIds }),
@@ -110,7 +110,7 @@ export type SessionLinksUpdateResult =
 const linksResponseSchema = z.object({ metadata: SessionMetadataSchema });
 
 /**
- * Links or unlinks items on a session through OpenChamber's own route. The
+ * Links or unlinks items on a session through OhPiChamber's own route. The
  * server decides the new `linked_issues` list from its own fresh read inside
  * the session's write queue, so this sends only the operation — never a whole
  * list that a stale client snapshot could overwrite concurrent links with.
@@ -124,7 +124,7 @@ export async function requestSessionLinksUpdate(
 ): Promise<SessionLinksUpdateResult> {
   let response: Response;
   try {
-    response = await runtimeFetch(`/api/openchamber/sessions/${encodeURIComponent(sessionID)}/links`, {
+    response = await runtimeFetch(`/api/ohpichamber/sessions/${encodeURIComponent(sessionID)}/links`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ entries: entries.map(toStoredLinkedIssue), linked }),

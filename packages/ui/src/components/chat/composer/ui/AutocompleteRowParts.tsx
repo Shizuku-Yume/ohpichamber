@@ -3,8 +3,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
-/** Where an autocomplete item comes from; `omp` and `openchamber` are the apps' own items. */
-export type AutocompleteScope = 'user' | 'project' | 'omp' | 'openchamber';
+/** Where an autocomplete item comes from; `omp` and `ohpichamber` are the apps' own items. */
+export type AutocompleteScope = 'user' | 'project' | 'omp' | 'ohpichamber';
 
 const SCOPE_TONE = {
   project: 'bg-[color-mix(in_srgb,var(--status-info)_12%,transparent)] text-[color-mix(in_srgb,var(--status-info)_70%,transparent)] border-[color-mix(in_srgb,var(--status-info)_24%,transparent)]',
@@ -16,7 +16,7 @@ const SCOPE_LABEL = {
   user: 'chat.autocomplete.scope.user',
   project: 'chat.autocomplete.scope.project',
   omp: 'chat.autocomplete.scope.omp',
-  openchamber: 'chat.autocomplete.scope.openchamber',
+  ohpichamber: 'chat.autocomplete.scope.ohpichamber',
 } as const;
 
 export function AutocompleteLoadingRow() {

@@ -6,7 +6,7 @@ import type { AssistantMessage } from '@oh-my-pi/pi-ai';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import type { AgentSessionEvent } from '@oh-my-pi/pi-coding-agent/session/agent-session-events';
 import { createTodoHudStateData, TODO_HUD_STATE_CUSTOM_TYPE } from '@oh-my-pi/pi-coding-agent/tools/todo';
-import type { CompactionNoticePart, NoticePart, TodoPhase } from '@openchamber/agent-contract';
+import type { CompactionNoticePart, NoticePart, TodoPhase } from '@ohpichamber/agent-contract';
 import { SessionJournal } from '../projection/journal.ts';
 import { WorkerProjection } from './projection.ts';
 

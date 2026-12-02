@@ -5,7 +5,7 @@ import {
   UsageAccountsSchema, UsageQuerySchema, type UsageAccounts, type UsageAuthHistoryEntry, type UsageAuthLimit,
   type UsageAuthReport, type UsageModel, type UsagePricing, type UsageProvider, type UsageQuery, type UsageQueryResult,
   type UsageStats, type UsageToolTotals, type UsageToolsResponse, type UsageToolUsage,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { SessionEntry, SessionHeader } from '@oh-my-pi/pi-coding-agent/session/session-entries';
 import { loadSessionFile, normalizeAssistantUsage } from '@oh-my-pi/pi-coding-agent/session/session-loader';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';

@@ -27,12 +27,12 @@ describe('guest marks change events', () => {
     await fs.mkdir(packageRoot);
     await fs.writeFile(path.join(packageRoot, 'service.mjs'), `
 import http from 'node:http';
-const token = process.env.OPENCHAMBER_SERVICE_TOKEN;
+const token = process.env.OHPICHAMBER_SERVICE_TOKEN;
 http.createServer((req, res) => {
   if (req.headers.authorization !== 'Bearer ' + token) { res.writeHead(401); res.end(); return; }
   res.setHeader('content-type', 'application/json');
   res.end(JSON.stringify(req.url === '/token' ? { token } : { ok: true }));
-}).listen(Number(process.env.OPENCHAMBER_SERVICE_PORT), '127.0.0.1');
+}).listen(Number(process.env.OHPICHAMBER_SERVICE_PORT), '127.0.0.1');
 `);
     const persistPath = path.join(directory, 'extensions.json');
     await writeExtensionStore(persistPath, { paths: [packageRoot], sources: {}, capabilityGrants: {} });
@@ -75,7 +75,7 @@ http.createServer((req, res) => {
     if (directory) await fs.rm(directory, { recursive: true, force: true });
   });
 
-  const marksEvents = () => broadcast.mock.calls.map(([event]) => event).filter((event) => event.type === 'openchamber:guest-marks-changed');
+  const marksEvents = () => broadcast.mock.calls.map(([event]) => event).filter((event) => event.type === 'ohpichamber:guest-marks-changed');
 
   test('a committed mark write announces the scoped target, validated for the UI consumer', async () => {
     expect(await post('marks.set', { target: { sessionId: 'session_1' }, mark: { icon: 'alert', tone: 'warning', text: 'Waiting' } })).toMatchObject({ status: 200 });
@@ -84,9 +84,9 @@ http.createServer((req, res) => {
 
     const events = marksEvents();
     expect(events).toEqual([
-      { type: 'openchamber:guest-marks-changed', properties: { guestId: 'desk', target: { sessionId: 'session_1' } } },
-      { type: 'openchamber:guest-marks-changed', properties: { guestId: 'desk', target: { directory: '/repo', branch: 'main' } } },
-      { type: 'openchamber:guest-marks-changed', properties: { guestId: 'desk', target: { sessionId: 'session_1' } } },
+      { type: 'ohpichamber:guest-marks-changed', properties: { guestId: 'desk', target: { sessionId: 'session_1' } } },
+      { type: 'ohpichamber:guest-marks-changed', properties: { guestId: 'desk', target: { directory: '/repo', branch: 'main' } } },
+      { type: 'ohpichamber:guest-marks-changed', properties: { guestId: 'desk', target: { sessionId: 'session_1' } } },
     ]);
     // Every emitted payload parses under the consumer's copy of the schema.
     for (const event of events) {
@@ -98,7 +98,7 @@ http.createServer((req, res) => {
     expect(wire).not.toContain('Passed');
     expect(wire).not.toContain(bearer);
     // The catalog-wide announcement is never the answer to a mark change.
-    expect(broadcast.mock.calls.map(([event]) => event.type)).not.toContain('openchamber:guests-changed');
+    expect(broadcast.mock.calls.map(([event]) => event.type)).not.toContain('ohpichamber:guests-changed');
   });
 
   test('unchanged, rejected and failed writes announce nothing', async () => {

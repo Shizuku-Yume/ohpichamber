@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { Root } from 'react-dom/client';
 import type { WebSearchSnapshot } from '@/stores/useWebSearchStore';
-import type { WebSearchProviderEntry } from '@openchamber/agent-contract';
+import type { WebSearchProviderEntry } from '@ohpichamber/agent-contract';
 import { dict as en } from '@/lib/i18n/messages/en';
 
 const browser = new Window({ url: 'http://localhost/' });

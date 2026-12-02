@@ -84,7 +84,7 @@ describe('a host item text edited in the composer editor', () => {
     });
 
     test('word backspace deletes a mixed-script word as one group', async () => {
-        let value = '检查openchamber的配置';
+        let value = '检查ohpichamber的配置';
         await show(value, (next) => { value = next; }, true);
         const field = browser.document.querySelector('[contenteditable]');
         if (!field) throw new Error('Expected the editor');

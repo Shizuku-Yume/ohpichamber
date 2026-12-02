@@ -76,7 +76,7 @@ describe('workflow panel data', () => {
 
 describe('readWorkflowReport', () => {
   // The envelope the workflow runtime appends to the session that proposed the run.
-  const message = (text = '<openchamber-workflow runId="wf_one" name="audit-routes" state="completed">\nAgents: 2 completed.\n</openchamber-workflow>'): WorkflowReportMessage => ({
+  const message = (text = '<ohpichamber-workflow runId="wf_one" name="audit-routes" state="completed">\nAgents: 2 completed.\n</ohpichamber-workflow>'): WorkflowReportMessage => ({
     role: 'user',
     parts: [{ type: 'text', content: text }],
   });
@@ -87,6 +87,6 @@ describe('readWorkflowReport', () => {
 
   test('ignores messages without the workflow envelope', () => {
     expect(readWorkflowReport(message('just text'))).toBeUndefined();
-    expect(readWorkflowReport(message('<openchamber-session sessionID="ses_1" state="completed">\nhi\n</openchamber-session>'))).toBeUndefined();
+    expect(readWorkflowReport(message('<ohpichamber-session sessionID="ses_1" state="completed">\nhi\n</ohpichamber-session>'))).toBeUndefined();
   });
 });

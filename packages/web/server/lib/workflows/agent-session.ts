@@ -3,7 +3,7 @@ import {
   modelRefKey,
   parseModelSelector,
   thinkingLevelToReasoningEffort,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type {
   CapturedSendOptions,
   HistoryPage,
@@ -11,7 +11,7 @@ import type {
   PromptRequest,
   SessionControlAck,
   Turn,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { DispatchOutcome } from '../dispatch-results/runtime.js';
 import type { SyntheticMessage, WorkflowAgentSessions } from './contracts.js';
 

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "openchamber-monorepo",
+      "name": "ohpichamber-monorepo",
       "dependencies": {
         "@base-ui/react": "^1.4.0",
         "@codemirror/autocomplete": "6.20.4",
@@ -87,7 +87,7 @@
       },
     },
     "packages/agent-contract": {
-      "name": "@openchamber/agent-contract",
+      "name": "@ohpichamber/agent-contract",
       "version": "1.0.0",
       "dependencies": {
         "zod": "^4.3.6",
@@ -97,7 +97,7 @@
       },
     },
     "packages/agent-service": {
-      "name": "@openchamber/agent-service",
+      "name": "@ohpichamber/agent-service",
       "version": "1.0.0",
       "dependencies": {
         "@oh-my-pi/omp-stats": "file:../../vendor/omp/b55cd1bb/tarballs/oh-my-pi-omp-stats-19.2.1.tgz",
@@ -112,7 +112,7 @@
         "@oh-my-pi/pi-utils": "file:../../vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-utils-19.2.1.tgz",
         "@oh-my-pi/pi-wire": "file:../../vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-wire-19.2.1.tgz",
         "@oh-my-pi/snapcompact": "file:../../vendor/omp/b55cd1bb/tarballs/oh-my-pi-snapcompact-19.2.1.tgz",
-        "@openchamber/agent-contract": "workspace:*",
+        "@ohpichamber/agent-contract": "workspace:*",
         "fastembed": "3.0.0",
         "onnxruntime-node": "1.23.2",
         "zod": "^4.3.6",
@@ -122,7 +122,7 @@
       },
     },
     "packages/electron": {
-      "name": "@openchamber/electron",
+      "name": "@ohpichamber/electron",
       "version": "1.0.0",
       "dependencies": {
         "electron-context-menu": "^4.1.2",
@@ -139,7 +139,7 @@
       },
     },
     "packages/mobile": {
-      "name": "@openchamber/mobile",
+      "name": "@ohpichamber/mobile",
       "version": "1.0.0",
       "dependencies": {
         "@aparajita/capacitor-secure-storage": "^8.0.0",
@@ -163,127 +163,127 @@
       "name": "ohpichamber-sdk",
       "version": "1.0.0",
       "bin": {
-        "openchamber-guest-bundle": "./scripts/bundle-guest.ts",
-        "openchamber-guest-check": "./scripts/check-guest.ts",
+        "ohpichamber-guest-bundle": "./scripts/bundle-guest.ts",
+        "ohpichamber-guest-check": "./scripts/check-guest.ts",
       },
       "dependencies": {
         "zod": "^4.3.6",
       },
     },
     "packages/sdk/examples/agent-desk": {
-      "name": "@openchamber/example-agent-desk",
+      "name": "@ohpichamber/example-agent-desk",
       "version": "1.1.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/browser-provider-stub": {
-      "name": "@openchamber/example-browser-provider-stub",
+      "name": "@ohpichamber/example-browser-provider-stub",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/checklist-editor": {
-      "name": "@openchamber/example-checklist-editor",
+      "name": "@ohpichamber/example-checklist-editor",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/config-editor": {
-      "name": "@openchamber/example-config-editor",
+      "name": "@ohpichamber/example-config-editor",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/git-graph-status": {
-      "name": "@openchamber/example-git-graph-status",
+      "name": "@ohpichamber/example-git-graph-status",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/github-token": {
-      "name": "@openchamber/example-github-token",
+      "name": "@ohpichamber/example-github-token",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/hello-kit": {
-      "name": "@openchamber/example-hello-kit",
+      "name": "@ohpichamber/example-hello-kit",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/notification-webhook": {
-      "name": "@openchamber/example-notification-webhook",
+      "name": "@ohpichamber/example-notification-webhook",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/quota-provider": {
-      "name": "@openchamber/example-quota-provider",
+      "name": "@ohpichamber/example-quota-provider",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/service-echo": {
-      "name": "@openchamber/example-service-echo",
+      "name": "@ohpichamber/example-service-echo",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/session-events-log": {
-      "name": "@openchamber/example-session-events-log",
+      "name": "@ohpichamber/example-session-events-log",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/source-control-provider": {
-      "name": "@openchamber/example-source-control-provider",
+      "name": "@ohpichamber/example-source-control-provider",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/tasks-demo": {
-      "name": "@openchamber/example-tasks-demo",
+      "name": "@ohpichamber/example-tasks-demo",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/tools-only": {
-      "name": "@openchamber/example-tools-only",
+      "name": "@ohpichamber/example-tools-only",
       "version": "1.2.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/tracker-provider": {
-      "name": "@openchamber/example-tracker-provider",
+      "name": "@ohpichamber/example-tracker-provider",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/sdk/examples/wait-kit": {
-      "name": "@openchamber/example-wait-kit",
+      "name": "@ohpichamber/example-wait-kit",
       "version": "1.0.0",
       "dependencies": {
         "ohpichamber-sdk": "workspace:*",
       },
     },
     "packages/ui": {
-      "name": "@openchamber/ui",
+      "name": "@ohpichamber/ui",
       "version": "1.0.0",
       "dependencies": {
         "@aparajita/capacitor-secure-storage": "^8.0.0",
@@ -321,7 +321,7 @@
         "@jvmr/pptx-to-html": "1.1.2",
         "@legendapp/list": "3.7.2",
         "@lezer/highlight": "^1.2.3",
-        "@openchamber/agent-contract": "workspace:*",
+        "@ohpichamber/agent-contract": "workspace:*",
         "@openuidev/lang-core": "1.0.2",
         "@pierre/diffs": "1.6.4",
         "@pierre/highlights": "0.5.0",
@@ -407,8 +407,8 @@
         "@clack/prompts": "^1.1.0",
         "@gitbeaker/rest": "43.8.0",
         "@octokit/rest": "^22.0.1",
-        "@openchamber/agent-contract": "workspace:*",
-        "@openchamber/agent-service": "workspace:*",
+        "@ohpichamber/agent-contract": "workspace:*",
+        "@ohpichamber/agent-service": "workspace:*",
         "@simplewebauthn/server": "13.3.3",
         "@vscode/ripgrep": "^1.18.0",
         "bun-pty": "0.6.0",
@@ -1559,47 +1559,47 @@
 
     "@oh-my-pi/snapcompact": ["@oh-my-pi/snapcompact@vendor/omp/b55cd1bb/tarballs/oh-my-pi-snapcompact-19.2.1.tgz", { "dependencies": { "@oh-my-pi/omptype": "19.2.1", "@oh-my-pi/pi-ai": "19.2.1", "@oh-my-pi/pi-catalog": "19.2.1", "@oh-my-pi/pi-natives": "19.2.1", "@oh-my-pi/pi-utils": "19.2.1", "@oh-my-pi/pi-wire": "19.2.1" } }, "sha512-83OfSn3/7Wj+UHG/nqO/kL0eR3fGtruNWrJQK44Tbna3bFug7YahTxucfD9T6+dll1266Fm/a6QZ0BFRU6FRCg=="],
 
-    "@openchamber/agent-contract": ["@openchamber/agent-contract@workspace:packages/agent-contract"],
+    "@ohpichamber/agent-contract": ["@ohpichamber/agent-contract@workspace:packages/agent-contract"],
 
-    "@openchamber/agent-service": ["@openchamber/agent-service@workspace:packages/agent-service"],
+    "@ohpichamber/agent-service": ["@ohpichamber/agent-service@workspace:packages/agent-service"],
 
-    "@openchamber/electron": ["@openchamber/electron@workspace:packages/electron"],
+    "@ohpichamber/electron": ["@ohpichamber/electron@workspace:packages/electron"],
 
-    "@openchamber/example-agent-desk": ["@openchamber/example-agent-desk@workspace:packages/sdk/examples/agent-desk"],
+    "@ohpichamber/example-agent-desk": ["@ohpichamber/example-agent-desk@workspace:packages/sdk/examples/agent-desk"],
 
-    "@openchamber/example-browser-provider-stub": ["@openchamber/example-browser-provider-stub@workspace:packages/sdk/examples/browser-provider-stub"],
+    "@ohpichamber/example-browser-provider-stub": ["@ohpichamber/example-browser-provider-stub@workspace:packages/sdk/examples/browser-provider-stub"],
 
-    "@openchamber/example-checklist-editor": ["@openchamber/example-checklist-editor@workspace:packages/sdk/examples/checklist-editor"],
+    "@ohpichamber/example-checklist-editor": ["@ohpichamber/example-checklist-editor@workspace:packages/sdk/examples/checklist-editor"],
 
-    "@openchamber/example-config-editor": ["@openchamber/example-config-editor@workspace:packages/sdk/examples/config-editor"],
+    "@ohpichamber/example-config-editor": ["@ohpichamber/example-config-editor@workspace:packages/sdk/examples/config-editor"],
 
-    "@openchamber/example-git-graph-status": ["@openchamber/example-git-graph-status@workspace:packages/sdk/examples/git-graph-status"],
+    "@ohpichamber/example-git-graph-status": ["@ohpichamber/example-git-graph-status@workspace:packages/sdk/examples/git-graph-status"],
 
-    "@openchamber/example-github-token": ["@openchamber/example-github-token@workspace:packages/sdk/examples/github-token"],
+    "@ohpichamber/example-github-token": ["@ohpichamber/example-github-token@workspace:packages/sdk/examples/github-token"],
 
-    "@openchamber/example-hello-kit": ["@openchamber/example-hello-kit@workspace:packages/sdk/examples/hello-kit"],
+    "@ohpichamber/example-hello-kit": ["@ohpichamber/example-hello-kit@workspace:packages/sdk/examples/hello-kit"],
 
-    "@openchamber/example-notification-webhook": ["@openchamber/example-notification-webhook@workspace:packages/sdk/examples/notification-webhook"],
+    "@ohpichamber/example-notification-webhook": ["@ohpichamber/example-notification-webhook@workspace:packages/sdk/examples/notification-webhook"],
 
-    "@openchamber/example-quota-provider": ["@openchamber/example-quota-provider@workspace:packages/sdk/examples/quota-provider"],
+    "@ohpichamber/example-quota-provider": ["@ohpichamber/example-quota-provider@workspace:packages/sdk/examples/quota-provider"],
 
-    "@openchamber/example-service-echo": ["@openchamber/example-service-echo@workspace:packages/sdk/examples/service-echo"],
+    "@ohpichamber/example-service-echo": ["@ohpichamber/example-service-echo@workspace:packages/sdk/examples/service-echo"],
 
-    "@openchamber/example-session-events-log": ["@openchamber/example-session-events-log@workspace:packages/sdk/examples/session-events-log"],
+    "@ohpichamber/example-session-events-log": ["@ohpichamber/example-session-events-log@workspace:packages/sdk/examples/session-events-log"],
 
-    "@openchamber/example-source-control-provider": ["@openchamber/example-source-control-provider@workspace:packages/sdk/examples/source-control-provider"],
+    "@ohpichamber/example-source-control-provider": ["@ohpichamber/example-source-control-provider@workspace:packages/sdk/examples/source-control-provider"],
 
-    "@openchamber/example-tasks-demo": ["@openchamber/example-tasks-demo@workspace:packages/sdk/examples/tasks-demo"],
+    "@ohpichamber/example-tasks-demo": ["@ohpichamber/example-tasks-demo@workspace:packages/sdk/examples/tasks-demo"],
 
-    "@openchamber/example-tools-only": ["@openchamber/example-tools-only@workspace:packages/sdk/examples/tools-only"],
+    "@ohpichamber/example-tools-only": ["@ohpichamber/example-tools-only@workspace:packages/sdk/examples/tools-only"],
 
-    "@openchamber/example-tracker-provider": ["@openchamber/example-tracker-provider@workspace:packages/sdk/examples/tracker-provider"],
+    "@ohpichamber/example-tracker-provider": ["@ohpichamber/example-tracker-provider@workspace:packages/sdk/examples/tracker-provider"],
 
-    "@openchamber/example-wait-kit": ["@openchamber/example-wait-kit@workspace:packages/sdk/examples/wait-kit"],
+    "@ohpichamber/example-wait-kit": ["@ohpichamber/example-wait-kit@workspace:packages/sdk/examples/wait-kit"],
 
-    "@openchamber/mobile": ["@openchamber/mobile@workspace:packages/mobile"],
+    "@ohpichamber/mobile": ["@ohpichamber/mobile@workspace:packages/mobile"],
 
-    "@openchamber/ui": ["@openchamber/ui@workspace:packages/ui"],
+    "@ohpichamber/ui": ["@ohpichamber/ui@workspace:packages/ui"],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
 

@@ -1,4 +1,4 @@
-import type { OmpSetting } from '@openchamber/agent-contract';
+import type { OmpSetting } from '@ohpichamber/agent-contract';
 
 const PROVIDER_OPTION_IDS = new Map<string, readonly string[]>([
   ['openai', ['tier.openai', 'providers.openaiResponsesWebsockets']],

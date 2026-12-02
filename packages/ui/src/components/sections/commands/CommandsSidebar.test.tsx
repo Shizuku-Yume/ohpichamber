@@ -1,7 +1,7 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { Root } from 'react-dom/client';
-import type { CommandEntry } from '@openchamber/agent-contract';
+import type { CommandEntry } from '@ohpichamber/agent-contract';
 
 const browser = new Window({ url: 'http://localhost/' });
 Object.assign(globalThis, {

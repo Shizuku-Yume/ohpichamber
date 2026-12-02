@@ -31,11 +31,11 @@ describe('relay guest documents', () => {
   test('keeps host scrollbar styles when turning served HTML into a relay document', async () => {
     const requests: string[] = [];
     const assets = new Map<string, Asset>([
-      [`${prefix}index.html`, { type: 'text/html', body: `<!doctype html><html><head></head><body><textarea></textarea></body></html><style data-openchamber-guest-styles>${GUEST_SCROLLBAR_CSS}</style>` }],
+      [`${prefix}index.html`, { type: 'text/html', body: `<!doctype html><html><head></head><body><textarea></textarea></body></html><style data-ohpichamber-guest-styles>${GUEST_SCROLLBAR_CSS}</style>` }],
     ]);
     const html = await loadRelayGuestDocument('demo', 'index.html', loader(assets, requests));
     const document = new DOMParser().parseFromString(html, 'text/html');
-    expect(document.querySelector('[data-openchamber-guest-styles]')?.textContent).toBe(GUEST_SCROLLBAR_CSS);
+    expect(document.querySelector('[data-ohpichamber-guest-styles]')?.textContent).toBe(GUEST_SCROLLBAR_CSS);
     expect(requests).toEqual([`${prefix}index.html`]);
   });
 
@@ -52,7 +52,7 @@ describe('relay guest documents', () => {
     expect(policy?.getAttribute('content')).toContain("connect-src 'none'");
     const scripts = [...document.head.querySelectorAll('script')];
     const authoredPolicy = [...document.head.querySelectorAll('meta[http-equiv]')].find((node) => node !== policy);
-    const bootstrapScript = scripts.find((node) => node.getAttribute('data-openchamber-guest-bootstrap') === '');
+    const bootstrapScript = scripts.find((node) => node.getAttribute('data-ohpichamber-guest-bootstrap') === '');
     const inertScript = scripts.find((node) => node.textContent === 'inert');
     if (!policy || !authoredPolicy || !bootstrapScript || !inertScript) throw new Error('Relay bootstrap or CSP missing');
     expect(policy.compareDocumentPosition(bootstrapScript) & 4).toBe(4);

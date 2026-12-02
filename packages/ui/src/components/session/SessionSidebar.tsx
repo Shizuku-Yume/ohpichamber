@@ -53,7 +53,7 @@ import { runBackgroundNetworkTask } from '@/lib/background-network';
 import { buildKnownSessionDirectories } from './sidebar/list/sessionListDirectories';
 import { sortProjectsByOrder } from './sidebar/list/projectSort';
 import { z } from 'zod';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import {
   commitDiscoveredRawWorktreesByProject,
   ensureRawWorktreesByProjectScope,
@@ -191,7 +191,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
     useUIStore.getState().closeMainSurfaces();
     openNewSessionDraft(options);
     if (isVSCode) {
-      window.dispatchEvent(new CustomEvent('openchamber:navigate', { detail: { view: 'chat' } }));
+      window.dispatchEvent(new CustomEvent('ohpichamber:navigate', { detail: { view: 'chat' } }));
     }
   }, [isVSCode, openNewSessionDraft]);
   const updateStore = useUpdateStore(useShallow((s) => ({
@@ -664,7 +664,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       }
     };
 
-    return subscribeOpenchamberEvents((event) => {
+    return subscribeOhpichamberEvents((event) => {
       if (event.type === 'session-created') {
         const project = resolveProjectForCreatedSession(event.directory, useProjectsStore.getState().projects);
         if (!project) {

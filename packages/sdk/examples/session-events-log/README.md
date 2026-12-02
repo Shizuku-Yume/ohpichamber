@@ -9,7 +9,7 @@ keeps.
 
 The service (`service/main.ts`, built to `service/main.js`) reads each request
 with `readSessionEventRequest`, appends it as one JSON line to
-`~/.openchamber-session-events.log`, and answers `{ "ok": true }`. The manifest
+`~/.ohpichamber-session-events.log`, and answers `{ "ok": true }`. The manifest
 asks for all four events and for their content, so each line carries what the
 agent said or asked, not only that it did.
 
@@ -19,7 +19,7 @@ agent said or asked, not only that it did.
 2. In the approval dialog, allow the local service. The dialog lists the four
    events under it and a separate line, **Read what the agent says in the
    background**, for the content. Nothing arrives before you allow both.
-3. In a terminal, `tail -f ~/.openchamber-session-events.log`.
+3. In a terminal, `tail -f ~/.ohpichamber-session-events.log`.
 4. Run a turn in any project and watch a `turn-finished` line land when the
    agent is done; ask it something that makes it ask you back and watch
    `question-asked`; make it ask permission and watch `permission-asked`.

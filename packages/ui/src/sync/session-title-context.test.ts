@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Message, Turn } from '@openchamber/agent-contract';
+import type { Message, Turn } from '@ohpichamber/agent-contract';
 import { collectNativeTitleTurns, loadSessionTitleTurns } from './session-title-context';
 import type { SessionMessageLoadState } from './session-message-loader';
 const message = (messageId: string, turnId: string, role: Message['role'], content: string): Message => ({ messageId, sessionId: 'session_1', turnId, role, createdAt: 1, parts: [{ type: 'text', partId: `${messageId}_text`, content }] });

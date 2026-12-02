@@ -4,7 +4,7 @@ import { plugin } from 'bun';
 import { pathToFileURL } from 'node:url';
 import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Session, Subagent, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { Session, Subagent, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 
 import { canonicalClient } from '@/api/canonicalClient';
 import { I18nProvider } from '@/lib/i18n';
@@ -379,7 +379,7 @@ describe('ToolPart OMP 19.1 tool wiring', () => {
                 toolCallId: 'mcp-flat',
                 toolName: 'mcp__github_get_issue',
                 status: 'completed',
-                input: { owner: 'acme', repo: 'openchamber', issue_number: 42 },
+                input: { owner: 'acme', repo: 'ohpichamber', issue_number: 42 },
             };
             await renderPart(flatMcp);
             const kv = container.querySelector('[data-testid="tool-input-kv-rows"]');

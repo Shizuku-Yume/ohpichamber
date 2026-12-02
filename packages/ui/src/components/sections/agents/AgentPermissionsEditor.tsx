@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ToolCatalogEntry } from '@openchamber/agent-contract';
+import type { ToolCatalogEntry } from '@ohpichamber/agent-contract';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
@@ -35,7 +35,7 @@ const GROUP_TITLE_KEYS: Record<
   | 'settings.agents.page.toolPermissions.group.web_and_external'
   | 'settings.agents.page.toolPermissions.group.planning_and_memory'
   | 'settings.agents.page.toolPermissions.group.multi_agent'
-  | 'settings.agents.page.toolPermissions.group.openchamber'
+  | 'settings.agents.page.toolPermissions.group.ohpichamber'
   | 'settings.agents.page.toolPermissions.group.mcp_and_extensions'
 > = {
   files_and_search: 'settings.agents.page.toolPermissions.group.files_and_search',
@@ -43,7 +43,7 @@ const GROUP_TITLE_KEYS: Record<
   web_and_external: 'settings.agents.page.toolPermissions.group.web_and_external',
   planning_and_memory: 'settings.agents.page.toolPermissions.group.planning_and_memory',
   multi_agent: 'settings.agents.page.toolPermissions.group.multi_agent',
-  openchamber: 'settings.agents.page.toolPermissions.group.openchamber',
+  ohpichamber: 'settings.agents.page.toolPermissions.group.ohpichamber',
   mcp_and_extensions: 'settings.agents.page.toolPermissions.group.mcp_and_extensions',
 };
 
@@ -84,10 +84,10 @@ const TOOL_NAME_KEYS = {
   learn: 'settings.agents.page.toolPermissions.toolName.learn',
   manage_skill: 'settings.agents.page.toolPermissions.toolName.manage_skill',
   notify: 'settings.agents.page.toolPermissions.toolName.notify',
-  openchamber: 'settings.agents.page.toolPermissions.toolName.openchamber',
-  openchamber_render: 'settings.agents.page.toolPermissions.toolName.openchamber_render',
-  openchamber_knowledge: 'settings.agents.page.toolPermissions.toolName.openchamber_knowledge',
-  openchamber_workflow: 'settings.agents.page.toolPermissions.toolName.openchamber_workflow',
+  ohpichamber: 'settings.agents.page.toolPermissions.toolName.ohpichamber',
+  ohpichamber_render: 'settings.agents.page.toolPermissions.toolName.ohpichamber_render',
+  ohpichamber_knowledge: 'settings.agents.page.toolPermissions.toolName.ohpichamber_knowledge',
+  ohpichamber_workflow: 'settings.agents.page.toolPermissions.toolName.ohpichamber_workflow',
 } as const;
 
 const TOOL_DESC_KEYS = {
@@ -127,10 +127,10 @@ const TOOL_DESC_KEYS = {
   learn: 'settings.agents.page.toolPermissions.toolDesc.learn',
   manage_skill: 'settings.agents.page.toolPermissions.toolDesc.manage_skill',
   notify: 'settings.agents.page.toolPermissions.toolDesc.notify',
-  openchamber: 'settings.agents.page.toolPermissions.toolDesc.openchamber',
-  openchamber_render: 'settings.agents.page.toolPermissions.toolDesc.openchamber_render',
-  openchamber_knowledge: 'settings.agents.page.toolPermissions.toolDesc.openchamber_knowledge',
-  openchamber_workflow: 'settings.agents.page.toolPermissions.toolDesc.openchamber_workflow',
+  ohpichamber: 'settings.agents.page.toolPermissions.toolDesc.ohpichamber',
+  ohpichamber_render: 'settings.agents.page.toolPermissions.toolDesc.ohpichamber_render',
+  ohpichamber_knowledge: 'settings.agents.page.toolPermissions.toolDesc.ohpichamber_knowledge',
+  ohpichamber_workflow: 'settings.agents.page.toolPermissions.toolDesc.ohpichamber_workflow',
 } as const;
 
 type KnownToolPermissionId = keyof typeof TOOL_NAME_KEYS;
@@ -192,7 +192,7 @@ export const AgentPermissionsEditor: React.FC<AgentPermissionsEditorProps> = ({
       web_and_external: [],
       planning_and_memory: [],
       multi_agent: [],
-      openchamber: [],
+      ohpichamber: [],
       mcp_and_extensions: [],
     };
     for (const tool of tools) {

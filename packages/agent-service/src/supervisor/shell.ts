@@ -4,11 +4,11 @@ import {
   EntityIdSchema, EpochSchema, ShellOutputRequestSchema, ShellSnapshotSchema,
   ShellStartRequestSchema, ShellStopRequestSchema, ShellStreamRequestSchema,
   ShellStdinRequestSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type {
   ShellJob, ShellJobIdentity, ShellOutput, ShellScope, ShellSnapshot, ShellStopResult,
   ShellStreamRequest, ShellStreamResponse, ShellStdinResult,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import { ShellResultSchema, type ShellOperation, type ShellResult } from '../shell/protocol.ts';
 import type { WorkerBootstrap, WorkerOperation, WorkerOperationResult } from '../protocol.ts';

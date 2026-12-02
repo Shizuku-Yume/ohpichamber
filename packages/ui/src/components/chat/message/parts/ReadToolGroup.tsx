@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { toAbsoluteFilePath, getRelativeFilePath } from '@/lib/path-utils';
 import { useUIStore } from '@/stores/useUIStore';
 import { Icon } from '@/components/icon/Icon';

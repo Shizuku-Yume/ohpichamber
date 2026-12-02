@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { useProjectsStore } from '@/stores/useProjectsStore';
@@ -10,7 +10,7 @@ import * as sessionActions from '@/sync/session-actions';
 import { startGuestSession } from './start-session';
 import * as worktreeCreate from '@/lib/worktrees/worktreeCreate';
 import * as worktreeBootstrap from '@/lib/worktrees/worktreeBootstrap';
-import * as projectConfig from '@/lib/openchamberConfig';
+import * as projectConfig from '@/lib/ohpichamberConfig';
 import * as sharedTrust from '@/lib/sharedTrustConfirmation';
 
 const created: Session = {

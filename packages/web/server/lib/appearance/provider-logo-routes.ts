@@ -21,7 +21,7 @@ export interface ProviderLogoDependencies {
   fsPromises: Pick<typeof fs, 'readdir' | 'unlink' | 'readFile' | 'mkdir' | 'writeFile'>;
   path: Pick<typeof nodePath, 'join'>;
   crypto: Pick<typeof nodeCrypto, 'createHash'>;
-  openchamberDataDir: string;
+  ohpichamberDataDir: string;
   readSettingsFromDiskMigrated: () => Promise<SettingsDocument>;
   persistResolvedSettings: (resolve: (current: SettingsDocument) => ProviderLogoSettingsUpdate) => Promise<ProviderLogoSettingsResult>;
 }
@@ -82,8 +82,8 @@ const parseLogoDataUrl = (value: string | undefined): ParsedLogo => {
 };
 
 export const registerProviderLogoRoutes = (app: Application, dependencies: ProviderLogoDependencies) => {
-  const { fsPromises, path, crypto, openchamberDataDir, readSettingsFromDiskMigrated, persistResolvedSettings } = dependencies;
-  const logosDirPath = path.join(openchamberDataDir, 'provider-logos');
+  const { fsPromises, path, crypto, ohpichamberDataDir, readSettingsFromDiskMigrated, persistResolvedSettings } = dependencies;
+  const logosDirPath = path.join(ohpichamberDataDir, 'provider-logos');
 
   const filePrefix = (providerId: string) => `provider-${crypto.createHash('sha1').update(providerId).digest('hex')}-`;
   const logoPath = (providerId: string, logo: ProviderLogo) => path.join(

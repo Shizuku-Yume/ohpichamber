@@ -28,7 +28,7 @@ const machO = () => {
 const withExecutable = (contents, run) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-executable-uuid-'));
   try {
-    const executablePath = path.join(directory, 'OpenChamber');
+    const executablePath = path.join(directory, 'OhPiChamber');
     fs.writeFileSync(executablePath, contents);
     run(executablePath);
   } finally {
@@ -51,7 +51,7 @@ test('replaces only the UUID, with one derived from the appId', () => {
 
 test('the UUID is stable for an appId and differs between appIds', () => {
   assert.deepEqual(deriveExecutableUuid('dev.ohpichamber.desktop'), deriveExecutableUuid('dev.ohpichamber.desktop'));
-  assert.notDeepEqual(deriveExecutableUuid('dev.ohpichamber.desktop'), deriveExecutableUuid('dev.openchamber.desktop'));
+  assert.notDeepEqual(deriveExecutableUuid('dev.ohpichamber.desktop'), deriveExecutableUuid('dev.ohpichamber.desktop'));
 });
 
 test('an executable it cannot patch fails the build', () => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ToolCallPart } from '@openchamber/agent-contract';
+import type { ToolCallPart } from '@ohpichamber/agent-contract';
 import { SimpleMarkdownRenderer } from '../../../MarkdownRenderer';
 import { HighlightedCode } from '@/components/code/HighlightedCode';
 import type { ToolPopupContent } from '../../types';

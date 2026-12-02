@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { Model, OmpSetting, OmpSettingsChange, OmpSettingsState } from '@openchamber/agent-contract';
+import type { Model, OmpSetting, OmpSettingsChange, OmpSettingsState } from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 
 const window = new Window({ url: 'http://localhost/' });
@@ -107,7 +107,7 @@ describe('Model roles page', () => {
     expect(jump).toHaveBeenCalledWith(LINKED_ROLES.web.page, LINKED_ROLES.web.item ?? null);
   });
 
-  test('the image role is linked to the OpenChamber tools row that owns it', async () => {
+  test('the image role is linked to the OhPiChamber tools row that owns it', async () => {
     const jump = spyOn(useUIStore.getState(), 'requestSettingsJump').mockImplementation(() => { });
     restore.push(() => jump.mockRestore());
     await act(async () => root.render(<I18nProvider><ModelRolesPage /></I18nProvider>));

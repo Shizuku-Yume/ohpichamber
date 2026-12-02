@@ -32,7 +32,7 @@ const summary: TrackerItemSummary = {
     id: '11111111-2222-3333-4444-555555555555',
     identifier: 'ENG-12',
     title: 'Broken login',
-    url: 'https://linear.app/openchamber/issue/ENG-12/broken-login',
+    url: 'https://linear.app/ohpichamber/issue/ENG-12/broken-login',
     state: { id: 'state-started', name: 'In Progress', category: 'in-progress' },
     priority: 'urgent',
     labels: [{ id: 'label-bug', name: 'Bug', color: '#eb5757' }],
@@ -65,7 +65,7 @@ describe('Linear identity strings', () => {
     });
 
     test('a Linear link opens a Tracker tab keyed linear:IDENTIFIER', () => {
-        const target = trackerTargetOfUrl('https://linear.app/openchamber/issue/eng-12/broken-login', NO_REPOSITORY_URLS, TRACKER_URLS);
+        const target = trackerTargetOfUrl('https://linear.app/ohpichamber/issue/eng-12/broken-login', NO_REPOSITORY_URLS, TRACKER_URLS);
         expect(target).toEqual({ source: 'tracker', provider: 'linear', identifier: 'ENG-12' });
         // The tab key `openTrackerItem.ts` builds from that target.
         if (target?.source !== 'tracker') throw new Error('expected a tracker target');
@@ -145,7 +145,7 @@ describe('Linear agent context text', () => {
                 '    "id": "11111111-2222-3333-4444-555555555555",',
                 '    "identifier": "ENG-12",',
                 '    "title": "Broken login",',
-                '    "url": "https://linear.app/openchamber/issue/ENG-12/broken-login",',
+                '    "url": "https://linear.app/ohpichamber/issue/ENG-12/broken-login",',
                 '    "state": {',
                 '      "id": "state-started",',
                 '      "name": "In Progress",',

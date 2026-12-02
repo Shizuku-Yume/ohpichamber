@@ -5,7 +5,7 @@ import type { HostActionRequest, HostAuthorizationScope } from './host-protocol.
 const descriptors = new Map(['send', 'connected'].map(key => [key, Object.getOwnPropertyDescriptor(process, key)]));
 const scope: HostAuthorizationScope = { rootSessionId: 'root', projectId: 'project', workspaceId: 'workspace', cwd: '/project', agentDirectory: '/agent', workerGeneration: 'generation' };
 const secret: HostActionRequest = {
-  toolName: 'openchamber_secret', action: 'secret.run', sessionId: 'root', toolCallId: 'call',
+  toolName: 'ohpichamber_secret', action: 'secret.run', sessionId: 'root', toolCallId: 'call',
   input: { program: 'node', reason: 'Authenticate', inputs: [{ env: 'TOKEN', label: 'API key' }], timeoutMs: 300_000 },
 };
 let sent: { type: string; requestId: string }[];
@@ -52,7 +52,7 @@ for (const kind of ['abort', 'disconnect', 'shutdown'] as const) {
 test('ordinary actions and non-interactive secret actions keep the two-minute deadline', async () => {
   const requests: HostActionRequest[] = [
     { toolName: 'web', action: 'browser.capture', sessionId: 'root', input: {} },
-    { toolName: 'openchamber_secret', action: 'secret.forget', sessionId: 'root', toolCallId: 'forget', input: {} },
+    { toolName: 'ohpichamber_secret', action: 'secret.forget', sessionId: 'root', toolCallId: 'forget', input: {} },
   ];
   for (const request of requests) {
     const before = sent.length;

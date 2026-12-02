@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { ApprovalRequest, CanonicalEvent, QuestionRequest } from '@openchamber/agent-contract';
+import type { ApprovalRequest, CanonicalEvent, QuestionRequest } from '@ohpichamber/agent-contract';
 import { applyGlobalBlockingRequestEvents, resetGlobalBlockingRequests } from '@/sync/global-blocking-requests';
 import { installHookTestDom } from '@/components/session/sidebar/test-utils/testDom';
 import { usePendingRequests, type PendingRequests } from './usePendingRequests';

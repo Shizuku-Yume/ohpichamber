@@ -305,7 +305,7 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
   };
 
   const registerRoutes = (app: Application) => {
-    app.get('/api/openchamber/tunnel/check', async (req, res) => {
+    app.get('/api/ohpichamber/tunnel/check', async (req, res) => {
       try {
         const requestedProvider = isText(req?.query?.provider) && req.query.provider.trim().length > 0
           ? normalizeTunnelProvider(req.query.provider)
@@ -413,15 +413,15 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
         return res.status(500).json({ ok: false, error: 'Failed to run tunnel doctor' });
       }
     };
-    app.post('/api/openchamber/tunnel/doctor', handleTunnelDoctor);
-    app.get('/api/openchamber/tunnel/doctor', handleTunnelDoctor);
+    app.post('/api/ohpichamber/tunnel/doctor', handleTunnelDoctor);
+    app.get('/api/ohpichamber/tunnel/doctor', handleTunnelDoctor);
 
-    app.get('/api/openchamber/tunnel/providers', (_req, res) => {
+    app.get('/api/ohpichamber/tunnel/providers', (_req, res) => {
       const providers = tunnelProviderRegistry.listCapabilities();
       return res.json({ providers });
     });
 
-    app.get('/api/openchamber/tunnel/status', async (_req, res) => {
+    app.get('/api/ohpichamber/tunnel/status', async (_req, res) => {
       try {
         const settings = await readSettingsFromDiskMigrated();
         const normalizedMode = normalizeTunnelMode(isText(settings?.tunnelMode) ? settings.tunnelMode : undefined);
@@ -515,7 +515,7 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
       }
     });
 
-    app.put<TunnelRouteBody>('/api/openchamber/tunnel/managed-remote-token', async (req, res) => {
+    app.put<TunnelRouteBody>('/api/ohpichamber/tunnel/managed-remote-token', async (req, res) => {
       try {
         const presetId = isText(req?.body?.presetId) ? req.body.presetId.trim() : '';
         const presetName = isText(req?.body?.presetName) ? req.body.presetName.trim() : '';
@@ -540,7 +540,7 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
       }
     });
 
-    app.post<TunnelRouteBody>('/api/openchamber/tunnel/start', async (_req, res) => {
+    app.post<TunnelRouteBody>('/api/ohpichamber/tunnel/start', async (_req, res) => {
       if (isEnterpriseMode()) {
         return res.status(403).json({ ok: false, code: 'enterprise_mode', error: TUNNEL_BLOCKED_ERROR });
       }
@@ -695,7 +695,7 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
       }
     });
 
-    app.post('/api/openchamber/tunnel/stop', (_req, res) => {
+    app.post('/api/ohpichamber/tunnel/stop', (_req, res) => {
       let revokedBootstrapCount = 0;
       let invalidatedSessionCount = 0;
       const activeTunnelId = tunnelAuthController.getActiveTunnelId();

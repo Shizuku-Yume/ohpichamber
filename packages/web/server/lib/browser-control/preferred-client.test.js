@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createPreferredBrowserClient } from './preferred-client.js';
 
-const connection = (id, capable = true) => ({ openchamberConnectionId: id, openchamberBrowserCapable: capable });
+const connection = (id, capable = true) => ({ ohpichamberConnectionId: id, ohpichamberBrowserCapable: capable });
 
 const setup = (clients) => {
   const broadcasts = [];

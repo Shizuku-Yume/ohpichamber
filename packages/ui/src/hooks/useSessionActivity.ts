@@ -1,5 +1,5 @@
 import React from 'react';
-import type { SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useDirectorySync, useSessionStatus, useSessionPermissions, useSessionForms, useSessionCompacting } from '@/sync/sync-context';
 import type { State } from '@/sync/types';

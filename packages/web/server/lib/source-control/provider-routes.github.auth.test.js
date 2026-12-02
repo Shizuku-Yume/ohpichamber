@@ -12,17 +12,17 @@ let auth;
 let registerGitHubRoutes;
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-github-routes-'));
-  previousDataDirectory = process.env.OPENCHAMBER_DATA_DIR;
-  process.env.OPENCHAMBER_DATA_DIR = directory;
+  directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-github-routes-'));
+  previousDataDirectory = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = directory;
   vi.resetModules();
   auth = await import('../github/auth.js');
   ({ registerGitHubRoutes } = await import('./provider-routes.github.test-support.js'));
 });
 
 afterEach(async () => {
-  if (previousDataDirectory === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-  else process.env.OPENCHAMBER_DATA_DIR = previousDataDirectory;
+  if (previousDataDirectory === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+  else process.env.OHPICHAMBER_DATA_DIR = previousDataDirectory;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -1257,7 +1257,7 @@ describe('gh CLI account consent', () => {
     const ghConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-gh-hosts-'));
     await fs.writeFile(path.join(ghConfigDir, 'hosts.yml'), 'github.example.com:\n  user: ghe-user\n  oauth_token: gho_ghe\n');
     const previousConfigDir = process.env.GH_CONFIG_DIR;
-    const previousClientId = process.env.OPENCHAMBER_GITHUB_CLIENT_ID;
+    const previousClientId = process.env.OHPICHAMBER_GITHUB_CLIENT_ID;
     process.env.GH_CONFIG_DIR = ghConfigDir;
     try {
       const response = await request(makeApp()).get('/api/source-control/github/capabilities?instance=github.example.com').expect(200);
@@ -1271,12 +1271,12 @@ describe('gh CLI account consent', () => {
       // The device flow is github.com-only: auth/start and device-flow.js hardcode
       // the github.com device URLs, so an operator client-id override must not
       // make a GHE host advertise a flow the server cannot run on that host.
-      process.env.OPENCHAMBER_GITHUB_CLIENT_ID = 'override-client-id';
+      process.env.OHPICHAMBER_GITHUB_CLIENT_ID = 'override-client-id';
       const withOverride = await request(makeApp()).get('/api/source-control/github/capabilities?instance=github.example.com').expect(200);
       expect(withOverride.body.authenticationMethods.device).toEqual({ available: false, reason: 'invalid-client' });
     } finally {
-      if (previousClientId === undefined) delete process.env.OPENCHAMBER_GITHUB_CLIENT_ID;
-      else process.env.OPENCHAMBER_GITHUB_CLIENT_ID = previousClientId;
+      if (previousClientId === undefined) delete process.env.OHPICHAMBER_GITHUB_CLIENT_ID;
+      else process.env.OHPICHAMBER_GITHUB_CLIENT_ID = previousClientId;
       if (previousConfigDir === undefined) delete process.env.GH_CONFIG_DIR;
       else process.env.GH_CONFIG_DIR = previousConfigDir;
     }

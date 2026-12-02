@@ -16,7 +16,7 @@ export type PrWatch = z.infer<typeof watchSchema>;
 export const prWatchSnapshotSchema = z.object({ revision: z.number(), watches: z.array(watchSchema) });
 
 export const prWatchUpdatedEventSchema = z.object({
-  type: z.literal('openchamber:pr-watch.updated'),
+  type: z.literal('ohpichamber:pr-watch.updated'),
   properties: z.object({
     revision: z.number(),
     sessionID: z.string().min(1),

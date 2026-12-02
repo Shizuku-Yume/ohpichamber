@@ -1,5 +1,5 @@
 import React from 'react';
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { cn } from '@/lib/utils';
 import { HighlightedCode } from '@/components/code/HighlightedCode';
 import { useUIStore } from '@/stores/useUIStore';

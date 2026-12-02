@@ -1,5 +1,5 @@
 import React from 'react';
-import type { UsageAccounts, UsageAuthLimit, UsageAuthReport } from '@openchamber/agent-contract';
+import type { UsageAccounts, UsageAuthLimit, UsageAuthReport } from '@ohpichamber/agent-contract';
 import { UsageCard } from './UsageCard';
 import { useQuotaAutoRefresh, useQuotaProviders, useQuotaStore } from '@/stores/useQuotaStore';
 import { updateDesktopSettings } from '@/lib/persistence';

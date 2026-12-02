@@ -179,7 +179,7 @@ export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({
           inputMode="url"
           role="combobox"
           aria-expanded={visibleSuggestions.length > 0}
-          aria-controls="openchamber-browser-address-suggestions"
+          aria-controls="ohpichamber-browser-address-suggestions"
           className={cn(
             'oc-raised oc-field h-7 w-full rounded-full bg-[var(--surface-elevated)] px-3.5',
             addressMark && 'ps-8',
@@ -216,7 +216,7 @@ export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({
             </button>
           </ButtonTooltip>
         ) : null}
-        <div id="openchamber-browser-address-suggestions">
+        <div id="ohpichamber-browser-address-suggestions">
           <BrowserAddressSuggestions
             entries={visibleSuggestions}
             activeIndex={activeSuggestion}

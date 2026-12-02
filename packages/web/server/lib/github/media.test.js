@@ -118,7 +118,7 @@ describe('readGitHubMedia', () => {
     expect(seen[1].init.headers).toMatchObject({
       accept: 'application/vnd.github.raw',
       authorization: 'Bearer secret-token',
-      'user-agent': 'openchamber',
+      'user-agent': 'ohpichamber',
     });
     // The type comes from the bytes, so the file is read whole.
     expect(seen[1].init.headers.range).toBeUndefined();

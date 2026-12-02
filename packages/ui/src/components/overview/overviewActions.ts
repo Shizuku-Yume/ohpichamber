@@ -1,5 +1,5 @@
 import { getGitLog, getGitStatus } from '@/lib/gitApi';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { isNothingLost, type OverviewWorktreeLosses } from '@/lib/overview/overviewModel';
 import { normalizePath } from '@/lib/pathNormalization';

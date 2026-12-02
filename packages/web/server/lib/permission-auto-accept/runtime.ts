@@ -11,7 +11,7 @@ import type {
   PermissionPolicySnapshot,
 } from './contracts.js';
 export type { PermissionApprovalInput, PermissionEvaluationResult } from './contracts.js';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 import type { Application } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -146,7 +146,7 @@ export function createPermissionAutoAcceptRuntime({
       policy = next;
       loaded = true;
       broadcastGlobalUiEvent?.({
-        type: 'openchamber:permission-auto-accept.updated',
+        type: 'ohpichamber:permission-auto-accept.updated',
         properties: snapshot(),
       });
       return snapshot();
@@ -284,7 +284,7 @@ export function createPermissionAutoAcceptRuntime({
         if (oldest !== undefined) heldBroadcasts.delete(oldest);
       }
       broadcastGlobalUiEvent?.({
-        type: 'openchamber:permission-auto-accept.left-for-user',
+        type: 'ohpichamber:permission-auto-accept.left-for-user',
         properties: { permissionId, sessionId, directory: directory ?? null },
       });
     }

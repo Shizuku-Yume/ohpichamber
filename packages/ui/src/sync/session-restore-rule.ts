@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract'
+import type { Session } from '@ohpichamber/agent-contract'
 
 export const isRestorableOnItsOwn = (session: Session, entityById: ReadonlyMap<string, Session>): boolean => {
   if (!session.parentSessionId) return true

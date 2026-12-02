@@ -38,7 +38,7 @@ const checkService = async (entry: string): Promise<void> => {
   }
   const code = await readFile(path, 'utf8');
   if (/from\s+["']ohpichamber-sdk/.test(code)) problems.push(`${entry} still imports ohpichamber-sdk. Bundle it with --node.`);
-  if (!code.includes('OPENCHAMBER_SERVICE_PORT')) problems.push(`${entry} never reads OPENCHAMBER_SERVICE_PORT, so the host cannot reach it.`);
+  if (!code.includes('OHPICHAMBER_SERVICE_PORT')) problems.push(`${entry} never reads OHPICHAMBER_SERVICE_PORT, so the host cannot reach it.`);
 };
 
 const checkProviderLogo = async (logo: string): Promise<void> => {

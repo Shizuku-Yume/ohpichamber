@@ -61,7 +61,7 @@ export type AuditResultInput = Omit<AuditResult, 'state'> & { state: string };
 export interface AuditRecord {
   id: string;
   initiator: 'user';
-  executorKind: 'openchamber-server-git' | 'provider-api';
+  executorKind: 'ohpichamber-server-git' | 'provider-api';
   runtime: AuditRuntime;
   repositoryId: string | null;
   providerAccountId: string | null;
@@ -97,7 +97,7 @@ const VERSION = 1;
 const DEFAULT_MAX_RECORDS = 1_000;
 const DEFAULT_TERMINAL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const UNSTARTED_GIT_PLAN_TTL_MS = 60 * 60 * 1000;
-const EXECUTORS = new Set(['openchamber-server-git', 'provider-api']);
+const EXECUTORS = new Set(['ohpichamber-server-git', 'provider-api']);
 const STATES = new Set(['planned', 'running', 'succeeded', 'partial', 'conflicted', 'failed', 'cancelled', 'outcome-unknown']);
 const TERMINAL_STATES = new Set(['succeeded', 'partial', 'conflicted', 'failed', 'cancelled']);
 const GIT_OPERATIONS = new Set([
@@ -253,7 +253,7 @@ const isRecord = (value: AuditRecord, id: string, allowUnknownVocabulary = false
     || !isNullableText(value.repositoryId) || !isNullableAccountId(value.providerAccountId)
     || !isTransportReference(value.transportReference) || !isTarget(value.target, allowUnknownVocabulary)
     || (value.executorKind === 'provider-api' && (value.transportReference !== null || !isProviderTarget(value.target, allowUnknownVocabulary)))
-    || (value.executorKind === 'openchamber-server-git' && (value.target.kind !== 'git-network'
+    || (value.executorKind === 'ohpichamber-server-git' && (value.target.kind !== 'git-network'
       || !hydrationTransportMatchesTarget(value.transportReference, value.target, allowUnknownVocabulary)))
     || (value.target.kind === 'git-network' && value.target.auxiliaries !== undefined
       && value.providerAccountId !== null)
@@ -351,7 +351,7 @@ export function createSourceControlAuditStore({
   const prune = (state: AuditSnapshot, timestamp: number) => {
     for (const [id, record] of Object.entries(state.records)) {
       if (TERMINAL_STATES.has(record.state) && record.expiresAt !== null && record.expiresAt <= timestamp) delete state.records[id];
-      else if (record.executorKind === 'openchamber-server-git' && record.state === 'planned'
+      else if (record.executorKind === 'ohpichamber-server-git' && record.state === 'planned'
         && record.plannedAt + UNSTARTED_GIT_PLAN_TTL_MS <= timestamp) delete state.records[id];
     }
   };

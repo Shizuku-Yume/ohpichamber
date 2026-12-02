@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
-import type { Session } from "@openchamber/agent-contract"
+import type { Session } from "@ohpichamber/agent-contract"
 import { canonicalClient } from "@/api/canonicalClient"
 import { cyclePermissionMode } from "../../components/chat/permissionAutoAccept"
 import { ensureChatsRootDirectory } from "@/lib/chatDirectories"
 import { hostFilesystem } from '@/lib/host-filesystem'
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/lib/runtime-switch"
 import * as branchNames from "@/lib/git/branchNameGenerator"
-import * as openchamberConfig from "@/lib/openchamberConfig"
+import * as ohpichamberConfig from "@/lib/ohpichamberConfig"
 import * as persistence from "@/lib/persistence"
 import { createProjectIdFromPath } from "@/lib/projectId"
 import * as trustConfirmation from "@/lib/sharedTrustConfirmation"
@@ -150,7 +150,7 @@ beforeEach(async () => {
     return { session: nativeSession("ses_issue_2039", request.workspaceId) }
   })
   spyOn(branchNames, "generateBranchName").mockReturnValue("generated-branch")
-  spyOn(openchamberConfig, "getWorktreeSetupWaitEnabled").mockResolvedValue(false)
+  spyOn(ohpichamberConfig, "getWorktreeSetupWaitEnabled").mockResolvedValue(false)
   spyOn(trustConfirmation, "resolveWorktreeSetupCommands").mockResolvedValue([])
   spyOn(worktreeCreate, "createWorktreeWithDefaults").mockImplementation(async project => {
     createdWorktreeProjects.push(project)
@@ -481,7 +481,7 @@ describe("issue 2039 draft auto-accept", () => {
     activationPending = new Promise<void>((resolve) => { finish = resolve })
     useProjectsStore.setState({ projects: [{ id: 'project-1', path: '/repo' }] })
     useSessionUIStore.getState().openNewSessionDraft({ target: 'project', selectedProjectId: 'project-1', directoryOverride: '/repo' })
-    useSessionUIStore.getState().setNewSessionDraftTarget({ projectId: 'openchamber:chats' })
+    useSessionUIStore.getState().setNewSessionDraftTarget({ projectId: 'ohpichamber:chats' })
     const appliedBeforeClose = applyDefaultModelAgentSelectionCalls.length
     useSessionUIStore.getState().closeNewSessionDraft()
     finish()
@@ -563,7 +563,7 @@ describe("issue 2039 draft auto-accept", () => {
     await materializeOpenDraftSession({ providerId: "provider", modelId: "model" })
 
     expect(createSessionCalls[0]?.metadata).toEqual({
-      openchamber: {
+      ohpichamber: {
         project_context_pins: { notes: ["note-a"], plans: ["plan-a"] },
       },
     })
@@ -572,7 +572,7 @@ describe("issue 2039 draft auto-accept", () => {
     useSessionUIStore.getState().openNewSessionDraft()
     await materializeOpenDraftSession({ providerId: "provider", modelId: "model" })
 
-    expect(createSessionCalls[1]?.metadata?.openchamber?.project_context_pins).toBeUndefined()
+    expect(createSessionCalls[1]?.metadata?.ohpichamber?.project_context_pins).toBeUndefined()
   })
 
   test("uses the admitted Host directory after worktree session creation", async () => {

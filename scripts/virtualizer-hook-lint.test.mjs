@@ -65,8 +65,8 @@ before(() => {
   const config = path.join(directory, 'lint.config.json');
   writeFileSync(config, JSON.stringify({
     categories: { correctness: 'off' },
-    jsPlugins: [{ name: 'openchamber', specifier: path.join(ROOT, 'tools/oxlint/openchamber/index.ts') }],
-    rules: { [`openchamber/${RULE}`]: 'error' },
+    jsPlugins: [{ name: 'ohpichamber', specifier: path.join(ROOT, 'tools/oxlint/ohpichamber/index.ts') }],
+    rules: { [`ohpichamber/${RULE}`]: 'error' },
   }));
   const result = spawnSync(path.join(ROOT, 'node_modules/.bin/oxlint'), ['-c', config, '-f', 'json', directory], {
     cwd: ROOT, encoding: 'utf8',
@@ -74,7 +74,7 @@ before(() => {
   assert.equal(result.error, undefined);
   assert.equal(result.status, 1, result.stderr);
   diagnostics = JSON.parse(result.stdout.slice(result.stdout.indexOf('{'))).diagnostics;
-  assert.ok(diagnostics.every((diagnostic) => diagnostic.code === `openchamber(${RULE})`), result.stdout);
+  assert.ok(diagnostics.every((diagnostic) => diagnostic.code === `ohpichamber(${RULE})`), result.stdout);
 });
 
 after(() => rmSync(directory, { recursive: true, force: true }));

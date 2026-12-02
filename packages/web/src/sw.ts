@@ -107,7 +107,7 @@ function requestAppNavigation(client: WindowClient, url: string): Promise<boolea
     channel.port1.onmessageerror = () => finish(false);
     try {
       client.postMessage({
-        type: 'openchamber:notification-navigation',
+        type: 'ohpichamber:notification-navigation',
         url,
         expiresAt: Date.now() + 1500,
       }, [channel.port2]);

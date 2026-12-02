@@ -1,4 +1,4 @@
-import type { OmpSettingsState } from '@openchamber/agent-contract';
+import type { OmpSettingsState } from '@ohpichamber/agent-contract';
 import { afterEach, expect, jest, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 

@@ -23,7 +23,7 @@ export interface RecordedGuestService {
   entry: string;
 }
 
-export const SERVICE_TOKEN_ENV = 'OPENCHAMBER_SERVICE_TOKEN';
+export const SERVICE_TOKEN_ENV = 'OHPICHAMBER_SERVICE_TOKEN';
 
 const STOP_GRACE_MS = 5_000;
 const STOP_POLL_MS = 100;

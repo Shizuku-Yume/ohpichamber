@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { JsonValueSchema, WebSearchConfigStateSchema, WebSearchUpdateRequestSchema, WebSearchCredentialWriteRequestSchema, WebSearchCredentialDeleteRequestSchema, WebSearchMutationResultSchema } from '@openchamber/agent-contract';
+import { JsonValueSchema, WebSearchConfigStateSchema, WebSearchUpdateRequestSchema, WebSearchCredentialWriteRequestSchema, WebSearchCredentialDeleteRequestSchema, WebSearchMutationResultSchema } from '@ohpichamber/agent-contract';
 
 const WebSearchSettingsChangeSchema = z.strictObject({
   id: z.string().min(1), entry: z.string().min(1).optional(), value: JsonValueSchema.nullable(),

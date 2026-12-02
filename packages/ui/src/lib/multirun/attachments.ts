@@ -1,4 +1,4 @@
-import type { PromptAttachment } from '@openchamber/agent-contract';
+import type { PromptAttachment } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 
 /** Admission belongs to a workspace, so a worktree lane needs its own references. */

@@ -18,7 +18,7 @@ import {
   buildProjectActionDesktopForwardOptions,
   PROJECT_ACTION_ICONS,
 } from '@/lib/projectActions';
-import type { OpenChamberProjectAction, ProjectSetupSource } from '@/lib/openchamberConfig';
+import type { OhPiChamberProjectAction, ProjectSetupSource } from '@/lib/ohpichamberConfig';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useDeviceInfo } from '@/lib/device';
@@ -34,7 +34,7 @@ const createActionId = (): string => {
 };
 
 export type ProjectActionEditorTarget = {
-  action: OpenChamberProjectAction | null;
+  action: OhPiChamberProjectAction | null;
   source: ProjectSetupSource;
 };
 
@@ -42,7 +42,7 @@ export const ProjectActionEditorDialog: React.FC<{
   target: ProjectActionEditorTarget | null;
   canShare: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (action: OpenChamberProjectAction, to: ProjectSetupSource) => Promise<boolean>;
+  onSave: (action: OhPiChamberProjectAction, to: ProjectSetupSource) => Promise<boolean>;
   onDelete: () => Promise<boolean>;
 }> = ({ target, canShare, onOpenChange, onSave, onDelete }) => {
   const { t } = useI18n();
@@ -50,7 +50,7 @@ export const ProjectActionEditorDialog: React.FC<{
   const isDesktopShellApp = React.useMemo(() => isDesktopShell(), []);
   const desktopSshInstances = useDesktopSshStore((state) => state.instances);
   const loadDesktopSsh = useDesktopSshStore((state) => state.load);
-  const [draft, setDraft] = React.useState<OpenChamberProjectAction>({ id: '', name: '', command: '' });
+  const [draft, setDraft] = React.useState<OhPiChamberProjectAction>({ id: '', name: '', command: '' });
   const [source, setSource] = React.useState<ProjectSetupSource>('personal');
   const [busy, setBusy] = React.useState(false);
 
@@ -70,7 +70,7 @@ export const ProjectActionEditorDialog: React.FC<{
     [desktopSshInstances, isDesktopShellApp],
   );
 
-  const update = (patch: Partial<OpenChamberProjectAction>) => setDraft((current) => ({ ...current, ...patch }));
+  const update = (patch: Partial<OhPiChamberProjectAction>) => setDraft((current) => ({ ...current, ...patch }));
   const platforms = draft.platforms ?? [];
   const openUrl = draft.autoOpenUrl === true;
   const togglePlatform = (platform: Platform) => {

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Project directory activation and server-owned project config storage. `POST /api/openchamber/directory` validates a path, registers it in OpenChamber's project list if absent, and persists `activeProjectId` and `lastDirectory`. With `{ create: true }`, it creates the directory before validation (including outside the active workspace); if validation or settings persistence fails afterward, the created directory remains on disk.
+Project directory activation and server-owned project config storage. `POST /api/ohpichamber/directory` validates a path, registers it in OhPiChamber's project list if absent, and persists `activeProjectId` and `lastDirectory`. With `{ create: true }`, it creates the directory before validation (including outside the active workspace); if validation or settings persistence fails afterward, the created directory remains on disk.
 
 Each project's personal config lives at `~/.config/ohpichamber/projects/<projectId>.json` (this module is its sole writer):
 
@@ -11,9 +11,9 @@ Each project's personal config lives at `~/.config/ohpichamber/projects/<project
 | `version`, `scheduledTasks`, `scheduledWorktreeCleanups` | `project-config.js` | `/api/projects/:projectId/scheduled-tasks/*` and cleanup recovery |
 | `setup-worktree`, `setup-worktree-wait`, `teardownWorktree`, `createWorktreeCommand`, `projectActions`, `projectActionsPrimaryId`, `draftStarters`, `notesTodosInRepository`, `projectPath` | `project-setup.js` (`readProjectSetup` / `updateProjectSetup`) | `GET/PUT /api/projects/:projectId/config` (`routes.js`) |
 
-Notes, todos, and plans live in `packages/web/server/lib/project-context` (`notesTodosInRepository` switches notes/todos to `<repo>/.openchamber/notes-todos.json`, resolved by `resolveNotesTodosFile`, notifying `onNotesTodosStorageChanged` on toggle). Project environment variables/commands live in `environment.json` (`0600`, `packages/web/server/lib/environment`).
+Notes, todos, and plans live in `packages/web/server/lib/project-context` (`notesTodosInRepository` switches notes/todos to `<repo>/.ohpichamber/notes-todos.json`, resolved by `resolveNotesTodosFile`, notifying `onNotesTodosStorageChanged` on toggle). Project environment variables/commands live in `environment.json` (`0600`, `packages/web/server/lib/environment`).
 
-Optional team config lives at `<repo>/.openchamber/project.json` (`version: 1`; `setupWorktree`, `setupWorktreeWait`, `teardownWorktree`, `projectActions`, `draftStarters`, `plansDir`, and `magicPrompts`, owned by `../magic-prompts`). `GET /api/projects/:projectId/config` returns the merged top-level view alongside separate `shared` and `personal` blocks:
+Optional team config lives at `<repo>/.ohpichamber/project.json` (`version: 1`; `setupWorktree`, `setupWorktreeWait`, `teardownWorktree`, `projectActions`, `draftStarters`, `plansDir`, and `magicPrompts`, owned by `../magic-prompts`). `GET /api/projects/:projectId/config` returns the merged top-level view alongside separate `shared` and `personal` blocks:
 
 | Field | Merge rule |
 |---|---|
@@ -32,9 +32,9 @@ A malformed shared file or a `plansDir` outside the repo sets `shared.status: "i
 
 `updateSharedProjectSetup` (`PUT /api/projects/:projectId/config/shared`) and `updateSharedProjectEntry` (for `magicPrompts`) both take the project write lock (`<projectsDir>/<id>.json.lock`) and write atomically via a temporary sibling.
 
-The Host resolves the checkout to its canonical root and rejects symlinked `.openchamber` directories or `project.json` files on read, write, and reset (rechecking after directory creation and using exclusive temp files). Unsafe paths fail as invalid rather than silently acting as empty config.
+The Host resolves the checkout to its canonical root and rejects symlinked `.ohpichamber` directories or `project.json` files on read, write, and reset (rechecking after directory creation and using exclusive temp files). Unsafe paths fail as invalid rather than silently acting as empty config.
 
-`updateSharedProjectSetup` replaces supplied setup keys (treating broken JSON as empty for repair, preserving unknown keys), formats with `version` first, updates the writer's `sharedTrustHash` so the writer is not re-prompted (teammates still are), and removes the file (and empty `.openchamber` dir) if empty. It refuses a checkout that does not exist. Moving entries between shared and personal writes destination before removing source (`packages/ui/src/components/sections/projects/projectSetupModel.ts`), so a failed second write leaves the entry in both files, never in neither. `updateSharedProjectEntry` never repairs invalid files (`shared_config_invalid`), leaves unknown fields intact, and removes the file if only `version` remains.
+`updateSharedProjectSetup` replaces supplied setup keys (treating broken JSON as empty for repair, preserving unknown keys), formats with `version` first, updates the writer's `sharedTrustHash` so the writer is not re-prompted (teammates still are), and removes the file (and empty `.ohpichamber` dir) if empty. It refuses a checkout that does not exist. Moving entries between shared and personal writes destination before removing source (`packages/ui/src/components/sections/projects/projectSetupModel.ts`), so a failed second write leaves the entry in both files, never in neither. `updateSharedProjectEntry` never repairs invalid files (`shared_config_invalid`), leaves unknown fields intact, and removes the file if only `version` remains.
 
 ### Trust
 
@@ -47,7 +47,7 @@ The Host resolves the checkout to its canonical root and rejects symlinked `.ope
 - `project-config.js` — `createProjectConfigRuntime`: atomic read/write, cross-process file lock, scheduled-task normalization, project-setup access.
 - `task-text-limits.ts` — enforces 80-char task name and 20,000-char prompt limits on `upsertScheduledTask` (clamping older stored tasks on read).
 - `project-setup.js` — sanitizers, `parseSharedProjectConfig`, `normalizePlansDir`, `mergeProjectSetup`, and personal views.
-- `routes.js` — `/api/openchamber/directory` and `/api/projects/:projectId/config*` (both on `server-frame/core-routes.ts` JSON-body allowlist).
+- `routes.js` — `/api/ohpichamber/directory` and `/api/projects/:projectId/config*` (both on `server-frame/core-routes.ts` JSON-body allowlist).
 
 ## Invariants
 
@@ -60,5 +60,5 @@ The Host resolves the checkout to its canonical root and rejects symlinked `.ope
 - Toggling `notesTodosInRepository` delegates to `project-context`'s `switchNotesTodosStorage` under its lock.
 - Malformed keys return `400` (`projectSetupPatchToStored`) without modifying disk; well-shaped keys sanitize values.
 - Config filenames and sibling folders use `projectConfigFileStemOf`: raw id up to 200 chars, `path_sha256_<hex>` beyond that (preventing `ENAMETOOLONG` with `.tmp-*` and `.json.lock` suffixes while preserving the `path_` prefix for orphan recovery). Legacy long-named files are read when bounded files are absent (treating `ENAMETOOLONG` as missing on the legacy path only) and migrated on next write; legacy 201–255-char folders are merged into bounded folders at startup by `settings/settings-runtime.js`.
-- Clients never compose config paths (`packages/ui/src/lib/openchamberConfig.ts` uses HTTP across web, desktop, and mobile).
-- `OPENCHAMBER_DATA_DIR` relocates project configs; custom roots receive a one-time copy of `projects/`, `themes/`, and `speech-models/` from `~/.config/ohpichamber` (`lib/data-dir-migration.js`).
+- Clients never compose config paths (`packages/ui/src/lib/ohpichamberConfig.ts` uses HTTP across web, desktop, and mobile).
+- `OHPICHAMBER_DATA_DIR` relocates project configs; custom roots receive a one-time copy of `projects/`, `themes/`, and `speech-models/` from `~/.config/ohpichamber` (`lib/data-dir-migration.js`).

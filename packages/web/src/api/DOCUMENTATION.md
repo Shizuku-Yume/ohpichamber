@@ -2,7 +2,7 @@
 
 ## Ownership
 
-`packages/web/src/api` is the browser runtime's wire layer between `@openchamber/ui` and an OpenChamber server. It owns the HTTP routes, the zod parsers that turn server answers into the UI's neutral API types, and the compatibility adapters for older servers. It does not own UI state or domain presentation.
+`packages/web/src/api` is the browser runtime's wire layer between `@ohpichamber/ui` and an OhPiChamber server. It owns the HTTP routes, the zod parsers that turn server answers into the UI's neutral API types, and the compatibility adapters for older servers. It does not own UI state or domain presentation.
 
 Every provider read and mutation goes through `/api/source-control/<provider>/...` (`source-control-providers.ts`), and every tracker call through `/api/tracker/<provider>/...`, except the legacy fallbacks described below. `packages/ui` never names a provider or a wire shape. `source-control.ts` keeps the shared request, mutation and receipt parsing; `source-control-branch-writes.ts` holds the base, update-branch and rebase writes.
 

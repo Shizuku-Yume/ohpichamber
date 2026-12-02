@@ -6,7 +6,7 @@ import type { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-m
 import { RpcGoalController, type RpcGoalCommand, type RpcGoalResult, type RpcGoalSession } from '@oh-my-pi/pi-coding-agent/modes/rpc/rpc-goal';
 import type { AgentSessionEvent } from '@oh-my-pi/pi-coding-agent/session/agent-session-events';
 import { z } from 'zod';
-import { SessionModeSchema, type SessionMode } from '@openchamber/agent-contract';
+import { SessionModeSchema, type SessionMode } from '@ohpichamber/agent-contract';
 import type { AgentSession } from '@oh-my-pi/pi-coding-agent/session/agent-session';
 import { isMCPToolName } from '@oh-my-pi/pi-coding-agent/tools/builtin-names';
 import type { PlanProposalHandler } from '@oh-my-pi/pi-coding-agent/tools/resolve';
@@ -242,9 +242,9 @@ export function readSessionMode(manager: SessionManager): SessionMode {
  * worker's bootstrap environment from its own settings; the worker only reads
  * them, so the Bun side never touches the Host preference file.
  */
-const GOAL_CHECKER_ENV = 'OPENCHAMBER_SESSION_GOAL_CHECKER';
-const GOAL_MAX_TURNS_ENV = 'OPENCHAMBER_SESSION_GOAL_MAX_AUTO_TURNS';
-const PLAN_ALLOW_AGENTS_ENV = 'OPENCHAMBER_PLAN_ALLOW_AGENTS';
+const GOAL_CHECKER_ENV = 'OHPICHAMBER_SESSION_GOAL_CHECKER';
+const GOAL_MAX_TURNS_ENV = 'OHPICHAMBER_SESSION_GOAL_MAX_AUTO_TURNS';
+const PLAN_ALLOW_AGENTS_ENV = 'OHPICHAMBER_PLAN_ALLOW_AGENTS';
 export const DEFAULT_GOAL_MAX_AUTO_TURNS = 20;
 export const GOAL_MAX_AUTO_TURNS_LIMIT = 200;
 export type GoalChecker = 'classifier' | 'small-model';

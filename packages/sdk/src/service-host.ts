@@ -3,7 +3,7 @@ import type { JsonValue } from './contract.ts';
 import type { GuestTone } from './manifest.ts';
 
 export const SERVICE_HOST_PATH = '/service/call';
-export const OPENCHAMBER_HOST_CALLBACK_URL_ENV = 'OPENCHAMBER_HOST_CALLBACK_URL';
+export const OHPICHAMBER_HOST_CALLBACK_URL_ENV = 'OHPICHAMBER_HOST_CALLBACK_URL';
 
 export const SERVICE_PROMPT_MAX = 64_000;
 export const SERVICE_INSTRUCTIONS_MAX = 4_096;
@@ -162,8 +162,8 @@ export type ServiceHost = {
 
 export const createServiceHost = ({ env }: { env: ServiceHostEnv }): ServiceHost => {
   const call = async <M extends ServiceHostMethod>(method: M, input: ServiceHostCalls[M]['input']): Promise<ServiceHostCalls[M]['result']> => {
-    const base = env[OPENCHAMBER_HOST_CALLBACK_URL_ENV];
-    const token = env.OPENCHAMBER_SERVICE_TOKEN;
+    const base = env[OHPICHAMBER_HOST_CALLBACK_URL_ENV];
+    const token = env.OHPICHAMBER_SERVICE_TOKEN;
     if (!base || !token) throw new ServiceHostError('This service was not started by OhPiChamber.', 'HOST_UNAVAILABLE', 0);
     let response: Response;
     try {

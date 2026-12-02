@@ -41,7 +41,7 @@ describe('vcsInitRefusal', () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  const header = (directory) => ({ 'x-openchamber-directory': encodeURIComponent(directory) });
+  const header = (directory) => ({ 'x-ohpichamber-directory': encodeURIComponent(directory) });
 
   it('lets an ordinary project directory through', async () => {
     expect(await vcsInitRefusal('POST', '/api/vcs/init', header(project), home)).toBeNull();
@@ -68,12 +68,12 @@ describe('vcsInitRefusal', () => {
   });
 
   it('unwraps a header the browser re-encoded once more', async () => {
-    const doubled = { 'x-openchamber-directory': encodeURIComponent(encodeURIComponent(home)), 'x-openchamber-directory-encoding': 'uri' };
+    const doubled = { 'x-ohpichamber-directory': encodeURIComponent(encodeURIComponent(home)), 'x-ohpichamber-directory-encoding': 'uri' };
     expect(await vcsInitRefusal('POST', '/api/vcs/init', doubled, home)).toMatch(/home directory/);
   });
 
-  it('prefers x-openchamber-directory over legacy x-opencode-directory and keeps legacy fallback', async () => {
-    expect(await vcsInitRefusal('POST', '/api/vcs/init', { 'x-openchamber-directory': project, 'x-opencode-directory': home }, home)).toBeNull();
+  it('prefers x-ohpichamber-directory over legacy x-opencode-directory and keeps legacy fallback', async () => {
+    expect(await vcsInitRefusal('POST', '/api/vcs/init', { 'x-ohpichamber-directory': project, 'x-opencode-directory': home }, home)).toBeNull();
     expect(await vcsInitRefusal('POST', '/api/vcs/init', { 'x-opencode-directory': encodeURIComponent(home) }, home)).toMatch(/home directory/);
   });
 

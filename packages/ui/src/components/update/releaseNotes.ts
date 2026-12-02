@@ -54,7 +54,7 @@ export function parseReleaseNotesMarkdown(content: string): ReleaseNotesContent 
 
 export async function fetchReleaseNotes(version: string, since: string | null, signal?: AbortSignal): Promise<ReleaseNotesRelease[] | null> {
   try {
-    const response = await runtimeFetch('/api/openchamber/release-notes', {
+    const response = await runtimeFetch('/api/ohpichamber/release-notes', {
       query: since ? { version, since } : { version },
       headers: { Accept: 'application/json' },
       signal,

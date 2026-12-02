@@ -80,7 +80,7 @@ describe('buildHostOmpCommandContext', () => {
   });
 
   it('marks the runtime unstable in the desktop in-process server, so install requires the complete copy', () => {
-    // The desktop injects OPENCHAMBER_RUNTIME=desktop (through
+    // The desktop injects OHPICHAMBER_RUNTIME=desktop (through
     // assignInjectedEnv, so the stripped env no longer carries it) and
     // OHPICHAMBER_BUN pointing into packaged resources — an AppImage mount on
     // Linux. A launcher rendered against those paths breaks on the next
@@ -103,15 +103,15 @@ describe('buildHostOmpCommandContext', () => {
         },
       });
       const desktopEnv = {
-        OPENCHAMBER_RUNTIME: 'desktop',
-        OPENCHAMBER_INJECTED_ENV: 'OPENCHAMBER_RUNTIME,OHPICHAMBER_BUN',
+        OHPICHAMBER_RUNTIME: 'desktop',
+        OHPICHAMBER_INJECTED_ENV: 'OHPICHAMBER_RUNTIME,OHPICHAMBER_BUN',
         OHPICHAMBER_BUN: '/tmp/OhPiChamber.AppImage.mounted/agent-runtime/bun',
       };
       const context = buildHostOmpCommandContext({ env: desktopEnv, homeDir: os.tmpdir(), resolveRuntime: resolver });
       expect(context).not.toBeNull();
       expect(context.runtime.stable).toBe(false);
       // The injected variables never reach the launcher's environment either.
-      expect(context.env.OPENCHAMBER_RUNTIME).toBeUndefined();
+      expect(context.env.OHPICHAMBER_RUNTIME).toBeUndefined();
       expect(context.env.OHPICHAMBER_BUN).toBeUndefined();
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

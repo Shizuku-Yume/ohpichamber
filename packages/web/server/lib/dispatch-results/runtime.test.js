@@ -103,7 +103,7 @@ describe('dispatch-results canonical consumer', () => {
       messages: [{ turnId: 'turn-2', role: 'assistant', parts: [{ type: 'text', content: 'done' }] }],
     }, 10);
     expect(outcome).toEqual({ state: 'completed', text: 'done', errorMessage: '' });
-    expect(buildDispatchResultMessage({ sessionId: 'ses_child', title: 'worker', outcome }).metadata).toEqual({ source: 'openchamber-session', sessionID: 'ses_child', state: 'completed', title: 'worker' });
+    expect(buildDispatchResultMessage({ sessionId: 'ses_child', title: 'worker', outcome }).metadata).toEqual({ source: 'ohpichamber-session', sessionID: 'ses_child', state: 'completed', title: 'worker' });
   });
 
   it('returns terminal reply text when an initial post-dispatch turn only has tool calls', () => {

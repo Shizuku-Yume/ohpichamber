@@ -138,7 +138,7 @@ export async function prepareSkillsFromRepository<Result>(
   }
   const cloneUrl = identity?.transport === 'ssh' ? parsed.cloneUrlSsh : parsed.cloneUrlHttps;
   void removeStaleCatalogFolders();
-  const tempBase = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'openchamber-skills-install-'));
+  const tempBase = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-skills-install-'));
 
   try {
     const cloned = await cloneRepo({ cloneUrl, identity, credentialResolver, tempDir: tempBase, ref: parsed.ref });
@@ -161,7 +161,7 @@ export async function prepareSkillsFromRepository<Result>(
       return { ok: false, error: { kind: 'unknown', message: checkoutResult.stderr || checkoutResult.message || 'Failed to checkout repository' } };
     }
 
-    const stagingRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'openchamber-skills-stage-'));
+    const stagingRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-skills-stage-'));
     try {
       const installations: PreparedSkillDirectory[] = [];
       for (const plan of skillPlans) {

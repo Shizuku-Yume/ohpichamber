@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { AdvisorMessage, AdvisorTimelineCard } from './AdvisorMessage';
 import { useAdvisorStore } from '@/stores/useAdvisorStore';
 import { I18nProvider } from '@/lib/i18n';
-import type { AdvisorNote, AdvisorYieldedEvent } from '@openchamber/agent-contract';
+import type { AdvisorNote, AdvisorYieldedEvent } from '@ohpichamber/agent-contract';
 describe('AdvisorMessage', () => {
   test('renders null when there are no notes', () => {
     const windowInstance = new Window();

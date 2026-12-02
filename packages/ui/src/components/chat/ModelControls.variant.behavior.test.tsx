@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from '
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import { installSessionSnapshot } from '@/sync/event-reducer';
-import type { Agent, Message, Model, Provider, Session, Workspace } from '@openchamber/agent-contract';
+import type { Agent, Message, Model, Provider, Session, Workspace } from '@ohpichamber/agent-contract';
 import type { MobileControlsPanel } from './mobileControlsUtils';
 import { CanonicalClient } from '@/api/canonicalClient';
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
@@ -103,11 +103,11 @@ const projects = spyOn(client, 'listProjects').mockResolvedValue({ items: [], er
 const workspaces = spyOn(client, 'listWorkspaces').mockResolvedValue({ items: [], errors: {} });
 afterAll(() => { bootstrap.mockRestore(); projects.mockRestore(); workspaces.mockRestore(); });
 
-const theme = getThemeById('openchamber-dark');
+const theme = getThemeById('ohpichamber-dark');
 if (!theme) throw new Error('Expected built-in theme');
 const themeContext: ThemeContextValue = {
   currentTheme: theme, availableThemes: [theme], customThemeIds: [], customThemesLoading: false,
-  isSystemPreference: false, themeMode: 'dark', lightThemeId: 'openchamber-light', darkThemeId: 'openchamber-dark',
+  isSystemPreference: false, themeMode: 'dark', lightThemeId: 'ohpichamber-light', darkThemeId: 'ohpichamber-dark',
   setTheme: () => undefined, setSystemPreference: () => undefined, setThemeMode: () => undefined,
   setLightThemePreference: () => undefined, setDarkThemePreference: () => undefined,
   reloadCustomThemes: async () => undefined, importTheme: async () => theme, deleteImportedTheme: async () => undefined,

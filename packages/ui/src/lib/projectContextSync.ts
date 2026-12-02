@@ -1,5 +1,5 @@
 import { isServerOffline } from '@/lib/server-offline';
-import { subscribeOpenchamberEvents } from './openchamberEvents';
+import { subscribeOhpichamberEvents } from './ohpichamberEvents';
 import { resolveProjectContextId, type ProjectRef } from './projectContextApi';
 import { getRuntimeKey } from './runtime-switch';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
@@ -35,7 +35,7 @@ export const observeProjectContext = (
     });
   };
 
-  const releaseEvents = subscribeOpenchamberEvents(event => {
+  const releaseEvents = subscribeOhpichamberEvents(event => {
     if ((event.type === 'project-context-changed' && event.projectId === projectId)
       || event.type === 'event-stream-ready') refresh();
   });

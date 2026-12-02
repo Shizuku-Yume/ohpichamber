@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Message, RuntimeSession } from '@openchamber/agent-contract';
+import type { Message, RuntimeSession } from '@ohpichamber/agent-contract';
 import { useUIStore } from '@/stores/useUIStore';
 import { I18nProvider } from '@/lib/i18n';
 import { SyncProvider } from '@/sync/sync-context';
@@ -141,7 +141,7 @@ describe('mounted turn telemetry with canonical sync stores', () => {
   });
 
   test('runtime identity changes discard retained results even with equal directory and session IDs', async () => {
-    Object.defineProperty(window, '__OPENCHAMBER_API_BASE_URL__', { value: 'https://second-runtime.test', configurable: true });
+    Object.defineProperty(window, '__OHPICHAMBER_API_BASE_URL__', { value: 'https://second-runtime.test', configurable: true });
     await render();
     expect(container.textContent).not.toContain('100 ↑ · 20 ↓');
   });

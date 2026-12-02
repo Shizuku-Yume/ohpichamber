@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { JsonObject } from '@openchamber/agent-contract';
+import type { JsonObject } from '@ohpichamber/agent-contract';
 import { preferredDisplayContent, resolveExpandedInputPreview } from './toolDisplayContent';
 describe('preferredDisplayContent', () => {
     test('prefers non-empty string displayContent for grep and ast_grep', () => {

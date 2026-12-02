@@ -5,7 +5,7 @@ import { ReferenceLinkChipsContext, useSessionReferenceLinkChips, withReferenceL
 import { cn } from '@/lib/utils';
 import { isInvisibleText } from '@/lib/invisibleText';
 import { Icon } from '@/components/icon/Icon';
-import type { Part, Session } from '@openchamber/agent-contract';
+import type { Part, Session } from '@ohpichamber/agent-contract';
 
 type AttachmentFile = { mime?: string; url?: string; filename?: string; mimeType?: string };
 import {
@@ -108,7 +108,7 @@ const UserTextPart: React.FC<UserTextPartProps> = ({
     const openContextFile = useUIStore((state) => state.openContextFile);
     const effectiveDirectory = useEffectiveDirectory();
     const { sessionId } = useChatSessionSelection();
-    const selectLinkedItems = React.useCallback((session: Session | undefined) => session?.metadata?.openchamber?.linked_issues, []);
+    const selectLinkedItems = React.useCallback((session: Session | undefined) => session?.metadata?.ohpichamber?.linked_issues, []);
     const linkedItems = useSessionSelector(sessionId ?? '', effectiveDirectory, selectLinkedItems);
     const referenceChips = useSessionReferenceLinkChips(textContent, linkedItems);
     const { t } = useI18n();
@@ -338,7 +338,7 @@ const UserTextPart: React.FC<UserTextPartProps> = ({
                 node.slice(0, idx),
                 <span
                     key={`agent-${index}`}
-                    data-openchamber-agent-mention="true"
+                    data-ohpichamber-agent-mention="true"
                     dir="ltr"
                     className="text-primary [unicode-bidi:isolate]"
                 >

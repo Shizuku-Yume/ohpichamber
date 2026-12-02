@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Model, Provider } from '@openchamber/agent-contract';
+import type { Model, Provider } from '@ohpichamber/agent-contract';
 import { DEFAULT_CONTEXT_LIMIT, EMPTY_TOKEN_BREAKDOWN, readTokenBreakdown, resolveContextModel } from './contextSidebarModel';
 
 const model = (providerId: string, modelId: string, contextWindow: number, maxOutputTokens = 100): Model => ({

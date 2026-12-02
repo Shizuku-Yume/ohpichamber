@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PromptRequestSchema } from '@openchamber/agent-contract';
+import { PromptRequestSchema } from '@ohpichamber/agent-contract';
 import { createExistingSessionTasks, createScheduledTaskContext } from './existing-session.js';
 import { createScheduledTaskService } from './service.js';
 import { createScheduledPromptExpander } from './file-resource-prompt.js';

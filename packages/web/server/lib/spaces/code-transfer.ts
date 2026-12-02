@@ -13,9 +13,9 @@ const GIT_VERSION_FLOOR_TEXT = '2.29';
 
 export const SNAPSHOT_IDENTITY: Readonly<Record<string, string>> = Object.freeze({
   GIT_AUTHOR_NAME: 'OhPiChamber',
-  GIT_AUTHOR_EMAIL: 'spaces@openchamber.invalid',
+  GIT_AUTHOR_EMAIL: 'spaces@ohpichamber.invalid',
   GIT_COMMITTER_NAME: 'OhPiChamber',
-  GIT_COMMITTER_EMAIL: 'spaces@openchamber.invalid',
+  GIT_COMMITTER_EMAIL: 'spaces@ohpichamber.invalid',
 });
 
 export const EXT_UNCARRIABLE = new RegExp(
@@ -32,7 +32,7 @@ const errorDetailSchema = z.object({
   message: z.string().optional(),
 });
 
-export const spaceRefPrefix = (spaceId: string): string => `refs/openchamber/spaces/${requireSpaceId(spaceId)}/`;
+export const spaceRefPrefix = (spaceId: string): string => `refs/ohpichamber/spaces/${requireSpaceId(spaceId)}/`;
 export const startRef = (spaceId: string): string => `${spaceRefPrefix(spaceId)}start`;
 
 export const line = (text: string): string => text.replace(/\r?\n$/, '');
@@ -106,7 +106,7 @@ export function createTransferSession({
   ): Promise<Result> => {
     let directory: string;
     try {
-      directory = await fs.mkdtemp(path.join(temporaryDirectory, `openchamber-${name.replace(' ', '-')}-`));
+      directory = await fs.mkdtemp(path.join(temporaryDirectory, `ohpichamber-${name.replace(' ', '-')}-`));
     } catch (error) {
       const detail = errorDetailSchema.safeParse(error).data;
       const message = error instanceof Error ? error.message : (detail?.message ?? String(error));

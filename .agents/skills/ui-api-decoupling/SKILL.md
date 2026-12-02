@@ -1,6 +1,6 @@
 ---
 name: ui-api-decoupling
-description: Use when creating or modifying OpenChamber shared UI data access, Canonical Client calls, `RuntimeAPIs`, runtime fetch/auth/URLs, authenticated browser assets, bridges/proxies, runtime switching, or server API routes.
+description: Use when creating or modifying OhPiChamber shared UI data access, Canonical Client calls, `RuntimeAPIs`, runtime fetch/auth/URLs, authenticated browser assets, bridges/proxies, runtime switching, or server API routes.
 ---
 
 # UI API Decoupling
@@ -8,7 +8,7 @@ description: Use when creating or modifying OpenChamber shared UI data access, C
 ## Core Boundary
 
 - Agent API calls use `canonicalClient` (`@/api/canonicalClient`) through the Host Gateway `/api/agent/v1` (see `.workflow/design/architecture.md` and `contracts.md`); OMP SDK objects stay private to the Bun Agent Service.
-- OpenChamber-owned HTTP capabilities use `RuntimeAPIs` where runtime-specific behavior exists, otherwise explicit OpenChamber routes through `runtimeFetch`.
+- OhPiChamber-owned HTTP capabilities use `RuntimeAPIs` where runtime-specific behavior exists, otherwise explicit OhPiChamber routes through `runtimeFetch`.
 - Browser/realtime consumers use shared runtime URL/socket helpers.
 - Shared UI never hardcodes localhost, ports, API origins, credentials, or one runtime's transport assumptions.
 - Treat runtime adapters as the imperative shell: they own transport, auth, serialization, and platform mechanics. Shared feature code receives trusted contracts and owns domain decisions.
@@ -17,8 +17,8 @@ description: Use when creating or modifying OpenChamber shared UI data access, C
 
 | Need | Correct path |
 |---|---|
-| Agent API endpoint (`/api/agent/v1`) | `canonicalClient` (`@/api/canonicalClient`) with `@openchamber/agent-contract` schemas |
-| OpenChamber HTTP route | `runtimeFetch('/api/...')` |
+| Agent API endpoint (`/api/agent/v1`) | `canonicalClient` (`@/api/canonicalClient`) with `@ohpichamber/agent-contract` schemas |
+| OhPiChamber HTTP route | `runtimeFetch('/api/...')` |
 | Runtime-owned capability | Extend `RuntimeAPIs` and implement each applicable runtime |
 | Browser-owned authenticated URL | Runtime URL resolver and scoped URL auth |
 | SSE/WebSocket | Owning realtime transport; also load `relay-transport` |
@@ -99,7 +99,7 @@ Re-parse values obtained after a switch at their owning boundary. A type establi
 
 ## Verification
 
-- Agent calls go through `canonicalClient` and `@openchamber/agent-contract`.
+- Agent calls go through `canonicalClient` and `@ohpichamber/agent-contract`.
 - Server routes are registered explicitly with no generic proxy fallback.
 - Request fidelity, auth, abort, query, and body behavior are tested.
 - Browser/realtime auth uses narrow allowlists and scoped tokens.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Message, SessionSnapshot } from '@openchamber/agent-contract';
+import type { Message, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { computeGuestSessionTokens } from './session-tokens';
 
 const message: Message = {

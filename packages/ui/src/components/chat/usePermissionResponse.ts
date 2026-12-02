@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ApprovalRequest } from '@openchamber/agent-contract';
+import type { ApprovalRequest } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import * as sessionActions from '@/sync/session-actions';

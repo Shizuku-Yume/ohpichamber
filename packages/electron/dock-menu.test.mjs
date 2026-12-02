@@ -30,10 +30,10 @@ test('localizes native actions and untitled fallback', () => {
 
 test('jump list shares the cap and order and launches the existing session deep-link route', () => {
   const sessions = Array.from({ length: 15 }, (_, index) => ({ id: `ses_${index}`, title: `Session ${index}`, directory: '/project' }));
-  const list = buildUnreadJumpList({ dockUnreadSessions: sessions }, { execPath: 'C:\\Program Files\\OpenChamber.exe', locale: 'uk' });
+  const list = buildUnreadJumpList({ dockUnreadSessions: sessions }, { execPath: 'C:\\Program Files\\OhPiChamber.exe', locale: 'uk' });
   assert.equal(list[0].name, 'Непрочитані');
   assert.equal(list[0].items.length, 10);
-  assert.equal(list[0].items[0].program, 'C:\\Program Files\\OpenChamber.exe');
+  assert.equal(list[0].items[0].program, 'C:\\Program Files\\OhPiChamber.exe');
   assert.equal(list[0].items[0].args, '"ohpichamber://session/ses_0?source=jump-list"');
   assert.equal(list[0].items[9].title, 'Session 9');
   assert.equal(list[1].items[0].args, '--mark-all-read');

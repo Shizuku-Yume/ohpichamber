@@ -1,11 +1,11 @@
 
 import { z } from 'zod';
 
-const ISOLATED_WORLD = 'openchamber-agent';
+const ISOLATED_WORLD = 'ohpichamber-agent';
 
-const ANNOTATION_WORLD = 'openchamber-annotation';
-const ANNOTATION_BINDING = '__openchamberAnnotationSend';
-const ANNOTATION_RECEIVER = '__openchamberAnnotationReceive';
+const ANNOTATION_WORLD = 'ohpichamber-annotation';
+const ANNOTATION_BINDING = '__ohpichamberAnnotationSend';
+const ANNOTATION_RECEIVER = '__ohpichamberAnnotationReceive';
 const MAX_ANNOTATION_MESSAGES = 20;
 const MAX_ANNOTATION_WAIT_MS = 25_000;
 

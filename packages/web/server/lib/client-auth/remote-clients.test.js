@@ -14,7 +14,7 @@ const received = (headers) => {
 };
 
 const createRuntime = async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-remote-clients-test-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-remote-clients-test-'));
   const runtime = createRemoteClientAuthRuntime({
     fsPromises: fs,
     path,
@@ -94,15 +94,15 @@ describe('remote client auth runtime', () => {
   it('keeps the replaced record label on a dedupe re-mint without an explicit label', async () => {
     const { dir, runtime } = await createRuntime();
     try {
-      await runtime.createClient({ label: 'Iryna iPhone', dedupeKey: 'mobile:device-1', fallbackLabel: 'OpenChamber Mobile' });
-      const remint = await runtime.createClient({ dedupeKey: 'mobile:device-1', fallbackLabel: 'OpenChamber Mobile' });
+      await runtime.createClient({ label: 'Iryna iPhone', dedupeKey: 'mobile:device-1', fallbackLabel: 'OhPiChamber Mobile' });
+      const remint = await runtime.createClient({ dedupeKey: 'mobile:device-1', fallbackLabel: 'OhPiChamber Mobile' });
       expect(remint.client.label).toBe('Iryna iPhone');
 
-      const renamed = await runtime.createClient({ label: 'Work phone', dedupeKey: 'mobile:device-1', fallbackLabel: 'OpenChamber Mobile' });
+      const renamed = await runtime.createClient({ label: 'Work phone', dedupeKey: 'mobile:device-1', fallbackLabel: 'OhPiChamber Mobile' });
       expect(renamed.client.label).toBe('Work phone');
 
-      const fresh = await runtime.createClient({ dedupeKey: 'mobile:device-2', fallbackLabel: 'OpenChamber Mobile' });
-      expect(fresh.client.label).toBe('OpenChamber Mobile');
+      const fresh = await runtime.createClient({ dedupeKey: 'mobile:device-2', fallbackLabel: 'OhPiChamber Mobile' });
+      expect(fresh.client.label).toBe('OhPiChamber Mobile');
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -130,7 +130,7 @@ describe('remote client auth runtime', () => {
 
       // A request the relay dispatcher stamped is the authoritative proof the
       // device uses the relay.
-      const relayReq = received({ 'x-openchamber-relay-connection': 'conn-1', ...relayProofHeaders() });
+      const relayReq = received({ 'x-ohpichamber-relay-connection': 'conn-1', ...relayProofHeaders() });
       const authenticated = await runtime.authenticateBearerToken(created.token, relayReq);
       expect(authenticated?.ok).toBe(true);
       expect(authenticated?.client.usesRelay).toBe(true);
@@ -154,9 +154,9 @@ describe('remote client auth runtime', () => {
       // The LAN case and the same-host proxy case look the same to the server:
       // client-chosen headers, whichever address the connection comes from.
       const forgedRequests = [
-        { headers: { 'x-openchamber-relay-connection': 'forged' } },
-        { headers: { 'x-openchamber-relay-connection': 'forged', 'x-openchamber-relay-proof': 'guess' } },
-        { headers: { 'x-openchamber-relay-connection': 'forged', 'x-openchamber-relay-proof': '' } },
+        { headers: { 'x-ohpichamber-relay-connection': 'forged' } },
+        { headers: { 'x-ohpichamber-relay-connection': 'forged', 'x-ohpichamber-relay-proof': 'guess' } },
+        { headers: { 'x-ohpichamber-relay-connection': 'forged', 'x-ohpichamber-relay-proof': '' } },
       ];
 
       for (const forged of forgedRequests) {

@@ -11,8 +11,8 @@ import { verifyUpdateManifest } from './verify-update-manifest.mjs';
 
 const ELECTRON_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SELF = path.join(ELECTRON_DIR, 'scripts', 'windows-signpath.mjs');
-const STAGE_ENV = 'OPENCHAMBER_SIGNPATH_STAGE';
-const DIR_ENV = 'OPENCHAMBER_SIGNPATH_DIR';
+const STAGE_ENV = 'OHPICHAMBER_SIGNPATH_STAGE';
+const DIR_ENV = 'OHPICHAMBER_SIGNPATH_DIR';
 const BUILDER_UNINSTALLER_SUFFIX = '__uninstaller.exe';
 
 const APP_EXE = 'OhPiChamber.exe';

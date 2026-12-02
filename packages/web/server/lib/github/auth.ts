@@ -10,19 +10,19 @@ import { createSourceControlAuthStore } from '../source-control/auth-storage.js'
 import { hasSourceControlErrorCode, isSourceControlFiniteNumber, isSourceControlInteger } from '../source-control/input-guards.js';
 import type { AuthCredentialFields, AuthJson, AuthUser, GitHubAccountInput, GitHubCredential, GitHubCredentialInvalidation } from '../source-control/auth-storage.js';
 
-const OPENCHAMBER_DATA_DIR = process.env.OPENCHAMBER_DATA_DIR
-  ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+const OHPICHAMBER_DATA_DIR = process.env.OHPICHAMBER_DATA_DIR
+  ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
   : path.join(os.homedir(), '.config', 'ohpichamber');
 
-const STORAGE_DIR = OPENCHAMBER_DATA_DIR;
+const STORAGE_DIR = OHPICHAMBER_DATA_DIR;
 const STORAGE_FILE = path.join(STORAGE_DIR, 'github-auth.json');
 const sourceControlAuthStoreFilePath = () => path.join(
-  process.env.OPENCHAMBER_DATA_DIR
-    ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+  process.env.OHPICHAMBER_DATA_DIR
+    ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
     : path.join(os.homedir(), '.config', 'ohpichamber'),
   'source-control-auth.json',
 );
-const SETTINGS_FILE = path.join(OPENCHAMBER_DATA_DIR, 'settings.json');
+const SETTINGS_FILE = path.join(OHPICHAMBER_DATA_DIR, 'settings.json');
 const AUTH_VERSION = 3;
 
 const DEFAULT_GITHUB_CLIENT_ID = 'Ov23lizomPOC3eFYo56r';
@@ -559,7 +559,7 @@ export const removeGitHubAuthAccountForHost = (host: string, credentialId: strin
   : instanceAuthStore().github.removeAccount(host, credentialId));
 
 export function getGitHubClientId() {
-  const raw = process.env.OPENCHAMBER_GITHUB_CLIENT_ID;
+  const raw = process.env.OHPICHAMBER_GITHUB_CLIENT_ID;
   const clientId = isString(raw) ? raw.trim() : '';
   if (clientId) return clientId;
   const stored = readSettingsFile()?.githubClientId;
@@ -568,7 +568,7 @@ export function getGitHubClientId() {
 
 
 export function getGitHubScopes() {
-  const raw = process.env.OPENCHAMBER_GITHUB_SCOPES;
+  const raw = process.env.OHPICHAMBER_GITHUB_SCOPES;
   const fromEnv = isString(raw) ? raw.trim() : '';
   if (fromEnv) return fromEnv;
   const stored = readSettingsFile()?.githubScopes;

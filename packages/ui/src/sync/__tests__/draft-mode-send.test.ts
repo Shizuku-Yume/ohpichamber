@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { ensureChatsRootDirectory } from '@/lib/chatDirectories';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
-import * as openchamberConfig from '@/lib/openchamberConfig';
+import * as ohpichamberConfig from '@/lib/ohpichamberConfig';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -73,7 +73,7 @@ beforeEach(async () => {
     spyOn(hostFilesystem, 'getDirectoryAvailability').mockResolvedValue('available');
     spyOn(hostFilesystem, 'getDirectory').mockReturnValue(undefined);
     spyOn(hostFilesystem, 'setDirectory').mockImplementation(() => undefined);
-    spyOn(openchamberConfig, 'getWorktreeSetupWaitEnabled').mockResolvedValue(false);
+    spyOn(ohpichamberConfig, 'getWorktreeSetupWaitEnabled').mockResolvedValue(false);
     await ensureChatsRootDirectory();
     spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = String(input);

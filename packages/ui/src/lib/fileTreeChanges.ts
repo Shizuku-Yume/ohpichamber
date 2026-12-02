@@ -1,5 +1,5 @@
 /** Native tool mutations invalidate Host file listings independently of mounted chat parts. */
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { getNormalizedParentDirectory, normalizePath } from '@/lib/pathNormalization';
 import { isExplorationTool, isWebTool, isWriteTool } from '@/lib/toolHelpers';
 

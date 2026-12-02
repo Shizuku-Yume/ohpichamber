@@ -20,20 +20,20 @@ describe('findReferenceLinks', () => {
         const text = [
             'see https://github.com/openchamber/openchamber/issues/6649, and',
             'https://gitlab.com/group/sub/app/-/merge_requests/7.',
-            'https://linear.app/openchamber/issue/ope-282/some-title',
+            'https://linear.app/ohpichamber/issue/ope-282/some-title',
             'https://github.com/openchamber/openchamber/issues/6649',
         ].join(' ');
         expect(findReferenceLinks(text, urls, trackers)).toEqual([
             {
                 link: 'https://github.com/openchamber/openchamber/issues/6649',
-                target: { source: 'repository', provider: 'github', instance: 'github.com', owner: 'openchamber', repo: 'openchamber', kind: 'issue', number: 6649 },
+                target: { source: 'repository', provider: 'github', instance: 'github.com', owner: 'ohpichamber', repo: 'ohpichamber', kind: 'issue', number: 6649 },
             },
             {
                 link: 'https://gitlab.com/group/sub/app/-/merge_requests/7',
                 target: { source: 'repository', provider: 'gitlab', instance: 'https://gitlab.com', owner: 'group/sub', repo: 'app', kind: 'pull', number: 7 },
             },
             {
-                link: 'https://linear.app/openchamber/issue/ope-282/some-title',
+                link: 'https://linear.app/ohpichamber/issue/ope-282/some-title',
                 target: { source: 'tracker', provider: 'linear', identifier: 'OPE-282' },
             },
         ]);

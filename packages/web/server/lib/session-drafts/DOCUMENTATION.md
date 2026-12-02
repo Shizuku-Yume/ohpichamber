@@ -6,7 +6,7 @@ sidebar on the phone too and opens there with its attachments.
 
 ## Storage
 
-- `session-drafts.json` in the OpenChamber data directory: `{ version: 1,
+- `session-drafts.json` in the OhPiChamber data directory: `{ version: 1,
   drafts }`, each draft with its id, directory, project id, optional target folder id, `lead: true` when it starts a lead, text, confirmed
   mentions, attachments and times. A file that does not parse as a store is a
   500, never an empty list.
@@ -42,4 +42,4 @@ sidebar on the phone too and opens there with its attachments.
 - `GET /api/session-drafts/:id/attachments/:attachmentId`: a stored
   attachment's bytes.
 
-Writes are serialized (`routes.ts`), and each mutation that changes the store triggers `onChanged` to emit `openchamber:session-drafts-changed` to connected clients (`packages/ui/src/stores/useSessionDraftsStore.ts`, `packages/ui/src/components/session/sidebar/DOCUMENTATION.md`). If the change callback throws, the completed write remains saved and clients read it on their next load.
+Writes are serialized (`routes.ts`), and each mutation that changes the store triggers `onChanged` to emit `ohpichamber:session-drafts-changed` to connected clients (`packages/ui/src/stores/useSessionDraftsStore.ts`, `packages/ui/src/components/session/sidebar/DOCUMENTATION.md`). If the change callback throws, the completed write remains saved and clients read it on their next load.

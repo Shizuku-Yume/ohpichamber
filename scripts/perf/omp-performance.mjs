@@ -1,5 +1,5 @@
 /**
- * The R8 and new-chat latency numbers, measured on a running OpenChamber server.
+ * The R8 and new-chat latency numbers, measured on a running OhPiChamber server.
  *
  * Budgets:
  *
@@ -46,7 +46,7 @@ Measures the R8, new-chat, and stream-cadence budgets: the OMP Settings tab swit
 versus a warm session, repeated model/provider catalog reads, new chat latency, and stream cadence.
 
 Options:
-  --url <url>              OpenChamber URL (default: http://localhost:3000)
+  --url <url>              OhPiChamber URL (default: http://localhost:3000)
   --dir <path>             Project directory the workspace resolves to
                            (default: the server's active project)
   --model <provider/model> Model the dispatch scenario sends with
@@ -64,7 +64,7 @@ Options:
   --skip-ui                Skip the browser scenario (catalog and dispatch only)
   --help                   Show this help
 
-Needs a running OpenChamber server; see scripts/perf/DOCUMENTATION.md.`
+Needs a running OhPiChamber server; see scripts/perf/DOCUMENTATION.md.`
 
 const parseArgs = (argv) => {
   const options = { url: "http://localhost:3000", dir: null, model: null, reads: 8, newChatRuns: 5, settle: 14, output: null, label: null, chrome: null, profileDir: null, headless: true, skipUi: false }

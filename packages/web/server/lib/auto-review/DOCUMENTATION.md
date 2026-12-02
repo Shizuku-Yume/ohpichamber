@@ -41,7 +41,7 @@ Five consecutive send failures settle as `failed` because the loop cannot move f
 | `POST /api/auto-review/runs` | Start `{ originalSessionID, reviewSessionID, directory, handoff?, prompts }`; `409` if already running |
 | `DELETE /api/auto-review/runs/:originalSessionID` | Stop a running run or dismiss a finished one |
 
-Mutations bump `revision` and broadcast `openchamber:auto-review.updated` (`{ revision, originalSessionID, directory, run | null }`) on the control stream and WS fan-out (`packages/ui/src/stores/useAutoReviewStore.ts`).
+Mutations bump `revision` and broadcast `ohpichamber:auto-review.updated` (`{ revision, originalSessionID, directory, run | null }`) on the control stream and WS fan-out (`packages/ui/src/stores/useAutoReviewStore.ts`).
 
 ## Invariants and decisions
 

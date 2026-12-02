@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import type { NotificationPayload } from '@/lib/api/types';
 import type { RuntimeEndpointChangedDetail } from '@/lib/runtime-switch';
 import { useUIStore } from '@/stores/useUIStore';
@@ -28,7 +28,7 @@ class EventSourceFixture {
   constructor(readonly url: string) { EventSourceFixture.instances.push(this); }
   close() { this.readyState = EventSourceFixture.CLOSED; }
   emit(properties: NotificationPayload | { title: number }) {
-    this.onmessage?.({ data: JSON.stringify({ type: 'openchamber:notification', properties }) });
+    this.onmessage?.({ data: JSON.stringify({ type: 'ohpichamber:notification', properties }) });
   }
 }
 
@@ -55,7 +55,7 @@ test('shares one control stream, deduplicates main-stream delivery, and retires 
   EventSourceFixture.instances = [];
   infoToasts.length = 0;
   const notifications = createWebNotificationsAPI();
-  Object.defineProperty(window, '__OPENCHAMBER_RUNTIME_APIS__', { value: { notifications }, configurable: true });
+  Object.defineProperty(window, '__OHPICHAMBER_RUNTIME_APIS__', { value: { notifications }, configurable: true });
   useUIStore.setState({ nativeNotificationsEnabled: true, notificationMode: 'always' });
   const { createRoot } = await import('react-dom/client');
   const { useWebNotificationStream } = await import('./useWebNotificationStream');
@@ -64,14 +64,14 @@ test('shares one control stream, deduplicates main-stream delivery, and retires 
     useWebNotificationStream({ enabled });
     return null;
   }
-  const unsubscribeControl = subscribeOpenchamberEvents(() => {});
+  const unsubscribeControl = subscribeOhpichamberEvents(() => {});
   try {
     await act(async () => root.render(<Probe enabled={false} />));
     expect(EventSourceFixture.instances).toHaveLength(1);
     await act(async () => root.render(<Probe enabled />));
     expect(EventSourceFixture.instances).toHaveLength(1);
     const source = EventSourceFixture.instances[0];
-    expect(source.url).toContain('/api/openchamber/events');
+    expect(source.url).toContain('/api/ohpichamber/events');
     const payload = { title: 'Done', body: 'Ready', sessionId: 'session-one', kind: 'complete', directory: '/repo' };
     await act(async () => {
       source.emit(payload);
@@ -103,7 +103,7 @@ test('shares one control stream, deduplicates main-stream delivery, and retires 
     const apiBaseUrl = 'http://other-runtime.test';
     const previousApiBaseUrl = window.location.origin;
     configureRuntimeUrlResolver({ apiBaseUrl, realtimeBaseUrl: apiBaseUrl });
-    window.dispatchEvent(new CustomEvent<RuntimeEndpointChangedDetail>('openchamber:runtime-endpoint-changed', {
+    window.dispatchEvent(new CustomEvent<RuntimeEndpointChangedDetail>('ohpichamber:runtime-endpoint-changed', {
       detail: { apiBaseUrl, previousApiBaseUrl, runtimeKey: `url:${apiBaseUrl}`, previousRuntimeKey: `url:${previousApiBaseUrl}` },
     }));
     expect(source.readyState).toBe(EventSourceFixture.CLOSED);

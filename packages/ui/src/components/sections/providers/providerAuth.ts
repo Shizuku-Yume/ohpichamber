@@ -1,6 +1,6 @@
 
 
-import type { Provider, ProviderAccounts, ProviderOAuthMethods } from '@openchamber/agent-contract';
+import type { Provider, ProviderAccounts, ProviderOAuthMethods } from '@ohpichamber/agent-contract';
 import type { I18nKey } from '@/lib/i18n';
 
 export function providerAccountName(account: ProviderAccounts['accounts'][number], index: number, t: (key: I18nKey) => string): string {

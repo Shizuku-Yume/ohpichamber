@@ -1,5 +1,5 @@
 import React from 'react';
-import type { MCPOAuthConfigInput, MCPOAuthPendingFlow, MCPOAuthResult, MCPOAuthRequest } from '@openchamber/agent-contract';
+import type { MCPOAuthConfigInput, MCPOAuthPendingFlow, MCPOAuthResult, MCPOAuthRequest } from '@ohpichamber/agent-contract';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { resolveMcpDirectory } from '@/stores/useMcpConfigStore';
 import { Button } from '@/components/ui/button';

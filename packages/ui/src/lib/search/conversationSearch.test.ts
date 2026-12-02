@@ -3,8 +3,8 @@ import { expect, test } from 'bun:test';
 import { rankConversationMetadata } from './conversationSearch';
 
 const items = [
-  { sessionId: 'ses_abc', title: 'Unicode café', projectLabel: 'OpenChamber', worktreeLabel: null, directory: '/repo', archived: false },
-  { sessionId: 'ses_def', title: 'Other', projectLabel: 'OpenChamber', worktreeLabel: 'feature/search', directory: '/repo', archived: false },
+  { sessionId: 'ses_abc', title: 'Unicode café', projectLabel: 'OhPiChamber', worktreeLabel: null, directory: '/repo', archived: false },
+  { sessionId: 'ses_def', title: 'Other', projectLabel: 'OhPiChamber', worktreeLabel: 'feature/search', directory: '/repo', archived: false },
 ];
 
 test('matches title abbreviations by subsequence and returns title ranges', () => {
@@ -14,7 +14,7 @@ test('matches title abbreviations by subsequence and returns title ranges', () =
 
 test('requires every token across title and metadata fields', () => {
   const results = rankConversationMetadata([
-    { sessionId: 'ses_mixed', title: 'Token refresh', projectLabel: 'OpenChamber', worktreeLabel: null, directory: null, archived: false },
+    { sessionId: 'ses_mixed', title: 'Token refresh', projectLabel: 'OhPiChamber', worktreeLabel: null, directory: null, archived: false },
     { sessionId: 'ses_title', title: 'Token Open refresh', projectLabel: null, worktreeLabel: null, directory: null, archived: false },
     { sessionId: 'ses_partial', title: 'Token refresh', projectLabel: 'Other project', worktreeLabel: null, directory: null, archived: false },
   ], 'token open');
@@ -24,7 +24,7 @@ test('requires every token across title and metadata fields', () => {
 
 test('ranks title matches first and keeps title ranges for metadata matches', () => {
   const results = rankConversationMetadata([
-    { sessionId: 'ses_metadata', title: 'Token refresh', projectLabel: 'OpenChamber', worktreeLabel: null, directory: null, archived: false },
+    { sessionId: 'ses_metadata', title: 'Token refresh', projectLabel: 'OhPiChamber', worktreeLabel: null, directory: null, archived: false },
     { sessionId: 'ses_title', title: 'Open Token', projectLabel: null, worktreeLabel: null, directory: null, archived: false },
   ], 'open');
   expect(results.map((match) => match.sessionId)).toEqual(['ses_title', 'ses_metadata']);
@@ -68,9 +68,9 @@ test('titles holding the words as typed list newest first, and scattered matches
 });
 
 test('branch only finds a conversation by its branch, never by its project or folder', () => {
-  const item = (sessionId: string, title: string, worktreeLabel: string | null) => ({ sessionId, title, projectLabel: 'openchamber', worktreeLabel, directory: '/repos/openchamber', archived: false });
-  const list = [item('by-title', 'Openchamber docs', null), item('by-branch', 'Fix login', 'feature/openchamber-sso'), item('by-project', 'Fix logout', 'main')];
-  expect(rankConversationMetadata(list, 'openchamber').map((match) => match.sessionId).sort()).toEqual(['by-branch', 'by-project', 'by-title']);
-  const narrow = rankConversationMetadata(list, 'openchamber', { branchOnly: true });
+  const item = (sessionId: string, title: string, worktreeLabel: string | null) => ({ sessionId, title, projectLabel: 'ohpichamber', worktreeLabel, directory: '/repos/ohpichamber', archived: false });
+  const list = [item('by-title', 'Ohpichamber docs', null), item('by-branch', 'Fix login', 'feature/ohpichamber-sso'), item('by-project', 'Fix logout', 'main')];
+  expect(rankConversationMetadata(list, 'ohpichamber').map((match) => match.sessionId).sort()).toEqual(['by-branch', 'by-project', 'by-title']);
+  const narrow = rankConversationMetadata(list, 'ohpichamber', { branchOnly: true });
   expect(narrow.map((match) => [match.sessionId, match.matchedField])).toEqual([['by-title', 'title'], ['by-branch', 'worktree']]);
 });

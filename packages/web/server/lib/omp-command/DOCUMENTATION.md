@@ -91,8 +91,8 @@ The Docker image's `/usr/local/bin/omp` is rendered at build time from `template
 
 `routes.ts` exposes authenticated control endpoints for Settings:
 
-- `GET /api/openchamber/omp-command/state` — returns `getOmpCommandState`.
-- `POST /api/openchamber/omp-command/install` — runs `installOmpCommand` (`409` on `foreign-file`, `503` on `runtime-copy-not-ready`).
-- `POST /api/openchamber/omp-command/remove` — runs `removeOmpCommand`.
+- `GET /api/ohpichamber/omp-command/state` — returns `getOmpCommandState`.
+- `POST /api/ohpichamber/omp-command/install` — runs `installOmpCommand` (`409` on `foreign-file`, `503` on `runtime-copy-not-ready`).
+- `POST /api/ohpichamber/omp-command/remove` — runs `removeOmpCommand`.
 
-`host-context.ts` builds per-request context from `resolveWebAgentRuntime` (returning `null` → `503` if no runtime is staged or validation fails), stripping launcher-injected env vars. When `OPENCHAMBER_RUNTIME=desktop` (read before stripping), `runtime.stable` is false so Settings installs require the materialized runtime copy; Electron startup bypasses `host-context.ts` and passes its own non-stable context.
+`host-context.ts` builds per-request context from `resolveWebAgentRuntime` (returning `null` → `503` if no runtime is staged or validation fails), stripping launcher-injected env vars. When `OHPICHAMBER_RUNTIME=desktop` (read before stripping), `runtime.stable` is false so Settings installs require the materialized runtime copy; Electron startup bypasses `host-context.ts` and passes its own non-stable context.

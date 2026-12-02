@@ -1,5 +1,5 @@
 import React from 'react';
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { Icon } from '@/components/icon/Icon';
 import { useI18n } from '@/lib/i18n';

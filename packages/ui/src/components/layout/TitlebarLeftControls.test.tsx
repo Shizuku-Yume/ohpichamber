@@ -59,9 +59,9 @@ describe('TitlebarLeftControls', () => {
       const commands: string[] = [];
       const focusedAtOpen: Array<Element | null> = [];
       Object.assign(window, {
-        __OPENCHAMBER_ELECTRON__: { runtime: 'electron' },
-        __OPENCHAMBER_PLATFORM__: platform,
-        __OPENCHAMBER_DESKTOP__: {
+        __OHPICHAMBER_ELECTRON__: { runtime: 'electron' },
+        __OHPICHAMBER_PLATFORM__: platform,
+        __OHPICHAMBER_DESKTOP__: {
           invoke: async (command: string) => {
             commands.push(command);
             focusedAtOpen.push(document.activeElement);
@@ -91,9 +91,9 @@ describe('TitlebarLeftControls', () => {
     test(`${platform} app menu remains focusable and accepts keyboard activation`, async () => {
       const commands: string[] = [];
       Object.assign(window, {
-        __OPENCHAMBER_ELECTRON__: { runtime: 'electron' },
-        __OPENCHAMBER_PLATFORM__: platform,
-        __OPENCHAMBER_DESKTOP__: {
+        __OHPICHAMBER_ELECTRON__: { runtime: 'electron' },
+        __OHPICHAMBER_PLATFORM__: platform,
+        __OHPICHAMBER_DESKTOP__: {
           invoke: async (command: string) => { commands.push(command); return null; },
         },
       });

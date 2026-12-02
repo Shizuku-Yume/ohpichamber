@@ -836,8 +836,8 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       return { settings, changed: false };
     }
 
-    const defaultLight = 'openchamber-light';
-    const defaultDark = 'openchamber-dark';
+    const defaultLight = 'ohpichamber-light';
+    const defaultDark = 'ohpichamber-dark';
 
     let nextLightThemeId = hasLight && isString(settings.lightThemeId) ? settings.lightThemeId : undefined;
     let nextDarkThemeId = hasDark && isString(settings.darkThemeId) ? settings.darkThemeId : undefined;

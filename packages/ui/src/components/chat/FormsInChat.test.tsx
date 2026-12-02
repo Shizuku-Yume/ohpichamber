@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { QuestionRequest } from '@openchamber/agent-contract';
+import type { QuestionRequest } from '@ohpichamber/agent-contract';
 
 const browser = new Window();
 Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator, localStorage: browser.localStorage, sessionStorage: browser.sessionStorage, Node: browser.Node, Element: browser.Element, HTMLInputElement: browser.HTMLInputElement, HTMLButtonElement: browser.HTMLButtonElement, MutationObserver: browser.MutationObserver, getComputedStyle: browser.getComputedStyle.bind(browser), requestAnimationFrame: browser.requestAnimationFrame.bind(browser), cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser), HTMLElement: browser.HTMLElement, HTMLTextAreaElement: browser.HTMLTextAreaElement, CustomEvent: browser.CustomEvent, Event: browser.Event, IS_REACT_ACT_ENVIRONMENT: true });

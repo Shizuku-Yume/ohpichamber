@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { RepositoryReferenceFilter, RepositoryReferenceKind, RepositorySelector } from '@/lib/api/types';
 
-const STORAGE_KEY = 'openchamber.repositoryFilters.v1';
+const STORAGE_KEY = 'ohpichamber.repositoryFilters.v1';
 const MAX_ENTRIES = 500;
 const MAX_LABELS = 20;
 const MAX_LABEL_LENGTH = 256;

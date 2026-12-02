@@ -38,7 +38,7 @@ public class MainActivity extends BridgeActivity {
         TimeUnit.MILLISECONDS,
         new ArrayBlockingQueue<>(1),
         runnable -> {
-            Thread thread = new Thread(runnable, "openchamber-share-intake");
+            Thread thread = new Thread(runnable, "ohpichamber-share-intake");
             thread.setDaemon(true);
             return thread;
         },

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { Message, Part } from "@openchamber/agent-contract"
+import type { Message, Part } from "@ohpichamber/agent-contract"
 import type { State } from "./types"
 import { EMPTY_USER_MESSAGE_HISTORY_SNAPSHOT, buildUserMessageHistorySnapshot } from "./user-message-history"
 

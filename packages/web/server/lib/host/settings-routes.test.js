@@ -37,10 +37,10 @@ describe('Host settings routes', () => {
   it('accepts the surface header only when the query parameter does not name a known surface', async () => {
     const { app, reads } = createApp();
 
-    await request(app).get('/api/config/settings').set('x-openchamber-surface', 'mobile').expect(200);
-    await request(app).get('/api/config/settings?surface=desktop').set('x-openchamber-surface', 'mobile').expect(200);
-    await request(app).get('/api/config/settings?surface=toaster').set('x-openchamber-surface', 'mobile').expect(200);
-    await request(app).get('/api/config/settings?surface=toaster').set('x-openchamber-surface', 'toaster').expect(200);
+    await request(app).get('/api/config/settings').set('x-ohpichamber-surface', 'mobile').expect(200);
+    await request(app).get('/api/config/settings?surface=desktop').set('x-ohpichamber-surface', 'mobile').expect(200);
+    await request(app).get('/api/config/settings?surface=toaster').set('x-ohpichamber-surface', 'mobile').expect(200);
+    await request(app).get('/api/config/settings?surface=toaster').set('x-ohpichamber-surface', 'toaster').expect(200);
 
     expect(reads).toEqual([
       { surface: 'mobile' },

@@ -9,8 +9,8 @@ import {
   WorkerMcp,
 } from './mcp.ts';
 import { discoverAuthStorage } from '@oh-my-pi/pi-coding-agent/sdk';
-import { MCP_OAUTH_LOOPBACK_CALLBACK_PORT, MCP_OAUTH_LOOPBACK_REDIRECT_URI, ProblemCodeSchema } from '@openchamber/agent-contract';
-import type { MCPConfigurationState, MCPServerConfig } from '@openchamber/agent-contract';
+import { MCP_OAUTH_LOOPBACK_CALLBACK_PORT, MCP_OAUTH_LOOPBACK_REDIRECT_URI, ProblemCodeSchema } from '@ohpichamber/agent-contract';
+import type { MCPConfigurationState, MCPServerConfig } from '@ohpichamber/agent-contract';
 import { operationErrorDetail, WorkerReplySchema } from '../protocol.ts';
 
 describe('MCP configuration management and unmanaged projection', () => {
@@ -335,18 +335,18 @@ describe('MCP configuration management and unmanaged projection', () => {
 
       // Check project file content
       const projectRaw = JSON.parse(await readFile(projectPath, 'utf8'));
-      expect(projectRaw.openchamber).toBeDefined();
+      expect(projectRaw.ohpichamber).toBeDefined();
       expect(projectRaw.mcpServers['proj-server']).toBeDefined();
       expect(projectRaw.mcpServers['user-server']).toBeUndefined();
 
-      // The user file keeps OMP's native entry untouched. OpenChamber's own
-      // references live under the `openchamber` key OMP ignores — the same
+      // The user file keeps OMP's native entry untouched. OhPiChamber's own
+      // references live under the `ohpichamber` key OMP ignores — the same
       // place credentials already lived — because a native entry cannot carry a
       // display label or the managed flag.
       const userRaw = JSON.parse(await readFile(userPath, 'utf8'));
       expect(userRaw.mcpServers['user-server']).toEqual({ type: 'http', url: 'https://user-mcp.example/api', enabled: true });
       expect(userRaw.mcpServers['proj-server']).toBeUndefined();
-      expect(userRaw.openchamber.credentials).toBeUndefined();
+      expect(userRaw.ohpichamber.credentials).toBeUndefined();
 
       // Read back with both paths
       const readBack = await readNativeMcpConfigurationIfPresent(projectPath, 'workspace-1', userPath);
@@ -530,7 +530,7 @@ describe('user-scope MCP storage in a temp HOME keeps native entries and credent
       await writeNativeMcpConfiguration(projectPath, state, userPath);
       expect((await readNativeMcpConfigurationIfPresent(projectPath, workspaceId, userPath))?.config.servers).toEqual([committed]);
 
-      // The native entry stays OMP's format: no OpenChamber identity leaks into it.
+      // The native entry stays OMP's format: no OhPiChamber identity leaks into it.
       const userRaw = JSON.parse(await readFile(userPath, 'utf8'));
       expect(userRaw.mcpServers.deepwiki).toEqual({ type: 'http', url: 'https://mcp.deepwiki.com/mcp', enabled: true });
     });

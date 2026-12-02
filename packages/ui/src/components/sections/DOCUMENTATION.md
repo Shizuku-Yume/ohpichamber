@@ -6,7 +6,7 @@ Session defaults keep native OMP model roles authoritative. The managed-chat mod
 
 Page-scoped OMP controls serialize writes against the last saved revision; after a `409` conflict, they read the latest snapshot and reapply the intended edit. Changing directories clears the previous snapshot without redirecting queued writes. Editing the first model role or retry selector preserves remaining selectors. Tools offers image generation models from the separate image catalog rather than chat models with image inputs. Contextual pages (`DefaultsSettings`, `GitSettings`, `MemoryPage`, `AgentsPage`, `ToolsPage`) edit their assigned roles inline against `omp.modelRoles`; `ModelRolesPage` also manages custom `@role` definitions backed by `modelRoles` and `modelTags`, and `ModelRoleLinkRow` formats resolved model names via `formatRoleDisplayValue` with navigation buttons for linked subsystems (`web`, `speech`). Usage folds Codex and Claude reset-credit auto-redeem toggles and thresholds into default-collapsed `SettingsDisclosure` rows.
 
-Per-model compaction rules (`openchamber/ModelCompactionSettings.tsx`) and retry fallback chains (`openchamber/RetryFallbackChains.tsx`) add entries via `+ Add` dialogs and persist edits immediately through single-flight CAS updates inside flat `SettingsDisclosure` rows (preserving extended-context cost confirmation on token compaction rules). `RetryFallbackChains` reorders chain targets with `@dnd-kit` `SettingsSortableList` and renders the `web` chain as a `ModelRoleLinkRow` pointing to Web Search fallbacks.
+Per-model compaction rules (`ohpichamber/ModelCompactionSettings.tsx`) and retry fallback chains (`ohpichamber/RetryFallbackChains.tsx`) add entries via `+ Add` dialogs and persist edits immediately through single-flight CAS updates inside flat `SettingsDisclosure` rows (preserving extended-context cost confirmation on token compaction rules). `RetryFallbackChains` reorders chain targets with `@dnd-kit` `SettingsSortableList` and renders the `web` chain as a `ModelRoleLinkRow` pointing to Web Search fallbacks.
 
 Voice playback renders its voice-picker row only when the selected provider can supply voices (local voice options, OpenAI speech, system speech with voices, or Browser with voices and a language); the label and preview hide when unavailable or after the browser voice list empties. The compatible-server voice text field and provider status remain separate.
 
@@ -16,7 +16,7 @@ Voice Settings edits only the custom transcription key through the Host's `/api/
 
 ## The OMP page
 
-`openchamber/OmpSettingsPage.tsx` renders agent settings whose placement is `engine`, one tab at a time. `openchamber/ompSettingsLayout.ts` owns the tab table (`common`, `editing`, `execution`, `advanced`) of named groups ordered impact-first (capability toggles before tuning knobs).
+`ohpichamber/OmpSettingsPage.tsx` renders agent settings whose placement is `engine`, one tab at a time. `ohpichamber/ompSettingsLayout.ts` owns the tab table (`common`, `editing`, `execution`, `advanced`) of named groups ordered impact-first (capability toggles before tuning knobs).
 
 - Rows render only when the snapshot carries them with placement `engine` and `conditionActive !== false`; missing layout ids are skipped, groups whose rows all hide omit their heading, and row keys match setting ids so condition flips preserve scroll position.
 - `ompSettingsLayout.test.ts` enforces that the table is total and injective over engine setting ids exposed by the Agent Service.
@@ -26,7 +26,7 @@ Voice Settings edits only the custom transcription key through the Host's `/api/
 
 ## Autosave on configuration and behavior pages
 
-`agents/`, `commands/`, `skills/`, `mcp/`, `plugins/`, `behavior/`, and `openchamber/OmpSettingsPage.tsx` persist mutations through the Canonical API (and `/api/behavior/agents-md` for `AGENTS.md`), carrying no manual Save, Apply, or Discard buttons for existing entities.
+`agents/`, `commands/`, `skills/`, `mcp/`, `plugins/`, `behavior/`, and `ohpichamber/OmpSettingsPage.tsx` persist mutations through the Canonical API (and `/api/behavior/agents-md` for `AGENTS.md`), carrying no manual Save, Apply, or Discard buttons for existing entities.
 
 The contract in `shared/SettingsAutosave.tsx`:
 
@@ -55,7 +55,7 @@ Custom provider IDs match the model selector grammar (letters, digits, `.`, `_`,
 ### Discovery and metadata autofill
 
 - **Find models** (`POST /api/agent/v1/workspaces/:id/providers/discover`) opens `CustomProviderModelsDialog` with filter chips (`all`, `stale`, `text`, `image`, `embedding`, `audio`) and counts. Staleness is evaluated against form rows regardless of how a row was added, **Add all models** adds missing discovered IDs prefilled from the catalog, **Remove stale models** confirms before deleting, and family grouping activates only when all visible rows carry a family. Discovery never sets up recurring sync or removes rows on failure.
-- **Try to fill in model info** fills only untouched fields: first offline via `POST /api/agent/v1/workspaces/:id/providers/enrich` (cap 500 IDs), then remaining unknown IDs via Host route `POST /api/openchamber/openrouter/model-info` (cap 200 IDs, sending model IDs only; returns `403` `enterprise_mode` under enterprise policy or `502` on upstream failure while preserving offline results). Beyond-cap IDs report with unresolved IDs (naming up to 10 plus `"and N more"`), and each filled value tracks provenance (`"From the OMP model catalog"` / `"From OpenRouter"`). Typed or explicitly cleared limits are not overwritten.
+- **Try to fill in model info** fills only untouched fields: first offline via `POST /api/agent/v1/workspaces/:id/providers/enrich` (cap 500 IDs), then remaining unknown IDs via Host route `POST /api/ohpichamber/openrouter/model-info` (cap 200 IDs, sending model IDs only; returns `403` `enterprise_mode` under enterprise policy or `502` on upstream failure while preserving offline results). Beyond-cap IDs report with unresolved IDs (naming up to 10 plus `"and N more"`), and each filled value tracks provenance (`"From the OMP model catalog"` / `"From OpenRouter"`). Typed or explicitly cleared limits are not overwritten.
 
 ### Custom providers and overrides
 
@@ -131,18 +131,18 @@ Custom agents remain editable, renameable, and deletable in `agents/AgentsPage.t
 
 `projects/ProjectSettingsPanel.tsx` renders in Settings (`frame="page"`) and in the sidebar edit dialog (`frame="dialog"`), with icon/color/name header and **General**, **Actions**, **Worktrees**, and **Environment** tabs. Identity edits autosave after 450 ms via `useProjectIdentityAutoSave`, flushing valid pending names on unmount and serializing queued updates per project across editor remounts (because icon uploads can finish after unmount). Empty names are rejected and failures raise an error toast. **Close project** appears in the page header behind a confirmation dialog.
 
-`projects/projectSetupModel.ts` maps setup edits between `.openchamber/project.json` (Team) and user project config (`packages/web/server/lib/projects`, Only me):
+`projects/projectSetupModel.ts` maps setup edits between `.ohpichamber/project.json` (Team) and user project config (`packages/web/server/lib/projects`, Only me):
 
 - Team entries edit in place; moving between files writes destination before removing source and re-reads after every edit.
 - Hiding a team action writes only personal `hiddenSharedActionIds`.
-- Unparseable `.openchamber/project.json` files refuse team writes so unparsed fields are not dropped.
+- Unparseable `.ohpichamber/project.json` files refuse team writes so unparsed fields are not dropped.
 - `useProjectSetup.ts` throws on read failure (`fetchProjectSetup`) and shows Retry rather than treating failure as an empty file.
 - `projectSettingsTabs.ts` persists the Settings page tab for search navigation (`prepareSettingsSearchTarget`), while dialogs always open on General.
 - Project colors use 6-digit hex presets (`lib/colorPresets.ts`); `resolveProjectColor` (`lib/projectMeta.ts`) continues rendering legacy theme-key colors until changed.
 
 ## Appearance: color mode and theme list
 
-`openchamber/ThemeAppearancePicker.tsx` owns the color mode cards and theme list; `openchamber/ThemeSchematic.tsx` draws the preview cards:
+`ohpichamber/ThemeAppearancePicker.tsx` owns the color mode cards and theme list; `ohpichamber/ThemeSchematic.tsx` draws the preview cards:
 
 - Schematics paint each element with the same token, `cssGenerator` fallback chain, and opacity as the live components (message text 90%, selected session row 70%, effort label 75%, inline code and background) using `Theme` objects directly (not CSS variables) so inactive themes preview accurately.
 - Schematics switch layout by `isMobile`. Hovering previews on desktop without applying; tapping selects immediately on touch.

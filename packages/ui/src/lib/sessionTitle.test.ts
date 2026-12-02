@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import type { Message, Model, Turn } from '@openchamber/agent-contract';
+import type { Message, Model, Turn } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { collectNativeTitleTurns } from '@/sync/session-title-context';
 import { invalidateSettingsCache } from './persistence';

@@ -123,8 +123,8 @@ describe('OpenAI audio SDK compatibility', () => {
   });
 
   it.each(['generateSpeechStream', 'generateSpeechBuffer'])('uses the trusted official endpoint and keeps instructions in %s', async (method) => {
-    vi.stubEnv('OPENCHAMBER_RUNTIME', '');
-    vi.stubEnv('OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS', 'false');
+    vi.stubEnv('OHPICHAMBER_RUNTIME', '');
+    vi.stubEnv('OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS', 'false');
     const audio = Buffer.from('official-speech');
     const requests = [];
     vi.stubGlobal('fetch', vi.fn(async (input, init) => {
@@ -138,8 +138,8 @@ describe('OpenAI audio SDK compatibility', () => {
   });
 
   it('refuses a trusted remote official endpoint in enterprise mode before resolving its credential', async () => {
-    vi.stubEnv('OPENCHAMBER_ENTERPRISE_MODE', 'true');
-    vi.stubEnv('OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS', 'true');
+    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', 'true');
+    vi.stubEnv('OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS', 'true');
     const resolveCredential = vi.fn();
     const service = new TTSService({ resolveCredential });
     await expect(service.generateSpeechStream({ ...selection, baseURL: 'https://api.openai.com/v1', text: 'Hello' })).rejects.toThrow(/enterprise mode/);

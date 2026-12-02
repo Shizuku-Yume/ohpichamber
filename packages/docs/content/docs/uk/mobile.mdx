@@ -15,7 +15,7 @@ OhPiChamber має нативні застосунки для iPhone та Androi
 
 ### iOS
 
-Процес випуску мобільного застосунку надає непідписаний файл `App.ipa` в артефакті `openchamber-ios-<version>-<build>` (або `candidate-ios-unsigned` під час пробного запуску **Release**). Його роботу на пристроях з iOS не перевірено.
+Процес випуску мобільного застосунку надає непідписаний файл `App.ipa` в артефакті `ohpichamber-ios-<version>-<build>` (або `candidate-ios-unsigned` під час пробного запуску **Release**). Його роботу на пристроях з iOS не перевірено.
 
 1. Увійдіть у GitHub і відкрийте вкладку **Actions** у репозиторії, у якому зібрали застосунок. Відкрийте відповідний запуск **Mobile Release** (або запуск **Release**, який його викликав) і завантажте артефакт iOS у розділі **Artifacts**. IPA не входить до файлів GitHub Releases. Видобудьте `App.ipa` із завантаженого ZIP-архіву. Пробний запуск **Release** також збирає й завантажує непідписаний IPA у розділі **Artifacts** під назвою `candidate-ios-unsigned`.
 2. Налаштуйте [AltStore Classic](https://faq.altstore.io/#altstore-classic) на iPhone або iPad, а AltServer — на комп’ютері. Увімкніть режим розробника, якщо пристрій попросить.

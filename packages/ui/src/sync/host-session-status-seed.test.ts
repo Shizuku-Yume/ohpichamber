@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import type { Session, SessionRuntimeStatus, SessionSnapshot } from '@openchamber/agent-contract';
+import type { Session, SessionRuntimeStatus, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { canonicalClient, type SessionList } from '@/api/canonicalClient';
 import * as transport from '@/lib/runtime-fetch';
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';

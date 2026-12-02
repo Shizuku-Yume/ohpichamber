@@ -127,7 +127,7 @@ export function createProvider({
           if (!persisted) await events?.invalidated(identity);
         },
       });
-      const accountHost = account?.octokit?.openChamberHost;
+      const accountHost = account?.octokit?.ohPiChamberHost;
       if (account && (!accountHost || accountHost === host)) {
         return sessionFor({
           instance: host,

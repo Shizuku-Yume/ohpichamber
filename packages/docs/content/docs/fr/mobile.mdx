@@ -15,7 +15,7 @@ Téléchargez `OhPiChamber-<version>-<build>-android.apk` depuis [GitHub Release
 
 ### iOS
 
-Le processus de publication mobile fournit le fichier `App.ipa` non signé dans l’artefact `openchamber-ios-<version>-<build>` (ou `candidate-ios-unsigned` lors d’une exécution à blanc de **Release**). Son fonctionnement n’a pas été testé sur un appareil iOS.
+Le processus de publication mobile fournit le fichier `App.ipa` non signé dans l’artefact `ohpichamber-ios-<version>-<build>` (ou `candidate-ios-unsigned` lors d’une exécution à blanc de **Release**). Son fonctionnement n’a pas été testé sur un appareil iOS.
 
 1. Connectez-vous à GitHub et ouvrez **Actions** dans le dépôt où l’application a été compilée. Ouvrez l’exécution **Mobile Release** correspondante (ou l’exécution **Release** qui l’a appelée), puis téléchargez l’artefact iOS sous **Artifacts**. L’IPA ne figure pas parmi les fichiers de GitHub Releases. Extrayez `App.ipa` du ZIP téléchargé. Une exécution à blanc de **Release** compile et téléverse également l’IPA non signé sous **Artifacts** sous le nom `candidate-ios-unsigned`.
 2. Configurez [AltStore Classic](https://faq.altstore.io/#altstore-classic) sur votre iPhone ou iPad et AltServer sur votre ordinateur. Activez le mode développeur si l’appareil vous le demande.

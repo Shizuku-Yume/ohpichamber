@@ -67,7 +67,7 @@ test('every drawing carries both π polygons', () => {
     // In-app flat logo: the icon's face and the fold stood off by the gap.
     ['packages/web/public/logo-dark-512x512.svg', PI_FACE_PATH, flatFold],
     ['packages/web/public/logo-light-512x512.svg', PI_FACE_PATH, flatFold],
-    ['packages/ui/src/components/ui/openChamberLogoArt.ts', PI_FACE_PATH, flatFold],
+    ['packages/ui/src/components/ui/ohPiChamberLogoArt.ts', PI_FACE_PATH, flatFold],
     ['packages/web/index.html', PI_FACE_PATH, flatFold],
     ['packages/electron/early-startup.mjs', PI_FACE_PATH, flatFold],
     // 32 grid glyph: the same shapes in the glyph's frame.

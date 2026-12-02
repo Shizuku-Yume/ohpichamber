@@ -18,7 +18,7 @@ const git = (cwd, ...args) => execFileSync('git', [...IDENTITY, ...args], { cwd,
 const list = () => git(repo, 'worktree', 'list', '--porcelain');
 
 const touchesEveryWorktree = (args) => args[0] === 'worktree' && (args[1] === 'list' || args[1] === 'prune'
-  || (args[1] === 'add' && !args.some((arg) => arg.includes('.openchamber-add-'))));
+  || (args[1] === 'add' && !args.some((arg) => arg.includes('.ohpichamber-add-'))));
 const runGit = async (cwd, args) => {
   started.push(args.slice(0, 2).join(' '));
   if (offline && touchesEveryWorktree(args)) return new Promise(() => { });
@@ -276,8 +276,8 @@ describe('worktree registry while a linked worktree does not answer', () => {
   });
 
   it.skipIf(process.platform !== 'darwin').each([
-    ['its .git', (checkout) => { fs.rmSync(path.join(checkout, '.git')); fs.symlinkSync('/Volumes/openchamber-absent/git', path.join(checkout, '.git')); }],
-    ['its folder', (checkout) => { fs.rmSync(checkout, { recursive: true }); fs.symlinkSync('/Volumes/openchamber-absent/wt', checkout); }],
+    ['its .git', (checkout) => { fs.rmSync(path.join(checkout, '.git')); fs.symlinkSync('/Volumes/ohpichamber-absent/git', path.join(checkout, '.git')); }],
+    ['its folder', (checkout) => { fs.rmSync(checkout, { recursive: true }); fs.symlinkSync('/Volumes/ohpichamber-absent/wt', checkout); }],
   ])('never forgets a worktree when %s links to an absent volume', async (_label, relink) => {
     init();
     git(repo, 'worktree', 'add', '-q', '-b', 'nas', path.join(root, 'nas'));

@@ -15,12 +15,12 @@ const HELPERS = `
   var MAX_OPTION_COUNT = ${MAX_OPTION_COUNT};
   var INTERACTIVE = ${JSON.stringify(INTERACTIVE_SELECTOR)};
   var registry = function () {
-    var store = window.__openchamberAgent;
+    var store = window.__ohpichamberAgent;
     if (!store) {
       // A new document gets a new registry, and its own name: numbers restart
       // there, so a number is valid only together with the document it came from.
       store = { elements: new Map(), next: 1, doc: String(Date.now()) + '-' + Math.random().toString(36).slice(2) };
-      window.__openchamberAgent = store;
+      window.__ohpichamberAgent = store;
     }
     return store;
   };

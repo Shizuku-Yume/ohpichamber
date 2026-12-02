@@ -16,10 +16,10 @@ import { openExternalUrl } from '@/lib/url';
 import { useI18n } from '@/lib/i18n';
 import {
   getProjectSetup,
-  type OpenChamberProjectAction,
+  type OhPiChamberProjectAction,
   type ProjectSetup,
   type ProjectRef,
-} from '@/lib/openchamberConfig';
+} from '@/lib/ohpichamberConfig';
 import { ensureSharedSetupTrusted } from '@/lib/sharedTrustConfirmation';
 import {
   AUTO_DISCOVER_ACTION_ID,
@@ -75,15 +75,15 @@ export interface ProjectActionsRunnerOptions {
 
 export interface ProjectActionsRunner {
   available: boolean;
-  actions: OpenChamberProjectAction[];
-  shown: OpenChamberProjectAction | null;
+  actions: OhPiChamberProjectAction[];
+  shown: OhPiChamberProjectAction | null;
   isLoading: boolean;
   observe: () => () => void;
-  runOf: (action: OpenChamberProjectAction) => ProjectActionRun | null;
-  select: (action: OpenChamberProjectAction) => void;
-  run: (action: OpenChamberProjectAction) => void;
-  stop: (action: OpenChamberProjectAction) => void;
-  toggle: (action: OpenChamberProjectAction) => void;
+  runOf: (action: OhPiChamberProjectAction) => ProjectActionRun | null;
+  select: (action: OhPiChamberProjectAction) => void;
+  run: (action: OhPiChamberProjectAction) => void;
+  stop: (action: OhPiChamberProjectAction) => void;
+  toggle: (action: OhPiChamberProjectAction) => void;
   openSettings: () => void;
 }
 
@@ -145,7 +145,7 @@ export const useProjectActionsRunner = ({
   const matchesActionExecution = useTerminalStore((state) => state.matchesActionExecution);
   const captureStartedActionMutationRevisions = useTerminalStore((state) => state.captureStartedActionMutationRevisions);
 
-  const [actions, setActions] = React.useState<OpenChamberProjectAction[]>([]);
+  const [actions, setActions] = React.useState<OhPiChamberProjectAction[]>([]);
   const setupRef = React.useRef<ProjectSetup | null>(null);
   const [selectedActionId, setSelectedActionId] = React.useState<string | null>(
     () => (projectRef?.id ? getSelectedProjectActionId(projectRef.id) : null),
@@ -254,7 +254,7 @@ export const useProjectActionsRunner = ({
     return directories;
   }, [normalizedDirectory, normalizedProjectDirectory]);
 
-  const executionDirectoryFor = React.useCallback((action: OpenChamberProjectAction): string => {
+  const executionDirectoryFor = React.useCallback((action: OhPiChamberProjectAction): string => {
     if (action.id !== AUTO_DISCOVER_ACTION_ID && action.runIn === 'parent') {
       return normalizedProjectDirectory || normalizedDirectory;
     }
@@ -366,7 +366,7 @@ export const useProjectActionsRunner = ({
     });
   }, []);
 
-  const autoDiscoverAction = React.useMemo<OpenChamberProjectAction>(() => ({
+  const autoDiscoverAction = React.useMemo<OhPiChamberProjectAction>(() => ({
     id: AUTO_DISCOVER_ACTION_ID,
     name: t('projectActions.actions.autoDiscover'),
     command: '',
@@ -654,7 +654,7 @@ export const useProjectActionsRunner = ({
     }
   }, [clearExecutionUi, executionKey, matchesActionExecution, terminal, watchedTerminalStates]);
 
-  const getOrCreateActionTab = React.useCallback(async (action: OpenChamberProjectAction) => {
+  const getOrCreateActionTab = React.useCallback(async (action: OhPiChamberProjectAction) => {
     const executionDirectory = executionDirectoryFor(action);
     if (!executionDirectory) {
       throw new Error(t('projectActions.error.noActiveDirectory'));
@@ -694,7 +694,7 @@ export const useProjectActionsRunner = ({
     t,
   ]);
 
-  const runAction = React.useCallback(async (action: OpenChamberProjectAction) => {
+  const runAction = React.useCallback(async (action: OhPiChamberProjectAction) => {
     if (runtime.isVSCode || (!allowMobile && isMobile)) {
       return;
     }
@@ -715,7 +715,7 @@ export const useProjectActionsRunner = ({
 
     try {
       const discovered = action.id === AUTO_DISCOVER_ACTION_ID
-        ? await (async (): Promise<OpenChamberProjectAction | null> => {
+        ? await (async (): Promise<OhPiChamberProjectAction | null> => {
           const setupTarget = stableProjectRef ?? { id: '', path: normalizedDirectory };
           const [setup, scripts] = await Promise.all([
             getProjectSetup(setupTarget),
@@ -993,7 +993,7 @@ export const useProjectActionsRunner = ({
     terminal,
   ]);
 
-  const stopAction = React.useCallback(async (action: OpenChamberProjectAction) => {
+  const stopAction = React.useCallback(async (action: OhPiChamberProjectAction) => {
     const runKey = toProjectActionRunKey(executionDirectoryFor(action), action.id);
     const activeRun = projectActionRuns[runKey];
     if (!activeRun) {
@@ -1021,7 +1021,7 @@ export const useProjectActionsRunner = ({
     });
   }, [clearExecutionUi, executionDirectoryFor, matchesActionExecution, projectActionRuns, setTabLifecycle, setTabPurpose, setTabSessionId, terminal]);
 
-  const runActionWithTrust = React.useCallback(async (action: OpenChamberProjectAction) => {
+  const runActionWithTrust = React.useCallback(async (action: OhPiChamberProjectAction) => {
     if (action.source === 'shared' && stableProjectRef) {
       const setup = setupRef.current?.trust.trusted ? setupRef.current : await getProjectSetup(stableProjectRef);
       setupRef.current = setup;
@@ -1033,7 +1033,7 @@ export const useProjectActionsRunner = ({
     await runAction(action);
   }, [runAction, stableProjectRef]);
 
-  const runOf = React.useCallback((entry: OpenChamberProjectAction): ProjectActionRun | null => (
+  const runOf = React.useCallback((entry: OhPiChamberProjectAction): ProjectActionRun | null => (
     projectActionRuns[toProjectActionRunKey(executionDirectoryFor(entry), entry.id)] ?? null
   ), [executionDirectoryFor, projectActionRuns]);
   const shown = (selectedAction && runOf(selectedAction) ? selectedAction : null)
@@ -1042,7 +1042,7 @@ export const useProjectActionsRunner = ({
     ?? displayActions[0]
     ?? null;
 
-  const toggle = React.useCallback((action: OpenChamberProjectAction) => {
+  const toggle = React.useCallback((action: OhPiChamberProjectAction) => {
     const runningEntry = runOf(action);
     if (runningEntry?.status === 'stopping') {
       return;
@@ -1054,15 +1054,15 @@ export const useProjectActionsRunner = ({
     void runActionWithTrust(action);
   }, [runActionWithTrust, runOf, stopAction]);
 
-  const run = React.useCallback((action: OpenChamberProjectAction) => {
+  const run = React.useCallback((action: OhPiChamberProjectAction) => {
     void runActionWithTrust(action);
   }, [runActionWithTrust]);
 
-  const stop = React.useCallback((action: OpenChamberProjectAction) => {
+  const stop = React.useCallback((action: OhPiChamberProjectAction) => {
     void stopAction(action);
   }, [stopAction]);
 
-  const select = React.useCallback((action: OpenChamberProjectAction) => {
+  const select = React.useCallback((action: OhPiChamberProjectAction) => {
     setSelectedActionId(action.id);
     if (projectId) setSelectedProjectActionId(projectId, action.id);
   }, [projectId]);

@@ -1,4 +1,4 @@
-import type { AcceptedPromptReceipt, PromptReceiptResult, RejectedPromptReceipt } from '@openchamber/agent-contract';
+import type { AcceptedPromptReceipt, PromptReceiptResult, RejectedPromptReceipt } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey, getRuntimeSwitchRevision } from '@/lib/runtime-switch';
 import { delay } from '@/lib/timing/delay';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Model } from '@openchamber/agent-contract';
+import type { Model } from '@ohpichamber/agent-contract';
 import { dict as en } from '@/lib/i18n/messages/en';
 import { dict as zhCn } from '@/lib/i18n/messages/zh-CN';
 import type { I18nKey } from '@/lib/i18n';

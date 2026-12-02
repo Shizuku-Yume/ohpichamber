@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessions } from '@/sync/sync-context';
 import { isWebRuntime } from '@/lib/desktop';
@@ -11,7 +11,7 @@ type RecentSessionShortcut = {
 };
 
 type ManifestSyncWindow = Window & {
-  __OPENCHAMBER_UPDATE_PWA_MANIFEST__?: () => void;
+  __OHPICHAMBER_UPDATE_PWA_MANIFEST__?: () => void;
 };
 
 const MAX_RECENT_SHORTCUTS = 3;
@@ -90,7 +90,7 @@ export const usePwaManifestSync = () => {
 
     const timer = window.setTimeout(() => {
       const win = window as ManifestSyncWindow;
-      win.__OPENCHAMBER_UPDATE_PWA_MANIFEST__?.();
+      win.__OHPICHAMBER_UPDATE_PWA_MANIFEST__?.();
     }, MANIFEST_UPDATE_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [hasRecentShortcuts, signature]);

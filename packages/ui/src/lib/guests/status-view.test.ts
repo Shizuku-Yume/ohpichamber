@@ -11,7 +11,7 @@ import {
 
 const view = (cpu: string): GuestStatusView => ({
   rows: [
-    { kind: 'line', id: 'app', label: 'OpenChamber', value: '1.6 GB' },
+    { kind: 'line', id: 'app', label: 'OhPiChamber', value: '1.6 GB' },
     { kind: 'line', id: 'cpu', label: 'CPU', value: cpu },
   ],
 });

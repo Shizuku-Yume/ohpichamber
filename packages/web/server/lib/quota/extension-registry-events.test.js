@@ -19,7 +19,7 @@ afterEach(async () => {
 
 const manifest = (id, { quota = true, name = 'Quota Watch' } = {}) => JSON.stringify({
   version: '1.0.0',
-  openchamber: {
+  ohpichamber: {
     apiVersion: 1,
     contributes: quota
       ? {
@@ -49,7 +49,7 @@ const fixture = async () => {
   const app = express();
   const onQuotaProviderChanged = vi.fn();
   registerGuestRoutes(app, {
-    openchamberDataDir: root,
+    ohpichamberDataDir: root,
     resolveGitBinaryForSpawn: () => 'git',
     onQuotaProviderChanged,
   });
@@ -61,7 +61,7 @@ const uploadGuest = async (app, id, { quota = true, replace = false } = {}) => {
   const zip = buildStoreZip([
     { name: 'package.json', data: JSON.stringify({
       version: '1.0.0',
-      openchamber: {
+      ohpichamber: {
         apiVersion: 1,
         contributes: quota
           ? {
@@ -220,7 +220,7 @@ describe('quota providers change events', () => {
 
   it('the builder drops guest ids that cannot name a provider and validates what it emits', () => {
     expect(buildQuotaProvidersChangedEvent('teapot-usage')).toEqual({
-      type: 'openchamber:quota-providers-changed',
+      type: 'ohpichamber:quota-providers-changed',
       properties: { providerId: 'ext-teapot-usage' },
     });
     expect(buildQuotaProvidersChangedEvent('x'.repeat(40))).toBeNull();

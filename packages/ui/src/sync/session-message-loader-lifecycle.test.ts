@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import type { SessionSnapshot } from "@openchamber/agent-contract"
+import type { SessionSnapshot } from "@ohpichamber/agent-contract"
 import { SessionMessageLoader } from "./session-message-loader"
 import { ChildStoreManager } from "./child-store"
 import { deferred, nativeClient, nativeMessage, nativeSnapshot } from "./session-message-loader-test-fixtures"

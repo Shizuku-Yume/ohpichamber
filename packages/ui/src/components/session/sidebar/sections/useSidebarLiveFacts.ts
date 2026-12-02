@@ -9,7 +9,7 @@ import { useWorkflowActivityStore } from '@/sync/workflow-activity';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { runBackgroundNetworkTask } from '@/lib/background-network';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { resolveProjectContextId, type ProjectRef } from '@/lib/projectContextApi';
 import { EMPTY_SIDEBAR_LIVE_FACTS, type SidebarLiveFacts } from './workFacts';
 import { localDayStart } from '../timelineDates';
@@ -97,7 +97,7 @@ export const useSidebarPlanSessions = (projects: readonly ProjectRef[]): Readonl
    const entry = store.entries[contextId];
    if (!entry || (!entry.loaded && !entry.loading && !entry.error)) read(project, false);
   }
-  return subscribeOpenchamberEvents((event) => {
+  return subscribeOhpichamberEvents((event) => {
    if (event.type !== 'project-context-changed') return;
    const project = byContextId.get(event.projectId);
    if (project) read(project, true);

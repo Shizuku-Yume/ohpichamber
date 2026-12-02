@@ -6,10 +6,10 @@ import {
   ProblemDetailsSchema,
   RuntimeSessionSchema,
   type Workspace,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import {
   HostWorkspaceRegisteredSchema,
-} from '@openchamber/agent-service/private-protocol';
+} from '@ohpichamber/agent-service/private-protocol';
 import {
   createAgentServiceSupervisor,
   type AgentServiceSupervisor,
@@ -122,7 +122,7 @@ export function createHostAgentRuntime({
   let resolvedEntrypoint = entrypoint ?? operatorEntrypoint ?? bundledRuntime?.entrypoint;
   if (!resolvedBunPath || !resolvedEntrypoint) {
     resolvedBunPath ??= 'bun';
-    resolvedEntrypoint ??= fileURLToPath(new URL('../index.js', import.meta.resolve('@openchamber/agent-service/private-protocol')));
+    resolvedEntrypoint ??= fileURLToPath(new URL('../index.js', import.meta.resolve('@ohpichamber/agent-service/private-protocol')));
   }
   if ((bunPath !== undefined || operatorBun !== undefined) && process.env.BUN_BE_BUN === '1') {
     process.env.BUN_BE_BUN = '1';

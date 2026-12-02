@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { shareRequestFailure } from '@/lib/share-pages/api';
 
 
-const BASE = '/api/openchamber/received-pages';
+const BASE = '/api/ohpichamber/received-pages';
 
 const RECEIVED_PAGE_STATUSES = ['open', 'locked', 'answered', 'expired', 'cancelled', 'missing'] as const;
 

@@ -1,9 +1,9 @@
-import type { Session, SessionMetadata, SessionMetadataPatch } from '@openchamber/agent-contract';
-import { SessionMetadataSchema } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata, SessionMetadataPatch } from '@ohpichamber/agent-contract';
+import { SessionMetadataSchema } from '@ohpichamber/agent-contract';
 import { parseMultiRunSessionTitle } from './title';
 import { omitKeys } from '@/lib/omitKeys';
 
-type StoredMembership = NonNullable<NonNullable<SessionMetadata['openchamber']>['multirun']>;
+type StoredMembership = NonNullable<NonNullable<SessionMetadata['ohpichamber']>['multirun']>;
 export type MultiRunMembership = StoredMembership;
 export type MultiRunIdentity = Omit<MultiRunMembership, 'version' | 'sessionID'> & { key: string };
 
@@ -12,20 +12,20 @@ export const multiRunGroupKey = (group: MultiRunMembership['group'], groupSlug: 
 
 export function getMultiRunMembership(session: Session): MultiRunMembership | null {
   const parsed = SessionMetadataSchema.safeParse(session.metadata);
-  const membership = parsed.success ? parsed.data.openchamber?.multirun : undefined;
+  const membership = parsed.success ? parsed.data.ohpichamber?.multirun : undefined;
   return membership?.sessionID === session.sessionId ? membership : null;
 }
 
 /** A present marker is authoritative, even if pending, invalid, or inherited by a fork. */
 export function getMultiRunIdentity(session: Session, legacyScope = session.projectId): MultiRunIdentity | null {
-  const openchamber = session.metadata?.openchamber;
-  if (openchamber && Object.hasOwn(openchamber, 'multirun')) {
+  const ohpichamber = session.metadata?.ohpichamber;
+  if (ohpichamber && Object.hasOwn(ohpichamber, 'multirun')) {
     const membership = getMultiRunMembership(session);
     if (!membership) return null;
     const identity = omitKeys(membership, ['version', 'sessionID']);
     return { ...identity, key: multiRunGroupKey(membership.group, membership.groupSlug) };
   }
-  if (session.parentSessionId || openchamber?.kind === 'review') return null;
+  if (session.parentSessionId || ohpichamber?.kind === 'review') return null;
   const title = parseMultiRunSessionTitle(session.title ?? '');
   if (!title || !legacyScope) return null;
   const group: MultiRunMembership['group'] = { kind: 'legacy', scope: legacyScope };
@@ -40,13 +40,13 @@ export function getMultiRunIdentity(session: Session, legacyScope = session.proj
 export function withMultiRunMembership(session: Pick<Session, 'metadata'>, membership: MultiRunMembership): SessionMetadata {
   return SessionMetadataSchema.parse({
     ...session.metadata,
-    openchamber: { ...session.metadata?.openchamber, multirun: membership },
+    ohpichamber: { ...session.metadata?.ohpichamber, multirun: membership },
   });
 }
 
 /** Host merge patches preserve unrelated operational metadata. */
 export const multiRunMembershipPatch = (membership: MultiRunMembership): SessionMetadataPatch => ({
-  changes: { openchamber: { multirun: membership } },
+  changes: { ohpichamber: { multirun: membership } },
 });
 
 export function sameMultiRunIdentity(a: Session, b: Session): boolean {

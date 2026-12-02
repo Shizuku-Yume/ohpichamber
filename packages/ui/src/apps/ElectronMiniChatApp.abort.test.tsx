@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Run } from '@openchamber/agent-contract';
+import type { Run } from '@ohpichamber/agent-contract';
 import { nativeHostSession, nativeSnapshot } from '@/sync/session-message-loader-test-fixtures';
 
 const directory = '/workspace/mini-chat-abort';

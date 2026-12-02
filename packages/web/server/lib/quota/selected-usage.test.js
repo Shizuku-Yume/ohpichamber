@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCatalogCredentialSelections } from '../host/private-credential.js';
-import { createUsageReadAction } from '../openchamber-control/usage-read.js';
+import { createUsageReadAction } from '../ohpichamber-control/usage-read.js';
 import { createSelectedUsageQuota } from './selected-usage.js';
 
 const scope = { workspaceId: 'workspace-1', projectId: 'project-1', agentDirectoryId: 'agent-1', cwd: '/repo', agentDirectory: '/repo/.omp' };

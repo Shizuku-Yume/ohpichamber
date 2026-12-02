@@ -11,11 +11,11 @@
   "exports": {
     ".": {
       "types": "./build/server/index.d.ts",
-      "openchamber-source": "./server/index.js",
+      "ohpichamber-source": "./server/index.js",
       "default": "./build/server/index.js"
     },
     "./server/*": {
-      "openchamber-source": "./server/*",
+      "ohpichamber-source": "./server/*",
       "default": "./build/server/*"
     },
     "./package.json": "./package.json",
@@ -30,7 +30,7 @@
   "scripts": {
     "dev": "bun run build:watch",
     "dev:server:prepare": "bun run --cwd ../agent-contract build && bun run --cwd ../agent-service build",
-    "dev:server": "bun run dev:server:prepare && bun ../../scripts/build-builtin-extensions.mjs && OPENCHAMBER_RELAY_HOST=${OPENCHAMBER_RELAY_HOST:-off} OPENCHAMBER_ALLOW_DEV_ORIGINS=1 bun server/index.js --port ${OPENCHAMBER_PORT:-3001}",
+    "dev:server": "bun run dev:server:prepare && bun ../../scripts/build-builtin-extensions.mjs && OHPICHAMBER_RELAY_HOST=${OHPICHAMBER_RELAY_HOST:-off} OHPICHAMBER_ALLOW_DEV_ORIGINS=1 bun server/index.js --port ${OHPICHAMBER_PORT:-3001}",
     "dev:server:watch": "bun run dev:server:prepare && bun ../../scripts/build-builtin-extensions.mjs && node ./scripts/dev-server-watch.mjs",
     "build": "bun run build:server && NODE_OPTIONS=--max-old-space-size=6144 vite build && node ./scripts/stage-changelog.mjs",
     "stage:changelog": "node ./scripts/stage-changelog.mjs",
@@ -76,8 +76,8 @@
     "yaml": "^2.8.1",
     "zod": "^4.3.6",
     "ohpichamber-sdk": "workspace:*",
-    "@openchamber/agent-contract": "workspace:*",
-    "@openchamber/agent-service": "workspace:*"
+    "@ohpichamber/agent-contract": "workspace:*",
+    "@ohpichamber/agent-service": "workspace:*"
   },
   "bundleDependencies": [
     "bun-pty",

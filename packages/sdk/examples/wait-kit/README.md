@@ -3,7 +3,7 @@
 A service-only extension that gives agents two things to wait on without
 holding a turn open: a timer, and a URL that starts answering. It declares
 `contributes.waits` next to its `contributes.service`; an agent starts one with
-the `openchamber` tool's `wait.start`, ends its turn, and OpenChamber wakes the
+the `ohpichamber` tool's `wait.start`, ends its turn, and OhPiChamber wakes the
 session with one message when the service reports the wait fired.
 
 | Source | Arguments | Fires when |
@@ -12,7 +12,7 @@ session with one message when the service reports the wait fired.
 | `wait-kit/url-ready` | `url`, optional `status` | The URL answers any 2xx, or exactly `status` |
 
 The service (`service/main.ts`, built to `service/main.js`) keeps nothing.
-OpenChamber stores each wait with the `state` the service handed back and posts
+OhPiChamber stores each wait with the `state` the service handed back and posts
 it again on every check, so the service can stop between checks.
 
 ## Install and try it
@@ -35,5 +35,5 @@ the wait ended without firing.
 bun packages/sdk/scripts/bundle-guest.ts --node packages/sdk/examples/wait-kit/service/main.ts packages/sdk/examples/wait-kit/service/main.js
 ```
 
-`scripts/wait-kit-example.test.ts` runs the built service the way OpenChamber
+`scripts/wait-kit-example.test.ts` runs the built service the way OhPiChamber
 does and checks both waits start, keep waiting and fire.

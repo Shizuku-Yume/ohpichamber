@@ -1,5 +1,5 @@
 import React from 'react';
-import type { JsonValue, Subagent, ToolCallPart } from '@openchamber/agent-contract';
+import type { JsonValue, Subagent, ToolCallPart } from '@ohpichamber/agent-contract';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { getSyncSessions } from '@/sync/sync-refs';

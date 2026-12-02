@@ -11,9 +11,9 @@ import {
   OmpCommandError,
 } from './index.js';
 
-export const OMP_COMMAND_STATE_PATH = '/api/openchamber/omp-command/state';
-export const OMP_COMMAND_INSTALL_PATH = '/api/openchamber/omp-command/install';
-export const OMP_COMMAND_REMOVE_PATH = '/api/openchamber/omp-command/remove';
+export const OMP_COMMAND_STATE_PATH = '/api/ohpichamber/omp-command/state';
+export const OMP_COMMAND_INSTALL_PATH = '/api/ohpichamber/omp-command/install';
+export const OMP_COMMAND_REMOVE_PATH = '/api/ohpichamber/omp-command/remove';
 
 export interface OmpCommandRouteDependencies {
   buildContext: () => OmpCommandContext | null;

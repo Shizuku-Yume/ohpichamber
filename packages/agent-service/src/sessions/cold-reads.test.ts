@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import { closeSessionIndex, recordSessionRecap } from '@oh-my-pi/pi-coding-agent/session/session-index';
-import { HistoryPageSchema, SessionSnapshotSchema } from '@openchamber/agent-contract';
+import { HistoryPageSchema, SessionSnapshotSchema } from '@ohpichamber/agent-contract';
 import { AgentService } from '../supervisor/service.ts';
 
 test('snapshot and history read a persisted session without starting a worker', async () => {

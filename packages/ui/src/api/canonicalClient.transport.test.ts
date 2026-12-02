@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import * as C from '@openchamber/agent-contract';
+import * as C from '@ohpichamber/agent-contract';
 import { CanonicalApiError, CanonicalClient } from './canonicalClient';
 import { configureRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolver, type RuntimeUrlResolver } from '../lib/runtime-url';
 
@@ -169,7 +169,7 @@ describe('CanonicalClient real HTTP scope boundary', () => {
         uri: 'attachment://attachment/1', agentPath: '/workspace/note.txt',
         original: { mimeType: 'text/plain', dataUrl: 'data:text/plain;base64,bm90ZQ==', saveOnSend: true },
       }],
-      context: [{ kind: 'context', text: 'chip text', metadata: { openchamberContext: { kind: 'repository-issue' } } }],
+      context: [{ kind: 'context', text: 'chip text', metadata: { ohpichamberContext: { kind: 'repository-issue' } } }],
       agentMention: { agentId: 'agent/1' },
       options: { providerId: 'provider/1', modelId: 'model/1', agentId: null, variant: null, reasoningEffort: null },
       goal: { objective: 'finish', tokenBudget: 4000 },

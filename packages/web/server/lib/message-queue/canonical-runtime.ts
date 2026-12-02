@@ -3,7 +3,7 @@ import {
   EntityIdSchema, HistoryPageSchema, ProblemDetailsSchema, QueueStateSchema, RunSchema, RuntimeSessionSchema, SessionSnapshotSchema,
   type CanonicalEvent, type PromptAttachment, type PromptRequest, type QueueAppendRequest, type QueueDeleteRequest,
   type QueueReorderRequest, type QueueState, type QueueTakeRequest, type RuntimeSession, type SessionSnapshot, type Turn,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { parseCanonicalEvent } from '../event-stream/validated-event.js';
 import type { ResolvedAttachmentPath } from '../host/attachment-store.js';
 import { isBoolean } from '../shared/guards.js';

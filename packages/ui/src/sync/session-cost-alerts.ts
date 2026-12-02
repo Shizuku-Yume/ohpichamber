@@ -1,4 +1,4 @@
-import type { Message, RuntimeSession, Subagent } from '@openchamber/agent-contract';
+import type { Message, RuntimeSession, Subagent } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { formatMessage, useI18nStore } from '@/lib/i18n';
 import { subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';

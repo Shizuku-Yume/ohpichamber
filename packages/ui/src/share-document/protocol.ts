@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
-export const SHARE_DOCUMENT_SOURCE = 'openchamber-share-document';
-export const SHARE_VIEWER_SOURCE = 'openchamber-share-viewer';
+export const SHARE_DOCUMENT_SOURCE = 'ohpichamber-share-document';
+export const SHARE_VIEWER_SOURCE = 'ohpichamber-share-viewer';
 
 export const viewerMessageSchema = z.discriminatedUnion('type', [
   z.object({

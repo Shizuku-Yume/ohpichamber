@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { JsonObjectSchema, type JsonObject } from '@openchamber/agent-contract';
+import { JsonObjectSchema, type JsonObject } from '@ohpichamber/agent-contract';
 import {
   askSchemaSignature,
   buildAskAnswer,

@@ -6,17 +6,17 @@ export const parseServeCliOptions = ({
   managedLocalMode,
 }: ServeCliInput): ServeCliOptions => {
   const args = Array.isArray(argv) ? [...argv] : [];
-  const envPassword = env.OPENCHAMBER_UI_PASSWORD || null;
-  const envCfTunnel = env.OPENCHAMBER_TRY_CF_TUNNEL === 'true';
-  const envTunnelProvider = env.OPENCHAMBER_TUNNEL_PROVIDER || undefined;
-  const envTunnelMode = env.OPENCHAMBER_TUNNEL_MODE || undefined;
-  const envTunnelConfigRaw = env.OPENCHAMBER_TUNNEL_CONFIG;
+  const envPassword = env.OHPICHAMBER_UI_PASSWORD || null;
+  const envCfTunnel = env.OHPICHAMBER_TRY_CF_TUNNEL === 'true';
+  const envTunnelProvider = env.OHPICHAMBER_TUNNEL_PROVIDER || undefined;
+  const envTunnelMode = env.OHPICHAMBER_TUNNEL_MODE || undefined;
+  const envTunnelConfigRaw = env.OHPICHAMBER_TUNNEL_CONFIG;
   const envTunnelConfig = isString(envTunnelConfigRaw)
     ? (envTunnelConfigRaw.trim().length > 0 ? envTunnelConfigRaw.trim() : null)
     : undefined;
-  const envTunnelToken = env.OPENCHAMBER_TUNNEL_TOKEN || undefined;
-  const envTunnelHostname = env.OPENCHAMBER_TUNNEL_HOSTNAME || undefined;
-  const envApiOnly = env.OPENCHAMBER_API_ONLY === '1' || env.OPENCHAMBER_API_ONLY === 'true';
+  const envTunnelToken = env.OHPICHAMBER_TUNNEL_TOKEN || undefined;
+  const envTunnelHostname = env.OHPICHAMBER_TUNNEL_HOSTNAME || undefined;
+  const envApiOnly = env.OHPICHAMBER_API_ONLY === '1' || env.OHPICHAMBER_API_ONLY === 'true';
 
   const options: ServeCliOptions = {
     port: defaultPort,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import type { Model } from '@openchamber/agent-contract';
+import type { Model } from '@ohpichamber/agent-contract';
 import { cycleThinkingVariant } from './cycleThinkingVariant';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useSelectionStore, ROOT_SELECTION_AGENT } from '@/sync/selection-store';

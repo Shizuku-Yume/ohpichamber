@@ -29,8 +29,8 @@ Options:
   --root <directory>      Stand root (state/, project/, projects/, ext/); replaced
   --database <file>       OpenCode database to copy from
                           (default: ~/.local/share/opencode/opencode.db)
-  --settings <file>       OpenChamber settings with the projects
-                          (default: ~/.config/openchamber/settings.json)
+  --settings <file>       OhPiChamber settings with the projects
+                          (default: ~/.config/ohpichamber/settings.json)
   --help                  Show this help`
 
 const parseArgs = (argv) => {
@@ -38,7 +38,7 @@ const parseArgs = (argv) => {
   const options = {
     root: null,
     database: join(home, ".local/share/opencode/opencode.db"),
-    settings: join(home, ".config/openchamber/settings.json"),
+    settings: join(home, ".config/ohpichamber/settings.json"),
   }
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index]
@@ -100,7 +100,7 @@ const main = () => {
       if (inside(path, original) && (!best || original.length > best[0].length)) best = [original, mapped]
     }
     if (best) return best[1] + path.slice(best[0].length)
-    const config = join(userHome, ".config/openchamber")
+    const config = join(userHome, ".config/ohpichamber")
     if (path === config || path.startsWith(`${config}/`)) return ocData + path.slice(config.length)
     if (path === userHome || path.startsWith(`${userHome}/`)) return home + path.slice(userHome.length)
     return join(root, "ext", path.replace(/^\/+/, ""))

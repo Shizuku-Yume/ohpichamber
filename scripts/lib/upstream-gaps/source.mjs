@@ -24,3 +24,19 @@ export function stripModuleSyntax(src) {
 export function usesName(strippedSrc, name) {
   return new RegExp(`(?<![\\w$])${name}(?![\\w$])`).test(strippedSrc);
 }
+
+// The fork renamed every `openchamber` identifier, file and key after the fork
+// point. Upstream text read from a git ref goes through the same mapping so a
+// renamed symbol compares equal to its upstream original.
+const FORK_NAMES = [
+  [/OPEN_CHAMBER/g, 'OHPI_CHAMBER'],
+  [/OPENCHAMBER/g, 'OHPICHAMBER'],
+  [/OpenChamber/g, 'OhPiChamber'],
+  [/Openchamber/g, 'Ohpichamber'],
+  [/openChamber/g, 'ohPiChamber'],
+  [/openchamber/g, 'ohpichamber'],
+];
+
+export function toForkNames(src) {
+  return FORK_NAMES.reduce((text, [pattern, name]) => text.replace(pattern, name), src);
+}

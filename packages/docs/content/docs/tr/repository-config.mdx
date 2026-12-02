@@ -7,7 +7,7 @@ description: Proje eylemlerini, worktree kurulum komutlarını, başlatıcılar�
 
 Proje eylemleri, worktree kurulum komutları ve taslak başlatıcıları varsayılan olarak kendi OhPiChamber ayarlarında yaşar. Başka kimse görmez. Depoyu klonlayan bir ekip arkadaşının aynı geliştirme sunucusu eylemini ve her yeni worktree'de aynı `bun install` komutunu almasını istiyorsan, bu öğeleri depoya taşı.
 
-OhPiChamber bunları deponun kökündeki `.openchamber/project.json` dosyasında saklar. Dosya, ilk öğeyi oraya taşıdığında ortaya çıkar ve son öğeyi geri aldığında kaybolur. Diğer dosyalar gibi commit'le.
+OhPiChamber bunları deponun kökündeki `.ohpichamber/project.json` dosyasında saklar. Dosya, ilk öğeyi oraya taşıdığında ortaya çıkar ve son öğeyi geri aldığında kaybolur. Diğer dosyalar gibi commit'le.
 
 ## Ne nereye gider
 
@@ -72,7 +72,7 @@ Yalnızca `version` zorunludur. Diğer tüm anahtarlar isteğe bağlıdır ve Oh
 
 `draftStarters`, komutları ve skill'leri yeni oturum ekranına sabitler. Her giriş `{ "type": "command" | "skill", "name": "..." }` biçiminde olup çalışma alanı veya aracı kataloglarındaki (örneğin `.omp/commands/` veya `.omp/skills/`) ya da yerleşik başlatıcılardaki bir komuta veya skill'e başvurur. Proje yapılandırması yalnızca bu başvuruları depolar, komut veya skill tanımlarının kendisini içermez.
 
-`plansDir`, depo planlarının bulunduğu yerdir. `.openchamber/plans` kullanmak için atla. Aşağıya bak.
+`plansDir`, depo planlarının bulunduğu yerdir. `.ohpichamber/plans` kullanmak için atla. Aşağıya bak.
 
 Bu dosyayı elle yazabilirsin. Yanlış biçimli bir anahtar tüm dosyayı geçersiz kılar ve Projects sayfası sessizce yok saymak yerine nedenini söyler.
 
@@ -94,7 +94,7 @@ Kendi komutunu depoya taşımak ona güvenmek sayılır; onu az önce gördün.
 
 ## Depodaki planlar
 
-Planlar sekmesindeki planlar da Markdown dosyaları olarak depoda yaşayabilir. Varsayılan klasör `.openchamber/plans`'tır. Ekibin planları zaten `docs/plans` gibi bir yerde tutuyorsa, proje ayarlarındaki **Plans folder** ile depo içinde başka bir klasör belirle. Özel bir klasör varsayılanı tamamen değiştirir: OhPiChamber yalnızca o klasörü okur ve yazar, bu yüzden değiştirdiğinde mevcut dosyaları kendin taşı.
+Planlar sekmesindeki planlar da Markdown dosyaları olarak depoda yaşayabilir. Varsayılan klasör `.ohpichamber/plans`'tır. Ekibin planları zaten `docs/plans` gibi bir yerde tutuyorsa, proje ayarlarındaki **Plans folder** ile depo içinde başka bir klasör belirle. Özel bir klasör varsayılanı tamamen değiştirir: OhPiChamber yalnızca o klasörü okur ve yazar, bu yüzden değiştirdiğinde mevcut dosyaları kendin taşı.
 
 O klasördeki her `.md` dosyası Planlar sekmesinde görünür; başka araçlarla yazılanlar da dahil. OhPiChamber'da düzenlemek dosyayı yazdığın gibi kaydeder. Depoya taşıdığın bir plan kimliğini korur, böylece onu eklemiş oturumlar onu bulmaya devam eder.
 

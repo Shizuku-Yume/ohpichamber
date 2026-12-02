@@ -4,7 +4,7 @@ Contract for extensions that need a local host process (Docker CLI, engine socke
 
 HTML guests only reach the network via `connectHost.request` onto a declared HTTPS `apiOrigin`. Services add a host-owned child process from the same package so the panel never touches sockets or local binaries directly. Never add product-specific methods (like `host.docker`) to `connectHost`; keep that logic inside the package.
 
-Declare `engines.openchamber` (`1.0.0` or `>=1.0.0`) and a semver `package.json` `version` (required by install and shown on the Settings → Extensions card).
+Declare `engines.ohpichamber` (`1.0.0` or `>=1.0.0`) and a semver `package.json` `version` (required by install and shown on the Settings → Extensions card).
 
 ## Model
 
@@ -16,7 +16,7 @@ panel (iframe) --serviceRequest--> host --HTTP 127.0.0.1:port--> service process
 
 1. Package ships `panel/index.html` and classic IIFE `panel/main.js`.
 2. Optional `contributes.service` names a compiled JS entry the host spawns using the app runtime (`process.execPath` + `ELECTRON_RUN_AS_NODE` on desktop; system `node` is not required).
-3. After the user approves the extension in Settings → Extensions, the first `serviceRequest` starts the service bound to `127.0.0.1` on an ephemeral port with `OPENCHAMBER_SERVICE_PORT` and `OPENCHAMBER_SERVICE_TOKEN`. Only `PATH`, `HOME`, temp, locale, and Windows system variables are inherited—no API keys or host secrets.
+3. After the user approves the extension in Settings → Extensions, the first `serviceRequest` starts the service bound to `127.0.0.1` on an ephemeral port with `OHPICHAMBER_SERVICE_PORT` and `OHPICHAMBER_SERVICE_TOKEN`. Only `PATH`, `HOME`, temp, locale, and Windows system variables are inherited—no API keys or host secrets.
 4. The panel calls `serviceRequest({ method, path, query?, body? })`; the host proxies only to that guest's loopback listener.
 
 ## Permissions: `exec` vs `sockets`
@@ -34,7 +34,7 @@ Do not list a socket path for a CLI-only service.
 {
   "apiVersion": 1,
   "engines": {
-    "openchamber": ">=1.0.0"
+    "ohpichamber": ">=1.0.0"
   },
   "contributes": {
     "panel": {
@@ -69,11 +69,11 @@ Socket entry shapes: `string` (legacy cross-OS path), `{ id, path }`, or `{ id, 
 Parse rules:
 
 - `apiVersion` is `1` (manifest); wire `v` on the private port is `2` (v1 `hello` handshakes and bootstrap announcements are refused).
-- `engines.openchamber`: optional `1.0.0` or `>=1.0.0`; older hosts return `host-too-old`.
+- `engines.ohpichamber`: optional `1.0.0` or `>=1.0.0`; older hosts return `host-too-old`.
 - `contributes.panel`: required unless a standalone `service` role/feature applies (`id`, `name`, `icon`, `entry`).
 - `contributes.service`: optional (omitting leaves an HTML-only guest). `service.entry` must be compiled JS inside the package; `service.runtime` accepts only `"host"`.
 - `service.provides`: optional roles `"browser"`, `"source-control"`, `"notifications"`, `"tracker"`, `"quota"`. Role services need no `panel.entry` or `background.entry`. An extension cannot declare both `source-control` and `tracker` (both share `ext-<panel.id>`).
-- `service.keepRunning`: optional `true`; starts with OpenChamber and restarts on stop (listed in approval dialog).
+- `service.keepRunning`: optional `true`; starts with OhPiChamber and restarts on stop (listed in approval dialog).
 - `service.schedule`: optional array up to `SERVICE_SCHEDULE_MAX` (8) of `{ id, cron, timezone? }` (listed in approval dialog).
 - `service.surface`: optional `true`; renders a live host-drawn canvas in the rail panel with input forwarding. With `panel.entry`, docks the page via `panel.dock` (`top` | `bottom` | `left` | `right`, default `top`) and `panel.size` (24–480 CSS px, default 40).
 - `service.permissions.sockets` / `exec`: displayed in the approval dialog as advisory intent only; an approved service runs unsandboxed with full user privileges. Declaring `contributes.service` adds the `service` capability; unapproved `serviceRequest` calls fail with `NO_SERVICE`.
@@ -103,12 +103,12 @@ Authenticated UI routes:
 - `PUT /api/guests/:id/capabilities` — `{ granted }` (full requested list, or `[]` to withdraw)
 - `PUT /api/guests/:id/service/sockets` — `{ id, path }` (empty/`null` clears override; stops running service so next request respawns)
 
-The panel never receives `OPENCHAMBER_SERVICE_TOKEN` and never dials loopback directly; the iframe keeps an opaque origin.
+The panel never receives `OHPICHAMBER_SERVICE_TOKEN` and never dials loopback directly; the iframe keeps an opaque origin.
 
 | Runtime | Extension services |
 |---|---|
-| Web | Supported on the connected OpenChamber server |
-| Electron desktop | Supported through the connected OpenChamber server |
+| Web | Supported on the connected OhPiChamber server |
+| Electron desktop | Supported through the connected OhPiChamber server |
 | Hosted mobile | Guest catalog marked `unsupported`; does not load extensions, expose extension setup, or spawn services |
 | Capacitor mobile | Guest catalog marked `unsupported`; does not load extensions, expose extension setup, or spawn services |
 
@@ -118,13 +118,13 @@ Services approved on Web or Electron desktop continue running on the server rega
 
 Host environment variables:
 
-- `OPENCHAMBER_SERVICE_PORT` — loopback port to bind (`127.0.0.1` only; never `0.0.0.0`)
-- `OPENCHAMBER_SERVICE_TOKEN` — shared secret
-- `OPENCHAMBER_SERVICE_DATA_DIR` — persistent extension directory (`OPENCHAMBER_SERVICE_DATA_DIR` in `ohpichamber-sdk`), created before start, kept across restarts/updates, deleted on uninstall (never store data beside OpenChamber's own files)
-- `OPENCHAMBER_SERVICE_SOCKETS` — JSON `{ [socketId]: absolutePath }` for resolved bindings
-- `OPENCHAMBER_HOST_CALLBACK_URL` — host callback listener for `createServiceHost` and outbound role relays (`source-control`, `notifications`, `tracker`)
+- `OHPICHAMBER_SERVICE_PORT` — loopback port to bind (`127.0.0.1` only; never `0.0.0.0`)
+- `OHPICHAMBER_SERVICE_TOKEN` — shared secret
+- `OHPICHAMBER_SERVICE_DATA_DIR` — persistent extension directory (`OHPICHAMBER_SERVICE_DATA_DIR` in `ohpichamber-sdk`), created before start, kept across restarts/updates, deleted on uninstall (never store data beside OhPiChamber's own files)
+- `OHPICHAMBER_SERVICE_SOCKETS` — JSON `{ [socketId]: absolutePath }` for resolved bindings
+- `OHPICHAMBER_HOST_CALLBACK_URL` — host callback listener for `createServiceHost` and outbound role relays (`source-control`, `notifications`, `tracker`)
 
-Every inbound request (including `GET /health`) must carry `Authorization: Bearer <OPENCHAMBER_SERVICE_TOKEN>`. The host polls `GET /health` for HTTP 200 (15 s timeout) before marking `ready`. Ship compiled `service/main.js`.
+Every inbound request (including `GET /health`) must carry `Authorization: Bearer <OHPICHAMBER_SERVICE_TOKEN>`. The host polls `GET /health` for HTTP 200 (15 s timeout) before marking `ready`. Ship compiled `service/main.js`.
 
 ## Lifecycle
 
@@ -149,9 +149,9 @@ Every inbound request (including `GET /health`) must carry `Authorization: Beare
 
 `examples/service-echo` implements a loopback Node HTTP server called via `serviceRequest`. Bundle with `--node`, install the folder in Settings → Extensions, approve the service, and open the rail panel. Services do not stream directly to panels; use `emit` (up to `SERVICE_EVENT_DATA_MAX` JSON chars per event).
 
-## Calling OpenChamber
+## Calling OhPiChamber
 
-`createServiceHost({ env: process.env })` calls `POST ${OPENCHAMBER_HOST_CALLBACK_URL}${SERVICE_HOST_PATH}` with `Authorization: Bearer <OPENCHAMBER_SERVICE_TOKEN>`. The host checks the catalog on every call, rejecting paused or unapproved extensions with `ServiceHostError` (`code`).
+`createServiceHost({ env: process.env })` calls `POST ${OHPICHAMBER_HOST_CALLBACK_URL}${SERVICE_HOST_PATH}` with `Authorization: Bearer <OHPICHAMBER_SERVICE_TOKEN>`. The host checks the catalog on every call, rejecting paused or unapproved extensions with `ServiceHostError` (`code`).
 
 | Call | Needs | Behavior |
 |---|---|---|
@@ -191,7 +191,7 @@ await host.setMark({ sessionId }, null);
 
 `mark` fields: `icon` (Remixicon kebab name; unknown names draw a generic glyph), `tone` (`neutral` | `info` | `success` | `warning` | `error`), `text` (plain text ≤ `SERVICE_MARK_TEXT_MAX`, 200; prefixed with extension name), optional `url` (`https` without credentials, ≤ `SERVICE_MARK_URL_MAX`, 2,048). Invalid values return 400. Clicking opens the extension's panel in that session (ignoring `url`), else opens `url`, else shows tooltip only (on one-line rows hover buttons cover marks; clicks work on two-line rows and touch).
 
-Per-row priority is session → branch → folder; rows show up to 2 marks (one per extension in catalog order; tooltip lists all). Marks live in memory for the current process only (re-apply on start with `keepRunning`). Target existence is not validated; max `SERVICE_MARKS_MAX` (200) marks (`409 TOO_MANY_MARKS`; identical re-sets do not count). Isolated-space rows show no marks. Declare `engines.openchamber: ">=1.0.0"`.
+Per-row priority is session → branch → folder; rows show up to 2 marks (one per extension in catalog order; tooltip lists all). Marks live in memory for the current process only (re-apply on start with `keepRunning`). Target existence is not validated; max `SERVICE_MARKS_MAX` (200) marks (`409 TOO_MANY_MARKS`; identical re-sets do not count). Isolated-space rows show no marks. Declare `engines.ohpichamber: ">=1.0.0"`.
 
 ## Running with nobody asking
 
@@ -207,11 +207,11 @@ Parse with `readServiceScheduleRequest` (`null` → HTTP 400) and respond 2xx wi
 
 ## Rows in the `@` menu (`contributes.mentions`)
 
-`contributes.mentions: { label }` adds a section to the composer `@` menu. On input, OpenChamber posts `{ query, directory }` to `MENTIONS_SEARCH_PATH` (`MENTIONS_SEARCH_TIMEOUT_MS` 2 s) and renders `{ items: [{ id, title, subtitle?, url? }] }` up to `MENTIONS_ITEMS_MAX` (20); slow or failing searches are ignored. Picking a row posts `{ id }` to `MENTIONS_RESOLVE_PATH` and attaches `{ text }` (≤ `MENTION_TEXT_MAX`, 16,000) as a message chip; resolve failures drop the chip and show an error. The approval dialog warns that typed queries reach the service.
+`contributes.mentions: { label }` adds a section to the composer `@` menu. On input, OhPiChamber posts `{ query, directory }` to `MENTIONS_SEARCH_PATH` (`MENTIONS_SEARCH_TIMEOUT_MS` 2 s) and renders `{ items: [{ id, title, subtitle?, url? }] }` up to `MENTIONS_ITEMS_MAX` (20); slow or failing searches are ignored. Picking a row posts `{ id }` to `MENTIONS_RESOLVE_PATH` and attaches `{ text }` (≤ `MENTION_TEXT_MAX`, 16,000) as a message chip; resolve failures drop the chip and show an error. The approval dialog warns that typed queries reach the service.
 
 ## Browser provider (`provides: ["browser"]`)
 
-`provides: ["browser"]` lets a service back the agent's 12 `browser.*` actions (`openchamber_web` tool) when chosen in Settings → General → OpenChamber Tools → Browser provider (`browserProvider` in `settings.json`, `builtin` or extension id, applied on next action). Pausing, removing, unapproving, or breaking the provider reverts to `builtin` with a toast.
+`provides: ["browser"]` lets a service back the agent's 12 `browser.*` actions (`ohpichamber_web` tool) when chosen in Settings → General → OhPiChamber Tools → Browser provider (`browserProvider` in `settings.json`, `builtin` or extension id, applied on next action). Pausing, removing, unapproving, or breaking the provider reverts to `builtin` with a toast.
 
 The host starts the service on the first action and stops it after `BROWSER_PROVIDER_IDLE_MS` (10 min) idle. Timeouts: `BROWSER_PROVIDER_OPEN_TIMEOUT_MS` (45 s) for `browser.open`, `BROWSER_PROVIDER_ACTION_TIMEOUT_MS` (20 s) for others; max response `BROWSER_PROVIDER_RESPONSE_MAX` (12 MB).
 
@@ -249,13 +249,13 @@ Any action may include `tabId` (`BrowserTabTarget` from snapshot `tabs`: `[{ id,
 
 ## Source-control provider (`provides: ["source-control"]`)
 
-Exposes a Git host next to GitHub, GitLab, Gitea, and Gerrit (Integrations card, board PRs/issues, branch badges, PR worktrees). Requires `contributes.sourceControl` iff `provides: ["source-control"]` (`invalid-service` otherwise); declare an `engines.openchamber` floor.
+Exposes a Git host next to GitHub, GitLab, Gitea, and Gerrit (Integrations card, board PRs/issues, branch badges, PR worktrees). Requires `contributes.sourceControl` iff `provides: ["source-control"]` (`invalid-service` otherwise); declare an `engines.ohpichamber` floor.
 
 Host provider id is `ext-<panel.id>` (`panel.id` ≤ `SOURCE_CONTROL_GUEST_ID_MAX`, 28; `sourceControlProviderIdOf(guestId)`), stable across versions for accounts, bindings, and mutations.
 
 ### `contributes.sourceControl`
 
-Optional `presentation.urls.resolve` (e.g. `"/handle-url"`) runs before native templates on `instanceAlias`, and after a template miss on the canonical instance. Host calls `POST` with `{ "url", "instance" }` via the service proxy; return HTTP 200 `{ "url": "<canonical change request URL>" }` (matched by this provider's `changeRequest` templates on that instance) or `null`. Invoked on composer paste only (not hand-typed text, send, queue, or tools) and not cached by OpenChamber—deduplicate/cache in the service if expensive.
+Optional `presentation.urls.resolve` (e.g. `"/handle-url"`) runs before native templates on `instanceAlias`, and after a template miss on the canonical instance. Host calls `POST` with `{ "url", "instance" }` via the service proxy; return HTTP 200 `{ "url": "<canonical change request URL>" }` (matched by this provider's `changeRequest` templates on that instance) or `null`. Invoked on composer paste only (not hand-typed text, send, queue, or tools) and not cached by OhPiChamber—deduplicate/cache in the service if expensive.
 
 Strict manifest object (unknown keys fail):
 
@@ -279,7 +279,7 @@ Strict manifest object (unknown keys fail):
 
 ### Change-based hosts
 
-Optional fields (declare `engines.openchamber: ">=1.0.0"`, as older hosts reject unknown keys with `invalid-service`):
+Optional fields (declare `engines.ohpichamber: ">=1.0.0"`, as older hosts reject unknown keys with `invalid-service`):
 
 | Field | Effect |
 |---|---|
@@ -294,11 +294,11 @@ Optional fields (declare `engines.openchamber: ">=1.0.0"`, as older hosts reject
 
 ### Service-owned sign-in
 
-Declare `login: { kind: "service", hint }` (with `engines.openchamber: ">=1.0.0"` for `login` or string IDs) when delegating auth to a local CLI. OpenChamber calls `auth.status` with normalized `session.instance`, `session.user: null`, empty `input`, and a no-token handle; return `{ user: null }` only when that instance has no login (errors preserve the account and bindings).
+Declare `login: { kind: "service", hint }` (with `engines.ohpichamber: ">=1.0.0"` for `login` or string IDs) when delegating auth to a local CLI. OhPiChamber calls `auth.status` with normalized `session.instance`, `session.user: null`, empty `input`, and a no-token handle; return `{ user: null }` only when that instance has no login (errors preserve the account and bindings).
 
 `auth.verify` and `auth.status` return `{ id, login, name?, email?, avatarUrl? }`. `id` is a positive safe integer or non-empty string ≤ 256 chars, kept verbatim without numeric conversion; compare via `String(current.id) === String(session.user.id)`.
 
-OpenChamber binds `<instance>#cli:<user.id>` without storing tokens, re-checking on resolution. Declare known origins in `instances.defaultInstances`. On every resource call, check the CLI identity before and after reading; on mismatch return `{ ok: false, error: { code: "ACCOUNT_CHANGED", message: "The CLI account changed", status: 409 } }` (invalidates that account/bindings; trusted only on service-login calls).
+OhPiChamber binds `<instance>#cli:<user.id>` without storing tokens, re-checking on resolution. Declare known origins in `instances.defaultInstances`. On every resource call, check the CLI identity before and after reading; on mismatch return `{ ok: false, error: { code: "ACCOUNT_CHANGED", message: "The CLI account changed", status: 409 } }` (invalidates that account/bindings; trusted only on service-login calls).
 
 Service-login handles cannot use the forge proxy: read via the CLI and leave clone/fetch/push on system Git (`mode: 'system'`). Failed CLI writes after reaching the service have an unknown outcome.
 
@@ -355,11 +355,11 @@ Unflagged capabilities answer 501 (`/pr/thread/start` always answers 501); enabl
 
 Branch writes (`baseChange`, `updateBranch`, `rebase`) default to `false` (`400 INVALID_SOURCE_CONTROL_MUTATION_CONTEXT` when off); `updateBranch` and `rebase` check `headSha === expectedHeadSha` (`409 SOURCE_CONTROL_MUTATION_TARGET_MISMATCH`). `reviewId` must be a positive decimal integer ≤ 16 digits (`400` otherwise).
 
-Deadlines: `changeRequestStatus` 12 s, other reads 20 s, mutations 30 s, `auth.*` 15 s (`sourceControlProviderTimeoutMs`). Token-account writes count as definitely failed only when unreached or all proxy writes returned 4xx; otherwise `outcome-unknown`. `401` invalidates the account only when observed by OpenChamber's outbound proxy.
+Deadlines: `changeRequestStatus` 12 s, other reads 20 s, mutations 30 s, `auth.*` 15 s (`sourceControlProviderTimeoutMs`). Token-account writes count as definitely failed only when unreached or all proxy writes returned 4xx; otherwise `outcome-unknown`. `401` invalidates the account only when observed by OhPiChamber's outbound proxy.
 
 ### Reaching the forge
 
-`createSourceControlForge({ env: process.env })` posts to `${OPENCHAMBER_HOST_CALLBACK_URL}/source-control/outbound` with `Authorization: Bearer <handle>` (`SourceControlOutboundRequest`: `{ method, path, query?, headers?, body? }`). `path` stays on the instance origin, allowed `headers` are `accept`, `content-type`, `if-none-match`, and `range`, and `body` ≤ `SOURCE_CONTROL_OUTBOUND_BODY_MAX` (1 MB). Host injects auth, blocks redirects, and returns `{ status, headers, body }` (`SOURCE_CONTROL_OUTBOUND_RESPONSE_HEADERS` + `x-ratelimit-*`, body ≤ `SOURCE_CONTROL_OUTBOUND_RESPONSE_MAX`, 8 MB), throwing `SourceControlForgeError` (`HOST_UNAVAILABLE` on transport failure). Handles are single-call; never store them. Reference: `examples/source-control-provider`.
+`createSourceControlForge({ env: process.env })` posts to `${OHPICHAMBER_HOST_CALLBACK_URL}/source-control/outbound` with `Authorization: Bearer <handle>` (`SourceControlOutboundRequest`: `{ method, path, query?, headers?, body? }`). `path` stays on the instance origin, allowed `headers` are `accept`, `content-type`, `if-none-match`, and `range`, and `body` ≤ `SOURCE_CONTROL_OUTBOUND_BODY_MAX` (1 MB). Host injects auth, blocks redirects, and returns `{ status, headers, body }` (`SOURCE_CONTROL_OUTBOUND_RESPONSE_HEADERS` + `x-ratelimit-*`, body ≤ `SOURCE_CONTROL_OUTBOUND_RESPONSE_MAX`, 8 MB), throwing `SourceControlForgeError` (`HOST_UNAVAILABLE` on transport failure). Handles are single-call; never store them. Reference: `examples/source-control-provider`.
 
 ## Notification channel (`provides: ["notifications"]`)
 
@@ -396,7 +396,7 @@ Invalid responses count as failed deliveries (never retried; logged rate-limited
 
 ### Reaching the server
 
-`createNotificationsOutbound({ env: process.env })` posts to `${OPENCHAMBER_HOST_CALLBACK_URL}/notifications/outbound` with `Authorization: Bearer <handle>` (same path/header/1 MB body rules as source-control; throws `NotificationsOutboundError`). Never store handles. Stops after `NOTIFICATIONS_PROVIDER_IDLE_MS` (10 min) idle. Calls share a 200-item ordered queue per channel (excess dropped; pause cancels in-flight and clears queue; disconnect supersedes pending connect; enterprise mode is re-checked immediately before send). Reference: `examples/notification-webhook`.
+`createNotificationsOutbound({ env: process.env })` posts to `${OHPICHAMBER_HOST_CALLBACK_URL}/notifications/outbound` with `Authorization: Bearer <handle>` (same path/header/1 MB body rules as source-control; throws `NotificationsOutboundError`). Never store handles. Stops after `NOTIFICATIONS_PROVIDER_IDLE_MS` (10 min) idle. Calls share a 200-item ordered queue per channel (excess dropped; pause cancels in-flight and clears queue; disconnect supersedes pending connect; enterprise mode is re-checked immediately before send). Reference: `examples/notification-webhook`.
 
 ## Tracker (`provides: ["tracker"]`)
 
@@ -450,7 +450,7 @@ Without `contributes.integration`, frames receive `{ connected, account }` via `
 
 ### Reaching the server
 
-`createTrackerOutbound({ env: process.env })` posts to `${OPENCHAMBER_HOST_CALLBACK_URL}/tracker/outbound` (`Authorization: Bearer <handle>`, throws `TrackerOutboundError`; same path/header/1 MB body rules). Read handles allow `GET` only (`403 METHOD_NOT_ALLOWED`). OAuth tokens refresh before expiry. Session comments fire on `started`, `completed`, and `failed` (only with shareable links). Idle stop: `TRACKER_PROVIDER_IDLE_MS` (10 min). Reference: `examples/tracker-provider` (`scripts/tracker-provider-example.test.ts`).
+`createTrackerOutbound({ env: process.env })` posts to `${OHPICHAMBER_HOST_CALLBACK_URL}/tracker/outbound` (`Authorization: Bearer <handle>`, throws `TrackerOutboundError`; same path/header/1 MB body rules). Read handles allow `GET` only (`403 METHOD_NOT_ALLOWED`). OAuth tokens refresh before expiry. Session comments fire on `started`, `completed`, and `failed` (only with shareable links). Idle stop: `TRACKER_PROVIDER_IDLE_MS` (10 min). Reference: `examples/tracker-provider` (`scripts/tracker-provider-example.test.ts`).
 
 ## Usage provider (`provides: ["quota"]`)
 
@@ -469,14 +469,14 @@ Reports quota windows alongside built-in providers under `ext-<panel.id>` (`pane
 
 - `usage.read` (20 s deadline): receives `{ credentials }` (`QuotaProviderCredential`: `{ type: "api", key }` or `{ type: "oauth", access, refresh, expires, … }` for present OMP credentials) and returns `QuotaProviderUsageData` (`ok`, `configured`, `error?`, `planLabel?`, `usage: { windows, models }`; ≤ 32 windows, ≤ 64 models).
 - Return `configured: false` only when a listed OMP credential is missing; for missing extension-owned keys, return `configured: true` with an `error`.
-- Parse with `readQuotaProviderRequest` (`null` → 400); invalid responses return `502 MALFORMED_PROVIDER_RESPONSE` while retaining the last card reading. `QuotaProviderWindowValue.spent` must be a `number` (`null` is rejected). Host derives `toUsageWindow` fields; OpenChamber does not refresh OMP OAuth logins for the service.
+- Parse with `readQuotaProviderRequest` (`null` → 400); invalid responses return `502 MALFORMED_PROVIDER_RESPONSE` while retaining the last card reading. `QuotaProviderWindowValue.spent` must be a `number` (`null` is rejected). Host derives `toUsageWindow` fields; OhPiChamber does not refresh OMP OAuth logins for the service.
 - Service talks directly to provider APIs (no outbound proxy). Stops after `QUOTA_PROVIDER_IDLE_MS` (10 min) idle; the Usage page refreshes every 3 minutes while open. Reference: `examples/quota-provider` (`scripts/quota-provider-example.test.ts`).
 
 ## Session events (`contributes.sessionEvents`)
 
 > **Current limit:** this host accepts and grants `contributes.sessionEvents` but does not deliver any events yet. A subscribed service receives no `SESSION_EVENTS_PATH` requests.
 
-Subscribes a `service` to session lifecycle events (`invalid-session-events` without `service`; declare an `engines.openchamber` floor). `events` lists 1–8 distinct types:
+Subscribes a `service` to session lifecycle events (`invalid-session-events` without `service`; declare an `engines.ohpichamber` floor). `events` lists 1–8 distinct types:
 
 | Type | Trigger |
 |---|---|
@@ -503,7 +503,7 @@ Delivers host sessions across all projects (excluding isolated spaces). Starts o
 
 ## Waits (`contributes.waits`)
 
-Lets agents suspend a turn via `openchamber`'s `wait.start` (`<panel.id>/<id>`) until the service fires (`wake` capability, keyed by sorted wait ids; requires `service` (`invalid-waits`) and `engines.openchamber: ">=1.0.0"`).
+Lets agents suspend a turn via `ohpichamber`'s `wait.start` (`<panel.id>/<id>`) until the service fires (`wake` capability, keyed by sorted wait ids; requires `service` (`invalid-waits`) and `engines.ohpichamber: ">=1.0.0"`).
 
 | Field | Rule |
 |---|---|

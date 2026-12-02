@@ -126,10 +126,10 @@ test('Windows release packaging stages the agent runtime and ripgrep on native r
   const stage = index('Prepare bundled Agent Runtime');
   const tokenizer = index('Build Windows ARM64 tokenizer binding');
   assert.ok(download >= 0 && download < stage);
-  assert.match(windows.steps[download].run, /Get-FileHash[\s\S]+OPENCHAMBER_RIPGREP/);
+  assert.match(windows.steps[download].run, /Get-FileHash[\s\S]+OHPICHAMBER_RIPGREP/);
   assert.ok(index('Install dependencies') < tokenizer && tokenizer < stage);
   assert.equal(windows.steps[tokenizer].if, "matrix.arch == 'arm64'");
-  assert.match(windows.steps[tokenizer].run, /Get-FileHash[\s\S]+cargo build --locked[\s\S]+OPENCHAMBER_WIN_ARM64_TOKENIZER/);
+  assert.match(windows.steps[tokenizer].run, /Get-FileHash[\s\S]+cargo build --locked[\s\S]+OHPICHAMBER_WIN_ARM64_TOKENIZER/);
 });
 
 test('Windows dry runs verify the extracted ZIP without creating junctions in the archive source', () => {
@@ -156,7 +156,7 @@ test('Linux and macOS release packaging provision checksum-verified ripgrep befo
     const download = job.steps.findIndex((step) => step.name === 'Download target ripgrep');
     const build = job.steps.findIndex((step) => step.name === buildStep);
     assert.ok(download >= 0 && download < build, platform);
-    assert.match(job.steps[download].run, /shasum -a 256 -c[\s\S]+OPENCHAMBER_RIPGREP/, platform);
+    assert.match(job.steps[download].run, /shasum -a 256 -c[\s\S]+OHPICHAMBER_RIPGREP/, platform);
   }
 });
 
@@ -180,12 +180,12 @@ test('an invalid packaging ripgrep override never falls back to PATH', { skip: p
   fs.copyFileSync(new URL('../packages/electron/scripts/prepare-ripgrep.mjs', import.meta.url), script);
   fs.writeFileSync(path.join(fixture, 'rg'), '#!/bin/sh\nprintf "ripgrep 99.0.0\\n"\n', { mode: 0o755 });
   const result = spawnSync(process.execPath, [script], {
-    env: { ...process.env, PATH: fixture, OPENCHAMBER_RIPGREP: path.join(fixture, 'bad-rg') },
+    env: { ...process.env, PATH: fixture, OHPICHAMBER_RIPGREP: path.join(fixture, 'bad-rg') },
     encoding: 'utf8',
   });
   assert.ifError(result.error);
   assert.equal(result.status, 1, result.stdout);
-  assert.match(result.stderr, /OPENCHAMBER_RIPGREP is not a runnable ripgrep executable/);
+  assert.match(result.stderr, /OHPICHAMBER_RIPGREP is not a runnable ripgrep executable/);
 });
 
 test('workflows use GitHub-hosted runners and guard npm publishing on NPM_TOKEN', () => {

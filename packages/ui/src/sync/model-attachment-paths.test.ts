@@ -21,7 +21,7 @@ const withInputs = (input?: string[]) => {
     getModelMetadata: () => ({ id: model.modelID, providerId: model.providerID, modalities: input ? { input } : undefined }),
   })
 }
-const mockWrite = (pathFor: (filename: string, index: number) => string = (filename) => `/tmp/opencode/openchamber/test/${filename}`) => {
+const mockWrite = (pathFor: (filename: string, index: number) => string = (filename) => `/tmp/opencode/ohpichamber/test/${filename}`) => {
   let index = 0
   const write = spyOn(workspaceAttachments, "saveWorkspaceAttachments").mockImplementation(async (_directory, files) => (
     files.map(({ filename }) => ({ filename, path: pathFor(filename, ++index) }))
@@ -29,7 +29,7 @@ const mockWrite = (pathFor: (filename: string, index: number) => string = (filen
   restores.push(() => write.mockRestore())
   return write
 }
-const NOTE_PREFIX = "data:text/plain;x-openchamber=path-note;base64,"
+const NOTE_PREFIX = "data:text/plain;x-ohpichamber=path-note;base64,"
 const noteText = (url: string): string => {
   expect(url.startsWith(NOTE_PREFIX)).toBe(true)
   return new TextDecoder().decode(Uint8Array.from(atob(url.slice(NOTE_PREFIX.length)), (char) => char.charCodeAt(0)))
@@ -52,7 +52,7 @@ describe("attachments sent to a model without their input type", () => {
     expect(new TextDecoder().decode(bytes)).toBe("%PDF-1.4")
     expect(converted.filename).toBe("manual.pdf")
     expect(converted.mime).toBe("text/plain")
-    expect(noteText(converted.url)).toContain("[manual.pdf](/tmp/opencode/openchamber/test/manual.pdf)")
+    expect(noteText(converted.url)).toContain("[manual.pdf](/tmp/opencode/ohpichamber/test/manual.pdf)")
     expect(untouched).toBe(text)
   })
 
@@ -71,13 +71,13 @@ describe("attachments sent to a model without their input type", () => {
     const write = mockWrite()
     const queued = toAttachedFile(serverAttachmentSchema.parse({
       id: "a", filename: "plan.docx", mimeType: "text/plain", size: 10, source: "local",
-      dataUrl: `data:text/plain;base64,${btoa("File on disk: /tmp/opencode/openchamber/abc/plan.docx")}`,
-      agentPath: "/tmp/opencode/openchamber/abc/plan.docx", serverPath: "/tmp/opencode/openchamber/abc/plan.docx",
+      dataUrl: `data:text/plain;base64,${btoa("File on disk: /tmp/opencode/ohpichamber/abc/plan.docx")}`,
+      agentPath: "/tmp/opencode/ohpichamber/abc/plan.docx", serverPath: "/tmp/opencode/ohpichamber/abc/plan.docx",
     }))
     expect(await attachedFilesForModel(model, [queued], "/repo", current)).toEqual([queued])
     const part = { mime: queued.mimeType, url: queued.dataUrl, filename: attachmentWireName(queued) }
     expect(await filesForModel(model, [part], "/repo", current)).toEqual([part])
-    expect(noteText(queued.dataUrl)).toContain("/tmp/opencode/openchamber/abc/plan.docx")
+    expect(noteText(queued.dataUrl)).toContain("/tmp/opencode/ohpichamber/abc/plan.docx")
     expect(write).not.toHaveBeenCalled()
   })
 
@@ -123,10 +123,10 @@ describe("attachments sent to a model without their input type", () => {
 
   test("two attachments with the same name are saved to separate paths", async () => {
     withInputs(["text"])
-    mockWrite((filename, index) => `/tmp/openchamber/${index}/${filename}`)
+    mockWrite((filename, index) => `/tmp/ohpichamber/${index}/${filename}`)
     const [first, second] = await filesForModel(model, [pdf, pdf], "/repo", current)
-    expect(noteText(first.url)).toContain("/tmp/openchamber/1/manual.pdf")
-    expect(noteText(second.url)).toContain("/tmp/openchamber/2/manual.pdf")
+    expect(noteText(first.url)).toContain("/tmp/ohpichamber/1/manual.pdf")
+    expect(noteText(second.url)).toContain("/tmp/ohpichamber/2/manual.pdf")
   })
 
   test("a failed PDF save blocks the entire send and preserves the file name", async () => {
@@ -160,7 +160,7 @@ describe("attachments sent to a model without their input type", () => {
     expect(converted.id).toBe(file.id)
     expect(converted.filename).toBe(file.filename)
     expect(converted.mimeType).toBe("text/plain")
-    expect(noteText(converted.dataUrl)).toContain("/tmp/opencode/openchamber/test/manual.pdf")
+    expect(noteText(converted.dataUrl)).toContain("/tmp/opencode/ohpichamber/test/manual.pdf")
     expect(converted.original).toEqual({ mimeType: "application/pdf", dataUrl: pdf.url })
     expect(file.mimeType).toBe("application/pdf")
   })

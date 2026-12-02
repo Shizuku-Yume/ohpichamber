@@ -71,7 +71,7 @@ describe('matchesRankQuery', () => {
   });
 
   test('the sidebar still lets punctuation go from a word start on', () => {
-    expect(matchesRankQuery(['openchamber/sidebar-custom-sections'], 'sidebarcustom', SIDEBAR_SEARCH)).toBe(true);
-    expect(matchesRankQuery(['openchamber/sidebar-custom-sections'], 'barcustom', SIDEBAR_SEARCH)).toBe(false);
+    expect(matchesRankQuery(['ohpichamber/sidebar-custom-sections'], 'sidebarcustom', SIDEBAR_SEARCH)).toBe(true);
+    expect(matchesRankQuery(['ohpichamber/sidebar-custom-sections'], 'barcustom', SIDEBAR_SEARCH)).toBe(false);
   });
 });

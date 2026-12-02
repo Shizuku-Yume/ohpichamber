@@ -3,7 +3,7 @@ import { applySessionLiveWorkEvents, applySessionLiveWorkSnapshot } from "./sess
 /* eslint-disable react-refresh/only-export-components -- SyncProvider, its contexts, hooks, and runtime helpers are one contract module. */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react"
 import { useStore, type StoreApi } from "zustand"
-import type { ApprovalRequest, CanonicalEvent, Part, QuestionRequest, Run, Session, SessionCompacting, SessionRuntimeStatus, SessionSnapshot, TodoPhase } from "@openchamber/agent-contract"
+import type { ApprovalRequest, CanonicalEvent, Part, QuestionRequest, Run, Session, SessionCompacting, SessionRuntimeStatus, SessionSnapshot, TodoPhase } from "@ohpichamber/agent-contract"
 import { canonicalClient, type CanonicalClient } from "@/api/canonicalClient"
 import { getRuntimeKey, subscribeRuntimeEndpointChanged, subscribeRuntimeEndpointWillChange } from "@/lib/runtime-switch"
 import { normalizePath } from "@/lib/pathNormalization"
@@ -544,7 +544,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     let slotRequestActive = true
     const usesSlotLock = typeof navigator !== "undefined" && Boolean(navigator.locks)
     if (usesSlotLock) {
-      void navigator.locks.request(`openchamber:offscreen-session-stream:${props.runtimeKey}`, () => new Promise<void>((release) => {
+      void navigator.locks.request(`ohpichamber:offscreen-session-stream:${props.runtimeKey}`, () => new Promise<void>((release) => {
         releaseOffscreenSlot = release
         if (!slotRequestActive) { release(); return }
         offscreenSlotRef.current = true
@@ -608,7 +608,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
       }
     }
     // Session mutations are event-driven: creates arrive through
-    // `openchamber:session-created`, archive/delete/rename through the canonical
+    // `ohpichamber:session-created`, archive/delete/rename through the canonical
     // stream, and both reset paths re-list on stream restart. This timer is only
     // the recovery backstop for mutations no event covers yet — sessions created
     // or deleted outside the Host (OMP CLI) and cold renames — so it runs on a
@@ -649,7 +649,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     window.addEventListener("online", resume)
     window.addEventListener("offline", offline)
     window.addEventListener("pageshow", pageshow)
-    window.addEventListener("openchamber:system-resume", resume)
+    window.addEventListener("ohpichamber:system-resume", resume)
     document.addEventListener("visibilitychange", visible)
     return () => {
       currentRef.current = false
@@ -658,7 +658,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
       window.removeEventListener("online", resume)
       window.removeEventListener("offline", offline)
       window.removeEventListener("pageshow", pageshow)
-      window.removeEventListener("openchamber:system-resume", resume)
+      window.removeEventListener("ohpichamber:system-resume", resume)
       document.removeEventListener("visibilitychange", visible)
       if (pipelineRef.current === pipeline) pipelineRef.current = null
       if (onViewedSessionChange === viewedSessionChange) onViewedSessionChange = null

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { parseFrontmatter } from '@oh-my-pi/pi-utils';
-import { CommandCatalogStateSchema, FileResourceExpandResultSchema, FileResourceSkillCatalogSchema, PromptTemplateCatalogStateSchema, type ExtensionToggleRequest } from '@openchamber/agent-contract';
+import { CommandCatalogStateSchema, FileResourceExpandResultSchema, FileResourceSkillCatalogSchema, PromptTemplateCatalogStateSchema, type ExtensionToggleRequest } from '@ohpichamber/agent-contract';
 import type { FileResourceOperation } from '../catalogs/file-resources-protocol.ts';
 import { WorkerOperationError, WorkerRegistry } from './workers.ts';
 import { WorkspaceCatalogs } from './workspaces.ts';
@@ -383,7 +383,7 @@ test('command editing preserves native side, raw keys and unrelated metadata', a
   const dir = join(h.cwd, '.omp', 'commands');
   await mkdir(dir, { recursive: true });
   const path = join(dir, 'hello.md');
-  const header = '---\r\n# Keep this on a body-only edit\r\nside: true\r\nargumentHint: a name\r\nnative-key: {inner-key: [keep, true]}\r\nopenchamber: {future-key: keep}\r\n---\r\n';
+  const header = '---\r\n# Keep this on a body-only edit\r\nside: true\r\nargumentHint: a name\r\nnative-key: {inner-key: [keep, true]}\r\nohpichamber: {future-key: keep}\r\n---\r\n';
   await writeFile(path, header + 'Say hello.\r\n');
   const read = await h.operation({ action: 'commands.read' });
   if (read.kind !== 'commands') throw new Error('Expected command catalog');
@@ -404,7 +404,7 @@ test('command editing preserves native side, raw keys and unrelated metadata', a
   });
   const file = await readFile(path, 'utf8');
   expect(parseFrontmatter(file, { rawKeys: true }).frontmatter).toEqual({
-    description: 'A greeting', side: true, argumentHint: 'a name', 'native-key': { 'inner-key': ['keep', true] }, openchamber: { 'future-key': 'keep' },
+    description: 'A greeting', side: true, argumentHint: 'a name', 'native-key': { 'inner-key': ['keep', true] }, ohpichamber: { 'future-key': 'keep' },
   });
 }, 60000);
 

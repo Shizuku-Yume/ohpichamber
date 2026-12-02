@@ -1,6 +1,6 @@
 import React from 'react';
 import { z } from 'zod';
-import { JsonValueSchema, type JsonValue, type Model } from '@openchamber/agent-contract';
+import { JsonValueSchema, type JsonValue, type Model } from '@ohpichamber/agent-contract';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { SettingsFieldRow } from '@/components/sections/shared/SettingsSection';

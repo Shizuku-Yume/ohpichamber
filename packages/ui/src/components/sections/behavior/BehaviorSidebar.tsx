@@ -1,5 +1,5 @@
 import React from 'react';
-import type { BehaviorFileCatalog, BehaviorFileEntry, FileResourceScope } from '@openchamber/agent-contract';
+import type { BehaviorFileCatalog, BehaviorFileEntry, FileResourceScope } from '@ohpichamber/agent-contract';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { SettingsProjectSelector } from '@/components/sections/shared/SettingsProjectSelector';

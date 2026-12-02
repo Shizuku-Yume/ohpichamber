@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { Agent } from '@openchamber/agent-contract';
+import type { Agent } from '@ohpichamber/agent-contract';
 import { useAgentsStore } from '@/stores/useAgentsStore';
 import { SyncProvider } from '@/sync/sync-context';
 import { ThemeSystemProvider } from '@/contexts/ThemeSystemContext';
@@ -40,7 +40,7 @@ test('consumers share allocations and update together on roster and theme change
   }
   function Controls() {
     const theme = useThemeSystem();
-    changeTheme = () => theme.setTheme(theme.currentTheme.metadata.variant === 'dark' ? 'openchamber-light' : 'openchamber-dark');
+    changeTheme = () => theme.setTheme(theme.currentTheme.metadata.variant === 'dark' ? 'ohpichamber-light' : 'ohpichamber-dark');
     return null;
   }
   try {

@@ -1,11 +1,11 @@
-import { modelRefKey } from '@openchamber/agent-contract';
+import { modelRefKey } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
-import type { ModelSelection, Session } from '@openchamber/agent-contract';
+import type { ModelSelection, Session } from '@ohpichamber/agent-contract';
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
 import type { GitWorktreeSnapshotResult } from '@/lib/api/types';
 import { getGitRangeDiff, snapshotGitWorktree } from '@/lib/gitApi';
 import { loadMagicPrompts, type MagicPromptSnapshot } from '@/lib/magicPrompts';
-import { getWorktreeSetupWaitEnabled } from '@/lib/openchamberConfig';
+import { getWorktreeSetupWaitEnabled } from '@/lib/ohpichamberConfig';
 import { getRuntimeKey, getRuntimeSwitchRevision } from '@/lib/runtime-switch';
 import { resolveWorktreeSetupCommands } from '@/lib/sharedTrustConfirmation';
 import { waitForWorktreeBootstrap } from '@/lib/worktrees/worktreeBootstrap';

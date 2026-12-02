@@ -23,7 +23,7 @@ changelog-*.png
 *.vsix
 /npm
 /tsc
-/openchamber@*
+/ohpichamber@*
 /ohpichamber@*
 local-dev*
 .tmp/
@@ -89,7 +89,7 @@ workspaces/
 .worktrees/
 
 # App runtime state (sessions db, screenshots, caches)
-.openchamber/screenshots/
+.ohpichamber/screenshots/
 .ohpichamber/
 .opencode/
 

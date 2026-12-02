@@ -54,8 +54,8 @@ export function runPrepack() {
   // 6. Transform package.json for clean standalone distribution
   const manifest = JSON.parse(originalContent);
   if (manifest.dependencies) {
-    delete manifest.dependencies['@openchamber/agent-contract'];
-    delete manifest.dependencies['@openchamber/agent-service'];
+    delete manifest.dependencies['@ohpichamber/agent-contract'];
+    delete manifest.dependencies['@ohpichamber/agent-service'];
     delete manifest.dependencies['ohpichamber-sdk'];
   }
   const files = new Set(manifest.files || []);

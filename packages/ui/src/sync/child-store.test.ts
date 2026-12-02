@@ -11,7 +11,7 @@ import {
 import { DIR_IDLE_TTL_MS, EVICTION_GRACE_MS, MAX_DIR_STORES, type State } from "./types"
 import { FilesystemError } from "@/lib/api/files-errors"
 import { CanonicalApiError } from "@/api/canonicalClient"
-import type { ApprovalRequest, QuestionRequest } from "@openchamber/agent-contract"
+import type { ApprovalRequest, QuestionRequest } from "@ohpichamber/agent-contract"
 import { nativeSnapshot } from "./session-message-loader-test-fixtures"
 
 type Deferred = { promise: Promise<void>; resolve: () => void }

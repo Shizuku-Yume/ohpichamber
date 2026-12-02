@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { QuestionRequest } from '@openchamber/agent-contract';
+import type { QuestionRequest } from '@ohpichamber/agent-contract';
 import { I18nProvider } from '@/lib/i18n';
 import { dict as en } from '@/lib/i18n/messages/en';
 import { dict as de } from '@/lib/i18n/messages/de';

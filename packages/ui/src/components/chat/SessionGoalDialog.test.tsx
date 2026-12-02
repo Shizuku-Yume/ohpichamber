@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { ChildStoreManager } from '@/sync/child-store';
 import { I18nProvider } from '@/lib/i18n';
 import { SyncContext, SyncRuntimeContext } from '@/sync/sync-context';

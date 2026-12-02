@@ -196,8 +196,8 @@ describe('extension trackers follow the catalog', () => {
     };
     const guest = guestRow({ source: 'git', gitOrigin: { url: 'https://github.com/acme/youtrack-bridge.git' } });
     const off = {};
-    const blocked = { OPENCHAMBER_ENTERPRISE_MODE: '1', OPENCHAMBER_ALLOWED_EXTENSIONS: 'https://github.com/acme/another-extension' };
-    const allowed = { OPENCHAMBER_ENTERPRISE_MODE: '1', OPENCHAMBER_ALLOWED_EXTENSIONS: 'https://github.com/acme/youtrack-bridge' };
+    const blocked = { OHPICHAMBER_ENTERPRISE_MODE: '1', OHPICHAMBER_ALLOWED_EXTENSIONS: 'https://github.com/acme/another-extension' };
+    const allowed = { OHPICHAMBER_ENTERPRISE_MODE: '1', OHPICHAMBER_ALLOWED_EXTENSIONS: 'https://github.com/acme/youtrack-bridge' };
     expect(underPolicy(guest, blocked)).toMatchObject({ capabilityGrants: [], enterpriseBlocked: ['service'] });
     expect(underPolicy(guest, allowed)).toBe(guest);
     expect(underPolicy(guest, off)).toBe(guest);

@@ -34,7 +34,7 @@ describe('pull request notifications', () => {
     for (const sink of [h.native, h.ui, h.push, h.apns, h.channels]) expect(sink).not.toHaveBeenCalled();
   });
   it('keeps repository content out of external channels in enterprise mode', async () => {
-    vi.stubEnv('OPENCHAMBER_ENTERPRISE_MODE', '1');
+    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', '1');
     const h = harness();
     await h.runtime.notifyPullRequest({ item, event: 'removed' });
     expect(h.native.mock.calls[0][0].body).toBe('acme/private#7');

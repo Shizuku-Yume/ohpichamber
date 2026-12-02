@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { getPinnedSessionKey, isSessionPinned, isSessionPinnedInMetadata } from '@/lib/sessionPins';
@@ -53,7 +53,7 @@ describe('toggleSessionPin', () => {
       if (patch.changes.isPinned) {
         currentMetadata = {
           isPinned: true,
-          openchamber: { pinned: { at: Date.now() } },
+          ohpichamber: { pinned: { at: Date.now() } },
         } as unknown as SessionMetadata;
       } else {
         currentMetadata = null;
@@ -81,20 +81,20 @@ describe('toggleSessionPin', () => {
     const patches: Patch[] = [];
     spyOn(canonicalClient, 'patchSessionMetadata').mockImplementation(async (id, patch) => {
       patches.push(patch);
-      const pinned = patch.changes.openchamber?.pinned;
+      const pinned = patch.changes.ohpichamber?.pinned;
       return {
         sessionId: id,
         revision: '2',
-        metadata: pinned ? { isPinned: true, openchamber: { pinned } } : null,
+        metadata: pinned ? { isPinned: true, ohpichamber: { pinned } } : null,
       };
     });
 
     await setSessionPinList({ directory: '/repo', sessionId: 'a' }, true, 'later');
-    expect(patches[0]?.changes.openchamber?.pinned?.list).toBe('later');
+    expect(patches[0]?.changes.ohpichamber?.pinned?.list).toBe('later');
 
     patches.length = 0;
     await setSessionPinList({ directory: '/repo', sessionId: 'a' }, true, null);
-    expect(patches[0]?.changes.openchamber?.pinned?.list).toBeUndefined();
+    expect(patches[0]?.changes.ohpichamber?.pinned?.list).toBeUndefined();
   });
 
   test('flips the row back when the server cannot store the pin', async () => {
@@ -120,7 +120,7 @@ describe('toggleSessionPin', () => {
     spyOn(canonicalClient, 'patchSessionMetadata').mockResolvedValue({
       sessionId: 'a',
       revision: '2',
-      metadata: { isPinned: true, openchamber: { pinned: { at: Date.now() } } } as unknown as SessionMetadata,
+      metadata: { isPinned: true, ohpichamber: { pinned: { at: Date.now() } } } as unknown as SessionMetadata,
     });
 
     await migrateLegacyPins();

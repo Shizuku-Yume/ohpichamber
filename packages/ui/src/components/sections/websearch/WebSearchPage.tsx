@@ -1,5 +1,5 @@
 import React from 'react';
-import type { WebSearchMutationResult, WebSearchProviderEntry } from '@openchamber/agent-contract';
+import type { WebSearchMutationResult, WebSearchProviderEntry } from '@ohpichamber/agent-contract';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/icon/Icon';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';

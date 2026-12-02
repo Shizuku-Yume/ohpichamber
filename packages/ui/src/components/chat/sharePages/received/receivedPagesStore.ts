@@ -2,7 +2,7 @@ import React from 'react';
 import { create } from 'zustand';
 
 import { isVSCodeRuntime } from '@/lib/desktop';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { fetchReceivedPages, type ReceivedPageItem } from '@/lib/received-pages/api';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { isSharingTurnedOff } from '@/lib/share-pages/api';
@@ -44,7 +44,7 @@ export const ensureReceivedPagesFeed = (enterpriseMode: boolean) => {
   useReceivedPagesStore.setState({ pages: null, error: null, turnedOff: false });
   void reload();
   let connected = false;
-  const stopEvents = subscribeOpenchamberEvents((event) => {
+  const stopEvents = subscribeOhpichamberEvents((event) => {
     if (event.type === 'event-stream-ready') {
       if (connected || useReceivedPagesStore.getState().pages === null) void reload();
       connected = true;

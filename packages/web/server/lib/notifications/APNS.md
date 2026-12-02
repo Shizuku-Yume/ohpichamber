@@ -2,7 +2,7 @@
 
 Native iOS/Android background push is delivered via APNs/FCM through an operator-configured relay or direct APNs credentials; users do not configure an Apple key. Each server signs relay requests with an auto-generated keypair, and the relay binds tokens to the registering server so a leaked device token alone cannot send pushes.
 
-No default relay is configured. Remote push stays off until `OPENCHAMBER_PUSH_RELAY_URL` or direct APNs credentials are configured (see *Modes*); local and Web push are unaffected.
+No default relay is configured. Remote push stays off until `OHPICHAMBER_PUSH_RELAY_URL` or direct APNs credentials are configured (see *Modes*); local and Web push are unaffected.
 
 ## How it works
 
@@ -36,23 +36,23 @@ When a notification's cause is handled (question answered, permission replied, s
 
 ## Modes
 
-- **Relay (optional):** set `OPENCHAMBER_PUSH_RELAY_URL` (register/unregister/clear URLs derive by replacing trailing `/send`). With no relay URL and no direct config, remote push sends nothing.
-- **Direct (optional):** set `OPENCHAMBER_APNS_KEY_ID`, `OPENCHAMBER_APNS_TEAM_ID`, and `OPENCHAMBER_APNS_P8` (or `OPENCHAMBER_APNS_P8_PATH`) to sign ES256 JWTs and send directly to Apple over HTTP/2. Used when no relay URL is set, or forced via `OPENCHAMBER_PUSH_RELAY_DISABLED=true`.
+- **Relay (optional):** set `OHPICHAMBER_PUSH_RELAY_URL` (register/unregister/clear URLs derive by replacing trailing `/send`). With no relay URL and no direct config, remote push sends nothing.
+- **Direct (optional):** set `OHPICHAMBER_APNS_KEY_ID`, `OHPICHAMBER_APNS_TEAM_ID`, and `OHPICHAMBER_APNS_P8` (or `OHPICHAMBER_APNS_P8_PATH`) to sign ES256 JWTs and send directly to Apple over HTTP/2. Used when no relay URL is set, or forced via `OHPICHAMBER_PUSH_RELAY_DISABLED=true`.
 
 `GET /api/push/native-status` reports:
 
 - `{ available: true, reason: null, relaySetting }` when either relay or direct mode is configured.
-- `{ available: false, reason: 'relay-url-missing', relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL' }` when relay is not disabled and no URL is set.
-- `{ available: false, reason: 'direct-config-missing', relaySetting, disabledSetting: 'OPENCHAMBER_PUSH_RELAY_DISABLED' }` when relay is disabled without direct APNs config.
+- `{ available: false, reason: 'relay-url-missing', relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL' }` when relay is not disabled and no URL is set.
+- `{ available: false, reason: 'direct-config-missing', relaySetting, disabledSetting: 'OHPICHAMBER_PUSH_RELAY_DISABLED' }` when relay is disabled without direct APNs config.
 
 Returns `404` if the server was not wired with `resolveApnsStatus`.
 
 ## Config
 
-- `OPENCHAMBER_PUSH_RELAY_URL` — relay send endpoint.
-- `OPENCHAMBER_PUSH_RELAY_DISABLED` — `true` disables relay mode and forces direct APNs.
-- `OPENCHAMBER_APNS_ENVIRONMENT` — optional override forcing all sends to `sandbox` or `production`; when unset, each token uses the environment reported at registration (`aps-environment` provisioning entitlement).
-- Direct APNs (env first, then `settings.apnsConfig`): `OPENCHAMBER_APNS_KEY_ID`, `OPENCHAMBER_APNS_TEAM_ID`, `OPENCHAMBER_APNS_P8` (or `_P8_PATH`), `OPENCHAMBER_APNS_BUNDLE_ID` (default `dev.ohpichamber.app`).
+- `OHPICHAMBER_PUSH_RELAY_URL` — relay send endpoint.
+- `OHPICHAMBER_PUSH_RELAY_DISABLED` — `true` disables relay mode and forces direct APNs.
+- `OHPICHAMBER_APNS_ENVIRONMENT` — optional override forcing all sends to `sandbox` or `production`; when unset, each token uses the environment reported at registration (`aps-environment` provisioning entitlement).
+- Direct APNs (env first, then `settings.apnsConfig`): `OHPICHAMBER_APNS_KEY_ID`, `OHPICHAMBER_APNS_TEAM_ID`, `OHPICHAMBER_APNS_P8` (or `_P8_PATH`), `OHPICHAMBER_APNS_BUNDLE_ID` (default `dev.ohpichamber.app`).
 
 Operators deploying a custom relay configure Apple credentials (`APNS_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, optional `APNS_BUNDLE_ID` / `APNS_DEFAULT_ENV`) on the relay itself.
 

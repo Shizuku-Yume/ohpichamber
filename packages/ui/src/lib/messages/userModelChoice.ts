@@ -1,4 +1,4 @@
-import type { Message, Run, Session, SessionRuntimeStatus, Turn } from '@openchamber/agent-contract'
+import type { Message, Run, Session, SessionRuntimeStatus, Turn } from '@ohpichamber/agent-contract'
 import { isAutoModel } from '@/lib/routing/autoModel'
 
 type UserModelChoice = {

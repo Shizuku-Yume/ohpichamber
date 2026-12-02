@@ -16,7 +16,7 @@ import { SearchStatusMark } from '@/components/search/SearchStatusMark';
 import { SearchInMenu } from '@/components/search/SearchInMenu';
 import { openSessionLink } from '@/lib/router/openSessionFromRoute';
 import React from 'react';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';

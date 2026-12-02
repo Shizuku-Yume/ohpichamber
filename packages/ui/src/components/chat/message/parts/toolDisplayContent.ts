@@ -8,7 +8,7 @@ import {
     toolBaseName,
 } from '@/lib/toolPresentation';
 import { formatToolInput } from '@/lib/toolHelpers';
-import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 const readDisplayContentSchema = z.object({

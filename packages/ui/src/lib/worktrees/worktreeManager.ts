@@ -1,4 +1,4 @@
-import { getWorktreeCreateCommand, substituteCommandVariables } from '@/lib/openchamberConfig';
+import { getWorktreeCreateCommand, substituteCommandVariables } from '@/lib/ohpichamberConfig';
 import { resolveWorktreeTeardownCommands } from '@/lib/sharedTrustConfirmation';
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
 import { captureRuntimeInstance, getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';

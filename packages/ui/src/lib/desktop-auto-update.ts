@@ -35,7 +35,7 @@ export const listenDesktopUpdateDownloaded = async (
 ): Promise<() => void> => {
   const bridge = getDesktopBridge();
   if (!bridge?.listen) return () => {};
-  const unlisten = await bridge.listen('openchamber:update-downloaded', (evt) => {
+  const unlisten = await bridge.listen('ohpichamber:update-downloaded', (evt) => {
     const parsed = downloadedReleaseSchema.safeParse(evt?.payload);
     if (parsed.success) handler(parsed.data.version);
   });

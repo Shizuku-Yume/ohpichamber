@@ -11,7 +11,7 @@ import express from 'express';
 import request from 'supertest';
 import { registerRoutingRoutes } from './routes.js';
 
-const AUTO = { providerId: 'openchamber', modelId: 'auto' };
+const AUTO = { providerId: 'ohpichamber', modelId: 'auto' };
 const FALLBACK = { model: { providerID: 'anthropic', modelID: 'claude-sonnet-5' }, variant: 'medium' };
 const HARD = { providerID: 'openai', modelID: 'gpt-6-astra' };
 const SCOPE = { projectId: 'project_a', workspaceId: 'workspace_a', agentDirectoryId: 'agent_a', cwd: '/repo' };
@@ -238,7 +238,7 @@ describe('native Auto selection', () => {
       { role: 'assistant', text: 'The bounded fix is ready.' },
     ]);
     expect(JSON.stringify(jev.ask.mock.calls[0][0])).not.toContain('private tool output');
-    expect(events.at(-1)).toMatchObject({ type: 'openchamber:routing.decision', properties: { sessionId: 's1', category: 'hard', reason: 'routed', confidence: 0.97 } });
+    expect(events.at(-1)).toMatchObject({ type: 'ohpichamber:routing.decision', properties: { sessionId: 's1', category: 'hard', reason: 'routed', confidence: 0.97 } });
   });
   it('uses the fallback model and variant for an unbound category, with null agent', async () => {
     const { runtime } = await makeRuntime({ answers: { category: { choice: 'trivial', confidence: 0.99 } } });
@@ -388,7 +388,7 @@ describe('permission safety', () => {
   it('holds on classifier failure or malformed verdict and retries without caching failure', async () => {
     const { runtime, state, events } = await makeRuntime({ askError: new Error('classifier unavailable') });
     expect(await runtime.evaluatePermission(permission)).toEqual({ action: 'hold', skipped: 'classifier unavailable' });
-    expect(events.at(-1).type).toBe('openchamber:routing.safety-skipped');
+    expect(events.at(-1).type).toBe('ohpichamber:routing.safety-skipped');
     state.askError = null;
     state.answers = {};
     expect((await runtime.evaluatePermission(permission)).action).toBe('hold');

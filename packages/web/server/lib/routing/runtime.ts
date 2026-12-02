@@ -6,8 +6,8 @@ import {
   ModelCatalogSchema,
   ProviderCatalogSchema,
   modelRefKey,
-} from '@openchamber/agent-contract';
-import type { ApprovalRequest, Model } from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
+import type { ApprovalRequest, Model } from '@ohpichamber/agent-contract';
 import { BUILTIN_CATEGORIES } from './defaults.js';
 import { createRoutingStore, parseEffectiveConfig } from './store.js';
 import type { CustomEndpoint, RoutingCategory, RoutingConfig, RoutingModel } from './store.js';
@@ -155,10 +155,10 @@ export type RoutingPermissionHeldEvent = {
 };
 
 export type RoutingUiEvent =
-  | { type: 'openchamber:routing.updated'; properties: RoutingStateProperties }
-  | { type: 'openchamber:routing.decision'; properties: RoutingDecision }
-  | { type: 'openchamber:routing.safety-skipped'; properties: RoutingPermissionSkippedEvent }
-  | { type: 'openchamber:routing.permission-held'; properties: RoutingPermissionHeldEvent };
+  | { type: 'ohpichamber:routing.updated'; properties: RoutingStateProperties }
+  | { type: 'ohpichamber:routing.decision'; properties: RoutingDecision }
+  | { type: 'ohpichamber:routing.safety-skipped'; properties: RoutingPermissionSkippedEvent }
+  | { type: 'ohpichamber:routing.permission-held'; properties: RoutingPermissionHeldEvent };
 
 export interface RoutingAgentService {
   request: (path: string, init?: RequestInit) => Promise<Response>;
@@ -466,7 +466,7 @@ export function createRoutingRuntime({
   const publishUpdated = async (): Promise<RoutingDescribeResult> => {
     const state = await describe();
     broadcast({
-      type: 'openchamber:routing.updated',
+      type: 'ohpichamber:routing.updated',
       properties: {
         available: state.available,
         autoReady: state.autoReady,
@@ -624,7 +624,7 @@ export function createRoutingRuntime({
     agent: _agent,
     requestText,
   }: AutoSelectionRequest): Promise<AutoSelectionResult | null> => {
-    if (model?.providerId !== 'openchamber' || model?.modelId !== 'auto') return null;
+    if (model?.providerId !== 'ohpichamber' || model?.modelId !== 'auto') return null;
     const sessionScope = await scopeForSession(sessionId);
     const workspaceId = requestedWorkspaceId ?? sessionScope.workspaceId;
     if (sessionScope.workspaceId !== workspaceId) {
@@ -671,7 +671,7 @@ export function createRoutingRuntime({
     }
     selection = await withKnownVariant(selection, workspaceId);
     const decision: RoutingDecision = { ...attempt, ...selection.decision };
-    broadcast({ type: 'openchamber:routing.decision', properties: decision });
+    broadcast({ type: 'ohpichamber:routing.decision', properties: decision });
     return { model: selection.model, agent: null, decision };
   };
 
@@ -708,7 +708,7 @@ export function createRoutingRuntime({
     } catch (error) {
       const skipped = errorMessage(error);
       broadcast({
-        type: 'openchamber:routing.safety-skipped',
+        type: 'ohpichamber:routing.safety-skipped',
         properties: {
           permissionId: approval.approvalId,
           sessionId: approval.sessionId,
@@ -720,7 +720,7 @@ export function createRoutingRuntime({
     }
     if (result.action === 'hold') {
       broadcast({
-        type: 'openchamber:routing.permission-held',
+        type: 'ohpichamber:routing.permission-held',
         properties: {
           permissionId: approval.approvalId,
           sessionId: approval.sessionId,

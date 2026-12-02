@@ -20,23 +20,23 @@ OhPiChamber は起動時にこれらの環境変数を読み取ります。ス�
 
 ## OhPiChamber サーバー
 
-### `OPENCHAMBER_HOST`
+### `OHPICHAMBER_HOST`
 
 OhPiChamber Web サーバーのバインドアドレスです。他のマシンからアクセスできるようにするには `0.0.0.0` を使います。
 
-### `OPENCHAMBER_LAN_URL`
+### `OHPICHAMBER_LAN_URL`
 
 ネットワーク上の他のデバイスが OhPiChamber に接続するためのアドレスです（例: `http://192.168.1.20:3000`）。ペアリングリンクと QR コードは、OhPiChamber が自分で検出したアドレスの代わりにこれを使います。検出が間違う場合に設定してください。たとえば Docker では、OhPiChamber にはコンテナ内部のアドレスしか見えません。
 
-### `OPENCHAMBER_UI_PASSWORD`
+### `OHPICHAMBER_UI_PASSWORD`
 
 ブラウザ UI のパスワードです。localhost 以外にバインドする場合、トンネルを使う場合、またはリバースプロキシの背後で実行する場合に使います。
 
-### `OPENCHAMBER_UI_SESSION_TTL_HOURS`
+### `OHPICHAMBER_UI_SESSION_TTL_HOURS`
 
 「このデバイスを信頼する」がオフのときのブラウザのサインイン有効期間（時間）です。既定値は `12` です。
 
-### `OPENCHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
+### `OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
 
 信頼したデバイスでのサインイン有効期間（日）です。既定値は `7` です。
 
@@ -44,37 +44,37 @@ OhPiChamber Web サーバーのバインドアドレスです。他のマシン�
 
 Host UI のセッショントークン署名に使うシークレットを上書きする、レガシーな環境変数名です。これはエージェントランタイムではなく Host のセッション署名を設定します。このシークレットは非公開にしてください。設定すると、OhPiChamber が署名シークレットをローテーションできないため、グローバルサインアウトは使えません。
 
-### `OPENCHAMBER_API_ONLY`
+### `OHPICHAMBER_API_ONLY`
 
 `true` または `1` に設定すると、OhPiChamber をヘッドレスモードで起動します。デスクトップおよびモバイルクライアント向けの API ルートは利用できますが、ブラウザ UI は配信されません。
 
-### `OPENCHAMBER_FRAME_ANCESTORS`
+### `OHPICHAMBER_FRAME_ANCESTORS`
 
 自分のページのフレーム内に OhPiChamber を表示できるオリジンをスペース区切りで指定します（例: `https://dash.example.com`）。`*` はすべてのサイトを許可します。既定では OhPiChamber 自身とそのデスクトップ・モバイルアプリだけが埋め込めるため、他のサイトがボタンの上に重ねることはできません。
 
-### `OPENCHAMBER_TRUSTED_PROXIES`
+### `OHPICHAMBER_TRUSTED_PROXIES`
 
 別のマシンや別のコンテナで動くリバースプロキシのアドレスをカンマ区切りで指定します（例: `192.168.1.10`、`172.18.0.0/16`）。OhPiChamber は失敗したサインインの回数をクライアントごとに制限し、リクエストがこのマシンかここに挙げたアドレスから来たときだけ `X-Forwarded-For` からクライアントのアドレスを読み取ります。一覧にないプロキシは 1 つのクライアントとして数えられるため、1 人の失敗で、その背後にいる全員がしばらくサインインできなくなることがあります。
 
-### `OPENCHAMBER_DATA_DIR`
+### `OHPICHAMBER_DATA_DIR`
 
 OhPiChamber のデータディレクトリを上書きします。デフォルトは `~/.config/ohpichamber` です。
 
 OhPiChamber が保存するものはすべてこのディレクトリ配下にあります: 設定、認証、プロジェクト設定、テーマ、プラン、音声モデル。カスタムデータディレクトリで起動したとき、不足している `projects`、`themes`、`speech-models` フォルダーは `~/.config/ohpichamber` から一度だけコピーされます。カスタムディレクトリに既存のフォルダーが上書きやマージされることはなく、元のフォルダーはそのまま残ります。
 
-### `OPENCHAMBER_CHATS_DIR`
+### `OHPICHAMBER_CHATS_DIR`
 
 プロジェクトのないチャット用に OhPiChamber が作成する管理チャットディレクトリの場所を変更します。デフォルトは `~/.config/ohpichamber/chats` です。既存のチャットは移動されません。
 
-### `OPENCHAMBER_COMPRESS_API`
+### `OHPICHAMBER_COMPRESS_API`
 
 API レスポンス圧縮を制御します。`true` または `1` で強制的に有効化し、`false` または `0` で強制的に無効化します。
 
-### `OPENCHAMBER_SKIP_API_COMPRESSION`
+### `OHPICHAMBER_SKIP_API_COMPRESSION`
 
-`true` または `1` に設定すると API レスポンス圧縮を無効化します。これは `OPENCHAMBER_COMPRESS_API` より優先されます。
+`true` または `1` に設定すると API レスポンス圧縮を無効化します。これは `OHPICHAMBER_COMPRESS_API` より優先されます。
 
-### `OPENCHAMBER_VERBOSE_REQUEST_LOGS`
+### `OHPICHAMBER_VERBOSE_REQUEST_LOGS`
 
 `true` または `1` に設定すると詳細な HTTP リクエストログを有効にします。
 
@@ -86,19 +86,19 @@ API レスポンス圧縮を制御します。`true` または `1` で強制的�
 
 ## ターミナルと Git
 
-### `OPENCHAMBER_TERMINAL_SHELL`
+### `OHPICHAMBER_TERMINAL_SHELL`
 
 OhPiChamber のターミナルセッションで使うシェル実行ファイルです。
 
-### `OPENCHAMBER_GIT_BINARY`
+### `OHPICHAMBER_GIT_BINARY`
 
 OhPiChamber の Git 機能で使う Git 実行ファイルです。
 
 ### `GIT_BINARY`
 
-代替の Git 実行ファイル上書きです。OhPiChamber 固有の設定には `OPENCHAMBER_GIT_BINARY` を推奨します。
+代替の Git 実行ファイル上書きです。OhPiChamber 固有の設定には `OHPICHAMBER_GIT_BINARY` を推奨します。
 
-### `OPENCHAMBER_GIT_READ_CACHE_TTL_MS`
+### `OHPICHAMBER_GIT_READ_CACHE_TTL_MS`
 
 Git に基づくファイル読み取りキャッシュの有効期間（ミリ秒）です。デバッグ中にこのキャッシュを無効化するには `0` を設定します。
 
@@ -108,7 +108,7 @@ Git に基づくファイル読み取りキャッシュの有効期間（ミリ�
 
 OhPiChamber の音声機能が OpenAI 本体を呼び出すときに使う API キーです。カスタムの OpenAI 互換サーバーには送信されません。そのサーバーには設定で専用のキーを指定してください。
 
-### `OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
+### `OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
 
 `true` または `1` に設定すると、音声機能でリモートの OpenAI 互換 base URL を許可します。
 

@@ -2,7 +2,7 @@
 
 ## Ownership
 
-This folder is the client half of the OpenChamber private relay. The host half, the relay worker, and the normative description of the three protocol layers live in `packages/web/server/lib/relay/DOCUMENTATION.md`; this folder follows that document and does not restate its wire format.
+This folder is the client half of the OhPiChamber private relay. The host half, the relay worker, and the normative description of the three protocol layers live in `packages/web/server/lib/relay/DOCUMENTATION.md`; this folder follows that document and does not restate its wire format.
 
 - `protocol.ts` is the shared contract: constants, frame types, message shapes, close codes. The host's plain-JS modules mirror it, so a wire change updates both sides and keeps `cross-compat.test.js` green.
 - `crypto.ts` and `handshake.ts` own the E2EE primitives and both handshake state machines.

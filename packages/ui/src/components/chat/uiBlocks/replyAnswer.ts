@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 
 import { patchSessionMetadata, sendMessage } from '@/sync/session-actions';
 import { useSessionSelector } from '@/sync/sync-context';
@@ -41,7 +41,7 @@ const resolveReplyOptions = (sessionId: string) => {
 const answerKey = (target: ReplyBlock): string => `${target.messageId}\u0000${target.block}`;
 
 const pickAnswer = (metadata: SessionMetadata | null | undefined, target: ReplyBlock): UiBlockReplyAnswerData | null => (
- metadata?.openchamber?.uiBlockAnswers?.[answerKey(target)]?.answer ?? null
+ metadata?.ohpichamber?.uiBlockAnswers?.[answerKey(target)]?.answer ?? null
 );
 
 const sameAnswer = (left: UiBlockReplyAnswerData | null, right: UiBlockReplyAnswerData | null) => (
@@ -64,10 +64,10 @@ export async function sendUiBlockReplyAnswer(
  if (!options) throw new Error('Select a model before answering a UI block');
  await patchSessionMetadata(target.sessionId, target.directory, (metadata) => ({
   ...metadata,
-  openchamber: {
-   ...metadata.openchamber,
+  ohpichamber: {
+   ...metadata.ohpichamber,
    uiBlockAnswers: {
-    ...metadata.openchamber?.uiBlockAnswers,
+    ...metadata.ohpichamber?.uiBlockAnswers,
     [answerKey(target)]: { messageId: target.messageId, block: target.block, answer, answeredAt: Date.now() },
    },
   },

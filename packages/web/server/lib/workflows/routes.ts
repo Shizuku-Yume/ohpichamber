@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type fs from 'node:fs/promises';
 import type pathModule from 'node:path';
 
-import { asControlError } from '../openchamber-control/error.js';
+import { asControlError } from '../ohpichamber-control/error.js';
 import type { Application } from '../shared/http-contracts.js';
 import { createWorkflowAgentSessions } from './agent-session.js';
 import type { WorkflowSessionService, WorkflowWorkspaceScope } from './agent-session.js';
@@ -35,7 +35,7 @@ const startBodySchema = z.object({
 });
 
 export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntime): void => {
-  app.get('/api/openchamber/workflows', async (req, res) => {
+  app.get('/api/ohpichamber/workflows', async (req, res) => {
     const query = listQuerySchema.safeParse(req.query);
     if (!query.success) return res.status(400).json({ error: 'sessionId or directory is required' });
     try {
@@ -49,7 +49,7 @@ export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntim
     }
   });
 
-  app.get('/api/openchamber/workflows/saved', async (req, res) => {
+  app.get('/api/ohpichamber/workflows/saved', async (req, res) => {
     const query = directoryQuerySchema.safeParse(req.query);
     if (!query.success) return res.status(400).json({ error: 'directory is required' });
     try {
@@ -60,7 +60,7 @@ export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntim
     }
   });
 
-  app.post('/api/openchamber/workflows/start', express.json({ limit: '64kb' }), async (req, res) => {
+  app.post('/api/ohpichamber/workflows/start', express.json({ limit: '64kb' }), async (req, res) => {
     const body = startBodySchema.safeParse(req.body);
     if (!body.success) return res.status(400).json({ error: 'directory and name are required' });
     try {
@@ -71,7 +71,7 @@ export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntim
     }
   });
 
-  app.get<unknown, { runId: string }>('/api/openchamber/workflows/:runId', async (req, res) => {
+  app.get<unknown, { runId: string }>('/api/ohpichamber/workflows/:runId', async (req, res) => {
     try {
       return res.json(await runtime.detail({ runId: req.params.runId }));
     } catch (error) {
@@ -80,7 +80,7 @@ export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntim
     }
   });
 
-  app.get<unknown, { runId: string; key: string }>('/api/openchamber/workflows/:runId/agents/:key', async (req, res) => {
+  app.get<unknown, { runId: string; key: string }>('/api/ohpichamber/workflows/:runId/agents/:key', async (req, res) => {
     try {
       return res.json(await runtime.agentDetail({ runId: req.params.runId, key: req.params.key }));
     } catch (error) {
@@ -89,7 +89,7 @@ export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntim
     }
   });
 
-  app.delete<unknown, { runId: string }>('/api/openchamber/workflows/:runId', async (req, res) => {
+  app.delete<unknown, { runId: string }>('/api/ohpichamber/workflows/:runId', async (req, res) => {
     try {
       return res.json(await runtime.remove({ runId: req.params.runId }));
     } catch (error) {
@@ -98,7 +98,7 @@ export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntim
     }
   });
 
-  app.post<unknown, { runId: string; action: string }>('/api/openchamber/workflows/:runId/:action', express.json({ limit: '4kb' }), async (req, res) => {
+  app.post<unknown, { runId: string; action: string }>('/api/ohpichamber/workflows/:runId/:action', express.json({ limit: '4kb' }), async (req, res) => {
     const { runId, action } = req.params;
     if (!isWorkflowAction(action)) return res.status(404).json({ error: `Unknown workflow action: ${action}` });
     try {

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Message, SessionSnapshot } from '@openchamber/agent-contract';
+import type { Message, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { frameContext, frameContextLimit, frameSessionFields, sameFrameSessionFields, selectFrameContextReading } from './session-usage';
 
 const assistant = (messageId: string, totalTokens: number, modelId = 'small'): Message => ({

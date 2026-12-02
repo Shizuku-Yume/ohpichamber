@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
-import { ProblemDetailsSchema } from '@openchamber/agent-contract';
+import { ProblemDetailsSchema } from '@ohpichamber/agent-contract';
 
 import { CanonicalApiError, CanonicalClient } from '../../../ui/src/api/canonicalClient.ts';
 import { problemMessage } from '../../../ui/src/lib/problemMessage.ts';

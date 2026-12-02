@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import type { UsageStats, UsageTools } from '@openchamber/agent-contract';
+import type { UsageStats, UsageTools } from '@ohpichamber/agent-contract';
 
 import { createUsageStatsStore, usageStatsKey, useTodayRollover, type UsageStatsRequest } from './usageStatsStore';
 

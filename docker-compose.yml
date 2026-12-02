@@ -14,14 +14,14 @@ services:
       - ./data/ssh:/home/ohpichamber/.ssh
       - ./workspaces:/home/ohpichamber/workspaces
     environment:
-      # Docker binds OpenChamber to 0.0.0.0 for port mapping, so UI auth is required.
+      # Docker binds OhPiChamber to 0.0.0.0 for port mapping, so UI auth is required.
       # Set this before starting, for example:
-      #   OPENCHAMBER_UI_PASSWORD="$(openssl rand -base64 24)" docker compose up -d
-      OPENCHAMBER_UI_PASSWORD: ${OPENCHAMBER_UI_PASSWORD:?Set OPENCHAMBER_UI_PASSWORD before exposing OpenChamber through Docker}
-    # OPENCHAMBER_HOST: 0.0.0.0  # Bind address (default in Docker entrypoint: 0.0.0.0)
-    # OPENCHAMBER_TUNNEL_PROVIDER: cloudflare
-    # OPENCHAMBER_TUNNEL_MODE: quick  # quick | managed-remote | managed-local
-    # OPENCHAMBER_TUNNEL_HOSTNAME: app.example.com  # required for managed-remote
-    # OPENCHAMBER_TUNNEL_TOKEN: your_cloudflare_token  # required for managed-remote
-    # OPENCHAMBER_TUNNEL_CONFIG: /home/ohpichamber/.cloudflared/config.yml  # optional for managed-local
+      #   OHPICHAMBER_UI_PASSWORD="$(openssl rand -base64 24)" docker compose up -d
+      OHPICHAMBER_UI_PASSWORD: ${OHPICHAMBER_UI_PASSWORD:?Set OHPICHAMBER_UI_PASSWORD before exposing OhPiChamber through Docker}
+    # OHPICHAMBER_HOST: 0.0.0.0  # Bind address (default in Docker entrypoint: 0.0.0.0)
+    # OHPICHAMBER_TUNNEL_PROVIDER: cloudflare
+    # OHPICHAMBER_TUNNEL_MODE: quick  # quick | managed-remote | managed-local
+    # OHPICHAMBER_TUNNEL_HOSTNAME: app.example.com  # required for managed-remote
+    # OHPICHAMBER_TUNNEL_TOKEN: your_cloudflare_token  # required for managed-remote
+    # OHPICHAMBER_TUNNEL_CONFIG: /home/ohpichamber/.cloudflared/config.yml  # optional for managed-local
     restart: unless-stopped

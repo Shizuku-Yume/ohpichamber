@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 
 const setup = async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-'));
   roots.push(root);
   const gitDirectory = path.join(root, 'git');
   await fs.mkdir(gitDirectory);
@@ -106,7 +106,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('frees the slot of a removed worktree when the store is full', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-'));
     roots.push(root);
     const directories = new Map();
     for (const name of ['first', 'second']) {
@@ -164,7 +164,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('takes the Git directory from the resolver instead of resolving it twice', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-oneprobe-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-oneprobe-'));
     roots.push(root);
     const gitDirectory = path.join(root, 'git');
     await fs.mkdir(gitDirectory);
@@ -185,7 +185,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('reads a bounded worktree batch from one authoritative store snapshot', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-'));
     roots.push(root);
     const gitDirectories = new Map();
     for (const name of ['one', 'two']) {
@@ -214,7 +214,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('reads an unresolvable listed worktree as no provenance instead of failing the batch', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-'));
     roots.push(root);
     const gitDirectory = path.join(root, 'one');
     await fs.mkdir(gitDirectory);
@@ -245,7 +245,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('lists worktrees without asking Git while no contributor-fork record is stored', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-'));
     roots.push(root);
     const gitDirectory = path.join(root, 'one');
     await fs.mkdir(gitDirectory);
@@ -273,7 +273,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('skips the identity read of a listed worktree whose .git entry names no marking record', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-'));
     roots.push(root);
     // A main worktree with a `.git` directory, and linked worktrees whose `.git`
     // file names their Git directory absolutely and relatively.
@@ -322,7 +322,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('reads a .git file the way Git does: after the exact prefix, up to trailing line breaks', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-'));
     roots.push(root);
     // Git keeps a space after `gitdir: ` as part of the path, so a sibling
     // without it is a different directory.
@@ -358,7 +358,7 @@ describe('contributor provenance storage', () => {
   it('matches a .git entry that names the Git directory through a symlinked folder', async () => {
     // On macOS `/var` is a symlink to `/private/var`: a `.git` file may name the
     // Git directory through the link while the record holds the resolved path.
-    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-')));
+    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-')));
     roots.push(root);
     const realGitDirectory = path.join(root, 'private', 'repo', '.git', 'worktrees', 'checkout');
     await fs.mkdir(realGitDirectory, { recursive: true });
@@ -386,7 +386,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('keeps the mark of a relative .git target whose .. leaves a symlinked folder', async () => {
-    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-')));
+    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-')));
     roots.push(root);
     const worktree = path.join(root, 'checkout');
     const gitDirectory = path.join(root, 'elsewhere', 'metadata');
@@ -406,7 +406,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('keeps the mark of a worktree whose .git entry is a symlink to its Git directory', async () => {
-    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-')));
+    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-')));
     roots.push(root);
     const worktree = path.join(root, 'annexed');
     const gitDirectory = path.join(root, 'repo', '.git', 'worktrees', 'annexed');
@@ -423,7 +423,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('leaves a .git file above Git\'s size limit to the identity read without reading it', async () => {
-    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-')));
+    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-')));
     roots.push(root);
     const gitfile = async (worktree, size) => {
       await fs.mkdir(worktree);
@@ -455,7 +455,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('stops reading a .git file that grew after its size was checked', async () => {
-    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-')));
+    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-')));
     roots.push(root);
     const worktree = path.join(root, 'growing');
     const gitDirectory = path.join(root, 'marked');
@@ -495,7 +495,7 @@ describe('contributor provenance storage', () => {
   });
 
   it('resolves listed identities a few at a time while a contributor-fork record is stored', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-contributor-batch-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-contributor-batch-'));
     roots.push(root);
     const gitDirectories = new Map();
     for (let index = 0; index < 12; index += 1) {

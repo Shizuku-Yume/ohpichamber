@@ -50,8 +50,8 @@ const registry = {
 };
 
 const sentinels = {
-  OPENCHAMBER_UI_PASSWORD: 'ui-password-sentinel-1f3a',
-  OPENCHAMBER_UNRELATED_TOKEN: 'unrelated-token-sentinel-9c2b',
+  OHPICHAMBER_UI_PASSWORD: 'ui-password-sentinel-1f3a',
+  OHPICHAMBER_UNRELATED_TOKEN: 'unrelated-token-sentinel-9c2b',
 };
 
 let root;
@@ -81,7 +81,7 @@ describe('Agent Service spawn environment', () => {
         dataDir: root,
         registry,
         // A future embedder override must not reopen the leak.
-        env: { OPENCHAMBER_UI_PASSWORD: 'override-ui-password-sentinel' },
+        env: { OHPICHAMBER_UI_PASSWORD: 'override-ui-password-sentinel' },
         // Fixed bytes make the generated internal token observable to the assertions.
         randomBytes: (size) => Buffer.alloc(size, 0x2a),
         spawn: (file, args, options) => {
@@ -98,8 +98,8 @@ describe('Agent Service spawn environment', () => {
         expect(spawnOptions.env).not.toHaveProperty(key);
       }
       expect(spawnOptions.env).not.toHaveProperty('OHPICHAMBER_INTERNAL_SECRET');
-      expect(spawnOptions.env).not.toHaveProperty('OPENCHAMBER_UI_PASSWORD');
-      expect(spawnOptions.env.OPENCHAMBER_MANAGED_PROCESS_TOKEN).toMatch(/^[a-f0-9]{32}$/);
+      expect(spawnOptions.env).not.toHaveProperty('OHPICHAMBER_UI_PASSWORD');
+      expect(spawnOptions.env.OHPICHAMBER_MANAGED_PROCESS_TOKEN).toMatch(/^[a-f0-9]{32}$/);
 
       const environ = await fs.readFile(`/proc/${state.pid}/environ`, 'utf8');
       for (const value of [...Object.values(sentinels), '2a'.repeat(32)]) {

@@ -4,7 +4,7 @@ import {
   type BehaviorFileEntry,
   type BehaviorFileWrite,
   type FileResourceScope,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { reportSettingsSaveState } from '@/lib/persistence';
 import { Icon } from '@/components/icon/Icon';
@@ -611,13 +611,13 @@ export const NativeBehaviorFiles: React.FC<NativeBehaviorFilesProps> = ({
                   >
                     <SelectValue>
                       {(value) => {
-                        if (!value || value === 'default') return t('settings.openchamber.defaults.option.default');
+                        if (!value || value === 'default') return t('settings.ohpichamber.defaults.option.default');
                         return isInterruptMode(value) ? t(INTERRUPT_MODE_LABEL_KEY[value]) : value;
                       }}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="default">{t('settings.openchamber.defaults.option.default')}</SelectItem>
+                    <SelectItem value="default">{t('settings.ohpichamber.defaults.option.default')}</SelectItem>
                     {INTERRUPT_MODES.map((mode) => (
                       <SelectItem key={mode} value={mode}>
                         {t(INTERRUPT_MODE_LABEL_KEY[mode])}
@@ -649,13 +649,13 @@ export const NativeBehaviorFiles: React.FC<NativeBehaviorFilesProps> = ({
                   >
                     <SelectValue>
                       {(value) => {
-                        if (!value || value === 'default') return t('settings.openchamber.defaults.option.default');
+                        if (!value || value === 'default') return t('settings.ohpichamber.defaults.option.default');
                         return isRepeatMode(value) ? t(REPEAT_MODE_LABEL_KEY[value]) : value;
                       }}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="default">{t('settings.openchamber.defaults.option.default')}</SelectItem>
+                    <SelectItem value="default">{t('settings.ohpichamber.defaults.option.default')}</SelectItem>
                     {REPEAT_MODES.map((mode) => (
                       <SelectItem key={mode} value={mode}>
                         {t(REPEAT_MODE_LABEL_KEY[mode])}

@@ -15,7 +15,7 @@ description: 用 ohpichamber-sdk 为 OhPiChamber 添加你自己的面板，从�
 
 一个包含三个文件的文件夹：
 
-- `package.json`，其中带有 `openchamber` 块（清单）
+- `package.json`，其中带有 `ohpichamber` 块（清单）
 - `panel/index.html`，OhPiChamber 显示的页面
 - `panel/main.js`，你的脚本，需构建为单个经典文件（IIFE，而不是 ES 模块，因为页面加载在沙箱化的 iframe 中）
 
@@ -23,7 +23,7 @@ OhPiChamber 从不编译你的代码。请直接发布构建好的 `.js` 文件�
 
 ```bash
 npm install ohpichamber-sdk
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
+bunx ohpichamber-guest-bundle panel/main.ts panel/main.js
 ```
 
 打包命令依赖 Bun 运行。没有 Bun 时，可以用 esbuild 或其他打包器，并加上 `--format=iife --platform=browser`。
@@ -48,9 +48,9 @@ OhPiChamber 会读取清单，并弹出一个对话框列出扩展所请求的�
 {
   "name": "@acme/hello",
   "version": "1.0.0",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
-    "engines": { "openchamber": ">=1.0.0" },
+    "engines": { "ohpichamber": ">=1.0.0" },
     "id": "acme-hello",
     "name": "Hello",
     "icon": "window",
@@ -80,7 +80,7 @@ OhPiChamber 会读取清单，并弹出一个对话框列出扩展所请求的�
 
 SDK 3 用私有且带版本号的 `MessagePort` 引导流程取代 SDK 2 的父窗口传输。仍发送旧版 v1 `hello` 的面板无法连接：OhPiChamber 会在面板中显示版本不匹配信息，并且不会授予端口或主机状态。v1 引导通知会被丢弃且不授予任何内容。请使用 `ohpichamber-sdk` 3 重新构建面板。由于清单架构未变，`apiVersion` 仍为 `1`。
 
-`engines.openchamber` 可选。填写你的扩展支持的最低 OhPiChamber 版本，写成 `1.0.0` 或 `>=1.0.0`。更旧的版本会拒绝安装，而不是之后才出错。
+`engines.ohpichamber` 可选。填写你的扩展支持的最低 OhPiChamber 版本，写成 `1.0.0` 或 `>=1.0.0`。更旧的版本会拒绝安装，而不是之后才出错。
 
 `id`、`name` 和 `icon` 用来标识扩展。`id` 使用 kebab-case，且在已安装扩展中必须唯一。`icon` 是 Remixicon 图标名（`RiWindowLine` 写成 `window`），或者你文件夹内的 SVG 文件，如 `icon.svg`。`contributes.panel` 是扩展在侧栏中的面板：它的 `entry` 是你文件夹内的 HTML 文件。没有侧栏面板的扩展可以不写 `panel`。旧版包把 `id`、`name` 和 `icon` 放在 `panel` 内，这种写法仍然有效。
 
@@ -368,7 +368,7 @@ host.onResolve(async ({ command, args }) => {
 
 链接只打开 `https` 地址。`"{output.url}"` 原样取用输出中的地址。你也可以自己写地址，把值嵌在其中，例如 `"https://tracker.example.com/browse/{output.key}"`。这时每个值都会经过百分号编码，因此无法改变你写的主机或路径。带有集成 `settings` 的扩展（见上文"账户与网络"）还可以读取非机密的设置项：`"https://{settings.site}/browse/{output.key}"`，其中用户把 `acme.atlassian.net` 这样的主机名保存为 `site`。如果设置项里是完整地址、端口或路径，就不会生成链接；值缺失时也一样。
 
-`card` 自 fork 的第一个版本 OhPiChamber 1.0.0 起就存在。使用时请声明 `engines.openchamber` `>=1.0.0`。早于该功能的上游宿主会把扩展当作无效而拒绝，`engines.openchamber` 也改变不了这一点。
+`card` 自 fork 的第一个版本 OhPiChamber 1.0.0 起就存在。使用时请声明 `engines.ohpichamber` `>=1.0.0`。早于该功能的上游宿主会把扩展当作无效而拒绝，`engines.ohpichamber` 也改变不了这一点。
 
 ## 你的提供商的徽标
 

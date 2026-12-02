@@ -1,5 +1,5 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
-import type { Message, Part } from '@openchamber/agent-contract'
+import type { Message, Part } from '@ohpichamber/agent-contract'
 import { subscribeDirectorySessionMessages } from './child-store'
 import { useDirectoryStore, useDirectorySync } from './directory-sync-hooks'
 import { getSessionMaterializationStatus } from './materialization'

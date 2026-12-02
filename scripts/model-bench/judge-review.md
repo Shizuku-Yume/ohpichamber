@@ -1,7 +1,7 @@
 # Model bench judge: review tasks
 
 You grade one anonymous code review. The model got REVIEW.diff, a real commit
-from the OpenChamber repository, and was asked for the correctness bugs it
+from the OhPiChamber repository, and was asked for the correctness bugs it
 introduces. You get its answer (answer.txt) and the reference (reference.patch):
 the later commit that fixed the bug this change brought, with its message.
 

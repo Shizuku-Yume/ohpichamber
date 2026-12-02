@@ -7,7 +7,7 @@ import {
   PluginPreviewUpgradeRequestSchema, PluginUpgradeAllRequestSchema, PluginUpgradeRequestSchema,
   PluginUpdateCheckResultSchema, PluginUpgradePreviewResultSchema, PluginMarketplaceSourcesSchema,
   ExtensionInventoryStateSchema, ExtensionToggleRequestSchema, PluginLifecycleStateSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 
 /**
   * Native capability-control operations. They are separate from plugin-registry

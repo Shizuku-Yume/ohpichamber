@@ -1,5 +1,5 @@
 import { CanonicalClient } from "@/api/canonicalClient"
-import type { ApprovalRequest, HistoryPage, Message, QuestionRequest, Session, SessionSnapshot, Turn } from "@openchamber/agent-contract"
+import type { ApprovalRequest, HistoryPage, Message, QuestionRequest, Session, SessionSnapshot, Turn } from "@ohpichamber/agent-contract"
 
 export function nativeMessage(sessionId = "session-a", messageId = "message-a", createdAt = 1, role: Message["role"] = "user"): Message {
   return { sessionId, messageId, turnId: `turn-${messageId}`, createdAt, role, parts: [{ type: "text", partId: `part-${messageId}`, content: messageId }] }

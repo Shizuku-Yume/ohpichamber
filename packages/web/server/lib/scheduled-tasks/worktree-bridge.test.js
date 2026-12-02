@@ -9,7 +9,7 @@ import { deleteBranch, isGitRepository, removeWorktree } from '../git/service.js
 import { createScheduledTasksRuntime } from './runtime.js';
 
 const dependencies = (overrides = {}) => ({
-  createWorktree: vi.fn(async () => ({ path: '/repo/.worktrees/scheduled-run-1', branch: 'openchamber/run', name: 'scheduled-run-1' })),
+  createWorktree: vi.fn(async () => ({ path: '/repo/.worktrees/scheduled-run-1', branch: 'ohpichamber/run', name: 'scheduled-run-1' })),
   removeWorktree: vi.fn(async () => { }),
   deleteBranch: vi.fn(async () => { }),
   isGitRepository: vi.fn(async () => true),
@@ -141,7 +141,7 @@ describe('scheduled task worktree bridge', () => {
       git(repository, 'init', '-b', 'main');
       git(repository, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '-m', 'initial');
       git(repository, 'branch', 'feature-x');
-      git(repository, 'worktree', 'add', '-b', 'openchamber/run', worktree);
+      git(repository, 'worktree', 'add', '-b', 'ohpichamber/run', worktree);
       git(worktree, 'switch', 'feature-x');
       const bridge = fillScheduledWorktreeBridge({}, dependencies({
         removeWorktree, deleteBranch, createWorktreeInstanceDisposer: undefined,
@@ -149,14 +149,14 @@ describe('scheduled task worktree bridge', () => {
       }));
       await bridge.remove({
         projectDirectory: repository, worktreeDirectory: worktree,
-        deleteLocalBranch: true, branch: 'openchamber/run',
+        deleteLocalBranch: true, branch: 'ohpichamber/run',
       });
       expect(git(repository, 'show-ref', '--verify', 'refs/heads/feature-x')).toContain('refs/heads/feature-x');
-      expect(spawnSync('git', ['show-ref', '--verify', 'refs/heads/openchamber/run'], { cwd: repository }).status).toBe(128);
+      expect(spawnSync('git', ['show-ref', '--verify', 'refs/heads/ohpichamber/run'], { cwd: repository }).status).toBe(128);
       expect(git(repository, 'worktree', 'list', '--porcelain')).not.toContain(worktree);
       await bridge.remove({
         projectDirectory: repository, worktreeDirectory: worktree,
-        deleteLocalBranch: true, branch: 'openchamber/run',
+        deleteLocalBranch: true, branch: 'ohpichamber/run',
       });
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -201,14 +201,14 @@ describe('scheduled task worktree bridge', () => {
     });
     const bridge = fillScheduledWorktreeBridge({}, deps);
 
-    await bridge.remove({ projectDirectory: '/repo', worktreeDirectory: '/repo/.worktrees/run-1', deleteLocalBranch: true, branch: 'openchamber/run' });
+    await bridge.remove({ projectDirectory: '/repo', worktreeDirectory: '/repo/.worktrees/run-1', deleteLocalBranch: true, branch: 'ohpichamber/run' });
 
     expect(disposer).not.toHaveBeenCalled();
     expect(removeWorktree).toHaveBeenCalledWith('/repo', {
       directory: '/repo/.worktrees/run-1',
       deleteLocalBranch: false,
     }, { bootstrapStore: deps.bootstrapStore });
-    expect(deps.deleteBranch).toHaveBeenCalledWith('/repo', 'openchamber/run', { force: true, ifExists: true });
+    expect(deps.deleteBranch).toHaveBeenCalledWith('/repo', 'ohpichamber/run', { force: true, ifExists: true });
   });
 
   it('finishes branch cleanup without touching a directory that replaced the old worktree', async () => {
@@ -216,10 +216,10 @@ describe('scheduled task worktree bridge', () => {
     const bridge = fillScheduledWorktreeBridge({}, deps);
     await bridge.remove({
       projectDirectory: '/repo', worktreeDirectory: '/repo/replaced',
-      branch: 'openchamber/run', deleteLocalBranch: true, removeDirectory: false,
+      branch: 'ohpichamber/run', deleteLocalBranch: true, removeDirectory: false,
     });
     expect(deps.removeWorktree).not.toHaveBeenCalled();
-    expect(deps.deleteBranch).toHaveBeenCalledWith('/repo', 'openchamber/run', { force: true, ifExists: true });
+    expect(deps.deleteBranch).toHaveBeenCalledWith('/repo', 'ohpichamber/run', { force: true, ifExists: true });
   });
 
   it('keeps the branch unless the caller asked for its deletion', async () => {
@@ -227,7 +227,7 @@ describe('scheduled task worktree bridge', () => {
     const deps = dependencies({ removeWorktree });
     const bridge = fillScheduledWorktreeBridge({}, deps);
 
-    await bridge.remove({ projectDirectory: '/repo', worktreeDirectory: '/repo/.worktrees/run-1', deleteLocalBranch: false, branch: 'openchamber/run' });
+    await bridge.remove({ projectDirectory: '/repo', worktreeDirectory: '/repo/.worktrees/run-1', deleteLocalBranch: false, branch: 'ohpichamber/run' });
 
     expect(removeWorktree.mock.calls[0][1].deleteLocalBranch).toBe(false);
     expect(deps.deleteBranch).not.toHaveBeenCalled();

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { TodoCard } from './TodoCard';
 import { activeTodoTask, todoProgress } from '../../todoProgress';
 import { extractTodoPhases, type TodoPhase } from '../../todoData';

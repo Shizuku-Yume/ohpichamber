@@ -23,13 +23,13 @@ This module provides server-side Text-to-Speech (OpenAI-compatible APIs and macO
 - `TTSService.isAvailable(options)` returns whether `_getClient(options)` can resolve a valid base URL and selected API-key credential (or keyless custom server).
 
 ## Enterprise mode
-With enterprise mode on (`../enterprise-mode.ts`), speech and transcription stay on this machine: `normalizeCustomOpenAIBaseURL` refuses any non-local host regardless of `OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS` or the desktop runtime, `/api/tts/speak` without a custom server and `/api/voice/token` answer 403, and `/api/tts/status` reports `{ available: false, enterpriseMode: true }`. macOS `say` and local dictation models are unaffected.
+With enterprise mode on (`../enterprise-mode.ts`), speech and transcription stay on this machine: `normalizeCustomOpenAIBaseURL` refuses any non-local host regardless of `OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS` or the desktop runtime, `/api/tts/speak` without a custom server and `/api/voice/token` answer 403, and `/api/tts/status` reports `{ available: false, enterpriseMode: true }`. macOS `say` and local dictation models are unaffected.
 
 The server-side TTS approach bypasses mobile Safari's audio context restrictions by generating audio on the server and streaming to clients.
 
 ## Invariants
 
-- Enterprise mode keeps speech and transcription on this machine: `normalizeCustomOpenAIBaseURL` refuses every non-local host, whatever `OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS` or the desktop runtime allows, because the audio carries conversation content.
+- Enterprise mode keeps speech and transcription on this machine: `normalizeCustomOpenAIBaseURL` refuses every non-local host, whatever `OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS` or the desktop runtime allows, because the audio carries conversation content.
 - `/api/tts/speak` and `/api/tts/say/speak` answer 415 to any body that is not JSON, before reading it. The STT route needs no such check: its server URL comes in the `X-Base-URL` header and its body must be `audio/*`, and a page on another site can send neither without a CORS preflight, which the server grants only to its own clients.
 - `/api/tts/say/speak` runs `say` with `execFile`, never a shell, and puts `--` before the text. Voice and rate reach `say` as plain arguments, and a text starting with `-` is spoken rather than read as an option such as `-o <file>`.
 - Speech and transcription requests to a custom server never follow a redirect (`fetchOptions: { redirect: 'manual' }` in `service.ts` and `stt.ts`), and the SDK fails a 3xx like any other error status. `base-url.ts` approved only the configured host, and a 307 or 308 would resend the text or audio, with the stored key on a same-origin hop, to a URL nobody checked. Dictation's custom STT server goes through `transcribeAudio`, so it holds there too.

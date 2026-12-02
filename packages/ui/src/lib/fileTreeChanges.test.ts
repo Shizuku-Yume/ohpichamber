@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import type { JsonObject, ToolCallPart, ToolResultPart, ToolStatus } from '@openchamber/agent-contract';
+import type { JsonObject, ToolCallPart, ToolResultPart, ToolStatus } from '@ohpichamber/agent-contract';
 import { affectedDirectories, fileTreeChanges, subscribeFileTreeChanges, type FileTreeChange } from './fileTreeChanges';
 
 const unsubscribers: Array<() => void> = [];

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { FileResourceScope, PromptTemplateCatalogState, PromptTemplateCreateRequest } from '@openchamber/agent-contract';
+import type { FileResourceScope, PromptTemplateCatalogState, PromptTemplateCreateRequest } from '@ohpichamber/agent-contract';
 import type { Snippet } from '@/types/snippet';
 import { canonicalClient } from '@/api/canonicalClient';
 import { hostFilesystem } from '@/lib/host-filesystem';

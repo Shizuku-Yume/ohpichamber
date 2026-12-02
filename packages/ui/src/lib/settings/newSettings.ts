@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { SettingsPageSlug } from './metadata';
 import { getAvailableSettingsAnchorPages, SETTINGS_ANCHOR_PAGES, type SettingsSearchAvailabilityContext } from './search';
 
-const STORAGE_KEY = 'openchamber.settings.newBadgeSeen.v1';
+const STORAGE_KEY = 'ohpichamber.settings.newBadgeSeen.v1';
 
 const parseSeenAnchors = (raw: string | null): string[] => {
   if (!raw) return [];

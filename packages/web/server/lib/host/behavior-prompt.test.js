@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PromptRequestSchema } from '@openchamber/agent-contract';
+import { PromptRequestSchema } from '@ohpichamber/agent-contract';
 import { createHostPromptDeliveryRuntime } from './prompt-delivery-runtime.js';
 import { createBehaviorPromptSource, resolveBehaviorPromptContext } from './behavior-prompt.js';
 

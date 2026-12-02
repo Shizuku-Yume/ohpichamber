@@ -1,4 +1,4 @@
-import type { Part, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { Part, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import {
     isExplorationTool,
     isFileChangeTool,

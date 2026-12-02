@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const updaterE2eBuild = process.env.OPENCHAMBER_UPDATER_E2E_BUILD === '1';
+const updaterE2eBuild = process.env.OHPICHAMBER_UPDATER_E2E_BUILD === '1';
 
 const result = await Bun.build({
   entrypoints: [
@@ -47,7 +47,7 @@ const result = await Bun.build({
   sourcemap: 'none',
   naming: '[name].mjs',
   define: {
-    __OPENCHAMBER_UPDATER_E2E_BUILD__: updaterE2eBuild ? 'true' : 'false',
+    __OHPICHAMBER_UPDATER_E2E_BUILD__: updaterE2eBuild ? 'true' : 'false',
   },
 });
 

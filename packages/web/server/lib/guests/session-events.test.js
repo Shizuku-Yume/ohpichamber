@@ -86,7 +86,7 @@ const snap = (sessionId = 'ses_1', overrides = {}) => snapshotFixture([], [], {
 });
 
 /** The fakes one runtime needs: a catalog, a service proxy, canonical session reads and manual timers. */
-const harness = ({ catalog = [subscriber()], sessions = {}, listItems = {}, metadata = {}, reply = 'Done.', autoAnswer = async () => false, inAutoReview = () => false, answer } = {}) => {
+const harness = ({ catalog = [subscriber()], sessions = {}, listItems = {}, metadata = {}, reply = 'Done.', autoAnswer = async () => false, inAutoReview = () => false, answer, listGate } = {}) => {
   const calls = [];
   const warnings = [];
   const timers = [];
@@ -105,7 +105,7 @@ const harness = ({ catalog = [subscriber()], sessions = {}, listItems = {}, meta
     list: async () => ({ items: Object.values(listItems), errors: {} }),
   };
   const runtime = createExtensionSessionEvents({
-    listGuests: async () => catalog,
+    listGuests: async () => { if (listGate) await listGate; return catalog; },
     proxyServiceRequest: proxy,
     persistPath: '/data/extensions.json',
     sessionService,
@@ -323,6 +323,45 @@ describe('permission-asked', () => {
     auto.fireTimers();
     await settle();
     expect(auto.calls).toHaveLength(0);
+  });
+});
+
+describe('ingestion-time state', () => {
+  test('an approval resolved before its preparation finishes is never announced and never blocks the turn end', async () => {
+    // Regression: announcements prepare asynchronously, but ask tracking is
+    // ingestion-synchronous. If tracking ran inside the preparation, a
+    // resolution arriving first would leave the ask stuck open (silencing
+    // turn-finished) and the late-armed timer would announce a dead ask.
+    let releaseCatalog;
+    const catalogGate = new Promise((resolve) => { releaseCatalog = resolve; });
+    const h = harness({ sessions: { ses_1: snap() }, listGate: catalogGate });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(approvalRequested());
+    h.runtime.processCanonicalEvent(approvalResolved());
+    h.runtime.processCanonicalEvent(runCompleted());
+    await settle();
+    releaseCatalog();
+    await settle();
+    h.fireTimers();
+    await settle();
+    // No permission announcement; the turn end is not blocked by a phantom ask.
+    const types = h.bodies().map((body) => body.event.type);
+    expect(types).toContain('turn-finished');
+    expect(types).not.toContain('permission-asked');
+  });
+
+  test('a repeated turn start inside one turn stays one event even when preparation is slow', async () => {
+    // Regression: the busy marker is ingestion-synchronous. If it were set
+    // inside the deferred preparation, a replayed start arriving before the
+    // first preparation completed would announce a second turn-started.
+    let releaseCatalog;
+    const catalogGate = new Promise((resolve) => { releaseCatalog = resolve; });
+    const h = harness({ sessions: { ses_1: snap() }, listGate: catalogGate });
+    h.runtime.processCanonicalEvent(runStarted());
+    h.runtime.processCanonicalEvent(runStarted());
+    releaseCatalog();
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'turn-started')).toHaveLength(1);
   });
 });
 

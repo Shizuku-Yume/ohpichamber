@@ -677,7 +677,6 @@ export const createExtensionSessionEvents = ({
     const requestId = event.approval.approvalId;
     const askKey = `permission:${requestId}`;
     const key = `${sessionId}:${requestId}`;
-    addAsk(sessionId, askKey);
     if (!admitted) return;
     if (deliveredPermissions.has(key) || permissionTimers.has(key)) return;
     const projectDirectory = directoryOfScope(scope);
@@ -757,7 +756,6 @@ export const createExtensionSessionEvents = ({
     const sessionId = event.sessionId;
     const question = event.question;
     const parsed = questionAskOf(question);
-    addAsk(sessionId, parsed.askKey);
     if (!admitted) return;
     const subscribers = await subscribersFor('question-asked');
     if (subscribers.length === 0) return;
@@ -829,15 +827,9 @@ export const createExtensionSessionEvents = ({
   const handle = (event: CanonicalEvent, scope: EventScope, admitted: boolean): Promise<PreparedSessionEvent[] | undefined | void> | undefined => {
     const sessionId = event.sessionId;
     switch (event.type) {
-      case 'run.started': {
-        // A new turn started: its end is announced however soon it follows the last one.
-        lastTerminalAt.delete(sessionId);
-        // A replayed stream can repeat the start of one turn; `busySessions` keeps one event for each.
-        if (busySessions.has(sessionId)) return undefined;
-        bound(busySessions);
-        busySessions.set(sessionId, true);
+      case 'run.started':
+        // Busy/terminal state was already settled at ingestion; this only announces.
         return onLifecycle('turn-started', sessionId, Number.isFinite(event.createdAt) ? event.createdAt : now(), directoryOfScope(scope), admitted);
-      }
       case 'run.completed':
         return onRunCompleted(event, scope, admitted);
       case 'run.failed':
@@ -892,6 +884,24 @@ export const createExtensionSessionEvents = ({
     if (event.type === 'run.cancelled') return;
     if (event.type === 'approval.resolved') { onApprovalResolved(event); return; }
     if (event.type === 'question.resolved') { onQuestionResolved(event); return; }
+    if (event.type === 'approval.requested') {
+      // Tracked at ingestion, before any preparation backlog: a resolution of
+      // this ask can arrive before its announcement is prepared, and the turn
+      // end gates on what the session still waits on.
+      addAsk(event.sessionId, `permission:${event.approval.approvalId}`);
+    }
+    if (event.type === 'question.requested') {
+      addAsk(event.sessionId, `question:${event.question.questionId}`);
+    }
+    if (event.type === 'run.started') {
+      // A new turn started: its end is announced however soon it follows the
+      // last one. A replayed stream can repeat the start of one turn;
+      // `busySessions` keeps one event for each.
+      lastTerminalAt.delete(event.sessionId);
+      if (busySessions.has(event.sessionId)) return;
+      bound(busySessions);
+      busySessions.set(event.sessionId, true);
+    }
     if (event.type === 'session.updated') {
       if (event.archivedAt === null) {
         // A restore frees the next archive announcement.
@@ -908,8 +918,7 @@ export const createExtensionSessionEvents = ({
       for (const id of event.deletedSessionIds) clearAllAsks(id);
     }
     if (ANNOUNCEMENT_EVENTS.has(event.type)) {
-      const prepare = handle(event, scope, true);
-      if (prepare) prepareInOrder(() => prepare);
+      prepareInOrder((admitted) => handle(event, scope, admitted));
     }
   };
 

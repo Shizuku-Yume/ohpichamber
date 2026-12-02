@@ -1468,19 +1468,20 @@ export const createExtensionSessionEvents = ({
    * worker's first frame can pass: the hub replays what landed before the
    * lease resolved, and ingestion deduplicates the replay.
    */
-  const runAccepted = ({ sessionId, runId }: { sessionId: string; runId?: string | undefined }) => {
+  const runAccepted = ({ sessionId, runId, directory = null }: { sessionId: string; runId?: string | undefined; directory?: string | null }) => {
     if (stopped || !isText(sessionId)) return;
     observeSession(sessionId);
     // The stream attaches after dispatch and opens at a cursor past the
     // start frame: the accepted receipt is the authoritative proof the turn
     // started, announced here and deduplicated by run id against the frame a
-    // stream may still deliver.
+    // stream may still deliver. The directory comes from the dispatch scope —
+    // the stream is not open yet to name it.
     if (isText(runId) && !startedRuns.has(runId) && !busySessions.has(sessionId)) {
       boundSet(startedRuns);
       startedRuns.add(runId);
       bound(busySessions);
       busySessions.set(sessionId, true);
-      prepareInOrder((admitted) => onLifecycle('turn-started', sessionId, now(), null, admitted));
+      prepareInOrder((admitted) => onLifecycle('turn-started', sessionId, now(), isText(directory) ? directory : null, admitted));
     }
   };
 
@@ -1572,7 +1573,7 @@ export interface ExtensionSessionEventsRuntime {
   sessionDeleted: (deleted: { sessionIds: readonly string[]; directory?: string | null }) => void;
   pageWaiting: (waiting: { sessionId: string; page: { id: string; title?: string }; directory?: string | null }) => void;
   pageSettled: (settled: { sessionId: string; pageId: string }) => void;
-  runAccepted: (accepted: { sessionId: string; runId?: string | undefined }) => void;
+  runAccepted: (accepted: { sessionId: string; runId?: string | undefined; directory?: string | null }) => void;
   reconcile: () => Promise<void>;
   start: (globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent' | 'retainSession' | 'releaseSession'>) => void;
   stop: () => void;

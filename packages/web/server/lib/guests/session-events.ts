@@ -338,6 +338,8 @@ export const createExtensionSessionEvents = ({
   const archivedSessions = new Map<string, number>();
   /** Sessions already announced as created. */
   const createdSessions = new Map<string, true>();
+  /** Sessions already announced as deleted: an id is never reused, so a second deletion report (the Host feed and a canonical frame both name it) is the same fact once. */
+  const deletedSessions = new Set<string>();
   /** Per guest: its ordered queue and backoff. */
   const queues = new Map<string, SessionEventQueue>();
   /** Per session: the hub leases this runtime holds, so an observation attempt in flight never double-retains. */
@@ -1166,6 +1168,8 @@ export const createExtensionSessionEvents = ({
         return (async () => {
           const prepared: PreparedSessionEvent[] = [];
           for (const id of event.deletedSessionIds) {
+            if (deletedSessions.has(id)) continue;
+            deletedSessions.add(id);
             const items = await onLifecycle('session-deleted', id, now(), directoryOfScope(scope), admitted);
             if (Array.isArray(items)) prepared.push(...items);
             dropSessionState(id);
@@ -1314,6 +1318,8 @@ export const createExtensionSessionEvents = ({
     prepareInOrder(async (admitted) => {
       const prepared: PreparedSessionEvent[] = [];
       for (const id of ids) {
+        if (deletedSessions.has(id)) continue;
+        deletedSessions.add(id);
         const items = await onLifecycle('session-deleted', id, now(), projectDirectory, admitted);
         if (Array.isArray(items)) prepared.push(...items);
         dropSessionState(id);

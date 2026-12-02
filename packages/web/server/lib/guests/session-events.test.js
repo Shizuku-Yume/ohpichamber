@@ -1359,6 +1359,37 @@ describe('receipt-announced turn start', () => {
   });
 });
 
+describe('queued auto-dispatch observation', () => {
+  test('a run the queue delivery loop dispatches is observed and announced like a direct send', async () => {
+    // The real-path evidence: the queue's `onPromptAccepted` fires with the
+    // delivery runId once the session goes idle and the loop submits the head
+    // item. The canonical stream may already carry the start frame (the queue
+    // keeps its own observation); the receipt dedupes against it, so exactly
+    // one turn-started and one turn-finished announce.
+    const h = harness({ sessions: { ses_1: snap() } });
+    // The delivery loop accepts the head item: the wired hook feeds the receipt.
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_q', directory: '/repo' });
+    await settle();
+    // The stream — opened by the queue's own `ensureSessionObserved` — carries
+    // the start and completion frames; they dedupe with the receipt.
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_q'), scope);
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_q'), scope);
+    await settle();
+    expect(h.bodies().filter((body) => body.event.type === 'turn-started')).toHaveLength(1);
+    expect(h.bodies().filter((body) => body.event.type === 'turn-finished')).toHaveLength(1);
+  });
+
+  test('the receipt alone suffices when the queue stream misses the start frame', async () => {
+    // When the queue's stream opens past the start frame, the receipt is the
+    // only proof; the completion frame still arrives post-cursor.
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_q', directory: '/repo' });
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_q'), scope);
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'turn-finished']);
+  });
+});
+
 describe('lease release when the snapshot goes idle', () => {
   const makeLeaseHarness = (h) => {
     const retainCalls = [];

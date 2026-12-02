@@ -452,7 +452,11 @@ export const run = async ({
   const npmTimeout = timeoutOption(read('UPSTREAM_WATCH_NPM_TIMEOUT_MS'), DEFAULT_NPM_TIMEOUT_MS);
   const rangeTimeout = timeoutOption(read('UPSTREAM_WATCH_RANGE_TIMEOUT_MS'), DEFAULT_RANGE_TIMEOUT_MS);
 
-  const baseline = readForkPoint(readFileSync(path.join(root, '.workflow/upstream-baseline.json'), 'utf8'));
+  const baselinePath = ['.workflow/upstream-baseline.json', 'scripts/upstream-baseline.json']
+    .map((rel) => path.join(root, rel))
+    .find((candidate) => existsSync(candidate));
+  if (!baselinePath) throw new Error('Upstream baseline not found (.workflow/upstream-baseline.json or scripts/upstream-baseline.json)');
+  const baseline = readForkPoint(readFileSync(baselinePath, 'utf8'));
   const pinned = readPinnedOmpVersion(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const upstreamUrl = read('UPSTREAM_WATCH_OPENCHAMBER_URL') || baseline.repository;
   const npmUrl = read('UPSTREAM_WATCH_NPM_URL')

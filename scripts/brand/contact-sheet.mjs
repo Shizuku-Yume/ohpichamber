@@ -29,8 +29,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const at = (...parts) => join(repoRoot, ...parts);
 
 const OUT_DIR = process.env.BRAND_EVIDENCE_DIR
-  ?? '/home/shizuku/Project/ohpichamber-omp-artifacts/rebrand-01-2026-11-16';
-
+  ?? join(repoRoot, 'artifacts/brand/contact-sheet');
 const SIZES = [16, 32, 64, 512];
 const BACKGROUNDS = [
   { name: 'dark', color: '#111114', ink: '#f7f7f8' },

@@ -19,9 +19,13 @@ yarn-error.log*
 pnpm-debug.log*
 .env
 .env.*
+.workflow
 .opencode
+.graymatter
 data
 workspaces
 packages/desktop/src-tauri
 packages/desktop/target
 packages/intellij
+artifacts
+test-results

@@ -1,0 +1,9 @@
+{
+  "upstream": {
+    "repository": "https://github.com/openchamber/openchamber",
+    "revision": "30c70496a5ca0105e04e60a783964576973edc8f",
+    "updated": "2026-11-22T02:19:13+02:00",
+    "archiveSha256": "25442b04bfcbaf7ce599fc363b9a835f11cb6492c10033be7976a6f1a6f3c11f",
+    "metadataVersion": "2.8.0"
+  }
+}

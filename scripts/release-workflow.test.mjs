@@ -187,3 +187,17 @@ test('an invalid packaging ripgrep override never falls back to PATH', { skip: p
   assert.equal(result.status, 1, result.stdout);
   assert.match(result.stderr, /OPENCHAMBER_RIPGREP is not a runnable ripgrep executable/);
 });
+
+test('workflows use GitHub-hosted runners and guard npm publishing on NPM_TOKEN', () => {
+  const workflows = new URL('../.github/workflows/', import.meta.url);
+  for (const file of fs.readdirSync(workflows).filter((name) => /\.ya?ml$/.test(name))) {
+    const source = fs.readFileSync(new URL(file, workflows), 'utf8');
+    assert.doesNotMatch(source, /\bblacksmith-/, file);
+  }
+  const publishNpm = workflow.jobs['publish-npm'];
+  assert.equal(publishNpm.env?.HAS_NPM_TOKEN, "${{ secrets.NPM_TOKEN != '' }}");
+  for (const stepName of ['Publish SDK to npm', 'Publish to npm']) {
+    const step = publishNpm.steps.find((candidate) => candidate.name === stepName);
+    assert.equal(step?.if, "${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}", stepName);
+  }
+});

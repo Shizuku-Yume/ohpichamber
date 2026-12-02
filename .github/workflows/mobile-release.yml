@@ -129,7 +129,7 @@ jobs:
   android-release:
     name: Android ${{ inputs.dry_run && 'candidate APK' || 'release' }}
     if: inputs.build_android
-    runs-on: ${{ inputs.dry_run && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ubuntu-24.04
     needs: resolve-version
     permissions:
       contents: write
@@ -225,7 +225,7 @@ jobs:
   ios-testflight:
     name: iOS ${{ inputs.dry_run && 'unsigned IPA' || 'release' }}
     if: inputs.build_ios
-    runs-on: ${{ inputs.dry_run && 'macos-26' || 'blacksmith-6vcpu-macos-26' }}
+    runs-on: macos-26
     needs: resolve-version
     env:
       USE_IOS_SIGNING: ${{ !inputs.dry_run && secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 != '' && secrets.IOS_APP_PROFILE_BASE64 != '' && secrets.IOS_WIDGET_PROFILE_BASE64 != '' && secrets.IOS_NSE_PROFILE_BASE64 != '' && secrets.IOS_SHARE_PROFILE_BASE64 != '' }}

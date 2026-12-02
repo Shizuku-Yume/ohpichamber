@@ -1,5 +1,7 @@
-# Agent memory
+# Agent & local workflow state
 .graymatter/
+.workflow/
+.omp-m0-*/
 
 # Logs
 logs
@@ -22,10 +24,12 @@ changelog-*.png
 /npm
 /tsc
 /openchamber@*
+/ohpichamber@*
 local-dev*
 .tmp/
 /tmp/
-# Editor directories and files
+coverage/
+
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -62,9 +66,15 @@ src/main/resources/webview/
 *.ipr
 *.iws
 
-# Local env
+# Local env & signing material
 .env
-.env.local
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.p8
+*.mobileprovision
 
 # IntelliJ plugin (separate project)
 packages/intellij/
@@ -77,13 +87,15 @@ data/
 workspaces/
 *.pid
 .worktrees/
-.workflow/worktrees/
 
-# OpenChamber app runtime state (sessions db, screenshots)
+# App runtime state (sessions db, screenshots, caches)
 .openchamber/screenshots/
+.ohpichamber/
+.opencode/
 
 # Marks a disposable clone dedicated to unattended maintenance tasks.
 /secret/
 .maintenance-clone
 test-results/
 artifacts/
+playwright-report/

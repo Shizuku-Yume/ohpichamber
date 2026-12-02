@@ -1,0 +1,30 @@
+name: Feature Request
+description: Suggest an enhancement or capability for OhPiChamber
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal
+      description: What workflow or pain point are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe what you would like to see in OhPiChamber.
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Affected surface
+      options:
+        - All surfaces
+        - Web / Desktop
+        - Mobile / PWA
+        - CLI / Docker
+        - Guest SDK
+    validations:
+      required: false

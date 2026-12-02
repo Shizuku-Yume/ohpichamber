@@ -99,7 +99,9 @@ jobs:
   publish-npm:
     needs: create-release
     if: ${{ github.event.inputs.finish_published_release != 'true' }}
-    runs-on: ${{ inputs.dry_run && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    runs-on: ubuntu-24.04
+    env:
+      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -125,12 +127,11 @@ jobs:
       # rewritten to the released version. npm leaves it in place and the
       # published tarball then fails to install.
       - name: Publish SDK to npm
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}
         working-directory: packages/sdk
         run: bun publish --access public
         env:
           NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
-
       - name: Create npm tarball
         if: ${{ !inputs.dry_run }}
         working-directory: packages/web
@@ -159,12 +160,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish to npm
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}
         working-directory: packages/web
         run: bun publish --access public
         env:
           NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
-
   build-docker:
     needs: create-release
     if: ${{ !inputs.finish_published_release && (github.event_name == 'push' || inputs.build_docker) }}
@@ -199,7 +199,7 @@ jobs:
 
   build-desktop-electron-macos:
     needs: create-release
-    runs-on: ${{ inputs.dry_run && matrix.candidate_runner || matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     env:
       USE_APPLE_SIGNING: ${{ !inputs.dry_run && secrets.APPLE_CERTIFICATE != '' }}
     strategy:
@@ -209,14 +209,12 @@ jobs:
           - target: aarch64-apple-darwin
             arch: arm64
             platform: darwin-aarch64
-            runner: blacksmith-6vcpu-macos-26
-            candidate_runner: macos-26
+            runner: macos-26
             ripgrep_sha256: 378e973289176ca0c6054054ee7f631a065874a352bf43f0fa60ef079b6ba715
           - target: x86_64-apple-darwin
             arch: x64
             platform: darwin-x86_64
             runner: macos-15-intel
-            candidate_runner: macos-15-intel
             ripgrep_sha256: 64811cb24e77cac3057d6c40b63ac9becf9082eedd54ca411b475b755d334882
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -569,23 +567,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: blacksmith-4vcpu-ubuntu-2404
-            candidate_runner: ubuntu-24.04
+          - runner: ubuntu-24.04
             arch: x64
             target: x86_64-unknown-linux-musl
             ripgrep_sha256: 1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599
             host_arch: x86_64
             artifact_arch: x86_64
             manifest: latest-linux.yml
-          - runner: blacksmith-4vcpu-ubuntu-2404-arm
-            candidate_runner: ubuntu-24.04-arm
+          - runner: ubuntu-24.04-arm
             arch: arm64
             target: aarch64-unknown-linux-gnu
             ripgrep_sha256: 2b661c6ef508e902f388e9098d9c4c5aca72c87b55922d94abdba830b4dc885e
             host_arch: aarch64
             artifact_arch: arm64
             manifest: latest-linux-arm64.yml
-    runs-on: ${{ inputs.dry_run && matrix.candidate_runner || matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

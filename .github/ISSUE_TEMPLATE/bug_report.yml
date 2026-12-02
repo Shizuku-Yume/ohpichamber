@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in OhPiChamber
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please include enough detail so we can reproduce it quickly.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface
+      options:
+        - Desktop (Linux AppImage)
+        - Desktop (Windows)
+        - Desktop (macOS - unsigned)
+        - Web / CLI (ohpichamber)
+        - Docker
+        - Mobile (Android APK)
+        - Mobile (iOS IPA / PWA)
+        - Guest SDK (ohpichamber-sdk)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OhPiChamber Version & OS
+      placeholder: e.g., v1.0.0 on Ubuntu 24.04 / Windows 11 / Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Screenshots
+      description: Paste relevant console/server logs (redact API keys, tokens, and personal paths).

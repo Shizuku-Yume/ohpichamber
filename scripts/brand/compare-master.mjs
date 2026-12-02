@@ -30,9 +30,9 @@ import { noTileIconSvg } from './geometry.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_MASTER = process.env.BRAND_MASTER_SVG
-  ?? '/home/shizuku/Project/ohpichamber-omp-artifacts/icon-concepts-2026-11-16/ohpichamber-icon-i2.svg';
+  ?? join(repoRoot, 'artifacts/brand/master.svg');
 const DEFAULT_OUT = process.env.BRAND_EVIDENCE_DIR
-  ?? '/home/shizuku/Project/ohpichamber-omp-artifacts/rebrand-01-2026-11-16';
+  ?? join(repoRoot, 'artifacts/brand/compare');
 const DEFAULT_GENERATED = join(repoRoot, 'packages/electron/resources/icons/icon.png');
 
 /**

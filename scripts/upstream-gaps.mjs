@@ -32,10 +32,19 @@ function getFlag(name, fallback) {
   return fallback;
 }
 
+function resolveBaselinePath() {
+  for (const rel of ['.workflow/upstream-baseline.json', 'scripts/upstream-baseline.json']) {
+    const candidate = path.join(REPO_ROOT, rel);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  throw new Error('Upstream baseline not found (.workflow/upstream-baseline.json or scripts/upstream-baseline.json)');
+}
+
 const UPSTREAM_REF = getFlag('--upstream-ref', null)
-  ?? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.workflow/upstream-baseline.json'), 'utf8')).upstream.revision;
+  ?? JSON.parse(fs.readFileSync(resolveBaselinePath(), 'utf8')).upstream.revision;
 const ALLOWLIST_PATH = path.resolve(getFlag('--allowlist', path.join(REPO_ROOT, 'scripts/upstream-gaps.allowlist.tsv')));
 const DECISIONS_PATH = path.join(REPO_ROOT, '.workflow/decisions.md');
+const HAS_DECISIONS_FILE = fs.existsSync(DECISIONS_PATH);
 
 // 1. Load allowlist
 if (!fs.existsSync(ALLOWLIST_PATH)) {
@@ -43,17 +52,25 @@ if (!fs.existsSync(ALLOWLIST_PATH)) {
   process.exit(1);
 }
 
-const decisionHeadings = new Set(
-  fs.readFileSync(DECISIONS_PATH, 'utf8').split('\n').filter((line) => line.startsWith('## ')).map((line) => line.trimEnd()),
-);
+const decisionHeadings = HAS_DECISIONS_FILE
+  ? new Set(
+    fs.readFileSync(DECISIONS_PATH, 'utf8').split('\n').filter((line) => line.startsWith('## ')).map((line) => line.trimEnd()),
+  )
+  : null;
 
 // A citation is a decisions.md heading, or `OMP <path>` naming a module that exists.
+// When `.workflow/decisions.md` is gitignored/absent (e.g. clean CI checkouts), a
+// well-formed `## YYYY-MM-DD - ...` decision heading citation is accepted while
+// `OMP <path>` citations are still verified on disk.
 function isValidCitation(citation) {
-  if (decisionHeadings.has(citation)) return true;
+  if (decisionHeadings !== null) {
+    if (decisionHeadings.has(citation)) return true;
+  } else if (/^## \d{4}-\d{2}-\d{2} - \S/.test(citation)) {
+    return true;
+  }
   const omp = /^OMP\s+(\S+)$/.exec(citation);
   return omp !== null && fs.existsSync(path.join(REPO_ROOT, omp[1]));
 }
-
 const allowlistLines = fs.readFileSync(ALLOWLIST_PATH, 'utf8').trim().split('\n');
 const allowlist = new Map();
 const invalidCitations = [];

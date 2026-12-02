@@ -122,23 +122,19 @@ jobs:
       - name: Build packages
         run: bun run build
 
-      # Both packages are packed and published with bun so the
-      # `workspace:*` link from ohpichamber to ohpichamber-sdk is
-      # rewritten to the released version. npm leaves it in place and the
-      # published tarball then fails to install.
+      # Publish the SDK first, then pack the standalone web tarball (whose
+      # prepack/postpack hooks strip workspace:* links and preserve the bundled
+      # agent-runtime symlink closure) and publish that exact verified archive
+      # to both GitHub Releases and npm.
       - name: Publish SDK to npm
         if: ${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}
         working-directory: packages/sdk
         run: bun publish --access public
         env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: Create npm tarball
-        if: ${{ !inputs.dry_run }}
-        working-directory: packages/web
-        run: bun pm pack
 
-      - name: Pack standalone web candidate
-        if: inputs.dry_run
+      - name: Pack standalone web tarball
         working-directory: packages/web
         run: bun run pack:standalone
 
@@ -162,8 +158,9 @@ jobs:
       - name: Publish to npm
         if: ${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}
         working-directory: packages/web
-        run: bun publish --access public
+        run: npm publish ./ohpichamber-*.tgz --access public
         env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
   build-docker:
     needs: create-release

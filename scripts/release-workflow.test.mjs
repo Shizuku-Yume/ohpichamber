@@ -44,7 +44,7 @@ test('dry runs skip publishing and pass only Android signing secrets to mobile',
     /^\$\{\{ !inputs\.dry_run (?:&&|\}\})/.test(condition) && !condition.includes('||');
   for (const [name, job] of Object.entries(workflow.jobs)) {
     for (const step of job.steps ?? []) {
-      if (step.uses?.startsWith('softprops/action-gh-release@') || /\bbun publish\b/.test(step.run ?? '')) {
+      if (step.uses?.startsWith('softprops/action-gh-release@') || /\b(?:bun|npm) publish\b/.test(step.run ?? '')) {
         assert.ok(requiresRelease(job.if) || requiresRelease(step.if), `${name}: ${step.name}`);
       }
     }
@@ -199,5 +199,8 @@ test('workflows use GitHub-hosted runners and guard npm publishing on NPM_TOKEN'
   for (const stepName of ['Publish SDK to npm', 'Publish to npm']) {
     const step = publishNpm.steps.find((candidate) => candidate.name === stepName);
     assert.equal(step?.if, "${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}", stepName);
+    assert.equal(step?.env?.NODE_AUTH_TOKEN, '${{ secrets.NPM_TOKEN }}', stepName);
   }
+  const webPublish = publishNpm.steps.find((candidate) => candidate.name === 'Publish to npm');
+  assert.match(webPublish?.run ?? '', /^npm publish \.\/ohpichamber-\*\.tgz --access public$/);
 });

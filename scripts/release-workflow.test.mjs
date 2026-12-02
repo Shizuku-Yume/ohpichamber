@@ -44,7 +44,7 @@ test('dry runs skip publishing and pass only Android signing secrets to mobile',
     /^\$\{\{ !inputs\.dry_run (?:&&|\}\})/.test(condition) && !condition.includes('||');
   for (const [name, job] of Object.entries(workflow.jobs)) {
     for (const step of job.steps ?? []) {
-      if (step.uses?.startsWith('softprops/action-gh-release@') || /\b(?:bun|npm) publish\b/.test(step.run ?? '')) {
+      if (step.uses?.startsWith('softprops/action-gh-release@') || /\b(?:(?:bun|npm) publish|gh release (?:create|upload|edit))\b/.test(step.run ?? '')) {
         assert.ok(requiresRelease(job.if) || requiresRelease(step.if), `${name}: ${step.name}`);
       }
     }

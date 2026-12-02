@@ -148,12 +148,10 @@ jobs:
 
       - name: Upload npm tarball to release
         if: ${{ !inputs.dry_run }}
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          tag_name: v${{ needs.create-release.outputs.version }}
-          files: packages/web/*.tgz
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+        run: gh release upload "v$VERSION" packages/web/ohpichamber-*.tgz --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Publish to npm
         if: ${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}
@@ -347,17 +345,18 @@ jobs:
             fi
           done
 
+      # gh resolves the run's draft release by its tag; softprops/action-gh-release
+      # cannot see drafts and opens a second, published release instead.
       - name: Upload DMG / ZIP / blockmaps to release
         if: ${{ !inputs.dry_run }}
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          tag_name: v${{ needs.create-release.outputs.version }}
-          files: |
-            packages/electron/dist/*.dmg
-            packages/electron/dist/*.zip
-            packages/electron/dist/*.blockmap
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+        run: |
+          shopt -s nullglob
+          files=(packages/electron/dist/*.dmg packages/electron/dist/*.zip packages/electron/dist/*.blockmap)
+          gh release upload "v$VERSION" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Upload per-arch latest-mac.yml for merge
         if: ${{ !inputs.dry_run }}
@@ -540,14 +539,14 @@ jobs:
 
       - name: Upload installer to release
         if: ${{ !inputs.dry_run }}
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          tag_name: v${{ needs.create-release.outputs.version }}
-          files: |
-            packages/electron/dist/*.exe
-            packages/electron/dist/*.blockmap
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+        run: |
+          shopt -s nullglob
+          files=(packages/electron/dist/*.exe packages/electron/dist/*.blockmap)
+          gh release upload "v$VERSION" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Upload update manifest as artifact
         if: ${{ !inputs.dry_run }}
@@ -684,16 +683,16 @@ jobs:
             "artifacts/arm64/OhPiChamber-${VERSION}-linux-arm64.AppImage"
 
       - name: Upload Linux AppImages and manifests to release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          tag_name: v${{ needs.create-release.outputs.version }}
-          files: |
-            artifacts/x64/OhPiChamber-${{ needs.create-release.outputs.version }}-linux-x86_64.AppImage
-            artifacts/x64/latest-linux.yml
-            artifacts/arm64/OhPiChamber-${{ needs.create-release.outputs.version }}-linux-arm64.AppImage
-            artifacts/arm64/latest-linux-arm64.yml
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+        run: |
+          gh release upload "v$VERSION" \
+            "artifacts/x64/OhPiChamber-${VERSION}-linux-x86_64.AppImage" \
+            artifacts/x64/latest-linux.yml \
+            "artifacts/arm64/OhPiChamber-${VERSION}-linux-arm64.AppImage" \
+            artifacts/arm64/latest-linux-arm64.yml \
+            --clobber --repo "$GITHUB_REPOSITORY"
 
   combine-electron-manifests:
     needs: [create-release, build-desktop-electron-macos, build-desktop-electron-windows]
@@ -722,15 +721,16 @@ jobs:
         run: node packages/electron/scripts/finalize-latest-yml.mjs
 
       - name: Upload combined manifests to release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          tag_name: v${{ needs.create-release.outputs.version }}
-          files: |
-            ${{ runner.temp }}/latest-mac.yml
-            ${{ runner.temp }}/latest.yml
-            ${{ runner.temp }}/latest-arm64.yml
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+        # A finishing run writes only latest-mac.yml.
+        run: |
+          files=()
+          for file in "$RUNNER_TEMP/latest-mac.yml" "$RUNNER_TEMP/latest.yml" "$RUNNER_TEMP/latest-arm64.yml"; do
+            [[ -f "$file" ]] && files+=("$file")
+          done
+          gh release upload "v$VERSION" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
 
   mobile-release:
     needs: create-release
@@ -772,17 +772,19 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
           VERSION: ${{ needs.create-release.outputs.version }}
+          # The release is still a draft here, and the tag lookup does not return drafts.
+          RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
         run: |
           node - <<'NODE'
           (async () => {
-          const { REPOSITORY: repo, VERSION: version, GITHUB_TOKEN: token } = process.env;
+          const { REPOSITORY: repo, VERSION: version, RELEASE_ID: releaseId, GITHUB_TOKEN: token } = process.env;
           const expected = [
             `OhPiChamber-${version}-linux-x86_64.AppImage`,
             'latest-linux.yml',
             `OhPiChamber-${version}-linux-arm64.AppImage`,
             'latest-linux-arm64.yml',
           ];
-          const response = await fetch(`https://api.github.com/repos/${repo}/releases/tags/v${version}`, {
+          const response = await fetch(`https://api.github.com/repos/${repo}/releases/${releaseId}`, {
             headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
           });
           if (!response.ok) throw new Error(`Failed to inspect release assets: ${response.status} ${await response.text()}`);
@@ -802,12 +804,10 @@ jobs:
           NODE
 
       - name: Publish release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          tag_name: v${{ needs.create-release.outputs.version }}
-          draft: false
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+        run: gh release edit "v$VERSION" --draft=false --repo "$GITHUB_REPOSITORY"
 
       - name: Send release to Discord
         if: ${{ env.DISCORD_WEBHOOK_URL != '' }}

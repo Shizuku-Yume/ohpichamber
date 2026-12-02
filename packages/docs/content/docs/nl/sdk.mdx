@@ -7,9 +7,9 @@ description: Voeg met ohpichamber-sdk een eigen paneel toe, installeer het vanui
 
 Gebruik `ohpichamber-sdk` om een eigen paneel aan OhPiChamber toe te voegen. Een extensie is een kleine webpagina in de rechterbalk. Via `connectHost()` kan ze het huidige project en de sessie lezen, meldingen tonen, tekst in het invoerveld plaatsen en een taak aan een sessie koppelen. Met toestemming van de gebruiker kan ze ook sessies starten en prompts versturen.
 
-Extensies draaien op OhPiChamber web, desktop en in de mobiele app. Op de telefoon verschijnen uw paneel en pagina alleen als u aangeeft dat ze op een telefoon passen; zie [Op de telefoon](#op-de-telefoon). VS Code laadt geen extensies.
+Extensies draaien op OhPiChamber web, desktop en in de mobiele app. Op de telefoon verschijnen uw paneel en pagina alleen als u aangeeft dat ze op een telefoon passen; zie [Op de telefoon](#op-de-telefoon).
 
-De website toont op een kaart [alle plekken waar een extensie iets kan toevoegen](https://openchamber.dev/nl/extensions/build/).
+Alle plekken waar een extensie iets kan toevoegen staan in [Een extensie bouwen](/nl/sdk/).
 
 ## Waaruit bestaat een extensie?
 
@@ -78,7 +78,7 @@ U kunt ook een lokale `.zip` of een https-link naar een Git-repository of ZIP-be
 
 `apiVersion` moet `1` zijn. OhPiChamber weigert andere waarden.
 
-SDK 3 vervangt de transport via het bovenliggende venster van SDK 2 door een privé, geversioneerde `MessagePort`-bootstrap. Een paneel dat nog de v1-`hello` van vóór M3 verstuurt, kan geen verbinding maken: OhPiChamber toont een versiemismatch in het paneel en geeft het geen poort of hoststatus. Een v1-bootstrapaankondiging wordt zonder toekenning weggegooid. Bouw het paneel opnieuw met `ohpichamber-sdk` 3. `apiVersion` blijft `1`, omdat het manifestschema niet is gewijzigd.
+SDK 3 vervangt de transport via het bovenliggende venster van SDK 2 door een privé, geversioneerde `MessagePort`-bootstrap. Een paneel dat nog de legacy-v1-`hello` verstuurt, kan geen verbinding maken: OhPiChamber toont een versiemismatch in het paneel en geeft het geen poort of hoststatus. Een v1-bootstrapaankondiging wordt zonder toekenning weggegooid. Bouw het paneel opnieuw met `ohpichamber-sdk` 3. `apiVersion` blijft `1`, omdat het manifestschema niet is gewijzigd.
 
 `engines.openchamber` is optioneel. Geef de oudste ondersteunde OhPiChamber-versie op als `1.0.0` of `>=1.0.0`. Oudere builds weigeren de installatie dan meteen, in plaats van later vast te lopen.
 
@@ -380,7 +380,7 @@ Als uw provider een eigen logo heeft, tonen de modelkiezers en Instellingen mees
 }
 ```
 
-De sleutel is de provider-ID zoals OMP die meldt. De waarde is een `.svg` of `.png` in uw pakket, tot 1 MB. Een ontbrekend, leeg of groter bestand laat de installatie mislukken. Een pakket noemt maximaal 256 providers, en twee ID's kunnen naar hetzelfde bestand verwijzen. Het logo houdt zijn eigen kleuren, en `currentColor` in een SVG volgt het lichte of donkere thema. Het vervangt een logo dat de app voor die ID meelevert. Wat de gebruiker voor die provider heeft ingesteld gaat voor, en bij een gelijke stand wint de eerst geïnstalleerde extensie. Er is geen toestemming nodig. De telefoon toont deze logo's ook; VS Code laadt geen extensies en toont ze dus niet.
+De sleutel is de provider-ID zoals OMP die meldt. De waarde is een `.svg` of `.png` in uw pakket, tot 1 MB. Een ontbrekend, leeg of groter bestand laat de installatie mislukken. Een pakket noemt maximaal 256 providers, en twee ID's kunnen naar hetzelfde bestand verwijzen. Het logo houdt zijn eigen kleuren, en `currentColor` in een SVG volgt het lichte of donkere thema. Het vervangt een logo dat de app voor die ID meelevert. Wat de gebruiker voor die provider heeft ingesteld gaat voor, en bij een gelijke stand wint de eerst geïnstalleerde extensie. Er is geen toestemming nodig. De telefoon toont deze logo's ook.
 
 ## Op de telefoon
 

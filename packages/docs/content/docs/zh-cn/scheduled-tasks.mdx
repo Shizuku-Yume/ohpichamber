@@ -20,7 +20,49 @@ description: 按计划自动运行提示词。
 
 你可以用 **run now** 立即运行任何任务，以检查它是否按预期工作。
 
-勾选**作为目标运行**，运行就会把提示词推进到完成，而不是在一次回复后停下 — 参见[会话目标](/session-goals/)。
+勾选**作为目标运行**，运行就会把提示词推进到完成，而不是在一次回复后停下 — 参见[会话目标](/zh-cn/session-goals/)。
+
+## Loops：以 Markdown 文件定义的计划任务
+
+**Loop** 是一种定义为可移植 Markdown 文件的计划任务，可以提交到仓库中。把文件放进 `.agents/loops/`，然后打开计划任务列表即可同步 — 无需重启服务器：
+
+```markdown
+---
+name: daily-digest
+schedule: "0 9 * * *"
+enabled: true
+model: anthropic/claude-sonnet-4-5
+agent: plan
+timezone: Europe/Kyiv
+---
+Summarize repository changes since yesterday and post the digest.
+```
+
+### 文件存放位置
+
+- **项目作用域** — 项目目录或直到 git worktree 根目录的任意上级目录中的 `.agents/loops/*.md`。
+- **用户作用域** — `~/.agents/loops/*.md` 适用于你打开的每个项目。
+
+如果项目级 loop 和用户级 loop 同名，项目级 loop 优先。
+
+### 字段说明
+
+| 字段 | 含义 |
+| --- | --- |
+| `name` | 任务名称（必填，最多 80 个字符）。 |
+| `schedule` | Cron 表达式（必填）— loop 文件仅支持 cron。 |
+| `enabled` | 设为 `true` 才会运行。Loop 默认关闭，因此提交文件不会自行开始运行任务。随仓库带来的 loop 还需你在本机的计划任务中开启一次；修改 `schedule`、`model` 或提示词后也需重新确认开启。`~/.agents/loops` 中的 loop 只要为 `true` 即可运行。 |
+| `model` | `provider/model`（必填），例如 `anthropic/claude-sonnet-4-5`。 |
+| `agent` | 使用的智能体（可选）。 |
+| `timezone` | IANA 时区（可选，默认使用服务器时区）。 |
+| 正文 | 执行的提示词（必填）。可以是斜杠命令，例如 `/review src/`。 |
+
+### Loop 的行为方式
+
+- 只要文件存在，就以**文件为准**。点击**编辑**会在内置文件编辑器中打开它，启用开关会更新其 frontmatter，删除任务会在确认后删除该 Markdown 文件。**立即运行**仍可使用。
+- 运行时状态（上次运行、下次运行、状态）保存在项目配置中，绝不会写回 Markdown 文件。
+- 重命名 `name` 字段会原地重命名任务。如果某个 loop 文件暂时无法解析（例如正在编辑或存在合并冲突），任务会保留上次有效的定义，直到文件修复。
+- `daily`/`weekly`/`once` 计划类型和目标设置仍仅限在界面中配置；loop 文件始终使用 cron。
 
 ## 成功的样子
 

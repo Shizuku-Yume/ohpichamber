@@ -1,6 +1,6 @@
 # Host and Agent Backup and Restore Guide
 
-This guide describes the operator procedure for backing up and restoring OhPiChamber Host state and Oh-My-Pi (OMP) agent state, including SQLite databases, attachments, session transcripts, and credentials.
+This guide describes the operator procedure for backing up and restoring OhPiChamber Host state and Oh My Pi (OMP) agent state, including SQLite databases, attachments, settings, session transcripts, and credentials.
 
 ---
 
@@ -12,45 +12,61 @@ OhPiChamber state is divided between the **Host Gateway data directory** and the
 Default location: `~/.config/ohpichamber` (or the directory specified by `OPENCHAMBER_DATA_DIR`).
 
 - **`host-metadata.sqlite`** (plus `-wal` and `-shm` sidecars):
-  - Schema: Managed by `packages/web/server/lib/host/metadata-sqlite.ts` with `PRAGMA user_version = 1`.
-  - Contents: Project registrations, workspace bindings, session operational metadata, folder hierarchies, attachment metadata, direct command claims, and durable prompt queues (`prompt_queue_*` tables).
+  - Schema: Managed by `packages/web/server/lib/host/metadata-sqlite.ts` with `PRAGMA user_version = 9` (9 ordered migrations).
+  - Contents: Project registrations, workspace bindings, session operational metadata, folder hierarchies, attachment metadata, direct command claims, worktree archives, session admissions, and durable prompt queues (`prompt_queue_*` tables).
 - **`host-approval-policies.sqlite`** (plus `-wal` and `-shm` sidecars):
-  - Schema: Managed by `packages/web/server/lib/host/approval-policy-store.js` with `PRAGMA user_version = 1`.
+  - Schema: Managed by `packages/web/server/lib/host/approval-policy-store.ts` with `PRAGMA user_version = 2`.
   - Contents: Persistent tool approval allow and deny decisions.
 - **`attachments/`**:
   - Binary storage for uploaded prompt attachments referenced by `host_attachments` records.
 - **`settings.json`**, **`projects/`**:
   - Four-tier user and workspace settings, project configurations, and personal worktree references.
+- **Additional persistent state (back up if present)**:
+  - **`themes/`**: Custom and imported VS Code themes.
+  - **`project-icons/`**, **`provider-logos/`**: Uploaded custom project icons and provider logos.
+  - **`environment.json`**: Per-project environment variables and environment commands (mode `0600`; may contain secrets).
+  - **`git-worktree-bootstrap.json`**: Git worktree bootstrap state.
+  - **`remote-clients.json`**: Hashed remote client tokens (`oc_client_...`).
+  - **`push-subscriptions.json`**, **`apns-tokens.json`**: Web push and APNs notification registrations.
+  - **`cloudflare-managed-remote-tunnels.json`**, **`cloudflare-named-tunnels.json`**: Saved Cloudflare tunnel configurations and presets.
+  - **`chats/`**: Managed chat working directories (default location unless `OPENCHAMBER_CHATS_DIR` moves it elsewhere; if `OPENCHAMBER_CHATS_DIR` is set, back up that directory as well).
+- **`jwt-secret`** (optional, security-sensitive):
+  - Signing secret for browser UI session cookies (mode `0600`). Omitting `jwt-secret` from a backup rotates the signing secret on next start, which invalidates active UI sessions and forces users to sign in again. Include it only when preserving active sessions on a trusted host.
+- **`speech-models/`** (optional/large):
+  - Downloaded local dictation models. These can be large and can be re-downloaded from Settings, so excluding them from routine backups is safe.
 - **`message-queue.json`** (legacy):
-  - Retained immutable conversion source (see [Legacy Queue JSON Disposition](#5-legacy-message-queuejson-disposition)).
-- **`message-search.sqlite`** (derived):
-  - Full-text search index (FTS5). This database is strictly derived from session events and is automatically rebuilt if absent; it does not need to be preserved in backups.
+  - Retained immutable conversion source (see [Legacy `message-queue.json` Disposition](#5-legacy-message-queuejson-disposition)).
+- **`message-search.sqlite`** (derived — omit from backup):
+  - Derived trigram FTS5 full-text search index (schema v5). It is rebuilt automatically if absent and does not need to be backed up.
 
 ### OMP Agent Directory
-OhPiChamber assigns each workspace a captured agent directory. The Host default is `$HOME/.omp/agent`: `packages/web/server/lib/host/agent-scope-runtime.js` builds `path.join(os.homedir(), '.omp', 'agent')` and does not consult `PI_CODING_AGENT_DIR` or XDG variables when forming that default. The Host passes the captured path to the agent service, which forces every worker's `PI_CODING_AGENT_DIR` to it.
+OhPiChamber assigns each workspace a captured agent directory. `resolveDefaultAgentDirectory` in `packages/web/server/lib/host/agent-scope-runtime.ts` resolves the default using this precedence:
+1. **`OMP_PROFILE` or `PI_PROFILE`** (when non-empty, not `default`, and matching `^[a-zA-Z0-9_-]+$`): `$HOME/.omp/profiles/<profile>/agent`.
+2. **`PI_CONFIG_DIR`** (when non-empty): resolved path (`path.resolve(PI_CONFIG_DIR)`).
+3. **Fallback**: `$HOME/.omp/agent`.
 
-Inside a worker, `openNativeRuntime` (`packages/agent-service/src/worker/native-runtime.ts`) applies this precedence:
-1. **Named profile:** use `OMP_PROFILE` when it is defined, otherwise `PI_PROFILE`. An empty value or `default` selects no profile; an invalid name throws. When a profile resolves, `setProfile(profile)` selects `$HOME/.omp/profiles/<profile>/agent` in OMP's process-wide path resolver, and that resolver ignores the captured agent directory.
-2. **Captured agent directory:** with no named profile, `setAgentDir(capturedAgentDirectory)` makes the Host-captured directory authoritative for OMP's resolver and sets `PI_CODING_AGENT_DIR` to it.
+`PI_CODING_AGENT_DIR` is not consulted when forming the Host default.
 
-In both branches the worker passes the captured agent directory explicitly to settings, credential discovery, and default session-directory resolution. The Host-managed credential database is therefore `<captured agent directory>/agent.db`, and Host-managed session transcripts are under `<captured agent directory>/sessions`. For the default Host setup, the backup target described below is `$HOME/.omp/agent`.
-- **`sessions/**/session.jsonl`**:
-  - Canonical agent conversation transcripts and turn history in JSON Lines format.
-- **`agent.db`**:
+Inside a worker, `openNativeRuntime` (`packages/agent-service/src/worker/native-runtime.ts`) checks `OMP_PROFILE` / `PI_PROFILE`: when a named profile resolves, it calls `setProfile(profile)` and verifies that the resolved directory matches the Host-captured directory (throwing `Profile agent directory mismatch` if not); otherwise it calls `setAgentDir(capturedAgentDirectory)`.
+
+For the default Host setup, the backup target is `$HOME/.omp/agent` (or the profile/config directory resolved above):
+- **`sessions/<encoded-project>/<timestamp>_<sessionId>.jsonl`** (plus sibling per-session artifact directories containing `changes.jsonl` and `blobs/`):
+  - Canonical agent conversation transcripts and turn diff journals.
+- **`agent.db`** (plus `-wal` and `-shm` sidecars if present):
   - SQLite database used by OMP AuthStorage (`@oh-my-pi/pi-ai`) holding provider credentials, API keys, and OAuth tokens.
 
 ---
 
 ## 2. Security and Credential Separation
 
-**CRITICAL:** `agent.db` is a credential-bearing database containing provider secrets, API keys, and OAuth tokens.
+**CRITICAL:** `agent.db` is a credential-bearing database containing provider secrets, API keys, and OAuth tokens. `environment.json`, `remote-clients.json`, and `jwt-secret` can also hold sensitive tokens or secrets.
 
 - **Never include `agent.db` in shareable or unencrypted backups.**
-- If creating an archive for bug reporting, team migration, or non-secure transport, exclude `agent.db`.
+- If creating an archive for bug reporting, team migration, or non-secure transport, exclude `agent.db` (and sensitive Host files such as `jwt-secret` and `environment.json`).
 - Standard session transcript backups must never contain `agent.db`. Credential backups require an explicitly specified, operator-controlled encrypted destination volume (`ENCRYPTED_CREDENTIALS_DEST`) or direct encryption pipeline (e.g. `gpg`).
 - When restoring to a new machine or environment without `agent.db`, the Host and Agent Service start normally, and the operator or user can re-authenticate providers in Settings.
-- File permissions for all SQLite files, sidecars, and `agent.db` must remain restricted to the owning user (`mode 0600`, directories `mode 0700`).
-- On Windows, Node's filesystem mode arguments do not represent POSIX owner/group/other permissions; privacy there depends on the ACLs of the user-profile directories rather than `0600`/`0700`. The mode requirements and mode tests in this guide apply to POSIX platforms.
+- File permissions for all SQLite files, sidecars, `agent.db`, `environment.json`, `remote-clients.json`, and `jwt-secret` must remain restricted to the owning user (`mode 0600`, directories `mode 0700`).
+- On Windows, Node's filesystem mode arguments do not represent POSIX owner/group/other permissions; privacy there depends on the ACLs of the user-profile directories rather than `0600`/`0700`. The mode requirements in this guide apply to POSIX platforms.
 
 ---
 
@@ -65,9 +81,11 @@ A coherent snapshot requires either:
 ### Step-by-Step Verifiable Offline Backup
 
 1. **Stop all running processes and verify full quiescence**:
-   Signal all OhPiChamber and Agent Service processes to stop, then verify that all processes have exited:
+   Run `ohpichamber stop` first, then signal and verify that no remaining `ohpichamber` or `agent-service` processes are still running:
    ```bash
-   # Terminate running Host and Agent Service processes
+   ohpichamber stop 2>/dev/null || true
+
+   # Terminate any remaining Host and Agent Service processes
    pkill -TERM -f "ohpichamber" 2>/dev/null || true
    pkill -TERM -f "agent-service" 2>/dev/null || true
 
@@ -76,8 +94,8 @@ A coherent snapshot requires either:
    while pgrep -f "ohpichamber" >/dev/null || pgrep -f "agent-service" >/dev/null; do
      if [ "$timeout_counter" -ge 10 ]; then
        echo "Warning: Processes did not terminate cleanly after 10s; sending SIGKILL" >&2
-      pkill -KILL -f "ohpichamber" 2>/dev/null || true
-      pkill -KILL -f "agent-service" 2>/dev/null || true
+       pkill -KILL -f "ohpichamber" 2>/dev/null || true
+       pkill -KILL -f "agent-service" 2>/dev/null || true
        sleep 1
        break
      fi
@@ -103,8 +121,8 @@ A coherent snapshot requires either:
      exit 1
    fi
 
-  # Define concrete backup root (default to $HOME/ohpichamber-backups, override with OPENCHAMBER_BACKUP_DIR):
-  BACKUP_ROOT="${OPENCHAMBER_BACKUP_DIR:-$HOME/ohpichamber-backups}"
+   # Define concrete backup root (default to $HOME/ohpichamber-backups, override with OPENCHAMBER_BACKUP_DIR):
+   BACKUP_ROOT="${OPENCHAMBER_BACKUP_DIR:-$HOME/ohpichamber-backups}"
    mkdir -p "$BACKUP_ROOT" || { echo "Error: Failed to create backup root directory: $BACKUP_ROOT" >&2; exit 1; }
    if [ ! -w "$BACKUP_ROOT" ]; then
      echo "Error: Backup root directory is not writable: $BACKUP_ROOT" >&2
@@ -112,7 +130,7 @@ A coherent snapshot requires either:
    fi
 
    TIMESTAMP="$(date +%Y%m%d%H%M%S)"
-  BACKUP_DEST="$BACKUP_ROOT/ohpichamber-host-$TIMESTAMP"
+   BACKUP_DEST="$BACKUP_ROOT/ohpichamber-host-$TIMESTAMP"
    mkdir -p "$BACKUP_DEST" || { echo "Error: Failed to create Host backup destination directory: $BACKUP_DEST" >&2; exit 1; }
    chmod 700 "$BACKUP_DEST" || { echo "Error: Failed to restrict Host backup destination permissions" >&2; exit 1; }
 
@@ -136,33 +154,71 @@ A coherent snapshot requires either:
      done
    done
 
-   # Copy attachments, projects, settings, and legacy queue
-   if [ -d "$DATA_DIR/attachments" ]; then
-     cp -rp "$DATA_DIR/attachments" "$BACKUP_DEST/" || { echo "Error: Failed to copy attachments" >&2; exit 1; }
+   # Copy persistent directories when present (chats/ is copied when stored inside DATA_DIR)
+   for host_dir in "attachments" "projects" "themes" "project-icons" "provider-logos" "chats"; do
+     if [ -d "$DATA_DIR/$host_dir" ]; then
+       cp -rp "$DATA_DIR/$host_dir" "$BACKUP_DEST/" || { echo "Error: Failed to copy $host_dir" >&2; exit 1; }
+     fi
+   done
+
+   # If OPENCHAMBER_CHATS_DIR relocates chats outside DATA_DIR, back it up separately
+   if [ -n "${OPENCHAMBER_CHATS_DIR:-}" ] && [ -d "$OPENCHAMBER_CHATS_DIR" ]; then
+     cp -rp "$OPENCHAMBER_CHATS_DIR" "$BACKUP_DEST/chats-external" || { echo "Error: Failed to copy OPENCHAMBER_CHATS_DIR" >&2; exit 1; }
    fi
-   if [ -d "$DATA_DIR/projects" ]; then
-     cp -rp "$DATA_DIR/projects" "$BACKUP_DEST/" || { echo "Error: Failed to copy projects" >&2; exit 1; }
-   fi
-   if [ -f "$DATA_DIR/settings.json" ]; then
-     cp -p "$DATA_DIR/settings.json" "$BACKUP_DEST/" || { echo "Error: Failed to copy settings.json" >&2; exit 1; }
-   fi
-   if [ -f "$DATA_DIR/message-queue.json" ]; then
-     cp -p "$DATA_DIR/message-queue.json" "$BACKUP_DEST/" || { echo "Error: Failed to copy message-queue.json" >&2; exit 1; }
+
+   # Copy persistent JSON files when present
+   for host_file in \
+     "settings.json" \
+     "environment.json" \
+     "git-worktree-bootstrap.json" \
+     "remote-clients.json" \
+     "push-subscriptions.json" \
+     "apns-tokens.json" \
+     "cloudflare-managed-remote-tunnels.json" \
+     "cloudflare-named-tunnels.json" \
+     "message-queue.json"; do
+     if [ -f "$DATA_DIR/$host_file" ]; then
+       cp -p "$DATA_DIR/$host_file" "$BACKUP_DEST/" || { echo "Error: Failed to copy $host_file" >&2; exit 1; }
+     fi
+   done
+
+   for sensitive_file in "environment.json" "remote-clients.json"; do
+     if [ -f "$BACKUP_DEST/$sensitive_file" ]; then
+       chmod 600 "$BACKUP_DEST/$sensitive_file" || { echo "Error: Failed to restrict $sensitive_file permissions" >&2; exit 1; }
+     fi
+   done
+
+   # Optional: set INCLUDE_JWT_SECRET=1 only on a trusted host when you want to
+   # preserve active UI login cookies instead of rotating the signing secret.
+   if [ "${INCLUDE_JWT_SECRET:-0}" = "1" ] && [ -f "$DATA_DIR/jwt-secret" ]; then
+     cp -p "$DATA_DIR/jwt-secret" "$BACKUP_DEST/" || { echo "Error: Failed to copy jwt-secret" >&2; exit 1; }
+     chmod 600 "$BACKUP_DEST/jwt-secret" || { echo "Error: Failed to restrict jwt-secret permissions" >&2; exit 1; }
    fi
    ```
+   `message-search.sqlite` is omitted because it is rebuilt automatically. `speech-models/` is omitted by default because local dictation models are large and can be re-downloaded from Settings; copy `$DATA_DIR/speech-models` manually if offline recovery of downloaded voice models is required.
 
 4. **Archive OMP session transcripts (content)**:
+   Resolve `OMP_DIR` with the same precedence as `resolveDefaultAgentDirectory` (`OMP_PROFILE` / `PI_PROFILE`, then `PI_CONFIG_DIR`, then `$HOME/.omp/agent`):
    ```bash
-  # Host-captured agent directory used for OhPiChamber-managed sessions and credentials.
-   # The current Host default is fixed; named OMP profiles do not relocate it.
-   OMP_DIR="$HOME/.omp/agent"
+   resolve_omp_dir() {
+     local profile="${OMP_PROFILE:-${PI_PROFILE:-}}"
+     profile="$(printf '%s' "$profile" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+     if [ -n "$profile" ] && [ "$profile" != "default" ]; then
+       printf '%s/.omp/profiles/%s/agent\n' "$HOME" "$profile"
+     elif [ -n "${PI_CONFIG_DIR:-}" ]; then
+       (cd "$PI_CONFIG_DIR" 2>/dev/null && pwd) || printf '%s\n' "$PI_CONFIG_DIR"
+     else
+       printf '%s/.omp/agent\n' "$HOME"
+     fi
+   }
 
+   OMP_DIR="$(resolve_omp_dir)"
    if [ ! -d "$OMP_DIR" ]; then
      echo "Error: OMP agent directory not found or not a directory: $OMP_DIR" >&2
      exit 1
    fi
 
-  BACKUP_ROOT="${OPENCHAMBER_BACKUP_DIR:-$HOME/ohpichamber-backups}"
+   BACKUP_ROOT="${OPENCHAMBER_BACKUP_DIR:-$HOME/ohpichamber-backups}"
    OMP_BACKUP_DEST="$BACKUP_ROOT/omp-sessions-${TIMESTAMP:-$(date +%Y%m%d%H%M%S)}"
    mkdir -p "$OMP_BACKUP_DEST" || { echo "Error: Failed to create OMP backup destination directory: $OMP_BACKUP_DEST" >&2; exit 1; }
    if [ ! -w "$OMP_BACKUP_DEST" ]; then
@@ -171,7 +227,7 @@ A coherent snapshot requires either:
    fi
    chmod 700 "$OMP_BACKUP_DEST" || { echo "Error: Failed to restrict OMP backup destination permissions" >&2; exit 1; }
 
-   # Copy session transcripts
+   # Copy session transcripts and sibling per-session artifact directories (changes.jsonl, blobs/)
    if [ -d "$OMP_DIR/sessions" ]; then
      cp -rp "$OMP_DIR/sessions" "$OMP_BACKUP_DEST/" || { echo "Error: Failed to copy OMP sessions" >&2; exit 1; }
    fi
@@ -181,7 +237,7 @@ A coherent snapshot requires either:
    Credentials in `agent.db` must NEVER be copied into standard or shared backups. An operator requiring credential backup MUST explicitly supply an encrypted destination directory:
    ```bash
    # Operator MUST explicitly set ENCRYPTED_CREDENTIALS_DEST (e.g. an encrypted filesystem mount)
-   if [ -z "$ENCRYPTED_CREDENTIALS_DEST" ]; then
+   if [ -z "${ENCRYPTED_CREDENTIALS_DEST:-}" ]; then
      echo "Notice: ENCRYPTED_CREDENTIALS_DEST is not set. Skipping credential backup."
      echo "        Provider credentials in agent.db remain on this machine only."
    else
@@ -217,12 +273,12 @@ A coherent snapshot requires either:
 
 ## 4. Restore Procedure
 
-1. **Ensure all OhPiChamber and Agent Service processes are stopped** on the target machine.
+1. **Ensure all OhPiChamber and Agent Service processes are stopped** on the target machine (`ohpichamber stop`, then verify no `ohpichamber` or `agent-service` processes remain).
 2. **Prepare clean restore destination and restore Host data**:
-   **IMPORTANT:** Never copy SQLite databases into a destination that contains stale `-wal` or `-shm` sidecar files from a previous run or different database instance. Merging a restored database with mismatched sidecars can corrupt the database upon recovery. If restoring into an existing data directory, remove any existing `*.sqlite*` files before copying:
+   **IMPORTANT:** Never copy SQLite databases into a destination that contains stale `-wal` or `-shm` sidecar files from a previous run or different database instance. Merging a restored database with mismatched sidecars can corrupt the database upon recovery. The script below stages databases and matching sidecars privately and swaps them with rollback:
    ```bash
-   if [ -z "$BACKUP_DEST" ] || [ ! -d "$BACKUP_DEST" ]; then
-    echo "Error: BACKUP_DEST is not set or not a valid directory (e.g. export BACKUP_DEST=\"$HOME/ohpichamber-backups/ohpichamber-host-<timestamp>\")" >&2
+   if [ -z "${BACKUP_DEST:-}" ] || [ ! -d "$BACKUP_DEST" ]; then
+     echo "Error: BACKUP_DEST is not set or not a valid directory (e.g. export BACKUP_DEST=\"$HOME/ohpichamber-backups/ohpichamber-host-<timestamp>\")" >&2
      exit 1
    fi
 
@@ -336,31 +392,63 @@ A coherent snapshot requires either:
    trap - EXIT
    rm -rf "$STAGE_DIR" "$ROLLBACK_DIR" || { echo "Error: Failed to remove restore staging directories" >&2; exit 1; }
 
-   if [ -d "$BACKUP_DEST/attachments" ]; then
-     cp -rp "$BACKUP_DEST/attachments" "$RESTORE_DIR/" || { echo "Error: Failed to restore attachments" >&2; exit 1; }
-   fi
-   if [ -d "$BACKUP_DEST/projects" ]; then
-     cp -rp "$BACKUP_DEST/projects" "$RESTORE_DIR/" || { echo "Error: Failed to restore projects" >&2; exit 1; }
-   fi
-   if [ -f "$BACKUP_DEST/settings.json" ]; then
-     cp -p "$BACKUP_DEST/settings.json" "$RESTORE_DIR/" || { echo "Error: Failed to restore settings.json" >&2; exit 1; }
-   fi
-   if [ -f "$BACKUP_DEST/message-queue.json" ]; then
-     cp -p "$BACKUP_DEST/message-queue.json" "$RESTORE_DIR/" || { echo "Error: Failed to restore message-queue.json" >&2; exit 1; }
+   # Clear stale derived search index so it rebuilds cleanly
+   rm -f "$RESTORE_DIR/message-search.sqlite" "$RESTORE_DIR/message-search.sqlite-wal" "$RESTORE_DIR/message-search.sqlite-shm"
+
+   for host_dir in "attachments" "projects" "themes" "project-icons" "provider-logos" "chats"; do
+     if [ -d "$BACKUP_DEST/$host_dir" ]; then
+       cp -rp "$BACKUP_DEST/$host_dir" "$RESTORE_DIR/" || { echo "Error: Failed to restore $host_dir" >&2; exit 1; }
+     fi
+   done
+
+   if [ -n "${OPENCHAMBER_CHATS_DIR:-}" ] && [ -d "$BACKUP_DEST/chats-external" ]; then
+     mkdir -p "$OPENCHAMBER_CHATS_DIR" || { echo "Error: Failed to create OPENCHAMBER_CHATS_DIR" >&2; exit 1; }
+     cp -rp "$BACKUP_DEST/chats-external/." "$OPENCHAMBER_CHATS_DIR/" || { echo "Error: Failed to restore OPENCHAMBER_CHATS_DIR" >&2; exit 1; }
    fi
 
+   for host_file in \
+     "settings.json" \
+     "environment.json" \
+     "git-worktree-bootstrap.json" \
+     "remote-clients.json" \
+     "push-subscriptions.json" \
+     "apns-tokens.json" \
+     "cloudflare-managed-remote-tunnels.json" \
+     "cloudflare-named-tunnels.json" \
+     "message-queue.json" \
+     "jwt-secret"; do
+     if [ -f "$BACKUP_DEST/$host_file" ]; then
+       cp -p "$BACKUP_DEST/$host_file" "$RESTORE_DIR/" || { echo "Error: Failed to restore $host_file" >&2; exit 1; }
+     fi
+   done
+
+   for sensitive_file in "environment.json" "remote-clients.json" "jwt-secret"; do
+     if [ -f "$RESTORE_DIR/$sensitive_file" ]; then
+       chmod 600 "$RESTORE_DIR/$sensitive_file" || { echo "Error: Failed to restrict restored $sensitive_file permissions" >&2; exit 1; }
+     fi
+   done
    ```
 
 3. **Restore OMP session transcripts**:
    ```bash
-   if [ -z "$OMP_BACKUP_DEST" ] || [ ! -d "$OMP_BACKUP_DEST" ]; then
-    echo "Error: OMP_BACKUP_DEST is not set or not a valid directory (e.g. export OMP_BACKUP_DEST=\"$HOME/ohpichamber-backups/omp-sessions-<timestamp>\")" >&2
+   if [ -z "${OMP_BACKUP_DEST:-}" ] || [ ! -d "$OMP_BACKUP_DEST" ]; then
+     echo "Error: OMP_BACKUP_DEST is not set or not a valid directory (e.g. export OMP_BACKUP_DEST=\"$HOME/ohpichamber-backups/omp-sessions-<timestamp>\")" >&2
      exit 1
    fi
 
-  # Host-captured agent directory used for OhPiChamber-managed sessions and credentials.
-   # The current Host default is fixed; named OMP profiles do not relocate it.
-   OMP_RESTORE_DIR="$HOME/.omp/agent"
+   resolve_omp_dir() {
+     local profile="${OMP_PROFILE:-${PI_PROFILE:-}}"
+     profile="$(printf '%s' "$profile" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+     if [ -n "$profile" ] && [ "$profile" != "default" ]; then
+       printf '%s/.omp/profiles/%s/agent\n' "$HOME" "$profile"
+     elif [ -n "${PI_CONFIG_DIR:-}" ]; then
+       (cd "$PI_CONFIG_DIR" 2>/dev/null && pwd) || printf '%s\n' "$PI_CONFIG_DIR"
+     else
+       printf '%s/.omp/agent\n' "$HOME"
+     fi
+   }
+
+   OMP_RESTORE_DIR="$(resolve_omp_dir)"
    mkdir -p "$OMP_RESTORE_DIR" || { echo "Error: Failed to create OMP restore directory: $OMP_RESTORE_DIR" >&2; exit 1; }
    if [ ! -w "$OMP_RESTORE_DIR" ]; then
      echo "Error: OMP restore directory is not writable: $OMP_RESTORE_DIR" >&2
@@ -373,7 +461,7 @@ A coherent snapshot requires either:
    fi
 
    # If restoring credentials from secure encrypted vault:
-   if [ -n "$ENCRYPTED_CREDENTIALS_SRC" ]; then
+   if [ -n "${ENCRYPTED_CREDENTIALS_SRC:-}" ]; then
      if [ ! -d "$ENCRYPTED_CREDENTIALS_SRC" ]; then
        echo "Error: ENCRYPTED_CREDENTIALS_SRC is not a valid directory: $ENCRYPTED_CREDENTIALS_SRC" >&2
        exit 1
@@ -396,8 +484,8 @@ A coherent snapshot requires either:
    ```
 
 4. **Start OhPiChamber**:
-   - `openHostMetadataDatabase` checks `PRAGMA user_version`. If the database came from an older version, ordered migrations are executed within an atomic transaction.
-   - If the database was created by a newer version than this build supports, startup refuses to open it with an explicit `METADATA_SCHEMA_TOO_NEW` error and makes no schema or data writes.
+   - `openHostMetadataDatabase` checks `PRAGMA user_version`. If the database came from an older version, ordered migrations run within an atomic transaction.
+   - If the database was created by a newer version than this build supports, startup refuses to open it with `METADATA_SCHEMA_TOO_NEW` and makes no schema or data writes.
    - `openApprovalPolicyStore` performs the identical check with `APPROVAL_POLICY_SCHEMA_TOO_NEW`.
 
 ---

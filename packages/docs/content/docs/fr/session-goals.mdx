@@ -5,8 +5,9 @@ description: Transformez un prompt en objectif vers lequel l'agent travaille aut
 
 # Objectifs de session
 
+Le mode objectif s'exécute dans OMP au sein du worker de l'Agent Service. OMP possède la boucle de continuation, le budget de tokens optionnel et l'outil de complétion d'objectif de l'agent.
 
-Les objectifs utilisent le mode Goal d'OMP dans le worker de l'Agent Service. OMP lance les continuations et l'agent déclare quand l'objectif est terminé. OhPiChamber n'exécute ni superviseur ni auditeur indépendant.
+Quand un tour se termine alors qu'un objectif est actif, OhPiChamber exécute sa vérification d'objectif par rapport à votre objectif et décide s'il faut le terminer, le mettre en pause pour votre intervention, ou laisser OMP continuer au tour suivant.
 
 ## Démarrer un objectif
 
@@ -17,13 +18,13 @@ Cela fonctionne aussi bien dans une session existante que dans un brouillon de n
 
 ### D'autres façons de démarrer un objectif
 
-- **Depuis une réponse de l'agent** : cochez **Exécuter comme objectif** pour démarrer un objectif OMP à partir de la réponse.
-- **Depuis un plan** : cochez **Exécuter comme objectif** lors de l'implémentation d'un plan enregistré dans une nouvelle session ou un worktree. Le contenu du plan devient l'objectif OMP.
-- **Selon un horaire** : cochez **Exécuter comme objectif** sur une [tâche planifiée](/scheduled-tasks/) pour que les exécutions récurrentes poursuivent leur prompt jusqu'au bout.
+- **Depuis une réponse de l'agent** : dans le dialogue « Démarrer une nouvelle session depuis cette réponse », cochez **Exécuter comme objectif** — la réponse est confiée comme mission au mode objectif d'OMP (combinez avec **Créer un worktree** pour une exécution isolée).
+- **Depuis un plan** : lors de l'implémentation d'un plan enregistré dans une nouvelle session ou un worktree, cochez **Exécuter comme objectif**. Le contenu du plan devient l'objectif OMP.
+- **Selon un horaire** : cochez **Exécuter comme objectif** sur une [tâche planifiée](/fr/scheduled-tasks/) pour démarrer le mode objectif d'OMP pour cette exécution.
 
 ## Rédigez un objectif autonome
 
-L'auditeur de progression ne voit que votre objectif et la dernière réponse de l'agent — pas l'historique du chat. Formulez donc le message-objectif de sorte qu'une personne sans le contexte de la conversation comprenne à quoi ressemble l'état final.
+La vérification d'objectif lit votre objectif avec la sortie des tours récents et la progression de la liste de tâches, pas l'historique complet de la conversation. Rédigez l'objectif de sorte que l'état final soit clair en soi :
 
 - Bien : « Ajoute des tests pour le module d'export et fais passer toute la suite de tests. »
 - Moins bien : « Corrige ça » ou « Continue sur cette idée. »
@@ -32,36 +33,45 @@ Pour de petits ajustements contextuels, pas besoin d'objectif — envoyez un mes
 
 ## Comment ça marche
 
-OMP lance chaque continuation dans le worker de la session. L'agent déclare la fin avec l'outil Goal ; OMP s'arrête aussi lorsque le budget de tokens est atteint, qu'une continuation ne progresse plus, ou lorsque vous mettez l'objectif en pause, le supprimez ou interrompez le tour en cours.
+1. OMP exécute le tour de la session et possède la boucle de continuation, le budget de tokens optionnel et l'outil de complétion d'objectif de l'agent.
+2. Quand un tour se termine alors qu'un objectif est actif, OhPiChamber exécute sa vérification d'objectif avec le vérificateur configuré (votre fournisseur de classification **Jev** ou votre **petit modèle**) par rapport à l'objectif :
+   - Si le travail est terminé, il termine l'objectif et OMP enregistre la complétion.
+   - Si l'agent a besoin de votre intervention ou atteint la limite de tours automatiques (**Limite de tours**, 20 par défaut), il met l'objectif en pause.
+   - Sinon, OMP continue au tour suivant.
+3. OMP s'arrête aussi lorsque le budget de tokens optionnel est atteint, qu'une continuation ne fait plus de progrès, ou lorsque vous mettez l'objectif en pause, le supprimez ou interrompez le tour en cours.
 
 ### Arrêter et reprendre
 
-- Le **bouton stop** interrompt le tour en cours et met l'objectif en pause — votre « stop » explicite l'emporte toujours sur la boucle.
-- **Pause** sur la bande de l'objectif fait la même chose dans l'autre sens : elle met l'objectif en pause et arrête le tour en cours.
-- Pendant la pause, discutez normalement — la boucle reste à l'écart.
-- **Reprendre** réarme la boucle : sur une session inactive, la relance part immédiatement ; si l'agent est en train de travailler, la boucle se raccroche silencieusement à sa prochaine pause.
+- Le **bouton stop** interrompt le tour en cours et met l'objectif en pause.
+- **Pause** dans le dialogue de l'objectif met l'objectif en pause.
+- Pendant la pause, discutez normalement — la boucle de continuation reste à l'écart.
+- **Reprendre** dans le dialogue de l'objectif relance la boucle de continuation avec un compteur de tours automatiques remis à zéro.
 
 ## Suivre et gérer
 
-- La bande au-dessus du composeur affiche l'objectif, son statut et l'usage de tokens, avec les commandes de pause et de reprise.
-- Le bouton cible et l'icône de la barre latérale suivent l'état Goal d'OMP. Le dialogue permet de modifier l'objectif ou le budget, ou de supprimer l'objectif.
-- Dans la barre latérale des sessions, une petite cible apparaît à côté de la date de la session, colorée selon l'état de l'objectif.
+- La bande au-dessus du composeur affiche l'objectif, son statut (`Actif`, `En pause`, `Bloqué`, `Budget atteint` ou `Terminé`) et l'usage de tokens. Cliquez dessus pour ouvrir le dialogue de l'objectif.
+- Dans le dialogue de l'objectif, vous pouvez modifier l'objectif ou le budget de tokens, mettre en pause ou reprendre l'objectif, ou le supprimer. Un objectif terminé est en lecture seule — supprimez-le pour en démarrer un nouveau.
+- Dans la barre latérale des sessions, une marque de cible apparaît à côté de la date de la session, colorée selon l'état de l'objectif.
 
 ## Notifications
 
-Tant que l'objectif OMP est actif, aucune notification « agent prêt » n'est envoyée après chaque tour. Une notification arrive lorsque l'objectif est terminé ou que son budget est atteint. Les demandes d'autorisation, les questions et les erreurs continuent de fonctionner normalement.
+Tant qu'un objectif est actif, les notifications « agent prêt » après chaque tour sont supprimées. Quand l'objectif se termine ou atteint son budget de tokens, vous recevez une notification d'objectif. Mettre en pause ou supprimer un objectif n'envoie pas de notification de complétion. Les demandes d'autorisation, les questions et les erreurs continuent de fonctionner normalement.
 
-## Budget de tokens
+## Réglages
 
-Dans **Paramètres → Chat → Objectif**, vous pouvez définir un budget de tokens par défaut pour les nouveaux objectifs. Quand un objectif atteint son budget, il s'arrête en « budget atteint » au lieu de dépenser plus — vous pouvez augmenter le budget et reprendre depuis le dialogue de l'objectif.
+Dans **Paramètres → Sessions → Objectif**, vous pouvez configurer :
+
+- **Vérification de progression** — choisissez entre votre fournisseur de classification (**Jev**) ou votre **petit modèle** (`smol`, `tiny` ou celui par défaut de la session).
+- **Limite de tours** — nombre maximal de tours automatiques avant que l'objectif ne se mette en pause (20 par défaut, jusqu'à 200).
+- **Budget de tokens par défaut** — applique automatiquement une limite de tokens aux nouveaux objectifs ; une fois atteinte, l'objectif s'arrête en **Budget atteint** jusqu'à ce que vous augmentiez le budget et repreniez.
 
 ## À garder en tête
 
-- L'objectif s'exécute dans le worker OMP de l'Agent Service, pas dans un superviseur Host séparé. Le serveur doit rester lancé.
-- OMP utilise le fournisseur et le modèle de la session ; aucun auditeur indépendant n'est appelé.
+- Le mode objectif s'exécute dans OMP au sein du worker de l'Agent Service : le serveur doit rester lancé pour que les tours automatiques continuent.
+- OMP possède la boucle de continuation, le budget de tokens et l'outil de complétion d'objectif ; OhPiChamber exécute la vérification d'objectif à la fin de chaque tour.
 - Un objectif par session à la fois.
 
 ## Voir aussi
 
-- [Tâches planifiées](/scheduled-tasks/) — exécuter un prompt selon un horaire ; activez-y « Exécuter comme objectif » pour qu'une exécution planifiée poursuive son prompt jusqu'au bout
-- [Notifications](/notifications/) — comment vous êtes prévenu d'un objectif terminé
+- [Tâches planifiées](/fr/scheduled-tasks/) — exécuter un prompt selon un horaire ; activez-y « Exécuter comme objectif » pour qu'une exécution planifiée poursuive son prompt jusqu'au bout
+- [Notifications](/fr/notifications/) — comment vous êtes prévenu d'un objectif terminé

@@ -356,7 +356,7 @@ duration, excluding an earlier failed attempt. It is not raw network ping.
 
 Probes never follow redirects. A redirected identity check returns Wrong Service
 before any bearer-bearing request. An explicit server ID mismatch also stops the
-probe. Electron 43 reports a manual redirect as a rejected fetch rather than a
+probe. Electron 45 reports a manual redirect as a rejected fetch rather than a
 3xx response; the identity gate handles both forms. Identity requests carry
 neither the client token nor custom headers;
 version and session requests use sanitized custom headers and the client bearer
@@ -394,7 +394,7 @@ The HMR launcher starts the Electron splash while it resolves the login-shell en
 
 The Electron workspace package trusts Electron's install script so `bun install` downloads the platform runtime in fresh checkouts and worktrees.
 
-Electron's postinstall (`node install.js`) is run by `bun install` with the system Node. Older Electron releases bundled `extract-zip@2.0.1`, which under Node 24 silently unpacked only the first entry of the Electron zip, leaving `dist/` without the binary and `path.txt` missing. Electron 43+ ships its own fixed extractor (`@electron-internal/extract-zip`), but to keep interrupted or wrong-architecture installs from blocking desktop work:
+Electron's postinstall (`node install.js`) is run by `bun install` with the system Node. Older Electron releases bundled `extract-zip@2.0.1`, which under Node 24 silently unpacked only the first entry of the Electron zip, leaving `dist/` without the binary and `path.txt` missing. Electron 45+ ships its own fixed extractor (`@electron-internal/extract-zip`), but to keep interrupted or wrong-architecture installs from blocking desktop work:
 
 - The root `postinstall` runs `ensure-electron.mjs --best-effort`, which detects an incomplete Electron install (missing binary, stale `dist/version`/`path.txt`, or a binary of the wrong architecture) and repairs it by re-running the postinstall under Bun (which extracts correctly), falling back to Node.
 - `electron-dev.mjs` runs the same check (fail-fast, not best-effort) before launching, so `bun run electron:dev` self-heals even when an install was interrupted. On Windows, the repair resolves npm's `bun.cmd` shim to the underlying `bun.exe` before spawning it from Node.
@@ -438,12 +438,12 @@ Electron Builder copies the `ohpichamber` workspace package whole, ignoring its 
 
 Windows voice-model installation uses the native decoder from `7zip-bin`, a runtime dependency of the web backend. Its executable stays in `app.asar.unpacked` so the server can spawn it directly with a hidden window. Windows packaging keeps only the target decoder architecture; macOS and Linux packaging exclude all decoder binaries. The `afterPack` check requires the target Windows decoder in both the ASAR header and the unpacked directory, including ARM64 builds on x64 hosts. Extraction and staging remain owned by the [dictation module](../web/server/lib/dictation/DOCUMENTATION.md).
 
-macOS builds produce `dmg` and `zip` artifacts. Windows builds produce an NSIS installer. Linux builds produce an AppImage, a `.deb` and an `.rpm` for the native x64 or arm64 host; the `.rpm` needs `rpmbuild` on the build host.
+macOS builds produce `dmg` and `zip` artifacts. Windows builds produce an NSIS installer. Linux `build.linux.target` defaults to `AppImage` for the native x64 or arm64 host (with `.deb` and `.rpm` configs present when explicitly targeted; `.rpm` needs `rpmbuild` on the build host).
 
 Packaged desktop builds target six native architectures:
 - **macOS (`darwin-arm64`, `darwin-x64`)**: produces `.dmg` and `.zip` artifacts.
 - **Windows (`win32-x64`, `win32-arm64`)**: produces NSIS installer `.exe` packages.
-- **Linux (`linux-x64`, `linux-arm64`)**: produces AppImage, `.deb`, and `.rpm` packages (requires native build host).
+- **Linux (`linux-x64`, `linux-arm64`)**: defaults to AppImage in `build.linux.target`, with `.deb` and `.rpm` configs available when explicitly targeted (requires native build host).
 
 ### Why the macOS executable gets its own UUID
 
@@ -585,7 +585,7 @@ The verified Desktop startup path does not require an OpenCode binary. The Host 
 
 ## Bundled ripgrep
 
-Find in files (the contents mode of the sidebar's file search) runs ripgrep. This fork does not depend on `@vscode/ripgrep`: `prepare:ripgrep` copies an executable to `resources/ripgrep`. It uses `OPENCHAMBER_RIPGREP` when set and fails if that executable does not run; otherwise it looks for `rg` on the `PATH`. A cross-built app for another architecture must set `OPENCHAMBER_RIPGREP` to a binary for that target. The server (`packages/web/server/lib/fs/ripgrep.js`) looks for ripgrep in this order: staged `resources/ripgrep` in a packaged build, the `@vscode/ripgrep` platform package when the install happens to carry it, then `rg` on the `PATH`. Without any of them the search route answers 501 and the file tree says the server cannot search contents.
+Find in files (the contents mode of the sidebar's file search) runs ripgrep. `prepare:ripgrep` copies an executable to `resources/ripgrep` for packaged Desktop builds (which exclude `@vscode/ripgrep-*` via `build.files`), using `OPENCHAMBER_RIPGREP` when set and failing if that executable does not run, or otherwise looking for `rg` on `PATH`. A cross-built app for another architecture must set `OPENCHAMBER_RIPGREP` to a binary for that target. The server (`packages/web/server/lib/fs/ripgrep.ts`) looks for ripgrep in this order: staged `resources/ripgrep` in a packaged build, the `@vscode/ripgrep` fallback declared in `packages/web/package.json` when present, then `rg` on `PATH`. Without any of them the search route answers 501 and the file tree says the server cannot search contents.
 
 ## Common Env Vars
 
@@ -749,7 +749,7 @@ Development builds use a separate user data directory named `OhPiChamber Dev`, s
 
 ## Things To Be Careful With
 
-- Keep desktop-specific code in this package. Do not move OpenCode feature backend logic into Electron.
+- Keep desktop-specific code in this package. Do not move OMP/agent backend logic into Electron.
 - Use hidden Windows process launches for background helpers. Avoid visible console flashes.
 - Keep `ohpichamber`, `bun-pty`, `node-pty`, and native modules external in `bundle-main.mjs`; bundling them can break Electron startup. Keep `early-startup.mjs` external too: the entry and main bundles must share its one instance.
 - Keep `entry.mjs` small. Anything imported there delays Electron's `ready`; everything else belongs behind the `main.mjs` import.

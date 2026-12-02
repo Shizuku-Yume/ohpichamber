@@ -7,9 +7,9 @@ description: Adicione seu próprio painel ao OhPiChamber com ohpichamber-sdk, in
 
 Use `ohpichamber-sdk` para adicionar seu próprio painel ao OhPiChamber. Uma extensão é uma pequena página web que o OhPiChamber mostra na barra lateral direita. Ela conversa com o app por meio de `connectHost()`: pode ler o projeto e a sessão atuais, mostrar avisos, colocar texto na caixa de chat, anexar uma tarefa a uma sessão e, com a aprovação do usuário, iniciar sessões e enviar prompts.
 
-As extensões funcionam no OhPiChamber web, desktop e no app móvel. No celular, seu painel e sua página só aparecem quando você indica que cabem num celular; veja [No celular](#no-celular). O VS Code não carrega extensões.
+As extensões funcionam no OhPiChamber web, desktop e no app móvel. No celular, seu painel e sua página só aparecem quando você indica que cabem num celular; veja [No celular](#no-celular).
 
-O site mostra em um mapa [todos os lugares onde uma extensão pode adicionar algo](https://openchamber.dev/pt/extensions/build/).
+Todos os lugares onde uma extensão pode adicionar algo estão em [Construir uma extensão](/pt-br/sdk/).
 
 ## O que é uma extensão
 
@@ -78,7 +78,7 @@ Você também pode adicionar um `.zip` local ou um link https para um repositór
 
 `apiVersion` é `1`. O OhPiChamber recusa qualquer outro valor.
 
-O SDK 3 substitui o transporte pela janela pai do SDK 2 por um bootstrap `MessagePort` privado e versionado. Um painel que ainda envia o `hello` v1 anterior ao M3 não consegue se conectar: o OhPiChamber mostra uma mensagem de versão incompatível no painel e não concede porta nem estado do host. Um anúncio de bootstrap v1 é descartado sem conceder nada. Recompile o painel com `ohpichamber-sdk` 3. O `apiVersion` continua `1` porque o esquema do manifesto não mudou.
+O SDK 3 substitui o transporte pela janela pai do SDK 2 por um bootstrap `MessagePort` privado e versionado. Um painel que ainda envia o `hello` legacy v1 não consegue se conectar: o OhPiChamber mostra uma mensagem de versão incompatível no painel e não concede porta nem estado do host. Um anúncio de bootstrap v1 é descartado sem conceder nada. Recompile o painel com `ohpichamber-sdk` 3. O `apiVersion` continua `1` porque o esquema do manifesto não mudou.
 
 `engines.openchamber` é opcional. Informe a versão mais antiga do OhPiChamber com a qual sua extensão funciona, como `1.0.0` ou `>=1.0.0`. Versões anteriores se recusam a instalá-la em vez de falhar depois.
 
@@ -380,7 +380,7 @@ Quando seu provedor tem um logotipo próprio, os seletores de modelo e as Config
 }
 ```
 
-A chave é o ID do provedor como o OMP o informa. O valor é um `.svg` ou `.png` do seu pacote, de até 1 MB. Um arquivo ausente, vazio ou maior faz a instalação falhar. Um pacote indica até 256 provedores, e dois IDs podem apontar para o mesmo arquivo. O logo mantém as próprias cores, e `currentColor` em um SVG acompanha o tema claro ou escuro. Ele substitui o logo que o app já traz para esse ID. O que o usuário definiu para esse provedor vem primeiro, e em um empate vence a extensão instalada primeiro. Nenhuma permissão é necessária. O celular também mostra esses logos; o VS Code não carrega extensões, então não os mostra.
+A chave é o ID do provedor como o OMP o informa. O valor é um `.svg` ou `.png` do seu pacote, de até 1 MB. Um arquivo ausente, vazio ou maior faz a instalação falhar. Um pacote indica até 256 provedores, e dois IDs podem apontar para o mesmo arquivo. O logo mantém as próprias cores, e `currentColor` em um SVG acompanha o tema claro ou escuro. Ele substitui o logo que o app já traz para esse ID. O que o usuário definiu para esse provedor vem primeiro, e em um empate vence a extensão instalada primeiro. Nenhuma permissão é necessária. O celular também mostra esses logos.
 
 ## No celular
 

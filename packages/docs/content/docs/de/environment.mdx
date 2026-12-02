@@ -42,7 +42,7 @@ Wie lange eine Anmeldung gilt, in Tagen, auf einem Gerät, dem du vertraust. Sta
 
 ### `OPENCODE_JWT_SECRET`
 
-Überschreibt das Geheimnis zum Signieren von Host-UI-Sitzungstokens. Diese Einstellung steuert die Sitzungssignierung des Hosts und betrifft nicht die Agent-Runtime. Halte diesen Wert geheim. Wenn gesetzt, ist die globale Abmeldung nicht verfügbar, da OhPiChamber das Signiergeheimnis nicht rotieren kann.
+Älterer Name der Umgebungsvariable zum Überschreiben des Geheimnisses für die Signierung von Host-UI-Sitzungstokens. Diese Einstellung steuert die Sitzungssignierung des Hosts und betrifft nicht die Agent-Runtime. Halte diesen Wert geheim. Wenn gesetzt, ist die globale Abmeldung nicht verfügbar, da OhPiChamber das Signiergeheimnis nicht rotieren kann.
 
 ### `OPENCHAMBER_API_ONLY`
 
@@ -59,6 +59,8 @@ Adressen von Reverse Proxys, die auf einem anderen Rechner oder in einem anderen
 ### `OPENCHAMBER_DATA_DIR`
 
 Überschreibt das OhPiChamber-Datenverzeichnis. Standard ist `~/.config/ohpichamber`.
+
+Alles, was OhPiChamber speichert, liegt unter diesem Verzeichnis: Einstellungen, Authentifizierung, Projektkonfigurationen, Themes, Pläne und Sprachmodelle. Beim Start mit einem benutzerdefinierten Datenverzeichnis werden fehlende Ordner `projects`, `themes` und `speech-models` einmal aus `~/.config/ohpichamber` kopiert; vorhandene Ordner im benutzerdefinierten Verzeichnis werden nie überschrieben oder zusammengeführt, und die Originale bleiben an Ort und Stelle.
 
 ### `OPENCHAMBER_CHATS_DIR`
 
@@ -115,6 +117,14 @@ Erlaubt entfernte OpenAI-kompatible Basis-URLs für Voice-Funktionen, wenn auf `
 ngrok-Auth-Token, den OhPiChamber-Tunnel-Befehle verwenden. Du kannst ngrok auch mit `ngrok config add-authtoken <token>` konfigurieren.
 
 ## Laufzeit-Helfer
+
+### `OHPICHAMBER_BUN`
+
+Expliziter Pfad zum Bun-Executable, mit dem der Agent Service gestartet wird.
+
+### `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`
+
+Expliziter Entrypoint-Pfad für das Worker-Bundle des Agent Service, wird zusammen mit `OHPICHAMBER_BUN` verwendet.
 
 ### `BUN_BINARY`
 

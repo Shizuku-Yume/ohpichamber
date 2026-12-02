@@ -5,8 +5,9 @@ description: Maak van een prompt een doel waar de agent automatisch aan blijft w
 
 # Sessiedoelen
 
+De doelmodus draait in OMP binnen de Agent Service-worker. OMP bezit de vervolglus, het optionele tokenbudget en de goal-tool waarmee de agent voltooiing verklaart.
 
-Doelen gebruiken de OMP Goal-modus in de Agent Service-worker. OMP start vervolgstappen en de agent verklaart wanneer het doel is voltooid. OhPiChamber draait geen aparte supervisor of onafhankelijke beoordelaar.
+Een doel maakt van één prompt een finishlijn. Wanneer een beurt eindigt terwijl een doel actief is, voert OhPiChamber zijn doelcontrole uit tegen uw opdracht en beslist die of het doel voltooid wordt, gepauzeerd wordt voor uw invoer, of dat OMP doorgaat naar de volgende beurt.
 
 ## Een doel starten
 
@@ -17,13 +18,13 @@ Dit werkt zowel in bestaande sessies als bij het opstellen van een nieuwe sessie
 
 ### Andere manieren om een doel te starten
 
-- **Vanuit een antwoord van de agent:** vink **Uitvoeren als doel** aan om het antwoord als OMP-doel uit te voeren.
-- **Vanuit een plan:** vink **Uitvoeren als doel** aan wanneer u een opgeslagen plan in een nieuwe sessie of worktree uitvoert. De planinhoud wordt het OMP-doel.
-- **Volgens een planning:** vink **Uitvoeren als doel** aan bij een [geplande taak](/nl/scheduled-tasks/) om terugkerende uitvoeringen tot voltooiing te laten doorwerken.
+- **Vanuit een antwoord van de agent:** vink in het venster "Nieuwe sessie starten vanuit dit antwoord" **Uitvoeren als doel** aan. Het antwoord wordt dan als opdracht voor de OMP-doelmodus overgedragen (combineer met **Worktree aanmaken** voor een geïsoleerde run).
+- **Vanuit een plan:** vink **Uitvoeren als doel** aan wanneer u een opgeslagen plan in een nieuwe sessie of worktree uitvoert. De planinhoud wordt de OMP-doelopdracht.
+- **Volgens een planning:** vink **Uitvoeren als doel** aan bij een [geplande taak](/nl/scheduled-tasks/) om de OMP-doelmodus voor die run te starten.
 
 ## Schrijf een zelfstandige opdracht
 
-De voortgangsbeoordelaar ziet alleen uw doelopdracht en het laatste antwoord van de agent, niet de gespreksgeschiedenis. Beschrijf dus hoe het eindresultaat eruit moet zien, ook voor iemand die het eerdere gesprek niet kent.
+De doelcontrole leest uw opdracht naast de uitvoer van recente beurten en de voortgang van de todo's, niet de volledige gespreksgeschiedenis. Schrijf de opdracht zo dat de voltooide toestand op zichzelf duidelijk is:
 
 - Goed: 'Voeg tests toe voor de exportmodule en zorg dat de volledige testsuite slaagt.'
 - Minder goed: 'Los het op' of 'Ga verder met dat idee.'
@@ -32,36 +33,45 @@ Voor kleine vervolgvragen die van de context afhangen, hebt u geen doel nodig. S
 
 ## Hoe werkt het?
 
-OMP start elke vervolgstap in dezelfde sessiewerker. De agent verklaart de voltooiing met de Goal-tool. OMP stopt ook wanneer het tokenbudget is bereikt, een vervolgstap geen vooruitgang boekt, of wanneer u het doel pauzeert, verwijdert of de lopende beurt afbreekt.
+1. OMP voert de sessiebeurt uit en bezit de vervolglus, het optionele tokenbudget en de goal-tool van de agent.
+2. Wanneer een beurt eindigt terwijl een doel actief is, voert OhPiChamber zijn doelcontrole uit met de geconfigureerde controleur (uw classificatieprovider **Jev** of uw **Small model**) tegen de opdracht:
+   - Is het werk voltooid, dan voltooit die het doel en legt OMP de voltooiing vast.
+   - Heeft de agent uw invoer nodig of bereikt die de automatische beurtlimiet (**Beurtlimiet**, standaard 20), dan pauzeert die het doel.
+   - Anders gaat OMP door naar de volgende beurt.
+3. OMP stopt ook wanneer het optionele tokenbudget is bereikt, een vervolgstap geen vooruitgang boekt, of wanneer u het doel pauzeert, verwijdert of afbreekt.
 
 ### Stoppen en hervatten
 
-- De **stopknop** breekt de lopende beurt af en pauzeert het doel. Uw uitdrukkelijke stopopdracht gaat altijd voor.
-- **Pauzeren** op de doelbalk doet hetzelfde: het doel wordt gepauzeerd en de lopende beurt gestopt.
-- Tijdens de pauze kunt u gewoon chatten. De automatische voortzetting blijft uit.
-- **Hervatten** schakelt de automatische voortzetting weer in. Is de sessie inactief, dan wordt meteen een vervolginstructie verstuurd. Is de agent al bezig, dan sluit het doel bij de volgende pauze weer aan.
+- De **stopknop** breekt de lopende beurt af en pauzeert het doel.
+- **Pauzeren** in het doelvenster pauzeert het doel.
+- Tijdens de pauze kunt u gewoon chatten. De vervolglus blijft uit de weg.
+- **Hervatten** in het doelvenster start de vervolglus opnieuw met een verse teller voor automatische beurten.
 
 ## Volgen en beheren
 
-- De balk boven het invoerveld toont het doel, de status en het tokengebruik, met bediening voor pauzeren en hervatten.
-- De doelknop en het pictogram in de sessiezijbalk volgen de OMP Goal-status. In het venster kunt u het doel of budget wijzigen en het doel verwijderen.
+- De balk boven het invoerveld toont de doelopdracht, de status (`Actief`, `Gepauzeerd`, `Geblokkeerd`, `Budget bereikt` of `Voltooid`) en het tokengebruik. Klik erop om het doelvenster te openen.
+- In het doelvenster kunt u de opdracht of het tokenbudget wijzigen, het doel pauzeren of hervatten, of het verwijderen. Een voltooid doel is alleen-lezen. Verwijder het om een nieuw doel te starten.
 - In de sessiezijbalk staat naast de sessiedatum een klein doelpictogram, met een kleur die de status aangeeft.
 
 ## Meldingen
 
-Zolang een OMP-doel actief is, krijgt u geen melding 'agent is klaar' na elke beurt. U krijgt een melding wanneer het doel is voltooid of het budget bereikt. Toestemmingsverzoeken, vragen en foutmeldingen blijven werken.
+Zolang een doel actief is, worden de meldingen 'agent is klaar' per beurt onderdrukt. Wanneer het doel voltooid is of het tokenbudget bereikt, krijgt u één doelmelding. Pauzeren of verwijderen van een doel stuurt geen voltooiingsmelding. Toestemmingsverzoeken, vragen en foutmeldingen blijven werken zoals gebruikelijk.
 
-## Tokenbudget
+## Instellingen
 
-Bij **Instellingen → Chat → Doel** kunt u een standaardtokenbudget voor nieuwe doelen instellen. Zodra een doel dat budget bereikt, stopt het met de status 'budget bereikt'. Via het doelvenster kunt u het budget verhogen en het werk hervatten.
+Bij **Instellingen → Sessies → Doel** kunt u instellen:
+
+- **Voortgangscontrole** — kies tussen uw classificatieprovider (**Jev**) of uw **Small model** (`smol`, `tiny` of de sessiestandaard).
+- **Beurtlimiet** — het maximum aan automatische beurten voordat het doel pauzeert (standaard 20, tot 200).
+- **Standaard tokenbudget** — pas automatisch een tokenlimiet toe op nieuwe doelen. Bij bereiken stopt het doel als **Budget bereikt** tot u het budget verhoogt en hervat.
 
 ## Om te onthouden
 
-- Het doel draait in de OMP-sessiewerker van de Agent Service, niet in een aparte Host-loop. De server moet actief blijven.
-- OMP gebruikt de provider en het model van de sessie; er wordt geen onafhankelijke beoordelaar aangeroepen.
+- De doelmodus draait in OMP binnen de Agent Service-worker. De server moet dus actief blijven om automatische beurten door te laten gaan.
+- OMP bezit de vervolglus, het tokenbudget en de goal-tool. OhPiChamber voert de doelcontrole aan het einde van de beurt uit.
 - Er kan per sessie maar één doel tegelijk actief zijn.
 
 ## Zie ook
 
-- [Geplande taken](/nl/scheduled-tasks/) om een prompt op vaste momenten uit te voeren; schakel daar 'Uitvoeren als doel' in om tot voltooiing door te werken
+- [Geplande taken](/nl/scheduled-tasks/) om een prompt op vaste momenten uit te voeren; schakel daar 'Uitvoeren als doel' in om een geplande run zijn prompt tot voltooiing te laten doorwerken
 - [Meldingen](/nl/notifications/) voor berichten over een afgerond doel

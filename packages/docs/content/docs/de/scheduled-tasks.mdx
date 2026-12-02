@@ -15,12 +15,55 @@ Eine geplante Aufgabe führt für dich nach Zeitplan einen Prompt aus — zum Be
    - **daily** — zu einer oder mehreren Zeiten pro Tag
    - **weekly** — an ausgewählten Wochentagen und Uhrzeiten
    - **once** — ein einzelnes Datum und eine einzelne Uhrzeit
+   - **cron** — ein beliebiger Cron-Ausdruck
 4. Lege fest, was sie tut: den zu sendenden Prompt sowie Provider, Modell und Agent, die verwendet werden sollen. Der Prompt kann ein Slash-Befehl sein, zum Beispiel `/review`.
 5. Speichern und sicherstellen, dass die Aufgabe aktiviert ist.
 
 Du kannst jede Aufgabe sofort mit **run now** ausführen, um zu prüfen, ob sie das tut, was du erwartest.
 
 Aktiviere **Run as goal**, damit der Lauf seinen Prompt bis zum Abschluss verfolgt, statt nach einer Antwort zu stoppen — siehe [Session Goals](/session-goals/).
+
+## Loops: geplante Aufgaben als Markdown-Dateien
+
+Ein **Loop** ist eine geplante Aufgabe, die als portable Markdown-Datei definiert ist und ins Repository committet werden kann. Lege eine Datei in `.agents/loops/` ab und öffne die Liste der geplanten Aufgaben, um sie zu synchronisieren — kein Server-Neustart nötig:
+
+```markdown
+---
+name: daily-digest
+schedule: "0 9 * * *"
+enabled: true
+model: anthropic/claude-sonnet-4-5
+agent: plan
+timezone: Europe/Kyiv
+---
+Summarize repository changes since yesterday and post the digest.
+```
+
+### Wo die Dateien liegen
+
+- **Projektgültigkeitsbereich** — `.agents/loops/*.md` im Projektverzeichnis oder einem beliebigen übergeordneten Verzeichnis bis zur Git-Worktree-Wurzel.
+- **Benutzergültigkeitsbereich** — `~/.agents/loops/*.md` gilt für jedes Projekt, das du öffnest.
+
+Wenn ein Projekt-Loop und ein Benutzer-Loop denselben Namen haben, gewinnt der Projekt-Loop.
+
+### Felder
+
+| Feld | Bedeutung |
+|---|---|
+| `name` | Aufgabenname (erforderlich, maximal 80 Zeichen). |
+| `schedule` | Cron-Ausdruck (erforderlich) — Loop-Dateien sind nur für Cron. |
+| `enabled` | Auf `true` setzen, damit sie läuft. Loops sind **standardmäßig aus**, sodass das Committen einer Datei nie von allein eine Aufgabe startet. Ein Loop, der mit einem Repository kam, wartet außerdem, bis du ihn unter Geplante Aufgaben auf deinem Rechner einschaltest, und erneut nach einer Änderung an Zeitplan, Modell oder Prompt. Loops in `~/.agents/loops` laufen allein mit `true`. |
+| `model` | `provider/model` (erforderlich), z. B. `anthropic/claude-sonnet-4-5`. |
+| `agent` | Zu verwendender Agent (optional). |
+| `timezone` | IANA-Zeitzone (optional, standardmäßig die Serverzone). |
+| body | Der Ausführungsprompt (erforderlich). Kann ein Slash-Befehl sein, etwa `/review src/`. |
+
+### Wie Loops sich verhalten
+
+- Solange die Datei existiert, ist **die Datei maßgeblich**. **Bearbeiten** öffnet sie im eingebauten Dateieditor, der Aktivierungs-Schalter aktualisiert ihr Frontmatter, und das Löschen der Aufgabe löscht die Markdown-Datei nach einer Bestätigung. **Jetzt ausführen** bleibt verfügbar.
+- Der Laufzeitzustand (letzter Lauf, nächster Lauf, Status) liegt in der Projektkonfiguration und wird nie in die Markdown-Datei zurückgeschrieben.
+- Das Umbenennen des Felds `name` benennt die Aufgabe an Ort und Stelle um. Wenn eine Loop-Datei vorübergehend nicht geparst werden kann (mitten in einer Bearbeitung, Merge-Konflikt), behält ihre Aufgabe die letzte gültige Definition, bis die Datei repariert ist.
+- `daily`/`weekly`/`once`-Zeitpläne und Zieleinstellungen bleiben nur in der Oberfläche; Loop-Dateien sind immer Cron.
 
 ## Woran du Erfolg erkennst
 

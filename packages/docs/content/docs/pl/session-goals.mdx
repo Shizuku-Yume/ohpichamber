@@ -5,8 +5,9 @@ description: Zamień prompt w cel, nad którym agent pracuje automatycznie.
 
 # Cele sesji
 
+Tryb celu działa w OMP wewnątrz workera Agent Service. OMP jest właścicielem pętli kontynuacji, opcjonalnego budżetu tokenów i narzędzia celu, którym agent ogłasza zakończenie.
 
-Cele korzystają z trybu Goal OMP w workerze Agent Service. OMP uruchamia kolejne tury, a agent ogłasza zakończenie. OhPiChamber nie uruchamia osobnego nadzorcy ani niezależnego audytora.
+Cel zamienia jeden prompt w linię mety. Gdy tura kończy się przy aktywnym celu, OhPiChamber uruchamia kontrolę celu względem Twojego zadania i decyduje, czy cel zakończyć, wstrzymać go dla Twojej odpowiedzi, czy pozwolić OMP przejść do kolejnej tury.
 
 ## Rozpoczęcie celu
 
@@ -17,13 +18,13 @@ Działa to tak samo w istniejącej sesji i w szkicu nowej: uzbrój tarczę, napi
 
 ### Inne sposoby rozpoczęcia celu
 
-- **Z odpowiedzi agenta**: zaznacz **Uruchom jako cel**, aby wykonać odpowiedź jako cel OMP.
+- **Z odpowiedzi agenta**: w oknie „Rozpocznij nową sesję z tej odpowiedzi" zaznacz **Uruchom jako cel** — odpowiedź zostaje przekazana jako zadanie dla trybu celu OMP (połącz z **Utwórz worktree** dla izolowanego uruchomienia).
 - **Z planu**: zaznacz **Uruchom jako cel** podczas wdrażania zapisanego planu w nowej sesji lub worktree. Treść planu staje się celem OMP.
-- **Według harmonogramu**: zaznacz **Uruchom jako cel** w [zaplanowanym zadaniu](/scheduled-tasks/), aby cykliczne uruchomienia doprowadzały prompt do końca.
+- **Według harmonogramu**: zaznacz **Uruchom jako cel** w [zaplanowanym zadaniu](/pl/scheduled-tasks/), aby uruchomić tryb celu OMP dla tego uruchomienia.
 
 ## Formułuj cel samowystarczalnie
 
-Audytor postępu widzi tylko treść celu i ostatnią odpowiedź agenta — bez historii czatu. Sformułuj więc wiadomość-cel tak, aby osoba bez kontekstu rozmowy zrozumiała, jak wygląda stan końcowy.
+Kontrola celu czyta Twoje zadanie obok wyników ostatnich tur i postępu listy zadań, nie pełnej historii rozmowy. Sformułuj zadanie tak, aby stan końcowy był zrozumiały sam w sobie:
 
 - Dobrze: „Dodaj testy dla modułu eksportu i doprowadź cały zestaw testów do zielonego stanu."
 - Słabiej: „Napraw to" albo „Kontynuuj z tamtym pomysłem."
@@ -32,36 +33,45 @@ Do drobnych kontekstowych poleceń cel nie jest potrzebny — wyślij zwykłą w
 
 ## Jak to działa
 
-OMP uruchamia kolejne tury w tej samej sesji. Agent ogłasza zakończenie za pomocą narzędzia Goal. OMP zatrzymuje się także po osiągnięciu budżetu tokenów, braku postępu w kolejnej turze lub gdy wstrzymasz albo usuniesz cel bądź przerwiesz bieżącą turę.
+1. OMP prowadzi turę sesji i jest właścicielem pętli kontynuacji, opcjonalnego budżetu tokenów oraz narzędzia celu agenta.
+2. Gdy tura kończy się przy aktywnym celu, OhPiChamber uruchamia kontrolę celu za pomocą skonfigurowanego narzędzia (dostawcy klasyfikacji **Jev** lub **Small model**) względem zadania:
+   - Jeśli praca jest zakończona, kończy cel, a OMP zapisuje zakończenie.
+   - Jeśli agent potrzebuje Twojej odpowiedzi albo osiąga limit automatycznych tur (**Limit tur**, domyślnie 20), wstrzymuje cel.
+   - W pozostałych przypadkach OMP przechodzi do kolejnej tury.
+3. OMP zatrzymuje się także po osiągnięciu opcjonalnego budżetu tokenów, gdy kontynuacja nie przynosi postępu, albo gdy wstrzymasz, usuniesz lub przerwiesz cel.
 
 ### Zatrzymywanie i wznawianie
 
-- **Przycisk stop** przerywa bieżącą turę i wstrzymuje cel — twoje wyraźne „stop" zawsze wygrywa z pętlą.
-- **Wstrzymaj** na pasku celu robi to samo z drugiej strony: wstrzymuje cel i zatrzymuje bieżącą turę.
-- Podczas wstrzymania rozmawiaj normalnie — pętla nie przeszkadza.
-- **Wznów** ponownie uzbraja pętlę: w bezczynnej sesji zachęta do kontynuacji wychodzi natychmiast; jeśli agent akurat pracuje, pętla po cichu podłącza się przy jego następnej przerwie.
+- **Przycisk stop** przerywa bieżącą turę i wstrzymuje cel.
+- **Wstrzymaj** w oknie celu wstrzymuje cel.
+- Podczas wstrzymania rozmawiaj normalnie — pętla kontynuacji nie przeszkadza.
+- **Wznów** w oknie celu uruchamia pętlę kontynuacji ponownie ze świeżym licznikiem automatycznych tur.
 
 ## Podgląd i zarządzanie
 
-- Pasek nad kompozytorem pokazuje cel, status i zużycie tokenów oraz przyciski wstrzymania i wznowienia.
-- Przycisk celu i ikona na pasku sesji pokazują stan OMP Goal. W oknie możesz zmienić cel lub budżet albo usunąć cel.
-- W panelu bocznym sesji obok daty sesji pojawia się mała tarcza w kolorze stanu celu.
+- Pasek nad kompozytorem pokazuje treść celu, status (`Aktywny`, `Wstrzymany`, `Zablokowany`, `Budżet wyczerpany` lub `Ukończony`) oraz zużycie tokenów. Kliknij go, aby otworzyć okno celu.
+- W oknie celu możesz edytować zadanie lub budżet tokenów, wstrzymać albo wznowić cel, albo go usunąć. Ukończony cel jest tylko do odczytu — usuń go, aby rozpocząć nowy.
+- W panelu bocznym sesji obok daty sesji pojawia się znacznik tarczy w kolorze stanu celu.
 
 ## Powiadomienia
 
-Gdy cel OMP jest aktywny, po każdej turze nie pojawia się powiadomienie „agent gotowy”. Powiadomienie przychodzi po ukończeniu celu lub osiągnięciu budżetu. Prośby o uprawnienia, pytania i błędy nadal działają normalnie.
+Gdy cel jest aktywny, powiadomienia „agent gotowy" po każdej turze są wyciszone. Gdy cel się kończy albo osiąga budżet tokenów, dostajesz jedno powiadomienie celu. Wstrzymanie lub usunięcie celu nie wysyła powiadomienia o zakończeniu. Prośby o uprawnienia, pytania i błędy nadal działają normalnie.
 
-## Budżet tokenów
+## Ustawienia
 
-W **Ustawienia → Czat → Cel** możesz ustawić domyślny budżet tokenów dla nowych celów. Po osiągnięciu budżetu cel zatrzymuje się jako „budżet wyczerpany" zamiast wydawać więcej — możesz podnieść budżet i wznowić z okna celu.
+W **Ustawienia → Sesje → Cel** możesz skonfigurować:
+
+- **Kontrola postępu** — wybierz między dostawcą klasyfikacji (**Jev**) a **Small model** (`smol`, `tiny` lub domyślny dla sesji).
+- **Limit tur** — maksymalna liczba automatycznych tur przed wstrzymaniem celu (domyślnie 20, do 200).
+- **Domyślny budżet tokenów** — automatycznie zastosuj limit tokenów dla nowych celów; po osiągnięciu cel zatrzymuje się jako **Budżet wyczerpany**, dopóki nie podniesiesz budżetu i nie wznowisz.
 
 ## Miej na uwadze
 
-- Cel działa w workerze sesji OMP w Agent Service, a nie w osobnej pętli Host. Serwer musi pozostać uruchomiony.
-- OMP używa dostawcy i modelu sesji; nie wywołuje niezależnego audytora.
+- Tryb celu działa w OMP wewnątrz workera Agent Service, więc serwer musi pozostać uruchomiony, aby automatyczne tury trwały.
+- OMP jest właścicielem pętli kontynuacji, budżetu tokenów i narzędzia celu; OhPiChamber uruchamia kontrolę celu na końcu tury.
 - Jeden cel na sesję naraz.
 
 ## Powiązane
 
-- [Zaplanowane zadania](/scheduled-tasks/) — uruchamianie promptu według harmonogramu; włącz tam „Uruchom jako cel", aby zaplanowane uruchomienie doprowadziło prompt do końca
-- [Powiadomienia](/notifications/) — jak dowiadujesz się o ukończonym celu
+- [Zaplanowane zadania](/pl/scheduled-tasks/) — uruchamianie promptu według harmonogramu; włącz tam „Uruchom jako cel", aby zaplanowane uruchomienie doprowadziło prompt do końca
+- [Powiadomienia](/pl/notifications/) — jak dowiadujesz się o ukończonym celu

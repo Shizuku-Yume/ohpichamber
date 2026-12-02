@@ -7,9 +7,9 @@ description: Ajoutez votre propre panneau à OhPiChamber avec ohpichamber-sdk, i
 
 Utilisez `ohpichamber-sdk` pour ajouter votre propre panneau à OhPiChamber. Une extension est une petite page web qu'OhPiChamber affiche dans la barre latérale droite. Elle communique avec l'application via `connectHost()` : elle peut lire le projet et la session en cours, afficher des toasts, insérer du texte dans la zone de chat, attacher une tâche à une session et, avec l'accord de l'utilisateur, démarrer des sessions et envoyer des prompts.
 
-Les extensions fonctionnent dans OhPiChamber web, desktop et l'app mobile. Sur le téléphone, votre panneau et votre page ne s'affichent que si vous indiquez qu'ils conviennent à un téléphone ; voir [Sur le téléphone](#sur-le-téléphone). VS Code ne charge pas d'extensions.
+Les extensions fonctionnent dans OhPiChamber web, desktop et l'app mobile. Sur le téléphone, votre panneau et votre page ne s'affichent que si vous indiquez qu'ils conviennent à un téléphone ; voir [Sur le téléphone](#sur-le-téléphone).
 
-Le site montre sur une carte [tous les endroits où une extension peut ajouter quelque chose](https://openchamber.dev/fr/extensions/build/).
+Tous les endroits où une extension peut ajouter quelque chose sont listés sur une carte dans [Créer une extension](/fr/sdk/).
 
 ## Ce qu'est une extension
 
@@ -78,7 +78,7 @@ Vous pouvez aussi ajouter un `.zip` local ou un lien https vers un dépôt git o
 
 `apiVersion` vaut `1`. OhPiChamber refuse toute autre valeur.
 
-SDK 3 remplace le transport par fenêtre parente de SDK 2 par un amorçage `MessagePort` privé et versionné. Un panneau qui envoie encore le `hello` v1 antérieur à M3 ne peut pas se connecter : OhPiChamber affiche un message d’incompatibilité de version dans son panneau et ne lui accorde ni port ni état de l’hôte. Une annonce d’amorçage v1 est ignorée sans rien accorder. Reconstruisez le panneau avec `ohpichamber-sdk` 3. `apiVersion` reste `1`, car le schéma du manifeste n’a pas changé.
+SDK 3 remplace le transport par fenêtre parente de SDK 2 par un amorçage `MessagePort` privé et versionné. Un panneau qui envoie encore le `hello` de fenêtre hérité v1 ne peut pas se connecter : OhPiChamber affiche un message d’incompatibilité de version dans son panneau et ne lui accorde ni port ni état de l’hôte. Une annonce d’amorçage v1 est ignorée sans rien accorder. Reconstruisez le panneau avec `ohpichamber-sdk` 3. `apiVersion` reste `1`, car le schéma du manifeste n’a pas changé.
 
 `engines.openchamber` est optionnel. Indiquez la version d'OhPiChamber la plus ancienne avec laquelle votre extension fonctionne, sous la forme `1.0.0` ou `>=1.0.0`. Les versions plus anciennes refusent de l'installer au lieu d'échouer plus tard.
 
@@ -380,7 +380,7 @@ Quand votre fournisseur a son propre logo, les sélecteurs de modèle et les Par
 }
 ```
 
-La clé est l'ID du fournisseur tel qu'OMP le rapporte. La valeur est un `.svg` ou un `.png` de votre paquet, jusqu'à 1 Mo. Un fichier absent, vide ou plus lourd fait échouer l'installation. Un paquet nomme jusqu'à 256 fournisseurs, et deux ID peuvent pointer vers le même fichier. Le logo garde ses couleurs, et `currentColor` dans un SVG suit le thème clair ou sombre. Il remplace un logo que l'application fournit pour cet ID. Ce que l'utilisateur a défini pour ce fournisseur passe d'abord, et en cas d'égalité la première extension installée l'emporte. Aucune permission n'est nécessaire. Le téléphone affiche aussi ces logos ; VS Code ne charge aucune extension et ne les affiche donc pas.
+La clé est l'ID du fournisseur tel qu'OMP le rapporte. La valeur est un `.svg` ou un `.png` de votre paquet, jusqu'à 1 Mo. Un fichier absent, vide ou plus lourd fait échouer l'installation. Un paquet nomme jusqu'à 256 fournisseurs, et deux ID peuvent pointer vers le même fichier. Le logo garde ses couleurs, et `currentColor` dans un SVG suit le thème clair ou sombre. Il remplace un logo que l'application fournit pour cet ID. Ce que l'utilisateur a défini pour ce fournisseur passe d'abord, et en cas d'égalité la première extension installée l'emporte. Aucune permission n'est nécessaire. Le téléphone affiche aussi ces logos.
 
 ## Sur le téléphone
 

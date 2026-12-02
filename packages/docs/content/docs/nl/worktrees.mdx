@@ -25,18 +25,18 @@ Wil je geen vragen, kies dan **Snelle worktree** in hetzelfde branchmenu: OhPiCh
 
 Elke nieuwe worktree is een verse checkout, dus bij een groot project kan het installeren van dependencies minuten duren voordat er iets draait. Een copy-on-write-tool maakt de worktree in plaats daarvan als kloon van een checkout die u al hebt: `node_modules`, `.venv` en build-uitvoer gaan mee en nemen geen extra schijfruimte in totdat ze veranderen.
 
-Om er een te gebruiken, opent u de instellingen van het project, gaat u naar **Worktrees** en vult u het commando van uw tool in onder **Worktrees aanmaken**. OpenChamber maakt eerst de branch en voert daarna het commando uit in de hoofdmap van het project, met twee omgevingsvariabelen:
+Om er een te gebruiken, opent u de instellingen van het project, gaat u naar **Worktrees** en vult u het commando van uw tool in onder **Worktrees aanmaken**. OhPiChamber maakt eerst de branch en voert daarna het commando uit in de hoofdmap van het project, met twee omgevingsvariabelen:
 
 - `$WORKTREE_PATH` is de map waarin de worktree moet komen. Die bestaat nog niet.
 - `$WORKTREE_BRANCH` is de branch die daar wordt uitgecheckt. Die bestaat al.
 
-Dit commando doet wat OpenChamber zonder eigen commando doet; zet het commando van uw tool op de plek van `git worktree add`:
+Dit commando doet wat OhPiChamber zonder eigen commando doet; zet het commando van uw tool op de plek van `git worktree add`:
 
 ```bash
 git worktree add "$WORKTREE_PATH" "$WORKTREE_BRANCH"
 ```
 
-Daarna verschijnt de worktree in de zijbalk zoals elke andere, en de setupcommando's van het project worden erin uitgevoerd. Bewaart de tool de checkout ergens anders en laat hij een link achter op `$WORKTREE_PATH`, dan werkt OpenChamber in de echte map. Mislukt het commando, dan toont OpenChamber de uitvoer en verwijdert het de branch die het heeft gemaakt. De worktree later verwijderen lukt ook als de tool hem heeft vergrendeld.
+Daarna verschijnt de worktree in de zijbalk zoals elke andere, en de setupcommando's van het project worden erin uitgevoerd. Bewaart de tool de checkout ergens anders en laat hij een link achter op `$WORKTREE_PATH`, dan werkt OhPiChamber in de echte map. Mislukt het commando, dan toont OhPiChamber de uitvoer en verwijdert het de branch die het heeft gemaakt. De worktree later verwijderen lukt ook als de tool hem heeft vergrendeld.
 
 Het commando is alleen van u: het wordt niet in de repository opgeslagen, dus teamgenoten zonder de tool houden de gewone manier van aanmaken. Laat het veld leeg om terug te gaan naar git. Worktrees voor een pull request uit de fork van iemand anders gebruiken altijd git.
 

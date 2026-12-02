@@ -42,7 +42,7 @@ How long a sign-in lasts, in days, on a device you chose to trust. The default i
 
 ### `OPENCODE_JWT_SECRET`
 
-Overrides the secret used to sign Host UI session tokens. This setting configures Host session signing rather than the agent runtime. Keep this secret private. When set, global sign-out is unavailable because OhPiChamber cannot rotate the signing secret.
+Legacy environment variable name for overriding the secret used to sign Host UI session tokens. This configures Host session signing rather than the agent runtime. Keep this secret private. When set, global sign-out is unavailable because OhPiChamber cannot rotate the signing secret.
 
 ### `OPENCHAMBER_API_ONLY`
 
@@ -60,7 +60,7 @@ Addresses of reverse proxies that run on another machine or in another container
 
 Overrides the OhPiChamber data directory. The default is `~/.config/ohpichamber`.
 
-Everything OhPiChamber stores lives under this directory: settings, auth, project configs, themes, plans, and speech models. An instance that used a custom directory before version 1.23 gets its `projects`, `themes`, and `speech-models` folders copied from `~/.config/ohpichamber` on the first start; the originals stay in place and nothing is merged.
+Everything OhPiChamber stores lives under this directory: settings, auth, project configs, themes, plans, and speech models. When starting with a custom data directory, missing `projects`, `themes`, and `speech-models` folders are copied once from `~/.config/ohpichamber`; existing folders in the custom directory are never overwritten or merged, and the originals stay in place.
 
 ### `OPENCHAMBER_CHATS_DIR`
 
@@ -117,6 +117,14 @@ Allows remote OpenAI-compatible base URLs for voice features when set to `true` 
 ngrok auth token used by OhPiChamber tunnel commands. You can also configure ngrok with `ngrok config add-authtoken <token>`.
 
 ## Runtime helpers
+
+### `OHPICHAMBER_BUN`
+
+Explicit Bun executable path used to start the Agent Service.
+
+### `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`
+
+Explicit entrypoint path for the Agent Service bundle (`dist/index.js`), used alongside `OHPICHAMBER_BUN`.
 
 ### `BUN_BINARY`
 

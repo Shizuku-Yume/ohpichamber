@@ -1,16 +1,14 @@
 # Product documentation source
 
-This directory contains product documentation for OhPiChamber powered by the Oh My Pi (OMP) agent runtime.
-
-OhPiChamber uses Oh My Pi (OMP) as its production agent runtime, supporting Web/PWA, Electron desktop, Mobile, and the Guest SDK. The Node.js Host Gateway supervises the Bun Agent Service and serves the Canonical `/api/agent/v1` API. M4 core orchestration adaptations (workflows, auto model routing, permissions retirement, unmanaged MCP projection, settings navigation, jobs sheet daemons, scheduled tasks, and multi-run) are verified on the OMP runtime; Session Assist production idle/UI push, autonomous /omfg synthesis, and Cleanse model repairs remain unverified; live worker LSP tool authorization is blocked by Host policy; browser capture in offscreen contexts is unverified (web client is display-only); and notifications (Linear OAuth external account blocked) and sessions-in-work (live worktree sessions uncertified) retain unverified notes until end-to-end certification is complete. Mobile device certification and the standalone npm runtime are not yet verified.
+This directory holds the product documentation source for OhPiChamber, read directly on GitHub and packaged as an archive on release or manual dispatch.
 
 ## Layout
 
 - `content/docs/*.mdx`: English docs pages (source of truth)
-- `content/docs/<locale>/*.mdx`: translations mirroring English filenames (`uk/`, `zh-cn/`, `pt-br/`, `fr/`, `tr/`); see `CONTRIBUTING.md`
-- `sidebar.config.json`: docs navigation structure for the Starlight sidebar
+- `content/docs/<locale>/*.mdx`: translations mirroring English filenames (`de/`, `es/`, `fr/`, `ja/`, `ko/`, `nl/`, `pl/`, `pt-br/`, `tr/`, `uk/`, `zh-cn/`); see [CONTRIBUTING.md](./CONTRIBUTING.md)
+- `sidebar.config.json`: navigation sections and localized labels
 - `CONTRIBUTING.md`: authoring guide for adding pages, sections, and translations
-- `DEPLOYMENT.md`: packaging and sync trigger model
+- `DEPLOYMENT.md`: docs validation and source archive packaging
 
 ## Local validation
 
@@ -20,15 +18,11 @@ Run from repo root:
 bun run docs:validate
 ```
 
-This validates:
+This checks that:
 
-- frontmatter (`title`, `description`) exists for every MDX page
-- sidebar links resolve to existing MDX routes
+- every MDX page under `content/docs/` has `title` and `description` frontmatter
+- every link in `sidebar.config.json` resolves to an existing MDX route
 
-## Deployment model
+## Packaging
 
-This repository owns documentation content.
-
-Website rendering and deployment occur in `openchamber-website` (`apps/docs`).
-
-Use `.github/workflows/docs-source.yml` to package docs source on release or manual trigger.
+Documentation source lives in `packages/docs/` and is not deployed to a separate website repository. `.github/workflows/docs-source.yml` runs `bun run docs:validate` and packages `openchamber-docs-source-<sha>.tar.gz` as a workflow artifact (and release asset on release or manual dispatch with `release_tag`). See [DEPLOYMENT.md](./DEPLOYMENT.md).

@@ -36,7 +36,7 @@ Wenn die Antwort von jemand anderem kommen muss, etwa von einer Kollegin oder ei
 
 1. Der Agent erstellt einen Link pro Person. Eine Karte unter seiner Nachricht listet jeden Namen mit **Link kopieren** und **PIN kopieren** auf.
 2. Schick jeder Person ihren Link und PIN selbst, über einen beliebigen Messenger.
-3. Die Person öffnet den Link im Browser, gibt den PIN ein und antwortet auf der Seite. Dafür braucht sie kein OpenChamber.
+3. Die Person öffnet den Link im Browser, gibt den PIN ein und antwortet auf der Seite. Dafür braucht sie kein OhPiChamber.
 4. Ihre Antwort kommt in die Sitzung zurück, die gefragt hat, und du bekommst eine Benachrichtigung. Der Agent liest sie und macht weiter.
 
 Der Agent kann auch eine Seite teilen, die andere nur lesen, etwa einen Bericht mit Tabellen und Diagrammen. Sie hat kein Formular, und es kommt keine Antwort zurück.
@@ -50,13 +50,13 @@ Die Karte zeigt, wann jede Person die Seite geöffnet und wann sie geantwortet h
 - Ein Link gilt bis zu zwei Werktage, Samstag und Sonntag zählen nicht mit. Wenn du eine kürzere Frist brauchst, bitte den Agenten darum.
 - **Link widerrufen** im Menü einer Person auf der Karte zieht ihren Link zurück.
 - Zu viele falsche PINs sperren den Link.
-- OpenChamber prüft nicht, wer antwortet: Jeder mit Link und PIN kann es. Der Name auf der Karte ist der, den du dem Agenten genannt hast.
+- OhPiChamber prüft nicht, wer antwortet: Jeder mit Link und PIN kann es. Der Name auf der Karte ist der, den du dem Agenten genannt hast.
 - Seite und Antwort werden verschlüsselt übertragen. Der Teilen-Dienst speichert nur die verschlüsselte Kopie und löscht sie, sobald die Antwort bei dir ankommt. Der Link ohne PIN öffnet nichts.
-- Seiten laufen über den Teilen-Dienst von OpenChamber oder über dein eigenes Relay, wenn du eines unter [Privates Relay](/de/private-relay/) eingerichtet hast.
+- Seiten laufen über den Teilen-Dienst von OhPiChamber oder über dein eigenes Relay, wenn du eines unter [Privates Relay](/de/private-relay/) eingerichtet hast.
 
 ## Eine geteilte Seite öffnen
 
-Mit OpenChamber kannst du eine geteilte Seite in der App öffnen, damit dein eigener Agent sie lesen und dir bei der Entscheidung helfen kann:
+Mit OhPiChamber kannst du eine geteilte Seite in der App öffnen, damit dein eigener Agent sie lesen und dir bei der Entscheidung helfen kann:
 
 1. Füge den Link in das Chat-Eingabefeld ein. Er wird zu einem Chip mit einem PIN-Feld.
 2. Gib den PIN ein, schreib deine Frage und sende sie. Der Agent bekommt den Inhalt der Seite zusammen mit deiner Nachricht, markiert als Inhalt einer anderen Person.
@@ -68,12 +68,11 @@ Der Agent kann eine Antwort vorschlagen, aber senden kannst nur du. Link und PIN
 
 ## Ein- oder ausschalten
 
-Agenten-Seiten sind standardmäßig aktiv. Um sie auszuschalten, öffne **Einstellungen → Allgemein → OpenChamber-Werkzeuge** und schalte **Diagramme und Mockups** aus.
+Agenten-Seiten sind standardmäßig aktiv. Um sie auszuschalten, öffne **Einstellungen → Allgemein → OhPiChamber-Werkzeuge** und schalte **Diagramme und Mockups** aus.
 
 ## Beachten
 
-- Agenten-Seiten brauchen den eigenen OpenCode-Server von OpenChamber, genau wie das [Agenten-Steuerungswerkzeug](/de/agent-control-tool/).
-- In der VS-Code-Erweiterung bleiben geteilte Links reiner Text, und eine Seite, auf die der Agent dich später antworten lässt, erscheint ohne Antwort-Bedienelemente. Antworte in der Desktop- oder Web-App.
+- Agenten-Seiten laufen über die Agenten-Laufzeit von OhPiChamber, genau wie das [Agenten-Steuerungswerkzeug](/de/agent-control-tool/).
 - Im Enterprise-Modus funktioniert das Teilen nur über das eigene Relay deiner Organisation. Ohne eines wird dem Agenten das Teilen gar nicht angeboten. Siehe [Sicherheit](/de/security/).
 
 ## Verwandt

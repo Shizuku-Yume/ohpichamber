@@ -40,6 +40,10 @@ OhPiChamber web 服务器监听的地址。使用 `0.0.0.0` 可允许其他机�
 
 在你选择信任的设备上，登录的有效时长（天）。默认值为 `7`。
 
+### `OPENCODE_JWT_SECRET`
+
+覆盖 Host UI 会话令牌签名密钥的环境变量（保留的旧名称）。该变量用于配置 Host 会话签名，而非智能体运行时。请妥善保管该密钥。设置后，全局退出登录将不可用，因为 OhPiChamber 无法轮换签名密钥。
+
 ### `OPENCHAMBER_API_ONLY`
 
 设置为 `true` 或 `1` 时，以 headless 模式启动 OhPiChamber。桌面和移动客户端仍可使用 API 路由，但不会提供浏览器 UI。
@@ -56,7 +60,7 @@ OhPiChamber web 服务器监听的地址。使用 `0.0.0.0` 可允许其他机�
 
 覆盖 OhPiChamber 数据目录。默认是 `~/.config/ohpichamber`。
 
-OhPiChamber 存储的所有内容都位于此目录下：设置、认证、项目配置、主题、计划和语音模型。在 1.23 之前使用自定义目录的实例会在首次启动时将 `projects`、`themes` 和 `speech-models` 文件夹从 `~/.config/ohpichamber` 复制到此目录；原文件夹保持不变，不会合并任何内容。
+OhPiChamber 存储的所有内容都位于此目录下：设置、认证、项目配置、主题、计划和语音模型。使用自定义数据目录启动时，如果其中缺少 `projects`、`themes` 或 `speech-models` 文件夹，系统会从 `~/.config/ohpichamber` 一次性复制过去；自定义目录中已有的条目不会被覆盖或合并，原文件夹也会保留在原处。
 
 ### `OPENCHAMBER_CHATS_DIR`
 
@@ -114,10 +118,18 @@ OhPiChamber tunnel commands 使用的 ngrok auth token。也可以用 `ngrok con
 
 ## Runtime helpers
 
+### `OHPICHAMBER_BUN`
+
+用于启动 Agent Service 的显式 Bun 可执行文件路径。
+
+### `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`
+
+Agent Service 入口文件（`dist/index.js`）的显式路径，与 `OHPICHAMBER_BUN` 配合使用。
+
 ### `BUN_BINARY`
 
-OhPiChamber 启动 daemon processes 时使用的 Bun executable。
+OhPiChamber 启动守护进程时使用的 Bun 可执行文件。
 
 ### `BUN_INSTALL`
 
-Bun 安装根目录。OhPiChamber 使用它查找 `bin/bun` 来启动 daemon 和执行更新。
+Bun 安装根目录。OhPiChamber 使用它查找 `bin/bun` 来启动守护进程和执行更新。

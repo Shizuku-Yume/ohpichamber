@@ -25,18 +25,18 @@ Bez pytań: wybierz **Szybki worktree** w tym samym menu gałęzi. OhPiChamber n
 
 Każdy nowy worktree to świeży checkout, więc w dużym projekcie instalowanie zależności może zająć kilka minut, zanim cokolwiek ruszy. Narzędzie copy-on-write tworzy zamiast tego worktree jako klon checkoutu, który już masz: `node_modules`, `.venv` i wyniki budowania przechodzą razem z nim i nie zajmują dodatkowego miejsca na dysku, dopóki się nie zmienią.
 
-Żeby go użyć, otwórz ustawienia projektu, przejdź do **Worktree** i wpisz polecenie swojego narzędzia w sekcji **Tworzenie worktree**. OpenChamber najpierw tworzy gałąź, a potem uruchamia polecenie w katalogu głównym projektu z dwiema zmiennymi środowiskowymi:
+Żeby go użyć, otwórz ustawienia projektu, przejdź do **Worktree** i wpisz polecenie swojego narzędzia w sekcji **Tworzenie worktree**. OhPiChamber najpierw tworzy gałąź, a potem uruchamia polecenie w katalogu głównym projektu z dwiema zmiennymi środowiskowymi:
 
 - `$WORKTREE_PATH` to folder, w którym ma powstać worktree. Jeszcze nie istnieje.
 - `$WORKTREE_BRANCH` to gałąź, którą trzeba tam wyewidencjonować. Już istnieje.
 
-To polecenie robi to samo, co OpenChamber robi bez własnego polecenia; wstaw polecenie swojego narzędzia w miejsce `git worktree add`:
+To polecenie robi to samo, co OhPiChamber robi bez własnego polecenia; wstaw polecenie swojego narzędzia w miejsce `git worktree add`:
 
 ```bash
 git worktree add "$WORKTREE_PATH" "$WORKTREE_BRANCH"
 ```
 
-Potem worktree pojawia się na pasku bocznym jak każdy inny, a polecenia konfiguracyjne projektu uruchamiają się w nim. Jeśli narzędzie trzyma checkout gdzie indziej i zostawia link w `$WORKTREE_PATH`, OpenChamber pracuje w prawdziwym folderze. Jeśli polecenie się nie powiedzie, OpenChamber pokazuje jego wynik i usuwa gałąź, którą utworzył. Późniejsze usunięcie worktree działa nawet wtedy, gdy narzędzie go zablokowało.
+Potem worktree pojawia się na pasku bocznym jak każdy inny, a polecenia konfiguracyjne projektu uruchamiają się w nim. Jeśli narzędzie trzyma checkout gdzie indziej i zostawia link w `$WORKTREE_PATH`, OhPiChamber pracuje w prawdziwym folderze. Jeśli polecenie się nie powiedzie, OhPiChamber pokazuje jego wynik i usuwa gałąź, którą utworzył. Późniejsze usunięcie worktree działa nawet wtedy, gdy narzędzie go zablokowało.
 
 Polecenie jest tylko Twoje: nie jest zapisywane w repozytorium, więc członkowie zespołu bez tego narzędzia dalej tworzą worktree w zwykły sposób. Zostaw pole puste, żeby wrócić do git. Worktree dla pull requesta z cudzego forka zawsze używają git.
 

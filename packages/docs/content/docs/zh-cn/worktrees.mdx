@@ -25,18 +25,18 @@ OhPiChamber 会创建分支、设置文件夹，并在其中打开一个新会�
 
 每个新 worktree 都是一次全新的检出，所以大型项目可能要花好几分钟安装依赖，之后才能运行任何东西。写时复制（copy-on-write）工具则会把 worktree 创建为你已有检出的克隆：`node_modules`、`.venv` 和构建产物都会一并带过来，在它们发生变化之前不会额外占用磁盘空间。
 
-要使用这类工具，打开项目设置，进入 **工作树**，在 **工作树创建** 下填入你的工具命令。OpenChamber 会先创建分支，然后在项目根目录运行该命令，并提供两个环境变量：
+要使用这类工具，打开项目设置，进入 **工作树**，在 **工作树创建** 下填入你的工具命令。OhPiChamber 会先创建分支，然后在项目根目录运行该命令，并提供两个环境变量：
 
 - `$WORKTREE_PATH` 是要在其中创建 worktree 的文件夹。它还不存在。
 - `$WORKTREE_BRANCH` 是要在那里检出的分支。它已经存在。
 
-下面这条命令做的就是 OpenChamber 在未设置命令时所做的事；把 `git worktree add` 换成你的工具命令即可：
+下面这条命令做的就是 OhPiChamber 在未设置命令时所做的事；把 `git worktree add` 换成你的工具命令即可：
 
 ```bash
 git worktree add "$WORKTREE_PATH" "$WORKTREE_BRANCH"
 ```
 
-之后，这个 worktree 会像其他 worktree 一样出现在侧边栏中，项目的初始化命令也会在其中运行。如果工具把检出放在别处，只在 `$WORKTREE_PATH` 留下一个链接，OpenChamber 会在真实的文件夹中工作。如果命令失败，OpenChamber 会显示它的输出，并删除自己创建的分支。即使工具锁定了 worktree，之后也能正常删除它。
+之后，这个 worktree 会像其他 worktree 一样出现在侧边栏中，项目的初始化命令也会在其中运行。如果工具把检出放在别处，只在 `$WORKTREE_PATH` 留下一个链接，OhPiChamber 会在真实的文件夹中工作。如果命令失败，OhPiChamber 会显示它的输出，并删除自己创建的分支。即使工具锁定了 worktree，之后也能正常删除它。
 
 这条命令只属于你：它不会保存在仓库中，所以没有这个工具的队友仍按通常方式创建。把该字段留空即可改回使用 git。来自他人 fork 的拉取请求所对应的 worktree 始终使用 git。
 

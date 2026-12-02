@@ -40,6 +40,10 @@ Jak długo trwa logowanie w przeglądarce, w godzinach, gdy opcja „ufaj temu u
 
 Jak długo trwa logowanie, w dniach, na urządzeniu oznaczonym jako zaufane. Domyślnie `7`.
 
+### `OPENCODE_JWT_SECRET`
+
+Przestarzała nazwa zmiennej środowiskowej nadpisującej sekret używany do podpisywania tokenów sesji Host UI. Konfiguruje podpisywanie sesji Host, a nie środowisko uruchomieniowe agenta. Trzymaj ten sekret w tajemnicy. Gdy jest ustawiony, globalne wylogowanie jest niedostępne, ponieważ OhPiChamber nie może rotować sekretu podpisującego.
+
 ### `OPENCHAMBER_API_ONLY`
 
 Uruchamia OhPiChamber w trybie headless, gdy ustawione na `true` lub `1`. Trasy API pozostają dostępne dla klientów desktopowych i mobilnych, ale UI przeglądarki nie jest serwowane.
@@ -56,7 +60,7 @@ Adresy reverse proxy działających na innej maszynie lub w innym kontenerze, ro
 
 Nadpisuje katalog danych OhPiChamber. Domyślnie jest to `~/.config/ohpichamber`.
 
-Wszystko, co OhPiChamber zapisuje, znajduje się w tym katalogu: ustawienia, dane logowania, konfiguracje projektów, motywy, plany i modele mowy. Instancja, która używała własnego katalogu przed wersją 1.23, przy pierwszym uruchomieniu otrzyma kopie folderów `projects`, `themes` i `speech-models` z `~/.config/ohpichamber`; oryginały pozostają na miejscu i nic nie jest scalane.
+Wszystko, co OhPiChamber zapisuje, znajduje się w tym katalogu: ustawienia, dane logowania, konfiguracje projektów, motywy, plany i modele mowy. Przy starcie z własnym katalogiem danych brakujące foldery `projects`, `themes` i `speech-models` są jednorazowo kopiowane z `~/.config/ohpichamber`; istniejące foldery we własnym katalogu nigdy nie są nadpisywane ani scalane, a oryginały pozostają na miejscu.
 
 ### `OPENCHAMBER_CHATS_DIR`
 
@@ -113,6 +117,14 @@ Pozwala na zdalne OpenAI-compatible base URLs dla funkcji głosowych, gdy ma war
 ngrok auth token używany przez tunnel commands OhPiChamber. Możesz też skonfigurować go przez `ngrok config add-authtoken <token>`.
 
 ## Runtime helpers
+
+### `OHPICHAMBER_BUN`
+
+Jawna ścieżka do wykonywalnego Bun używana do uruchamiania Agent Service.
+
+### `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`
+
+Jawna ścieżka entrypointa pakietu workera Agent Service, używana razem z `OHPICHAMBER_BUN`.
 
 ### `BUN_BINARY`
 

@@ -4,7 +4,7 @@ App-owned extensions live here and use the public `ohpichamber-sdk` contract. Th
 
 ### Migration status
 
-Built-in extension packages are retained under the Guest Extension contract (`SCOPE-16.0` in `.workflow/omp-migration/scope.md`) and run on Web and Electron surfaces. The VS Code extension form has been removed (`SCOPE-2.3`), and mobile sandboxed iframe support is scheduled for milestone M5.
+Built-in extension packages are retained under the Guest Extension contract (`SCOPE-16.0` in `.workflow/omp-migration/scope.md`) and run on Web and Electron surfaces. The VS Code extension form has been removed (`SCOPE-2.3`), and mobile sandboxed guest iframes are not mounted today.
 
 From the repository root:
 

@@ -15,12 +15,55 @@ Une tâche planifiée lance un prompt pour vous selon un planning — par exempl
    - **daily** — à une ou plusieurs heures chaque jour
    - **weekly** — certains jours de la semaine et à certaines heures
    - **once** — une seule date et heure
+   - **cron** — une expression cron arbitraire
 4. Définissez ce qu’elle fait : le prompt à envoyer, ainsi que le fournisseur, le modèle et l’agent à utiliser. Le prompt peut être une commande slash, comme `/review`.
 5. Enregistrez, puis vérifiez que la tâche est activée.
 
 Vous pouvez lancer n’importe quelle tâche immédiatement avec **run now** pour vérifier qu’elle fait ce que vous attendez.
 
 Cochez **Exécuter comme objectif** pour que l'exécution poursuive son prompt jusqu'au bout au lieu de s'arrêter après une réponse — voir [Objectifs de session](/session-goals/).
+
+## Loops : tâches planifiées en fichiers markdown
+
+Un **loop** est une tâche planifiée définie comme un fichier markdown portable que vous pouvez committer dans votre dépôt. Déposez un fichier dans `.agents/loops/` et ouvrez la liste des tâches planifiées pour le synchroniser — pas besoin de redémarrer le serveur :
+
+```markdown
+---
+name: daily-digest
+schedule: "0 9 * * *"
+enabled: true
+model: anthropic/claude-sonnet-4-5
+agent: plan
+timezone: Europe/Kyiv
+---
+Summarize repository changes since yesterday and post the digest.
+```
+
+### Où vivent les fichiers
+
+- **Portée projet** — `.agents/loops/*.md` dans le répertoire du projet ou dans tout répertoire parent jusqu’à la racine du worktree git.
+- **Portée utilisateur** — `~/.agents/loops/*.md` s’applique à tous les projets que vous ouvrez.
+
+Si un loop de projet et un loop utilisateur portent le même nom, le loop de projet l’emporte.
+
+### Champs
+
+| Champ | Signification |
+|---|---|
+| `name` | Nom de la tâche (obligatoire, 80 caractères maximum). |
+| `schedule` | Expression cron (obligatoire) — les fichiers loop sont uniquement en cron. |
+| `enabled` | Mettez `true` pour l’exécuter. Les loops sont **désactivés par défaut**, donc committer un fichier ne démarre jamais une tâche tout seul. Un loop arrivé avec un dépôt attend en plus que vous l’activiez dans Tâches planifiées sur votre machine, et à nouveau après une modification de son horaire, de son modèle ou de son prompt. Les loops dans `~/.agents/loops` s’exécutent avec `true` seul. |
+| `model` | `provider/model` (obligatoire), par ex. `anthropic/claude-sonnet-4-5`. |
+| `agent` | Agent à utiliser (optionnel). |
+| `timezone` | Fuseau horaire IANA (optionnel, par défaut celui du serveur). |
+| corps | Le prompt d’exécution (obligatoire). Peut être une commande slash, comme `/review src/`. |
+
+### Comportement des loops
+
+- Tant qu’il existe, **le fichier fait autorité**. **Modifier** l’ouvre dans l’éditeur de fichiers intégré, le basculeur d’activation met à jour son frontmatter, et supprimer la tâche supprime le fichier markdown après confirmation. **Exécuter maintenant** reste disponible.
+- L’état d’exécution (dernière exécution, prochaine exécution, statut) vit dans la configuration du projet et n’est jamais réécrit dans le fichier markdown.
+- Renommer le champ `name` renomme la tâche sur place. Si un fichier loop échoue temporairement à l’analyse (en cours d’édition, conflit de fusion), sa tâche garde la dernière définition valide jusqu’à ce que le fichier soit réparé.
+- Les planifications `daily`/`weekly`/`once` et les réglages d’objectif restent propres à l’interface ; les fichiers loop sont toujours en cron.
 
 ## À quoi ressemble une réussite
 

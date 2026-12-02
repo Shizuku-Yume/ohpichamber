@@ -7,9 +7,9 @@ description: Add your own panel to OhPiChamber with ohpichamber-sdk, install it 
 
 Use `ohpichamber-sdk` to add your own panel to OhPiChamber. An extension is a small web page that OhPiChamber shows on the right-hand rail. It talks to the app through `connectHost()`: it can read the current project and session, show toasts, put text in the chat box, attach a task to a session, and, with the user's approval, start sessions and send prompts.
 
-Extensions run in OhPiChamber web, desktop, and the mobile app. On the phone your panel and page show only when you say they fit a phone; see [On the phone](#on-the-phone). VS Code does not load extensions.
+Extensions run in OhPiChamber web, desktop, and the mobile app. On the phone your panel and page show only when you say they fit a phone; see [On the phone](#on-the-phone).
 
-The website has [a map of every place an extension can add something](https://openchamber.dev/extensions/build/).
+Every place an extension can add something is listed in [Build an extension](/sdk/).
 
 ## What an extension is
 
@@ -78,7 +78,7 @@ You can also add a local `.zip` or an https link to a git repository or a zip fi
 
 `apiVersion` is `1`. OhPiChamber refuses any other value.
 
-SDK 3 replaces the parent-window transport used by SDK 2 with a private, versioned `MessagePort` bootstrap. A panel that still sends the pre-M3 v1 window `hello` cannot connect: OhPiChamber shows a version-mismatch message in its pane and never grants it a port or host state. A v1 bootstrap announcement is dropped without granting anything. Rebuild the panel with `ohpichamber-sdk` 3. `apiVersion` stays `1` because the manifest schema did not change.
+SDK 3 replaces the parent-window transport used by SDK 2 with a private, versioned `MessagePort` bootstrap. A panel that still sends the legacy v1 window `hello` cannot connect: OhPiChamber shows a version-mismatch message in its pane and never grants it a port or host state. A v1 bootstrap announcement is dropped without granting anything. Rebuild the panel with `ohpichamber-sdk` 3. `apiVersion` stays `1` because the manifest schema did not change.
 
 `engines.openchamber` is optional. Set the oldest OhPiChamber version your extension works with, as `1.0.0` or `>=1.0.0`. Older builds refuse to install it instead of failing later.
 
@@ -384,7 +384,7 @@ When your provider has a logo of its own, the model pickers and Settings usually
 }
 ```
 
-The key is the provider ID as OMP reports it. The value is a `.svg` or `.png` in your package, up to 1 MB, and a missing, empty or larger file fails the install. A package names up to 256 providers, and two IDs can point at the same file. The logo keeps its own colours, and `currentColor` in an SVG follows the light or dark theme. It replaces a logo the app ships for that ID. Anything the user set for that provider comes first, and the first installed extension wins a tie. No permission is needed. The phone shows these logos too; VS Code loads no extensions, so it does not.
+The key is the provider ID as OMP reports it. The value is a `.svg` or `.png` in your package, up to 1 MB, and a missing, empty or larger file fails the install. A package names up to 256 providers, and two IDs can point at the same file. The logo keeps its own colours, and `currentColor` in an SVG follows the light or dark theme. It replaces a logo the app ships for that ID. Anything the user set for that provider comes first, and the first installed extension wins a tie. No permission is needed. The phone shows these logos too.
 
 ## On the phone
 

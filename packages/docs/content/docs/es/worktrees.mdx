@@ -25,18 +25,18 @@ Para saltarte las preguntas, elige **Worktree rápido** en el mismo menú de ram
 
 Cada worktree nuevo es un checkout desde cero, así que en un proyecto grande pueden pasar minutos instalando dependencias antes de que se ejecute nada. Una herramienta copy-on-write, en cambio, crea el worktree como un clon de un checkout que ya tienes: `node_modules`, `.venv` y los resultados de compilación vienen incluidos y no ocupan espacio extra en disco hasta que cambian.
 
-Para usar una, abre los ajustes del proyecto, ve a **Worktrees** y escribe el comando de tu herramienta en **Creación de worktrees**. OpenChamber crea primero la rama y luego ejecuta el comando en la raíz del proyecto con dos variables de entorno:
+Para usar una, abre los ajustes del proyecto, ve a **Worktrees** y escribe el comando de tu herramienta en **Creación de worktrees**. OhPiChamber crea primero la rama y luego ejecuta el comando en la raíz del proyecto con dos variables de entorno:
 
 - `$WORKTREE_PATH` es la carpeta donde crear el worktree. Todavía no existe.
 - `$WORKTREE_BRANCH` es la rama que se debe activar ahí. Ya existe.
 
-Este comando hace lo mismo que OpenChamber cuando no hay ninguno; pon el comando de tu herramienta en lugar de `git worktree add`:
+Este comando hace lo mismo que OhPiChamber cuando no hay ninguno; pon el comando de tu herramienta en lugar de `git worktree add`:
 
 ```bash
 git worktree add "$WORKTREE_PATH" "$WORKTREE_BRANCH"
 ```
 
-Después, el worktree aparece en la barra lateral como cualquier otro, y los comandos de configuración del proyecto se ejecutan en él. Si la herramienta guarda el checkout en otro sitio y deja un enlace en `$WORKTREE_PATH`, OpenChamber trabaja en la carpeta real. Si el comando falla, OpenChamber muestra su salida y elimina la rama que creó. Eliminar el worktree más adelante funciona aunque la herramienta lo haya bloqueado.
+Después, el worktree aparece en la barra lateral como cualquier otro, y los comandos de configuración del proyecto se ejecutan en él. Si la herramienta guarda el checkout en otro sitio y deja un enlace en `$WORKTREE_PATH`, OhPiChamber trabaja en la carpeta real. Si el comando falla, OhPiChamber muestra su salida y elimina la rama que creó. Eliminar el worktree más adelante funciona aunque la herramienta lo haya bloqueado.
 
 El comando es solo tuyo: no se guarda en el repositorio, así que los compañeros que no tienen la herramienta siguen con la creación habitual. Deja el campo vacío para volver a git. Los worktrees de un pull request que viene del fork de otra persona siempre usan git.
 

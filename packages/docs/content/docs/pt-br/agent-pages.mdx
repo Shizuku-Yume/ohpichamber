@@ -36,7 +36,7 @@ Quando a resposta precisa vir de outra pessoa, como um colega ou um gestor, peç
 
 1. O agente cria um link por pessoa. Um cartão abaixo da mensagem dele lista cada nome com **Copiar link** e **Copiar PIN**.
 2. Envie você mesmo a cada pessoa o link e o PIN dela, em qualquer mensageiro.
-3. A pessoa abre o link em um navegador, digita o PIN e responde na página. Ela não precisa do OpenChamber para isso.
+3. A pessoa abre o link em um navegador, digita o PIN e responde na página. Ela não precisa do OhPiChamber para isso.
 4. A resposta volta para a sessão que perguntou, com uma notificação para você. O agente lê a resposta e segue em frente.
 
 O agente também pode compartilhar uma página que as pessoas só leem, como um relatório com tabelas e gráficos. Ela não tem formulário, e nenhuma resposta volta.
@@ -50,13 +50,13 @@ O cartão mostra quando cada pessoa abriu a página e quando respondeu. **Abrir*
 - Um link funciona por até dois dias úteis, sem contar sábado e domingo. Peça ao agente um prazo menor se precisar.
 - **Cancelar link** no menu de uma pessoa no cartão retira o link dela.
 - PINs errados demais bloqueiam o link.
-- O OpenChamber não verifica quem responde: qualquer pessoa com o link e o PIN pode responder. O nome no cartão é o que você passou ao agente.
+- O OhPiChamber não verifica quem responde: qualquer pessoa com o link e o PIN pode responder. O nome no cartão é o que você passou ao agente.
 - A página e a resposta trafegam criptografadas. O serviço de compartilhamento guarda só a cópia criptografada e a apaga assim que a resposta chega até você. O link sem o PIN não abre nada.
-- As páginas passam pelo serviço de compartilhamento do OpenChamber, ou pelo seu próprio relay quando você configura um em [Private Relay](/pt-br/private-relay/).
+- As páginas passam pelo serviço de compartilhamento do OhPiChamber, ou pelo seu próprio relay quando você configura um em [Private Relay](/pt-br/private-relay/).
 
 ## Abrir uma página que alguém compartilhou com você
 
-Com o OpenChamber você pode abrir uma página compartilhada no app, para que o seu próprio agente a leia e ajude você a decidir:
+Com o OhPiChamber você pode abrir uma página compartilhada no app, para que o seu próprio agente a leia e ajude você a decidir:
 
 1. Cole o link no campo de entrada do chat. Ele vira um chip com um campo de PIN.
 2. Digite o PIN, escreva sua pergunta e envie. O agente recebe o conteúdo da página junto com sua mensagem, marcado como conteúdo de outra pessoa.
@@ -68,12 +68,11 @@ O agente pode sugerir uma resposta, mas só você pode enviá-la. O link e o PIN
 
 ## Ativar ou desativar
 
-As páginas do agente vêm ativadas por padrão. Para desativá-las, abra **Configurações → Geral → Ferramentas do OpenChamber** e desligue **Gráficos e mockups**.
+As páginas do agente vêm ativadas por padrão. Para desativá-las, abra **Configurações → Geral → Ferramentas do OhPiChamber** e desligue **Gráficos e mockups**.
 
 ## Tenha em mente
 
-- As páginas do agente precisam do próprio servidor OpenCode do OpenChamber, assim como a [Ferramenta de controle para agentes](/pt-br/agent-control-tool/).
-- Na extensão do VS Code, os links compartilhados ficam como texto simples, e uma página que o agente pede para você responder depois aparece sem os controles de resposta. Responda pelo app desktop ou web.
+- As páginas do agente rodam pelo runtime de agentes do OhPiChamber, assim como a [Ferramenta de controle para agentes](/pt-br/agent-control-tool/).
 - No modo empresarial, o compartilhamento só funciona pelo relay próprio da sua organização. Sem ele, o agente nem recebe a opção de compartilhar. Veja [Segurança](/pt-br/security/).
 
 ## Relacionado

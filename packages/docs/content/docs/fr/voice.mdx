@@ -11,7 +11,7 @@ Le mode vocal vous permet de dicter des messages et d’entendre les réponses l
 
 Choisissez comment les réponses sont lues :
 
-- **browser** utilise les voix disponibles dans votre navigateur. Sur Linux de bureau, installez `speech-dispatcher`, sa bibliothèque cliente `libspeechd` et un moteur vocal comme `espeak-ng`. Activez le service speech-dispatcher si votre distribution ne le démarre pas automatiquement, puis redémarrez OpenChamber.
+- **browser** utilise les voix disponibles dans votre navigateur. Sur Linux de bureau, installez `speech-dispatcher`, sa bibliothèque cliente `libspeechd` et un moteur vocal comme `espeak-ng`. Activez le service speech-dispatcher si votre distribution ne le démarre pas automatiquement, puis redémarrez OhPiChamber.
 - **OpenAI** — les voix d’OpenAI ; collez votre clé API et choisissez une voix
 - **OpenAI-compatible** — tout service qui parle le format OpenAI ; saisissez son URL et choisissez la voix dans **Voix**. Si le service fournit la liste de ses voix, **Voix** est une liste déroulante qui se termine par **Personnalisée…** pour tout autre nom de voix ; sinon, saisissez le nom. Si la liste des voix ne se charge pas, une erreur apparaît à côté du champ avec un bouton **Réessayer** — le champ garde la voix que vous aviez déjà, et vous pouvez toujours taper le nom. Si le service nomme son endpoint de synthèse vocale différemment, mettez ce chemin dans **Chemin de l'endpoint** ; le laisser vide conserve `/audio/speech`
 - **macOS say** — la commande intégrée `say`, sur les Mac qui l’ont

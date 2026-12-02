@@ -15,16 +15,17 @@ Use this page if you run OhPiChamber behind Nginx, Nginx Proxy Manager, Caddy, C
 
 ## What the proxy must support
 
-- WebSockets for live message transport:
+- WebSockets for live transport, terminal, voice dictation, extension surfaces, and dev tunnels:
+  - `/api/terminal/ws`
+  - `/api/dictation/ws`
+  - `/api/guests/:guestId/surface/ws`
+  - `/api/dev-tunnel`
   - `/api/event/ws`
   - `/api/global/event/ws`
-  - `/api/terminal/ws`
 - SSE without buffering:
-  - `/api/event`
-  - `/api/global/event`
-  - `/api/notifications/stream`
+  - `/api/agent/v1/sessions/:sessionId/events`
   - `/api/openchamber/events`
-  - `/api/terminal/:sessionId/stream`
+  - `/api/notifications/stream`
 - Large request bodies for attachments and file operations
 - Long-lived read timeouts for live streams and terminal sessions
 
@@ -53,84 +54,62 @@ Use this page if you run OhPiChamber behind Nginx, Nginx Proxy Manager, Caddy, C
 <summary>Show example config</summary>
 
 ```nginx
-client_max_body_size 50M;
-client_body_buffer_size 50M;
-proxy_request_buffering off;
-
-proxy_http_version 1.1;
-proxy_set_header Connection "";
-proxy_set_header Host $host;
-proxy_set_header X-Real-IP $remote_addr;
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-proxy_set_header X-Forwarded-Proto $scheme;
-proxy_set_header X-Forwarded-Host $host;
-
-gzip off;
-
-location = /api/terminal/ws {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_buffering off;
-    proxy_cache off;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
+# In http { ... }
+map $http_upgrade $connection_upgrade {
+    default "";
+    ~*upgrade upgrade;
 }
 
-location = /api/global/event/ws {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_buffering off;
-    proxy_cache off;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-}
+server {
+    listen 80;
+    server_name example.com;
 
-location = /api/event/ws {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_buffering off;
-    proxy_cache off;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-}
+    client_max_body_size 50M;
+    client_body_buffer_size 50M;
+    proxy_request_buffering off;
 
-location ~ ^/api/(event|global/event|notifications/stream|openchamber/events)$ {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Accept "text/event-stream";
-    proxy_set_header Cache-Control "no-cache";
-    proxy_buffering off;
-    proxy_cache off;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+
     gzip off;
-    add_header X-Accel-Buffering "no" always;
-    add_header Cache-Control "no-cache, no-transform" always;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-}
 
-location ~ ^/api/terminal/.+/stream$ {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Accept "text/event-stream";
-    proxy_set_header Cache-Control "no-cache";
-    proxy_buffering off;
-    proxy_cache off;
-    gzip off;
-    add_header X-Accel-Buffering "no" always;
-    add_header Cache-Control "no-cache, no-transform" always;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-}
+    location ~ ^/api/(terminal/ws|dictation/ws|guests/[^/]+/surface/ws|dev-tunnel|event/ws|global/event/ws)$ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
 
-location /api {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-}
+    location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Accept "text/event-stream";
+        proxy_set_header Cache-Control "no-cache";
+        proxy_buffering off;
+        proxy_cache off;
+        gzip off;
+        add_header X-Accel-Buffering "no" always;
+        add_header Cache-Control "no-cache, no-transform" always;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
 
-location / {
-    proxy_pass http://127.0.0.1:3000;
+    location /api {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+    }
 }
 ```
 
@@ -156,7 +135,7 @@ proxy_set_header X-Forwarded-Host $host;
 
 gzip off;
 
-location = /api/terminal/ws {
+location ~ ^/api/(terminal/ws|dictation/ws|guests/[^/]+/surface/ws|dev-tunnel|event/ws|global/event/ws)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
@@ -167,29 +146,7 @@ location = /api/terminal/ws {
     proxy_connect_timeout 30s;
 }
 
-location = /api/global/event/ws {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_buffering off;
-    proxy_cache off;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-    proxy_connect_timeout 30s;
-}
-
-location = /api/event/ws {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_buffering off;
-    proxy_cache off;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-    proxy_connect_timeout 30s;
-}
-
-location = /api/event {
+location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Accept "text/event-stream";
     proxy_set_header Cache-Control "no-cache";
@@ -202,63 +159,6 @@ location = /api/event {
     proxy_send_timeout 3600s;
     proxy_connect_timeout 30s;
 }
-
-location = /api/global/event {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Accept "text/event-stream";
-    proxy_set_header Cache-Control "no-cache";
-    proxy_buffering off;
-    proxy_cache off;
-    gzip off;
-    add_header X-Accel-Buffering "no" always;
-    add_header Cache-Control "no-cache, no-transform" always;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-    proxy_connect_timeout 30s;
-}
-
-location = /api/notifications/stream {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Accept "text/event-stream";
-    proxy_set_header Cache-Control "no-cache";
-    proxy_buffering off;
-    proxy_cache off;
-    gzip off;
-    add_header X-Accel-Buffering "no" always;
-    add_header Cache-Control "no-cache, no-transform" always;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-    proxy_connect_timeout 30s;
-}
-
-location = /api/openchamber/events {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Accept "text/event-stream";
-    proxy_set_header Cache-Control "no-cache";
-    proxy_buffering off;
-    proxy_cache off;
-    gzip off;
-    add_header X-Accel-Buffering "no" always;
-    add_header Cache-Control "no-cache, no-transform" always;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-    proxy_connect_timeout 30s;
-}
-
-location ~ ^/api/terminal/.+/stream$ {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Accept "text/event-stream";
-    proxy_set_header Cache-Control "no-cache";
-    proxy_buffering off;
-    proxy_cache off;
-    gzip off;
-    add_header X-Accel-Buffering "no" always;
-    add_header Cache-Control "no-cache, no-transform" always;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-    proxy_connect_timeout 30s;
-}
-
 location /api {
     proxy_pass http://127.0.0.1:3000;
     proxy_read_timeout 3600s;
@@ -277,14 +177,14 @@ Also enable `Websockets Support` in Nginx Proxy Manager for this host.
 
 ## Common failure signs
 
-### Page loads, but sending messages fails
+### Page loads, but live chat, terminal, or dictation fails
 
-- WebSockets are not enabled in the proxy
-- `/api/event/ws` or `/api/global/event/ws` is not passing through correctly
+- WebSocket upgrades are not enabled in the proxy
+- `/api/event/ws`, `/api/global/event/ws`, `/api/terminal/ws`, `/api/dictation/ws`, `/api/guests/:guestId/surface/ws`, or `/api/dev-tunnel` is not passing through with `Upgrade` and `Connection` headers
 
-### Notifications or live status do not update
+### Streaming responses, notifications, or live status stall or do not update
 
-- one of the SSE routes is buffered or cached
+- an SSE route (`/api/agent/v1/sessions/:sessionId/events`, `/api/openchamber/events`, or `/api/notifications/stream`) is buffered or cached
 - `X-Accel-Buffering "no"` is missing
 
 ### File uploads fail

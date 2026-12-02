@@ -1,13 +1,13 @@
 ---
 title: Objetivos de sesión
-description: Envía un objetivo para que OMP trabaje en él hasta detenerse.
+description: Convierte un prompt en un objetivo hacia el que el agente trabaja automáticamente.
 ---
 
 # Objetivos de sesión
 
-Los objetivos usan el modo Goal de OMP en el worker del Agent Service. OMP inicia las continuaciones y el agente declara cuándo termina; OhPiChamber no ejecuta un supervisor ni un auditor independiente.
+El modo objetivo se ejecuta en OMP dentro del worker del Agent Service. OMP es el dueño del bucle de continuación, el presupuesto de tokens opcional y la herramienta de finalización de objetivos del agente.
 
-Un objetivo reúne un prompt y una condición de finalización. OMP continúa hasta que el agente declara que se completó, se alcanza el presupuesto de tokens, no hay progreso o detienes el objetivo.
+Cuando un turno termina con un objetivo activo, OhPiChamber ejecuta su comprobación de objetivo contra tu objetivo y decide si completarlo, pausarlo a la espera de tu intervención o dejar que OMP continúe con el siguiente turno.
 
 ## Iniciar un objetivo
 
@@ -18,52 +18,60 @@ Funciona igual en una sesión existente y en un borrador de sesión nueva: arma 
 
 ### Más formas de iniciar un objetivo
 
-- **Desde una respuesta del agente**: en el diálogo para iniciar una sesión desde la respuesta, marca **Ejecutar como objetivo**.
-- **Desde un plan**: al implementar un plan guardado en una sesión o worktree nuevos, marca **Ejecutar como objetivo**. El contenido del plan es el objetivo de OMP.
-- **Según un horario**: marca **Ejecutar como objetivo** en una [tarea programada](/scheduled-tasks/).
-- **Desde la CLI**: usa `ohpichamber session create --prompt <p> --goal`; `session send` y `session fork` también aceptan `--goal`.
+- **Desde una respuesta del agente**: en el diálogo «Iniciar nueva sesión desde esta respuesta», marca **Ejecutar como objetivo** — la respuesta se entrega como encargo al modo objetivo de OMP (combínalo con **Crear worktree** para una ejecución aislada).
+- **Desde un plan**: al implementar un plan guardado en una sesión o worktree nuevos, marca **Ejecutar como objetivo**. El contenido del plan se convierte en el objetivo de OMP.
+- **Según un horario**: marca **Ejecutar como objetivo** en una [tarea programada](/es/scheduled-tasks/) para iniciar el modo objetivo de OMP en esa ejecución.
 
 ## Escribe un objetivo autocontenido
 
-El auditor de progreso solo ve tu objetivo y la última respuesta del agente — no el historial del chat. Redacta el mensaje-objetivo de forma que alguien sin el contexto de la conversación entienda cómo es el estado final.
+La comprobación de objetivo lee tu objetivo junto con la salida de los turnos recientes y el progreso de la lista de tareas, no el historial completo de la conversación. Redacta el objetivo de forma que el estado final quede claro por sí solo:
 
-- Bien: "Añade tests para el módulo de exportación y haz que toda la suite pase."
-- No tan bien: "Arréglalo" o "Continúa con esa idea."
+- Bien: «Añade tests para el módulo de exportación y haz que toda la suite pase.»
+- No tan bien: «Arréglalo» o «Continúa con esa idea.»
 
 Para pequeños ajustes contextuales no necesitas un objetivo — envía un mensaje normal.
 
 ## Cómo funciona
 
-OMP inicia cada continuación dentro de la sesión. El agente declara que terminó con la herramienta de objetivos; OMP también se detiene al alcanzar el presupuesto opcional, cuando una continuación no logra avanzar, o cuando pausas, eliminas o abortas el objetivo.
+1. OMP ejecuta el turno de la sesión y es dueño del bucle de continuación, el presupuesto de tokens opcional y la herramienta de finalización de objetivos del agente.
+2. Cuando un turno termina con un objetivo activo, OhPiChamber ejecuta su comprobación de objetivo con el comprobador configurado (tu proveedor de clasificación **Jev** o tu **modelo pequeño**) contra el objetivo:
+   - Si el trabajo está terminado, completa el objetivo y OMP registra la finalización.
+   - Si el agente necesita tu intervención o alcanza el límite de turnos automáticos (**Límite de turnos**, 20 por defecto), pausa el objetivo.
+   - En caso contrario, OMP continúa con el siguiente turno.
+3. OMP también se detiene cuando se alcanza el presupuesto de tokens opcional, cuando una continuación no logra avanzar, o cuando pausas, eliminas o abortas el objetivo.
 
 ### Detener y reanudar
 
-- El **botón de detener** aborta el turno en curso; OMP pausa el objetivo.
-- **Pausar** en el panel del objetivo también detiene el turno en curso.
-- Mientras está pausado, chatea con normalidad.
-- **Reanudar** vuelve a activar las continuaciones de OMP.
+- El **botón de detener** aborta el turno en curso y pausa el objetivo.
+- **Pausar** en el diálogo del objetivo pausa el objetivo.
+- Mientras está pausado, chatea con normalidad — el bucle de continuación se mantiene al margen.
+- **Reanudar** en el diálogo del objetivo reinicia el bucle de continuación con una cuenta nueva de turnos automáticos.
 
 ## Observar y gestionar
 
-- La franja sobre el compositor muestra el objetivo, el estado y el uso de tokens, con controles para pausar o reanudar.
-- El botón de diana y el icono de la barra lateral muestran el estado de Goal de OMP.
-- El diálogo del objetivo permite cambiar el objetivo o el presupuesto, o eliminar el objetivo.
+- La franja sobre el compositor muestra el objetivo, el estado (`Activo`, `Pausado`, `Bloqueado`, `Presupuesto alcanzado` o `Completado`) y el uso de tokens. Púlsala para abrir el diálogo del objetivo.
+- En el diálogo del objetivo puedes editar el objetivo o el presupuesto de tokens, pausar o reanudar el objetivo, o eliminarlo. Un objetivo completado es de solo lectura — elimínalo para iniciar uno nuevo.
+- En la barra lateral de sesiones aparece una marca de diana junto a la fecha de la sesión, coloreada según el estado del objetivo.
 
 ## Notificaciones
 
-Mientras el modo Goal está activo, no se envía una notificación de "agente listo" después de cada turno. OMP envía una notificación cuando el objetivo se completa o alcanza su presupuesto. Las solicitudes de permisos, las preguntas y las notificaciones de error siguen funcionando con normalidad.
+Mientras un objetivo está activo, las notificaciones de «agente listo» tras cada turno se suprimen. Cuando el objetivo se completa o alcanza su presupuesto de tokens, recibes una notificación de objetivo. Pausar o eliminar un objetivo no envía una notificación de finalización. Las solicitudes de permisos, las preguntas y las notificaciones de error siguen funcionando con normalidad.
 
-## Presupuesto de tokens
+## Configuración
 
-En **Ajustes → Chat → Objetivo** puedes definir un presupuesto predeterminado para los nuevos objetivos. Al alcanzarlo, OMP detiene el objetivo; puedes actualizar el presupuesto y reanudarlo.
+En **Configuración → Sesiones → Objetivo** puedes configurar:
+
+- **Comprobación de progreso** — elige entre tu proveedor de clasificación (**Jev**) o tu **modelo pequeño** (`smol`, `tiny` o el predeterminado de la sesión).
+- **Límite de turnos** — máximo de turnos automáticos antes de que el objetivo se pause (20 por defecto, hasta 200).
+- **Presupuesto de tokens predeterminado** — aplica automáticamente un límite de tokens a los nuevos objetivos; al alcanzarlo, el objetivo se detiene como **Presupuesto alcanzado** hasta que aumentes el presupuesto y lo reanudes.
 
 ## Ten en cuenta
 
-- OMP es el único propietario del modo y las continuaciones del objetivo; el Host no mantiene un bucle separado.
-- Los metadatos antiguos del supervisor de Host no se convierten en un objetivo de OMP.
+- El modo objetivo se ejecuta en OMP dentro del worker del Agent Service, así que el servidor tiene que seguir en marcha para que continúen los turnos automáticos.
+- OMP es dueño del bucle de continuación, el presupuesto de tokens y la herramienta de finalización de objetivos; OhPiChamber ejecuta la comprobación de objetivo al final de cada turno.
 - Solo hay un objetivo por sesión.
 
 ## Relacionado
 
-- [Tareas programadas](/scheduled-tasks/) — activa "Ejecutar como objetivo" para que una ejecución programada use el modo Goal de OMP.
-- [Notificaciones](/notifications/) — cómo te enteras de un objetivo terminado.
+- [Tareas programadas](/es/scheduled-tasks/) — ejecuta un prompt según un horario; activa «Ejecutar como objetivo» para que una ejecución programada persiga su prompt hasta completarlo
+- [Notificaciones](/es/notifications/) — cómo te enteras de un objetivo terminado

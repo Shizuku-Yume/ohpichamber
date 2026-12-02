@@ -36,7 +36,7 @@ Yanıtın bir iş arkadaşı ya da yönetici gibi başka birinden gelmesi gerekt
 
 1. Agent her kişi için bir bağlantı oluşturur. Mesajının altındaki bir kart her ismi **Bağlantıyı kopyala** ve **PIN'i kopyala** ile listeler.
 2. Her kişiye bağlantısını ve PIN'ini herhangi bir mesajlaşma uygulamasıyla kendiniz gönderin.
-3. Kişi bağlantıyı bir tarayıcıda açar, PIN'i girer ve sayfada yanıtlar. Bunun için OpenChamber'a ihtiyacı yoktur.
+3. Kişi bağlantıyı bir tarayıcıda açar, PIN'i girer ve sayfada yanıtlar. Bunun için OhPiChamber'a ihtiyacı yoktur.
 4. Yanıtı, soruyu soran oturuma size bir bildirimle birlikte geri gelir. Agent onu okur ve devam eder.
 
 Agent, insanların yalnızca okuduğu bir sayfayı da paylaşabilir; örneğin tablo ve grafikler içeren bir rapor. Bu sayfada form yoktur ve yanıt gelmez.
@@ -50,13 +50,13 @@ Kart, her kişinin sayfayı ne zaman açtığını ve ne zaman yanıtladığın�
 - Bir bağlantı en fazla iki iş günü çalışır. Cumartesi ve pazar sayılmaz. Daha kısa bir süreye ihtiyacınız varsa agent'tan isteyin.
 - Karttaki bir kişinin menüsündeki **Bağlantıyı iptal et** o kişinin bağlantısını geri çeker.
 - Çok sayıda yanlış PIN bağlantıyı kilitler.
-- OpenChamber kimin yanıtladığını denetlemez: bağlantıya ve PIN'e sahip herkes yanıtlayabilir. Karttaki isim, agent'a sizin verdiğiniz isimdir.
+- OhPiChamber kimin yanıtladığını denetlemez: bağlantıya ve PIN'e sahip herkes yanıtlayabilir. Karttaki isim, agent'a sizin verdiğiniz isimdir.
 - Sayfa ve yanıt şifreli olarak iletilir. Paylaşım hizmeti yalnızca şifreli kopyayı tutar ve yanıt size ulaşınca onu siler. PIN'i olmayan bağlantı hiçbir şey açmaz.
-- Sayfalar OpenChamber'ın paylaşım hizmetinden ya da [Özel Relay](/tr/private-relay/) içinde kendi relay'inizi kurduysanız onun üzerinden geçer.
+- Sayfalar OhPiChamber'ın paylaşım hizmetinden ya da [Özel Relay](/tr/private-relay/) içinde kendi relay'inizi kurduysanız onun üzerinden geçer.
 
 ## Biri sizinle paylaştığı bir sayfayı açın
 
-OpenChamber ile paylaşılan bir sayfayı uygulamada açabilirsiniz. Böylece kendi agent'ınız onu okuyup karar vermenize yardım edebilir:
+OhPiChamber ile paylaşılan bir sayfayı uygulamada açabilirsiniz. Böylece kendi agent'ınız onu okuyup karar vermenize yardım edebilir:
 
 1. Bağlantıyı sohbet giriş alanına yapıştırın. Bağlantı, PIN alanı olan bir çipe dönüşür.
 2. PIN'i girin, sorunuzu yazın ve gönderin. Agent, sayfanın içeriğini mesajınızla birlikte, başka bir kişinin içeriği olarak işaretlenmiş şekilde alır.
@@ -68,12 +68,11 @@ Yan paneldeki **Paylaşılan sayfalar**, aldığınız her sayfayı en yenisi ü
 
 ## Açın veya kapatın
 
-Agent sayfaları varsayılan olarak açıktır. Kapatmak için **Ayarlar → Genel → OpenChamber Araçları** bölümünü açın ve **Grafikler ve taslaklar** ayarını kapatın.
+Agent sayfaları varsayılan olarak açıktır. Kapatmak için **Ayarlar → Genel → OhPiChamber Araçları** bölümünü açın ve **Grafikler ve taslaklar** ayarını kapatın.
 
 ## Akılda tutun
 
-- Agent sayfaları, [Agent kontrol aracı](/tr/agent-control-tool/) gibi OpenChamber'ın kendi OpenCode sunucusunu gerektirir.
-- VS Code eklentisinde paylaşılan bağlantılar düz metin olarak kalır ve agent'ın daha sonra yanıtlamanızı istediği bir sayfa yanıt kontrolleri olmadan görünür. Onu masaüstü ya da web uygulamasında yanıtlayın.
+- Agent sayfaları, [Agent kontrol aracı](/tr/agent-control-tool/) gibi OhPiChamber'ın agent çalışma zamanı üzerinden çalışır.
 - Kurumsal modda paylaşım yalnızca kuruluşunuzun kendi relay'i üzerinden çalışır. Böyle bir relay yoksa agent'a paylaşım hiç sunulmaz. Bkz. [Güvenlik](/tr/security/).
 
 ## İlgili

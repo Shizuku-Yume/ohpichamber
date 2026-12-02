@@ -2,7 +2,7 @@
 
 Build extensions for [OhPiChamber](https://github.com/Shizuku-Yume/ohpichamber). An extension can show a panel on the right-hand rail or run actions in the background without a panel. It can read the current project and session, show toasts, put text in the chat box, attach a task to a session, and, once the user approves it, start sessions and send prompts. This package is the contract between the extension and the app.
 
-Full guide: [Build an extension](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk). Reference: [Host API](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk) and [UI kit](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk). Extensions with a local process: [GUEST_SERVICES.md](./GUEST_SERVICES.md).
+Full guide: [Build an extension](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx). Reference: [Host API](./API.md) and [UI kit](./DOCUMENTATION.md). Extensions with a local process: [GUEST_SERVICES.md](./GUEST_SERVICES.md).
 
 Extensions load on Web, Electron, hosted mobile and Capacitor mobile (mobile frames require their manifest opt-in). Mobile connects to the Host Gateway and spawns no services. The VS Code extension form remains removed; external editor launch and VS Code theme import remain separate retained capabilities. See [migration scope](../../.workflow/omp-migration/scope.md).
 
@@ -37,7 +37,7 @@ npm install ohpichamber-sdk@preview
 
 Maintainers can run **Publish SDK preview** in GitHub Actions, select the source branch, and enter a positive preview number. For example, `1` publishes `1.0.0-preview.1` under the `preview` npm tag; the workflow currently bases previews on `1.0.0`. Each publication needs an unused number. The workflow uses the existing `NPM_TOKEN` secret and publishes only the SDK. It changes the version in its temporary checkout, without creating commits or release tags or changing `latest`.
 
-The workflow must exist on the default branch before GitHub exposes its manual trigger. Once it does, select `bohdan/dev` to publish that branch's SDK. Enable `dry_run` to validate without publishing. Validation installs the packed SDK in an isolated project and checks its imports, TypeScript declarations, and extension bundler before publishing that same archive.
+The workflow must exist on the default branch before GitHub exposes its manual trigger. Once it does, select the source branch or tag in GitHub Actions `workflow_dispatch` to publish that revision's SDK. Enable `dry_run` to validate without publishing. Validation installs the packed SDK in an isolated project and checks its imports, TypeScript declarations, and extension bundler before publishing that same archive.
 
 ## What you ship
 
@@ -55,7 +55,7 @@ bunx openchamber-guest-bundle panel/main.ts panel/main.js
 
 Then install the folder from Settings → Extensions → Add. Folder installs run from your folder, so edit, rebuild, and reload. A `.zip` or an https git or zip link is copied into OhPiChamber's data folder instead; ship the built files only. Git installs can update from Settings → Extensions when the repository's `version` is newer than the installed one, so bump `version` to ship an update; `https://…/panel.git#v1` pins a tag or branch.
 
-A complete three-file example is on the [Build an extension](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk) page. Six examples are at [github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk/examples](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk/examples).
+A complete three-file example is on the [Build an extension](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx) page. 16 examples are in [./examples](./examples).
 
 ## Manifest
 
@@ -236,7 +236,7 @@ host.onItem((item) => {
 });
 ```
 
-Every method, its limits, and the error codes are on the [Host API](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk) page.
+Every method, its limits, and the error codes are on the [Host API](./API.md) page.
 
 ## Popovers outside the extension frame
 
@@ -246,7 +246,7 @@ Use `mountPopoverAnchor` from `ohpichamber-sdk/ui` to attach the preview to a DO
 
 ## UI kit
 
-`ohpichamber-sdk/ui` has buttons, fields, a searchable dropdown, checkboxes, tabs, badges, lists, empty states, spinners, banners, separators, progress bars, menus, and safe text, all drawn with the app's colours and fonts. Apply `applyHostReady` on every `onReady`, but mount controls and register listeners once. Repeated snapshots must not erase inputs or drafts. Every mount returns `{ update, dispose }`. Use `update` to pass changed values back to controls, including `tabs.update({ activeId })` and `select.update({ value })` inside `onChange`. See the [UI kit examples](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk) for input state and tab switching.
+`ohpichamber-sdk/ui` has buttons, fields, a searchable dropdown, checkboxes, tabs, badges, lists, empty states, spinners, banners, separators, progress bars, menus, and safe text, all drawn with the app's colours and fonts. Apply `applyHostReady` on every `onReady`, but mount controls and register listeners once. Repeated snapshots must not erase inputs or drafts. Every mount returns `{ update, dispose }`. Use `update` to pass changed values back to controls, including `tabs.update({ activeId })` and `select.update({ value })` inside `onChange`. See the [UI kit examples](./examples) for input state and tab switching.
 
 Theme snapshots may include optional syntax colors for keywords, strings, numbers, functions, types, comments, variables, and operators. `applyHostReady` publishes them as `--oc-syntax-*` variables and clears an optional variable when a later snapshot omits it. Existing semantic theme variables remain available for older hosts.
 

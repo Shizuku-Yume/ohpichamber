@@ -40,6 +40,10 @@ OhPiChamber читає ці змінні під час запуску. Для st
 
 Скільки днів діє вхід на пристрої, якому ви довіряєте. За замовчуванням `7`.
 
+### `OPENCODE_JWT_SECRET`
+
+Застаріла назва змінної середовища, що перевизначає секрет для підписання токенів сесій Host UI. Налаштовує підписання сесій Host, а не середовище виконання агента. Тримайте цей секрет у таємниці. Коли задано, глобальний вихід недоступний, оскільки OhPiChamber не може ротувати секрет підписування.
+
 ### `OPENCHAMBER_API_ONLY`
 
 Запускає OhPiChamber у headless mode, якщо встановлено `true` або `1`. API routes залишаються доступними для desktop і mobile clients, але browser UI не віддається.
@@ -55,6 +59,8 @@ Origins, яким дозволено показувати OhPiChamber у фре�
 ### `OPENCHAMBER_DATA_DIR`
 
 Перевизначає директорію даних OhPiChamber. Типово це `~/.config/ohpichamber`.
+
+Усе, що зберігає OhPiChamber, лежить під цією директорією: налаштування, автентифікація, конфігурації проєктів, теми, плани й мовні моделі. Під час запуску з власною директорією даних відсутні теки `projects`, `themes` і `speech-models` одноразово копіюються з `~/.config/ohpichamber`; наявні теки у власній директорії ніколи не перезаписуються й не зливаються, а оригінали лишаються на місці.
 
 ### `OPENCHAMBER_CHATS_DIR`
 
@@ -111,6 +117,14 @@ API key, яким голосові функції OhPiChamber користуют
 ngrok auth token для tunnel-команд OhPiChamber. Також можна налаштувати ngrok через `ngrok config add-authtoken <token>`.
 
 ## Runtime helpers
+
+### `OHPICHAMBER_BUN`
+
+Явний шлях до виконуваного файлу Bun, який використовується для запуску Agent Service.
+
+### `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`
+
+Явний шлях entrypoint до пакета воркера Agent Service, використовується разом із `OHPICHAMBER_BUN`.
 
 ### `BUN_BINARY`
 

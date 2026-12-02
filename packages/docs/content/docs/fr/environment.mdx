@@ -40,6 +40,10 @@ Durée d’une connexion dans le navigateur, en heures, quand « faire confiance
 
 Durée d’une connexion, en jours, sur un appareil auquel vous faites confiance. La valeur par défaut est `7`.
 
+### `OPENCODE_JWT_SECRET`
+
+Ancien nom de variable d’environnement pour remplacer le secret utilisé pour signer les tokens de session de l’UI du Host. Cela configure la signature des sessions du Host, pas le moteur d’exécution de l’agent. Gardez ce secret privé. Lorsqu’il est défini, la déconnexion globale est indisponible car OhPiChamber ne peut pas faire tourner le secret de signature.
+
 ### `OPENCHAMBER_API_ONLY`
 
 Démarre OhPiChamber en mode headless lorsqu’il vaut `true` ou `1`. Les routes API restent disponibles pour les clients desktop et mobile, mais l’UI navigateur n’est pas servie.
@@ -55,6 +59,8 @@ Adresses des reverse proxies qui tournent sur une autre machine ou dans un autre
 ### `OPENCHAMBER_DATA_DIR`
 
 Remplace le dossier de données OhPiChamber. La valeur par défaut est `~/.config/ohpichamber`.
+
+Tout ce qu’OhPiChamber stocke vit sous ce dossier : réglages, authentification, configurations de projet, thèmes, plans et modèles vocaux. Au démarrage avec un dossier de données personnalisé, les dossiers `projects`, `themes` et `speech-models` manquants sont copiés une fois depuis `~/.config/ohpichamber` ; les dossiers existants dans le dossier personnalisé ne sont jamais écrasés ni fusionnés, et les originaux restent en place.
 
 ### `OPENCHAMBER_CHATS_DIR`
 
@@ -111,6 +117,14 @@ Autorise les URL de base compatibles OpenAI distantes pour les fonctionnalités 
 Token d’authentification ngrok utilisé par les commandes de tunnel OhPiChamber. Vous pouvez aussi configurer ngrok avec `ngrok config add-authtoken <token>`.
 
 ## Helpers runtime
+
+### `OHPICHAMBER_BUN`
+
+Chemin explicite de l’exécutable Bun utilisé pour démarrer l’Agent Service.
+
+### `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`
+
+Chemin explicite de l’entrypoint du bundle du worker de l’Agent Service, utilisé avec `OHPICHAMBER_BUN`.
 
 ### `BUN_BINARY`
 

@@ -93,14 +93,3 @@ curl -fsS http://localhost:3000/api/agent/v1/ready
 ```
 
 HTTP 200 means the Agent Service is ready. Open `http://localhost:3000` and sign in with your UI password. Compose maps port `3000` and persists the container user's `~/.omp` in `./data/omp` and OhPiChamber data (`~/.config/ohpichamber`) in `./data/ohpichamber`.
-
-## Nix
-
-On NixOS, or any Linux with Nix, the flake in the OhPiChamber repository builds the same apps:
-
-```bash
-nix run github:Shizuku-Yume/ohpichamber        # web server on http://localhost:3000
-nix run github:Shizuku-Yume/ohpichamber#gui    # desktop app
-```
-
-The flake also exposes `packages.openchamber` and `packages.openchamber-desktop`, and a `nixosModules.openchamber` systemd module with `host`, `port`, `openFirewall` and `uiPasswordFile`. The password file is read through systemd's `LoadCredential`, so a root-owned 0400 secret works with the default dynamic user.

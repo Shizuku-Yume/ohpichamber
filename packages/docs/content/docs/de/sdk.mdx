@@ -7,9 +7,9 @@ description: Füge OhPiChamber mit ohpichamber-sdk ein eigenes Panel hinzu, inst
 
 Mit `ohpichamber-sdk` fügst du OhPiChamber ein eigenes Panel hinzu. Eine Erweiterung ist eine kleine Webseite, die OhPiChamber in der rechten Leiste anzeigt. Mit der App spricht sie über `connectHost()`: Sie kann das aktuelle Projekt und die Session lesen, Toasts anzeigen, Text ins Chatfeld setzen, eine Aufgabe an eine Session anhängen und, mit Zustimmung des Nutzers, Sessions starten und Prompts senden.
 
-Erweiterungen laufen in OhPiChamber im Web, auf dem Desktop und in der Mobile-App. Auf dem Handy erscheinen dein Panel und deine Seite nur, wenn du angibst, dass sie auf ein Handy passen; siehe [Auf dem Handy](#auf-dem-handy). VS Code lädt keine Erweiterungen.
+Erweiterungen laufen in OhPiChamber im Web, auf dem Desktop und in der Mobile-App. Auf dem Handy erscheinen dein Panel und deine Seite nur, wenn du angibst, dass sie auf ein Handy passen; siehe [Auf dem Handy](#auf-dem-handy).
 
-Die Website zeigt [alle Stellen, an denen eine Erweiterung etwas hinzufügen kann](https://openchamber.dev/de/extensions/build/), auf einer Karte.
+Alle Stellen, an denen eine Erweiterung etwas hinzufügen kann, sind in [Erweiterung bauen](/de/sdk/) auf einer Karte aufgelistet.
 
 ## Was eine Erweiterung ist
 
@@ -78,7 +78,7 @@ Du kannst auch eine lokale `.zip`-Datei oder einen https-Link zu einem Git-Repos
 
 `apiVersion` ist `1`. Jeden anderen Wert lehnt OhPiChamber ab.
 
-SDK 3 ersetzt den Transport über das Elternfenster von SDK 2 durch einen privaten, versionierten `MessagePort`-Bootstrap. Ein Panel, das noch das v1-`hello` von vor M3 sendet, kann keine Verbindung herstellen: OhPiChamber zeigt in seinem Panel eine Versionsabweichung und gewährt ihm weder Port noch Host-Zustand. Eine v1-Bootstrap-Ankündigung wird ohne jede Gewährung verworfen. Baue das Panel mit `ohpichamber-sdk` 3 neu. `apiVersion` bleibt `1`, weil sich das Manifestschema nicht geändert hat.
+SDK 3 ersetzt den Transport über das Elternfenster von SDK 2 durch einen privaten, versionierten `MessagePort`-Bootstrap. Ein Panel, das noch das ältere v1-Fenster-`hello` sendet, kann keine Verbindung herstellen: OhPiChamber zeigt in seinem Panel eine Versionsabweichung und gewährt ihm weder Port noch Host-Zustand. Eine v1-Bootstrap-Ankündigung wird ohne jede Gewährung verworfen. Baue das Panel mit `ohpichamber-sdk` 3 neu. `apiVersion` bleibt `1`, weil sich das Manifestschema nicht geändert hat.
 
 `engines.openchamber` ist optional. Trag die älteste OhPiChamber-Version ein, mit der deine Erweiterung funktioniert, als `1.0.0` oder `>=1.0.0`. Ältere Builds verweigern dann die Installation, statt später zu scheitern.
 
@@ -380,7 +380,7 @@ Wenn dein Anbieter ein eigenes Logo hat, zeigen die Modellauswahl und die Einste
 }
 ```
 
-Der Schlüssel ist die Anbieter-ID, wie OMP sie meldet. Der Wert ist eine `.svg`- oder `.png`-Datei in deinem Paket, bis zu 1 MB. Fehlt die Datei, ist sie leer oder größer, schlägt die Installation fehl. Ein Paket nennt bis zu 256 Anbieter, und zwei IDs können auf dieselbe Datei zeigen. Das Logo behält seine eigenen Farben, und `currentColor` in einer SVG folgt dem hellen oder dunklen Design. Es ersetzt ein Logo, das die App für diese ID mitbringt. Alles, was der Nutzer für diesen Anbieter festgelegt hat, geht vor. Bei einem Gleichstand gewinnt die zuerst installierte Erweiterung. Es ist keine Berechtigung nötig. Das Handy zeigt diese Logos auch; VS Code lädt keine Erweiterungen und zeigt sie daher nicht.
+Der Schlüssel ist die Anbieter-ID, wie OMP sie meldet. Der Wert ist eine `.svg`- oder `.png`-Datei in deinem Paket, bis zu 1 MB. Fehlt die Datei, ist sie leer oder größer, schlägt die Installation fehl. Ein Paket nennt bis zu 256 Anbieter, und zwei IDs können auf dieselbe Datei zeigen. Das Logo behält seine eigenen Farben, und `currentColor` in einer SVG folgt dem hellen oder dunklen Design. Es ersetzt ein Logo, das die App für diese ID mitbringt. Alles, was der Nutzer für diesen Anbieter festgelegt hat, geht vor. Bei einem Gleichstand gewinnt die zuerst installierte Erweiterung. Es ist keine Berechtigung nötig. Das Handy zeigt diese Logos auch.
 
 ## Auf dem Handy
 

@@ -40,6 +40,10 @@ Tarayıcı arayüzü için parola. Bunu localhost dışına bind ederken, tünel
 
 Güvendiğiniz bir cihazda oturumun kaç gün geçerli kalacağı. Varsayılan `7`.
 
+### `OPENCODE_JWT_SECRET`
+
+Host UI oturum token'larını imzalayan gizli anahtarı geçersiz kılan ortam değişkeninin eski adı. Agent çalışma zamanı yerine Host oturum imzalamasını yapılandırır. Bu anahtarı gizli tutun. Ayarlandığında, OhPiChamber imzalama anahtarını döndüremediği için genel oturum kapatma kullanılamaz.
+
 ### `OPENCHAMBER_API_ONLY`
 
 `true` ya da `1` olarak ayarlandığında OhPiChamber'ı headless modda başlatır. API rotaları masaüstü ve mobil istemciler için açık kalır, ama tarayıcı arayüzü sunulmaz.
@@ -55,6 +59,8 @@ Başka bir makinede veya başka bir konteynerde çalışan ters proxy'lerin adre
 ### `OPENCHAMBER_DATA_DIR`
 
 OhPiChamber veri dizinini geçersiz kılar. Varsayılan `~/.config/ohpichamber`.
+
+OhPiChamber'ın sakladığı her şey bu dizinin altında durur: ayarlar, kimlik doğrulama, proje yapılandırmaları, temalar, planlar ve konuşma modelleri. Özel bir veri diziniyle başlatıldığında eksik `projects`, `themes` ve `speech-models` klasörleri bir kereliğine `~/.config/ohpichamber` konumundan kopyalanır; özel dizindeki mevcut klasörler asla üzerine yazılmaz ya da birleştirilmez, orijinaller de yerinde kalır.
 
 ### `OPENCHAMBER_CHATS_DIR`
 
@@ -111,6 +117,14 @@ OhPiChamber ses özelliklerinin doğrudan OpenAI'yi çağırırken kullandığı
 OhPiChamber tunnel komutlarının kullandığı ngrok auth token. `ngrok config add-authtoken <token>` ile de yapılandırabilirsiniz.
 
 ## Runtime yardımcıları
+
+### `OHPICHAMBER_BUN`
+
+Agent Service'i başlatmak için kullanılan açık Bun yürütülebilir dosya yolu.
+
+### `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`
+
+`OHPICHAMBER_BUN` ile birlikte kullanılan, Agent Service worker paketinin açık entrypoint yolu.
 
 ### `BUN_BINARY`
 

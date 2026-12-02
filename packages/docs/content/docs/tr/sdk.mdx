@@ -7,9 +7,9 @@ description: "ohpichamber-sdk ile OhPiChamber'a kendi panelinizi ekleyin, bir kl
 
 OhPiChamber'a kendi panelinizi eklemek için `ohpichamber-sdk` kullanın. Eklenti, OhPiChamber'ın sağ şeritte gösterdiği küçük bir web sayfasıdır. Uygulamayla `connectHost()` üzerinden konuşur: geçerli projeyi ve oturumu okuyabilir, bildirim gösterebilir, sohbet kutusuna metin koyabilir, bir oturuma görev iliştirebilir ve kullanıcının onayıyla oturum başlatıp istem gönderebilir.
 
-Eklentiler OhPiChamber web, masaüstü ve mobil uygulamada çalışır. Telefonda paneliniz ve sayfanız yalnızca telefona uyduklarını belirttiğinizde görünür; bkz. [Telefonda](#telefonda). VS Code eklenti yüklemez.
+Eklentiler OhPiChamber web, masaüstü ve mobil uygulamada çalışır. Telefonda paneliniz ve sayfanız yalnızca telefona uyduklarını belirttiğinizde görünür; bkz. [Telefonda](#telefonda).
 
-Bir uzantının bir şey ekleyebildiği tüm yerler web sitesindeki [haritada](https://openchamber.dev/tr/extensions/build/) yer alır.
+Bir uzantının bir şey ekleyebildiği tüm yerler [Uzantı geliştirme](/tr/sdk/) sayfasındadır.
 
 ## Eklenti nedir
 
@@ -78,7 +78,7 @@ Yerel bir `.zip` dosyası ya da bir git deposuna veya zip dosyasına giden https
 
 `apiVersion` değeri `1`'dir. OhPiChamber başka değerleri reddeder.
 
-SDK 3, SDK 2'nin üst pencere taşımasını özel ve sürümlenmiş bir `MessagePort` önyüklemesiyle değiştirir. Hâlâ M3 öncesi v1 `hello` gönderen bir panel bağlanamaz: OhPiChamber panelinde sürüm uyuşmazlığı gösterir ve ona ne port ne de ana makine durumu verir. Bir v1 önyükleme duyurusu hiçbir şey verilmeden atılır. Paneli `ohpichamber-sdk` 3 ile yeniden derleyin. Şema değişmediği için `apiVersion` `1` olarak kalır.
+SDK 3, SDK 2'nin üst pencere taşımasını özel ve sürümlenmiş bir `MessagePort` önyüklemesiyle değiştirir. Hâlâ legacy v1 `hello` gönderen bir panel bağlanamaz: OhPiChamber panelinde sürüm uyuşmazlığı gösterir ve ona ne port ne de ana makine durumu verir. Bir v1 önyükleme duyurusu hiçbir şey verilmeden atılır. Paneli `ohpichamber-sdk` 3 ile yeniden derleyin. Şema değişmediği için `apiVersion` `1` olarak kalır.
 
 `engines.openchamber` isteğe bağlıdır. Eklentinizin çalıştığı en eski OhPiChamber sürümünü `1.0.0` veya `>=1.0.0` biçiminde yazın. Daha eski sürümler sonradan hata vermek yerine kurulumu reddeder.
 
@@ -380,7 +380,7 @@ Sağlayıcınızın kendi logosu olduğunda, model seçiciler ve Ayarlar genelli
 }
 ```
 
-Anahtar, OMP'un bildirdiği sağlayıcı kimliğidir. Değer, paketinizdeki en fazla 1 MB boyutunda bir `.svg` veya `.png` dosyasıdır. Eksik, boş veya daha büyük bir dosya kurulumu başarısız kılar. Bir paket en fazla 256 sağlayıcı adlandırır ve iki kimlik aynı dosyayı gösterebilir. Logo kendi renklerini korur ve SVG içindeki `currentColor` açık veya koyu temayı izler. Uygulamanın bu kimlik için getirdiği logonun yerine geçer. Kullanıcının bu sağlayıcı için ayarladıkları önce gelir, eşitlikte ilk kurulan eklenti kazanır. İzin gerekmez. Telefon da bu logoları gösterir; VS Code eklenti yüklemediği için göstermez.
+Anahtar, OMP'un bildirdiği sağlayıcı kimliğidir. Değer, paketinizdeki en fazla 1 MB boyutunda bir `.svg` veya `.png` dosyasıdır. Eksik, boş veya daha büyük bir dosya kurulumu başarısız kılar. Bir paket en fazla 256 sağlayıcı adlandırır ve iki kimlik aynı dosyayı gösterebilir. Logo kendi renklerini korur ve SVG içindeki `currentColor` açık veya koyu temayı izler. Uygulamanın bu kimlik için getirdiği logonun yerine geçer. Kullanıcının bu sağlayıcı için ayarladıkları önce gelir, eşitlikte ilk kurulan eklenti kazanır. İzin gerekmez. Telefon da bu logoları gösterir.
 
 ## Telefonda
 

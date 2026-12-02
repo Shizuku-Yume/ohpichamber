@@ -7,9 +7,9 @@ description: Dodaj własny panel do OhPiChamber za pomocą ohpichamber-sdk, zain
 
 Użyj `ohpichamber-sdk`, aby dodać własny panel do OhPiChamber. Rozszerzenie to mała strona internetowa, którą OhPiChamber pokazuje na prawym pasku bocznym. Komunikuje się z aplikacją przez `connectHost()`: może odczytać bieżący projekt i sesję, pokazywać toasty, wstawiać tekst do pola czatu, dołączać zadanie do sesji, a za zgodą użytkownika także uruchamiać sesje i wysyłać prompty.
 
-Rozszerzenia działają w OhPiChamber web, desktop i w aplikacji mobilnej. Na telefonie twój panel i strona pojawiają się tylko wtedy, gdy zaznaczysz, że pasują do telefonu; zobacz [Na telefonie](#na-telefonie). VS Code nie ładuje rozszerzeń.
+Rozszerzenia działają w OhPiChamber web, desktop i w aplikacji mobilnej. Na telefonie twój panel i strona pojawiają się tylko wtedy, gdy zaznaczysz, że pasują do telefonu; zobacz [Na telefonie](#na-telefonie).
 
-Strona OhPiChamber pokazuje na mapie [wszystkie miejsca, w których rozszerzenie może coś dodać](https://openchamber.dev/pl/extensions/build/).
+Wszystkie miejsca, w których rozszerzenie może coś dodać, znajdują się w [Zbuduj rozszerzenie](/pl/sdk/).
 
 ## Czym jest rozszerzenie
 
@@ -78,7 +78,7 @@ Możesz też dodać lokalny plik `.zip` albo link https do repozytorium git lub 
 
 `apiVersion` to `1`. OhPiChamber odrzuca każdą inną wartość.
 
-SDK 3 zastępuje transport przez okno nadrzędne z SDK 2 prywatnym, wersjonowanym bootstrapem `MessagePort`. Panel, który nadal wysyła przedM3-owe `hello` v1, nie może się połączyć: OhPiChamber pokazuje w panelu niezgodność wersji i nie przyznaje mu portu ani stanu hosta. Ogłoszenie bootstrapu v1 jest odrzucane bez przyznawania czegokolwiek. Zbuduj panel ponownie z `ohpichamber-sdk` 3. `apiVersion` pozostaje `1`, ponieważ schemat manifestu się nie zmienił.
+SDK 3 zastępuje transport przez okno nadrzędne z SDK 2 prywatnym, wersjonowanym bootstrapem `MessagePort`. Panel, który nadal wysyła `hello` legacy v1, nie może się połączyć: OhPiChamber pokazuje w panelu niezgodność wersji i nie przyznaje mu portu ani stanu hosta. Ogłoszenie bootstrapu v1 jest odrzucane bez przyznawania czegokolwiek. Zbuduj panel ponownie z `ohpichamber-sdk` 3. `apiVersion` pozostaje `1`, ponieważ schemat manifestu się nie zmienił.
 
 `engines.openchamber` jest opcjonalne. Podaj najstarszą wersję OhPiChamber, z którą działa Twoje rozszerzenie, jako `1.0.0` lub `>=1.0.0`. Starsze wersje odmówią instalacji zamiast zawieść później.
 
@@ -380,7 +380,7 @@ Gdy Twój dostawca ma własne logo, selektory modeli i Ustawienia zwykle pokazuj
 }
 ```
 
-Klucz to ID dostawcy w postaci, w jakiej podaje je OMP. Wartość to plik `.svg` lub `.png` z pakietu, do 1 MB. Brakujący, pusty lub większy plik powoduje niepowodzenie instalacji. Pakiet wskazuje do 256 dostawców, a dwa ID mogą wskazywać ten sam plik. Logo zachowuje własne kolory, a `currentColor` w SVG podąża za jasnym lub ciemnym motywem. Zastępuje logo dołączone do aplikacji dla tego ID. To, co użytkownik ustawił dla tego dostawcy, ma pierwszeństwo, a przy remisie wygrywa rozszerzenie zainstalowane jako pierwsze. Nie jest potrzebne żadne uprawnienie. Telefon też pokazuje te logo; VS Code nie ładuje rozszerzeń, więc ich nie pokazuje.
+Klucz to ID dostawcy w postaci, w jakiej podaje je OMP. Wartość to plik `.svg` lub `.png` z pakietu, do 1 MB. Brakujący, pusty lub większy plik powoduje niepowodzenie instalacji. Pakiet wskazuje do 256 dostawców, a dwa ID mogą wskazywać ten sam plik. Logo zachowuje własne kolory, a `currentColor` w SVG podąża za jasnym lub ciemnym motywem. Zastępuje logo dołączone do aplikacji dla tego ID. To, co użytkownik ustawił dla tego dostawcy, ma pierwszeństwo, a przy remisie wygrywa rozszerzenie zainstalowane jako pierwsze. Nie jest potrzebne żadne uprawnienie. Telefon też pokazuje te logo.
 
 ## Na telefonie
 

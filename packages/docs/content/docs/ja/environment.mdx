@@ -40,6 +40,10 @@ OhPiChamber Web サーバーのバインドアドレスです。他のマシン�
 
 信頼したデバイスでのサインイン有効期間（日）です。既定値は `7` です。
 
+### `OPENCODE_JWT_SECRET`
+
+Host UI のセッショントークン署名に使うシークレットを上書きする、レガシーな環境変数名です。これはエージェントランタイムではなく Host のセッション署名を設定します。このシークレットは非公開にしてください。設定すると、OhPiChamber が署名シークレットをローテーションできないため、グローバルサインアウトは使えません。
+
 ### `OPENCHAMBER_API_ONLY`
 
 `true` または `1` に設定すると、OhPiChamber をヘッドレスモードで起動します。デスクトップおよびモバイルクライアント向けの API ルートは利用できますが、ブラウザ UI は配信されません。
@@ -56,7 +60,7 @@ OhPiChamber Web サーバーのバインドアドレスです。他のマシン�
 
 OhPiChamber のデータディレクトリを上書きします。デフォルトは `~/.config/ohpichamber` です。
 
-OhPiChamber が保存するものはすべてこのディレクトリ配下にあります: 設定、認証、プロジェクト設定、テーマ、プラン、音声モデル。バージョン 1.23 より前にカスタムディレクトリを使っていたインスタンスでは、初回起動時に `projects`、`themes`、`speech-models` フォルダーが `~/.config/ohpichamber` からここへコピーされます。元のフォルダーはそのまま残り、マージはされません。
+OhPiChamber が保存するものはすべてこのディレクトリ配下にあります: 設定、認証、プロジェクト設定、テーマ、プラン、音声モデル。カスタムデータディレクトリで起動したとき、不足している `projects`、`themes`、`speech-models` フォルダーは `~/.config/ohpichamber` から一度だけコピーされます。カスタムディレクトリに既存のフォルダーが上書きやマージされることはなく、元のフォルダーはそのまま残ります。
 
 ### `OPENCHAMBER_CHATS_DIR`
 
@@ -113,6 +117,14 @@ OhPiChamber の音声機能が OpenAI 本体を呼び出すときに使う API �
 OhPiChamber のトンネルコマンドで使う ngrok 認証トークンです。`ngrok config add-authtoken <token>` で ngrok 側に設定することもできます。
 
 ## ランタイムヘルパー
+
+### `OHPICHAMBER_BUN`
+
+Agent Service の起動に使う Bun 実行ファイルの明示的なパスです。
+
+### `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`
+
+`OHPICHAMBER_BUN` と併用する、Agent Service worker バンドルの明示的なエントリポイントパスです。
 
 ### `BUN_BINARY`
 

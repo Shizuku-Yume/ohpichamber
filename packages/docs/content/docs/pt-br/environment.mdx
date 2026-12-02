@@ -40,6 +40,10 @@ Quanto tempo dura o login no navegador, em horas, quando "confiar neste disposit
 
 Quanto tempo dura o login, em dias, num dispositivo marcado como confiável. O padrão é `7`.
 
+### `OPENCODE_JWT_SECRET`
+
+Nome legado da variável de ambiente que sobrescreve o segredo usado para assinar os tokens de sessão da Host UI. Configura a assinatura de sessão da Host, e não o runtime do agente. Mantenha este segredo em sigilo. Quando definido, o logout global fica indisponível porque o OhPiChamber não pode rotacionar o segredo de assinatura.
+
 ### `OPENCHAMBER_API_ONLY`
 
 Inicia o OhPiChamber em modo headless quando definido como `true` ou `1`. As rotas de API continuam disponíveis para clientes desktop e mobile, mas a UI do navegador não é servida.
@@ -55,6 +59,8 @@ Endereços de proxies reversos que rodam em outra máquina ou em outro contêine
 ### `OPENCHAMBER_DATA_DIR`
 
 Altera o diretório de dados do OhPiChamber. O padrão é `~/.config/ohpichamber`.
+
+Tudo o que o OhPiChamber armazena vive sob este diretório: configurações, autenticação, configurações de projetos, temas, planos e modelos de fala. Ao iniciar com um diretório de dados personalizado, as pastas `projects`, `themes` e `speech-models` que faltam são copiadas uma vez de `~/.config/ohpichamber`; pastas existentes no diretório personalizado nunca são sobrescritas ou mescladas, e os originais permanecem no lugar.
 
 ### `OPENCHAMBER_CHATS_DIR`
 
@@ -111,6 +117,14 @@ Permite base URLs remotas compatíveis com OpenAI para recursos de voz quando de
 Token de autenticação do ngrok usado pelos comandos de túnel do OhPiChamber. Você também pode configurar com `ngrok config add-authtoken <token>`.
 
 ## Auxiliares de runtime
+
+### `OHPICHAMBER_BUN`
+
+Caminho explícito do executável do Bun usado para iniciar o Agent Service.
+
+### `OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT`
+
+Caminho explícito do entrypoint do bundle do worker do Agent Service, usado junto com `OHPICHAMBER_BUN`.
 
 ### `BUN_BINARY`
 

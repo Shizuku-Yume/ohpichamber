@@ -36,7 +36,7 @@ When the answer has to come from someone else, such as a colleague or a manager,
 
 1. The agent makes one link per person. A card under its message lists each name with **Copy link** and **Copy PIN**.
 2. Send each person their link and PIN yourself, in any messenger.
-3. The person opens the link in a browser, enters the PIN and answers on the page. They don't need OpenChamber for that.
+3. The person opens the link in a browser, enters the PIN and answers on the page. They don't need OhPiChamber for that.
 4. Their answer comes back into the session that asked, with a notification for you. The agent reads it and carries on.
 
 The agent can also share a page people only read, such as a report with tables and charts. It has no form, and no answer comes back.
@@ -50,13 +50,13 @@ The card shows when each person opened the page and when they answered. **Open**
 - A link works for up to two working days, with Saturday and Sunday not counted. Ask the agent for a shorter time if you need one.
 - **Cancel link** in a person's menu on the card withdraws their link.
 - Too many wrong PINs lock the link.
-- OpenChamber doesn't check who answers: anyone with the link and the PIN can. The name on the card is the one you gave the agent.
+- OhPiChamber doesn't check who answers: anyone with the link and the PIN can. The name on the card is the one you gave the agent.
 - The page and the answer travel encrypted. The sharing service keeps only the encrypted copy and deletes it once the answer reaches you. The link without its PIN opens nothing.
-- Pages go through OpenChamber's sharing service, or through your own relay when you set one up in [Private Relay](/private-relay/).
+- Pages go through OhPiChamber's sharing service, or through your own relay when you set one up in [Private Relay](/private-relay/).
 
 ## Open a page someone shared with you
 
-With OpenChamber you can open a shared page in the app, so your own agent can read it and help you decide:
+With OhPiChamber you can open a shared page in the app, so your own agent can read it and help you decide:
 
 1. Paste the link into the chat input. It turns into a chip with a PIN field.
 2. Enter the PIN, write your question and send. The agent gets the page's content with your message, marked as another person's content.
@@ -68,12 +68,11 @@ The agent can suggest an answer, but only you can send it. The link and the PIN 
 
 ## Turn it on or off
 
-Agent pages are on by default. To turn them off, open **Settings → General → OpenChamber Tools** and switch off **Charts and mockups**.
+Agent pages are on by default. To turn them off, open **Settings → General → OhPiChamber Tools** and switch off **Charts and mockups**.
 
 ## Keep in mind
 
-- Agent pages need OpenChamber's own OpenCode server, like the [Agent Control Tool](/agent-control-tool/).
-- In the VS Code extension, shared links stay plain text, and a page the agent asks you to answer later shows without answer controls. Answer it in the desktop or web app.
+- Agent pages run through OhPiChamber's agent runtime, like the [Agent Control Tool](/agent-control-tool/).
 - In enterprise mode, sharing works only through your organization's own relay. Without one, the agent isn't offered sharing at all. See [Security](/security/).
 
 ## Related

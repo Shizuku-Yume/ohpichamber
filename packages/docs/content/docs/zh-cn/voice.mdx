@@ -11,7 +11,7 @@ description: 对 OhPiChamber 说话，并听它朗读回复。
 
 选择回复如何被朗读：
 
-- **browser** 使用浏览器可用的语音。Linux 桌面版需要安装 `speech-dispatcher`、客户端库 `libspeechd` 和 `espeak-ng` 等语音引擎。如果发行版不会自动启动 speech-dispatcher 服务，请启用该服务，然后重启 OpenChamber。
+- **browser** 使用浏览器可用的语音。Linux 桌面版需要安装 `speech-dispatcher`、客户端库 `libspeechd` 和 `espeak-ng` 等语音引擎。如果发行版不会自动启动 speech-dispatcher 服务，请启用该服务，然后重启 OhPiChamber。
 - **OpenAI** — OpenAI 的语音；粘贴你的 API 密钥并选择一种语音
 - **OpenAI-compatible** — 任何使用 OpenAI 格式的服务；输入它的 URL，并在 **声音** 中选择声音。如果服务列出其声音，**声音**会显示为下拉菜单，末尾的**自定义…**可输入任何其他声音名称；否则请直接输入名称。如果语音列表加载失败，输入框旁边会显示错误和 **重试** 按钮——输入框会保留你已有的声音，你仍然可以输入名称。如果服务的语音端点名称不同，请在 **端点路径** 中填入该路径；留空则保持 `/audio/speech`
 - **macOS say** — 内置的 `say` 命令，在拥有它的 Mac 上

@@ -11,7 +11,7 @@ El modo de voz te permite dictar mensajes y que las respuestas se te lean en voz
 
 Elige cómo se pronuncian las respuestas:
 
-- **browser** usa las voces disponibles en tu navegador. En Linux de escritorio, instala `speech-dispatcher`, su biblioteca cliente `libspeechd` y un motor de voz como `espeak-ng`. Activa el servicio speech-dispatcher si tu distribución no lo inicia automáticamente y reinicia OpenChamber.
+- **browser** usa las voces disponibles en tu navegador. En Linux de escritorio, instala `speech-dispatcher`, su biblioteca cliente `libspeechd` y un motor de voz como `espeak-ng`. Activa el servicio speech-dispatcher si tu distribución no lo inicia automáticamente y reinicia OhPiChamber.
 - **OpenAI** — las voces de OpenAI; pega tu clave de API y elige una voz
 - **compatible con OpenAI** — cualquier servicio que hable el formato de OpenAI; introduce su URL y elige la voz en **Voz**. Si el servicio publica la lista de sus voces, **Voz** es un desplegable que termina en **Personalizada…** para cualquier otro nombre de voz; si no, escribe el nombre. Si la lista de voces no se puede cargar, aparece un error junto al campo con un botón **Reintentar** — el campo conserva la voz que ya tenías y puedes seguir escribiendo el nombre. Si el servicio nombra su endpoint de voz de otra forma, pon esa ruta en **Ruta del endpoint**; dejarlo vacío mantiene `/audio/speech`
 - **macOS say** — el comando `say` integrado, en los Mac que lo tienen

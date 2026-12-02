@@ -25,18 +25,18 @@ To skip the questions, pick **Quick worktree** in the same branch menu: OhPiCham
 
 Every new worktree is a fresh checkout, so a large project can spend minutes installing dependencies before anything runs. A copy-on-write tool makes the worktree as a clone of a checkout you already have instead: `node_modules`, `.venv` and build output come along and take no extra disk space until they change.
 
-To use one, open the project's settings, go to **Worktrees**, and enter your tool's command under **Worktree creation**. OpenChamber makes the branch first, then runs the command in the project root with two environment variables:
+To use one, open the project's settings, go to **Worktrees**, and enter your tool's command under **Worktree creation**. OhPiChamber makes the branch first, then runs the command in the project root with two environment variables:
 
 - `$WORKTREE_PATH` is the folder to create the worktree in. It doesn't exist yet.
 - `$WORKTREE_BRANCH` is the branch to check out there. It already exists.
 
-This command does what OpenChamber does without one; put your tool's command in place of `git worktree add`:
+This command does what OhPiChamber does without one; put your tool's command in place of `git worktree add`:
 
 ```bash
 git worktree add "$WORKTREE_PATH" "$WORKTREE_BRANCH"
 ```
 
-The worktree then shows up in the sidebar like any other, and the project's setup commands run in it. If the tool keeps the checkout somewhere else and leaves a link at `$WORKTREE_PATH`, OpenChamber works in the real folder. If the command fails, OpenChamber shows its output and deletes the branch it made. Deleting the worktree later works even when the tool locked it.
+The worktree then shows up in the sidebar like any other, and the project's setup commands run in it. If the tool keeps the checkout somewhere else and leaves a link at `$WORKTREE_PATH`, OhPiChamber works in the real folder. If the command fails, OhPiChamber shows its output and deletes the branch it made. Deleting the worktree later works even when the tool locked it.
 
 The command is only yours: it isn't saved in the repository, so teammates without the tool keep the usual creation. Leave the field empty to go back to git. Worktrees for a pull request from someone's fork always use git.
 

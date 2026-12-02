@@ -15,12 +15,55 @@ Zaplanowane zadanie uruchamia za Ciebie prompt według harmonogramu — na przyk
    - **daily** — o jednej lub kilku porach każdego dnia
    - **weekly** — w wybrane dni tygodnia i godziny
    - **once** — jedna data i godzina
+   - **cron** — dowolne wyrażenie cron
 4. Ustaw, co robi: prompt do wysłania oraz dostawcę, model i agenta do użycia. Promptem może być polecenie z ukośnikiem, jak `/review`.
 5. Zapisz i upewnij się, że zadanie jest włączone.
 
 Dowolne zadanie możesz uruchomić natychmiast za pomocą **run now**, aby sprawdzić, czy robi to, czego oczekujesz.
 
-Zaznacz **Uruchom jako cel**, aby uruchomienie doprowadziło prompt do końca zamiast zatrzymywać się po jednej odpowiedzi — zobacz [Cele sesji](/session-goals/).
+Zaznacz **Uruchom jako cel**, aby uruchomienie doprowadziło prompt do końca zamiast zatrzymywać się po jednej odpowiedzi — zobacz [Cele sesji](/pl/session-goals/).
+
+## Pętle: zaplanowane zadania jako pliki markdown
+
+**Pętla** to zaplanowane zadanie zdefiniowane jako przenośny plik markdown, który możesz zacommitować do repozytorium. Wrzuć plik do `.agents/loops/` i otwórz listę zaplanowanych zadań, aby go zsynchronizować — restart serwera nie jest potrzebny:
+
+```markdown
+---
+name: daily-digest
+schedule: "0 9 * * *"
+enabled: true
+model: anthropic/claude-sonnet-4-5
+agent: plan
+timezone: Europe/Kyiv
+---
+Summarize repository changes since yesterday and post the digest.
+```
+
+### Gdzie znajdują się pliki
+
+- **Zakres projektu** — `.agents/loops/*.md` w katalogu projektu lub dowolnym katalogu nadrzędnym aż do katalogu głównego worktree git.
+- **Zakres użytkownika** — `~/.agents/loops/*.md` dotyczy każdego projektu, który otwierasz.
+
+Jeśli pętla projektu i pętla użytkownika mają tę samą nazwę, wygrywa pętla projektu.
+
+### Pola
+
+| Pole | Znaczenie |
+|---|---|
+| `name` | Nazwa zadania (wymagana, maksymalnie 80 znaków). |
+| `schedule` | Wyrażenie cron (wymagane) — pliki pętli obsługują tylko cron. |
+| `enabled` | Ustaw `true`, aby uruchamiać. Pętle są **domyślnie wyłączone**, więc samo zacommitowanie pliku nigdy nie uruchomi zadania. Pętla, która przyszła z repozytorium, czeka też, aż włączysz ją w Zaplanowanych zadaniach na swojej maszynie, i ponownie po zmianie harmonogramu, modelu lub promptu. Pętle w `~/.agents/loops` uruchamiają się już przy samym `true`. |
+| `model` | `provider/model` (wymagany), np. `anthropic/claude-sonnet-4-5`. |
+| `agent` | Agent do użycia (opcjonalny). |
+| `timezone` | Strefa czasowa IANA (opcjonalna, domyślnie strefa serwera). |
+| body | Prompt do wykonania (wymagany). Może być poleceniem z ukośnikiem, jak `/review src/`. |
+
+### Jak zachowują się pętle
+
+- **Plik jest autorytatywny**, dopóki istnieje. **Edytuj** otwiera go we wbudowanym edytorze plików, przełącznik włączenia aktualizuje jego frontmatter, a usunięcie zadania usuwa plik markdown po potwierdzeniu. **Run now** pozostaje dostępne.
+- Stan wykonania (ostatnie uruchomienie, następne uruchomienie, status) żyje w konfiguracji projektu i nigdy nie jest zapisywany z powrotem do pliku markdown.
+- Zmiana pola `name` zmienia nazwę zadania w miejscu. Jeśli plik pętli chwilowo nie daje się sparsować (w trakcie edycji, konflikt scalania), jego zadanie jest zachowane z ostatnią poprawną definicją, dopóki plik nie zostanie naprawiony.
+- Harmonogramy `daily`/`weekly`/`once` i ustawienia celu pozostają dostępne tylko w interfejsie; pliki pętli zawsze używają crona.
 
 ## Jak wygląda sukces
 

@@ -9,9 +9,9 @@ This package owns the browser UI build, the Host Gateway HTTP and WebSocket serv
 
 ### Migration status
 
-OhPiChamber's retained Host Gateway infrastructure lives in the dedicated `server/lib/host/` modules; the extracted Host owner is documented in [`server/lib/host/DOCUMENTATION.md`](server/lib/host/DOCUMENTATION.md). The Host Gateway has no production proxy registration or Host-managed OpenCode lifecycle: the unmounted legacy `proxy.js` was deleted with the in-space runtime, and normal agent execution uses the OMP Agent Service through Canonical API `/api/agent/v1`. `server/lib/opencode/` now holds historical notes only. Isolated spaces run no agent runtime and stay behind the server-owned release gate until the OMP space runtime is built.
+OhPiChamber's Host Gateway infrastructure lives in `server/lib/host/` (see [`server/lib/host/DOCUMENTATION.md`](server/lib/host/DOCUMENTATION.md)). Agent execution runs through the supervised Bun OMP Agent Service behind Canonical API `/api/agent/v1`; no OpenCode binary or legacy `proxy.js` is used (`server/lib/opencode/` holds historical notes only). Isolated spaces remain behind the server-owned release gate (`ISOLATED_SPACES_RELEASED = false`).
 
-Production startup now starts the supervised Bun OMP Agent Service after the Host listener, Git credential-helper publication and shutdown handlers are ready. No OpenCode binary is required or automatically started. Canonical readiness is `/api/agent/v1/ready`; startup failure leaves canonical operations unavailable, without an alternate engine. Electron Agent Runtime staging is implemented and verified, while packaged Electron UI/runtime certification remains open; standalone npm package runtime bundling is addressed in M5 (`m5-release-surfaces`). Credential handoff is explicit and private; startup never imports credentials.
+Production startup launches the supervised Bun OMP Agent Service after the Host listener, Git credential-helper publication, and shutdown handlers are ready. Canonical readiness is `/api/agent/v1/ready`; startup failure leaves canonical operations unavailable without a fallback engine. Packaged npm distribution (`prepack.mjs`) and Electron staging bundle the pinned OMP runtime, standalone SDK, and platform native assets. Credential handoff is explicit and private; startup never imports credentials.
 
 Full project overview, screenshots, and architecture documents live in the repository root and `.workflow/omp-migration/`.
 
@@ -23,7 +23,7 @@ curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scrip
 
 Or install manually: `bun add -g ohpichamber` (or npm, pnpm, yarn).
 
-> **Runtime prerequisites:** Node.js 24.14+ for the Host, Bun 1.4.4+ on PATH for the supervised Agent Service, and built Agent Service entries with their installed pinned SDK/native dependencies. An OpenCode CLI is not a startup prerequisite. Standalone distribution bundles the pinned OMP runtime and platform native assets.
+> **Runtime prerequisites:** Node.js 24.14+ for the Host, Bun 1.3.14+ on PATH for the supervised Agent Service (use the Bun version pinned in root `package.json` when building or packing from source), and built Agent Service entries with their installed pinned SDK/native dependencies. An OpenCode CLI is not a startup prerequisite. Standalone distribution bundles the pinned OMP runtime and platform native assets.
 
 
 ### The `omp` terminal command
@@ -178,7 +178,6 @@ The Host starts the supervised Bun OMP Agent Service automatically behind `/api/
 | `OPENCHAMBER_SKIP_API_COMPRESSION` | Set to `true` to disable gzip compression for `/api/*` responses |
 | `OPENCHAMBER_COMPRESS_API` | Set to `true` to force `/api/*` compression, or `false` to disable it. Desktop runtime disables API compression by default to reduce local CPU overhead |
 | `OPENCHAMBER_FS_UPLOAD_MAX_BYTES` | Maximum file upload size in bytes (default: 100 MiB) |
-| `OPENCHAMBER_PROXY_TIMEOUT_MS` | OpenCode upstream proxy deadline in milliseconds. Accepts integers from `0` to `2147483647`; defaults to `240000` (4 minutes). Invalid values warn and keep the default. `0` disables this proxy deadline, allowing unbounded waits until the client disconnects. Other client and upstream timeouts still apply. VS Code's separate extension bridge is unchanged. |
 | `OPENCHAMBER_TERMINAL_SHELL` | Preferred terminal shell executable used by the `Auto` setting before platform defaults |
 
 </details>

@@ -222,10 +222,6 @@ other language mirrors the English files under a locale folder.
 > different rules. Everything else (`uk`, `es`, `ko`, `pl`, `fr`, `de`, `ja`, `tr`, `nl`, `en`) is identical
 > in both columns.
 
-This locale set is mirrored in the website at
-`openchamber-website/apps/docs/astro.config.mjs` (`locales`). If a language is
-added or removed, update both places.
-
 ### Translate a page
 
 Mirror the English file under each locale folder, keeping the **exact same
@@ -320,17 +316,8 @@ translations** — and fails if any page is missing `title` or `description`
 frontmatter, or if a sidebar `link` does not resolve to an English page. Run it
 after adding or translating pages.
 
-## Sync into openchamber-website
+## Packaging and release
 
-`openchamber-website` renders/deploys docs via Starlight in `apps/docs`.
+Documentation source lives in `packages/docs/` and is read directly on GitHub; there is no separate website repository deployment.
 
-After docs content updates here:
-
-1. copy `packages/docs/content/docs/*` -> `openchamber-website/apps/docs/src/content/docs/*`
-   (this is recursive, so locale folders like `uk/` and `zh-cn/` carry over with
-   no extra steps)
-2. map `packages/docs/sidebar.config.json` into `openchamber-website/apps/docs/astro.config.mjs` sidebar
-   (the `translations` maps carry over as-is)
-3. run docs checks/build in website repo
-
-Automation support exists in `.github/workflows/docs-source.yml` (release/manual packaging of docs source artifact).
+`.github/workflows/docs-source.yml` validates docs (`bun run docs:validate`) and packages `packages/docs/` into `openchamber-docs-source-<sha>.tar.gz` on pushes to `main`, published releases, or manual `workflow_dispatch`. See [DEPLOYMENT.md](./DEPLOYMENT.md).

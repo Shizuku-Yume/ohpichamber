@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { JsonValue } from '../shared/json-values.js';
-import type { SanitizedSettings, SettingsDocument } from './settings-helpers.js';
 
 const SIDEBAR_BUILTIN_SECTION_IDS = ['pages', 'chats', 'pinned', 'work', 'projects'];
 const SIDEBAR_SECTIONS_STORED_MAX = 24 + SIDEBAR_BUILTIN_SECTION_IDS.length;
@@ -20,7 +19,6 @@ const sidebarIdList = (schema: z.ZodString) => z.array(z.unknown()).transform((e
 ));
 const sidebarIds = sidebarIdList(sidebarSectionIdSchema);
 const sidebarProjectIds = sidebarIdList(z.string().trim().min(1).max(4096));
-const sidebarPageIds = sidebarIdList(z.string().trim().min(1).max(128));
 const sidebarSectionSchema = z.union([
   z.object({ kind: z.literal('builtin'), id: z.enum(SIDEBAR_BUILTIN_SECTION_IDS) }),
   z.object({
@@ -76,32 +74,4 @@ export const keepOmittedBuiltinSections = (stored: SidebarSection[], incoming: S
   return result;
 };
 
-const sanitizeSidebarPinLists = (entries: readonly unknown[]) => {
-  const result: { id: string; name: string }[] = [];
-  const seen = new Set(['pinned']);
-  for (const entry of entries) {
-    const parsed = z.object({ id: sidebarSectionIdSchema, name: sidebarSectionNameSchema }).safeParse(entry);
-    if (!parsed.success || seen.has(parsed.data.id) || result.length >= 24) continue;
-    seen.add(parsed.data.id);
-    result.push(parsed.data);
-  }
-  return result;
-};
 
-export const sanitizeSidebarSettings = (candidate: SettingsDocument, result: SanitizedSettings) => {
-  if (Array.isArray(candidate.sidebarSections)) {
-    result.sidebarSections = sanitizeSidebarSections(candidate.sidebarSections);
-  }
-  if (Array.isArray(candidate.sidebarPinLists)) {
-    result.sidebarPinLists = sanitizeSidebarPinLists(candidate.sidebarPinLists);
-  }
-  if (Array.isArray(candidate.sidebarHiddenSections)) {
-    result.sidebarHiddenSections = [...new Set(candidate.sidebarHiddenSections.flatMap((entry) => {
-      const parsed = sidebarSectionIdSchema.safeParse(entry);
-      return parsed.success ? [parsed.data] : [];
-    }))];
-  }
-  for (const key of ['sidebarPageOrder', 'sidebarHiddenPages'] as const) {
-    if (Array.isArray(candidate[key])) result[key] = sidebarPageIds.parse(candidate[key]);
-  }
-};

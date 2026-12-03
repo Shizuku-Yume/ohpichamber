@@ -79,7 +79,7 @@ export const createExternalSettingsReconciler = ({
       if (!('value' in fields.themeId) && Object.keys(fields.themeId.surfaces ?? {}).length === 0) delete fields.themeId;
     }
     if (!preferenceChanges.includes('themeId')) {
-      for (const surface of ['desktop', 'web', 'mobile', 'vscode'] as const) {
+      for (const surface of ['desktop', 'web', 'mobile'] as const) {
         const variants = ['lightThemeId', 'darkThemeId'].filter((key) => preferenceChanges.includes(key)
           && fields[key]?.surfaces?.[surface]
           && JSON.stringify(previousPreferences[key]?.surfaces?.[surface]?.value) !== JSON.stringify(fields[key]?.surfaces?.[surface]?.value));

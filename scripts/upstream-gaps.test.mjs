@@ -613,3 +613,33 @@ export const sanitizeSettingsUpdate = (candidate: Record<string, unknown>) => {
   assert.equal(missing.status, 1, missing.output);
   assert.match(missing.output, /missing from settings-helpers.js sanitizer/);
 });
+
+test('a registry descriptor kind the runtime does not support is reported as a sanitizer gap', () => {
+  const fixture = makeFixture({
+    ...baseFiles(),
+    'packages/ui/src/lib/settings/registry.ts': [
+      'export const registryFields = {',
+      '  demoFlag: { scope: \'profile\', validate: { kind: \'boolean\' } },',
+      '  mysteryFlag: { scope: \'profile\', validate: { kind: \'bogusKind\' } },',
+      '};',
+    ].join('\n'),
+    'packages/web/server/lib/settings/settings-registry.json': JSON.stringify({
+      fields: {
+        demoFlag: { scope: 'profile', validate: { kind: 'boolean' } },
+        mysteryFlag: { scope: 'profile', validate: { kind: 'bogusKind' } },
+      },
+    }),
+    'packages/web/server/lib/settings/settings-validation.ts': [
+      'const GENERIC_KINDS = new Set([',
+      "  'boolean',",
+      ']);',
+      'export const isGenericValidationKind = (kind) => GENERIC_KINDS.has(kind);',
+    ].join('\n'),
+    'packages/web/server/lib/settings/settings-custom-validation.ts': 'export const customValidationHandlers = {};',
+    'packages/web/server/lib/settings/settings-helpers.ts': 'export const sanitizeSettingsUpdate = () => ({});',
+  });
+  const result = runGuardrail(fixture);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /mysteryFlag/);
+  assert.doesNotMatch(result.output, /demoFlag.*settings-helpers/s);
+});

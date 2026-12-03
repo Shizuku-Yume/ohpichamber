@@ -3,67 +3,130 @@
   "fields": {
     "chatWidth": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "default",
+          "wider",
+          "full"
+        ]
+      }
     },
     "wideChatLayoutEnabled": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "cornerRadius": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "clampedInteger",
+        "min": 0,
+        "max": 32
+      }
     },
     "fileEditorWrapLines": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "terminalOpenOnProjectAction": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentBrowserSharesLogins": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentTerminalToolEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentActionsToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentScriptWaitsEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "questionsInChat": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "savePastedImagesAsFiles": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "collapsedModelProviders": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "normalizedStringArray"
+      }
     },
     "recentAgents": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "normalizedStringArray"
+      }
     },
     "recentEfforts": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "recentEfforts"
+      }
     },
     "layoutAnimations": {
       "scope": "profile",
       "surfaces": [
         "web",
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "openLinksInBrowserPanel": {
       "scope": "profile",
       "surfaces": [
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "liveBrowserTabLimit": {
       "scope": "profile",
       "surfaces": [
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "integerInRange",
+        "min": 1,
+        "max": 20
+      }
     },
     "openTrackerLinksOnBoard": {
       "scope": "profile",
@@ -71,117 +134,238 @@
         "web",
         "desktop",
         "mobile"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "worktreeArchiveOnDoneEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentKnowledgeToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentRenderToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "permissionDefaultMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "permissionDefaultMode"
+      }
     },
     "permissionAutoAccept": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "permissionAutoAccept"
+      }
     },
     "sessionGoalChecker": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "classifier",
+          "small-model"
+        ]
+      }
     },
     "sessionGoalMaxAutoTurns": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "integerInRange",
+        "min": 1,
+        "max": 200
+      }
     },
     "planModeAllowAgents": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentWorkflowToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "mobileReturnKeySends": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "themeId": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "nonEmptyString"
+      }
     },
     "useSystemTheme": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "themeVariant": {
       "scope": "profile",
-      "derived": true
+      "derived": true,
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "light",
+          "dark"
+        ]
+      }
     },
     "lightThemeId": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "nonEmptyString"
+      }
     },
     "darkThemeId": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "nonEmptyString"
+      }
     },
     "sttPrompt": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringCapped",
+        "max": 4096
+      }
     },
     "locale": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "en",
+          "de",
+          "fr",
+          "nl",
+          "zh-CN",
+          "zh-TW",
+          "uk",
+          "es",
+          "pt-BR",
+          "ko",
+          "pl",
+          "ja",
+          "tr",
+          "ar",
+          "he"
+        ]
+      }
     },
     "lastDirectory": {
       "scope": "instance",
-      "adopt": "bootstrap-only"
+      "adopt": "bootstrap-only",
+      "validate": {
+        "kind": "custom",
+        "name": "lastDirectory"
+      }
     },
     "homeDirectory": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "homeDirectory"
+      }
     },
     "projects": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "projects"
+      }
     },
     "activeProjectId": {
       "scope": "instance",
-      "adopt": "bootstrap-only"
+      "adopt": "bootstrap-only",
+      "validate": {
+        "kind": "nonEmptyString"
+      }
     },
     "pinnedDirectories": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "pinnedDirectories"
+      }
     },
     "desktopLanAccessEnabled": {
       "scope": "instance",
       "surfaces": [
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "desktopKeepAwakeEnabled": {
       "scope": "instance",
       "surfaces": [
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "desktopMinimizeToTrayEnabled": {
       "scope": "instance",
       "surfaces": [
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "desktopMacMenuBarEnabled": {
       "scope": "instance",
       "surfaces": [
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "desktopLinuxNativeFrame": {
       "scope": "instance",
       "surfaces": [
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "desktopUiPassword": {
       "scope": "instance",
       "surfaces": [
         "desktop"
       ],
-      "secret": true
+      "secret": true,
+      "validate": {
+        "kind": "trimmedString"
+      }
     },
     "hasDesktopUiPassword": {
       "scope": "instance",
@@ -205,19 +389,36 @@
       "computed": true
     },
     "githubClientId": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "nonEmptyTrimmedString"
+      }
     },
     "githubScopes": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "nonEmptyTrimmedString"
+      }
     },
     "gitlabClientId": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "nonEmptyTrimmedString"
+      }
     },
     "skillCatalogs": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "skillCatalogs"
+      }
     },
     "defaultGitIdentityId": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "clearableString"
+      }
     },
     "messageSearchEnabled": {
       "scope": "instance",
@@ -225,7 +426,10 @@
         "web",
         "desktop",
         "mobile"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "messageSearchReasoningEnabled": {
       "scope": "instance",
@@ -233,28 +437,52 @@
         "web",
         "desktop",
         "mobile"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentControlToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentScheduleToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentUsageToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentSecretToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentWebToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "browserProvider": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "nonEmptyTrimmedString"
+      }
     },
     "agentNotifyToolEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "agentWorkflowFeatureAvailable": {
       "scope": "instance",
@@ -265,294 +493,666 @@
       "computed": true
     },
     "autoDeleteEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "autoDeleteAfterDays": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "clampedInteger",
+        "min": 1,
+        "max": 365
+      }
     },
     "sessionRetentionOnlyArchived": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionRetentionIncludeInWork": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionRetentionAction": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "archive",
+          "delete"
+        ]
+      }
     },
     "mergedWorktreeCleanupEnabled": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "terminalShell": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "terminalShell"
+      }
     },
     "terminalLoginShells": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "terminalLoginShells"
+      }
     },
     "openInAppId": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "nonEmptyTrimmedString"
+      }
     },
     "dictationEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "dictationAutoSend": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sttProvider": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "sttProvider"
+      }
     },
     "sttServerUrl": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "trimmedStringMax",
+        "max": 2048
+      }
     },
     "sttEndpointPath": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "trimmedStringMax",
+        "max": 1024
+      }
     },
     "sttModel": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "trimmedStringMax",
+        "max": 256
+      }
     },
     "sttLocalModel": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "trimmedStringMax",
+        "max": 256
+      }
     },
     "sttLanguage": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "trimmedStringMax",
+        "max": 64
+      }
     },
     "sttCorrectTranscript": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "tunnelProvider": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "tunnelProvider"
+      }
     },
     "tunnelMode": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "tunnelMode"
+      }
     },
     "tunnelHttpsPort": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "integerInRange",
+        "min": 1,
+        "max": 65535
+      }
     },
     "tunnelBootstrapTtlMs": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "tunnelBootstrapTtl"
+      }
     },
     "tunnelSessionTtlMs": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "tunnelSessionTtl"
+      }
     },
     "managedLocalTunnelConfigPath": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "managedLocalTunnelConfigPath"
+      }
     },
     "managedRemoteTunnelHostname": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "managedRemoteTunnelHostname"
+      }
     },
     "managedRemoteTunnelToken": {
       "scope": "instance",
-      "secret": true
+      "secret": true,
+      "validate": {
+        "kind": "custom",
+        "name": "managedRemoteTunnelToken"
+      }
     },
     "hasManagedRemoteTunnelToken": {
       "scope": "instance",
       "computed": true
     },
     "managedRemoteTunnelPresets": {
-      "scope": "instance"
+      "scope": "instance",
+      "validate": {
+        "kind": "custom",
+        "name": "managedRemoteTunnelPresets"
+      }
     },
     "managedRemoteTunnelPresetTokens": {
       "scope": "instance",
-      "secret": true
+      "secret": true,
+      "validate": {
+        "kind": "custom",
+        "name": "managedRemoteTunnelPresetTokens"
+      }
     },
     "sidebarProjectDisplayMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "all",
+          "single"
+        ]
+      }
     },
     "sidebarListSessionGrouping": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "project",
+          "time"
+        ]
+      }
     },
     "sidebarGrouping": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "project",
+          "time"
+        ]
+      }
     },
     "sidebarKeepWorkInPlace": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sidebarKeepPinnedInPlace": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionWorkIncludesPinned": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sidebarSessionBatchSize": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "clampedInteger",
+        "min": 3,
+        "max": 50
+      }
     },
     "sidebarProjectSortOrder": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "manual",
+          "a-z",
+          "z-a",
+          "date-added",
+          "recent"
+        ]
+      }
     },
     "sidebarShowChatsSection": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sidebarShowWorkSection": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sidebarShowPinnedSection": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sidebarDetailedZoneRows": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sidebarShowSubagentSessions": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sidebarSections": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "sidebarSections"
+      }
     },
     "sidebarPinLists": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "sidebarPinLists"
+      }
     },
     "sidebarHiddenSections": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "custom",
+        "name": "sidebarHiddenSections"
+      }
     },
     "sidebarPageOrder": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "sidebarPageOrder"
+      }
     },
     "sidebarHiddenPages": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "sidebarHiddenPages"
+      }
     },
     "workStatusSectionOrder": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringSet"
+      }
     },
     "workStatusPanelEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "workStatusHiddenSections": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringSet"
+      }
     },
     "workStatusHiddenSectionsExplicit": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "showReasoningTraces": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "streamingAutoFollowEnabled": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "collapsibleThinkingBlocks": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "expandReasoningWhileStreaming": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "showTextJustificationActivity": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "chatRenderMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "sorted",
+          "live"
+        ],
+        "trim": true
+      }
     },
     "activityRenderMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "activityRenderMode"
+      }
     },
     "mermaidRenderingMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "svg",
+          "ascii"
+        ],
+        "trim": true
+      }
     },
     "userMessageRenderingMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "markdown",
+          "plain"
+        ],
+        "trim": true
+      }
     },
     "collapsibleUserMessages": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "stickyUserHeader": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "promptNavigatorEnabled": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "showSplitAssistantMessageActions": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "showToolFileIcons": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "codeBlockLineWrap": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "tableCellWrap": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "copyMessagesAsPlainText": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "showTurnChangedFiles": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "toolJsonViewMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "summary",
+          "formatted",
+          "raw"
+        ],
+        "trim": true
+      }
     },
     "timeFormatPreference": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "auto",
+          "12h",
+          "24h"
+        ],
+        "trim": true
+      }
     },
     "weekStartPreference": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "auto",
+          "sunday",
+          "monday"
+        ],
+        "trim": true
+      }
     },
     "diffLayoutPreference": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "dynamic",
+          "inline",
+          "side-by-side"
+        ],
+        "trim": true
+      }
     },
     "diffWrapLines": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "diffHideWhitespace": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "referencePreviewNewestFirst": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "referencePreviewCollapseDescription": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "gitChangesViewMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "flat",
+          "tree"
+        ],
+        "trim": true
+      }
     },
     "gitmojiEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "generateCommitMessages": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "commitMessageReasoning": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "commitMessageNotes": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "commitMessageChangeId": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "defaultFileViewerPreview": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "directoryShowHidden": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "filesViewShowGitignored": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "fileEditorKeymap": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "default",
+          "vim"
+        ],
+        "trim": true
+      }
     },
     "fileEditorVimMappings": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringMax",
+        "max": 10000
+      }
     },
     "autoSaveEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "confirmFileTreeMove": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "autoCreateWorktree": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "terminalCloseOnExit": {
       "scope": "profile",
@@ -560,152 +1160,345 @@
         "web",
         "desktop",
         "mobile"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionTabsEnabled": {
       "scope": "profile",
       "surfaces": [
         "web",
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionTabsPerWorkspace": {
       "scope": "profile",
       "surfaces": [
         "web",
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "allowPromptingSubagentSessions": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "inputSpellcheckEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "enterToSend": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "enterToSendConfigured": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "persistChatDraft": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "largeTextPasteBehavior": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "ask",
+          "attach",
+          "inline",
+          "inline-double-paste"
+        ],
+        "trim": true
+      }
     },
     "selectionApprovalText": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringMax",
+        "max": 1000
+      }
     },
     "followUpBehavior": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "followUpBehavior"
+      }
     },
     "queueModeEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "queueModeEnabled"
+      }
     },
     "inputHistoryScope": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "global",
+          "session"
+        ]
+      }
     },
     "inputHistoryLimit": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "integerInRange",
+        "min": 1,
+        "max": 100
+      }
     },
     "draftStarters": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "draftStarters"
+      }
     },
     "draftStartersVisible": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "draftStartersCraftGoalAdded": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "draftStartersScheduleTaskAdded": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "chatsDefaultModel": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "clearableString"
+      }
     },
     "chatsDefaultVariant": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "clearableString"
+      }
     },
     "documentAttachBehavior": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "ask",
+          "save",
+          "convert"
+        ],
+        "trim": true
+      }
     },
     "fontSize": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "clampedInteger",
+        "min": 50,
+        "max": 200
+      }
     },
     "chatFontSize": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "clampedInteger",
+        "min": 50,
+        "max": 200
+      }
     },
     "terminalFontSize": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "clampedInteger",
+        "min": 9,
+        "max": 52
+      }
     },
     "editorFontSize": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "clampedInteger",
+        "min": 9,
+        "max": 32
+      }
     },
     "uiFont": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "nonEmptyString"
+      }
     },
     "monoFont": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "nonEmptyString"
+      }
     },
     "customUiFont": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringMax",
+        "max": 100
+      }
     },
     "customMonoFont": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringMax",
+        "max": 100
+      }
     },
     "uiFontWeight": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "regular",
+          "balanced",
+          "strong"
+        ]
+      }
     },
     "padding": {
       "scope": "profile",
-      "perSurface": true
+      "perSurface": true,
+      "validate": {
+        "kind": "clampedInteger",
+        "min": 50,
+        "max": 200
+      }
     },
     "shortcutOverrides": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "shortcutOverrides"
+      }
     },
     "zenModel": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "clearableString"
+      }
     },
     "favoriteModels": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "favoriteModels"
+      }
     },
     "hiddenModels": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "hiddenModels"
+      }
     },
     "customProviderIcons": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "customProviderIcons"
+      }
     },
     "customProviderLogos": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "customProviderLogos"
+      }
     },
     "recentModels": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "recentModels"
+      }
     },
     "lastSelectedModel": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "lastSelectedModel"
+      }
     },
     "favoriteAgents": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "normalizedStringArray"
+      }
     },
     "lastUsedEfforts": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "lastUsedEfforts"
+      }
     },
     "providerOrder": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "normalizedStringArray"
+      }
     },
     "sessionRecapEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "suggestionGenerator": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "session",
+          "small",
+          "off"
+        ]
+      }
     },
     "sessionWorkEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionWorkAutoOpen": {
       "scope": "profile",
@@ -713,7 +1506,10 @@
         "web",
         "desktop",
         "mobile"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionReviewOfferEnabled": {
       "scope": "profile",
@@ -721,116 +1517,258 @@
         "web",
         "desktop",
         "mobile"
-      ]
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionGoalDefaultBudgetEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionGoalDefaultBudget": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "positiveInteger"
+      }
     },
     "sessionCostAlertsEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "sessionCostWarnThreshold": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "positiveNumber"
+      }
     },
     "sessionCostCriticalThreshold": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "positiveNumber"
+      }
     },
     "maxLastMessageLength": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "integerAtLeast",
+        "min": 10
+      }
     },
     "showDeletionDialog": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "defaultSessionMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "main",
+          "plan",
+          "vibe",
+          "goal"
+        ],
+        "trim": true
+      }
     },
     "nativeNotificationsEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "notificationMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "always",
+          "hidden-only"
+        ],
+        "trim": true
+      }
     },
     "notifyOnSubtasks": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "notifyOnCompletion": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "notifyOnError": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "notifyOnQuestion": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "notifyOnPullRequests": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "notificationTemplates": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "notificationTemplates"
+      }
     },
     "usageDisplayMode": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "usage",
+          "remaining"
+        ]
+      }
     },
     "usageDropdownProviders": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "custom",
+        "name": "normalizedStringArray"
+      }
     },
     "usageSelectedModels": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringRecordOfStringLists"
+      }
     },
     "usageExpandedFamilies": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringRecordOfStringLists"
+      }
     },
     "responseStyleInstruction": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringMax",
+        "max": 100000
+      }
     },
     "responseStyleEnabled": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "boolean"
+      }
     },
     "responseStylePreset": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "default",
+          "concise",
+          "detailed",
+          "mentor",
+          "pushback",
+          "noFiller",
+          "matchEnergy",
+          "warmPeer",
+          "custom"
+        ]
+      }
     },
     "responseStyleCustomInstructions": {
-      "scope": "profile"
+      "scope": "profile",
+      "validate": {
+        "kind": "stringCapped",
+        "max": 50000
+      }
     },
     "pwaAppName": {
       "scope": "instance",
       "surfaces": [
         "web"
-      ]
+      ],
+      "validate": {
+        "kind": "custom",
+        "name": "pwaAppName"
+      }
     },
     "pwaOrientation": {
       "scope": "instance",
       "surfaces": [
         "web"
-      ]
+      ],
+      "validate": {
+        "kind": "custom",
+        "name": "pwaOrientation"
+      }
     },
     "mobileKeyboardMode": {
       "scope": "device",
       "surfaces": [
         "mobile"
-      ]
+      ],
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "native",
+          "resize-content"
+        ],
+        "trim": true
+      }
     },
     "desktopWindowControlsPosition": {
       "scope": "device",
       "surfaces": [
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "custom",
+        "name": "desktopWindowControlsPosition"
+      }
     },
     "desktopWindowControlsStyle": {
       "scope": "device",
       "surfaces": [
         "desktop"
-      ]
+      ],
+      "validate": {
+        "kind": "enum",
+        "values": [
+          "classic",
+          "traffic-lights"
+        ],
+        "trim": true
+      }
     },
     "inputBarOffset": {
       "scope": "device",
       "surfaces": [
         "mobile",
         "web"
-      ]
+      ],
+      "validate": {
+        "kind": "clampedInteger",
+        "min": 0,
+        "max": 100
+      }
     },
     "workStatusSectionOrderExplicit": {
       "scope": "device",

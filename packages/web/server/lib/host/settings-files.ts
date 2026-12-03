@@ -77,7 +77,8 @@ export const parsePreferencesDocument = (raw: string): PreferencesParseResult =>
     if (isPlainObject(entry.surfaces)) {
       next.surfaces = {};
       for (const [surface, surfaceEntry] of Object.entries(entry.surfaces)) {
-        if (!isSettingsSurface(surface) || !isPlainObject(surfaceEntry) || !('value' in surfaceEntry)) {
+        if (!isSettingsSurface(surface)) continue;
+        if (!isPlainObject(surfaceEntry) || !('value' in surfaceEntry)) {
           return { ok: false, reason: `field "${key}" has an invalid surface entry "${surface}"` };
         }
         next.surfaces[surface] = { value: surfaceEntry.value, updatedAt: parseStamp(surfaceEntry.updatedAt) };

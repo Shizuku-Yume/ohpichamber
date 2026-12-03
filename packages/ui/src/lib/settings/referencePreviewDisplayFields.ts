@@ -5,12 +5,14 @@ import {
 } from '@/stores/useReferencePreviewDisplayStore';
 
 import { parseBoolean } from './parsers';
+import { validateBoolean } from './validation';
 import type { SettingsFieldSpec } from './registry';
 
 const displayField = <K extends keyof ReferencePreviewDisplaySettings>(key: K): SettingsFieldSpec<ReferencePreviewDisplaySettings[K]> => ({
   scope: 'profile',
   effect: ['ui'],
   parse: parseBoolean,
+  validate: validateBoolean(),
   ui: {
     read(): ReferencePreviewDisplaySettings[K] {
       return readReferencePreviewDisplay()[key];

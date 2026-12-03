@@ -2293,7 +2293,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checker.smallModel': 'Kleines Modell',
   'settings.ohpichamber.visual.goal.checker.classifier': 'Klassifizierer',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': 'Jeder Zug wird vom kleinen Modell geprüft.',
-  'settings.ohpichamber.visual.goal.checker.jevMissing': 'Es ist kein Judge-Modell eingerichtet, daher prüft das kleine Modell jeden Zug.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': 'Einstellungen für das kleine Modell',
   'settings.ohpichamber.visual.field.showReasoningTracesAria': 'Denkspuren anzeigen',
   'settings.ohpichamber.visual.field.showReasoningTraces': 'Denkspuren anzeigen',

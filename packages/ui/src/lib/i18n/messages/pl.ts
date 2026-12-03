@@ -5203,7 +5203,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.visual.goal.checker.smallModel": "Mały model",
   "settings.ohpichamber.visual.goal.checker.classifier": "Klasyfikator",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "Każdą turę sprawdza mały model.",
-  "settings.ohpichamber.visual.goal.checker.jevMissing": "Nie skonfigurowano modelu sędziego, więc każdą turę sprawdza mały model.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "Ustawienia małego modelu",
   "settings.ohpichamber.visual.field.showReasoningTraces": "Pokaż ślady rozumowania",
   "settings.ohpichamber.visual.field.showReasoningTracesAria": "Pokaż ślady rozumowania",

@@ -6239,7 +6239,6 @@ const part3 = {
   "settings.ohpichamber.visual.goal.checker.smallModel": "Klein model",
   "settings.ohpichamber.visual.goal.checker.classifier": "Classificeerder",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "Elke beurt wordt gecontroleerd door het Small Model.",
-  "settings.ohpichamber.visual.goal.checker.jevMissing": "Er is geen judge-model ingesteld, dus het Small Model controleert elke beurt.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "Instellingen voor het Small Model",
   "settings.ohpichamber.visual.field.showReasoningTracesAria": "Toon redeneringstraces",
   "settings.ohpichamber.visual.field.showReasoningTraces": "Redeneringstraces tonen",

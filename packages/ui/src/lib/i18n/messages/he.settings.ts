@@ -2347,7 +2347,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checker.smallModel': 'מודל קטן',
   'settings.ohpichamber.visual.goal.checker.classifier': 'מסווג',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': 'כל תור נבדק על ידי המודל הקטן.',
-  'settings.ohpichamber.visual.goal.checker.jevMissing': 'לא הוגדר מודל שופט, ולכן המודל הקטן בודק כל תור.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': 'הגדרות המודל הקטן',
   'settings.ohpichamber.visual.field.showReasoningTracesAria': 'הצגת עקבות חשיבה',
   'settings.ohpichamber.visual.field.showReasoningTraces': 'הצגת עקבות חשיבה',

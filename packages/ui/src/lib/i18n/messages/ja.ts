@@ -6234,7 +6234,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.visual.goal.checker.smallModel": "小型モデル",
   "settings.ohpichamber.visual.goal.checker.classifier": "分類器",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "各ターンは小型モデルがチェックします。",
-  "settings.ohpichamber.visual.goal.checker.jevMissing": "ジャッジモデルが設定されていないため、各ターンは小型モデルがチェックします。",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "小型モデルの設定",
   "settings.ohpichamber.visual.field.showReasoningTracesAria": "推論トレースを表示",
   "settings.ohpichamber.visual.field.showReasoningTraces": "推論トレースを表示",

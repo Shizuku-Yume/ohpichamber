@@ -2316,7 +2316,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checker.smallModel': '小模型',
   'settings.ohpichamber.visual.goal.checker.classifier': '分类器',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': '每一轮都由小模型检查。',
-  'settings.ohpichamber.visual.goal.checker.jevMissing': '尚未设置裁判模型，因此每一轮由小模型检查。',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': '小模型设置',
   'settings.ohpichamber.visual.field.showReasoningTracesAria': '显示推理轨迹',
   'settings.ohpichamber.visual.field.showReasoningTraces': '显示推理轨迹',

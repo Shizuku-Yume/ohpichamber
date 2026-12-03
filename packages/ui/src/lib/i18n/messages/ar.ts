@@ -6338,7 +6338,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.visual.goal.checker.smallModel": "النموذج الصغير",
   "settings.ohpichamber.visual.goal.checker.classifier": "المصنّف",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "يتحقق النموذج الصغير من كل دور.",
-  "settings.ohpichamber.visual.goal.checker.jevMissing": "لم يُعدّ نموذج حَكَم، لذا يتحقق النموذج الصغير من كل دور.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "إعدادات النموذج الصغير",
   "settings.ohpichamber.visual.field.showReasoningTracesAria": "إظهار مسارات التفكير",
   "settings.ohpichamber.visual.field.showReasoningTraces": "إظهار مسارات التفكير",

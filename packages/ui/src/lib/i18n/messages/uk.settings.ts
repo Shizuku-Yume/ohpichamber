@@ -2316,7 +2316,6 @@ export const settingsDict = {
   "settings.ohpichamber.visual.goal.checker.smallModel": "Мала модель",
   "settings.ohpichamber.visual.goal.checker.classifier": "Класифікатор",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "Кожен хід перевіряє мала модель.",
-  "settings.ohpichamber.visual.goal.checker.jevMissing": "Модель-суддю не налаштовано, тож кожен хід перевіряє мала модель.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "Налаштування малої моделі",
   "settings.ohpichamber.visual.field.showReasoningTracesAria": "Показати сліди міркувань",
   "settings.ohpichamber.visual.field.showReasoningTraces": "Показати сліди міркувань",

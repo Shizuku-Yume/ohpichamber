@@ -2376,7 +2376,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checker.smallModel': 'Small model',
   'settings.ohpichamber.visual.goal.checker.classifier': 'Classifier',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': 'Each turn is checked by the Small Model.',
-  'settings.ohpichamber.visual.goal.checker.jevMissing': 'No judge model is set up, so the Small Model checks each turn.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': 'Small model settings',
   'settings.ohpichamber.visual.field.showReasoningTracesAria': 'Show reasoning traces',
   'settings.ohpichamber.visual.field.showReasoningTraces': 'Show reasoning traces',

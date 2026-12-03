@@ -2216,7 +2216,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checker.smallModel': 'Küçük model',
   'settings.ohpichamber.visual.goal.checker.classifier': 'Sınıflandırıcı',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': 'Her tur küçük model tarafından kontrol edilir.',
-  'settings.ohpichamber.visual.goal.checker.jevMissing': 'Yargıç modeli ayarlanmamış, bu yüzden her turu küçük model kontrol eder.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': 'Küçük model ayarları',
   'settings.ohpichamber.visual.field.showReasoningTracesAria': 'Akıl yürütme izlerini göster',
   'settings.ohpichamber.visual.field.showReasoningTraces': 'Akıl Yürütme İzlerini Göster',

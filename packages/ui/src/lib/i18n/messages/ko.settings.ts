@@ -2316,7 +2316,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checker.smallModel': '소형 모델',
   'settings.ohpichamber.visual.goal.checker.classifier': '분류기',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': '매 턴은 소형 모델이 확인합니다.',
-  'settings.ohpichamber.visual.goal.checker.jevMissing': '저지 모델이 설정되어 있지 않아 매 턴을 소형 모델이 확인합니다.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': '소형 모델 설정',
   'settings.ohpichamber.visual.field.showReasoningTracesAria': 'Reasoning trace 표시',
   'settings.ohpichamber.visual.field.showReasoningTraces': 'Reasoning Trace 표시',

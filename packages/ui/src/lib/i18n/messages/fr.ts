@@ -6096,7 +6096,6 @@ const part3 = {
   "settings.ohpichamber.visual.goal.checker.smallModel": "Petit modèle",
   "settings.ohpichamber.visual.goal.checker.classifier": "Classificateur",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "Chaque tour est vérifié par le petit modèle.",
-  "settings.ohpichamber.visual.goal.checker.jevMissing": "Aucun modèle juge n'est configuré : le petit modèle vérifie donc chaque tour.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "Paramètres du petit modèle",
   "settings.ohpichamber.visual.field.showReasoningTracesAria": "Afficher les traces de raisonnement",
   "settings.ohpichamber.visual.field.showReasoningTraces": "Afficher les traces de raisonnement",

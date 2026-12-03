@@ -97,7 +97,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   publish-npm:
-    needs: create-release
+    # The npm package downloads the runtime archive the desktop builds attach, so
+    # it publishes only once every platform's archive exists.
+    needs: [create-release, build-desktop-electron-macos, build-desktop-electron-windows, build-desktop-electron-linux]
     if: ${{ github.event.inputs.finish_published_release != 'true' }}
     runs-on: ubuntu-24.04
     env:
@@ -123,9 +125,9 @@ jobs:
         run: bun run build
 
       # Publish the SDK first, then pack the standalone web tarball (whose
-      # prepack/postpack hooks strip workspace:* links and preserve the bundled
-      # agent-runtime symlink closure) and publish that exact verified archive
-      # to both GitHub Releases and npm.
+      # prepack/postpack hooks strip workspace:* links and write the index of the
+      # six runtime archives) and publish that exact verified archive to both
+      # GitHub Releases and npm.
       - name: Publish SDK to npm
         if: ${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}
         working-directory: packages/sdk
@@ -134,8 +136,17 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
 
+      - name: Download Agent runtime archives
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: agent-runtime-*
+          path: ${{ runner.temp }}/agent-runtime-archives
+          merge-multiple: true
+
       - name: Pack standalone web tarball
         working-directory: packages/web
+        env:
+          OHPICHAMBER_AGENT_RUNTIME_ARCHIVES: ${{ runner.temp }}/agent-runtime-archives
         run: bun run pack:standalone
 
       - name: Upload standalone web candidate
@@ -299,6 +310,7 @@ jobs:
               --config.mac.notarize=false
           fi
           bun run verify:agent-runtime "dist/mac${{ matrix.arch == 'arm64' && '-arm64' || '' }}/OhPiChamber.app/Contents/Resources"
+          node ./scripts/archive-agent-runtime.mjs resources/agent-runtime dist/agent-runtime-archive "${{ needs.create-release.outputs.version }}"
 
       - name: Verify signature + entitlements + notarization
         if: env.USE_APPLE_SIGNING == 'true'
@@ -365,6 +377,25 @@ jobs:
           name: latest-yml-${{ matrix.target }}
           path: packages/electron/dist/latest-mac.yml
           retention-days: 1
+
+      - &upload_runtime_archive_release
+        name: Upload Agent runtime archive to release
+        if: ${{ !inputs.dry_run }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+        run: gh release upload "v$VERSION" packages/electron/dist/agent-runtime-archive/*.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
+
+      - &upload_runtime_archive_artifact
+        name: Upload Agent runtime archive for npm
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: agent-runtime-${{ matrix.target }}
+          path: packages/electron/dist/agent-runtime-archive/*.tar.gz
+          if-no-files-found: error
+          retention-days: ${{ inputs.dry_run && 14 || 1 }}
+          compression-level: 0
 
       - name: Upload macOS candidate
         if: inputs.dry_run
@@ -524,6 +555,20 @@ jobs:
           [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $extracted)
           bun run verify:agent-runtime (Join-Path $extracted 'resources')
 
+      # The after-pack payload: its links are already the junction entries the
+      # npm loader recreates.
+      - name: Archive and install-check Agent runtime
+        working-directory: packages/electron
+        shell: bash
+        env:
+          VERSION: ${{ needs.create-release.outputs.version }}
+          UNPACKED: dist/win${{ matrix.arch == 'arm64' && '-arm64' || '' }}-unpacked
+        run: node ./scripts/archive-agent-runtime.mjs "$UNPACKED/resources/agent-runtime" dist/agent-runtime-archive "$VERSION"
+
+      - *upload_runtime_archive_release
+
+      - *upload_runtime_archive_artifact
+
       - name: Upload Windows candidate
         if: inputs.dry_run
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -627,6 +672,7 @@ jobs:
           node ./scripts/package.mjs --linux --${{ matrix.arch }} --publish=never
           bun run verify:agent-runtime "dist/linux${{ matrix.arch == 'arm64' && '-arm64' || '' }}-unpacked/resources"
           bun run verify:linux-appimage
+          node ./scripts/archive-agent-runtime.mjs resources/agent-runtime dist/agent-runtime-archive "${{ needs.create-release.outputs.version }}"
 
       - name: Validate Linux update manifest
         working-directory: packages/electron
@@ -638,6 +684,10 @@ jobs:
           set -euo pipefail
           APPIMAGE="dist/OhPiChamber-${VERSION}-linux-${ARTIFACT_ARCH}.AppImage"
           node ./scripts/verify-update-manifest.mjs "dist/${MANIFEST}" "$VERSION" "$APPIMAGE"
+
+      - *upload_runtime_archive_release
+
+      - *upload_runtime_archive_artifact
 
       - name: Upload validated Linux release files
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

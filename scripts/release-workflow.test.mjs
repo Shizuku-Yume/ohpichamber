@@ -204,3 +204,38 @@ test('workflows use GitHub-hosted runners and guard npm publishing on NPM_TOKEN'
   const webPublish = publishNpm.steps.find((candidate) => candidate.name === 'Publish to npm');
   assert.match(webPublish?.run ?? '', /^npm publish \.\/ohpichamber-\*\.tgz --access public$/);
 });
+
+test('every desktop build archives and install-checks its runtime before npm packs the six-archive index', () => {
+  const builds = {
+    'build-desktop-electron-macos': 'Build Electron app',
+    'build-desktop-electron-windows': 'Archive and install-check Agent runtime',
+    'build-desktop-electron-linux': 'Build and package Linux AppImage',
+  };
+  for (const [jobName, archiveStep] of Object.entries(builds)) {
+    const { steps } = workflow.jobs[jobName];
+    const index = (name) => steps.findIndex((step) => step.name === name);
+    const archive = index(archiveStep);
+    const lastVerify = steps.findLastIndex((step) => /verify:agent-runtime/.test(step.run ?? ''));
+    assert.ok(archive >= lastVerify, `${jobName}: archives after the payload is verified`);
+    assert.match(steps[archive].run, /archive-agent-runtime\.mjs [^\n]+ dist\/agent-runtime-archive /, jobName);
+    if (jobName !== 'build-desktop-electron-windows') {
+      const lines = steps[archive].run.split('\n');
+      const archiveLine = lines.findIndex((line) => line.includes('archive-agent-runtime.mjs'));
+      assert.ok(archiveLine > lines.findLastIndex((line) => line.includes('verify:agent-runtime')), jobName);
+    }
+    const release = steps[index('Upload Agent runtime archive to release')];
+    assert.ok(index('Upload Agent runtime archive to release') > archive, jobName);
+    assert.equal(release.if, '${{ !inputs.dry_run }}', jobName);
+    assert.match(release.run, /gh release upload "v\$VERSION" packages\/electron\/dist\/agent-runtime-archive\/\*\.tar\.gz/, jobName);
+    const artifact = steps[index('Upload Agent runtime archive for npm')];
+    assert.equal(artifact.if, undefined, `${jobName}: dry runs also hand the archive to publish-npm`);
+    assert.equal(artifact.with.name, 'agent-runtime-${{ matrix.target }}', jobName);
+  }
+  const publishNpm = workflow.jobs['publish-npm'];
+  assert.deepEqual(publishNpm.needs, ['create-release', ...Object.keys(builds)]);
+  const pack = publishNpm.steps.find((step) => step.name === 'Pack standalone web tarball');
+  const download = publishNpm.steps.find((step) => step.name === 'Download Agent runtime archives');
+  assert.equal(download.with.pattern, 'agent-runtime-*');
+  assert.equal(download.with['merge-multiple'], true);
+  assert.equal(pack.env.OHPICHAMBER_AGENT_RUNTIME_ARCHIVES, download.with.path);
+});

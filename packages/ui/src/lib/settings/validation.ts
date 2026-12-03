@@ -1,11 +1,3 @@
-/**
- * Serialisable validation descriptors for registry fields. The registry row
- * declares one per key; `registry-snapshot.ts` writes them into
- * `settings-registry.json` verbatim, and the server sanitizer re-validates
- * every write against them (see `packages/web/server/lib/settings/DOCUMENTATION.md`).
- * A kind the generic vocabulary cannot express is `custom:<name>`, dispatched
- * to a named handler table on the server.
- */
 export type SettingsValidation =
  | { kind: 'boolean' }
  | { kind: 'trimmedString' }

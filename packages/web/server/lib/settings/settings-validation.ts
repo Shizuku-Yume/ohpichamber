@@ -1,6 +1,7 @@
-import { isBoolean, isString } from '../shared/object-guards.js';
+import { z } from 'zod';
 
-const hasSettingsFields = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object');
+import { isString } from '../shared/object-guards.js';
+import type { JsonValue } from '../shared/json-values.js';
 
 export interface ValidationDescriptor {
       kind: string;
@@ -19,71 +20,101 @@ const GENERIC_KINDS = new Set([
 
 export const isGenericValidationKind = (kind: string): boolean => GENERIC_KINDS.has(kind);
 
-export const validateSettingsValue = (descriptor: ValidationDescriptor, value: unknown): unknown => {
-      switch (descriptor.kind) {
-            case 'boolean':
-                  return isBoolean(value) ? value : undefined;
-            case 'trimmedString':
-                  return isString(value) ? value.trim() : undefined;
-            case 'nonEmptyString':
-                  return isString(value) && value.length > 0 ? value : undefined;
-            case 'nonEmptyTrimmedString': {
-                  if (!isString(value)) return undefined;
-                  const trimmed = value.trim();
-                  return trimmed.length > 0 ? trimmed : undefined;
-            }
-            case 'stringMax': {
-                  if (!isString(value) || typeof descriptor.max !== 'number') return undefined;
-                  return value.slice(0, descriptor.max);
-            }
-            case 'stringCapped': {
-                  if (!isString(value) || typeof descriptor.max !== 'number') return undefined;
-                  return value.length <= descriptor.max ? value : undefined;
-            }
-            case 'trimmedStringMax': {
-                  if (!isString(value) || typeof descriptor.max !== 'number') return undefined;
-                  const trimmed = value.trim();
-                  return trimmed.length <= descriptor.max ? trimmed : undefined;
-            }
-            case 'enum': {
-                  if (!Array.isArray(descriptor.values) || !isString(value)) return undefined;
-                  const candidate = descriptor.trim === true ? value.trim() : value;
-                  return descriptor.values.includes(candidate) ? candidate : undefined;
-            }
-            case 'clampedInteger': {
-                  if (typeof descriptor.min !== 'number' || typeof descriptor.max !== 'number') return undefined;
-                  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
-                  return Math.max(descriptor.min, Math.min(descriptor.max, Math.round(value)));
-            }
-            case 'integerInRange':
-                  return Number.isInteger(value) && typeof descriptor.min === 'number' && typeof descriptor.max === 'number'
-                        && (value as number) >= descriptor.min && (value as number) <= descriptor.max
-                        ? value
-                        : undefined;
-            case 'integerAtLeast': {
-                  if (typeof descriptor.min !== 'number') return undefined;
-                  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
-                  return Math.max(descriptor.min, Math.round(value));
-            }
-            case 'positiveInteger': {
-                  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined;
-                  return Math.floor(value);
-            }
-            case 'stringSet': {
-                  if (!Array.isArray(value)) return undefined;
-                  return [...new Set(value.filter((entry) => isString(entry) && entry.length > 0))];
-            }
-            case 'stringRecordOfStringLists': {
-                  if (!hasSettingsFields(value)) return undefined;
-                  const result: Record<string, string[]> = {};
-                  for (const [recordKey, entries] of Object.entries(value)) {
-                        if (!Array.isArray(entries)) continue;
-                        const valid = entries.filter((entry) => isString(entry) && entry.length > 0);
-                        if (valid.length > 0) result[recordKey] = valid;
-                  }
-                  return Object.keys(result).length > 0 ? result : undefined;
-            }
-            default:
-                  return undefined;
+export type ValidatedSettingsValue = boolean | string | number | string[] | Record<string, string[]>;
+
+const boundedText = (max: number | undefined, transform: (value: string) => string, rejectOverMax: boolean) => {
+      if (max === undefined) return null;
+      if (rejectOverMax) {
+            return z.string().max(max).transform(transform);
       }
+      return z.string().transform((value) => transform(value).slice(0, max));
+};
+
+const schemaForStringKind = (descriptor: ValidationDescriptor) => {
+      switch (descriptor.kind) {
+            case 'trimmedString':
+                  return z.string().transform((value) => value.trim());
+            case 'nonEmptyString':
+                  return z.string().min(1);
+            case 'nonEmptyTrimmedString':
+                  return z.string().transform((value) => value.trim()).pipe(z.string().min(1));
+            case 'stringMax':
+                  return z.string().transform((value) => descriptor.max === undefined ? value : value.slice(0, descriptor.max));
+            case 'stringCapped':
+                  return boundedText(descriptor.max, (value) => value, true);
+            case 'trimmedStringMax':
+                  return z.string().transform((value) => value.trim()).pipe(
+                        descriptor.max === undefined ? z.string() : z.string().max(descriptor.max),
+                  );
+            default:
+                  return null;
+      }
+};
+
+const schemaForNumberKind = (descriptor: ValidationDescriptor) => {
+      switch (descriptor.kind) {
+            case 'clampedInteger': {
+                  if (descriptor.min === undefined || descriptor.max === undefined) return null;
+                  const min = descriptor.min;
+                  const max = descriptor.max;
+                  return z.number().finite().transform((value) => Math.max(min, Math.min(max, Math.round(value))));
+            }
+            case 'integerInRange': {
+                  if (descriptor.min === undefined || descriptor.max === undefined) return null;
+                  return z.number().int().min(descriptor.min).max(descriptor.max);
+            }
+            case 'integerAtLeast': {
+                  if (descriptor.min === undefined) return null;
+                  const min = descriptor.min;
+                  return z.number().finite().transform((value) => Math.max(min, Math.round(value)));
+            }
+            case 'positiveInteger':
+                  return z.number().finite().positive().transform((value) => Math.floor(value));
+            default:
+                  return null;
+      }
+};
+
+const schemaForEnum = (descriptor: ValidationDescriptor) => {
+      const values = descriptor.values;
+      if (!Array.isArray(values) || values.length === 0) return null;
+      const allowed = new Set(values);
+      const source = descriptor.trim === true
+            ? z.string().transform((value) => value.trim())
+            : z.string();
+      return source.refine((value) => allowed.has(value));
+};
+
+const stringSetSchema = z.array(z.unknown()).transform((entries) => [
+      ...new Set(entries.filter((entry): entry is string => isString(entry) && entry.length > 0)),
+]);
+
+const stringRecordEntriesSchema = z.record(z.string(), z.unknown())
+      .or(z.array(z.unknown()).transform((entries) => Object.assign({}, entries)))
+      .transform((record) => {
+            const result: Record<string, string[]> = {};
+            for (const [key, entries] of Object.entries(record)) {
+                  if (!Array.isArray(entries)) continue;
+                  const valid = entries.filter((entry): entry is string => isString(entry) && entry.length > 0);
+                  if (valid.length > 0) result[key] = valid;
+            }
+            return result;
+      })
+      .refine((record) => Object.keys(record).length > 0);
+
+const schemaForDescriptor = (descriptor: ValidationDescriptor): z.ZodType<ValidatedSettingsValue> | null => {
+      if (descriptor.kind === 'boolean') return z.boolean();
+      if (descriptor.kind === 'enum') return schemaForEnum(descriptor);
+      if (descriptor.kind === 'stringSet') return stringSetSchema;
+      if (descriptor.kind === 'stringRecordOfStringLists') return stringRecordEntriesSchema;
+      const stringSchema = schemaForStringKind(descriptor);
+      if (stringSchema) return stringSchema;
+      return schemaForNumberKind(descriptor);
+};
+
+export const validateSettingsValue = (descriptor: ValidationDescriptor, value: JsonValue | undefined): ValidatedSettingsValue | undefined => {
+      const schema = schemaForDescriptor(descriptor);
+      if (!schema) return undefined;
+      const parsed = schema.safeParse(value);
+      return parsed.success ? parsed.data : undefined;
 };

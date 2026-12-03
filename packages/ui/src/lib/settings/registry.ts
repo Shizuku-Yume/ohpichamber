@@ -155,12 +155,6 @@ export type SettingsFieldSpec<T> = {
  /** Persisted for compatibility, without a current runtime consumer. */
  reserved?: string;
  parse(value: unknown, raw: SettingsRawDocument): T | undefined;
- /**
-  * Serialisable write-validation descriptor, written verbatim into
-  * `settings-registry.json`; the server sanitizer re-validates every write
-  * against it, dispatching `custom` kinds to a named handler table. Optional
-  * only for server-emitted `computed` fields, which writes never carry.
-  */
  validate?: SettingsValidation;
  ui?: SettingsUiBinding<T>;
  /** Profile fields the owner chose to store per surface kind (change on a phone stays on phones). */

@@ -4,7 +4,7 @@ import { migratePermissionMode } from '../permission-auto-accept/modes.js';
 import type { PermissionMode } from '../permission-auto-accept/modes.js';
 import { isBoolean, isString } from '../shared/object-guards.js';
 import { PROVIDER_LOGO_MIMES } from '../appearance/provider-logo-routes.js';
-import type { NormalizedProject, NormalizedModelRef, NormalizedSkillCatalog, ManagedRemoteTunnelPreset } from './settings-normalization-runtime.js';
+import type { NormalizedProject, NormalizedModelRef, NormalizedSkillCatalog, ManagedRemoteTunnelPreset, RawValue } from './settings-normalization-runtime.js';
 import { normalizeTerminalShell } from '../terminal/shells.js';
 import { sanitizeSidebarSections } from './settings-sidebar.js';
 
@@ -16,33 +16,33 @@ const isSafeInteger = (value: unknown): value is number => Number.isSafeInteger(
 
 export interface SettingsCustomValidationDependencies {
       normalizePathForPersistence: (value: string) => string;
-      normalizeTunnelBootstrapTtlMs: (value: unknown) => number | null;
-      normalizeTunnelSessionTtlMs: (value: unknown) => number;
-      normalizeManagedRemoteTunnelHostname: (value: unknown) => string | undefined;
-      normalizeManagedRemoteTunnelPresets: (value: unknown) => ManagedRemoteTunnelPreset[] | undefined;
-      normalizeManagedRemoteTunnelPresetTokens: (value: unknown) => Record<string, string> | undefined;
-      normalizeStringArray: (input: unknown) => string[];
-      sanitizeModelRefs: (input: unknown, limit: number) => NormalizedModelRef[] | undefined;
-      sanitizeSkillCatalogs: (input: unknown) => NormalizedSkillCatalog[] | undefined;
-      sanitizeProjects: (input: unknown) => NormalizedProject[] | undefined;
+      normalizeTunnelBootstrapTtlMs: (value: RawValue) => number | null;
+      normalizeTunnelSessionTtlMs: (value: RawValue) => number;
+      normalizeManagedRemoteTunnelHostname: (value: RawValue) => string | undefined;
+      normalizeManagedRemoteTunnelPresets: (value: RawValue) => ManagedRemoteTunnelPreset[] | undefined;
+      normalizeManagedRemoteTunnelPresetTokens: (value: RawValue) => Record<string, string> | undefined;
+      normalizeStringArray: (input: RawValue) => string[];
+      sanitizeModelRefs: (input: RawValue, limit: number) => NormalizedModelRef[] | undefined;
+      sanitizeSkillCatalogs: (input: RawValue) => NormalizedSkillCatalog[] | undefined;
+      sanitizeProjects: (input: RawValue) => NormalizedProject[] | undefined;
       normalizeTunnelProvider: (value: string | null | undefined) => string;
       normalizeTunnelMode: (value: string | null | undefined) => string;
       normalizeOptionalPath: (value: string) => string;
 }
 
 export type CustomValidationContext = {
-      candidate: Record<string, unknown>;
-      result: Record<string, unknown>;
+      candidate: Record<string, RawValue>;
+      result: Record<string, RawValue>;
 };
 
 export const CLEARED = Symbol('ohpichamber.settings.cleared');
 
 export type CustomValidationResult =
       | { handled: false }
-      | { handled: true; value: unknown };
+      | { handled: true; value: RawValue };
 
 export type CustomValidationHandler = (
-      value: unknown,
+      value: RawValue,
       context: CustomValidationContext,
 ) => CustomValidationResult;
 
@@ -84,7 +84,7 @@ const customProviderLogosSchema = z.record(
 
 const reject = { handled: false } as const;
 
-const accept = (value: unknown): CustomValidationResult => ({ handled: true, value });
+const accept = (value: RawValue): CustomValidationResult => ({ handled: true, value });
 
 export const createCustomValidationHandlers = (dependencies: SettingsCustomValidationDependencies) => {
       const {
@@ -103,7 +103,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
             sanitizeProjects,
       } = dependencies;
 
-      const handlers: Record<string, CustomValidationHandler> = {
+      const handlers = {
             lastDirectory: (value) => {
                   if (!isString(value)) return reject;
                   if (value === '') return accept('');
@@ -404,7 +404,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
       return handlers;
 };
 
-const acceptSidebarPageIds = (value: unknown): CustomValidationResult => {
+const acceptSidebarPageIds = (value: RawValue): CustomValidationResult => {
       if (!Array.isArray(value)) return reject;
       const schema = z.string().trim().min(1).max(128);
       return accept([...new Set(value.flatMap((entry) => {

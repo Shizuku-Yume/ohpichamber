@@ -20,7 +20,7 @@ const settingsDocumentSchema = z.looseObject({});
 
 export type SettingsDocument = z.infer<typeof settingsDocumentSchema>;
 
-const hasSettingsFields = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object');
+const hasSettingsFields = (value: unknown): value is { [key: string]: JsonValue | undefined } => Boolean(value && typeof value === 'object');
 
 
 export interface SettingsRegistrySnapshotField {
@@ -46,6 +46,8 @@ const SECRET_SETTINGS_KEYS = Object.freeze(
 import {
       DEFAULT_INPUT_HISTORY_LIMIT,
       DEFAULT_INPUT_HISTORY_SCOPE,
+      isInputHistoryLimit,
+      isInputHistoryScope,
 } from './input-history-scope.js';
 
 export interface AppNameFields {
@@ -57,7 +59,8 @@ export interface DesktopSettingsFields {
       desktopLanAccessBlockedReason?: 'missing-password' | null;
 }
 
-export type SanitizedSettings = Record<string, unknown>;
+const sanitizedSettingsSchema = z.record(z.string(), z.union([z.json(), z.undefined()]));
+export type SanitizedSettings = z.infer<typeof sanitizedSettingsSchema>;
 
 export const isMessageSearchEnabled = (settings: SettingsDocument | null | undefined) => settings?.messageSearchEnabled !== false;
 
@@ -114,8 +117,8 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
             key: string,
             descriptor: ValidationDescriptor,
             handler: CustomValidationHandler | undefined,
-            candidate: Record<string, unknown>,
-            result: Record<string, unknown>,
+            candidate: { [key: string]: JsonValue | undefined },
+            result: SanitizedSettings,
       ) => {
             const value = candidate[key];
             if (handler) {
@@ -152,9 +155,11 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   }
             }
 
-            const warn = result.sessionCostWarnThreshold;
-            const critical = result.sessionCostCriticalThreshold;
-            if (typeof warn === 'number' && typeof critical === 'number' && warn >= critical) {
+            const costAmounts = z.looseObject({
+                  sessionCostWarnThreshold: z.number(),
+                  sessionCostCriticalThreshold: z.number(),
+            }).safeParse(result);
+            if (costAmounts.success && costAmounts.data.sessionCostWarnThreshold >= costAmounts.data.sessionCostCriticalThreshold) {
                   delete result.sessionCostWarnThreshold;
                   delete result.sessionCostCriticalThreshold;
             }
@@ -198,8 +203,8 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
             const pwaAppName = normalizePwaAppName(settings?.pwaAppName, '');
             const pwaOrientation = normalizePwaOrientation(settings?.pwaOrientation, 'system');
             const mobileKeyboardMode = normalizeMobileKeyboardMode(settings?.mobileKeyboardMode, 'native');
-            const inputHistoryScope = (sanitized.inputHistoryScope ?? DEFAULT_INPUT_HISTORY_SCOPE) as 'session' | 'global';
-            const inputHistoryLimit = (sanitized.inputHistoryLimit ?? DEFAULT_INPUT_HISTORY_LIMIT) as number;
+            const inputHistoryScope = isInputHistoryScope(sanitized.inputHistoryScope) ? sanitized.inputHistoryScope : DEFAULT_INPUT_HISTORY_SCOPE;
+            const inputHistoryLimit = isInputHistoryLimit(sanitized.inputHistoryLimit) ? sanitized.inputHistoryLimit : DEFAULT_INPUT_HISTORY_LIMIT;
 
             const response: SanitizedSettings & AppNameFields & DesktopSettingsFields & {
                   hasManagedRemoteTunnelToken: boolean;
@@ -224,12 +229,12 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   inputHistoryScope,
                   inputHistoryLimit,
                   pinnedDirectories: dependencies.normalizeStringArray(settings.pinnedDirectories),
-                  ...sessionWorkResponseFields(sanitized as { sessionWorkIncludesPinned?: boolean }),
+                  ...sessionWorkResponseFields(sanitized),
                   collapsibleThinkingBlocks:
                         isBoolean(settings.collapsibleThinkingBlocks)
                               ? settings.collapsibleThinkingBlocks
                               : isBoolean(sanitized.collapsibleThinkingBlocks)
-                                    ? sanitized.collapsibleThinkingBlocks as boolean
+                                    ? sanitized.collapsibleThinkingBlocks
                                     : true,
             };
 

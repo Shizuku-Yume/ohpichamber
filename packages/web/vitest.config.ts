@@ -39,11 +39,6 @@ export default defineConfig({
     // supertest servers listen on the loopback address it sends to.
     setupFiles: ['./test/isolated-data-dir.ts', './test/loopback-supertest.js'],
     env: {
-      OHPICHAMBER_ENTERPRISE_MODE: '',
-      OHPICHAMBER_RELAY_URL: '',
-      OHPICHAMBER_JEV_URL: '',
-      OHPICHAMBER_JEV_MODEL: '',
-      OHPICHAMBER_JEV_API_KEY: '',
       OPENCODE_DISABLE_CLAUDE_CODE: '',
       OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: '',
       OPENCODE_DISABLE_EXTERNAL_SKILLS: '',

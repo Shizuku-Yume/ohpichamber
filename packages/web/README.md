@@ -112,7 +112,7 @@ ohpichamber connect-url --port 3000 --api-only --lan --server http://workstation
 ohpichamber serve --host 0.0.0.0 --port 3000 --ui-password your-password
 ```
 
-The Agent Service remains on loopback behind the authenticated Host; pair `--host 0.0.0.0` with UI auth, firewall rules, and any applicable enterprise policy.
+The Agent Service remains on loopback behind the authenticated Host; pair `--host 0.0.0.0` with UI auth and firewall rules.
 
 </details>
 

@@ -29,7 +29,7 @@ Owns OhPiChamber settings persistence: instance (`settings.json`) and profile (`
 
 - `chatsDefaultModel` and `chatsDefaultVariant` round-trip managed-chat overrides; blank strings clear them.
 - `questionsInChat` and `savePastedImagesAsFiles` are persisted booleans; absent or invalid values never overwrite existing preferences.
-- `sttPrompt` (`settings-dictation.ts`) stays untrimmed in save responses so typing is not clobbered; dictation trims it at transcription start.
+- `sttPrompt` (custom handler in `settings-custom-validation.ts`) stays untrimmed in save responses so typing is not clobbered; dictation trims it at transcription start.
 - Missing model-variant entries mean unselected; explicit `null` means Default. Variants without a model drop. Model IDs may contain slashes after the provider separator.
 - Session cost limits (`settings-session-limits.ts`) keep yellow < red (defaults $5 yellow, $20 red). Updates with both amounts >= or <= inverted are dropped, merges that invert order keep stored pairs, and non-positive/non-finite values are rejected.
 - Empty notification templates pick language-aware defaults; migration clears only old seeded English defaults and preserves user text. Splitting scheduled tasks from the control tool preserves prior disable choices.

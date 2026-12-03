@@ -545,6 +545,17 @@ function extractSettingsSanitizer(ref) {
       customHandlerNames.add(match[1]);
     }
   }
+  const validationModulePath = modulePath('settings-validation');
+  const validationRaw = readFileAt(ref, validationModulePath);
+  const supportedKinds = new Set();
+  if (validationRaw) {
+    const kindsMatch = stripComments(validationRaw).match(/GENERIC_KINDS\s*=\s*new Set\(\[([^\]]*)\]/s);
+    if (kindsMatch) {
+      for (const literal of extractQuotedLiterals(kindsMatch[1])) {
+        supportedKinds.add(literal);
+      }
+    }
+  }
   for (const [key, field] of registryFields) {
     const descriptor = field.validate;
     if (!descriptor || typeof descriptor.kind !== 'string') continue;
@@ -552,7 +563,7 @@ function extractSettingsSanitizer(ref) {
       if (customHandlerNames.has(descriptor.name)) {
         addSanKey(key, 'registry-derived:custom', registryJsonPath, field.line ?? 1);
       }
-    } else {
+    } else if (supportedKinds.has(descriptor.kind)) {
       addSanKey(key, 'registry-derived:descriptor', registryJsonPath, field.line ?? 1);
     }
   }

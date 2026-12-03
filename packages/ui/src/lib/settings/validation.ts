@@ -14,7 +14,7 @@ export type SettingsValidation =
  | { kind: 'stringMax'; max: number }
  | { kind: 'stringCapped'; max: number }
  | { kind: 'trimmedStringMax'; max: number }
- | { kind: 'enum'; values: readonly string[] }
+ | { kind: 'enum'; values: readonly string[]; trim?: boolean }
  | { kind: 'clampedInteger'; min: number; max: number }
  | { kind: 'integerInRange'; min: number; max: number }
  | { kind: 'integerAtLeast'; min: number }
@@ -39,6 +39,7 @@ export const validateStringMax = (max: number): SettingsValidation => ({ kind: '
 export const validateTrimmedStringMax = (max: number): SettingsValidation => ({ kind: 'trimmedStringMax', max });
 export const validateStringCapped = (max: number): SettingsValidation => ({ kind: 'stringCapped', max });
 export const validateEnum = (values: readonly string[]): SettingsValidation => ({ kind: 'enum', values });
+export const validateTrimmedEnum = (values: readonly string[]): SettingsValidation => ({ kind: 'enum', values, trim: true });
 export const validateClampedInteger = (min: number, max: number): SettingsValidation => ({ kind: 'clampedInteger', min, max });
 export const validateIntegerInRange = (min: number, max: number): SettingsValidation => ({ kind: 'integerInRange', min, max });
 export const validateIntegerAtLeast = (min: number): SettingsValidation => ({ kind: 'integerAtLeast', min });

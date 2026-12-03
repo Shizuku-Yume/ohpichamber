@@ -898,7 +898,8 @@
         "values": [
           "sorted",
           "live"
-        ]
+        ],
+        "trim": true
       }
     },
     "activityRenderMode": {
@@ -915,7 +916,8 @@
         "values": [
           "svg",
           "ascii"
-        ]
+        ],
+        "trim": true
       }
     },
     "userMessageRenderingMode": {
@@ -925,7 +927,8 @@
         "values": [
           "markdown",
           "plain"
-        ]
+        ],
+        "trim": true
       }
     },
     "collapsibleUserMessages": {
@@ -992,7 +995,8 @@
           "summary",
           "formatted",
           "raw"
-        ]
+        ],
+        "trim": true
       }
     },
     "timeFormatPreference": {
@@ -1003,7 +1007,8 @@
           "auto",
           "12h",
           "24h"
-        ]
+        ],
+        "trim": true
       }
     },
     "weekStartPreference": {
@@ -1014,7 +1019,8 @@
           "auto",
           "sunday",
           "monday"
-        ]
+        ],
+        "trim": true
       }
     },
     "diffLayoutPreference": {
@@ -1025,7 +1031,8 @@
           "dynamic",
           "inline",
           "side-by-side"
-        ]
+        ],
+        "trim": true
       }
     },
     "diffWrapLines": {
@@ -1059,7 +1066,8 @@
         "values": [
           "flat",
           "tree"
-        ]
+        ],
+        "trim": true
       }
     },
     "gitmojiEnabled": {
@@ -1117,7 +1125,8 @@
         "values": [
           "default",
           "vim"
-        ]
+        ],
+        "trim": true
       }
     },
     "fileEditorVimMappings": {
@@ -1215,7 +1224,8 @@
           "attach",
           "inline",
           "inline-double-paste"
-        ]
+        ],
+        "trim": true
       }
     },
     "selectionApprovalText": {
@@ -1304,7 +1314,8 @@
           "ask",
           "save",
           "convert"
-        ]
+        ],
+        "trim": true
       }
     },
     "fontSize": {
@@ -1565,7 +1576,8 @@
           "plan",
           "vibe",
           "goal"
-        ]
+        ],
+        "trim": true
       }
     },
     "nativeNotificationsEnabled": {
@@ -1581,7 +1593,8 @@
         "values": [
           "always",
           "hidden-only"
-        ]
+        ],
+        "trim": true
       }
     },
     "notifyOnSubtasks": {
@@ -1717,7 +1730,8 @@
         "values": [
           "native",
           "resize-content"
-        ]
+        ],
+        "trim": true
       }
     },
     "desktopWindowControlsPosition": {
@@ -1740,7 +1754,8 @@
         "values": [
           "classic",
           "traffic-lights"
-        ]
+        ],
+        "trim": true
       }
     },
     "inputBarOffset": {

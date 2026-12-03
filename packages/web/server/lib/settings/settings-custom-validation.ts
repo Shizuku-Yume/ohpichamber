@@ -5,6 +5,7 @@ import type { PermissionMode } from '../permission-auto-accept/modes.js';
 import { isBoolean, isString } from '../shared/object-guards.js';
 import { PROVIDER_LOGO_MIMES } from '../appearance/provider-logo-routes.js';
 import type { NormalizedProject, NormalizedModelRef, NormalizedSkillCatalog, ManagedRemoteTunnelPreset } from './settings-normalization-runtime.js';
+import { normalizeTerminalShell } from '../terminal/shells.js';
 import { sanitizeSidebarSections } from './settings-sidebar.js';
 
 const hasSettingsFields = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object');
@@ -49,7 +50,6 @@ const CUSTOM_PROVIDER_ICONS_MAX = 256;
 
 const HIDDEN_MODELS_MAX = 1024;
 
-const TERMINAL_SHELL_VALUES = new Set(['auto', 'bash', 'zsh', 'sh', 'fish', 'pwsh', 'powershell', 'cmd', 'dash', 'ksh', 'nu']);
 
 const PWA_ORIENTATION_VALUES = new Set(['system', 'portrait', 'landscape']);
 
@@ -250,15 +250,15 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
             ),
             terminalShell: (value) => {
                   if (!isString(value)) return reject;
-                  const shell = value.trim().toLowerCase();
-                  return TERMINAL_SHELL_VALUES.has(shell) ? accept(shell) : reject;
+                  const shell = normalizeTerminalShell(value);
+                  return shell ? accept(shell) : reject;
             },
             terminalLoginShells: (value) => {
                   if (!Array.isArray(value)) return reject;
                   return accept([...new Set(value
                         .filter(isString)
-                        .map((shell) => shell.trim().toLowerCase())
-                        .filter((shell) => TERMINAL_SHELL_VALUES.has(shell)))]);
+                        .map((shell) => normalizeTerminalShell(shell))
+                        .filter((shell) => shell !== null))]);
             },
             recentEfforts: (value) => {
                   if (!hasSettingsFields(value) || Array.isArray(value)) return reject;

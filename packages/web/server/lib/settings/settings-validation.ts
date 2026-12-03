@@ -8,6 +8,7 @@ export interface ValidationDescriptor {
       values?: readonly string[];
       min?: number;
       max?: number;
+      trim?: boolean;
 }
 
 const GENERIC_KINDS = new Set([
@@ -44,10 +45,11 @@ export const validateSettingsValue = (descriptor: ValidationDescriptor, value: u
                   const trimmed = value.trim();
                   return trimmed.length <= descriptor.max ? trimmed : undefined;
             }
-            case 'enum':
-                  return Array.isArray(descriptor.values) && isString(value) && descriptor.values.includes(value.trim())
-                        ? value.trim()
-                        : undefined;
+            case 'enum': {
+                  if (!Array.isArray(descriptor.values) || !isString(value)) return undefined;
+                  const candidate = descriptor.trim === true ? value.trim() : value;
+                  return descriptor.values.includes(candidate) ? candidate : undefined;
+            }
             case 'clampedInteger': {
                   if (typeof descriptor.min !== 'number' || typeof descriptor.max !== 'number') return undefined;
                   if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;

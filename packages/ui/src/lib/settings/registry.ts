@@ -26,6 +26,7 @@ import { getFilesViewShowGitignored, setFilesViewShowGitignored } from '@/lib/fi
 import { isMonoFontOption, isUiFontOption, UI_FONT_WEIGHT_OPTIONS, type MonoFontOption, type UiFontOption } from '@/lib/fontOptions';
 import { LOCALES } from '@/lib/i18n/runtime';
 import { useI18nStore } from '@/lib/i18n/store';
+import { SESSION_GOAL_MAX_AUTO_TURNS_LIMIT } from '@/lib/sessionGoalTurnLimit';
 import { isInputHistoryLimit, isInputHistoryScope, MAX_INPUT_HISTORY_LIMIT, MIN_INPUT_HISTORY_LIMIT, type InputHistoryScope } from '@/lib/inputHistoryScope';
 import { normalizeMobileKeyboardMode } from '@/lib/mobileKeyboardMode';
 import { hiddenSidebarSectionsSchema, sidebarPageIdsSchema, sidebarPinListsSchema, sidebarSectionsSchema, SIDEBAR_SESSION_BATCH_MIN, SIDEBAR_SESSION_BATCH_MAX } from '@/lib/sidebarSections';
@@ -96,6 +97,7 @@ import {
  validateClampedInteger,
  validateCustom,
  validateEnum,
+ validateTrimmedEnum,
  validateIntegerAtLeast,
  validateIntegerInRange,
  validateNonEmptyString,
@@ -327,7 +329,7 @@ export const SETTINGS_REGISTRY = {
  // client mirrors it, and no UI control edits it directly.
  permissionAutoAccept: field<PermissionAutoAcceptPolicy>({ scope: 'profile', effect: ['server', 'store', 'ui'], parse: parsePermissionAutoAccept, validate: validateCustom('permissionAutoAccept') }),
  sessionGoalChecker: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseOneOf(['classifier', 'small-model']), validate: validateEnum(['classifier', 'small-model']), ui: uiStore('sessionGoalChecker', (v) => useUIStore.getState().setSessionGoalChecker(v)) }),
- sessionGoalMaxAutoTurns: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseIntegerInRange(1, 200), validate: validateIntegerInRange(1, 200), ui: uiStore('sessionGoalMaxAutoTurns', (v) => useUIStore.getState().setSessionGoalMaxAutoTurns(v)) }),
+ sessionGoalMaxAutoTurns: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseIntegerInRange(1, SESSION_GOAL_MAX_AUTO_TURNS_LIMIT), validate: validateIntegerInRange(1, SESSION_GOAL_MAX_AUTO_TURNS_LIMIT), ui: uiStore('sessionGoalMaxAutoTurns', (v) => useUIStore.getState().setSessionGoalMaxAutoTurns(v)) }),
  planModeAllowAgents: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('planModeAllowAgents', (v) => useUIStore.getState().setPlanModeAllowAgents(v)) }),
  agentWorkflowToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('agentWorkflowToolEnabled', (v) => useUIStore.getState().setAgentWorkflowToolEnabled(v)) }),
  mobileReturnKeySends: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('mobileReturnKeySends', (v) => useUIStore.getState().setMobileReturnKeySends(v)) }),
@@ -523,10 +525,10 @@ export const SETTINGS_REGISTRY = {
  collapsibleThinkingBlocks: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('collapsibleThinkingBlocks', (v) => useUIStore.getState().setCollapsibleThinkingBlocks(v)) }),
  expandReasoningWhileStreaming: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('expandReasoningWhileStreaming', (v) => useUIStore.getState().setExpandReasoningWhileStreaming(v)) }),
  showTextJustificationActivity: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean() }),
- chatRenderMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['sorted', 'live']), validate: validateEnum(['sorted', 'live']), ui: uiStore('chatRenderMode', (v) => useUIStore.getState().setChatRenderMode(v)) }),
+ chatRenderMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['sorted', 'live']), validate: validateTrimmedEnum(['sorted', 'live']), ui: uiStore('chatRenderMode', (v) => useUIStore.getState().setChatRenderMode(v)) }),
  activityRenderMode: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseActivityRenderMode, validate: validateCustom('activityRenderMode'), ui: uiStore('activityRenderMode', (v) => useUIStore.getState().setActivityRenderMode(v)) }),
- mermaidRenderingMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['svg', 'ascii']), validate: validateEnum(['svg', 'ascii']), ui: uiStore('mermaidRenderingMode', (v) => useUIStore.getState().setMermaidRenderingMode(v)) }),
- userMessageRenderingMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['markdown', 'plain']), validate: validateEnum(['markdown', 'plain']), ui: uiStore('userMessageRenderingMode', (v) => useUIStore.getState().setUserMessageRenderingMode(v)) }),
+ mermaidRenderingMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['svg', 'ascii']), validate: validateTrimmedEnum(['svg', 'ascii']), ui: uiStore('mermaidRenderingMode', (v) => useUIStore.getState().setMermaidRenderingMode(v)) }),
+ userMessageRenderingMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['markdown', 'plain']), validate: validateTrimmedEnum(['markdown', 'plain']), ui: uiStore('userMessageRenderingMode', (v) => useUIStore.getState().setUserMessageRenderingMode(v)) }),
  collapsibleUserMessages: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('collapsibleUserMessages', (v) => useUIStore.getState().setCollapsibleUserMessages(v)) }),
  stickyUserHeader: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseBoolean, validate: validateBoolean(), ui: uiStore('stickyUserHeader', (v) => useUIStore.getState().setStickyUserHeader(v)) }),
  promptNavigatorEnabled: field({ scope: 'profile', effect: ['ui'], perSurface: true, parse: parseBoolean, validate: validateBoolean(), ui: uiStore('promptNavigatorEnabled', (v) => useUIStore.getState().setPromptNavigatorEnabled(v)) }),
@@ -536,14 +538,14 @@ export const SETTINGS_REGISTRY = {
  tableCellWrap: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('tableCellWrap', (v) => useUIStore.getState().setTableCellWrap(v)) }),
  copyMessagesAsPlainText: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('copyMessagesAsPlainText', (v) => useUIStore.getState().setCopyMessagesAsPlainText(v)) }),
  showTurnChangedFiles: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('showTurnChangedFiles', (v) => useUIStore.getState().setShowTurnChangedFiles(v)) }),
- toolJsonViewMode: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseOneOf(['summary', 'formatted', 'raw']), validate: validateEnum(['summary', 'formatted', 'raw']), ui: uiStore('toolJsonViewMode', (v) => useUIStore.getState().setToolJsonViewMode(v)) }),
- timeFormatPreference: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['auto', '12h', '24h']), validate: validateEnum(['auto', '12h', '24h']), ui: uiStore('timeFormatPreference', (v) => useUIStore.getState().setTimeFormatPreference(v)) }),
- weekStartPreference: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['auto', 'sunday', 'monday']), validate: validateEnum(['auto', 'sunday', 'monday']), ui: uiStore('weekStartPreference', (v) => useUIStore.getState().setWeekStartPreference(v)) }),
- diffLayoutPreference: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['dynamic', 'inline', 'side-by-side']), validate: validateEnum(['dynamic', 'inline', 'side-by-side']), ui: uiStore('diffLayoutPreference', (v) => useUIStore.getState().setDiffLayoutPreference(v)) }),
+ toolJsonViewMode: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseOneOf(['summary', 'formatted', 'raw']), validate: validateTrimmedEnum(['summary', 'formatted', 'raw']), ui: uiStore('toolJsonViewMode', (v) => useUIStore.getState().setToolJsonViewMode(v)) }),
+ timeFormatPreference: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['auto', '12h', '24h']), validate: validateTrimmedEnum(['auto', '12h', '24h']), ui: uiStore('timeFormatPreference', (v) => useUIStore.getState().setTimeFormatPreference(v)) }),
+ weekStartPreference: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['auto', 'sunday', 'monday']), validate: validateTrimmedEnum(['auto', 'sunday', 'monday']), ui: uiStore('weekStartPreference', (v) => useUIStore.getState().setWeekStartPreference(v)) }),
+ diffLayoutPreference: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['dynamic', 'inline', 'side-by-side']), validate: validateTrimmedEnum(['dynamic', 'inline', 'side-by-side']), ui: uiStore('diffLayoutPreference', (v) => useUIStore.getState().setDiffLayoutPreference(v)) }),
  diffWrapLines: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('diffWrapLines', (v) => useUIStore.getState().setDiffWrapLines(v)) }),
  diffHideWhitespace: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('diffHideWhitespace', (v) => useUIStore.getState().setDiffHideWhitespace(v)) }),
  ...REFERENCE_PREVIEW_DISPLAY_FIELDS,
- gitChangesViewMode: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseOneOf(['flat', 'tree']), validate: validateEnum(['flat', 'tree']), ui: uiStore('gitChangesViewMode', (v) => useUIStore.getState().setGitChangesViewMode(v)) }),
+ gitChangesViewMode: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseOneOf(['flat', 'tree']), validate: validateTrimmedEnum(['flat', 'tree']), ui: uiStore('gitChangesViewMode', (v) => useUIStore.getState().setGitChangesViewMode(v)) }),
  gitmojiEnabled: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseBoolean, validate: validateBoolean() }),
  // Commit-message controls. A missing value is not `false`:
  // `lib/gitCommitSettings.ts` owns the defaults (generation on, the rest off),
@@ -567,7 +569,7 @@ export const SETTINGS_REGISTRY = {
   validate: validateBoolean(),
   ui: { read: getFilesViewShowGitignored, write: (v) => setFilesViewShowGitignored(v, { persist: false }), autoSave: false },
  }),
- fileEditorKeymap: field({ scope: 'profile', effect: ['ui'], parse: parseFileEditorKeymap, validate: validateEnum(['default', 'vim']), ui: uiStore('fileEditorKeymap', (v) => useUIStore.getState().setFileEditorKeymap(v)) }),
+ fileEditorKeymap: field({ scope: 'profile', effect: ['ui'], parse: parseFileEditorKeymap, validate: validateTrimmedEnum(['default', 'vim']), ui: uiStore('fileEditorKeymap', (v) => useUIStore.getState().setFileEditorKeymap(v)) }),
  fileEditorVimMappings: field({ scope: 'profile', effect: ['ui'], parse: parseTextUpTo(10_000), validate: validateStringMax(10_000), ui: uiStore('fileEditorVimMappings', (v) => useUIStore.getState().setFileEditorVimMappings(v)) }),
  autoSaveEnabled: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('autoSaveEnabled', (v) => useUIStore.getState().setAutoSaveEnabled(v)) }),
  confirmFileTreeMove: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('confirmFileTreeMove', (v) => useUIStore.getState().setConfirmFileTreeMove(v)) }),
@@ -582,7 +584,7 @@ export const SETTINGS_REGISTRY = {
  enterToSend: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('enterToSend', (v) => useUIStore.getState().setEnterToSend(v)) }),
  enterToSendConfigured: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('enterToSendConfigured', (v) => useUIStore.getState().setEnterToSendConfigured(v)) }),
  persistChatDraft: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('persistChatDraft', (v) => useUIStore.getState().setPersistChatDraft(v)) }),
- largeTextPasteBehavior: field({ scope: 'profile', effect: ['ui'], parse: parseLargeTextPasteBehavior, validate: validateEnum(['ask', 'attach', 'inline', 'inline-double-paste']), ui: uiStore('largeTextPasteBehavior', (v) => useUIStore.getState().setLargeTextPasteBehavior(v)) }),
+ largeTextPasteBehavior: field({ scope: 'profile', effect: ['ui'], parse: parseLargeTextPasteBehavior, validate: validateTrimmedEnum(['ask', 'attach', 'inline', 'inline-double-paste']), ui: uiStore('largeTextPasteBehavior', (v) => useUIStore.getState().setLargeTextPasteBehavior(v)) }),
  selectionApprovalText: field({ scope: 'profile', effect: ['ui'], parse: parseTextUpTo(1000), validate: validateStringMax(1000), ui: uiStore('selectionApprovalText', (v) => useUIStore.getState().setSelectionApprovalText(v)) }),
  followUpBehavior: field({
   scope: 'profile',
@@ -628,7 +630,7 @@ export const SETTINGS_REGISTRY = {
  draftStartersScheduleTaskAdded: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean() }),
  chatsDefaultModel: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseNonEmptyString, validate: validateCustom('clearableString'), ui: configField('chatsDefaultModel') }),
  chatsDefaultVariant: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseNonEmptyString, validate: validateCustom('clearableString'), ui: configField('chatsDefaultVariant') }),
- documentAttachBehavior: field({ scope: 'profile', effect: ['ui'], parse: parseDocumentAttachBehavior, validate: validateEnum(['ask', 'save', 'convert']), ui: uiStore('documentAttachBehavior', (v) => useUIStore.getState().setDocumentAttachBehavior(v)) }),
+ documentAttachBehavior: field({ scope: 'profile', effect: ['ui'], parse: parseDocumentAttachBehavior, validate: validateTrimmedEnum(['ask', 'save', 'convert']), ui: uiStore('documentAttachBehavior', (v) => useUIStore.getState().setDocumentAttachBehavior(v)) }),
 
  // ── Typography (profile; sizes per surface) ──
  fontSize: field({ scope: 'profile', effect: ['store', 'ui'], perSurface: true, parse: parseFiniteNumber, validate: validateClampedInteger(50, 200), ui: uiStore('fontSize', (v) => useUIStore.getState().setFontSize(v)) }),
@@ -678,11 +680,11 @@ export const SETTINGS_REGISTRY = {
  sessionCostCriticalThreshold: field({ scope: 'profile', effect: ['ui'], parse: parseSessionCostAmount, validate: validateCustom('positiveNumber'), ui: sessionCostField('sessionCostCriticalThreshold') }),
  maxLastMessageLength: field({ scope: 'profile', effect: ['server'], parse: parseIntegerAtLeast(10), validate: validateIntegerAtLeast(10), ui: uiStore('maxLastMessageLength', (v) => useUIStore.getState().setMaxLastMessageLength(v)) }),
  showDeletionDialog: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('showDeletionDialog', (v) => useUIStore.getState().setShowDeletionDialog(v)) }),
- defaultSessionMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['main', 'plan', 'vibe', 'goal']), validate: validateEnum(['main', 'plan', 'vibe', 'goal']), ui: uiStore('defaultSessionMode', (v) => useUIStore.getState().setDefaultSessionMode(v)) }),
+ defaultSessionMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['main', 'plan', 'vibe', 'goal']), validate: validateTrimmedEnum(['main', 'plan', 'vibe', 'goal']), ui: uiStore('defaultSessionMode', (v) => useUIStore.getState().setDefaultSessionMode(v)) }),
 
  // ── Notifications (profile) ──
  nativeNotificationsEnabled: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('nativeNotificationsEnabled', (v) => useUIStore.getState().setNativeNotificationsEnabled(v)) }),
- notificationMode: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseOneOf(['always', 'hidden-only']), validate: validateEnum(['always', 'hidden-only']), ui: uiStore('notificationMode', (v) => useUIStore.getState().setNotificationMode(v)) }),
+ notificationMode: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseOneOf(['always', 'hidden-only']), validate: validateTrimmedEnum(['always', 'hidden-only']), ui: uiStore('notificationMode', (v) => useUIStore.getState().setNotificationMode(v)) }),
  notifyOnSubtasks: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('notifyOnSubtasks', (v) => useUIStore.getState().setNotifyOnSubtasks(v)) }),
  notifyOnCompletion: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('notifyOnCompletion', (v) => useUIStore.getState().setNotifyOnCompletion(v)) }),
  notifyOnError: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('notifyOnError', (v) => useUIStore.getState().setNotifyOnError(v)) }),
@@ -724,7 +726,7 @@ export const SETTINGS_REGISTRY = {
   effect: ['store', 'ui'],
   surfaces: ['mobile'],
   parse: parseMobileKeyboardModeValue,
-  validate: validateEnum(['native', 'resize-content']),
+  validate: validateTrimmedEnum(['native', 'resize-content']),
   ui: uiStore('mobileKeyboardMode', (v) => useUIStore.getState().setMobileKeyboardMode(v)),
  }),
  desktopWindowControlsPosition: field<DesktopWindowControlsPosition>({
@@ -740,7 +742,7 @@ export const SETTINGS_REGISTRY = {
   effect: ['ui'],
   surfaces: ['desktop'],
   parse: parseOneOf(['classic', 'traffic-lights']),
-  validate: validateEnum(['classic', 'traffic-lights']),
+  validate: validateTrimmedEnum(['classic', 'traffic-lights']),
   ui: uiStore('desktopWindowControlsStyle', (v) => useUIStore.getState().setDesktopWindowControlsStyle(v)),
  }),
  inputBarOffset: field({ scope: 'device', effect: ['ui'], surfaces: ['mobile', 'web'], parse: parseFiniteNumber, validate: validateClampedInteger(0, 100), ui: uiStore('inputBarOffset', (v) => useUIStore.getState().setInputBarOffset(v)) }),

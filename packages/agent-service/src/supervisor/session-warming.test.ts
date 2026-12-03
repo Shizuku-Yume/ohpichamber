@@ -568,21 +568,12 @@ test('AgentService session cache-warming HTTP routes persist across restart and 
   }
 }, 60_000);
 
-test('coldDelete and deleteWorktreeArchiveFamily clear persisted session warming entries', async () => {
+test('deleteWorktreeArchiveFamily clears persisted session warming entries', async () => {
   const root = await mkdtemp(join(tmpdir(), 'registry-warming-cleanup-'));
   const cwd = join(root, 'workspace');
   const agentDirectory = join(root, 'agent');
-  const deletedSpaceDirectory = join(root, 'deleted-space');
   const stateDirectory = join(root, 'service-state');
-  await Promise.all([cwd, agentDirectory, deletedSpaceDirectory, stateDirectory].map(directory => mkdir(directory, { recursive: true })));
-
-  const sessionsDirectory = SessionManager.getDefaultSessionDir(cwd, agentDirectory);
-  const coldManager = SessionManager.create(cwd, sessionsDirectory);
-  await coldManager.ensureOnDisk();
-  await coldManager.flush();
-  const coldSessionFile = coldManager.getSessionFile();
-  await coldManager.close();
-  if (!coldSessionFile) throw new Error('Cold session file is required');
+  await Promise.all([cwd, agentDirectory, stateDirectory].map(directory => mkdir(directory, { recursive: true })));
 
   const worktreeCwd = join(root, 'worktree-gone');
   await mkdir(worktreeCwd, { recursive: true });
@@ -595,24 +586,10 @@ test('coldDelete and deleteWorktreeArchiveFamily clear persisted session warming
   if (!wtSessionFile) throw new Error('Worktree session file is required');
   await rm(worktreeCwd, { recursive: true, force: true });
 
-  const coldId = randomUUID();
   const worktreeId = randomUUID();
   const now = Date.now();
   await writeFile(join(stateDirectory, 'session-references.json'), JSON.stringify({
     references: {
-      [coldId]: {
-        rootSessionId: coldId,
-        projectId: 'project',
-        workspaceId: 'workspace',
-        cwd,
-        agentDirectory,
-        displayPath: 'archived',
-        sessionFile: coldSessionFile,
-        sessionsDirectory,
-        createdAt: now,
-        updatedAt: now,
-        deletedSpace: { spaceId: randomUUID(), archivedAt: now, directory: deletedSpaceDirectory, privateRoots: [] },
-      },
       [worktreeId]: {
         rootSessionId: worktreeId,
         projectId: 'project',
@@ -643,16 +620,11 @@ test('coldDelete and deleteWorktreeArchiveFamily clear persisted session warming
   });
   const sessionWarming = new SessionWarming(stateDirectory, catalogs, workers);
   await sessionWarming.initialize();
-  await sessionWarming.update(coldId, 'workspace', { expectedRevision: '0', mode: 'idle' });
   await sessionWarming.update(worktreeId, 'workspace', { expectedRevision: '0', mode: 'streaming' });
 
   const registry = new SessionRegistry(stateDirectory, workers, undefined, undefined, undefined, ids => sessionWarming.clear(ids));
   await registry.initialize();
   try {
-    await registry.delete(coldId);
-    expect(sessionWarming.overrideMode(coldId)).toBeNull();
-    expect(sessionWarming.overrideMode(worktreeId)).toBe('streaming');
-
     await registry.deleteWorktreeArchiveFamily(worktreeId, {
       operationId: 'wt-op-1',
       projectId: 'project',

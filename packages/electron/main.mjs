@@ -142,7 +142,6 @@ import {
   shouldAllowBrowserPanelCertificateError,
   shouldAllowBrowserPanelPermission,
 } from './browser-panel-security.mjs';
-import { isSpaceId, spaceIdOfPreviewPartition, spacePreviewPartition, spacePreviewProxyConfig } from './space-preview.mjs';
 import { attachWindowNavigationGuards } from './window-navigation-guards.mjs';
 import { createRelayDevTunnelBridge } from './relay-dev-tunnel.mjs';
 import { parsePairingDeepLink } from './pairing-deep-link.mjs';
@@ -1091,11 +1090,7 @@ const resolveBrowserPanelContents = (rawId) => {
 /** Panel pages the agent has worked in; their debugger session holds focus emulation. */
 const focusEmulatedPanelContents = new WeakSet();
 
-/**
- * The sessions of the browser panel: the user's persistent one, and one per
- * isolated space whose pages are shown. Membership is what the panel commands
- * check, so a space's view answers to annotation and capture like any other.
- */
+/** The session of the browser panel. Membership is what the panel commands check. */
 const panelSessions = new Set();
 const isPanelSession = (candidate) => panelSessions.has(candidate);
 
@@ -1138,7 +1133,6 @@ const hardenPanelSession = (panelSession) => {
 const hardenBrowserPanelSession = () => {
   const panelSession = session.fromPartition(BROWSER_PANEL_PARTITION);
   hardenPanelSession(panelSession);
-  // Only the user's session: a space's pages open everything in place anyway.
   panelSession.registerPreloadScript({ type: 'frame', filePath: resolveBrowserPanelPreloadPath() });
 
   app.on('certificate-error', (event, contents, url, error, _certificate, callback) => {
@@ -1152,89 +1146,9 @@ const hardenBrowserPanelSession = () => {
 };
 
 /**
- * Pages from an isolated space, shown in the panel through a tunnel into the
- * space. Each space gets a session of its own, routed through a proxy that
- * answers nothing and bypassed only for that space's own tunnel ports, so the
- * page reaches the space and nothing else from this machine: not the local
- * API, not the user's own dev servers, not the internet. The rules are in
- * space-preview.mjs; the dead proxy is a listener of this process that drops
- * every connection, so a request sent there is refused at once.
- *
- * The proxy is applied before a tunnel's port is handed to the renderer, and
- * again, with no port, the moment a view with a space partition is attached,
- * so no page of a space ever loads on a session without it.
- */
-const spacePreviews = new Map();
-let deadProxyPortPromise = null;
-const getDeadProxyPort = () => {
-  if (!deadProxyPortPromise) {
-    deadProxyPortPromise = new Promise((resolve, reject) => {
-      const server = net.createServer((socket) => socket.destroy());
-      server.once('error', reject);
-      server.listen(0, '127.0.0.1', () => {
-        const port = server.address()?.port;
-        if (!port) {
-          reject(new Error('Failed to bind the dead proxy'));
-          return;
-        }
-        server.unref();
-        resolve(port);
-      });
-    }).catch((error) => {
-      deadProxyPortPromise = null;
-      throw error;
-    });
-  }
-  return deadProxyPortPromise;
-};
-
-const spacePreviewOf = (spaceId) => {
-  let entry = spacePreviews.get(spaceId);
-  if (!entry) {
-    entry = { ports: new Set(), chain: Promise.resolve() };
-    spacePreviews.set(spaceId, entry);
-  }
-  return entry;
-};
-
-/** Writes the space's current port set into its session, one write after another. */
-const applySpacePreviewProxy = (spaceId) => {
-  const entry = spacePreviewOf(spaceId);
-  entry.chain = entry.chain.catch(() => { }).then(async () => {
-    const panelSession = session.fromPartition(spacePreviewPartition(spaceId));
-    hardenPanelSession(panelSession);
-    const deadProxyPort = await getDeadProxyPort();
-    await panelSession.setProxy(spacePreviewProxyConfig({ deadProxyPort, localPorts: [...entry.ports] }));
-  });
-  return entry.chain;
-};
-
-const openSpacePreviewPort = (spaceId, localPort) => {
-  spacePreviewOf(spaceId).ports.add(localPort);
-  return applySpacePreviewProxy(spaceId);
-};
-
-const closeSpacePreviewPort = (spaceId, localPort) => {
-  const entry = spacePreviews.get(spaceId);
-  if (!entry || !entry.ports.delete(localPort)) return Promise.resolve();
-  return applySpacePreviewProxy(spaceId);
-};
-
-const closeAllSpacePreviewPorts = () => {
-  for (const [spaceId, entry] of spacePreviews) {
-    if (entry.ports.size === 0) continue;
-    entry.ports.clear();
-    applySpacePreviewProxy(spaceId).catch((error) => {
-      log.warn(`[electron] could not reset the preview proxy of space ${spaceId}: ${error?.message || error}`);
-    });
-  }
-};
-
-/**
- * Every view the page attaches runs in a panel session, and nothing else: the
- * user's panel partition, or a space's partition, whose proxy the renderer asks
- * for before it attaches the view and which is applied here again as a backstop. A view that names no partition would share the app's own
- * session, cookies and all, with whatever page it loads.
+ * Every view the page attaches runs in the panel session, and nothing else. A
+ * view that names no partition would share the app's own session, cookies and
+ * all, with whatever page it loads.
  */
 const guardAttachedWebviews = (contents) => {
   contents.on('will-attach-webview', (event, webPreferences, params) => {
@@ -1244,13 +1158,6 @@ const guardAttachedWebviews = (contents) => {
     webPreferences.contextIsolation = true;
     const partition = String(webPreferences.partition || params?.partition || '');
     if (partition === BROWSER_PANEL_PARTITION) return;
-    const spaceId = spaceIdOfPreviewPartition(partition);
-    if (spaceId) {
-      applySpacePreviewProxy(spaceId).catch((error) => {
-        log.warn(`[electron] could not apply the preview proxy of space ${spaceId}: ${error?.message || error}`);
-      });
-      return;
-    }
     log.warn('[electron] refused a webview outside the browser panel sessions');
     event.preventDefault();
   });
@@ -4089,14 +3996,6 @@ let devTunnelClientPromise = null;
 const relayDevTunnelBridge = createRelayDevTunnelBridge({
   createMessageChannel: () => new MessageChannelMain(),
   logger: log,
-  // A relay tunnel of a space that closes for any reason, the window going among them, takes
-  // its port out of the space's session; a stale port would be a hole in the list.
-  onClosed: ({ spaceId, localPort }) => {
-    if (!spaceId) return;
-    closeSpacePreviewPort(spaceId, localPort).catch((error) => {
-      log.warn(`[electron] could not drop a preview port of space ${spaceId}: ${error?.message || error}`);
-    });
-  },
 });
 const getDevTunnelClient = async () => {
   if (!devTunnelClientPromise) {
@@ -4112,7 +4011,6 @@ const getDevTunnelClient = async () => {
 
 const closeAllDevTunnels = () => {
   relayDevTunnelBridge.closeAll();
-  closeAllSpacePreviewPorts();
   if (!devTunnelClientPromise) return;
   const pending = devTunnelClientPromise;
   devTunnelClientPromise = null;
@@ -4341,21 +4239,15 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     // on the remote OhPiChamber host, so the browser panel loads a real origin
     // instead of a rewritten page. Deliberately absent from
     // COMMANDS_SAFE_FOR_REMOTE — a remote page must never open local listeners.
-    // A space's dev server comes through the same tunnel, under the space's
-    // prefix on the host, and its local port goes into the space's session
-    // before the renderer learns it, so the page loads behind the proxy.
     case 'desktop_dev_tunnel_open': {
       const baseUrl = typeof args.baseUrl === 'string' ? args.baseUrl.trim() : '';
       const port = Number.isFinite(args.port) ? Math.trunc(args.port) : 0;
       if (!baseUrl) throw new Error('baseUrl is required');
       if (!(port > 0 && port <= 65535)) throw new Error('A valid port is required');
-      const spaceId = args.spaceId ?? null;
-      if (spaceId !== null && !isSpaceId(spaceId)) throw new Error('A valid space id is required');
 
       if (args.relay === true) {
         const targetKey = typeof args.targetKey === 'string' ? args.targetKey.trim() : '';
-        const opened = await relayDevTunnelBridge.open({ targetKey, remotePort: port, spaceId, webContents: browserWindow?.webContents });
-        if (spaceId) await openSpacePreviewPort(spaceId, opened.localPort);
+        const opened = await relayDevTunnelBridge.open({ targetKey, remotePort: port, webContents: browserWindow?.webContents });
         return opened;
       }
 
@@ -4369,8 +4261,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       }
 
       const client = await getDevTunnelClient();
-      const result = await client.open({ baseUrl, port, headers, spaceId });
-      if (spaceId) await openSpacePreviewPort(spaceId, result.localPort);
+      const result = await client.open({ baseUrl, port, headers });
       return { localPort: result.localPort, reused: result.reused, url: `http://ohpichamber-preview.localhost:${result.localPort}/` };
     }
 
@@ -4378,25 +4269,13 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       const baseUrl = typeof args.baseUrl === 'string' ? args.baseUrl.trim() : '';
       const port = Number.isFinite(args.port) ? Math.trunc(args.port) : 0;
       if (!baseUrl || !(port > 0)) return { closed: false };
-      const spaceId = isSpaceId(args.spaceId) ? args.spaceId : null;
       const client = await getDevTunnelClient();
-      const tunnel = client.list().find((entry) => entry.baseUrl === baseUrl && entry.remotePort === port && entry.spaceId === spaceId);
-      const closed = client.close({ baseUrl, port, spaceId });
-      if (closed && spaceId && tunnel) await closeSpacePreviewPort(spaceId, tunnel.localPort);
+      const closed = client.close({ baseUrl, port });
       return { closed };
     }
 
     case 'desktop_relay_dev_tunnel_close_all':
-      // The bridge reports each closed tunnel, and its port leaves the space's session with it.
       return { closed: relayDevTunnelBridge.closeForWebContents(browserWindow?.webContents.id) };
-
-    // A space's view is attached only after its session has the proxy, so no
-    // page of the space, a saved public address included, loads before it.
-    case 'desktop_space_preview_prepare': {
-      if (!isSpaceId(args.spaceId)) throw new Error('A valid space id is required');
-      await applySpacePreviewProxy(args.spaceId);
-      return { ready: true };
-    }
 
     /**
      * Forces prefers-color-scheme for one previewed page.
@@ -4470,12 +4349,11 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
      * data URL so nothing else has to fetch anything.
      */
     case 'desktop_browser_fetch_favicon': {
-      // Only the user's own panel session may have an icon fetched for it. A space's view has a
-      // session of its own, so its page, whose icon URL the agent chose, gets none: the fetch is
-      // the shell's own request and must reach nothing of the user's on the space's behalf.
+      // Only the user's own panel session may have an icon fetched for it: the
+      // fetch is the shell's own request and must reach nothing a page's agent-chosen URL points at.
       const view = resolveBrowserPanelContents(args.webContentsId);
       if (view.session !== session.fromPartition(BROWSER_PANEL_PARTITION)) {
-        throw new Error('A space page has no favicon to fetch');
+        throw new Error('Only the browser panel session has a favicon to fetch');
       }
       const target = typeof args.url === 'string' ? args.url.trim() : '';
       let parsed;
@@ -4508,11 +4386,10 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     // Scoped to the browser panel's own partition, so clearing it can never
     // touch OhPiChamber's session or any other window's storage.
     case 'desktop_browser_clear_data': {
-      // Exact names only: the panel's own partition, or a space's, whose shape
-      // is checked whole. A prefix would also accept a partition that merely
-      // starts with one of these names.
+      // The exact name only: the panel's own partition, checked whole. A
+      // prefix would also accept a partition that merely starts with it.
       const partition = typeof args.partition === 'string' ? args.partition.trim() : '';
-      if (partition !== BROWSER_PANEL_PARTITION && spaceIdOfPreviewPartition(partition) === null) {
+      if (partition !== BROWSER_PANEL_PARTITION) {
         throw new Error('Unsupported browser partition');
       }
       const storages = [];
@@ -5766,8 +5643,6 @@ app.on('web-contents-created', (_event, contents) => {
   }
   if (contents.getType() !== 'webview') return;
 
-  // Pages of a space keep everything in their own view: a window or tab of
-  // theirs would leave the space's session for the user's.
   const isUserPanelPage = () => contents.session === session.fromPartition(BROWSER_PANEL_PARTITION);
 
   contents.setWindowOpenHandler(({ url, disposition, postBody, referrer }) => {

@@ -183,7 +183,7 @@ describe('pinned plain chat in a pin list section (C37 chain)', () => {
     const node: SessionNode = { session: chat, children: [], worktree: null };
     const refs = membership.custom.get('sTask05sec') ?? [];
     const entries: SessionSidebarWorkEntry[] = refs.flatMap((ref) => (
-      ref.kind === 'session' ? [{ kind: 'session' as const, item: { node, projectId: null, groupDirectory: CHAT_DIR, secondaryMeta: { projectLabel: null, branchLabel: null, inSpace: false } } }] : []
+      ref.kind === 'session' ? [{ kind: 'session' as const, item: { node, projectId: null, groupDirectory: CHAT_DIR, secondaryMeta: { projectLabel: null, branchLabel: null } } }] : []
     ));
     expect(entries).toHaveLength(1);
 

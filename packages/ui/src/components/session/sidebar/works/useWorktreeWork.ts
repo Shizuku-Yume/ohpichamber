@@ -7,7 +7,6 @@ import { useI18n } from '@/lib/i18n';
 import { useWorktreeRemoving } from '@/lib/worktrees/worktreeRemovalState';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { spaceOfCreationRequest } from '@/lib/spaces/space-creation-requests';
 import { useSessionDraftsStore } from '@/stores/useSessionDraftsStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -19,12 +18,11 @@ import { useCollapsedSessionActivityState } from '../sessions/collapsedActivityS
 import { useGroupRefs } from '../projects/useGroupRefs';
 import type { SessionGroup } from '../types';
 import type { WorktreeMetadata } from '@/types/worktree';
-import type { SpaceMark } from '@/lib/spaces/spaces-store';
 import type { ProjectEntry } from '@/lib/api/types';
 import type { Session } from '@ohpichamber/agent-contract';
 import { formatProjectLabel, isPathWithinProject, normalizePath } from '../utils';
 import type { CollapsedActivityState } from '../sessions/collapsedActivityState';
-import { collectWorkSessions, finishSpaceWork, finishWorktreeWork, isWorkInWork, pickWorkSessionToOpen, trackWork, type FinishWorktreeWorkOutcome } from './workActions';
+import { collectWorkSessions, finishWorktreeWork, isWorkInWork, pickWorkSessionToOpen, trackWork, type FinishWorktreeWorkOutcome } from './workActions';
 import { problemMessage } from '@/lib/problemMessage';
 
 const CURRENT_SESSION = '\u0000session';
@@ -64,8 +62,6 @@ type Args = {
 
 export type UseWorktreeWorkResult = {
   worktree: WorktreeMetadata | null | undefined;
-  space: SpaceMark | null;
-  spaceName: string | null;
   canRename: true;
   canNewChat: boolean;
   directory: string | null;
@@ -105,13 +101,7 @@ export type UseWorktreeWorkResult = {
 export function useWorktreeWork({ group, projectId, collapsed, onNavigate }: Args): UseWorktreeWorkResult {
   const { t } = useI18n();
   const worktree = group.worktree;
-  const space = group.space ?? null;
   const directory = normalizePath(group.directory ?? null);
-  // A space whose making failed, whose container is gone or whose machine is
-  // out of reach would open a new chat in an empty folder, or fail.
-  // Isolated spaces are unreleased (`ISOLATED_SPACES_RELEASED = false`), so a
-  // space's work row offers the same actions as a worktree's.
-  const spaceTakesNoNewSession = space?.state === 'stale' || space?.state === 'unknown';
   const worktreeRemoving = useWorktreeRemoving(worktree ? worktree.path : null);
   const sessions = React.useMemo(() => collectWorkSessions(group.sessions), [group.sessions]);
   const project = useProjectsStore(React.useCallback(
@@ -128,8 +118,7 @@ export function useWorktreeWork({ group, projectId, collapsed, onNavigate }: Arg
   const current = useSessionUIStore((state): string | null => {
     if (state.currentSessionId) return sessions.some((session) => session.sessionId === state.currentSessionId) ? CURRENT_SESSION : null;
     if (!state.newSessionDraft.open) return null;
-    const draftForThisSpace = space !== null && spaceOfCreationRequest(state.newSessionDraft.pendingWorktreeRequestId) === space.id;
-    if (!draftForThisSpace && !isPathWithinProject(state.newSessionDraft.directoryOverride, directory)) return null;
+    if (!isPathWithinProject(state.newSessionDraft.directoryOverride, directory)) return null;
     return state.newSessionDraft.workDraftId ?? '';
   });
   const openDraftHasRow = useSessionDraftsStore((state) => (
@@ -142,14 +131,13 @@ export function useWorktreeWork({ group, projectId, collapsed, onNavigate }: Arg
 
   const title = worktree?.title?.trim() || null;
   const branch = group.branch?.trim() || worktree?.branch?.trim() || null;
-  const spaceName = space ? group.label : null;
   const nameByBranch = useSessionDisplayStore((state) => state.worktreeNameByBranch);
-  const ownName = space ? spaceName : branch;
+  const ownName = branch;
   const label = (nameByBranch ? ownName ?? title : title ?? ownName) ?? group.label;
   const secondName = [title, ownName].find((name) => name && name !== label) ?? null;
   const sessionToOpen = React.useMemo(() => pickWorkSessionToOpen(group.sessions), [group.sessions]);
   const canRename = true;
-  const canNewChat = !spaceTakesNoNewSession;
+  const canNewChat = true;
 
   const prepare = (): void => {
     useUIStore.getState().closeMainSurfaces();
@@ -196,7 +184,6 @@ export function useWorktreeWork({ group, projectId, collapsed, onNavigate }: Arg
   const finishWork = (archive: boolean) => {
     if (!project) return null;
     if (worktree) return finishWorktreeWork({ sessions, worktree, project: { id: project.id, path: project.path }, title: label, archive: archive && canArchive });
-    if (space && directory) return finishSpaceWork({ sessions, spaceId: space.id, directory, projectId: project.id });
     return null;
   };
   const finish = async (archive: boolean): Promise<void> => {
@@ -256,8 +243,6 @@ export function useWorktreeWork({ group, projectId, collapsed, onNavigate }: Arg
 
   return {
     worktree,
-    space,
-    spaceName,
     canRename,
     canNewChat,
     directory,

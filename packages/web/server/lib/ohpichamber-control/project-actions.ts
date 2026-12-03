@@ -41,7 +41,6 @@ export interface ProjectActionsDependencies {
 
 type StartedBy = 'you' | 'the user' | 'another session';
 
-const SPACE_DIRECTORY = /^\/spaces\/[0-9a-f]{12}(?:\/|$)/;
 const OPEN_URL_TEMPLATE = /\{(worktree|branch)\}/g;
 const DEFAULT_BRANCHES = new Set(['main', 'master']);
 const UNTRUSTED_NOTE = "This shared action comes from the repository's .ohpichamber/project.json, which the user has not trusted on this computer yet."
@@ -218,9 +217,6 @@ export const createProjectActionsTool = ({
     if (!settings) throw new OhPiChamberControlError('The project actions tool is turned off in OhPiChamber settings', 403);
     const { directory, sessionId } = context;
     if (!directory) throw new OhPiChamberControlError("This call carries no session folder, so it has no project's actions", 400);
-    if (SPACE_DIRECTORY.test(directory)) {
-      throw new OhPiChamberControlError('This session runs in an isolated space, where project actions do not run from here. The user runs them from the actions menu', 400);
-    }
     const runtime = getTerminalRuntime();
     if (!runtime) throw new OhPiChamberControlError('Project actions are not available on this server', 503);
     const actions = await readActions(directory, settings);

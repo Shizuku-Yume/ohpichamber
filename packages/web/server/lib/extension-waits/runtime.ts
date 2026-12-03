@@ -148,7 +148,6 @@ export interface ExtensionWaitsOptions {
     properties: ExtensionWaitsSnapshot & { sessionID: string };
   }) => void) | null;
   isSessionArchived?: (sessionID: string) => boolean | Promise<boolean>;
-  insideSpace?: boolean;
   now?: () => number;
   createId?: () => string;
   timers?: { setTimeout: (callback: () => void, delay: number) => WaitTimer; clearTimeout: (timer: WaitTimer) => void };
@@ -247,7 +246,6 @@ export function createExtensionWaitsRuntime({
   dataDir,
   broadcastUiEvent = null,
   isSessionArchived = () => false,
-  insideSpace = false,
   now = Date.now,
   createId = () => randomUUID(),
   timers = { setTimeout, clearTimeout },
@@ -730,13 +728,12 @@ export function createExtensionWaitsRuntime({
     } catch (error) {
       throw httpError(`The extension catalog could not be read: ${failureMessage(error) ?? error}`, 503);
     }
-    const sources: PublicWaitSource[] = insideSpace ? [] : builtIns.sources().filter((entry) => entry.source !== SCRIPT_SOURCE || scriptsEnabledNow);
+    const sources: PublicWaitSource[] = builtIns.sources().filter((entry) => entry.source !== SCRIPT_SOURCE || scriptsEnabledNow);
     for (const guest of providers.values()) for (const wait of guest.waits) sources.push(toPublicSource(guest, wait));
     return { waiting: waitsOf(sessionID).map(toPublicWait), sources };
   };
 
   const startWait = async ({ sessionID: rawSessionID, directory, source, args: rawArgs }: StartWaitInput) => {
-    if (insideSpace) throw httpError('Waits are not available inside an isolated space', 400);
     const sessionID = requireSession(rawSessionID, 'wait.start');
     const name = isString(source) ? source.trim() : '';
     if (name === SCRIPT_SOURCE) await refreshScriptsEnabled();

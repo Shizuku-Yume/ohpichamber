@@ -159,7 +159,6 @@ export interface PrWatchDependencies {
   dataDir: string;
   readCleanupOnMerge?: () => Promise<boolean>;
   isSessionArchived?: (sessionID: string) => boolean | Promise<boolean>;
-  insideSpace?: boolean;
   now?: () => number;
   quietMs?: number;
   retryDelayMs?: (failures: number) => number;
@@ -316,7 +315,6 @@ export function createPrWatchRuntime({
   dataDir,
   readCleanupOnMerge = async () => false,
   isSessionArchived = () => false,
-  insideSpace = false,
   now = Date.now,
   quietMs = QUIET_MS,
   retryDelayMs = retryDelay,
@@ -623,7 +621,6 @@ export function createPrWatchRuntime({
   };
 
   const watch = async ({ sessionID: rawSessionID, directory, url }: StartPrWatchInput): Promise<PrWatchStartResult> => {
-    if (insideSpace) throw httpError('Watching a pull request is not available inside an isolated space', 400);
     const sessionID = parse(sessionIdSchema, rawSessionID);
     if (!sessionID) throw httpError('pr.watch must be called from a session', 400);
     if (!directory) throw httpError('The session\'s directory is unknown', 400);

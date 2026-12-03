@@ -37,12 +37,11 @@ export const createWebTerminalAPI = (): TerminalAPI => ({
     return createTerminalSession(options);
   },
 
-  connect(sessionId: string, handlers: TerminalHandlers, directory?: string | null) {
+  connect(sessionId: string, handlers: TerminalHandlers) {
     const unsubscribe = connectTerminalStream(
       sessionId,
       handlers.onEvent,
       handlers.onError,
-      directory,
     );
 
     return {

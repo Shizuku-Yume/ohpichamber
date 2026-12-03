@@ -144,7 +144,7 @@ Performance-sensitive keyed caches (`useGitStore.ts`, `useGitHubPrStatusStore.ts
 - `useProjectsStore`:
   - `hasServerSnapshot` distinguishes server-confirmed projects from persisted startup hints; `serverSnapshotFailed` records failed syncs without clearing the confirmed list.
   - Project additions use Host-acknowledged canonical paths/IDs; `adoptSessionProject` adds discovered session directories without activating them.
-  - `removeProject` cleans `useSessionFoldersStore` scopes and lazily invokes `stopSpacesOfClosedProject`.
+  - `removeProject` cleans `useSessionFoldersStore` scopes.
   - Project labels preserve literal folder spelling. `synchronizeFromSettings` honors `adoptActiveProject: false` so another window's active pointer does not relocate this window when a valid project is selected.
 - `useProjectContextStore`: caches per-project notes, todos, and plan links keyed by path-derived project ID.
   - Writes serialize per project (`writeChains`), track per-field mutation revisions (`notes`, `todos`, `plans`), and roll back optimistic updates on failure (note and plan creation are non-optimistic so server IDs/timestamps apply first).
@@ -216,7 +216,7 @@ Performance-sensitive keyed caches (`useGitStore.ts`, `useGitHubPrStatusStore.ts
 - Hydrated on boot and event-stream reconnect (`bootServerStateStores`): `permission-policy`, `git-identities`, `quota`, `session-folders`, `web-search`.
 - Reset-only on runtime switch (`resetServerStateStores`): `mcp`, `skills`, `skills-catalog`, `advisor`, `cleanse`.
 - `LoadPhase` (`loadPhase.ts`): `'unknown' | 'ready' | 'error'`. Surfaces treat `'unknown'` as unread (rendering a neutral affordance rather than fabricating `'ask'`, `0`, or `false`) and `'error'` as a failed read preserving prior data.
-- `usePermissionStore`: server-authoritative permission auto-accept modes (`ask`, `safety`, `auto`) with monotonic `revision` guards, lineage resolution (`resolvePermissionMode`), `getSessionMode` falling back to `permissionDefaultMode` while unread or when the lineage holds no explicit mode (`getCurrentPermissionMode` returns `null`), matching the server, which answers such sessions with the current default; `refreshSpaceModes`; and v2 persistence (`legacyCandidate` migrated once per runtime). Legacy on/off wire payloads map `enabled` to `auto`; inherited modes follow the nearest explicit lineage setting.
+- `usePermissionStore`: server-authoritative permission auto-accept modes (`ask`, `safety`, `auto`) with monotonic `revision` guards, lineage resolution (`resolvePermissionMode`), `getSessionMode` falling back to `permissionDefaultMode` while unread or when the lineage holds no explicit mode (`getCurrentPermissionMode` returns `null`), matching the server, which answers such sessions with the current default; and v2 persistence (`legacyCandidate` migrated once per runtime). Legacy on/off wire payloads map `enabled` to `auto`; inherited modes follow the nearest explicit lineage setting.
 
 ## Ownership Rules
 

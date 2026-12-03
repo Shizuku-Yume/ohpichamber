@@ -6,8 +6,7 @@ This module owns the rendered browser panel, its navigation lifecycle, agent-act
 
 ## Invariants
 
-- `directory` identifies the panel and composer destination; `siteDirectory` identifies the browsed folder, history, and servers (they can differ while a draft targets an isolated space).
-- A space's view attaches only after the shell configures its in-memory session proxy, including for saved public addresses; its partition matches the shell contract and external-browser opening is disabled.
+- `directory` identifies the panel and composer destination; `siteDirectory` identifies the browsed folder, history, and servers.
 - Agent tabs keep their own persistent profile unless shared logins are enabled; links opened from an agent tab inherit its owner/profile and stay outside the user's tab strip.
 - A webview's initial URL is captured once so prop updates cannot reset page-owned history.
 - Effects attaching webview listeners depend on the mounted element in state, not a ref alone.
@@ -88,7 +87,7 @@ Local proxies (e.g. portless) can answer 404 until the app registers; `did-navig
 
 ### Why gateway probes use the original host address
 
-Probing runs on the server where client tunnel ports have no meaning; isolated-space addresses sit outside the host probe boundary and count as served once loaded.
+Probing runs on the server where client tunnel ports have no meaning.
 
 ### Why retry visibility preserves the waiting state
 
@@ -100,7 +99,7 @@ Redirects already in flight recover through failure once per address (explicit u
 
 ### Why the server picker polls only while shown
 
-Port discovery polls only while visible; stopped spaces yield an empty list without polling and resume when started, keeping discovery failure distinct from an authoritative empty list.
+Port discovery polls only while visible, keeping discovery failure distinct from an authoritative empty list.
 
 ### Why announced servers bypass hidden-port filtering
 

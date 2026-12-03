@@ -20,7 +20,6 @@ export type ConversationResultContext = {
   branchLabel: string | null;
   worktreeFolder: string | null;
   worktreePath?: string | null;
-  spaceLabel: string | null;
   extras?: readonly SearchMetaItem[];
 };
 
@@ -29,7 +28,6 @@ export const EMPTY_CONVERSATION_CONTEXT: ConversationResultContext = {
   folderLabel: null,
   branchLabel: null,
   worktreeFolder: null,
-  spaceLabel: null,
 };
 
 export type ConversationContextInput = {
@@ -38,7 +36,6 @@ export type ConversationContextInput = {
   project: ConversationResultProject | null;
   projectRoot: string | null;
   homeDirectory: string | null;
-  folderOverride?: string | null;
   extras?: readonly SearchMetaItem[];
 };
 
@@ -50,7 +47,7 @@ const isChatDirectory = (directory: string | null, homeDirectory: string | null)
 
 const worktreeFolderFor = (location: SidebarSessionLocation, directory: string | null, projectRoot: string | null): { label: string; path: string } | null => {
   const path = location.worktree?.path ?? directory;
-  if (!path || location.branchLabel !== null || location.inSpace) return null;
+  if (!path || location.branchLabel !== null) return null;
   if (normalizePath(directory) === normalizePath(projectRoot)) return null;
   const label = lastFolderName(path);
   return label ? { label, path } : null;
@@ -62,24 +59,21 @@ export function conversationContextFromLocation({
   project,
   projectRoot,
   homeDirectory,
-  folderOverride,
   extras,
 }: ConversationContextInput): ConversationResultContext {
-  const context = contextWithoutExtras({ location, directory, project, projectRoot, homeDirectory, folderOverride });
+  const context = contextWithoutExtras({ location, directory, project, projectRoot, homeDirectory });
   return extras ? { ...context, extras } : context;
 }
 
-function contextWithoutExtras({ location, directory, project, projectRoot, homeDirectory, folderOverride }: ConversationContextInput): ConversationResultContext {
-  if (folderOverride) return { ...EMPTY_CONVERSATION_CONTEXT, folderLabel: folderOverride };
+function contextWithoutExtras({ location, directory, project, projectRoot, homeDirectory }: Pick<ConversationContextInput, 'location' | 'directory' | 'project' | 'projectRoot' | 'homeDirectory'>): ConversationResultContext {
   if (location) {
     const worktree = worktreeFolderFor(location, directory, projectRoot);
     return {
       project,
       folderLabel: null,
-      branchLabel: location.inSpace ? null : location.branchLabel,
+      branchLabel: location.branchLabel,
       worktreeFolder: worktree?.label ?? null,
       worktreePath: worktree?.path ?? null,
-      spaceLabel: location.inSpace ? location.branchLabel : null,
     };
   }
   if (isChatDirectory(directory, homeDirectory)) return EMPTY_CONVERSATION_CONTEXT;

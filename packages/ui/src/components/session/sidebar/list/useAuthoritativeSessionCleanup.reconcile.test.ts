@@ -9,7 +9,6 @@ import { ChildStoreManager } from '@/sync/child-store';
 import { setActionRefs } from '@/sync/session-actions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import { useSpacesStore } from '@/lib/spaces/spaces-store';
 const { useAuthoritativeSessionCleanup } = await import('./useAuthoritativeSessionCleanup');
 
 // SAFETY: the cleanup identity path reads only canonical session identity fields.
@@ -42,7 +41,6 @@ describe('authoritative session cleanup reconciles the deletion', () => {
     store.setState({ session: [session('deleted'), session('retained')] });
     useGlobalSessionsStore.getState().applySnapshot([session('deleted'), session('retained')], [], 'ready');
     useSessionUIStore.getState().setCurrentSession('deleted', '/repo');
-    useSpacesStore.getState().resetForRuntimeSwitch();
   });
 
   afterEach(() => {

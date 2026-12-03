@@ -116,8 +116,8 @@ test('every result names its project, a worktree result its branch too', () => {
   const worktree: WorktreeMetadata = { path: '/wt/feature', projectDirectory: '/repo/a', branch: 'feature/search', label: 'feature' };
   input.contentSearchResults = [searchResult('a-0'), searchResult('a-wt', { directory: '/wt/feature' })];
   input.searchLocationById = new Map([
-    ['a-0', { projectId: 'a', groupDirectory: '/repo/a', projectLabel: 'a', branchLabel: 'main', inSpace: false, worktree: null }],
-    ['a-wt', { projectId: 'a', groupDirectory: '/wt/feature', projectLabel: 'a', branchLabel: 'feature/search', inSpace: false, worktree }],
+    ['a-0', { projectId: 'a', groupDirectory: '/repo/a', projectLabel: 'a', branchLabel: 'main', worktree: null }],
+    ['a-wt', { projectId: 'a', groupDirectory: '/wt/feature', projectLabel: 'a', branchLabel: 'feature/search', worktree }],
   ]);
   input.searchProjectById = new Map([['a', { id: 'a', label: 'A' }]]);
 
@@ -128,29 +128,16 @@ test('every result names its project, a worktree result its branch too', () => {
   expect(model.selectionEntries.map((entry) => entry.scopeKey)).toEqual(['a', 'a']);
 });
 
-test('a result in a space names the space in place of a branch', () => {
-  const input = searchFixture();
-  input.contentSearchResults = [searchResult('a-0')];
-  input.searchLocationById = new Map([['a-0', {
-    projectId: 'a', groupDirectory: '/spaces/space-a', projectLabel: 'a', branchLabel: 'Review space', inSpace: true, worktree: null,
-  }]]);
-  input.searchProjectById = new Map([['a', { id: 'a', label: 'A' }]]);
-
-  expect(buildSessionSidebarRowModel(input).rows[0]).toMatchObject({
-    context: { project: { id: 'a', label: 'A' }, folderLabel: null, branchLabel: null, worktreeFolder: null, spaceLabel: 'Review space' },
-  });
-});
-
 test('a deleted worktree shows its folder when no branch is known', () => {
   const input = searchFixture();
   input.contentSearchResults = [searchResult('deleted-worktree', { metadata: null, directory: '/deleted/worktrees/fix-search' })];
   input.searchLocationById = new Map([['deleted-worktree', {
-    projectId: 'a', groupDirectory: '/repo/a', projectLabel: 'a', branchLabel: null, inSpace: false, worktree: { path: '/deleted/worktrees/fix-search', projectDirectory: '/repo/a', branch: '', label: 'fix-search' },
+    projectId: 'a', groupDirectory: '/repo/a', projectLabel: 'a', branchLabel: null, worktree: { path: '/deleted/worktrees/fix-search', projectDirectory: '/repo/a', branch: '', label: 'fix-search' },
   }]]);
   input.searchProjectById = new Map([['a', { id: 'a', label: 'A' }]]);
 
   expect(buildSessionSidebarRowModel(input).rows[0]).toMatchObject({
-    context: { project: { id: 'a', label: 'A' }, folderLabel: null, branchLabel: null, worktreeFolder: 'fix-search', spaceLabel: null },
+    context: { project: { id: 'a', label: 'A' }, folderLabel: null, branchLabel: null, worktreeFolder: 'fix-search' },
   });
 });
 
@@ -162,7 +149,7 @@ test('an unregistered folder shows its name, and a chat or a result with no fold
     searchResult('chat', { metadata: null, directory: '/Users/me/.config/ohpichamber/chats/2026-01/chat' }),
     searchResult('no-folder', { metadata: null, directory: null }),
   ];
-  const none = { project: null, folderLabel: null, branchLabel: null, worktreeFolder: null, spaceLabel: null };
+  const none = { project: null, folderLabel: null, branchLabel: null, worktreeFolder: null };
 
   const model = buildSessionSidebarRowModel(input);
 

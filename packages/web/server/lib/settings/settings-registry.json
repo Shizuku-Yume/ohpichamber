@@ -256,12 +256,6 @@
     "agentNotifyToolEnabled": {
       "scope": "instance"
     },
-    "isolatedSpacesEnabled": {
-      "scope": "instance"
-    },
-    "isolatedSpacesIdleStop": {
-      "scope": "instance"
-    },
     "agentWorkflowFeatureAvailable": {
       "scope": "instance",
       "computed": true

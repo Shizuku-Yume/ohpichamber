@@ -3,9 +3,6 @@ import { z } from 'zod';
 import { CanonicalEventSchema, CursorSchema, EntityIdSchema, SessionSnapshotSchema, StreamInvalidatedSchema } from '@ohpichamber/agent-contract';
 import type { CanonicalEvent, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { isString } from '../shared/object-guards.js';
-import type { JsonValue } from './contracts.js';
-import { translateWireEvent } from './translate-v2.js';
-import type { TranslatedWireEvent } from './translate-v2.js';
 import { markValidatedCanonicalEvent } from './validated-event.js';
 
 const REPLAY_LIMIT = 2048;
@@ -57,15 +54,7 @@ export interface ReplayEntry {
   bytes: number;
 }
 
-export interface InjectedSpaceEvent {
-  payload: JsonValue;
-  directory: string;
-  spaceId: string | null;
-  translated: () => TranslatedWireEvent[];
-}
-
 export type CanonicalEventSubscriber = (event: CanonicalEvent, scope: HubSessionScope) => void | Promise<void>;
-export type SpaceEventSubscriber = (record: InjectedSpaceEvent) => void | Promise<void>;
 export type SnapshotSubscriber = (snapshot: SessionSnapshot, scope: HubSessionScope) => void | Promise<void>;
 export type FrameSubscriber = (frame: GlobalHubFrame) => void | Promise<void>;
 export type StatusSubscriber = (status: GlobalHubStatus) => void | Promise<void>;
@@ -103,7 +92,6 @@ export function createGlobalMessageStreamHub({
   }
   const sessions = new Map<string, SessionEntry>();
   const eventSubscribers = new Set<CanonicalEventSubscriber>();
-  const spaceEventSubscribers = new Set<SpaceEventSubscriber>();
   const snapshotSubscribers = new Set<SnapshotSubscriber>();
   const frameSubscribers = new Set<FrameSubscriber>();
   const statusSubscribers = new Set<StatusSubscriber>();
@@ -158,21 +146,6 @@ export function createGlobalMessageStreamHub({
         } catch { console.warn('Canonical frame subscriber failed'); }
       }
     });
-    delivery = run.catch(() => { });
-    return run;
-  };
-
-  const injectEvent = ({ payload, directory, spaceId }: { payload: JsonValue; directory: string; spaceId: string | null }) => {
-    const record: InjectedSpaceEvent = {
-      payload,
-      directory,
-      spaceId,
-      translated: () => translateWireEvent(payload).map((event) => ({
-        ...event,
-        properties: { ...event.properties, directory: event.properties.directory || (directory === 'global' ? undefined : directory) },
-      })),
-    };
-    const run = delivery.then(() => notify(spaceEventSubscribers, record));
     delivery = run.catch(() => { });
     return run;
   };
@@ -378,15 +351,8 @@ export function createGlobalMessageStreamHub({
     set.add(subscriber);
     return () => set.delete(subscriber);
   };
-  function subscribeEvent(subscriber: CanonicalEventSubscriber, options?: { spaces?: false }): () => boolean;
-  function subscribeEvent(subscriber: SpaceEventSubscriber, options: { spaces: true }): () => boolean;
-  function subscribeEvent(subscriber: CanonicalEventSubscriber | SpaceEventSubscriber, { spaces = false }: { spaces?: boolean } = {}) {
-    if (spaces) {
-      // SAFETY: the overload signature guarantees a SpaceEventSubscriber when spaces is true.
-      return addSubscriber(spaceEventSubscribers, subscriber as SpaceEventSubscriber);
-    }
-    // SAFETY: the overload signature guarantees a CanonicalEventSubscriber when spaces is omitted or false.
-    return addSubscriber(eventSubscribers, subscriber as CanonicalEventSubscriber);
+  function subscribeEvent(subscriber: CanonicalEventSubscriber) {
+    return addSubscriber(eventSubscribers, subscriber);
   }
   return {
     async start(sessionIds: string[] = []) { started = true; await Promise.all(sessionIds.map((id) => subscribeSession(id))); },
@@ -396,7 +362,6 @@ export function createGlobalMessageStreamHub({
     releaseSession,
     hasLeases,
     getSessionLeases: (sessionId: string) => Array.from(sessionLeases.get(sessionId)?.keys() ?? []),
-    injectEvent,
     stop() {
       if (stopping) return stopping;
       started = false;

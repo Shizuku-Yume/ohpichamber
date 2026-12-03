@@ -2,8 +2,6 @@ import { registerPlugin } from '@capacitor/core';
 import React from 'react';
 
 import { canKeepScreenAwake, getClientPlatform } from '@/lib/platform';
-import { spaceIdOfDirectory } from '@/lib/spaces/space-route';
-import { useSpaceDirectoryStopped, useSpacesStore } from '@/lib/spaces/spaces-store';
 import { useUIStore } from '@/stores/useUIStore';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -24,11 +22,7 @@ export const useKeepScreenAwake = (connected: boolean): void => {
   const working = useGlobalSessionStatusStore((state) => (
     sessionId !== null && state.activeWithAncestors.has(sessionId)
   ));
-  const directory = useSessionUIStore((state) => state.currentSessionDirectory);
-  const spaceId = spaceIdOfDirectory(directory);
-  const spaceDown = useSpacesStore((state) => spaceId !== null && state.spaces.get(spaceId)?.state === 'stale');
-  const spaceStopped = useSpaceDirectoryStopped(directory);
-  const wanted = mode === 'always' || (mode === 'working' && working && connected && !spaceDown && !spaceStopped);
+  const wanted = mode === 'always' || (mode === 'working' && working && connected);
 
   React.useEffect(() => {
     if (!canKeepScreenAwake()) return;

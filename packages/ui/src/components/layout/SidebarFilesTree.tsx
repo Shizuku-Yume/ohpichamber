@@ -6,8 +6,6 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useGuestActions } from '@/hooks/useGuestSurfaces';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
-import { useDraftSpaceTarget } from '@/lib/spaces/useDraftSpaceTarget';
-import { panelContentDirectory } from '@/lib/spaces/space-creation-requests';
 import { useFilesViewTabsStore } from '@/stores/useFilesViewTabsStore';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
 import { useGitStatus, useGitStore } from '@/stores/useGitStore';
@@ -42,8 +40,7 @@ import { useVirtualFileTree } from './sidebarFilesTree/useVirtualFileTree';
 export const SidebarFilesTree: React.FC<{ visible?: boolean }> = ({ visible = true }) => {
   const runtimeKey = useGitStore((state) => state.runtimeKey);
   const panelDirectory = useEffectiveDirectory() ?? '';
-  const draftSpace = useDraftSpaceTarget();
-  const directory = panelContentDirectory(draftSpace, panelDirectory) ?? '';
+  const directory = panelDirectory;
   return <SidebarFilesTreeContent key={JSON.stringify([runtimeKey, directory])} visible={visible} currentDirectory={directory} panelDirectory={panelDirectory} />;
 };
 

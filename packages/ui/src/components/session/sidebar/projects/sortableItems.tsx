@@ -125,7 +125,6 @@ interface SortableProjectItemProps extends ProjectIdentityProps {
   onNewSession: () => void;
   onNewWorktreeSession?: () => void;
   onManageWorktrees?: () => void;
-  onManageSpaces?: () => void;
   onOpenSourceBoard?: () => void;
   onNewFolder?: () => void;
   onOpenFolder?: () => void;
@@ -166,7 +165,6 @@ export const SortableProjectItem: React.FC<SortableProjectItemProps> = ({
   onNewSession,
   onNewWorktreeSession,
   onManageWorktrees,
-  onManageSpaces,
   onOpenSourceBoard,
   onNewFolder,
   onOpenFolder,
@@ -231,12 +229,6 @@ export const SortableProjectItem: React.FC<SortableProjectItemProps> = ({
         <Item onClick={onManageWorktrees}>
           <Icon name="git-branch" className="me-1.5 h-4 w-4" />
           {t('sessions.sidebar.project.actions.manageWorktrees')}
-        </Item>
-      )}
-      {isRepo && !hideDirectoryControls && onManageSpaces && (
-        <Item onClick={onManageSpaces}>
-          <Icon name="instance" className="me-1.5 h-4 w-4" />
-          {t('spaces.page.menuItem')}
         </Item>
       )}
       {isRepo && !hideDirectoryControls && onOpenSourceBoard && (
@@ -344,43 +336,43 @@ export const SortableProjectItem: React.FC<SortableProjectItemProps> = ({
                 />
               }
             >
-            <div
-              ref={setActivatorNodeRef}
-              className={cn('relative flex items-center gap-1 py-1 ps-4 pe-3.5', !disabled && 'cursor-grab active:cursor-grabbing')}
-              {...attributes}
-              {...listeners}
-            >
-              {isProjectPicker ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      className={cn(
-                        '@container flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-start focus-visible:outline-none',
-                        alwaysShowActions
-                          ? (isRepo && !hideDirectoryControls ? 'pe-20' : 'pe-14')
-                          : headerActionsReserveClass,
-                      )}
-                      aria-label={t('sessions.sidebar.project.selectAria', { project: projectLabel })}
-                    >
-                      <ProjectHeaderIdentity id={id} projectLabel={projectLabel} projectIcon={projectIcon} projectColor={projectColor} projectIconImage={projectIconImage} projectIconBackground={projectIconBackground} labelClassName={cn('[--oc-actions-inset:1.25rem]', headerLabelMaskClass)} />
-                      <Icon name="arrow-down-s" className={cn('h-3.5 w-3.5 flex-shrink-0 text-muted-foreground', headerCoveredFadeClass)} />
-                      {projectDirectory ? <DirectoryActionIndicator directory={projectDirectory} className={cn('ms-auto', headerCoveredFadeClass)} /> : null}
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="max-h-[min(360px,var(--available-height))] w-64 max-w-[calc(100vw-16px)] overflow-y-auto">
-                    {projectPickerOptions?.map((option) => (
-                      <DropdownMenuItem key={option.id} onClick={() => onProjectSelect?.(option.id)} className="flex items-center justify-between gap-3" title={option.projectDescription}>
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <ProjectHeaderIdentity {...option} />
-                        </span>
-                        {option.id === id ? <Icon name="check" className="h-4 w-4 flex-shrink-0 text-interactive-selection-foreground" /> : null}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : <Tooltip>
-                <TooltipTrigger asChild>
+              <div
+                ref={setActivatorNodeRef}
+                className={cn('relative flex items-center gap-1 py-1 ps-4 pe-3.5', !disabled && 'cursor-grab active:cursor-grabbing')}
+                {...attributes}
+                {...listeners}
+              >
+                {isProjectPicker ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(
+                          '@container flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-start focus-visible:outline-none',
+                          alwaysShowActions
+                            ? (isRepo && !hideDirectoryControls ? 'pe-20' : 'pe-14')
+                            : headerActionsReserveClass,
+                        )}
+                        aria-label={t('sessions.sidebar.project.selectAria', { project: projectLabel })}
+                      >
+                        <ProjectHeaderIdentity id={id} projectLabel={projectLabel} projectIcon={projectIcon} projectColor={projectColor} projectIconImage={projectIconImage} projectIconBackground={projectIconBackground} labelClassName={cn('[--oc-actions-inset:1.25rem]', headerLabelMaskClass)} />
+                        <Icon name="arrow-down-s" className={cn('h-3.5 w-3.5 flex-shrink-0 text-muted-foreground', headerCoveredFadeClass)} />
+                        {projectDirectory ? <DirectoryActionIndicator directory={projectDirectory} className={cn('ms-auto', headerCoveredFadeClass)} /> : null}
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="max-h-[min(360px,var(--available-height))] w-64 max-w-[calc(100vw-16px)] overflow-y-auto">
+                      {projectPickerOptions?.map((option) => (
+                        <DropdownMenuItem key={option.id} onClick={() => onProjectSelect?.(option.id)} className="flex items-center justify-between gap-3" title={option.projectDescription}>
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <ProjectHeaderIdentity {...option} />
+                          </span>
+                          {option.id === id ? <Icon name="check" className="h-4 w-4 flex-shrink-0 text-interactive-selection-foreground" /> : null}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : <Tooltip>
+                  <TooltipTrigger asChild>
                     <button
                       type="button"
                       onClick={handleToggleClick}
@@ -392,128 +384,128 @@ export const SortableProjectItem: React.FC<SortableProjectItemProps> = ({
                           : headerActionsReserveClass,
                       )}
                     >
-                    <ProjectHeaderIdentity
-                      id={id}
-                      projectLabel={projectLabel}
-                      projectIcon={projectIcon}
-                      projectColor={projectColor}
-                      projectIconImage={projectIconImage}
-                      projectIconBackground={projectIconBackground}
-                      isCollapsed={isCollapsed}
-                      alwaysShowActions={alwaysShowActions}
-                      keepIconWithCollapse={mobileVariant}
-                      labelClassName={cn('[--oc-actions-inset:1.25rem]', headerLabelMaskClass)}
-                    />
-                    {folderMissing ? (
-                      <span
-                        className={cn('inline-flex flex-shrink-0 items-center text-status-warning', headerCoveredFadeClass)}
-                        title={t('sessions.sidebar.project.folderMissing')}
-                        aria-label={t('sessions.sidebar.project.folderMissing')}
-                      >
-                        <Icon name="alert" className="h-3 w-3" />
-                      </span>
-                    ) : null}
-                    {statusIndicator ? (
-                      <span className={cn('ms-1 inline-flex flex-shrink-0 items-center', headerCoveredFadeClass)}>{statusIndicator}</span>
-                    ) : null}
-                    {projectDirectory ? <DirectoryActionIndicator directory={projectDirectory} className={cn('ms-auto', headerCoveredFadeClass)} /> : null}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right" sideOffset={8}>
-                  {projectDescription}
-                </TooltipContent>
-              </Tooltip>}
+                      <ProjectHeaderIdentity
+                        id={id}
+                        projectLabel={projectLabel}
+                        projectIcon={projectIcon}
+                        projectColor={projectColor}
+                        projectIconImage={projectIconImage}
+                        projectIconBackground={projectIconBackground}
+                        isCollapsed={isCollapsed}
+                        alwaysShowActions={alwaysShowActions}
+                        keepIconWithCollapse={mobileVariant}
+                        labelClassName={cn('[--oc-actions-inset:1.25rem]', headerLabelMaskClass)}
+                      />
+                      {folderMissing ? (
+                        <span
+                          className={cn('inline-flex flex-shrink-0 items-center text-status-warning', headerCoveredFadeClass)}
+                          title={t('sessions.sidebar.project.folderMissing')}
+                          aria-label={t('sessions.sidebar.project.folderMissing')}
+                        >
+                          <Icon name="alert" className="h-3 w-3" />
+                        </span>
+                      ) : null}
+                      {statusIndicator ? (
+                        <span className={cn('ms-1 inline-flex flex-shrink-0 items-center', headerCoveredFadeClass)}>{statusIndicator}</span>
+                      ) : null}
+                      {projectDirectory ? <DirectoryActionIndicator directory={projectDirectory} className={cn('ms-auto', headerCoveredFadeClass)} /> : null}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right" sideOffset={8}>
+                    {projectDescription}
+                  </TooltipContent>
+                </Tooltip>}
 
-              <div className={cn(
-                'absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1',
-                showCreateButtons ? 'inset-e-7' : 'inset-e-0.5',
-              )}>
-                {showCreateButtons && isRepo && !hideDirectoryControls && onNewWorktreeSession ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onNewWorktreeSession();
-                        }}
-                        className={cn(
-                        'inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground',
-                          alwaysShowActions ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover/project:opacity-100 group-hover/project:pointer-events-auto group-has-[:focus-visible]/project:opacity-100 group-has-[:focus-visible]/project:pointer-events-auto',
-                        )}
-                        aria-label={t('sessions.sidebar.project.actions.newWorktree')}
-                      >
-                        <Icon name="worktree" className="h-3.5 w-3.5" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" sideOffset={4}>
-                      <p>{t('sessions.sidebar.project.actions.newWorktreeEllipsis')}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                ) : null}
+                <div className={cn(
+                  'absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1',
+                  showCreateButtons ? 'inset-e-7' : 'inset-e-0.5',
+                )}>
+                  {showCreateButtons && isRepo && !hideDirectoryControls && onNewWorktreeSession ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onNewWorktreeSession();
+                          }}
+                          className={cn(
+                            'inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground',
+                            alwaysShowActions ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover/project:opacity-100 group-hover/project:pointer-events-auto group-has-[:focus-visible]/project:opacity-100 group-has-[:focus-visible]/project:pointer-events-auto',
+                          )}
+                          aria-label={t('sessions.sidebar.project.actions.newWorktree')}
+                        >
+                          <Icon name="worktree" className="h-3.5 w-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" sideOffset={4}>
+                        <p>{t('sessions.sidebar.project.actions.newWorktreeEllipsis')}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : null}
 
-                {!hideDirectoryControls ? (
-                <DropdownMenu
-                  open={isMenuOpen}
-                  onOpenChange={handleMenuOpenChange}
-                >
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className={cn(
-                          'inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground',
-                          !showMenuButton && 'pointer-fine:hidden',
-                          isMenuOpen
-                            ? 'opacity-100 pointer-events-auto'
-                            : alwaysShowActions
-                              ? 'opacity-100'
-                              : 'opacity-0 pointer-events-none group-hover/project:opacity-100 group-hover/project:pointer-events-auto group-has-[:focus-visible]/project:opacity-100 group-has-[:focus-visible]/project:pointer-events-auto',
-                        )}
-                        aria-label={t('sessions.sidebar.project.actions.projectMenu')}
-                        onPointerDown={handleMenuTriggerPointerDown}
-                        onMouseDown={handleMenuTriggerMouseDown}
-                        onClick={handleMenuTriggerClick}
-                      >
-                        <Icon name="more-2" className="h-3 w-3" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-[180px]">
-                      {renderProjectMenuItems(DropdownMenuItem)}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  {!hideDirectoryControls ? (
+                    <DropdownMenu
+                      open={isMenuOpen}
+                      onOpenChange={handleMenuOpenChange}
+                    >
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className={cn(
+                            'inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground',
+                            !showMenuButton && 'pointer-fine:hidden',
+                            isMenuOpen
+                              ? 'opacity-100 pointer-events-auto'
+                              : alwaysShowActions
+                                ? 'opacity-100'
+                                : 'opacity-0 pointer-events-none group-hover/project:opacity-100 group-hover/project:pointer-events-auto group-has-[:focus-visible]/project:opacity-100 group-has-[:focus-visible]/project:pointer-events-auto',
+                          )}
+                          aria-label={t('sessions.sidebar.project.actions.projectMenu')}
+                          onPointerDown={handleMenuTriggerPointerDown}
+                          onMouseDown={handleMenuTriggerMouseDown}
+                          onClick={handleMenuTriggerClick}
+                        >
+                          <Icon name="more-2" className="h-3 w-3" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="min-w-[180px]">
+                        {renderProjectMenuItems(DropdownMenuItem)}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : null}
+                </div>
+
+                {showCreateButtons && onNewSession ? (
+                  <NewSessionMenu>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onNewSession();
+                          }}
+                          className={cn(
+                            'inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            alwaysShowActions ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover/project:opacity-100 group-hover/project:pointer-events-auto group-has-[:focus-visible]/project:opacity-100 group-has-[:focus-visible]/project:pointer-events-auto',
+                          )}
+                          aria-label={isRepo
+                            ? t('sessions.sidebar.project.actions.newDraftSession')
+                            : t('sessions.sidebar.project.actions.newSession')}
+                        >
+                          <Icon name="add" className="h-4 w-4" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" sideOffset={4}>
+                        <p>{isRepo
+                          ? t('sessions.sidebar.project.actions.newDraftSession')
+                          : t('sessions.sidebar.project.actions.newSession')}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </NewSessionMenu>
                 ) : null}
               </div>
-
-              {showCreateButtons && onNewSession ? (
-                <NewSessionMenu>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onNewSession();
-                        }}
-                        className={cn(
-                          'inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          alwaysShowActions ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover/project:opacity-100 group-hover/project:pointer-events-auto group-has-[:focus-visible]/project:opacity-100 group-has-[:focus-visible]/project:pointer-events-auto',
-                        )}
-                        aria-label={isRepo
-                          ? t('sessions.sidebar.project.actions.newDraftSession')
-                          : t('sessions.sidebar.project.actions.newSession')}
-                      >
-                        <Icon name="add" className="h-4 w-4" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" sideOffset={4}>
-                      <p>{isRepo
-                        ? t('sessions.sidebar.project.actions.newDraftSession')
-                        : t('sessions.sidebar.project.actions.newSession')}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                </NewSessionMenu>
-              ) : null}
-            </div>
             </ContextMenuTrigger>
             <ContextMenuContent className="min-w-[180px]">
               {renderProjectMenuItems(ContextMenuItem)}

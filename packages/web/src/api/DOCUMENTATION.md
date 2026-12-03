@@ -17,7 +17,6 @@ Reference-picker reads cover searched lists, an item's detail, and listed change
 - Compatibility fields stay absent when an older server or host does not send them: an auth account's `usable` leaves the picker on the current-only rule, an extension tracker's `connect` card is absent for built-ins and older servers, and a missing suggestion excerpt costs only the suggestion's base.
 - Stack layers are bottom first. A stack that does not hold together is treated as unknown, never as a failed read of the surrounding change request.
 - A binding revision of 0 means the unbound repository, read with the account the client is signed in to.
-- A request for a path inside an isolated space names that space's root when the open folder is elsewhere, so a draft waiting for a space sees that space's files rather than the project's.
 - A review carries exactly one of a verdict or votes, never both and never a guess between them.
 - Commits, verdicts, and reviewers are read only when the timeline is requested. Optional review-host fields (vote labels, submit requirements, revisions) stay absent for every other host.
 - Every item returned by a reference picker or batched summary is stamped with the provider it was read from, and batched summaries name the account they were read with. The reference picker reads through the provider's own source-control routes so its lists and previews carry the repository's bound read context.

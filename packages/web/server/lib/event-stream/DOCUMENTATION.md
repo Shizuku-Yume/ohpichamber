@@ -1,12 +1,12 @@
 # Event Stream Module Documentation
 
 ## Purpose
-Owns the Host's session event WebSocket and replay hub. Canonical Agent Service events flow through the shared contract; space journey progress events are injected directly by the Host (`host.js`) for space-scoped subscribers and are not session events.
+Owns the Host's session event WebSocket and replay hub. Canonical Agent Service events flow through the shared contract.
 
 ## Structure
 
 - `index.ts`: public entrypoint (`createGlobalUiEventBroadcaster`, `createMessageStreamWsRuntime`, `createGlobalMessageStreamHub`).
-- `global-hub.ts`: shared Host event hub reading canonical Agent Service events, managing bounded cursor replay, per-session recovery, reference-counted session leases (`retainSession` / `releaseSession`), and space-scoped injected events.
+- `global-hub.ts`: shared Host event hub reading canonical Agent Service events, managing bounded cursor replay, per-session recovery, and reference-counted session leases (`retainSession` / `releaseSession`).
 - `global-ws-bridge.ts`: browser-facing global WS bridge (`/api/global/event/ws`).
 - `session-ws-bridge.ts`: browser-facing per-session WS bridge (`/api/event/ws`).
 - `runtime.ts`: WebSocket upgrade auth/origin validation and path dispatch (`createMessageStreamWsRuntime`), plus `createGlobalUiEventBroadcaster` for SSE + WS UI event fan-out.
@@ -19,7 +19,6 @@ Owns the Host's session event WebSocket and replay hub. Canonical Agent Service 
 - Fanout frames embed upstream SSE `data` bytes verbatim instead of re-serializing parsed events.
 - Global streams use Host-issued cursors with bounded replay, snapshot repair, and reconnect handling; never turn replay into an unbounded log.
 - Per-session streams use ref-counted named leases (`retainSession(sessionId, leaseKey)` / `releaseSession(sessionId, leaseKey)`). Dropping to `leases.size === 0` immediately aborts the stream and cancels the reader.
-- Canonical session subscribers and space-event subscribers stay separately scoped.
 - Keep `runtime.ts` focused on upgrade auth/dispatch and protocol helpers pure.
 
 ## Testing

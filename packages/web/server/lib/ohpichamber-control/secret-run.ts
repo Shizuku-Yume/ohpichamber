@@ -1,5 +1,5 @@
 import { isRecord, isString } from '../shared/guards.js';
-import { runCommand } from '../spaces/run-command.js';
+import { runCommand } from '../shared/run-command.js';
 import { OhPiChamberControlError, controlErrorFields } from './error.js';
 import type { createPageAnswers } from './render-page.js';
 import type { ActionContext } from './contracts.js';

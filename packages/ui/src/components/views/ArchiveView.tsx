@@ -32,7 +32,6 @@ import { formatSessionDateLabel, normalizePath } from '@/components/session/side
 import { useShallow } from 'zustand/react/shallow';
 import { SessionSearchInput } from '@/components/session/SessionSearchInput';
 import { requestReasoningReveal } from '@/components/chat/search/reasoningReveal';
-import { refreshSpaceArchives, useSpaceArchivesStore } from '@/lib/spaces/space-archives';
 import { isRestorableOnItsOwn } from '@/sync/session-restore-rule';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { loadWorktreeArchives, useWorktreeArchivesByProject } from '@/lib/worktrees/worktreeArchive';
@@ -45,8 +44,6 @@ type WorkspaceBucket = {
   directory: string;
   label: string;
   sessions: Session[];
-  // The chats of a deleted isolated space: named after the space, with no way to restore them.
-  fromDeletedSpace: boolean;
   /** Canonical project identity when the bucket belongs to a configured project. */
   projectId?: string;
 };
@@ -63,13 +60,12 @@ type SearchResultRowsProps = {
   onOpenExcerpt: (messageId: string) => void;
   onRestore: () => void;
   restoreLabel: string;
-  restorable: boolean;
   author: OmniAuthor;
   includeReasoning: boolean;
   contentAvailable: boolean;
 };
 
-function ArchiveSearchResultRow({ result, query, context, mobile, onOpen, onOpenExcerpt, onRestore, restoreLabel, restorable, author, includeReasoning, contentAvailable }: SearchResultRowsProps): React.ReactNode {
+function ArchiveSearchResultRow({ result, query, context, mobile, onOpen, onOpenExcerpt, onRestore, restoreLabel, author, includeReasoning, contentAvailable }: SearchResultRowsProps): React.ReactNode {
   const { t } = useI18n();
   const [expandedKey, setExpandedKey] = React.useState<string | null>(null);
   const expansionKey = `${query}\0${author}\0${includeReasoning}\0${contentAvailable}`;
@@ -89,7 +85,7 @@ function ArchiveSearchResultRow({ result, query, context, mobile, onOpen, onOpen
         if (result.excerpt) openHit(result.excerpt.messageId, result.excerpt.role);
       }}
       onShowMoreMatches={result.moreMatches > 0 && contentAvailable ? () => setExpandedKey(expansionKey) : undefined}
-      trailing={restorable ? <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size={mobile ? 'lg' : 'xs'} className={mobile ? 'min-h-11 min-w-11' : undefined} onClick={onRestore} aria-label={restoreLabel}><Icon name="inbox-unarchive" className="size-3.5" /></Button></TooltipTrigger><TooltipContent>{restoreLabel}</TooltipContent></Tooltip> : null}
+      trailing={<Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size={mobile ? 'lg' : 'xs'} className={mobile ? 'min-h-11 min-w-11' : undefined} onClick={onRestore} aria-label={restoreLabel}><Icon name="inbox-unarchive" className="size-3.5" /></Button></TooltipTrigger><TooltipContent>{restoreLabel}</TooltipContent></Tooltip>}
     />
     {showMatches ? <div className="ms-3 space-y-0.5" data-archive-other-matches={result.sessionId} aria-live="polite">
       {'hits' in matches.state ? matches.state.hits.filter((hit) => hit.id !== result.excerpt?.messageId).map((hit) => <button key={hit.id} type="button" className="block w-full truncate text-start typography-micro text-muted-foreground hover:text-foreground" onClick={() => openHit(hit.id, hit.role)}><MatchHighlight segments={leadWithMatch(splitSnippet(hit.snippet))} /></button>) : null}
@@ -161,7 +157,6 @@ export function ArchiveSessionsView({ layout, onLeave }: {
   const [searchScope, setSearchScope] = React.useState<SearchScope>('everything');
   const { searchIn, author } = searchScopeQuery(searchScope);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = React.useState<string | null>(null);
-  const spaceArchives = useSpaceArchivesStore((state) => state.byWorkspaceId);
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
   const projects = useProjectsStore((state) => state.projects);
   const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
@@ -169,21 +164,15 @@ export function ArchiveSessionsView({ layout, onLeave }: {
   const archivesByProject = useWorktreeArchivesByProject();
   const archiveActions = useWorktreeArchiveActions();
 
-  React.useEffect(() => {
-    void refreshSpaceArchives().catch(() => {});
-  }, []);
-
   // Archived worktrees live in each project's repository; read them each time
-  // the page opens, like the spaces above.
+  // the page opens.
   React.useEffect(() => {
     for (const project of projects) void loadWorktreeArchives(project.path).catch(() => undefined);
   }, [projects]);
 
   const labelOf = React.useCallback((workspaceId: string, directory: string): string => {
-    const archive = spaceArchives?.get(workspaceId);
-    if (archive) return archive.name;
     return directory ? (formatDirectoryName(directory, homeDirectory) || directory) : t('sessions.archivePage.otherProjects');
-  }, [homeDirectory, spaceArchives, t]);
+  }, [homeDirectory, t]);
 
   const normalizedQuery = text.trim().toLowerCase();
   const hasSearchQuery = normalizedQuery !== '';
@@ -225,7 +214,6 @@ export function ArchiveSessionsView({ layout, onLeave }: {
         directory,
         label: labelOf(workspaceId, directory),
         sessions: [session],
-        fromDeletedSpace: spaceArchives?.has(workspaceId) ?? false,
         projectId: session.projectId,
       });
     }
@@ -240,12 +228,11 @@ export function ArchiveSessionsView({ layout, onLeave }: {
         directory: key ?? project.path,
         label: project.label?.trim() || labelOf(project.id, key ?? project.path),
         sessions: [],
-        fromDeletedSpace: false,
         projectId: project.id,
       });
     }
     return [...byWorkspaceId.values()].sort((a, b) => b.sessions.length - a.sessions.length);
-  }, [archivesByProject, labelOf, projects, sortedSessions, spaceArchives]);
+  }, [archivesByProject, labelOf, projects, sortedSessions]);
 
   // Search spans every archived session; the workspace filter applies only while not searching.
   const filteredSessions = React.useMemo(() => {
@@ -313,8 +300,7 @@ export function ArchiveSessionsView({ layout, onLeave }: {
     const parentTitle = session?.parentSessionId ? parentTitles.get(session.parentSessionId) : null;
     if (parentTitle) extras.push({ key: 'parent', text: parentTitle, dir: 'auto' as const });
     if (session || result.updatedAt !== null) extras.push({ key: 'date', text: formatSessionDateLabel(session?.archivedAt ?? result.updatedAt ?? session?.updatedAt ?? 0), dir: 'auto' as const });
-    const deletedSpace = session ? spaceArchives?.get(session.workspaceId) : null;
-    return conversationContextFromLocation({ location: locations.get(result.sessionId), directory: result.directory, project: project ? { ...project, label: project.label ?? formatDirectoryName(project.path, homeDirectory) } : null, projectRoot: project?.path ?? null, homeDirectory, folderOverride: deletedSpace?.name, extras });
+    return conversationContextFromLocation({ location: locations.get(result.sessionId), directory: result.directory, project: project ? { ...project, label: project.label ?? formatDirectoryName(project.path, homeDirectory) } : null, projectRoot: project?.path ?? null, homeDirectory, extras });
   };
   const isFailed = sessionsStatus === 'error' || (totalCount === 0 && hasDiscoveryErrors);
 
@@ -386,23 +372,22 @@ export function ArchiveSessionsView({ layout, onLeave }: {
   const searchResultRows = (mobile: boolean) => <div data-archive-search-results>
     {contentStatus.kind === 'error' || contentStatus.kind === 'failed' || (contentStatus.kind === 'ready' && contentStatus.pageError) ? <p data-archive-search-failure className="typography-micro text-muted-foreground">{t(contentStatus.kind === 'failed' ? 'search.omni.status.failed' : 'search.omni.status.error')}</p> : null}
     {searchResults.length === 0 ? emptyState : searchResults.slice(0, visibleCount).map((result) => {
-    const session = searchedSessionById.get(result.sessionId);
-    return <ArchiveSearchResultRow
-      key={result.sessionId}
-      result={result}
-      query={normalizedQuery}
-      context={archiveSearchResultContext({ result, mobile })}
-      mobile={mobile}
-      restorable={Boolean(session) && !(spaceArchives?.has(session?.workspaceId ?? '') ?? false)}
-      onOpen={() => { void openSessionLink(result.sessionId, null); onLeave(); }}
-      onOpenExcerpt={(messageId) => { void openSessionLink(result.sessionId, messageId); onLeave(); }}
-      onRestore={() => { if (session) restoreSession(session); }}
-      restoreLabel={t('sessions.archivePage.restoreSessionAria', { title: result.title })}
-      author={author}
-      includeReasoning={messageSearchReasoningEnabled && showReasoningTraces}
-      contentAvailable={messageSearchEnabled}
-    />;
-  })}
+      const session = searchedSessionById.get(result.sessionId);
+      return <ArchiveSearchResultRow
+        key={result.sessionId}
+        result={result}
+        query={normalizedQuery}
+        context={archiveSearchResultContext({ result, mobile })}
+        mobile={mobile}
+        onOpen={() => { void openSessionLink(result.sessionId, null); onLeave(); }}
+        onOpenExcerpt={(messageId) => { void openSessionLink(result.sessionId, messageId); onLeave(); }}
+        onRestore={() => { if (session) restoreSession(session); }}
+        restoreLabel={t('sessions.archivePage.restoreSessionAria', { title: result.title })}
+        author={author}
+        includeReasoning={messageSearchReasoningEnabled && showReasoningTraces}
+        contentAvailable={messageSearchEnabled}
+      />;
+    })}
     {showMoreButton}
   </div>;
 
@@ -457,8 +442,6 @@ export function ArchiveSessionsView({ layout, onLeave }: {
             const workspaceId = session.workspaceId;
             const sessionDirectory = normalizePath(resolveGlobalSessionDirectory(session)) ?? '';
             const title = session.title || t('sessions.sidebar.session.untitled');
-            // A deleted space's chat has nowhere to be restored to.
-            const restorable = !(spaceArchives?.has(workspaceId) ?? false);
             const parentTitle = parentTitleAbove(visibleSessions, index);
             return (
               <React.Fragment key={session.sessionId}>
@@ -483,14 +466,12 @@ export function ArchiveSessionsView({ layout, onLeave }: {
                       </span>
                     </span>
                   </button>
-                  {restorable ? (
-                    <Button type="button" variant="ghost" size="lg" className="w-10 shrink-0 px-0 text-muted-foreground"
-                      onClick={() => restoreSession(session)}
-                      aria-label={t('sessions.archivePage.restoreSessionAria', { title })}
-                      style={{ touchAction: 'manipulation' }}>
-                      <Icon name="inbox-unarchive" className="size-5" />
-                    </Button>
-                  ) : null}
+                  <Button type="button" variant="ghost" size="lg" className="w-10 shrink-0 px-0 text-muted-foreground"
+                    onClick={() => restoreSession(session)}
+                    aria-label={t('sessions.archivePage.restoreSessionAria', { title })}
+                    style={{ touchAction: 'manipulation' }}>
+                    <Icon name="inbox-unarchive" className="size-5" />
+                  </Button>
                 </div>
               </React.Fragment>
             );
@@ -510,13 +491,12 @@ export function ArchiveSessionsView({ layout, onLeave }: {
     onSelect: () => void,
     fullPath?: string,
     sessionsForDelete?: Session[],
-    fromDeletedSpace = false,
   ) => (
     <div key={key} className="group/dir relative">
       <button
         type="button"
         onClick={onSelect}
-        title={fromDeletedSpace ? t('spaces.archive.groupTitle', { name: label }) : fullPath}
+        title={fullPath}
         className={cn(
           'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left typography-ui-label transition-[padding] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           sessionsForDelete ? 'group-hover/dir:pr-8 group-focus-within/dir:pr-8' : '',
@@ -525,7 +505,6 @@ export function ArchiveSessionsView({ layout, onLeave }: {
             : 'text-muted-foreground hover:bg-interactive-hover/50 hover:text-foreground',
         )}
       >
-        {fromDeletedSpace ? <Icon name="box-3" className="h-3.5 w-3.5 flex-shrink-0" /> : null}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         <span className="flex-shrink-0 typography-micro text-muted-foreground/70">{count}</span>
       </button>
@@ -568,7 +547,6 @@ export function ArchiveSessionsView({ layout, onLeave }: {
               () => selectWorkspace(bucket.workspaceId),
               bucket.directory || undefined,
               bucket.sessions,
-              bucket.fromDeletedSpace,
             ))}
           </div>
         </div>
@@ -606,8 +584,6 @@ export function ArchiveSessionsView({ layout, onLeave }: {
                 const sessionDirectory = normalizePath(resolveGlobalSessionDirectory(session)) ?? '';
                 const directoryLabel = labelOf(workspaceId, sessionDirectory);
                 const title = session.title || t('sessions.sidebar.session.untitled');
-                // A deleted space's chat has nowhere to be restored to.
-                const restorable = !(spaceArchives?.has(workspaceId) ?? false);
                 const parentTitle = parentTitleAbove(visibleSessions, index);
                 return (
                   <React.Fragment key={session.sessionId}>
@@ -640,7 +616,7 @@ export function ArchiveSessionsView({ layout, onLeave }: {
                       <span className="flex-shrink-0 text-[0.72rem] text-muted-foreground/75">
                         {formatSessionDateLabel(session.archivedAt ?? session.updatedAt ?? session.createdAt)}
                       </span>
-                      {restorable ? <button
+                      <button
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
@@ -650,7 +626,7 @@ export function ArchiveSessionsView({ layout, onLeave }: {
                         aria-label={t('sessions.archivePage.restoreSessionAria', { title })}
                       >
                         <Icon name="inbox-unarchive" className="h-3.5 w-3.5" />
-                      </button> : null}
+                      </button>
                       <button
                         type="button"
                         onClick={(event) => {

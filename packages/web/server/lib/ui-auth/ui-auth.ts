@@ -377,10 +377,7 @@ const isGuestScopedAssetPath = (pathname: string, guestId: string) => {
   return pathname.startsWith(prefix) && GUEST_ASSET_EXTENSION.test(pathname.slice(prefix.length));
 };
 
-const SPACE_RAW_FILE_PATH = /^\/api\/spaces\/[0-9a-f]{12}\/fs\/raw$/;
-const SPACE_WS_PATH = /^\/api\/spaces\/[0-9a-f]{12}\/(?:terminal\/ws|dev-tunnel|event\/ws|global\/event\/ws)$/;
 const MARKDOWN_IMAGE_GRANT_PATH = /^\/api\/ohpichamber\/sessions\/[^/]+\/markdown-image-grants\/[^/]+\/raw$/;
-const SPACE_MARKDOWN_IMAGE_GRANT_PATH = /^\/api\/spaces\/[0-9a-f]{12}\/ohpichamber\/sessions\/[^/]+\/markdown-image-grants\/[^/]+\/raw$/;
 
 const isUrlAuthReadableHttpPath = (pathname: string) => {
   return pathname === '/api/event'
@@ -394,9 +391,7 @@ const isUrlAuthReadableHttpPath = (pathname: string) => {
     || /^\/api\/projects\/[^/]+\/icon$/.test(pathname)
     || pathname === '/api/guests'
     || /^\/api\/guests\/[a-z][a-z0-9-]*\//.test(pathname)
-    || MARKDOWN_IMAGE_GRANT_PATH.test(pathname)
-    || SPACE_MARKDOWN_IMAGE_GRANT_PATH.test(pathname)
-    || SPACE_RAW_FILE_PATH.test(pathname);
+    || MARKDOWN_IMAGE_GRANT_PATH.test(pathname);
 };
 
 const isUrlAuthWebSocketPath = (pathname: string) => {
@@ -407,8 +402,7 @@ const isUrlAuthWebSocketPath = (pathname: string) => {
     || pathname === '/api/dictation/ws'
     || pathname === '/api/dev-tunnel'
     || /^\/api\/guests\/[a-z][a-z0-9-]*\/surface\/ws$/.test(pathname)
-    || pathname.startsWith('/api/preview/proxy/')
-    || SPACE_WS_PATH.test(pathname);
+    || pathname.startsWith('/api/preview/proxy/');
 };
 
 const canUseUrlAuthTokenForRequest = (req: AuthRequest, scope: UrlAuthScope | null = null) => {

@@ -23,7 +23,6 @@ type Props = {
   title: React.ReactNode;
   titleClassName: string;
   branchLabel: string | null;
-  spaceMark?: string | null;
   metaLineLead?: React.ReactNode;
   leadToggle?: React.ReactNode;
   leadIconClassName?: string;
@@ -99,7 +98,6 @@ export const SessionTimelineRowBody: React.FC<Props> = ({
   title,
   titleClassName,
   branchLabel,
-  spaceMark = null,
   metaLineLead = null,
   leadToggle = null,
   leadIconClassName,
@@ -133,18 +131,15 @@ export const SessionTimelineRowBody: React.FC<Props> = ({
     {statusDot}
     {timeSlot ? <span className="typography-micro leading-none text-muted-foreground tabular-nums">{timeSlot}</span> : null}
   </span>;
-  const spaceIcon = spaceMark
-    ? <Icon name="instance" className="h-3 w-3 flex-shrink-0 text-muted-foreground" aria-hidden={false} role="img" aria-label={spaceMark} />
-    : null;
   const projectNamed = useZoneProjectNames() && Boolean(project);
   const leadIcon = project
     ? <TimelineProjectIcon project={project} label={projectNamed ? null : projectLabel} />
-    : leadIconOverride ?? (!metaLineLead && branchLabel ? spaceIcon : null);
+    : leadIconOverride ?? null;
   const maskedLead = Boolean(leadToggle && !leadIcon && leadMaskClassName);
   const branchText = (
     <span className={cn('min-w-0 truncate typography-micro text-muted-foreground', maskedLead && leadMaskClassName)}>{branchLabel}</span>
   );
-  const branchLine = metaLineLead ?? (branchLabel ? <>{project ? spaceIcon : null}{branchText}</> : null);
+  const branchLine = metaLineLead ?? (branchLabel ? branchText : null);
   const leadSlot = leadToggle && (leadIcon || !maskedLead) ? (
     <span className="relative inline-flex size-3 flex-shrink-0 items-center justify-center">
       {leadIcon ? <span className={cn('inline-flex', leadIconClassName)}>{leadIcon}</span> : null}
@@ -171,7 +166,7 @@ export const SessionTimelineRowBody: React.FC<Props> = ({
     </div>
     {secondLine ? <div className="relative flex h-4 w-full min-w-0 items-center gap-1">
       {leadSlot}
-      {project && projectNamed ? <TimelineProjectName project={project} fallback={projectLabel} separated={Boolean(branchLine) && !metaLineLead && !spaceIcon} /> : null}
+      {project && projectNamed ? <TimelineProjectName project={project} fallback={projectLabel} separated={Boolean(branchLine) && !metaLineLead} /> : null}
       {project ? branchLine : metaLineLead ?? (branchLabel ? branchText : null)}
       <span className="ms-auto flex flex-shrink-0 items-center gap-1">
         {goal}

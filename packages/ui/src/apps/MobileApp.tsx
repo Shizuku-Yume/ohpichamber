@@ -16,10 +16,6 @@ import { PlanView } from '@/components/views/PlanView';
 import { SettingsView } from '@/components/views/SettingsView';
 import { AppLinkConfirmDialog } from '@/components/chat/AppLinkConfirmDialog';
 import { SharedTrustConfirmDialog } from '@/components/projects/SharedTrustConfirmDialog';
-import { SpaceAccessDialog } from '@/components/session/spaces/SpaceAccessDialog';
-import { SpaceActionsSheet, SpaceDeleteDialog } from '@/components/session/spaces/SpaceActions';
-import { SpaceApplyDialog } from '@/components/session/spaces/SpaceApplyDialog';
-import { SpaceSetupOutputDialog } from '@/components/session/spaces/SpaceSetupOutput';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { RunOverview } from '@/components/multirun/RunOverview';
 import { RuntimeAPIProvider } from '@/contexts/RuntimeAPIProvider';
@@ -770,7 +766,6 @@ type MobileAppContentProps = MobileAppProps & {
 };
 
 function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing }: MobileAppContentProps) {
-  const isolatedSpacesEnabled = useUIStore((state) => state.isolatedSpacesEnabled);
   const { t } = useI18n();
   const initializeApp = useConfigStore((state) => state.initializeApp);
   const isInitialized = useConfigStore((state) => state.isInitialized);
@@ -1310,7 +1305,6 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
               }} />
               <AppLinkConfirmDialog />
               <SharedTrustConfirmDialog />
-              {isolatedSpacesEnabled ? <><SpaceAccessDialog /><SpaceActionsSheet /><SpaceApplyDialog /><SpaceDeleteDialog /><SpaceSetupOutputDialog /></> : null}
             </div>
           </TooltipProvider>
         </RuntimeAPIProvider>

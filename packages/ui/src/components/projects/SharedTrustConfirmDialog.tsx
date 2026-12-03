@@ -50,9 +50,7 @@ export const SharedTrustConfirmDialog = () => {
         <DialogHeader>
           <DialogTitle>{t('projects.sharedTrust.title')}</DialogTitle>
           <DialogDescription>
-            {request?.runsIn === 'space'
-              ? t('spaces.sharedTrust.description', { path: request.sharedPath })
-              : t('projects.sharedTrust.description', { path: request?.sharedPath ?? '' })}
+            {t('projects.sharedTrust.description', { path: request?.sharedPath ?? '' })}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">

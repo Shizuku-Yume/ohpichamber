@@ -18,7 +18,6 @@ import type { createSettingsNormalizationRuntime } from './settings-normalizatio
 
 import type { normalizeTunnelProvider, normalizeTunnelMode, normalizeOptionalPath } from '../tunnels/types.js';
 
-import { idleStopSchema } from '../spaces/idle-stop.js';
 
 import { PROVIDER_LOGO_MIMES } from '../appearance/provider-logo-routes.js';
 import { sanitizeChatActivitySettings } from './settings-chat-activity.js';
@@ -42,8 +41,6 @@ const isInteger = (value: unknown): value is number => Number.isInteger(value);
 const isSafeInteger = (value: unknown): value is number => Number.isSafeInteger(value);
 
 const isSetMember = (values: ReadonlySet<string>, value: unknown): value is string => isString(value) && values.has(value);
-
-const hasIdleStopSetting = (value: unknown): value is z.infer<typeof idleStopSchema> => idleStopSchema.safeParse(value).success;
 
 interface RegistryField {
       computed?: boolean;
@@ -174,7 +171,7 @@ type BooleanSettingsKey =
       | 'summarizeLastMessage' | 'autoDeleteEnabled' | 'sessionRetentionOnlyArchived' | 'sessionRetentionIncludeInWork'
       | 'mergedWorktreeCleanupEnabled' | 'worktreeArchiveOnDoneEnabled' | 'autoCreateWorktree'
       | 'gitmojiEnabled' | 'defaultFileViewerPreview' | 'inputSpellcheckEnabled' | 'enterToSend' | 'enterToSendConfigured'
-      | 'mobileReturnKeySends' | 'agentWebToolEnabled' | 'isolatedSpacesEnabled'
+      | 'mobileReturnKeySends' | 'agentWebToolEnabled'
       | 'showToolFileIcons' | 'showTurnChangedFiles' | 'collapsibleUserMessages' | 'stickyUserHeader'
       | 'promptNavigatorEnabled' | 'wideChatLayoutEnabled' | 'showSplitAssistantMessageActions' | 'directoryShowHidden'
       | 'filesViewShowGitignored' | 'reportUsage' | 'responseStyleEnabled' | 'dictationEnabled' | 'dictationAutoSend'
@@ -187,7 +184,6 @@ type StringSettingsKey =
       | 'uiFont' | 'monoFont' | 'customUiFont' | 'customMonoFont' | 'uiFontWeight' | 'githubClientId' | 'githubScopes'
       | 'gitlabClientId' | 'fileEditorVimMappings' | 'tunnelProvider' | 'tunnelMode' | 'lastSelectedModel'
       | 'pwaAppName' | 'pwaOrientation' | 'mobileKeyboardMode' | 'browserProvider'
-      | 'isolatedSpacesSshHost'
       | 'terminalShell' | 'openInAppId' | 'globalBehaviorPrompt' | 'responseStylePreset' | 'responseStyleCustomInstructions'
       | 'sttServerUrl' | 'sttModel' | 'sttEndpointPath' | 'sttLocalModel' | 'sttLanguage' | 'sttPrompt' | 'sidebarProjectDisplayMode'
       | 'sidebarViewMode' | 'sidebarListSessionGrouping' | 'sidebarGrouping' | 'sidebarProjectSortOrder'
@@ -250,7 +246,6 @@ export type SanitizedSettings = Partial<Record<BooleanSettingsKey, boolean>>
             managedRemoteTunnelPresets?: NonNullable<ReturnType<Normalization['normalizeManagedRemoteTunnelPresets']>>;
             managedRemoteTunnelPresetTokens?: NonNullable<ReturnType<Normalization['normalizeManagedRemoteTunnelPresetTokens']>>;
             followUpBehavior?: 'steer' | 'queue';
-            isolatedSpacesIdleStop?: z.infer<typeof idleStopSchema>;
             timeFormatPreference?: 'auto' | '12h' | '24h';
             weekStartPreference?: 'auto' | 'sunday' | 'monday';
             chatRenderMode?: 'sorted' | 'live';
@@ -1201,14 +1196,6 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
             }
             for (const key of REGISTRY_BOOLEAN_SETTINGS) {
                   if (isBoolean(candidate[key])) result[key] = candidate[key];
-            }
-
-            if (isBoolean(candidate.isolatedSpacesEnabled)) {
-                  result.isolatedSpacesEnabled = candidate.isolatedSpacesEnabled;
-            }
-
-            if (hasIdleStopSetting(candidate.isolatedSpacesIdleStop)) {
-                  result.isolatedSpacesIdleStop = { ...candidate.isolatedSpacesIdleStop };
             }
 
             if (isBoolean(candidate.showToolFileIcons)) {

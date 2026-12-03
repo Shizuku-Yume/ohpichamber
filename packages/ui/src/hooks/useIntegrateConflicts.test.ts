@@ -83,7 +83,6 @@ const makeEnvironment = () => {
       runtimeListeners.add(listener);
       return () => runtimeListeners.delete(listener);
     },
-    isSpace: (directory) => directory.startsWith('/spaces/'),
   };
   return {
     environment,
@@ -133,11 +132,10 @@ describe('useIntegrateConflicts', () => {
     expect(seen.current).toEqual([conflict]);
   });
 
-  test('no listing happens outside git repositories, without a directory, or in a space', async () => {
+  test('no listing happens outside git repositories or without a directory', async () => {
     const harness = makeEnvironment();
     mount('/repo', false, harness.environment);
     mount(null, true, harness.environment);
-    mount('/spaces/abcdef123456/app', true, harness.environment);
     await flush();
     expect(harness.listedIn).toEqual([]);
   });

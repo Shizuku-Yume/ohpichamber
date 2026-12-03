@@ -134,14 +134,14 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
     },
   });
   const {
-    worktree, space, canPin, directory, openDirectory, worktreeRemoving, sessions, project, projectLabel, refs, selected,
+    worktree, canPin, directory, openDirectory, worktreeRemoving, sessions, project, projectLabel, refs, selected,
     title, branch, label, secondName, finishing, canArchive, canRename, canNewChat, pinned, workAction, inWork, activityState,
     runningSessionId, durationSessionId,
   } = work;
   const projectNamed = useZoneProjectNames();
   const namesProject = mixed && projectNamed && project !== null && project !== undefined;
   const lineName = namesProject && secondName === title ? null : secondName;
-  const guestMarks = useWorkRowGuestMarks({ space: Boolean(space), projectId: project?.id ?? projectId ?? null, projectPath: project?.path ?? null, directory, branch });
+  const guestMarks = useWorkRowGuestMarks({ projectId: project?.id ?? projectId ?? null, projectPath: project?.path ?? null, directory, branch });
   const openGuestMark = (mark: RowGuestMark): void => {
     if (!mark.panel) {
       if (mark.url) void openGuestUrl(mark.url, resolveEffectiveDirectory() ?? null, true);
@@ -455,179 +455,178 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
 
   return (
     <ContextMenu disabled={renaming}>
-    <ContextMenuTrigger render={<div className={cn(worktreeRemoving && 'opacity-60')} aria-busy={worktreeRemoving || undefined} />}>
-      <div
-        style={{ paddingInlineStart: detailed ? sessionDetailedRowPaddingLeft(depth) : sessionTreeRowPaddingLeft(depth) }}
-        onClick={(event) => {
-          if (isRowBoxClick(event)) openWork(event);
-        }}
-        className={cn(
-          'group/work relative my-0.5 flex cursor-pointer select-none rounded-md pe-2.5',
-          detailed ? 'py-1.5' : 'py-[5px]',
-          detailed ? 'flex-col gap-px' : 'items-center gap-1.5',
-          selected ? 'oc-selected' : 'hover:bg-interactive-hover/60',
-        )}
-      >
-        <div className={cn('flex w-full min-w-0 flex-1 items-center gap-1.5', detailed && 'h-5')}>
-        {detailed ? null : slot}
-        <Tooltip>
-          <TooltipTrigger asChild closeDelay={SIDEBAR_REF_TOOLTIP_CLOSE_DELAY_MS}>
-            <div
-              role="button"
-              tabIndex={0}
-              className={cn('@container relative flex h-5 min-w-0 flex-1 items-center gap-1 focus-visible:outline-none', actionsReserve)}
-              aria-label={t('sessions.sidebar.work.openAria', { label })}
-              onClick={openWork}
-              onDoubleClick={(event) => {
-                event.stopPropagation();
-                startRename();
-              }}
-              onKeyDown={(event) => {
-                if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
-                event.preventDefault();
-                openWork();
-              }}
-            >
-              {titleNode}
-              <span className={cn('ms-auto flex flex-shrink-0 items-center gap-1', renaming && 'hidden', alwaysShowActions ? (hasWorkAction ? 'pe-20' : 'pe-14') : hideOnHover)}>
-                {group.worktree?.worktreeStatus === 'missing' ? (
-                  <span className="inline-flex items-center text-status-warning" title={t('sessions.sidebar.group.worktreeMissing')} aria-label={t('sessions.sidebar.group.worktreeMissing')}>
-                    <Icon name="alert" className="h-3 w-3" />
+      <ContextMenuTrigger render={<div className={cn(worktreeRemoving && 'opacity-60')} aria-busy={worktreeRemoving || undefined} />}>
+        <div
+          style={{ paddingInlineStart: detailed ? sessionDetailedRowPaddingLeft(depth) : sessionTreeRowPaddingLeft(depth) }}
+          onClick={(event) => {
+            if (isRowBoxClick(event)) openWork(event);
+          }}
+          className={cn(
+            'group/work relative my-0.5 flex cursor-pointer select-none rounded-md pe-2.5',
+            detailed ? 'py-1.5' : 'py-[5px]',
+            detailed ? 'flex-col gap-px' : 'items-center gap-1.5',
+            selected ? 'oc-selected' : 'hover:bg-interactive-hover/60',
+          )}
+        >
+          <div className={cn('flex w-full min-w-0 flex-1 items-center gap-1.5', detailed && 'h-5')}>
+            {detailed ? null : slot}
+            <Tooltip>
+              <TooltipTrigger asChild closeDelay={SIDEBAR_REF_TOOLTIP_CLOSE_DELAY_MS}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  className={cn('@container relative flex h-5 min-w-0 flex-1 items-center gap-1 focus-visible:outline-none', actionsReserve)}
+                  aria-label={t('sessions.sidebar.work.openAria', { label })}
+                  onClick={openWork}
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
+                    startRename();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                    event.preventDefault();
+                    openWork();
+                  }}
+                >
+                  {titleNode}
+                  <span className={cn('ms-auto flex flex-shrink-0 items-center gap-1', renaming && 'hidden', alwaysShowActions ? (hasWorkAction ? 'pe-20' : 'pe-14') : hideOnHover)}>
+                    {group.worktree?.worktreeStatus === 'missing' ? (
+                      <span className="inline-flex items-center text-status-warning" title={t('sessions.sidebar.group.worktreeMissing')} aria-label={t('sessions.sidebar.group.worktreeMissing')}>
+                        <Icon name="alert" className="h-3 w-3" />
+                      </span>
+                    ) : null}
+                    {pinnedMark}
+                    {detailed ? null : ref}
+                    {detailed ? null : marks}
+                    {group.directory ? <DirectoryActionIndicator directory={group.directory} /> : null}
+                    {stateMark ? <span className="inline-flex">{stateMark}</span> : null}
+                    {durationSessionId ? (
+                      <SessionActivityDuration sessionId={durationSessionId} running={Boolean(runningSessionId)} className="typography-micro" />
+                    ) : null}
                   </span>
-                ) : null}
-                {pinnedMark}
-                {detailed ? null : ref}
-                {detailed ? null : marks}
-                {group.directory ? <DirectoryActionIndicator directory={group.directory} /> : null}
-                {stateMark ? <span className="inline-flex">{stateMark}</span> : null}
-                {durationSessionId ? (
-                  <SessionActivityDuration sessionId={durationSessionId} running={Boolean(runningSessionId)} className="typography-micro" />
-                ) : null}
-              </span>
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="right" sideOffset={8} className="max-w-xs text-start">
-            <div className="flex min-w-44 flex-col gap-1.5 text-start text-xs">
-              <span dir="auto" className="oc-ui-start-align min-w-0 truncate font-medium text-foreground">{title ?? label}</span>
-              {projectLabel ? (
-                <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                  <Icon name="folder" className="h-3 w-3 flex-shrink-0" />
-                  <span className="min-w-0 truncate">{projectLabel}</span>
                 </div>
-              ) : null}
-              {branch && branch !== (title ?? label) ? (
-                <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                  <Icon name="git-branch" className="h-3 w-3 flex-shrink-0" />
-                  <span className="min-w-0 truncate">{branch}</span>
+              </TooltipTrigger>
+              <TooltipContent side="right" sideOffset={8} className="max-w-xs text-start">
+                <div className="flex min-w-44 flex-col gap-1.5 text-start text-xs">
+                  <span dir="auto" className="oc-ui-start-align min-w-0 truncate font-medium text-foreground">{title ?? label}</span>
+                  {projectLabel ? (
+                    <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                      <Icon name="folder" className="h-3 w-3 flex-shrink-0" />
+                      <span className="min-w-0 truncate">{projectLabel}</span>
+                    </div>
+                  ) : null}
+                  {branch && branch !== (title ?? label) ? (
+                    <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                      <Icon name="git-branch" className="h-3 w-3 flex-shrink-0" />
+                      <span className="min-w-0 truncate">{branch}</span>
+                    </div>
+                  ) : null}
+                  {tooltipLinks.length > 0 ? <SidebarRefLinks items={tooltipLinks} directory={project?.path ?? group.directory ?? null} /> : null}
                 </div>
-              ) : null}
-              {tooltipLinks.length > 0 ? <SidebarRefLinks items={tooltipLinks} directory={project?.path ?? group.directory ?? null} /> : null}
-            </div>
-          </TooltipContent>
-        </Tooltip>
-        </div>
-        {detailed ? (
-          <div className="flex h-4 w-full min-w-0 items-center gap-1">
-            {lead}
-            {namesProject ? <TimelineProjectName project={project} fallback={projectLabel} separated={false} /> : null}
-            {mixed && project && space ? workMark('h-3 w-3') : null}
-            {mixed && project && lineName && lineName === branch ? workMark('h-3 w-3') : null}
-            {lineName ? (
-              <span dir="auto" className="min-w-0 truncate typography-micro text-muted-foreground">{lineName}</span>
-            ) : null}
-            <span className="ms-auto flex flex-shrink-0 items-center gap-1">{ref}{marks}</span>
+              </TooltipContent>
+            </Tooltip>
           </div>
-        ) : null}
-        <div className={cn(
-          'absolute inset-e-1 z-10 flex items-center gap-0.5',
-          detailed ? 'top-1.5 h-5' : 'top-1/2 -translate-y-1/2',
-          renaming && 'hidden',
-          alwaysShowActions ? 'opacity-100' : 'opacity-0 group-hover/work:opacity-100 group-has-[:focus-visible]/work:opacity-100 has-[[data-popup-open]]:opacity-100',
-        )}>
-          <TooltipProvider delayDuration={400}>
-            {workAction ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(actionButtonClass, inWork && 'text-status-success hover:text-status-success')}
-                    aria-label={inWork ? t('sessions.sidebar.session.work.markDone') : t('sessions.sidebar.session.work.track')}
-                    disabled={finishing || worktreeRemoving}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={toggleWork}
-                    onKeyDown={(event) => event.stopPropagation()}
-                  >
-                    <Icon name={inWork ? 'check' : 'eye'} className={inWork ? (alwaysShowActions ? 'h-4 w-4' : 'h-3 w-3') : actionIconClass} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="top" sideOffset={6}>
-                  {inWork ? t('sessions.sidebar.session.work.markDone') : t('sessions.sidebar.session.work.track')}
-                </TooltipContent>
-              </Tooltip>
-            ) : null}
-            {shiftArchive ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={actionButtonClass}
-                    aria-label={t('sessions.sidebar.work.menu.archive')}
-                    disabled={finishing}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void finish(true);
-                    }}
-                    onKeyDown={(event) => event.stopPropagation()}
-                  >
-                    <Icon name="archive" className={alwaysShowActions ? 'h-4 w-4' : 'h-3 w-3'} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="top" sideOffset={6}>{t('sessions.sidebar.work.menu.archive')}</TooltipContent>
-              </Tooltip>
-            ) : canNewChat ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={actionButtonClass}
-                    aria-label={t('sessions.sidebar.group.actions.newDraftInGroupAria', { label })}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={newChat}
-                    onKeyDown={(event) => event.stopPropagation()}
-                  >
-                    <Icon name="add" className={alwaysShowActions ? 'h-4 w-4' : 'h-3 w-3'} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="top" sideOffset={6}>{t('sessions.sidebar.project.actions.newDraftSession')}</TooltipContent>
-              </Tooltip>
-            ) : null}
-            {(
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(actionButtonClass, !showMenuButton && 'pointer-fine:hidden')}
-                    aria-label={t('sessions.sidebar.work.menu.label', { label })}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => event.stopPropagation()}
-                  >
-                    <Icon name="more-2" className={actionIconClass} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-[180px]">
-                  {renderMenuItems(DROPDOWN_SLOTS)}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </TooltipProvider>
+          {detailed ? (
+            <div className="flex h-4 w-full min-w-0 items-center gap-1">
+              {lead}
+              {namesProject ? <TimelineProjectName project={project} fallback={projectLabel} separated={false} /> : null}
+              {mixed && project && lineName && lineName === branch ? workMark('h-3 w-3') : null}
+              {lineName ? (
+                <span dir="auto" className="min-w-0 truncate typography-micro text-muted-foreground">{lineName}</span>
+              ) : null}
+              <span className="ms-auto flex flex-shrink-0 items-center gap-1">{ref}{marks}</span>
+            </div>
+          ) : null}
+          <div className={cn(
+            'absolute inset-e-1 z-10 flex items-center gap-0.5',
+            detailed ? 'top-1.5 h-5' : 'top-1/2 -translate-y-1/2',
+            renaming && 'hidden',
+            alwaysShowActions ? 'opacity-100' : 'opacity-0 group-hover/work:opacity-100 group-has-[:focus-visible]/work:opacity-100 has-[[data-popup-open]]:opacity-100',
+          )}>
+            <TooltipProvider delayDuration={400}>
+              {workAction ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className={cn(actionButtonClass, inWork && 'text-status-success hover:text-status-success')}
+                      aria-label={inWork ? t('sessions.sidebar.session.work.markDone') : t('sessions.sidebar.session.work.track')}
+                      disabled={finishing || worktreeRemoving}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={toggleWork}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
+                      <Icon name={inWork ? 'check' : 'eye'} className={inWork ? (alwaysShowActions ? 'h-4 w-4' : 'h-3 w-3') : actionIconClass} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={6}>
+                    {inWork ? t('sessions.sidebar.session.work.markDone') : t('sessions.sidebar.session.work.track')}
+                  </TooltipContent>
+                </Tooltip>
+              ) : null}
+              {shiftArchive ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className={actionButtonClass}
+                      aria-label={t('sessions.sidebar.work.menu.archive')}
+                      disabled={finishing}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void finish(true);
+                      }}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
+                      <Icon name="archive" className={alwaysShowActions ? 'h-4 w-4' : 'h-3 w-3'} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={6}>{t('sessions.sidebar.work.menu.archive')}</TooltipContent>
+                </Tooltip>
+              ) : canNewChat ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className={actionButtonClass}
+                      aria-label={t('sessions.sidebar.group.actions.newDraftInGroupAria', { label })}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={newChat}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
+                      <Icon name="add" className={alwaysShowActions ? 'h-4 w-4' : 'h-3 w-3'} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={6}>{t('sessions.sidebar.project.actions.newDraftSession')}</TooltipContent>
+                </Tooltip>
+              ) : null}
+              {(
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className={cn(actionButtonClass, !showMenuButton && 'pointer-fine:hidden')}
+                      aria-label={t('sessions.sidebar.work.menu.label', { label })}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
+                      <Icon name="more-2" className={actionIconClass} />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-[180px]">
+                    {renderMenuItems(DROPDOWN_SLOTS)}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </TooltipProvider>
+          </div>
         </div>
-      </div>
-    </ContextMenuTrigger>
-    <ContextMenuContent className="min-w-[180px]">
-      {renderMenuItems(CONTEXT_MENU_SLOTS)}
-    </ContextMenuContent>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="min-w-[180px]">
+        {renderMenuItems(CONTEXT_MENU_SLOTS)}
+      </ContextMenuContent>
     </ContextMenu>
   );
 }

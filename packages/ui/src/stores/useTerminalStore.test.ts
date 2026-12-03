@@ -181,10 +181,9 @@ describe('terminal state reconciliation', () => {
     expect(tab.purpose).toEqual({ type: 'project-action', actionId: 'build', executionId: 'exec-2' });
   });
 
-  test("a running action's preview address counts only for folders on the same network", () => {
-    const space = '/spaces/0123456789ab/repo';
+  test("a running action's preview address is collected across sessions", () => {
     useTerminalStore.getState().clearAll();
-    for (const [directory, url] of [['/repo', 'http://dev-host:5173/'], [space, 'http://localhost:5173/app']] as const) {
+    for (const [directory, url] of [['/repo', 'http://dev-host:5173/'], ['/other', 'http://localhost:5173/app']] as const) {
       useTerminalStore.getState().ensureDirectory(directory);
       useTerminalStore.getState().reconcileServerSessions(directory, [{
         sessionId: `srv-${directory}`,
@@ -198,8 +197,7 @@ describe('terminal state reconciliation', () => {
       useTerminalStore.getState().setTabPreviewUrl(directory, tabId, url, { locked: true });
     }
     const { sessions } = useTerminalStore.getState();
-    expect(runningProjectActionPreviewUrls(sessions, '/other-project')).toEqual(['http://dev-host:5173/']);
-    expect(runningProjectActionPreviewUrls(sessions, `${space}/sub`)).toEqual(['http://localhost:5173/app']);
+    expect(runningProjectActionPreviewUrls(sessions)).toEqual(['http://dev-host:5173/', 'http://localhost:5173/app']);
   });
 
   test('activates a rebound running project-action tab when the current active tab is idle and sessionless', () => {

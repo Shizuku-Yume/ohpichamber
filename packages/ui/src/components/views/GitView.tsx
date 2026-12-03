@@ -61,8 +61,6 @@ import { useWorkingDiffFreshness } from './git/useWorkingDiffFreshness';
 import type { CommitConflictResult } from './git/useCommitActions';
 import type { DiffData } from './diffView/types';
 import type { WalkthroughTarget } from '@/lib/walkthrough/types';
-import { useDraftSpaceTarget } from '@/lib/spaces/useDraftSpaceTarget';
-import { panelContentDirectory } from '@/lib/spaces/space-creation-requests';
 import { useDetectedWorktreeMetadata } from '@/hooks/useDetectedWorktreeRoot';
 import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { getSessionWorktreeRepairActions, getMutationBlockingReasons } from '@/sync/session-worktree-contract';
@@ -233,11 +231,9 @@ const GitViewBody: React.FC<GitViewProps> = ({
  if (opening.active !== isActive) setOpening({ active: isActive, count: opening.count + (isActive ? 1 : 0) });
  const { t } = useI18n();
  const { git, files, sourceControl } = useRuntimeAPIs();
- // The panel's tabs belong to the open view's folder; the repository shown is the same folder,
- // except in a draft waiting for a new space: the space once it runs, none while it is made.
+ // The panel's tabs belong to the open view's folder; the repository shown is the same folder.
  const panelDirectory = useEffectiveDirectory();
- const draftSpace = useDraftSpaceTarget();
- const currentDirectory = panelContentDirectory(draftSpace, panelDirectory) ?? undefined;
+ const currentDirectory = panelDirectory ?? undefined;
  const contributorDestination = useContributorDestinationChooser();
  const [worktreeBootstrapSnapshot, setWorktreeBootstrapSnapshot] = React.useState<{
   directory: string;
@@ -2241,15 +2237,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
   void openEditorAtWorking(filePath, diffData);
  }, [openEditorAtWorking]);
 
- if (draftSpace?.kind === 'preparing') {
-  // Nothing of this computer shows while the draft's space is made.
-  return (
-   <div className="flex h-full items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground">
-    <Spinner className="h-4 w-4" />
-    <span>{t('spaces.draft.preparing')}</span>
-   </div>
-  );
- }
 
  if (!currentDirectory) {
   return (

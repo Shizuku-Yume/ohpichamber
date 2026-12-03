@@ -103,11 +103,9 @@ export function useComposerSessionLifecycle({
 
     const sessionPhase = isBtwActive ? btwSessionPhase : currentSessionPhase;
 
-    const autoReviewDirectory = currentSessionDirectoryForSync ?? currentDirectory;
-
     const autoReviewRunning = useAutoReviewStore(React.useMemo(
-        () => selectAutoReviewRunning(currentSessionId, autoReviewDirectory),
-        [currentSessionId, autoReviewDirectory],
+        () => selectAutoReviewRunning(currentSessionId),
+        [currentSessionId],
     ));
 
     const handleOpenMobilePanel = React.useCallback((panel: MobileControlsPanel) => {

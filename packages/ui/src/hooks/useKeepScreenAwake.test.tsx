@@ -3,7 +3,6 @@ import { Window } from 'happy-dom';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { useSpacesStore } from '@/lib/spaces/spaces-store';
 import { useUIStore } from '@/stores/useUIStore';
 import { replaceGlobalSessionStatusById, setSessionParentResolver } from '@/sync/global-session-status';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -56,7 +55,6 @@ beforeEach(async () => {
   }
   useUIStore.setState({ mobileKeepScreenAwake: 'off' });
   useSessionUIStore.setState({ currentSessionId: 'ses_open', currentSessionDirectory: '/project' });
-  useSpacesStore.getState().resetForRuntimeSwitch();
   setSessionParentResolver((id) => (id === 'ses_child' ? 'ses_open' : undefined));
   replaceGlobalSessionStatusById(new Map());
   root = createRoot(document.createElement('div'));
@@ -115,26 +113,6 @@ test('a run on a server that stopped answering does not hold the screen', async 
   expect(held()).toBe(0);
 
   await render(true);
-  await settle();
-  expect(held()).toBe(1);
-});
-
-test('a run in a space that stopped answering does not hold the screen while the host stays connected', async () => {
-  const spaceId = '0123456789ab';
-  await act(async () => {
-    useSessionUIStore.setState({ currentSessionDirectory: `/spaces/${spaceId}/project` });
-    useSpacesStore.getState().applyMarks([{ id: spaceId, name: 'space', state: 'complete', projectDirectory: '/project', directory: `/spaces/${spaceId}/project` }]);
-  });
-  await setMode('working');
-  await running('ses_open');
-  await settle();
-  expect(held()).toBe(1);
-
-  await act(async () => { useSpacesStore.getState().noteStream(spaceId, 'disconnected'); });
-  await settle();
-  expect(held()).toBe(0);
-
-  await act(async () => { useSpacesStore.getState().noteReachable(spaceId); });
   await settle();
   expect(held()).toBe(1);
 });

@@ -9,7 +9,6 @@ type ConversationContextKindLabels = {
   project: string;
   folder: string;
   branch: string;
-  space: string;
 };
 
 export function conversationContextItems(context: ConversationResultContext, kindLabels: ConversationContextKindLabels): SearchMetaItem[] {
@@ -32,15 +31,7 @@ export function conversationContextItems(context: ConversationResultContext, kin
       title: context.folderPath ?? undefined,
     });
   }
-  if (context.spaceLabel) {
-    items.push({
-      key: 'space',
-      text: context.spaceLabel,
-      dir: 'auto',
-      icon: React.createElement(Icon, { name: 'instance', className: 'h-3 w-3' }),
-      iconLabel: kindLabels.space,
-    });
-  } else if (context.branchLabel) {
+  if (context.branchLabel) {
     items.push({
       key: 'branch',
       text: context.branchLabel,

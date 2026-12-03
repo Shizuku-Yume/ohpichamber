@@ -59,11 +59,10 @@ const ReadOnlyComposer: React.FC<{
     sessionId: string | null;
     directory: string | undefined;
     permissionCount: number;
-    spaceArchiveName: string | null;
     sessionStatusType: SessionRuntimeStatus;
     isMobile: boolean;
     messageSelectionActive: boolean;
-}> = ({ sessionId, directory, permissionCount, spaceArchiveName, sessionStatusType, isMobile, messageSelectionActive }) => {
+}> = ({ sessionId, directory, permissionCount, sessionStatusType, isMobile, messageSelectionActive }) => {
     const { t } = useI18n();
     const listedSession = useGlobalSessionsStore((state) => (sessionId ? state.entityById.get(sessionId) : undefined));
     const session = useSession(sessionId, directory) ?? listedSession;
@@ -100,10 +99,8 @@ const ReadOnlyComposer: React.FC<{
                 </div>
             ) : (
                 <ReadOnlyPromptBanner
-                    text={spaceArchiveName !== null
-                        ? t('spaces.archive.readOnlyBanner', { name: spaceArchiveName })
-                        : sessionText}
-                    onStop={spaceArchiveName === null && sessionId && sessionStatusType !== 'idle'
+                    text={sessionText}
+                    onStop={sessionId && sessionStatusType !== 'idle'
                         ? () => void abortCurrentOperation(sessionId)
                         : undefined}
                     stopLabel={t('chat.chatInput.actions.stopGeneratingAria')}
@@ -132,7 +129,6 @@ export const ComposerSlot: React.FC<{
     directory: string | undefined;
     isMobile: boolean;
     permissionCount: number;
-    spaceArchiveName: string | null;
     sessionStatusType: SessionRuntimeStatus;
     active: boolean;
     scrollToBottomOnSend: () => void;
@@ -156,7 +152,6 @@ export const ComposerSlot: React.FC<{
     directory,
     isMobile,
     permissionCount,
-    spaceArchiveName,
     sessionStatusType,
     active,
     scrollToBottomOnSend,
@@ -192,7 +187,6 @@ export const ComposerSlot: React.FC<{
                         sessionId={currentSessionId}
                         directory={directory}
                         permissionCount={permissionCount}
-                        spaceArchiveName={spaceArchiveName}
                         sessionStatusType={sessionStatusType}
                         isMobile={isMobile}
                         messageSelectionActive={messageSelectionActive}

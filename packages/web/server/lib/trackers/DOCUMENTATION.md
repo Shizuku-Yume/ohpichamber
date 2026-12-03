@@ -48,7 +48,7 @@ Status rules: disconnected returns 200 `{ connected: false }`; invalid input or 
 - Extension trackers follow the catalog: enabled, approved with an effective `service` grant, providing `tracker` with a parsed `contributes.tracker`. Pause, removal, withdrawn approval, or a grant scope change detaches it; detachment mid-call disposes it and rejects account writes. Removal forgets accounts, client, mapping, and session records; pause keeps them.
 - Extension tracker credentials stay in `extension-accounts.ts` and are only used to mint per-call handles served on `/tracker/outbound`. Reads allow `GET` only; `items.updateState` and `comments.create` may write. `hostAccess` is off for extension trackers. A 401 marks an account invalid only when observed by the proxy through that call's handle and only at the account revision the call read.
 - Remote-followed writes are compare-and-set: connects commit under `beginConnect`'s identity (so a Disconnect meanwhile wins); token refreshes and invalidations commit against the account revision.
-- Only host sessions reach the session-status fan-out and the session linker. Sessions inside isolated spaces receive no tracker comments and no host session-status events (`/api/linear` is also in `HOST_ONLY_ROUTES` in `../spaces/dispatcher.ts`).
+- Only host sessions reach the session-status fan-out and the session linker; `/api/linear` is host-only.
 - Persisted identity strings are fixed: tracked-items key `${provider}|${IDENTIFIER}`, tab key `${provider}:${IDENTIFIER}`, linked id `${provider}:${IDENTIFIER}` (pinned for Linear in `packages/ui/src/lib/trackers/linearIdentity.characterization.test.ts`).
 - A list `state` must be in the descriptor's `stateFilters`; unsupported `people` or `priority` filters return 400, never ignored.
 - Tokens never leave the server. `hostAccess.accessToken()` is for the guest proxy, which keeps it on `hostAccess.apiOrigin`.
@@ -76,7 +76,7 @@ A tracker is one module folder under `server/lib/<id>/` plus one registry line. 
 
 The UI renders served trackers from their descriptors. Because translated text cannot come from the server, `packages/ui/src/lib/trackers/presentation.ts` holds per-id icons, names, branch prefixes, and Settings search terms (falling back to a generic mark and `{provider}`/Linear sentences when absent). Settings renders browser sign-in for built-ins and token/OAuth-client/server-address forms for extension trackers (`TrackerSettings`). Host access for SDK guests requires the SDK's `IntegrationHostProvider` (currently `linear` only).
 
-`session-status.ts` and `../linear/status-runtime.ts` process host events only; `feature-routes-runtime.ts` and `server/runtime.ts` subscribe to the host `globalEventHub` without isolated-space events.
+`session-status.ts` and `../linear/status-runtime.ts` process host events only; `feature-routes-runtime.ts` and `server/runtime.ts` subscribe to the host `globalEventHub`.
 
 ## Extension trackers
 

@@ -8,7 +8,7 @@ Constructed with the Host's Canonical event hub before session observers start (
 
 ## Invariants
 
-- **Single Host authority:** Only the current Host owner token authorizes cleanup. An unavailable owner, owner change, or isolated-space event invalidates cached directories and pending cleanup.
+- **Single Host authority:** Only the current Host owner token authorizes cleanup. An unavailable owner, or owner change invalidates cached directories and pending cleanup.
 - **Canonical scope & inventory:** Snapshots and full session updates resolve directories through matching Host scopes (`projectId`, `workspaceId`, `rootSessionId`), never agent-supplied paths or parent-directory guesses. The native session service provides complete global inventory (including archived roots, forks, and subagents); any inventory error or mismatched scope blocks removal. Sessions seen on events during inventory but missing from it are probed individually and dropped only on `SESSION_NOT_FOUND`.
 - **Stream & mutation gating:** Removal requires a connected host stream and a complete inventory read taken after that connection. Stream loss or concurrent session mutations invalidate in-flight authority and force a fresh read (cascading deletions share one pending read).
 - **Reference checks:** Any remaining session at the folder or any lexical/realpath descendant keeps the folder; unreadable references keep cleanup pending. Deleting the last session in a nested directory reclaims its generated chat folder.

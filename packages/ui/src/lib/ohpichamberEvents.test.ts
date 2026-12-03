@@ -605,7 +605,7 @@ describe('ohpichamber events', () => {
     } finally { unsubscribe(); }
   });
 
-  test('the control SSE stream carries permission modes and requests left for the user, and rereads the modes on connect and when a space reconnects', async () => {
+  test('the control SSE stream carries permission modes and requests left for the user, and rereads the modes on connect', async () => {
     // The permission store's imports read localStorage once a window exists.
     const storage = new Map<string, string>();
     Object.defineProperty(globalThis, 'localStorage', {
@@ -621,15 +621,9 @@ describe('ohpichamber events', () => {
     usePermissionStore.getState().reset();
     const originalFetch = globalThis.fetch;
     let reads = 0;
-    const spaceReads: string[] = [];
-    globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = Object.assign(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'http://runtime.test');
       if (url.pathname !== '/api/permission-auto-accept') return new Response(null, { status: 404 });
-      const directory = new Headers(input instanceof Request ? input.headers : init?.headers).get('x-ohpichamber-directory');
-      if (directory) {
-        spaceReads.push(decodeURIComponent(directory));
-        return Response.json({ sessions: {}, modes: {}, revision: 1 });
-      }
       reads += 1;
       return Response.json({ sessions: { ses_1: true }, modes: { ses_1: 'auto' }, revision: 1 });
     }, originalFetch);
@@ -657,11 +651,6 @@ describe('ohpichamber events', () => {
       // A reconnect reads the modes again: a change made during the gap was never announced here.
       send(JSON.stringify({ type: 'ohpichamber:event-stream-ready', properties: {} }));
       await waitFor(() => reads === 2);
-
-      // The host follows a space's modes again: that space's modes are read from it.
-      send(JSON.stringify({ type: 'ohpichamber:space-permission-stream', properties: { spaceId: '0123456789ab', status: 'connected' } }));
-      await waitFor(() => spaceReads.length === 1);
-      expect(spaceReads).toEqual(['/spaces/0123456789ab']);
 
       unsubscribe();
       expect(usePermissionStore.getState().getSessionMode('ses_1')).toBe('auto');

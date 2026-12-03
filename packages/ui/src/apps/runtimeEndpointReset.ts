@@ -1,7 +1,3 @@
-import { useSpacesStore } from '@/lib/spaces/spaces-store';
-import { useSpaceArchivesStore } from '@/lib/spaces/space-archives';
-import { resetSpaceModelAccess } from '@/lib/spaces/space-model-access';
-import { resetSpaceCreationRequests } from '@/lib/spaces/space-creation';
 import { useGuestsStore } from '@/lib/guests/store';
 import { useGuestOauthStore } from '@/lib/guests/oauth-store';
 import { hostFilesystem } from '@/lib/host-filesystem';
@@ -74,10 +70,6 @@ export const resetAppForRuntimeEndpointChange = (detail: RuntimeEndpointChangedD
   useProjectsStore.getState().resetForRuntimeSwitch();
   useProjectContextStore.getState().reset();
   useGlobalSessionsStore.getState().resetForRuntimeSwitch();
-  useSpacesStore.getState().resetForRuntimeSwitch();
-  useSpaceArchivesStore.getState().resetForRuntimeSwitch();
-  resetSpaceModelAccess();
-  resetSpaceCreationRequests();
   useMultiRunStore.getState().resetForRuntimeSwitch();
   useSessionWarmingStore.getState().reset();
   useSessionMultiSelectStore.getState().disable();

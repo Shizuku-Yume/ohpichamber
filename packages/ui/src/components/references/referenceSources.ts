@@ -33,7 +33,6 @@ import { currentTrackerAccountId, useTrackerAuthStore } from '@/stores/useTracke
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { normalizeProjectPath, resolveProjectForSessionDirectory } from '@/lib/projectResolution';
-import { useSpaceProjectDirectory } from '@/lib/spaces/spaces-store';
 import {
     rememberedRepositoryProvider,
     rememberRepositoryProvider,
@@ -205,12 +204,11 @@ export function useRepositoryReferenceProvider(directory: string | null): Source
     const { binding, hosts, descriptors } = useRepositoryHosts(directory);
     const projects = useProjectsStore((state) => state.projects);
     const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
-    const spaceProjectDirectory = useSpaceProjectDirectory(directory);
     const projectPath = React.useMemo(() => {
         if (!directory) return null;
-        const project = resolveProjectForSessionDirectory(projects, worktreesByProject, directory, spaceProjectDirectory);
+        const project = resolveProjectForSessionDirectory(projects, worktreesByProject, directory);
         return normalizeProjectPath(project?.path ?? directory);
-    }, [directory, projects, spaceProjectDirectory, worktreesByProject]);
+    }, [directory, projects, worktreesByProject]);
     const runtimeKey = getRuntimeKey();
     const remembered = React.useSyncExternalStore(
         subscribeRepositoryProviderMemory,

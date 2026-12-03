@@ -52,7 +52,7 @@ describe('subscribeAutoReviewSync', () => {
       },
     });
 
-    const stored = selectAutoReviewRun('ses_test', '/repo')(useAutoReviewStore.getState());
+    const stored = selectAutoReviewRun('ses_test')(useAutoReviewStore.getState());
     expect(stored).toMatchObject({
       originalSessionID: 'ses_test',
       status: 'running',
@@ -68,7 +68,7 @@ describe('subscribeAutoReviewSync', () => {
         run: null,
       },
     });
-    expect(selectAutoReviewRun('ses_test', '/repo')(useAutoReviewStore.getState())).toBeNull();
+    expect(selectAutoReviewRun('ses_test')(useAutoReviewStore.getState())).toBeNull();
   });
 
   test('ignores updates meant for a different runtime key', () => {
@@ -85,7 +85,7 @@ describe('subscribeAutoReviewSync', () => {
       },
     });
 
-    expect(selectAutoReviewRun('ses_diff', '/repo')(useAutoReviewStore.getState())).toBeNull();
+    expect(selectAutoReviewRun('ses_diff')(useAutoReviewStore.getState())).toBeNull();
   });
 
   test('unsubscribing stops listening to events', () => {
@@ -103,6 +103,6 @@ describe('subscribeAutoReviewSync', () => {
       },
     });
 
-    expect(selectAutoReviewRun('ses_unsub', '/repo')(useAutoReviewStore.getState())).toBeNull();
+    expect(selectAutoReviewRun('ses_unsub')(useAutoReviewStore.getState())).toBeNull();
   });
 });

@@ -7,7 +7,22 @@ import { Duplex } from 'node:stream';
 import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
 
-import { SpaceError } from './errors.js';
+export type CommandErrorDetails = {
+  exitCode?: number | null | undefined;
+  errno?: string | null | undefined;
+};
+
+export class CommandError extends Error {
+  code: string;
+  details: CommandErrorDetails | null;
+
+  constructor(code: string, message: string, details: CommandErrorDetails | null = null) {
+    super(message);
+    this.name = 'CommandError';
+    this.code = code;
+    this.details = details;
+  }
+}
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
@@ -108,10 +123,10 @@ const trackTree = (child: ChildProcess): void => {
   liveTrees.add(child);
 };
 
-const abortReason = (signal: AbortSignal, file: string, args: readonly string[]): SpaceError =>
-(signal.reason instanceof SpaceError
+const abortReason = (signal: AbortSignal, file: string, args: readonly string[]): CommandError =>
+(signal.reason instanceof CommandError
   ? signal.reason
-  : new SpaceError('command_aborted', `${file} ${args[0] ?? ''} was stopped by its caller`));
+  : new CommandError('command_aborted', `${file} ${args[0] ?? ''} was stopped by its caller`));
 
 export function runCommand(file: string, args: readonly string[], options: RunCommandOptions = {}): Promise<RunCommandResult> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -142,7 +157,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
       } catch (error) {
         const detail = errorDetailSchema.safeParse(error).data;
         const message = detail?.message ?? String(error);
-        reject(new SpaceError('command_spawn_failed', `Could not start ${file}: no file for its output: ${message}`, { errno: detail?.code ?? null }));
+        reject(new CommandError('command_spawn_failed', `Could not start ${file}: no file for its output: ${message}`, { errno: detail?.code ?? null }));
         return;
       }
     }
@@ -160,7 +175,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
       closeErrorFile();
       const detail = errorDetailSchema.safeParse(error).data;
       const message = detail?.message ?? String(error);
-      reject(new SpaceError('command_spawn_failed', `Could not start ${file}: ${message}`, { errno: detail?.code ?? null }));
+      reject(new CommandError('command_spawn_failed', `Could not start ${file}: ${message}`, { errno: detail?.code ?? null }));
       return;
     }
 
@@ -183,7 +198,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
       closeWaiters.push(() => { clearTimeout(bound); resolveWait(); });
     });
 
-    const fail = (error: SpaceError): void => {
+    const fail = (error: CommandError): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -197,7 +212,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
     };
 
     const timer = setTimeout(() => {
-      fail(new SpaceError('command_timeout', `${file} ${args[0] ?? ''} did not finish within ${timeoutMs} ms and was stopped`));
+      fail(new CommandError('command_timeout', `${file} ${args[0] ?? ''} did not finish within ${timeoutMs} ms and was stopped`));
     }, timeoutMs);
     const stop = (): void => {
       if (abortSignal) fail(abortReason(abortSignal, file, args));
@@ -220,7 +235,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
     const capture = (chunks: Buffer[]) => (keepTail ? window(chunks) : (chunk: Buffer): void => {
       capturedBytes += chunk.length;
       if (capturedBytes > maxOutputBytes) {
-        fail(new SpaceError('command_output_too_large', `${file} ${args[0] ?? ''} printed more than ${maxOutputBytes} bytes and was stopped`));
+        fail(new CommandError('command_output_too_large', `${file} ${args[0] ?? ''} printed more than ${maxOutputBytes} bytes and was stopped`));
         return;
       }
       chunks.push(chunk);
@@ -243,7 +258,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
       liveTrees.delete(child);
       closeErrorFile();
       const detail = errorDetailSchema.safeParse(error).data;
-      fail(new SpaceError('command_spawn_failed', `Could not start ${file}: ${error.message}`, { errno: detail?.code ?? null }));
+      fail(new CommandError('command_spawn_failed', `Could not start ${file}: ${error.message}`, { errno: detail?.code ?? null }));
     });
     child.on('exit', () => {
       liveTrees.delete(child);
@@ -261,7 +276,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
       abortSignal?.removeEventListener('abort', stop);
       if (code === null) {
         closeErrorFile();
-        reject(new SpaceError('command_killed', `${file} ${args[0] ?? ''} was stopped by signal ${signal}`));
+        reject(new CommandError('command_killed', `${file} ${args[0] ?? ''} was stopped by signal ${signal}`));
         return;
       }
       if (errorFile !== null) {
@@ -270,13 +285,13 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
           read = readErrorFile(errorFile.fd);
         } catch (error) {
           const message = errorDetailSchema.safeParse(error).data?.message ?? String(error);
-          reject(new SpaceError('command_output_unreadable', `The output of ${file} ${args[0] ?? ''} could not be read back: ${message}`, { exitCode: code }));
+          reject(new CommandError('command_output_unreadable', `The output of ${file} ${args[0] ?? ''} could not be read back: ${message}`, { exitCode: code }));
           return;
         } finally {
           closeErrorFile();
         }
         if (!keepTail && read.size > maxOutputBytes) {
-          reject(new SpaceError('command_output_too_large', `${file} ${args[0] ?? ''} printed more than ${maxOutputBytes} bytes`));
+          reject(new CommandError('command_output_too_large', `${file} ${args[0] ?? ''} printed more than ${maxOutputBytes} bytes`));
           return;
         }
         stderrChunks.push(read.kept);
@@ -379,7 +394,7 @@ export class CommandStream extends Duplex {
     child.on('error', (error) => {
       this.#closed = true;
       const detail = errorDetailSchema.safeParse(error).data;
-      this.destroy(new SpaceError('command_spawn_failed', `Could not start ${file}: ${error.message}`, { errno: detail?.code ?? null }));
+      this.destroy(new CommandError('command_spawn_failed', `Could not start ${file}: ${error.message}`, { errno: detail?.code ?? null }));
     });
     child.on('close', (code, signal) => {
       this.#closed = true;
@@ -397,8 +412,8 @@ export class CommandStream extends Duplex {
     return Buffer.concat(this.#stderr).toString('utf8').trim();
   }
 
-  #failure(what: string): SpaceError {
-    return new SpaceError('command_stream_failed', `${this.#file} ${this.#args[0] ?? ''} ${what}`);
+  #failure(what: string): CommandError {
+    return new CommandError('command_stream_failed', `${this.#file} ${this.#args[0] ?? ''} ${what}`);
   }
 
   #touch(): void {
@@ -467,7 +482,7 @@ export function openCommandStream(file: string, args: readonly string[]): Comman
   } catch (error) {
     const detail = errorDetailSchema.safeParse(error).data;
     const message = detail?.message ?? String(error);
-    throw new SpaceError('command_spawn_failed', `Could not start ${file}: ${message}`, { errno: detail?.code ?? null });
+    throw new CommandError('command_spawn_failed', `Could not start ${file}: ${message}`, { errno: detail?.code ?? null });
   }
   return new CommandStream(child, file, args);
 }

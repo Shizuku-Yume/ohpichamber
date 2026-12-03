@@ -5,8 +5,7 @@
 This module owns session dialogs, project and worktree entry points, scheduled-task
 editing, and shared session controls. The sidebar owns work projection and row
 interactions in `sidebar/DOCUMENTATION.md`. Project knowledge owns its contract
-in `project-context/DOCUMENTATION.md`. Space UI contracts live in
-`spaces/DOCUMENTATION.md`; host enforcement stays in `lib/spaces` and the server.
+in `project-context/DOCUMENTATION.md`.
 
 ## Invariants
 
@@ -42,8 +41,7 @@ in `project-context/DOCUMENTATION.md`. Space UI contracts live in
   choice for the same host stays selected.
 - Mobile sheets keep the shared overlay width (`max-w-lg`) and avoid autofocus
   that would cover the folder list with the keyboard.
-- Forks inside an isolated space stay there because a host worktree contains none
-  of the space's changes. Goal and review loops require the OhPiChamber server.
+- Goal and review loops require the OhPiChamber server.
 - Dialog defaults reset on opening. Background configuration refreshes and goal
   toggles preserve user-edited instructions; closing retains fields through the
   exit animation.

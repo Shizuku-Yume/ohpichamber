@@ -48,7 +48,6 @@ export function useSessionRowContext({
   const tooltipProjectLabel = secondaryMeta?.projectLabel
     ?? (projectLabelFromStore ? formatProjectLabel(projectLabelFromStore) : null);
   const tooltipBranchLabel = resolveTooltipBranchLabel(secondaryMeta, node.worktree?.branch ?? null);
-  const branchInSpace = secondaryMeta?.inSpace === true;
   const { refLines, branchPrIconColor } = useSessionRefLines(session, node.worktree);
   const primaryRef = refLines[0] ?? null;
   const moreRefCount = Math.max(0, refLines.length - 1);
@@ -60,13 +59,12 @@ export function useSessionRowContext({
     projectRoot: projectRootDirectory,
     worktree: node.worktree,
     inProjectTree: renderContext === 'project' && !archivedBucket,
-    metaBranch: branchInSpace ? null : secondaryMeta?.branchLabel ?? null,
+    metaBranch: secondaryMeta?.branchLabel ?? null,
   });
   return {
     timelineProject,
     tooltipProjectLabel,
     tooltipBranchLabel,
-    branchInSpace,
     refLines,
     branchPrIconColor,
     primaryRef,

@@ -1207,8 +1207,7 @@ export const registerCommonRequestMiddleware = (app: Application, dependencies: 
       req.path.startsWith('/api/voice') ||
       req.path.startsWith('/api/environment') ||
       req.path.startsWith('/api/tts') ||
-      req.path.startsWith('/api/ohpichamber/tunnel') ||
-      req.path.startsWith('/api/ohpichamber/spaces')
+      req.path.startsWith('/api/ohpichamber/tunnel')
     ) {
       express.json({ limit: '50mb' })(req, res, next);
     } else if (req.path.startsWith('/api')) {

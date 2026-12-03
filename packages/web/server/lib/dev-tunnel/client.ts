@@ -10,12 +10,8 @@ const isPipeAddress = (value: net.AddressInfo | string): value is string => type
 const MAX_PENDING_BYTES = 256 * 1024;
 const HANDSHAKE_TIMEOUT_MS = 15_000;
 
-const SPACE_ID = /^[0-9a-f]{12}$/;
-
-const tunnelPath = (spaceId: string | null) => (spaceId ? `/api/spaces/${spaceId}/dev-tunnel` : '/api/dev-tunnel');
-
-const toWebSocketUrl = (baseUrl: string, port: number, spaceId: string | null) => {
-  const parsed = new URL(tunnelPath(spaceId), baseUrl);
+const toWebSocketUrl = (baseUrl: string, port: number) => {
+  const parsed = new URL('/api/dev-tunnel', baseUrl);
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(`The remote base URL must be http(s); got "${parsed.protocol}"`);
   }
@@ -30,7 +26,7 @@ export const createDevTunnelClient = ({
   maxPendingBytes = MAX_PENDING_BYTES,
 }: DevTunnelClientOptions = {}) => {
   const tunnels = new Map<string, DevTunnel>();
-  const tunnelKey = (baseUrl: string, remotePort: number, spaceId: string | null) => `${baseUrl}|${spaceId ?? ''}|${remotePort}`;
+  const tunnelKey = (baseUrl: string, remotePort: number) => `${baseUrl}|${remotePort}`;
 
   const closeTunnel = (key: string) => {
     const tunnel = tunnels.get(key);
@@ -44,20 +40,19 @@ export const createDevTunnelClient = ({
   };
 
   return {
-    async open({ baseUrl, port, headers = {}, spaceId = null }: DevTunnelOpenOptions): Promise<DevTunnelOpenResult> {
+    async open({ baseUrl, port, headers = {} }: DevTunnelOpenOptions): Promise<DevTunnelOpenResult> {
       const remotePort = Number.parseInt(String(port), 10);
       if (!Number.isInteger(remotePort) || remotePort <= 0 || remotePort > 65535) {
         throw new Error('A valid remote port is required');
       }
       const base = String(baseUrl || '').trim();
       if (!base) throw new Error('A remote base URL is required');
-      if (spaceId !== null && !SPACE_ID.test(String(spaceId))) throw new Error('A valid space id is required');
 
-      const key = tunnelKey(base, remotePort, spaceId);
+      const key = tunnelKey(base, remotePort);
       const existing = tunnels.get(key);
       if (existing) return { localPort: existing.localPort, reused: true };
 
-      const target = toWebSocketUrl(base, remotePort, spaceId);
+      const target = toWebSocketUrl(base, remotePort);
       const sockets = new Set<net.Socket>();
 
       const server = net.createServer((socket) => {
@@ -145,12 +140,12 @@ export const createDevTunnelClient = ({
         logger.warn?.(`[dev-tunnel] listener error for port ${remotePort}: ${error?.message || error}`);
       });
 
-      tunnels.set(key, { server, sockets, localPort, remotePort, baseUrl: base, spaceId });
+      tunnels.set(key, { server, sockets, localPort, remotePort, baseUrl: base });
       return { localPort, reused: false };
     },
 
-    close({ baseUrl, port, spaceId = null }: DevTunnelTarget) {
-      return closeTunnel(tunnelKey(String(baseUrl || '').trim(), Number.parseInt(String(port), 10), spaceId));
+    close({ baseUrl, port }: DevTunnelTarget) {
+      return closeTunnel(tunnelKey(String(baseUrl || '').trim(), Number.parseInt(String(port), 10)));
     },
 
     closeAll() {
@@ -158,7 +153,7 @@ export const createDevTunnelClient = ({
     },
 
     list(): DevTunnelInfo[] {
-      return [...tunnels.values()].map(({ localPort, remotePort, baseUrl, spaceId }) => ({ localPort, remotePort, baseUrl, spaceId }));
+      return [...tunnels.values()].map(({ localPort, remotePort, baseUrl }) => ({ localPort, remotePort, baseUrl }));
     },
   };
 };

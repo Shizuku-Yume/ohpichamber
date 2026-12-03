@@ -15,7 +15,7 @@ describe('relay dev tunnel bridge', () => {
     const webContents = {
       id: 7,
       isDestroyed: () => false,
-      once: () => {},
+      once: () => { },
       postMessage: (_channel, payload, ports) => {
         nextPort = ports[0];
         nextPort.on('message', (message) => {
@@ -29,7 +29,7 @@ describe('relay dev tunnel bridge', () => {
         nextPort.postMessage({ type: 'ready' });
       },
     };
-    const bridge = createRelayDevTunnelBridge({ createMessageChannel: () => new MessageChannel(), logger: { warn: () => {} } });
+    const bridge = createRelayDevTunnelBridge({ createMessageChannel: () => new MessageChannel(), logger: { warn: () => { } } });
     bridges.push(bridge);
     const { localPort } = await bridge.open({ targetKey: 'host:exe', remotePort: 4322, webContents });
 
@@ -44,7 +44,7 @@ describe('relay dev tunnel bridge', () => {
   });
 
   test('reuses one local listener for the same window, runtime, and port', async () => {
-    const webContents = { id: 9, isDestroyed: () => false, once: () => {}, postMessage: () => {} };
+    const webContents = { id: 9, isDestroyed: () => false, once: () => { }, postMessage: () => { } };
     const bridge = createRelayDevTunnelBridge({ createMessageChannel: () => new MessageChannel() });
     bridges.push(bridge);
     const first = await bridge.open({ targetKey: 'host:exe', remotePort: 4322, webContents });
@@ -52,47 +52,23 @@ describe('relay dev tunnel bridge', () => {
     expect(second).toEqual({ localPort: first.localPort, reused: true });
   });
 
-  test('a space tunnel is its own listener and names the space on every connection', async () => {
-    const payloads = [];
-    const webContents = {
-      id: 10,
-      isDestroyed: () => false,
-      once: () => {},
-      postMessage: (_channel, payload, ports) => {
-        payloads.push(payload);
-        ports[0].start();
-        ports[0].postMessage({ type: 'close' });
-      },
-    };
-    const bridge = createRelayDevTunnelBridge({ createMessageChannel: () => new MessageChannel(), logger: { warn: () => {} } });
-    bridges.push(bridge);
-    const host = await bridge.open({ targetKey: 'host:exe', remotePort: 4321, webContents });
-    const space = await bridge.open({ targetKey: 'host:exe', remotePort: 4321, spaceId: '84369ed6edda', webContents });
-    expect(space.localPort).not.toBe(host.localPort);
-    expect(await bridge.open({ targetKey: 'host:exe', remotePort: 4321, spaceId: '84369ed6edda', webContents })).toEqual({ localPort: space.localPort, reused: true });
-    await expect(bridge.open({ targetKey: 'host:exe', remotePort: 4321, spaceId: 'nope', webContents })).rejects.toThrow(/space id/);
-
-    await new Promise((resolve, reject) => {
-      const socket = net.connect({ host: '127.0.0.1', port: space.localPort });
-      socket.on('close', resolve);
-      socket.on('error', reject);
-    });
-    expect(payloads.map((payload) => [payload.remotePort, payload.spaceId])).toEqual([[4321, '84369ed6edda']]);
-  });
-
-  test('reports every closed tunnel with its space and local port, the window going among them', async () => {
-    const closed = [];
+  test('tunnels of one window close with it', async () => {
     let onDestroyed = null;
-    const webContents = { id: 12, isDestroyed: () => false, once: (event, handler) => { if (event === 'destroyed') onDestroyed = handler; }, postMessage: () => {} };
-    const bridge = createRelayDevTunnelBridge({ createMessageChannel: () => new MessageChannel(), onClosed: (tunnel) => closed.push(tunnel) });
+    const webContents = { id: 12, isDestroyed: () => false, once: (event, handler) => { if (event === 'destroyed') onDestroyed = handler; }, postMessage: () => { } };
+    const bridge = createRelayDevTunnelBridge({ createMessageChannel: () => new MessageChannel() });
     bridges.push(bridge);
-    const host = await bridge.open({ targetKey: 'host:exe', remotePort: 4321, webContents });
-    const space = await bridge.open({ targetKey: 'host:exe', remotePort: 4321, spaceId: '84369ed6edda', webContents });
+    const first = await bridge.open({ targetKey: 'host:exe', remotePort: 4321, webContents });
+    const second = await bridge.open({ targetKey: 'host:exe', remotePort: 4322, webContents });
     expect(bridge.closeForWebContents(12)).toBe(2);
-    expect(closed).toEqual([{ spaceId: null, localPort: host.localPort }, { spaceId: '84369ed6edda', localPort: space.localPort }]);
-    const again = await bridge.open({ targetKey: 'host:exe', remotePort: 4322, spaceId: '84369ed6edda', webContents });
+    const reopened = await bridge.open({ targetKey: 'host:exe', remotePort: 4321, webContents });
+    expect(reopened.localPort).not.toBe(first.localPort);
+    expect(reopened.localPort).not.toBe(second.localPort);
+    expect(reopened.reused).toBe(false);
+    const again = await bridge.open({ targetKey: 'host:exe', remotePort: 4323, webContents });
+    expect(again.reused).toBe(false);
     onDestroyed?.();
-    expect(closed[2]).toEqual({ spaceId: '84369ed6edda', localPort: again.localPort });
+    const afterDestroy = await bridge.open({ targetKey: 'host:exe', remotePort: 4323, webContents });
+    expect(afterDestroy.reused).toBe(false);
   });
 
   test('tells the renderer when the local browser connection closes', async () => {
@@ -100,7 +76,7 @@ describe('relay dev tunnel bridge', () => {
       const webContents = {
         id: 11,
         isDestroyed: () => false,
-        once: () => {},
+        once: () => { },
         postMessage: (_channel, _payload, ports) => {
           const rendererPort = ports[0];
           rendererPort.on('message', (message) => {
@@ -123,8 +99,8 @@ describe('relay dev tunnel bridge', () => {
   test('closes only listeners owned by the requested desktop window', async () => {
     const bridge = createRelayDevTunnelBridge({ createMessageChannel: () => new MessageChannel() });
     bridges.push(bridge);
-    const windowOne = { id: 21, isDestroyed: () => false, once: () => {}, postMessage: () => {} };
-    const windowTwo = { id: 22, isDestroyed: () => false, once: () => {}, postMessage: () => {} };
+    const windowOne = { id: 21, isDestroyed: () => false, once: () => { }, postMessage: () => { } };
+    const windowTwo = { id: 22, isDestroyed: () => false, once: () => { }, postMessage: () => { } };
     const first = await bridge.open({ targetKey: 'host:one', remotePort: 4322, webContents: windowOne });
     const second = await bridge.open({ targetKey: 'host:two', remotePort: 4322, webContents: windowTwo });
 

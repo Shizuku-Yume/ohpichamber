@@ -73,8 +73,7 @@ const ALLOWED_WS_PATHS = new Set([
   '/api/dev-tunnel',
 ]);
 const GUEST_SURFACE_WS_PATH = /^\/api\/guests\/[a-z][a-z0-9-]*\/surface\/ws$/;
-const SPACE_WS_PATH = /^\/api\/spaces\/[0-9a-f]{12}\/(?:terminal\/ws|dev-tunnel|event\/ws|global\/event\/ws)$/;
-export const isAllowedRelayWebSocketPath = (pathname: string) => ALLOWED_WS_PATHS.has(pathname) || GUEST_SURFACE_WS_PATH.test(pathname) || SPACE_WS_PATH.test(pathname);
+export const isAllowedRelayWebSocketPath = (pathname: string) => ALLOWED_WS_PATHS.has(pathname) || GUEST_SURFACE_WS_PATH.test(pathname);
 
 const STRIPPED_REQUEST_HEADERS = new Set([
   'connection',

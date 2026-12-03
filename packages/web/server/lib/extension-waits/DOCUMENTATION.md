@@ -37,7 +37,6 @@ Visible state changes bump `revision` and broadcast `ohpichamber:extension-waits
 
 ## Runtime parity and decisions
 
-- **Isolated spaces:** `wait.start` refuses with `400` and `wait.list` offers no sources inside an isolated space (no extensions, and idle-stop would terminate timers early).
 - **Host-driven polling:** Keeping wait state and timers on the Host lets extension services stay stateless across idle-stops (`../pr-watch` follows the same pattern; `wake` capability grants one-shot wake rights without `sessionControl` arbitrary-send access).
 - **Multiple timers per session:** Allowed up to the 20-wait session cap rather than replacing prior timers so concurrent background waits stay independent.
 - **Sandboxed `script` waits (`script-wait.ts`):** Runs each pass in a fresh `node:worker_threads` Worker (`eval: true`, `128 MB` heap cap, `30 s` hard timeout, empty env) with a null-prototype `vm.createContext(Object.create(null))`. State enters and exits strictly as JSON strings parsed inside/outside the VM—never host-realm objects or structured clones—preventing `constructor.constructor` or `Error.prepareStackTrace` escapes to `process`/`require` (`script-wait.test.js`). Workers terminate on settle/timeout or process exit, leaving no external orphans.

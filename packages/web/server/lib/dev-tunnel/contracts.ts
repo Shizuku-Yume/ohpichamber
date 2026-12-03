@@ -26,7 +26,6 @@ export interface DevTunnelClientOptions {
 export interface DevTunnelTarget {
   baseUrl: string;
   port: number | string;
-  spaceId?: string | null;
 }
 
 export interface DevTunnelOpenOptions extends DevTunnelTarget {
@@ -37,7 +36,6 @@ export interface DevTunnelInfo {
   localPort: number;
   remotePort: number;
   baseUrl: string;
-  spaceId: string | null;
 }
 
 export interface DevTunnel extends DevTunnelInfo {

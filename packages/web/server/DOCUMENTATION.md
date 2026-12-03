@@ -58,10 +58,6 @@ Electron, and mobile clients. Each feature owns its contract in
   `OHPICHAMBER_RELAY_HOST=on`; `hasRelayDemand` checks both pairing sessions and
   relay clients, any affirmative answer wins, and a rejected store read aborts
   the reconciliation instead of stopping hosting on masked errors.
-- Space dispatch (`spaceArchive.guard`, `spacesHost.middleware`, and
-  `spacesHost.upgradeHandler`) precedes directory routes and `attachRealtimeProxy`.
-  When `ISOLATED_SPACES_RELEASED` is false, `spacesHost` stays null and no space
-  containers run.
 - Every OhPiChamber-owned user folder follows `OHPICHAMBER_DATA_DIR`.
   `migrateLegacyUserDirs` copies `projects`, `themes`, and `speech-models` only
   into absent destinations, removing partial copies on failure while startup

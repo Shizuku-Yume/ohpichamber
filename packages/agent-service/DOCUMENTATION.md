@@ -12,7 +12,7 @@ Roster responses keep the strict `{ revision, providerId, accounts }` shape with
 
 The worker registers `ohpichamber`, `web`, `memory`, `notify`, `ohpichamber_usage`, `ohpichamber_actions`, `ohpichamber_knowledge`, `ohpichamber_image`, `ohpichamber_render`, and `ohpichamber_secret` in `worker/host-tool.ts` (`ohpichamber`, `web`, `memory`, and `notify` as essential extension tools).
 
-- **`ohpichamber_usage`**: Exposes only `usage.read`. Disabled by default, gated by `agentUsageToolEnabled` on worker setup and settings updates, and re-checked at the Host dispatch boundary. Returns the versioned usage card envelope without account labels or credentials. `ohpichamber` also admits `session.track` and `session.markDone`, enforced by canonical session eligibility, Host metadata, and archive/worktree pin owners.
+- **`ohpichamber_usage`**: Exposes only `usage.read`. Disabled by default, gated by `agentUsageToolEnabled` on worker setup and settings updates, and re-checked at the Host dispatch boundary. Returns the versioned usage card envelope without account labels or credentials. `ohpichamber` also admits `session.track` and `session.markDone`, enforced by canonical session eligibility, Host metadata, and worktree pin owners.
 - **`ohpichamber_actions`**: Exposes `actions.list`, `actions.run`, `actions.logs`, and `actions.stop`. Disabled by default, gated by `agentActionsToolEnabled`, and re-checked both in `featurePolicy` (`ohpichamber-control/service.ts`, returning 403 before session-scope resolution) and in `project-actions.ts`. Uses `approval: 'exec'`, so default `write` mode prompts unless an allow policy or session allowance covers it. Runs start as session-owned project-action terminals in the actions menu; runs started by another owner are never stopped or replaced, and archiving or deleting the session ends its runs. The tool description itself steers the model to `actions.run` because workers have no per-context host-tool instruction injection.
 - **`ohpichamber` and `ohpichamber_render`**: `agentScriptWaitsEnabled` (gated by user setting and enterprise script-wait policy) controls whether script-wait syntax is included in the `ohpichamber` tool description. `ohpichamber_render` sends `toolCallId` so a waiting page can be answered and returns the answer under `details.ohpichamber` (hoisted to the result's top level for the render card).
 - **`ohpichamber_secret`**: Registers with `policy: 'allow'` so OMP's generic wrapper does not prompt twice; `secret.run` checks the quoted command against the session's native bash policy (403 on deny) and raises a user approval card for that exact command before calling the private Host action channel. The Host collects and injects values directly into the child environment; submitted secrets never enter the worker, SDK transcript, or canonical tool result. `secret.request` refuses file mode, and `secret.forget` clears Host memory leases. `hostActionTimeoutMs` exempts only `secret.run` from the 2-minute IPC deadline (Host command execution is capped at `SECRET_RUN_MAX_TIMEOUT_MS` 10 minutes); abort, disconnect, or shutdown cancels pending actions.
@@ -109,17 +109,13 @@ Additional rules:
 
 `GET /api/agent/v1/sessions/:sessionId/tools` queries a live session worker's tools with OMP tiers (`read`, `write`, `exec`) and descriptions. With no live session, `GET /api/agent/v1/workspaces/:workspaceId/tools` queries the workspace worker using `resolveBuiltinToolPlan` to mark unavailable capabilities `availability: false`. The agent profile tool-permissions editor consumes this endpoint to avoid selecting unavailable tools.
 
-## Native session archives
-
-`SessionRegistry.archiveManifest()` lists native chats for an authorized Host. `exportArchive()` emits an uncompressed ustar bundle (<= 256 MiB, 5-minute transfer limit; 30-minute Host save/restore window) containing transcripts, descendants, artifacts, subagent outputs, and blobs without parsing transcripts in Node. `importArchive()` validates the manifest before staging and installs immutable deleted-space references (`SESSION_READ_ONLY` 409 on mutations); imported roots and descendants stay cold until explicitly reopened. Cold deleted-space snapshots cache one journal per root or child in memory so cursors remain valid across snapshot-then-SSE reads; archive deletion and service shutdown release them. The cache is process-local and never makes an archived runtime writable or reopens its worker.
-
 ## Session relocation and worktree archive concurrency fence
 
 `SessionRegistry.prepareRelocation()` validates worktree leases (`assertWorktreeLeaseAllows`) on source and destination before moving files and installs a relocation fence via `WorkerRegistry.acquireRelocationFence()` under `withLeaseMutation`. While active, overlapping worktree archive lease acquisitions and relocations into/out of leased worktrees fail with `409 COMMAND_IN_FLIGHT`. `finalizeRelocation` holds the fence across subagent file moves; `rollbackRelocation` releases it on failure.
 
 ## Parent session linkage
 
-`SessionBootstrap` and `HostSessionBootstrapSchema` accept optional `parentSessionId: EntityIdSchema`. `SessionRegistry` initializes the `SessionJournal` with it, persists it via `references.put()`, preserves it across cold restores and live reopens, and includes it in `archiveManifest()` and session listings.
+`SessionBootstrap` and `HostSessionBootstrapSchema` accept optional `parentSessionId: EntityIdSchema`. `SessionRegistry` initializes the `SessionJournal` with it, persists it via `references.put()`, preserves it across cold restores and live reopens, and includes it in session listings.
 
 ## Fast session creation and deferred worker bootstrap
 
@@ -133,7 +129,7 @@ Post-admission catalog registration failures call `SessionRegistry.registrationF
 
 - Live, ready, connected roots return from `SessionRegistry.liveReopenRuntime()` after scope validation without creating a new worker generation; `opening` roots join the in-flight open; cold, `unavailable`, stopping, or disconnected roots go through `admit()` + `reopen()`.
 - Reopen may promote a listed native session bound to its workspace, agent-directory owner, and root identity (native children addressed as roots fail with `409 INVALID_REQUEST`).
-- Scope mismatches return `403 UNAUTHORIZED` (bootstrap check) or `409 INVALID_REQUEST` (`open()` check); missing references return `503 SESSION_RESTORE_FAILED`; corrupt references return `500 SESSION_RESTORE_FAILED`; deleted-space roots return `409 SESSION_READ_ONLY`.
+- Scope mismatches return `403 UNAUTHORIZED` (bootstrap check) or `409 INVALID_REQUEST` (`open()` check); missing references return `503 SESSION_RESTORE_FAILED`; corrupt references return `500 SESSION_RESTORE_FAILED`.
 - Native JSONL storage appends timestamped `custom` entries (`ohpichamber.private-roots.v1`, `session_exit`) on open/dispose, so reopen preserves parsed `message` records and projections rather than raw file bytes.
 
 ## Permanent session deletion

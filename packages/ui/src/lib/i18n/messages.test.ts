@@ -319,7 +319,6 @@ describe('i18n dictionaries', () => {
       'settings.skills.catalog.conflicts.source.opencode',
       'settings.skills.sidebar.badge.opencode',
       'settings.sourceControl.ssh.passphraseHint',
-      'spaces.create.access.hostKeysNotReused',
       'startup.legacyNotice.descriptionGeneric',
       'startup.legacyNotice.title',
     ]);

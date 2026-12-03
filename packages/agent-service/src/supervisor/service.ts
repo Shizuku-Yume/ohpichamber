@@ -28,10 +28,9 @@ import { HostStreamingPromptRequestSchema, WorkerBootstrapSchema, WorkerOperatio
 import type { WorkerBootstrap, WorkerInfo } from '../protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import { RequestError, readBody, identity } from './service-http.ts';
-import { SessionRegistry, type NativeArchiveImported, type NativeArchiveInventory, type NativeEntryResult, type SessionForkResult, type SessionList } from '../sessions/registry.ts';
+import { SessionRegistry, type NativeEntryResult, type SessionForkResult, type SessionList } from '../sessions/registry.ts';
 import type { ApprovalPolicyCommit, ApprovalPolicyLoad } from '../interaction/manager.ts';
 import { SessionReferenceError } from '../sessions/references.ts';
-import { ArchiveImportRequestSchema } from '../sessions/archive.ts';
 import { sessionSurfaceRoute } from '../sessions/routes.ts';
 import { WorkerOperationError, WorkerRegistry, type RegisteredWorkerInfo, type WorkerDiagnostic, type WorkerCapacityPolicy, type WorktreeLeaseAcquireResult } from './workers.ts';
 import { deliverSessionStream } from './event-stream.ts';
@@ -84,7 +83,6 @@ type ServiceResponse =
   | z.infer<typeof HostAuthorizationScopeSchema | typeof HostWorkspaceRegisteredSchema | typeof HostSessionRelocationPreparedSchema | typeof HostSessionRelocationFinalizedSchema | typeof HostSessionRelocationPendingSchema>
   | WorkerInfo | { workers: RegisteredWorkerInfo[] }
   | SessionList | RuntimeSession | HistoryPage | SessionSnapshot | SessionDeleteAck | SessionForkResult | NativeEntryResult | Subagent[]
-  | NativeArchiveInventory | NativeArchiveImported
   | ApprovalRequest | ApprovalRequest[] | QuestionRequest | QuestionRequest[] | { run: Run; runCreatedAt?: number } | SessionControlAck
   | SteerAck | FollowUpAck | PromptReceiptResult
   | SessionBranchResult
@@ -455,30 +453,6 @@ export class AgentService {
         return;
       }
       if (!this.ready || this.closing) { respondProblem(response, 503, 'SERVICE_UNAVAILABLE', 'Agent Service is not admitting work'); return; }
-      if (request.method === 'GET' && url.pathname === '/internal/archive/manifest') {
-        respondJson(response, 200, await this.sessions.archiveManifest()); return;
-      }
-      const archiveExport = /^\/internal\/archive\/sessions\/([^/]+)$/.exec(url.pathname);
-      if (request.method === 'GET' && archiveExport) {
-        const controller = new AbortController();
-        const cancel = () => { if (!response.writableEnded) controller.abort(); };
-        response.once('close', cancel);
-        try {
-          const bundle = await this.sessions.exportArchive(identity(archiveExport[1]), controller.signal);
-          response.writeHead(200, { 'Content-Type': 'application/x-tar', 'Content-Length': bundle.length, 'Cache-Control': 'no-store' });
-          response.end(bundle);
-        } finally { response.off('close', cancel); }
-        return;
-      }
-      if (request.method === 'POST' && url.pathname === '/internal/archive/import') {
-        const input = await readBody(request, ArchiveImportRequestSchema);
-        const controller = new AbortController();
-        const cancel = () => { if (!response.writableEnded) controller.abort(); };
-        response.once('close', cancel);
-        try { respondJson(response, 201, await this.sessions.importArchive(input, controller.signal)); }
-        finally { response.off('close', cancel); }
-        return;
-      }
       // The Host holds its supervisor restarts before this call and releases the
       // id it supplied afterwards; the service never mints one.
       if (request.method === 'POST' && url.pathname === '/internal/worktree-leases') {

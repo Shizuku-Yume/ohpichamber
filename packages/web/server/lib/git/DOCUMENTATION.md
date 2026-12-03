@@ -3,7 +3,7 @@
 ## Purpose
 This module provides Git repository operations for the web server runtime: repository inspection, branch and worktree management, status/diff queries, commits, stashes, and merge/rebase/integration workflows.
 
-Host Git commands set `LC_ALL=C` after applying user/project environment overlays so repository detection, stale-lock recovery, and merge/rebase error classification parse consistent English diagnostics regardless of host locale. Repository hooks launched by these Git processes inherit `LC_ALL=C`. This does not change the UI locale or stored environment values. Isolated-space host Git follows the same rule.
+Host Git commands set `LC_ALL=C` after applying user/project environment overlays so repository detection, stale-lock recovery, and merge/rebase error classification parse consistent English diagnostics regardless of host locale. Repository hooks launched by these Git processes inherit `LC_ALL=C`. This does not change the UI locale or stored environment values.
 
 ## Entrypoints and structure
 - `packages/web/server/lib/git/`

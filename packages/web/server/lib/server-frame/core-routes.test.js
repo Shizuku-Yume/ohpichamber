@@ -168,9 +168,9 @@ describe('core-routes', () => {
     expect(dependencies.gracefulShutdown).not.toHaveBeenCalled();
   });
 
-  it('leaves space and unknown API bodies untouched for generic routing', async () => {
+  it('leaves skipped and unknown API bodies untouched for generic routing', async () => {
     const app = express();
-    registerCommonRequestMiddleware(app, { express, skipBodyParsing: (req) => req.path.startsWith('/api/spaces/') });
+    registerCommonRequestMiddleware(app, { express, skipBodyParsing: (req) => req.path.startsWith('/api/proxy-stream/') });
     const raw = (req, res) => {
       // A body a parser read is complete already, and its stream ends no second time.
       if (req.complete) {
@@ -181,14 +181,14 @@ describe('core-routes', () => {
       req.on('data', (chunk) => chunks.push(chunk));
       req.on('end', () => res.json({ body: req.body ?? null, raw: Buffer.concat(chunks).toString('utf8') }));
     };
-    app.post('/api/spaces/abc/form', raw);
-    app.post('/api/spaces/abc/agent/v1/workspaces/w/prompts', raw);
+    app.post('/api/proxy-stream/abc/form', raw);
+    app.post('/api/proxy-stream/abc/agent/v1/workspaces/w/prompts', raw);
     app.post('/api/other/form', raw);
     app.post('/api/small-model/generate', raw);
 
-    const kept = await request(app).post('/api/spaces/abc/form').type('form').send('a=1&b=2').expect(200);
+    const kept = await request(app).post('/api/proxy-stream/abc/form').type('form').send('a=1&b=2').expect(200);
     expect(kept.body).toEqual({ body: null, raw: 'a=1&b=2' });
-    const keptJson = await request(app).post('/api/spaces/abc/agent/v1/workspaces/w/prompts').send({ content: 'x' }).expect(200);
+    const keptJson = await request(app).post('/api/proxy-stream/abc/agent/v1/workspaces/w/prompts').send({ content: 'x' }).expect(200);
     expect(keptJson.body).toEqual({ body: null, raw: '{"content":"x"}' });
     const genericSmallModelFallback = await request(app).post('/api/small-model/generate').send({ prompt: 'x' }).expect(200);
     expect(genericSmallModelFallback.body).toEqual({ body: null, raw: '{"prompt":"x"}' });

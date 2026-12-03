@@ -25,7 +25,6 @@ import crypto from 'crypto';
 import http2 from 'node:http2';
 import { RuntimeSessionSchema } from '@ohpichamber/agent-contract';
 import { spawn } from 'node:child_process';
-import { Readable } from 'node:stream';
 import { createUiAuth, getBearerTokenFromRequest } from './lib/ui-auth/ui-auth.js';
 import { createTunnelAuth } from './lib/tunnels/tunnel-auth.js';
 import { createManagedTunnelConfigRuntime } from './lib/tunnels/managed-config.js';
@@ -135,13 +134,6 @@ import { worktreeSetupOf } from './lib/projects/worktree-setup.js';
 import { ensureChatsDir, migrateLegacyUserDirs } from './lib/data-dir-migration.js';
 import { createProjectContextRuntime } from './lib/project-context/runtime.js';
 import { resolveProjectContextId } from './lib/projects/project-context-id.js';
-import { createSpacesHost } from './lib/spaces/host.js';
-import { createSpaceArchive } from './lib/spaces/space-archive.js';
-import { CHAT_EXPORT_TIMEOUT_MS } from './lib/spaces/space-native-archive.js';
-import { readIdleStopSetting, startIdleStop } from './lib/spaces/idle-stop.js';
-import { SPACE_IDLE_EXIT_CODE } from './lib/spaces/layout.js';
-import { createSwitchController, registerSpaceRoutes } from './lib/spaces/routes.js';
-import { spacesHostEnabled } from './lib/spaces/release.js';
 import { configureGitEnvironment, configureProjectWorktreeDirectory, resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel, validateWorktreeDirectory, getWorktrees, isWorktreeDirectoryPinned } from './lib/git/service.js';
 import { createEnvironmentStore } from './lib/environment/store.js';
 import { createEnvironmentRuntime } from './lib/environment/runtime.js';
@@ -264,19 +256,6 @@ const worktreeLeaseProblemSchema = z.object({
  status: z.number().optional(),
  details: z.object({ leaseId: z.string().optional() }).optional(),
 });
-const archiveImportAckSchema = z.object({
- imported: z.boolean().optional(),
- sessionId: z.string().optional(),
- session: z.looseObject({
-  sessionId: z.string().optional(),
-  rootSessionId: z.string().optional(),
-  projectId: z.string().optional(),
-  workspaceId: z.string().optional(),
- }).optional(),
- children: z.array(z.looseObject({ childSessionId: z.string() })).optional(),
- detail: z.string().optional(),
- code: z.string().optional(),
-});
 const providerMutationSchema = z.object({ providerId: z.string() });
 type QueueFailureProperties = { code: string; sessionId?: string };
 type ScheduledTaskRanProperties = {
@@ -295,7 +274,6 @@ let runtimeManagedRemoteTunnelHostname: string | null = null;
 let server: http.Server | null = null;
 let runtimeManagedRemoteTunnelToken: string | null = null;
 let uiAuthController: ReturnType<typeof createUiAuth> | null = null;
-let spacesHost: ReturnType<typeof createSpacesHost> | null = null;
 let realtimeProxyRuntime: ReturnType<typeof attachRealtimeProxy> | null = null;
 let guestSurfaceRuntime: ReturnType<typeof createGuestSurfaceRuntime> | null = null;
 let relayServiceInstance: ReturnType<typeof createRelayService> | null = null;
@@ -520,7 +498,6 @@ const projectDirectoryRuntime = createProjectDirectoryRuntime({
  normalizeDirectoryPath,
  getReadSettingsFromDiskMigrated: () => readSettingsFromDiskMigrated,
  sanitizeProjects,
- refuseDirectory: (candidate) => spacesHost?.refuseDirectory(candidate) ?? null,
 });
 
 const {
@@ -647,7 +624,6 @@ const broadcastOhPiChamberUiEvent = createGlobalUiEventBroadcaster({
 const hostSessionState = createHostSessionState({ dataDir: OHPICHAMBER_DATA_DIR });
 const { sessionMetadataStore, archiveStore, sessionFoldersStore, agentScopeStore, attachmentStore } = hostSessionState;
 const scheduledChatsScope = createChatsScope(OHPICHAMBER_CHATS_DIR);
-let spaceArchive: ReturnType<typeof createSpaceArchive> | null = null;
 const agentScopeRuntime = createHostAgentScopeRuntime({
  store: agentScopeStore,
  readSettings: readSettingsFromDiskStrict,
@@ -655,7 +631,6 @@ const agentScopeRuntime = createHostAgentScopeRuntime({
  validateDirectoryPath,
  getWorktrees,
  managedChatsScope: scheduledChatsScope,
- getArchiveCatalog: () => spaceArchive?.listArchiveCatalog?.() ?? [],
  fsPromises,
 });
 const resolveHostTools = async () => {
@@ -910,7 +885,6 @@ const ohPiChamberSessionService = createOhPiChamberSessionService({
  broadcastGlobalUiEvent: broadcastOhPiChamberUiEvent,
  onArchiveDeleted: async (scope, ack) => {
   await agentScopeStore.removeSessionFamily(scope.rootSessionId);
-  spaceArchive?.forgetChat(ack.sessionId);
   void globalMessageStreamHub.unsubscribeSession(ack.sessionId).catch(() => { });
  },
  onSessionsRetired: (sessionIds) => {
@@ -1089,7 +1063,6 @@ prWatchRuntime = createPrWatchRuntime({
  dataDir: OHPICHAMBER_DATA_DIR,
  readCleanupOnMerge: async () => (await readSettingsFromDiskMigrated())?.mergedWorktreeCleanupEnabled === true,
  isSessionArchived: (sessionID) => archiveStore.isArchived(sessionID),
- insideSpace: Boolean(process.env.OHPICHAMBER_SPACE_IDLE_STOP_FILE),
 });
 prWatchRuntime.start(globalMessageStreamHub);
 const extensionWaitsRuntime = createExtensionWaitsRuntime({
@@ -1100,7 +1073,6 @@ const extensionWaitsRuntime = createExtensionWaitsRuntime({
  dataDir: OHPICHAMBER_DATA_DIR,
  broadcastUiEvent: broadcastOhPiChamberUiEvent,
  isSessionArchived: (sessionID) => archiveStore.isArchived(sessionID),
- insideSpace: Boolean(process.env.OHPICHAMBER_SPACE_IDLE_STOP_FILE),
  scriptWaitsEnabled: async () => {
   const policy = readEnterprisePolicy();
   if (policy.enterpriseMode && !policy.allowScriptWaits) return false;
@@ -1762,7 +1734,6 @@ const gracefulShutdownRuntime = createGracefulShutdownRuntime({
  getDictationRuntime: () => dictationRuntime,
  getRelayService: () => relayServiceInstance,
  getRelayReconcileTimer: () => relayReconcileTimer,
- getSpacesHost: () => spacesHost,
 });
 
 let settingsFolderWatch: { stop: () => void } | null = null;
@@ -1906,78 +1877,6 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
 
  const sayTTSCapability = detectSayTtsCapability(process);
 
- spaceArchive = createSpaceArchive({
-  dataDir: OHPICHAMBER_DATA_DIR,
-  nativeArchive: {
-   importChat: async ({ sessionId, bundlePath, directory, spaceId, archivedAt, deadline }: {
-    sessionId: string;
-    bundlePath: string;
-    directory: string;
-    spaceId: string;
-    archivedAt: number;
-    deadline: number;
-   }) => {
-    const remainingMs = Math.min(CHAT_EXPORT_TIMEOUT_MS, deadline - Date.now());
-    if (remainingMs <= 0) throw Object.assign(new Error('Native archive import deadline expired'), { code: 'chat_export_timed_out' });
-    const scope = await agentScopeRuntime.archiveScope(spaceId, directory);
-    const response = await hostAgentRuntime.service.request('/internal/archive/import', {
-     method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
-     body: JSON.stringify({ sessionId, bundlePath, destinationDirectory: directory, spaceId, archivedAt, scope }),
-     signal: AbortSignal.timeout(remainingMs),
-    });
-    const rawBody: unknown = await response.json().catch(() => null);
-    const parsedBody = archiveImportAckSchema.safeParse(rawBody);
-    const body = parsedBody.success ? parsedBody.data : undefined;
-    if (!response.ok) {
-     throw Object.assign(new Error(body?.detail ?? 'Native archive import failed'), { status: response.status, code: body?.code });
-    }
-    try {
-     const importedSession = body?.session;
-     if (body?.imported !== true || body.sessionId !== sessionId || !importedSession || importedSession.sessionId !== sessionId
-      || importedSession.rootSessionId !== sessionId || importedSession.projectId !== scope.projectId || importedSession.workspaceId !== scope.workspaceId)
-      throw new Error('Native archive import acknowledgement does not match its Host-selected scope');
-     await agentScopeRuntime.registerArchiveSession({ sessionId, rootSessionId: sessionId }, body.children ?? [], scope);
-    }
-    catch (error) {
-     await hostAgentRuntime.service.request(`/api/agent/v1/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }).catch(() => { });
-     await agentScopeStore.removeSessionFamily(sessionId).catch(() => { });
-     throw error;
-    }
-   },
-   removeChat: async (sessionId: string) => {
-    const response = await hostAgentRuntime.service.request(`/api/agent/v1/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
-    if (!response.ok) throw new Error('Native archive rollback could not remove an imported session');
-   },
-  },
- });
-
- const buildSpacesHost = () => createSpacesHost({
-  dataDir: OHPICHAMBER_DATA_DIR,
-  dockerPath: serverUtilsRuntime.searchPathFor('docker', serverUtilsRuntime.buildAugmentedPath()) ?? 'docker',
-  colimaPath: serverUtilsRuntime.searchPathFor('colima', serverUtilsRuntime.buildAugmentedPath()),
-  gitPath: serverUtilsRuntime.searchPathFor('git', serverUtilsRuntime.buildAugmentedPath()) ?? 'git',
-  hostEnvironment: { ...process.env, PATH: serverUtilsRuntime.buildAugmentedPath() },
-  listProjectDirectories: async () => {
-   const settings = await readSettingsFromDiskMigrated();
-   return (sanitizeProjects(settings?.projects || []) ?? []).map((project) => project.path);
-  },
-  readIdleStop: async () => readIdleStopSetting((await readSettingsFromDiskMigrated())?.isolatedSpacesIdleStop),
-  saveIdleStop: async (setting) => { await persistSettings({ isolatedSpacesIdleStop: setting }); },
-  archive: spaceArchive,
- });
- const startupSettings = await readSettingsFromDiskMigrated().catch(() => null);
- if (spacesHostEnabled(startupSettings)) {
-  try {
-   spacesHost = buildSpacesHost();
-  } catch (error) {
-   const parsedError = errorDetailsSchema.safeParse(error).data;
-   const message = error instanceof Error ? error.message : (parsedError?.message ?? String(error));
-   console.error(`[spaces] isolated spaces are unavailable this start: ${parsedError?.code ?? ''} ${message}`.trim());
-   spacesHost = null;
-  }
- } else if (startupSettings?.isolatedSpacesEnabled === true) {
-  console.warn('[spaces] isolated spaces are not released yet; the saved switch is ignored until the OMP space runtime is built');
- }
 
  const app = express();
  const serverStartedAt = new Date().toISOString();
@@ -2129,47 +2028,9 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   setPushInitialized,
   modelsDevApiUrl: MODELS_DEV_API_URL,
   modelsMetadataCacheTtl: MODELS_METADATA_CACHE_TTL,
-  skipBodyParsing: (req) => spacesHost?.skipsBodyParsing(req) === true,
   isRequestOriginAllowed,
  });
  uiAuthController = bootstrapResult.uiAuthController;
- const forwardNativeArchive = async (pathname: string, res: Response, accept: string) => {
-  try {
-   const response = await hostAgentRuntime.service.request(pathname, { headers: { accept } });
-   res.status(response.status);
-   res.setHeader('Cache-Control', 'no-store');
-   res.setHeader('Content-Type', response.headers.get('content-type') ?? accept);
-   if (!response.ok) return res.send(await response.text());
-   if (!response.body) return res.end();
-   return Readable.fromWeb(response.body).pipe(res);
-  } catch {
-   return res.status(503).json({ code: 'SERVICE_UNAVAILABLE', detail: 'Native archive service is unavailable.' });
-  }
- };
- app.get('/api/ohpichamber/space/archive/manifest', (_req, res) => forwardNativeArchive('/internal/archive/manifest', res, 'application/json'));
- app.get('/api/ohpichamber/space/archive/sessions/:id', (req, res) => forwardNativeArchive(`/internal/archive/sessions/${encodeURIComponent(req.params.id ?? '')}`, res, 'application/x-tar'));
- if (spaceArchive) app.use(spaceArchive.guard);
- app.use((req, res, next) => (spacesHost ? spacesHost.middleware(req, res, next) : next()));
- server.on('upgrade', (...args) => { spacesHost?.upgradeHandler(...args); });
- const startSpacesHost = (hostInstance: NonNullable<typeof spacesHost>) => {
-  hostInstance.prepareUpgrades({ uiAuthController, isRequestOriginAllowed });
-  hostInstance.start(globalMessageStreamHub);
- };
- if (spacesHost) startSpacesHost(spacesHost);
- const spacesSwitch = createSwitchController({
-  getHost: () => spacesHost,
-  setHost: (hostInstance: typeof spacesHost) => { spacesHost = hostInstance; },
-  buildHost: buildSpacesHost,
-  startHost: startSpacesHost,
-  persist: async (enabled: boolean) => { await persistSettings({ isolatedSpacesEnabled: enabled }); },
- });
- registerSpaceRoutes(app, {
-  getJourney: () => spacesHost?.journey ?? null,
-  getPlaces: () => spacesHost?.places() ?? [],
-  readSwitch: spacesSwitch.readSwitch,
-  setSwitch: spacesSwitch.setSwitch,
-  getArchive: () => spaceArchive,
- });
  realtimeProxyRuntime = attachRealtimeProxy({
   app,
   server,
@@ -2479,23 +2340,6 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
  }, 60_000);
  relayReconcileTimer.unref?.();
 
- const spaceIdleStopFile = process.env.OHPICHAMBER_SPACE_IDLE_STOP_FILE;
- if (spaceIdleStopFile) {
-  startIdleStop({
-   settingsPath: spaceIdleStopFile,
-   readSessionStates: () => sessionRuntime.getSessionStateSnapshot(),
-   readPendingRequests: () => Object.fromEntries(
-    Object.entries(sessionRuntime.getPendingBlockingRequestsSnapshot()).map(([id, entry]) => [
-     id,
-     { permissions: entry.approvals, forms: entry.questions },
-    ]),
-   ),
-   stopSpace: async () => {
-    await gracefulShutdown({ exitProcess: false }).catch(() => { });
-    process.exit(SPACE_IDLE_EXIT_CODE);
-   },
-  });
- }
 
  return {
   expressApp: app,

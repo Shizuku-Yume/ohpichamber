@@ -66,7 +66,6 @@ export interface GracefulShutdownDependencies {
   getDictationRuntime: () => ReturnType<typeof createDictationRuntime> | null;
   getRelayService: () => Stoppable | null;
   getRelayReconcileTimer: () => ReturnType<typeof setInterval> | null;
-  getSpacesHost?: () => Closeable | null;
   stopExecCommands?: () => void | Promise<void>;
 }
 
@@ -112,7 +111,6 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
     getDictationRuntime,
     getRelayService,
     getRelayReconcileTimer,
-    getSpacesHost = () => null,
     stopExecCommands = stopActiveCommands,
   } = dependencies;
 
@@ -150,7 +148,6 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
       },
       () => getGuestSurfaceRuntime()?.stop(),
       () => getRealtimeProxyRuntime()?.stop(),
-      () => getSpacesHost()?.close(),
       () => getRelayService()?.stop(),
       () => getDictationRuntime()?.stop(),
       () => chatDirectoryCleanupRuntime?.stop(),

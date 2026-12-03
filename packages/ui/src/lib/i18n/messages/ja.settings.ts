@@ -2347,6 +2347,7 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checkerLabel': '進捗チェック',
   'settings.ohpichamber.visual.goal.checkerInfo': '各ターンの後、エージェントの報告を読んで、ゴールが完了したか、あなたを待っているか、続けるべきかを判断します。分類器はジャッジモデルロールを使い、1 秒未満で判断します。小型モデルはセッション自身のプロバイダーで動作します。',
   'settings.ohpichamber.visual.goal.checker.smallModel': '小型モデル',
+  'settings.ohpichamber.visual.goal.checker.classifier': '分類器',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': '各ターンは小型モデルがチェックします。',
   'settings.ohpichamber.visual.goal.checker.jevMissing': 'ジャッジモデルが設定されていないため、各ターンは小型モデルがチェックします。',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': '小型モデルの設定',

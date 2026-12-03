@@ -2,7 +2,6 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useI18n } from '@/lib/i18n';
-import { isAutoModel } from '@/lib/routing/autoModel';
 import { swallowGestureClick } from '@/lib/swallowGestureClick';
 import { formatEffortLabel, getEffortToneClass } from './mobileControlsUtils';
 import { getModelThinkingLevels, getReasoningEffortLevels, resolveThinkingLevel } from '@/lib/modelThinkingLevels';
@@ -17,8 +16,6 @@ const LONG_PRESS_MS = 500;
 
 export const MobileEffortButton: React.FC<MobileEffortButtonProps> = ({ onCycleThinking, onOpenThinking, className }) => {
     const { t } = useI18n();
-    const currentProviderId = useConfigStore((state) => state.currentProviderId);
-    const currentModelId = useConfigStore((state) => state.currentModelId);
     // The catalog is the level source for both the desktop panel and this
     // button; the selector holds the level set so it stays reference-equal.
     const currentModel = useConfigStore((state) => state.getCurrentModel());
@@ -35,7 +32,7 @@ export const MobileEffortButton: React.FC<MobileEffortButtonProps> = ({ onCycleT
     };
     React.useEffect(() => clearLongPress, []);
 
-    if (isAutoModel(currentProviderId, currentModelId) || levels.length === 0) return null;
+    if (levels.length === 0) return null;
 
     // The selected level, the same cascade the desktop picker resolves: the
     // configured effort (or the model's own default) for real levels, and the

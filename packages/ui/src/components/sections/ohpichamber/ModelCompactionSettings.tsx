@@ -301,7 +301,7 @@ function AddCompactionRuleDialog({
                 setSelector(providerId && modelId ? formatModelRef({ provider: providerId, modelId }) : '');
               }}
               className={cn(SETTINGS_CUSTOM_TRIGGER_CLASS, 'w-full')}
-              placeholder={t('settings.routing.model.placeholder')}
+              placeholder={t('settings.ohpichamber.defaults.compaction.modelPlaceholder')}
             />
           </SettingsStackedField>
           <SettingsStackedField

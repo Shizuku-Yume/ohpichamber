@@ -6237,6 +6237,7 @@ const part3 = {
   "settings.ohpichamber.visual.goal.checkerLabel": "Voortgangscontrole",
   "settings.ohpichamber.visual.goal.checkerInfo": "Na elke beurt wordt het verslag van de agent gelezen om te bepalen of de doelstelling klaar is, op u wacht, of verder moet. De classificeerder gebruikt de judge-modelrol en beslist in minder dan een seconde; het kleine model draait op de eigen provider van de sessie.",
   "settings.ohpichamber.visual.goal.checker.smallModel": "Klein model",
+  "settings.ohpichamber.visual.goal.checker.classifier": "Classificeerder",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "Elke beurt wordt gecontroleerd door het Small Model.",
   "settings.ohpichamber.visual.goal.checker.jevMissing": "Er is geen judge-model ingesteld, dus het Small Model controleert elke beurt.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "Instellingen voor het Small Model",

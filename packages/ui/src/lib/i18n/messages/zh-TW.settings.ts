@@ -2202,6 +2202,7 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checkerLabel': '進度檢查',
   'settings.ohpichamber.visual.goal.checkerInfo': '每一輪結束後，會讀取代理的報告，判斷目標是已完成、在等你，還是應繼續。分類器使用裁判模型角色，在一秒內做出判斷；小型模型在工作階段自身的提供者上執行。',
   'settings.ohpichamber.visual.goal.checker.smallModel': '小型模型',
+  'settings.ohpichamber.visual.goal.checker.classifier': '分類器',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': '每一輪都由小型模型檢查。',
   'settings.ohpichamber.visual.goal.checker.jevMissing': '尚未設定裁判模型，因此每一輪由小型模型檢查。',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': '小型模型設定',

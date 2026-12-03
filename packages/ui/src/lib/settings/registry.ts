@@ -240,7 +240,9 @@ const parseResponseStylePreset: SettingsParser<ResponseStylePreset> = parseGuard
  * builds the same shape and drops entries that are neither, so an invalid
  * entry is dropped here rather than failing the whole policy.
  */
-const permissionStoredEntrySchema = z.union([z.boolean(), z.enum(['ask', 'safety', 'auto'])]);
+// A stored `'safety'` entry predates the mode's removal and reads as `'ask'`,
+// the same migration the wire schema applies.
+const permissionStoredEntrySchema = z.union([z.boolean(), z.enum(['ask', 'safety', 'auto']).transform((mode) => (mode === 'safety' ? 'ask' : mode))]);
 type PermissionStoredEntry = z.infer<typeof permissionStoredEntrySchema>;
 const permissionSessionsSchema = z.record(z.string(), z.unknown()).transform((entries) => {
  const sessions: Record<string, PermissionStoredEntry> = {};
@@ -294,7 +296,7 @@ export const SETTINGS_REGISTRY = {
  agentKnowledgeToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('agentKnowledgeToolEnabled', (v) => useUIStore.getState().setAgentKnowledgeToolEnabled(v)) }),
  agentRenderToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('agentRenderToolEnabled', (v) => useUIStore.getState().setAgentRenderToolEnabled(v)) }),
 
- permissionDefaultMode: field({ scope: 'profile', effect: ['server', 'store', 'ui'], parse: parseOneOf(['ask', 'safety', 'auto']), ui: uiStore('permissionDefaultMode', (v) => useUIStore.getState().setPermissionDefaultMode(v)) }),
+ permissionDefaultMode: field({ scope: 'profile', effect: ['server', 'store', 'ui'], parse: parseOneOf(['ask', 'auto']), ui: uiStore('permissionDefaultMode', (v) => useUIStore.getState().setPermissionDefaultMode(v)) }),
  // The Host-owned per-session policy, written by the permission runtime and
  // read back by it after a restart; it travels in the settings document, the
  // client mirrors it, and no UI control edits it directly.
@@ -392,13 +394,6 @@ export const SETTINGS_REGISTRY = {
   computed: true,
   parse: parseBoolean,
   ui: uiStore('agentWorkflowFeatureAvailable', (v) => useUIStore.getState().setAgentWorkflowFeatureAvailable(v), { autoSave: false }),
- }),
- routingFeatureAvailable: field({
-  scope: 'instance',
-  effect: ['store', 'ui'],
-  computed: true,
-  parse: parseBoolean,
-  ui: uiStore('routingFeatureAvailable', (v) => useUIStore.getState().setRoutingFeatureAvailable(v), { autoSave: false }),
  }),
  // Server-owned: whether this build mounts the overview page
  // (`OHPICHAMBER_OVERVIEW_ENABLED`). Without this field the server's answer never

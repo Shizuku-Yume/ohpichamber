@@ -1,19 +1,8 @@
-import { isAutoModel } from "@/lib/routing/autoModel";
-import { useConfigStore } from "../useConfigStore";
-import { useUIStore } from "@/stores/useUIStore";
-import { useRoutingStore, selectAutoReady } from "@/stores/useRoutingStore";
 import { type ConfigStore, type ProviderWithModelList, type ProviderModel, type ConfigSlice } from "./types";
 import { toConfigDirectoryKey } from "./directories";
 import { type Model } from "@ohpichamber/agent-contract";
 import { buildModelMetadataKey, deriveModelMetadata } from "./metadata";
 
-export const isStaleAutoSelection = (providerId?: string | null, modelId?: string | null): boolean => {
-    if (!providerId || !modelId || !isAutoModel(providerId, modelId)) return false;
-    if (!useConfigStore.getState().settingsDefaultsLoaded) return false;
-    if (!useUIStore.getState().routingFeatureAvailable) return true;
-    const routing = useRoutingStore.getState();
-    return routing.loaded && !selectAutoReady(routing);
-};
 export const selectConfiguredModelPair = (state: Pick<ConfigStore, 'providers' | 'directoryScoped' | 'activeDirectoryKey' | 'currentProviderId' | 'currentModelId'>, directory?: string | null): {
     inActiveDirectory: boolean;
     providerId: string;

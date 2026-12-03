@@ -101,7 +101,7 @@ beforeEach(async () => {
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     if (String(input).includes("/auth/url-token")) return Response.json({ token: "issue-token", expiresAt: 999 })
     if (String(input).includes("/api/permission-auto-accept/sessions/") && init?.method === "PUT") {
-      return Response.json({ sessions: { ses_draft_start: true }, modes: { ses_draft_start: "safety" }, revision: 1 })
+      return Response.json({ sessions: { ses_draft_start: true }, modes: { ses_draft_start: "auto" }, revision: 1 })
     }
     throw new Error(`Unexpected network request: ${String(input)}`)
   })

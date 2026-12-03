@@ -9,7 +9,6 @@ import { persist } from "zustand/middleware"
 import { z } from "zod"
 import { createDeferredSafeJSONStorage } from "@/stores/utils/safeStorage"
 import { getRuntimeKey } from "@/lib/runtime-switch"
-import { isAutoModel } from "@/lib/routing/autoModel"
 
 /** Root chats have no agent, so their per-session choices use this stable key. */
 export const ROOT_SELECTION_AGENT = ''
@@ -203,7 +202,7 @@ export const useSelectionStore = create<SelectionState>()(
         const modelRevision = get().sessionFollowedModelRevisions.get(sessionId)
         const agentRevision = get().sessionFollowedAgentRevisions.get(sessionId)
         return () => {
-          if (!isAutoModel(providerId, modelId) && get().sessionFollowedModelRevisions.get(sessionId) === modelRevision) {
+          if (get().sessionFollowedModelRevisions.get(sessionId) === modelRevision) {
             get().markSessionModelFollowed(sessionId, `${modelRefKey(providerId, modelId)}#${variant ?? ''}`)
           }
           if (agent && get().sessionFollowedAgentRevisions.get(sessionId) === agentRevision) {

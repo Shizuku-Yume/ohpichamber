@@ -4,7 +4,6 @@ import { captureRuntimeInstance } from '@/lib/runtime-switch';
 import React from 'react';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
-import { isAutoModel } from '@/lib/routing/autoModel';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useInputStore } from '@/sync/input-store';
 import { attachmentsCitedIn } from '@/lib/attachmentIdentity';
@@ -69,7 +68,7 @@ export function useParallelComposer(input: {
     const providerId = config.currentProviderId;
     const modelId = config.currentModelId;
     const displayName = config.providers.find((provider) => provider.providerId === providerId)?.models.find((model) => model.modelId === modelId)?.name;
-    const seed: ParallelModel[] = providerId && modelId && !isAutoModel(providerId, modelId)
+    const seed: ParallelModel[] = providerId && modelId
       ? [{ providerId, modelId, displayName: displayName || undefined, variant: config.currentVariant || undefined, count: 1 }]
       : [];
     if (text) setMessage(text);
@@ -101,7 +100,6 @@ export function useParallelComposer(input: {
   }, [update]);
 
   const addModel = React.useCallback((model: ParallelComposerModelInput) => {
-    if (isAutoModel(model.providerId, model.modelId)) return;
     updateActiveModels((models) => {
       const existing = models.findIndex((entry) => entry.providerId === model.providerId && entry.modelId === model.modelId && entry.variant === model.variant);
       if (existing >= 0) return models.map((entry, index) => (index === existing ? { ...entry, count: entry.count + 1 } : entry));

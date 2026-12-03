@@ -2345,6 +2345,7 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checkerLabel': 'בדיקת התקדמות',
   'settings.ohpichamber.visual.goal.checkerInfo': 'אחרי כל תור נקרא הדוח של הסוכן כדי להחליט אם היעד הושלם, ממתין לך או צריך להמשיך. המסווג משתמש בתפקיד מודל השופט ומחליט בפחות משנייה; המודל הקטן רץ על הספק של ההפעלה עצמה.',
   'settings.ohpichamber.visual.goal.checker.smallModel': 'מודל קטן',
+  'settings.ohpichamber.visual.goal.checker.classifier': 'מסווג',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': 'כל תור נבדק על ידי המודל הקטן.',
   'settings.ohpichamber.visual.goal.checker.jevMissing': 'לא הוגדר מודל שופט, ולכן המודל הקטן בודק כל תור.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': 'הגדרות המודל הקטן',

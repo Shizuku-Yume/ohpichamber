@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { Session, SessionSnapshot, Subagent } from '@ohpichamber/agent-contract';
 import { resolveUsageTone } from '@/lib/quota';
 import { formatRetryCountdown, toRetryTargetTimestamp } from '@/lib/retryCountdown';
-import { findAnsweringModelKey, findSessionModelKey, limitsForAnsweringModel } from '@/lib/routing/contextWindowLimits';
+import { findAnsweringModelKey, findSessionModelKey, limitsForAnsweringModel } from '@/lib/models/contextWindowLimits';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { resolveGlobalSessionDirectory } from '@/stores/globalSessionStructure';
 import { findLatestContextFill } from '@/stores/utils/tokenUtils';

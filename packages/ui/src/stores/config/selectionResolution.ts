@@ -1,8 +1,5 @@
 import { type Model, parseModelSelector } from "@ohpichamber/agent-contract";
 import { type ProviderWithModelList, type ProviderModelSelection, type DefaultAgentModelSelection, type GitModelSelection, type CurrentVariantSelection, type ConfigStore, type DirectoryScopedConfig } from "./types";
-import { isAutoModel } from "@/lib/routing/autoModel";
-import { selectAutoReady, useRoutingStore } from "@/stores/useRoutingStore";
-import { isStaleAutoSelection } from "./selectors";
 import { type ModelRef } from "@/lib/settings/parsers";
 import { useUIStore } from "@/stores/useUIStore";
 
@@ -22,19 +19,8 @@ export const normalizeOptionalString = (value: unknown): string | undefined => {
 export const findProviderModel = (providers: ProviderWithModelList[], providerId: string, modelId: string): Model | undefined => providers.find(provider => provider.providerId === providerId)?.models.find(model => model.modelId === modelId);
 export const modelVariantIds = (model: Model | undefined): string[] => model?.variants.map(variant => variant.variant) ?? [];
 export const modelHasVariant = (model: Model | undefined, variant: string | null | undefined): boolean => typeof variant === "string" && modelVariantIds(model).includes(variant);
-export const hasProviderModel = (providers: ProviderWithModelList[], providerId: string, modelId: string): boolean => {
-    if (isAutoModel(providerId, modelId)) return selectAutoReady(useRoutingStore.getState());
-    return findProviderModel(providers, providerId, modelId) !== undefined;
-};
+export const hasProviderModel = (providers: ProviderWithModelList[], providerId: string, modelId: string): boolean => findProviderModel(providers, providerId, modelId) !== undefined;
 
-/**
-  * An `ohpichamber/auto` selection that this server cannot honour. Auto is a
-  * valid choice only while the server says routing is available and ready;
-  * a selection saved under another build (or before the token was removed)
-  * must not be kept, or the sentinel would be sent to OpenCode as a model.
-  * Unknown readiness (settings or the routing state not loaded yet) keeps the
-  * selection, so a real Auto choice survives startup.
-  */
 export const resolveProviderModelSelection = ({
     providers,
     currentProviderId,
@@ -62,7 +48,7 @@ export const resolveProviderModelSelection = ({
         }
         return modelHasVariant(findProviderModel(providers, providerId, modelId), variant) ? variant : undefined;
     };
-    const preserveManual = preserveCurrent && !isStaleAutoSelection(currentProviderId, currentModelId);
+    const preserveManual = preserveCurrent;
     if (currentProviderId && currentModelId && (preserveManual || hasProviderModel(providers, currentProviderId, currentModelId))) {
         return {
             providerId: currentProviderId,
@@ -72,7 +58,7 @@ export const resolveProviderModelSelection = ({
     }
     if (settingsDefaultModel) {
         const parsed = parseModelSelector(settingsDefaultModel);
-        if (parsed && !isStaleAutoSelection(parsed.providerId, parsed.modelId)) {
+        if (parsed) {
             return {
                 providerId: parsed.providerId,
                 modelId: parsed.modelId,
@@ -104,7 +90,7 @@ const isModelHidden = (hiddenModels: readonly ModelRef[], providerId: string, mo
 // The model last picked in a chat composer, once nothing configured names one.
 // Like a configured default it survives catalog gaps: a provider that has not
 // registered yet must not move a new session onto Big Pickle. A model hidden
-// since, or an Auto pick this server cannot honour, is skipped.
+// since is skipped.
 const resolveLastSelectedModel = ({
     hiddenModels,
     lastSelectedModel
@@ -115,7 +101,6 @@ const resolveLastSelectedModel = ({
     const parsed = lastSelectedModel ? parseModelSelector(lastSelectedModel) : null;
     if (!parsed) return null;
     if (isModelHidden(hiddenModels, parsed.providerId, parsed.modelId)) return null;
-    if (isStaleAutoSelection(parsed.providerId, parsed.modelId)) return null;
     return parsed;
 };
 
@@ -191,7 +176,7 @@ export const resolveDefaultAgentModelSelection = ({
     const effectiveDefaultModel = projectDefaultModel || settingsDefaultModel;
     if (effectiveDefaultModel) {
         const parsed = parseModelSelector(effectiveDefaultModel);
-        if (parsed && !isStaleAutoSelection(parsed.providerId, parsed.modelId)) {
+        if (parsed) {
             providerId = parsed.providerId;
             modelId = parsed.modelId;
             // A project default carries its own route; OMP's default model has none.

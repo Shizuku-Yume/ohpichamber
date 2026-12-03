@@ -1,7 +1,5 @@
 import { useCallback, useContext, useRef, useSyncExternalStore } from 'react';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
-import { selectAutoReady, useRoutingStore } from '@/stores/useRoutingStore';
-import { isStaleAutoSelection } from '@/stores/useConfigStore';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { SyncRuntimeContext } from '@/sync/sync-runtime-context';
@@ -42,8 +40,6 @@ export const useActiveRunModelSelection = (options?: {
   const sessionSavedModel = useSelectionStore((state) => (
     activeSessionId ? state.sessionModelSelections.get(activeSessionId) ?? null : null
   ));
-  const autoReady = useRoutingStore(selectAutoReady);
-
   const resolvedDirectory = useSyncExternalStore(
     syncRuntime ? syncRuntime.currentDirectory.subscribe : noopSubscribe,
     () => targetDirectory ?? syncRuntime?.currentDirectory.get() ?? '',
@@ -77,16 +73,12 @@ export const useActiveRunModelSelection = (options?: {
       messages: state.message[activeSessionId],
       snapshotSelectionModel: snapshot?.selection?.model ?? null,
       sessionSavedModel,
-      autoReady,
-      isStaleAuto: sessionSavedModel
-        ? isStaleAutoSelection(sessionSavedModel.providerId, sessionSavedModel.modelId)
-        : false,
     });
     if (!areModelPairsEqual(cache.current, next)) {
       cache.current = next;
     }
     return cache.current;
-  }, [activeSessionId, autoReady, childStore, sessionSavedModel]);
+  }, [activeSessionId, childStore, sessionSavedModel]);
 
   return useSyncExternalStore(
     useCallback((notify) => (childStore ? childStore.subscribe(notify) : noopSubscribe()), [childStore]),

@@ -1,5 +1,4 @@
 import type { Message, Run, Session, SessionRuntimeStatus, Turn } from '@ohpichamber/agent-contract'
-import { isAutoModel } from '@/lib/routing/autoModel'
 
 type UserModelChoice = {
   id: string
@@ -102,8 +101,6 @@ export const resolveActiveRunModelSelection = ({
   messages,
   snapshotSelectionModel,
   sessionSavedModel,
-  autoReady,
-  isStaleAuto,
 }: {
   isRunActive: boolean
   activeRun?: Run | null
@@ -111,19 +108,9 @@ export const resolveActiveRunModelSelection = ({
   messages?: readonly Message[]
   snapshotSelectionModel?: ModelPair | null
   sessionSavedModel?: ModelPair | null
-  autoReady?: boolean
-  isStaleAuto?: boolean
 }): ModelPair | null => {
   if (!isRunActive) {
     return null
-  }
-  if (
-    sessionSavedModel
-    && isAutoModel(sessionSavedModel.providerId, sessionSavedModel.modelId)
-    && isStaleAuto === false
-    && autoReady
-  ) {
-    return sessionSavedModel
   }
   const lastTurn = turns && turns.length > 0 ? turns[turns.length - 1] : undefined
   const activeTurn = activeRun
@@ -141,7 +128,7 @@ export const resolveActiveRunModelSelection = ({
       return { providerId: message.providerId, modelId: message.modelId }
     }
   }
-  if (sessionSavedModel && sessionSavedModel.providerId && sessionSavedModel.modelId && !isStaleAuto) {
+  if (sessionSavedModel && sessionSavedModel.providerId && sessionSavedModel.modelId) {
     return sessionSavedModel
   }
   if (snapshotSelectionModel && snapshotSelectionModel.providerId && snapshotSelectionModel.modelId) {

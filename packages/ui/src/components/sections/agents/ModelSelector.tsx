@@ -18,8 +18,6 @@ import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';
 import { selectProvidersForDirectory, useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { ModelPickerList, type ModelPickerEntry, type ModelPickerProvider } from '@/components/model-picker/ModelPickerList';
-import { AUTO_MODEL_ID, AUTO_PROVIDER_ID, isAutoModel } from '@/lib/routing/autoModel';
-import { selectAutoReady, useRoutingStore } from '@/stores/useRoutingStore';
 
 interface ModelSelectorProps {
     providerId: string;
@@ -34,7 +32,6 @@ interface ModelSelectorProps {
     dropdownPortalToBody?: boolean;
     directory?: string;
     compact?: boolean;
-    offerAuto?: boolean;
     triggerTooltip?: string;
     disabled?: boolean;
     loading?: boolean;
@@ -53,17 +50,11 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
     dropdownPortalToBody = false,
     compact = false,
     directory,
-    offerAuto = false,
     triggerTooltip,
     disabled = false,
     loading = false,
 }) => {
     const { t } = useI18n();
-    const autoReady = useRoutingStore(selectAutoReady);
-    const autoEntry = React.useMemo<ModelPickerEntry | null>(() => (offerAuto && autoReady
-        ? { providerId: AUTO_PROVIDER_ID, modelId: AUTO_MODEL_ID, model: { modelId: AUTO_MODEL_ID, provider: AUTO_PROVIDER_ID, name: t('chat.modelControls.autoModel'), modalities: ['text'], contextWindow: 1, maxOutputTokens: 1, reasoningEffortSupported: false, reasoningOptions: [], variants: [], pricing: null } }
-        : null), [autoReady, offerAuto, t]);
-    const isAutoSelected = isAutoModel(providerId, modelId);
     const readiness = useCatalogReadiness('models', directory);
     // A pending value is not ready: the trigger spins and cannot open until it arrives.
     const isReady = !loading && readiness.isReady;
@@ -98,7 +89,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
 
     const handleSelect = React.useCallback((entry: ModelPickerEntry) => {
         onChange(entry.providerId, entry.modelId);
-        if (!isAutoModel(entry.providerId, entry.modelId)) addRecentModel(entry.providerId, entry.modelId);
+        addRecentModel(entry.providerId, entry.modelId);
         closePicker();
     }, [addRecentModel, closePicker, onChange]);
 
@@ -132,11 +123,10 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         if (!providerId || !modelId) {
             return placeholder || t('settings.agents.modelSelector.notSelected');
         }
-        if (isAutoSelected) return t('chat.modelControls.autoModel');
         const provider = providers.find((entry) => entry.providerId === providerId);
         const model = provider?.models?.find((entry) => entry.modelId === modelId);
         return (typeof model?.name === 'string' && model.name.trim()) || modelId;
-    }, [isAutoSelected, modelId, placeholder, providerId, providers, t]);
+    }, [modelId, placeholder, providerId, providers, t]);
 
     const picker = (
         <ModelPickerList
@@ -149,7 +139,6 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             onSelect={handleSelect}
             labels={labels}
             selectedModel={selectedModel}
-            leadingEntry={autoEntry}
             hiddenModels={hiddenModels}
             allowedProviderIds={allowedProviderIds}
             isModelAllowed={isModelAllowed}
@@ -187,8 +176,6 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                                 {isUnavailable ? <Icon name="error-warning" className="h-3.5 w-3.5 text-muted-foreground" /> : <Spinner className="h-3.5 w-3.5 text-muted-foreground" />}
                                 <span className="typography-meta text-muted-foreground">{isUnavailable ? t('common.unavailable') : t('common.loading')}</span>
                             </>
-                        ) : isAutoSelected ? (
-                            <Icon name="ohpichamber" className="h-3.5 w-3.5 flex-shrink-0" />
                         ) : providerId ? (
                             <ProviderLogo providerId={providerId} className="h-3.5 w-3.5 flex-shrink-0" />
                         ) : (
@@ -232,11 +219,9 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                     </>
                 ) : (
                     <>
-                        {isAutoSelected
-                            ? <Icon name="ohpichamber" className="h-3.5 w-3.5 flex-shrink-0" />
-                            : providerId
-                                ? <ProviderLogo providerId={providerId} className="h-3.5 w-3.5 flex-shrink-0" />
-                                : <Icon name="pencil-ai" className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />}
+                        {providerId
+                            ? <ProviderLogo providerId={providerId} className="h-3.5 w-3.5 flex-shrink-0" />
+                            : <Icon name="pencil-ai" className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />}
                         {!compact && (
                             <span className="typography-ui-label min-w-0 flex-1 truncate text-start font-normal text-foreground">{triggerLabel}</span>
                         )}

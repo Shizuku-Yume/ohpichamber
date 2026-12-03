@@ -19,7 +19,6 @@ export const createAgentActions: UIStoreSlice<
   | 'setAgentSecretToolEnabled'
   | 'setAgentWorkflowToolEnabled'
   | 'setAgentWorkflowFeatureAvailable'
-  | 'setRoutingFeatureAvailable'
   | 'setOverviewFeatureAvailable'
   | 'setProjectContextTab'
   | 'openProjectKnowledgePlan'
@@ -100,10 +99,6 @@ export const createAgentActions: UIStoreSlice<
 
   setAgentWorkflowFeatureAvailable: (value) => {
     set({ agentWorkflowFeatureAvailable: value });
-  },
-
-  setRoutingFeatureAvailable: (value) => {
-    set({ routingFeatureAvailable: value });
   },
 
   setOverviewFeatureAvailable: (value) => {

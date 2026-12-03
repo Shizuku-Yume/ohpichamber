@@ -6163,6 +6163,7 @@ export const dict = {
   "settings.ohpichamber.visual.goal.checkerLabel": "Fortschrittsprüfung",
   "settings.ohpichamber.visual.goal.checkerInfo": "Nach jedem Zug wird der Bericht des Agenten gelesen, um zu entscheiden, ob das Ziel erreicht ist, auf dich wartet oder weiterlaufen soll. Der Klassifizierer nutzt die Judge-Modellrolle und entscheidet in unter einer Sekunde; das kleine Modell läuft beim Anbieter der Sitzung.",
   "settings.ohpichamber.visual.goal.checker.smallModel": "Kleines Modell",
+  "settings.ohpichamber.visual.goal.checker.classifier": "Klassifizierer",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "Jeder Zug wird vom kleinen Modell geprüft.",
   "settings.ohpichamber.visual.goal.checker.jevMissing": "Es ist kein Judge-Modell eingerichtet, daher prüft das kleine Modell jeden Zug.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "Einstellungen für das kleine Modell",

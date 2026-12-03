@@ -1265,6 +1265,7 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checkerLabel': 'Sprawdzanie postępu',
   'settings.ohpichamber.visual.goal.checkerInfo': 'Po każdej turze raport agenta jest czytany, by zdecydować, czy cel jest osiągnięty, czeka na ciebie, czy praca ma trwać dalej. Klasyfikator korzysta z roli modelu sędziego i decyduje w mniej niż sekundę; mały model działa u dostawcy samej sesji.',
   'settings.ohpichamber.visual.goal.checker.smallModel': 'Mały model',
+  'settings.ohpichamber.visual.goal.checker.classifier': 'Klasyfikator',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': 'Każdą turę sprawdza mały model.',
   'settings.ohpichamber.visual.goal.checker.jevMissing': 'Nie skonfigurowano modelu sędziego, więc każdą turę sprawdza mały model.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': 'Ustawienia małego modelu',

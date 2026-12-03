@@ -2314,6 +2314,7 @@ export const settingsDict = {
   "settings.ohpichamber.visual.goal.checkerLabel": "Verificação de progresso",
   "settings.ohpichamber.visual.goal.checkerInfo": "Após cada turno, o relatório do agente é lido para decidir se o objetivo foi concluído, está esperando por você ou deve continuar. O classificador usa o papel de modelo juiz e decide em menos de um segundo; o modelo pequeno roda no provedor da própria sessão.",
   "settings.ohpichamber.visual.goal.checker.smallModel": "Modelo pequeno",
+  "settings.ohpichamber.visual.goal.checker.classifier": "Classificador",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "Cada turno é verificado pelo modelo pequeno.",
   "settings.ohpichamber.visual.goal.checker.jevMissing": "Nenhum modelo juiz está configurado, então o modelo pequeno verifica cada turno.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "Configurações do modelo pequeno",

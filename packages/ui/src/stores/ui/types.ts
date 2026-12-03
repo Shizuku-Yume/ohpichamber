@@ -176,7 +176,6 @@ export interface UIStore {
   settingsProjectsSelectedId: string | null;
   settingsProjectPath: string | null;
   settingsProvidersConnectRequested: boolean;
-  settingsProvidersClassificationRequested: boolean;
   settingsProvidersOpenRequested: string | null;
   settingsJumpRequest: { page: string; itemId: string | null } | null;
   settingsRemoteInstancesSelectedId: string | null;
@@ -306,7 +305,6 @@ export interface UIStore {
   isolatedSpacesEnabled: boolean;
   permissionDefaultMode: PermissionMode;
   agentWorkflowFeatureAvailable: boolean;
-  routingFeatureAvailable: boolean;
   overviewFeatureAvailable: boolean;
   projectContextTab: string;
   projectKnowledgePlanRequest: { projectContextId: string; planId: string } | null;
@@ -436,7 +434,6 @@ export interface UIStore {
   setSettingsProjectsSelectedId: (projectId: string | null) => void;
   setSettingsProjectPath: (path: string | null) => void;
   setSettingsProvidersConnectRequested: (requested: boolean) => void;
-  setSettingsProvidersClassificationRequested: (requested: boolean) => void;
   setSettingsProvidersOpenRequested: (providerId: string | null) => void;
   requestSettingsJump: (page: string, itemId?: string | null) => void;
   openSettingsAt: (page: string, itemId?: string | null) => void;
@@ -574,7 +571,6 @@ export interface UIStore {
   setIsolatedSpacesEnabled: (value: boolean) => void;
   setPermissionDefaultMode: (value: PermissionMode) => void;
   setAgentWorkflowFeatureAvailable: (value: boolean) => void;
-  setRoutingFeatureAvailable: (value: boolean) => void;
   setOverviewFeatureAvailable: (value: boolean) => void;
   setProjectContextTab: (value: string) => void;
   openProjectKnowledgePlan: (directory: string, projectContextId: string, planId: string) => void;

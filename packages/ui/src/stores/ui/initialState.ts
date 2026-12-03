@@ -76,7 +76,6 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'settingsProjectsSelectedId'
   | 'settingsProjectPath'
   | 'settingsProvidersConnectRequested'
-  | 'settingsProvidersClassificationRequested'
   | 'settingsProvidersOpenRequested'
   | 'settingsJumpRequest'
   | 'settingsRemoteInstancesSelectedId'
@@ -194,7 +193,6 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'isolatedSpacesEnabled'
   | 'permissionDefaultMode'
   | 'agentWorkflowFeatureAvailable'
-  | 'routingFeatureAvailable'
   | 'overviewFeatureAvailable'
   | 'projectContextTab'
   | 'projectKnowledgePlanRequest'
@@ -296,7 +294,6 @@ export const createInitialUIState = (): Pick<UIStore,
   settingsProjectsSelectedId: null,
   settingsProjectPath: null,
   settingsProvidersConnectRequested: false,
-  settingsProvidersClassificationRequested: false,
   settingsProvidersOpenRequested: null,
   settingsJumpRequest: null,
   settingsRemoteInstancesSelectedId: null,
@@ -419,7 +416,6 @@ export const createInitialUIState = (): Pick<UIStore,
   isolatedSpacesEnabled: false,
   permissionDefaultMode: 'ask',
   agentWorkflowFeatureAvailable: false,
-  routingFeatureAvailable: false,
   overviewFeatureAvailable: false,
   projectContextTab: 'notes',
   projectKnowledgePlanRequest: null,

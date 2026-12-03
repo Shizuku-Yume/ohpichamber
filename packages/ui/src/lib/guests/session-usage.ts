@@ -1,7 +1,7 @@
 import type { GuestSessionContext, GuestSessionTokenTotals } from 'ohpichamber-sdk';
 import type { Message, Session, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { modelRefKey } from '@ohpichamber/agent-contract';
-import { limitsForAnsweringModel } from '@/lib/routing/contextWindowLimits';
+import { limitsForAnsweringModel } from '@/lib/models/contextWindowLimits';
 import { computeGuestSessionTokens } from './session-tokens';
 
 type FrameSessionFields = {

@@ -9,8 +9,6 @@ import { CanonicalClient } from '@/api/canonicalClient';
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
 import { getThemeById } from '@/lib/theme/themes';
 import { I18nProvider } from '@/lib/i18n';
-import { AUTO_MODEL_ID, AUTO_PROVIDER_ID } from '@/lib/routing/autoModel';
-import { useRoutingStore } from '@/stores/useRoutingStore';
 import { selectCatalogLoadedForDirectory, useConfigStore } from '@/stores/useConfigStore';
 import { useAgentsStore } from '@/stores/useAgentsStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
@@ -134,7 +132,6 @@ describe('ModelControls native selection and effort restore', () => {
   const directoryInitial = useDirectoryStore.getState();
   const contextInitial = useContextStore.getState();
   const projectsInitial = useProjectsStore.getState();
-  const routingInitial = useRoutingStore.getState();
 
   const render = async (props: React.ComponentProps<typeof ModelControls> = {}) => {
     await act(async () => root.render(
@@ -177,7 +174,7 @@ describe('ModelControls native selection and effort restore', () => {
       sessionAgentSelections: new Map([[SESSION_ID, AGENT_ID]]), sessionFollowedAgents: new Map(),
       sessionFollowedModels: new Map(), sessionAgentModelSelections: new Map(), agentModelVariantSelections: new Map(),
     });
-    useUIStore.setState({ isMobile: false, isModelSelectorOpen: false, favoriteAgents: [], hiddenModels: [], shortcutOverrides: {}, routingFeatureAvailable: false });
+    useUIStore.setState({ isMobile: false, isModelSelectorOpen: false, favoriteAgents: [], hiddenModels: [], shortcutOverrides: {} });
     useConfigStore.setState({
       activeDirectoryKey: DIRECTORY,
       providers: [provider], providersLoaded: true, currentProviderId: PROVIDER_ID, currentModelId: MODEL_ID,
@@ -190,7 +187,6 @@ describe('ModelControls native selection and effort restore', () => {
     setRoster([agent, planAgent, reviewAgent]);
     const load = spyOn(useAgentsStore.getState(), 'loadAgents').mockResolvedValue(true);
     restoreAgentsLoad = () => load.mockRestore();
-    useRoutingStore.setState({ available: false, autoReady: false });
   });
 
   afterEach(async () => {
@@ -204,7 +200,6 @@ describe('ModelControls native selection and effort restore', () => {
     useDirectoryStore.setState(directoryInitial, true);
     useContextStore.setState(contextInitial, true);
     useProjectsStore.setState(projectsInitial, true);
-    useRoutingStore.setState(routingInitial, true);
     dom.restore();
   });
 
@@ -279,19 +274,6 @@ describe('ModelControls native selection and effort restore', () => {
       expect(savedVariant()).toBe(variant);
       expect(useConfigStore.getState().currentVariantSelection.override).toBe(variant);
       expect(useConfigStore.getState().currentVariant).toBe(variant ?? undefined);
-    });
-  }
-
-  for (const ready of [true, false]) {
-    test(`saved Auto survives history when routing is ${ready ? 'ready' : 'still loading'}`, async () => {
-      const auto = { providerId: AUTO_PROVIDER_ID, modelId: AUTO_MODEL_ID };
-      useSelectionStore.setState({ sessionModelSelections: new Map([[SESSION_ID, auto]]), sessionAgentModelSelections: new Map([[SESSION_ID, new Map([[AGENT_ID, auto]])]]) });
-      useUIStore.setState({ routingFeatureAvailable: true });
-      useRoutingStore.setState({ available: ready, autoReady: ready, loaded: ready });
-      await render();
-      await stage([reply('msg-auto')]);
-      expect(useSelectionStore.getState().getSessionModelSelection(SESSION_ID)).toEqual(auto);
-      if (ready) expect([useConfigStore.getState().currentProviderId, useConfigStore.getState().currentModelId]).toEqual([AUTO_PROVIDER_ID, AUTO_MODEL_ID]);
     });
   }
 
@@ -454,7 +436,6 @@ describe('ModelControls active-run and draft-promotion model label', () => {
   const directoryInitial = useDirectoryStore.getState();
   const contextInitial = useContextStore.getState();
   const projectsInitial = useProjectsStore.getState();
-  const routingInitial = useRoutingStore.getState();
 
   const CHAT_DIR = '/workspace/chats/chat-new-1';
   const RUN_PROVIDER = 'cliproxy';
@@ -519,7 +500,7 @@ describe('ModelControls active-run and draft-promotion model label', () => {
       sessionAgentModelSelections: new Map(),
       agentModelVariantSelections: new Map(),
     });
-    useUIStore.setState({ isMobile: false, isModelSelectorOpen: false, favoriteAgents: [], hiddenModels: [], shortcutOverrides: {}, routingFeatureAvailable: false });
+    useUIStore.setState({ isMobile: false, isModelSelectorOpen: false, favoriteAgents: [], hiddenModels: [], shortcutOverrides: {} });
     useAgentsStore.setState({
       agentsByDirectory: { [DIRECTORY]: [agent] },
       revisionsByDirectory: { [DIRECTORY]: '1' },
@@ -561,7 +542,6 @@ describe('ModelControls active-run and draft-promotion model label', () => {
         },
       },
     });
-    useRoutingStore.setState({ available: false, autoReady: false });
   });
 
   afterEach(async () => {
@@ -575,7 +555,6 @@ describe('ModelControls active-run and draft-promotion model label', () => {
     useDirectoryStore.setState(directoryInitial, true);
     useContextStore.setState(contextInitial, true);
     useProjectsStore.setState(projectsInitial, true);
-    useRoutingStore.setState(routingInitial, true);
     dom.restore();
   });
 

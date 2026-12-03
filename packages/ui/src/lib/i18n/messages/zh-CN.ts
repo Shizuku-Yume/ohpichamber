@@ -6190,6 +6190,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.visual.goal.checkerLabel": "进度检查",
   "settings.ohpichamber.visual.goal.checkerInfo": "每一轮结束后，会读取智能体的报告，判断目标是已完成、在等你，还是应继续。分类器使用裁判模型角色，在一秒内做出判断；小模型在会话自身的提供方上运行。",
   "settings.ohpichamber.visual.goal.checker.smallModel": "小模型",
+  "settings.ohpichamber.visual.goal.checker.classifier": "分类器",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "每一轮都由小模型检查。",
   "settings.ohpichamber.visual.goal.checker.jevMissing": "尚未设置裁判模型，因此每一轮由小模型检查。",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "小模型设置",

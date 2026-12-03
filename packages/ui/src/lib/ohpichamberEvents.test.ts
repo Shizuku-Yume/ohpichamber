@@ -649,11 +649,6 @@ describe('ohpichamber events', () => {
       send(JSON.stringify({ type: 'ohpichamber:permission-auto-accept.updated', properties: { sessions: { ses_1: true }, modes: { ses_1: 'auto' }, revision: 3 } }));
       expect(usePermissionStore.getState().getSessionMode('ses_1')).toBe('auto');
 
-      // A request left for the user does not change the mode.
-      send(JSON.stringify({ type: 'ohpichamber:permission-auto-accept.left-for-user', properties: { permissionId: 'per_1', sessionId: 'ses_1', directory: '/repo' } }));
-      send(JSON.stringify({ type: 'ohpichamber:permission-auto-accept.left-for-user', properties: { sessionId: 'ses_1', directory: '/repo' } }));
-      expect(usePermissionStore.getState().getSessionMode('ses_1')).toBe('auto');
-
       // A reconnect reads the modes again: a change made during the gap was never announced here.
       send(JSON.stringify({ type: 'ohpichamber:event-stream-ready', properties: {} }));
       await waitFor(() => reads === 2);

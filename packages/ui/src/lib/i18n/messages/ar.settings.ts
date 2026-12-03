@@ -2345,6 +2345,7 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checkerLabel': 'التحقق من التقدّم',
   'settings.ohpichamber.visual.goal.checkerInfo': 'بعد كل دور، يُقرأ تقرير الوكيل لتحديد ما إذا كان الهدف قد اكتمل، أو ينتظرك، أو يجب أن يستمر. يعمل المصنّف عبر دور نموذج الحَكَم ويجيب في أقل من ثانية؛ أما النموذج الصغير فيعمل على موفر الجلسة نفسه.',
   'settings.ohpichamber.visual.goal.checker.smallModel': 'النموذج الصغير',
+  'settings.ohpichamber.visual.goal.checker.classifier': 'المصنّف',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': 'يتحقق النموذج الصغير من كل دور.',
   'settings.ohpichamber.visual.goal.checker.jevMissing': 'لم يُعدّ نموذج حَكَم، لذا يتحقق النموذج الصغير من كل دور.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': 'إعدادات النموذج الصغير',

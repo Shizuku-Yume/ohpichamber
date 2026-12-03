@@ -2374,6 +2374,7 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checkerLabel': 'Progress check',
   'settings.ohpichamber.visual.goal.checkerInfo': 'After every turn, the agent\'s report is read to decide whether the goal is done, waiting for you, or should keep going. The classifier uses the judge model role and answers in under a second; the small model runs on the session\'s own provider.',
   'settings.ohpichamber.visual.goal.checker.smallModel': 'Small model',
+  'settings.ohpichamber.visual.goal.checker.classifier': 'Classifier',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': 'Each turn is checked by the Small Model.',
   'settings.ohpichamber.visual.goal.checker.jevMissing': 'No judge model is set up, so the Small Model checks each turn.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': 'Small model settings',

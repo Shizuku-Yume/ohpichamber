@@ -247,9 +247,9 @@ export interface ConfigStore {
     resolveDirectoryDefaultSelection: (directory: string) => Promise<DirectoryDefaultSelection | null>;
     /**
       * `keepModel` switches the agent alone. It is for following a switch the
-      * session already made: OpenCode keeps a session on its own model when the
+      * session already made: a session keeps running on its own model when the
       * agent changes, so resolving the agent's model would show one the session
-      * does not run on (and would replace Auto).
+      * does not run on.
       */
     setAgent: (agentName: string | undefined, options?: {
         keepModel?: boolean;
@@ -258,8 +258,6 @@ export interface ConfigStore {
         projectDefaultModel?: string;
         projectDefaultVariant?: string;
     }) => void;
-    /** Replaces an `ohpichamber/auto` selection this server cannot honour with the default model. */
-    dropStaleAutoSelection: () => void;
     setSelectedProvider: (providerId: string) => void;
     setChatsDefaultModel: (model: string | undefined) => void;
     setChatsDefaultVariant: (variant: string | undefined) => void;

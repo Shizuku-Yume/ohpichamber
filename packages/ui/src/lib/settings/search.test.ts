@@ -15,7 +15,6 @@ const runtimeCtx = {
   isMac: false,
   isWindows: false,
   isLinux: false,
-  routingAvailable: false,
 };
 
 describe('settings search', () => {

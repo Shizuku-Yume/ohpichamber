@@ -137,7 +137,7 @@ beforeEach(async () => {
   spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     if (String(input).includes("/auth/url-token")) return Response.json({ token: "issue-token", expiresAt: 999 })
     if (String(input).includes("/api/permission-auto-accept/sessions/") && init?.method === "PUT") {
-      return Response.json({ sessions: { ses_issue_2039: true }, modes: { ses_issue_2039: "safety" }, revision: 1 })
+      return Response.json({ sessions: { ses_issue_2039: true }, modes: { ses_issue_2039: "auto" }, revision: 1 })
     }
     throw new Error(`Unexpected network request: ${String(input)}`)
   })
@@ -242,7 +242,6 @@ describe("issue 2039 draft auto-accept", () => {
       permissionScopeSessionId: null,
       newSessionDraftOpen: true,
       currentMode: "ask",
-      safetyAvailable: true,
       setDraftPermissionMode,
       setSessionMode,
       onOpenSessionFirst,
@@ -250,7 +249,7 @@ describe("issue 2039 draft auto-accept", () => {
     })
 
     expect(setDraftPermissionMode).toHaveBeenCalledTimes(1)
-    expect(setDraftPermissionMode).toHaveBeenCalledWith("safety")
+    expect(setDraftPermissionMode).toHaveBeenCalledWith("auto")
     expect(setSessionMode).not.toHaveBeenCalled()
     expect(onOpenSessionFirst).not.toHaveBeenCalled()
     expect(onToggleFailed).not.toHaveBeenCalled()
@@ -266,7 +265,6 @@ describe("issue 2039 draft auto-accept", () => {
       permissionScopeSessionId: null,
       newSessionDraftOpen: false,
       currentMode: "ask",
-      safetyAvailable: true,
       setDraftPermissionMode,
       setSessionMode,
       onOpenSessionFirst,
@@ -286,9 +284,9 @@ describe("issue 2039 draft auto-accept", () => {
     // No choice yet: the server writes the default from Settings.
     expect(useSessionUIStore.getState().newSessionDraft.permissionMode).toBeUndefined()
 
-    useSessionUIStore.getState().setDraftPermissionMode("safety")
+    useSessionUIStore.getState().setDraftPermissionMode("auto")
 
-    expect(useSessionUIStore.getState().newSessionDraft.permissionMode).toBe("safety")
+    expect(useSessionUIStore.getState().newSessionDraft.permissionMode).toBe("auto")
 
     const result = await materializeOpenDraftSession({
       providerId: "provider",
@@ -298,8 +296,8 @@ describe("issue 2039 draft auto-accept", () => {
 
     expect(result?.sessionId).toBe("ses_issue_2039")
     expect(createSessionCalls).toHaveLength(1)
-    expect(permissionAutoAcceptCalls).toEqual([["ses_issue_2039", "safety"]])
-    expect(usePermissionStore.getState().modes.ses_issue_2039).toBe("safety")
+    expect(permissionAutoAcceptCalls).toEqual([["ses_issue_2039", "auto"]])
+    expect(usePermissionStore.getState().modes.ses_issue_2039).toBe("auto")
     expect(createSessionCalls[0]?.options).toMatchObject({ providerId: "provider", modelId: "model" })
     expect(useSessionUIStore.getState().currentSessionId).toBe("ses_issue_2039")
   })

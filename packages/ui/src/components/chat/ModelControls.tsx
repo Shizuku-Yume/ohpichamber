@@ -29,7 +29,7 @@ import { formatCompactNumber } from '@/lib/numberFormat';
 import { cn } from '@/lib/utils';
 import { matchesRankQuery } from '@/lib/search/fuzzySearch';
 import { useContextStore } from '@/stores/contextStore';
-import { useConfigStore, isStaleAutoSelection, selectKnownCatalogModel } from '@/stores/useConfigStore';
+import { useConfigStore, selectKnownCatalogModel } from '@/stores/useConfigStore';
 import { selectAgentsForDirectory, useAgentsStore } from '@/stores/useAgentsStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -44,8 +44,6 @@ import { getCurrentIntlLocale, useI18n } from '@/lib/i18n';
 import { useCatalogReadiness } from '@/hooks/useCatalogReadiness';
 import { useOpenWhenReady } from '@/hooks/useOpenWhenReady';
 import { markStartupTrace } from '@/lib/startupTrace';
-import { AUTO_MODEL_ID, AUTO_PROVIDER_ID, isAutoModel } from '@/lib/routing/autoModel';
-import { selectAutoReady, useRoutingStore } from '@/stores/useRoutingStore';
 import {
     areModelChoicesEqual,
     extractSessionRecordModelChoice,
@@ -415,14 +413,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
 
     // Separate state for agent selector to avoid conflict with model selector
     const { favoriteModelsList, recentModelsList } = useModelLists();
-    // Auto routing: the server resolves `ohpichamber/auto` into a real model per
-    // send. Offered only while the server says it can honour it, in the main
-    // composer and in controlled selections (BTW) alike.
-    const autoReady = useRoutingStore(selectAutoReady);
-    const autoEntry = React.useMemo<ModelPickerEntry | null>(() => (autoReady
-        ? { providerId: AUTO_PROVIDER_ID, modelId: AUTO_MODEL_ID, model: { modelId: AUTO_MODEL_ID, provider: AUTO_PROVIDER_ID, name: t('chat.modelControls.autoModel'), modalities: ['text'], contextWindow: 1, maxOutputTokens: 1, reasoningEffortSupported: false, reasoningOptions: [], variants: [], pricing: null } }
-        : null), [autoReady, t]);
-    const isAutoSelected = isAutoModel(currentProviderId, currentModelId);
 
     const { isMobile: deviceIsMobile } = useDeviceInfo();
     // The composer decides whether it renders the mobile layout from the UI
@@ -654,17 +644,13 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                 return 'model-missing';
             }
 
-            const isAuto = isAutoModel(providerId, modelId);
-            if (isAuto && !selectAutoReady(useRoutingStore.getState())) {
-                return 'provider-missing';
-            }
             const provider = providers.find(p => p.providerId === providerId);
-            if (!provider && !isAuto) {
+            if (!provider) {
                 return 'provider-missing';
             }
 
             const providerModels = Array.isArray(provider?.models) ? provider.models : [];
-            const modelExists = isAuto || providerModels.find((m: ProviderModel) => m.modelId === modelId);
+            const modelExists = providerModels.find((m: ProviderModel) => m.modelId === modelId);
             if (!modelExists) {
                 return 'model-missing';
             }
@@ -859,9 +845,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
 
         // The record's model follows the agent's rule: one the composer has
         // not reconciled with yet is a newer switch (another client, a plugin)
-        // and outranks a model or route picked here. Auto is the exception:
-        // with Auto the router itself switches the session's model each turn,
-        // and the picker keeps showing Auto.
+        // and outranks a model or route picked here.
         const recordModelKey = sessionRecordChoice && latestLoadedUserChoice === sessionRecordChoice
             ? `${formatModelRef(sessionRecordChoice)}#${sessionRecordChoice.variant ?? ''}`
             : null;
@@ -871,23 +855,8 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
             if (recordModelKey) useSelectionStore.getState().markSessionModelFollowed(currentSessionId, recordModelKey);
         };
 
-        // History can never say "Auto": the server replaces the sentinel with
-        // a real model before the runtime stores the message. A saved Auto is the
-        // newer truth, so it wins over the model the last turn actually ran on.
-        // Until the routing state has loaded, Auto cannot be applied yet, so
-        // the restore stays pending instead of letting history overwrite it.
         const savedSessionModel = getSessionModelSelection(currentSessionId);
-        const savedAuto = Boolean(savedSessionModel) && isAutoModel(savedSessionModel!.providerId, savedSessionModel!.modelId);
-        if (savedAuto && isStaleAutoSelection(savedSessionModel!.providerId, savedSessionModel!.modelId)) {
-            // Auto saved under a server that could route; this one cannot.
-            useConfigStore.getState().dropStaleAutoSelection();
-        } else if (savedAuto) {
-            if (!autoReady) return;
-            tryApplyModelSelection(AUTO_PROVIDER_ID, AUTO_MODEL_ID, restoreAgentName);
-            markRecordModelFollowed();
-            latestLoadedUserChoiceRestoreRef.current = restoreKey;
-            return;
-        } else if (!recordModelSwitched && shouldPreserveManualModelOverride({
+        if (!recordModelSwitched && shouldPreserveManualModelOverride({
             selectionSource: useConfigStore.getState().selectionSource,
             savedSessionModel,
             candidate: latestLoadedUserChoice,
@@ -959,7 +928,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
         hasRenderableCurrentSessionSnapshot,
         latestLoadedUserChoice,
         sessionRecordChoice,
-        autoReady,
         resolveLiveAgentName,
         setAgent,
         applyModelSelectionWithVariant,
@@ -1021,8 +989,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                 }
             }
 
-            const knownSessionModel = (savedSessionModel && !isStaleAutoSelection(savedSessionModel.providerId, savedSessionModel.modelId) ? savedSessionModel : null)
-                ?? (snapshotSelectionModel && !isStaleAutoSelection(snapshotSelectionModel.providerId, snapshotSelectionModel.modelId) ? snapshotSelectionModel : null);
+            const knownSessionModel = savedSessionModel ?? snapshotSelectionModel ?? null;
             if (knownSessionModel) {
                 const result = tryApplyModelSelection(knownSessionModel.providerId, knownSessionModel.modelId, savedAgentName ?? undefined);
                 if (result === 'applied') {
@@ -1075,8 +1042,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                 : null;
 
             const savedModel = currentSessionId ? (sessionSavedModel ?? getSessionModelSelection(currentSessionId)) : null;
-            if ((savedModel && !isStaleAutoSelection(savedModel.providerId, savedModel.modelId))
-                || (snapshotSelectionModel && !isStaleAutoSelection(snapshotSelectionModel.providerId, snapshotSelectionModel.modelId))) {
+            if (savedModel || snapshotSelectionModel) {
                 return;
             }
 
@@ -1265,7 +1231,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
     }, [controlledSessionId, currentModelId, currentProviderId, currentSessionId, providers, resolveInheritedVariantForModel, resolveLiveAgentName, saveAgentModelReasoningEffortForSession, saveAgentModelVariantForSession, selection, setCurrentReasoningEffort, setCurrentVariantOverride, tryApplyModelSelection]);
 
     const renderEffortSelector = () => {
-        if (!isReady || !hasEfforts || isAutoSelected) return null;
+        if (!isReady || !hasEfforts) return null;
         const selected = selectedReasoningEffort || 'off';
         return (
             <DropdownMenu>
@@ -1307,8 +1273,8 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                 }
                 return;
             }
-            if (!selection && !options?.applyVariant && !isAutoModel(providerId, modelId)) {
-                // Add to recent models on successful selection. Auto is pinned, not recent.
+            if (!selection && !options?.applyVariant) {
+                // Add to recent models on successful selection.
                 addRecentModel(providerId, modelId);
             }
             if (!selection) {
@@ -1338,7 +1304,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
 
     const getCurrentModelDisplayName = () => {
         if (!currentModelId) return t('chat.modelControls.selectModel');
-        if (isAutoSelected) return t('chat.modelControls.autoModel');
         return getModelDisplayName(displayCurrentModel, currentModelId) || t('chat.modelControls.selectModel');
     };
 
@@ -1596,9 +1561,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                         >
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                                 <div className="flex min-w-0 items-center gap-1.5">
-                                    {isAutoModel(providerId, modelId) ? (
-                                        <Icon name="ohpichamber" className="size-3.5 flex-shrink-0" />
-                                    ) : showProviderLogo ? (
+                                    {showProviderLogo ? (
                                         <ProviderLogo providerId={providerId} className="size-3.5 flex-shrink-0" />
                                     ) : null}
                                     <span className="typography-meta font-medium text-foreground truncate">
@@ -1712,10 +1675,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
             );
         };
 
-        const mobileAutoEntry = autoEntry && (normalizedQuery.length === 0 || getModelDisplayName(autoEntry.model).toLowerCase().includes(normalizedQuery.toLowerCase()))
-            ? autoEntry
-            : null;
-        const hasResults = Boolean(mobileAutoEntry) || filteredFavorites.length > 0 || filteredRecents.length > 0 || filteredProviders.length > 0;
+        const hasResults = filteredFavorites.length > 0 || filteredRecents.length > 0 || filteredProviders.length > 0;
 
         return (
             <MobileOverlayPanel
@@ -1757,19 +1717,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                             {t('chat.modelControls.noProvidersOrModelsFound')}
                         </div>
                     )}
-
-                    {mobileAutoEntry ? (
-                        <div className="rounded-xl border border-border/40 bg-[var(--surface-elevated)] overflow-hidden">
-                            <div className="flex flex-col">
-                                {renderMobileModelRow({
-                                    model: mobileAutoEntry.model,
-                                    providerId: mobileAutoEntry.providerId,
-                                    modelId: mobileAutoEntry.modelId,
-                                    showProviderLogo: false,
-                                })}
-                            </div>
-                        </div>
-                    ) : null}
 
                     {/* Favorites Section for Mobile */}
                     {filteredFavorites.length > 0 && (
@@ -2156,8 +2103,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                                                 {readinessLabel}
                                             </span>
                                         </>
-                                    ) : isAutoSelected ? (
-                                        <Icon name="ohpichamber" className={cn(controlIconSize, 'flex-shrink-0')} />
                                     ) : currentProviderId ? (
                                         <>
                                             {/* Provider logos read smaller than the sprite icons
@@ -2219,7 +2164,6 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                                 onSelect={handleSharedModelSelect}
                                 labels={modelPickerLabels}
                                 selectedModel={currentProviderId && currentModelId ? { providerID: currentProviderId, modelID: currentModelId } : null}
-                                leadingEntry={autoEntry}
                                 leadingAction={onRunInParallel ? {
                                     label: t('chat.modelControls.runInParallel'),
                                     icon: <ArrowsMerge className="h-3.5 w-3.5 flex-shrink-0" />,
@@ -2286,9 +2230,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
                             </>
                         ) : (
                             <>
-                                {isAutoSelected ? (
-                                    <Icon name="ohpichamber" className={cn(controlIconSize, 'flex-shrink-0')} />
-                                ) : currentProviderId ? (
+                                {currentProviderId ? (
                                     <ProviderLogo
                                         providerId={currentProviderId}
                                         className={cn(controlIconSize, 'flex-shrink-0')}
@@ -2318,7 +2260,7 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
 
 
     const renderVariantSelector = () => {
-        if (!isReady || !hasVariants || isAutoSelected) {
+        if (!isReady || !hasVariants) {
             return null;
         }
 

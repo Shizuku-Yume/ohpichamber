@@ -2314,6 +2314,7 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checkerLabel': '진행 확인',
   'settings.ohpichamber.visual.goal.checkerInfo': '매 턴이 끝나면 에이전트의 보고를 읽고 목표가 완료되었는지, 사용자를 기다리는지, 계속해야 하는지 판단합니다. 분류기는 저지 모델 역할을 사용하며 1초 안에 판단합니다. 소형 모델은 세션 자체의 제공자에서 실행됩니다.',
   'settings.ohpichamber.visual.goal.checker.smallModel': '소형 모델',
+  'settings.ohpichamber.visual.goal.checker.classifier': '분류기',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': '매 턴은 소형 모델이 확인합니다.',
   'settings.ohpichamber.visual.goal.checker.jevMissing': '저지 모델이 설정되어 있지 않아 매 턴을 소형 모델이 확인합니다.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': '소형 모델 설정',

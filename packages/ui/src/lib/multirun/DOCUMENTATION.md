@@ -73,7 +73,7 @@ mounted.
 The composer's parallel mode (`components/chat/composer/parallel/`) and the
 overview's "Ask another model" launch lanes; `useMultiRunStore.createMultiRun`
 creates them and `dispatchRunPrompt` sends each lane its prompt with the
-project's session knowledge. The Auto routing model is never a lane.
+project's session knowledge.
 With `goal` set, `dispatchRunPrompt` writes the lane's own goal before its
 prompt, the order of an ordinary send. A lane whose goal cannot be written is
 not sent and shows as not started. A rejected prompt clears the goal again: with

@@ -17,8 +17,6 @@ import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui';
 import { usePermissionStore } from '@/stores/permissionStore';
 import { cyclePermissionMode } from '../../permissionAutoAccept';
-import { displayedPermissionMode } from '@/stores/utils/permissionAutoAccept';
-import { selectSafetyNetAvailable, useRoutingStore } from '@/stores/useRoutingStore';
 import { useKeybind } from '@/hooks/useKeybind';
 import { useAgentStartupStore } from '@/sync/agent-startup-wait';
 import { getRuntimeSwitchRevision } from '@/lib/runtime-switch';
@@ -109,8 +107,6 @@ export function useComposerControls({
 
     const permissionScopeSessionId = currentSessionId ?? currentManagementSessionId;
 
-    const safetyNetAvailable = useRoutingStore(selectSafetyNetAvailable);
-
     const defaultPermissionMode = useUIStore((state) => state.permissionDefaultMode);
 
     const permissionMode = usePermissionStore((state) => {
@@ -120,8 +116,6 @@ export function useComposerControls({
         return state.getSessionMode(permissionScopeSessionId);
     });
 
-    const shownPermissionMode = displayedPermissionMode(permissionMode, safetyNetAvailable);
-
     const isPermissionAutoAcceptInteractive = !isBtwActive && Boolean(permissionScopeSessionId || newSessionDraftOpen);
 
     const handlePermissionModeCycle = React.useCallback(() => {
@@ -130,7 +124,6 @@ export function useComposerControls({
             permissionScopeSessionId,
             newSessionDraftOpen,
             currentMode: permissionMode,
-            safetyAvailable: safetyNetAvailable,
             setDraftPermissionMode,
             setSessionMode,
             onOpenSessionFirst: () => toast.error(t('chat.chatInput.toast.openSessionFirst')),
@@ -140,7 +133,6 @@ export function useComposerControls({
         newSessionDraftOpen,
         permissionMode,
         permissionScopeSessionId,
-        safetyNetAvailable,
         isBtwActive,
         setDraftPermissionMode,
         setSessionMode,
@@ -173,7 +165,7 @@ export function useComposerControls({
     return {
         pillText, footerIconButtonClass, iconSizeClass, sendIconSizeClass, stopIconSizeClass,
         openMobileAttachSheet, toggleDictation, startDictation, desktopDictating, iconButtonBaseClass, goalObjectiveLength,
-        footerPaddingClass, footerGapClass, abortShortcutReaches, shownPermissionMode,
+        footerPaddingClass, footerGapClass, abortShortcutReaches, shownPermissionMode: permissionMode,
         isPermissionAutoAcceptInteractive,
         handlePermissionModeCycle, setDesktopDictating, waitingForAgent,
     };

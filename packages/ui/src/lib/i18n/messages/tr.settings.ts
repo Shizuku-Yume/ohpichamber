@@ -2214,6 +2214,7 @@ export const settingsDict = {
   'settings.ohpichamber.visual.goal.checkerLabel': 'İlerleme kontrolü',
   'settings.ohpichamber.visual.goal.checkerInfo': 'Her turdan sonra agent\'ın raporu okunur ve hedefin tamamlanıp tamamlanmadığına, sizi bekleyip beklemediğine ya da devam etmesi gerektiğine karar verilir. Sınıflandırıcı yargıç model rolünü kullanır ve bir saniyeden kısa sürede karar verir; küçük model oturumun kendi sağlayıcısında çalışır.',
   'settings.ohpichamber.visual.goal.checker.smallModel': 'Küçük model',
+  'settings.ohpichamber.visual.goal.checker.classifier': 'Sınıflandırıcı',
   'settings.ohpichamber.visual.goal.checker.viaSmallModel': 'Her tur küçük model tarafından kontrol edilir.',
   'settings.ohpichamber.visual.goal.checker.jevMissing': 'Yargıç modeli ayarlanmamış, bu yüzden her turu küçük model kontrol eder.',
   'settings.ohpichamber.visual.goal.checker.smallModelLink': 'Küçük model ayarları',

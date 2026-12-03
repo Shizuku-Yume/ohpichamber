@@ -33,7 +33,6 @@ import {
 } from '@/components/sections/shared/SettingsSection';
 import { SettingsInfoHint } from '@/components/sections/shared/SettingsInfoHint';
 import { SettingsBackButton } from '@/components/sections/shared/SettingsCards';
-import { ClassificationProvidersPage } from '@/components/sections/classification/ClassificationProvidersPage';
 import { ProviderLogo } from '@/components/ui/ProviderLogo';
 import { cn } from '@/lib/utils';
 import { ProviderGrid } from './ProviderGrid';
@@ -60,7 +59,6 @@ import { ProviderOptionsSection } from './ProviderOptionsSection';
 import { providerOptionSettingIds } from './providerOptionRows';
 
 const ADD_PROVIDER_ID = '__add_provider__';
-const CLASSIFICATION_PAGE_ID = '__classification__';
 
 type Detail = { accounts: Accounts; selection: ProviderAccountSelection | null; configuration: ProviderConfigurationRead | null };
 
@@ -606,7 +604,6 @@ export const ProvidersPage: React.FC = () => {
   const [methodsFailed, setMethodsFailed] = React.useState(false);
   const connectRequested = useUIStore((value) => value.settingsProvidersConnectRequested);
   const openRequested = useUIStore((value) => value.settingsProvidersOpenRequested);
-  const classificationRequested = useUIStore((value) => value.settingsProvidersClassificationRequested);
 
   const current = state.directory === directory && state.runtimeKey === getRuntimeKey();
 
@@ -647,13 +644,6 @@ export const ProvidersPage: React.FC = () => {
       useUIStore.getState().setSettingsProvidersConnectRequested(false);
     }
   }, [connectRequested, current]);
-
-  React.useEffect(() => {
-    if (!classificationRequested || !current) return;
-    setCandidate('');
-    setSelected(CLASSIFICATION_PAGE_ID);
-    useUIStore.getState().setSettingsProvidersClassificationRequested(false);
-  }, [classificationRequested, current]);
 
   React.useEffect(() => {
     if (!openRequested || !current) return;
@@ -885,15 +875,6 @@ export const ProvidersPage: React.FC = () => {
     await markAuthWriteSucceeded(candidate);
   };
 
-  if (selected === CLASSIFICATION_PAGE_ID) {
-    return (
-      <ClassificationProvidersPage
-        titleLeading={<SettingsBackButton label={t('settings.providers.page.back')} onClick={backToGrid} />}
-        onOpenProvider={openProvider}
-      />
-    );
-  }
-
   if (!directory) {
     return (
       <SettingsPageLayout title={t('settings.page.providers.title')} showSaveStatus={false}>
@@ -1057,7 +1038,6 @@ export const ProvidersPage: React.FC = () => {
       onSelect={openProvider}
       onConnect={() => setSelected(ADD_PROVIDER_ID)}
       onAddKey={requestProviderKey}
-      onOpenClassification={() => setSelected(CLASSIFICATION_PAGE_ID)}
       loadFailed={connectListFailed}
       onRetry={() => { void state.refresh(); }}
     />

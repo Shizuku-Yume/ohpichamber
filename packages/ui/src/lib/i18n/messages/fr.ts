@@ -6094,6 +6094,7 @@ const part3 = {
   "settings.ohpichamber.visual.goal.checkerLabel": "Vérification de la progression",
   "settings.ohpichamber.visual.goal.checkerInfo": "Après chaque tour, le rapport de l'agent est lu pour décider si l'objectif est atteint, vous attend ou doit continuer. Le classificateur utilise le rôle de modèle juge et décide en moins d'une seconde ; le petit modèle tourne sur le fournisseur de la session.",
   "settings.ohpichamber.visual.goal.checker.smallModel": "Petit modèle",
+  "settings.ohpichamber.visual.goal.checker.classifier": "Classificateur",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "Chaque tour est vérifié par le petit modèle.",
   "settings.ohpichamber.visual.goal.checker.jevMissing": "Aucun modèle juge n'est configuré : le petit modèle vérifie donc chaque tour.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "Paramètres du petit modèle",

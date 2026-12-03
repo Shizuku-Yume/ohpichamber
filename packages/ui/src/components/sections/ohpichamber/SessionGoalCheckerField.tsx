@@ -10,10 +10,8 @@ import {
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { NumberInput } from '@/components/ui/number-input';
-import { JevAccessNote, SettingsInlineLink } from '@/components/sections/classification/JevAccessNote';
-import { openClassificationProviders } from '@/components/sections/classification/classifierSources';
+import { SettingsInlineLink } from '@/components/sections/shared/SettingsInlineLink';
 import { useI18n } from '@/lib/i18n';
-import { selectSafetyNetAvailable, useRoutingStore } from '@/stores/useRoutingStore';
 import { DEFAULT_SESSION_GOAL_MAX_AUTO_TURNS, SESSION_GOAL_MAX_AUTO_TURNS_LIMIT, type SessionGoalChecker } from '@/lib/sessionGoalTurnLimit';
 import { openModelRoleEditor } from '@/components/sections/shared/openModelRoleEditor';
 import { useUIStore } from '@/stores/useUIStore';
@@ -26,8 +24,6 @@ export const SessionGoalCheckerField: React.FC<{ disabled?: boolean }> = ({ disa
   const { t } = useI18n();
   const checker = useUIStore((state) => state.sessionGoalChecker);
   const setChecker = useUIStore((state) => state.setSessionGoalChecker);
-  const jevAvailable = useRoutingStore(selectSafetyNetAvailable);
-  const shown: SessionGoalChecker = jevAvailable ? checker : 'small-model';
 
   return (
     <div className="space-y-1">
@@ -38,29 +34,21 @@ export const SessionGoalCheckerField: React.FC<{ disabled?: boolean }> = ({ disa
       >
         <SettingsChipGroup<SessionGoalChecker>
           aria-label={t('settings.ohpichamber.visual.goal.checkerLabel')}
-          value={shown}
+          value={checker}
           onChange={setChecker}
           options={[
-            { value: 'classifier', label: 'Jev', disabled: disabled || !jevAvailable },
+            { value: 'classifier', label: t('settings.ohpichamber.visual.goal.checker.classifier'), disabled },
             { value: 'small-model', label: t('settings.ohpichamber.visual.goal.checker.smallModel'), disabled },
           ]}
         />
       </SettingsFieldRow>
-      {shown === 'classifier' ? <JevAccessNote /> : (
+      {checker === 'small-model' ? (
         <p className={SETTINGS_HELPER_CLASS}>
-          {jevAvailable
-            ? t('settings.ohpichamber.visual.goal.checker.viaSmallModel')
-            : t('settings.ohpichamber.visual.goal.checker.jevMissing')}
+          {t('settings.ohpichamber.visual.goal.checker.viaSmallModel')}
           {' '}
           <SettingsInlineLink onClick={openSmallModelSettings}>{t('settings.ohpichamber.visual.goal.checker.smallModelLink')}</SettingsInlineLink>
-          {jevAvailable ? null : (
-            <>
-              {' · '}
-              <SettingsInlineLink onClick={openClassificationProviders}>{t('settings.jevAccess.setUp')}</SettingsInlineLink>
-            </>
-          )}
         </p>
-      )}
+      ) : null}
     </div>
   );
 };

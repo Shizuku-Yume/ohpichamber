@@ -55,10 +55,10 @@ PRs in `useGitHubPrStatusStore`, and linked items in `useTrackedItemsStore`
 - Done signals rank in order: a merged PR (branch or linked) while no PR of the
   session is open or pending, then all linked issues closed with none open or
   unknown (`issueClosed` if any completed, `issueDropped` if all were dropped or
-  canceled), then Jev's `suggestDoneAt`. A closed unmerged PR counts neither way.
+  canceled), then the server-done suggestion `suggestDoneAt`. A closed unmerged PR counts neither way.
   A failed last turn, a current assist suggestion, or uncommitted files in the
   session's own worktree veto any signal; the row stays under In work and shows
-  the veto. The page makes no Jev calls of its own.
+  the veto. The page makes no classification calls of its own.
 - Stalled sessions are in work, idle, not done, and untouched for 3 days
   (`OVERVIEW_STALLED_AFTER_MS`).
 - The page reads every project's worktree list (`listProjectWorktrees`) on open
@@ -90,7 +90,7 @@ PRs in `useGitHubPrStatusStore`, and linked items in `useTrackedItemsStore`
   sessions archived and offers "Delete without teardown" in the failure toast.
 - Marking sessions done isolates failures per session and returns failed
   sessions to the caller.
-- Bulk Mark all done covers Looks done including Jev-only rows. Bulk Clean up
+- Bulk Mark all done covers Looks done including suggestion-only rows. Bulk Clean up
   all covers only worktrees with no losses (`isNothingLost`). Confirmations list
   affected items and, folded, excluded items with reasons.
 - Bulk Clean up marks all selected rows pending before starting the removal loop
@@ -107,7 +107,7 @@ The sidebar's In work block avoids bulk dismissal because it shows no evidence.
 Overview shows each row's done signal and lists every affected session in the
 confirmation dialog.
 
-### Why Jev-only rows join bulk Done but not bulk Clean up
+### Why suggestion-only rows join bulk Done but not bulk Clean up
 
 Done removes nothing and reopens on the next message, whereas Clean up deletes a
 worktree and branch and therefore requires host and git facts only.

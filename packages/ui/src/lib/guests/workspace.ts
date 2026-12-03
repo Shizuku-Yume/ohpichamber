@@ -2,7 +2,7 @@ import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 import { isSessionUnread } from '@/sync/session-unread';
 import { currentLiveTool, useSessionLiveWorkStore } from '@/sync/session-live-work';
 import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests';
-import { findAnsweringModelKey, findSessionModelKey, limitsForAnsweringModel } from '@/lib/routing/contextWindowLimits';
+import { findAnsweringModelKey, findSessionModelKey, limitsForAnsweringModel } from '@/lib/models/contextWindowLimits';
 import { HostRequestError, type GuestLoadState, type GuestSessionRecord, type GuestWorkspaceQuery, type GuestWorkspaceSnapshot, type GuestWorktree } from 'ohpichamber-sdk';
 import type { Session as CanonicalSession } from '@ohpichamber/agent-contract';
 import { useProjectsStore } from '@/stores/useProjectsStore';

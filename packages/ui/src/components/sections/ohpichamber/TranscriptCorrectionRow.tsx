@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { SettingsInlineLink } from '@/components/sections/classification/JevAccessNote';
+import { SettingsInlineLink } from '@/components/sections/shared/SettingsInlineLink';
 import { SettingsCheckboxRow, SETTINGS_HELPER_CLASS } from '@/components/sections/shared/SettingsSection';
 import { useI18n } from '@/lib/i18n';
 import { useConfigStore } from '@/stores/useConfigStore';

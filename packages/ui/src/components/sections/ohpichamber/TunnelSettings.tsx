@@ -19,7 +19,7 @@ import { useUIStore, type TimeFormatPreference } from '@/stores/useUIStore';
 import { useDurationTickerNow, useWaitingBlink } from '@/hooks/useDurationTicker';
 import { SettingsChipGroup, SettingsFieldRow, SettingsSection, SettingsStackedField, SettingsGroupTitle, SETTINGS_FIELD_LABEL_CLASS, SETTINGS_CALLOUT_TITLE_CLASS, SETTINGS_HELPER_CLASS, SETTINGS_WIDTH_SELECT_CLASS, SETTINGS_SPACE_ROW_CLASS, SETTINGS_SPACE_CHECKBOX_CLASS } from '@/components/sections/shared/SettingsSection';
 import { SettingsInfoHint } from '@/components/sections/shared/SettingsInfoHint';
-import { SETTINGS_LINK_CLASS } from '@/components/sections/classification/JevAccessNote';
+import { SETTINGS_LINK_CLASS } from '@/components/sections/shared/SettingsInlineLink';
 
 type TunnelState =
   | 'checking'

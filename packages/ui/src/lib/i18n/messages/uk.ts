@@ -6199,6 +6199,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.visual.goal.checkerLabel": "Перевірка прогресу",
   "settings.ohpichamber.visual.goal.checkerInfo": "Після кожного ходу звіт агента читається, щоб вирішити: ціль досягнута, чекає на вас чи роботу треба продовжувати. Класифікатор використовує роль моделі-судді й вирішує менш ніж за секунду; мала модель працює на провайдері самої сесії.",
   "settings.ohpichamber.visual.goal.checker.smallModel": "Мала модель",
+  "settings.ohpichamber.visual.goal.checker.classifier": "Класифікатор",
   "settings.ohpichamber.visual.goal.checker.viaSmallModel": "Кожен хід перевіряє мала модель.",
   "settings.ohpichamber.visual.goal.checker.jevMissing": "Модель-суддю не налаштовано, тож кожен хід перевіряє мала модель.",
   "settings.ohpichamber.visual.goal.checker.smallModelLink": "Налаштування малої моделі",

@@ -117,9 +117,6 @@ capabilities use `RuntimeAPIs` and `runtimeFetch`.
   not restore a model previously used with that agent.
 - Persisted selections hydrate once: history reloads cannot overwrite newer
   saved picks or convert inherited effort into an explicit choice.
-- Saved Auto remains authoritative over routed models in history because the
-  server resolves the sentinel per turn; restore waits for routing availability
-  and live router switches keep Auto displayed.
 - Main chat reconciles its global send agent with the session's displayed agent;
   controlled chats update only their own selection, carrying current effort when
   a new agent has no saved level for that model.

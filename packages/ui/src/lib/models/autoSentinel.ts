@@ -12,3 +12,28 @@ export const isRetiredAutoSelection = (providerId: string | null | undefined, mo
 // halves match. Accepts the already-split shape `parseModelSelector` returns.
 export const isRetiredAutoSelector = (parsed: { providerId?: string | null; modelId?: string | null } | null | undefined): boolean =>
   isRetiredAutoSelection(parsed?.providerId, parsed?.modelId);
+
+// Drops every entry whose value is the sentinel from a hydrated selection map,
+// so a persisted Auto pick rehydrates as no selection. Returns the input map
+// unchanged when nothing was dropped (identity, so callers can cheaply skip
+// downstream work), else a new map.
+export const dropRetiredAutoSelections = <K, V extends { providerId?: string | null; modelId?: string | null }>(
+  map: Map<K, V>,
+): Map<K, V> => {
+  let dropped = false;
+  const next = new Map<K, V>();
+  for (const [key, value] of map) {
+    if (isRetiredAutoSelector(value)) {
+      dropped = true;
+      continue;
+    }
+    next.set(key, value);
+  }
+  return dropped ? next : map;
+};
+
+// A single persisted selection value: the sentinel becomes null (no selection),
+// anything else passes through.
+export const dropRetiredAutoSelection = <V extends { providerId?: string | null; modelId?: string | null }>(
+  value: V | null | undefined,
+): V | null => (value && isRetiredAutoSelector(value) ? null : value ?? null);

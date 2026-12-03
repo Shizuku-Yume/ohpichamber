@@ -1,4 +1,5 @@
 import { modelRefKey } from '@ohpichamber/agent-contract';
+import { dropRetiredAutoSelections, dropRetiredAutoSelection, isRetiredAutoSelection } from "@/lib/models/autoSentinel";
 /**
  * Selection Store — per-session model, agent, and variant selections.
  * Extracted from session-ui-store for subscription isolation.
@@ -360,15 +361,32 @@ export const useSelectionStore = create<SelectionState>()(
           })
         }
 
+        // The retired Auto sentinel is dropped on hydrate: any persisted Auto
+        // selection rehydrates as no selection, so resolution falls to the default.
+        const hydratedSessionModels = persisted.sessionModelSelections
+          ? dropRetiredAutoSelections(new Map(persisted.sessionModelSelections))
+          : currentState.sessionModelSelections;
+        const hydratedAgentModels = new Map<string, Map<string, ModelSelection>>();
+        for (const [sessionId, agents] of agentModelSelections) {
+          hydratedAgentModels.set(sessionId, dropRetiredAutoSelections(agents));
+        }
+        // A persisted Auto last-used provider rehydrates as none; a genuine one
+        // survives, an absent one keeps the current state.
+        const persistedLastUsed = persisted?.lastUsedProvider ?? null;
+        const lastUsedProvider = persistedLastUsed === null
+          ? currentState.lastUsedProvider
+          : isRetiredAutoSelection(persistedLastUsed.providerID, persistedLastUsed.modelID)
+            ? null
+            : persistedLastUsed;
         return {
           ...currentState,
-          lastUsedProvider: persisted?.lastUsedProvider ?? currentState.lastUsedProvider,
-          sessionModelSelections: persisted.sessionModelSelections ? new Map(persisted.sessionModelSelections) : currentState.sessionModelSelections,
+          lastUsedProvider,
+          sessionModelSelections: hydratedSessionModels,
           sessionAgentSelections: persisted.sessionAgentSelections ? new Map(persisted.sessionAgentSelections) : currentState.sessionAgentSelections,
           sessionPickedAgents: persisted.sessionPickedAgents ? new Map(persisted.sessionPickedAgents) : currentState.sessionPickedAgents,
           sessionFollowedAgents: persisted.sessionFollowedAgents ? new Map(persisted.sessionFollowedAgents) : currentState.sessionFollowedAgents,
           sessionFollowedModels: persisted.sessionFollowedModels ? new Map(persisted.sessionFollowedModels) : currentState.sessionFollowedModels,
-          sessionAgentModelSelections: agentModelSelections,
+          sessionAgentModelSelections: hydratedAgentModels,
           agentModelVariantSelections,
           agentModelReasoningEffortSelections,
         }

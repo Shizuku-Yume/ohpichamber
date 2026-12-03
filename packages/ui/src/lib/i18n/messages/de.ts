@@ -32,7 +32,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -245,7 +244,6 @@ export const dict = {
   ...imageToolI18n.de,
   ...sharePagesI18n.de,
   ...receivedPagesI18n.de,
-  ...memoryDreamingI18n.de,
   ...usageToolI18n.de,
   ...externalOpenCodePluginI18n.de,
   ...ohpichamberToolsLayoutI18n.de,
@@ -2714,7 +2712,6 @@ export const dict = {
   "commandPalette.item.showContextUsage": "Kontextnutzung anzeigen",
   "commandPalette.item.toggleTerminal": "Terminal umschalten",
   "commandPalette.item.cycleTheme": "Thema wechseln",
-  "commandPalette.item.showOpenCodeStatus": "Diagnoseverlauf anzeigen",
   "commandPalette.item.toggleMemoryDebug": "Memory-Debug-Panel umschalten",
   "commandPalette.item.pinSession": "Sitzung anheften oder lösen",
   "commandPalette.item.copySessionId": "Sitzungs-ID kopieren",
@@ -5860,7 +5857,6 @@ export const dict = {
   "settings.ohpichamber.defaults.field.defaultModel": "Standardmodell",
   "settings.ohpichamber.defaults.field.defaultThinking": "Standard-Denken",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "Denken",
-  "settings.ohpichamber.defaults.field.defaultAgent": "Standard-Agent",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "Konfiguriertes Modell des Agents automatisch anwenden",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "Konfiguriertes Modell des Agents automatisch anwenden",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "Wenn ein Agent für eine neue Sitzung ausgewählt wird, starte sie mit dem Modell, das dieser Agent festlegt.",
@@ -5871,7 +5867,6 @@ export const dict = {
   "settings.ohpichamber.defaults.field.sessionWarming": "Prompt-Cache-Wärmung im Arbeitsbereich",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "Nutzt die native Prompt-Cache-Wärmung für diesen Arbeitsbereich. Anfragen können Kosten verursachen; der konfigurierte Modus garantiert weder Cache-Treffer noch aktive Ausführung.",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "Löschdialog anzeigen",
-  "settings.ohpichamber.defaults.smallModel.thinking": "Denken",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "Vorschau-fähige Dateien im Vorschaumodus öffnen",
   "settings.ohpichamber.defaults.field.openFilesPreview": "Vorschau-fähige Dateien im Vorschaumodus öffnen",
   "settings.ohpichamber.defaults.option.default": "Standard",
@@ -6435,7 +6430,6 @@ export const dict = {
   "settings.ohpichamber.desktopNetwork.field.macMenuBarAria": "OhPiChamber in der macOS-Menüleiste anzeigen",
   "settings.ohpichamber.desktopNetwork.field.macMenuBar": "OhPiChamber in der Menüleiste anzeigen",
   "settings.ohpichamber.desktopNetwork.field.macMenuBarDescription": "Erfordert einen Neustart der App. Wenn deaktiviert, erstellt OhPiChamber weder den Menüleisten-Eintrag noch führt es dessen Sitzungs-, Genehmigungs- und Nutzungsaktualisierungen aus.",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "Kleines Modell",
   "settings.voice.page.provider.openai": "OpenAI",
   "settings.ohpichamber.visual.section.colorModeAndTheme": "Farbmodus & Theme",
   "settings.ohpichamber.visual.section.densityAndType": "Dichte & Typografie",
@@ -8194,9 +8188,6 @@ export const dict = {
   "settings.providers.accounts.info": "Chats nutzen das aktive Konto. Ein neu hinzugefügtes Konto wird aktiv.",
   "settings.providers.accounts.add": "Konto hinzufügen",
   "settings.providers.accounts.active": "Aktiv",
-  "settings.ohpichamber.defaults.field.fallbackModel": "Ausweichmodell",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "Keins",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "Denken des Ausweichmodells",
   "settings.ohpichamber.defaults.newSessionsTitle": "Neue Sitzungen",
   "settings.ohpichamber.defaults.field.model": "Modell",
   "settings.ohpichamber.defaults.field.agent": "Agent",
@@ -8934,7 +8925,6 @@ export const dict = {
   "settings.ohpichamber.defaults.warming.failed": "Gespeichert; aktive Worker konnten den Modus nicht anwenden.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "Gespeichert; keine aktiven Worker zum Anwenden vorhanden.",
   "settings.ohpichamber.defaults.warming.partialWrite": "Die native Konfiguration wurde gespeichert, aber die Revision konnte nicht bestätigt werden und die Live-Anwendung wurde nicht gestartet. Vor einer weiteren Änderung neu laden.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "Modell überschreiben",
   "settings.ohpichamber.defaults.option.defaultLowercase": "Standard",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",
@@ -8955,7 +8945,6 @@ export const dict = {
   "settings.ohpichamber.visual.option.chatRenderMode.live.label": "Live",
   "settings.ohpichamber.visual.option.chatRenderMode.live.description": "Streamt den Text und Werkzeuge des Assistenten, sobald sie eintreffen.",
   "settings.magicPrompts.page.status.usingSavedOverride": "Gespeicherte Überschreibung wird verwendet",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "Walkthrough-Modell",
   "settings.ohpichamber.visual.section.chatDisplay": "Anzeige",
   "settings.ohpichamber.visual.section.chatMessageOptions": "Nachrichtenoptionen",
   "settings.gitlab.title": "GitLab",

@@ -32,7 +32,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -239,7 +238,6 @@ const part1 = {
   ...imageToolI18n.en,
   ...sharePagesI18n.en,
   ...receivedPagesI18n.en,
-  ...memoryDreamingI18n.en,
   ...usageToolI18n.en,
   ...externalOpenCodePluginI18n.en,
   ...ohpichamberToolsLayoutI18n.en,
@@ -3003,7 +3001,6 @@ const part2 = {
   "commandPalette.item.showContextUsage": "Show Context Usage",
   "commandPalette.item.toggleTerminal": "Toggle Terminal",
   "commandPalette.item.cycleTheme": "Cycle theme",
-  "commandPalette.item.showOpenCodeStatus": "Show diagnostic timeline",
   "commandPalette.item.toggleMemoryDebug": "Toggle memory debug panel",
   "commandPalette.item.pinSession": "Pin or unpin session",
   "commandPalette.item.copySessionId": "Copy session ID",
@@ -5923,7 +5920,6 @@ const part3 = {
   "settings.ohpichamber.defaults.field.defaultModel": "Default model",
   "settings.ohpichamber.defaults.field.defaultThinking": "Default thinking",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "Thinking",
-  "settings.ohpichamber.defaults.field.defaultAgent": "Default agent",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "Auto-apply agent's configured model",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "Auto-apply agent's configured model",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "When an agent is picked for a new session, start it on the model that agent pins.",
@@ -5934,8 +5930,6 @@ const part3 = {
   "settings.ohpichamber.defaults.field.sessionWarming": "Keep idle sessions warm",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "Uses native prompt cache warming for this workspace. Requests may incur provider charges; configured mode does not guarantee a cache hit or active execution.",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "Show deletion dialog",
-  "settings.ohpichamber.defaults.smallModel.thinking": "Thinking",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "Small model",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "Open previewable files in preview mode",
   "settings.ohpichamber.defaults.field.openFilesPreview": "Open previewable files in preview mode",
   "settings.ohpichamber.defaults.option.default": "Default",
@@ -8202,9 +8196,6 @@ const part4 = {
   "settings.providers.accounts.info": "Chats use the active account. A newly added account becomes active.",
   "settings.providers.accounts.add": "Add account",
   "settings.providers.accounts.active": "Active",
-  "settings.ohpichamber.defaults.field.fallbackModel": "Fallback model",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "None",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "Fallback model thinking",
   "settings.ohpichamber.defaults.newSessionsTitle": "New sessions",
   "settings.ohpichamber.defaults.field.model": "Model",
   "settings.ohpichamber.defaults.field.agent": "Agent",
@@ -8982,8 +8973,6 @@ const part4 = {
   "settings.ohpichamber.defaults.warming.failed": "Saved; active workers failed to apply this mode.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "Saved; no active workers to apply this mode.",
   "settings.ohpichamber.defaults.warming.partialWrite": "Native configuration was saved, but the revision could not be committed and live application did not start. Reload before changing this setting again.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "Override model",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "Walkthrough model",
   "settings.ohpichamber.defaults.option.defaultLowercase": "default",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",

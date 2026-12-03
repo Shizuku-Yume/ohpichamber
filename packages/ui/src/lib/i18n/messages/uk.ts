@@ -33,7 +33,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -256,7 +255,6 @@ export const dict: Record<I18nKey, string> = {
   ...imageToolI18n.uk,
   ...sharePagesI18n.uk,
   ...receivedPagesI18n.uk,
-  ...memoryDreamingI18n.uk,
   ...usageToolI18n.uk,
   ...externalOpenCodePluginI18n.uk,
   ...ohpichamberToolsLayoutI18n.uk,
@@ -2956,7 +2954,6 @@ export const dict: Record<I18nKey, string> = {
   "commandPalette.item.showContextUsage": "Показати використання контексту",
   "commandPalette.item.toggleTerminal": "Перемкнути термінал",
   "commandPalette.item.cycleTheme": "Перемкнути тему",
-  "commandPalette.item.showOpenCodeStatus": "Показати хронологію діагностики",
   "commandPalette.item.toggleMemoryDebug": "Показати/сховати панель memory debug",
   "commandPalette.item.pinSession": "Прикріпити або відкріпити сесію",
   "commandPalette.item.copySessionId": "Скопіювати ID сесії",
@@ -5886,7 +5883,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.defaultModel": "Модель за замовчуванням",
   "settings.ohpichamber.defaults.field.defaultThinking": "Мислення за замовчуванням",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "Мислення",
-  "settings.ohpichamber.defaults.field.defaultAgent": "Агент за замовчуванням",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "Автоматично застосовувати налаштовану модель агента",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "Автоматично застосовувати налаштовану модель агента",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "Коли для нової сесії вибирається агент, запускати її з моделлю, яку закріплює цей агент.",
@@ -5896,8 +5892,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.showDeletionDialogAria": "Показати діалогове вікно видалення",
   "settings.ohpichamber.defaults.field.sessionWarming": "Прогрівання кешу запитів робочого простору",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "Використовує вбудоване прогрівання кешу в цьому робочому просторі. Запити можуть бути платними; налаштований режим не гарантує влучання в кеш або активного виконання.",
-  "settings.ohpichamber.defaults.smallModel.thinking": "Мислення",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "Small model",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "Показати діалогове вікно видалення",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "Відкривати файли з підтримкою перегляду в режимі попереднього перегляду",
   "settings.ohpichamber.defaults.field.openFilesPreview": "Відкривати файли з підтримкою перегляду в режимі попереднього перегляду",
@@ -8195,9 +8189,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.providers.accounts.info": "Чати використовують активний акаунт. Щойно доданий акаунт стає активним.",
   "settings.providers.accounts.add": "Додати акаунт",
   "settings.providers.accounts.active": "Активний",
-  "settings.ohpichamber.defaults.field.fallbackModel": "Запасна модель",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "Немає",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "Мислення запасної моделі",
   "settings.ohpichamber.defaults.newSessionsTitle": "Нові сесії",
   "settings.ohpichamber.defaults.field.model": "Модель",
   "settings.ohpichamber.defaults.field.agent": "Агент",
@@ -8935,8 +8926,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.warming.failed": "Збережено; активні робочі процеси не змогли застосувати цей режим.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "Збережено; немає активних робочих процесів для застосування цього режиму.",
   "settings.ohpichamber.defaults.warming.partialWrite": "Вбудовану конфігурацію збережено, але не вдалося зафіксувати ревізію й застосування до активних сеансів не розпочалося. Перезавантажте сторінку перед повторною зміною цього налаштування.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "Модель заміни",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "Модель для розбору",
   "settings.ohpichamber.defaults.option.defaultLowercase": "за замовчуванням",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",

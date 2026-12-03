@@ -33,7 +33,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -246,7 +245,6 @@ export const dict: Record<I18nKey, string> = {
   ...imageToolI18n.ja,
   ...sharePagesI18n.ja,
   ...receivedPagesI18n.ja,
-  ...memoryDreamingI18n.ja,
   ...usageToolI18n.ja,
   ...externalOpenCodePluginI18n.ja,
   ...ohpichamberToolsLayoutI18n.ja,
@@ -3002,7 +3000,6 @@ export const dict: Record<I18nKey, string> = {
   "commandPalette.item.showContextUsage": "コンテキスト使用量を表示",
   "commandPalette.item.toggleTerminal": "ターミナルの切り替え",
   "commandPalette.item.cycleTheme": "テーマを順に切替",
-  "commandPalette.item.showOpenCodeStatus": "診断タイムラインを表示",
   "commandPalette.item.toggleMemoryDebug": "メモリデバッグパネルの切替",
   "commandPalette.item.pinSession": "セッションをピン留め/解除",
   "commandPalette.item.copySessionId": "セッションIDをコピー",
@@ -5919,7 +5916,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.defaultModel": "デフォルトモデル",
   "settings.ohpichamber.defaults.field.defaultThinking": "デフォルト思考",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "思考",
-  "settings.ohpichamber.defaults.field.defaultAgent": "デフォルト Agent",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "Agent に設定されたモデルを自動適用",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "Agent に設定されたモデルを自動適用",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "新しいセッションで Agent を選択した際、その Agent が固定しているモデルで開始します。",
@@ -5929,8 +5925,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.showDeletionDialogAria": "削除ダイアログを表示",
   "settings.ohpichamber.defaults.field.sessionWarming": "ワークスペースのプロンプトキャッシュ予熱",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "このワークスペースでネイティブのプロンプトキャッシュ予熱を使用します。リクエストには料金が発生する場合があります。設定モードはキャッシュヒットや実行中であることを保証しません。",
-  "settings.ohpichamber.defaults.smallModel.thinking": "思考",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "スモールモデル",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "削除ダイアログを表示",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "プレビュー可能なファイルをプレビューモードで開く",
   "settings.ohpichamber.defaults.field.openFilesPreview": "プレビュー可能なファイルをプレビューモードで開く",
@@ -8195,9 +8189,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.providers.accounts.info": "チャットはアクティブなアカウントを使います。追加したアカウントはアクティブになります。",
   "settings.providers.accounts.add": "アカウントを追加",
   "settings.providers.accounts.active": "アクティブ",
-  "settings.ohpichamber.defaults.field.fallbackModel": "フォールバックモデル",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "なし",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "フォールバックモデルの思考",
   "settings.ohpichamber.defaults.newSessionsTitle": "新しいセッション",
   "settings.ohpichamber.defaults.field.model": "モデル",
   "settings.ohpichamber.defaults.field.agent": "Agent",
@@ -8935,8 +8926,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.warming.failed": "保存済み。稼働中のワーカーへの適用に失敗しました。",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "保存済み。適用対象の稼働中ワーカーはありません。",
   "settings.ohpichamber.defaults.warming.partialWrite": "ネイティブ設定は保存されましたが、リビジョンを確定できず、稼働中セッションへの適用は開始されませんでした。この設定を再度変更する前に再読み込みしてください。",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "上書きモデル",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "ウォークスルーのモデル",
   "settings.ohpichamber.defaults.option.defaultLowercase": "デフォルト",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",

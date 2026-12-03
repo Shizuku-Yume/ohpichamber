@@ -33,7 +33,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -246,7 +245,6 @@ export const dict: Record<I18nKey, string> = {
   ...imageToolI18n.ko,
   ...sharePagesI18n.ko,
   ...receivedPagesI18n.ko,
-  ...memoryDreamingI18n.ko,
   ...usageToolI18n.ko,
   ...externalOpenCodePluginI18n.ko,
   ...ohpichamberToolsLayoutI18n.ko,
@@ -3002,7 +3000,6 @@ export const dict: Record<I18nKey, string> = {
   "commandPalette.item.showContextUsage": "컨텍스트 사용량 표시",
   "commandPalette.item.toggleTerminal": "토글 터미널",
   "commandPalette.item.cycleTheme": "테마 순환",
-  "commandPalette.item.showOpenCodeStatus": "진단 타임라인 표시",
   "commandPalette.item.toggleMemoryDebug": "메모리 디버그 패널 토글",
   "commandPalette.item.pinSession": "세션 고정 또는 고정 해제",
   "commandPalette.item.copySessionId": "세션 ID 복사",
@@ -5886,7 +5883,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.defaultModel": "기본 모델",
   "settings.ohpichamber.defaults.field.defaultThinking": "기본 Thinking",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "Thinking",
-  "settings.ohpichamber.defaults.field.defaultAgent": "기본 에이전트",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "에이전트에 설정된 모델 자동 적용",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "에이전트에 설정된 모델 자동 적용",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "새 세션에 에이전트를 선택하면 해당 에이전트가 고정한 모델로 시작합니다.",
@@ -5896,8 +5892,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.showDeletionDialogAria": "삭제 확인 대화상자 표시",
   "settings.ohpichamber.defaults.field.sessionWarming": "작업 공간 프롬프트 캐시 예열",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "이 작업 공간에서 네이티브 프롬프트 캐시 예열을 사용합니다. 요청에 요금이 부과될 수 있으며 설정된 모드는 캐시 적중이나 실제 실행을 보장하지 않습니다.",
-  "settings.ohpichamber.defaults.smallModel.thinking": "사고",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "스몰 모델",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "삭제 확인 대화상자 표시",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "미리보기 가능한 파일을 미리보기 모드로 열기",
   "settings.ohpichamber.defaults.field.openFilesPreview": "미리보기 가능한 파일을 미리보기 모드로 열기",
@@ -8195,9 +8189,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.providers.accounts.info": "채팅은 활성 계정을 사용합니다. 새로 추가한 계정이 활성 계정이 됩니다.",
   "settings.providers.accounts.add": "계정 추가",
   "settings.providers.accounts.active": "활성",
-  "settings.ohpichamber.defaults.field.fallbackModel": "대체 모델",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "없음",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "대체 모델 Thinking",
   "settings.ohpichamber.defaults.newSessionsTitle": "새 세션",
   "settings.ohpichamber.defaults.field.model": "모델",
   "settings.ohpichamber.defaults.field.agent": "에이전트",
@@ -8935,8 +8926,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.warming.failed": "저장됨. 활성 워커에 적용하지 못했습니다.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "저장됨. 적용할 활성 워커가 없습니다.",
   "settings.ohpichamber.defaults.warming.partialWrite": "네이티브 설정은 저장되었지만 리비전을 확정하지 못했고 실행 중 세션에 적용을 시작하지 않았습니다. 이 설정을 다시 변경하기 전에 새로고침하세요.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "재정의 모델",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "워크스루 모델",
   "settings.ohpichamber.defaults.option.defaultLowercase": "기본값",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",

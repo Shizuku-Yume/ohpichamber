@@ -33,7 +33,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -2895,7 +2894,6 @@ export const dict: Record<I18nKey, string> = {
   "commandPalette.item.showContextUsage": "إظهار استخدام السياق",
   "commandPalette.item.toggleTerminal": "إظهار/إخفاء الطرفية",
   "commandPalette.item.cycleTheme": "التبديل بين السمات",
-  "commandPalette.item.showOpenCodeStatus": "إظهار السجل الزمني للتشخيص",
   "commandPalette.item.toggleMemoryDebug": "إظهار/إخفاء لوحة تصحيح الذاكرة",
   "commandPalette.item.pinSession": "تثبيت الجلسة أو إلغاء تثبيتها",
   "commandPalette.item.copySessionId": "نسخ معرّف الجلسة",
@@ -3916,7 +3914,6 @@ export const dict: Record<I18nKey, string> = {
   ...imageToolI18n.ar,
   ...sharePagesI18n.ar,
   ...receivedPagesI18n.ar,
-  ...memoryDreamingI18n.ar,
   ...usageToolI18n.ar,
   ...externalOpenCodePluginI18n.ar,
   ...ohpichamberToolsLayoutI18n.ar,
@@ -6010,7 +6007,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.defaultModel": "النموذج الافتراضي",
   "settings.ohpichamber.defaults.field.defaultThinking": "مستوى التفكير الافتراضي",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "التفكير",
-  "settings.ohpichamber.defaults.field.defaultAgent": "الوكيل الافتراضي",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "التطبيق التلقائي للنموذج المكوّن للوكيل",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "التطبيق التلقائي للنموذج المكوّن للوكيل",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "عند اختيار وكيل لجلسة جديدة، ابدأها بالنموذج الذي يثبته هذا الوكيل.",
@@ -6021,8 +6017,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.sessionWarming": "إبقاء الجلسات الخاملة نشطة",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "يستخدم تدفئة ذاكرة التخزين المؤقت للمطالبات الأصلية لمساحة العمل هذه. قد تتكبد الطلبات رسومًا من الموفر؛ لا يضمن الوضع المكوّن إصابة ذاكرة التخزين المؤقت أو التنفيذ النشط.",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "إظهار نافذة تأكيد الحذف",
-  "settings.ohpichamber.defaults.smallModel.thinking": "التفكير",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "النموذج الصغير",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "فتح الملفات القابلة للمعاينة في وضع المعاينة",
   "settings.ohpichamber.defaults.field.openFilesPreview": "فتح الملفات القابلة للمعاينة في وضع المعاينة",
   "settings.ohpichamber.defaults.option.default": "افتراضي",
@@ -6039,8 +6033,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.warming.failed": "تم الحفظ؛ تعذّر على العمال النشطين تطبيق هذا الوضع.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "تم الحفظ؛ لا يوجد عمال نشطون لتطبيق هذا الوضع.",
   "settings.ohpichamber.defaults.warming.partialWrite": "حُفظت التهيئة الأصلية، لكن تعذّر تثبيت المراجعة ولم يبدأ التطبيق المباشر. أعد التحميل قبل تغيير هذا الإعداد مجددًا.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "النموذج البديل",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "نموذج جولة الشرح",
   "settings.ohpichamber.defaults.option.defaultLowercase": "افتراضي",
   "settings.ohpichamber.git.title": "تفضيلات Git",
   "settings.ohpichamber.git.changesViewTitle": "عرض التغييرات",
@@ -8280,9 +8272,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.providers.accounts.info": "تستخدم المحادثات الحساب النشط. يصبح الحساب المضاف حديثًا هو النشط.",
   "settings.providers.accounts.add": "إضافة حساب",
   "settings.providers.accounts.active": "نشط",
-  "settings.ohpichamber.defaults.field.fallbackModel": "النموذج الاحتياطي",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "لا شيء",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "مستوى تفكير النموذج الاحتياطي",
   "settings.ohpichamber.defaults.newSessionsTitle": "الجلسات الجديدة",
   "settings.ohpichamber.defaults.field.model": "النموذج",
   "settings.ohpichamber.defaults.field.agent": "الوكيل",

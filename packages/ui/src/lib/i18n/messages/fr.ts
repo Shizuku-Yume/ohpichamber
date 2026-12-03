@@ -32,7 +32,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -245,7 +244,6 @@ const part1 = {
   ...imageToolI18n.fr,
   ...sharePagesI18n.fr,
   ...receivedPagesI18n.fr,
-  ...memoryDreamingI18n.fr,
   ...usageToolI18n.fr,
   ...externalOpenCodePluginI18n.fr,
   ...ohpichamberToolsLayoutI18n.fr,
@@ -2696,7 +2694,6 @@ const part2 = {
   "commandPalette.item.showContextUsage": "Afficher l'utilisation du contexte",
   "commandPalette.item.toggleTerminal": "Basculer le terminal",
   "commandPalette.item.cycleTheme": "Changer de thème",
-  "commandPalette.item.showOpenCodeStatus": "Afficher la chronologie des diagnostics",
   "commandPalette.item.toggleMemoryDebug": "Basculer le panneau de débogage mémoire",
   "commandPalette.item.pinSession": "Épingler ou désépingler la session",
   "commandPalette.item.copySessionId": "Copier l'ID de session",
@@ -5795,7 +5792,6 @@ const part3 = {
   "settings.ohpichamber.defaults.field.defaultModel": "Modèle par défaut",
   "settings.ohpichamber.defaults.field.defaultThinking": "Pensée par défaut",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "Pensée",
-  "settings.ohpichamber.defaults.field.defaultAgent": "Agent par défaut",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "Appliquer automatiquement le modèle configuré de l’agent",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "Appliquer automatiquement le modèle configuré de l’agent",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "Lorsqu’un agent est sélectionné pour une nouvelle session, démarrer sur le modèle fixé par cet agent.",
@@ -5805,8 +5801,6 @@ const part3 = {
   "settings.ohpichamber.defaults.field.showDeletionDialogAria": "Afficher la boîte de dialogue de suppression",
   "settings.ohpichamber.defaults.field.sessionWarming": "Préchauffage du cache de requêtes de cet espace de travail",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "Utilise le préchauffage natif du cache pour cet espace de travail. Les requêtes peuvent être facturées ; le mode configuré ne garantit ni succès du cache ni exécution active.",
-  "settings.ohpichamber.defaults.smallModel.thinking": "Pensée",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "Petit modèle",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "Afficher la boîte de dialogue de suppression",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "Ouvrir les fichiers prévisualisables en mode aperçu",
   "settings.ohpichamber.defaults.field.openFilesPreview": "Ouvrir les fichiers prévisualisables en mode aperçu",
@@ -8203,9 +8197,6 @@ const part4 = {
   "settings.providers.accounts.info": "Les discussions utilisent le compte actif. Un compte ajouté devient actif.",
   "settings.providers.accounts.add": "Ajouter un compte",
   "settings.providers.accounts.active": "Actif",
-  "settings.ohpichamber.defaults.field.fallbackModel": "Modèle de secours",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "Aucun",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "Pensée du modèle de secours",
   "settings.ohpichamber.defaults.newSessionsTitle": "Nouvelles sessions",
   "settings.ohpichamber.defaults.field.model": "Modèle",
   "settings.ohpichamber.defaults.field.agent": "Agent",
@@ -8943,8 +8934,6 @@ const part4 = {
   "settings.ohpichamber.defaults.warming.failed": "Enregistré ; les processus actifs n’ont pas pu appliquer ce mode.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "Enregistré ; aucun processus actif auquel appliquer ce mode.",
   "settings.ohpichamber.defaults.warming.partialWrite": "La configuration native a été enregistrée, mais la révision n’a pas pu être validée et l’application en direct n’a pas démarré. Rechargez avant de modifier à nouveau ce réglage.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "Modèle de remplacement",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "Modèle du parcours",
   "settings.ohpichamber.defaults.option.defaultLowercase": "défaut",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",

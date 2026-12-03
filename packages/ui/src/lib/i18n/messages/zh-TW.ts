@@ -33,7 +33,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -246,7 +245,6 @@ export const dict: Record<I18nKey, string> = {
   ...imageToolI18n['zh-TW'],
   ...sharePagesI18n['zh-TW'],
   ...receivedPagesI18n['zh-TW'],
-  ...memoryDreamingI18n['zh-TW'],
   ...usageToolI18n['zh-TW'],
   ...externalOpenCodePluginI18n['zh-TW'],
   ...ohpichamberToolsLayoutI18n['zh-TW'],
@@ -2972,7 +2970,6 @@ export const dict: Record<I18nKey, string> = {
   "commandPalette.item.showContextUsage": "顯示上下文用量",
   "commandPalette.item.toggleTerminal": "切換終端機",
   "commandPalette.item.cycleTheme": "輪換主題",
-  "commandPalette.item.showOpenCodeStatus": "顯示診斷時間軸",
   "commandPalette.item.toggleMemoryDebug": "切換記憶體偵錯面板",
   "commandPalette.item.pinSession": "釘選或取消釘選會話",
   "commandPalette.item.copySessionId": "複製會話 ID",
@@ -5769,7 +5766,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.defaultModel": "預設模型",
   "settings.ohpichamber.defaults.field.defaultThinking": "預設思考模式",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "思考模式",
-  "settings.ohpichamber.defaults.field.defaultAgent": "預設 Agent",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "自動套用 Agent 設定的模型",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "自動套用 Agent 設定的模型",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "為新工作階段選擇 Agent 時，使用該 Agent 固定的模型。",
@@ -5779,8 +5775,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.showDeletionDialogAria": "顯示刪除對話方塊",
   "settings.ohpichamber.defaults.field.sessionWarming": "工作區提示快取預熱",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "為此工作區使用原生提示快取預熱。請求可能產生費用；設定的模式不保證快取命中或實際執行。",
-  "settings.ohpichamber.defaults.smallModel.thinking": "思考",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "小模型",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "顯示刪除對話方塊",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "以預覽模式開啟可預覽檔案",
   "settings.ohpichamber.defaults.field.openFilesPreview": "以預覽模式開啟可預覽檔案",
@@ -8186,9 +8180,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.providers.accounts.info": "聊天會使用目前啟用的帳號。新加入的帳號會成為啟用帳號。",
   "settings.providers.accounts.add": "新增帳號",
   "settings.providers.accounts.active": "使用中",
-  "settings.ohpichamber.defaults.field.fallbackModel": "備用模型",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "無",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "備用模型思考模式",
   "settings.ohpichamber.defaults.newSessionsTitle": "新工作階段",
   "settings.ohpichamber.defaults.field.model": "模型",
   "settings.ohpichamber.defaults.field.agent": "Agent",
@@ -8926,8 +8917,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.warming.failed": "已儲存；活動工作程序無法套用此模式。",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "已儲存；沒有可套用此模式的活動工作程序。",
   "settings.ohpichamber.defaults.warming.partialWrite": "原生設定已儲存，但修訂版本無法提交，且尚未開始套用至活動工作階段。再次變更此設定前請重新載入。",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "覆寫模型",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "導讀模型",
   "settings.ohpichamber.defaults.option.defaultLowercase": "預設",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",

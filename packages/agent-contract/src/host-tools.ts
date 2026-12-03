@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { JsonValue } from './primitives.ts';
 
 export interface HostToolActionDefinition {
   readonly action: string;

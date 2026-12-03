@@ -70,7 +70,7 @@ curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scrip
 ohpichamber --ui-password your-strong-password
 ```
 
-You can also install the CLI directly with `bun add -g ohpichamber` or `npm install -g ohpichamber`. Open the URL printed by the CLI (default `http://localhost:3000`) and sign in with your UI password. Common options and subcommands include `--port`, `--lan`, `tunnel`, `startup enable`, and `connect-url --qr`.
+You can also install the CLI directly with `bun add -g ohpichamber` or `npm install -g ohpichamber`. The first start downloads the Agent runtime for your platform (about 250 MB) from the GitHub release; on a machine without GitHub access, point `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` at a copy of the release's `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz`. Open the URL printed by the CLI (default `http://localhost:3000`) and sign in with your UI password. Common options and subcommands include `--port`, `--lan`, `tunnel`, `startup enable`, and `connect-url --qr`.
 
 When no other `omp` binary is present on `PATH`, OhPiChamber provides a bundled `omp` command (`~/.local/bin/omp` on Linux and macOS, `omp.cmd` on Windows, `/usr/local/bin/omp` in Docker) sharing `~/.omp/agent` with the app, and defers automatically to any user-installed `omp`.
 

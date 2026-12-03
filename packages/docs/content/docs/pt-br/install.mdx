@@ -18,7 +18,7 @@ Baixe os arquivos publicados em [GitHub Releases](https://github.com/Shizuku-Yum
 | Plataforma | Arquivo ou imagem |
 | --- | --- |
 | Linux x64 (computador) | `OhPiChamber-<version>-linux-x86_64.AppImage` |
-| Linux x64 (servidor web independente) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) |
+| Linux x64 (servidor web independente) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) com `ohpichamber-agent-runtime-<version>-linux-x64.tar.gz` |
 | Windows | Instalador: `OhPiChamber-<version>-win-<arch>.exe`; pastas para testar a versão portátil: `win-unpacked/` (x64), `win-arm64-unpacked/` (arm64) |
 | Android | `OhPiChamber-<version>-<build>-android.apk` |
 | Docker `linux/amd64` | Imagem local criada pelo Docker Compose (`Dockerfile`) |
@@ -57,7 +57,7 @@ O `App.ipa` sem assinatura é gerado pelo fluxo de compilação para dispositivo
 
 ## Web + PWA
 
-Executar o servidor do OhPiChamber requer o cumprimento dos pré-requisitos: Node.js 24.14+ para o gateway do host, Bun 1.3.14+ no PATH para o serviço de agentes e git.
+Executar o OhPiChamber requer Node.js 24.14+ para o gateway do host e git. A CLI traz seu próprio Bun e OMP.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
@@ -65,6 +65,12 @@ ohpichamber --ui-password be-creative-here
 ```
 
 Abra a URL que a CLI imprime (geralmente `http://localhost:3000`). Digite sua senha de UI na tela de login para entrar. Após o login, você verá a lista de sessões do OhPiChamber. Para deixá-lo à mão, use a opção "Instalar" do seu navegador na barra de endereço para adicioná-lo como um app.
+
+### A primeira execução baixa o runtime do agente
+
+O pacote npm não inclui o runtime do agente (Bun, OMP e suas bibliotecas nativas) porque o registro do npm não aceita um pacote desse tamanho. Na primeira vez que `ohpichamber` inicia um servidor, ele baixa o runtime para a sua plataforma na versão correspondente no GitHub (cerca de 250 MB), verifica-o com o checksum incluído no pacote e o guarda em `~/.config/ohpichamber/agent-runtime/` (ou em `OHPICHAMBER_DATA_DIR`). Inicializações seguintes usam essa cópia e não precisam de rede. Após uma atualização, a próxima inicialização baixa o runtime da nova versão e remove cópias antigas, mantendo uma versão anterior para um servidor que ainda esteja em execução.
+
+Se o download falhar, a CLI para e informa qual URL tentou acessar. Em uma máquina sem acesso ao GitHub, baixe manualmente `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz` da versão e defina `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` com o caminho do arquivo, ou com uma URL `http(s)` no seu próprio espelho, antes de iniciar a CLI. A verificação de checksum continua sendo aplicada.
 
 ## O comando de terminal `omp`
 

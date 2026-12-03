@@ -18,7 +18,7 @@ Téléchargez les fichiers publiés depuis [GitHub Releases](https://github.com/
 | Plateforme | Fichier ou image |
 | --- | --- |
 | Linux x64 (application de bureau) | `OhPiChamber-<version>-linux-x86_64.AppImage` |
-| Linux x64 (serveur web autonome) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) |
+| Linux x64 (serveur web autonome) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) avec `ohpichamber-agent-runtime-<version>-linux-x64.tar.gz` |
 | Windows | Programme d’installation: `OhPiChamber-<version>-win-<arch>.exe`; dossiers pour les tests en mode portable: `win-unpacked/` (x64), `win-arm64-unpacked/` (arm64) |
 | Android | `OhPiChamber-<version>-<build>-android.apk` |
 | Docker `linux/amd64` | Image locale construite avec Docker Compose (`Dockerfile`) |
@@ -57,7 +57,7 @@ Le fichier `App.ipa` non signé est produit par la compilation mobile. Son fonct
 
 ## Web + PWA
 
-L'exécution du serveur OhPiChamber requiert les prérequis validés : Node.js 24.14+ pour le passerelle hôte, Bun 1.3.14+ sur le PATH pour l'service d’agents et git.
+L'exécution d'OhPiChamber requiert Node.js 24.14+ pour la passerelle hôte et git. La CLI embarque son propre Bun et son propre OMP.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
@@ -65,6 +65,12 @@ ohpichamber --ui-password be-creative-here
 ```
 
 Ouvrez l’URL affichée par la CLI (souvent `http://localhost:3000`). Entrez votre mot de passe UI sur l'écran de connexion pour vous connecter. Une fois connecté, vous verrez la liste des sessions OhPiChamber. Pour la garder à portée de main, utilisez l’option « Installer » de votre navigateur dans la barre d’adresse pour l’ajouter comme application.
+
+### Le premier démarrage télécharge le runtime d'agent
+
+Le paquet npm n'inclut pas le runtime d'agent (Bun, OMP et leurs bibliothèques natives), car le registre npm n'accepte pas un paquet de cette taille. La première fois qu'`ohpichamber` démarre un serveur, il télécharge le runtime correspondant à votre plateforme depuis la publication GitHub associée (environ 250 MB), le vérifie à l'aide de la somme de contrôle fournie par le paquet et le conserve dans `~/.config/ohpichamber/agent-runtime/` (ou sous `OHPICHAMBER_DATA_DIR`). Les démarrages suivants utilisent cette copie sans nécessiter de réseau. Après une mise à niveau, le démarrage suivant télécharge le runtime de la nouvelle version et supprime les anciennes copies, en gardant une version précédente pour un serveur encore en cours d'exécution.
+
+Si le téléchargement échoue, la CLI s'arrête et indique l'URL essayée. Sur une machine qui ne peut pas joindre GitHub, téléchargez vous-même `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz` depuis la publication et définissez `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` sur son chemin, ou sur une URL `http(s)` de votre propre miroir, avant de lancer la CLI. La vérification de la somme de contrôle s'applique toujours.
 
 ## La commande terminal `omp`
 

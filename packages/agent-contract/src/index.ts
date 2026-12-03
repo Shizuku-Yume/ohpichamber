@@ -14,6 +14,7 @@ export * from './catalogs.ts';
 export * from './warming.ts';
 export * from './shell.ts';
 export * from './completion.ts';
+export * from './judgment.ts';
 export * from './events.ts';
 export * from './runtime.ts';
 export * from './plugins.ts';

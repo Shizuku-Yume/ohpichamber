@@ -5,9 +5,8 @@ import type { CanonicalEvent, HistoryPage, RuntimeSession } from '@ohpichamber/a
 import { z } from 'zod';
 import { readMergedSettingsSync } from '../host/settings-files.js';
 import { loadAssistContext, loadSettledTurns } from '../session-assist/context.js';
-import { turnsToHistory, excerptHead, excerptHeadTail } from '../routing/history.js';
-import type { ClassifierEndpoint } from '../routing/classifier.js';
-import type { JevAnswers, JevRequest } from '../routing/jev.js';
+import { turnsToHistory, excerptHead, excerptHeadTail } from './history.js';
+import type { SessionWorkJudge } from './judge.js';
 import { isRecord, isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { SessionLineage } from '../session-lineage.js';
@@ -71,10 +70,6 @@ export interface SessionWorkSessionService {
   history: (sessionId: string, query?: string) => Promise<HistoryPage>;
 }
 
-export interface SessionWorkJevClient {
-  ask: (request: JevRequest, endpoint: ClassifierEndpoint) => Promise<{ answers: JevAnswers; ms?: number }>;
-}
-
 export type SessionWorkMetadataDecider = (metadata: SessionMetadata, revision: string) => JsonValue | null;
 
 export interface SessionWorkAssistSelection {
@@ -86,8 +81,7 @@ export interface SessionWorkDependencies {
   sessionService: SessionWorkSessionService;
   resolveSessionScope: (sessionId: string) => Promise<SessionWorkScope | null>;
   getSettings?: () => SessionWorkSettings;
-  classifierEndpoint: (workspaceId: string) => Promise<ClassifierEndpoint | null> | ClassifierEndpoint | null;
-  jev: SessionWorkJevClient;
+  judge: SessionWorkJudge;
   readMetadata: (sessionId: string, directory: string) => Promise<SessionMetadata | null>;
   updateMetadata: (
     sessionId: string,
@@ -117,8 +111,7 @@ export function createSessionWorkRuntime({
   sessionService,
   resolveSessionScope,
   getSettings = readSessionWorkSettings,
-  classifierEndpoint,
-  jev,
+  judge,
   readMetadata,
   updateMetadata,
   isSessionArchived = async () => false,
@@ -246,17 +239,15 @@ export function createSessionWorkRuntime({
       if (oldest === undefined) break;
       seenMessages.delete(oldest);
     }
-    const endpoint = await classifierEndpoint(scope.workspaceId);
-    if (!endpoint) return;
     const session = await eligibleSession(sessionId, scope);
     if (!session) return;
     if (readWork(await readMetadata(sessionId, scope.cwd))?.state === 'open') return;
     const turns = await loadSettledTurns({ readPage: readPages(sessionId), signal: undefined });
-    const { answers } = await jev.ask(
+    const judgment = await judge(
+      scope.workspaceId,
       buildSendRequest({ history: turnsToHistory(turns), request: excerptHead(requestText.trim(), REQUEST_CHARS) }),
-      endpoint,
     );
-    if (stopped || !decideOpen(answers)) return;
+    if (stopped || !decideOpen(judgment?.answers)) return;
     await updateMetadata(sessionId, (metadata) => openByJevPatch(metadata, { requestAt: createdAt, now: now(), pinnedInWork: settings.pinnedInWork }), { directory: scope.cwd });
   };
 
@@ -330,8 +321,6 @@ export function createSessionWorkRuntime({
     try {
       const scope = await resolveSessionScope(sessionId);
       if (!scope) return null;
-      const endpoint = await classifierEndpoint(scope.workspaceId);
-      if (!endpoint) return null;
       const session = await eligibleSession(sessionId, scope);
       if (!session) return null;
       const work = settings.enabled ? readWork(await readMetadata(sessionId, scope.cwd)) : null;
@@ -354,8 +343,9 @@ export function createSessionWorkRuntime({
         ask,
       });
       if (!request) return background === true && ask.nextStep ? { recap: true, suggestion: false } : null;
-      const { answers } = await jev.ask(request, endpoint);
-      if (stopped) return null;
+      const judgment = await judge(scope.workspaceId, request);
+      if (stopped || judgment === null) return null;
+      const { answers } = judgment;
       if (ask.open && decideOpen(answers)) {
         const requestAt = turn.user.created ?? now();
         await updateMetadata(sessionId, (metadata) => openByJevPatch(metadata, { requestAt, now: now(), pinnedInWork: settings.pinnedInWork }), { directory: scope.cwd });

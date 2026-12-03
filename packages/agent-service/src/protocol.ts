@@ -7,6 +7,7 @@ import { CatalogOperationSchema, CatalogResultSchema } from './catalogs/protocol
 import { McpOperationSchema, McpResultSchema } from './worker/mcp/protocol.ts';
 import { ShellOperationSchema, ShellResultSchema } from './shell/protocol.ts';
 import { CompletionOperationSchema, CompletionResultSchema } from './completion/protocol.ts';
+import { JudgmentOperationSchema, JudgmentResultSchema } from './judgment/protocol.ts';
 import { UsageAccountsSchema, UsageQuerySchema, UsageStatsSchema, UsageToolsResponseSchema } from '@ohpichamber/agent-contract';
 import { SubagentSchema, SubagentTranscriptResponseSchema, SubagentTreeCostResponseSchema, TurnDiffSchema } from '@ohpichamber/agent-contract';
 import { HostActionRequestSchema, HostActionResultSchema } from './host-action-protocol.ts';
@@ -98,6 +99,7 @@ export const WorkerOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('mcp'), operation: McpOperationSchema }),
   z.strictObject({ type: z.literal('shell'), operation: ShellOperationSchema }),
   z.strictObject({ type: z.literal('completion'), operation: CompletionOperationSchema }),
+  z.strictObject({ type: z.literal('judgment'), operation: JudgmentOperationSchema }),
   z.strictObject({ type: z.literal('usage.stats'), query: UsageQuerySchema, sessionFiles: z.array(UsageScopeFileSchema).optional() }),
   z.strictObject({ type: z.literal('usage.tools'), query: UsageQuerySchema, references: z.array(UsageSessionReferenceSchema) }),
   z.strictObject({ type: z.literal('usage.accounts'), query: UsageQuerySchema }),
@@ -162,6 +164,7 @@ const WorkerOperationResultSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('mcp'), result: McpResultSchema }),
   z.strictObject({ type: z.literal('shell'), result: ShellResultSchema }),
   z.strictObject({ type: z.literal('completion'), result: CompletionResultSchema }),
+  z.strictObject({ type: z.literal('judgment'), result: JudgmentResultSchema }),
   z.strictObject({ type: z.literal('usage.stats'), result: UsageStatsSchema }),
   z.strictObject({ type: z.literal('usage.accounts'), result: z.strictObject({ accounts: UsageAccountsSchema, errors: z.record(z.string().min(1), z.string()) }) }),
   z.strictObject({ type: z.literal('usage.tools'), result: UsageToolsResponseSchema }),

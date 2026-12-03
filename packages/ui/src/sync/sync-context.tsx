@@ -23,7 +23,7 @@ import { useSessionRecapStore } from "@/stores/useSessionRecapStore"
 import { useSessionSuggestionStore } from "@/stores/useSessionSuggestionStore"
 import { useCleanseStore } from "@/stores/useCleanseStore"
 import { useAdvisorStore } from "@/stores/useAdvisorStore"
-import { createEventPipeline, type EventPipeline } from "./event-pipeline"
+import { createEventPipeline, createLiveChildTranscriptSync, type EventPipeline, type LiveChildTranscriptSync } from "./event-pipeline"
 import { subscribeSessionFoldersSync } from "./session-folders-sync";
 import { subscribeSessionDraftsSync } from "./session-drafts-sync";
 import { subscribeMessageQueueSync } from "./message-queue-sync";
@@ -39,7 +39,7 @@ import { subscribeAutoReviewSync } from "./auto-review-sync";
 import { getImperativeSessionMessageLoader, setImperativeSessionMessageLoader, type SessionMessageLoadState, type SessionMessageTarget } from "./session-message-loader"
 import { createSyncStores, takePrefetchedSyncStores } from './sync-stores'
 export { prefetchSessionBeforeMount } from './sync-stores'
-import { setSyncRefs, syncSubagentUpdate } from "./sync-refs"
+import { getSyncSessionDirectory, setSyncRefs, syncSubagentUpdate } from "./sync-refs"
 import { noteLiveSessionCostChange } from "./session-cost-alerts"
 import { readSessionCostSettings } from "@/stores/useSessionCostSettingsStore"
 import { setActionRefs, setOptimisticRefs, restoreQueuedSteers, settleSteerWaitsForRunEnd } from "./session-actions"
@@ -98,7 +98,7 @@ export function setExternallyViewedSession(directory: string, sessionId: string,
 }
 
 /** Sequence-gated directory batch: only accepted events reach global projections. */
-export function handleEvents(target: SessionMessageTarget, events: readonly CanonicalEvent[], childStores: ChildStoreManager): boolean {
+export function handleEvents(target: SessionMessageTarget, events: readonly CanonicalEvent[], childStores: ChildStoreManager, liveChildTranscripts?: LiveChildTranscriptSync): boolean {
   const store = childStores.getChild(target.directory)
   if (!store) return false
   const original = store.getState()
@@ -129,6 +129,13 @@ export function handleEvents(target: SessionMessageTarget, events: readonly Cano
     if (event.type === "btw.delta" || event.type === "btw.completed") continue
     if (event.type === "subagent.updated") {
       syncSubagentUpdate(target.sessionId, event.subagent);
+      // A child has no event stream of its own; its opened transcript re-reads
+      // history on every progress report, coalesced per child. Terminal updates
+      // notify too: the final steps after the last running read would
+      // otherwise never reach the opened page.
+      if (liveChildTranscripts && event.subagent.childSessionId) {
+        liveChildTranscripts.noteProgress(target.sessionId, event.subagent.childSessionId)
+      }
       sawSubagentUpdate = true
       continue;
     }
@@ -435,11 +442,22 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     disposalRef.current = undefined
     messageLoader.activate()
     messageLoader.configure(stores.configuration)
+    // A child session's transcript has no stream; while its parent reports it
+    // running, its opened transcript re-reads history through this coalescer.
+    // Children nobody opened have no transcript to keep fresh, so their lane
+    // is skipped instead of re-reading history nobody observes.
+    const liveChildTranscripts = createLiveChildTranscriptSync((childSessionId) => {
+      const directory = getSyncSessionDirectory(childSessionId)
+      if (!directory || !isCurrent()) return Promise.resolve()
+      const target = { directory, sessionId: childSessionId }
+      if (!messageLoader.coversHistory(target)) return Promise.resolve()
+      return messageLoader.refresh(target).catch(() => undefined)
+    })
     const pipeline = createEventPipeline({
       client, isCurrent,
       onEvents(target, events) {
         const previous = childStores.getChild(target.directory)?.getState().sessionDeletedRevision
-        const contiguous = handleEvents(target, events, childStores)
+        const contiguous = handleEvents(target, events, childStores, liveChildTranscripts)
         const deleted = childStores.getChild(target.directory)?.getState().sessionDeletedRevision
         for (const event of events) {
           if (event.type !== "session.deleted") continue
@@ -653,6 +671,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     document.addEventListener("visibilitychange", visible)
     return () => {
       currentRef.current = false
+      liveChildTranscripts.clear()
       stopBeforeSwitch(); resumeAfterSwitch(); stopAuthRecovery(); stopConnectionRecovery(); unconfigure(); pipeline.cleanup(); clearInterval(discoveryTimer); unsubscribeFolderEvents(); unsubscribeDraftEvents(); unsubscribeMessageQueueEvents(); unsubscribeMetadataEvents(); unsubscribeSessionAdmission(); nestedSessionOwnerDiscovery.dispose(); unsubscribeControlStream(); unsubscribePrWatchEvents(); unsubscribeAutoReviewEvents();
       unsubscribeExtensionWaitEvents()
       window.removeEventListener("online", resume)

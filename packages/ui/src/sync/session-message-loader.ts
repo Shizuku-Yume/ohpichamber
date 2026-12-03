@@ -664,7 +664,28 @@ export class SessionMessageLoader {
         return
       }
       const incoming = sortMessagesChronologically(page.messages)
-      const messages = kind === "older" ? mergeMessages(current.message[target.sessionId] ?? [], incoming) : incoming
+      // Refreshing a child is its only live update channel: history content
+      // for an already-seen message (a tool result joining its call, a part
+      // completing) is authoritative over the copy an earlier page read, so
+      // the incoming page wins on collision instead of merging by first-seen.
+      const mergeRefresh = (existingMessages: readonly Message[]): Message[] => {
+        if (existingMessages.length === 0) return incoming
+        const byId = new Map(existingMessages.map((message) => [message.messageId, message] as const))
+        let changed = false
+        for (const message of incoming) {
+          const previous = byId.get(message.messageId)
+          // Unchanged messages keep their object identity so memoized rows do
+          // not re-render on every refresh; both copies come from the same
+          // projection route, so serialization order is stable.
+          if (previous && JSON.stringify(previous) === JSON.stringify(message)) continue
+          byId.set(message.messageId, message)
+          changed = true
+        }
+        if (!changed && byId.size === existingMessages.length) return existingMessages as Message[]
+        return sortMessagesChronologically([...byId.values()])
+      }
+      const existing = current.message[target.sessionId] ?? []
+      const messages = kind === "older" ? mergeMessages(existing, incoming) : mergeRefresh(existing)
       // History establishes the transcript, not session authority. `knownChild`
       // reads the directory row first, so a child installed while this read was
       // in flight keeps its own status and cursor; the pre-read identity is only
@@ -676,9 +697,16 @@ export class SessionMessageLoader {
       })
       entry.historyBranch = page.branch
       entry.evicted = false
+      // A refresh re-reads the first page. When that page covers the whole
+      // transcript its pagination is authoritative; when the transcript
+      // outgrows one page, only the initial load adopts page-one pagination —
+      // a refresh must not reset a cursor the user already advanced forward.
+      const coversTranscript = page.nextCursor === null
+      const adoptPagination = coversTranscript || kind === "older" || !entry.snapshot.resolved
       this.patchEntry(entry, {
         status: "ready", loadingKind: null, error: null, resolved: true,
-        cursor: page.nextCursor ?? undefined, complete: page.nextCursor === null, limit: messages.length, updatedAt: Date.now()
+        ...(adoptPagination ? { cursor: page.nextCursor ?? undefined, complete: coversTranscript } : {}),
+        limit: messages.length, updatedAt: Date.now()
       })
       this.persistCoverage(target, entry.snapshot)
       // No synthetic snapshot or journal cursor: Task32 exposes child history only.

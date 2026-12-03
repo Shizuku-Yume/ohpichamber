@@ -35,6 +35,11 @@ type SettingsNormalization = ReturnType<typeof createSettingsNormalizationRuntim
 type ManagedTunnelConfig = ReturnType<typeof createManagedTunnelConfigRuntime>;
 type ProjectDirectory = ReturnType<typeof createProjectDirectoryRuntime>;
 
+export interface ValidSettingsSnapshot {
+  readonly settings: SettingsDocument;
+  readonly unreadable: boolean;
+}
+
 export interface SettingsRuntimeDependencies {
   fsPromises: Pick<typeof nodeFsPromises, 'access' | 'chmod' | 'copyFile' | 'mkdir' | 'readFile' | 'readdir' | 'realpath' | 'rename' | 'rm' | 'stat' | 'writeFile'>;
   path: Pick<typeof nodePath, 'basename' | 'dirname' | 'isAbsolute' | 'join' | 'relative' | 'sep'>;
@@ -717,6 +722,16 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
 
   const readSettingsFromDisk = async (options: { surface?: SettingsDocument[string] } = {}): Promise<SettingsDocument> => (await readSettingsWithStatus(options)).settings;
 
+  const readValidSettingsSnapshot = (): ValidSettingsSnapshot => {
+    const instance = settingsFileState.readAccepted('settings') ?? {};
+    const preferences = settingsFileState.readAccepted('preferences');
+    const settings = preferences ? { ...instance, ...flattenPreferences(preferences) } : instance;
+    return {
+      settings,
+      unreadable: settingsFileState.isUnreadable('settings') || settingsFileState.isUnreadable('preferences'),
+    };
+  };
+
   const readSettingsFromDiskStrict = async (): Promise<SettingsDocument> => {
     let raw: string;
     try {
@@ -1147,6 +1162,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
   return {
     readSettingsFromDisk,
     readSettingsFromDiskStrict,
+    readValidSettingsSnapshot,
     readSettingsFromDiskMigrated,
     writeSettingsToDisk,
     persistSettings,

@@ -239,7 +239,7 @@ describe('OhPiChamber control service canonical consumers', () => {
 
   it('keeps terminal reads off by default and reports an unavailable panel explicitly', async () => {
     const scope = { rootSessionId: 'session-1', ...scopeForWorkspace };
-    const call = { sessionId: 'session-1', toolName: 'ohpichamber', action: 'terminal.list' };
+    const call = { sessionId: 'session-1', toolName: 'ohpichamber', action: 'terminal.list', input: {} };
     await expect(createHarness().control.invokeHostAction(scope, call)).resolves.toMatchObject({ ok: false, status: 403 });
     await expect(createHarness({ agentTerminalToolEnabled: true }).control.invokeHostAction(scope, call)).resolves.toMatchObject({ ok: false, status: 503 });
   });
@@ -599,7 +599,7 @@ describe('OhPiChamber control service canonical consumers', () => {
     expect(workflowResult).toEqual({ ok: true, value: { runId: 'run-1', status: 'started', script: 'workflow.js' } });
     await expect(control.invokeHostAction({ rootSessionId: 'session-1', ...scopeForWorkspace }, {
       toolName: 'ohpichamber_workflow', action: 'unsupported.action', sessionId: 'session-1', input: {},
-    })).resolves.toEqual({ ok: false, code: 'INVALID_REQUEST', status: 400, detail: 'Unsupported ohpichamber_workflow action: unsupported.action' });
+    })).resolves.toEqual({ ok: false, code: 'INVALID_REQUEST', status: 400, detail: 'Invalid host action request' });
     const conflictHarness = createHarness(undefined, {
       resolveProjectContextId: async () => 'project-1',
       projectContextRuntime: {

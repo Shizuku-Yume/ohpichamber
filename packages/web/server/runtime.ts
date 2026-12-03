@@ -41,7 +41,7 @@ import {
  isUnsafeUnauthenticatedLanAllowed,
  readAdvertisedLanUrl,
 } from './lib/security/bind-host.js';
-import { isEnterpriseMode, isNetworkAccessBlocked, NETWORK_ACCESS_BLOCKED_ERROR, readEnterprisePolicy } from './lib/enterprise-mode.js';
+import { isEnterpriseMode, isNetworkAccessBlocked, NETWORK_ACCESS_BLOCKED_ERROR } from './lib/enterprise-mode.js';
 import {
  TUNNEL_MODE_MANAGED_LOCAL,
  TUNNEL_MODE_MANAGED_REMOTE,
@@ -173,6 +173,7 @@ import { createNativeUsageReader } from './lib/quota/native.js';
 import { buildQuotaProvidersChangedEventForProvider } from './lib/quota/extension-registry.js';
 import { createScheduledTaskService } from './lib/scheduled-tasks/service.js';
 import { createOhPiChamberControlService } from './lib/ohpichamber-control/service.js';
+import { resolveHostToolsFromSettings } from './lib/ohpichamber-control/host-tools.js';
 import { createLaterPages } from './lib/ohpichamber-control/later-pages.js';
 import { createSyntheticDelivery } from './lib/ohpichamber-control/synthetic-delivery.js';
 import { createSharePagesRuntime } from './lib/share-pages/runtime.js';
@@ -657,21 +658,9 @@ const agentScopeRuntime = createHostAgentScopeRuntime({
  getArchiveCatalog: () => spaceArchive?.listArchiveCatalog?.() ?? [],
  fsPromises,
 });
-const resolveHostTools = async () => {
- const settings = await readSettingsFromDiskMigrated().catch(() => null);
- const scriptWaitsPolicy = readEnterprisePolicy();
- return {
-  ohpichamber: settings?.agentControlToolEnabled !== false,
-  web: settings?.agentWebToolEnabled !== false,
-  ohpichamber_knowledge: settings?.agentKnowledgeToolEnabled !== false,
-  notify: settings?.agentNotifyToolEnabled === true,
-  ohpichamber_usage: settings?.agentUsageToolEnabled === true,
-  ohpichamber_actions: settings?.agentActionsToolEnabled === true,
-  ohpichamber_render: settings?.agentRenderToolEnabled !== false,
-  ohpichamber_secret: settings?.agentSecretToolEnabled !== false,
-  ohpichamber_workflow: isWorkflowFeatureAvailable() && settings?.agentWorkflowToolEnabled !== false,
-  agentScriptWaitsEnabled: settings?.agentScriptWaitsEnabled === true && !(scriptWaitsPolicy.enterpriseMode && !scriptWaitsPolicy.allowScriptWaits),
- };
+const resolveHostTools = async (): Promise<Record<string, boolean>> => {
+ const { settings } = settingsRuntime.readValidSettingsSnapshot();
+ return { ...resolveHostToolsFromSettings(settings, { workflowAvailable: isWorkflowFeatureAvailable() }) };
 };
 const hostAgentRuntime = createHostAgentRuntime({
  dataDir: OHPICHAMBER_DATA_DIR,
@@ -1080,10 +1069,8 @@ const extensionWaitsRuntime = createExtensionWaitsRuntime({
  isSessionArchived: (sessionID) => archiveStore.isArchived(sessionID),
  insideSpace: Boolean(process.env.OHPICHAMBER_SPACE_IDLE_STOP_FILE),
  scriptWaitsEnabled: async () => {
-  const policy = readEnterprisePolicy();
-  if (policy.enterpriseMode && !policy.allowScriptWaits) return false;
-  const settings = await readSettingsFromDiskMigrated().catch(() => null);
-  return settings?.agentScriptWaitsEnabled === true;
+  const { settings } = settingsRuntime.readValidSettingsSnapshot();
+  return resolveHostToolsFromSettings(settings).agentScriptWaitsEnabled;
  },
 });
 extensionWaitsRuntime.start(globalMessageStreamHub);
@@ -1567,6 +1554,7 @@ const ohPiChamberControlService = createOhPiChamberControlService({
  chatRoots: [path.join(OHPICHAMBER_USER_CONFIG_ROOT, 'chats'), OHPICHAMBER_CHATS_DIR],
  loadQuota: createSelectedUsageQuota({ loadQuota: () => import('./lib/quota/index.js'), listQuotaSelections, resolveQuotaSelection, resolveCredential, readNativeReports }),
  readSettingsFromDiskMigrated,
+ readHostToolEnablement: () => resolveHostToolsFromSettings(settingsRuntime.readValidSettingsSnapshot().settings, { workflowAvailable: isWorkflowFeatureAvailable() }),
  service: hostAgentRuntime.service,
  resolveWorkspaceScope: hostAgentRuntime.resolveWorkspaceScope,
  resolveSessionScope: hostAgentRuntime.resolveSessionScope,
@@ -2194,18 +2182,7 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   persistSettings: (changes: SettingsDocument, options?: { surface?: SettingsDocument[string]; preserveProjectIcons?: boolean }) => persistSettings(changes, { ...options, preserveProjectIcons: true }),
   onSettingsUpdated: async (settings: FormattedSettings | SettingsDocument) => {
    try {
-    const tools = {
-     ohpichamber: settings?.agentControlToolEnabled !== false,
-     web: settings?.agentWebToolEnabled !== false,
-     ohpichamber_knowledge: settings?.agentKnowledgeToolEnabled !== false,
-     notify: settings?.agentNotifyToolEnabled === true,
-     ohpichamber_usage: settings?.agentUsageToolEnabled === true,
-     ohpichamber_actions: settings?.agentActionsToolEnabled === true,
-     ohpichamber_render: settings?.agentRenderToolEnabled !== false,
-     ohpichamber_secret: settings?.agentSecretToolEnabled !== false,
-     ohpichamber_workflow: isWorkflowFeatureAvailable() && settings?.agentWorkflowToolEnabled !== false,
-     agentScriptWaitsEnabled: settings?.agentScriptWaitsEnabled === true && !(readEnterprisePolicy().enterpriseMode && !readEnterprisePolicy().allowScriptWaits),
-    };
+    const tools = resolveHostToolsFromSettings({ ...settings }, { workflowAvailable: isWorkflowFeatureAvailable() });
     await hostAgentRuntime.service.request('/internal/workers/host-tools', {
      method: 'POST',
      headers: { 'Content-Type': 'application/json' },

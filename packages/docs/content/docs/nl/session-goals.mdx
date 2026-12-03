@@ -34,7 +34,7 @@ Voor kleine vervolgvragen die van de context afhangen, hebt u geen doel nodig. S
 ## Hoe werkt het?
 
 1. OMP voert de sessiebeurt uit en bezit de vervolglus, het optionele tokenbudget en de goal-tool van de agent.
-2. Wanneer een beurt eindigt terwijl een doel actief is, voert OhPiChamber zijn doelcontrole uit met de geconfigureerde controleur (uw classificatieprovider **Jev** of uw **Small model**) tegen de opdracht:
+2. Wanneer een beurt eindigt terwijl een doel actief is, voert OhPiChamber zijn doelcontrole uit met de geconfigureerde controleur (de ingebouwde classificeerder of uw **Small model**) tegen de opdracht:
    - Is het werk voltooid, dan voltooit die het doel en legt OMP de voltooiing vast.
    - Heeft de agent uw invoer nodig of bereikt die de automatische beurtlimiet (**Beurtlimiet**, standaard 20), dan pauzeert die het doel.
    - Anders gaat OMP door naar de volgende beurt.
@@ -61,7 +61,7 @@ Zolang een doel actief is, worden de meldingen 'agent is klaar' per beurt onderd
 
 Bij **Instellingen → Sessies → Doel** kunt u instellen:
 
-- **Voortgangscontrole** — kies tussen uw classificatieprovider (**Jev**) of uw **Small model** (`smol`, `tiny` of de sessiestandaard).
+- **Voortgangscontrole** — kies tussen de ingebouwde classificeerder (altijd beschikbaar, niets om in te stellen) of uw **Small model** (`smol`, `tiny` of de sessiestandaard).
 - **Beurtlimiet** — het maximum aan automatische beurten voordat het doel pauzeert (standaard 20, tot 200).
 - **Standaard tokenbudget** — pas automatisch een tokenlimiet toe op nieuwe doelen. Bij bereiken stopt het doel als **Budget bereikt** tot u het budget verhoogt en hervat.
 

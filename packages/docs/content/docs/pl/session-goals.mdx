@@ -34,7 +34,7 @@ Do drobnych kontekstowych poleceń cel nie jest potrzebny — wyślij zwykłą w
 ## Jak to działa
 
 1. OMP prowadzi turę sesji i jest właścicielem pętli kontynuacji, opcjonalnego budżetu tokenów oraz narzędzia celu agenta.
-2. Gdy tura kończy się przy aktywnym celu, OhPiChamber uruchamia kontrolę celu za pomocą skonfigurowanego narzędzia (dostawcy klasyfikacji **Jev** lub **Small model**) względem zadania:
+2. Gdy tura kończy się przy aktywnym celu, OhPiChamber uruchamia kontrolę celu za pomocą skonfigurowanego narzędzia (wbudowanego klasyfikatora lub **Small model**) względem zadania:
    - Jeśli praca jest zakończona, kończy cel, a OMP zapisuje zakończenie.
    - Jeśli agent potrzebuje Twojej odpowiedzi albo osiąga limit automatycznych tur (**Limit tur**, domyślnie 20), wstrzymuje cel.
    - W pozostałych przypadkach OMP przechodzi do kolejnej tury.
@@ -61,7 +61,7 @@ Gdy cel jest aktywny, powiadomienia „agent gotowy" po każdej turze są wycisz
 
 W **Ustawienia → Sesje → Cel** możesz skonfigurować:
 
-- **Kontrola postępu** — wybierz między dostawcą klasyfikacji (**Jev**) a **Small model** (`smol`, `tiny` lub domyślny dla sesji).
+- **Kontrola postępu** — wybierz między wbudowanym klasyfikatorem (zawsze dostępnym, nic do konfigurowania) a **Small model** (`smol`, `tiny` lub domyślny dla sesji).
 - **Limit tur** — maksymalna liczba automatycznych tur przed wstrzymaniem celu (domyślnie 20, do 200).
 - **Domyślny budżet tokenów** — automatycznie zastosuj limit tokenów dla nowych celów; po osiągnięciu cel zatrzymuje się jako **Budżet wyczerpany**, dopóki nie podniesiesz budżetu i nie wznowisz.
 

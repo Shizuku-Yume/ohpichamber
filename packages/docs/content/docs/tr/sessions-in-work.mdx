@@ -51,12 +51,12 @@ Sohbetler göz simgesi almaz: Onlar sade konuşmalardır.
 
 ### "Bu iş tamamlanmış görünüyor."
 
-Bir [sınıflandırma sağlayıcısı](/tr/classification-providers/) kuruluysa Jev, devam eden bir oturumun her turuna bakar. Bir tur işin sonu gibi göründüğünde (ajan işin bittiğini bildiriyor, kendi başına devam etmiyor, yanıtınızı beklemiyor ve başka bir şey önermiyor) Jev hiçbir şeyi kapatmaz, bir ipucu bırakır:
+OhPiChamber, devam eden bir oturumun her turunu otomatik olarak kontrol eder. Bir tur işin sonu gibi göründüğünde (ajan işin bittiğini bildiriyor, kendi başına devam etmiyor, yanıtınızı beklemiyor ve başka bir şey önermiyor) OhPiChamber hiçbir şeyi kapatmaz, bir ipucu bırakır:
 
 - kenar çubuğunda oturum satırında gri bir onay işareti
 - mesaj alanının üstünde bir şerit: **Bu iş tamamlanmış görünüyor.** ve **Tamamlandı olarak işaretle** düğmesi
 
-İpucu, turdan sonra 10 dakika boyunca yazmadığınızda görünür; böylece bir adımdan diğerine geçerken araya girmez. Jev haklıysa **Tamamlandı olarak işaretle**'ye basın. Değilse devam edin: İpucu bir sonraki mesajınızla kaybolur. Sınıflandırma sağlayıcısı yoksa ipucu da yoktur; oturumları kendiniz tamamlandı olarak işaretlersiniz.
+İpucu, turdan sonra 10 dakika boyunca yazmadığınızda görünür; böylece bir adımdan diğerine geçerken araya girmez. İpucu haklıysa **Tamamlandı olarak işaretle**'ye basın. Değilse devam edin: İpucu bir sonraki mesajınızla kaybolur.
 
 **Not:** Otomatik oturum sınıflandırması, "tamamlanmış görünüyor" ipucu ve Session Assist henüz OMP çalışma zamanında doğrulanmadı. Bu sayfa amaçlanan davranışı açıklar.
 
@@ -67,7 +67,7 @@ Ajan işini bitirip oturum bir dakika sessiz kaldığında OhPiChamber küçük 
 - **Özet:** Neyin yapıldığını ve işlerin nerede durduğunu hatırlatan kısa bir not; son yanıtın altında ve kenar çubuğunda oturumun ipucu balonunda görünür
 - **Öneri:** Büyük olasılıkla göndereceğiniz sonraki mesaj; mesaj alanının üstünde bir satır olarak görünür, tıklayınca metin alana yerleşir, kendiliğinden asla gönderilmez
 
-Jev kullanılabiliyorsa OhPiChamber önce ona turun bunlara ihtiyacı olup olmadığını sorar. Gerçek bir işten sonra basit bir "teşekkürler, bu kadar" yine de özet alır; ama yapılacak bir şey kalmadığında öneri atlanır, ikisi de işe yaramayacaksa küçük model hiç çağrılmaz. Jev yoksa ikisi de eskisi gibi her turdan sonra üretilir.
+OhPiChamber bunları yazmadan önce turun bunlara ihtiyacı olup olmadığını kontrol eder. Gerçek bir işten sonra basit bir "teşekkürler, bu kadar" yine de özet alır; ama yapılacak bir şey kalmadığında öneri atlanır, ikisi de işe yaramayacaksa küçük model hiç çağrılmaz.
 
 Bunları **Ayarlar → Sohbet → Session Yardımı** bölümünden açıp kapatabilirsiniz.
 
@@ -81,10 +81,9 @@ Oturum temizliği, Devam eden bölümündeki oturumları korur. Diğer oturumlar
 
 ## Nerede çalışır
 
-Bölüm ve elle izleme ile bitirme her yerde çalışır. Otomatik taşıma, "tamamlanmış görünüyor" ipucu ve özetler için Jev filtresi OhPiChamber sunucusuna ihtiyaç duyar; bu yüzden masaüstü uygulamasında, web uygulamasında ve telefonda çalışır.
+Bölüm ve elle izleme ile bitirme her yerde çalışır. Otomatik taşıma, "tamamlanmış görünüyor" ipucu ve özetler için filtre OhPiChamber sunucusuna ihtiyaç duyar; bu yüzden masaüstü uygulamasında, web uygulamasında ve telefonda çalışır.
 
 ## İlgili
 
-- [Sınıflandırma sağlayıcıları (Jev)](/tr/classification-providers/): "tamamlanmış görünüyor" ipucunu kurun
 - [Sohbetler](/tr/chats/): devam eden işlere girmeyen konuşmalar
 - [Oturum hedefleri](/tr/session-goals/): ajanı bitiş çizgisine kadar çalıştırın

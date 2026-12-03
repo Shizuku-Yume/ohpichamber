@@ -307,20 +307,20 @@
           }
         },
         {
-          "label": "Permissions & Safety Net",
+          "label": "Permissions",
           "link": "/permissions/",
           "translations": {
-            "nl": "Toestemmingen en vangnet",
-            "uk": "Дозволи та запобіжник",
-            "zh-CN": "权限与安全网",
-            "es": "Permisos y red de seguridad",
-            "pt-BR": "Permissões e rede de segurança",
-            "ko": "권한과 안전망",
-            "pl": "Uprawnienia i siatka bezpieczeństwa",
-            "fr": "Permissions et filet de sécurité",
-            "ja": "権限とセーフティネット",
-            "de": "Berechtigungen und Sicherheitsnetz",
-            "tr": "İzinler ve güvenlik ağı"
+            "nl": "Toestemmingen",
+            "uk": "Дозволи",
+            "zh-CN": "权限",
+            "es": "Permisos",
+            "pt-BR": "Permissões",
+            "ko": "권한",
+            "pl": "Uprawnienia",
+            "fr": "Permissions",
+            "ja": "権限",
+            "de": "Berechtigungen",
+            "tr": "İzinler"
           }
         },
         {

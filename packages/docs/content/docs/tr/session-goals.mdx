@@ -34,7 +34,7 @@ Küçük ve bağlamlı devamlar için hedefe gerek yok. Normal bir mesaj gönder
 ## Nasıl çalışır
 
 1. OMP oturum turunu yürütür; devam döngüsünün, isteğe bağlı token bütçesinin ve agent'ın goal aracının sahibidir.
-2. Hedef etkinken bir tur bittiğinde OhPiChamber, yapılandırılmış denetçiyi (sınıflandırma sağlayıcınız **Jev** ya da **Small model**'iniz) kullanarak amaca karşı hedef denetimini çalıştırır:
+2. Hedef etkinken bir tur bittiğinde OhPiChamber, yapılandırılmış denetçiyi (yerleşik sınıflandırıcı ya da **Small model**'iniz) kullanarak amaca karşı hedef denetimini çalıştırır:
    - İş tamamsa hedefi tamamlar ve OMP tamamlanmayı kaydeder.
    - Agent'ın yanıtınıza ihtiyacı varsa ya da otomatik tur sınırına ulaşırsa (**Tur sınırı**, varsayılan 20) hedefi duraklatır.
    - Aksi halde OMP bir sonraki tura geçer.
@@ -61,7 +61,7 @@ Hedef etkinken her tur sonrası "agent hazır" bildirimleri bastırılır. Hedef
 
 **Ayarlar → Oturumlar → Hedef** bölümünde şunları yapılandırabilirsiniz:
 
-- **İlerleme denetimi** — sınıflandırma sağlayıcınız (**Jev**) ya da **Small model**'iniz (`smol`, `tiny` ya da oturum varsayılanı) arasında seçim yapın.
+- **İlerleme denetimi** — yerleşik sınıflandırıcı (her zaman kullanılabilir, kurulum gerektirmez) ya da **Small model**'iniz (`smol`, `tiny` ya da oturum varsayılanı) arasında seçim yapın.
 - **Tur sınırı** — hedef duraklamadan önceki otomatik tur üst sınırı (varsayılan 20, en çok 200).
 - **Varsayılan token bütçesi** — yeni hedeflere otomatik olarak token sınırı uygular. Sınıra ulaşıldığında hedef, bütçeyi yükseltip sürdürene kadar **Budget reached** olarak durur.
 

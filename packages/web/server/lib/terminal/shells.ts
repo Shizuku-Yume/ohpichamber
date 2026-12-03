@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { statSync } from 'node:fs';
 import type * as fsPromises from 'node:fs/promises';
 import type * as nodePath from 'node:path';
-import { isString } from '../shared/guards.js';
+import { isStrictString } from '../shared/guards.js';
 
 export type TerminalShellId = 'bash' | 'zsh' | 'sh' | 'fish' | 'pwsh' | 'powershell' | 'cmd' | 'dash' | 'ksh' | 'nu';
 export type TerminalShellPreference = 'auto' | TerminalShellId;
@@ -78,7 +78,7 @@ export const buildTerminalShellLaunch = (executable: string, { mode = 'interacti
 
   if (mode === 'interactive') return { executable, args: loginArgs };
 
-  const trimmedCommand = isString(command) ? command.trim() : '';
+  const trimmedCommand = isStrictString(command) ? command.trim() : '';
   if (!trimmedCommand) throw new Error('Terminal command is required');
 
   const id = shellIdFromPath(executable);

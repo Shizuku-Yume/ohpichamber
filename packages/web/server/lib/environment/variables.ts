@@ -1,4 +1,4 @@
-import { isRecord, isString } from '../shared/guards.js';
+import { isRecord, isStrictString } from '../shared/guards.js';
 
 const VARIABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export type EnvironmentVariables = Record<string, string>;
@@ -21,14 +21,14 @@ const isEnvironmentRecord = (value: EnvironmentOutputJson | undefined): value is
 const readTypedVariables = (variables: EnvironmentOutputRecord, out: EnvironmentVariables) => {
   for (const [name, entry] of Object.entries(variables)) {
     if (!isVariableName(name) || !isEnvironmentRecord(entry)) continue;
-    if (entry.type !== 'exported' || !isString(entry.value)) continue;
+    if (entry.type !== 'exported' || !isStrictString(entry.value)) continue;
     out[name] = entry.value;
   }
 };
 
 const readFlatVariables = (record: EnvironmentOutputRecord, out: EnvironmentVariables) => {
   for (const [name, value] of Object.entries(record)) {
-    if (!isVariableName(name) || !isString(value)) continue;
+    if (!isVariableName(name) || !isStrictString(value)) continue;
     out[name] = value;
   }
 };

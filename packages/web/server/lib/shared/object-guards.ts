@@ -18,6 +18,8 @@ export function isPlainOrNullPrototypeObject(value: unknown): value is Record<st
 
 export const isString = (value: unknown): value is string => typeof value === 'string';
 
+export const isStrictString = (value: unknown): value is string => String(value) === value;
+
 export const asNonEmptyString = (value: unknown): string | null => {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();

@@ -97,6 +97,17 @@ describe('session-work canonical consumer', () => {
     runtime.stop();
   });
 
+  it('keeps the background gate when the judge returns no answer', async () => {
+    const runtime = makeRuntime({
+      pending: false,
+      activityProbe: { fetchRunningBackgroundJobs: async () => [{ kind: 'async', startedAt: 0 }] },
+      judge: async () => null,
+    });
+    expect(await runtime.evaluateTurnEnd({ sessionId: scope.sessionId, assist: { recap: true, suggestion: true } }))
+      .toEqual({ recap: true, suggestion: false });
+    runtime.stop();
+  });
+
   it('treats a null judgment as unknown and writes nothing', async () => {
     let writes = 0;
     const runtime = makeRuntime({

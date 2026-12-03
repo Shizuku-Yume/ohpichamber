@@ -318,4 +318,43 @@ describe('registry-driven sanitizer parity with the frozen hand-written oracle',
     }
     expect(mismatches).toEqual([]);
   });
+
+  it('matches the oracle on vicious single-key probes', () => {
+    const mismatches = [];
+    const vicious = [
+      'x'.repeat(100001), 'x'.repeat(50001), 'x'.repeat(1025), 'x'.repeat(65), 'x'.repeat(4097), 'x'.repeat(2049),
+      '\\u0000null-byte', 'emoji-\\uD83D\\uDE00', ' tab\\tbed ', '\\n',
+      2 ** 31, -(2 ** 31), 0.1 + 0.2, Number.EPSILON, Number.MAX_VALUE, Number.MIN_VALUE,
+      [null], [undefined], [''], [' '], [{}], [{ type: 'command' }], { '': ['x'] }, { ' ': ['x'] },
+      { a: 'not-array' }, { a: null }, new Array(200).fill('s'),
+    ];
+    for (const key of persistableKeys) {
+      for (const value of vicious) {
+        const input = { [key]: value };
+        const a = oracle.sanitizeSettingsUpdate(input);
+        const b = rewritten.sanitizeSettingsUpdate(stripDeleted(input));
+        if (!documentsEqual(a, b)) {
+          mismatches.push(...differenceLines('vicious', { [key]: typeof value === 'string' && value.length > 80 ? `str(${value.length})` : value }, a, b));
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  it('matches the oracle on followUpBehavior and queueModeEnabled interactions', () => {
+    const mismatches = [];
+    for (const fb of [undefined, 'steer', 'queue', 'immediate', 'bogus', null, 5]) {
+      for (const qm of [undefined, true, false, null, 'true']) {
+        const input = {};
+        if (fb !== undefined) input.followUpBehavior = fb;
+        if (qm !== undefined) input.queueModeEnabled = qm;
+        const a = oracle.sanitizeSettingsUpdate(input);
+        const b = rewritten.sanitizeSettingsUpdate(input);
+        if (!documentsEqual(a, b)) {
+          mismatches.push(...differenceLines('followup', input, a, b));
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
 });

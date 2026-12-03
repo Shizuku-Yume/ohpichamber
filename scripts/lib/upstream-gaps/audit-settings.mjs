@@ -531,6 +531,32 @@ function extractSettingsSanitizer(ref) {
     sanitizerKeys.set(key, entry);
   };
 
+  // Registry-derived coverage (decision 2026-12-03 - The server settings
+  // sanitizer derives from the registry): `sanitizeSettingsUpdate` iterates the
+  // snapshot's validation descriptors, so a key carrying a generic descriptor
+  // is covered by the loop itself, and a `custom` key is covered when the
+  // handler table in settings-custom-validation.ts declares its handler name.
+  const customValidationPath = modulePath('settings-custom-validation');
+  const customValidationRaw = readFileAt(ref, customValidationPath);
+  const customHandlerNames = new Set();
+  if (customValidationRaw) {
+    const cvSrc = stripComments(customValidationRaw);
+    for (const match of cvSrc.matchAll(/^\s{12}([A-Za-z_$][\w$]*)\s*:/gm)) {
+      customHandlerNames.add(match[1]);
+    }
+  }
+  for (const [key, field] of registryFields) {
+    const descriptor = field.validate;
+    if (!descriptor || typeof descriptor.kind !== 'string') continue;
+    if (descriptor.kind === 'custom') {
+      if (customHandlerNames.has(descriptor.name)) {
+        addSanKey(key, 'registry-derived:custom', registryJsonPath, field.line ?? 1);
+      }
+    } else {
+      addSanKey(key, 'registry-derived:descriptor', registryJsonPath, field.line ?? 1);
+    }
+  }
+
   if (helpersRaw) {
     const src = stripComments(helpersRaw);
     const implementationRanges = ['sanitizeSettingsUpdate', 'formatSettingsResponse', 'mergePersistedSettings'].flatMap((name) => {

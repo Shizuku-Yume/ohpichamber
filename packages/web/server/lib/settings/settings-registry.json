@@ -1683,7 +1683,7 @@
     "responseStyleCustomInstructions": {
       "scope": "profile",
       "validate": {
-        "kind": "stringMax",
+        "kind": "stringCapped",
         "max": 50000
       }
     },

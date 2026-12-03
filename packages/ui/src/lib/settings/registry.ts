@@ -101,7 +101,6 @@ import {
  validateNonEmptyString,
  validateNonEmptyTrimmedString,
  validatePositiveInteger,
- validateStringList,
  validateStringCapped,
  validateStringMax,
  validateStringRecordOfStringLists,
@@ -711,7 +710,7 @@ export const SETTINGS_REGISTRY = {
  responseStyleInstruction: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseTextUpTo(100_000), validate: validateStringMax(100_000) }),
  responseStyleEnabled: field({ scope: 'profile', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean() }),
  responseStylePreset: field({ scope: 'profile', effect: ['ui'], parse: parseResponseStylePreset, validate: validateEnum(RESPONSE_STYLE_PRESETS) }),
- responseStyleCustomInstructions: field({ scope: 'profile', effect: ['ui'], parse: parseTextUpTo(50_000), validate: validateStringMax(50_000) }),
+ responseStyleCustomInstructions: field({ scope: 'profile', effect: ['ui'], parse: parseTextUpTo(50_000), validate: validateStringCapped(50_000) }),
 
  // The server serves the PWA manifest from these, so they are facts about
  // the instance even though only the installed web app shows them.

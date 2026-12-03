@@ -703,7 +703,8 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     const preferences = await readPreferenceFields();
     if (preferences.status === 'failed') {
       preferencesUnavailable = true;
-      return { profileUnreadable: true, settings: instance };
+      if (!preferences.fields) return { profileUnreadable: true, settings: instance };
+      return { profileUnreadable: true, settings: { ...instance, ...flattenPreferences(preferences.fields, normalizeSettingsSurface(surface)) } };
     }
     preferencesUnavailable = false;
     if (preferences.status === 'missing') {

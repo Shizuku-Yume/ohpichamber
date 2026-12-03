@@ -174,6 +174,22 @@ describe('settings runtime', () => {
       } finally { await cleanup(); }
     });
 
+    it('keeps last valid preference fields in the migrated read across a preferences read failure', async () => {
+      const { runtime, tempRoot, cleanup } = await merging();
+      const preferencesFile = path.join(tempRoot, 'preferences.json');
+      try {
+        await runtime.persistSettings({ agentTerminalToolEnabled: true, desktopKeepAwakeEnabled: true });
+        const healthy = await runtime.readSettingsFromDiskMigrated();
+        expect(healthy.agentTerminalToolEnabled).toBe(true);
+        expect(healthy.desktopKeepAwakeEnabled).toBe(true);
+
+        await fsPromises.writeFile(preferencesFile, '{"fields":{"agentTerminalToolEnabled":{"value": tru');
+        const torn = await runtime.readSettingsFromDiskMigrated();
+        expect(torn.agentTerminalToolEnabled).toBe(true);
+        expect(torn.desktopKeepAwakeEnabled).toBe(true);
+      } finally { await cleanup(); }
+    });
+
     it('restores a missing preferences.json from its last valid content on the next save', async () => {
       const { runtime, tempRoot, cleanup } = await merging();
       const preferencesFile = path.join(tempRoot, 'preferences.json');

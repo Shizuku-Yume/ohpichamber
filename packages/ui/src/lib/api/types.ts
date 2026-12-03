@@ -128,14 +128,12 @@ export type {
   GitIdentityTransport,
 } from './git-identity';
 
-type RuntimePlatform = 'web' | 'desktop' | 'vscode';
+type RuntimePlatform = 'web' | 'desktop';
 
 interface RuntimeDescriptor {
   platform: RuntimePlatform;
 
   isDesktop: boolean;
-
-  isVSCode: boolean;
 
   label?: string;
 }
@@ -1465,15 +1463,6 @@ export interface EditorAPI {
   ): Promise<void>;
 }
 
-export interface VSCodeAPI {
-  executeCommand(command: string, ...args: unknown[]): Promise<unknown>;
-  openExternalUrl(url: string): Promise<void>;
-  pickFiles?(options?: { extensions?: string[] }): Promise<unknown>;
-  saveImage?(payload: unknown): Promise<unknown>;
-  saveMarkdown?(payload: unknown): Promise<unknown>;
-  addWorkspaceFolder?(path: string): Promise<Array<{ name: string; path: string }>>;
-}
-
 type GitHubRepoRef = {
   owner: string;
   repo: string;
@@ -1880,7 +1869,6 @@ export interface RuntimeAPIs {
   diagnostics?: DiagnosticsAPI;
   clientAuth?: ClientAuthAPI;
   editor?: EditorAPI;
-  vscode?: VSCodeAPI;
   worktrees?: WorktreeMetadata[];
 }
 

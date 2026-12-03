@@ -32,7 +32,7 @@ A shared form has to behave like the one in the chat: the note and Send the chat
 
 The renderer reads the theme, the language, the calendar settings and the project through the app's hooks, like every other chat component. Replacing those few modules in the bundle keeps the renderer one component for both places; threading the values through props would change every block component for a document most users never send. `shims.ts` is the one list of replacements, and the bundle build and the string collector both read it.
 
-The shims answer what the renderer asks about its runtime: a plain browser (`isDesktopShell()` and `isVSCodeRuntime()` return `false`) with no auth or transport; no project directory; no extensions, so a page naming one draws it as an unknown component and `ExtensionBlockFrame` never draws; a plain text field instead of the `:shortcode` picker's emoji table; and the app store's few settings at a reader's defaults, with the calendar following the reader's locale.
+The shims answer what the renderer asks about its runtime: a plain browser (`isDesktopShell()` returns `false`) with no auth or transport; no project directory; no extensions, so a page naming one draws it as an unknown component and `ExtensionBlockFrame` never draws; a plain text field instead of the `:shortcode` picker's emoji table; and the app store's few settings at a reader's defaults, with the calendar following the reader's locale.
 
 ### Why the string table is generated
 

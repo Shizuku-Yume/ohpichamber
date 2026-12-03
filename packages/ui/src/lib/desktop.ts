@@ -53,10 +53,10 @@ type DesktopBridgeGlobal = {
 };
 
 type ElectronRuntimeGlobal = {
-  runtime?: string;
-  arch?: string;
-  trayEnabled?: boolean;
-  nativeFrame?: boolean;
+ runtime?: string;
+ arch?: string;
+ trayEnabled?: boolean;
+ nativeFrame?: boolean;
 };
 
 const getElectronRuntime = (): ElectronRuntimeGlobal | null => {
@@ -89,13 +89,13 @@ export const usesFramelessElectronChrome = (): boolean => {
 export const normalizeDesktopWindowControlsPosition = (
  value: unknown,
 ): DesktopWindowControlsPosition | undefined => {
-  if (value === 'left' || value === 'right') {
-    return value;
-  }
-  if (value === 'auto') {
-    return DEFAULT_DESKTOP_WINDOW_CONTROLS_POSITION;
-  }
-  return undefined;
+ if (value === 'left' || value === 'right') {
+  return value;
+ }
+ if (value === 'auto') {
+  return DEFAULT_DESKTOP_WINDOW_CONTROLS_POSITION;
+ }
+ return undefined;
 };
 
 export const resolveDesktopWindowControlsSide = (
@@ -133,15 +133,15 @@ export const createDesktopClipboardAPI = (): RuntimeAPIs['clipboard'] => {
 };
 
 export const createDesktopThemeFileAPI = (): RuntimeAPIs['themeFiles'] => {
-  if (!getDesktopBridge()?.pickThemeFile) return undefined;
-  return {
-    async pick() {
-      const pick = getDesktopBridge()?.pickThemeFile;
-      if (!pick) return { status: 'unsupported' };
-      const file = z.object({ name: z.string(), size: z.number().nonnegative(), text: z.string() }).nullable().parse(await pick());
-      return { status: 'picked', file };
-    },
-  };
+ if (!getDesktopBridge()?.pickThemeFile) return undefined;
+ return {
+  async pick() {
+   const pick = getDesktopBridge()?.pickThemeFile;
+   if (!pick) return { status: 'unsupported' };
+   const file = z.object({ name: z.string(), size: z.number().nonnegative(), text: z.string() }).nullable().parse(await pick());
+   return { status: 'picked', file };
+  },
+ };
 };
 
 export const invokeDesktop = async <T = unknown>(command: string, args?: Record<string, unknown>): Promise<T | null> => {
@@ -246,10 +246,10 @@ export const setDesktopMinimizeToTray = async (enabled: boolean): Promise<Minimi
 };
 
 type MiniChatGlobalShortcutStatus = {
-  supported: boolean;
-  combo: string | null;
-  active: boolean;
-  error?: 'unsupported-combo';
+ supported: boolean;
+ combo: string | null;
+ active: boolean;
+ error?: 'unsupported-combo';
 };
 
 export const getDesktopMiniChatGlobalShortcut = async (): Promise<MiniChatGlobalShortcutStatus | null> => {
@@ -290,13 +290,13 @@ export const setDesktopMiniChatGlobalShortcut = async (combo: string | null): Pr
 };
 
 const quakeModeStatusSchema = z.object({
-  supported: z.boolean(),
-  enabled: z.boolean(),
-  combo: z.string().nullable(),
-  storedCombo: z.string().nullable(),
-  active: z.boolean(),
-  heightFraction: z.number(),
-  error: z.literal('unsupported-combo').optional(),
+ supported: z.boolean(),
+ enabled: z.boolean(),
+ combo: z.string().nullable(),
+ storedCombo: z.string().nullable(),
+ active: z.boolean(),
+ heightFraction: z.number(),
+ error: z.literal('unsupported-combo').optional(),
 });
 
 export type QuakeModeStatus = z.infer<typeof quakeModeStatusSchema>;
@@ -558,14 +558,14 @@ const pendingHostActionsSchema = z.array(z.discriminatedUnion('type', [
 type PendingDesktopHostAction = z.infer<typeof pendingHostActionsSchema>[number];
 
 export const takePendingDesktopHostActions = async (): Promise<PendingDesktopHostAction[]> => {
-  if (!isDesktopShell()) return [];
-  try {
-    const parsed = pendingHostActionsSchema.safeParse(await invokeDesktop('desktop_take_pending_host_actions'));
-    return parsed.success ? parsed.data : [];
-  } catch (error) {
-    console.warn('Failed to read pending host actions', error);
-    return [];
-  }
+ if (!isDesktopShell()) return [];
+ try {
+  const parsed = pendingHostActionsSchema.safeParse(await invokeDesktop('desktop_take_pending_host_actions'));
+  return parsed.success ? parsed.data : [];
+ } catch (error) {
+  console.warn('Failed to read pending host actions', error);
+  return [];
+ }
 };
 
 const droppedFilePathSchema = z.string().min(1);
@@ -713,8 +713,8 @@ export const checkForDesktopUpdates = async (): Promise<UpdateInfo | null> => {
   return null;
  }
 
-  const info = await invokeDesktop<UpdateInfo>('desktop_check_for_updates');
-  return info as UpdateInfo;
+ const info = await invokeDesktop<UpdateInfo>('desktop_check_for_updates');
+ return info as UpdateInfo;
 };
 
 export const downloadDesktopUpdate = async (
@@ -784,8 +784,8 @@ export const restartToApplyUpdate = async (): Promise<boolean> => {
   return false;
  }
 
-  await invokeDesktop('desktop_restart');
-  return true;
+ await invokeDesktop('desktop_restart');
+ return true;
 };
 
 export const restartDesktopApp = async (): Promise<boolean> => {
@@ -1004,5 +1004,3 @@ export const fetchDesktopInstalledApps = async (
   return { apps: [], success: false, hasCache: false, isCacheStale: false };
  }
 };
-
-export const isVSCodeRuntime = (): boolean => false;

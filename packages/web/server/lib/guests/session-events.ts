@@ -465,7 +465,12 @@ export const createExtensionSessionEvents = ({
   const observeSession = (sessionId: string): void => {
     if (stopped || !eventHub || typeof eventHub.retainSession !== 'function' || !isText(sessionId)) return;
     if (observedSessions.has(sessionId)) return;
-    bound(observedSessions);
+    // Eviction releases the hub lease through `releaseObservation`: a plain
+    // delete would leave the hub reading the evicted session's stream forever.
+    if (observedSessions.size >= TRACKED_SESSIONS_MAX) {
+      const oldest = observedSessions.keys().next().value;
+      if (oldest !== undefined) releaseObservation(oldest);
+    }
     const entry: { lease?: { release: () => Promise<void> | void } | undefined; retaining: boolean } = { retaining: true };
     observedSessions.set(sessionId, entry);
     scheduleSweep();
@@ -529,7 +534,15 @@ export const createExtensionSessionEvents = ({
       if (deferral.evaluating) continue;
       const snapshot = await fetchSessionSnapshot(deferral.sessionId);
       if (stopped) return;
-      if (snapshot && snapshot.session.runtimeStatus !== 'idle') continue;
+      // Only a snapshot that was read and parsed may clear the busy mark or
+      // drive evaluation: a null read (timeout, error, schema) changes nothing.
+      if (!snapshot) continue;
+      const noRun = snapshot.session.activeRunId === null;
+      // A read snapshot with no active run overrides a stale busy mark — the
+      // same rule the observed loop applies — so a lost terminal frame cannot
+      // wedge this deferral's evaluation either.
+      if (noRun && busySessions.has(deferral.sessionId)) busySessions.delete(deferral.sessionId);
+      if (!noRun) continue;
       if (await hasWorkingChildren(deferral.sessionId, snapshot)) continue;
       prepareInOrder(async (admitted) => {
         // Not admitted announces nothing, but the evaluation still ran its
@@ -538,17 +551,22 @@ export const createExtensionSessionEvents = ({
         return evaluateDeferred(deferral.sessionId, null, now(), deferral.runId, key);
       });
     }
-    // Observed sessions: the snapshot is authoritative over the busy marker.
-    // A session whose snapshot is idle with no active run is not busy — a
-    // terminal frame that never arrived must not pin the lease — so the stale
-    // mark clears here, deferrals re-evaluate, and the lease ends.
+    // Observed sessions: only a snapshot that was read and parsed is
+    // authoritative. A null read (timeout, error, schema) changes nothing — a
+    // busy session keeps its mark and its lease rather than being released
+    // mid-run, and a deferred one keeps waiting. "No run" is
+    // `activeRunId === null`, which the schema guarantees for both idle and
+    // unavailable, so an unavailable snapshot releases too.
     for (const [sessionId] of [...observedSessions]) {
       if (stopped) break;
       const snapshot = await fetchSessionSnapshot(sessionId);
       if (stopped) return;
-      const idle = !snapshot || (snapshot.session.runtimeStatus === 'idle' && !snapshot.session.activeRunId);
-      if (idle && busySessions.has(sessionId)) busySessions.delete(sessionId);
-      if (!idle) continue;
+      if (!snapshot) continue;
+      const noRun = snapshot.session.activeRunId === null;
+      // A read snapshot with no active run overrides a stale busy mark: a
+      // terminal frame that never arrived must not pin the lease.
+      if (noRun && busySessions.has(sessionId)) busySessions.delete(sessionId);
+      if (!noRun) continue;
       if (busySessions.has(sessionId)) continue;
       if ([...deferredTurnEnds.values()].some((deferral) => deferral.sessionId === sessionId)) continue;
       releaseObservation(sessionId);
@@ -918,11 +936,15 @@ export const createExtensionSessionEvents = ({
    * prepared events, or undefined when the session still waits on something
    * (or nothing subscribes).
    */
-  const evaluateTurnEnd = async (sessionId: string, scope: EventScope, finishedAt: number, turnEndedAt: number, runId: string): Promise<{ prepared: PreparedSessionEvent[]; waitingOnChildren: boolean } | undefined> => {
+  // Distinguishes "no subscriber remains" — nothing will ever be owed, so a
+  // deferral may be dropped — from the transient waits (an open ask, a non-idle
+  // snapshot, a goal, an auto-review), for which the turn end is still owed.
+  const NO_SUBSCRIBER = 'no-subscriber';
+  const evaluateTurnEnd = async (sessionId: string, scope: EventScope, finishedAt: number, turnEndedAt: number, runId: string): Promise<{ prepared: PreparedSessionEvent[]; waitingOnChildren: boolean } | typeof NO_SUBSCRIBER | undefined> => {
     if (openAsks.has(sessionId)) return undefined;
     // Cheapest gate first: without a subscriber an idle costs no read.
     const subscribers = await subscribersFor('turn-finished');
-    if (subscribers.length === 0) return undefined;
+    if (subscribers.length === 0) return NO_SUBSCRIBER;
     // The session waits for nothing: the probes read one fresh snapshot.
     const snapshot = await fetchSessionSnapshot(sessionId);
     if (stopped) return undefined;
@@ -974,10 +996,10 @@ export const createExtensionSessionEvents = ({
     turn.at = turnEndedAt;
     try {
       const result = await evaluateTurnEnd(sessionId, scope, Number.isFinite(event.finishedAt) ? event.finishedAt : now(), turnEndedAt, event.runId);
-      if (result === undefined) {
+      if (result === undefined || result === NO_SUBSCRIBER) {
         // The session still waits on something that is not a child (an open
-        // ask, a goal, auto-review): no turn end is owed, and the sweeper
-        // ends the lease when the snapshot reads idle.
+        // ask, a goal, auto-review) or has no subscriber: no turn end is owed
+        // here, and the sweeper ends the lease when the snapshot reads idle.
         return undefined;
       }
       if (result.waitingOnChildren) {
@@ -1041,17 +1063,19 @@ export const createExtensionSessionEvents = ({
     turn.at = turnEndedAt;
     try {
       const result = await evaluateTurnEnd(sessionId, scope, turnEndedAt, turnEndedAt, runId);
-      if (result === undefined) {
-        // Nothing is owed (no subscriber, or the session still waits on
-        // something that is not a child): the deferral is spent either way.
+      if (result === NO_SUBSCRIBER) {
+        // No subscriber remains, so nothing will ever be owed: the deferral is
+        // spent. Every other cause — an open ask, a non-idle snapshot, a goal,
+        // an auto-review, still-working children — is transient, and the turn
+        // end stays owed, so the deferral is kept for the next evaluation.
         deferredTurnEnds.delete(key);
         return undefined;
       }
-      if (!result.waitingOnChildren) {
+      if (result !== undefined && !result.waitingOnChildren) {
         markRunAnnounced(runId);
         return result.prepared;
       }
-      // Still waiting on children: the deferral stays for the next settle.
+      // Transient wait or still-working children: the deferral stays.
       return undefined;
     } finally {
       releaseClaim();
@@ -1161,10 +1185,35 @@ export const createExtensionSessionEvents = ({
     permissionTimers.set(key, timer);
   };
 
+  /**
+   * An ask resolving can be the last thing a deferred turn end waited on: the
+   * deferral is re-evaluated now rather than at the next sweep tick, so its
+   * `turn-finished` is not held for up to a sweep interval. Fire-and-forget —
+   * `evaluateDeferred` owns its claim and dedupe, and the sweep remains the
+   * backstop for anything dropped here. Runs only once the session has no open
+   * ask left, since an evaluation during another open ask would wait anyway.
+   */
+  const reevaluateDeferralsAfterAsk = (sessionId: string): void => {
+    if (openAsks.has(sessionId)) return;
+    for (const [key, deferral] of [...deferredTurnEnds]) {
+      if (deferral.sessionId !== sessionId || deferral.evaluating) continue;
+      const runId = deferral.runId;
+      const turnEndedAt = now();
+      // Routed through prepareInOrder like every other announcement, so the
+      // result joins the ordered delivery queue instead of jumping ahead of a
+      // preparation already in flight.
+      prepareInOrder(async (admitted) => {
+        if (!admitted) return;
+        return evaluateDeferred(sessionId, null, turnEndedAt, runId, key);
+      });
+    }
+  };
+
   const onApprovalResolved = (event: CanonicalEvent & { type: 'approval.resolved' }) => {
     const sessionId = event.sessionId;
     removeAsk(sessionId, `permission:${event.approval.approvalId}`);
     cancelPermissionTimer(`${sessionId}:${event.approval.approvalId}`);
+    reevaluateDeferralsAfterAsk(sessionId);
   };
 
   const questionAskOf = (question: Extract<CanonicalEvent, { type: 'question.requested' }>['question']): { askKey: string; ask: SessionAsk } => {
@@ -1213,6 +1262,7 @@ export const createExtensionSessionEvents = ({
 
   const onQuestionResolved = (event: CanonicalEvent & { type: 'question.resolved' }) => {
     removeAsk(event.sessionId, `question:${event.question.questionId}`);
+    reevaluateDeferralsAfterAsk(event.sessionId);
   };
 
   /** One of the events with nothing to it but the session; content is its title. */

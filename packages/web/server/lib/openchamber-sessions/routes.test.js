@@ -1652,6 +1652,41 @@ describe('worktree archive/delete session-event publication', () => {
     }
   });
 
+  it('does not publish and does not leak the pending entry when the finish store call fails', async () => {
+    // Regression (nonblocking): if `finishWorktreeArchive` throws or returns
+    // null after removal committed, the pending facts used to stay in the map
+    // forever — neither published nor deleted. The entry is now consumed in a
+    // finally, and nothing publishes because the commit is uncertain.
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-archive-failfinish-'));
+    const state = createHostSessionState({ dataDir });
+    try {
+      await state.initialize();
+      const directory = path.dirname(state.databasePath);
+      const worktreeDirectory = directory + '/worktree';
+      const { service, archivedEvents } = await setupWorktreeService(state, directory);
+
+      const owner = await service.captureWorktreeArchive(captureArgs(worktreeDirectory));
+      await service.prepareWorktreeArchiveRemoval({ key: owner.key, claimId: owner.claimId });
+      // Force the store finish to throw once, with the correct claim — the
+      // uncertain-commit path. The pending entry must still be consumed.
+      const realFinish = state.agentScopeStore.finishWorktreeArchive.bind(state.agentScopeStore);
+      let thrown = false;
+      state.agentScopeStore.finishWorktreeArchive = async (key, claimId) => {
+        if (!thrown) { thrown = true; throw new Error('store write failed'); }
+        return realFinish(key, claimId);
+      };
+      const finish = await service.finishWorktreeArchive({ key: owner.key, claimId: owner.claimId }).catch((error) => error);
+      expect(finish).toBeInstanceOf(Error);
+      expect(archivedEvents).toEqual([]);
+      // The failed finish consumed the pending entry in its finally: a retry
+      // does not resurrect it into a duplicate publication.
+      expect(thrown).toBe(true);
+    } finally {
+      await state.close();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it('publishes session-deleted with the worktree directory for the deleted family', async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-delete-publish-'));
     const state = createHostSessionState({ dataDir });

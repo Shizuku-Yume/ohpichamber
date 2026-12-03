@@ -1673,20 +1673,29 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
 
   const finishWorktreeArchive = async (owner: WorktreeArchiveOwner): Promise<WorktreeArchiveBinding> => {
     if (!agentScopeStore) throw new OpenChamberControlError('Host archive authority is unavailable', 503);
-    const binding = await agentScopeStore.finishWorktreeArchive(owner.key, owner.claimId);
-    if (!binding) throw new OpenChamberControlError('Archive binding is unavailable', 503);
-    // Removal has committed: the archive is final, and only now do its
-    // sessions announce. The worktree archive route writes `session_archive`
-    // directly — no Host archive callback, no canonical frame — so without
-    // this the subscriber would never learn of it.
+    // The pending facts are consumed exactly once: whatever happens below, the
+    // entry leaves the map, so a store failure cannot strand it. Publication
+    // happens only when the store finish succeeds — a throw means the commit
+    // is uncertain, and emitting `session-archived` for an archive whose final
+    // state is unknown would risk the same false event the ordering is built
+    // to prevent.
     const pending = pendingWorktreeArchives.get(owner.claimId);
-    pendingWorktreeArchives.delete(owner.claimId);
-    if (pending && pending.archived.length > 0) {
-      try {
-        onSessionArchiveChanged?.({ archived: pending.archived });
-      } catch { void 0; }
+    try {
+      const binding = await agentScopeStore.finishWorktreeArchive(owner.key, owner.claimId);
+      if (!binding) throw new OpenChamberControlError('Archive binding is unavailable', 503);
+      // Removal has committed: the archive is final, and only now do its
+      // sessions announce. The worktree archive route writes `session_archive`
+      // directly — no Host archive callback, no canonical frame — so without
+      // this the subscriber would never learn of it.
+      if (pending && pending.archived.length > 0) {
+        try {
+          onSessionArchiveChanged?.({ archived: pending.archived });
+        } catch { void 0; }
+      }
+      return binding;
+    } finally {
+      pendingWorktreeArchives.delete(owner.claimId);
     }
-    return binding;
   };
 
   const rollbackWorktreeArchive = (owner: WorktreeArchiveOwner, partial: boolean): Promise<WorktreeArchiveBinding | null> => {

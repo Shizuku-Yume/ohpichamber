@@ -12,7 +12,7 @@ import {
 import { sourceControlProviderSchemasV1 } from 'ohpichamber-sdk/schemas';
 
 import { GuestServiceError, proxyGuestServiceRequest } from '../guests/service.js';
-import { isSourceControlString as isString, isSourceControlInteger } from './input-guards.js';
+import { isSourceControlString, isSourceControlInteger } from './input-guards.js';
 import { isSourceControlProviderGuest } from './extension-providers.js';
 import { createPatAccountAuth } from './pat-account-auth.js';
 import { isProviderUsername } from './provider-id.js';
@@ -26,6 +26,7 @@ import type { OutboundAttempt, OutboundCredential, createOutboundHandles } from 
 import type { StandardMutationInput } from './standard-mutations.js';
 import type { MutationContextInput } from './binding-service-contracts.js';
 import type { MutationRecord } from './mutation-storage.js';
+import { isString } from '../shared/guards.js';
 
 type ProviderData<M extends SourceControlProviderMethod> = z.output<typeof sourceControlProviderSchemasV1.data[M]>;
 type ProviderGuest = Pick<GuestRecord, 'id' | 'name' | 'packageRoot' | 'capabilityGrants'> & { service: ServiceContribution };
@@ -101,7 +102,6 @@ const attemptField = <Value>(value: Value, field: 'method' | 'status') => {
 };
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 const hasIntegerAttemptStatus = (value: unknown): value is { status: number } => isInteger(attemptField(value, 'status'));
-const isStringUserId = (value: unknown): value is string => typeof value === 'string';
 
 const schemas = sourceControlProviderSchemasV1;
 const dataSchemas: { [M in SourceControlProviderMethod]: z.ZodType<ProviderData<M>> } = schemas.data;
@@ -290,7 +290,7 @@ export function createExtensionProvider({
     const login = account?.user?.login ?? account?.user?.username;
     const userId = account?.user?.id;
     const validId = isSourceControlInteger(userId) && userId > 0
-      || isStringUserId(userId) && userId.length > 0 && userId.length <= 256;
+      || isString(userId) && userId.length > 0 && userId.length <= 256;
     return validId && login ? { id: userId, login } : null;
   };
 
@@ -318,7 +318,7 @@ export function createExtensionProvider({
     if (!descriptor.capabilities.revisions) {
       throw refusedInput('INVALID_SOURCE_CONTROL_READ_CONTEXT', `${label} does not read change request revisions`);
     }
-    if (!isString(input.revision) || !REVISION.test(input.revision)) {
+    if (!isSourceControlString(input.revision) || !REVISION.test(input.revision)) {
       throw refusedInput('INVALID_SOURCE_CONTROL_READ_CONTEXT', 'revision must be a commit SHA');
     }
   };

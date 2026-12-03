@@ -6,6 +6,7 @@ import type { Request } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { SettingsDocument } from '../settings/settings-helpers.js';
 import type { DirectoryValidation, SessionProject } from './contracts.js';
+import { isString } from '../shared/guards.js';
 
 type ReadDirectorySettings = () => Promise<SettingsDocument>;
 type DirectorySettingsSource =
@@ -30,7 +31,6 @@ export interface ProjectDirectoryResolution {
   error: string | null;
 }
 
-const isDirectoryString = (value: unknown): value is string => typeof value === 'string';
 const isDirectoryError = (value: unknown): value is { code?: unknown } => Boolean(value && typeof value === 'object');
 
 const safeDecodeMarkedURIComponent = (value: string | string[], encoding: string | string[] | null | undefined) => {
@@ -66,7 +66,7 @@ export const createProjectDirectoryRuntime = (dependencies: ProjectDirectoryDepe
   });
 
   const resolveDirectoryCandidate = (value: JsonValue | undefined) => {
-    if (!isDirectoryString(value)) {
+    if (!isString(value)) {
       return null;
     }
     const trimmed = value.trim();
@@ -128,7 +128,7 @@ export const createProjectDirectoryRuntime = (dependencies: ProjectDirectoryDepe
       : readSettingsFromDiskMigrated;
     const settings = await readSettings();
 
-    if (isDirectoryString(settings.lastDirectory) && settings.lastDirectory.trim()) {
+    if (isString(settings.lastDirectory) && settings.lastDirectory.trim()) {
       const validated = await validateDirectoryPath(settings.lastDirectory);
       if (validated.ok) {
         return { directory: validated.directory, requestedDirectory: validated.requestedDirectory, error: null };
@@ -140,7 +140,7 @@ export const createProjectDirectoryRuntime = (dependencies: ProjectDirectoryDepe
       return { directory: null, requestedDirectory: null, error: 'Directory parameter or active project is required' };
     }
 
-    const activeId = isDirectoryString(settings.activeProjectId) ? settings.activeProjectId : '';
+    const activeId = isString(settings.activeProjectId) ? settings.activeProjectId : '';
     const active = projects.find((project) => project.id === activeId) || projects[0];
     if (!active || !active.path) {
       return { directory: null, requestedDirectory: null, error: 'Directory parameter or active project is required' };

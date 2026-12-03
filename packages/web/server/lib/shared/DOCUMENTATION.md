@@ -11,12 +11,23 @@ their owners.
 
 - `isString(value)`: `typeof value === 'string'`. Rejects boxed `String` objects
   and objects with `Symbol.toStringTag` set to `'String'`.
+- `isStrictString(value)`: `String(value) === value`. Same acceptance as
+  `isString` (boxed strings and forged `Symbol.toStringTag` objects fail the
+  identity comparison), but it invokes user `toString`/`valueOf` coercion and
+  throws a `TypeError` on uncoercible input such as null-prototype objects.
+  Use it only where the surrounding code already coerces with `String(...)`.
 - `isPlainObject(value)`: true only for a plain `{}`-shaped object (`Object.getPrototypeOf(value) === Object.prototype`).
   Rejects `null`, arrays, boxed primitives, `Date`, `Map`, class instances,
   functions, and null-prototype objects (`Object.create(null)`).
+- `isPlainOrNullPrototypeObject(value)`: like `isPlainObject` but also accepts
+  null-prototype objects. Exists for input layers that deliberately digest
+  data objects regardless of prototype (canonical JSON in mutation-executor).
 - `isRecord(value)`: true for any non-null, non-array object (plain objects,
   class instances, `Date`, `Map`, boxed primitives, null-prototype objects).
   Callers needing the `isObjectRecord` name alias `isRecord` at import.
+- `isNonNullObject(value)`: true for any non-null object, arrays included
+  (plain objects, arrays, class instances, `Date`, `Map`, boxed primitives,
+  null-prototype objects). Matches the UI guard of the same name.
 - `isBoolean(value)`: true only for primitive `true` or `false` (rejects `'true'`,
   numbers, and boxed `Boolean`).
 - `asNonEmptyString(value)`: trims primitive strings and returns the trimmed
@@ -24,33 +35,33 @@ their owners.
 - `isPresent(value)` and `hasProperties(value)`: `Boolean(value)` and `value != null`.
 ## Behavior matrix
 
-| input | `isString` | `isPlainObject` | `isRecord` / `isObjectRecord` | `isBoolean` | `asNonEmptyString` |
-|---|---|---|---|---|---|
-| `'s'` | true | false | false | false | `'s'` |
-| `''` | true | false | false | false | `null` |
-| `'  s  '` | true | false | false | false | `'s'` |
-| `'   '` | true | false | false | false | `null` |
-| `true` / `false` | false | false | false | true | `null` |
-| `new Boolean(true)` | false | false | true | false | `null` |
-| `new String('s')` | false | false | true | false | `null` (not a primitive) |
-| `42` / `NaN` | false | false | false | false | `null` |
-| `null` / `undefined` | false | false | false | false | `null` |
-| `{}` | false | true | true | false | `null` |
-| `[]` | false | false | false | false | `null` |
-| `new Foo()` (class) | false | false | true | false | `null` |
-| `new Date()` | false | false | true | false | `null` |
-| `new Map()` | false | false | true | false | `null` |
-| `Object.create(null)` | false | false | true | false | `null` |
+| input | `isString` | `isStrictString` | `isPlainObject` | `isPlainOrNullPrototypeObject` | `isRecord` / `isObjectRecord` | `isNonNullObject` | `isBoolean` | `asNonEmptyString` |
+|---|---|---|---|---|---|---|---|---|
+| `'s'` | true | true | false | false | false | false | false | `'s'` |
+| `''` | true | true | false | false | false | false | false | `null` |
+| `'  s  '` | true | true | false | false | false | false | false | `'s'` |
+| `'   '` | true | true | false | false | false | false | false | `null` |
+| `true` / `false` | false | false | false | false | false | false | true | `null` |
+| `new Boolean(true)` | false | false | false | false | true | true | false | `null` |
+| `new String('s')` | false | false | false | false | true | true | false | `null` (not a primitive) |
+| `42` / `NaN` | false | false | false | false | false | false | false | `null` |
+| `null` / `undefined` | false | false | false | false | false | false | false | `null` |
+| `{}` | false | false | true | true | true | true | false | `null` |
+| `[]` | false | false | false | false | false | true | false | `null` |
+| `new Foo()` (class) | false | false | false | false | true | true | false | `null` |
+| `new Date()` | false | false | false | false | true | true | false | `null` |
+| `new Map()` | false | false | false | false | true | true | false | `null` |
+| `Object.create(null)` | false | throws | false | true | true | true | false | `null` |
 
 ## What stays out
 
 Adjacent predicates with different semantics stay local to their owners:
 
-- `terminal/runtime.ts` and `terminal/shells.ts`: `String(value) === value` (rejects boxed strings, throws on null-prototype objects).
-- `guests/input-guards.ts` (`isJsonObject`, aliased as `isPlainObject` in `guests/oauth.ts`) and `settings/settings-files.ts` (`isPlainObject`): `typeof value === 'object' && !Array.isArray(value)`.
-- `source-control/input-guards.ts` (`isSourceControlObject`, aliased as `isPlainObject` in source-control modules): `Object.getPrototypeOf(value) === Object.prototype` with `isSourceControlString` using `[object String]`.
-- `github/repo/fork-detection.ts`: classifies by `Object.prototype.toString.call(value) === '[object Object]'`.
-- `quota/utils/transformers.ts`: exports an array-accepting `asObject`.
+- `guests/input-guards.ts` (`isJsonObject`, aliased as `isPlainObject` in `guests/oauth.ts`): a `JsonValue`-union narrow, array-excluding; the narrowing type is domain-specific.
+- `source-control/input-guards.ts` (`isSourceControlString`) and the `[object String]` tag checks in `github/mappers.ts`, `github/repo/fork-detection.ts`, `tracked-items/items.ts` and `source-control/binding-contract.ts`: the tag check accepts boxed `String` objects, which `isString` rejects. These modules validate provider/persisted payloads as one strict layer and keep the spelling deliberately.
+- `appearance/provider-logo-routes.ts`, `gitlab/resources.ts`, `git/storage-process.fixture.ts`: `value != null` gates that accept primitives; they guard property access, not object shape.
+- `gerrit/client.ts` and `gerrit/verify.ts` (`errorRecord`): accept functions alongside objects for error-property reads.
+- `trackers/registry.ts` (`isFreezable`): `Array.isArray(value) || isPlainObject(value)`; deep-freeze must skip class instances, dates and maps whose methods depend on mutable internal state.
 - `projects/project-config.ts`: uses shared guards from `object-guards.ts` and keeps its config normalization pipeline local.
 
 ## Re-exported public APIs

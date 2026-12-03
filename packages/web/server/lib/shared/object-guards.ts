@@ -34,6 +34,12 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
+export function isNonNullObject<Value extends object>(value: Value): boolean;
+export function isNonNullObject(value: unknown): value is Record<string, unknown>;
+export function isNonNullObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object';
+}
+
 export const isPresent = <Value>(value: Value): value is NonNullable<Value> => Boolean(value);
 
 export const hasProperties = <Value>(value: Value): value is Value & Readonly<Record<string, unknown>> => value != null;

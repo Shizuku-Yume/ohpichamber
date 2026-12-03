@@ -17,7 +17,6 @@ const REVIEWER_STATES = new Map<string, GitLabReviewerState['state']>([
 ]);
 
 const asPayload = (value: JsonValue | undefined): GitLabPayload | null => (isPlainObject(value) ? value : null);
-const hasFields = (value: unknown): value is Record<string, unknown> => isPlainObject(value);
 const integer = (value: unknown): value is number => Number.isInteger(value);
 
 const DIFF_STATS_QUERY = `query($path: ID!, $iid: String!) {
@@ -31,10 +30,10 @@ export const readDiffStats = async (client: Client, project: SourceControlProjec
     const response = await client.MergeRequests.requester.post('../graphql', {
       body: { query: DIFF_STATS_QUERY, variables: { path: `${project.owner}/${project.name}`, iid: String(number) } },
     });
-    const body = hasFields(response?.body) ? response.body : undefined;
-    const data = hasFields(body?.data) ? body.data : undefined;
-    const projectNode = hasFields(data?.project) ? data.project : undefined;
-    const mergeRequest = hasFields(projectNode?.mergeRequest) ? projectNode.mergeRequest : undefined;
+    const body = isPlainObject(response?.body) ? response.body : undefined;
+    const data = isPlainObject(body?.data) ? body.data : undefined;
+    const projectNode = isPlainObject(data?.project) ? data.project : undefined;
+    const mergeRequest = isPlainObject(projectNode?.mergeRequest) ? projectNode.mergeRequest : undefined;
     const stats = mergeRequest?.diffStats;
     if (!Array.isArray(stats)) return null;
     const byPath = new Map<string, { additions: number; deletions: number }>();

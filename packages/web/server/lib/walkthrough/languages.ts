@@ -1,4 +1,5 @@
 import type { ModelJson } from './schema.js';
+import { isString } from '../shared/guards.js';
 
 export const DEFAULT_LANGUAGE = 'en';
 
@@ -20,12 +21,11 @@ const LANGUAGE_NAMES = {
   he: 'Hebrew',
 };
 
-const isLanguageTag = (value: unknown): value is string => typeof value === 'string';
 export type Language = keyof typeof LANGUAGE_NAMES;
 const isSupportedLanguage = (value: string): value is Language => Object.hasOwn(LANGUAGE_NAMES, value);
 
 export function normalizeLanguage(value: ModelJson | undefined): Language {
-  if (!isLanguageTag(value) || !value) return DEFAULT_LANGUAGE;
+  if (!isString(value) || !value) return DEFAULT_LANGUAGE;
   if (isSupportedLanguage(value)) return value;
 
   const normalized = value.toLowerCase().replace(/_/g, '-');

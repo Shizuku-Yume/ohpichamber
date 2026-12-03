@@ -16,6 +16,7 @@ import { z } from 'zod';
 import type { WebSocket as RelayWebSocket } from '../shared/websocket-contracts.js';
 import type { RelayChannel } from './e2ee.js';
 import type { RelayIdentity } from './identity.js';
+import { isString } from '../shared/guards.js';
 
 export interface RelayHostStatus {
   state: string;
@@ -53,7 +54,6 @@ interface AnnouncedClient { failedDials: number; redialTimer: NodeJS.Timeout | n
 const hasErrorMessage = (value: unknown): value is { message?: unknown } => value !== null && value !== undefined;
 const isControlMessage = (value: unknown): value is { type?: unknown; connectionIds?: unknown; connectionId?: unknown } =>
   Boolean(value && typeof value === 'object');
-const isConnectionId = (value: unknown): value is string => typeof value === 'string';
 const isNonemptyConnectionId = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
 const shareStateMessageSchema = z.object({ type: z.literal('share-state'), shareId: z.string().min(1) });
@@ -422,12 +422,12 @@ export const startRelayHost = ({ relayUrl, identity, localPort, getLocalPort, on
       }
       return;
     }
-    if (message.type === 'connected' && isConnectionId(message.connectionId)) {
+    if (message.type === 'connected' && isString(message.connectionId)) {
       announceClient(message.connectionId);
       openDataSocket(message.connectionId);
       return;
     }
-    if (message.type === 'disconnected' && isConnectionId(message.connectionId)) {
+    if (message.type === 'disconnected' && isString(message.connectionId)) {
       forgetClient(message.connectionId);
       teardownDataSocket(message.connectionId);
       return;

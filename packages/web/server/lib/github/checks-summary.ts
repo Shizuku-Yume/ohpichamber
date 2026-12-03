@@ -1,3 +1,4 @@
+import { isString } from '../shared/guards.js';
 export interface CheckRun {
   id?: number | undefined;
   name?: string;
@@ -24,7 +25,6 @@ interface SummarizedCheckRun {
   started_at?: unknown;
 }
 
-const isStartTime = (value: unknown): value is string => typeof value === 'string';
 
 export function dedupeCheckRuns<Run extends CheckRun | null | undefined>(checkRuns: readonly Run[]) {
   const byName = new Map<string, Run>();
@@ -54,7 +54,7 @@ export function summarizeChecks(checkRuns: readonly (SummarizedCheckRun | null |
     if (status === 'in_progress') {
       counts.pending += 1;
       counts.inProgress += 1;
-      const runStartedAt = isStartTime(run?.started_at) ? run.started_at : null;
+      const runStartedAt = isString(run?.started_at) ? run.started_at : null;
       if (runStartedAt && (!startedAt || runStartedAt < startedAt)) {
         startedAt = runStartedAt;
       }

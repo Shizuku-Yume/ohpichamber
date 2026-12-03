@@ -1,8 +1,8 @@
 import { resolveGitHubRepoFromDirectory } from './index.js';
-import { isPlainObject } from '../../shared/guards.js';
 import { getOctokitCacheIdentity } from '../octokit.js';
 import type { Octokit } from '@octokit/rest';
 import type { GitHubRepository } from './index.js';
+import { isPlainObject, isString } from '../../shared/guards.js';
 
 type RepoMetadata = Awaited<ReturnType<Octokit['rest']['repos']['get']>>['data'];
 
@@ -19,7 +19,6 @@ const REPO_METADATA_CACHE_MAX_ENTRIES = 200;
 const repoMetadataCache = new Map<string, { data: RepoMetadata | null; fetchedAt: number }>();
 
 const isProviderString = (value: string | undefined) => Object.prototype.toString.call(value) === '[object String]';
-const isRepoKeyString = (value: unknown): value is string => typeof value === 'string';
 
 const isValidRelatedRepo = (value: RepoMetadata['parent'] | RepoMetadata['source']) => isPlainObject(value)
   && isProviderString(value.owner?.login)
@@ -38,8 +37,8 @@ const setRepoMetadataCache = (repoKey: string, data: RepoMetadata | null) => {
 };
 
 const normalizeRepoKey = (owner: string, repo: string, host: string) => {
-  const o = isRepoKeyString(owner) ? owner.trim().toLowerCase() : '';
-  const r = isRepoKeyString(repo) ? repo.trim().toLowerCase() : '';
+  const o = isString(owner) ? owner.trim().toLowerCase() : '';
+  const r = isString(repo) ? repo.trim().toLowerCase() : '';
   if (!o || !r) return '';
   const h = String(host ?? '').trim().toLowerCase();
   return `${h || 'github.com'}::${o}/${r}`;

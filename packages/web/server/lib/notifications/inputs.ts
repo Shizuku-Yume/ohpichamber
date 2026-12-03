@@ -31,5 +31,3 @@ export const isIncludesMessage = (value: unknown): value is { includes: Callable
   typeof value === 'string' || (value !== null && (typeof value === 'object' || typeof value === 'function')
     && 'includes' in value && typeof value.includes === 'function');
 
-export const isRequestBodyObject = (value: unknown): value is { [key: string]: unknown } =>
-  value !== null && typeof value === 'object';

@@ -5,7 +5,9 @@ import {
   asNonEmptyString,
   isBoolean,
   isPlainObject,
+  isPlainOrNullPrototypeObject,
   isRecord,
+  isStrictString,
   isString,
 } from './guards.js';
 
@@ -102,6 +104,35 @@ describe('asNonEmptyString', () => {
   it('returns null for empty, whitespace-only, and non-string values', () => {
     for (const value of ['', '   ', '\n\t', 42, 0, NaN, true, null, undefined, {}, [], boxedString]) {
       expect(asNonEmptyString(value), `asNonEmptyString(${label(value)})`).toBeNull();
+    }
+  });
+});
+
+describe('isStrictString', () => {
+  it('accepts primitive strings and rejects boxed strings and other values', () => {
+    expect(isStrictString('s')).toBe(true);
+    expect(isStrictString('')).toBe(true);
+    for (const value of [boxedString, { [Symbol.toStringTag]: 'String' }, 42, true, null, undefined, [], {}, new Example()]) {
+      expect(isStrictString(value), `isStrictString(${label(value)})`).toBe(false);
+    }
+  });
+
+  it('throws on values String() cannot convert, where isString answers false', () => {
+    expect(() => isStrictString(nullPrototype)).toThrow(TypeError);
+    expect(isString(nullPrototype)).toBe(false);
+  });
+});
+
+describe('isPlainOrNullPrototypeObject', () => {
+  it('accepts plain and null-prototype objects', () => {
+    expect(isPlainOrNullPrototypeObject({ a: 1 })).toBe(true);
+    expect(isPlainOrNullPrototypeObject(nullPrototype)).toBe(true);
+    expect(isPlainObject(nullPrototype)).toBe(false);
+  });
+
+  it('rejects arrays, primitives, class instances and built-ins', () => {
+    for (const value of [[], 's', 42, true, null, undefined, boxedString, new Example(), new Date(), new Map()]) {
+      expect(isPlainOrNullPrototypeObject(value), `isPlainOrNullPrototypeObject(${label(value)})`).toBe(false);
     }
   });
 });

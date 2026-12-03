@@ -26,11 +26,11 @@ import type {
   TunnelStartContext,
 } from '../contracts.js';
 import type { TunnelStartRequest } from '../types.js';
+import { isString } from '../../shared/guards.js';
 
 export type CloudflareStartRequest = Pick<TunnelStartRequest, 'mode'>
   & Partial<Pick<TunnelStartRequest, 'token' | 'hostname' | 'configPath'>>;
 
-const isText = (value: unknown): value is string => typeof value === 'string';
 
 export const cloudflareTunnelProviderCapabilities = {
   provider: TUNNEL_PROVIDER_CLOUDFLARE,
@@ -68,7 +68,7 @@ export const cloudflareTunnelProviderCapabilities = {
 
 export function createCloudflareTunnelProvider() {
   const validateToken = (value: TunnelDoctorRequest['token'] | undefined) => {
-    if (!isText(value)) {
+    if (!isString(value)) {
       return { ok: false, detail: 'Managed remote token is missing.' };
     }
     const trimmed = value.trim();
@@ -192,7 +192,7 @@ export function createCloudflareTunnelProvider() {
       const normalizedHost = normalizeCloudflareTunnelHostname(request.hostname);
       const hostnameMissing = !normalizedHost;
       const remoteTokenValidation = validateToken(request.token);
-      const tokenMissing = !isText(request.token) || request.token.trim().length === 0;
+      const tokenMissing = !isString(request.token) || request.token.trim().length === 0;
       const hasSavedManagedRemoteProfile = request.hasSavedManagedRemoteProfile === true;
       const tokenProvided = request.tokenProvided === true;
       const hostnameProvided = request.hostnameProvided === true;
@@ -233,7 +233,7 @@ export function createCloudflareTunnelProvider() {
         describeMode({ mode: TUNNEL_MODE_MANAGED_LOCAL, checks: managedLocalChecks }),
       ];
 
-      const modeFilter = isText(request.mode) && request.mode.trim().length > 0
+      const modeFilter = isString(request.mode) && request.mode.trim().length > 0
         ? request.mode.trim().toLowerCase()
         : null;
       const modes = modeFilter ? allModes.filter((entry) => entry.mode === modeFilter) : allModes;

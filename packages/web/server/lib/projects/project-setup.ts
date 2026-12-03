@@ -1,15 +1,14 @@
-import { isBoolean, isRecord } from '../shared/guards.js';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { JsonObject, JsonValue } from '../magic-prompts/runtime.js';
 import type { ActionPlatform, DraftStarter, PersonalProjectSetup, ProjectAction, SharedProjectConfig, SharedProjectDocument, SharedProjectRead, StoredProjectSetupPatch } from './contracts.js';
+import { isBoolean, isRecord, isString } from '../shared/guards.js';
 const sanitizeCreateWorktreeCommand = z.unknown().transform((value) => clamp(trimmedString(value), SETUP_COMMAND_MAX_LENGTH)).parse;
 
 const isObjectRecord = (value: unknown): value is SharedProjectDocument => isRecord(value);
 const isInputArray = (value: unknown): value is unknown[] => Array.isArray(value);
-const isText = (value: unknown): value is string => typeof value === 'string';
 const isNumber = (value: unknown): value is number => typeof value === 'number';
-const isWorktreeMode = (value: unknown): value is 'append' | 'replace' => isText(value) && SETUP_WORKTREE_MODES.has(value);
+const isWorktreeMode = (value: unknown): value is 'append' | 'replace' => isString(value) && SETUP_WORKTREE_MODES.has(value);
 const isActionPlatform = (value: string): value is ActionPlatform => ACTION_PLATFORMS.has(value);
 
 const ACTION_NAME_MAX_LENGTH = 80;
@@ -24,7 +23,7 @@ const SETUP_WORKTREE_MODES = new Set(['append', 'replace']);
 
 const clamp = (value: string, maxLength: number) => (value.length > maxLength ? value.slice(0, maxLength) : value);
 
-const trimmedString = z.unknown().transform((value) => (isText(value) ? value.trim() : '')).parse;
+const trimmedString = z.unknown().transform((value) => (isString(value) ? value.trim() : '')).parse;
 
 export const worktreeDirectoryOf = z.unknown().transform((raw) => (isObjectRecord(raw) ? trimmedString(raw.worktreeDirectory) || null : null)).parse;
 
@@ -156,7 +155,7 @@ export const projectSetupPatchToStored = z.unknown().transform((patch): StoredPr
     stored.teardownWorktree = sanitizeSetupCommands(patch.teardownWorktree);
   }
   if ('createWorktreeCommand' in patch) {
-    if (!isText(patch.createWorktreeCommand)) throw new Error('createWorktreeCommand must be a string');
+    if (!isString(patch.createWorktreeCommand)) throw new Error('createWorktreeCommand must be a string');
     stored.createWorktreeCommand = sanitizeCreateWorktreeCommand(patch.createWorktreeCommand) || undefined;
   }
   if ('projectActions' in patch) {
@@ -165,7 +164,7 @@ export const projectSetupPatchToStored = z.unknown().transform((patch): StoredPr
   }
   if ('projectActionsPrimaryId' in patch) {
     const primary = patch.projectActionsPrimaryId;
-    if (primary !== null && !isText(primary)) throw new Error('projectActionsPrimaryId must be a string or null');
+    if (primary !== null && !isString(primary)) throw new Error('projectActionsPrimaryId must be a string or null');
     stored.projectActionsPrimaryId = trimmedString(primary) || undefined;
   }
   if ('draftStarters' in patch) {
@@ -182,12 +181,12 @@ export const projectSetupPatchToStored = z.unknown().transform((patch): StoredPr
   }
   if ('worktreeDirectory' in patch) {
     const value = patch.worktreeDirectory;
-    if (value !== null && !isText(value)) throw new Error('worktreeDirectory must be a string or null');
+    if (value !== null && !isString(value)) throw new Error('worktreeDirectory must be a string or null');
     stored.worktreeDirectory = trimmedString(value) || undefined;
   }
   if ('sharedTrustHash' in patch) {
     const hash = patch.sharedTrustHash;
-    if (hash !== null && (!isText(hash) || !hash.trim())) throw new Error('sharedTrustHash must be a non-empty string or null');
+    if (hash !== null && (!isString(hash) || !hash.trim())) throw new Error('sharedTrustHash must be a non-empty string or null');
     stored.sharedTrust = hash === null ? undefined : { hash: hash.trim(), trustedAt: Date.now() };
   }
   if ('notesTodosInRepository' in patch) {
@@ -197,7 +196,7 @@ export const projectSetupPatchToStored = z.unknown().transform((patch): StoredPr
     stored.notesTodosInRepository = patch.notesTodosInRepository || undefined;
   }
   if ('projectPath' in patch) {
-    if (!isText(patch.projectPath)) throw new Error('projectPath must be a string');
+    if (!isString(patch.projectPath)) throw new Error('projectPath must be a string');
     const projectPath = patch.projectPath.trim();
     if (projectPath) stored.projectPath = projectPath;
   }
@@ -382,7 +381,7 @@ export const applySharedProjectSetupPatch = (current: SharedProjectConfig, patch
     next.draftStarters = sanitizeDraftStarters(patch.draftStarters);
   }
   if ('plansDir' in patch) {
-    if (patch.plansDir === null || (isText(patch.plansDir) && !patch.plansDir.trim())) {
+    if (patch.plansDir === null || (isString(patch.plansDir) && !patch.plansDir.trim())) {
       next.plansDir = null;
     } else {
       const plansDir = normalizePlansDir(patch.plansDir);

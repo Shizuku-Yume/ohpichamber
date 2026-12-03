@@ -1,13 +1,13 @@
 import { sourceControlProviderDescriptors as descriptors } from '../source-control/provider-descriptors.js';
+import { isPlainObject } from '../shared/guards.js';
 import { isProviderId, isReservedProviderId } from '../source-control/provider-id.js';
 import { allowsTopLevelProjects, joinProjectPath } from '../source-control/project-path.js';
 import type { ProviderDescriptor } from '../source-control/provider-contract.js';
 import type { CachedTrackedState, TrackedItem, TrackedItemInput, TrackedThread, TrackedWorkItem } from './contracts.js';
 
 const isText = (value: unknown): value is { trim(): string } => Object.prototype.toString.call(value) === '[object String]';
-export const isPlainRecord = (value: unknown): value is object => Object.prototype.toString.call(value) === '[object Object]';
-export const isTrackedItemInput = (value: unknown): value is TrackedItemInput => isPlainRecord(value);
-export const isCachedTrackedState = (value: unknown): value is CachedTrackedState => isPlainRecord(value);
+export const isTrackedItemInput = (value: unknown): value is TrackedItemInput => isPlainObject(value);
+export const isCachedTrackedState = (value: unknown): value is CachedTrackedState => isPlainObject(value);
 
 const threadKindOf = (kind: string, descriptor: ProviderDescriptor) => (
   kind === 'pull' || kind === 'issue' || (kind === 'discussion' && descriptor.capabilities.discussions === true) ? kind : null
@@ -54,7 +54,7 @@ const parseThread = (value: TrackedItemInput, descriptor: ProviderDescriptor): T
 export function parseTrackedItem(value: TrackedItemInput & { kind: 'pull' | 'issue' | 'discussion' }): TrackedThread | null;
 export function parseTrackedItem(value: TrackedItemInput): TrackedItem | null;
 export function parseTrackedItem(value: TrackedItemInput): TrackedItem | null {
-  if (!isPlainRecord(value)) return null;
+  if (!isPlainObject(value)) return null;
   const provider = isText(value.provider) ? value.provider.trim() : '';
   if (!isProviderId(provider)) return null;
   const kind = isText(value.kind) ? value.kind.trim() : '';

@@ -1,6 +1,6 @@
+import { isString } from '../shared/guards.js';
 
-const isSessionText = (value: unknown): value is string => typeof value === 'string';
-const readTrimmedString = (value: Parameters<typeof isSessionText>[0]) => (isSessionText(value) ? value.trim() : '');
+const readTrimmedString = (value: Parameters<typeof isString>[0]) => (isString(value) ? value.trim() : '');
 
 const PRIVATE_HOST_SUFFIXES = ['.local', '.localhost', '.internal', '.lan', '.home.arpa'];
 
@@ -40,7 +40,7 @@ export function isPublicSessionOrigin(value: string | null | undefined) {
   return hostname.includes('.');
 }
 
-export function readSessionOrigin(value: Parameters<typeof isSessionText>[0]) {
+export function readSessionOrigin(value: Parameters<typeof isString>[0]) {
   const trimmed = readTrimmedString(value);
   if (!trimmed) return '';
   try {

@@ -2,13 +2,12 @@ import { z } from 'zod';
 
 import { migratePermissionMode } from '../permission-auto-accept/modes.js';
 import type { PermissionMode } from '../permission-auto-accept/modes.js';
-import { isBoolean, isString } from '../shared/object-guards.js';
+import { isBoolean, isString, isNonNullObject } from '../shared/object-guards.js';
 import { PROVIDER_LOGO_MIMES } from '../appearance/provider-logo-routes.js';
 import type { NormalizedProject, NormalizedModelRef, NormalizedSkillCatalog, ManagedRemoteTunnelPreset, RawValue } from './settings-normalization-runtime.js';
 import { normalizeTerminalShell } from '../terminal/shells.js';
 import { sanitizeSidebarSections } from './settings-sidebar.js';
 
-const hasSettingsFields = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object');
 
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 
@@ -121,10 +120,10 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                   return projects ? accept(projects) : reject;
             },
             permissionAutoAccept: (value) => {
-                  if (!hasSettingsFields(value) || Array.isArray(value)) return reject;
+                  if (!isNonNullObject(value) || Array.isArray(value)) return reject;
                   const sessions: Record<string, boolean | PermissionMode> = {};
                   const sourceSessions = value.sessions;
-                  if (hasSettingsFields(sourceSessions) && !Array.isArray(sourceSessions)) {
+                  if (isNonNullObject(sourceSessions) && !Array.isArray(sourceSessions)) {
                         for (const [sessionId, mode] of Object.entries(sourceSessions)) {
                               if (sessionId && isBoolean(mode)) sessions[sessionId] = mode;
                               else if (sessionId) { const migrated = migratePermissionMode(mode); if (migrated) sessions[sessionId] = migrated; }
@@ -144,7 +143,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                   const seenStarters = new Set();
                   const starters: { type: 'command' | 'skill'; name: string }[] = [];
                   for (const entry of value) {
-                        if (!hasSettingsFields(entry)) continue;
+                        if (!isNonNullObject(entry)) continue;
                         const type = entry.type === 'command' || entry.type === 'skill' ? entry.type : null;
                         const name = isString(entry.name) ? entry.name.trim() : '';
                         if (!type || !name) continue;
@@ -218,7 +217,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                   const result: { id: string; name: string }[] = [];
                   const seen = new Set(['pinned']);
                   for (const entry of value) {
-                        if (!hasSettingsFields(entry)) continue;
+                        if (!isNonNullObject(entry)) continue;
                         const id = isString(entry.id) ? entry.id.trim() : '';
                         const name = isString(entry.name) ? entry.name.trim().slice(0, 60) : '';
                         if (!id || id.length > 64 || !name || seen.has(id) || result.length >= 24) continue;
@@ -261,7 +260,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                         .filter((shell) => shell !== null))]);
             },
             recentEfforts: (value) => {
-                  if (!hasSettingsFields(value) || Array.isArray(value)) return reject;
+                  if (!isNonNullObject(value) || Array.isArray(value)) return reject;
                   const result: Record<string, string[]> = {};
                   const seenKeys = new Set();
                   let count = 0;
@@ -306,7 +305,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
             shortcutOverrides: (value) => {
                   const record = z.record(z.string(), z.unknown()).safeParse(value);
                   if (!record.success) return reject;
-                  if (!hasSettingsFields(value) || Array.isArray(value)) return reject;
+                  if (!isNonNullObject(value) || Array.isArray(value)) return reject;
                   const result: Record<string, string> = {};
                   for (const [rawKey, rawValue] of Object.entries(value)) {
                         const key = rawKey.trim();
@@ -353,7 +352,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                   return catalogs ? accept(catalogs) : reject;
             },
             notificationTemplates: (value) => (
-                  hasSettingsFields(value) ? accept(value) : reject
+                  isNonNullObject(value) ? accept(value) : reject
             ),
             lastSelectedModel: (value) => {
                   const parsed = lastSelectedModelSchema.safeParse(value);

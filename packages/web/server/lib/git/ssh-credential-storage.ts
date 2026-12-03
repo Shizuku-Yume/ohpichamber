@@ -1,4 +1,5 @@
-import { isGitArray, isGitObject as isPlainObject, isGitString as isString } from './input-guards.js';
+import { isGitArray, isGitString as isString } from './input-guards.js';
+import { isPlainObject } from '../shared/guards.js';
 import { hasSourceControlErrorCode } from '../source-control/input-guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';

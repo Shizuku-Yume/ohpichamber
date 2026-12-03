@@ -3,6 +3,7 @@ import type { IncomingHttpHeaders, IncomingMessage, OutgoingHttpHeader, Server }
 import type { Duplex } from 'node:stream';
 import type { Application, Query, Request } from './shared/http-contracts.js';
 import type { RawData } from './shared/websocket-contracts.js';
+import { isString, isNonNullObject } from './shared/guards.js';
 
 export interface DesktopRuntimeConfig {
   apiBaseUrl?: unknown;
@@ -23,8 +24,6 @@ export interface RealtimeProxyOptions {
   isRequestOriginAllowed?: (req: IncomingMessage) => boolean | Promise<boolean>;
 }
 
-const isHeaderString = (value: unknown): value is string => typeof value === 'string';
-const isHeaderRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object';
 
 const PROXY_SSE_PATH = '/api/ohpichamber/realtime-proxy/sse';
 const PROXY_WS_PATH = '/api/ohpichamber/realtime-proxy/ws';
@@ -49,11 +48,11 @@ const normalizeBaseUrl = (value: string | undefined) => {
 
 const sanitizeHeaders = (config: DesktopRuntimeConfig | null) => {
   const headers = config?.requestHeaders;
-  if (!isHeaderRecord(headers)) return {};
+  if (!isNonNullObject(headers)) return {};
   const next: Record<string, string> = {};
   for (const [rawName, rawValue] of Object.entries(headers)) {
     const name = rawName.trim();
-    const value = isHeaderString(rawValue) ? rawValue.trim() : '';
+    const value = isString(rawValue) ? rawValue.trim() : '';
     if (!name || !value || /[\r\n:]/.test(name) || /[\r\n]/.test(value)) continue;
     if (name.toLowerCase() === 'authorization') continue;
     next[name] = value;
@@ -64,7 +63,7 @@ const sanitizeHeaders = (config: DesktopRuntimeConfig | null) => {
 const hasHeaders = (headers: Record<string, string>) => Object.keys(headers).length > 0;
 
 const getTargetParam = (req: ProxyRequest) => {
-  let raw = isHeaderString(req.query?.url) ? req.query.url : '';
+  let raw = isString(req.query?.url) ? req.query.url : '';
   if (!raw) {
     try {
       raw = new URL(req.url || '/', 'http://127.0.0.1').searchParams.get('url') || '';
@@ -107,7 +106,7 @@ const resolveProxyTarget = (req: ProxyRequest, getDesktopRuntimeConfig: RuntimeC
   const config = getDesktopRuntimeConfig();
   const requestHeaders = sanitizeHeaders(config);
   const rawApiBaseUrl = config?.apiBaseUrl;
-  const apiBaseUrl = normalizeBaseUrl(isHeaderString(rawApiBaseUrl) ? rawApiBaseUrl : undefined);
+  const apiBaseUrl = normalizeBaseUrl(isString(rawApiBaseUrl) ? rawApiBaseUrl : undefined);
   const target = getTargetParam(req);
   if (!target || !apiBaseUrl || !hasHeaders(requestHeaders)) return null;
   if (!protocolMatchesProxyType(target, type)) return null;
@@ -118,8 +117,8 @@ const resolveProxyTarget = (req: ProxyRequest, getDesktopRuntimeConfig: RuntimeC
 
 const safeHeader = (headers: IncomingHttpHeaders, name: string) => {
   const value = headers?.[name.toLowerCase()];
-  if (Array.isArray(value)) return value.find((item) => isHeaderString(item) && item.trim()) || '';
-  return isHeaderString(value) ? value.trim() : '';
+  if (Array.isArray(value)) return value.find((item) => isString(item) && item.trim()) || '';
+  return isString(value) ? value.trim() : '';
 };
 
 const buildSseRequestHeaders = (req: Request, requestHeaders: Record<string, string>) => {

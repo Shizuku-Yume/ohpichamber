@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from '../shared/http-contracts.js';
 import { rateLimitKey } from '../security/client-address.js';
+import { isString } from '../shared/guards.js';
 
 type ScopeRequest = Pick<Request, 'headers' | 'socket' | 'connection'> & Partial<Pick<Request, 'hostname'>>;
 
@@ -43,7 +44,6 @@ export type BootstrapExchangeResult =
   | { ok: false; reason: 'rate-limited'; retryAfter: number }
   | { ok: false; reason: 'inactive' | 'missing-token' | 'expired' | 'tunnel-mismatch' | 'invalid-token' };
 
-const isText = (value: unknown): value is string => typeof value === 'string';
 
 const BOOTSTRAP_TOKEN_COOKIE_SAFE_BYTES = 32;
 const TUNNEL_SESSION_COOKIE_NAME = 'oc_tunnel_session';
@@ -55,7 +55,7 @@ const CONNECT_RATE_LIMIT_MAX_ATTEMPTS = 20;
 const CONNECT_RATE_LIMIT_NO_IP_MAX_ATTEMPTS = 5;
 
 const parseCookies = (cookieHeader: Request['headers']['cookie']) => {
-  if (!cookieHeader || !isText(cookieHeader)) {
+  if (!cookieHeader || !isString(cookieHeader)) {
     return {};
   }
 
@@ -79,7 +79,7 @@ const isSecureRequest = (req: Request) => {
     return true;
   }
   const forwardedProto = req.headers['x-forwarded-proto'];
-  if (isText(forwardedProto)) {
+  if (isString(forwardedProto)) {
     const firstProto = forwardedProto.split(',')[0]?.trim().toLowerCase();
     return firstProto === 'https';
   }
@@ -119,7 +119,7 @@ const nowTs = () => Date.now();
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
 const normalizeHost = (candidate: string | null | undefined) => {
-  if (!isText(candidate)) {
+  if (!isString(candidate)) {
     return null;
   }
   const trimmed = candidate.trim().toLowerCase();
@@ -130,7 +130,7 @@ const normalizeHost = (candidate: string | null | undefined) => {
 };
 
 const normalizeIpCandidate = (candidate: string | null | undefined) => {
-  if (!isText(candidate)) {
+  if (!isString(candidate)) {
     return null;
   }
 
@@ -287,15 +287,15 @@ export const createTunnelAuth = () => {
 
   const classifyRequestScope = (req: ScopeRequest) => {
     if (!activeTunnelId) return 'local';
-    const hostHeader = normalizeHost(isText(req.headers.host) ? req.headers.host : '');
-    const reqHost = normalizeHost(isText(req.hostname) ? req.hostname : '') || hostHeader;
+    const hostHeader = normalizeHost(isString(req.headers.host) ? req.headers.host : '');
+    const reqHost = normalizeHost(isString(req.hostname) ? req.hostname : '') || hostHeader;
 
     if (activeTunnelHost && reqHost === activeTunnelHost) {
       return 'tunnel';
     }
 
     const forwardedHost = req.headers['x-forwarded-host'];
-    const rawPublicForward = req.hostname === undefined && isText(forwardedHost)
+    const rawPublicForward = req.hostname === undefined && isString(forwardedHost)
       && !isLocalHost(normalizeHost(forwardedHost.split(',')[0]), req);
     if (isLocalHost(reqHost, req) && !isForwardedForRemoteClient(req) && !rawPublicForward) {
       return 'local';
@@ -559,7 +559,7 @@ export const createTunnelAuth = () => {
       return { ok: false, reason: 'inactive' };
     }
 
-    if (!token || !isText(token)) {
+    if (!token || !isString(token)) {
       recordConnectFailedAttempt(req);
       return { ok: false, reason: 'missing-token' };
     }

@@ -12,7 +12,6 @@ interface ReferenceFilters { kind: z.infer<typeof acrossRequestSchema>['kind']; 
 export type AcrossSearchInput<Group extends AcrossGroup> = Omit<SearchInput, 'octokit' | 'repos'> & {
   groups: Group[]; onGroupError: (group: Group, error: GitHubEnvelope['data']) => Promise<void>;
 };
-export const isDiscoveryText = (value: unknown): value is string => typeof value === 'string';
 export const isCacheIdentity = (value: unknown): value is string => Object.prototype.toString.call(value) === '[object String]';
 export type ItemState = 'open' | 'closed';
 

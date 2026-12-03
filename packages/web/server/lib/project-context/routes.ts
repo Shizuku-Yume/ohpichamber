@@ -1,10 +1,10 @@
-import { isRecord as isObjectRecord, isBoolean } from '../shared/guards.js';
 import express from 'express';
 import { z } from 'zod';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { createProjectContextRuntime } from './runtime.js';
 import type { NoteInput, TodoInput } from './contracts.js';
-import { isNoteSource, isText } from './contracts.js';
+import { isNoteSource } from './contracts.js';
+import { isRecord as isObjectRecord, isBoolean, isString } from '../shared/guards.js';
 
 export interface ProjectContextRouteDependencies {
   projectContextRuntime: ReturnType<typeof createProjectContextRuntime>;
@@ -53,8 +53,8 @@ const isTodoList = (value: unknown): value is TodoInput[] => (
   Array.isArray(value)
   && value.every((todo) => (
     isObjectRecord(todo)
-    && isText(todo.id)
-    && isText(todo.text)
+    && isString(todo.id)
+    && isString(todo.text)
     && (todo.completed === undefined || isBoolean(todo.completed))
     && (todo.createdAt === undefined || isFiniteNumber(todo.createdAt))
   ))
@@ -149,7 +149,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
     if (!isObjectRecord(body)) {
       return res.status(400).json({ error: 'Body must be an object' });
     }
-    if (!isText(body.body)) {
+    if (!isString(body.body)) {
       return res.status(400).json({ error: 'body must be a string' });
     }
     if (body.source !== undefined && !isNoteSource(body.source)) {
@@ -177,7 +177,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
     if (!isObjectRecord(body)) {
       return res.status(400).json({ error: 'Body must be an object' });
     }
-    if (body.body !== undefined && !isText(body.body)) {
+    if (body.body !== undefined && !isString(body.body)) {
       return res.status(400).json({ error: 'body must be a string' });
     }
     if (body.pinned !== undefined && !isBoolean(body.pinned)) {
@@ -251,7 +251,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
     if (!isObjectRecord(body)) {
       return res.status(400).json({ error: 'Body must be an object' });
     }
-    if (!isText(body.raw)) {
+    if (!isString(body.raw)) {
       return res.status(400).json({ error: 'raw must be a string' });
     }
 
@@ -275,10 +275,10 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
     if (!isObjectRecord(body)) {
       return res.status(400).json({ error: 'Body must be an object' });
     }
-    if (!isText(body.body)) {
+    if (!isString(body.body)) {
       return res.status(400).json({ error: 'body must be a string' });
     }
-    if (body.title !== undefined && !isText(body.title)) {
+    if (body.title !== undefined && !isString(body.title)) {
       return res.status(400).json({ error: 'title must be a string' });
     }
 

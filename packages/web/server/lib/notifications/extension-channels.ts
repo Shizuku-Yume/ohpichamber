@@ -24,7 +24,7 @@ import type { createOutboundHandles } from '../source-control/outbound-handles.j
 import type { createNotificationChannelAccounts, NotificationChannelAccount, StoredNotificationChannel } from './channel-accounts.js';
 import { hasErrorProperties, isNumber } from './inputs.js';
 import type { NotificationFailure } from './inputs.js';
-import { isString } from '../shared/guards.js';
+import { isStrictString, isString } from '../shared/guards.js';
 
 export type NotificationChannelGuest = GuestRecord & { notifications: NotificationsContribution; service: ServiceContribution };
 export type ChannelProbeData = z.infer<typeof schemas.data['auth.probe']>;
@@ -69,7 +69,6 @@ export interface ExtensionNotificationChannelDependencies {
   warn?: (...args: unknown[]) => void;
 }
 
-const isChannelString = (value: unknown): value is string => String(value) === value;
 const isChannelFailure = (value: unknown): value is ChannelFailure => hasErrorProperties(value);
 
 
@@ -90,8 +89,8 @@ export const isNotificationChannelGuest = (guest: GuestRecord | null | undefined
     && isGuestApproved({ requested: requestedGuestCapabilities(guest), granted });
 };
 
-export const normalizeChannelInstance = (value: Parameters<typeof isChannelString>[0]) => {
-  if (!isChannelString(value)) return null;
+export const normalizeChannelInstance = (value: Parameters<typeof isStrictString>[0]) => {
+  if (!isStrictString(value)) return null;
   let url;
   try {
     url = new URL(value.trim());
@@ -296,9 +295,9 @@ export const createExtensionNotificationChannels = ({
   const connect = async ({ providerId, instance, token, username }: { providerId: string; instance?: unknown; token?: unknown; username?: unknown }) => {
     const guest = registeredChannel(providerId);
     const contribution = guest.notifications;
-    const secret = isChannelString(token) ? token.trim() : '';
+    const secret = isStrictString(token) ? token.trim() : '';
     if (!secret) throw routeError(400, 'TOKEN_REQUIRED', 'A token is required.');
-    const login = isChannelString(username) && username.trim() ? username.trim() : null;
+    const login = isStrictString(username) && username.trim() ? username.trim() : null;
     if (contribution.token.scheme === 'basic' && !login) throw routeError(400, 'USERNAME_REQUIRED', `${contribution.label} signs in with a username; enter it beside the token.`);
     if (login && !isProviderUsername(login)) throw routeError(400, 'USERNAME_INVALID', `${contribution.label} cannot sign in with this username: use Latin letters, digits and punctuation other than ":".`);
     let origin;

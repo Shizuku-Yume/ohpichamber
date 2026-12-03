@@ -7,6 +7,7 @@ import {
 } from './tunnels/executable-search.js';
 import { getTunnelDependencyInstallInfo } from './tunnels/install-help.js';
 import { TUNNEL_PROVIDER_NGROK } from './tunnels/types.js';
+import { isString } from './shared/guards.js';
 
 const DEFAULT_STARTUP_TIMEOUT_MS = 30000;
 const NGROK_API_URL = 'http://127.0.0.1:4040/api/tunnels';
@@ -27,7 +28,6 @@ interface NgrokTunnel {
   public_url?: unknown;
 }
 
-const isText = (value: unknown): value is string => typeof value === 'string';
 const isFetch = (value: unknown): value is typeof fetch => typeof value === 'function';
 const isNgrokLog = (value: unknown): value is NgrokLog =>
   value !== null && typeof value === 'object';
@@ -129,7 +129,7 @@ const spawnNgrok = (args: string[], resolvedBinaryPath = 'ngrok') => spawn(resol
 });
 
 const normalizeNgrokPublicUrl = (value: string | null | undefined) => {
-  if (!isText(value) || value.trim().length === 0) {
+  if (!isString(value) || value.trim().length === 0) {
     return null;
   }
   const trimmed = value.trim();
@@ -153,8 +153,8 @@ export function extractNgrokPublicUrlFromText(text: string) {
   for (const line of lines) {
     const parsed = readNgrokLog(line);
     const parsedUrl = parsed
-      ? normalizeNgrokPublicUrl(isText(parsed.url) ? parsed.url : undefined)
-        || normalizeNgrokPublicUrl(isText(parsed.public_url) ? parsed.public_url : undefined)
+      ? normalizeNgrokPublicUrl(isString(parsed.url) ? parsed.url : undefined)
+        || normalizeNgrokPublicUrl(isString(parsed.public_url) ? parsed.public_url : undefined)
       : null;
     if (parsedUrl) {
       return parsedUrl;
@@ -192,11 +192,11 @@ export const summarizeNgrokOutput = (lines: string[]) => {
   for (const line of [...nonEmptyLines].reverse()) {
     const parsed = readNgrokLog(line);
     if (!parsed) continue;
-    const level = isText(parsed.lvl) ? parsed.lvl.toLowerCase() : '';
+    const level = isString(parsed.lvl) ? parsed.lvl.toLowerCase() : '';
     if (level !== 'eror' && level !== 'error' && level !== 'crit') {
       continue;
     }
-    const err = isText(parsed.err) ? normalizeNgrokDiagnosticText(parsed.err) : '';
+    const err = isString(parsed.err) ? normalizeNgrokDiagnosticText(parsed.err) : '';
     if (err && err !== '<nil>') {
       return err;
     }
@@ -205,11 +205,11 @@ export const summarizeNgrokOutput = (lines: string[]) => {
   for (const line of [...nonEmptyLines].reverse()) {
     const parsed = readNgrokLog(line);
     if (!parsed) continue;
-    const err = isText(parsed.err) ? normalizeNgrokDiagnosticText(parsed.err) : '';
+    const err = isString(parsed.err) ? normalizeNgrokDiagnosticText(parsed.err) : '';
     if (err && err !== '<nil>' && !/context canceled/i.test(err)) {
       return err;
     }
-    const msg = isText(parsed.msg) ? normalizeNgrokDiagnosticText(parsed.msg) : '';
+    const msg = isString(parsed.msg) ? normalizeNgrokDiagnosticText(parsed.msg) : '';
     if (msg && /failed|error|invalid|auth/i.test(msg)) {
       return msg;
     }
@@ -228,10 +228,10 @@ export const summarizeNgrokOutput = (lines: string[]) => {
     return '';
   }
   const parsed = readNgrokLog(lastLine);
-  if (parsed && isText(parsed.err) && parsed.err.trim().length > 0) {
+  if (parsed && isString(parsed.err) && parsed.err.trim().length > 0) {
     return normalizeNgrokDiagnosticText(parsed.err);
   }
-  if (parsed && isText(parsed.msg) && parsed.msg.trim().length > 0) {
+  if (parsed && isString(parsed.msg) && parsed.msg.trim().length > 0) {
     return normalizeNgrokDiagnosticText(parsed.msg);
   }
   return normalizeNgrokDiagnosticText(lastLine);
@@ -254,11 +254,11 @@ async function fetchNgrokPublicUrl(fetchImpl = globalThis.fetch) {
     const payload: unknown = await response.json();
     const tunnels: unknown[] = hasTunnels(payload) && Array.isArray(payload.tunnels) ? payload.tunnels : [];
     const httpsTunnel = tunnels.find((entry): entry is NgrokTunnel =>
-      isNgrokTunnel(entry) && entry.proto === 'https' && isText(entry.public_url) && Boolean(normalizeNgrokPublicUrl(entry.public_url)));
+      isNgrokTunnel(entry) && entry.proto === 'https' && isString(entry.public_url) && Boolean(normalizeNgrokPublicUrl(entry.public_url)));
     const fallbackTunnel = tunnels.find((entry): entry is NgrokTunnel =>
-      isNgrokTunnel(entry) && isText(entry.public_url) && Boolean(normalizeNgrokPublicUrl(entry.public_url)));
-    return normalizeNgrokPublicUrl(isText(httpsTunnel?.public_url) ? httpsTunnel.public_url : undefined)
-      || normalizeNgrokPublicUrl(isText(fallbackTunnel?.public_url) ? fallbackTunnel.public_url : undefined);
+      isNgrokTunnel(entry) && isString(entry.public_url) && Boolean(normalizeNgrokPublicUrl(entry.public_url)));
+    return normalizeNgrokPublicUrl(isString(httpsTunnel?.public_url) ? httpsTunnel.public_url : undefined)
+      || normalizeNgrokPublicUrl(isString(fallbackTunnel?.public_url) ? fallbackTunnel.public_url : undefined);
   } catch {
     return null;
   }

@@ -3,8 +3,9 @@ import { getRemotes, getTrackingBranch, isAncestorOfHead, isPatchEquivalentOfHea
 import { resolveGitHubRepoFromDirectory } from './repo/index.js';
 import { noteIfGitHubRateLimit } from './rate-limit.js';
 import { getOctokitCacheIdentity } from './octokit.js';
-import { hasProperty, isDiscoveryText, isCacheIdentity } from './contracts.js';
+import { hasProperty, isCacheIdentity } from './contracts.js';
 import type { Octokit, RestEndpointMethodTypes, DiscoveryPull as Pull, DiscoveryMetadata as RepoMetadata, DiscoveryRepository as Repository, RemoteCandidate, RankedCandidate, HistoricalEntry, PullList, PendingPullList, StatusInput, FoundPull, FindBranchPrInput } from './contracts.js';
+import { isString } from '../shared/guards.js';
 
 const directoryExists = async (dir: string) => {
   if (!dir) return false;
@@ -20,7 +21,7 @@ const REPO_DEFAULT_BRANCH_TTL_MS = 5 * 60_000;
 const defaultBranchCache = new Map<string, { defaultBranch: string | null; fetchedAt: number }>();
 const repoMetadataCache = new Map<string, { data: RepoMetadata | null; fetchedAt: number }>();
 
-const normalizeText = (value: string | null | undefined) => isDiscoveryText(value) ? value.trim() : '';
+const normalizeText = (value: string | null | undefined) => isString(value) ? value.trim() : '';
 const normalizeLower = (value: string | null | undefined) => normalizeText(value).toLowerCase();
 const normalizeRepoKey = (owner: string | undefined, repo: string | undefined) => {
   const normalizedOwner = normalizeLower(owner);

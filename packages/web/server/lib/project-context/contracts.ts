@@ -1,7 +1,7 @@
 import type fs from 'node:fs/promises';
 import type path from 'node:path';
 import type { PlanProgress } from './plan-progress.js';
-import { isRecord } from '../shared/guards.js';
+import { isRecord, isString } from '../shared/guards.js';
 
 export const PROJECT_CONTEXT_VERSION = 2;
 export const PROJECT_NOTE_BODY_MAX_LENGTH = 3000;
@@ -23,8 +23,6 @@ export const isTodoInput = (value: unknown): value is TodoInput => isRecord(valu
 export const isPlanInput = (value: unknown): value is StoredPlanInput => isRecord(value);
 export const isOriginInput = (value: unknown): value is NoteOriginInput => isRecord(value);
 export const isSessionInput = (value: unknown): value is PlanSessionInput => isRecord(value);
-export const isSessionMapInput = (value: unknown): value is object => isRecord(value);
-export const isText = (value: unknown): value is string => typeof value === 'string';
 export const isTimestamp = (value: unknown): value is number => typeof value === 'number'
   && Number.isFinite(value) && value >= 0;
 export const hasErrorCode = (cause: unknown): cause is { code: unknown } => cause !== null

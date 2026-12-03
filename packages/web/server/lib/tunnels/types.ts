@@ -1,5 +1,6 @@
 import os from 'os';
 import path from 'path';
+import { isString } from '../shared/guards.js';
 
 export interface TunnelStartInput {
   provider?: unknown;
@@ -23,7 +24,6 @@ export interface TunnelCapabilities {
   modes: TunnelModeDescriptor[];
 }
 
-const isText = (value: unknown): value is string => typeof value === 'string';
 
 export const TUNNEL_PROVIDER_CLOUDFLARE = 'cloudflare';
 export const TUNNEL_PROVIDER_NGROK = 'ngrok';
@@ -74,7 +74,7 @@ const SUPPORTED_TUNNEL_PROVIDERS = new Set([
 const getPathApiForPlatform = (platform: NodeJS.Platform) => (platform === 'win32' ? path.win32 : path);
 
 export function isPathWithinDirectory(candidatePath: string, directoryPath: string, platform: NodeJS.Platform = process.platform) {
-  if (!isText(candidatePath) || !isText(directoryPath)) {
+  if (!isString(candidatePath) || !isString(directoryPath)) {
     return false;
   }
 
@@ -111,7 +111,7 @@ export function resolveTunnelConfigPath(value: string, home = os.homedir(), plat
 }
 
 export function normalizeTunnelProvider(value: string | null | undefined) {
-  if (!isText(value)) {
+  if (!isString(value)) {
     return TUNNEL_PROVIDER_CLOUDFLARE;
   }
   const provider = value.trim().toLowerCase();
@@ -122,7 +122,7 @@ export function normalizeTunnelProvider(value: string | null | undefined) {
 }
 
 export function normalizeTunnelMode(value: string | null | undefined) {
-  if (!isText(value)) {
+  if (!isString(value)) {
     return TUNNEL_MODE_QUICK;
   }
   const mode = value.trim().toLowerCase();
@@ -130,7 +130,7 @@ export function normalizeTunnelMode(value: string | null | undefined) {
 }
 
 function normalizeTunnelIntent(value: string | null | undefined) {
-  if (!isText(value)) {
+  if (!isString(value)) {
     return undefined;
   }
   const intent = value.trim().toLowerCase();
@@ -157,7 +157,7 @@ export function normalizeOptionalPath(value: string | null | undefined) {
   if (value === null) {
     return null;
   }
-  if (!isText(value)) {
+  if (!isString(value)) {
     return undefined;
   }
   const trimmed = value.trim();
@@ -175,22 +175,22 @@ export function normalizeTunnelStartRequest(input: TunnelStartInput = {}, defaul
   const providerValue = input.provider ?? defaults.provider;
   const modeValue = input.mode ?? defaults.mode;
   const intentValue = input.intent ?? defaults.intent;
-  const provider = normalizeTunnelProvider(isText(providerValue) ? providerValue : undefined);
-  const mode = normalizeTunnelMode(isText(modeValue) ? modeValue : undefined);
-  const explicitIntent = normalizeTunnelIntent(isText(intentValue) ? intentValue : undefined);
+  const provider = normalizeTunnelProvider(isString(providerValue) ? providerValue : undefined);
+  const mode = normalizeTunnelMode(isString(modeValue) ? modeValue : undefined);
+  const explicitIntent = normalizeTunnelIntent(isString(intentValue) ? intentValue : undefined);
   const intent = explicitIntent ?? modeIntentFallback(mode);
   const configPathValue = Object.prototype.hasOwnProperty.call(input, 'configPath')
     ? input.configPath
     : defaults.configPath;
-  const configPath = normalizeOptionalPath(isText(configPathValue) || configPathValue === null ? configPathValue : undefined);
+  const configPath = normalizeOptionalPath(isString(configPathValue) || configPathValue === null ? configPathValue : undefined);
 
   const tokenValue = input.token ?? defaults.token;
-  const token = isText(tokenValue)
+  const token = isString(tokenValue)
     ? tokenValue.trim()
     : '';
 
   const hostnameValue = input.hostname ?? defaults.hostname;
-  const hostname = isText(hostnameValue)
+  const hostname = isString(hostnameValue)
     ? hostnameValue.trim().toLowerCase()
     : '';
 
@@ -243,7 +243,7 @@ export function validateTunnelStartRequest(request: TunnelStartRequest, capabili
     throw new TunnelServiceError('mode_unsupported', `Provider '${request.provider}' does not support mode '${request.mode}'`);
   }
 
-  if (isText(request.intent) && request.intent.length > 0) {
+  if (isString(request.intent) && request.intent.length > 0) {
     if (!SUPPORTED_TUNNEL_INTENTS.has(request.intent)) {
       throw new TunnelServiceError('validation_error', `Unsupported tunnel intent: ${request.intent}`);
     }

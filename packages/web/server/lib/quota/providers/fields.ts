@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { toUsageWindow } from '../utils/formatters.js';
 import type { UsageWindowInput } from '../utils/contracts.js';
+import { isNonNullObject } from '../../shared/guards.js';
 
-export const hasObjectFields = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object';
 
 export interface AuthFields {
   key?: unknown;
@@ -16,7 +16,7 @@ export interface AuthFields {
   kilocodeOrganizationId?: unknown;
 }
 
-export const asAuthFields = z.custom<AuthFields>(hasObjectFields).nullish().parse;
+export const asAuthFields = z.custom<AuthFields>(isNonNullObject).nullish().parse;
 
 export const asArray = (value: unknown): value is unknown[] => Array.isArray(value);
 export const isNumber = (value: unknown): value is number => typeof value === 'number';

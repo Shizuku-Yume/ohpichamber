@@ -26,7 +26,6 @@ import {
   createContentSearchRuntime,
 } from './content-search.js';
 
-import { isString } from '../shared/guards.js';
 
 import nodeFsPromises from 'node:fs/promises';
 
@@ -43,6 +42,7 @@ import type { Application, Request, Response } from '../shared/http-contracts.js
 import type { EnvironmentRuntime } from '../environment/runtime.js';
 
 import type { createNetworkOperations } from '../git/network-operations.js';
+import { isString } from '../shared/guards.js';
 
 interface FsBody {
   path?: unknown;
@@ -69,11 +69,10 @@ const hasErrorFields = (value: unknown): value is {
 
 const errorFields = (cause: unknown) => hasErrorFields(cause) ? cause : undefined;
 
-const isStringInput = (value: unknown): value is string => typeof value === 'string';
 
 const isOptionalFileMiss = (value: unknown): value is { code: string } => {
   const code = errorFields(value)?.code;
-  return isStringInput(code) && ['ENOENT', 'ENOTDIR', 'EINVAL', 'ENAMETOOLONG'].includes(code);
+  return isString(code) && ['ENOENT', 'ENOTDIR', 'EINVAL', 'ENAMETOOLONG'].includes(code);
 };
 
 const isErrorObject = (value: unknown): value is { code?: unknown; uploadTooLarge?: unknown } =>
@@ -222,7 +221,7 @@ export const mintOutsideFileGrant = async (targetPath: string, {
   path?: typeof nodePath;
   crypto?: Pick<Crypto, 'randomUUID'>;
 } = {}) => {
-  const raw = isStringInput(targetPath) ? targetPath.trim() : '';
+  const raw = isString(targetPath) ? targetPath.trim() : '';
   if (!raw) {
     throw new Error('Path is required');
   }
@@ -237,7 +236,7 @@ export const mintOutsideFileGrant = async (targetPath: string, {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const normalizedScopes = new Set(
     (Array.isArray(scopes) ? scopes : [])
-      .filter((scope) => isStringInput(scope) && scope.trim())
+      .filter((scope) => isString(scope) && scope.trim())
       .map((scope) => scope.trim())
   );
   if (normalizedScopes.size === 0) {
@@ -355,7 +354,7 @@ const gitReadEntryBytes = (key: string, result: CommandResult) =>
 
 const resolveWorkspacePath = ({ targetPath, baseDirectory, path, os, normalizeDirectoryPath, managedRoots }: WorkspacePathOptions & { managedRoots: string[] }): WorkspacePathResult => {
   const normalized = normalizeDirectoryPath(targetPath);
-  if (!normalized || !isStringInput(normalized)) {
+  if (!normalized || !isString(normalized)) {
     return { ok: false, error: 'Path is required' };
   }
 
@@ -377,7 +376,7 @@ const resolveWorkspacePath = ({ targetPath, baseDirectory, path, os, normalizeDi
 
 const resolveWorkspacePathFromWorktrees = async ({ targetPath, baseDirectory, path, os, normalizeDirectoryPath }: WorkspacePathOptions): Promise<WorkspacePathResult> => {
   const normalized = normalizeDirectoryPath(targetPath);
-  if (!normalized || !isStringInput(normalized)) {
+  if (!normalized || !isString(normalized)) {
     return { ok: false, error: 'Path is required' };
   }
 
@@ -473,7 +472,7 @@ const resolveWorkspacePathFromContext = async ({
     try {
       const canonicalRoot = await canonicalDirectoryPath(root, fsPromises, path);
       const normalizedTarget = normalizeDirectoryPath(targetPath);
-      if (!isStringInput(normalizedTarget)) return { ok: false, error: 'Path is required' };
+      if (!isString(normalizedTarget)) return { ok: false, error: 'Path is required' };
       const resolvedPath = path.resolve(normalizedTarget);
       if (isPathWithinRoot(resolvedPath, canonicalRoot, path, os)) {
         return { ok: true, base: canonicalRoot, resolved: resolvedPath };
@@ -593,13 +592,13 @@ const deriveCloneDirectoryName = (remoteUrl: string) => {
 
 const resolveReadPathFromContext = async ({ req, targetPath, resolveProjectDirectory, path, os, fsPromises, normalizeDirectoryPath, managedRoots, chatsRoots }: WorkspaceContextOptions): Promise<WorkspacePathResult> => {
   const normalizeReadPath: DirectoryNormalizer = <Value>(value: Value) => (
-    value === targetPath && isStringInput(value) && path.isAbsolute(value)
+    value === targetPath && isString(value) && path.isAbsolute(value)
       ? value
       : normalizeDirectoryPath(value)
   );
   if (req.query?.allowOutsideWorkspace === 'true') {
     const normalized = normalizeReadPath(targetPath);
-    if (!normalized || !isStringInput(normalized)) {
+    if (!normalized || !isString(normalized)) {
       return { ok: false, error: 'Path is required' };
     }
     const resolved = path.resolve(normalized);
@@ -773,7 +772,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     const results: CommandResult[] = [];
     let maxOutputBytes = EXEC_JOB_MAX_OUTPUT_BYTES;
     for (const command of commands) {
-      if (!isStringInput(command) || !command.trim()) {
+      if (!isString(command) || !command.trim()) {
         results.push({ command, success: false, error: 'Invalid command' });
         continue;
       }
@@ -796,7 +795,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
   app.get('/api/fs/home', async (_req, res) => {
     try {
       const home = os.homedir();
-      if (!home || !isStringInput(home) || home.length === 0) {
+      if (!home || !isString(home) || home.length === 0) {
         return res.status(500).json({ error: 'Failed to resolve home directory' });
       }
       const [canonicalChatsRoot, canonicalLegacyChatsRoot] = await Promise.all([
@@ -810,14 +809,14 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     } catch (error) {
       console.error('Failed to resolve home directory:', error);
       const message = errorFields(error)?.message;
-      return res.status(500).json({ error: (isStringInput(message) && message) || 'Failed to resolve home directory' });
+      return res.status(500).json({ error: (isString(message) && message) || 'Failed to resolve home directory' });
     }
   });
 
   app.post('/api/fs/mkdir', async (req, res) => {
     try {
       const { path: dirPath, allowOutsideWorkspace } = hasBodyFields(req.body) ? req.body : {};
-      if (!isStringInput(dirPath) || !dirPath.trim()) {
+      if (!isString(dirPath) || !dirPath.trim()) {
         return res.status(400).json({ error: 'Path is required' });
       }
 
@@ -869,7 +868,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       }
       console.error('Failed to create directory:', error);
       const message = errorFields(error)?.message;
-      return res.status(500).json({ error: (isStringInput(message) && message) || 'Failed to create directory' });
+      return res.status(500).json({ error: (isString(message) && message) || 'Failed to create directory' });
     }
   });
 
@@ -882,8 +881,8 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     }
     try {
       const { remoteUrl, destinationPath, gitIdentityId } = req.body;
-      const remote = isStringInput(remoteUrl) ? remoteUrl.trim() : '';
-      const destination = isStringInput(destinationPath) ? destinationPath.trim() : '';
+      const remote = isString(remoteUrl) ? remoteUrl.trim() : '';
+      const destination = isString(destinationPath) ? destinationPath.trim() : '';
       const selectedGitIdentityId = isBoxedString(gitIdentityId)
         ? gitIdentityId.trim() || undefined
         : undefined;
@@ -1015,7 +1014,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
   const workspaceFileNames = createWorkspaceFileNameIndex({ spawn, resolveGitBinary: resolveGitBinaryForSpawn });
 
   app.get('/api/fs/find-by-name', async (req, res) => {
-    const name = isStringInput(req.query.name) ? req.query.name.trim() : '';
+    const name = isString(req.query.name) ? req.query.name.trim() : '';
     if (!name || name.length > 255 || name === '.' || name === '..' || /[/\\*?[\]:]/.test(name)) {
       return res.status(400).json({ error: 'A plain file name is required' });
     }
@@ -1040,7 +1039,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     const respectGitignore = req.query.respectGitignore !== 'false';
 
     const project = await resolveProjectDirectory(req);
-    const rawPath = isStringInput(req.query.directory) && req.query.directory.trim().length > 0
+    const rawPath = isString(req.query.directory) && req.query.directory.trim().length > 0
       ? req.query.directory.trim()
       : project.requestedDirectory || project.directory;
     if (!rawPath) {
@@ -1097,7 +1096,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         return res.status(404).json({ error: 'Directory not found', reason: 'not-found' });
       }
       const message = errorFields(error)?.message;
-      return res.status(500).json({ error: (isStringInput(message) && message) || 'Failed to search files' });
+      return res.status(500).json({ error: (isString(message) && message) || 'Failed to search files' });
     }
   });
 
@@ -1186,7 +1185,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
   });
 
   app.get('/api/fs/stat', async (req, res) => {
-    const filePath = isStringInput(req.query.path) ? req.query.path : '';
+    const filePath = isString(req.query.path) ? req.query.path : '';
     const optional = req.query.optional === 'true';
     if (!filePath) {
       return res.status(400).json({ error: 'Path is required' });
@@ -1245,7 +1244,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
   });
 
   app.get('/api/fs/read', async (req, res) => {
-    const filePath = isStringInput(req.query.path) ? req.query.path : '';
+    const filePath = isString(req.query.path) ? req.query.path : '';
     const optional = req.query.optional === 'true';
     if (!filePath) {
       return res.status(400).json({ error: 'Path is required' });
@@ -1307,7 +1306,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
   });
 
   app.get('/api/fs/raw', async (req, res) => {
-    const filePath = isStringInput(req.query.path) ? req.query.path : '';
+    const filePath = isString(req.query.path) ? req.query.path : '';
     if (!filePath) {
       return res.status(400).json({ error: 'Path is required' });
     }
@@ -1500,10 +1499,10 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     const filePath = bodyFields.path;
     const content = bodyFields.content;
     const mustExist = bodyFields.mustExist;
-    if (!filePath || !isStringInput(filePath)) {
+    if (!filePath || !isString(filePath)) {
       return res.status(400).json({ error: 'Path is required' });
     }
-    if (!isStringInput(content)) {
+    if (!isString(content)) {
       return res.status(400).json({ error: 'Content is required' });
     }
     try {
@@ -1567,12 +1566,12 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       }
       console.error('Failed to write file:', error);
       const message = errorFields(error)?.message;
-      return res.status(500).json({ error: (isStringInput(message) && message) || 'Failed to write file' });
+      return res.status(500).json({ error: (isString(message) && message) || 'Failed to write file' });
     }
   });
 
   app.post('/api/fs/upload', async (req, res) => {
-    const filePath = isStringInput(req.query?.path) ? req.query.path.trim() : '';
+    const filePath = isString(req.query?.path) ? req.query.path.trim() : '';
     const overwrite = req.query?.overwrite === 'true';
     if (!filePath) {
       return res.status(400).json({ error: 'Path is required' });
@@ -1698,7 +1697,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
 
   app.post('/api/fs/delete', async (req, res) => {
     const { path: targetPath } = hasBodyFields(req.body) ? req.body : {};
-    if (!targetPath || !isStringInput(targetPath)) {
+    if (!targetPath || !isString(targetPath)) {
       return res.status(400).json({ error: 'Path is required' });
     }
 
@@ -1737,10 +1736,10 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
 
   app.post('/api/fs/rename', async (req, res) => {
     const { oldPath, newPath } = hasBodyFields(req.body) ? req.body : {};
-    if (!oldPath || !isStringInput(oldPath)) {
+    if (!oldPath || !isString(oldPath)) {
       return res.status(400).json({ error: 'oldPath is required' });
     }
-    if (!newPath || !isStringInput(newPath)) {
+    if (!newPath || !isString(newPath)) {
       return res.status(400).json({ error: 'newPath is required' });
     }
 
@@ -1817,7 +1816,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
 
   app.post('/api/fs/reveal', async (req, res) => {
     const { path: targetPath } = hasBodyFields(req.body) ? req.body : {};
-    if (!targetPath || !isStringInput(targetPath)) {
+    if (!targetPath || !isString(targetPath)) {
       return res.status(400).json({ error: 'Path is required' });
     }
 
@@ -1864,7 +1863,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     if (!Array.isArray(commands) || commands.length === 0) {
       return res.status(400).json({ error: 'Commands array is required' });
     }
-    if (!cwd || !isStringInput(cwd)) {
+    if (!cwd || !isString(cwd)) {
       return res.status(400).json({ error: 'Working directory (cwd) is required' });
     }
 
@@ -1910,7 +1909,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
   });
 
   app.get('/api/fs/exec/:jobId', (req, res) => {
-    const jobId = isStringInput(req.params?.jobId) ? req.params.jobId : '';
+    const jobId = isString(req.params?.jobId) ? req.params.jobId : '';
     if (!jobId) {
       return res.status(400).json({ error: 'Job id is required' });
     }
@@ -1925,7 +1924,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
   });
 
   app.get('/api/fs/list', async (req, res) => {
-    const rawPath = isStringInput(req.query.path) && req.query.path.trim().length > 0
+    const rawPath = isString(req.query.path) && req.query.path.trim().length > 0
       ? req.query.path.trim()
       : os.homedir();
     const respectGitignore = req.query.respectGitignore === 'true';
@@ -2058,7 +2057,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
   });
 
   app.get('/api/fs/git-dirs', async (req, res) => {
-    const rawPath = isStringInput(req.query.path) && req.query.path.trim().length > 0
+    const rawPath = isString(req.query.path) && req.query.path.trim().length > 0
       ? req.query.path.trim()
       : '';
     if (!rawPath) {

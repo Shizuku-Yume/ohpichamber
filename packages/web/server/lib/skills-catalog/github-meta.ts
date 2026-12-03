@@ -1,5 +1,6 @@
 import { isPersistedCacheEntry, readDiskCache, writeDiskCache } from './disk-cache.js';
 import type { PersistedCacheEntry } from './disk-cache.js';
+import { isString } from '../shared/guards.js';
 
 interface GitHubRepoMeta {
   stars: number | null;
@@ -11,7 +12,6 @@ const isGitHubPayload = (value: unknown): value is { stargazers_count?: unknown;
 
 const isFiniteStars = (value: unknown): value is number => Number.isFinite(value);
 
-const isPushedAt = (value: unknown): value is string => typeof value === 'string';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 const CACHE_TTL_MS = 3 * 60 * 60 * 1000;
@@ -67,7 +67,7 @@ const parseMeta = (payload: { stargazers_count?: unknown; pushed_at?: unknown })
   const pushedAt = payload.pushed_at;
   return {
     stars: isFiniteStars(payload.stargazers_count) ? payload.stargazers_count : null,
-    repoUpdatedAt: isPushedAt(pushedAt) && pushedAt ? pushedAt : null,
+    repoUpdatedAt: isString(pushedAt) && pushedAt ? pushedAt : null,
   };
 };
 

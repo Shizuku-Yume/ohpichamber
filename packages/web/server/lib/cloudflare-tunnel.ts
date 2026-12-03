@@ -10,6 +10,7 @@ import {
   createExecutableSearchEnv,
   resolveExecutableLaunchTarget,
 } from './tunnels/executable-search.js';
+import { isString } from './shared/guards.js';
 
 const TRY_CF_URL_REGEX = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
 
@@ -25,7 +26,6 @@ interface LocalCloudflareOptions {
   hostname?: string | null | undefined;
 }
 
-const isText = (value: unknown): value is string => typeof value === 'string';
 const hasIngress = (value: unknown): value is { ingress?: unknown } =>
   value !== null && typeof value === 'object';
 const hasHostname = (value: unknown): value is { hostname?: unknown } =>
@@ -80,7 +80,7 @@ const spawnCloudflared = (args: string[], envOverrides: NodeJS.ProcessEnv = {}, 
 });
 
 const normalizeHostname = (value: string | null | undefined) => {
-  if (!isText(value)) {
+  if (!isString(value)) {
     return null;
   }
   const trimmed = value.trim();
@@ -227,7 +227,7 @@ function extractHostnameFromCloudflaredConfigDetailed(configPath: string) {
 
   const ingress: unknown[] = hasIngress(parsed) && Array.isArray(parsed.ingress) ? parsed.ingress : [];
   for (const rule of ingress) {
-    const hostname = normalizeHostname(hasHostname(rule) && isText(rule.hostname) ? rule.hostname : undefined);
+    const hostname = normalizeHostname(hasHostname(rule) && isString(rule.hostname) ? rule.hostname : undefined);
     if (hostname) {
       return { hostname, parseError: null };
     }
@@ -239,7 +239,7 @@ function extractHostnameFromCloudflaredConfigDetailed(configPath: string) {
 const getDefaultCloudflaredConfigPath = () => path.join(os.homedir(), '.cloudflared', 'config.yml');
 
 export function inspectManagedLocalCloudflareConfig({ configPath, hostname }: LocalCloudflareOptions = {}) {
-  const requestedPath = isText(configPath) ? configPath.trim() : '';
+  const requestedPath = isString(configPath) ? configPath.trim() : '';
   const effectiveConfigPath = requestedPath || getDefaultCloudflaredConfigPath();
 
   try {
@@ -447,8 +447,8 @@ export async function startCloudflareManagedRemoteTunnel({ token, hostname, toke
     throw new Error('cloudflared is not installed');
   }
 
-  const normalizedToken = isText(token) ? token.trim() : '';
-  const normalizedHost = isText(hostname) ? hostname.trim().toLowerCase() : '';
+  const normalizedToken = isString(token) ? token.trim() : '';
+  const normalizedHost = isString(hostname) ? hostname.trim().toLowerCase() : '';
 
   if (!normalizedToken) {
     throw new Error('Managed remote tunnel token is required');
@@ -457,7 +457,7 @@ export async function startCloudflareManagedRemoteTunnel({ token, hostname, toke
     throw new Error('Managed remote tunnel hostname is required');
   }
 
-  let effectiveTokenFilePath = isText(tokenFilePath) ? tokenFilePath : null;
+  let effectiveTokenFilePath = isString(tokenFilePath) ? tokenFilePath : null;
   let tempTokenFile: { dir: string; path: string } | null = null;
 
   if (!effectiveTokenFilePath) {
@@ -526,7 +526,7 @@ export async function startCloudflareManagedLocalTunnel({ configPath, hostname }
     throw new Error('cloudflared is not installed');
   }
 
-  const requestedPath = isText(configPath) ? configPath.trim() : '';
+  const requestedPath = isString(configPath) ? configPath.trim() : '';
   const effectiveConfigPath = requestedPath || getDefaultCloudflaredConfigPath();
 
   if (requestedPath) {

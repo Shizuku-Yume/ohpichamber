@@ -242,8 +242,8 @@ Workers keep exact native tool inputs service-private and publish only the tool 
 
 Execution approvals (`WorkerInteraction.requestPermission` and `InteractionManager.requestApproval` via `approveBash`, `ui.approve`, or observed `ui.select`) set `permissionRequest: true`. Unobserved `ui.select`, `confirm`, `input`, `askDialog`, and plan reviews always remain on screen.
 
-- Each request loads the session's permission mode from the Host over `permission.mode.load` IPC (`ask`, `auto`, or `safety`; never cached). Workspace or session deny policies win at request time and before programmatic acceptance.
-- Policy-resolved requests emit no canonical card events; visible cards emit `approval.requested` / `approval.resolved`. `safety` accepts only after re-verifying pending status, epoch, generation, unchanged mode, and no deny.
+- Each request loads the session's permission mode from the Host over `permission.mode.load` IPC (`ask` or `auto`; never cached). Workspace or session deny policies win at request time and before programmatic acceptance.
+- Policy-resolved requests emit no canonical card events; visible cards emit `approval.requested` / `approval.resolved`. An `auto` request is approved only after re-verifying pending status, epoch, generation, unchanged mode, and no deny.
 - Host mode updates push to `POST /internal/sessions/:id/permission-mode`, triggering `SessionRegistry.reconsiderPermissions` on pending execution approvals.
 
 ## Goal verification, guidance, and native goal mode

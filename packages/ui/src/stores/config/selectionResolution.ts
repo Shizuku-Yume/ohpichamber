@@ -2,6 +2,7 @@ import { type Model, parseModelSelector } from "@ohpichamber/agent-contract";
 import { type ProviderWithModelList, type ProviderModelSelection, type DefaultAgentModelSelection, type GitModelSelection, type CurrentVariantSelection, type ConfigStore, type DirectoryScopedConfig } from "./types";
 import { type ModelRef } from "@/lib/settings/parsers";
 import { useUIStore } from "@/stores/useUIStore";
+import { isRetiredAutoSelection, isRetiredAutoSelector } from "@/lib/models/autoSentinel";
 
 const FALLBACK_PROVIDER_ID = "opencode";
 const FALLBACK_MODEL_ID = "big-pickle";
@@ -49,7 +50,11 @@ export const resolveProviderModelSelection = ({
         return modelHasVariant(findProviderModel(providers, providerId, modelId), variant) ? variant : undefined;
     };
     const preserveManual = preserveCurrent;
-    if (currentProviderId && currentModelId && (preserveManual || hasProviderModel(providers, currentProviderId, currentModelId))) {
+    // The retired Auto sentinel is no selection no matter how it arrived: a manual
+    // or promoted current selection that is the sentinel must not be preserved
+    // verbatim, it falls through to the default/fallback resolution like an absent
+    // one. Every other selection keeps its existing tolerance.
+    if (currentProviderId && currentModelId && !isRetiredAutoSelection(currentProviderId, currentModelId) && (preserveManual || hasProviderModel(providers, currentProviderId, currentModelId))) {
         return {
             providerId: currentProviderId,
             modelId: currentModelId,
@@ -63,8 +68,7 @@ export const resolveProviderModelSelection = ({
         // through to the fallback/default resolution below. A genuine configured
         // default keeps its tolerant behaviour — its provider may simply not have
         // registered yet — so only the sentinel is excluded here.
-        const isAutoSentinel = parsed?.providerId === "ohpichamber" && parsed?.modelId === "auto";
-        if (parsed && !isAutoSentinel) {
+        if (parsed && !isRetiredAutoSelector(parsed)) {
             return {
                 providerId: parsed.providerId,
                 modelId: parsed.modelId,
@@ -106,6 +110,8 @@ const resolveLastSelectedModel = ({
 } | null => {
     const parsed = lastSelectedModel ? parseModelSelector(lastSelectedModel) : null;
     if (!parsed) return null;
+    // A remembered Auto pick is no memory at all: the sentinel resolves to nothing.
+    if (isRetiredAutoSelector(parsed)) return null;
     if (isModelHidden(hiddenModels, parsed.providerId, parsed.modelId)) return null;
     return parsed;
 };
@@ -182,7 +188,9 @@ export const resolveDefaultAgentModelSelection = ({
     const effectiveDefaultModel = projectDefaultModel || settingsDefaultModel;
     if (effectiveDefaultModel) {
         const parsed = parseModelSelector(effectiveDefaultModel);
-        if (parsed) {
+        // The sentinel is no default: skip it so the cascade falls to the fallback
+        // pick instead of resolving to Auto.
+        if (parsed && !isRetiredAutoSelector(parsed)) {
             providerId = parsed.providerId;
             modelId = parsed.modelId;
             // A project default carries its own route; OMP's default model has none.

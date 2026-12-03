@@ -102,6 +102,7 @@ import {
  validateNonEmptyTrimmedString,
  validatePositiveInteger,
  validateStringList,
+ validateStringCapped,
  validateStringMax,
  validateStringRecordOfStringLists,
  validateStringSet,
@@ -338,7 +339,7 @@ export const SETTINGS_REGISTRY = {
  themeVariant: field({ scope: 'profile', effect: ['server', 'shell', 'ui'], derived: true, parse: parseOneOf(['light', 'dark']), validate: validateEnum(['light', 'dark']) }),
  lightThemeId: field({ scope: 'profile', effect: ['server', 'ui'], perSurface: true, parse: parseNonEmptyString, validate: validateNonEmptyString() }),
  darkThemeId: field({ scope: 'profile', effect: ['server', 'ui'], perSurface: true, parse: parseNonEmptyString, validate: validateNonEmptyString() }),
- sttPrompt: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseTextUpTo(STT_PROMPT_MAX_LENGTH), validate: validateStringMax(4096), ui: { read: readTranscriptionPrompt, write: setTranscriptionPrompt, autoSave: false } }),
+ sttPrompt: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseTextUpTo(STT_PROMPT_MAX_LENGTH), validate: validateStringCapped(STT_PROMPT_MAX_LENGTH), ui: { read: readTranscriptionPrompt, write: setTranscriptionPrompt, autoSave: false } }),
 
  // ── Interface language (profile; the i18n store owns the live copy and keeps
  // browser storage as the first-paint copy; the language picker writes it) ──

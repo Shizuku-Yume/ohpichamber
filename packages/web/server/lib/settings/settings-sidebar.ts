@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { JsonValue } from '../shared/json-values.js';
-import type { SanitizedSettings, SettingsDocument } from './settings-helpers.js';
 
 const SIDEBAR_BUILTIN_SECTION_IDS = ['pages', 'chats', 'pinned', 'work', 'projects'];
 const SIDEBAR_SECTIONS_STORED_MAX = 24 + SIDEBAR_BUILTIN_SECTION_IDS.length;
@@ -88,20 +87,3 @@ const sanitizeSidebarPinLists = (entries: readonly unknown[]) => {
   return result;
 };
 
-export const sanitizeSidebarSettings = (candidate: SettingsDocument, result: SanitizedSettings) => {
-  if (Array.isArray(candidate.sidebarSections)) {
-    result.sidebarSections = sanitizeSidebarSections(candidate.sidebarSections);
-  }
-  if (Array.isArray(candidate.sidebarPinLists)) {
-    result.sidebarPinLists = sanitizeSidebarPinLists(candidate.sidebarPinLists);
-  }
-  if (Array.isArray(candidate.sidebarHiddenSections)) {
-    result.sidebarHiddenSections = [...new Set(candidate.sidebarHiddenSections.flatMap((entry) => {
-      const parsed = sidebarSectionIdSchema.safeParse(entry);
-      return parsed.success ? [parsed.data] : [];
-    }))];
-  }
-  for (const key of ['sidebarPageOrder', 'sidebarHiddenPages'] as const) {
-    if (Array.isArray(candidate[key])) result[key] = sidebarPageIds.parse(candidate[key]);
-  }
-};

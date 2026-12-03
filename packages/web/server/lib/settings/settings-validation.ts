@@ -12,7 +12,7 @@ export interface ValidationDescriptor {
 
 const GENERIC_KINDS = new Set([
       'boolean', 'string', 'trimmedString', 'nonEmptyString', 'nonEmptyTrimmedString',
-      'stringMax', 'trimmedStringMax', 'enum', 'clampedInteger', 'integerInRange', 'integerAtLeast',
+      'stringMax', 'stringCapped', 'trimmedStringMax', 'enum', 'clampedInteger', 'integerInRange', 'integerAtLeast',
       'positiveInteger', 'positiveNumber', 'finiteNumber', 'nullableFiniteNumber',
       'stringSet', 'stringList', 'stringRecordOfStringLists',
 ]);
@@ -37,6 +37,10 @@ export const validateSettingsValue = (descriptor: ValidationDescriptor, value: u
             case 'stringMax': {
                   if (!isString(value) || typeof descriptor.max !== 'number') return undefined;
                   return value.slice(0, descriptor.max);
+            }
+            case 'stringCapped': {
+                  if (!isString(value) || typeof descriptor.max !== 'number') return undefined;
+                  return value.length <= descriptor.max ? value : undefined;
             }
             case 'trimmedStringMax': {
                   if (!isString(value) || typeof descriptor.max !== 'number') return undefined;

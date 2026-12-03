@@ -20,9 +20,9 @@ import type { normalizeTunnelProvider, normalizeTunnelMode, normalizeOptionalPat
 
 
 import { PROVIDER_LOGO_MIMES } from '../appearance/provider-logo-routes.js';
-import { keepOmittedBuiltinSections, sanitizeSidebarSections, sanitizeSidebarSettings, type SidebarSection } from './settings-sidebar.js';
+import { keepOmittedBuiltinSections, sanitizeSidebarSections, type SidebarSection } from './settings-sidebar.js';
 import { sanitizeSessionWorkSettings, sessionWorkResponseFields } from './settings-session-work.js';
-import { keepOrderedSessionCostAmounts, sanitizeSessionLimitSettings } from './settings-session-limits.js';
+import { keepOrderedSessionCostAmounts } from './settings-session-limits.js';
 
 const settingsDocumentSchema = z.looseObject({});
 
@@ -333,6 +333,63 @@ const activityRenderModeSchema = z.string().trim().pipe(z.enum(['collapsed', 'te
 const sanitizeChatActivitySettings = (candidate: SettingsDocument, result: SanitizedSettings) => {
   const mode = activityRenderModeSchema.safeParse(candidate.activityRenderMode);
   if (mode.success) result.activityRenderMode = mode.data === 'text' ? 'grouped' : mode.data;
+};
+
+const sidebarIdList = (schema: z.ZodString) => z.array(z.unknown()).transform((entries) => (
+  [...new Set(entries.flatMap((entry) => {
+    const parsed = schema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  }))]
+));
+
+const sidebarPageIds = sidebarIdList(z.string().trim().min(1).max(128));
+const sidebarSectionIdSchema = z.string().trim().min(1).max(64);
+const sidebarSectionNameSchema = z.string().trim().min(1).transform((value) => value.slice(0, 60));
+
+const sanitizeSidebarPinLists = (entries: readonly unknown[]) => {
+  const result: { id: string; name: string }[] = [];
+  const seen = new Set(['pinned']);
+  for (const entry of entries) {
+    const parsed = z.object({ id: sidebarSectionIdSchema, name: sidebarSectionNameSchema }).safeParse(entry);
+    if (!parsed.success || seen.has(parsed.data.id) || result.length >= 24) continue;
+    seen.add(parsed.data.id);
+    result.push(parsed.data);
+  }
+  return result;
+};
+
+const sanitizeSidebarSettings = (candidate: SettingsDocument, result: SanitizedSettings) => {
+  if (Array.isArray(candidate.sidebarSections)) {
+    result.sidebarSections = sanitizeSidebarSections(candidate.sidebarSections);
+  }
+  if (Array.isArray(candidate.sidebarPinLists)) {
+    result.sidebarPinLists = sanitizeSidebarPinLists(candidate.sidebarPinLists);
+  }
+  if (Array.isArray(candidate.sidebarHiddenSections)) {
+    result.sidebarHiddenSections = [...new Set(candidate.sidebarHiddenSections.flatMap((entry) => {
+      const parsed = sidebarSectionIdSchema.safeParse(entry);
+      return parsed.success ? [parsed.data] : [];
+    }))];
+  }
+  for (const key of ['sidebarPageOrder', 'sidebarHiddenPages'] as const) {
+    if (Array.isArray(candidate[key])) result[key] = sidebarPageIds.parse(candidate[key]);
+  }
+};
+
+const positiveAmount = z.number().positive();
+const sanitizeSessionLimitSettings = (candidate: SettingsDocument, result: SanitizedSettings) => {
+  if (isBoolean(candidate.sessionCostAlertsEnabled)) {
+    result.sessionCostAlertsEnabled = candidate.sessionCostAlertsEnabled;
+  }
+  for (const key of ['sessionCostWarnThreshold', 'sessionCostCriticalThreshold'] as const) {
+    const amount = positiveAmount.safeParse(candidate[key]);
+    if (amount.success) result[key] = amount.data;
+  }
+  const { sessionCostWarnThreshold: warn, sessionCostCriticalThreshold: critical } = result;
+  if (warn !== undefined && critical !== undefined && warn >= critical) {
+    delete result.sessionCostWarnThreshold;
+    delete result.sessionCostCriticalThreshold;
+  }
 };
 
 export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies) => {

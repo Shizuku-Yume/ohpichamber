@@ -131,6 +131,11 @@ const interestingScalars = (rand) => {
     'project', 'time', 'vim', 'save', 'convert', 'attach', 'inline-double-paste',
     'classic', 'traffic-lights', 'left', 'right', 'balanced', 'strong', 'regular',
     [], [1, 2], ['a'], ['zsh', 'bash'], {}, { sessions: {}, revision: 0 }, ['nested', ['x']],
+    [{ id: 'x', name: 'n' }], [{ id: 'x' }], [{ type: 'command', name: 'c' }], { x: 'cloud', bad: 'rocket' },
+    { k: ['high', 'high', ' '] }, { k: null, '': 'ask' }, { a: ['m'] }, { p: [] },
+    [{ kind: 'builtin', id: 'work' }], { completion: { title: 't', message: 'm' } }, [['a', 'b']],
+    Array.from({ length: 30 }, (_, i) => ({ id: `id${i}`, name: 'n' })),
+    { ' anthropic/claude ': 'high' }, 'x'.repeat(600), 'x'.repeat(12000),
   ];
   return pool[Math.floor(rand() * pool.length)];
 };

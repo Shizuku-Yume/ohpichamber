@@ -249,7 +249,7 @@
     "sttPrompt": {
       "scope": "profile",
       "validate": {
-        "kind": "stringMax",
+        "kind": "stringCapped",
         "max": 4096
       }
     },

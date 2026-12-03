@@ -216,15 +216,18 @@ export interface HostToolEnablement {
   readonly ohpichamber_workflow: boolean;
 }
 
-type SettingsLike = Readonly<Record<string, JsonValue>> | null | undefined;
+const SettingsLikeSchema = z.looseObject({}).nullish();
+type SettingsLike = z.infer<typeof SettingsLikeSchema>;
 
 export const resolveHostToolEnablement = (
   settings: SettingsLike,
   { workflowAvailable = true }: { workflowAvailable?: boolean } = {},
 ): HostToolEnablement => {
+  const container = SettingsLikeSchema.safeParse(settings);
+  const record = container.success ? container.data : null;
   const resolved: { -readonly [K in keyof HostToolEnablement]?: boolean } = {};
   for (const tool of HOST_TOOLS) {
-    const raw = settings?.[tool.settingsKey];
+    const raw = record?.[tool.settingsKey];
     const parsed = z.boolean().safeParse(raw);
     resolved[tool.toolName] = parsed.success ? parsed.data : tool.defaultEnabled;
   }

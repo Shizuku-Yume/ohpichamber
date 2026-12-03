@@ -24,7 +24,7 @@ import {
   OHPICHAMBER_PROJECT_ACTIONS_ACTIONS,
   OHPICHAMBER_SECRET_ACTIONS,
 } from './actions.js';
-import { HOST_TOOLS, JsonObjectSchema, resolveAgentToolActions, resolveHostToolEnablement } from '@ohpichamber/agent-contract';
+import { HOST_TOOLS, resolveAgentToolActions, resolveHostToolEnablement } from '@ohpichamber/agent-contract';
 import type { HostToolEnablement, HostToolName } from '@ohpichamber/agent-contract';
 import { createProjectKnowledgeActions } from './project-knowledge.js';
 import type { ProjectKnowledgeDependencies } from './project-knowledge.js';
@@ -629,8 +629,7 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
   const hostToolEnablement = async (): Promise<HostToolEnablement> => {
     if (readHostToolEnablement) return readHostToolEnablement();
     const settings = await readSettingsFromDiskMigrated().catch(() => null);
-    const parsed = JsonObjectSchema.safeParse(settings ?? null);
-    return resolveHostToolEnablement(parsed.success ? parsed.data : null);
+    return resolveHostToolEnablement(settings ? { ...settings } : null);
   };
   const isHostToolEnabled = async (toolName: HostToolName): Promise<boolean> =>
     (await hostToolEnablement())[toolName] === true;

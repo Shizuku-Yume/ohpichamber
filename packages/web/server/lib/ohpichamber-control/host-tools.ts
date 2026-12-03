@@ -1,4 +1,5 @@
-import { JsonObjectSchema, resolveHostToolEnablement } from '@ohpichamber/agent-contract';
+import { z } from 'zod';
+import { resolveHostToolEnablement } from '@ohpichamber/agent-contract';
 import type { HostToolEnablement } from '@ohpichamber/agent-contract';
 import type { SettingsDocument } from '../settings/settings-helpers.js';
 import { readEnterprisePolicy } from '../enterprise-mode.js';
@@ -11,12 +12,12 @@ export const resolveHostToolsFromSettings = (
   settings: SettingsDocument | null | undefined,
   { workflowAvailable }: { workflowAvailable?: boolean } = {},
 ): ResolvedHostTools => {
-  const parsed = JsonObjectSchema.safeParse(settings ?? null);
   const enablement = resolveHostToolEnablement(
-    parsed.success ? parsed.data : null,
+    settings,
     workflowAvailable === undefined ? {} : { workflowAvailable },
   );
   const policy = readEnterprisePolicy();
-  const scriptWaits = settings?.agentScriptWaitsEnabled === true && !(policy.enterpriseMode && !policy.allowScriptWaits);
+  const scriptWaitsEnabled = z.literal(true).safeParse(settings?.agentScriptWaitsEnabled).success;
+  const scriptWaits = scriptWaitsEnabled && !(policy.enterpriseMode && !policy.allowScriptWaits);
   return { ...enablement, agentScriptWaitsEnabled: scriptWaits };
 };

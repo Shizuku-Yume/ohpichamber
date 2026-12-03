@@ -114,13 +114,10 @@ interface CanonicalAgentRoute {
   query?: readonly string[] | undefined;
   usage?: boolean | undefined;
   subagent?: boolean | undefined;
-  imageEgress?: boolean | undefined;
-  providerEntry?: boolean | undefined;
   providerOAuth?: boolean | undefined;
   quotaMutation?: boolean | undefined;
   websearch?: boolean | undefined;
   mcpOAuth?: boolean | undefined;
-  pluginEgress?: boolean | undefined;
   coldSessionMutation?: boolean | undefined;
   shellObservation?: boolean | undefined;
   stream?: boolean | undefined;
@@ -176,11 +173,11 @@ const AGENT_ROUTES: CanonicalAgentRoute[] = [
   { method: 'GET', pattern: /^\/usage\/tools$/, response: C.UsageToolsResponseSchema, query: ['from', 'to', 'timezone', 'workspaceId', 'projectId'], usage: true },
   { method: 'GET', pattern: /^\/subagents$/, response: z.array(C.SubagentSchema), query: ['sessionId'], subagent: true },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/models$/, response: C.ModelCatalogSchema },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/images\/generate$/, request: C.ImageGenerateRequestSchema, response: C.ImageGenerateResultSchema, imageEgress: true },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/images\/config$/, request: C.ImageModelConfigureRequestSchema, response: C.ImageModelMutationResultSchema, providerEntry: true },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/images\/generate$/, request: C.ImageGenerateRequestSchema, response: C.ImageGenerateResultSchema },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/images\/config$/, request: C.ImageModelConfigureRequestSchema, response: C.ImageModelMutationResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers$/, response: C.ProviderCatalogSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/oauth-methods$/, response: C.ProviderOAuthMethodsSchema },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/discover$/, request: C.ProviderModelDiscoveryRequestSchema, response: C.ProviderModelDiscoveryResultSchema, providerEntry: true },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/discover$/, request: C.ProviderModelDiscoveryRequestSchema, response: C.ProviderModelDiscoveryResultSchema },
   { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/enrich$/, request: C.ProviderModelEnrichRequestSchema, response: C.ProviderModelEnrichResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/accounts$/, response: C.ProviderAccountsSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/account-selection$/, response: C.ProviderAccountSelectionSchema },
@@ -195,32 +192,32 @@ const AGENT_ROUTES: CanonicalAgentRoute[] = [
   { method: 'PATCH', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/(?:omp\/)?settings$/, request: C.OmpSettingsUpdateRequestSchema, response: C.OmpSettingsStateSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search$/, response: C.WebSearchConfigStateSchema },
   { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search$/, request: C.WebSearchUpdateRequestSchema, response: C.WebSearchMutationResultSchema, websearch: true },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search\/credentials\/(?<websearchProviderId>[^/]+)$/, request: C.WebSearchCredentialWriteRequestSchema, response: C.WebSearchMutationResultSchema, providerEntry: true, websearch: true },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search\/credentials\/(?<websearchProviderId>[^/]+)$/, request: C.WebSearchCredentialWriteRequestSchema, response: C.WebSearchMutationResultSchema, websearch: true },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search\/credentials\/(?<websearchProviderId>[^/]+)$/, request: C.WebSearchCredentialDeleteRequestSchema, response: C.WebSearchMutationResultSchema, websearch: true },
   { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/agents$/, request: C.AgentCreateRequestSchema, response: C.AgentMutationResultSchema },
   { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/agents\/[^/]+$/, request: C.AgentUpdateRequestSchema, response: C.AgentMutationResultSchema },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/agents\/[^/]+$/, request: C.AgentDeleteRequestSchema, response: C.AgentMutationResultSchema },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/config$/, request: C.ProviderConfigureRequestSchema, response: C.ProviderMutationResultSchema, providerEntry: true, quotaMutation: true },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/config$/, request: C.ProviderConfigureRequestSchema, response: C.ProviderMutationResultSchema, quotaMutation: true },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+$/, request: C.ProviderDeleteRequestSchema, response: C.ProviderMutationResultSchema, quotaMutation: true },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/models\/[^/]+$/, request: C.ModelConfigureRequestSchema, response: C.ModelMutationResultSchema, providerEntry: true },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/models\/[^/]+$/, request: C.ModelConfigureRequestSchema, response: C.ModelMutationResultSchema },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/models\/[^/]+$/, request: C.ModelDeleteRequestSchema, response: C.ModelMutationResultSchema },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/credential$/, request: C.ProviderCredentialWriteRequestSchema, response: C.ProviderCredentialMutationResultSchema, providerEntry: true, quotaMutation: true },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/credential$/, request: C.ProviderCredentialWriteRequestSchema, response: C.ProviderCredentialMutationResultSchema, quotaMutation: true },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/credential\/[^/]+$/, request: C.ProviderCredentialDeleteRequestSchema, response: C.ProviderCredentialMutationResultSchema, quotaMutation: true },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/extensions$/, response: C.ExtensionInventoryStateSchema },
   { method: 'PATCH', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/extensions$/, request: C.ExtensionToggleRequestSchema, response: C.ExtensionInventoryStateSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins$/, response: C.PluginCatalogStateSchema },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/install$/, request: C.PluginInstallRequestSchema, response: C.PluginMutationResultSchema, pluginEgress: true },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/uninstall$/, request: C.PluginUninstallRequestSchema, response: C.PluginMutationResultSchema, pluginEgress: true },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/install$/, request: C.PluginInstallRequestSchema, response: C.PluginMutationResultSchema },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/uninstall$/, request: C.PluginUninstallRequestSchema, response: C.PluginMutationResultSchema },
   { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/apply$/, request: C.PluginApplyRequestSchema, response: C.PluginMutationResultSchema },
-  { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace$/, response: C.PluginMarketplaceStateSchema, pluginEgress: true },
-  { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/updates$/, response: C.PluginUpdateCheckResultSchema, pluginEgress: true },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/manage$/, request: C.PluginMarketplaceManageRequestSchema, response: z.union([C.PluginMutationResultSchema, C.PluginMarketplaceSourcesSchema]), pluginEgress: true },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/preview-upgrade$/, request: C.PluginPreviewUpgradeRequestSchema, response: C.PluginUpgradePreviewResultSchema, pluginEgress: true },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/upgrade-all$/, request: C.PluginUpgradeAllRequestSchema, response: C.PluginMutationResultSchema, pluginEgress: true },
+  { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace$/, response: C.PluginMarketplaceStateSchema },
+  { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/updates$/, response: C.PluginUpdateCheckResultSchema },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/manage$/, request: C.PluginMarketplaceManageRequestSchema, response: z.union([C.PluginMutationResultSchema, C.PluginMarketplaceSourcesSchema]) },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/preview-upgrade$/, request: C.PluginPreviewUpgradeRequestSchema, response: C.PluginUpgradePreviewResultSchema },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/upgrade-all$/, request: C.PluginUpgradeAllRequestSchema, response: C.PluginMutationResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/doctor$/, response: C.PluginDoctorResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/lifecycle$/, response: C.PluginLifecycleStateSchema },
   { method: 'PATCH', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/(?<pluginName>[^/]+)$/, request: C.PluginConfigureRequestSchema, response: C.PluginMutationResultSchema },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/(?<pluginName>[^/]+)\/update$/, request: C.PluginUpgradeRequestSchema, response: C.PluginMutationResultSchema, pluginEgress: true },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/(?<pluginName>[^/]+)\/update$/, request: C.PluginUpgradeRequestSchema, response: C.PluginMutationResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/local\/(?<extensionId>[^/]+)$/, response: C.LocalExtensionSourceSchema },
   { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/local\/(?<extensionId>[^/]+)$/, request: C.LocalExtensionWriteRequestSchema, response: C.PluginMutationResultSchema },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/local\/(?<extensionId>[^/]+)$/, request: C.LocalExtensionDeleteRequestSchema, response: C.PluginMutationResultSchema },

@@ -38,6 +38,13 @@ export const uiStorePersistOptions = {
       delete state.agentMemoryViewedAt;
     }
 
+    if (version < 33) {
+      // The retired safety permission mode persists as ask.
+      if (state.permissionDefaultMode === 'safety') {
+        state.permissionDefaultMode = 'ask';
+      }
+    }
+
     if (version < 31) {
       const legacyActivityRenderMode = z.enum(['text', 'summary']).safeParse(state.activityRenderMode);
       if (legacyActivityRenderMode.success) {

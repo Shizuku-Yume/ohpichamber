@@ -40,7 +40,7 @@ export const PermissionAutoAcceptButton = React.memo(function PermissionAutoAcce
     const label = permissionMode === 'auto'
         ? t('chat.chatInput.permissionMode.auto')
         : t('chat.chatInput.permissionMode.ask');
-    const { icon, color } = MODE_ICON[permissionMode];
+    const { icon, color } = MODE_ICON[permissionMode] ?? MODE_ICON.ask;
 
     const button = (
         <button

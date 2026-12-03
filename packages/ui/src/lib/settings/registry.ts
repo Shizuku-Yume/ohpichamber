@@ -296,7 +296,7 @@ export const SETTINGS_REGISTRY = {
  agentKnowledgeToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('agentKnowledgeToolEnabled', (v) => useUIStore.getState().setAgentKnowledgeToolEnabled(v)) }),
  agentRenderToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('agentRenderToolEnabled', (v) => useUIStore.getState().setAgentRenderToolEnabled(v)) }),
 
- permissionDefaultMode: field({ scope: 'profile', effect: ['server', 'store', 'ui'], parse: parseOneOf(['ask', 'auto']), ui: uiStore('permissionDefaultMode', (v) => useUIStore.getState().setPermissionDefaultMode(v)) }),
+ permissionDefaultMode: field({ scope: 'profile', effect: ['server', 'store', 'ui'], parse: fromSchema(z.enum(['ask', 'safety', 'auto']).transform((mode) => (mode === 'safety' ? 'ask' : mode))), ui: uiStore('permissionDefaultMode', (v) => useUIStore.getState().setPermissionDefaultMode(v)) }),
  // The Host-owned per-session policy, written by the permission runtime and
  // read back by it after a restart; it travels in the settings document, the
  // client mirrors it, and no UI control edits it directly.

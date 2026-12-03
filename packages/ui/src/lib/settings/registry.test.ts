@@ -196,6 +196,15 @@ describe('settings registry', () => {
     expect(parseSettingsDocument({ permissionAutoAccept: 'on' })).toEqual({});
   });
 
+  test('parses a stored safety permission default mode as ask', () => {
+    // The retired safety mode never survives a read: it parses as ask, matching
+    // the Host migration, while the current modes pass through.
+    expect(parseSettingsDocument({ permissionDefaultMode: 'safety' })).toEqual({ permissionDefaultMode: 'ask' });
+    expect(parseSettingsDocument({ permissionDefaultMode: 'auto' })).toEqual({ permissionDefaultMode: 'auto' });
+    expect(parseSettingsDocument({ permissionDefaultMode: 'ask' })).toEqual({ permissionDefaultMode: 'ask' });
+    expect(parseSettingsDocument({ permissionDefaultMode: 'always' })).toEqual({});
+  });
+
   test('applies the server-owned overview feature flag to the UI store', () => {
     const original = useUIStore.getState().overviewFeatureAvailable;
     try {

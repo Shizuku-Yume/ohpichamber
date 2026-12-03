@@ -1597,7 +1597,6 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   hasDesktopUiPassword: boolean;
                   overviewFeatureAvailable: boolean;
                   agentWorkflowFeatureAvailable: boolean;
-                  routingFeatureAvailable: boolean;
                   pwaOrientation: string;
                   mobileKeyboardMode: string;
                   inputHistoryScope: 'session' | 'global';
@@ -1611,7 +1610,6 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   hasDesktopUiPassword,
                   overviewFeatureAvailable: isOverviewFeatureAvailable(),
                   agentWorkflowFeatureAvailable: isWorkflowFeatureAvailable(),
-                  routingFeatureAvailable: true,
                   pwaOrientation,
                   mobileKeyboardMode,
                   inputHistoryScope,

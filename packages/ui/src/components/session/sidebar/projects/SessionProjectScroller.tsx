@@ -12,7 +12,6 @@ import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { Button } from '@/components/ui/button';
 import { cn, formatPathForDisplay } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { CHAT_DRAFT_PROJECT_ID } from '@/lib/chatDirectories';
 import { useSessionFoldersStore } from '@/stores/useSessionFoldersStore';
@@ -164,7 +163,6 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
   const deleteFolder = useSessionFoldersStore((state) => state.deleteFolder);
   const addSessionToFolder = useSessionFoldersStore((state) => state.addSessionToFolder);
   const showDeletionDialog = useUIStore((state) => state.showDeletionDialog);
-  const spacesPageAvailable = useUIStore((state) => state.isolatedSpacesEnabled) && !isVSCodeRuntime();
   const openProjectOnBoard = useOpenProjectOnBoard();
   const [folderDeleteConfirm, setFolderDeleteConfirm] = React.useState<DeleteFolderConfirmState>(null);
   const [stickyIdentity, setStickyIdentity] = React.useState<string | null>(null);
@@ -397,7 +395,6 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
           actions.openNewWorktreeDialog();
         }}
         onManageWorktrees={() => actions.openWorktreesPage(project.id)}
-        onManageSpaces={spacesPageAvailable ? () => useUIStore.getState().setSpacesPageProjectId(project.id) : undefined}
         onOpenSourceBoard={openProjectOnBoard ? () => openProjectOnBoard(project.id) : undefined}
         onNewFolder={() => {
           if (row.collapsed) actions.toggleProject(project.id);
@@ -559,7 +556,7 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
     return <div className="py-1 text-start typography-micro text-muted-foreground" style={{ paddingInlineStart: rowTextInset }}>
       {row.emptyKind === 'section' ? t('sessions.sidebar.sections.empty') : t('sessions.sidebar.group.empty.noArchivedSessions')}
     </div>;
-  }, [actions, deleteFolder, files, model, openProjectFolder, openProjectOnBoard, pageById, projectPickerOptions, projectSortGroupById, renameFolder, renderStatus, requestArchiveAll, showDeletionDialog, sortableSection, spacesPageAvailable, t, toggleFolderCollapse, view]);
+  }, [actions, deleteFolder, files, model, openProjectFolder, openProjectOnBoard, pageById, projectPickerOptions, projectSortGroupById, renameFolder, renderStatus, requestArchiveAll, showDeletionDialog, sortableSection, t, toggleFolderCollapse, view]);
 
   const sortableIds = React.useMemo(() => {
     const projects: string[] = [];
@@ -684,21 +681,21 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
         outerClassName="flex-1 min-h-0" className="oc-sidebar-scroller pb-1 ps-2.5 pe-2 [overflow-anchor:none]"
       >
         <SessionFolderOwnersProvider ownerKeys={folderDropOwnerKeys}>
-        <DndContext
-          sensors={sensors}
-          collisionDetection={sessionFolderCollision}
-          modifiers={ROW_DRAG_MODIFIERS}
-          autoScroll={ROW_DRAG_AUTO_SCROLL}
-          measuring={ROW_DRAG_MEASURING}
-          onDragStart={handleDragStart}
-          onDragCancel={({ active }) => endBlockDrag(active, active.rect.current.initial?.top)}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-            <SessionSidebarRows model={model.rowModel} scrollElement={scrollElement} pinnedRowIndexes={pinnedRowIndexes} renderRow={renderRow} onFirstVisibleIndexChange={handleFirstVisibleIndexChange} getStickyHeaderHeight={getPinnedZoneHeaderHeight} heldRowRef={heldRowRef} projectDivider={!view.isVSCode} />
-          </SortableContext>
-          <DragOverlay dropAnimation={null}>{dragSource ? <RowDragPreview copy={dragSource} /> : null}</DragOverlay>
-        </DndContext>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={sessionFolderCollision}
+            modifiers={ROW_DRAG_MODIFIERS}
+            autoScroll={ROW_DRAG_AUTO_SCROLL}
+            measuring={ROW_DRAG_MEASURING}
+            onDragStart={handleDragStart}
+            onDragCancel={({ active }) => endBlockDrag(active, active.rect.current.initial?.top)}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+              <SessionSidebarRows model={model.rowModel} scrollElement={scrollElement} pinnedRowIndexes={pinnedRowIndexes} renderRow={renderRow} onFirstVisibleIndexChange={handleFirstVisibleIndexChange} getStickyHeaderHeight={getPinnedZoneHeaderHeight} heldRowRef={heldRowRef} projectDivider={!view.isVSCode} />
+            </SortableContext>
+            <DragOverlay dropAnimation={null}>{dragSource ? <RowDragPreview copy={dragSource} /> : null}</DragOverlay>
+          </DndContext>
         </SessionFolderOwnersProvider>
       </ScrollableOverlay>
     </CrossfadeZoneHeaders>

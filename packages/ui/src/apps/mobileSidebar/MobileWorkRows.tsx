@@ -1,4 +1,3 @@
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
 import React from 'react';
 import { ArrowsMerge } from '@/components/icons/ArrowsMerge';
 import { Icon } from '@/components/icon/Icon';
@@ -59,7 +58,7 @@ export const MobileWorktreeRow: React.FC<{
   const { revealed, renaming } = useMobileRowSwipe(row.key);
   const work = useWorktreeWork({ group: row.group, projectId: row.projectId, collapsed: row.collapsed, onNavigate: actions.close });
   const { worktree, project, refs, label, secondName, branch, title, inWork, selected, finishing, worktreeRemoving, activityState } = work;
-  const guestMarks = useWorkRowGuestMarks({ space: isSpaceDirectory(work.directory), projectId: project?.id ?? row.projectId ?? null, projectPath: project?.path ?? null, directory: work.directory, branch });
+  const guestMarks = useWorkRowGuestMarks({ projectId: project?.id ?? row.projectId ?? null, projectPath: project?.path ?? null, directory: work.directory, branch });
   const marks = <MobileGuestMarks marks={guestMarks} onOpenRow={() => work.open()} />;
   const projectNamed = useZoneProjectNames();
   const mixedProject = useMixedRowProject(row.projectId, row.mixed && row.detailed);

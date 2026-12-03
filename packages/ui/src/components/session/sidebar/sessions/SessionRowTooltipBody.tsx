@@ -1,6 +1,5 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
-import { useI18n } from '@/lib/i18n';
 import type { RowGuestMark } from '@/lib/guests/marks';
 import { refTintStyle } from '@/lib/source-control/prVisualState';
 import { cn } from '@/lib/utils';
@@ -14,7 +13,6 @@ type SessionRowTooltipBodyProps = {
   compactUpdatedLabel: string;
   projectLabel: string | null;
   branchLabel: string | null;
-  branchInSpace: boolean;
   branchPrIconColor: string | undefined;
   refLines: readonly SessionRefLine[];
   trackerDirectory: string | null;
@@ -28,14 +26,12 @@ export function SessionRowTooltipBody({
   compactUpdatedLabel,
   projectLabel,
   branchLabel,
-  branchInSpace,
   branchPrIconColor,
   refLines,
   trackerDirectory,
   guestMarks,
   recap,
 }: SessionRowTooltipBodyProps): React.ReactNode {
-  const { t } = useI18n();
   return (
     <div className="flex min-w-44 flex-col gap-1.5 text-start text-xs">
       <div className="flex items-center justify-between gap-3">
@@ -50,9 +46,7 @@ export function SessionRowTooltipBody({
       ) : null}
       {branchLabel ? (
         <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-          {branchInSpace
-            ? <Icon name="instance" className="h-3 w-3 flex-shrink-0" aria-hidden={false} role="img" aria-label={t('sessions.sidebar.group.space')} />
-            : <Icon name="git-branch" className={cn('h-3 w-3 flex-shrink-0', branchPrIconColor && 'oc-ref-tint')} style={branchPrIconColor ? refTintStyle(branchPrIconColor) : undefined} />}
+          <Icon name="git-branch" className={cn('h-3 w-3 flex-shrink-0', branchPrIconColor && 'oc-ref-tint')} style={branchPrIconColor ? refTintStyle(branchPrIconColor) : undefined} />
           <span className="min-w-0 truncate">{branchLabel}</span>
         </div>
       ) : null}

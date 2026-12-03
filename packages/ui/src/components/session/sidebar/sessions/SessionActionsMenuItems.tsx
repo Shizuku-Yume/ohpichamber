@@ -20,7 +20,6 @@ import type { Session } from '@ohpichamber/agent-contract';
 import { getSessionPinList } from '@/lib/sessionPins';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { DEFAULT_PIN_LIST } from '@/lib/sidebarSections';
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
 import { formatDirectoryName } from '@/lib/utils';
 import {
   buildSessionTreeMoveMessages,
@@ -124,9 +123,9 @@ export function SessionActionsMenuItems({
   const warmingState = useSessionWarmingState(session.sessionId);
   const isWarmed = isSessionKeptWarm(warmingState);
   const canKeepWarm = warmingState !== null && !archived && !isSubtaskSession
-    && Boolean(directory) && !isSpaceDirectory(directory);
+    && Boolean(directory);
   React.useEffect(() => {
-    if (open && !archived && !isSubtaskSession && directory && !isSpaceDirectory(directory)) {
+    if (open && !archived && !isSubtaskSession && directory) {
       void useSessionWarmingStore.getState().loadSessionWarming(session.sessionId);
     }
   }, [archived, directory, isSubtaskSession, open, session.sessionId]);
@@ -421,7 +420,7 @@ export function SessionActionsMenuItems({
 
   const canMoveToWorktree = Boolean(startWorktreeLoad)
     && canShowSessionWorktreeMenu({ isSubtaskSession, archivedBucket: archived, isVSCode, sessionDirectory: directory });
-  const canMoveToProject = !isSubtaskSession && !archived && !isVSCode && Boolean(directory) && !isSpaceDirectory(directory);
+  const canMoveToProject = !isSubtaskSession && !archived && !isVSCode && Boolean(directory);
 
   const openTargets = [
     !isVSCode ? {

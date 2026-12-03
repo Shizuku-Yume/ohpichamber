@@ -63,10 +63,9 @@ test('context fields render in their specified order and direction', () => withD
   const cases: Array<{ name: string; context: ConversationResultContext; keys: string[]; directions: Array<'auto' | 'ltr'>; iconLabels: string[] }> = [
     { name: 'project', context: { ...EMPTY_CONVERSATION_CONTEXT, project: { id: 'project_1', label: 'Project' } }, keys: ['project'], directions: ['auto'], iconLabels: ['Project'] },
     { name: 'folder', context: { ...EMPTY_CONVERSATION_CONTEXT, folderLabel: 'Unregistered folder' }, keys: ['folder'], directions: ['auto'], iconLabels: ['Folder'] },
-    { name: 'space replaces branch', context: { ...EMPTY_CONVERSATION_CONTEXT, spaceLabel: 'Isolated space', branchLabel: 'ignored' }, keys: ['space'], directions: ['auto'], iconLabels: ['Space'] },
     { name: 'branch replaces worktree folder', context: { ...EMPTY_CONVERSATION_CONTEXT, branchLabel: 'feature/search', worktreeFolder: 'ignored' }, keys: ['branch'], directions: ['ltr'], iconLabels: ['Branch'] },
     { name: 'worktree folder', context: { ...EMPTY_CONVERSATION_CONTEXT, worktreeFolder: 'worktree-folder' }, keys: ['worktree-folder'], directions: ['ltr'], iconLabels: ['Folder'] },
-    { name: 'full context and extras', context: { project: { id: 'project_1', label: 'Project' }, folderLabel: 'ignored', spaceLabel: null, branchLabel: 'feature/search', worktreeFolder: 'ignored', extras: [{ key: 'parent', text: 'Parent chat', dir: 'auto', priority: 'yield' }, { key: 'date', text: 'Today', dir: 'auto', priority: 'keep' }] }, keys: ['project', 'branch', 'parent', 'date'], directions: ['auto', 'ltr', 'auto', 'auto'], iconLabels: ['Project', 'Branch'] },
+    { name: 'full context and extras', context: { project: { id: 'project_1', label: 'Project' }, folderLabel: 'ignored', branchLabel: 'feature/search', worktreeFolder: 'ignored', extras: [{ key: 'parent', text: 'Parent chat', dir: 'auto', priority: 'yield' }, { key: 'date', text: 'Today', dir: 'auto', priority: 'keep' }] }, keys: ['project', 'branch', 'parent', 'date'], directions: ['auto', 'ltr', 'auto', 'auto'], iconLabels: ['Project', 'Branch'] },
   ];
   for (const { context, keys, directions, iconLabels } of cases) {
     await act(async () => root.render(<SearchMetaList items={conversationContextItems(context, kindLabels)} />));
@@ -80,7 +79,7 @@ test('context fields render in their specified order and direction', () => withD
 
 test('empty context does not render metadata or a separator', () => withDom(async () => {
   const host = document.createElement('div'); const root = createRoot(host);
-  await act(async () => root.render(<I18nProvider><ConversationResultRow result={{ sessionId: 'ses_empty', title: 'Plain chat', titleRanges: [], directory: '/repo', archived: false, updatedAt: null, metadata: null, excerpt: null, moreMatches: 0 }} context={EMPTY_CONVERSATION_CONTEXT} onOpen={() => {}} onOpenExcerpt={() => {}} /></I18nProvider>));
+  await act(async () => root.render(<I18nProvider><ConversationResultRow result={{ sessionId: 'ses_empty', title: 'Plain chat', titleRanges: [], directory: '/repo', archived: false, updatedAt: null, metadata: null, excerpt: null, moreMatches: 0 }} context={EMPTY_CONVERSATION_CONTEXT} onOpen={() => { }} onOpenExcerpt={() => { }} /></I18nProvider>));
   expect(host.querySelector('[data-search-meta]')).toBeNull();
   expect(host.querySelector('[data-search-meta-divider]')).toBeNull();
   expect(host.textContent).not.toContain('·');
@@ -90,7 +89,7 @@ test('empty context does not render metadata or a separator', () => withDom(asyn
 const HOME = '/home/me';
 const CHAT_DIRECTORY = `${HOME}/.config/ohpichamber/chats/ses_chat`;
 const locationOf = (overrides: Partial<SidebarSessionLocation>): SidebarSessionLocation => ({
-  projectId: 'p', groupDirectory: '/repo', projectLabel: 'repo', branchLabel: null, inSpace: false, worktree: null, ...overrides,
+  projectId: 'p', groupDirectory: '/repo', projectLabel: 'repo', branchLabel: null, worktree: null, ...overrides,
 });
 const contextOf = (input: Partial<ConversationContextInput>) => conversationContextFromLocation({
   location: null, directory: null, project: null, projectRoot: '/repo', homeDirectory: HOME, ...input,
@@ -116,11 +115,6 @@ test('a deleted worktree shows its folder only when no branch is known and it is
   expect(contextOf({ location: locationOf({}), directory: '/repo' })).toMatchObject({ worktreeFolder: null, branchLabel: null });
 });
 
-test('an isolated space replaces the branch', () => {
-  const context = contextOf({ location: locationOf({ inSpace: true, branchLabel: 'Review space' }), directory: '/spaces/review' });
-  expect(context).toMatchObject({ branchLabel: null, spaceLabel: 'Review space' });
-  expect(conversationContextItems(context, kindLabels).map((item) => item.key)).toEqual(['space']);
-});
 
 test('a folder override replaces the location items and the extras keep their order', () => {
   const context = conversationContextFromLocation({
@@ -135,7 +129,7 @@ test('the title button holds a span, not a div, for its first line', () => withD
   const host = document.createElement('div'); document.body.append(host);
   const root = createRoot(host);
   try {
-    await act(async () => root.render(<I18nProvider><ConversationResultRow result={{ sessionId: 'ses_2', title: 'Title', titleRanges: [], directory: null, archived: true, updatedAt: null, metadata: null, excerpt: null, moreMatches: 0 }} onOpen={() => {}} onOpenExcerpt={() => {}} /></I18nProvider>));
+    await act(async () => root.render(<I18nProvider><ConversationResultRow result={{ sessionId: 'ses_2', title: 'Title', titleRanges: [], directory: null, archived: true, updatedAt: null, metadata: null, excerpt: null, moreMatches: 0 }} onOpen={() => { }} onOpenExcerpt={() => { }} /></I18nProvider>));
     const title = host.querySelector('[data-conversation-title-action]');
     expect(title?.querySelector('div')).toBeNull();
     expect(title?.firstElementChild?.tagName).toBe('SPAN');

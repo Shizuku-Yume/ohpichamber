@@ -17,7 +17,6 @@ const placementOf = (target: Session, sessions: Session[] = [target]) => resolve
   projects: [{ id: 'project-a', path: '/repo' }],
   availableWorktreesByProject: new Map([['/repo', [worktree]]]),
   authoritativeProjects: [],
-  spaces: [],
   isVSCode: false,
   activeSessions: sessions,
   resolveLegacyScope: (entry) => entry.displayPath,
@@ -26,10 +25,14 @@ const placementOf = (target: Session, sessions: Session[] = [target]) => resolve
 
 const RUN_ID = '0b6c2a52-6f5e-4c1b-9d55-3a7f0d1c9e01';
 const runLane = (id: string, directory: string): Session => session(id, directory, {
-  metadata: { ohpichamber: { multirun: {
-    version: 1, sessionID: id, group: { kind: 'id', id: RUN_ID }, groupSlug: 'run',
-    providerID: 'opencode', modelID: 'big-pickle', role: 'run',
-  } } },
+  metadata: {
+    ohpichamber: {
+      multirun: {
+        version: 1, sessionID: id, group: { kind: 'id', id: RUN_ID }, groupSlug: 'run',
+        providerID: 'opencode', modelID: 'big-pickle', role: 'run',
+      }
+    }
+  },
 });
 
 describe('resolveSessionMenuPlacement', () => {

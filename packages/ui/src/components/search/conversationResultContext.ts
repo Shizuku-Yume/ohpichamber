@@ -20,7 +20,6 @@ export type ConversationResultContext = {
   branchLabel: string | null;
   worktreeFolder: string | null;
   worktreePath?: string | null;
-  spaceLabel: string | null;
   extras?: readonly SearchMetaItem[];
 };
 
@@ -29,7 +28,6 @@ export const EMPTY_CONVERSATION_CONTEXT: ConversationResultContext = {
   folderLabel: null,
   branchLabel: null,
   worktreeFolder: null,
-  spaceLabel: null,
 };
 
 export type ConversationContextInput = {
@@ -50,7 +48,7 @@ const isChatDirectory = (directory: string | null, homeDirectory: string | null)
 
 const worktreeFolderFor = (location: SidebarSessionLocation, directory: string | null, projectRoot: string | null): { label: string; path: string } | null => {
   const path = location.worktree?.path ?? directory;
-  if (!path || location.branchLabel !== null || location.inSpace) return null;
+  if (!path || location.branchLabel !== null) return null;
   if (normalizePath(directory) === normalizePath(projectRoot)) return null;
   const label = lastFolderName(path);
   return label ? { label, path } : null;
@@ -76,10 +74,9 @@ function contextWithoutExtras({ location, directory, project, projectRoot, homeD
     return {
       project,
       folderLabel: null,
-      branchLabel: location.inSpace ? null : location.branchLabel,
+      branchLabel: location.branchLabel,
       worktreeFolder: worktree?.label ?? null,
       worktreePath: worktree?.path ?? null,
-      spaceLabel: location.inSpace ? location.branchLabel : null,
     };
   }
   if (isChatDirectory(directory, homeDirectory)) return EMPTY_CONVERSATION_CONTEXT;

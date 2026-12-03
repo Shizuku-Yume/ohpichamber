@@ -5,7 +5,6 @@ import type { Session } from '@ohpichamber/agent-contract';
 import type { ProjectEntry } from '@/lib/api/types';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { useSpacesStore } from '@/lib/spaces/spaces-store';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionDisplayStore, type ProjectSortOrder } from '@/stores/useSessionDisplayStore';
 import { installHookTestDom } from '../test-utils/testDom';
@@ -41,7 +40,6 @@ const session = (sessionId: string, directory: string, updated: number): Session
 
 const initialProjects = useProjectsStore.getState();
 const initialDisplay = useSessionDisplayStore.getState();
-const initialSpaces = useSpacesStore.getState();
 
 describe('useProjectsInSidebarOrder', () => {
   let dom: ReturnType<typeof installHookTestDom>;
@@ -72,7 +70,6 @@ describe('useProjectsInSidebarOrder', () => {
     useGlobalSessionsStore.getState().resetForRuntimeSwitch();
     useProjectsStore.setState(initialProjects, true);
     useSessionDisplayStore.setState(initialDisplay, true);
-    useSpacesStore.setState(initialSpaces, true);
   });
 
   test('follows each sidebar sort and re-sorts when the sidebar sort changes', async () => {
@@ -127,7 +124,6 @@ describe('useProjectsInSidebarOrder', () => {
 
     const closedRenders = renders;
     await act(async () => useGlobalSessionsStore.getState().applySnapshot([session('in-bravo', '/repos/bravo', 900)], []));
-    await act(async () => useSpacesStore.setState({ spaces: new Map(), journey: new Map() }));
     expect(renders).toBe(closedRenders);
 
     await act(async () => root.render(<Harness items={withChat} enabled />));

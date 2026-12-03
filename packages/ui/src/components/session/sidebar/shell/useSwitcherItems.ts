@@ -13,7 +13,6 @@ import { compareSessionsByLifecycleOrder, useSessionOrderingStore } from '@/sync
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { isChatDirectoryPath } from '@/lib/chatDirectories';
-import { spaceProjectDirectoryIn, useSpacesStore } from '@/lib/spaces/spaces-store';
 
 export type SwitcherItem = {
   node: SessionNode;
@@ -125,11 +124,9 @@ export const useSwitcherItems = (enabled: boolean, options: SwitcherItemsOptions
     [availableWorktreesByProject, normalizedProjects],
   );
 
-  const spaceMarks = useSpacesStore((state) => state.spaces);
-  const spacesJourney = useSpacesStore((state) => state.journey);
   const findProjectForDirectory = React.useCallback(
     (sessionDirectory: string | null) => {
-      const directory = spaceProjectDirectoryIn({ spaces: spaceMarks, journey: spacesJourney }, sessionDirectory) ?? sessionDirectory;
+      const directory = sessionDirectory;
       if (!directory) return null;
       const worktreeHit = findPrefixWorktreeEntry(normalizePath(directory) ?? directory, worktreeByPath);
       if (worktreeHit) return worktreeHit.project;
@@ -138,7 +135,7 @@ export const useSwitcherItems = (enabled: boolean, options: SwitcherItemsOptions
         .sort((a, b) => (b.normalizedPath?.length ?? 0) - (a.normalizedPath?.length ?? 0));
       return matches[0] ?? null;
     },
-    [normalizedProjects, spaceMarks, spacesJourney, worktreeByPath],
+    [normalizedProjects, worktreeByPath],
   );
 
   const items = React.useMemo<SwitcherItem[]>(() => {

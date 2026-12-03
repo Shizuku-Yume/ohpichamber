@@ -9,9 +9,6 @@ import { setSessionWorkState } from '@/sync/session-actions';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { leaveFinishedSessions } from '@/lib/sessionTabs';
-import { isAgentWorkingInSpace } from '@/lib/spaces/space-apply';
-import { runSpaceAction } from '@/lib/spaces/space-repair';
-import { useSpacesStore } from '@/lib/spaces/spaces-store';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { recordSessionActionFailure } from '@/sync/session-action-failures';
 import { mapWithConcurrency } from '@/lib/concurrency';
@@ -122,25 +119,6 @@ export async function finishWorktreeWork(input: {
   }
 }
 
-export async function finishSpaceWork(input: {
-  sessions: readonly Session[];
-  spaceId: string;
-  directory: string;
-  projectId: string;
-  alreadyDone?: ReadonlySet<string>;
-}): Promise<Extract<FinishWorktreeWorkOutcome, { kind: 'done' | 'failed' | 'cancelled' }>> {
-  const failed = await markOverviewSessionsDone(sessionsToMarkDone(input.sessions, input.alreadyDone));
-  if (failed.length > 0) {
-    return { kind: 'failed', error: new Error(`Could not mark ${failed.length} session(s) done`), doneFailed: failed.length };
-  }
-  leaveWorkFolder(input.sessions, input.directory, input.projectId);
-  const running = useSpacesStore.getState().journey?.get(input.spaceId)?.state === 'running';
-  if (running && !isAgentWorkingInSpace(useGlobalSessionStatusStore.getState(), input.spaceId)) {
-    void runSpaceAction(input.spaceId, 'stop');
-  }
-  return { kind: 'done' };
-}
-
 export const selectFinishedWorks = (works: readonly SessionRowOrderWork[], doneIds: ReadonlySet<string>): SessionRowOrderWork[] => {
   const seen = new Set<string>();
   return works.filter((work) => {
@@ -173,6 +151,5 @@ export const finishBulkDoneWork = (
     return finishWorktreeWork({ sessions, worktree, project: { id: project.id, path: project.path }, title, archive, alreadyDone });
   }
   const directory = normalizePath(group.directory ?? null);
-  if (group.space && directory) return finishSpaceWork({ sessions, spaceId: group.space.id, directory, projectId: project.id, alreadyDone });
   return null;
 };

@@ -2,7 +2,6 @@ import type { Project, Session } from '@ohpichamber/agent-contract';
 import { buildMultiRunIndex } from '@/lib/multirun/runs';
 import { resolveSessionNestingParentId } from '@/lib/sessionWorkLineage';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
-import type { SpaceMark } from '@/lib/spaces/spaces-store';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { normalizePath } from '../utils';
 import { resolveSessionFolderOwnerKey } from './sessionFolderIdentity';
@@ -18,7 +17,6 @@ type PlacementSources = {
   projects: readonly { id: string; path: string }[];
   availableWorktreesByProject: Map<string, WorktreeMetadata[]>;
   authoritativeProjects: readonly Project[];
-  spaces: readonly SpaceMark[];
   isVSCode: boolean;
   activeSessions: readonly Session[];
   resolveLegacyScope: (session: Session) => string | null;
@@ -36,7 +34,6 @@ export const resolveSessionMenuPlacement = (session: Session, sources: Placement
     projects,
     sources.availableWorktreesByProject,
     archived ? [session] : [],
-    sources.spaces,
   );
   const owner = ownership.bySessionId.get(session.sessionId);
   const isRunLane = buildMultiRunIndex(sources.activeSessions, sources.resolveLegacyScope)

@@ -10,7 +10,6 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
 import { normalizePath } from '../utils';
 import { isChatDirectoryPath } from '@/lib/chatDirectories';
 import { isSubagentSession, resolveSessionNestingParentId } from '@/lib/sessionWorkLineage';
@@ -66,7 +65,6 @@ const isKnownActiveSessionDirectory = (
   const normalized = normalizePath(resolveGlobalSessionDirectory(session));
   const directory = isVSCode ? normalized?.toLowerCase() : normalized;
   if (!directory) return false;
-  if (!isVSCode && isSpaceDirectory(directory)) return true;
   if (knownDirectories.size === 0) return false;
   return knownDirectories.has(directory) || (!isVSCode && [...knownDirectories].some((root) => directory.startsWith(root.endsWith('/') ? root : `${root}/`)));
 };

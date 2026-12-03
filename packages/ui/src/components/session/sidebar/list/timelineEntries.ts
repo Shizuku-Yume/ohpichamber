@@ -13,7 +13,6 @@ export const buildTimelineEntries = ({
   archive,
   include,
   isExcluded,
-  isLiveSpace,
   orderValueOf,
   isPinned,
   rootDrafts,
@@ -24,7 +23,6 @@ export const buildTimelineEntries = ({
   archive: WorktreeArchiveAnchors;
   include: (session: Session) => boolean;
   isExcluded: (ref: SidebarWorkRef) => boolean;
-  isLiveSpace: (ref: SidebarWorkRef) => boolean;
   orderValueOf: (session: Session) => number;
   isPinned: (session: Session) => boolean;
   rootDrafts: readonly { draft: SessionDraft; projectId: string }[];
@@ -36,9 +34,8 @@ export const buildTimelineEntries = ({
   const seen = new Set(refs.map((ref) => ref.key));
   const unstarted = workIndex.groupWorks.filter((ref) => !seen.has(ref.key) && !isExcluded(ref));
   const isPinnedWorktree = (ref: SidebarWorkRef): boolean => ref.kind === 'group' && ref.group.worktree?.pinnedAt !== undefined;
-  for (const ref of unstarted) activityByKey.set(ref.key, isLiveSpace(ref) ? LEAD : UNSTARTED);
-  refs.unshift(...unstarted.filter(isLiveSpace));
-  refs.push(...unstarted.filter((ref) => !isLiveSpace(ref)));
+  for (const ref of unstarted) activityByKey.set(ref.key, UNSTARTED);
+  refs.push(...unstarted);
   for (const ref of refs) if (isPinnedWorktree(ref)) activityByKey.set(ref.key, LEAD);
   const withActivity = (entry: SessionSidebarWorkEntry): SessionSidebarTimelineEntry => {
     if (entry.kind === 'draft') return { ...entry, activity: LEAD };

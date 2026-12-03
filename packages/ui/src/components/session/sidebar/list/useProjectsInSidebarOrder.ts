@@ -1,6 +1,5 @@
 import React from 'react';
 import type { Session } from '@ohpichamber/agent-contract';
-import { useSidebarSpaces } from '@/lib/spaces/spaces-store';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
@@ -31,7 +30,6 @@ export const useProjectsInSidebarOrder = <T extends { id: string }>(
   const archivedSessions = useGlobalSessionsStore((state) => (recent ? state.archivedSessions : NO_SESSIONS));
   const worktrees = useSessionUIStore((state) => (recent ? state.availableWorktreesByProject : NO_WORKTREES));
   const nestedSessionOwners = useSessionUIStore((state) => (recent ? state.nestedSessionOwners : NO_NESTED_OWNERS));
-  const spaces = useSidebarSpaces(recent);
 
   const orderKey = React.useMemo(() => {
     const sorted = sortProjectsByOrder(projects, order, manualOrder);
@@ -44,12 +42,11 @@ export const useProjectsInSidebarOrder = <T extends { id: string }>(
         }),
         worktrees,
         archivedSessions,
-        spaces,
         nestedSessionOwners,
       ).sessionsByProject)
       : sorted;
     return ranked.map((project) => project.id).join('\n');
-  }, [archivedSessions, manualOrder, nestedSessionOwners, order, projects, recent, sessions, spaces, worktrees]);
+  }, [archivedSessions, manualOrder, nestedSessionOwners, order, projects, recent, sessions, worktrees]);
   const rankById = React.useMemo(
     () => new Map(orderKey.split('\n').map((id, index) => [id, index])),
     [orderKey],

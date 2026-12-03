@@ -33,12 +33,6 @@ const worktree = (id: string, sessions: SessionNode[], pinnedAt?: number): Sessi
   worktree: { path: `/${id}`, projectDirectory: '/repo', branch: id, label: id, pinnedAt },
   sessions,
 });
-const space = (id: string): SessionGroup => ({
-  id: `space:${id}`, label: id, branch: null, description: null, isMain: false, directory: `/spaces/${id}`, worktree: null,
-  space: { id, name: id, state: 'complete', projectDirectory: '/repo', directory: `/spaces/${id}` },
-  sessions: [],
-});
-
 const workIndex = buildSidebarWorkIndex([{
   project: { id: 'p', normalizedPath: '/repo' },
   groups: [
@@ -46,7 +40,6 @@ const workIndex = buildSidebarWorkIndex([{
     worktree('busy', [node('w1')]),
     worktree('kept', [], 5),
     worktree('fresh', []),
-    space('live'),
   ],
 }]);
 const values = new Map([['pinned', 1], ['w1', 300], ['recent', 200], ['older', 100]]);
@@ -58,14 +51,13 @@ const toWorkEntries = (refs: readonly SidebarWorkRef[]): SessionSidebarWorkEntry
 ));
 
 describe('timeline entries', () => {
-  test('pinned works, drafts and live spaces lead; worktrees without a session trail; the rest carry the time that ordered them', () => {
+  test('pinned works and drafts lead; worktrees without a session trail; the rest carry the time that ordered them', () => {
     const entries = buildTimelineEntries({
       orderedSessions,
       workIndex,
       archive: { anchors: new Map(), timelineAnchors: new Map(), archivedAt: new Map() },
       include: () => true,
       isExcluded: () => false,
-      isLiveSpace: (ref) => ref.kind === 'group' && ref.group.space?.id === 'live',
       orderValueOf: (entry) => values.get(entry.sessionId) ?? 0,
       isPinned: (entry) => entry.sessionId === 'pinned',
       rootDrafts: [{ draft: { id: 'd1', directory: '/repo', projectId: 'p', text: 'next', mentions: [], attachments: [], createdAt: 1, updatedAt: 1 }, projectId: 'p' }],
@@ -75,7 +67,7 @@ describe('timeline entries', () => {
       const name = entry.kind === 'draft' ? `draft:${entry.draft.id}` : entry.kind === 'group' ? entry.group.label : entry.item.node.session.sessionId;
       return `${name}:${entry.activity.kind === 'active' ? entry.activity.at : entry.activity.kind}`;
     })).toEqual([
-      'draft:d1:lead', 'kept:lead', 'live:lead', 'pinned:lead',
+      'draft:d1:lead', 'kept:lead', 'pinned:lead',
       'busy:300', 'recent:200', 'older:100',
       'fresh:unstarted',
     ]);

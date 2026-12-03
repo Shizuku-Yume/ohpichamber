@@ -14,20 +14,17 @@ ordering, and work-specific rows; layout and projection rules live in `../DOCUME
   archived session first. A work is a linked worktree or isolated space group
   (`isGroupWork`: non-main, non-archive) with all of its sessions, or a project-root
   session with its nested subtree. Work keys are `<projectId>:<groupId>` (shared with
-  collapse state) and `session:<id>`; `worktreeFolderMemberId` formats a worktree or
-  space member ID in a root folder.
+  collapse state) and `session:<id>`; `worktreeFolderMemberId` formats a worktree member
+  ID in a root folder.
 - `workActions.ts`: click target selection (`pickWorkSessionToOpen`: skips past
   reviews, forks, and promoted `/btw` sessions when possible, newest first), Track,
   Done on a worktree (`finishWorktreeWork`: marks sessions done, leaves the work, and
-  optionally archives the worktree) or space (`finishSpaceWork`: marks sessions done,
-  leaves the work, and stops the space unless an agent is still working in it; the
-  space remains), and bulk Mark done (`markSessionsDone`, `selectFinishedWorks`,
+  optionally archives the worktree), and bulk Mark done (`markSessionsDone`, `selectFinishedWorks`,
   `finishBulkDoneWork`).
 - `useWorktreeWork.ts`, `useSessionDraftRow.ts`: shared state and actions for
-  worktree/space work rows and draft rows across desktop and `apps/mobileSidebar/MobileWorkRows.tsx`.
-- `WorktreeWorkRow.tsx`: desktop worktree or space work row (project, folder, or `mixed`
-  zone); space status and actions come from `components/session/spaces` (`SpaceStatus.tsx`,
-  `SpaceActions.tsx`).
+  worktree work rows and draft rows across desktop and `apps/mobileSidebar/MobileWorkRows.tsx`.
+- `WorktreeWorkRow.tsx`: desktop worktree work row (project, folder, or `mixed`
+  zone).
 - `SessionDraftRow.tsx`, `openSessionDraft.ts`: desktop saved-draft row and composer
   reopening.
 

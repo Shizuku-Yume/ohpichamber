@@ -142,10 +142,6 @@ test('a branch name opens its line without an icon, and the chevron sits over it
   await act(async () => renderRow(false, false, { branchLabel: 'main', leadToggle: toggle }));
   expect(Array.from(document.querySelectorAll('span')).find((node) => node.textContent === 'main')?.className).not.toContain('mask-on-hover');
   expect(document.querySelector('[data-toggle]')?.parentElement?.className).not.toContain('absolute');
-  // A space keeps its mark, and the chevron stands on it.
-  await act(async () => renderRow(false, false, { branchLabel: 'Fix login', spaceMark: 'Space', leadToggle: toggle, leadMaskClassName: 'mask-on-hover' }));
-  expect(document.querySelector('[href="#oc-instance"]')).not.toBeNull();
-  expect(Array.from(document.querySelectorAll('span')).find((node) => node.textContent === 'Fix login')?.className).not.toContain('mask-on-hover');
 });
 
 test('a zone row prints its project name once there are several projects, and the name gives way before the branch', async () => {
@@ -177,8 +173,8 @@ test('a zone row prints its project name once there are several projects, and th
     // No dot with nothing after the name, or before what brings its own icon.
     await act(async () => renderRow(false, true, { project: named }));
     expect(secondLine()?.textContent).toBe('ohpichamber-website');
-    await act(async () => renderRow(false, true, { project: named, branchLabel: 'Fix login', spaceMark: 'Space' }));
-    expect(secondLine()?.textContent).toBe('ohpichamber-websiteFix login');
+    await act(async () => renderRow(false, true, { project: named, branchLabel: 'Fix login' }));
+    expect(secondLine()?.textContent).toBe('ohpichamber-website·Fix login');
 
     // Under its project header a row names no project.
     await act(async () => renderRow(false, false, { branchLabel: 'main' }));

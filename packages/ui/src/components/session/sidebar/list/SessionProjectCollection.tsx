@@ -81,8 +81,6 @@ import { useSidebarGroupStatus } from './useSidebarGroupStatus';
 import { getGroupFolderOwnerKey, getSessionFolderOwnerKey, getSessionFolderScopes } from '../sessions/sessionFolderIdentity';
 import { SessionRowOrderProvider } from '../sessions/sessionRowOrder';
 import { canRequestNativeDirectoryAccess } from '@/lib/desktop';
-import { spaceOfCreationRequest } from '@/lib/spaces/space-creation-requests';
-import { useSidebarSpaces, useSpacesStore, type SpaceMark } from '@/lib/spaces/spaces-store';
 import { useUIStore } from '@/stores/useUIStore';
 import { getSessionPinList, isSessionPinned } from '@/lib/sessionPins';
 import { buildMultiRunIndex } from '@/lib/multirun/runs';
@@ -180,27 +178,10 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
   const projectView = view.projectView;
   const { toggleGroup, toggleWork, toggleProject, setCollapsedActivities } = projectViewActions;
   const collection = useSessionProjectCollection({ knownDirectories: topology.knownDirectories, isVSCode: false, isVisible: true, searchActive: view.isVisible && view.hasSessionSearchQuery, projectSortOrder: view.projectSortOrder });
-  const spaceList = useSidebarSpaces();
-  const spaceLabelById = React.useMemo(() => new Map(spaceList.map((space) => [space.id, space.name])), [spaceList]);
-  const spacesJourney = useSpacesStore((state) => state.journey);
-  const liveSpaceIds = React.useMemo(() => new Set(
-    [...(spacesJourney?.values() ?? [])].flatMap((entry) => (entry.state === 'preparing' || entry.state === 'running' ? [entry.id] : [])),
-  ), [spacesJourney]);
-  const spacesByProject = React.useMemo(() => {
-    const byProject = new Map<string, SpaceMark[]>();
-    for (const space of spaceList) {
-      const projectRoot = normalizePath(space.projectDirectory);
-      if (!projectRoot) continue;
-      const list = byProject.get(projectRoot);
-      if (list) list.push(space);
-      else byProject.set(projectRoot, [space]);
-    }
-    return byProject;
-  }, [spaceList]);
   const nestedSessionOwners = useSessionUIStore((state) => state.nestedSessionOwners);
   const ownership = React.useMemo(
-    () => createSessionOwnershipIndex(collection.sessions, topology.projects, topology.availableWorktreesByProject, collection.archivedSessions, spaceList, nestedSessionOwners),
-    [collection.archivedSessions, collection.sessions, nestedSessionOwners, spaceList, topology.availableWorktreesByProject, topology.projects],
+    () => createSessionOwnershipIndex(collection.sessions, topology.projects, topology.availableWorktreesByProject, collection.archivedSessions, nestedSessionOwners),
+    [collection.archivedSessions, collection.sessions, nestedSessionOwners, topology.availableWorktreesByProject, topology.projects],
   );
   const allSearchSessions = React.useMemo(() => [...collection.sessions, ...collection.chatSessions, ...collection.archivedSessions], [collection.sessions, collection.chatSessions, collection.archivedSessions]);
   const searchActive = view.isVisible && view.hasSessionSearchQuery;
@@ -243,8 +224,8 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
   const onSearchStatusChange = view.onSearchStatusChange;
   React.useEffect(() => { onSearchStatusChange(contentSearchStatus); }, [contentSearchStatus, onSearchStatusChange]);
   const searchOwnership = React.useMemo(() => searchActive
-    ? createSessionOwnershipIndex(allSearchSessions, topology.projects, topology.availableWorktreesByProject, [], spaceList, nestedSessionOwners)
-    : null, [allSearchSessions, nestedSessionOwners, searchActive, spaceList, topology.availableWorktreesByProject, topology.projects]);
+    ? createSessionOwnershipIndex(allSearchSessions, topology.projects, topology.availableWorktreesByProject, [], nestedSessionOwners)
+    : null, [allSearchSessions, nestedSessionOwners, searchActive, topology.availableWorktreesByProject, topology.projects]);
   const searchResultSessions = React.useMemo(() => {
     if (!searchActive) return [];
     const sessionsById = new Map(allSearchSessions.map((session) => [session.sessionId, session]));
@@ -255,14 +236,13 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
       sessions: searchResultSessions,
       projects: topology.projects,
       ownerBySessionId: searchOwnership.bySessionId,
-      spaceLabelById,
       availableWorktreesByProject: topology.availableWorktreesByProject,
       gitBranches: topology.gitBranches,
       homeDirectory: view.homeDirectory,
       rootBranchByProjectId: topology.projectRootBranches,
       hideBranchMatchingProjectLabel: false,
     })
-    : EMPTY_SEARCH_LOCATIONS, [searchOwnership, searchResultSessions, spaceLabelById, topology.availableWorktreesByProject, topology.gitBranches, topology.projectRootBranches, topology.projects, view.homeDirectory]);
+    : EMPTY_SEARCH_LOCATIONS, [searchOwnership, searchResultSessions, topology.availableWorktreesByProject, topology.gitBranches, topology.projectRootBranches, topology.projects, view.homeDirectory]);
   const searchProjectById = React.useMemo(() => searchActive
     ? new Map(topology.projects.map((project): [string, ConversationResultProject] => [project.id, {
       id: project.id,
@@ -354,7 +334,6 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
     nestedSessionIds: collection.nestedSessionIds,
     showSubagentSessions,
     sessionOwners: ownership.bySessionId,
-    spacesByProject,
     runKeyBySessionId,
   });
   const { getSessionsForProject, getArchivedSessionsForProject } = useProjectSessionLists({ ownership });
@@ -520,9 +499,6 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
       ? normalizePath(state.newSessionDraft.directoryOverride ?? null)
       : null
   ));
-  const openDraftSpaceId = useSessionUIStore((state) => (
-    !state.currentSessionId && state.newSessionDraft.open ? spaceOfCreationRequest(state.newSessionDraft.pendingWorktreeRequestId) : null
-  ));
   const draftPlacement = React.useMemo(() => {
     const byGroupKey = new Map<string, SessionDraft[]>();
     const rootDrafts: Array<{ draft: SessionDraft; projectId: string }> = [];
@@ -584,7 +560,6 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
       ? workIndex.groupWorks.filter((ref) => ref.group.sessions.length === 0 && (pinnedInWork || !isPinnedWork(ref)) && !work.some((entry) => entry.key === ref.key) && (
         draftPlacement.byGroupKey.has(ref.key)
         || Boolean(openDraftDirectory && isPathWithinProject(openDraftDirectory, normalizePath(ref.group.directory ?? null)))
-        || Boolean(openDraftSpaceId && ref.group.space?.id === openDraftSpaceId)
       ))
       : [];
     const listed = [...begun, ...work];
@@ -604,11 +579,10 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
       ), worktreeArchive.anchors, (session) => isChatDirectoryPath(resolveGlobalSessionDirectory(session)) ? sessionRef(session) : undefined);
       const seen = new Set(all.map((ref) => ref.key));
       const unstarted = workIndex.groupWorks.filter((ref) => !seen.has(ref.key));
-      const leads = (ref: SidebarWorkRef): boolean => ref.kind === 'group' && Boolean(ref.group.space && liveSpaceIds.has(ref.group.space.id));
-      all = [...unstarted.filter(leads), ...all, ...unstarted.filter((ref) => !leads(ref))];
+      all = [...unstarted, ...all];
     }
     return { pinned: [...pinnedSessions.map(sessionRef), ...pinnedWorktrees], work: listed, all };
-  }, [collection.orderedSessions, collection.pinnedSessionIds, customPinSections, customTimeSections, draftPlacement, isPinnedWork, liveSpaceIds, openDraftDirectory, openDraftSpaceId, ownership.bySessionId, collection.nestedSessionIds, pinnedInWork, removingWorktreePaths, sessionRootIndex, showPinned, showSubagentSessions, showWork, workIndex, worktreeArchive]);
+  }, [collection.orderedSessions, collection.pinnedSessionIds, customPinSections, customTimeSections, draftPlacement, isPinnedWork, openDraftDirectory, ownership.bySessionId, collection.nestedSessionIds, pinnedInWork, removingWorktreePaths, sessionRootIndex, showPinned, showSubagentSessions, showWork, workIndex, worktreeArchive]);
   const projectIds = React.useMemo(() => new Set(projectSections.map((section) => section.project.id)), [projectSections]);
   const folderByMember = React.useMemo(() => {
     const byMember = new Map<string, SidebarFolderMembership>();
@@ -684,7 +658,6 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
       sessions: zone.filter((session) => !isChatDirectoryPath(resolveGlobalSessionDirectory(session))),
       projects: topology.projects,
       ownerBySessionId: ownership.bySessionId,
-      spaceLabelById,
       availableWorktreesByProject: topology.availableWorktreesByProject,
       gitBranches: topology.gitBranches,
       homeDirectory: view.homeDirectory,
@@ -720,7 +693,7 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
       ...item,
       searchMatchCount: matched.matchCountById.get(item.node.session.sessionId),
     }));
-  }, [collection.childrenMap, ownership.bySessionId, spaceLabelById, topology.availableWorktreesByProject, topology.gitBranches, topology.projectRootBranches, topology.projects, view.homeDirectory, zoneSearchQuery]);
+  }, [collection.childrenMap, ownership.bySessionId, topology.availableWorktreesByProject, topology.gitBranches, topology.projectRootBranches, topology.projects, view.homeDirectory, zoneSearchQuery]);
   // Works as the row model lists them: a session work's row from the zone
   // items (search may have left it out), a worktree work as its group.
   const toWorkEntries = React.useCallback((refs: readonly SidebarWorkRef[]): readonly SessionSidebarWorkEntry[] => {
@@ -757,13 +730,12 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
       archive: worktreeArchive,
       include: (session) => session.archivedAt === undefined && !isChatDirectoryPath(resolveGlobalSessionDirectory(session)),
       isExcluded: (ref) => listedKeys.has(ref.key) || inClaimedProject(ref.projectId) || isFiledInFolder(ref, folderByMember),
-      isLiveSpace: (ref) => ref.kind === 'group' && Boolean(ref.group.space && liveSpaceIds.has(ref.group.space.id)),
       orderValueOf: (session) => getSessionLifecycleOrderValue(session, collection.sessionOrderRanks),
       isPinned: (session) => isSessionPinned(collection.pinnedSessionIds, resolveGlobalSessionDirectory(session), session.sessionId),
       rootDrafts: draftPlacement.rootDrafts.filter(({ projectId }) => !inClaimedProject(projectId)),
       toWorkEntries,
     });
-  }, [collection.orderedSessions, collection.pinnedSessionIds, collection.sessionOrderRanks, draftPlacement, folderByMember, isPinnedWork, liveSpaceIds, membership.claimedKeys, membership.claimedProjectIds, membership.custom, timeGrouping, toWorkEntries, view.hasSessionSearchQuery, workIndex, worktreeArchive, zoneWorks]);
+  }, [collection.orderedSessions, collection.pinnedSessionIds, collection.sessionOrderRanks, draftPlacement, folderByMember, isPinnedWork, membership.claimedKeys, membership.claimedProjectIds, membership.custom, timeGrouping, toWorkEntries, view.hasSessionSearchQuery, workIndex, worktreeArchive, zoneWorks]);
   const { movedSessionIds, movedGroupKeys } = React.useMemo(() => {
     const sessionIds: string[] = [];
     const groupKeys: string[] = [];
@@ -1194,7 +1166,6 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
     pinnedSessionIds: collection.pinnedSessionIds,
     sessionOrderIndex,
     worktreeArchiveAnchors: worktreeArchive.anchors,
-    liveSpaceIds,
     groupStatusByKey,
     folderAuthorityByOwner,
     sessionOwnerById: ownership.bySessionId,
@@ -1208,7 +1179,7 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
     sessionBatchSize,
     runIndex,
     blocks: sidebarBlocks,
-  }), [blockDrag, sidebarBlocks, runIndex, chatGroup, showChatsSection, rowCollapsedActivities, pinnedItems, pinnedWorktreeEntries, workEntries, timeEntries, timelineTodayStart, draftPlacement, movedSessionIds, movedGroupKeys, detailedZoneRows, showSubagentSessions, collapsedFolderIds, collection.pinnedSessionIds, expandedParents, folderAuthorityByOwner, foldersMap, groupStatusByKey, orderedSectionsForRender, ownership.bySessionId, projectSections, collapsedGroups, rowCollapsedProjects, selectedSingleProjectId, sessionOrderIndex, singleProjectMode, view.activeProjectId, view.hasSessionSearchQuery, view.hideDirectoryControls, view.showOnlyMainWorkspace, visibleCountByContainer, worktreeArchive, liveSpaceIds, conversationResults, revealedSearchSections, searchSectionsWithMore, searchIncomplete, searchLocationById, searchProjectById, view.homeDirectory, sessionBatchSize]);
+  }), [blockDrag, sidebarBlocks, runIndex, chatGroup, showChatsSection, rowCollapsedActivities, pinnedItems, pinnedWorktreeEntries, workEntries, timeEntries, timelineTodayStart, draftPlacement, movedSessionIds, movedGroupKeys, detailedZoneRows, showSubagentSessions, collapsedFolderIds, collection.pinnedSessionIds, expandedParents, folderAuthorityByOwner, foldersMap, groupStatusByKey, orderedSectionsForRender, ownership.bySessionId, projectSections, collapsedGroups, rowCollapsedProjects, selectedSingleProjectId, sessionOrderIndex, singleProjectMode, view.activeProjectId, view.hasSessionSearchQuery, view.hideDirectoryControls, view.showOnlyMainWorkspace, visibleCountByContainer, worktreeArchive, conversationResults, revealedSearchSections, searchSectionsWithMore, searchIncomplete, searchLocationById, searchProjectById, view.homeDirectory, sessionBatchSize]);
   React.useEffect(() => {
     onSearchMatchCountChange(searchTotalCount);
   }, [searchTotalCount, onSearchMatchCountChange]);

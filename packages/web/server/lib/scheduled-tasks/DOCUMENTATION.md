@@ -92,7 +92,7 @@ Missing project background is a smaller loss than skipping the task, so knowledg
 
 ### Why run selection resolves to concrete prompt options
 
-`resolveRunSelection` reads the project's stored session defaults — already a concrete provider/model — or falls back to the task's own `execution.providerID`/`modelID`, and passes the result into `sessionService.create` and `sessionService.send`. The retired Auto model sentinel never reaches this path: with routing deleted, no default or pinned selection is `ohpichamber/auto`, so the Host forwards the resolved model to the Agent Service unchanged.
+`resolveRunSelection` reads the project's stored session defaults — already a concrete provider/model — or falls back to the task's own `execution.providerID`/`modelID`, and passes the result into `sessionService.create` and `sessionService.send`. The retired Auto model sentinel never reaches this path: with routing deleted, no default or pinned selection carries the sentinel, so the Host forwards the resolved model to the Agent Service unchanged.
 ### Why model checks reuse target validation and tolerate paused stale targets
 
 An enabled targeted save reuses its validated directory so the guard and catalog

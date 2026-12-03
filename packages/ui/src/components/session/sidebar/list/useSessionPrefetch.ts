@@ -2,7 +2,6 @@ import React from 'react';
 import type { Session } from '@ohpichamber/agent-contract';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { getSyncSessionMaterializationStatus } from '@/sync/sync-refs';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { getSettingsSurface } from '@/lib/settings/surface';
 import { isSpaceDirectoryStopped } from '@/lib/spaces/spaces-store';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
@@ -53,7 +52,7 @@ export const useSessionPrefetch = ({ enabled = true, currentSessionId, sortedSes
   const sessionPrefetchQueueRef = React.useRef<PrefetchRequest[]>([]);
   const sessionPrefetchInFlightRef = React.useRef<Set<string>>(new Set());
   const generationRef = React.useRef(0);
-  const prefetchDisabled = React.useMemo(() => isVSCodeRuntime() || getSettingsSurface() === 'mobile', []);
+  const prefetchDisabled = React.useMemo(() => getSettingsSurface() === 'mobile', []);
 
   const clearPendingPrefetches = React.useCallback(() => {
     generationRef.current += 1;

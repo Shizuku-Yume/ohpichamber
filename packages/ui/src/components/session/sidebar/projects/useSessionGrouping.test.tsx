@@ -59,7 +59,6 @@ const groupingFixture = (
     globalActiveSessions: [...activeSessions],
     liveSessions: [],
     knownDirectories: new Set(['/workspace']),
-    isVSCode: false,
     pinnedSessionIds: new Set(),
     sessionOrderRanks,
   });
@@ -122,7 +121,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
         pinnedSessionIds,
         sessionOrderRanks,
         gitBranches,
-        isVSCode: false,
         ...groupingFixture([]).authority,
       }).buildGroupedSessions;
       return null;
@@ -157,7 +155,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
         pinnedSessionIds: new Set(),
         sessionOrderRanks: new Map(),
         gitBranches: new Map(),
-        isVSCode: false,
         ...groupingFixture(sessions).authority,
       }).buildGroupedSessions;
       return null;
@@ -192,7 +189,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
           pinnedSessionIds: new Set(),
           sessionOrderRanks: new Map(),
           gitBranches: new Map(),
-          isVSCode: false,
           showSubagentSessions,
           ...groupingFixture(sessions).authority,
         }).buildGroupedSessions;
@@ -222,7 +218,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
           pinnedSessionIds: new Set(),
           sessionOrderRanks: new Map(),
           gitBranches: new Map(),
-          isVSCode: false,
           ...groupingFixture([busy]).authority,
         }).buildGroupedSessions;
         return null;
@@ -250,7 +245,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
         pinnedSessionIds: new Set(),
         sessionOrderRanks: new Map(),
         gitBranches: new Map(),
-        isVSCode: false,
         ...groupingFixture([inSubfolder]).authority,
       }).buildGroupedSessions;
       return null;
@@ -282,7 +276,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
         pinnedSessionIds: new Set(),
         sessionOrderRanks: new Map(),
         gitBranches: new Map(),
-        isVSCode: false,
         sessionOwners: ownership.bySessionId,
         ...groupingFixture([restored]).authority,
       }).buildGroupedSessions;
@@ -320,7 +313,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
         pinnedSessionIds: new Set(),
         sessionOrderRanks: new Map(),
         gitBranches: new Map(),
-        isVSCode: false,
         ...groupingFixture(activeSessions, new Map(), archivedSessions).authority,
       }).buildGroupedSessions;
       return null;
@@ -366,7 +358,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
         pinnedSessionIds: new Set(),
         sessionOrderRanks: ranks,
         gitBranches: new Map(),
-        isVSCode: false,
         ...fixture.authority,
       }).buildGroupedSessions;
       return null;
@@ -399,7 +390,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
           pinnedSessionIds: new Set(),
           sessionOrderRanks: new Map(),
           gitBranches: new Map(),
-          isVSCode: false,
           ...groupingFixture(
             known.filter((entry) => entry.archivedAt === undefined),
             new Map(),
@@ -434,7 +424,6 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
         pinnedSessionIds: new Set(),
         sessionOrderRanks: new Map(),
         gitBranches: new Map(),
-        isVSCode: false,
         ...fixture.authority,
       }).buildGroupedSessions;
       return null;

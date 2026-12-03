@@ -2065,7 +2065,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': 'Your browser may ask for permission the first time.',
   'settings.notifications.page.delivery.permissionDenied': 'Notification permission denied. Enable it in your browser settings.',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': 'Permission granted, but notifications are disabled.',
-  'settings.notifications.page.delivery.vscodeHint': 'When enabled, notifications are delivered through VS Code native notifications.',
   'settings.notifications.page.events.title': 'Notification events',
   'settings.notifications.page.events.completionAria': 'Agent completion',
   'settings.notifications.page.events.completionLabel': 'Agent completion',

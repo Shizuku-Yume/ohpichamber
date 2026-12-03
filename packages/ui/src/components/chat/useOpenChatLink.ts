@@ -3,7 +3,7 @@ import React from 'react';
 import { useMobileAppActions } from '@/apps/mobileAppContext';
 import { useShowTrackerItem } from '@/components/sourceBoard/openTrackerItem';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
-import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+import { isDesktopShell } from '@/lib/desktop';
 import { openGuestCommit, readCurrentBranch } from '@/lib/guests/open-commit';
 import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
@@ -30,7 +30,7 @@ export function useOpenChatLink(directory: string) {
 
   return React.useCallback((url: string) => {
     const git = getRegisteredRuntimeAPIs()?.git ?? null;
-    const local = inWorkspace && directory && git && !mobile && isDesktopShell() && !isVSCodeRuntime() && !isMobileSurfaceRuntime();
+    const local = inWorkspace && directory && git && !mobile && isDesktopShell() && !isMobileSurfaceRuntime();
     const sha = local ? commitShaOfUrl(url, descriptors) : null;
     if (!sha || !git) {
       openElsewhere(url);

@@ -305,7 +305,6 @@ export const ContextPanelRail: React.FC = () => {
     return getVisibleContextRailSurfaces({
       railOrder: contextRailOrder,
       hiddenSurfaces: contextRailHiddenSurfaces,
-      isVSCode: false,
       screenWidth,
       tabs,
       sourceControlConnected,

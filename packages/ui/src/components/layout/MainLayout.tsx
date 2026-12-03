@@ -97,7 +97,7 @@ LeftSidebar.displayName = 'LeftSidebar';
 export const MainLayout: React.FC = () => {
  const fileTabCloseGuard = React.useRef<FileTabCloseGuard | null>(null);
  const fileTabSelectionGuard = React.useRef<FileTabSelectionGuard | null>(null);
- useSessionListSync({ isVSCode: false });
+ useSessionListSync();
  usePaletteShortcuts();
  useTerminalSessionKeepalive();
  // The grant dialog of isolated spaces.

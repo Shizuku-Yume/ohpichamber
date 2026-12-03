@@ -66,7 +66,7 @@ describe('TrackerSettings', () => {
     mappingSet: unexpected, sessionStatusPost: unexpected, preferencesSet: unexpected,
   };
   const apis: RuntimeAPIs = {
-    runtime: { platform: 'web', isVSCode: false, isDesktop: false }, trackers,
+    runtime: { platform: 'web', isDesktop: false }, trackers,
     get sourceControl() { return unexpected(); },
     get git() { return unexpected(); }, get terminal() { return unexpected(); },
     get files() { return unexpected(); },

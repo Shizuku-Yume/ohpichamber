@@ -116,8 +116,8 @@ test('native bash calls and results retain separate identities and paired comman
     const renderGroup = async (call: ToolCallPart, turnId = 'turn-1', groupParts = [resultActivity]) => {
       await act(async () => root.render(<I18nProvider><ThemeSystemContext.Provider value={themeContext}>
         <ProgressiveGroup parts={groupParts} contextParts={[{ ...callActivity, part: call, turnId }, ...groupParts.filter((activity) => activity !== callActivity)]}
-          isExpanded onToggle={() => {}} isMobile={false} expandedTools={new Set(groupParts.map((activity) => activity.part.partId))} onToggleTool={id => toggled.push(id)}
-          onShowPopup={() => {}} streamPhase="completed" showHeader={false} animateRows={false} />
+          isExpanded onToggle={() => { }} isMobile={false} expandedTools={new Set(groupParts.map((activity) => activity.part.partId))} onToggleTool={id => toggled.push(id)}
+          onShowPopup={() => { }} streamPhase="completed" showHeader={false} animateRows={false} />
       </ThemeSystemContext.Provider></I18nProvider>));
     };
     await renderGroup(part);
@@ -153,7 +153,7 @@ test('native bash calls and results retain separate identities and paired comman
     const openedFiles: Array<{ path: string; line?: number }> = [];
     const unexpectedRuntimeCall = (): never => { throw new Error('Read navigation must only open the requested file'); };
     const runtime: RuntimeAPIs = {
-      runtime: { platform: 'web', isDesktop: false, isVSCode: false },
+      runtime: { platform: 'web', isDesktop: false },
       get terminal() { return unexpectedRuntimeCall(); },
       get git() { return unexpectedRuntimeCall(); },
       get sourceControl() { return unexpectedRuntimeCall(); },
@@ -174,11 +174,13 @@ test('native bash calls and results retain separate identities and paired comman
       { input: 'C:\\project\\src\\example.ts', path: 'C:/project/src/example.ts', line: undefined },
     ];
     for (const readCase of readCases) {
-      const read: ToolCallPart = { type: 'tool_call', partId: 'read-part', toolCallId: 'read-call',
-        toolName: 'read', status: 'completed', input: { path: readCase.input } };
+      const read: ToolCallPart = {
+        type: 'tool_call', partId: 'read-part', toolCallId: 'read-call',
+        toolName: 'read', status: 'completed', input: { path: readCase.input }
+      };
       await act(async () => root.render(<I18nProvider><RuntimeAPIContext.Provider value={runtime}>
-        <ProgressiveGroup parts={[{ ...callActivity, part: read }]} isExpanded onToggle={() => {}}
-          isMobile={false} expandedTools={new Set()} onToggleTool={() => {}} onShowPopup={() => {}}
+        <ProgressiveGroup parts={[{ ...callActivity, part: read }]} isExpanded onToggle={() => { }}
+          isMobile={false} expandedTools={new Set()} onToggleTool={() => { }} onShowPopup={() => { }}
           streamPhase="completed" showHeader={false} animateRows={false} />
       </RuntimeAPIContext.Provider></I18nProvider>));
       const fileButton = container.querySelector<HTMLButtonElement>('.oc-static-tool-row button');

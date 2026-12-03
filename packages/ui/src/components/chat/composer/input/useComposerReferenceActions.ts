@@ -1,6 +1,5 @@
 import type { useI18n } from '@/lib/i18n';
 import type { useComposerSessionScope } from './useComposerSessionScope';
-import type { useComposerRuntime } from './useComposerRuntime';
 import type { useComposerReferencePickerState } from './useComposerReferencePickerState';
 import type { useComposerReferencePicker } from './useComposerReferencePicker';
 import type { useComposerReferenceDrafts } from './useComposerReferenceDrafts';
@@ -46,12 +45,11 @@ type Dependencies = {
     fileIntake: Pick<ReturnType<typeof useComposerFileIntake>, 'insertCitationAtSelection'>;
     referencePicker: Pick<ReturnType<typeof useComposerReferencePicker>, 'trackerSources'>;
     referencePickerState: Pick<ReturnType<typeof useComposerReferencePickerState>, 'setReferencePicker'>;
-    runtime: Pick<ReturnType<typeof useComposerRuntime>, 'isVSCode'>;
 };
 
 export function useComposerReferenceActions({
     referenceDrafts, sessionScope, i18n, editorState, draftText, column, language, attachmentPreview,
-    mentionAttachments, fileIntake, referencePicker, referencePickerState, runtime,
+    mentionAttachments, fileIntake, referencePicker, referencePickerState,
 }: Dependencies) {
     const {
         setAttachDialogItem, setAttachDialogGuestId, handleGuestAttach, updateLinkedReferences,
@@ -73,7 +71,6 @@ export function useComposerReferenceActions({
     const { insertCitationAtSelection } = fileIntake;
     const { trackerSources } = referencePicker;
     const { setReferencePicker } = referencePickerState;
-    const { isVSCode } = runtime;
 
     const guestAttachItems = useGuestAttachItems();
 
@@ -212,18 +209,16 @@ export function useComposerReferenceActions({
     }, [composerReferenceHandoffTarget, pendingComposerReferenceCount, updateLinkedReferences]);
 
     const trackerPickers = React.useMemo<readonly ComposerTrackerPicker[]>(() => (
-        !isVSCode
-            ? trackerSources.map((descriptor) => {
-                const presentation = trackerPresentation(descriptor.id);
-                return {
-                    provider: descriptor.id,
-                    icon: presentation.icon,
-                    label: t('chat.chatInput.actions.linkTrackerItem', { provider: descriptor.name }),
-                    open: () => setReferencePicker({ source: trackerReferenceSource(descriptor.id) }),
-                };
-            })
-            : []
-    ), [isVSCode, t, trackerSources, setReferencePicker]);
+        trackerSources.map((descriptor) => {
+            const presentation = trackerPresentation(descriptor.id);
+            return {
+                provider: descriptor.id,
+                icon: presentation.icon,
+                label: t('chat.chatInput.actions.linkTrackerItem', { provider: descriptor.name }),
+                open: () => setReferencePicker({ source: trackerReferenceSource(descriptor.id) }),
+            };
+        })
+    ), [t, trackerSources, setReferencePicker]);
 
     return {
         openAttachmentByName, trackerPickers, guestAttachItems, openGuestAttach,

@@ -4,7 +4,6 @@ import { useMobileAppActions } from '@/apps/mobileAppContext';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import { resolveEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import type { RepositoryReferenceKind } from '@/lib/api/types';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { normalizeProjectPath, resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { formatChangeRequestReference } from '@/lib/source-control/providers/terminology';
 import { useRepositoryUrlMatcher, type RepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
@@ -77,7 +76,6 @@ export function useShowTrackerItem() {
     const trackerUrls = useTrackerUrlMatcher();
 
     return React.useCallback((url: string, directory: string | null | undefined): boolean => {
-        if (isVSCodeRuntime()) return false;
         const target = trackerTargetOfUrl(url, urls, trackerUrls);
         if (!target) return false;
         if (target.source === 'tracker' && (!trackers || !isTrackerConnected(useTrackerAuthStore.getState().entries[target.provider]))) return false;
@@ -110,14 +108,14 @@ export function useShowTrackerItem() {
     }, [mobile, trackerUrls, trackers, urls]);
 }
 
-export function useOpenProjectOnBoard(): ((projectId: string) => void) | null {
+export function useOpenProjectOnBoard(): (projectId: string) => void {
     const mobile = useMobileAppActions();
 
     const openProjectOnBoard = React.useCallback((projectId: string) => {
         useSourceBoardStore.getState().update({ projectId, tab: 'repository' });
         openBoard(mobile);
     }, [mobile]);
-    return isVSCodeRuntime() ? null : openProjectOnBoard;
+    return openProjectOnBoard;
 }
 
 export function useOpenTrackerItem() {

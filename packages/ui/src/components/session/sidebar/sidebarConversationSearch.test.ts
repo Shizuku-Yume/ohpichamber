@@ -14,7 +14,7 @@ test('a Windows chat known by its raw path is found by ID and by title', () => {
   };
   registerWorkspaceDirectory('workspace', session.displayPath);
   const scope = resolveSidebarSearchScope({
-    projects: [], worktrees: new Map(), knownDirectories: new Set([session.displayPath]), isVSCode: false,
+    projects: [], worktrees: new Map(), knownDirectories: new Set([session.displayPath]),
   });
   const metadata = sidebarSearchMetadata({
     sessions: [session], isAdmitted: scope.isAdmitted, owners: new Map(), projects: [], worktrees: new Map(),

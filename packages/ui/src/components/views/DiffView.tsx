@@ -12,7 +12,6 @@ import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useDeviceInfo } from '@/lib/device';
 import { findDiffScrollAnchor, type DiffScrollAnchor } from './diffScrollAnchor';
 import { useI18n } from '@/lib/i18n';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useWalkthroughStore } from '@/stores/useWalkthroughStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useRepositoryBinding } from '@/lib/source-control/repository-binding';
@@ -102,7 +101,7 @@ export const DiffView: React.FC<DiffViewProps> = ({
     const [workingTreeRevision, setWorkingTreeRevision] = React.useState(0);
     const [reviewDialogOpen, setReviewDialogOpen] = React.useState(false);
     const [activeDiffScope, setActiveDiffScope] = React.useState<DiffScope>(
-        diffScope === null && !isVSCodeRuntime() ? 'branch' : diffScope ?? 'working'
+        diffScope === null ? 'branch' : diffScope ?? 'working'
     );
     React.useEffect(() => {
         if (diffScope !== null) setActiveDiffScope(diffScope);
@@ -133,8 +132,8 @@ export const DiffView: React.FC<DiffViewProps> = ({
     const activeDiffStaged = forcedStaged ?? displayFileStaged;
     const isMobileLayout = isMobile || screenWidth <= 768;
     const isTreeMode = diffFileListMode === 'tree' && !isMobileLayout;
-    const showReviewAction = Boolean(currentSessionId) && activeDiffScope !== 'turn' && activeDiffScope !== 'commit' && activeDiffScope !== 'pr' && !isMobileLayout && !isVSCodeRuntime();
-    const showWalkthroughAction = activeDiffScope !== 'turn' && !isMobileLayout && !isVSCodeRuntime();
+    const showReviewAction = Boolean(currentSessionId) && activeDiffScope !== 'turn' && activeDiffScope !== 'commit' && activeDiffScope !== 'pr' && !isMobileLayout;
+    const showWalkthroughAction = activeDiffScope !== 'turn' && !isMobileLayout;
     const showFileSidebar = !hideStackedFileSidebar && !isMobileLayout && screenWidth >= 1024;
     const diffScrollRef = React.useRef<HTMLElement | null>(null);
     const diffContentRef = React.useRef<HTMLDivElement | null>(null);
@@ -596,7 +595,6 @@ export const DiffView: React.FC<DiffViewProps> = ({
                                 branchCount={branchFileCount}
                                 commitCount={activeDiffScope === 'commit' ? commitFiles?.length ?? null : null}
                                 prCount={activeDiffScope === 'pr' ? comparison.files?.length ?? null : null}
-                                showCommitOption={!isVSCodeRuntime()}
                                 showBranchOption={showBranchOption}
                                 changeRequestTerm={prChangeRequestTerm}
                                 onScopeChange={(scope) => {

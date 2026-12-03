@@ -2005,7 +2005,6 @@ export const settingsDict = {
   "settings.notifications.page.delivery.browserPermissionHint": "Ваш браузер може запитати дозвіл у перший раз.",
   "settings.notifications.page.delivery.permissionDenied": "У дозволі на сповіщення відмовлено. Увімкніть його в налаштуваннях браузера.",
   "settings.notifications.page.delivery.permissionGrantedButDisabled": "Дозвіл надано, але сповіщення вимкнено.",
-  "settings.notifications.page.delivery.vscodeHint": "Якщо ввімкнено, сповіщення доставляються через рідні сповіщення VS Code.",
   "settings.notifications.page.events.title": "Події сповіщень",
   "settings.notifications.page.events.completionAria": "Завершення агента",
   "settings.notifications.page.events.completionLabel": "Завершення агента",

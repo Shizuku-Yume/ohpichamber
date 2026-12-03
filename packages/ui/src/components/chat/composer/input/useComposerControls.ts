@@ -1,6 +1,5 @@
 import type { useI18n } from '@/lib/i18n';
 import type { useComposerSessionScope } from './useComposerSessionScope';
-import type { useComposerRuntime } from './useComposerRuntime';
 import type { useComposerPreferences } from './useComposerPreferences';
 import type { useComposerPermissionSettings } from './useComposerPermissionSettings';
 import type { useComposerMobileShell } from './useComposerMobileShell';
@@ -36,13 +35,12 @@ type Dependencies = {
     permissionSettings: Pick<ReturnType<typeof useComposerPermissionSettings>, 'setSessionMode'>;
     sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'newSessionDraftOpen' | 'isBtwActive' | 'currentSessionId' | 'currentManagementSessionId' | 'draftPermissionMode' | 'setDraftPermissionMode' | 'abortPromptSessionId' | 'acknowledgeSessionAbort'>;
     mobileShell: Pick<ReturnType<typeof useComposerMobileShell>, 'mobileTextareaFocused' | 'mobileComposerExpanded'>;
-    runtime: Pick<ReturnType<typeof useComposerRuntime>, 'isVSCode'>;
     draftHistory: Pick<ReturnType<typeof useComposerDraftHistory>, 'isPromptHistorySearchOpen'>;
 };
 
 export function useComposerControls({
     editorState, mobilePanels, draftText, i18n, preferences, expansion, permissionSettings,
-    sessionScope, mobileShell, runtime, draftHistory,
+    sessionScope, mobileShell, draftHistory,
 }: Dependencies) {
     const { composerFormRef, composerRef } = editorState;
     const { setMobileAttachMenuOpen } = mobilePanels;
@@ -56,9 +54,7 @@ export function useComposerControls({
         draftPermissionMode, setDraftPermissionMode, abortPromptSessionId, acknowledgeSessionAbort,
     } = sessionScope;
     const { mobileTextareaFocused, mobileComposerExpanded } = mobileShell;
-    const { isVSCode } = runtime;
     const { isPromptHistorySearchOpen } = draftHistory;
-
     const toggleDictation = React.useCallback(() => {
         window.dispatchEvent(new CustomEvent('ohpichamber:dictation-toggle', {
             detail: { composer: composerFormRef.current },
@@ -97,13 +93,13 @@ export function useComposerControls({
 
     const footerGapClass = 'gap-x-1.5 gap-y-0';
 
-    const footerPaddingClass = isMobile ? 'px-1.5 py-1.5' : (isVSCode ? 'px-1.5 py-1' : 'px-2.5 py-1.5');
+    const footerPaddingClass = isMobile ? 'px-1.5 py-1.5' : 'px-2.5 py-1.5';
 
-    const buttonSizeClass = isMobile ? 'h-8 w-8' : (isVSCode ? 'h-5 w-5' : 'h-6 w-6');
+    const buttonSizeClass = isMobile ? 'h-8 w-8' : 'h-6 w-6';
 
-    const sendIconSizeClass = isMobile ? 'h-4 w-4' : (isVSCode ? 'h-3.5 w-3.5' : 'h-4 w-4');
+    const sendIconSizeClass = 'h-4 w-4';
 
-    const stopIconSizeClass = isMobile ? 'h-4 w-4' : (isVSCode ? 'h-3.5 w-3.5' : 'h-4 w-4');
+    const stopIconSizeClass = 'h-4 w-4';
 
     const iconSizeClass = isMobile ? 'h-[18px] w-[18px]' : 'h-4 w-4';
 
@@ -115,7 +111,7 @@ export function useComposerControls({
 
     const safetyNetAvailable = useRoutingStore(selectSafetyNetAvailable);
 
-    const defaultPermissionMode = useUIStore((state) => (isVSCode ? 'ask' : state.permissionDefaultMode));
+    const defaultPermissionMode = useUIStore((state) => state.permissionDefaultMode);
 
     const permissionMode = usePermissionStore((state) => {
         if (!permissionScopeSessionId) {

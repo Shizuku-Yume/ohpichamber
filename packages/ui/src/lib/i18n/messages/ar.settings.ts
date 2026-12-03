@@ -2036,7 +2036,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': 'قد يطلب المتصفح الإذن في المرة الأولى.',
   'settings.notifications.page.delivery.permissionDenied': 'رُفض إذن الإشعارات. فعّله من إعدادات المتصفح.',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': 'تم منح الإذن، لكن الإشعارات معطّلة.',
-  'settings.notifications.page.delivery.vscodeHint': 'عند التفعيل، تصل الإشعارات عبر إشعارات VS Code الأصلية.',
   'settings.notifications.page.events.title': 'أحداث الإشعارات',
   'settings.notifications.page.events.completionAria': 'اكتمال الوكيل',
   'settings.notifications.page.events.completionLabel': 'اكتمال الوكيل',

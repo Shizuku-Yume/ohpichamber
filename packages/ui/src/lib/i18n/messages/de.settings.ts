@@ -1990,7 +1990,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': 'Ihr Browser könnte die Berechtigung beim ersten Mal abfragen.',
   'settings.notifications.page.delivery.permissionDenied': 'Benachrichtigungsberechtigung verweigert. Aktivieren Sie sie in Ihren Browsereinstellungen.',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': 'Berechtigung erteilt, aber Benachrichtigungen sind deaktiviert.',
-  'settings.notifications.page.delivery.vscodeHint': 'Wenn aktiviert, werden Benachrichtigungen über VS Codes native Benachrichtigungen zugestellt.',
   'settings.notifications.page.events.title': 'Benachrichtigungsereignisse',
   'settings.notifications.page.events.completionAria': 'Agentenabschluss',
   'settings.notifications.page.events.completionLabel': 'Agentenabschluss',

@@ -1,35 +1,30 @@
 import type { useComposerSessionScope } from './useComposerSessionScope';
 import type { useComposerFileIntake } from './useComposerFileIntake';
 import type { useComposerEditorState } from './useComposerEditorState';
-import type { useComposerEditorActions } from './useComposerEditorActions';
 import type { useComposerDropState } from './useComposerDropState';
 import type { useComposerDraftText } from './useComposerDraftText';
 import React from 'react';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { confirmMention } from '../../composer/language/mentions';
 import { appendInlineText } from '../../composer/text';
 import { collectDroppedFiles, hasDraggedFiles } from '../../composer/attachments/dataTransfer';
 
 type Dependencies = {
     draftText: Pick<ReturnType<typeof useComposerDraftText>, 'confirmedMentionsRef' | 'composerText' | 'setMessage'>;
-    dropState: Pick<ReturnType<typeof useComposerDropState>, 'dragEnterCountRef' | 'isInternalDrag' | 'setIsInternalDrag' | 'isDragging' | 'setIsDragging' | 'pendingDroppedAbsolutePathsRef' | 'suppressNextFileDropTextInsertRef'>;
+    dropState: Pick<ReturnType<typeof useComposerDropState>, 'dragEnterCountRef' | 'isInternalDrag' | 'setIsInternalDrag' | 'isDragging' | 'setIsDragging'>;
     editorState: Pick<ReturnType<typeof useComposerEditorState>, 'composerRef' | 'cursorPosRef'>;
     sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'setPendingInputText' | 'currentSessionId' | 'newSessionDraftOpen'>;
-    editorActions: Pick<ReturnType<typeof useComposerEditorActions>, 'clearDropTextSuppression' | 'scheduleDropTextSuppressionExpiry'>;
     fileIntake: Pick<ReturnType<typeof useComposerFileIntake>, 'attachFilesWithCitation'>;
 };
 
 export function useComposerFileDrop({
-    draftText, dropState, editorState, sessionScope, editorActions, fileIntake,
+    draftText, dropState, editorState, sessionScope, fileIntake,
 }: Dependencies) {
     const { confirmedMentionsRef, composerText, setMessage } = draftText;
     const {
         dragEnterCountRef, isInternalDrag, setIsInternalDrag, isDragging, setIsDragging,
-        suppressNextFileDropTextInsertRef,
     } = dropState;
     const { composerRef, cursorPosRef } = editorState;
     const { currentSessionId, newSessionDraftOpen } = sessionScope;
-    const { clearDropTextSuppression, scheduleDropTextSuppressionExpiry } = editorActions;
     const { attachFilesWithCitation } = fileIntake;
 
     const canAcceptDropRef = React.useRef(false);
@@ -74,7 +69,6 @@ export function useComposerFileDrop({
             dragEnterCountRef.current = 0;
             setIsDragging(false);
             setIsInternalDrag(false);
-            clearDropTextSuppression();
         }
     };
 
@@ -82,14 +76,12 @@ export function useComposerFileDrop({
         dragEnterCountRef.current = 0;
         setIsDragging(false);
         setIsInternalDrag(false);
-        clearDropTextSuppression();
     };
 
     const handleDrop = async (e: React.DragEvent) => {
         dragEnterCountRef.current = 0;
         const draggedFiles = hasDraggedFiles(e.dataTransfer);
         if (!draggedFiles) {
-            clearDropTextSuppression();
             return;
         }
         e.preventDefault();
@@ -117,7 +109,6 @@ export function useComposerFileDrop({
             } else {
                 setMessage(appendInlineText(composerText.get(), mention));
             }
-            clearDropTextSuppression();
             return;
         }
 
@@ -126,7 +117,6 @@ export function useComposerFileDrop({
         if (files.length > 0) {
             await attachFilesWithCitation(files);
         }
-        clearDropTextSuppression();
     };
 
     const handleDropCapture = (e: React.DragEvent) => {
@@ -134,10 +124,6 @@ export function useComposerFileDrop({
             return;
         }
         e.preventDefault();
-        if (isVSCodeRuntime()) {
-            suppressNextFileDropTextInsertRef.current = true;
-            scheduleDropTextSuppressionExpiry();
-        }
     };
 
     return {

@@ -2005,7 +2005,6 @@ export const settingsDict = {
   "settings.notifications.page.delivery.browserPermissionHint": "Seu navegador pode solicitar permissão a primeira vez.",
   "settings.notifications.page.delivery.permissionDenied": "Permissão para notificações negada. Ative-a na configurações de seu navegador.",
   "settings.notifications.page.delivery.permissionGrantedButDisabled": "Permissão concedida, mas as notificações estão desativadas.",
-  "settings.notifications.page.delivery.vscodeHint": "Quando estiver ativado, as notificações se entregan a través de notificações nativas de VS Code.",
   "settings.notifications.page.events.title": "Eventos de notificações",
   "settings.notifications.page.events.completionAria": "Concluído do agente",
   "settings.notifications.page.events.completionLabel": "Finalización do agente",

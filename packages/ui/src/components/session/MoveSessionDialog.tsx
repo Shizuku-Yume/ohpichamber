@@ -13,7 +13,6 @@ import { useProjectsInSidebarOrder } from '@/components/session/sidebar/list/use
 import { collectSessionMoveDescendants } from '@/components/session/sidebar/sessions/sessionSubtreeActions';
 import { DirectoryExplorerDialog } from '@/components/session/DirectoryExplorerDialog';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
-import { isVSCodeRuntime } from '@/lib/desktop';
 
 const ROW_CLASS = 'flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-start hover:bg-[var(--interactive-hover)] focus-visible:bg-[var(--interactive-hover)] focus-visible:outline-none disabled:pointer-events-none';
 
@@ -77,12 +76,10 @@ export const MoveSessionDialog: React.FC<{
                 </button>
               );
             })}
-            {isVSCodeRuntime() ? null : (
-              <button type="button" className={ROW_CLASS} onClick={() => setChoosingFolder(true)}>
-                <Icon name="folder-add" className="size-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate typography-ui-label text-foreground">{t('sessions.moveSession.chooseFolder')}</span>
-              </button>
-            )}
+            <button type="button" className={ROW_CLASS} onClick={() => setChoosingFolder(true)}>
+              <Icon name="folder-add" className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate typography-ui-label text-foreground">{t('sessions.moveSession.chooseFolder')}</span>
+            </button>
           </ScrollableOverlay>
         </DialogContent>
       </Dialog>

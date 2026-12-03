@@ -5,7 +5,7 @@ import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { getRuntimeUrlResolver } from '@/lib/runtime-url';
 import { runtimeFetch } from '@/lib/runtime-fetch';
-import { canUseElectronDesktopIPC, isDesktopLocalOriginActive, isVSCodeRuntime } from '@/lib/desktop';
+import { canUseElectronDesktopIPC, isDesktopLocalOriginActive } from '@/lib/desktop';
 import { z } from 'zod';
 import { clearDiagnosticEvents, diagnosticIdentity, recordDiagnosticEvent, type DiagnosticEvent, recordRendererConsole, rendererErrorDetail, rendererRejectionDetail } from './timeline';
 
@@ -93,7 +93,6 @@ let lastRestartAt = '';
 
 export function isLocalDiagnosticRuntime(): boolean {
   if (canUseElectronDesktopIPC()) return isDesktopLocalOriginActive();
-  if (isVSCodeRuntime()) return false;
   try {
     const endpoint = new URL(getRuntimeUrlResolver().api('/api/info'), window.location.href);
     const local = new URL(window.__OHPICHAMBER_LOCAL_ORIGIN__ || window.location.origin);

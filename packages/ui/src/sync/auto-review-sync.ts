@@ -1,6 +1,6 @@
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import { applyAutoReviewUpdatedEvent, isAutoReviewAvailable, useAutoReviewStore } from '@/stores/useAutoReviewStore';
+import { applyAutoReviewUpdatedEvent, useAutoReviewStore } from '@/stores/useAutoReviewStore';
 
 const hydrateAutoReviews = (): Promise<void> => useAutoReviewStore.getState().hydrate().catch(() => undefined);
 
@@ -10,7 +10,6 @@ const hydrateAutoReviews = (): Promise<void> => useAutoReviewStore.getState().hy
  * broadcasts in between, so the strip shows progress and completion as they happen.
  */
 export const subscribeAutoReviewSync = (runtimeKey: string): (() => void) => {
-  if (!isAutoReviewAvailable()) return () => undefined;
   void hydrateAutoReviews();
   return subscribeOhpichamberEvents((event) => {
     if (runtimeKey !== getRuntimeKey()) return;

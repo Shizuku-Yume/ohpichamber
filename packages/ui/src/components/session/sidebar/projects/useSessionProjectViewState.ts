@@ -35,7 +35,6 @@ export const isWorkExpanded = (expansion: WorkExpansion, key: string): boolean =
 type Project = { id: string; sidebarCollapsed?: boolean };
 
 type SessionProjectViewStateArgs = {
-  isVSCode: boolean;
   projects: readonly Project[];
   writeSettings?: (changes: Partial<DesktopSettings>) => Promise<{ ok: boolean }>;
 };
@@ -78,7 +77,6 @@ const applyProjectCollapseChoices = (projects: readonly Project[], choices: Proj
 };
 
 export const useSessionProjectViewState = ({
-  isVSCode,
   projects,
   writeSettings = updateDesktopSettings,
 }: SessionProjectViewStateArgs) => {
@@ -100,7 +98,7 @@ export const useSessionProjectViewState = ({
   const groupCollapseDirty = React.useRef(false);
   const activityCollapseDirty = React.useRef(false);
   const latestCollapsedProjects = React.useRef(collapsedProjects);
-  const awaitingServerProjects = React.useRef(!isVSCode && !useProjectsStore.getState().hasServerSnapshot);
+  const awaitingServerProjects = React.useRef(!useProjectsStore.getState().hasServerSnapshot);
   const [initialChoices] = React.useState(() => {
     if (awaitingServerProjects.current) return readPendingChoices(safeStorage.getItem(pendingChoicesKey()));
     safeStorage.removeItem(pendingChoicesKey());
@@ -126,13 +124,13 @@ export const useSessionProjectViewState = ({
     } catch {
       // ignored
     }
-    if (isVSCode || awaitingServerProjects.current) return;
+    if (awaitingServerProjects.current) return;
     const nextProjects = useProjectsStore.getState().projects.map((project) => (
       project.sidebarCollapsed === collapsed.has(project.id) ? project : { ...project, sidebarCollapsed: collapsed.has(project.id) }
     ));
     useProjectsStore.setState({ projects: nextProjects });
-    void writeSettings({ projects: nextProjects }).catch(() => {});
-  }, [isVSCode, safeStorage, writeSettings]);
+    void writeSettings({ projects: nextProjects }).catch(() => { });
+  }, [safeStorage, writeSettings]);
 
   const commitCollapsedProjects = React.useCallback((next: Set<string>) => {
     latestCollapsedProjects.current = next;

@@ -19,7 +19,6 @@ import { useOpenSourceControlSettings } from '@/hooks/useOpenSourceControlSettin
 import { useWalkthroughStore } from '@/stores/useWalkthroughStore';
 import { SourceControlAccountControl } from '@/components/sourceControl/SourceControlAccountControl';
 import { useRepositoryHost } from '@/components/references/referenceSources';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import * as sessionActions from '@/sync/session-actions';
 import { buildLinkedIssue } from '@/lib/linkedIssues';
@@ -269,7 +268,7 @@ export const PullRequestSection: React.FC<{
   const { isMobile, hasTouchInput, screenWidth } = useDeviceInfo();
   const openContextPanelTab = useUIStore((state) => state.openContextPanelTab);
   const requestWalkthroughTarget = useWalkthroughStore((state) => state.requestTarget);
-  const showWalkthroughAction = !isMobile && screenWidth >= 768 && !isVSCodeRuntime();
+  const showWalkthroughAction = !isMobile && screenWidth >= 768;
 
   const snapshotKey = React.useMemo(() => getPullRequestSnapshotKey(directory, branch), [directory, branch]);
   const initialSnapshot = React.useMemo(
@@ -967,19 +966,19 @@ export const PullRequestSection: React.FC<{
     : t('gitView.header.openPullRequest');
   const prStatusText = pr
     ? [
-        t(pr.state === 'merged'
-          ? 'sessions.sidebar.group.pr.status.merged'
-          : pr.state === 'closed'
-            ? 'sessions.sidebar.group.pr.status.closed'
-            : pr.draft
-              ? 'sessions.sidebar.group.pr.status.draft'
-              : 'sessions.sidebar.group.pr.status.open'),
-        // external: https://docs.gitlab.com/api/merge_requests/#merge-status Closed and merged merge requests are not mergeable; only open changes need this check.
-        pr.state === 'open' && pr.mergeable === false ? t('gitView.pr.notMergeable') : null,
-        pr.state === 'open' && typeof pr.mergeableState === 'string' && pr.mergeableState && pr.mergeableState !== 'unknown'
-          ? pr.mergeableState
-          : null,
-      ].filter(Boolean).join(' · ')
+      t(pr.state === 'merged'
+        ? 'sessions.sidebar.group.pr.status.merged'
+        : pr.state === 'closed'
+          ? 'sessions.sidebar.group.pr.status.closed'
+          : pr.draft
+            ? 'sessions.sidebar.group.pr.status.draft'
+            : 'sessions.sidebar.group.pr.status.open'),
+      // external: https://docs.gitlab.com/api/merge_requests/#merge-status Closed and merged merge requests are not mergeable; only open changes need this check.
+      pr.state === 'open' && pr.mergeable === false ? t('gitView.pr.notMergeable') : null,
+      pr.state === 'open' && typeof pr.mergeableState === 'string' && pr.mergeableState && pr.mergeableState !== 'unknown'
+        ? pr.mergeableState
+        : null,
+    ].filter(Boolean).join(' · ')
     : '';
   const checksText = checks
     ? checks.total > 0
@@ -1109,285 +1108,285 @@ export const PullRequestSection: React.FC<{
         ) : null}
         {shouldShowConnectionNotice && providerName ? (
           <div className="space-y-2">
-              <div className="typography-meta text-muted-foreground">
+            <div className="typography-meta text-muted-foreground">
               {t('gitView.pr.providerNotConnected', { provider: providerName })}
             </div>
-                <Button variant="outline" size="sm" onClick={openSourceControlSettings} className="w-fit">
-                  {t('gitView.pr.actions.openSettings')}
-                </Button>
-              </div>
-            ) : null}
+            <Button variant="outline" size="sm" onClick={openSourceControlSettings} className="w-fit">
+              {t('gitView.pr.actions.openSettings')}
+            </Button>
+          </div>
+        ) : null}
 
-            {error ? (
-              <div className="space-y-2">
-                <div className="typography-ui-label text-foreground">{t('gitView.pr.statusUnavailable')}</div>
-                <div dir="auto" className="typography-meta text-muted-foreground break-words">{error}</div>
-                {binding.error ? <Button variant="outline" size="sm" onClick={() => void binding.retry()} disabled={binding.status === 'loading'}>
-                  {t('settings.sourceControl.transport.retry')}
-                </Button> : null}
-                {repoUrl ? (
-                  <Button variant="outline" size="sm" asChild className="w-fit">
-                    <a href={repoUrl} target="_blank" rel="noopener noreferrer">
-                      <Icon name="external-link" className="size-4" />
-                      {t('gitView.pr.actions.repo')}
-                    </a>
-                  </Button>
-                ) : null}
-              </div>
+        {error ? (
+          <div className="space-y-2">
+            <div className="typography-ui-label text-foreground">{t('gitView.pr.statusUnavailable')}</div>
+            <div dir="auto" className="typography-meta text-muted-foreground break-words">{error}</div>
+            {binding.error ? <Button variant="outline" size="sm" onClick={() => void binding.retry()} disabled={binding.status === 'loading'}>
+              {t('settings.sourceControl.transport.retry')}
+            </Button> : null}
+            {repoUrl ? (
+              <Button variant="outline" size="sm" asChild className="w-fit">
+                <a href={repoUrl} target="_blank" rel="noopener noreferrer">
+                  <Icon name="external-link" className="size-4" />
+                  {t('gitView.pr.actions.repo')}
+                </a>
+              </Button>
             ) : null}
+          </div>
+        ) : null}
 
-            {(livePr || (!pr && !isInitialStatusResolved)) && !error && !shouldShowConnectionNotice && (binding.status === 'loading' || readContext) ? (
-              <div className="flex items-center gap-2 typography-micro text-muted-foreground">
-                <Spinner className="size-4" />
-                {t('gitView.pr.checkingStatus')}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {pr && isHistoricalPr ? (
-                  <div className="flex min-w-0 items-center gap-2 rounded-md oc-tile-inset px-2.5 py-2">
-                    <Icon
-                      name={pr.state === 'merged' ? 'git-merge' : 'git-close-pull-request'}
-                      className="size-4 shrink-0"
-                      style={{ color: prColorVar }}
-                    />
-                    <div className="min-w-0 flex-1 typography-micro text-muted-foreground">
-                      {pr.state === 'merged'
-                        ? t('gitView.pr.history.merged', { number: pr.number, base: pr.base || targetBaseBranch })
-                        : t('gitView.pr.history.closed', { number: pr.number })}
-                    </div>
-                    <ButtonTooltip sideOffset={8} label={openOnProviderLabel} className="shrink-0">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        className="shrink-0"
-                        onClick={() => void openExternal(pr.url)}
-                        aria-label={openOnProviderLabel}
-                      >
-                        <Icon name="external-link" className="size-3.5" />
-                      </Button>
-                    </ButtonTooltip>
-                  </div>
-                ) : null}
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <Icon name="git-pull-request" className="size-4 shrink-0 text-muted-foreground" />
-                  <span dir="ltr" className="min-w-0 truncate typography-ui-label text-foreground" title={branch}>{branch}</span>
-                  <Icon name="arrow-right" className="size-3.5 shrink-0 text-muted-foreground" />
-                  {useDetectedUpstream && detectedUpstream ? (
-                    <span className="min-w-0 shrink truncate typography-meta text-muted-foreground">{joinProjectPath(detectedUpstream.owner, detectedUpstream.name)}</span>
-                  ) : null}
-                  {availableBaseBranches.length > 0 ? (
-                    <Select value={targetBaseBranch} onValueChange={chooseTargetBaseBranch}>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <SelectTrigger className="w-auto min-w-0" aria-label={t('gitView.pr.field.baseBranch')}>
-                            <SelectValue placeholder={t('gitView.pr.placeholder.selectBaseBranch')} />
-                          </SelectTrigger>
-                        </TooltipTrigger>
-                        <TooltipContent><p>{t('gitView.pr.field.baseBranch')}</p></TooltipContent>
-                      </Tooltip>
-                      <SelectContent>
-                        {availableBaseBranches.map((candidate) => (
-                          <SelectItem key={candidate} value={candidate}>{candidate}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Input
-                      value={targetBaseBranch}
-                      onChange={(e) => chooseTargetBaseBranch(e.target.value)}
-                      placeholder={t('gitView.pr.placeholder.main')}
-                      aria-label={t('gitView.pr.field.baseBranch')}
-                      className="h-7 w-32"
-                    />
-                  )}
-                  <div className="ms-auto flex shrink-0 items-center gap-0.5">
-                    {repoUrl ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-7 w-7 px-0" asChild>
-                            <a href={repoUrl} target="_blank" rel="noopener noreferrer" aria-label={t('gitView.pr.actions.repo')}>
-                              <Icon name="external-link" className="size-4 text-muted-foreground" />
-                            </a>
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent><p>{t('gitView.pr.actions.repo')}</p></TooltipContent>
-                      </Tooltip>
-                    ) : null}
-                    {refreshButton}
-                  </div>
+        {(livePr || (!pr && !isInitialStatusResolved)) && !error && !shouldShowConnectionNotice && (binding.status === 'loading' || readContext) ? (
+          <div className="flex items-center gap-2 typography-micro text-muted-foreground">
+            <Spinner className="size-4" />
+            {t('gitView.pr.checkingStatus')}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {pr && isHistoricalPr ? (
+              <div className="flex min-w-0 items-center gap-2 rounded-md oc-tile-inset px-2.5 py-2">
+                <Icon
+                  name={pr.state === 'merged' ? 'git-merge' : 'git-close-pull-request'}
+                  className="size-4 shrink-0"
+                  style={{ color: prColorVar }}
+                />
+                <div className="min-w-0 flex-1 typography-micro text-muted-foreground">
+                  {pr.state === 'merged'
+                    ? t('gitView.pr.history.merged', { number: pr.number, base: pr.base || targetBaseBranch })
+                    : t('gitView.pr.history.closed', { number: pr.number })}
                 </div>
-                {parentChangeRequest ? (
-                  <div className="flex min-w-0 items-center gap-1.5 typography-meta text-muted-foreground">
-                    <Icon name="stack" className="size-3.5 shrink-0" />
-                    <span className="truncate">{t('stacks.create.stacksOn', { reference: formatChangeRequestReference(descriptorOf(readContext?.provider), parentChangeRequest.number) })}</span>
-                  </div>
-                ) : null}
-
-                {createByPush ? (
-                  <ReviewPushFields
-                    preflight={changeIdPreflight}
-                    topic={topic}
-                    onTopicChange={setTopic}
-                    hashtags={hashtags}
-                    onHashtagsChange={setHashtags}
-                    wip={draft}
-                    onWipChange={chooseDraft}
-                    privateChange={privateChange}
-                    onPrivateChange={setPrivateChange}
-                    onAddChangeId={() => void addChangeId()}
-                    disabled={isCreating}
-                  />
-                ) : (
-                  <>
-                    <label className="space-y-1">
-                      <div className="typography-micro text-muted-foreground">{t('gitView.pr.field.title')}</div>
-                      <Input
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder={t('gitView.pr.placeholder.title')}
-                        autoCorrect={hasTouchInput ? "on" : "off"}
-                        autoCapitalize={hasTouchInput ? "sentences" : "off"}
-                        spellCheck={hasTouchInput}
-                      />
-                    </label>
-
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <label htmlFor={descriptionId} className="typography-micro text-muted-foreground">{t('gitView.pr.field.description')}</label>
-                        <div className="flex items-center">
-                          <ButtonTooltip sideOffset={8} label={t('contextTooltips.git.generateDescription')}>
-                            <Button
-                              variant="ghost"
-                              size="xs"
-                              className="rounded-e-none"
-                              onClick={generateDescription}
-                              disabled={isGenerating || isCreating}
-                            >
-                              {isGenerating ? <Icon name="loader-4" className="size-3.5 animate-spin" /> : <Icon name="ai-generate-2" className="size-3.5 text-primary" />}
-                              {t('gitView.commit.generate')}
-                            </Button>
-                          </ButtonTooltip>
-                          <DropdownMenu>
-                            <ButtonTooltip sideOffset={8} label={t('gitView.pr.generate.optionsAria')}>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="xs"
-                                  className="rounded-s-none border-s-0 px-1"
-                                  disabled={isGenerating || isCreating}
-                                  aria-label={t('gitView.pr.generate.optionsAria')}
-                                >
-                                  <Icon name="arrow-down-s" className="size-3.5" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                            </ButtonTooltip>
-                            <DropdownMenuContent align="end" className="w-60">
-                              <DropdownMenuItem onSelect={() => setIsContextOpen(true)}>
-                                <Icon name="sticky-note" className="size-4 shrink-0" />
-                                {t('gitView.pr.generate.withNotes')}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </div>
-                      {notesShown ? (
-                        <div className="relative">
-                          <Textarea
-                            value={additionalContext}
-                            onChange={(e) => setAdditionalContext(e.target.value)}
-                            className="min-h-[72px] pe-9"
-                            placeholder={t('gitView.pr.placeholder.additionalContext')}
-                            aria-label={t('gitView.pr.generate.notesAria')}
-                            autoFocus={isContextOpen && !additionalContext}
-                          />
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                className="absolute inset-e-1.5 top-1.5 h-6 w-6 px-0"
-                                onClick={() => {
-                                  setAdditionalContext('');
-                                  setIsContextOpen(false);
-                                }}
-                                aria-label={t('gitView.pr.generate.removeNotesAria')}
-                              >
-                                <Icon name="close" className="size-3.5" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent><p>{t('gitView.pr.generate.removeNotesAria')}</p></TooltipContent>
-                          </Tooltip>
-                        </div>
-                      ) : null}
-                      <Textarea
-                        id={descriptionId}
-                        value={body}
-                        onChange={(e) => setBody(e.target.value)}
-                        className="min-h-[140px]"
-                        placeholder={t('gitView.pr.placeholder.whatChanged')}
-                        autoCorrect={hasTouchInput ? "on" : "off"}
-                        autoCapitalize={hasTouchInput ? "sentences" : "off"}
-                        spellCheck={hasTouchInput}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {unpushedNotice && !createByPush ? (
-                  <div className="flex items-center gap-1.5 typography-micro text-[var(--status-warning)]">
-                    <Icon name="arrow-up" className="size-3.5 shrink-0" />
-                    {unpushedNotice}
-                  </div>
-                ) : null}
-                <div className="flex justify-end">
-                  {createByPush ? (
-                    <ButtonTooltip sideOffset={8} label={t('contextTooltips.git.pushForReview')}>
-                      <Button size="sm" className="justify-center gap-2" onClick={() => void pushForReview()} disabled={pushForReviewDisabled}>
-                        {isCreating ? <Icon name="loader-4" className="size-4 animate-spin" /> : <Icon name="upload-2" className="size-4" />}
-                        <span>{t('gitView.change.push.forReview')}</span>
+                <ButtonTooltip sideOffset={8} label={openOnProviderLabel} className="shrink-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="shrink-0"
+                    onClick={() => void openExternal(pr.url)}
+                    aria-label={openOnProviderLabel}
+                  >
+                    <Icon name="external-link" className="size-3.5" />
+                  </Button>
+                </ButtonTooltip>
+              </div>
+            ) : null}
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Icon name="git-pull-request" className="size-4 shrink-0 text-muted-foreground" />
+              <span dir="ltr" className="min-w-0 truncate typography-ui-label text-foreground" title={branch}>{branch}</span>
+              <Icon name="arrow-right" className="size-3.5 shrink-0 text-muted-foreground" />
+              {useDetectedUpstream && detectedUpstream ? (
+                <span className="min-w-0 shrink truncate typography-meta text-muted-foreground">{joinProjectPath(detectedUpstream.owner, detectedUpstream.name)}</span>
+              ) : null}
+              {availableBaseBranches.length > 0 ? (
+                <Select value={targetBaseBranch} onValueChange={chooseTargetBaseBranch}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <SelectTrigger className="w-auto min-w-0" aria-label={t('gitView.pr.field.baseBranch')}>
+                        <SelectValue placeholder={t('gitView.pr.placeholder.selectBaseBranch')} />
+                      </SelectTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent><p>{t('gitView.pr.field.baseBranch')}</p></TooltipContent>
+                  </Tooltip>
+                  <SelectContent>
+                    {availableBaseBranches.map((candidate) => (
+                      <SelectItem key={candidate} value={candidate}>{candidate}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  value={targetBaseBranch}
+                  onChange={(e) => chooseTargetBaseBranch(e.target.value)}
+                  placeholder={t('gitView.pr.placeholder.main')}
+                  aria-label={t('gitView.pr.field.baseBranch')}
+                  className="h-7 w-32"
+                />
+              )}
+              <div className="ms-auto flex shrink-0 items-center gap-0.5">
+                {repoUrl ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button variant="ghost" size="sm" className="h-7 w-7 px-0" asChild>
+                        <a href={repoUrl} target="_blank" rel="noopener noreferrer" aria-label={t('gitView.pr.actions.repo')}>
+                          <Icon name="external-link" className="size-4 text-muted-foreground" />
+                        </a>
                       </Button>
-                    </ButtonTooltip>
-                  ) : (
+                    </TooltipTrigger>
+                    <TooltipContent><p>{t('gitView.pr.actions.repo')}</p></TooltipContent>
+                  </Tooltip>
+                ) : null}
+                {refreshButton}
+              </div>
+            </div>
+            {parentChangeRequest ? (
+              <div className="flex min-w-0 items-center gap-1.5 typography-meta text-muted-foreground">
+                <Icon name="stack" className="size-3.5 shrink-0" />
+                <span className="truncate">{t('stacks.create.stacksOn', { reference: formatChangeRequestReference(descriptorOf(readContext?.provider), parentChangeRequest.number) })}</span>
+              </div>
+            ) : null}
+
+            {createByPush ? (
+              <ReviewPushFields
+                preflight={changeIdPreflight}
+                topic={topic}
+                onTopicChange={setTopic}
+                hashtags={hashtags}
+                onHashtagsChange={setHashtags}
+                wip={draft}
+                onWipChange={chooseDraft}
+                privateChange={privateChange}
+                onPrivateChange={setPrivateChange}
+                onAddChangeId={() => void addChangeId()}
+                disabled={isCreating}
+              />
+            ) : (
+              <>
+                <label className="space-y-1">
+                  <div className="typography-micro text-muted-foreground">{t('gitView.pr.field.title')}</div>
+                  <Input
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder={t('gitView.pr.placeholder.title')}
+                    autoCorrect={hasTouchInput ? "on" : "off"}
+                    autoCapitalize={hasTouchInput ? "sentences" : "off"}
+                    spellCheck={hasTouchInput}
+                  />
+                </label>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={descriptionId} className="typography-micro text-muted-foreground">{t('gitView.pr.field.description')}</label>
                     <div className="flex items-center">
-                      <ButtonTooltip sideOffset={8} label={t('contextTooltips.git.createChangeRequest')}>
+                      <ButtonTooltip sideOffset={8} label={t('contextTooltips.git.generateDescription')}>
                         <Button
-                          size="sm"
-                          className="justify-center gap-2 rounded-e-none"
-                          onClick={createPr}
-                          disabled={createDisabled}
+                          variant="ghost"
+                          size="xs"
+                          className="rounded-e-none"
+                          onClick={generateDescription}
+                          disabled={isGenerating || isCreating}
                         >
-                          {isCreating ? <Icon name="loader-4" className="size-4 animate-spin" /> : <Icon name={draft ? 'git-pr-draft' : 'git-pull-request'} className="size-4" />}
-                          <span>{createLabel}</span>
+                          {isGenerating ? <Icon name="loader-4" className="size-3.5 animate-spin" /> : <Icon name="ai-generate-2" className="size-3.5 text-primary" />}
+                          {t('gitView.commit.generate')}
                         </Button>
                       </ButtonTooltip>
                       <DropdownMenu>
-                        <ButtonTooltip sideOffset={8} label={t('gitView.pr.createKindAria')}>
+                        <ButtonTooltip sideOffset={8} label={t('gitView.pr.generate.optionsAria')}>
                           <DropdownMenuTrigger asChild>
                             <Button
-                              size="sm"
-                              className="rounded-s-none border-s-0 px-1.5"
-                              disabled={isCreating}
-                              aria-label={t('gitView.pr.createKindAria')}
+                              variant="ghost"
+                              size="xs"
+                              className="rounded-s-none border-s-0 px-1"
+                              disabled={isGenerating || isCreating}
+                              aria-label={t('gitView.pr.generate.optionsAria')}
                             >
-                              <Icon name="arrow-down-s" className="size-4" />
+                              <Icon name="arrow-down-s" className="size-3.5" />
                             </Button>
                           </DropdownMenuTrigger>
                         </ButtonTooltip>
-                        <DropdownMenuContent align="end" className="w-56">
-                          <DropdownMenuRadioGroup value={draft ? 'draft' : 'ready'} onValueChange={(value) => chooseDraft(value === 'draft')}>
-                            <DropdownMenuRadioItem value="ready">{t('gitView.pr.actions.createPr')}</DropdownMenuRadioItem>
-                            <DropdownMenuRadioItem value="draft">{t('gitView.pr.actions.createDraftPr')}</DropdownMenuRadioItem>
-                          </DropdownMenuRadioGroup>
+                        <DropdownMenuContent align="end" className="w-60">
+                          <DropdownMenuItem onSelect={() => setIsContextOpen(true)}>
+                            <Icon name="sticky-note" className="size-4 shrink-0" />
+                            {t('gitView.pr.generate.withNotes')}
+                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                  )}
+                  </div>
+                  {notesShown ? (
+                    <div className="relative">
+                      <Textarea
+                        value={additionalContext}
+                        onChange={(e) => setAdditionalContext(e.target.value)}
+                        className="min-h-[72px] pe-9"
+                        placeholder={t('gitView.pr.placeholder.additionalContext')}
+                        aria-label={t('gitView.pr.generate.notesAria')}
+                        autoFocus={isContextOpen && !additionalContext}
+                      />
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            className="absolute inset-e-1.5 top-1.5 h-6 w-6 px-0"
+                            onClick={() => {
+                              setAdditionalContext('');
+                              setIsContextOpen(false);
+                            }}
+                            aria-label={t('gitView.pr.generate.removeNotesAria')}
+                          >
+                            <Icon name="close" className="size-3.5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent><p>{t('gitView.pr.generate.removeNotesAria')}</p></TooltipContent>
+                      </Tooltip>
+                    </div>
+                  ) : null}
+                  <Textarea
+                    id={descriptionId}
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    className="min-h-[140px]"
+                    placeholder={t('gitView.pr.placeholder.whatChanged')}
+                    autoCorrect={hasTouchInput ? "on" : "off"}
+                    autoCapitalize={hasTouchInput ? "sentences" : "off"}
+                    spellCheck={hasTouchInput}
+                  />
                 </div>
-                {branchPush.dialogs}
-                {confirmation.dialog}
-              </div>
+              </>
             )}
+
+            {unpushedNotice && !createByPush ? (
+              <div className="flex items-center gap-1.5 typography-micro text-[var(--status-warning)]">
+                <Icon name="arrow-up" className="size-3.5 shrink-0" />
+                {unpushedNotice}
+              </div>
+            ) : null}
+            <div className="flex justify-end">
+              {createByPush ? (
+                <ButtonTooltip sideOffset={8} label={t('contextTooltips.git.pushForReview')}>
+                  <Button size="sm" className="justify-center gap-2" onClick={() => void pushForReview()} disabled={pushForReviewDisabled}>
+                    {isCreating ? <Icon name="loader-4" className="size-4 animate-spin" /> : <Icon name="upload-2" className="size-4" />}
+                    <span>{t('gitView.change.push.forReview')}</span>
+                  </Button>
+                </ButtonTooltip>
+              ) : (
+                <div className="flex items-center">
+                  <ButtonTooltip sideOffset={8} label={t('contextTooltips.git.createChangeRequest')}>
+                    <Button
+                      size="sm"
+                      className="justify-center gap-2 rounded-e-none"
+                      onClick={createPr}
+                      disabled={createDisabled}
+                    >
+                      {isCreating ? <Icon name="loader-4" className="size-4 animate-spin" /> : <Icon name={draft ? 'git-pr-draft' : 'git-pull-request'} className="size-4" />}
+                      <span>{createLabel}</span>
+                    </Button>
+                  </ButtonTooltip>
+                  <DropdownMenu>
+                    <ButtonTooltip sideOffset={8} label={t('gitView.pr.createKindAria')}>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="sm"
+                          className="rounded-s-none border-s-0 px-1.5"
+                          disabled={isCreating}
+                          aria-label={t('gitView.pr.createKindAria')}
+                        >
+                          <Icon name="arrow-down-s" className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                    </ButtonTooltip>
+                    <DropdownMenuContent align="end" className="w-56">
+                      <DropdownMenuRadioGroup value={draft ? 'draft' : 'ready'} onValueChange={(value) => chooseDraft(value === 'draft')}>
+                        <DropdownMenuRadioItem value="ready">{t('gitView.pr.actions.createPr')}</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="draft">{t('gitView.pr.actions.createDraftPr')}</DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              )}
+            </div>
+            {branchPush.dialogs}
+            {confirmation.dialog}
+          </div>
+        )}
       </div>
 
     </section>

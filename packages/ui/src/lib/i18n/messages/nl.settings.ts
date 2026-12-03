@@ -2039,7 +2039,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': 'Uw browser vraagt de eerste keer mogelijk om toestemming.',
   'settings.notifications.page.delivery.permissionDenied': 'Toestemming voor meldingen geweigerd. Zet deze aan in de browserinstellingen.',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': 'Toestemming verleend, maar meldingen staan uit.',
-  'settings.notifications.page.delivery.vscodeHint': 'Indien ingeschakeld worden meldingen bezorgd via de eigen meldingen van VS Code.',
   'settings.notifications.page.events.title': 'Meldingsgebeurtenissen',
   'settings.notifications.page.events.completionAria': 'Voltooiing van de agent',
   'settings.notifications.page.events.completionLabel': 'Voltooiing van de agent',

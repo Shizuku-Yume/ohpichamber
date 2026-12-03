@@ -42,7 +42,7 @@ import { useSessionMarkdownExport } from '@/components/session/sidebar/sessions/
 import { HeaderContextUsage } from './HeaderContextUsage';
 import { HeaderProjectControls } from './HeaderProjectControls';
 import { HeaderTerminalAction } from './HeaderTerminalAction';
-import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, isVSCodeRuntime, startDesktopWindowDrag } from '@/lib/desktop';
+import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, startDesktopWindowDrag } from '@/lib/desktop';
 import { Icon } from "@/components/icon/Icon";
 import { getInlineStartSide, useI18n } from '@/lib/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -175,7 +175,6 @@ export const Header: React.FC = () => {
     setIsDesktopApp(isDesktopShell());
   }, []);
 
-  const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
   const workStatusPanelVisible = useUIStore((state) => state.workStatusPanelVisible);
   const workStatusPanelEnabled = useUIStore((state) => state.workStatusPanelEnabled);
@@ -540,12 +539,12 @@ export const Header: React.FC = () => {
     if (isTabletStandalonePwa) {
       return 'max(calc(0.75rem + var(--oc-wco-left-inset, 0px)), 5.5rem)';
     }
-    if ((!isDesktopApp || usesFramelessChrome) && !isVSCode) {
+    if (!isDesktopApp || usesFramelessChrome) {
       return 'calc(0.75rem + var(--oc-wco-left-inset, 0px))';
     }
     return '0.75rem';
-  }, [isDesktopApp, isDesktopWindowFullscreen, isMacPlatform, isTabletStandalonePwa, isVSCode, usesFramelessChrome]);
-  const titlebarRightInset = (!isDesktopApp || usesFramelessChrome) && !isVSCode
+  }, [isDesktopApp, isDesktopWindowFullscreen, isMacPlatform, isTabletStandalonePwa, usesFramelessChrome]);
+  const titlebarRightInset = (!isDesktopApp || usesFramelessChrome)
     ? 'calc(0.625rem + var(--oc-wco-right-inset, 0px))'
     : '0.625rem';
   const isRtl = direction === 'rtl';
@@ -628,7 +627,7 @@ export const Header: React.FC = () => {
     const remFloor = isDesktopApp && isMacPlatform ? '2.75rem' : '3rem';
     const height = `max(${remFloor}, ${titlebarMinHeight}, var(--oc-wco-titlebar-height, 0px))`;
 
-    const sizesItsOwnHeader = (isDesktopApp && !usesFramelessChrome) || isVSCode;
+    const sizesItsOwnHeader = isDesktopApp && !usesFramelessChrome;
 
     if (sizesItsOwnHeader && titlebarMinHeight === '0px') {
       return {};
@@ -639,7 +638,7 @@ export const Header: React.FC = () => {
       style.paddingInlineEnd = titlebarEndInset;
     }
     return style;
-  }, [endEdgeOwnedByInWindowControls, isDesktopApp, isMacPlatform, isRtl, isVSCode, titlebarEndInset, titlebarMinHeight, usesFramelessChrome]);
+  }, [endEdgeOwnedByInWindowControls, isDesktopApp, isMacPlatform, isRtl, titlebarEndInset, titlebarMinHeight, usesFramelessChrome]);
 
   const publishedHeaderHeightRef = React.useRef<number | null>(null);
   const publishHeaderHeight = React.useCallback((height: number | undefined) => {
@@ -810,7 +809,7 @@ export const Header: React.FC = () => {
               ) : null}
             </div>
           </>
-        ) : (isVSCode || !sessionTabsEnabled) ? (
+        ) : !sessionTabsEnabled ? (
           <div className="app-region-no-drag me-3 flex min-w-0 max-w-full items-center gap-0.5 py-0.5 -my-0.5 text-start">
             {isCurrentSessionAiRenaming ? <Icon name="loader-4" className="me-1 size-3 shrink-0 animate-spin text-primary" aria-label={t('sessions.aiRename.generating')} /> : null}
             {!isSidebarOpen ? (
@@ -995,10 +994,10 @@ export const Header: React.FC = () => {
           </div>
         )}
 
-        {activeSurfaceHeader || isVSCode || !sessionTabsEnabled ? <div className="flex-1" /> : null}
+        {activeSurfaceHeader || !sessionTabsEnabled ? <div className="flex-1" /> : null}
 
         <div className="flex shrink-0 items-center gap-2">
-          {!isVSCode && !activeSurfaceHeader ? (
+          {!activeSurfaceHeader ? (
             <>
               <HeaderContextUsage buttonClassName={DESKTOP_HEADER_ICON_BUTTON_CLASS} />
               <HeaderTerminalAction directory={openDirectory} className="pe-1" />
@@ -1022,34 +1021,32 @@ export const Header: React.FC = () => {
               </TooltipContent>
             </Tooltip>
           ) : null}
-          {!isVSCode ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  data-work-status-toggle="true"
-                  aria-pressed={workStatusToggleActive}
-                  aria-label={t('header.workStatusPanel.toggleAria')}
-                  onClick={handleWorkStatusToggle}
-                  className={cn(
-                    DESKTOP_HEADER_ICON_BUTTON_CLASS,
-                    workStatusToggleActive && 'oc-selected text-interactive-selection-foreground hover:text-interactive-selection-foreground',
-                  )}
-                >
-                  <Icon name="panel-card" className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {workStatusPanelEnabled && !workStatusPanelFits
-                  ? (workStatusOverlayOpen
-                    ? t('header.workStatusPanel.hide')
-                    : t('header.workStatusPanel.showOverlay'))
-                  : workStatusPanelEnabled
-                    ? t('header.workStatusPanel.hide')
-                    : t('header.workStatusPanel.show')}
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                data-work-status-toggle="true"
+                aria-pressed={workStatusToggleActive}
+                aria-label={t('header.workStatusPanel.toggleAria')}
+                onClick={handleWorkStatusToggle}
+                className={cn(
+                  DESKTOP_HEADER_ICON_BUTTON_CLASS,
+                  workStatusToggleActive && 'oc-selected text-interactive-selection-foreground hover:text-interactive-selection-foreground',
+                )}
+              >
+                <Icon name="panel-card" className="h-4 w-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {workStatusPanelEnabled && !workStatusPanelFits
+                ? (workStatusOverlayOpen
+                  ? t('header.workStatusPanel.hide')
+                  : t('header.workStatusPanel.showOverlay'))
+                : workStatusPanelEnabled
+                  ? t('header.workStatusPanel.hide')
+                  : t('header.workStatusPanel.show')}
+            </TooltipContent>
+          </Tooltip>
 
           <WindowsWindowControls visible={endEdgeOwnedByInWindowControls} position={windowControlsSide} />
         </div>

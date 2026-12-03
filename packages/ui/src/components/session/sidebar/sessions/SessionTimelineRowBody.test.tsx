@@ -78,7 +78,7 @@ test('covered row metadata stays invisible while its menu is open and returns wh
   document.head.append(stylesheet);
   for (const open of [false, true, false]) {
     const layout = resolveSessionRowActionLayout({
-      isVSCode: false, alwaysShowActions: false, archivedBucket: false,
+      alwaysShowActions: false, archivedBucket: false,
       mobileVariant: false, canTrackWork: false, isTimelineRow: true,
       isOneLineTimelineRow: true, isSessionMenuOpen: open,
     });

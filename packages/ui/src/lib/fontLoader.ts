@@ -1,5 +1,4 @@
 import { CODE_FONT_OPTION_MAP, UI_FONT_OPTION_MAP, type FontFaceSource, type MonoFontOption, type UiFontOption } from '@/lib/fontOptions';
-import { isVSCodeRuntime } from './desktop';
 import { fetchBypassingRuntimeBridge } from './runtime-fetch';
 import { waitAtMost } from './timing/waitAtMost';
 import { withAbortDeadline } from './timing/withAbortDeadline';
@@ -54,7 +53,6 @@ const readFontDataURL = (url: string): Promise<string> => withAbortDeadline(2_00
 });
 
 const embedCSSFor = (key: string, family: string, file: FaceFile): Promise<string> => {
-  if (isVSCodeRuntime()) return Promise.resolve('');
   const cached = embedCSSByFace.get(key);
   if (cached) return cached;
   const reading = readFontDataURL(file.url)

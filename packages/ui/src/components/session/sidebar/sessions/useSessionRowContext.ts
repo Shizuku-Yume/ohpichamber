@@ -15,7 +15,6 @@ type SessionRowContextInput = {
   secondaryMeta: SecondaryMeta | null | undefined;
   renderContext: SessionSidebarRenderContext;
   archivedBucket: boolean;
-  isVSCode: boolean;
   sessionDirectory: string | null;
   sessionProjectId: string | null | undefined;
   projectRootDirectory: string | null;
@@ -27,7 +26,6 @@ export function useSessionRowContext({
   secondaryMeta,
   renderContext,
   archivedBucket,
-  isVSCode,
   sessionDirectory,
   sessionProjectId,
   projectRootDirectory,
@@ -51,11 +49,11 @@ export function useSessionRowContext({
     ?? (projectLabelFromStore ? formatProjectLabel(projectLabelFromStore) : null);
   const tooltipBranchLabel = resolveTooltipBranchLabel(secondaryMeta, node.worktree?.branch ?? null);
   const branchInSpace = secondaryMeta?.inSpace === true;
-  const { refLines, branchPrIconColor } = useSessionRefLines(session, node.worktree, isVSCode);
+  const { refLines, branchPrIconColor } = useSessionRefLines(session, node.worktree);
   const primaryRef = refLines[0] ?? null;
   const moreRefCount = Math.max(0, refLines.length - 1);
   const guestMarks = useSessionRowGuestMarks({
-    shown: !isVSCode,
+    shown: true,
     sessionId: session.sessionId,
     directory: sessionDirectory,
     projectId: sessionProjectId ?? null,

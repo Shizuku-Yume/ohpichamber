@@ -117,7 +117,7 @@ export const useProjectActionsRunner = ({
 }: ProjectActionsRunnerOptions): ProjectActionsRunner => {
   const { t } = useI18n();
   const { currentTheme } = useThemeSystem();
-  const { terminal, runtime, git } = useRuntimeAPIs();
+  const { terminal, git } = useRuntimeAPIs();
   const effectiveDirectory = useEffectiveDirectory();
   const { isMobile } = useDeviceInfo();
   const isDesktopShellApp = React.useMemo(() => isDesktopShell(), []);
@@ -501,19 +501,19 @@ export const useProjectActionsRunner = ({
         const watch = existingWatch?.executionId === entry.executionId
           ? existingWatch
           : {
-              hostDirectory: contextHostDirectoryRef.current || entry.directory,
-              directory: entry.directory,
-              tabId: entry.tabId,
-              actionId: entry.actionId,
-              executionId: entry.executionId,
-              lastSeenChunkId: null,
-              openedUrl: true,
-              tail: '',
-              openInPreview: false,
-              announced: [],
-              offering: false,
-              proxiedPorts: [],
-            };
+            hostDirectory: contextHostDirectoryRef.current || entry.directory,
+            directory: entry.directory,
+            tabId: entry.tabId,
+            actionId: entry.actionId,
+            executionId: entry.executionId,
+            lastSeenChunkId: null,
+            openedUrl: true,
+            tail: '',
+            openInPreview: false,
+            announced: [],
+            offering: false,
+            proxiedPorts: [],
+          };
         urlWatchByRunKeyRef.current[runKey] = watch;
         const action = displayActions.find((item) => item.id === entry.actionId);
         const bufferChunks = terminalStore.getBuffer(entry.directory, entry.tabId).chunks;
@@ -695,7 +695,7 @@ export const useProjectActionsRunner = ({
   ]);
 
   const runAction = React.useCallback(async (action: OhPiChamberProjectAction) => {
-    if (runtime.isVSCode || (!allowMobile && isMobile)) {
+    if (!allowMobile && isMobile) {
       return;
     }
 
@@ -844,8 +844,9 @@ export const useProjectActionsRunner = ({
       const executionStateKey = executionKey(executionDirectory, discovered.id, adoptedExecutionId);
       setConnecting(executionDirectory, tabId, true, { expectedExecutionId: adoptedExecutionId });
       const subscription = terminal.connect(
-          activeSessionId,
-          { onEvent: (event) => {
+        activeSessionId,
+        {
+          onEvent: (event) => {
             if (!matchesActionExecution(executionDirectory, tabId, adoptedExecutionId)) return;
             if (event.purpose?.type === 'project-action' && event.purpose.executionId !== adoptedExecutionId) return;
             if (event.type === 'snapshot') {
@@ -882,9 +883,10 @@ export const useProjectActionsRunner = ({
               useTerminalStore.getState().setTabPurpose(executionDirectory, tabId, { type: 'project-action', actionId: discovered.id, executionId: null });
               clearExecutionUi(executionDirectory, discovered.id, adoptedExecutionId);
             }
-          } },
-          executionDirectory,
-        );
+          }
+        },
+        executionDirectory,
+      );
       if (!matchesActionExecution(executionDirectory, tabId, adoptedExecutionId)) {
         subscription.close();
         return;
@@ -974,7 +976,6 @@ export const useProjectActionsRunner = ({
     openContextPreview,
     projectActionRuns,
     revealProjectActionTerminal,
-    runtime.isVSCode,
     executionDirectoryFor,
     matchesActionExecution,
     clearExecutionUi,
@@ -1076,7 +1077,7 @@ export const useProjectActionsRunner = ({
     setSettingsDialogOpen(true);
   }, [setSettingsDialogOpen, setSettingsPage, setSettingsProjectsSelectedId, stableProjectRef?.id]);
 
-  const available = !runtime.isVSCode && (allowMobile || !isMobile) && Boolean(stableProjectRef) && Boolean(normalizedDirectory);
+  const available = (allowMobile || !isMobile) && Boolean(stableProjectRef) && Boolean(normalizedDirectory);
 
   return React.useMemo<ProjectActionsRunner>(() => ({
     available,

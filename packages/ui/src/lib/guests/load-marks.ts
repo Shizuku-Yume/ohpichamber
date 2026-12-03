@@ -1,4 +1,3 @@
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
@@ -97,7 +96,7 @@ export const createGuestMarksLoader = ({ read, runtimeKey, supported, later }: G
 const loader = createGuestMarksLoader({
   read: readGuestMarks,
   runtimeKey: getRuntimeKey,
-  supported: () => !isVSCodeRuntime(),
+  supported: () => true,
   later: (run, delayMs) => {
     const timer = setTimeout(run, delayMs);
     return () => clearTimeout(timer);

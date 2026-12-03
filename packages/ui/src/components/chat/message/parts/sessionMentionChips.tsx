@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { isVSCodeRuntime } from '@/lib/desktop';
 import type { Part } from '@ohpichamber/agent-contract';
 import { appOwnOrigins } from '@/lib/router/appOrigins';
 import { findSessionLinks, sessionLinkKey } from '@/lib/sessionLinks';
@@ -13,7 +12,6 @@ export type SessionMentionChips = ReadonlyMap<string, SessionMentionChip>;
 const NO_CHIPS: SessionMentionChips = new Map();
 
 export function sessionMentionChipsOf(parts: readonly Part[]): SessionMentionChips {
-    if (isVSCodeRuntime()) return NO_CHIPS;
     let chips: Map<string, SessionMentionChip> | null = null;
     for (const part of parts) {
         if (part.type !== 'text' || !part.sessionMentions) continue;

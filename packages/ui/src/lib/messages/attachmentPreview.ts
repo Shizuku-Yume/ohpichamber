@@ -1,6 +1,5 @@
 import { getLanguageFromExtension } from '@/lib/toolHelpers';
 import { attachmentBasename } from '@/lib/attachmentIdentity';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { normalizeDroppedPath } from '@/components/chat/composer/attachments/filePaths';
 import type { ToolPopupContent } from '@/components/chat/message/types';
 
@@ -128,7 +127,7 @@ export const resolveAttachmentOpenTarget = (
     }
 
     if (mime === 'application/pdf') {
-        if (!file.url.startsWith('data:') || isVSCodeRuntime()) return null;
+        if (!file.url.startsWith('data:')) return null;
         return {
             kind: 'popup',
             popup: { open: true, title: filename, content: '', document: { url: file.url, filename } },

@@ -1893,7 +1893,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': '瀏覽器可能會在首次使用時請求權限。',
   'settings.notifications.page.delivery.permissionDenied': '通知權限被拒絕。請在瀏覽器設定中啟用。',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': '權限已授予，但通知處於關閉狀態。',
-  'settings.notifications.page.delivery.vscodeHint': '啟用後，通知將透過 VS Code 原生通知送出。',
   'settings.notifications.page.events.title': '通知事件',
   'settings.notifications.page.events.completionAria': 'Agent 完成',
   'settings.notifications.page.events.completionLabel': 'Agent 完成',

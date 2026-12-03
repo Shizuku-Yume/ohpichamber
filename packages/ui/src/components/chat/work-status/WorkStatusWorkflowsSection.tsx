@@ -2,7 +2,6 @@ import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
 import { useWorkflowRunAction, workflowAgentLook, workflowRunLook } from '@/components/chat/workflows/workflowRunPresentation';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import { groupWorkflowAgentsByPhase, isWorkflowRunOpen, type WorkflowAgent, type WorkflowRun } from '@/lib/workflows/model';
 import { openWorkflowRunInPanel } from '@/lib/workflows/panel';
@@ -38,7 +37,7 @@ export const WorkStatusWorkflowsSection: React.FC<Props> = ({ sessionId, directo
   const openChildSession = useOpenChildSession(directory);
   const { pending, act } = useWorkflowRunAction();
   const isMobile = useUIStore((state) => state.isMobile);
-  const panelAvailable = !isMobile && !isVSCodeRuntime();
+  const panelAvailable = !isMobile;
   const [toggled, setToggled] = React.useState<ReadonlySet<string>>(() => new Set());
 
   useReportWorkStatusPresence('workflows', runs.length > 0);

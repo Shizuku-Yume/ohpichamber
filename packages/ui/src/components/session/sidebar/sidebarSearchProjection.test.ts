@@ -177,7 +177,7 @@ const scopeWorktree: WorktreeMetadata = { path: '/external/topic', branch: 'topi
 
 test('search admits known directories and any folder under a project or one of its worktrees', () => {
   const scope = resolveSidebarSearchScope({
-    projects: scopeProjects, worktrees: new Map([['/repo/a', [scopeWorktree]]]), knownDirectories: new Set(['/repo/a', '/chats/2026-01/chat']), isVSCode: false,
+    projects: scopeProjects, worktrees: new Map([['/repo/a', [scopeWorktree]]]), knownDirectories: new Set(['/repo/a', '/chats/2026-01/chat']),
   });
 
   expect(scope.available).toBe(true);
@@ -194,7 +194,7 @@ test('search admits known directories and any folder under a project or one of i
 
 test('search leaves out unknown directories, siblings that only share a prefix, and no directory', () => {
   const scope = resolveSidebarSearchScope({
-    projects: scopeProjects, worktrees: new Map([['/repo/a', [scopeWorktree]]]), knownDirectories: new Set(['/repo/a']), isVSCode: false,
+    projects: scopeProjects, worktrees: new Map([['/repo/a', [scopeWorktree]]]), knownDirectories: new Set(['/repo/a']),
   });
 
   expect(scope.isAdmitted('/unknown')).toBe(false);
@@ -203,26 +203,6 @@ test('search leaves out unknown directories, siblings that only share a prefix, 
   expect(scope.isAdmitted('/external/topic-old')).toBe(false);
   expect(scope.isAdmitted('/chats/2026-01/chat')).toBe(false);
   expect(scope.isAdmitted(null)).toBe(false);
-});
-
-test('VS Code keeps to its workspace directories and sends them with the request', () => {
-  const scope = resolveSidebarSearchScope({
-    projects: scopeProjects, worktrees: new Map([['/repo/a', [scopeWorktree]]]), knownDirectories: new Set(['/repo/b', '/repo/a']), isVSCode: true,
-  });
-
-  expect(scope.available).toBe(true);
-  expect(scope.directories).toEqual(['/repo/a', '/repo/b']);
-  expect(scope.isAdmitted('/repo/a')).toBe(true);
-  expect(scope.isAdmitted('/repo/a/child')).toBe(false);
-  expect(scope.isAdmitted('/external/topic')).toBe(false);
-});
-
-test('VS Code with no workspace directory has no search, never a search of everything', () => {
-  const scope = resolveSidebarSearchScope({ projects: scopeProjects, worktrees: new Map(), knownDirectories: new Set(), isVSCode: true });
-
-  expect(scope.available).toBe(false);
-  expect(scope.directories).toEqual([]);
-  expect(scope.isAdmitted('/repo/a')).toBe(false);
 });
 
 test('search metadata lists admitted conversations once, active and archived', () => {

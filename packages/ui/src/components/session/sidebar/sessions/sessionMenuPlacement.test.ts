@@ -18,7 +18,6 @@ const placementOf = (target: Session, sessions: Session[] = [target]) => resolve
   availableWorktreesByProject: new Map([['/repo', [worktree]]]),
   authoritativeProjects: [],
   spaces: [],
-  isVSCode: false,
   activeSessions: sessions,
   resolveLegacyScope: (entry) => entry.displayPath,
   lookup: (id) => sessions.find((entry) => entry.sessionId === id),

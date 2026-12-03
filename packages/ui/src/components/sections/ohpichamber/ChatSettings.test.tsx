@@ -14,7 +14,6 @@ import { ChatSettings } from './ChatSettings';
 import { chatSettingsTabForSearchTarget, useChatSettingsTabStore } from './chatSettingsTabs';
 
 const runtimeCtx = {
-  isVSCode: false,
   isWeb: true,
   isDesktop: false,
   isMobile: false,

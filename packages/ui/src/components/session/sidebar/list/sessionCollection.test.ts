@@ -107,25 +107,8 @@ describe('projectSidebarActiveSessions', () => {
   test('admits project descendants but not sibling prefixes or differently cased host paths', () => {
     expect(projectSidebarActiveSessions({
       globalActiveSessions: [session('child', '/Kept/subdir'), session('sibling', '/Kept-other'), session('case', '/kept')],
-      liveSessions: [], knownDirectories: new Set(['/Kept']), isVSCode: false,
+      liveSessions: [], knownDirectories: new Set(['/Kept']),
     }).map(entry => entry.sessionId)).toEqual(['child']);
-  });
-
-  test('keeps case-insensitive membership local to projection without rewriting request paths', () => {
-    const knownDirectories = new Set(['/Users/Developer/Project']);
-    const input = {
-      globalActiveSessions: [session('known', '/users/developer/project'), session('unknown', '/other')],
-      liveSessions: [],
-      knownDirectories,
-      isVSCode: true,
-    };
-    expect(projectSidebarActiveSessions(input).map((entry) => entry.sessionId)).toEqual(['known']);
-    expect(buildSidebarSessionProjection({
-      ...input,
-      pinnedSessionIds: new Set(),
-      sessionOrderRanks: new Map(),
-    }).projectSessions.map((entry) => entry.sessionId)).toEqual(['known']);
-    expect([...knownDirectories]).toEqual(['/Users/Developer/Project']);
   });
 
   test('keeps global precedence and order, then appends missing live sessions', () => {
@@ -136,18 +119,16 @@ describe('projectSidebarActiveSessions', () => {
       globalActiveSessions: global,
       liveSessions: live,
       knownDirectories: new Set(['/workspace/a', '/workspace/b', '/workspace/c']),
-      isVSCode: false,
     }).map((entry) => entry.sessionId)).toEqual(['global-b', 'global-a', 'live-c']);
   });
 
-  test('filters unknown VS Code directories', () => {
+  test('filters unknown directories', () => {
     const sessions = [session('known', '/workspace/known'), session('unknown', '/workspace/unknown')];
 
     expect(projectSidebarActiveSessions({
       globalActiveSessions: sessions,
       liveSessions: [],
       knownDirectories: new Set(['/workspace/known']),
-      isVSCode: true,
     }).map((entry) => entry.sessionId)).toEqual(['known']);
   });
 
@@ -158,7 +139,6 @@ describe('projectSidebarActiveSessions', () => {
       globalActiveSessions: sessions,
       liveSessions: [],
       knownDirectories: new Set(),
-      isVSCode: false,
     }).map((entry) => entry.sessionId)).toEqual([]);
   });
 
@@ -181,7 +161,6 @@ describe('projectSidebarActiveSessions', () => {
       globalActiveSessions: [associated, wrongDirectory, archived, child],
       liveSessions: [],
       knownDirectories: new Set(['/workspace/project']),
-      isVSCode: false,
       nestedSessionOwners,
     }).map((entry) => entry.sessionId)).toEqual(['associated', 'child']);
 
@@ -189,20 +168,10 @@ describe('projectSidebarActiveSessions', () => {
       globalActiveSessions: [associated, wrongDirectory, archived, child],
       liveSessions: [],
       knownDirectories: new Set(['/workspace/project']),
-      isVSCode: false,
       nestedSessionOwners,
       pinnedSessionIds: new Set(),
       sessionOrderRanks: new Map(),
     }).projectSessions.map((entry) => entry.sessionId)).toEqual(['associated', 'child']);
-
-    // VS Code keeps its exact workspace scope even with an association.
-    expect(projectSidebarActiveSessions({
-      globalActiveSessions: [associated],
-      liveSessions: [],
-      knownDirectories: new Set(['/workspace/project']),
-      isVSCode: true,
-      nestedSessionOwners,
-    })).toEqual([]);
   });
 
   test('hides unknown active full-app records without removing raw input records', () => {
@@ -212,7 +181,6 @@ describe('projectSidebarActiveSessions', () => {
       globalActiveSessions: [restored],
       liveSessions: [],
       knownDirectories: new Set(['/workspace/known']),
-      isVSCode: false,
     }).map((entry) => entry.sessionId)).toEqual([]);
     expect(restored.sessionId).toBe('restored');
   });
@@ -226,7 +194,6 @@ describe('projectSidebarActiveSessions', () => {
       globalActiveSessions: [parent, worker, grandchild, stray, session('root', '/removed/worktree')],
       liveSessions: [],
       knownDirectories: new Set(['/workspace/known']),
-      isVSCode: false,
     };
     expect(projectSidebarActiveSessions(input).map((entry) => entry.sessionId)).toEqual(['parent', 'worker', 'grandchild']);
     expect(buildSidebarSessionProjection({ ...input, pinnedSessionIds: new Set(), sessionOrderRanks: new Map() })
@@ -240,7 +207,6 @@ describe('projectSidebarActiveSessions', () => {
       globalActiveSessions: [archived],
       liveSessions: [],
       knownDirectories: new Set(['/workspace/known']),
-      isVSCode: true,
     }).map((entry) => entry.sessionId)).toEqual([]);
   });
 
@@ -249,7 +215,6 @@ describe('projectSidebarActiveSessions', () => {
       globalActiveSessions: [session('same', '/workspace/unknown')],
       liveSessions: [session('same', '/workspace/known')],
       knownDirectories: new Set(['/workspace/known']),
-      isVSCode: true,
     })).toEqual([]);
   });
 });
@@ -261,7 +226,6 @@ describe('projectSidebarCollection', () => {
       globalActiveSessions,
       liveSessions: [],
       knownDirectories: new Set(['/workspace/a', '/workspace/b']),
-      isVSCode: false,
     };
 
     const beforeSelection = projectSidebarCollection(input);
@@ -275,7 +239,6 @@ describe('projectSidebarCollection', () => {
       globalActiveSessions: [session('a', '/workspace/a')],
       liveSessions: [],
       knownDirectories: new Set(['/workspace/a']),
-      isVSCode: false,
     };
 
     const before = projectSidebarCollection(input);
@@ -295,32 +258,19 @@ describe('projectSidebarCollection', () => {
       globalActiveSessions: [managed, project],
       liveSessions: [],
       knownDirectories: new Set(['/workspace/a']),
-      isVSCode: false,
     });
 
     expect(projects.map((entry) => entry.sessionId)).toEqual(['project']);
-    expect(partitionSidebarSessions([managed, project], false).chatSessions.map((entry) => entry.sessionId)).toEqual(['managed']);
+    expect(partitionSidebarSessions([managed, project]).chatSessions.map((entry) => entry.sessionId)).toEqual(['managed']);
   });
 
   test("keeps a managed Chat's subsession in an unknown folder under that Chat", () => {
     const chat = session('chat', '/home/.config/ohpichamber/chats/2026-08-24/session-chat');
     const worker = childSession('worker', '/removed/worktree', 'chat');
-    const input = { globalActiveSessions: [chat, worker], liveSessions: [], knownDirectories: new Set(['/workspace/a']), isVSCode: false };
+    const input = { globalActiveSessions: [chat, worker], liveSessions: [], knownDirectories: new Set(['/workspace/a']) };
     expect(projectSidebarCollection(input).map((entry) => entry.sessionId)).toEqual(['worker']);
     expect(buildSidebarSessionProjection({ ...input, pinnedSessionIds: new Set(), sessionOrderRanks: new Map() })
       .childrenMap.get('chat')?.map((entry) => entry.sessionId)).toEqual(['worker']);
-  });
-
-  test('keeps managed Chats out of the VS Code sidebar', () => {
-    const managed = session('managed', '/home/.config/ohpichamber/chats/2026-08-24/session-managed');
-
-    expect(partitionSidebarSessions([managed], true)).toEqual({ projectSessions: [], chatSessions: [] });
-    expect(projectSidebarCollection({
-      globalActiveSessions: [managed],
-      liveSessions: [],
-      knownDirectories: new Set(),
-      isVSCode: true,
-    })).toEqual([]);
   });
 
   test('keeps a canonical managed chat visible when the server root uses different home casing', () => {
@@ -328,7 +278,7 @@ describe('projectSidebarCollection', () => {
     const project = session('project', '/workspace/a');
     const projection = buildSidebarSessionProjection({
       globalActiveSessions: [managed, project], liveSessions: [],
-      knownDirectories: new Set(['/workspace/a']), isVSCode: false,
+      knownDirectories: new Set(['/workspace/a']),
       pinnedSessionIds: new Set(), sessionOrderRanks: new Map(),
     });
     expect(projection.chatSessions.map(entry => entry.sessionId)).toEqual(['canonical-chat']);
@@ -345,7 +295,6 @@ describe('projectSidebarCollection', () => {
       globalActiveSessions: [parent, subagent, agent],
       liveSessions: [],
       knownDirectories: new Set(['/workspace/a']),
-      isVSCode: false,
       pinnedSessionIds: new Set(),
       sessionOrderRanks: new Map(),
     });
@@ -363,7 +312,6 @@ describe('projectSidebarCollection', () => {
       globalActiveSessions: [projectRoot, managedRoot, managedChild],
       liveSessions: [],
       knownDirectories: new Set(['/workspace/a']),
-      isVSCode: false,
       pinnedSessionIds: new Set(),
       sessionOrderRanks: new Map([['managed-root', 10]]),
     });

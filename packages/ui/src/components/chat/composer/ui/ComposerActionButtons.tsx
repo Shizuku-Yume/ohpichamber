@@ -3,7 +3,6 @@ import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
 import { StopIcon } from '@/components/icons/StopIcon';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useMessageQueueStore } from '@/stores/messageQueueStore';
@@ -51,7 +50,7 @@ export const ComposerActionButtons = React.memo(function ComposerActionButtons(p
     const escapeKey = escapeStops ? formatShortcutForDisplay(getEffectiveShortcutCombo('abort_run', shortcutOverrides), '') : '';
     const abortShortcut = escapeKey ? `${escapeKey} ${escapeKey}` : undefined;
 
-    const discSized = !isMobile && !isVSCodeRuntime();
+    const discSized = !isMobile;
     const actionSlotClass = cn(footerIconButtonClass, discSized && 'h-7 w-7', isMobile && 'justify-end');
     const discClass = cn('oc-action-disc', isMobile ? 'size-7' : 'size-full');
     const stopText = t('chat.chatInput.actions.stopGeneratingAria');

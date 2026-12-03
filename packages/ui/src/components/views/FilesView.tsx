@@ -86,10 +86,10 @@ export const FilesView: React.FC<FilesViewProps> = ({ visible = true, onCloseFil
     : null;
   const treeMemoryReady = treeSearchQuery
     ? !search.searching
-      && search.resultsFor?.directory === scope.currentDirectory
-      && search.resultsFor.query === treeSearchQuery
+    && search.resultsFor?.directory === scope.currentDirectory
+    && search.resultsFor.query === treeSearchQuery
     : Boolean(scope.root && fileDirectory.childrenByDir[scope.root]) && !fileDirectory.loadErrorsByDir[scope.root]
-      && !search.searching && search.searchResults.length === 0;
+    && !search.searching && search.searchResults.length === 0;
   const fileSaving = useFileSaving({ canvasState, diagram, draft, fileDocument, scope, tabs, files, t });
   useFileKeybinds({
     canvasState, editor, fileSaving, markdownPreview,
@@ -125,7 +125,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ visible = true, onCloseFil
   const mobileKeyboard = useFileMobileKeyboard({ editor, isMobile });
   useFileEditorKeybinds({ editor, fileKinds, viewModes, isMobile });
   const fileEditorExtensions = useFileEditorExtensions({ editor, fileComments, fileLanguage, mobileKeyboard, scope, tabs, themes, files, git, isMobile, t });
-  const fileAssets = useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scope, tabs, viewModes, files, isMobile, runtime, t });
+  const fileAssets = useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scope, tabs, viewModes, files, isMobile, t });
   const artifacts = useArtifactPreview({
     draft, fileAssets, fileDocument, fileFreshness, fileKinds, imageFullscreen, imageNavigation, layout, tabs, viewModes,
     files, t,
@@ -137,7 +137,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ visible = true, onCloseFil
   });
   const fileToolbar = useFileToolbar({
     fileAssets, draft, fileKinds, canvasState, viewModes, diagram, editor, fileDocument, filePreviewModes,
-    externalActions, fileSaving, markdownPreview, tabs, fileComments, files, isMobile, runtime, t,
+    externalActions, fileSaving, markdownPreview, tabs, fileComments, files, isMobile, t,
   });
   const fileCanvas = useFileCanvas({
     canvasState, draft, fileAssets, fileDocument, fileKinds, filePreviewModes, filePreviewRendering, fileSaving,
@@ -148,7 +148,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ visible = true, onCloseFil
     fileComments, fileDocument, fileEditorExtensions, filePreviewRendering, markdownPreview, tabs, t,
   });
   const htmlUnavailableContent = () => renderFileHtmlUnavailable({ tabs, viewModes, t });
-  const htmlContent = () => renderFileHtmlPreview({ fileAssets, fileDocument, tabs, runtime, t });
+  const htmlContent = () => renderFileHtmlPreview({ fileAssets, tabs, t });
   const sourceEditor = () => renderFileSourceEditor({
     draft, editor, fileComments, fileDocument, fileEditorExtensions, fileKinds, filePreviewRendering, mobileKeyboard,
     navigationMask, isMobile, t, visible,

@@ -37,7 +37,7 @@ import { getRuntimeKey } from '@/lib/runtime-switch';
 import { sessionTabChatsScope, sessionTabScopeFor, sessionTabSeedFor } from '@/lib/sessionTabScope';
 import { activateSessionTabByIndex, closeSessionTabAndActivateNeighbour } from '@/lib/sessionTabs';
 import { registerCloseTabTarget } from '@/lib/closeTabTarget';
-import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+import { isDesktopShell } from '@/lib/desktop';
 import { toggleSessionRead } from '@/components/session/sessionReadActions';
 import { openSessionInSidePanel } from '@/components/session/sessionSidePanel';
 import { useGlobalSessionsStore, resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
@@ -135,7 +135,7 @@ const SessionTabItem: React.FC<{
                       return;
                     }
                     const directory = resolveGlobalSessionDirectory(tab.session);
-                    if (event.shiftKey && directory && !isVSCodeRuntime()) {
+                    if (event.shiftKey && directory) {
                       openSessionInSidePanel(tab.id, directory, title);
                       return;
                     }

@@ -1902,7 +1902,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': 'Tarayıcınız ilk seferinde izin isteyebilir.',
   'settings.notifications.page.delivery.permissionDenied': 'Bildirim izni reddedildi. Tarayıcı ayarlarınızdan etkinleştirin.',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': 'İzin verildi, ancak bildirimler devre dışı.',
-  'settings.notifications.page.delivery.vscodeHint': 'Etkinleştirildiğinde bildirimler VS Code yerel bildirimleri aracılığıyla teslim edilir.',
   'settings.notifications.page.events.title': 'Bildirim Olayları',
   'settings.notifications.page.events.completionAria': 'Agent tamamlama',
   'settings.notifications.page.events.completionLabel': 'Agent Tamamlama',

@@ -1,5 +1,4 @@
 import type { useComposerSessionScope } from './useComposerSessionScope';
-import type { useComposerRuntime } from './useComposerRuntime';
 import type { useComposerPreferences } from './useComposerPreferences';
 import type { useComposerMobilePanels } from './useComposerMobilePanels';
 import type { useComposerExpansion } from './useComposerExpansion';
@@ -17,7 +16,6 @@ import type { ChatInputProps } from './chatInputProps';
 
 type Dependencies = {
     sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'newSessionDraftOpen' | 'newSessionDraft' | 'setNewSessionDraftTarget'>;
-    runtime: Pick<ReturnType<typeof useComposerRuntime>, 'isVSCode'>;
     mobilePanels: Pick<ReturnType<typeof useComposerMobilePanels>, 'setMobileDraftPicker'>;
     preferences: Pick<ReturnType<typeof useComposerPreferences>, 'isMobile'>;
     expansion: Pick<ReturnType<typeof useComposerExpansion>, 'isDesktopExpanded'>;
@@ -25,16 +23,15 @@ type Dependencies = {
 };
 
 export function useComposerDraftTarget({
-    sessionScope, runtime, mobilePanels, preferences, expansion, props,
+    sessionScope, mobilePanels, preferences, expansion, props,
 }: Dependencies) {
     const { newSessionDraftOpen, newSessionDraft, setNewSessionDraftTarget } = sessionScope;
-    const { isVSCode } = runtime;
     const { setMobileDraftPicker } = mobilePanels;
     const { isMobile } = preferences;
     const { isDesktopExpanded } = expansion;
     const { draftPresentationExiting } = props;
 
-    const showDraftTargetSelectors = newSessionDraftOpen && !isVSCode;
+    const showDraftTargetSelectors = newSessionDraftOpen;
 
     const {
         projects: draftProjects,
@@ -76,10 +73,10 @@ export function useComposerDraftTarget({
     );
 
     const handleCreateSpace = React.useMemo(() => {
-        if (!isolatedSpacesEnabled || isVSCode || !selectedDraftProject || selectedDraftProject.kind === 'chat') return undefined;
+        if (!isolatedSpacesEnabled || !selectedDraftProject || selectedDraftProject.kind === 'chat') return undefined;
         const project = { id: selectedDraftProject.id, path: selectedDraftProject.path };
         return () => setNewSpaceProject(project);
-    }, [isVSCode, isolatedSpacesEnabled, selectedDraftProject]);
+    }, [isolatedSpacesEnabled, selectedDraftProject]);
 
     const [newWorktreeProject, setNewWorktreeProject] = React.useState<{ id: string; path: string } | null>(null);
 
@@ -120,7 +117,6 @@ export function useComposerDraftTarget({
     const showDesktopDraftPresentation = (newSessionDraftOpen || draftPresentationExiting)
         && !isDesktopExpanded
         && !isMobile
-        && !isVSCode
         && !isMiniChatSurface;
 
     const draftPresentationClassName = cn(

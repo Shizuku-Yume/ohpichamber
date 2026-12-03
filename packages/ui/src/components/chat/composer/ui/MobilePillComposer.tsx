@@ -11,7 +11,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useMessageQueueStore } from '@/stores/messageQueueStore';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { isDictationCaptureSupported } from '@/lib/dictation/use-dictation-audio-source';
 import { ComposerAttachmentControls, type ComposerTrackerPicker } from './ComposerAttachmentControls';
 
@@ -21,7 +20,6 @@ export interface MobilePillComposerProps {
     sessionId: string | null;
     newSessionDraftOpen: boolean;
     hasContent: boolean;
-    isVSCode?: boolean;
     canAbort: boolean;
     footerIconButtonClass: string;
     iconSizeClass: string;
@@ -52,7 +50,6 @@ export function MobilePillComposer(props: MobilePillComposerProps) {
         sessionId: currentSessionId,
         newSessionDraftOpen,
         hasContent,
-        isVSCode = false,
         canAbort,
         footerIconButtonClass,
         iconSizeClass,
@@ -75,7 +72,7 @@ export function MobilePillComposer(props: MobilePillComposerProps) {
     const queuesFollowUp = useMessageQueueStore((state) => state.followUpBehavior) === 'queue';
     const sendLabel = t(canAbort && queuesFollowUp ? 'chat.chatInput.actions.queueMessageAria' : 'chat.chatInput.actions.sendMessageAria');
     const dictationEnabled = useConfigStore((state) => state.dictationEnabled);
-    const [dictationSupported] = useState(() => !isVSCodeRuntime() && isDictationCaptureSupported());
+    const [dictationSupported] = useState(() => isDictationCaptureSupported());
     const showDictation = dictationEnabled && dictationSupported;
 
     return (
@@ -99,7 +96,6 @@ export function MobilePillComposer(props: MobilePillComposerProps) {
             <div className="flex h-12 min-w-0 items-center gap-x-0.5 ps-2.5 pe-3.5">
                 <div className="composer-mobile-actions flex flex-shrink-0 items-center">
                     <ComposerAttachmentControls
-                        isVSCode={isVSCode}
                         footerIconButtonClass={footerIconButtonClass}
                         iconSizeClass={iconSizeClass}
                         handlePickLocalFiles={onPickLocalFiles}

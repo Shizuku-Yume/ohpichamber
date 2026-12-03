@@ -2036,7 +2036,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': 'ייתכן שהדפדפן יבקש הרשאה בפעם הראשונה.',
   'settings.notifications.page.delivery.permissionDenied': 'הרשאת ההתראות נדחתה. אפשר להפעיל אותה בהגדרות הדפדפן.',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': 'ההרשאה ניתנה, אבל ההתראות מושבתות.',
-  'settings.notifications.page.delivery.vscodeHint': 'כשאפשרות זו פעילה, ההתראות מוצגות כהתראות מובנות של VS Code.',
   'settings.notifications.page.events.title': 'אירועי התראה',
   'settings.notifications.page.events.completionAria': 'סיום עבודת הסוכן',
   'settings.notifications.page.events.completionLabel': 'סיום עבודת הסוכן',

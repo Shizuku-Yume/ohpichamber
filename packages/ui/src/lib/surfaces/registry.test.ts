@@ -8,7 +8,6 @@ import {
 
 const baseOptions = {
   railOrder: [],
-  isVSCode: false,
   screenWidth: 1200,
   tabs: [],
   sourceControlConnected: true,
@@ -16,21 +15,13 @@ const baseOptions = {
 } as const;
 
 describe('getVisibleContextRailSurfaces', () => {
-  test('hides the walkthrough on VS Code and below the min width', () => {
-    expect(getVisibleContextRailSurfaces({ ...baseOptions, isVSCode: true }).some((s) => s.id === 'walkthrough')).toBe(false);
+  test('hides the walkthrough below the min width', () => {
     expect(
       getVisibleContextRailSurfaces({ ...baseOptions, screenWidth: WALKTHROUGH_MIN_WIDTH - 1 }).some((s) => s.id === 'walkthrough'),
     ).toBe(false);
     expect(
       getVisibleContextRailSurfaces({ ...baseOptions, screenWidth: WALKTHROUGH_MIN_WIDTH }).some((s) => s.id === 'walkthrough'),
     ).toBe(true);
-  });
-
-  test('offers no browser surface inside VS Code', () => {
-    expect(getVisibleContextRailSurfaces(baseOptions).some((s) => s.id === 'browser')).toBe(true);
-    // Nothing that makes the panel worth having works there, so offering it
-    // would promise the panel people see on the desktop.
-    expect(getVisibleContextRailSurfaces({ ...baseOptions, isVSCode: true }).some((s) => s.id === 'browser')).toBe(false);
   });
 
   test('hides content-driven surfaces until a matching tab exists', () => {
@@ -93,13 +84,12 @@ describe('getVisibleContextRailSurfaces', () => {
 
   });
 
-  test('offers Workflows only while the caller says so, and never in VS Code', () => {
+  test('offers Workflows only while the caller says so', () => {
     expect(getVisibleContextRailSurfaces(baseOptions).some((s) => s.id === 'workflows')).toBe(false);
     expect(getVisibleContextRailSurfaces({ ...baseOptions, workflowsShown: true }).some((s) => s.id === 'workflows')).toBe(true);
-    expect(getVisibleContextRailSurfaces({ ...baseOptions, workflowsShown: true, isVSCode: true }).some((s) => s.id === 'workflows')).toBe(false);
   });
 
-  test('appends installed guest panels except on VS Code', () => {
+  test('appends installed guest panels', () => {
     const hello = {
       id: 'plugin:hello' as const,
       mode: 'plugin:hello' as const,
@@ -110,6 +100,5 @@ describe('getVisibleContextRailSurfaces', () => {
       availability: 'always' as const,
     };
     expect(getVisibleContextRailSurfaces({ ...baseOptions, extras: [hello] }).some((s) => s.id === 'plugin:hello')).toBe(true);
-    expect(getVisibleContextRailSurfaces({ ...baseOptions, extras: [hello], isVSCode: true }).some((s) => s.id === 'plugin:hello')).toBe(false);
   });
 });

@@ -114,7 +114,7 @@ export const MobileSessionRow: React.FC<{
   ));
   const projectNamed = useZoneProjectNames();
   const branch = resolveTooltipBranchLabel(row.secondaryMeta, node.worktree?.branch ?? null);
-  const { refLines } = useSessionRefLines(session, node.worktree, false);
+  const { refLines } = useSessionRefLines(session, node.worktree);
   const primaryRef = refLines[0] ?? null;
   const moreRefCount = Math.max(0, refLines.length - 1);
   const refMark = (withLabel: boolean) => (primaryRef ? (

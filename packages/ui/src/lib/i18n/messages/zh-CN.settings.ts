@@ -2005,7 +2005,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': '浏览器可能会在首次使用时请求权限。',
   'settings.notifications.page.delivery.permissionDenied': '通知权限被拒绝。请在浏览器设置中启用。',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': '权限已授予，但通知处于关闭状态。',
-  'settings.notifications.page.delivery.vscodeHint': '启用后，通知将通过 VS Code 原生通知投递。',
   'settings.notifications.page.events.title': '通知事件',
   'settings.notifications.page.events.completionAria': '智能体完成',
   'settings.notifications.page.events.completionLabel': '智能体完成',

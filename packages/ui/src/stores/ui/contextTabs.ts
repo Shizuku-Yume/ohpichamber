@@ -1,5 +1,4 @@
 import { normalizePath } from '@/components/views/files/view/fileViewPaths';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { isContextPanelMode } from '@/lib/surfaces/modes';
 import type { ContextPanelMode } from '@/lib/surfaces/modes';
 import { CONTEXT_ZONE_DEFAULT_WIDTH } from '@/lib/workspace/zones';
@@ -186,7 +185,6 @@ export const sanitizeContextPanelTabs = (tabs: unknown): ContextPanelTab[] => {
   if (!Array.isArray(tabs)) {
     return [];
   }
-  const dropBrowserTabs = isVSCodeRuntime();
 
   const result: ContextPanelTab[] = [];
   const seen = new Set<string>();
@@ -212,10 +210,6 @@ export const sanitizeContextPanelTabs = (tabs: unknown): ContextPanelTab[] => {
     };
 
     if (typeof candidate.mode !== 'string' || !isContextPanelMode(candidate.mode)) {
-      continue;
-    }
-
-    if (dropBrowserTabs && candidate.mode === 'browser') {
       continue;
     }
 

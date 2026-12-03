@@ -11,11 +11,10 @@ type ScopeInput = {
   projects: readonly SearchProject[];
   worktrees: ReadonlyMap<string, WorktreeMetadata[]>;
   knownDirectories: ReadonlySet<string>;
-  isVSCode: boolean;
   nestedSessionOwners?: ReadonlyMap<string, NestedSessionAssociation>;
 };
 
-export function resolveSidebarSearchScope({ projects, worktrees, knownDirectories, isVSCode, nestedSessionOwners }: ScopeInput) {
+export function resolveSidebarSearchScope({ projects, worktrees, knownDirectories, nestedSessionOwners }: ScopeInput) {
   const knownDirectoryKeys = new Set([...knownDirectories].map((directory) => normalizePath(directory)));
   const roots = new Set<string>();
   for (const project of projects) {
@@ -26,7 +25,6 @@ export function resolveSidebarSearchScope({ projects, worktrees, knownDirectorie
     const normalized = normalizePath(directory);
     if (!normalized) return false;
     if (knownDirectoryKeys.has(normalized)) return true;
-    if (isVSCode) return false;
     let candidate: string | null = normalized;
     while (candidate) {
       if (roots.has(candidate) || knownDirectoryKeys.has(candidate)) return true;
@@ -37,10 +35,9 @@ export function resolveSidebarSearchScope({ projects, worktrees, knownDirectorie
   };
   const isSessionAdmitted = (directory: string | null, sessionId?: string): boolean => (
     isAdmitted(directory)
-    || Boolean(!isVSCode && sessionId && nestedSessionOwners?.get(sessionId)?.directory === normalizePath(directory))
+    || Boolean(sessionId && nestedSessionOwners?.get(sessionId)?.directory === normalizePath(directory))
   );
-  const directories = isVSCode ? [...knownDirectories].sort() : undefined;
-  return { directories, available: directories === undefined || directories.length > 0, isAdmitted, isSessionAdmitted };
+  return { directories: undefined, available: true, isAdmitted, isSessionAdmitted };
 }
 
 export function sidebarSearchMetadata(input: {

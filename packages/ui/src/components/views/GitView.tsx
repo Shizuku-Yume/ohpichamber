@@ -61,7 +61,6 @@ import { useWorkingDiffFreshness } from './git/useWorkingDiffFreshness';
 import type { CommitConflictResult } from './git/useCommitActions';
 import type { DiffData } from './diffView/types';
 import type { WalkthroughTarget } from '@/lib/walkthrough/types';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useDraftSpaceTarget } from '@/lib/spaces/useDraftSpaceTarget';
 import { panelContentDirectory } from '@/lib/spaces/space-creation-requests';
 import { useDetectedWorktreeMetadata } from '@/hooks/useDetectedWorktreeRoot';
@@ -233,7 +232,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
  const [opening, setOpening] = React.useState({ active: isActive, count: 0 });
  if (opening.active !== isActive) setOpening({ active: isActive, count: opening.count + (isActive ? 1 : 0) });
  const { t } = useI18n();
- const { git, files, sourceControl, runtime } = useRuntimeAPIs();
+ const { git, files, sourceControl } = useRuntimeAPIs();
  // The panel's tabs belong to the open view's folder; the repository shown is the same folder,
  // except in a draft waiting for a new space: the space once it runs, none while it is made.
  const panelDirectory = useEffectiveDirectory();
@@ -2337,8 +2336,8 @@ const GitViewBody: React.FC<GitViewProps> = ({
  const effectiveDiffLayout: 'inline' | 'side-by-side' = diffLayoutPreference === 'side-by-side' ? 'side-by-side' : 'inline';
  const totalWorkingFileCount = changeEntries.length;
  const hasWorkingChanges = totalWorkingFileCount > 0;
- const showWorkingReviewAction = hasWorkingChanges && Boolean(currentSessionId) && !isMobile && !isVSCodeRuntime();
- const showWorkingWalkthroughAction = hasWorkingChanges && !isMobile && !isVSCodeRuntime();
+ const showWorkingReviewAction = hasWorkingChanges && Boolean(currentSessionId) && !isMobile;
+ const showWorkingWalkthroughAction = hasWorkingChanges && !isMobile;
 
  const workingScopeControl = (
   <ChangeScopeSelector
@@ -2349,7 +2348,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
    branchCount={null}
    commitCount={null}
    prCount={null}
-   showCommitOption={!isVSCodeRuntime()}
    showBranchOption={Boolean(branches?.all?.length)}
    hideStagedOption
    changeRequestTerm={prChangeRequestTerm}
@@ -2421,7 +2419,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
       isApplyingIdentity={isSettingIdentity}
       identityAttention={identityAttention}
       identityApplicability={identityApplicabilityOf}
-      onConfigureRepository={runtime.isVSCode ? undefined : () => setRepositoryConfigurationOpen(true)}
+      onConfigureRepository={() => setRepositoryConfigurationOpen(true)}
       onIdentityMenuOpen={() => void refreshIdentityAccounts(sourceControl, profiles.map((profile) => profile.account))}
       isWorktreeMode={!!worktreeMetadata}
       onOpenStashes={openStashes}
@@ -2525,12 +2523,11 @@ const GitViewBody: React.FC<GitViewProps> = ({
     />
    )}
 
-   {/* VS Code manages Git hosting itself; the webview projects remotes as a system binding without a settings surface. */}
-   {!runtime.isVSCode ? <RepositoryConfigurationDialog
+   <RepositoryConfigurationDialog
     open={isRepositoryConfigurationOpen}
     onOpenChange={setRepositoryConfigurationOpen}
     directory={isActive ? gitDirectory ?? '' : ''}
-   /> : null}
+   />
    <ReviewFlowDialog
     open={reviewDialogOpen}
     onOpenChange={setReviewDialogOpen}

@@ -22,7 +22,6 @@ interface ChangeScopeSelectorProps {
     branchCount: number | null;
     commitCount: number | null;
     prCount: number | null;
-    showCommitOption: boolean;
     showBranchOption: boolean;
     hideStagedOption?: boolean;
     changeRequestTerm: ChangeRequestTerm;
@@ -38,7 +37,6 @@ export const ChangeScopeSelector = React.memo<ChangeScopeSelectorProps>(({
     branchCount,
     commitCount,
     prCount,
-    showCommitOption,
     showBranchOption,
     hideStagedOption = false,
     changeRequestTerm,
@@ -110,14 +108,12 @@ export const ChangeScopeSelector = React.memo<ChangeScopeSelectorProps>(({
                             </span>
                         </DropdownMenuRadioItem>
                     )}
-                    {showCommitOption && (
-                        <DropdownMenuRadioItem value="commit">
-                            <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                                <span>{t('commitComparison.mode')}</span>
-                                <span className="typography-meta text-muted-foreground">{commitCount ?? '…'}</span>
-                            </span>
-                        </DropdownMenuRadioItem>
-                    )}
+                    <DropdownMenuRadioItem value="commit">
+                        <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                            <span>{t('commitComparison.mode')}</span>
+                            <span className="typography-meta text-muted-foreground">{commitCount ?? '…'}</span>
+                        </span>
+                    </DropdownMenuRadioItem>
                     {showBranchOption ? (
                         <DropdownMenuRadioItem value="branch">
                             <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
@@ -126,12 +122,12 @@ export const ChangeScopeSelector = React.memo<ChangeScopeSelectorProps>(({
                             </span>
                         </DropdownMenuRadioItem>
                     ) : null}
-                    {showCommitOption && <DropdownMenuRadioItem value="pr">
+                    <DropdownMenuRadioItem value="pr">
                         <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
                             <span>{t(changeRequestCopy('session.githubIntegration.tabs.pullRequests', changeRequestTerm))}</span>
                             <span className="typography-meta text-muted-foreground">{prCount ?? '…'}</span>
                         </span>
-                    </DropdownMenuRadioItem>}
+                    </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
             </DropdownMenuContent>
         </DropdownMenu>

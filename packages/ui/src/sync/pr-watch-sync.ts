@@ -1,14 +1,10 @@
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { seedGlobalSessionStatusFromHost } from './host-session-status-seed';
 import { applyPrWatches, applyPrWatchSnapshot, prWatchSnapshotSchema, restorePrWatches, takePrWatches } from './pr-watch';
 
-const isPrWatchAvailable = (): boolean => !isVSCodeRuntime();
-
 const hydratePrWatches = async (): Promise<void> => {
-  if (!isPrWatchAvailable()) return;
   const runtimeKey = getRuntimeKey();
   const response = await runtimeFetch('/api/pr-watch', { signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`Pull request watches failed to load (${response.status})`);
@@ -20,7 +16,6 @@ const hydratePrWatches = async (): Promise<void> => {
 };
 
 export const subscribePrWatchSync = (runtimeKey: string): (() => void) => {
-  if (!isPrWatchAvailable()) return () => undefined;
   void hydratePrWatches().catch(() => undefined);
   return subscribeOhpichamberEvents((event) => {
     if (runtimeKey !== getRuntimeKey()) return;

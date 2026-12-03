@@ -16,7 +16,6 @@ import { openSessionLink } from '@/lib/router/openSessionFromRoute';
 import { requestReasoningReveal } from '@/components/chat/search/reasoningReveal';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import type { ConversationResultContext } from '@/components/search/conversationResultContext';
 
@@ -73,7 +72,7 @@ export function SidebarConversationRow({ result, context, mobile = false, search
   const author = search?.author ?? 'any';
   const query = search?.query ?? '';
   const role = author === 'any' || (author === 'reasoning' && !reasoningEnabled) ? null : author;
-  const contentAvailable = messageSearchEnabled && search?.searchIn !== 'titles' && !isVSCodeRuntime();
+  const contentAvailable = messageSearchEnabled && search?.searchIn !== 'titles';
   const expansionKey = JSON.stringify([result.sessionId, query, role, reasoningEnabled, search?.searchIn, contentAvailable, runtimeKey]);
   if (expandedKey !== null && expandedKey !== expansionKey) setExpandedKey(null);
   const showMatches = contentAvailable && Boolean(query.trim()) && expandedKey === expansionKey;

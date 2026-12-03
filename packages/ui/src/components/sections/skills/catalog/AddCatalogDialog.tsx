@@ -1,4 +1,3 @@
-import { isVSCodeRuntime } from '@/lib/desktop';
 import React from 'react';
 import { toast } from '@/components/ui';
 
@@ -137,7 +136,7 @@ export const AddCatalogDialog: React.FC<AddCatalogDialogProps> = ({ open, onOpen
     ? 'none'
     : gitIdentityId;
   const selectedIdentity = gitIdentityProfiles.find((identity) => identity.id === selectedIdentityValue);
-  const showIdentityPicker = (availableIdentities.length > 0 || selectedIdentityValue !== 'none') && !isVSCodeRuntime();
+  const showIdentityPicker = availableIdentities.length > 0 || selectedIdentityValue !== 'none';
 
   const isDuplicate = React.useMemo(() => {
     const normalizedSource = source.trim();

@@ -8,7 +8,6 @@ import { SessionActivityIndicator } from '@/components/session/SessionActivityIn
 import { SessionActivityDuration } from '@/components/session/SessionActivityDuration';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { isSessionPinned } from '@/lib/sessionPins';
 import { getSessionGoal } from '@/lib/sessionGoalMetadata';
 import { getCurrentSessionAssist } from '@/lib/sessionAssistMetadata';
@@ -97,7 +96,6 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
     dragKey,
     children,
   } = props;
-  const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
   const rowTooltip = useScrollDismissedTooltip();
   const node = useLiveSessionNode(structuralNode);
   const session = node.session;
@@ -124,7 +122,7 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
     primaryRef,
     moreRefCount,
     guestMarks,
-  } = useSessionRowContext({ node, projectId, secondaryMeta, renderContext, archivedBucket, isVSCode, sessionDirectory, sessionProjectId, projectRootDirectory });
+  } = useSessionRowContext({ node, projectId, secondaryMeta, renderContext, archivedBucket, sessionDirectory, sessionProjectId, projectRootDirectory });
 
   const sessionRowKey = rowKey ?? session.sessionId;
   const isEditing = editingId === session.sessionId && editingRowKey === sessionRowKey;
@@ -204,7 +202,6 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
     selectionScopeKey,
     archivedBucket,
     isActive,
-    isVSCode,
     mobileVariant,
     needsAttention,
     handleSessionSelect,
@@ -213,10 +210,8 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
   const pendingBadgeCount = (hasPendingPermission ? 1 : 0) + (hasPendingForm ? 1 : 0);
   const badgesOpenRequests = !selectionModeEnabled;
   const badgesAtRowEnd = badgesOpenRequests && !isTwoLineRow && pendingBadgeCount > 0;
-  const hoverRevealsActions = !alwaysShowActions || isVSCode;
-  const vscodeRoomBesideBadges = isVSCode && alwaysShowActions && badgesAtRowEnd;
+  const hoverRevealsActions = !alwaysShowActions;
   const actionLayout = resolveSessionRowActionLayout({
-    isVSCode,
     alwaysShowActions,
     archivedBucket,
     mobileVariant,
@@ -268,7 +263,7 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
     );
   }
 
-  const { alwaysActionPaddingClass, vscodeAlwaysActionPaddingClass, showQuickArchiveAction } = actionLayout;
+  const { alwaysActionPaddingClass, showQuickArchiveAction } = actionLayout;
   const liveStateMark = isSessionActionPending
     ? <SessionActionSpinner aiRenaming={isAiRenaming} />
     : showStatusMarker && !waitingOnUser ? <SessionActivityIndicator state={turnActivity ?? 'unread'} tooltip /> : null;
@@ -346,11 +341,10 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
       badges={badgesAtRowEnd ? null : rowBadges}
       endBadges={badgesAtRowEnd ? rowBadges : null}
       doneHint={showDoneHint ? <DoneHintMark /> : null}
-      metaActionsRoomClass={actionLayout.endBadgeActionsRoomClass}
-      metaPaddingClass={isTimelineRow && alwaysShowActions && !vscodeRoomBesideBadges
+      metaPaddingClass={isTimelineRow && alwaysShowActions
         ? (showQuickArchiveAction ? 'pe-13' : 'pe-7')
         : undefined}
-      hideMetaOnHoverClass={alwaysShowActions && !isVSCode ? '' : actionLayout.coveredMetaFadeClass}
+      hideMetaOnHoverClass={alwaysShowActions ? '' : actionLayout.coveredMetaFadeClass}
       actionsReserveClass={actionLayout.actionsReserveClass}
       actionsMaskClass={actionLayout.actionsMaskClass}
     />
@@ -386,7 +380,7 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
             {treeSlot}
             <div className="flex min-w-0 flex-1 items-center">
               <Tooltip actionsRef={rowTooltip.actionsRef} onOpenChange={rowTooltip.onOpenChange}>
-                <TooltipTrigger asChild closeDelay={0} disabled={isVSCode}>
+                <TooltipTrigger asChild closeDelay={0}>
                   <div
                     role="button"
                     tabIndex={0}
@@ -415,29 +409,27 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
                       interactions.isTouchPressed && 'bg-interactive-hover/70',
                       isTimelineRow || !alwaysShowActions
                         ? undefined
-                        : (isVSCode ? vscodeAlwaysActionPaddingClass : alwaysActionPaddingClass),
+                        : alwaysActionPaddingClass,
                     )}
                   >
                     {rowBody}
                   </div>
                 </TooltipTrigger>
-                {!isVSCode ? (
-                  <TooltipContent side="right" sideOffset={8} className="max-w-xs text-start">
-                    <SessionRowTooltipBody
-                      sessionTitle={sessionTitle}
-                      updatedLabel={sessionUpdatedLabel}
-                      compactUpdatedLabel={sessionCompactUpdatedLabel}
-                      projectLabel={tooltipProjectLabel}
-                      branchLabel={tooltipBranchLabel}
-                      branchInSpace={branchInSpace}
-                      branchPrIconColor={branchPrIconColor}
-                      refLines={refLines}
-                      trackerDirectory={trackerDirectory}
-                      guestMarks={guestMarks}
-                      recap={currentRecap}
-                    />
-                  </TooltipContent>
-                ) : null}
+                <TooltipContent side="right" sideOffset={8} className="max-w-xs text-start">
+                  <SessionRowTooltipBody
+                    sessionTitle={sessionTitle}
+                    updatedLabel={sessionUpdatedLabel}
+                    compactUpdatedLabel={sessionCompactUpdatedLabel}
+                    projectLabel={tooltipProjectLabel}
+                    branchLabel={tooltipBranchLabel}
+                    branchInSpace={branchInSpace}
+                    branchPrIconColor={branchPrIconColor}
+                    refLines={refLines}
+                    trackerDirectory={trackerDirectory}
+                    guestMarks={guestMarks}
+                    recap={currentRecap}
+                  />
+                </TooltipContent>
               </Tooltip>
             </div>
 
@@ -445,13 +437,11 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
             <SessionRowActions
               layout={actionLayout}
               session={session}
-              sessionTitle={sessionTitle}
               archivedBucket={archivedBucket}
               isCurrentSession={isCurrentSession}
               isTimelineRow={isTimelineRow}
               isOneLineTimelineRow={isOneLineTimelineRow}
               alwaysShowActions={alwaysShowActions}
-              isVSCode={isVSCode}
               isInWork={isInWork}
               toggleWork={toggleWork}
               setOpenSidebarMenuKey={setOpenSidebarMenuKey}

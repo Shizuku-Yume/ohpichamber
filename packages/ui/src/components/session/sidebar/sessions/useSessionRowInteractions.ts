@@ -20,7 +20,6 @@ type SessionRowInteractionsInput = {
   selectionScopeKey: string | null;
   archivedBucket: boolean;
   isActive: boolean;
-  isVSCode: boolean;
   mobileVariant: boolean;
   needsAttention: boolean;
   handleSessionSelect: (sessionId: string, sessionDirectory: string | null) => void;
@@ -34,7 +33,6 @@ export function useSessionRowInteractions({
   selectionScopeKey,
   archivedBucket,
   isActive,
-  isVSCode,
   mobileVariant,
   needsAttention,
   handleSessionSelect,
@@ -43,7 +41,6 @@ export function useSessionRowInteractions({
   const session = node.session;
   const [isTouchPressed, setIsTouchPressed] = React.useState(false);
   const prefetchSessionMessages = usePrefetchSessionMessages();
-  const prefetchOnPressDisabled = isVSCode;
   const hoverPrefetch = useSessionHoverPrefetch();
 
   const selectionModeEnabled = useSessionMultiSelectStore((state) => state.enabled);
@@ -81,7 +78,7 @@ export function useSessionRowInteractions({
       toggleRowSelected(session.sessionId, selectionScopeKey, collectNodeDescendantIds(node), sessionRowKey);
       return;
     }
-    if (event?.shiftKey && !isVSCode && sessionDirectory) {
+    if (event?.shiftKey && sessionDirectory) {
       handleOpenInSidePanel();
       return;
     }
@@ -110,7 +107,6 @@ export function useSessionRowInteractions({
       event.button === 0
       && !isActive
       && !selectionModeEnabled
-      && !prefetchOnPressDisabled
       && sessionDirectory
       && !getSyncSessionMaterializationStatus(session.sessionId, sessionDirectory).renderable
     ) {

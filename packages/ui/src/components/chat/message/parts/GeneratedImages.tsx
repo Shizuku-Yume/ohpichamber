@@ -3,7 +3,6 @@ import React from 'react';
 import { toast } from '@/components/ui';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { lazyWithChunkRecovery } from '@/lib/chunkLoadRecovery';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useDeviceInfo } from '@/lib/device';
 import { useI18n } from '@/lib/i18n';
 import type { CanonicalToolView } from './toolView';
@@ -75,11 +74,9 @@ function GeneratedImage({ part, path, directory, onShowPopup }: {
     }, [directory, part.messageID, part.sessionID, path, t]);
     return (
         <div className="group/generated-image">
-            {isVSCodeRuntime() ? null : (
-                <div className="flex h-6 items-center justify-end opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/generated-image:opacity-100 pointer-coarse:opacity-100">
-                    <ToolbarTooltipButton label={t('chat.image.download')} icon="download" onClick={() => { void handleDownload(); }} />
-                </div>
-            )}
+            <div className="flex h-6 items-center justify-end opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/generated-image:opacity-100 pointer-coarse:opacity-100">
+                <ToolbarTooltipButton label={t('chat.image.download')} icon="download" onClick={() => { void handleDownload(); }} />
+            </div>
             <MarkdownContent
                 content={content}
                 mediaMode="assistant"

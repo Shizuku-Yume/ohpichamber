@@ -166,17 +166,16 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
     useComposerFocus({ props, sessionScope, preferences, column, editorState, mobilePanels });
     useComposerAbortPrompt({ sessionScope });
     const fileDrop = useComposerFileDrop({
-        draftText, dropState, editorState, sessionScope, editorActions,
+        draftText, dropState, editorState, sessionScope,
         fileIntake,
     });
-    const filePicker = useComposerFilePicker({ fileIntake, runtime, i18n });
+    const filePicker = useComposerFilePicker({ fileIntake });
     const referenceActions = useComposerReferenceActions({
         referenceDrafts, sessionScope, i18n, editorState, draftText, column, language,
         attachmentPreview, mentionAttachments, fileIntake, referencePicker, referencePickerState,
-        runtime,
     });
     const draftTarget = useComposerDraftTarget({
-        sessionScope, runtime, mobilePanels, preferences, expansion, props,
+        sessionScope, mobilePanels, preferences, expansion, props,
     });
     const mobileActions = useComposerMobileActions({
         dictationState, autocompleteState, largePasteState, historySearchState, editorState, draftText,
@@ -189,7 +188,7 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
     });
     const controls = useComposerControls({
         editorState, mobilePanels, draftText, i18n, preferences, expansion, permissionSettings,
-        sessionScope, mobileShell, runtime, draftHistory,
+        sessionScope, mobileShell, draftHistory,
     });
     usePendingDraftDictation({
         draftId: sessionScope.newSessionDraftOpen ? sessionScope.newSessionDraft.draftId : null,
@@ -211,7 +210,7 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
                 historySearchState, largePasteState, column, autocompleteState, dropState, i18n,
                 editorState, draftText, mobilePanels, sessionScope, sessionLifecycle, draftHistory,
                 mobileActions, inlineContext, sendActions, expansion, preferences, draftTarget,
-                controls, props, mobileShell, language, sendAvailability, runtime, referenceActions,
+                controls, props, mobileShell, language, sendAvailability, referenceActions,
                 rows, filePicker, referencePicker, editorActions, completions, fileDrop, parallelRun,
                 editorHandlers, paste, dictation, selection,
             })}

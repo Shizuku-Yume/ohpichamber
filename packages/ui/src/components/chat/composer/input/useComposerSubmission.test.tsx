@@ -234,7 +234,7 @@ describe('useComposerSubmission control command draft retention', () => {
 
     const unavailable = (): never => { throw new Error('control command tests must not call runtime APIs'); };
     const runtime: RuntimeAPIs = {
-        runtime: { platform: 'web', isDesktop: false, isVSCode: false },
+        runtime: { platform: 'web', isDesktop: false },
         get terminal() { return unavailable(); }, get git() { return unavailable(); },
         get files() {
             // SAFETY: the hook never touches file APIs on the control path; any

@@ -1,5 +1,4 @@
 import React from 'react';
-import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import { cn } from '@/lib/utils';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -22,7 +21,6 @@ export const OpenSubtaskButton: React.FC<{
     const fallbackDirectory = useDirectoryStore((state) => state.currentDirectory);
     const currentDirectory = directory ?? selection.directory ?? fallbackDirectory;
     const column = useChatColumnActions();
-    const runtime = React.useContext(RuntimeAPIContext);
 
     const sessionTitle = useGlobalSessionsStore((state) => state.entityById.get(sessionId)?.title?.trim() || null);
     const agentType = agent ?? 'subagent';
@@ -42,7 +40,7 @@ export const OpenSubtaskButton: React.FC<{
             column.openSession(sessionId, currentDirectory);
             return;
         }
-        if (isMobile || runtime?.runtime.isVSCode) {
+        if (isMobile) {
             useSessionUIStore.getState().setCurrentSession(sessionId, currentDirectory);
             return;
         }

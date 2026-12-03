@@ -50,7 +50,6 @@ mock.module('@/stores/useAgentsStore', () => ({
   useAgentsStore: <R,>(selector: (state: { loadAgents: () => Promise<void> }) => R): R => selector({ loadAgents: async () => undefined }),
 }));
 mock.module('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-mock.module('@/lib/desktop', () => ({ isVSCodeRuntime: () => false }));
 mock.module('@/lib/device', () => ({ useDeviceInfo: () => ({ isMobile: false }) }));
 mock.module('@/stores/useUIStore', () => ({
   useUIStore: <R,>(selector: (state: { isMobile: boolean }) => R): R => selector({ isMobile: false }),

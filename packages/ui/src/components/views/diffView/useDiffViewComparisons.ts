@@ -15,7 +15,6 @@ import { isDocumentVersions } from '../files/documentVersions';
 import { isOfficePreviewFile } from '@/lib/toolHelpers';
 import { useComparisonReview } from '@/components/review/useChangeRequestReview';
 import { useChangeRequestTerm } from '@/lib/source-control/providers/registry';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { usePullRequestSelectionStore } from '@/stores/usePullRequestSelectionStore';
 import { hasSameSourceControlReadContext } from '@/lib/source-control/identity';
 import { diffCommentOriginFromSource } from '@/lib/diffCommentOrigin';
@@ -112,7 +111,7 @@ export function useDiffViewComparisons({
             usePullRequestSelectionStore.getState().clearDiffContext(effectiveDirectory, requestedContext);
         }
     }, [activeRequestedContext, binding.status, effectiveDirectory, requestedContext]);
-    const prComparison = usePullRequestComparison(effectiveDirectory ?? null, currentBranch, activeRequestedContext ?? (binding.status === 'ready' ? binding.contexts[0] : null) ?? null, visible && activeDiffScope === 'pr' && !isVSCodeRuntime(), activeRequestedContext && requestedPr && hasSameSourceControlReadContext(activeRequestedContext, requestedPr.context) ? requestedPr.source : undefined);
+    const prComparison = usePullRequestComparison(effectiveDirectory ?? null, currentBranch, activeRequestedContext ?? (binding.status === 'ready' ? binding.contexts[0] : null) ?? null, visible && activeDiffScope === 'pr', activeRequestedContext && requestedPr && hasSameSourceControlReadContext(activeRequestedContext, requestedPr.context) ? requestedPr.source : undefined);
     const pullRequestContext = prComparison.readContext;
     const selectedPr = prComparison.selectedSource;
     const prChangeRequestTerm = useChangeRequestTerm(prComparison.provider);
@@ -125,16 +124,10 @@ export function useDiffViewComparisons({
     } = useRequestedCommitComparison({
         directory: effectiveDirectory ?? null,
         branch: currentBranch,
-        enabled: visible && activeDiffScope === 'commit' && !isVSCodeRuntime(),
+        enabled: visible && activeDiffScope === 'commit',
         requestedHash: commentJump?.commitHash,
         commitLimit,
     });
-    React.useEffect(() => {
-        if ((activeDiffScope === 'commit' || activeDiffScope === 'pr') && isVSCodeRuntime()) {
-            setActiveDiffScope('working');
-            onDiffScopeChange?.('working');
-        }
-    }, [activeDiffScope, onDiffScopeChange, setActiveDiffScope]);
     const branches = useGitStore((state) => (effectiveDirectory ? state.directories.get(effectiveDirectory)?.branches ?? null : null));
     const isLoadingBranches = useGitStore((state) => (effectiveDirectory ? state.directories.get(effectiveDirectory)?.isLoadingBranches ?? false : false));
 
@@ -163,19 +156,18 @@ export function useDiffViewComparisons({
     } = useBranchComparisonBase(
         effectiveDirectory ?? null,
         currentBranch,
-        visible && !isVSCodeRuntime() && isGitRepo !== false,
+        visible && isGitRepo !== false,
         { branches, remoteNames, primaryRemote: binding.contexts[0]?.primaryRemote, readContext: binding.contexts[0] ?? null },
         commentJump?.branchBase,
     );
-    const asksBranchPullRequest = visible && !isVSCodeRuntime() && isGitRepo !== false;
+    const asksBranchPullRequest = visible && isGitRepo !== false;
     useBranchPullRequestRequest(asksBranchPullRequest ? effectiveDirectory ?? null : null, asksBranchPullRequest ? currentBranch : null, binding);
-    const showBranchOption = !isVSCodeRuntime() && isBranchScopeAvailable(currentBranch, qualifiedBranchBase);
+    const showBranchOption = isBranchScopeAvailable(currentBranch, qualifiedBranchBase);
     React.useEffect(() => {
         if (diffScope === null && showBranchOption) setActiveDiffScope('branch');
     }, [diffScope, setActiveDiffScope, showBranchOption]);
     const isBranchStatusResolved = status !== null;
-    const branchScopeDefinitelyUnavailable = isVSCodeRuntime()
-        || isGitRepo === false
+    const branchScopeDefinitelyUnavailable = isGitRepo === false
         || branchMetadataExhausted
         || isBranchScopeDefinitelyUnavailable(
             currentBranch,
@@ -210,8 +202,8 @@ export function useDiffViewComparisons({
     );
     const {
         review: changeRequestReview, provider: reviewProvider,
-    } = useComparisonReview(prComparison, effectiveDirectory, visible && activeDiffScope === 'pr' && !isVSCodeRuntime());
-    const comparison = useGitComparison(effectiveDirectory ?? null, comparisonSource, visible && !isVSCodeRuntime(), activeDiffScope === 'branch' ? branchRevision : '', prComparison.readContext, prComparison.provider);
+    } = useComparisonReview(prComparison, effectiveDirectory, visible && activeDiffScope === 'pr');
+    const comparison = useGitComparison(effectiveDirectory ?? null, comparisonSource, visible, activeDiffScope === 'branch' ? branchRevision : '', prComparison.readContext, prComparison.provider);
     const { fetchDiff: loadComparisonDiff, fetchFullFile: loadComparisonFullFile, fetchVersions: loadComparisonVersions } = comparison;
     const commitFiles = activeDiffScope === 'commit' ? comparison.files : null;
     const commitFilesError = activeDiffScope === 'commit' ? comparison.error : null;

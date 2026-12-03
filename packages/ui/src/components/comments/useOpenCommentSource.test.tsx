@@ -57,17 +57,6 @@ const render = async (runtime: RuntimeAPIs, mobile?: MobileAppActions) => {
 };
 
 const webAPIs = async () => (await import('../../../../web/src/api/index')).createWebAPIs();
-const vscodeAPIs = async (opened: Array<[string, number | undefined]>): Promise<RuntimeAPIs> => {
-    const web = await webAPIs();
-    return {
-        ...web,
-        runtime: { ...web.runtime, platform: 'vscode', isVSCode: true },
-        editor: {
-            openFile: async (path: string, line?: number) => { opened.push([path, line]); },
-            openDiff: async () => undefined,
-        },
-    };
-};
 const mobileActions = (opened: string[]): MobileAppActions => ({
     openChanges: () => { opened.push('changes'); },
     openFiles: () => { opened.push('files'); },
@@ -150,19 +139,6 @@ test('a turn comment opens that turn, and offers nothing when the turn is unknow
     expect(tabs().at(-1)).toMatchObject({ mode: 'git', diffScope: 'turn' });
     // Never a branch comparison.
     expect(useUIStore.getState().pendingCommentLocation).toBeNull();
-});
-
-test('VS Code opens a file comment in its editor, and offers no comparison it cannot show', async () => {
-    const opened: Array<[string, number | undefined]> = [];
-    await render(await vscodeAPIs(opened));
-
-    await act(async () => source.open({ fileLabel: 'src/app.ts', startLine: 7, origin: { kind: 'working-tree' } }));
-
-    expect(opened).toEqual([['/repo/src/app.ts', 7]]);
-    expect(tabs()).toEqual([]);
-    expect(source.canOpen({ source: 'diff', origin: { kind: 'working-tree', staged: true } })).toBe(true);
-    expect(source.canOpen({ source: 'diff', origin: { kind: 'commit', hash: 'b'.repeat(40) } })).toBe(false);
-    expect(source.canOpen({ source: 'plan' })).toBe(false);
 });
 
 test("the phone's Changes takes a comparison comment, and Files a file comment", async () => {

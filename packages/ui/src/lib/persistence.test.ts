@@ -131,7 +131,7 @@ const registerSettingsApi = (
   load: () => Promise<{ settings: SettingsPayload; source: 'web' | 'vscode' }> = async () => ({ settings: {}, source: 'web' }),
 ): void => {
   registerRuntimeAPIs({
-    runtime: { platform: 'web', isDesktop: false, isVSCode: false },
+    runtime: { platform: 'web', isDesktop: false },
     settings: {
       load,
       save,

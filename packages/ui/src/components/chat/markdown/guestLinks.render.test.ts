@@ -14,13 +14,15 @@ globalThis.fetch = async (input) => {
   if (url.pathname === '/api/location') return Response.json({ directory: '/project' });
   throw new Error(`Unexpected guest link request: ${url.pathname}`);
 };
-Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator,
+Object.assign(globalThis, {
+  window: browser, document: browser.document, navigator: browser.navigator,
   localStorage: browser.localStorage, sessionStorage: browser.sessionStorage, HTMLElement: browser.HTMLElement,
   HTMLAnchorElement: browser.HTMLAnchorElement, Element: browser.Element, Node: browser.Node, Text: browser.Text,
   SVGElement: browser.SVGElement, MutationObserver: browser.MutationObserver, DOMParser: browser.DOMParser,
   Event: browser.Event, CustomEvent: browser.CustomEvent, Range: browser.Range,
   XMLSerializer: browser.XMLSerializer, IntersectionObserver: browser.IntersectionObserver, ResizeObserver: browser.ResizeObserver,
-  requestAnimationFrame: browser.requestAnimationFrame.bind(browser), cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser) });
+  requestAnimationFrame: browser.requestAnimationFrame.bind(browser), cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser)
+});
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 Object.defineProperty(globalThis, 'customElements', { configurable: true, value: browser.customElements });
 const state = { codeBlockLineWrap: false, tableCellWrap: true, copyMessagesAsPlainText: false, mermaidRenderingMode: 'svg', setCodeBlockLineWrap: () => undefined, setTableCellWrap: () => undefined, openContextFile: () => undefined, openContextFileAtLine: () => undefined };
@@ -39,7 +41,7 @@ mock.module('@/components/sourceBoard/openTrackerItem', () => ({
   useOpenProjectOnBoard: () => null,
   useOpenTrackerItem: () => () => undefined,
 }));
-mock.module('@/hooks/useRuntimeAPIs', () => ({ useRuntimeAPIs: () => ({ runtime: { isVSCode: false }, editor: undefined }) }));
+mock.module('@/hooks/useRuntimeAPIs', () => ({ useRuntimeAPIs: () => ({ runtime: { platform: 'web', isDesktop: false }, editor: undefined }) }));
 const opened: string[] = [];
 mock.module('../useOpenChatLink', () => ({ useOpenChatLink: () => (href: string) => { opened.push(href); } }));
 mock.module('@/contexts/useThemeSystem', () => ({ useOptionalThemeSystem: () => ({ currentTheme: getDefaultTheme(false) }) }));

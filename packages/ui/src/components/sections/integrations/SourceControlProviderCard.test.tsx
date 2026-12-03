@@ -192,7 +192,7 @@ describe('SourceControlProviderCard', () => {
     changeRequestListStatuses: unexpected,
   };
   const apis: RuntimeAPIs = {
-    runtime: { platform: 'web', isDesktop: false, isVSCode: false }, sourceControl,
+    runtime: { platform: 'web', isDesktop: false }, sourceControl,
     get git() { return unexpected(); }, get terminal() { return unexpected(); },
     get files() { return unexpected(); },
     // The directory store loads with Settings and may persist the home folder it

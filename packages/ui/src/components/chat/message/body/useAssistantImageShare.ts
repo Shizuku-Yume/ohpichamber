@@ -3,7 +3,6 @@ import type { Part } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { useOptionalThemeSystem } from '@/contexts/useThemeSystem';
-import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { assistantTextSegments } from '@/lib/messages/messageText';
 import { problemMessage } from '@/lib/problemMessage';
 import { buildTurnImageExportSource, resolveMessageImageExportWidth, saveMessageImageExport } from '../imageExport';
@@ -24,7 +23,6 @@ export const useAssistantImageShare = ({
 }) => {
     const { t } = useI18n();
     const theme = useOptionalThemeSystem()?.currentTheme;
-    const vscodeApi = useRuntimeAPIs().vscode;
     const slice = React.useContext(MessageSliceContext);
 
     const shareMessageAsImage = React.useCallback(
@@ -36,7 +34,6 @@ export const useAssistantImageShare = ({
                     source: sourceElement,
                     width: resolveMessageImageExportWidth(messageContentRef.current ?? sourceElement),
                     fileName: `message-${messageId}.png`,
-                    vscode: vscodeApi,
                 });
                 if (result === 'saved') toast.success(t('chat.messageBody.toast.imageSaved'));
             } catch (error) {
@@ -44,7 +41,7 @@ export const useAssistantImageShare = ({
                 toast.error(problemMessage(error, t('chat.messageBody.toast.generateImageFailed')));
             }
         },
-        [messageContentRef, messageId, messageTextContentRef, t, vscodeApi]
+        [messageContentRef, messageId, messageTextContentRef, t]
     );
 
     const shareTextAsImage = React.useCallback(

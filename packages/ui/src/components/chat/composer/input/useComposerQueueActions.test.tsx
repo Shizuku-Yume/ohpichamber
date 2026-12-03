@@ -152,7 +152,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
 
     const unavailable = (): never => { throw new Error('queued edit/send-now must not call runtime APIs'); };
     const runtime: RuntimeAPIs = {
-        runtime: { platform: 'web', isDesktop: false, isVSCode: false },
+        runtime: { platform: 'web', isDesktop: false },
         get terminal() { return unavailable(); }, get git() { return unavailable(); },
         get files() {
             // SAFETY: the hook destructures `files` at render time but never calls it on the

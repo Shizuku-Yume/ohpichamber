@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useFrameAnnotation } from '@/components/browser/useFrameAnnotation';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import type { BrowserAnnotationPayload } from '@/lib/browser/contract';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/stores/useUIStore';
@@ -429,10 +428,8 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
     }, [partId]);
 
     // On a phone the page is already as wide as the screen, so neither a
-    // bigger view nor a saved file helps there. VS Code has no save route for
-    // HTML, so it offers no download either.
+    // bigger view nor a saved file helps there.
     const isMobile = useUIStore((state) => state.isMobile);
-    const canDownload = !isVSCodeRuntime();
     const handleDownload = React.useCallback(async () => {
         const fileName = htmlRenderFileName(title);
         // The saved page carries the theme it was viewed in, so it opens the
@@ -482,7 +479,7 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
         answerRenderedPage({ sessionId: part.sessionID, callId: part.callID, notDrawn: errors })
             .then(() => setNotDrawnReport('sent'), () => setNotDrawnReport('failed'));
     }, [decline, notDrawnReport, part.callID, part.sessionID, waiting]);
-    const canAnnotate = !isVSCodeRuntime() && loadedHtml !== null && !notDrawn;
+    const canAnnotate = loadedHtml !== null && !notDrawn;
     // The page puts Decline beside its own last button; only a page without
     // one gets it under the page. Unknown until the page has loaded.
     const [declineInPage, setDeclineInPage] = React.useState<boolean | null>(null);
@@ -515,9 +512,7 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
                     {notDrawn ? null : (
                         <ToolbarTooltipButton label={t('chat.htmlRender.fullscreen')} icon="fullscreen" onClick={() => setFullscreen(true)} />
                     )}
-                    {canDownload ? (
-                        <ToolbarTooltipButton label={t('chat.htmlRender.download')} icon="download" onClick={() => { void handleDownload(); }} />
-                    ) : null}
+                    <ToolbarTooltipButton label={t('chat.htmlRender.download')} icon="download" onClick={() => { void handleDownload(); }} />
                 </div>
             )}
             <PageSelectionScope messageId={messageId} partId={partId} className={cn('relative', notDrawn && 'hidden')} style={{ height }}>

@@ -18,7 +18,6 @@ import {
 import { Icon } from "@/components/icon/Icon";
 import {
     isDesktopShell,
-    isVSCodeRuntime,
     isWebRuntime,
     usesFramelessElectronChrome,
     type DesktopWindowControlsPosition,
@@ -215,14 +214,13 @@ export const OhPiChamberVisualSettings: React.FC<OhPiChamberVisualSettingsProps>
         return visibleSettings.includes(setting);
     };
 
-    const isVSCode = isVSCodeRuntime();
-    const hasThemeSettings = shouldShow('theme') && !isVSCode;
+    const hasThemeSettings = shouldShow('theme');
     const showWindowControlsPositionSetting = shouldShow('windowControlsPosition') && showWindowControlsPosition;
     const hasLocalizationSettings = shouldShow('theme') || shouldShow('timeFormat') || shouldShow('weekStart');
     const hasLayoutSettings = shouldShow('fontSize') || shouldShow('terminalFontSize') || shouldShow('editorFontSize') || shouldShow('spacing') || (shouldShow('scrollbars') && !hasThemeSettings) || (shouldShow('inputBarOffset') && isMobile);
-    const showPwaInstallNameSetting = shouldShow('pwaInstallName') && isWebRuntime() && browserTab && !isDesktopShell() && !isVSCode;
-    const showPwaOrientationSetting = shouldShow('pwaOrientation') && isWebRuntime() && !isDesktopShell() && !isVSCode;
-    const showMobileKeyboardModeSetting = shouldShow('mobileKeyboardMode') && isWebRuntime() && !isDesktopShell() && !isVSCode && supportsMobileKeyboardResizeContent();
+    const showPwaInstallNameSetting = shouldShow('pwaInstallName') && isWebRuntime() && browserTab && !isDesktopShell();
+    const showPwaOrientationSetting = shouldShow('pwaOrientation') && isWebRuntime() && !isDesktopShell();
+    const showMobileKeyboardModeSetting = shouldShow('mobileKeyboardMode') && isWebRuntime() && !isDesktopShell() && supportsMobileKeyboardResizeContent();
     const [pwaInstallName, setPwaInstallName] = React.useState('');
     const [pwaOrientation, setPwaOrientation] = React.useState<'system' | 'portrait' | 'landscape'>('system');
     const selectedTimeFormatLabel = React.useMemo(() => {
@@ -351,444 +349,444 @@ export const OhPiChamberVisualSettings: React.FC<OhPiChamberVisualSettingsProps>
 
     return (
         <>
-                {hasThemeSettings && (
-                    <ThemeAppearancePicker />
-                )}
+            {hasThemeSettings && (
+                <ThemeAppearancePicker />
+            )}
 
-                {hasLayoutSettings && (
-                    <SettingsSection title={t('settings.ohpichamber.visual.section.densityAndType')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
-                        {(shouldShow('fontSize') && !isMobile) || shouldShow('terminalFontSize') ? (
-                            <SettingsTwoColumn>
-                                {shouldShow('fontSize') && !isMobile && (
-                                    <SettingsStackedField
-                                        label={t('settings.ohpichamber.visual.field.interfaceFont')}
-                                        description={uiFont === CUSTOM_FONT_ID ? t('settings.ohpichamber.visual.field.customFontHint') : undefined}
-                                        descriptionPlacement="after"
-                                        settingsItem="appearance.interface-font-size"
-                                        controlClassName="w-full flex-wrap"
-                                    >
-                                        <Select value={uiFont} onValueChange={(value) => setUiFont(value as UiFontOption)}>
-                                            <SelectTrigger aria-label={t('settings.ohpichamber.visual.field.selectInterfaceFontAria')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
-                                                <SelectValue>{uiFont === CUSTOM_FONT_ID ? t('settings.ohpichamber.visual.field.customFont') : UI_FONT_OPTIONS.find((option) => option.id === uiFont)?.label}</SelectValue>
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {UI_FONT_OPTIONS.map((option) => (
-                                                    <SelectItem key={option.id} value={option.id} disabled={webFontsBlocked && Boolean(option.source)}>
-                                                        <span style={{ fontFamily: option.stack }}>{option.label}</span>
-                                                    </SelectItem>
-                                                ))}
-                                                <SelectItem value={CUSTOM_FONT_ID}>{t('settings.ohpichamber.visual.field.customFont')}</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <Button size="sm"
-                                            type="button"
-                                            variant="ghost"
-                                            onClick={() => setUiFont(DEFAULT_UI_FONT)}
-                                            disabled={uiFont === DEFAULT_UI_FONT}
-                                            className={SETTINGS_ICON_BUTTON_CLASS}
-                                            aria-label={t('settings.ohpichamber.visual.actions.resetInterfaceFontAria')}
-                                            title={t('settings.common.actions.reset')}
-                                        >
-                                            <Icon name="restart" className="h-3.5 w-3.5" />
-                                        </Button>
-                                        {uiFont === CUSTOM_FONT_ID ? (
-                                            <Input
-                                                value={customUiFont}
-                                                onChange={(event) => setCustomUiFont(event.target.value)}
-                                                placeholder={t('settings.ohpichamber.visual.field.customFontPlaceholder')}
-                                                aria-label={t('settings.ohpichamber.visual.field.customFontAria')}
-                                                spellCheck={false}
-                                                autoComplete="off"
-                                                className="h-8 basis-full rounded-md px-3"
-                                            />
-                                        ) : null}
-                                    </SettingsStackedField>
-                                )}
-                                {shouldShow('terminalFontSize') && (
-                                    <SettingsStackedField
-                                        label={t('settings.ohpichamber.visual.field.codeFont')}
-                                        description={monoFont === CUSTOM_FONT_ID ? t('settings.ohpichamber.visual.field.customFontHint') : undefined}
-                                        descriptionPlacement="after"
-                                        controlClassName="w-full flex-wrap"
-                                    >
-                                        <Select value={monoFont} onValueChange={(value) => setMonoFont(value as MonoFontOption)}>
-                                            <SelectTrigger aria-label={t('settings.ohpichamber.visual.field.selectCodeFontAria')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
-                                                <SelectValue>{monoFont === CUSTOM_FONT_ID ? t('settings.ohpichamber.visual.field.customFont') : CODE_FONT_OPTIONS.find((option) => option.id === monoFont)?.label}</SelectValue>
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {CODE_FONT_OPTIONS.map((option) => (
-                                                    <SelectItem key={option.id} value={option.id} disabled={webFontsBlocked && Boolean(option.source)}>
-                                                        <span style={{ fontFamily: option.stack }}>{option.label}</span>
-                                                    </SelectItem>
-                                                ))}
-                                                <SelectItem value={CUSTOM_FONT_ID}>{t('settings.ohpichamber.visual.field.customFont')}</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <Button size="sm"
-                                            type="button"
-                                            variant="ghost"
-                                            onClick={() => setMonoFont(DEFAULT_MONO_FONT)}
-                                            disabled={monoFont === DEFAULT_MONO_FONT}
-                                            className={SETTINGS_ICON_BUTTON_CLASS}
-                                            aria-label={t('settings.ohpichamber.visual.actions.resetCodeFontAria')}
-                                            title={t('settings.common.actions.reset')}
-                                        >
-                                            <Icon name="restart" className="h-3.5 w-3.5" />
-                                        </Button>
-                                        {monoFont === CUSTOM_FONT_ID ? (
-                                            <Input
-                                                value={customMonoFont}
-                                                onChange={(event) => setCustomMonoFont(event.target.value)}
-                                                placeholder={t('settings.ohpichamber.visual.field.customFontPlaceholder')}
-                                                aria-label={t('settings.ohpichamber.visual.field.customFontAria')}
-                                                spellCheck={false}
-                                                autoComplete="off"
-                                                className="h-8 basis-full rounded-md px-3"
-                                            />
-                                        ) : null}
-                                    </SettingsStackedField>
-                                )}
-                            </SettingsTwoColumn>
-                        ) : null}
-                        {webFontsBlocked && ((shouldShow('fontSize') && !isMobile) || shouldShow('terminalFontSize')) ? (
-                            <p className={SETTINGS_HELPER_CLASS}>{t('settings.ohpichamber.visual.field.webFontsEnterprise')}</p>
-                        ) : null}
-
-                        {(shouldShow('fontSize') && !isMobile) || shouldShow('terminalFontSize') || shouldShow('editorFontSize') ? (
-                            <SettingsTwoColumn>
-                                {shouldShow('fontSize') && !isMobile && (
-                                    <SettingsStackedField
-                                        label={t('settings.ohpichamber.visual.field.interfaceFontSize')}
-                                        controlClassName="w-full"
-                                    >
-                                        <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
-                                            <NumberInput
-                                                value={fontSize}
-                                                onValueChange={setFontSize}
-                                                min={50}
-                                                max={200}
-                                                step={5}
-                                                className={SETTINGS_WIDTH_NUMBER_CLASS}
-                                                aria-label={t('settings.ohpichamber.visual.field.fontSizePercentageAria')}
-                                            />
-                                            <span className={SETTINGS_NUMBER_UNIT_CLASS}>%</span>
-                                            <Button size="sm"
-                                                type="button"
-                                                variant="ghost"
-                                                onClick={() => setFontSize(100)}
-                                                disabled={fontSize === 100}
-                                                className={SETTINGS_ICON_BUTTON_CLASS}
-                                                aria-label={t('settings.ohpichamber.visual.actions.resetFontSizeAria')}
-                                                title={t('settings.common.actions.reset')}
-                                            >
-                                                <Icon name="restart" className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    </SettingsStackedField>
-                                )}
-                                {shouldShow('fontSize') && !isMobile && (
-                                    <SettingsStackedField
-                                        label={t('settings.ohpichamber.visual.field.chatFontSize')}
-                                        settingsItem="appearance.chat-font-size"
-                                        controlClassName="w-full"
-                                    >
-                                        <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
-                                            <NumberInput
-                                                value={chatFontSize}
-                                                onValueChange={setChatFontSize}
-                                                min={50}
-                                                max={200}
-                                                step={5}
-                                                className={SETTINGS_WIDTH_NUMBER_CLASS}
-                                                aria-label={t('settings.ohpichamber.visual.field.chatFontSizePercentageAria')}
-                                            />
-                                            <span className={SETTINGS_NUMBER_UNIT_CLASS}>%</span>
-                                            <Button size="sm"
-                                                type="button"
-                                                variant="ghost"
-                                                onClick={() => setChatFontSize(100)}
-                                                disabled={chatFontSize === 100}
-                                                className={SETTINGS_ICON_BUTTON_CLASS}
-                                                aria-label={t('settings.ohpichamber.visual.actions.resetChatFontSizeAria')}
-                                                title={t('settings.common.actions.reset')}
-                                            >
-                                                <Icon name="restart" className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    </SettingsStackedField>
-                                )}
-                                {shouldShow('fontSize') && !isMobile && (
-                                    <SettingsStackedField
-                                        label={t('settings.ohpichamber.visual.field.interfaceFontWeight')}
-                                        info={t('settings.ohpichamber.visual.field.interfaceFontWeightInfo')}
-                                        settingsItem="appearance.interface-font-weight"
-                                        controlClassName="w-full"
-                                    >
-                                        <SettingsChipGroup
-                                            value={uiFontWeight}
-                                            onChange={setUiFontWeight}
-                                            aria-label={t('settings.ohpichamber.visual.field.interfaceFontWeight')}
-                                            options={UI_FONT_WEIGHT_OPTIONS.map((weight) => ({
-                                                value: weight,
-                                                label: t(UI_FONT_WEIGHT_LABEL_KEYS[weight]),
-                                            }))}
-                                        />
-                                    </SettingsStackedField>
-                                )}
-                                {shouldShow('terminalFontSize') && (
-                                    <SettingsStackedField
-                                        label={t('settings.ohpichamber.visual.field.terminalFontSize')}
-                                        settingsItem="appearance.terminal-font-size"
-                                        controlClassName="w-full"
-                                    >
-                                        <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
-                                            <NumberInput
-                                                value={terminalFontSize}
-                                                onValueChange={setTerminalFontSize}
-                                                min={9}
-                                                max={52}
-                                                step={1}
-                                                className={SETTINGS_WIDTH_NUMBER_CLASS}
-                                            />
-                                            <span className={SETTINGS_NUMBER_UNIT_CLASS}>px</span>
-                                            <Button size="sm"
-                                                type="button"
-                                                variant="ghost"
-                                                onClick={() => setTerminalFontSize(14)}
-                                                disabled={terminalFontSize === 14}
-                                                className={SETTINGS_ICON_BUTTON_CLASS}
-                                                aria-label={t('settings.ohpichamber.visual.actions.resetTerminalFontSizeAria')}
-                                                title={t('settings.common.actions.reset')}
-                                            >
-                                                <Icon name="restart" className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    </SettingsStackedField>
-                                )}
-                                {shouldShow('editorFontSize') && (
-                                    <SettingsStackedField
-                                        label={t('settings.ohpichamber.visual.field.editorFontSize')}
-                                        settingsItem="appearance.editor-font-size"
-                                        controlClassName="w-full"
-                                    >
-                                        <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
-                                            <NumberInput
-                                                value={editorFontSize}
-                                                onValueChange={setEditorFontSize}
-                                                min={9}
-                                                max={32}
-                                                step={1}
-                                                className={SETTINGS_WIDTH_NUMBER_CLASS}
-                                            />
-                                            <span className={SETTINGS_NUMBER_UNIT_CLASS}>px</span>
-                                            <Button size="sm"
-                                                type="button"
-                                                variant="ghost"
-                                                onClick={() => setEditorFontSize(DEFAULT_EDITOR_FONT_SIZE)}
-                                                disabled={editorFontSize === DEFAULT_EDITOR_FONT_SIZE}
-                                                className={SETTINGS_ICON_BUTTON_CLASS}
-                                                aria-label={t('settings.ohpichamber.visual.actions.resetEditorFontSizeAria')}
-                                                title={t('settings.common.actions.reset')}
-                                            >
-                                                <Icon name="restart" className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    </SettingsStackedField>
-                                )}
-                            </SettingsTwoColumn>
-                        ) : null}
-
-                        {shouldShow('spacing') || (shouldShow('inputBarOffset') && isMobile) ? (
-                            <SettingsTwoColumn>
-                                {shouldShow('spacing') && (
-                                    <SettingsStackedField
-                                        label={t('settings.ohpichamber.visual.field.spacingDensity')}
-                                        settingsItem="appearance.spacing-density"
-                                        controlClassName="w-full"
-                                    >
-                                        <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
-                                            <NumberInput
-                                                value={padding}
-                                                onValueChange={setPadding}
-                                                min={50}
-                                                max={200}
-                                                step={5}
-                                                className={SETTINGS_WIDTH_NUMBER_CLASS}
-                                            />
-                                            <span className={SETTINGS_NUMBER_UNIT_CLASS}>%</span>
-                                            <Button size="sm"
-                                                type="button"
-                                                variant="ghost"
-                                                onClick={() => setPadding(100)}
-                                                disabled={padding === 100}
-                                                className={SETTINGS_ICON_BUTTON_CLASS}
-                                                aria-label={t('settings.ohpichamber.visual.actions.resetSpacingAria')}
-                                                title={t('settings.common.actions.reset')}
-                                            >
-                                                <Icon name="restart" className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    </SettingsStackedField>
-                                )}
-                                {shouldShow('inputBarOffset') && isMobile && (
-                                    <SettingsStackedField
-                                        label={t('settings.ohpichamber.visual.field.inputBarOffset')}
-                                        info={t('settings.ohpichamber.visual.field.inputBarOffsetTooltip')}
-                                        settingsItem="appearance.input-bar-offset"
-                                        controlClassName="w-full"
-                                    >
-                                        <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
-                                            <NumberInput
-                                                value={inputBarOffset}
-                                                onValueChange={setInputBarOffset}
-                                                min={0}
-                                                max={100}
-                                                step={5}
-                                                className={SETTINGS_WIDTH_NUMBER_CLASS}
-                                            />
-                                            <span className={SETTINGS_NUMBER_UNIT_CLASS}>px</span>
-                                            <Button size="sm"
-                                                type="button"
-                                                variant="ghost"
-                                                onClick={() => setInputBarOffset(0)}
-                                                disabled={inputBarOffset === 0}
-                                                className={SETTINGS_ICON_BUTTON_CLASS}
-                                                aria-label={t('settings.ohpichamber.visual.actions.resetInputBarOffsetAria')}
-                                                title={t('settings.common.actions.reset')}
-                                            >
-                                                <Icon name="restart" className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    </SettingsStackedField>
-                                )}
-                            </SettingsTwoColumn>
-                        ) : null}
-                        {scrollbarSetting}
-                    </SettingsSection>
-                )}
-
-                {hasLocalizationSettings && (
-                    <SettingsSection title={t('settings.ohpichamber.visual.section.localization')}>
+            {hasLayoutSettings && (
+                <SettingsSection title={t('settings.ohpichamber.visual.section.densityAndType')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
+                    {(shouldShow('fontSize') && !isMobile) || shouldShow('terminalFontSize') ? (
                         <SettingsTwoColumn>
-                            <SettingsStackedField
-                                label={t('settings.appearance.language.label')}
-                                info={t('settings.appearance.language.description')}
-                                settingsItem="appearance.language"
-                            >
-                                <Select value={locale} onValueChange={handleLocaleChange}>
-                                    <SelectTrigger aria-label={t('settings.appearance.language.select')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
-                                        <SelectValue>{label(locale)}</SelectValue>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {locales.map((availableLocale) => (
-                                            <SelectItem key={availableLocale} value={availableLocale}>
-                                                {label(availableLocale)}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </SettingsStackedField>
-
-                            {(shouldShow('timeFormat') || shouldShow('weekStart')) && (
-                                <div className={SETTINGS_SPACE_ROW_CLASS}>
-                                    {shouldShow('timeFormat') && (
-                                        <SettingsStackedField
-                                            label={t('settings.ohpichamber.visual.field.timeFormat')}
-                                            settingsItem="appearance.time-format"
-                                        >
-                                            <Select value={timeFormatPreference} onValueChange={(value: 'auto' | '12h' | '24h') => handleTimeFormatPreferenceChange(value)}>
-                                                <SelectTrigger aria-label={t('settings.ohpichamber.visual.field.selectTimeFormatAria')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
-                                                    <SelectValue>{selectedTimeFormatLabel}</SelectValue>
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {TIME_FORMAT_OPTIONS.map((option) => (
-                                                        <SelectItem key={option.id} value={option.id}>{tUnsafe(option.labelKey)}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </SettingsStackedField>
-                                    )}
-
-                                    {shouldShow('weekStart') && (
-                                        <SettingsStackedField
-                                            label={t('settings.ohpichamber.visual.field.weekStartsOn')}
-                                            settingsItem="appearance.week-start"
-                                        >
-                                            <Select value={weekStartPreference} onValueChange={(value: 'auto' | 'monday' | 'sunday') => handleWeekStartPreferenceChange(value)}>
-                                                <SelectTrigger aria-label={t('settings.ohpichamber.visual.field.selectWeekStartAria')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
-                                                    <SelectValue>{selectedWeekStartLabel}</SelectValue>
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {WEEK_START_OPTIONS.map((option) => (
-                                                        <SelectItem key={option.id} value={option.id}>{tUnsafe(option.labelKey)}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </SettingsStackedField>
-                                    )}
-                                </div>
+                            {shouldShow('fontSize') && !isMobile && (
+                                <SettingsStackedField
+                                    label={t('settings.ohpichamber.visual.field.interfaceFont')}
+                                    description={uiFont === CUSTOM_FONT_ID ? t('settings.ohpichamber.visual.field.customFontHint') : undefined}
+                                    descriptionPlacement="after"
+                                    settingsItem="appearance.interface-font-size"
+                                    controlClassName="w-full flex-wrap"
+                                >
+                                    <Select value={uiFont} onValueChange={(value) => setUiFont(value as UiFontOption)}>
+                                        <SelectTrigger aria-label={t('settings.ohpichamber.visual.field.selectInterfaceFontAria')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
+                                            <SelectValue>{uiFont === CUSTOM_FONT_ID ? t('settings.ohpichamber.visual.field.customFont') : UI_FONT_OPTIONS.find((option) => option.id === uiFont)?.label}</SelectValue>
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {UI_FONT_OPTIONS.map((option) => (
+                                                <SelectItem key={option.id} value={option.id} disabled={webFontsBlocked && Boolean(option.source)}>
+                                                    <span style={{ fontFamily: option.stack }}>{option.label}</span>
+                                                </SelectItem>
+                                            ))}
+                                            <SelectItem value={CUSTOM_FONT_ID}>{t('settings.ohpichamber.visual.field.customFont')}</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <Button size="sm"
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() => setUiFont(DEFAULT_UI_FONT)}
+                                        disabled={uiFont === DEFAULT_UI_FONT}
+                                        className={SETTINGS_ICON_BUTTON_CLASS}
+                                        aria-label={t('settings.ohpichamber.visual.actions.resetInterfaceFontAria')}
+                                        title={t('settings.common.actions.reset')}
+                                    >
+                                        <Icon name="restart" className="h-3.5 w-3.5" />
+                                    </Button>
+                                    {uiFont === CUSTOM_FONT_ID ? (
+                                        <Input
+                                            value={customUiFont}
+                                            onChange={(event) => setCustomUiFont(event.target.value)}
+                                            placeholder={t('settings.ohpichamber.visual.field.customFontPlaceholder')}
+                                            aria-label={t('settings.ohpichamber.visual.field.customFontAria')}
+                                            spellCheck={false}
+                                            autoComplete="off"
+                                            className="h-8 basis-full rounded-md px-3"
+                                        />
+                                    ) : null}
+                                </SettingsStackedField>
+                            )}
+                            {shouldShow('terminalFontSize') && (
+                                <SettingsStackedField
+                                    label={t('settings.ohpichamber.visual.field.codeFont')}
+                                    description={monoFont === CUSTOM_FONT_ID ? t('settings.ohpichamber.visual.field.customFontHint') : undefined}
+                                    descriptionPlacement="after"
+                                    controlClassName="w-full flex-wrap"
+                                >
+                                    <Select value={monoFont} onValueChange={(value) => setMonoFont(value as MonoFontOption)}>
+                                        <SelectTrigger aria-label={t('settings.ohpichamber.visual.field.selectCodeFontAria')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
+                                            <SelectValue>{monoFont === CUSTOM_FONT_ID ? t('settings.ohpichamber.visual.field.customFont') : CODE_FONT_OPTIONS.find((option) => option.id === monoFont)?.label}</SelectValue>
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {CODE_FONT_OPTIONS.map((option) => (
+                                                <SelectItem key={option.id} value={option.id} disabled={webFontsBlocked && Boolean(option.source)}>
+                                                    <span style={{ fontFamily: option.stack }}>{option.label}</span>
+                                                </SelectItem>
+                                            ))}
+                                            <SelectItem value={CUSTOM_FONT_ID}>{t('settings.ohpichamber.visual.field.customFont')}</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <Button size="sm"
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() => setMonoFont(DEFAULT_MONO_FONT)}
+                                        disabled={monoFont === DEFAULT_MONO_FONT}
+                                        className={SETTINGS_ICON_BUTTON_CLASS}
+                                        aria-label={t('settings.ohpichamber.visual.actions.resetCodeFontAria')}
+                                        title={t('settings.common.actions.reset')}
+                                    >
+                                        <Icon name="restart" className="h-3.5 w-3.5" />
+                                    </Button>
+                                    {monoFont === CUSTOM_FONT_ID ? (
+                                        <Input
+                                            value={customMonoFont}
+                                            onChange={(event) => setCustomMonoFont(event.target.value)}
+                                            placeholder={t('settings.ohpichamber.visual.field.customFontPlaceholder')}
+                                            aria-label={t('settings.ohpichamber.visual.field.customFontAria')}
+                                            spellCheck={false}
+                                            autoComplete="off"
+                                            className="h-8 basis-full rounded-md px-3"
+                                        />
+                                    ) : null}
+                                </SettingsStackedField>
                             )}
                         </SettingsTwoColumn>
-                    </SettingsSection>
-                )}
+                    ) : null}
+                    {webFontsBlocked && ((shouldShow('fontSize') && !isMobile) || shouldShow('terminalFontSize')) ? (
+                        <p className={SETTINGS_HELPER_CLASS}>{t('settings.ohpichamber.visual.field.webFontsEnterprise')}</p>
+                    ) : null}
 
-                {shouldShow('animatedActivityIndicators') && (
-                    <SettingsSection
-                        title={t('settings.ohpichamber.visual.section.sessionActivity')}
-                        settingsItem="appearance.session-activity"
-                        contentClassName={SETTINGS_SPACE_CHECKBOX_CLASS}
-                    >
-                        <SettingsCheckboxRow
-                            checked={animatedActivityIndicators}
-                            onChange={setAnimatedActivityIndicators}
-                            label={t('settings.ohpichamber.visual.field.animatedActivityIndicators')}
-                            ariaLabel={t('settings.ohpichamber.visual.field.animatedActivityIndicatorsAria')}
-                            info={t('settings.ohpichamber.visual.field.animatedActivityIndicatorsInfo')}
-                            settingsItem="appearance.animated-activity-indicators"
-                        />
-                    </SettingsSection>
-                )}
-
-                {showWindowControlsPositionSetting && (
-                    <SettingsSection
-                        title={t('settings.ohpichamber.desktopNetwork.field.windowControls')}
-                        info={t('settings.ohpichamber.desktopNetwork.field.windowControlsPositionDescription')}
-                    >
+                    {(shouldShow('fontSize') && !isMobile) || shouldShow('terminalFontSize') || shouldShow('editorFontSize') ? (
                         <SettingsTwoColumn>
-                            <SettingsStackedField
-                                label={t('settings.ohpichamber.desktopNetwork.field.windowControlsPosition')}
-                                settingsItem="sessions.desktop-window-controls-position"
-                            >
-                                <SettingsChipGroup
-                                    value={desktopWindowControlsPosition}
-                                    options={WINDOW_CONTROLS_POSITION_OPTIONS.map((option) => ({
-                                        value: option.id,
-                                        label: tUnsafe(option.labelKey),
-                                    }))}
-                                    onChange={handleWindowControlsPositionChange}
-                                    aria-label={t('settings.ohpichamber.desktopNetwork.field.windowControlsPositionAria')}
-                                />
-                            </SettingsStackedField>
-                            <SettingsStackedField
-                                label={t('settings.ohpichamber.desktopNetwork.field.windowControlsStyle')}
-                                settingsItem="sessions.desktop-window-controls-style"
-                            >
-                                <SettingsChipGroup
-                                    value={desktopWindowControlsStyle}
-                                    options={WINDOW_CONTROLS_STYLE_OPTIONS.map((option) => ({
-                                        value: option.id,
-                                        label: tUnsafe(option.labelKey),
-                                    }))}
-                                    onChange={handleWindowControlsStyleChange}
-                                    aria-label={t('settings.ohpichamber.desktopNetwork.field.windowControlsStyleAria')}
-                                />
-                            </SettingsStackedField>
+                            {shouldShow('fontSize') && !isMobile && (
+                                <SettingsStackedField
+                                    label={t('settings.ohpichamber.visual.field.interfaceFontSize')}
+                                    controlClassName="w-full"
+                                >
+                                    <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
+                                        <NumberInput
+                                            value={fontSize}
+                                            onValueChange={setFontSize}
+                                            min={50}
+                                            max={200}
+                                            step={5}
+                                            className={SETTINGS_WIDTH_NUMBER_CLASS}
+                                            aria-label={t('settings.ohpichamber.visual.field.fontSizePercentageAria')}
+                                        />
+                                        <span className={SETTINGS_NUMBER_UNIT_CLASS}>%</span>
+                                        <Button size="sm"
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={() => setFontSize(100)}
+                                            disabled={fontSize === 100}
+                                            className={SETTINGS_ICON_BUTTON_CLASS}
+                                            aria-label={t('settings.ohpichamber.visual.actions.resetFontSizeAria')}
+                                            title={t('settings.common.actions.reset')}
+                                        >
+                                            <Icon name="restart" className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+                                </SettingsStackedField>
+                            )}
+                            {shouldShow('fontSize') && !isMobile && (
+                                <SettingsStackedField
+                                    label={t('settings.ohpichamber.visual.field.chatFontSize')}
+                                    settingsItem="appearance.chat-font-size"
+                                    controlClassName="w-full"
+                                >
+                                    <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
+                                        <NumberInput
+                                            value={chatFontSize}
+                                            onValueChange={setChatFontSize}
+                                            min={50}
+                                            max={200}
+                                            step={5}
+                                            className={SETTINGS_WIDTH_NUMBER_CLASS}
+                                            aria-label={t('settings.ohpichamber.visual.field.chatFontSizePercentageAria')}
+                                        />
+                                        <span className={SETTINGS_NUMBER_UNIT_CLASS}>%</span>
+                                        <Button size="sm"
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={() => setChatFontSize(100)}
+                                            disabled={chatFontSize === 100}
+                                            className={SETTINGS_ICON_BUTTON_CLASS}
+                                            aria-label={t('settings.ohpichamber.visual.actions.resetChatFontSizeAria')}
+                                            title={t('settings.common.actions.reset')}
+                                        >
+                                            <Icon name="restart" className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+                                </SettingsStackedField>
+                            )}
+                            {shouldShow('fontSize') && !isMobile && (
+                                <SettingsStackedField
+                                    label={t('settings.ohpichamber.visual.field.interfaceFontWeight')}
+                                    info={t('settings.ohpichamber.visual.field.interfaceFontWeightInfo')}
+                                    settingsItem="appearance.interface-font-weight"
+                                    controlClassName="w-full"
+                                >
+                                    <SettingsChipGroup
+                                        value={uiFontWeight}
+                                        onChange={setUiFontWeight}
+                                        aria-label={t('settings.ohpichamber.visual.field.interfaceFontWeight')}
+                                        options={UI_FONT_WEIGHT_OPTIONS.map((weight) => ({
+                                            value: weight,
+                                            label: t(UI_FONT_WEIGHT_LABEL_KEYS[weight]),
+                                        }))}
+                                    />
+                                </SettingsStackedField>
+                            )}
+                            {shouldShow('terminalFontSize') && (
+                                <SettingsStackedField
+                                    label={t('settings.ohpichamber.visual.field.terminalFontSize')}
+                                    settingsItem="appearance.terminal-font-size"
+                                    controlClassName="w-full"
+                                >
+                                    <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
+                                        <NumberInput
+                                            value={terminalFontSize}
+                                            onValueChange={setTerminalFontSize}
+                                            min={9}
+                                            max={52}
+                                            step={1}
+                                            className={SETTINGS_WIDTH_NUMBER_CLASS}
+                                        />
+                                        <span className={SETTINGS_NUMBER_UNIT_CLASS}>px</span>
+                                        <Button size="sm"
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={() => setTerminalFontSize(14)}
+                                            disabled={terminalFontSize === 14}
+                                            className={SETTINGS_ICON_BUTTON_CLASS}
+                                            aria-label={t('settings.ohpichamber.visual.actions.resetTerminalFontSizeAria')}
+                                            title={t('settings.common.actions.reset')}
+                                        >
+                                            <Icon name="restart" className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+                                </SettingsStackedField>
+                            )}
+                            {shouldShow('editorFontSize') && (
+                                <SettingsStackedField
+                                    label={t('settings.ohpichamber.visual.field.editorFontSize')}
+                                    settingsItem="appearance.editor-font-size"
+                                    controlClassName="w-full"
+                                >
+                                    <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
+                                        <NumberInput
+                                            value={editorFontSize}
+                                            onValueChange={setEditorFontSize}
+                                            min={9}
+                                            max={32}
+                                            step={1}
+                                            className={SETTINGS_WIDTH_NUMBER_CLASS}
+                                        />
+                                        <span className={SETTINGS_NUMBER_UNIT_CLASS}>px</span>
+                                        <Button size="sm"
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={() => setEditorFontSize(DEFAULT_EDITOR_FONT_SIZE)}
+                                            disabled={editorFontSize === DEFAULT_EDITOR_FONT_SIZE}
+                                            className={SETTINGS_ICON_BUTTON_CLASS}
+                                            aria-label={t('settings.ohpichamber.visual.actions.resetEditorFontSizeAria')}
+                                            title={t('settings.common.actions.reset')}
+                                        >
+                                            <Icon name="restart" className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+                                </SettingsStackedField>
+                            )}
                         </SettingsTwoColumn>
-                    </SettingsSection>
-                )}
+                    ) : null}
 
-                {(showPwaInstallNameSetting || showPwaOrientationSetting || showMobileKeyboardModeSetting) && (
-                    <SettingsSection title={t('settings.ohpichamber.visual.section.appInstall')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
+                    {shouldShow('spacing') || (shouldShow('inputBarOffset') && isMobile) ? (
+                        <SettingsTwoColumn>
+                            {shouldShow('spacing') && (
+                                <SettingsStackedField
+                                    label={t('settings.ohpichamber.visual.field.spacingDensity')}
+                                    settingsItem="appearance.spacing-density"
+                                    controlClassName="w-full"
+                                >
+                                    <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
+                                        <NumberInput
+                                            value={padding}
+                                            onValueChange={setPadding}
+                                            min={50}
+                                            max={200}
+                                            step={5}
+                                            className={SETTINGS_WIDTH_NUMBER_CLASS}
+                                        />
+                                        <span className={SETTINGS_NUMBER_UNIT_CLASS}>%</span>
+                                        <Button size="sm"
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={() => setPadding(100)}
+                                            disabled={padding === 100}
+                                            className={SETTINGS_ICON_BUTTON_CLASS}
+                                            aria-label={t('settings.ohpichamber.visual.actions.resetSpacingAria')}
+                                            title={t('settings.common.actions.reset')}
+                                        >
+                                            <Icon name="restart" className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+                                </SettingsStackedField>
+                            )}
+                            {shouldShow('inputBarOffset') && isMobile && (
+                                <SettingsStackedField
+                                    label={t('settings.ohpichamber.visual.field.inputBarOffset')}
+                                    info={t('settings.ohpichamber.visual.field.inputBarOffsetTooltip')}
+                                    settingsItem="appearance.input-bar-offset"
+                                    controlClassName="w-full"
+                                >
+                                    <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
+                                        <NumberInput
+                                            value={inputBarOffset}
+                                            onValueChange={setInputBarOffset}
+                                            min={0}
+                                            max={100}
+                                            step={5}
+                                            className={SETTINGS_WIDTH_NUMBER_CLASS}
+                                        />
+                                        <span className={SETTINGS_NUMBER_UNIT_CLASS}>px</span>
+                                        <Button size="sm"
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={() => setInputBarOffset(0)}
+                                            disabled={inputBarOffset === 0}
+                                            className={SETTINGS_ICON_BUTTON_CLASS}
+                                            aria-label={t('settings.ohpichamber.visual.actions.resetInputBarOffsetAria')}
+                                            title={t('settings.common.actions.reset')}
+                                        >
+                                            <Icon name="restart" className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+                                </SettingsStackedField>
+                            )}
+                        </SettingsTwoColumn>
+                    ) : null}
+                    {scrollbarSetting}
+                </SettingsSection>
+            )}
+
+            {hasLocalizationSettings && (
+                <SettingsSection title={t('settings.ohpichamber.visual.section.localization')}>
+                    <SettingsTwoColumn>
+                        <SettingsStackedField
+                            label={t('settings.appearance.language.label')}
+                            info={t('settings.appearance.language.description')}
+                            settingsItem="appearance.language"
+                        >
+                            <Select value={locale} onValueChange={handleLocaleChange}>
+                                <SelectTrigger aria-label={t('settings.appearance.language.select')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
+                                    <SelectValue>{label(locale)}</SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {locales.map((availableLocale) => (
+                                        <SelectItem key={availableLocale} value={availableLocale}>
+                                            {label(availableLocale)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </SettingsStackedField>
+
+                        {(shouldShow('timeFormat') || shouldShow('weekStart')) && (
+                            <div className={SETTINGS_SPACE_ROW_CLASS}>
+                                {shouldShow('timeFormat') && (
+                                    <SettingsStackedField
+                                        label={t('settings.ohpichamber.visual.field.timeFormat')}
+                                        settingsItem="appearance.time-format"
+                                    >
+                                        <Select value={timeFormatPreference} onValueChange={(value: 'auto' | '12h' | '24h') => handleTimeFormatPreferenceChange(value)}>
+                                            <SelectTrigger aria-label={t('settings.ohpichamber.visual.field.selectTimeFormatAria')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
+                                                <SelectValue>{selectedTimeFormatLabel}</SelectValue>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {TIME_FORMAT_OPTIONS.map((option) => (
+                                                    <SelectItem key={option.id} value={option.id}>{tUnsafe(option.labelKey)}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </SettingsStackedField>
+                                )}
+
+                                {shouldShow('weekStart') && (
+                                    <SettingsStackedField
+                                        label={t('settings.ohpichamber.visual.field.weekStartsOn')}
+                                        settingsItem="appearance.week-start"
+                                    >
+                                        <Select value={weekStartPreference} onValueChange={(value: 'auto' | 'monday' | 'sunday') => handleWeekStartPreferenceChange(value)}>
+                                            <SelectTrigger aria-label={t('settings.ohpichamber.visual.field.selectWeekStartAria')} className={SETTINGS_SELECT_TRIGGER_CLASS}>
+                                                <SelectValue>{selectedWeekStartLabel}</SelectValue>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {WEEK_START_OPTIONS.map((option) => (
+                                                    <SelectItem key={option.id} value={option.id}>{tUnsafe(option.labelKey)}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </SettingsStackedField>
+                                )}
+                            </div>
+                        )}
+                    </SettingsTwoColumn>
+                </SettingsSection>
+            )}
+
+            {shouldShow('animatedActivityIndicators') && (
+                <SettingsSection
+                    title={t('settings.ohpichamber.visual.section.sessionActivity')}
+                    settingsItem="appearance.session-activity"
+                    contentClassName={SETTINGS_SPACE_CHECKBOX_CLASS}
+                >
+                    <SettingsCheckboxRow
+                        checked={animatedActivityIndicators}
+                        onChange={setAnimatedActivityIndicators}
+                        label={t('settings.ohpichamber.visual.field.animatedActivityIndicators')}
+                        ariaLabel={t('settings.ohpichamber.visual.field.animatedActivityIndicatorsAria')}
+                        info={t('settings.ohpichamber.visual.field.animatedActivityIndicatorsInfo')}
+                        settingsItem="appearance.animated-activity-indicators"
+                    />
+                </SettingsSection>
+            )}
+
+            {showWindowControlsPositionSetting && (
+                <SettingsSection
+                    title={t('settings.ohpichamber.desktopNetwork.field.windowControls')}
+                    info={t('settings.ohpichamber.desktopNetwork.field.windowControlsPositionDescription')}
+                >
+                    <SettingsTwoColumn>
+                        <SettingsStackedField
+                            label={t('settings.ohpichamber.desktopNetwork.field.windowControlsPosition')}
+                            settingsItem="sessions.desktop-window-controls-position"
+                        >
+                            <SettingsChipGroup
+                                value={desktopWindowControlsPosition}
+                                options={WINDOW_CONTROLS_POSITION_OPTIONS.map((option) => ({
+                                    value: option.id,
+                                    label: tUnsafe(option.labelKey),
+                                }))}
+                                onChange={handleWindowControlsPositionChange}
+                                aria-label={t('settings.ohpichamber.desktopNetwork.field.windowControlsPositionAria')}
+                            />
+                        </SettingsStackedField>
+                        <SettingsStackedField
+                            label={t('settings.ohpichamber.desktopNetwork.field.windowControlsStyle')}
+                            settingsItem="sessions.desktop-window-controls-style"
+                        >
+                            <SettingsChipGroup
+                                value={desktopWindowControlsStyle}
+                                options={WINDOW_CONTROLS_STYLE_OPTIONS.map((option) => ({
+                                    value: option.id,
+                                    label: tUnsafe(option.labelKey),
+                                }))}
+                                onChange={handleWindowControlsStyleChange}
+                                aria-label={t('settings.ohpichamber.desktopNetwork.field.windowControlsStyleAria')}
+                            />
+                        </SettingsStackedField>
+                    </SettingsTwoColumn>
+                </SettingsSection>
+            )}
+
+            {(showPwaInstallNameSetting || showPwaOrientationSetting || showMobileKeyboardModeSetting) && (
+                <SettingsSection title={t('settings.ohpichamber.visual.section.appInstall')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
 
                     {showPwaInstallNameSetting && (
                         <SettingsFieldRow
@@ -923,8 +921,8 @@ export const OhPiChamberVisualSettings: React.FC<OhPiChamberVisualSettingsProps>
                             </Button>
                         </SettingsFieldRow>
                     )}
-                    </SettingsSection>
-                )}
+                </SettingsSection>
+            )}
         </>
     );
 };

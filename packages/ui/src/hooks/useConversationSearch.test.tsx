@@ -60,7 +60,7 @@ const setup = async () => {
 
   // The hook's debounce runs on window.setTimeout; the test fires it on demand.
   dom.setTimeout = (run, delay = 0, ...args) => {
-    const id = originalSetTimeout(() => {}, 0);
+    const id = originalSetTimeout(() => { }, 0);
     originalClearTimeout(id);
     timers.push({ id, delay, run: () => run(...args) });
     return id;
@@ -147,9 +147,6 @@ const setup = async () => {
   const setReasoning = async (messageSearchReasoningEnabled: boolean, showReasoningTraces: boolean) => {
     await act(async () => { useUIStore.setState({ messageSearchReasoningEnabled, showReasoningTraces }); });
   };
-  const setVSCodeRuntime = () => {
-    Object.defineProperty(dom, '__OHPICHAMBER_RUNTIME_APIS__', { configurable: true, value: { runtime: { isVSCode: true } } });
-  };
 
   const dispose = async () => {
     await act(async () => { root.unmount(); });
@@ -169,7 +166,6 @@ const setup = async () => {
   return {
     state, render, pendingDelays, fireTimers, loadMore, respond, fail, settle, drain, setMessageSearch, setReasoning, dispose,
     contentRequests, statusRequests,
-    setVSCodeRuntime,
     switchRuntimeEndpoint, getRuntimeKey,
   };
 };
@@ -387,11 +383,13 @@ test('10k metadata and content rows merge with linear ID reads and preserve firs
   }));
   const search = spyOn(messageSearch, 'searchConversations')
     .mockResolvedValueOnce({ status: 'ok', hits, next: 'large-page-2', totals: null, index: null })
-    .mockResolvedValueOnce({ status: 'ok', hits: [
-      hit('ses_large_0', { snippet: 'Older duplicate snippet' }),
-      hit('ses_extra', { snippet: 'Newest content-only snippet' }),
-      hit('ses_extra', { snippet: 'Older content-only snippet' }),
-    ], next: null, totals: null, index: null });
+    .mockResolvedValueOnce({
+      status: 'ok', hits: [
+        hit('ses_large_0', { snippet: 'Older duplicate snippet' }),
+        hit('ses_extra', { snippet: 'Newest content-only snippet' }),
+        hit('ses_extra', { snippet: 'Older content-only snippet' }),
+      ], next: null, totals: null, index: null
+    });
   try {
     await f.render({ metadataItems });
     await f.fireTimers(DEBOUNCE_MS);
@@ -587,18 +585,6 @@ test('message search switched off shows off without a request', async () => {
   }
 });
 
-test('a legacy VS Code flag does not disable conversation search', async () => {
-  const f = await setup();
-  try {
-    f.setVSCodeRuntime();
-    await f.render({ metadataItems: ITEMS });
-    expect(f.state().contentStatus.kind).toBe('idle');
-    expect(f.pendingDelays()).toContain(DEBOUNCE_MS);
-    expect(ids(f.state().results)).toEqual(ITEM_IDS);
-  } finally {
-    await f.dispose();
-  }
-});
 
 test('a 503 whose status says unsupported shows unsupported', async () => {
   const f = await setup();

@@ -2038,7 +2038,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': '初回はブラウザが許可を求める場合があります。',
   'settings.notifications.page.delivery.permissionDenied': '通知の許可が拒否されました。ブラウザ設定で有効にしてください。',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': '許可は付与されていますが、通知が無効になっています。',
-  'settings.notifications.page.delivery.vscodeHint': '有効にすると、通知は VS Code のネイティブ通知を通じて配信されます。',
   'settings.notifications.page.events.title': '通知イベント',
   'settings.notifications.page.events.completionAria': 'Agent 完了',
   'settings.notifications.page.events.completionLabel': 'Agent 完了',

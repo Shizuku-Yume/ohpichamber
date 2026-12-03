@@ -5,7 +5,6 @@ import type { useComposerSessionLifecycle } from './useComposerSessionLifecycle'
 import type { useComposerSendAvailability } from './useComposerSendAvailability';
 import type { useComposerSendActions } from './useComposerSendActions';
 import type { useComposerSelection } from './useComposerSelection';
-import type { useComposerRuntime } from './useComposerRuntime';
 import type { useComposerRows } from './useComposerRows';
 import type { useComposerReferencePicker } from './useComposerReferencePicker';
 import type { useComposerReferenceActions } from './useComposerReferenceActions';
@@ -87,7 +86,6 @@ type Dependencies = {
     mobileShell: Pick<ReturnType<typeof useComposerMobileShell>, 'mobileComposerExpanded' | 'mobileShell'>;
     language: Pick<ReturnType<typeof useComposerLanguage>, 'attachmentFilenames' | 'languageContext'>;
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'hasContent' | 'pendingFirstSend' | 'canAbort' | 'canSend'>;
-    runtime: Pick<ReturnType<typeof useComposerRuntime>, 'isVSCode'>;
     referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'trackerPickers' | 'guestAttachItems' | 'openGuestAttach'>;
     rows: Pick<ReturnType<typeof useComposerRows>, 'composerTopRows' | 'contextRows' | 'mobileModelAgentRow'>;
     filePicker: Pick<ReturnType<typeof useComposerFilePicker>, 'handlePickLocalFiles'>;
@@ -107,7 +105,7 @@ export function renderComposerForm({
     historySearchState, largePasteState, column, autocompleteState, dropState, i18n, editorState,
     draftText, mobilePanels, sessionScope, sessionLifecycle, draftHistory, mobileActions, inlineContext,
     sendActions, expansion, preferences, draftTarget, controls, props, mobileShell: mobile, language,
-    sendAvailability, runtime, referenceActions, rows, filePicker, referencePicker, editorActions,
+    sendAvailability, referenceActions, rows, filePicker, referencePicker, editorActions,
     completions, fileDrop, parallelRun: parallelControls, editorHandlers, paste, dictation, selection,
 }: Dependencies) {
     const { setPromptHistorySearchForm, promptHistorySearch } = historySearchState;
@@ -160,7 +158,6 @@ export function renderComposerForm({
     const { mobileComposerExpanded, mobileShell } = mobile;
     const { attachmentFilenames, languageContext } = language;
     const { hasContent, pendingFirstSend, canAbort, canSend } = sendAvailability;
-    const { isVSCode } = runtime;
     const { trackerPickers, guestAttachItems, openGuestAttach } = referenceActions;
     const { composerTopRows, contextRows, mobileModelAgentRow } = rows;
     const { handlePickLocalFiles } = filePicker;
@@ -460,7 +457,6 @@ export function renderComposerForm({
                         </div>
                     </div>
                     <ComposerFooter
-                        isVSCode={isVSCode}
                         planRoleAvailable={footerModes.planRoleAvailable}
                         goalModeEnabled={footerModes.goalModeEnabled}
                         onDraftModeChange={footerModes.handleDraftModeChange}

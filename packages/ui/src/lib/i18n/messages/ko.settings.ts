@@ -2005,7 +2005,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': '처음에는 브라우저가 권한을 요청할 수 있습니다.',
   'settings.notifications.page.delivery.permissionDenied': '알림 권한이 거부되었습니다. 브라우저 설정에서 활성화하세요.',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': '권한은 부여되었지만 알림이 비활성화되어 있습니다.',
-  'settings.notifications.page.delivery.vscodeHint': '활성화하면 알림이 VS Code 기본 알림을 통해 전달됩니다.',
   'settings.notifications.page.events.title': '이벤트',
   'settings.notifications.page.events.completionAria': '에이전트 완료',
   'settings.notifications.page.events.completionLabel': '에이전트 완료',

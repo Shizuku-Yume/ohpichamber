@@ -1910,7 +1910,6 @@ export const settingsDict = {
   'settings.notifications.page.delivery.browserPermissionHint': 'Votre navigateur peut demander l\'autorisation la première fois.',
   'settings.notifications.page.delivery.permissionDenied': 'Autorisation de notification refusée. Activez-la dans les paramètres de votre navigateur.',
   'settings.notifications.page.delivery.permissionGrantedButDisabled': 'Autorisation accordée, mais les notifications sont désactivées.',
-  'settings.notifications.page.delivery.vscodeHint': 'Lorsqu\'elles sont activées, les notifications sont envoyées via les notifications natives VS Code.',
   'settings.notifications.page.events.title': 'Événements de notification',
   'settings.notifications.page.events.completionAria': 'Achèvement de l\'agent',
   'settings.notifications.page.events.completionLabel': 'Achèvement de l\'agent',

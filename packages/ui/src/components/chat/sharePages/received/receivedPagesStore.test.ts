@@ -30,7 +30,7 @@ describe('the received pages feed', () => {
   test('reads again when the event stream first connects after a failed first read, and keeps rows when a later read fails', async () => {
     reads.push(async () => { throw new Error('server not up yet'); });
     reads.push(async () => [page]);
-    ensureReceivedPagesFeed(false);
+    ensureReceivedPagesFeed();
     await settle();
     expect(useReceivedPagesStore.getState()).toMatchObject({ pages: null, error: 'server not up yet' });
 

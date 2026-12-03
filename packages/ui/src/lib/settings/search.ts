@@ -981,7 +981,7 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.routing.auto.enable',
     descriptionKey: 'settings.routing.auto.enableInfo',
     keywords: ['auto', 'routing', 'model', 'jev', 'automatic'],
-    isAvailable: (ctx) => ctx.routingAvailable && !ctx.jevBlockedByEnterprise,
+    isAvailable: (ctx) => ctx.routingAvailable,
   },
   {
     id: 'routing.preserve-cache',
@@ -989,7 +989,7 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.routing.auto.preserveCache',
     descriptionKey: 'settings.routing.auto.preserveCacheInfo',
     keywords: ['cache', 'prompt cache', 'auto', 'routing', 'switch', 'model', 'cost'],
-    isAvailable: (ctx) => ctx.routingAvailable && !ctx.jevBlockedByEnterprise,
+    isAvailable: (ctx) => ctx.routingAvailable,
   },
   {
     id: 'routing.fallback-model',
@@ -997,7 +997,7 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.routing.auto.fallbackModel',
     descriptionKey: 'settings.routing.auto.fallbackModelInfo',
     keywords: ['fallback', 'default', 'model', 'routing'],
-    isAvailable: (ctx) => ctx.routingAvailable && !ctx.jevBlockedByEnterprise,
+    isAvailable: (ctx) => ctx.routingAvailable,
   },
   {
     id: 'routing.add-category',
@@ -1005,7 +1005,7 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.routing.categories.title',
     descriptionKey: 'settings.routing.categories.description',
     keywords: ['category', 'categories', 'task type', 'routing'],
-    isAvailable: (ctx) => ctx.routingAvailable && !ctx.jevBlockedByEnterprise,
+    isAvailable: (ctx) => ctx.routingAvailable,
   },
   {
     id: 'git.identities',
@@ -1513,14 +1513,12 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.ohpichamber.tunnel.field.provider',
     descriptionKey: 'settings.ohpichamber.tunnel.description',
     keywords: ['remote access', 'cloudflare', 'ngrok'],
-    isAvailable: (ctx) => !ctx.enterpriseMode,
   },
   {
     id: 'tunnel.type',
     page: 'tunnel',
     titleKey: 'settings.ohpichamber.tunnel.field.tunnelType',
     keywords: ['quick', 'managed remote', 'managed local'],
-    isAvailable: (ctx) => !ctx.enterpriseMode,
   },
   {
     id: 'tunnel.ttl',
@@ -1528,14 +1526,12 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.ohpichamber.tunnel.field.connectLinkTtl',
     descriptionKey: 'settings.ohpichamber.tunnel.field.tunnelSessionTtl',
     keywords: ['expiry', 'expiration', 'session ttl', 'connect link ttl'],
-    isAvailable: (ctx) => !ctx.enterpriseMode,
   },
   {
     id: 'tunnel.managed-remote',
     page: 'tunnel',
     titleKey: 'settings.ohpichamber.tunnel.section.savedManagedRemoteTunnels',
     keywords: ['cloudflare', 'hostname', 'token', 'managed remote'],
-    isAvailable: (ctx) => !ctx.enterpriseMode,
   },
   {
     id: 'tunnel.managed-local-config',
@@ -1543,7 +1539,6 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.ohpichamber.tunnel.field.configurationFile',
     descriptionKey: 'settings.ohpichamber.tunnel.note.managedLocalUsesConfig',
     keywords: ['cloudflared', 'config', 'yaml', 'json', 'managed local'],
-    isAvailable: (ctx) => !ctx.enterpriseMode,
   },
   {
     id: 'tunnel.start',
@@ -1551,7 +1546,6 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.ohpichamber.tunnel.actions.startTunnel',
     descriptionKey: 'settings.ohpichamber.tunnel.note.connectLinksOneTime',
     keywords: ['connect link', 'qr code', 'public url', 'remote access'],
-    isAvailable: (ctx) => !ctx.enterpriseMode,
   },
   {
     id: 'notifications.delivery',

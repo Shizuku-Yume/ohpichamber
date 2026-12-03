@@ -35,7 +35,6 @@ import { useGuestsStore } from '@/lib/guests/store';
 import { installGuest, uninstallGuest } from '@/lib/guests/install';
 import { loadGuestCatalog } from '@/lib/guests/load-catalog';
 import type { InstalledGuest } from '@/lib/guests/types';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { brandIconFor } from '@/lib/integrations-catalog/brand-icons';
 import { vendorLogoFor } from '@/lib/integrations-catalog/vendor-logos';
@@ -207,7 +206,6 @@ const componentKindLabelKey = (component: CatalogComponent): I18nKey => {
 
 export function IntegrationsCatalogView(): React.ReactNode {
   const { t } = useI18n();
-  const enterpriseMode = useEnterpriseMode();
   const open = useUIStore((state) => state.isIntegrationsCatalogOpen);
   const setSettingsDialogOpen = useUIStore((state) => state.setSettingsDialogOpen);
   const setSettingsPage = useUIStore((state) => state.setSettingsPage);
@@ -1310,7 +1308,7 @@ export function IntegrationsCatalogView(): React.ReactNode {
 
   const selectedEntry = selectedId ? getCatalogEntry(selectedId) : undefined;
 
-  if (!open || enterpriseMode) return null;
+  if (!open) return null;
 
   return (
     <div className="absolute inset-0 z-10 flex bg-background">

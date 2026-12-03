@@ -74,12 +74,9 @@ describe('routingStateSchema', () => {
     expect(state.classifier?.sources.map((source) => source.id)).toEqual(['typesafe']);
   });
 
-  test('reads Off and enterprise mode, and a server that sends no enterprise flag as not enterprise', () => {
+  test('reads Off', () => {
     const off = { selected: 'off', effective: null, sources: [{ id: 'off', usable: true }, ...legacySources] };
-    const locked = routingStateSchema.parse({ ...base, jevAvailable: false, enterpriseMode: true, classification: off });
-    expect(locked.enterpriseMode).toBe(true);
-    expect(locked.classifier?.selected).toBe('off');
-    expect(routingStateSchema.parse({ ...base, classification: off }).enterpriseMode).toBe(false);
+    expect(routingStateSchema.parse({ ...base, classification: off }).classifier?.selected).toBe('off');
   });
 
   test('reads a custom endpoint pick and its description, and a server without one as none', () => {

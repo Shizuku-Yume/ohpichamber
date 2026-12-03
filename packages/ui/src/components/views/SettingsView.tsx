@@ -7,7 +7,6 @@ import {
 } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
 import { useConfigStore } from '@/stores/useConfigStore';
-import { useEnterpriseMode, useJevBlockedByEnterprise } from '@/stores/useEnterprisePolicyStore';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useAgentsStore } from '@/stores/useAgentsStore';
@@ -158,9 +157,9 @@ const pageOrder: SettingsPageSlug[] = [
 
 const NAV_GROUP_ORDER = ['general', 'projects', 'agent', 'content'] as const;
 
-function buildRuntimeContext(isDesktop: boolean, isMobile: boolean, routingAvailable: boolean, enterpriseMode: boolean, jevBlockedByEnterprise: boolean): SettingsRuntimeContext {
+function buildRuntimeContext(isDesktop: boolean, isMobile: boolean, routingAvailable: boolean): SettingsRuntimeContext {
   const isWeb = !isDesktop && isWebRuntime();
-  return { isWeb, isDesktop, isMobile, routingAvailable, enterpriseMode, jevBlockedByEnterprise };
+  return { isWeb, isDesktop, isMobile, routingAvailable };
 }
 
 function isPageAvailable(page: SettingsPageMeta, ctx: SettingsRuntimeContext): boolean {
@@ -244,11 +243,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
 
 
   const routingAvailable = useUIStore((state) => state.routingFeatureAvailable);
-  const enterpriseMode = useEnterpriseMode();
-  const jevBlockedByEnterprise = useJevBlockedByEnterprise();
   const runtimeCtx = React.useMemo(
-    () => buildRuntimeContext(isDesktopApp, isMobile, routingAvailable, enterpriseMode, jevBlockedByEnterprise),
-    [isDesktopApp, isMobile, routingAvailable, enterpriseMode, jevBlockedByEnterprise],
+    () => buildRuntimeContext(isDesktopApp, isMobile, routingAvailable),
+    [isDesktopApp, isMobile, routingAvailable],
   );
 
   const visiblePages = React.useMemo(() => {

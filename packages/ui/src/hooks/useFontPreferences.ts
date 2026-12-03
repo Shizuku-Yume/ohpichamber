@@ -1,12 +1,7 @@
 import {
-    CODE_FONT_OPTION_MAP,
-    DEFAULT_MONO_FONT,
-    DEFAULT_UI_FONT,
-    UI_FONT_OPTION_MAP,
     type MonoFontOption,
     type UiFontOption,
 } from '@/lib/fontOptions';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useUIStore } from '@/stores/useUIStore';
 
 interface FontPreferences {
@@ -21,11 +16,10 @@ export const useFontPreferences = (): FontPreferences => {
     const monoFont = useUIStore(state => state.monoFont);
     const customUiFont = useUIStore(state => state.customUiFont);
     const customMonoFont = useUIStore(state => state.customMonoFont);
-    const enterpriseMode = useEnterpriseMode();
 
     return {
-        uiFont: enterpriseMode && UI_FONT_OPTION_MAP[uiFont]?.source ? DEFAULT_UI_FONT : uiFont,
-        monoFont: enterpriseMode && CODE_FONT_OPTION_MAP[monoFont]?.source ? DEFAULT_MONO_FONT : monoFont,
+        uiFont,
+        monoFont,
         customUiFont,
         customMonoFont,
     };

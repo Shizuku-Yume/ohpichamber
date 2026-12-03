@@ -19,7 +19,7 @@ export function ReceivedPagePanel({ receivedId, onAddedToChat }: {
 }) {
   const { t } = useI18n();
   const state = useReceivedPage(receivedId);
-  const { accept, fail, reload } = state;
+  const { accept, reload } = state;
   const page = state.page;
   const [document, setDocument] = React.useState<{ id: string; html: string } | null>(null);
   const [documentError, setDocumentError] = React.useState<string | null>(null);
@@ -46,7 +46,6 @@ export function ReceivedPagePanel({ receivedId, onAddedToChat }: {
     <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">{text}</div>
   );
 
-  if (state.turnedOff) return message(t('chat.sharedPage.turnedOff'));
   if (state.missing) return message(t('chat.sharedPage.card.gone'));
   if (!page) {
     return message(state.error ? (
@@ -64,7 +63,7 @@ export function ReceivedPagePanel({ receivedId, onAddedToChat }: {
         <div className="flex max-w-sm flex-col items-center gap-3 text-center text-sm">
           <Icon name="pages" className="size-5 text-muted-foreground" />
           {page.status === 'open'
-            ? <PinPrompt receivedId={receivedId} onPage={accept} onFailure={fail} centered />
+            ? <PinPrompt receivedId={receivedId} onPage={accept} centered />
             : <p className="text-muted-foreground" style={look.color ? { color: look.color } : undefined}>{t(look.key)}</p>}
         </div>
       </div>

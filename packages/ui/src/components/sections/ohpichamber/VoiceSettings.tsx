@@ -698,7 +698,6 @@ export const VoiceSettings: React.FC = () => {
     const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
 
     const [isOpenAIAvailable, setIsOpenAIAvailable] = useState(false);
-    const [voiceEnterpriseMode, setVoiceEnterpriseMode] = useState(false);
     const [isOpenAIPreviewPlaying, setIsOpenAIPreviewPlaying] = useState(false);
 
     const [isCompatiblePreviewPlaying, setIsCompatiblePreviewPlaying] = useState(false);
@@ -794,9 +793,7 @@ export const VoiceSettings: React.FC = () => {
                 const response = await runtimeFetch('/api/tts/status');
                 const data = await response.json();
                 const hasServerKey = data.available;
-                const enterpriseMode = data.enterpriseMode === true;
-                setVoiceEnterpriseMode(enterpriseMode);
-                setIsOpenAIAvailable(!enterpriseMode && hasServerKey);
+                setIsOpenAIAvailable(hasServerKey);
             } catch {
                 setIsOpenAIAvailable(false);
             }
@@ -1142,10 +1139,6 @@ export const VoiceSettings: React.FC = () => {
                                 ]}
                             />
                         </SettingsFieldRow>
-
-                        {voiceEnterpriseMode && (voiceProvider === 'openai' || voiceProvider === 'openai-compatible') && (
-                            <p className={SETTINGS_HELPER_CLASS}>{t('settings.voice.page.enterpriseMode')}</p>
-                        )}
 
                         {voiceProvider === 'openai-compatible' && (
                             <div className={SETTINGS_SPACE_ROW_CLASS}>

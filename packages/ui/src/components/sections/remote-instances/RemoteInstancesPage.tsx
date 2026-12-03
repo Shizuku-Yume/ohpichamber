@@ -80,7 +80,6 @@ import {
 } from '@/lib/desktopHosts';
 import { createRelayTunnelClient } from '@/lib/relay/tunnel-client';
 import { getDesktopLanAddress, isDesktopLocalOriginActive, isDesktopShell } from '@/lib/desktop';
-import { useEnterprisePolicyStore } from '@/stores/useEnterprisePolicyStore';
 import { loadDesktopSettings } from '@/lib/persistence';
 import { getRuntimeApiBaseUrl, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { runtimeKeyForDesktopHost } from '@/lib/desktopCurrentHost';
@@ -508,7 +507,6 @@ export const RemoteInstancesPage: React.FC = () => {
   const [addDeviceTransport, setAddDeviceTransport] = React.useState<'local' | 'lan' | 'relay'>('relay');
   const [addDeviceFallback, setAddDeviceFallback] = React.useState(true);
   const [transportOptions, setTransportOptions] = React.useState<{ localUrl: string | null; lanUrl: string | null; relayAvailable: boolean } | null>(null);
-  const lanBlockedByEnterprise = useEnterprisePolicyStore((state) => state.networkAccessBlocked);
   const lanTransportHint = (() => {
     if (!transportOptions || transportOptions.lanUrl) {
       return t('settings.remoteInstances.clientAuth.addDevice.transport.lanHint');
@@ -518,9 +516,6 @@ export const RemoteInstancesPage: React.FC = () => {
     }
     if (!isDesktopLocalOriginActive()) {
       return t('settings.remoteInstances.clientAuth.addDevice.transport.lanHint');
-    }
-    if (lanBlockedByEnterprise) {
-      return t('settings.ohpichamber.desktopNetwork.field.enterpriseBlocked');
     }
     return (
       <>

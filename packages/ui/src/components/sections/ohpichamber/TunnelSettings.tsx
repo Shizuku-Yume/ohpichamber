@@ -17,7 +17,7 @@ import { getRuntimeApiBaseUrl } from '@/lib/runtime-switch';
 import { formatTimeForPreference } from '@/lib/timeFormat';
 import { useUIStore, type TimeFormatPreference } from '@/stores/useUIStore';
 import { useDurationTickerNow, useWaitingBlink } from '@/hooks/useDurationTicker';
-import { SettingsChipGroup, SettingsFieldRow, SettingsSection, SettingsStackedField, SettingsGroupTitle, SETTINGS_FIELD_LABEL_CLASS, SETTINGS_CALLOUT_TITLE_CLASS, SETTINGS_DESCRIPTION_CLASS, SETTINGS_HELPER_CLASS, SETTINGS_WIDTH_SELECT_CLASS, SETTINGS_SPACE_ROW_CLASS, SETTINGS_SPACE_CHECKBOX_CLASS } from '@/components/sections/shared/SettingsSection';
+import { SettingsChipGroup, SettingsFieldRow, SettingsSection, SettingsStackedField, SettingsGroupTitle, SETTINGS_FIELD_LABEL_CLASS, SETTINGS_CALLOUT_TITLE_CLASS, SETTINGS_HELPER_CLASS, SETTINGS_WIDTH_SELECT_CLASS, SETTINGS_SPACE_ROW_CLASS, SETTINGS_SPACE_CHECKBOX_CLASS } from '@/components/sections/shared/SettingsSection';
 import { SettingsInfoHint } from '@/components/sections/shared/SettingsInfoHint';
 import { SETTINGS_LINK_CLASS } from '@/components/sections/classification/JevAccessNote';
 
@@ -142,7 +142,6 @@ interface TunnelSessionRecord {
 
 interface TunnelStatusResponse {
   active: boolean;
-  enterpriseMode?: boolean;
   url: string | null;
   mode?: ApiTunnelMode;
   hasManagedRemoteTunnelToken?: boolean;
@@ -404,7 +403,6 @@ export const TunnelSettings: React.FC = () => {
   const tUnsafe = React.useCallback((key: string) => t(key as Parameters<typeof t>[0]), [t]);
   const [state, setState] = React.useState<TunnelState>('checking');
   const checkingBlink = useWaitingBlink(state === 'checking');
-  const [enterpriseLocked, setEnterpriseLocked] = React.useState(false);
   const [tunnelInfo, setTunnelInfo] = React.useState<TunnelInfo | null>(null);
   const [activeTunnelMode, setActiveTunnelMode] = React.useState<TunnelMode | null>(null);
   const [qrDataUrl, setQrDataUrl] = React.useState<string | null>(null);
@@ -609,7 +607,6 @@ export const TunnelSettings: React.FC = () => {
 
       const selectedId = presets[0]?.id || '';
 
-      setEnterpriseLocked(statusData.enterpriseMode === true);
       setBootstrapTtlMs(loadedBootstrapTtl);
       setSessionTtlMs(loadedSessionTtl);
       setTunnelProvider(loadedProvider);
@@ -1185,14 +1182,6 @@ export const TunnelSettings: React.FC = () => {
       <div className="flex items-center justify-center py-12">
         <span className={cn('h-1.5 w-1.5 rounded-full bg-current', checkingBlink)} aria-label={t('settings.ohpichamber.tunnel.state.loading')} />
       </div>
-    );
-  }
-
-  if (enterpriseLocked) {
-    return (
-      <SettingsSection title={t('settings.ohpichamber.tunnel.title')}>
-        <p className={SETTINGS_DESCRIPTION_CLASS}>{t('settings.ohpichamber.tunnel.enterpriseMode')}</p>
-      </SettingsSection>
     );
   }
 

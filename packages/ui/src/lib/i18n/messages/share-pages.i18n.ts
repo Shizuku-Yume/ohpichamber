@@ -2,7 +2,6 @@
 export const sharePagesI18n = {
   en: {
     'chat.sharePage.unavailable': 'Shared links are not available in VS Code.',
-    'chat.sharePage.turnedOff': 'Your organization\'s policy turns sharing off, so this page wasn\'t sent to anyone.',
     'chat.sharePage.missing': 'This shared page is no longer on the server.',
     'chat.sharePage.loading': 'Loading the links',
     'chat.sharePage.loadFailed': 'Couldn\'t load the links.',
@@ -40,7 +39,6 @@ export const sharePagesI18n = {
   },
   de: {
     'chat.sharePage.unavailable': 'Geteilte Links sind in VS Code nicht verfügbar.',
-    'chat.sharePage.turnedOff': 'Die Richtlinie deiner Organisation schaltet das Teilen aus, daher wurde diese Seite an niemanden gesendet.',
     'chat.sharePage.missing': 'Diese geteilte Seite ist nicht mehr auf dem Server.',
     'chat.sharePage.loading': 'Links werden geladen',
     'chat.sharePage.loadFailed': 'Die Links konnten nicht geladen werden.',
@@ -78,7 +76,6 @@ export const sharePagesI18n = {
   },
   fr: {
     'chat.sharePage.unavailable': 'Les liens partagés ne sont pas disponibles dans VS Code.',
-    'chat.sharePage.turnedOff': 'La politique de votre organisation désactive le partage : cette page n’a été envoyée à personne.',
     'chat.sharePage.missing': 'Cette page partagée n’est plus sur le serveur.',
     'chat.sharePage.loading': 'Chargement des liens',
     'chat.sharePage.loadFailed': 'Impossible de charger les liens.',
@@ -116,7 +113,6 @@ export const sharePagesI18n = {
   },
   nl: {
     'chat.sharePage.unavailable': 'Gedeelde links zijn niet beschikbaar in VS Code.',
-    'chat.sharePage.turnedOff': 'Het beleid van je organisatie zet delen uit, dus deze pagina is naar niemand verstuurd.',
     'chat.sharePage.missing': 'Deze gedeelde pagina staat niet meer op de server.',
     'chat.sharePage.loading': 'Links laden',
     'chat.sharePage.loadFailed': 'De links konden niet worden geladen.',
@@ -154,7 +150,6 @@ export const sharePagesI18n = {
   },
   'zh-CN': {
     'chat.sharePage.unavailable': 'VS Code 中无法使用共享链接。',
-    'chat.sharePage.turnedOff': '你的组织策略已关闭共享，因此此页面没有发送给任何人。',
     'chat.sharePage.missing': '服务器上已没有这个共享页面。',
     'chat.sharePage.loading': '正在加载链接',
     'chat.sharePage.loadFailed': '无法加载链接。',
@@ -192,7 +187,6 @@ export const sharePagesI18n = {
   },
   'zh-TW': {
     'chat.sharePage.unavailable': 'VS Code 中無法使用共享連結。',
-    'chat.sharePage.turnedOff': '你的組織政策已關閉共享，因此此頁面沒有傳送給任何人。',
     'chat.sharePage.missing': '伺服器上已沒有這個共享頁面。',
     'chat.sharePage.loading': '正在載入連結',
     'chat.sharePage.loadFailed': '無法載入連結。',
@@ -230,7 +224,6 @@ export const sharePagesI18n = {
   },
   uk: {
     'chat.sharePage.unavailable': 'Спільні посилання недоступні у VS Code.',
-    'chat.sharePage.turnedOff': 'Політика вашої організації вимикає надсилання, тож цю сторінку нікому не надіслано.',
     'chat.sharePage.missing': 'Цієї спільної сторінки вже немає на сервері.',
     'chat.sharePage.loading': 'Завантаження посилань',
     'chat.sharePage.loadFailed': 'Не вдалося завантажити посилання.',
@@ -268,7 +261,6 @@ export const sharePagesI18n = {
   },
   es: {
     'chat.sharePage.unavailable': 'Los enlaces compartidos no están disponibles en VS Code.',
-    'chat.sharePage.turnedOff': 'La política de tu organización desactiva el uso compartido, así que esta página no se envió a nadie.',
     'chat.sharePage.missing': 'Esta página compartida ya no está en el servidor.',
     'chat.sharePage.loading': 'Cargando los enlaces',
     'chat.sharePage.loadFailed': 'No se pudieron cargar los enlaces.',
@@ -306,7 +298,6 @@ export const sharePagesI18n = {
   },
   'pt-BR': {
     'chat.sharePage.unavailable': 'Links compartilhados não estão disponíveis no VS Code.',
-    'chat.sharePage.turnedOff': 'A política da sua organização desativa o compartilhamento, então esta página não foi enviada a ninguém.',
     'chat.sharePage.missing': 'Esta página compartilhada não está mais no servidor.',
     'chat.sharePage.loading': 'Carregando os links',
     'chat.sharePage.loadFailed': 'Não foi possível carregar os links.',
@@ -344,7 +335,6 @@ export const sharePagesI18n = {
   },
   ko: {
     'chat.sharePage.unavailable': 'VS Code에서는 공유 링크를 사용할 수 없습니다.',
-    'chat.sharePage.turnedOff': '조직 정책에서 공유를 꺼 두어 이 페이지는 아무에게도 보내지지 않았습니다.',
     'chat.sharePage.missing': '이 공유 페이지는 더 이상 서버에 없습니다.',
     'chat.sharePage.loading': '링크를 불러오는 중',
     'chat.sharePage.loadFailed': '링크를 불러오지 못했습니다.',
@@ -382,7 +372,6 @@ export const sharePagesI18n = {
   },
   pl: {
     'chat.sharePage.unavailable': 'Udostępnione linki nie są dostępne w VS Code.',
-    'chat.sharePage.turnedOff': 'Zasady Twojej organizacji wyłączają udostępnianie, więc ta strona nie została nikomu wysłana.',
     'chat.sharePage.missing': 'Tej udostępnionej strony nie ma już na serwerze.',
     'chat.sharePage.loading': 'Wczytywanie linków',
     'chat.sharePage.loadFailed': 'Nie udało się wczytać linków.',
@@ -420,7 +409,6 @@ export const sharePagesI18n = {
   },
   ja: {
     'chat.sharePage.unavailable': 'VS Code では共有リンクを使えません。',
-    'chat.sharePage.turnedOff': '組織のポリシーで共有が無効になっているため、このページは誰にも送られていません。',
     'chat.sharePage.missing': 'この共有ページはサーバーにもうありません。',
     'chat.sharePage.loading': 'リンクを読み込み中',
     'chat.sharePage.loadFailed': 'リンクを読み込めませんでした。',
@@ -458,7 +446,6 @@ export const sharePagesI18n = {
   },
   tr: {
     'chat.sharePage.unavailable': 'Paylaşılan bağlantılar VS Code\'da kullanılamaz.',
-    'chat.sharePage.turnedOff': 'Kuruluşunuzun ilkesi paylaşımı kapatıyor, bu yüzden bu sayfa kimseye gönderilmedi.',
     'chat.sharePage.missing': 'Bu paylaşılan sayfa artık sunucuda yok.',
     'chat.sharePage.loading': 'Bağlantılar yükleniyor',
     'chat.sharePage.loadFailed': 'Bağlantılar yüklenemedi.',
@@ -496,7 +483,6 @@ export const sharePagesI18n = {
   },
   ar: {
     'chat.sharePage.unavailable': 'الروابط المشتركة غير متاحة في VS Code.',
-    'chat.sharePage.turnedOff': 'سياسة مؤسستك توقف المشاركة، لذا لم تُرسل هذه الصفحة إلى أحد.',
     'chat.sharePage.missing': 'لم تعد هذه الصفحة المشتركة موجودة على الخادم.',
     'chat.sharePage.loading': 'جارٍ تحميل الروابط',
     'chat.sharePage.loadFailed': 'تعذّر تحميل الروابط.',
@@ -534,7 +520,6 @@ export const sharePagesI18n = {
   },
   he: {
     'chat.sharePage.unavailable': 'קישורים משותפים אינם זמינים ב-VS Code.',
-    'chat.sharePage.turnedOff': 'המדיניות של הארגון שלך מכבה את השיתוף, ולכן הדף הזה לא נשלח לאף אחד.',
     'chat.sharePage.missing': 'הדף המשותף הזה כבר לא נמצא בשרת.',
     'chat.sharePage.loading': 'טוען את הקישורים',
     'chat.sharePage.loadFailed': 'לא ניתן לטעון את הקישורים.',

@@ -3,16 +3,14 @@ import React from 'react';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/lib/i18n';
 import { openReceivedPage, type ReceivedPage } from '@/lib/received-pages/api';
-import { isSharingTurnedOff } from '@/lib/share-pages/api';
 import { cn } from '@/lib/utils';
 
 import { PinField } from './PinField';
 
-export function PinPrompt({ receivedId, onPage, onFailure, centered = false }: {
+export function PinPrompt({ receivedId, onPage, centered = false }: {
   receivedId: string;
   centered?: boolean;
   onPage: (page: ReceivedPage) => void;
-  onFailure: (error: Error) => void;
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = React.useState(false);
@@ -30,9 +28,8 @@ export function PinPrompt({ receivedId, onPage, onFailure, centered = false }: {
         setError(t('chat.sharedPage.pin.wrong', { count: next.attemptsLeft ?? 0 }));
         setResets((value) => value + 1);
       }
-    } catch (failure) {
-      if (failure instanceof Error && isSharingTurnedOff(failure)) onFailure(failure);
-      else setError(t('chat.sharedPage.openFailed'));
+    } catch {
+      setError(t('chat.sharedPage.openFailed'));
     } finally {
       setBusy(false);
     }

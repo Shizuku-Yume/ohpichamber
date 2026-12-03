@@ -19,7 +19,7 @@ export function ReceivedPageCard({ payload }: { payload: Extract<ContextPartPayl
   const title = page?.title || payload.title || t('chat.sharedPage.chip.label', { host: payload.host });
   const look = page ? receivedStatusLook(page) : null;
   const receivedId = payload.receivedId;
-  const canOpen = !state.missing && !state.turnedOff && !isVSCodeRuntime();
+  const canOpen = !state.missing && !isVSCodeRuntime();
 
   return (
     <div data-component="received-page-card" className="my-1.5 min-w-0 max-w-full border-s-2 border-[var(--interactive-border)] ps-3">
@@ -43,8 +43,7 @@ export function ReceivedPageCard({ payload }: { payload: Extract<ContextPartPayl
         </ul>
       ) : null}
       <p className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground" style={look?.color ? { color: look.color } : undefined}>
-        {state.turnedOff ? t('chat.sharedPage.turnedOff')
-          : state.missing ? t('chat.sharedPage.card.gone')
+        {state.missing ? t('chat.sharedPage.card.gone')
           : !payload.receivedId ? t('chat.sharedPage.status.notOpened')
             : look ? (
               <>

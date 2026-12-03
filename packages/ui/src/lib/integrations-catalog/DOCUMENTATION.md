@@ -13,7 +13,6 @@ The catalog owns the bundled service definitions, vendor branding, and suitabili
 - Missing picker values leave interpolation tokens unresolved, so validation rejects incomplete entries before installation.
 - Vendor logos are bundled 128px WebP assets (`assets/integration-logos/*.webp`); displaying a tile never fetches a vendor logo at runtime. A simple-icons glyph takes precedence over a vendor logo, then the tile falls back to its sprite icon.
 - Without `--register`, the suitability probe only reads the initialization response and OAuth metadata. Registration leaves an unused vendor-side client; the probe requests the authorization page without following redirects and does not complete sign-in.
-- Enterprise mode hides the page (`SidebarHeader`) and `IntegrationsCatalogView` renders nothing while active; Host routes enforce the refusal.
 - Outbound links (`homepage`, skill source, token help, terms) open in a new tab with `rel="noreferrer"`; the page makes no request to a vendor on render.
 
 ## Decisions

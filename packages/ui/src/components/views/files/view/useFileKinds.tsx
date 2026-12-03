@@ -3,7 +3,6 @@ import { isAudioFile, isBinaryFile, isDelimitedTableFile, isDrawioFile, isExcali
 import { useGuestFileEditor } from '@/lib/guests/file-editors';
 import { useGuestsStore } from '@/lib/guests/store';
 import { GUEST_FILE_EDITOR_CONTENT_MAX } from 'ohpichamber-sdk';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { getDisplayPath } from './fileViewPaths';
 import { isMarkdownFile, isJsonFile, isHtmlFile } from './fileViewKinds';
 import { type useFileCanvasState } from './useFileCanvas';
@@ -57,13 +56,12 @@ export function useFileKinds({ canvasState, draft, fileDocument, scope, tabs, vi
     ? matchedGuestFileEditor
     : null;
   const claimedByGuest = guestFileEditor !== null;
-  const enterpriseMode = useEnterpriseMode();
   const binaryCanvas = guestFileEditor?.editor.content === 'binary';
   binaryCanvasRef.current = binaryCanvas;
   const isMarkdown = !claimedByGuest && Boolean(selectedFile?.path && isMarkdownFile(selectedFile.path));
   const isJson = !claimedByGuest && Boolean(selectedFile?.path && isJsonFile(selectedFile.path));
   const isHtml = !claimedByGuest && Boolean(selectedFile?.path && isHtmlFile(selectedFile.path));
-  const isDrawio = !claimedByGuest && !enterpriseMode && Boolean(selectedFile?.path && isDrawioFile(selectedFile.path));
+  const isDrawio = !claimedByGuest && Boolean(selectedFile?.path && isDrawioFile(selectedFile.path));
   const isMermaid = !claimedByGuest && Boolean(selectedFile?.path && isMermaidFile(selectedFile.path));
   const isTable = !claimedByGuest && !contentDetectedBinary && Boolean(selectedFile?.path && isDelimitedTableFile(selectedFile.path));
   const isNotebook = !claimedByGuest && Boolean(selectedFile?.path && isNotebookFile(selectedFile.path));

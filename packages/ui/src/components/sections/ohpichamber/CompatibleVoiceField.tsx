@@ -25,7 +25,6 @@ const LONG_VOICE_LIST = 100;
 const VOICE_LIST_FAILURE_LINE = {
     invalid_base_url: { text: 'settings.voice.page.voiceList.invalidUrl', action: null },
     remote_disabled: { text: 'settings.voice.page.voiceList.remoteDisabled', action: null },
-    enterprise_mode: { text: 'settings.voice.page.enterpriseMode', action: null },
     rejected_key: { text: 'settings.voice.page.voiceList.keyRejected', action: 'settings.voice.page.voiceList.retry' },
     unreachable: { text: 'settings.voice.page.voiceList.unreachable', action: 'settings.voice.page.voiceList.retry' },
     redirected: { text: 'settings.voice.page.voiceList.redirected', action: null },

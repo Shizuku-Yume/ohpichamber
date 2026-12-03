@@ -12,7 +12,7 @@ describe('readVoiceListAnswer', () => {
   });
 
   test('a known failure keeps its reason', () => {
-    for (const code of ['rejected_key', 'remote_disabled', 'enterprise_mode', 'invalid_base_url', 'unreachable', 'redirected', 'list_too_large', 'credential_unavailable', 'upstream_error'] as const) {
+    for (const code of ['rejected_key', 'remote_disabled', 'invalid_base_url', 'unreachable', 'redirected', 'list_too_large', 'credential_unavailable', 'upstream_error'] as const) {
       expect(readVoiceListAnswer(502, JSON.stringify({ code }))).toEqual({ kind: 'failed', code });
     }
   });

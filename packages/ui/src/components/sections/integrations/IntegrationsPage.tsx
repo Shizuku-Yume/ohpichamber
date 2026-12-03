@@ -8,7 +8,6 @@ import { GuestIntegrationCard, GuestIntegrationsSection } from './GuestIntegrati
 import { useGuestsStore } from '@/lib/guests/store';
 import { isGuestActive } from '@/lib/guests/capabilities';
 import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useSourceControlProviders } from '@/lib/source-control/providers/registry';
 import { useTrackerDescriptors } from '@/lib/trackers/registry';
 import { isExtensionTrackerId } from '@/lib/trackers/extension';
@@ -32,9 +31,8 @@ export const IntegrationsPage: React.FC = () => {
     ? guests.filter((guest) => guest.source === 'bundled' && guest.integration && isGuestActive(guest))
     : [];
   const hasBuiltIn = servedSourceControl.length > 0 || servedTrackers.length > 0 || builtInGuests.length > 0;
-  const enterpriseMode = useEnterpriseMode();
   const { isMobile } = useDeviceInfo();
-  const canBrowseCatalog = !enterpriseMode && !isMobile && !isVSCodeRuntime() && !isMobileSurfaceRuntime();
+  const canBrowseCatalog = !isMobile && !isVSCodeRuntime() && !isMobileSurfaceRuntime();
   const openCatalog = () => {
     const ui = useUIStore.getState();
     ui.setSettingsDialogOpen(false);

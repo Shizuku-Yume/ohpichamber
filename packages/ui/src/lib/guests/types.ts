@@ -3,7 +3,6 @@ import type {
   FileEditorContribution,
   GuestActionContribution,
   GuestBlockContribution,
-  GuestCapability,
   GuestCommandContribution,
   GuestLinkAction,
   GuestSurfaceDock,
@@ -70,7 +69,6 @@ export type InstalledGuest = {
   toolLinkSettings?: Record<string, string>;
   fileEditors?: FileEditorContribution[];
   capabilities: PublicGuestCapabilities;
-  enterpriseBlocked?: GuestCapability[];
   source?: GuestSource;
   path?: string | null;
   enabled?: boolean;

@@ -6,7 +6,7 @@ import { autoSelectedKeyProvider, voiceKeyProvidersFor } from '@/hooks/useVoiceK
 import { useConfigStore } from '@/stores/useConfigStore';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 
-const VOICE_LIST_FAILURES = ['invalid_base_url', 'remote_disabled', 'enterprise_mode', 'rejected_key', 'unreachable', 'redirected', 'list_too_large', 'credential_unavailable', 'upstream_error'] as const;
+const VOICE_LIST_FAILURES = ['invalid_base_url', 'remote_disabled', 'rejected_key', 'unreachable', 'redirected', 'list_too_large', 'credential_unavailable', 'upstream_error'] as const;
 export type VoiceListFailure = (typeof VOICE_LIST_FAILURES)[number];
 
 type CustomServerVoiceList =

@@ -24,7 +24,6 @@ import { useGuestCatalogSync } from '@/hooks/useGuestCatalogSync';
 import { useGuestInstallLinks } from '@/hooks/useGuestInstallLinks';
 import { useProviderSyncs } from '@/hooks/useProviderSyncs';
 import { useHostInvalidationSync } from '@/hooks/useHostInvalidationSync';
-import { useEnterprisePolicySync } from '@/hooks/useEnterprisePolicySync';
 import { useRelayLimitToast } from '@/hooks/useRelayLimitToast';
 import { useRoutingSync } from '@/hooks/useRoutingSync';
 import { usePwaInstallPrompt } from '@/hooks/usePwaInstallPrompt';
@@ -595,7 +594,6 @@ function App({ apis }: AppProps) {
   useProviderSyncs(apis.sourceControl);
   useHostInvalidationSync({ trackers: apis.trackers });
   useRoutingSync();
-  useEnterprisePolicySync();
   // Desktop windows on a relay host; the phone has its own handling in MobileApp.
   useRelayLimitToast();
   usePwaInstallPrompt();

@@ -71,8 +71,7 @@ functions.
   file and never resets it; extra runs from the move state alone settle
   without resetting because the path itself did not change.
 - Known binaries never load as UTF-8 because a later autosave could corrupt
-  them. Enterprise mode shows draw.io XML because its external frame would
-  receive document contents.
+  them.
 - Virtualized code-preview keys include worker readiness and row height. The
   worker becoming ready or metrics changing must remount the file because Pierre
   reads those inputs at mount; pending highlights cannot stay on the main thread.

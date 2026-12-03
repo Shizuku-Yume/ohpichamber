@@ -29,10 +29,9 @@ import { usePwaDetection } from '@/hooks/usePwaDetection';
 import { loadDesktopSettings, updateDesktopSettings } from '@/lib/persistence';
 import { CODE_FONT_OPTIONS, CUSTOM_FONT_ID, DEFAULT_MONO_FONT, DEFAULT_UI_FONT, UI_FONT_OPTIONS, UI_FONT_WEIGHT_OPTIONS, type MonoFontOption, type UiFontOption, type UiFontWeight } from '@/lib/fontOptions';
 import { useI18n } from '@/lib/i18n';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useFontPreferences } from '@/hooks/useFontPreferences';
 import { normalizeMobileKeyboardMode, supportsMobileKeyboardResizeContent, type MobileKeyboardMode } from '@/lib/mobileKeyboardMode';
-import { SettingsSection, SettingsTwoColumn, SettingsStackedField, SettingsFieldRow, SettingsCheckboxRow, SettingsChipGroup, SETTINGS_SELECT_TRIGGER_CLASS, SETTINGS_ICON_BUTTON_CLASS, SETTINGS_NUMBER_STEPPER_ROW_CLASS, SETTINGS_NUMBER_UNIT_CLASS, SETTINGS_WIDTH_NUMBER_CLASS, SETTINGS_SPACE_ROW_CLASS, SETTINGS_SPACE_CHECKBOX_CLASS, SETTINGS_HELPER_CLASS } from '@/components/sections/shared/SettingsSection';
+import { SettingsSection, SettingsTwoColumn, SettingsStackedField, SettingsFieldRow, SettingsCheckboxRow, SettingsChipGroup, SETTINGS_SELECT_TRIGGER_CLASS, SETTINGS_ICON_BUTTON_CLASS, SETTINGS_NUMBER_STEPPER_ROW_CLASS, SETTINGS_NUMBER_UNIT_CLASS, SETTINGS_WIDTH_NUMBER_CLASS, SETTINGS_SPACE_ROW_CLASS, SETTINGS_SPACE_CHECKBOX_CLASS } from '@/components/sections/shared/SettingsSection';
 
 interface Option<T extends string> {
     id: T;
@@ -163,7 +162,6 @@ export const OhPiChamberVisualSettings: React.FC<OhPiChamberVisualSettingsProps>
     const setCustomMonoFont = useUIStore(state => state.setCustomMonoFont);
     const uiFontWeight = useUIStore(state => state.uiFontWeight);
     const setUiFontWeight = useUIStore(state => state.setUiFontWeight);
-    const webFontsBlocked = useEnterpriseMode();
     const padding = useUIStore(state => state.padding);
     const setPadding = useUIStore(state => state.setPadding);
     const inputBarOffset = useUIStore(state => state.inputBarOffset);
@@ -373,7 +371,7 @@ export const OhPiChamberVisualSettings: React.FC<OhPiChamberVisualSettingsProps>
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {UI_FONT_OPTIONS.map((option) => (
-                                                    <SelectItem key={option.id} value={option.id} disabled={webFontsBlocked && Boolean(option.source)}>
+                                                    <SelectItem key={option.id} value={option.id}>
                                                         <span style={{ fontFamily: option.stack }}>{option.label}</span>
                                                     </SelectItem>
                                                 ))}
@@ -417,7 +415,7 @@ export const OhPiChamberVisualSettings: React.FC<OhPiChamberVisualSettingsProps>
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {CODE_FONT_OPTIONS.map((option) => (
-                                                    <SelectItem key={option.id} value={option.id} disabled={webFontsBlocked && Boolean(option.source)}>
+                                                    <SelectItem key={option.id} value={option.id}>
                                                         <span style={{ fontFamily: option.stack }}>{option.label}</span>
                                                     </SelectItem>
                                                 ))}
@@ -450,10 +448,6 @@ export const OhPiChamberVisualSettings: React.FC<OhPiChamberVisualSettingsProps>
                                 )}
                             </SettingsTwoColumn>
                         ) : null}
-                        {webFontsBlocked && ((shouldShow('fontSize') && !isMobile) || shouldShow('terminalFontSize')) ? (
-                            <p className={SETTINGS_HELPER_CLASS}>{t('settings.ohpichamber.visual.field.webFontsEnterprise')}</p>
-                        ) : null}
-
                         {(shouldShow('fontSize') && !isMobile) || shouldShow('terminalFontSize') || shouldShow('editorFontSize') ? (
                             <SettingsTwoColumn>
                                 {shouldShow('fontSize') && !isMobile && (

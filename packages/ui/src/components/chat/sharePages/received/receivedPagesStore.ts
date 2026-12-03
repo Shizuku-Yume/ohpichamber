@@ -5,16 +5,13 @@ import { isVSCodeRuntime } from '@/lib/desktop';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { fetchReceivedPages, type ReceivedPageItem } from '@/lib/received-pages/api';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
-import { isSharingTurnedOff } from '@/lib/share-pages/api';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 
 type ReceivedPagesState = {
   pages: ReceivedPageItem[] | null;
   error: string | null;
-  turnedOff: boolean;
 };
 
-export const useReceivedPagesStore = create<ReceivedPagesState>()(() => ({ pages: null, error: null, turnedOff: false }));
+export const useReceivedPagesStore = create<ReceivedPagesState>()(() => ({ pages: null, error: null }));
 
 let sequence = 0;
 let feedKey: string | null = null;
@@ -24,24 +21,22 @@ const reload = async () => {
   const request = ++sequence;
   try {
     const pages = await fetchReceivedPages();
-    if (request === sequence) useReceivedPagesStore.setState({ pages, error: null, turnedOff: false });
+    if (request === sequence) useReceivedPagesStore.setState({ pages, error: null });
   } catch (error) {
     if (request !== sequence) return;
     const failure = error instanceof Error ? error : new Error(String(error));
-    useReceivedPagesStore.setState(isSharingTurnedOff(failure)
-      ? { pages: [], error: null, turnedOff: true }
-      : { error: failure.message });
+    useReceivedPagesStore.setState({ error: failure.message });
   }
 };
 
-export const ensureReceivedPagesFeed = (enterpriseMode: boolean) => {
+export const ensureReceivedPagesFeed = () => {
   if (isVSCodeRuntime()) return;
-  const key = `${getRuntimeKey()}\n${enterpriseMode}`;
+  const key = getRuntimeKey();
   if (feedKey === key) return;
   stopFeed?.();
   feedKey = key;
   sequence += 1;
-  useReceivedPagesStore.setState({ pages: null, error: null, turnedOff: false });
+  useReceivedPagesStore.setState({ pages: null, error: null });
   void reload();
   let connected = false;
   const stopEvents = subscribeOhpichamberEvents((event) => {
@@ -64,11 +59,10 @@ export const ensureReceivedPagesFeed = (enterpriseMode: boolean) => {
 };
 
 export function useReceivedPages(): ReceivedPagesState {
-  const enterpriseMode = useEnterpriseMode();
-  React.useEffect(() => { ensureReceivedPagesFeed(enterpriseMode); }, [enterpriseMode]);
+  React.useEffect(() => { ensureReceivedPagesFeed(); }, []);
   return useReceivedPagesStore();
 }
 
-export const hasReceivedPages = (state: ReceivedPagesState): boolean => !state.turnedOff && (state.pages?.length ?? 0) > 0;
+export const hasReceivedPages = (state: ReceivedPagesState): boolean => (state.pages?.length ?? 0) > 0;
 
 export const reloadReceivedPages = () => { void reload(); };

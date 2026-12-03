@@ -15,35 +15,15 @@ import {
   SettingsCardSearch,
 } from '@/components/sections/shared/SettingsCards';
 import {
-  SETTINGS_CALLOUT_TITLE_CLASS,
   SETTINGS_ICON_BUTTON_CLASS,
   SETTINGS_WIDTH_SHORT_TEXT_CLASS,
 } from '@/components/sections/shared/SettingsSection';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useRoutingStore } from '@/stores/useRoutingStore';
 import {
   getProviderCardStatus,
   type ProviderCardStatus,
   type ProviderEnvironmentStatus,
 } from './providerAuth';
-
-/**
- * Enterprise mode already refuses provider and credential entry in the Host.
- * The native catalog carries no provider-policy file, so the notice states the
- * gate that applies here rather than borrowing OpenCode policy wording.
- */
-const EnterpriseProvidersNotice: React.FC = () => {
-  const { t } = useI18n();
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-background)]/30 p-3">
-      <Icon name="information" className="mt-0.5 size-4 shrink-0 text-[var(--status-info)]" aria-hidden />
-      <div className="min-w-0 space-y-1.5">
-        <p className={SETTINGS_CALLOUT_TITLE_CLASS}>{t('settings.providers.enterpriseTitle')}</p>
-        <p className="typography-meta text-muted-foreground">{t('settings.providers.native.enterprise')}</p>
-      </div>
-    </div>
-  );
-};
 
 /**
  * Classification providers answer OhPiChamber's own Jev decisions (safety
@@ -135,15 +115,12 @@ export const ProviderGrid: React.FC<ProviderGridProps> = ({
     (a.name || a.providerId).localeCompare(b.name || b.providerId, undefined, { sensitivity: 'base' })), [providers]);
   const filtered = rankByQuery(alphabetical, query, (provider) => [provider.name || provider.providerId, provider.providerId]);
   const hasQuery = query.trim().length > 0;
-  const locked = useEnterpriseMode();
-
   return (
     <SettingsPageLayout
       title={t('settings.page.providers.title')}
       description={t('settings.providers.native.description')}
       headerEnd={<SettingsProjectSelector className={SETTINGS_WIDTH_SHORT_TEXT_CLASS} />}
     >
-      {locked ? <div className="mb-4"><EnterpriseProvidersNotice /></div> : null}
       {loadFailed ? (
         <div className="mb-4 flex flex-col gap-2">
           <p role="alert" className="typography-meta text-[var(--status-error)]">{t('settings.providers.page.state.unableToLoadProviderList')}</p>
@@ -165,7 +142,7 @@ export const ProviderGrid: React.FC<ProviderGridProps> = ({
       ) : null}
 
       <div className={SETTINGS_CARD_GRID_CLASS}>
-        {hasQuery || locked ? null : (
+        {hasQuery ? null : (
           <SettingsAddCard
             label={t('settings.providers.grid.connect')}
             hint={t('settings.providers.grid.connectHint')}
@@ -178,9 +155,8 @@ export const ProviderGrid: React.FC<ProviderGridProps> = ({
           const status = getProviderCardStatus(provider);
           const count = modelCounts.get(provider.providerId) ?? 0;
           // An environment-backed credential can still be outranked by a key
-          // saved here, so those cards offer the key form directly. Enterprise
-          // mode refuses credential writes, so the way in stays hidden.
-          const offerKey = !locked && keyProviders.has(provider.providerId);
+          // saved here, so those cards offer the key form directly.
+          const offerKey = keyProviders.has(provider.providerId);
           const name = provider.name || provider.providerId;
           return (
             <SettingsCard

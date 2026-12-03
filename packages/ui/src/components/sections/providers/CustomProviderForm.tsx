@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useI18n } from '@/lib/i18n';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
+import { canonicalClient } from '@/api/canonicalClient';
 import { cn } from '@/lib/utils';
 import {
   OMP_PROVIDER_APIS,
@@ -218,7 +218,7 @@ export const CustomProviderForm: React.FC<CustomProviderFormProps> = ({
     const runtime = getRuntimeKey();
     const answers = new Map<string, ModelCatalogInfo>();
     const isCurrent = () => lifetime.current && runtime === getRuntimeKey();
-    let lookupNotice: 'enterprise' | 'failed' | null = null;
+    let lookupNotice: 'failed' | null = null;
     const enrichIds = ids.slice(0, AUTO_FILL_ENRICH_LIMIT);
     const overCap = ids.slice(AUTO_FILL_ENRICH_LIMIT);
     try {
@@ -239,7 +239,7 @@ export const CustomProviderForm: React.FC<CustomProviderFormProps> = ({
           for (const entry of openRouter.models) answers.set(entry.modelId, entry.catalog);
         } catch (error) {
           if (!isCurrent()) return;
-          lookupNotice = error instanceof CanonicalApiError && error.problem.code === 'enterprise_mode' ? 'enterprise' : 'failed';
+          lookupNotice = 'failed';
         }
       }
       const preview = applyModelCatalogInfo(form.models, answers);
@@ -255,8 +255,7 @@ export const CustomProviderForm: React.FC<CustomProviderFormProps> = ({
       }));
     } catch (error) {
       if (!isCurrent()) return;
-      const refused = error instanceof CanonicalApiError && error.problem.code === 'enterprise_mode';
-      setAutoFillNotice(refused ? 'enterprise' : 'failed');
+      setAutoFillNotice('failed');
     } finally {
       if (lifetime.current) setAutoFilling(false);
     }

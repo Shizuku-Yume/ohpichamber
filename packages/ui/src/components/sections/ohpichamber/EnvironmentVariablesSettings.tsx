@@ -1,11 +1,10 @@
 import React from 'react';
 import { toast } from '@/components/ui';
-import { SettingsSection, SETTINGS_HELPER_CLASS } from '@/components/sections/shared/SettingsSection';
+import { SettingsSection } from '@/components/sections/shared/SettingsSection';
 import { EnvironmentVariablesEditor } from '@/components/sections/shared/EnvironmentVariablesEditor';
 import { SavedSecretsList } from '@/components/sections/shared/SavedSecretsList';
 import { fetchUserEnvironment, updateUserEnvironment, type EnvironmentUpdate } from '@/lib/environmentApi';
 import { reportSettingsSaveState } from '@/lib/persistence';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useI18n } from '@/lib/i18n';
 import { problemMessage } from '@/lib/problemMessage';
 
@@ -16,7 +15,6 @@ type LoadState =
 
 export const EnvironmentVariablesSettings: React.FC = () => {
   const { t } = useI18n();
-  const enterpriseMode = useEnterpriseMode();
   const [load, setLoad] = React.useState<LoadState>({ state: 'loading' });
 
   React.useEffect(() => {
@@ -55,9 +53,6 @@ export const EnvironmentVariablesSettings: React.FC = () => {
       settingsItem="general.environment-variables"
     >
       <div className="space-y-3">
-        {enterpriseMode ? (
-          <p className={SETTINGS_HELPER_CLASS}>{t('settings.environment.user.enterpriseNote')}</p>
-        ) : null}
         {load.state === 'failed' ? (
           <p className="typography-meta text-[var(--status-error)]">{t('settings.environment.editor.loadFailed')}</p>
         ) : (

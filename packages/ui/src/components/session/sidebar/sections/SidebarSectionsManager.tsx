@@ -108,7 +108,6 @@ const WORK_KEY = {
 const KIND_KEY = {
   session: 'sessions.sidebar.sections.kind.session',
   worktree: 'sessions.sidebar.sections.kind.worktree',
-  space: 'sessions.sidebar.sections.kind.space',
   run: 'sessions.sidebar.sections.kind.run',
   scheduled: 'sessions.sidebar.sections.kind.scheduled',
 } as const satisfies Record<SidebarSectionFilter['kinds'][number], I18nKey>;

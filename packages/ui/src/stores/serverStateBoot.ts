@@ -20,7 +20,6 @@
  */
 
 import { subscribeOhpichamberEvents, type PermissionPolicySyncEvent } from '@/lib/ohpichamberEvents';
-import { useSpacesStore } from '@/lib/spaces/spaces-store';
 import { useAdvisorStore } from './useAdvisorStore';
 import { useCleanseStore } from './useCleanseStore';
 import { useConfigStore } from './useConfigStore';
@@ -184,8 +183,7 @@ export const resetServerStateStores = (runtimeKey: string): void => {
 
 /**
  * The control stream's share of the registry: every connection reads the
- * policy again (a change made during a gap was never announced here), and so
- * does the host's announcement that it follows a space's modes again. The
+ * policy again (a change made during a gap was never announced here). The
  * policy broadcast itself is applied here too, since the store is the one place
  * a mode lives.
  *
@@ -196,35 +194,14 @@ export const resetServerStateStores = (runtimeKey: string): void => {
  * captured key no longer matches.
  */
 export const installServerStateBootEvents = (): (() => void) => {
-  const readSpaceModes = (spaceIds: Iterable<string>, onlyNew = false) => {
-    for (const spaceId of spaceIds) {
-      if (onlyNew && readSpaceIds.has(spaceId)) continue;
-      readSpaceIds.add(spaceId);
-      void usePermissionStore.getState().refreshSpaceModes(spaceId).then((done) => {
-        if (!done) readSpaceIds.delete(spaceId);
-      });
-    }
-  };
-  const readSpaceIds = new Set<string>();
-  readSpaceModes(useSpacesStore.getState().spaces.keys(), true);
-  const unsubscribeSpaces = useSpacesStore.subscribe((state, previous) => {
-    if (state.spaces !== previous.spaces) readSpaceModes(state.spaces.keys(), true);
-  });
   const unsubscribeEvents = subscribeOhpichamberEvents((event) => {
     if (event.type === 'event-stream-ready') {
       void bootServerStateStores();
-      readSpaceModes(useSpacesStore.getState().spaces.keys());
-      return;
-    }
-    if (event.type === 'space-permission-stream') {
-      readSpaceIds.delete(event.spaceId);
-      readSpaceModes([event.spaceId]);
       return;
     }
     if (event.type === 'permission-policy') applyPermissionPolicy(event.event);
   });
   return () => {
-    unsubscribeSpaces();
     unsubscribeEvents();
   };
 };

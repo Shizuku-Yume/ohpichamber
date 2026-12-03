@@ -5,7 +5,7 @@
 
 Web/PWA application and Host Gateway server runtime for OhPiChamber. Owns the browser UI build, the Host HTTP/WebSocket server (`server/lib/host/`), the `ohpichamber` CLI, and host endpoints (filesystem, Git, PTY terminals, dev server discovery, tunnels, auth, and push notifications).
 
-Agent execution runs through the supervised Bun OMP Agent Service behind Canonical API `/api/agent/v1` (readiness: `/api/agent/v1/ready`), launched after the Host listener, Git credential helper, and shutdown handlers initialize. Startup failure leaves canonical operations unavailable with no fallback engine; credential handoff is explicit and never imports credentials on startup. Isolated spaces stay gated behind `ISOLATED_SPACES_RELEASED = false`.
+Agent execution runs through the supervised Bun OMP Agent Service behind Canonical API `/api/agent/v1` (readiness: `/api/agent/v1/ready`), launched after the Host listener, Git credential helper, and shutdown handlers initialize. Startup failure leaves canonical operations unavailable with no fallback engine; credential handoff is explicit and never imports credentials on startup.
 
 ## Install
 

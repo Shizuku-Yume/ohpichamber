@@ -103,7 +103,7 @@ const createService = ({ start = () => ({ ok: true, state: { checks: 0 }, label:
   return { calls: requests.events, proxyServiceRequest, checked: () => requests.waitFor((call) => call.path === '/waits/check') };
 };
 
-const createRuntime = async ({ dataDir, catalog = [guest()], service = createService(), agent = createAgent(), timers, insideSpace, retryDelayMs = () => 5, scriptWaitsEnabled = async () => true } = {}) => {
+const createRuntime = async ({ dataDir, catalog = [guest()], service = createService(), agent = createAgent(), timers, retryDelayMs = () => 5, scriptWaitsEnabled = async () => true } = {}) => {
   let eventHandler = () => { };
   const clock = { now: 1_000_000 };
   // `catalogError` set: the catalog read fails with it.
@@ -124,7 +124,6 @@ const createRuntime = async ({ dataDir, catalog = [guest()], service = createSer
     retryDelayMs,
     warn: () => { },
     timers,
-    insideSpace,
     scriptWaitsEnabled,
   });
   runtimes.push(runtime);
@@ -887,12 +886,6 @@ describe('createExtensionWaitsRuntime', () => {
       expect((await alone.runtime.listWaits(SESSION)).sources).toMatchObject([timerSource, scriptSource]);
       const beside = await createRuntime();
       expect((await beside.runtime.listWaits(SESSION)).sources).toMatchObject([timerSource, scriptSource, { source: 'wait-kit/timer' }]);
-    });
-
-    it('is refused and not offered inside an isolated space', async () => {
-      const { runtime } = await createRuntime({ catalog: [], insideSpace: true });
-      await expect(startTimer(runtime, { minutes: 5 })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('isolated space') });
-      expect((await runtime.listWaits(SESSION)).sources).toEqual([]);
     });
 
     it('is not ended by a catalog change, and fires on time', async () => {

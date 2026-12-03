@@ -2,7 +2,6 @@ import React from 'react';
 import { listIntegrateConflicts, type IntegrateConflict } from '@/lib/git/integrateWorktreeCommits';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { captureRuntimeInstance, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
 
 const NONE: readonly IntegrateConflict[] = [];
 
@@ -14,14 +13,12 @@ export interface IntegrateConflictsEnvironment {
   source: IntegrateConflictsSource;
   subscribeEvents(listener: (event: { type: string }) => void): () => void;
   subscribeRuntimeChange(listener: () => void): () => void;
-  isSpace(directory: string): boolean;
 }
 
 const defaultIntegrateConflictsEnvironment: IntegrateConflictsEnvironment = {
   source: { list: listIntegrateConflicts },
   subscribeEvents: subscribeOhpichamberEvents,
   subscribeRuntimeChange: subscribeRuntimeEndpointChanged,
-  isSpace: isSpaceDirectory,
 };
 
 export const useIntegrateConflicts = (
@@ -31,7 +28,7 @@ export const useIntegrateConflicts = (
 ) => {
   const [loaded, setLoaded] = React.useState<{ directory: string; conflicts: readonly IntegrateConflict[] } | null>(null);
   const latest = React.useRef(0);
-  const target = directory && isGitRepo && !environment.isSpace(directory) ? directory : null;
+  const target = directory && isGitRepo ? directory : null;
 
   const reload = React.useCallback(async () => {
     if (!target) return;

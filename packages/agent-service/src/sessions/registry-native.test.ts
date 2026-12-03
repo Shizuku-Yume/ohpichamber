@@ -838,10 +838,6 @@ test('creates and persists child session with parentSessionId linkage across res
     const restoredList = await harness.sessions.list(harness.source);
     expect(restoredList.items.find(s => s.sessionId === childSessionId)?.parentSessionId).toBe(rootSessionId);
 
-    const inventory = await harness.sessions.archiveManifest();
-    const archivedChild = inventory.chats.find(c => c.id === childSessionId);
-    expect(archivedChild?.parentSessionId).toBe(rootSessionId);
-
     const reopened = await harness.sessions.reopen({ ...childInput, parentSessionId: undefined });
     expect(reopened.parentSessionId).toBe(rootSessionId);
     expect(harness.sessions.runtime(childSessionId).parentSessionId).toBe(rootSessionId);
@@ -972,7 +968,7 @@ test('a promoted btw branch is a root with no dangling parent', async () => {
   const harness = await fixture();
   try {
     const newSessionId = 'minted-root-session-id';
-    // A real branched file, so the archive manifest genuinely reads the
+    // A real branched file, so restart and listing genuinely read the
     // branch header instead of failing on a fabricated path.
     const branchManager = SessionManager.create(harness.source.cwd, harness.source.sessionsDirectory);
     branchManager.appendMessage({ role: 'user', content: 'Branched prompt', timestamp: Date.now() });
@@ -997,9 +993,9 @@ test('a promoted btw branch is a root with no dangling parent', async () => {
     await harness.sessions.btwBranch(rootSessionId, 'rec-1');
     // The branch rekeys to a self-rooted identity, so the id it retired has no
     // session left to be its parent. Recording it as one made every parent-chain
-    // reader address an id that no longer exists: the archive manifest emitted
-    // the branch after its "parent" and refused to find it, the roster re-sorted
-    // it as a child, and a restart restored a runtime pointing at the retired id.
+    // reader address an id that no longer exists: the roster re-sorted the
+    // branch as a child, and a restart restored a runtime pointing at the
+    // retired id.
     const reference = harness.sessions['references'].get(newSessionId);
     expect(reference?.parentSessionId).toBeUndefined();
     expect(harness.sessions.runtime(newSessionId).parentSessionId).toBeUndefined();
@@ -1007,9 +1003,6 @@ test('a promoted btw branch is a root with no dangling parent', async () => {
     // A root is listed before any linked session, and it is listed at all.
     expect(listed.items.find(session => session.sessionId === newSessionId)?.parentSessionId).toBeUndefined();
     expect(listed.items.find(session => session.sessionId === newSessionId)).toBeDefined();
-    await expect(harness.sessions.archiveManifest()).resolves.toMatchObject({ complete: true });
-    const manifest = await harness.sessions.archiveManifest();
-    expect(manifest.chats.find(chat => chat.id === newSessionId)?.parentSessionId).toBeUndefined();
     // The reference that survives a restart carries no parent either.
     await harness.restart();
     expect(harness.sessions.runtime(newSessionId).parentSessionId).toBeUndefined();

@@ -3,8 +3,6 @@ import { configureRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolv
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { selectAutoReviewRun, useAutoReviewStore, type AutoReviewRun } from './useAutoReviewStore';
 
-const SPACE = '0123456789ab';
-const SPACE_DIRECTORY = `/spaces/${SPACE}/repo`;
 const originalResolver = getRuntimeUrlResolver();
 const originalFetch = globalThis.fetch;
 
@@ -25,16 +23,15 @@ const run = (sessionID: string, extra: Partial<AutoReviewRun> = {}): AutoReviewR
   ...extra,
 });
 
-const update = (revision: number, sessionID: string, value: AutoReviewRun | null, directory = '/repo', spaceId?: string) => ({
+const update = (revision: number, sessionID: string, value: AutoReviewRun | null, directory = '/repo') => ({
   revision,
   originalSessionID: sessionID,
   directory,
   run: value,
-  spaceId,
 });
 
 /** What a chat in `directory` shows for `sessionID`. */
-const shown = (sessionID: string, directory = '/repo') => selectAutoReviewRun(sessionID, directory)(useAutoReviewStore.getState());
+const shown = (sessionID: string) => selectAutoReviewRun(sessionID)(useAutoReviewStore.getState());
 
 beforeEach(() => {
   configureRuntimeUrlResolver({ apiBaseUrl: 'https://auto-review.example' });
@@ -70,36 +67,6 @@ describe('auto-review projection', () => {
 
     store.applyUpdate(update(8, 'ses_a', null), getRuntimeKey());
     expect(useAutoReviewStore.getState().runs).toEqual({});
-  });
-
-  test('a change is taken only from the server that owns the session', async () => {
-    const store = useAutoReviewStore.getState();
-    store.applyUpdate(update(1, 'ses_host', run('ses_host'), '/repo', SPACE), getRuntimeKey());
-    store.applyUpdate(update(1, 'ses_space', run('ses_space', { directory: SPACE_DIRECTORY }), SPACE_DIRECTORY), getRuntimeKey());
-    store.applyUpdate(update(1, 'ses_other', run('ses_other', { directory: '/repo' }), SPACE_DIRECTORY, SPACE), getRuntimeKey());
-    store.applyUpdate(update(1, 'ses_kept', run('ses_kept', { directory: SPACE_DIRECTORY }), SPACE_DIRECTORY, SPACE), getRuntimeKey());
-    store.applyUpdate(update(9, 'ses_late', run('ses_late')), 'another-runtime');
-    expect(Object.values(useAutoReviewStore.getState().runs).map((entry) => entry.originalSessionID)).toEqual(['ses_kept']);
-    expect(shown('ses_kept', SPACE_DIRECTORY)?.status).toBe('running');
-
-    answer = () => Response.json({ revision: 3, runs: [] });
-    await useAutoReviewStore.getState().refreshSpace(SPACE);
-    expect(seen.at(-1)).toEqual({ method: 'GET', path: '/api/auto-review', directory: `/spaces/${SPACE}` });
-    expect(useAutoReviewStore.getState().runs).toEqual({});
-  });
-
-  test('a space that names a host session cannot put a run on the host chat', async () => {
-    answer = () => Response.json({ revision: 2, runs: [run('ses_host', { status: 'clean' })] });
-    await useAutoReviewStore.getState().hydrate();
-
-    answer = () => Response.json({ revision: 9, runs: [run('ses_host', { directory: SPACE_DIRECTORY })] });
-    await useAutoReviewStore.getState().refreshSpace(SPACE);
-    useAutoReviewStore.getState().applyUpdate(
-      update(10, 'ses_host', run('ses_host', { directory: SPACE_DIRECTORY, status: 'failed' }), SPACE_DIRECTORY, SPACE),
-      getRuntimeKey(),
-    );
-
-    expect(shown('ses_host')?.status).toBe('clean');
   });
 
   test('a stop that the server refuses puts the run back and reports it', async () => {

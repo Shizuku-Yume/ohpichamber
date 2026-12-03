@@ -171,7 +171,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     const messageListRef = React.useRef<MessageListHandle | null>(null);
 
     const hideReturnToParent = pinned && currentSessionId === pinnedOrigin?.sessionId;
-    const { spaceArchive, promptReadOnly, messageSelectionActive } = useColumnPromptReadOnly({
+    const { promptReadOnly, messageSelectionActive } = useColumnPromptReadOnly({
         currentSessionId,
         effectiveSessionDirectory,
         readOnly,
@@ -441,7 +441,6 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                                 directory={effectiveSessionDirectory}
                                 isMobile={isMobile}
                                 permissionCount={sessionPermissions.length}
-                                spaceArchiveName={spaceArchive?.name ?? null}
                                 sessionStatusType={sessionStatusForCurrent}
                                 active={active}
                                 scrollToBottomOnSend={scrollToBottomOnSend}

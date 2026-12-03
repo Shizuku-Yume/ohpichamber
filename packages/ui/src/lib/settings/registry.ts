@@ -375,18 +375,6 @@ export const SETTINGS_REGISTRY = {
  // `builtin` or an installed extension id; the server falls back to `builtin` when that extension cannot serve.
  browserProvider: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseNonEmptyString, ui: uiStore('browserProvider', (v) => useUIStore.getState().setBrowserProvider(v)) }),
  agentNotifyToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('agentNotifyToolEnabled', (v) => useUIStore.getState().setAgentNotifyToolEnabled(v)) }),
- // The isolated-spaces switch the server reads once at start. It has no Settings
- // row: the feature is unreleased, and `lib/spaces/release.ts` gates the UI on
- // its own. Declared here because the Host persists it and the wire snapshot
- // must agree with what a client is allowed to write.
- isolatedSpacesEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, ui: uiStore('isolatedSpacesEnabled', (v) => useUIStore.getState().setIsolatedSpacesEnabled(v)) }),
- // The idle stop of isolated spaces. Written and read through the spaces route,
- // which also tells the running spaces, so no store keeps a copy.
- isolatedSpacesIdleStop: field({
-  scope: 'instance',
-  effect: ['server'],
-  parse: fromSchema(z.object({ enabled: z.boolean(), hours: z.number().int().min(1).max(168) }).strict()),
- }),
  // Server-owned: whether this build has agent workflows (`OHPICHAMBER_WORKFLOWS_ENABLE`).
  agentWorkflowFeatureAvailable: field({
   scope: 'instance',

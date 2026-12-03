@@ -17,7 +17,6 @@ import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useComposerTextEffect } from '../../composer/state/composerText';
 import { useFolderMissing } from '@/components/session/sidebar/projects/useProjectFolderMissing';
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
 import { useMessageSelecting } from '@/stores/useMessageSelectionStore';
 import { useScopedBlockingForms, useScopedBlockingPermissions } from '@/sync/sync-context';
 import { resolveWorkDraftComposerKey, NEW_CHAT_DRAFT_DIRECTORY } from './composerDraftIdentity';
@@ -112,7 +111,7 @@ export function useComposerSessionScope({
     const newSessionDraftOpen = !columnPinned && Boolean(newSessionDraft?.open);
 
     const sessionFolder = useFolderMissing(
-        !newSessionDraftOpen && !isSpaceDirectory(currentSessionDirectoryForSync) ? currentSessionDirectoryForSync ?? undefined : undefined,
+        !newSessionDraftOpen ? currentSessionDirectoryForSync ?? undefined : undefined,
         probeSessionLocation,
     );
 

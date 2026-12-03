@@ -13,7 +13,7 @@ export const AutoReviewStrip = memo(() => {
   const { t } = useI18n();
   const currentSessionId = useChatSessionSelection().sessionId;
   const directory = useSessionDirectory(currentSessionId);
-  const run = useAutoReviewStore(selectAutoReviewRun(currentSessionId, directory));
+  const run = useAutoReviewStore(selectAutoReviewRun(currentSessionId));
   const removeRun = useAutoReviewStore((state) => state.removeRun);
   const openContextPanelTab = useUIStore((state) => state.openContextPanelTab);
 

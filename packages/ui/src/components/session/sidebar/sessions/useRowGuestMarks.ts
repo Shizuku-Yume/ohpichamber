@@ -8,7 +8,6 @@ import {
 import { keepGuestItemsInScope, toGuestScopePaths } from '@/lib/guests/folders';
 import { useGuestMarksStore } from '@/lib/guests/marks-store';
 import { normalizePath } from '@/lib/pathNormalization';
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
 import { useGitBranchLabel } from '@/stores/useGitStore';
 
 type RowGuestMarkKeys = {
@@ -33,7 +32,7 @@ type SessionRowMarkPlace = {
 };
 
 export const useSessionRowGuestMarks = (place: SessionRowMarkPlace): readonly RowGuestMark[] => {
-  const off = !place.shown || isSpaceDirectory(place.directory);
+  const off = !place.shown;
   const root = normalizePath(place.projectRoot);
   const directory = place.directory;
   const container = off
@@ -57,19 +56,18 @@ export const useSessionRowGuestMarks = (place: SessionRowMarkPlace): readonly Ro
   });
 };
 
-export const useWorkRowGuestMarks = ({ space, projectId, projectPath, directory, branch }: {
-  space: boolean;
+export const useWorkRowGuestMarks = ({ projectId, projectPath, directory, branch }: {
   projectId: string | null;
   projectPath: string | null;
   directory: string | null;
   branch: string | null;
 }): readonly RowGuestMark[] => {
-  const liveBranch = useGitBranchLabel(space ? null : directory);
+  const liveBranch = useGitBranchLabel(directory);
   return useRowGuestMarks({
     sessionId: null,
-    projectId: space ? null : projectId,
-    branch: space ? null : liveBranch || branch,
-    folder: space ? null : directory,
+    projectId,
+    branch: liveBranch || branch,
+    folder: directory,
     containerFolder: null,
     scopeDirectory: directory,
     scopeProject: projectPath,

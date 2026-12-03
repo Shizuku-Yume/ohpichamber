@@ -17,7 +17,6 @@ export type SidebarSessionLocation = {
   groupDirectory: string | null;
   projectLabel: string | null;
   branchLabel: string | null;
-  inSpace: boolean;
   worktree: WorktreeMetadata | null;
 };
 
@@ -30,7 +29,6 @@ type ResolveArgs = {
   homeDirectory: string | null;
   rootBranchByProjectId?: ReadonlyMap<string, string | null>;
   hideBranchMatchingProjectLabel: boolean;
-  spaceLabelById?: ReadonlyMap<string, string>;
 };
 
 export const resolveSidebarSessionLocations = ({
@@ -42,7 +40,6 @@ export const resolveSidebarSessionLocations = ({
   homeDirectory,
   rootBranchByProjectId,
   hideBranchMatchingProjectLabel,
-  spaceLabelById,
 }: ResolveArgs): Map<string, SidebarSessionLocation> => {
   const locations = new Map<string, SidebarSessionLocation>();
   const worktreeByPath = buildWorktreeByPathIndex(availableWorktreesByProject, projects);
@@ -54,17 +51,6 @@ export const resolveSidebarSessionLocations = ({
     let owner: SidebarSessionLocationProject | null = indexedOwnerId
       ? projects.find((project) => project.id === indexedOwnerId) ?? null
       : null;
-    if (owner && indexedOwner?.kind === 'space') {
-      locations.set(session.sessionId, {
-        projectId: owner.id,
-        groupDirectory: indexedOwner.scopeDirectory,
-        projectLabel: formatProjectLabel(owner.label?.trim() || formatDirectoryName(owner.normalizedPath, homeDirectory) || owner.normalizedPath),
-        branchLabel: (indexedOwner.spaceId && spaceLabelById?.get(indexedOwner.spaceId)) || null,
-        inSpace: true,
-        worktree: null,
-      });
-      continue;
-    }
     if (!owner) {
       let ownerLength = -1;
       for (const project of projects) {
@@ -96,7 +82,6 @@ export const resolveSidebarSessionLocations = ({
       groupDirectory: directory,
       projectLabel,
       branchLabel: hidden ? null : branch,
-      inSpace: false,
       worktree,
     });
   }

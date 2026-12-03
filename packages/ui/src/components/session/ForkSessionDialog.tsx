@@ -18,7 +18,6 @@ import { useI18n } from '@/lib/i18n';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useGitStore, useIsGitRepo } from '@/stores/useGitStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
 import { listModelVariantIds, type ModelVariantSource } from '@/lib/modelVariants';
 
 export type ForkSessionExecution = {
@@ -68,7 +67,7 @@ export function ForkSessionDialog(props: ForkSessionDialogProps) {
   const [instructions, setInstructions] = React.useState(EXECUTION_FORK_DEFAULT_INSTRUCTIONS);
   const [createWorktree, setCreateWorktree] = React.useState(false);
   const [runAsGoal, setRunAsGoal] = React.useState(false);
-  const showCreateWorktree = isGitRepository === true && !isSpaceDirectory(projectDirectory) && !isSpaceDirectory(resolvedWorktreeProjectDirectory);
+  const showCreateWorktree = isGitRepository === true;
 
   const handleToggleRunAsGoal = React.useCallback((next: boolean) => {
     setRunAsGoal(next);

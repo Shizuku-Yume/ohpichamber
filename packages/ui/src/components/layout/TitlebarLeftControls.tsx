@@ -22,18 +22,18 @@ export const TitlebarLeftControls: React.FC = () => {
  const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
  const clusterRef = React.useRef<HTMLDivElement | null>(null);
 
-  const toggleShortcut = formatShortcutForDisplay(getEffectiveShortcutCombo('toggle_sidebar', shortcutOverrides));
-  const handleNewSession = React.useCallback(() => {
-    useUIStore.getState().closeMainSurfaces();
-    useSessionUIStore.getState().openNewSessionDraft();
-  }, []);
-  const tabsShown = useUIStore((state) => state.sessionTabsEnabled && !(
-    state.isScheduledTasksDialogOpen || state.isArchivePageOpen || state.isIntegrationsCatalogOpen
-    || state.isUsageStatsPageOpen || state.isSourceBoardOpen || state.isOverviewOpen
-    || state.worktreesPageProjectId !== null || (state.isolatedSpacesEnabled && state.spacesPageProjectId !== null)
-    || state.runOverviewKey !== null || state.openGuestPageId !== null
-  ));
-  const { usesFramelessChrome, side: windowControlsSide } = useDesktopWindowControlsLayout();
+ const toggleShortcut = formatShortcutForDisplay(getEffectiveShortcutCombo('toggle_sidebar', shortcutOverrides));
+ const handleNewSession = React.useCallback(() => {
+  useUIStore.getState().closeMainSurfaces();
+  useSessionUIStore.getState().openNewSessionDraft();
+ }, []);
+ const tabsShown = useUIStore((state) => state.sessionTabsEnabled && !(
+  state.isScheduledTasksDialogOpen || state.isArchivePageOpen || state.isIntegrationsCatalogOpen
+  || state.isUsageStatsPageOpen || state.isSourceBoardOpen || state.isOverviewOpen
+  || state.worktreesPageProjectId !== null
+  || state.runOverviewKey !== null || state.openGuestPageId !== null
+ ));
+ const { usesFramelessChrome, side: windowControlsSide } = useDesktopWindowControlsLayout();
 
  const handleOpenWindowsAppMenu = React.useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -123,23 +123,23 @@ export const TitlebarLeftControls: React.FC = () => {
     </Tooltip>
 
     {tabsShown ? null : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={handleNewSession}
-                aria-label={t('sessions.sidebar.header.actions.newSession')}
-                className={cn(ICON_BUTTON_CLASS, '-ms-1 shrink-0')}
-              >
-                <Icon name="edit-box" className="h-4 w-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>
-              <TooltipLabelWithShortcut label={t('sessions.sidebar.header.actions.newSession')} shortcut={formatShortcutForDisplay(getEffectiveShortcutCombo('new_chat', shortcutOverrides), '')} />
-            </TooltipContent>
-          </Tooltip>
-        )}
-      </div>
-    </div>
-  );
+     <Tooltip>
+      <TooltipTrigger asChild>
+       <button
+        type="button"
+        onClick={handleNewSession}
+        aria-label={t('sessions.sidebar.header.actions.newSession')}
+        className={cn(ICON_BUTTON_CLASS, '-ms-1 shrink-0')}
+       >
+        <Icon name="edit-box" className="h-4 w-4" />
+       </button>
+      </TooltipTrigger>
+      <TooltipContent>
+       <TooltipLabelWithShortcut label={t('sessions.sidebar.header.actions.newSession')} shortcut={formatShortcutForDisplay(getEffectiveShortcutCombo('new_chat', shortcutOverrides), '')} />
+      </TooltipContent>
+     </Tooltip>
+    )}
+   </div>
+  </div>
+ );
 };

@@ -6,7 +6,7 @@ export { WorkerBootstrapSchema } from '../protocol.ts';
 
 const PrivatePathSchema = z.string().min(1).refine(isAbsolute);
 import { HostActionRequestSchema, HostActionResultSchema, type HostActionRequest } from '../host-action-protocol.ts';
-export { HostActionResultSchema } from '../host-action-protocol.ts';
+export { HostActionRequestSchema, HostActionResultSchema } from '../host-action-protocol.ts';
 export type { HostActionRequest, HostActionResult } from '../host-action-protocol.ts';
 export const hostActionTimeoutMs = (request: HostActionRequest): number | undefined =>
   request.toolName === 'ohpichamber_secret' && request.action === 'secret.run' ? undefined : 120_000;

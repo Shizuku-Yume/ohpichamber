@@ -3,7 +3,7 @@ import type { Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import type { SessionGroup, SessionNode } from '../types';
 import type { ProjectSection } from '../projects/sessionProjectRender';
-import { buildSessionRootIndex, buildSidebarWorkIndex, buildWorktreeArchiveAnchors, isGroupWork, orderInWorkWorks, orderSidebarWorks, resolveWorkActivity } from './sidebarWorks';
+import { buildSessionRootIndex, buildSidebarWorkIndex, buildWorktreeArchiveAnchors, orderInWorkWorks, orderSidebarWorks, resolveWorkActivity } from './sidebarWorks';
 import { pickWorkSessionToOpen } from './workActions';
 
 const session = (sessionId: string, extra: Partial<Session> = {}): Session => {
@@ -51,20 +51,6 @@ describe('sidebar works', () => {
     expect(index.groupWorks.map((ref) => ref.key)).toEqual(['p:wt', 'p:empty-wt']);
   });
 
-  test('an isolated space is one work with every session in it, like a worktree', () => {
-    const space: SessionGroup = {
-      id: 'space:abc', label: 'quick-falcon', branch: null, description: null, isMain: false, directory: '/spaces/abc/repo', worktree: null,
-      space: { id: 'abc', name: 'quick-falcon', state: 'complete', projectDirectory: '/repo', directory: '/spaces/abc/repo' },
-      sessions: [node('s1', [node('s1-review')]), node('s2')],
-    };
-    const archive: SessionGroup = { ...group('archived', [node('gone')], false), isMain: false, isArchivedBucket: true };
-    expect(isGroupWork(space)).toBe(true);
-    expect(isGroupWork(archive)).toBe(false);
-    const index = buildSidebarWorkIndex([{ ...section, groups: [...section.groups, space, archive] }]);
-    expect(index.bySessionId.get('s1-review')?.key).toBe('p:space:abc');
-    expect(index.bySessionId.get('s2')?.key).toBe('p:space:abc');
-    expect(index.groupWorks.map((ref) => ref.key)).toEqual(['p:wt', 'p:empty-wt', 'p:space:abc']);
-  });
 
   test('works come once each, in the order of their first matching session', () => {
     const index = buildSidebarWorkIndex([section]);

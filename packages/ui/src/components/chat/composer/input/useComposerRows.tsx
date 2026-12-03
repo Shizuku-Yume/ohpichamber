@@ -49,7 +49,7 @@ type Dependencies = {
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'hasContent' | 'pendingFirstSend'>;
     sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'newSessionDraftOpen' | 'isBtwActive' | 'isBtwPanelVisible' | 'hasPendingForm' | 'currentSessionId' | 'currentSessionDirectoryForSync' | 'currentDirectory' | 'setReviewDialogOpen' | 'sessionFolder' | 'btwComposerSessionId'>;
     queueState: Pick<ReturnType<typeof useComposerQueueState>, 'queuedMessages' | 'parentMessageQueueTarget'>;
-    draftTarget: Pick<ReturnType<typeof useComposerDraftTarget>, 'showDraftTargetSelectors' | 'messageWaitsForSpace'>;
+    draftTarget: Pick<ReturnType<typeof useComposerDraftTarget>, 'showDraftTargetSelectors' | 'messageWaitsForWorktree'>;
     queueActions: Pick<ReturnType<typeof useComposerQueueActions>, 'handleQueuedMessageEditById' | 'handleQueuedMessageSend'>;
     sessionLifecycle: Pick<ReturnType<typeof useComposerSessionLifecycle>, 'sessionPhase' | 'handleOpenMobilePanel'>;
     editorActions: Pick<ReturnType<typeof useComposerEditorActions>, 'handleCycleThinking' | 'handleOpenThinkingPanel'>;
@@ -74,7 +74,7 @@ export function useComposerRows({
         currentSessionDirectoryForSync, currentDirectory, setReviewDialogOpen, sessionFolder,
     } = sessionScope;
     const { queuedMessages, parentMessageQueueTarget } = queueState;
-    const { showDraftTargetSelectors, messageWaitsForSpace } = draftTarget;
+    const { showDraftTargetSelectors, messageWaitsForWorktree } = draftTarget;
     const { handleQueuedMessageEditById, handleQueuedMessageSend } = queueActions;
     const { sessionPhase, handleOpenMobilePanel } = sessionLifecycle;
     const { handleCycleThinking, handleOpenThinkingPanel } = editorActions;
@@ -140,8 +140,8 @@ export function useComposerRows({
         ? <ComposerStatusStrip icon="loader-4" spin text={t('chat.draft.creatingSession')} />
         : null;
 
-    const spaceWaitRow = showDraftTargetSelectors && messageWaitsForSpace
-        ? <ComposerStatusStrip icon="time" text={t('spaces.draft.queued')} />
+    const worktreeWaitRow = showDraftTargetSelectors && messageWaitsForWorktree
+        ? <ComposerStatusStrip icon="time" text={t('chat.draft.queuedForWorktree')} />
         : null;
 
     const autoReviewRow = !isBtwActive && !newSessionDraftOpen ? <AutoReviewStrip /> : null;
@@ -182,7 +182,7 @@ export function useComposerRows({
         ? <ComposerStatusStrip icon="loader-4" spin text={t(footerModes.runOrigin === 'plan' ? 'chat.run.origin.plan' : 'chat.run.origin.goal')} />
         : null;
 
-    const hasTopRows = folderMissingRow || worktreeSetupRow || creatingSessionRow || spaceWaitRow
+    const hasTopRows = folderMissingRow || worktreeSetupRow || creatingSessionRow || worktreeWaitRow
         || liveSessionId || goalRow || autoReviewRow || prWatchRow || extensionWaitRow || backgroundShellsRow
         || revertRow || queueRow || doneHintRow || reviewHintRow || suggestionRow;
     const composerTopRows = hasTopRows ? (
@@ -190,7 +190,7 @@ export function useComposerRows({
             {folderMissingRow}
             {worktreeSetupRow}
             {creatingSessionRow}
-            {spaceWaitRow}
+            {worktreeWaitRow}
             {liveSessionId && <TodoTray key={`todo:${liveSessionId}`} sessionId={liveSessionId} directory={sessionDirectory} />}
             {goalRow}
             {workerRunRow}

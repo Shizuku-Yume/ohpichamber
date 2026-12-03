@@ -134,7 +134,6 @@ type TrackedItemsChangedEvent = { type: 'tracked-items-changed'; records: z.infe
 
 const eventStreamReadySchema = z.object({ connectionId: z.string().min(1).optional() });
 const sourceControlActivitySchema = z.object({ directory: z.string().min(1) });
-const spaceStreamConnectedSchema = z.object({ spaceId: z.string().regex(/^[0-9a-f]{12}$/), status: z.literal('connected') });
 
 const notificationPropertiesSchema = z.object({
  title: z.string().optional(),
@@ -176,10 +175,6 @@ type OhPiChamberEvent =
  | ExtensionWaitsUpdatedEvent
  | AutoReviewUpdatedEvent
  | PermissionPolicyEvent
- /** The host follows this space's queue again; what changed in a gap is read from the space. */
- | { type: 'space-queue-stream'; spaceId: string }
- /** The host follows this space's permission modes again; what changed in a gap is read from the space. */
- | { type: 'space-permission-stream'; spaceId: string }
  | ScheduledTaskRanEvent
  | SessionCreatedEvent
  | WorktreeChangedEvent
@@ -550,18 +545,6 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   if (parsed.success) {
    for (const listener of listeners) listener({ type: 'permission-policy', event: parsed.data });
   }
-  return;
- }
-
- if (envelope.type === 'ohpichamber:space-queue-stream') {
-  const parsed = spaceStreamConnectedSchema.safeParse(envelope.properties);
-  if (parsed.success) for (const listener of listeners) listener({ type: 'space-queue-stream', spaceId: parsed.data.spaceId });
-  return;
- }
-
- if (envelope.type === 'ohpichamber:space-permission-stream') {
-  const parsed = spaceStreamConnectedSchema.safeParse(envelope.properties);
-  if (parsed.success) for (const listener of listeners) listener({ type: 'space-permission-stream', spaceId: parsed.data.spaceId });
   return;
  }
 

@@ -8,7 +8,6 @@ export const createAgentActions: UIStoreSlice<
   | 'setMessageSearchReasoningEnabled'
   | 'setBrowserProvider'
   | 'setAgentKnowledgeToolEnabled'
-  | 'setIsolatedSpacesEnabled'
   | 'setPermissionDefaultMode'
   | 'setAgentNotifyToolEnabled'
   | 'setAgentUsageToolEnabled'
@@ -50,10 +49,6 @@ export const createAgentActions: UIStoreSlice<
 
   setAgentKnowledgeToolEnabled: (value) => {
     set({ agentKnowledgeToolEnabled: value });
-  },
-
-  setIsolatedSpacesEnabled: (value) => {
-    set({ isolatedSpacesEnabled: value });
   },
 
   setPermissionDefaultMode: (value) => {

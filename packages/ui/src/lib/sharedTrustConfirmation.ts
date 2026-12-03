@@ -5,12 +5,9 @@ export type SharedTrustChoice = 'trust' | 'skip' | 'cancel';
 
 type SharedTrustDismissChoice = Exclude<SharedTrustChoice, 'trust'>;
 
-type SharedTrustRunsIn = 'machine' | 'space';
-
 type PendingSharedTrustRequest = {
   project: ProjectRef;
   sharedPath: string;
-  runsIn: SharedTrustRunsIn;
   dismissChoice: SharedTrustDismissChoice;
   awaitedAnswer: Promise<SharedTrustChoice> | null;
   setupCommands: string[];
@@ -46,7 +43,6 @@ export const settleSharedTrustConfirmation = (choice: SharedTrustChoice): void =
 const askForTrust = async (
   project: ProjectRef,
   setup: ProjectSetup,
-  runsIn: SharedTrustRunsIn,
   dismissChoice: SharedTrustDismissChoice,
   { teardown = false }: { teardown?: boolean } = {},
 ): Promise<SharedTrustChoice> => {
@@ -61,7 +57,6 @@ const askForTrust = async (
   pendingRequest = {
     project,
     sharedPath: setup.shared.path,
-    runsIn,
     dismissChoice,
     awaitedAnswer: teardown ? answer : null,
     setupCommands: setup.shared.setupWorktree,
@@ -76,14 +71,13 @@ const askForTrust = async (
 const answerSharedTrust = async (
   project: ProjectRef,
   setup: ProjectSetup,
-  runsIn: SharedTrustRunsIn,
   dismissChoice: SharedTrustDismissChoice,
   options?: { teardown?: boolean },
 ): Promise<SharedTrustChoice> => {
   if (setup.trust.trusted || setup.trust.hash === null) {
     return 'trust';
   }
-  const choice = await askForTrust(project, setup, runsIn, dismissChoice, options);
+  const choice = await askForTrust(project, setup, dismissChoice, options);
   if (choice !== 'trust') {
     return choice;
   }
@@ -94,32 +88,31 @@ const answerSharedTrust = async (
   return choice;
 };
 
-export const ensureSharedSetupTrusted = async (project: ProjectRef, setup: ProjectSetup, runsIn: SharedTrustRunsIn = 'machine'): Promise<boolean> => {
-  return (await answerSharedTrust(project, setup, runsIn, 'skip')) === 'trust';
+export const ensureSharedSetupTrusted = async (project: ProjectRef, setup: ProjectSetup): Promise<boolean> => {
+  return (await answerSharedTrust(project, setup, 'skip')) === 'trust';
 };
 
 const resolveWorktreeSetupCommandsForDismissal = async (
   project: ProjectRef,
-  runsIn: SharedTrustRunsIn,
   dismissChoice: SharedTrustDismissChoice,
 ): Promise<string[] | null> => {
   const setup = await getProjectSetup(project);
   if (setup.shared.setupWorktree.length === 0 || setup.personal.setupWorktreeMode === 'replace') {
     return setup.setupWorktree;
   }
-  const choice = await answerSharedTrust(project, setup, runsIn, dismissChoice);
+  const choice = await answerSharedTrust(project, setup, dismissChoice);
   if (choice === 'cancel') {
     return null;
   }
   return choice === 'trust' ? setup.setupWorktree : setup.personal.setupWorktree;
 };
 
-export const resolveWorktreeSetupCommands = async (project: ProjectRef, runsIn: SharedTrustRunsIn = 'machine'): Promise<string[]> => {
-  return (await resolveWorktreeSetupCommandsForDismissal(project, runsIn, 'skip')) ?? [];
+export const resolveWorktreeSetupCommands = async (project: ProjectRef): Promise<string[]> => {
+  return (await resolveWorktreeSetupCommandsForDismissal(project, 'skip')) ?? [];
 };
 
-export const resolveWorktreeSetupCommandsOrCancel = async (project: ProjectRef, runsIn: SharedTrustRunsIn = 'machine'): Promise<string[] | null> => {
-  return resolveWorktreeSetupCommandsForDismissal(project, runsIn, 'cancel');
+export const resolveWorktreeSetupCommandsOrCancel = async (project: ProjectRef): Promise<string[] | null> => {
+  return resolveWorktreeSetupCommandsForDismissal(project, 'cancel');
 };
 
 export const resolveWorktreeTeardownCommands = async (project: ProjectRef, { ask = true }: { ask?: boolean } = {}): Promise<string[]> => {
@@ -133,7 +126,7 @@ export const resolveWorktreeTeardownCommands = async (project: ProjectRef, { ask
   const key = `${project.path}\n${setup.trust.hash}`;
   let answer = pendingTeardownAnswers.get(key);
   if (!answer) {
-    answer = answerSharedTrust(project, setup, 'machine', 'skip', { teardown: true }).finally(() => pendingTeardownAnswers.delete(key));
+    answer = answerSharedTrust(project, setup, 'skip', { teardown: true }).finally(() => pendingTeardownAnswers.delete(key));
     pendingTeardownAnswers.set(key, answer);
   }
   return (await answer) === 'trust'

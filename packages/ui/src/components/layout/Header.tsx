@@ -455,13 +455,11 @@ export const Header: React.FC = () => {
   const isSourceBoardSurfaceOpen = useUIStore((state) => state.isSourceBoardOpen);
   const isOverviewSurfaceOpen = useUIStore((state) => state.isOverviewOpen);
   const worktreesSurfaceProjectId = useUIStore((state) => state.worktreesPageProjectId);
-  const spacesSurfaceProjectId = useUIStore((state) => (state.isolatedSpacesEnabled ? state.spacesPageProjectId : null));
   const runOverviewKey = useUIStore((state) => state.runOverviewKey);
   const overviewRunTitle = useMultiRunTitle(runOverviewKey);
-  const surfaceProjectId = worktreesSurfaceProjectId ?? spacesSurfaceProjectId;
   const surfaceProjectLabel = useProjectsStore((state) => {
-    if (!surfaceProjectId) return null;
-    const project = state.projects.find((entry) => entry.id === surfaceProjectId);
+    if (!worktreesSurfaceProjectId) return null;
+    const project = state.projects.find((entry) => entry.id === worktreesSurfaceProjectId);
     return project?.label?.trim() || project?.path?.split('/').pop() || null;
   });
   const activeSurfaceHeader = React.useMemo<{ title: string; subtitle: string | null } | null>(() => {
@@ -490,14 +488,11 @@ export const Header: React.FC = () => {
         subtitle: null,
       };
     }
-    if (spacesSurfaceProjectId) {
-      return { title: t('spaces.page.title', { project: surfaceProjectLabel ?? '' }), subtitle: null };
-    }
     if (runOverviewKey) {
       return { title: overviewRunTitle ?? t('multirun.overview.headerTitle'), subtitle: t('multirun.overview.headerTitle') };
     }
     return null;
-  }, [guestPage, isArchiveSurfaceOpen, isIntegrationsCatalogSurfaceOpen, overviewRunTitle, runOverviewKey, isScheduledSurfaceOpen, isSourceBoardSurfaceOpen, isOverviewSurfaceOpen, isUsageStatsSurfaceOpen, spacesSurfaceProjectId, surfaceProjectLabel, t, worktreesSurfaceProjectId]);
+  }, [guestPage, isArchiveSurfaceOpen, isIntegrationsCatalogSurfaceOpen, overviewRunTitle, runOverviewKey, isScheduledSurfaceOpen, isSourceBoardSurfaceOpen, isOverviewSurfaceOpen, isUsageStatsSurfaceOpen, surfaceProjectLabel, t, worktreesSurfaceProjectId]);
 
 
   const handleOpenDraftMiniChat = React.useCallback(() => {

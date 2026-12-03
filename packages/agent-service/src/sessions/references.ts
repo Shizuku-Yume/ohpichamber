@@ -13,10 +13,6 @@ const receiptKey = (sessionId: string, correlationId: string) => `${sessionId}:$
 const SessionReferenceSchema = WorkerBootstrapSchema.omit({ env: true, observationEpoch: true, catalogRevision: true, mcpConfiguration: true, skillSources: true, sessionWarmingMode: true }).required({ sessionFile: true })
   .extend({
     displayPath: DisplayPathSchema, parentSessionId: EntityIdSchema.optional(), createdAt: TimestampSchema, updatedAt: TimestampSchema,
-    deletedSpace: z.strictObject({
-      spaceId: EntityIdSchema, archivedAt: TimestampSchema, directory: z.string().min(1),
-      privateRoots: z.array(z.strictObject({ root: z.string().min(1), label: z.enum(['workspace', 'agent-directory', 'session-storage']) })).default([])
-    }).optional()
   });
 export type SessionReference = Readonly<z.infer<typeof SessionReferenceSchema>>;
 const SessionRelocationIntentSchema = z.strictObject({
@@ -56,7 +52,6 @@ function referenceJson(reference: SessionReference): JsonValue {
   if (reference.mcpConfigPath !== undefined) value.mcpConfigPath = reference.mcpConfigPath;
   if (reference.options !== undefined) value.options = reference.options;
   if (reference.parentSessionId !== undefined) value.parentSessionId = reference.parentSessionId;
-  if (reference.deletedSpace !== undefined) value.deletedSpace = reference.deletedSpace;
   return value;
 }
 
@@ -352,52 +347,9 @@ export class SessionReferences {
     if (this.worktreeDeletes[sessionId] || Object.values(this.worktreeDeletes).some(intent => intent.children.some(child => child.childSessionId === sessionId || child.subagentId === sessionId)))
       throw new SessionReferenceError(409, 'COMMAND_IN_FLIGHT', 'A worktree archive delete is pending');
     if (this.malformed.has(sessionId)) throw new SessionReferenceError(500, 'SESSION_RESTORE_FAILED', 'Session reference is corrupt');
-    const root = this.records.get(sessionId) ?? this.records.get([...this.childRecords.values()].find(child => child.childSessionId === sessionId || child.subagentId === sessionId)?.rootSessionId ?? '');
-    if (root?.deletedSpace) throw new SessionReferenceError(409, 'SESSION_READ_ONLY', 'Deleted-space sessions are permanently read-only');
   }
 
-  installArchive(reference: SessionReference, children: readonly ChildReference[], signal?: AbortSignal): Promise<void> {
-    this.ensureReady();
-    const parsed = SessionReferenceSchema.parse(reference);
-    const rows = children.map(child => ChildReferenceSchema.parse(child));
-    if (!parsed.deletedSpace || rows.some(child => child.rootSessionId !== parsed.rootSessionId)) throw new SessionReferenceError(400, 'INVALID_REQUEST', 'Invalid archive ownership');
-    if (parsed.parentSessionId === parsed.rootSessionId) throw new SessionReferenceError(400, 'INVALID_REQUEST', 'Archive cannot parent itself');
-    return this.enqueue(async () => {
-      if (signal?.aborted) throw new SessionReferenceError(503, 'SESSION_RESTORE_FAILED', 'Archive import was cancelled before publication');
-      if (parsed.parentSessionId) {
-        const parent = this.records.get(parsed.parentSessionId);
-        if (!parent?.deletedSpace || parent.deletedSpace.spaceId !== parsed.deletedSpace!.spaceId || parent.workspaceId !== parsed.workspaceId) {
-          throw new SessionReferenceError(409, 'INVALID_REQUEST', 'Archive parent is not an imported session from this space');
-        }
-      }
-      const ids = [parsed.rootSessionId, ...rows.map(child => child.childSessionId)];
-      for (const id of ids) this.assertWritable(id);
-      for (const child of rows) this.assertWritable(child.subagentId);
-      if (new Set(ids).size !== ids.length || new Set(rows.map(child => child.subagentId)).size !== rows.length
-        || ids.some(id => Object.hasOwn(this.values, id) || [...this.childRecords.values()].some(child => child.childSessionId === id))
-        || rows.some(child => this.childRecords.has(subagentKey(parsed.rootSessionId, child.subagentId)))) throw new SessionReferenceError(409, 'INVALID_REQUEST', 'Archive identity collides with an existing session');
-      const references = { ...this.values, [parsed.rootSessionId]: referenceJson(parsed) };
-      const subagents = { ...this.subagentValues, [parsed.rootSessionId]: rows };
-      await this.persist(references, this.relocations, subagents, signal);
-      this.values = references; this.subagentValues = subagents;
-      this.records.set(parsed.rootSessionId, parsed);
-      for (const child of rows) this.childRecords.set(subagentKey(child.rootSessionId, child.subagentId), child);
-    });
-  }
 
-  removeArchive(sessionId: string): Promise<void> {
-    this.ensureReady();
-    return this.enqueue(async () => {
-      if (!this.records.get(sessionId)?.deletedSpace) throw new SessionReferenceError(400, 'INVALID_REQUEST', 'Not a deleted-space archive');
-      const references = { ...this.values }; delete references[sessionId];
-      const subagents = { ...this.subagentValues }; delete subagents[sessionId];
-      const receipts = this.withoutSessionReceipts(sessionId);
-      await this.persist(references, this.relocations, subagents, undefined, this.worktreeDeletes, receipts);
-      for (const child of this.subagentValues[sessionId] ?? []) this.childRecords.delete(subagentKey(child.rootSessionId, child.subagentId));
-      this.values = references; this.subagentValues = subagents; this.records.delete(sessionId);
-      this.dropSessionReceiptRows(sessionId, receipts);
-    });
-  }
   worktreeDelete(sessionId: string): WorktreeDeleteIntent | null {
     this.ensureReady();
     const intent = this.worktreeDeletes[sessionId];
@@ -493,7 +445,6 @@ export class SessionReferences {
       const handle = await open(temporary, 'wx', 0o600);
       try { await handle.writeFile(JSON.stringify({ references, relocations, subagents, worktreeDeletes, receipts }), 'utf8'); await handle.sync(); }
       finally { await handle.close(); }
-      if (signal?.aborted) throw new SessionReferenceError(503, 'SESSION_RESTORE_FAILED', 'Archive import was cancelled before publication');
       await rename(temporary, this.file);
       if (process.platform !== 'win32') {
         try {

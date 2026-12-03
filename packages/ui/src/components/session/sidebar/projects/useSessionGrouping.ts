@@ -14,7 +14,6 @@ import { useI18n } from '@/lib/i18n';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { getWorktreeFirstSeenAt } from './worktreeFirstSeen';
 import { buildProjectWorktreeIndex, findPrefixWorktreeEntry } from '../worktreeIndex';
-import type { SpaceMark } from '@/lib/spaces/spaces-store';
 import { isSubagentSession, resolveSessionNestingParentId } from '@/lib/sessionWorkLineage';
 
 type Args = {
@@ -28,7 +27,6 @@ type Args = {
   nestedSessionIds: ReadonlySet<string>;
   showSubagentSessions?: boolean;
   sessionOwners?: ReadonlyMap<string, { scopeDirectory: string }>;
-  spacesByProject?: ReadonlyMap<string, readonly SpaceMark[]>;
   runKeyBySessionId?: ReadonlyMap<string, string>;
 };
 
@@ -79,12 +77,6 @@ export const useSessionGrouping = (args: Args) => {
       const sessionMap = sessionByIdRef.current;
 
       const worktreeByPath = buildProjectWorktreeIndex(availableWorktrees, normalizedProjectRoot);
-      const projectSpaces = (normalizedProjectRoot ? args.spacesByProject?.get(normalizedProjectRoot) : undefined) ?? [];
-      const spaceByDirectory = new Map<string, SpaceMark>();
-      for (const space of projectSpaces) {
-        const directory = normalizePath(space.directory);
-        if (directory) spaceByDirectory.set(directory, space);
-      }
 
       const getSessionWorktree = (session: Session): WorktreeMetadata | null => {
         const sessionDirectory = normalizePath(resolveGlobalSessionDirectory(session));
@@ -155,7 +147,6 @@ export const useSessionGrouping = (args: Args) => {
         const resolvedScope = sessionOwners?.get(session.sessionId)?.scopeDirectory;
         if (resolvedScope) {
           if (resolvedScope === normalizedProjectRoot) return normalizedProjectRoot ?? '__project_root__';
-          if (spaceByDirectory.has(resolvedScope)) return resolvedScope;
           const scopeWorktree = findPrefixWorktreeEntry(resolvedScope, worktreeByPath);
           if (scopeWorktree) return normalizePath(scopeWorktree.path) ?? scopeWorktree.path;
         }
@@ -255,22 +246,6 @@ export const useSessionGrouping = (args: Args) => {
         });
       });
 
-      for (const [directory, space] of spaceByDirectory) {
-        groups.push({
-          id: `space:${space.id}`,
-          label: space.name || t('sessions.sidebar.grouping.spaceUnnamed'),
-          branch: null,
-          description: null,
-          isMain: false,
-          isArchivedBucket: false,
-          worktree: null,
-          space,
-          directory,
-          folderScopeKey: directory,
-          sessions: groupedNodes.get(directory) ?? [],
-        });
-      }
-
       const archivedSessions = groupedNodes.get(archivedKey) ?? [];
       if (archivedSessions.length > 0) {
         groups.push({
@@ -289,7 +264,7 @@ export const useSessionGrouping = (args: Args) => {
 
       return groups;
     },
-    [args.homeDirectory, args.worktreeMetadata, sessionOwners, args.spacesByProject, args.runKeyBySessionId, showSubagentSessions, t],
+    [args.homeDirectory, args.worktreeMetadata, sessionOwners, args.runKeyBySessionId, showSubagentSessions, t],
   );
 
   const getGroupingSessions = React.useCallback((projectSessions: readonly Session[]): Session[] => {

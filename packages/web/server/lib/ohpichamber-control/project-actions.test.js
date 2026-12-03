@@ -180,7 +180,6 @@ describe('project actions tool', () => {
     const { call } = createTool();
     await expect(call('actions.run', { name: 'seed' })).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('not trusted') });
     await expect(call('actions.run', { name: 'win' })).rejects.toMatchObject({ statusCode: 404 });
-    await expect(call('actions.list', {}, 'ses_a', '/spaces/0123456789ab/project')).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('isolated space') });
     await expect(call('actions.list', {}, 'ses_a', '/elsewhere')).rejects.toMatchObject({ statusCode: 404 });
     await expect(call('actions.logs', { name: 'dev' })).rejects.toMatchObject({ statusCode: 404, message: expect.stringContaining('actions.run starts it') });
     expect(terminals.processes).toHaveLength(0);
@@ -199,7 +198,6 @@ describe('project actions tool', () => {
     const on = createTool();
     expect((await on.call('actions.list')).actions.length).toBeGreaterThan(0);
     await expect(on.call('actions.list', {}, 'ses_a', '/elsewhere')).rejects.toMatchObject({ statusCode: 404 });
-    await expect(on.call('actions.list', {}, 'ses_a', '/spaces/0123456789ab/project')).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it('keeps an agent run alive past the idle sweep that ends an unattended terminal', async () => {

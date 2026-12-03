@@ -35,10 +35,10 @@ export const getWorkFolderOwnerKey = (directory: string): string => `${WORK_FOLD
 
 export const getGroupFolderOwnerKey = (
   projectId: string | null | undefined,
-  group: Pick<SessionGroup, 'isMain' | 'isArchivedBucket' | 'directory' | 'worktree' | 'space'>,
+  group: Pick<SessionGroup, 'isMain' | 'isArchivedBucket' | 'directory' | 'worktree'>,
 ): string | null => {
   const directory = normalizePath(group.directory ?? null);
-  return !group.isMain && !group.isArchivedBucket && (group.worktree !== null || group.space) && directory
+  return !group.isMain && !group.isArchivedBucket && group.worktree !== null && directory
     ? getWorkFolderOwnerKey(directory)
     : getSessionFolderOwnerKey(projectId, group.directory);
 };

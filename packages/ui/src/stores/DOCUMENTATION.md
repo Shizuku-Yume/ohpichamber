@@ -143,7 +143,7 @@ Performance-sensitive keyed caches (`useGitStore.ts`, `useGitHubPrStatusStore.ts
 - `useProjectsStore`:
   - `hasServerSnapshot` distinguishes server-confirmed projects from persisted startup hints; `serverSnapshotFailed` records failed syncs without clearing the confirmed list.
   - Project additions use Host-acknowledged canonical paths/IDs; `adoptSessionProject` adds discovered session directories without activating them.
-  - `removeProject` cleans `useSessionFoldersStore` scopes and lazily invokes `stopSpacesOfClosedProject`.
+  - `removeProject` cleans `useSessionFoldersStore` scopes.
   - Project labels preserve literal folder spelling. `synchronizeFromSettings` honors `adoptActiveProject: false` so another window's active pointer does not relocate this window when a valid project is selected.
 - `useProjectContextStore`: caches per-project notes, todos, and plan links keyed by path-derived project ID.
   - Writes serialize per project (`writeChains`), track per-field mutation revisions (`notes`, `todos`, `plans`), and roll back optimistic updates on failure (note and plan creation are non-optimistic so server IDs/timestamps apply first).

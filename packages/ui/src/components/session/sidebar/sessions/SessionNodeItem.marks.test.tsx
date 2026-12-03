@@ -249,13 +249,6 @@ test('a mark with nothing to open is an image, not a button', async () => {
   expect(node?.getAttribute('aria-label')).toBe('Deploy Log: Deployed');
 });
 
-test('a row of an isolated space shows no marks', async () => {
-  const directory = '/spaces/0123456789ab/app';
-  showMarks([guest('ci', 'CI Watch', 'panel/index.html')], [mark('ci', { sessionId: 'ses_row' }, 'Checks passed'), mark('ci', { directory }, 'Folder')]);
-  await render(rowProps({}, directory));
-  expect(drawn()).toEqual([]);
-});
-
 test('a row draws the record the session store holds now, not the one its structure was built from', async () => {
   const props = rowProps();
   const live = { ...props.node.session, title: 'Add the signup form', time: { created: 1, updated: 5, idle: 5 } };

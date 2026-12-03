@@ -128,7 +128,6 @@ export const MobileSessionRow: React.FC<{
       {withLabel && moreRefCount > 0 ? <span className="leading-none tabular-nums text-muted-foreground">+{moreRefCount}</span> : null}
     </span>
   ) : null);
-  const inSpace = row.secondaryMeta?.inSpace === true;
   const projectRoot = useProjectsStore(React.useCallback(
     (state) => (row.projectId ? state.projects.find((entry) => entry.id === row.projectId)?.path ?? null : null),
     [row.projectId],
@@ -141,7 +140,7 @@ export const MobileSessionRow: React.FC<{
     projectRoot,
     worktree: node.worktree,
     inProjectTree: row.renderContext === 'project' && !row.archived,
-    metaBranch: inSpace ? null : row.secondaryMeta?.branchLabel ?? null,
+    metaBranch: row.secondaryMeta?.branchLabel ?? null,
   });
   const marks = <MobileGuestMarks marks={guestMarks} onOpenRow={() => selectMobileSession(session, row.projectId, actions.close)} />;
   const toggle = hasChildren
@@ -247,9 +246,7 @@ export const MobileSessionRow: React.FC<{
         secondLine={hasSecondLine ? <>
           {lead}
           {branch ? <>
-            {inSpace
-              ? <Icon name="instance" className="size-3.5 shrink-0" aria-hidden={false} role="img" aria-label={t('sessions.sidebar.group.space')} />
-              : <Icon name="git-branch" className="size-3.5 shrink-0" />}
+            <Icon name="git-branch" className="size-3.5 shrink-0" />
             <span className="block min-w-0 truncate typography-micro">{branch}</span>
           </> : null}
           <span className="ms-auto flex shrink-0 items-center gap-1.5">

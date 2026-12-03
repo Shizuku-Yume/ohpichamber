@@ -1,5 +1,6 @@
 export * from './primitives.ts';
 export * from './errors.ts';
+export * from './host-tools.ts';
 export * from './metadata.ts';
 export * from './session.ts';
 export * from './messages.ts';

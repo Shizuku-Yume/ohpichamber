@@ -58,7 +58,7 @@ Electron owns native windows, privileged IPC, desktop host credentials, browser-
 
 ### Browser panel
 
-- User, agent, and isolated-space pages use separate validated partitions from the app; main verifies session membership before capture or debugger access (including exact space partition names).
+- Browser-panel pages use a separate validated partition from the app; main verifies session membership before capture or debugger access.
 - Open-web panels deny device, location, and device-picker permissions at check and request stages.
 - Session cookies receive an expiry before quit while keeping host-only flags and isolating per-cookie rewrite errors.
 - Sign-in popups keep `window.opener` in their panel window (exempt from remaining-app-window counts, no recursive popups); POST navigations stay in place.
@@ -68,8 +68,7 @@ Electron owns native windows, privileged IPC, desktop host credentials, browser-
 - Press mapping maps `Shift` with US digit/punctuation keys to shifted characters while `Control`/`Meta`/`Alt` chords emit no text.
 - Focus emulation avoids stealing OS focus and reapplies before focus actions; colour-scheme emulation is per page on a white base canvas.
 - Uploads use shell-staged single-segment files in per-file folders (1-day retention, preserving files used by active instances).
-- Favicons load through the page's own session as bounded data URLs; space views disable shell favicon fetches.
-- Isolated-space sessions exist in memory only and receive a manual blocking proxy before any view or tunnel reaches the renderer, bypassing only their own tunnel ports (serialized proxy writes; tunnel close drops port, window close tears down listeners); space popups stay in place.
+- Favicons load through the page's own session as bounded data URLs.
 - Clear Cache removes HTTP cache only on the validated partition, preserving site storage and app storage.
 
 ### Shutdown, updates, and SSH
@@ -107,10 +106,6 @@ CDP passes annotation payloads directly as values in the overlay's isolated cont
 ### Why the Windows project folder button and not `shell.openPath`
 
 `desktop_open_in_app` for Windows file browsers calls `openWindowsFolder` (`packages/web/server/lib/fs/windows-shell-open.ts`), matching the project menu and Files tree. `shell.openPath` triggers File Explorer's `explore` verb instead of the user's default file manager.
-
-### Why manual proxy rules and not a PAC script
-
-Space isolation uses manual rules with `<-loopback>` and explicit per-tunnel bypasses on a scheme-free dead proxy (covering HTTP, HTTPS, WS, WSS) because Chromium implicitly bypasses loopback and localhost under PAC scripts.
 
 ### Why asynchronous discovery and not synchronous subprocess scans
 

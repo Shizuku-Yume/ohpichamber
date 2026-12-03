@@ -1,7 +1,6 @@
 import type { Session } from '@ohpichamber/agent-contract';
 import { getNormalizedParentDirectory, normalizePath } from '@/lib/pathNormalization';
 import { listIntegrateCheckouts } from '@/lib/worktrees/integrateCheckouts';
-import type { SpaceMark } from '@/lib/spaces/spaces-store';
 import type { NestedSessionAssociation } from '@/lib/worktrees/nestedSessionAssociation';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 
@@ -19,8 +18,7 @@ export type DirectoryOwner = {
   projectId: string;
   projectRoot: string;
   scopeDirectory: string;
-  kind: 'project' | 'worktree' | 'space';
-  spaceId?: string;
+  kind: 'project' | 'worktree';
 };
 
 export type SessionOwnershipIndex = {
@@ -53,7 +51,6 @@ export const createSessionOwnershipIndex = (
   projects: readonly Project[],
   availableWorktreesByProject: Map<string, Worktree[]>,
   archivedSessions: readonly Session[] = [],
-  spaces: readonly SpaceMark[] = [],
   nestedSessionOwners?: ReadonlyMap<string, NestedSessionAssociation>,
 ): SessionOwnershipIndex => {
   const ownerByDirectory = new Map<string, DirectoryOwner>();
@@ -98,22 +95,6 @@ export const createSessionOwnershipIndex = (
       projectRoot,
       scopeDirectory: projectRoot,
       kind: 'project',
-    });
-  }
-
-  // An isolated space belongs to the registered project the host resolved for
-  // it; sessions without a registered owner stay out of every project.
-  for (const space of spaces) {
-    const projectRoot = normalizePath(space.projectDirectory);
-    const directory = normalizePath(space.directory);
-    const project = projectRoot ? projectByRoot.get(projectRoot) : undefined;
-    if (!project || !projectRoot || !directory) continue;
-    setOwner(ownerByDirectory, directory, {
-      projectId: project.id,
-      projectRoot,
-      scopeDirectory: directory,
-      kind: 'space',
-      spaceId: space.id,
     });
   }
 

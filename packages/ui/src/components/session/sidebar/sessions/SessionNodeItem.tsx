@@ -116,7 +116,6 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
     timelineProject,
     tooltipProjectLabel,
     tooltipBranchLabel,
-    branchInSpace,
     refLines,
     branchPrIconColor,
     primaryRef,
@@ -249,7 +248,6 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
         timelineProject={timelineProject}
         tooltipProjectLabel={tooltipProjectLabel}
         tooltipBranchLabel={tooltipBranchLabel}
-        branchInSpace={branchInSpace}
         primaryRef={primaryRef}
         moreRefCount={moreRefCount}
         goal={goalMark}
@@ -325,7 +323,6 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
             ? 'font-semibold text-foreground'
             : isStreaming ? 'text-foreground' : 'oc-title-rest'}
       branchLabel={tooltipBranchLabel}
-      spaceMark={branchInSpace ? t('sessions.sidebar.group.space') : null}
       statusDot={liveStateMark}
       pinnedMarker={isPinnedSession && !isSessionActionPending && !hidePinnedMarker ? <PinnedMark /> : null}
       timeSlot={showActivityDuration && !waitingOnUser
@@ -422,8 +419,7 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
                     compactUpdatedLabel={sessionCompactUpdatedLabel}
                     projectLabel={tooltipProjectLabel}
                     branchLabel={tooltipBranchLabel}
-                    branchInSpace={branchInSpace}
-                    branchPrIconColor={branchPrIconColor}
+                                branchPrIconColor={branchPrIconColor}
                     refLines={refLines}
                     trackerDirectory={trackerDirectory}
                     guestMarks={guestMarks}

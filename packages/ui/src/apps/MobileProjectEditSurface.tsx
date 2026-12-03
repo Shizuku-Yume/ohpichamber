@@ -10,9 +10,6 @@ import { COLOR_PRESETS } from '@/lib/colorPresets';
 import { cn } from '@/lib/utils';
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useUIStore } from '@/stores/useUIStore';
-import { SpaceRow } from '@/components/session/spaces/SpaceRow';
-import { spacesOfProject, useSpacesJourneyRead } from '@/lib/spaces/spaces-store';
 import { useGitStore } from '@/stores/useGitStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import type { WorktreeMetadata } from '@/types/worktree';
@@ -38,19 +35,6 @@ type MobileProjectEditSurfaceProps = {
   open: boolean;
   project: MobileEditableProject | null;
   onClose: () => void;
-};
-
-const MobileProjectSpaces: React.FC<{ projectPath: string }> = ({ projectPath }) => {
-  const { t } = useI18n();
-  const { journey } = useSpacesJourneyRead();
-  const spaces = journey ? spacesOfProject(journey, projectPath) : [];
-  return (
-    <div className="flex flex-col gap-2">
-      <label className="typography-ui-label font-medium text-foreground">{t('mobile.projectEdit.spacesTitle')}</label>
-      {journey !== null && spaces.length === 0 ? <p className="typography-meta text-muted-foreground">{t('spaces.page.empty')}</p> : null}
-      {spaces.map((entry) => <SpaceRow key={entry.id} entry={entry} actions="sheet" />)}
-    </div>
-  );
 };
 
 const normalizePath = (value: string | null | undefined): string => normalizePathImpl(value) ?? '';
@@ -100,7 +84,6 @@ export const MobileProjectEditSurface: React.FC<MobileProjectEditSurfaceProps> =
 }) => {
   const { t } = useI18n();
   const { currentTheme } = useThemeSystem();
-  const isolatedSpacesEnabled = useUIStore((state) => state.isolatedSpacesEnabled);
   const updateProjectMeta = useProjectsStore((state) => state.updateProjectMeta);
   const discoverProjectIcon = useProjectsStore((state) => state.discoverProjectIcon);
   const removeProjectIcon = useProjectsStore((state) => state.removeProjectIcon);
@@ -341,7 +324,6 @@ export const MobileProjectEditSurface: React.FC<MobileProjectEditSurfaceProps> =
               </div>
             ) : null}
 
-            {isGitRepo && isolatedSpacesEnabled ? <MobileProjectSpaces projectPath={project.path} /> : null}
           </ScrollableOverlay>
         ) : null}
       </MobileFullscreenSurface>

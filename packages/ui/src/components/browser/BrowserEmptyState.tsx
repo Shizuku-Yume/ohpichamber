@@ -19,12 +19,9 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { clearAnnouncedDevServers, useAnnouncedDevServers } from '@/lib/browser/announcedServers';
 import { browserUrlLabel, isLoopbackUrl } from '@/lib/browser/url';
 import { runningProjectActionPreviewUrls, useTerminalStore } from '@/stores/useTerminalStore';
-import { isRemoteWebLoopbackUrl, isSpaceUnreachableFromHere } from '@/lib/browser/devTunnel';
+import { isRemoteWebLoopbackUrl } from '@/lib/browser/devTunnel';
 import { isCapacitorApp } from '@/lib/platform';
 import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
-import { useSpaceMarkLabel } from '@/lib/spaces/space-mark';
-import { useSpaceDirectoryStopped } from '@/lib/spaces/spaces-store';
 import { hideDevServerPort, showHiddenDevServerPorts, useHiddenDevServerPorts } from '@/lib/browser/hiddenDevServers';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 
@@ -40,7 +37,7 @@ const pathLabel = (url: string): string => {
 
 const REFRESH_INTERVAL_MS = 2_000;
 
-const isUnreachableFromHere = (directory: string): boolean => !isCapacitorApp() && isRemoteWebLoopbackUrl('http://localhost', directory);
+const isUnreachableFromHere = (): boolean => !isCapacitorApp() && isRemoteWebLoopbackUrl('http://localhost');
 
 export const BrowserEmptyState: React.FC<{
   onOpen: (url: string) => void;
@@ -50,18 +47,10 @@ export const BrowserEmptyState: React.FC<{
   const { t } = useI18n();
   const [discovery, setDiscovery] = React.useState<DevServerDiscovery>({ kind: 'loading' });
   const announced = useAnnouncedDevServers(directory);
-  const actionUrls = useTerminalStore(useShallow((state) => runningProjectActionPreviewUrls(state.sessions, directory)));
-  const [remoteOnly] = React.useState(() => isUnreachableFromHere(directory));
-  const [spaceUnreachable] = React.useState(() => isSpaceUnreachableFromHere(directory));
-  const insideSpace = isSpaceDirectory(directory);
-  const spaceMark = useSpaceMarkLabel(directory);
-  const spaceStopped = useSpaceDirectoryStopped(directory);
+  const actionUrls = useTerminalStore(useShallow((state) => runningProjectActionPreviewUrls(state.sessions)));
+  const [remoteOnly] = React.useState(() => isUnreachableFromHere());
 
   React.useEffect(() => {
-    if (spaceStopped) {
-      setDiscovery({ kind: 'ready', servers: [] });
-      return;
-    }
     if (!visible) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -81,7 +70,7 @@ export const BrowserEmptyState: React.FC<{
       if (timer) clearTimeout(timer);
       controller.abort();
     };
-  }, [directory, spaceStopped, visible]);
+  }, [directory, visible]);
 
   const projects = useProjectsStore((state) => state.projects);
   const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
@@ -127,7 +116,7 @@ export const BrowserEmptyState: React.FC<{
               ? t('contextPanel.browser.devServers.justStarted')
               : t('contextPanel.browser.devServers.title')}
           </span>
-          {!spaceUnreachable && visibleCandidates.some((candidate) => unreachableHere(candidate.url)) ? (
+          {visibleCandidates.some((candidate) => unreachableHere(candidate.url)) ? (
             <span className="shrink-0 pb-1 text-start typography-micro text-muted-foreground">
               {t('contextPanel.browser.devServers.remoteOnly')}
             </span>
@@ -148,16 +137,7 @@ export const BrowserEmptyState: React.FC<{
                     onOpen(candidate.url);
                   }}
                 >
-                  {insideSpace ? (
-                    <span
-                      className="shrink-0"
-                      role="img"
-                      aria-label={spaceMark ?? t('contextPanel.browser.spaceAddress')}
-                      title={spaceMark ?? t('contextPanel.browser.spaceAddress')}
-                    >
-                      <Icon name="instance" className="size-3.5" aria-hidden="true" />
-                    </span>
-                  ) : candidate.page?.icon ? (
+                  {candidate.page?.icon ? (
                     <img src={candidate.page.icon} alt="" className="size-3.5 shrink-0 object-contain" />
                   ) : (
                     <Icon name="global" className="size-3.5 shrink-0" aria-hidden="true" />
@@ -180,16 +160,7 @@ export const BrowserEmptyState: React.FC<{
                       {candidate.command}
                     </span>
                   ) : null}
-                  {spaceUnreachable ? (
-                    <span
-                      className="ms-auto shrink-0 text-muted-foreground"
-                      role="img"
-                      aria-label={t('contextPanel.browser.devServers.spaceOnlyDesktop')}
-                      title={t('contextPanel.browser.devServers.spaceOnlyDesktop')}
-                    >
-                      <Icon name="computer" className="size-3.5" aria-hidden="true" />
-                    </span>
-                  ) : candidate.folderName ? (
+                  {candidate.folderName ? (
                     <span
                       className="ms-auto flex min-w-0 items-center gap-1 typography-micro text-muted-foreground"
                       title={candidate.directory}

@@ -1,6 +1,5 @@
 import type { Session } from '@ohpichamber/agent-contract';
 import type { WorktreeMetadata } from '@/types/worktree';
-import type { SpaceMark } from '@/lib/spaces/spaces-store';
 
 export type SessionNode = {
   session: Session;
@@ -21,7 +20,6 @@ export type SessionGroup = {
   isMain: boolean;
   isArchivedBucket?: boolean;
   worktree: WorktreeMetadata | null;
-  space?: SpaceMark;
   directory: string | null;
   folderScopeKey?: string | null;
   folderScopes?: SessionGroupFolderScope[];

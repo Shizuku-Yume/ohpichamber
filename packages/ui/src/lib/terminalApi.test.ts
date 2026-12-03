@@ -206,7 +206,7 @@ describe('terminal transport', () => {
     socket.emit({ t: 'resize', v: 3, s: 'term-1', q: 4, cols: 60, rows: 24 });
     socket.emit({ t: 'resize', v: 3, s: 'term-1', q: 5, cols: 100, rows: 36 });
     await tick();
-    const onLateEvent = mock(() => {});
+    const onLateEvent = mock(() => { });
     transport.subscribe('term-1', { onEvent: onLateEvent });
     expect(onLateEvent).toHaveBeenCalledWith(expect.objectContaining({
       type: 'snapshot', sequence: 5, cols: 100, rows: 36, data: 'promptnew',
@@ -276,7 +276,7 @@ describe('terminal transport', () => {
   test('keeps projection encoding proportional to new output after the history fills', async () => {
     const socket = new FakeSocket();
     const transport = new TerminalTransport({ refreshAuth: async () => '', openSocket: () => socket });
-    transport.subscribe('term-1', { onEvent: () => {} });
+    transport.subscribe('term-1', { onEvent: () => { } });
     await tick();
     socket.open();
     await tick();
@@ -284,7 +284,7 @@ describe('terminal transport', () => {
     socket.emit({ t: 'snapshot', v: 3, s: 'term-1', q: 0, history: 'x'.repeat(512 * 1024), status: 'running' });
     let encoded = 0;
     const originalEncode = TextEncoder.prototype.encode;
-    const encode = spyOn(TextEncoder.prototype, 'encode').mockImplementation(function (this: TextEncoder, value?: string) {
+    const encode = spyOn(TextEncoder.prototype, 'encode').mockImplementation(function(this: TextEncoder, value?: string) {
       encoded += value?.length ?? 0;
       return originalEncode.call(this, value);
     });
@@ -306,7 +306,7 @@ describe('terminal transport', () => {
   test('replays UTF-8-aligned history across output, split surrogates, and restart', async () => {
     const socket = new FakeSocket();
     const transport = new TerminalTransport({ refreshAuth: async () => '', openSocket: () => socket });
-    transport.subscribe('term-1', { onEvent: () => {} });
+    transport.subscribe('term-1', { onEvent: () => { } });
     await tick();
     socket.open();
     await tick();
@@ -371,7 +371,7 @@ describe('terminal transport', () => {
       clearUrlAuthToken: () => { cleared += 1; },
     });
 
-    const unsubscribe = transport.subscribe('term-1', { onEvent: () => {} });
+    const unsubscribe = transport.subscribe('term-1', { onEvent: () => { } });
     await tick();
     socket.close();
     await tick();
@@ -390,7 +390,7 @@ describe('terminal transport', () => {
       clearUrlAuthToken: () => { cleared += 1; },
     });
 
-    const unsubscribe = transport.subscribe('term-1', { onEvent: () => {} });
+    const unsubscribe = transport.subscribe('term-1', { onEvent: () => { } });
     await tick();
     socket.onerror?.();
 
@@ -408,7 +408,7 @@ describe('terminal transport', () => {
       openSocket: () => sockets[socketIndex++]!,
     });
 
-    const unsubscribeFirst = transport.subscribe('term-1', { onEvent: () => {} });
+    const unsubscribeFirst = transport.subscribe('term-1', { onEvent: () => { } });
     await tick();
     unsubscribeFirst();
 
@@ -467,8 +467,8 @@ describe('terminal transport', () => {
       configurable: true,
       value: {
         visibilityState: 'hidden',
-        addEventListener: () => {},
-        removeEventListener: () => {},
+        addEventListener: () => { },
+        removeEventListener: () => { },
       },
     });
     Object.defineProperty(globalThis, 'setTimeout', {
@@ -476,7 +476,7 @@ describe('terminal transport', () => {
       value: (handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
         delays.push(Number(timeout ?? 0));
         if (timeout === 0) return originalSetTimeout(handler, 0, ...args);
-        const handle = originalSetTimeout(() => {}, 0);
+        const handle = originalSetTimeout(() => { }, 0);
         clearTimeout(handle);
         return handle;
       },
@@ -487,7 +487,7 @@ describe('terminal transport', () => {
         refreshAuth: async () => '',
         openSocket: () => { throw new Error('offline'); },
       });
-      transport.subscribe('term-1', { onEvent: () => {} });
+      transport.subscribe('term-1', { onEvent: () => { } });
       await tick();
       await tick();
 
@@ -504,13 +504,13 @@ describe('terminal transport', () => {
     const socket = new FakeSocket();
     const transport = new TerminalTransport({ refreshAuth: async () => '', openSocket: () => socket });
 
-    const unsubscribeOther = transport.subscribe('term-other', { onEvent: () => {} });
+    const unsubscribeOther = transport.subscribe('term-other', { onEvent: () => { } });
     await tick();
     socket.open();
     await tick();
 
-    const unsubscribeFirst = transport.subscribe('term-1', { onEvent: () => {} });
-    const unsubscribeRemaining = transport.subscribe('term-1', { onEvent: () => {} });
+    const unsubscribeFirst = transport.subscribe('term-1', { onEvent: () => { } });
+    const unsubscribeRemaining = transport.subscribe('term-1', { onEvent: () => { } });
     unsubscribeFirst();
     await tick();
 
@@ -523,7 +523,7 @@ describe('terminal transport', () => {
   test('releases replay projections when the last subscriber detaches', async () => {
     const socket = new FakeSocket();
     const transport = new TerminalTransport({ refreshAuth: async () => '', openSocket: () => socket });
-    const unsubscribe = transport.subscribe('term-1', { onEvent: () => {} });
+    const unsubscribe = transport.subscribe('term-1', { onEvent: () => { } });
     await tick();
     socket.open();
     await tick();
@@ -541,7 +541,7 @@ describe('terminal transport', () => {
     const socket = new FakeSocket();
     const transport = new TerminalTransport({ refreshAuth: async () => '', openSocket: () => socket });
     let errorCode: string | undefined;
-    transport.subscribe('term-1', { onEvent: () => {}, onError: (error) => { errorCode = error.code; } });
+    transport.subscribe('term-1', { onEvent: () => { }, onError: (error) => { errorCode = error.code; } });
     await tick();
     socket.open();
     await tick();
@@ -587,7 +587,7 @@ describe('terminal transport', () => {
       openSocket: () => { const socket = new FakeSocket(); sockets.push(socket); return socket; },
     });
 
-    const unsubscribeFirst = transport.subscribe('term-1', { onEvent: () => {} });
+    const unsubscribeFirst = transport.subscribe('term-1', { onEvent: () => { } });
     await tick();
     sockets[0].open();
     await tick();
@@ -595,7 +595,7 @@ describe('terminal transport', () => {
 
     // Switching tabs detaches the old terminal before attaching the new one.
     unsubscribeFirst();
-    transport.subscribe('term-2', { onEvent: () => {} });
+    transport.subscribe('term-2', { onEvent: () => { } });
     await tick();
 
     expect(sockets).toHaveLength(1);
@@ -613,7 +613,7 @@ describe('terminal transport', () => {
       openSocket: () => { const socket = new FakeSocket(); sockets.push(socket); return socket; },
     });
 
-    const unsubscribe = transport.subscribe('term-1', { onEvent: () => {} });
+    const unsubscribe = transport.subscribe('term-1', { onEvent: () => { } });
     await tick();
     sockets[0].open();
     await tick();
@@ -633,7 +633,7 @@ describe('terminal transport', () => {
         throw new Error('offline');
       },
     });
-    const unsubscribe = transport.subscribe('term-1', { onEvent: () => {} });
+    const unsubscribe = transport.subscribe('term-1', { onEvent: () => { } });
     unsubscribe();
     await new Promise((resolve) => setTimeout(resolve, 550));
     expect(attempts).toBe(0);
@@ -688,7 +688,7 @@ describe('terminal transport', () => {
         return socket;
       },
     });
-    transport.subscribe('term-1', { onEvent: () => {} });
+    transport.subscribe('term-1', { onEvent: () => { } });
     await Promise.all([transport.write('term-1', '\x03'), transport.write('term-2', '\x03')]);
     expect(authCalls).toBe(1);
     expect(sockets).toHaveLength(1);
@@ -700,12 +700,11 @@ describe('terminal transport', () => {
   });
 });
 
-describe('one terminal socket per target', () => {
-  test('opens a confirmed host tunnel with a cookie-backed secure socket and keeps spaces on URL-token auth', async () => {
+describe('the host terminal socket', () => {
+  test('opens a confirmed host tunnel with a cookie-backed secure socket', async () => {
     const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
     const sockets: FakeSocket[] = [];
     let stopHost: (() => void) | null = null;
-    let stopSpace: (() => void) | null = null;
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
       value: {
@@ -718,32 +717,27 @@ describe('one terminal socket per target', () => {
     urlTokenMintCalls = 0;
     openedSocketUrls.length = 0;
     socketPaths.length = 0;
-    let markOpened: () => void = () => {};
-    const bothOpen = new Promise<void>(resolve => { markOpened = resolve; });
+    let markOpened: () => void = () => { };
+    const opened = new Promise<void>(resolve => { markOpened = resolve; });
     mockSocketFactory = () => {
       const socket = new FakeSocket();
       sockets.push(socket);
       queueMicrotask(() => {
         socket.open();
-        if (sockets.length === 2 && sockets.every(s => s.readyState === 1)) markOpened();
+        markOpened();
       });
       return socket;
     };
     try {
-      stopHost = connectTerminalStream('t-cookie-host', () => undefined, () => undefined, '/home/me/app');
-      stopSpace = connectTerminalStream('t-token-space', () => undefined, () => undefined, '/spaces/a1b2c3d4e5f6/app');
-      await bothOpen;
+      stopHost = connectTerminalStream('t-cookie-host', () => undefined, () => undefined);
+      await opened;
 
-      expect(openedSocketUrls).toEqual([
-        'wss://host.example/api/terminal/ws',
-        'wss://host.example/api/terminal/ws?directory=%2Fspaces%2Fa1b2c3d4e5f6&oc_url_token=short',
-      ]);
-      expect(urlTokenMintCalls).toBe(1);
-      expect(sockets).toHaveLength(2);
+      expect(openedSocketUrls).toEqual(['wss://host.example/api/terminal/ws']);
+      expect(urlTokenMintCalls).toBe(0);
+      expect(sockets).toHaveLength(1);
       expect(sockets.every((socket) => socket.readyState === 1)).toBe(true);
     } finally {
       stopHost?.();
-      stopSpace?.();
       disposeTerminalInputTransport();
       tunnelSessionConfirmed = false;
       mockSocketFactory = null;
@@ -752,23 +746,17 @@ describe('one terminal socket per target', () => {
     }
   });
 
-  test('a terminal inside an isolated space is attached over that space\'s socket, a host terminal over the host\'s', async () => {
+  test('every terminal attaches over the one host socket, whatever its directory', async () => {
     socketPaths.length = 0;
-    const SPACE = 'a1b2c3d4e5f6';
     const errors: unknown[] = [];
     const onError = (error: unknown) => { errors.push(error); };
-    const stopHost = connectTerminalStream('t-host', () => undefined, onError, '/home/me/app');
-    const stopSpace = connectTerminalStream('t-space', () => undefined, onError, `/spaces/${SPACE}/app`);
-    const stopSpaceAgain = connectTerminalStream('t-space-2', () => undefined, onError, `/spaces/${SPACE}/app/src`);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const stopHost = connectTerminalStream('t-host', () => undefined, onError);
+    const stopOther = connectTerminalStream('t-other', () => undefined, onError);
+    await tick();
     // The dial fails in this test, which is fine: the path is what is under test.
-    expect([...socketPaths].sort()).toEqual([
-      '/api/terminal/ws',
-      `/api/terminal/ws?directory=${encodeURIComponent(`/spaces/${SPACE}`)}`,
-    ].sort());
+    expect(socketPaths).toEqual(['/api/terminal/ws']);
     stopHost();
-    stopSpace();
-    stopSpaceAgain();
+    stopOther();
     disposeTerminalInputTransport();
   });
 });

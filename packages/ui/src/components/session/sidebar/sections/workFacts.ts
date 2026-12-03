@@ -97,7 +97,7 @@ export const buildSidebarWorkFacts = (ref: SidebarWorkRef, context: FactsContext
   const topFacts = top.map(recordFacts);
   const inWork = topFacts.some((facts) => facts.work === 'open');
   let kind: SidebarWorkFacts['kind'] = 'session';
-  if (ref.kind === 'group') kind = ref.group.space ? 'space' : 'worktree';
+  if (ref.kind === 'group') kind = 'worktree';
   else if (context.runKeyBySessionId.has(ref.rootSessionId)) kind = 'run';
   let pin: string | null = null;
   if (ref.kind === 'group') pin = worktree?.pinnedAt !== undefined ? worktree.pinList ?? DEFAULT_PIN_LIST : null;

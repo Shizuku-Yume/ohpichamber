@@ -86,7 +86,6 @@ describe('deriveTimelineActivityItems', () => {
         groupDirectory: '/workspace/app',
         projectLabel: 'App',
         branchLabel: 'release',
-        inSpace: false,
         worktree: null,
       } : null,
       getSessionNode: (entry) => ({ session: entry, children: [], worktree: null }),

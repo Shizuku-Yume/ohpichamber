@@ -24,7 +24,7 @@ type Context = {
   ownerProjectId?: string | null;
   selectionScopeKey?: string | null;
   archivedBucket?: boolean;
-  secondaryMeta?: { projectLabel?: string | null; branchLabel?: string | null; inSpace?: boolean } | null;
+  secondaryMeta?: { projectLabel?: string | null; branchLabel?: string | null } | null;
   renderContext?: SessionSidebarRenderContext;
   detailed?: boolean;
   repeat?: boolean;
@@ -156,20 +156,20 @@ function SessionTreeItemComponent({
       setEditingRowKey={setEditingRowKey}
       editTitle={editTitle}
       setEditTitle={setEditTitle}
-       handleSaveEdit={sessionActions.handleSaveEdit}
-       handleCancelEdit={sessionActions.handleCancelEdit}
+      handleSaveEdit={sessionActions.handleSaveEdit}
+      handleCancelEdit={sessionActions.handleCancelEdit}
       toggleParent={toggleParent}
-       handleSessionSelect={sessionActions.handleSessionSelect}
-       handleSessionDoubleClick={sessionActions.handleSessionDoubleClick}
+      handleSessionSelect={sessionActions.handleSessionSelect}
+      handleSessionDoubleClick={sessionActions.handleSessionDoubleClick}
       openSidebarMenuKey={openSidebarMenuKey}
       setOpenSidebarMenuKey={setOpenSidebarMenuKey}
       createFolderAndStartRename={createFolderAndStartRename}
-        handleDeleteSession={sessionActions.handleDeleteSession}
-        handleRestoreSession={sessionActions.handleRestoreSession}
-       startSessionWorktreeMenuLoad={startSessionWorktreeMenuLoad}
-       mobileVariant={mobileVariant}
-       alwaysShowActions={alwaysShowActions}
-        pinnedSessionIds={pinnedSessionIds}
+      handleDeleteSession={sessionActions.handleDeleteSession}
+      handleRestoreSession={sessionActions.handleRestoreSession}
+      startSessionWorktreeMenuLoad={startSessionWorktreeMenuLoad}
+      mobileVariant={mobileVariant}
+      alwaysShowActions={alwaysShowActions}
+      pinnedSessionIds={pinnedSessionIds}
       node={node}
       depth={depth}
       ownsWork={ownsWork}
@@ -194,29 +194,29 @@ function SessionTreeItemComponent({
       {renderChildren ? listedChildren(node, showSubagentSessions).map((child) => (
         <SessionTreeItem
           key={child.session.sessionId}
-           node={child}
-           pinnedSessionIds={pinnedSessionIds}
+          node={child}
+          pinnedSessionIds={pinnedSessionIds}
           expandedParents={expandedParents}
           editingId={editingId}
           editingRowKey={editingRowKey}
           setEditingId={setEditingId}
           setEditingRowKey={setEditingRowKey}
-           editTitle={editTitle}
+          editTitle={editTitle}
           setEditTitle={setEditTitle}
-           toggleParent={toggleParent}
-           openSidebarMenuKey={openSidebarMenuKey}
-           setOpenSidebarMenuKey={setOpenSidebarMenuKey}
-           allowReselect={allowReselect}
-           onSessionSelected={onSessionSelected}
-            startFolderRename={startFolderRename}
-            startSessionWorktreeMenuLoad={startSessionWorktreeMenuLoad}
-           mobileVariant={mobileVariant}
-           alwaysShowActions={alwaysShowActions}
-           depth={depth + 1}
-           ownsWork={false}
-           folderOwnerKey={folderOwnerKey}
-           ownerProjectId={ownerProjectId}
-           selectionScopeKey={selectionScopeKey}
+          toggleParent={toggleParent}
+          openSidebarMenuKey={openSidebarMenuKey}
+          setOpenSidebarMenuKey={setOpenSidebarMenuKey}
+          allowReselect={allowReselect}
+          onSessionSelected={onSessionSelected}
+          startFolderRename={startFolderRename}
+          startSessionWorktreeMenuLoad={startSessionWorktreeMenuLoad}
+          mobileVariant={mobileVariant}
+          alwaysShowActions={alwaysShowActions}
+          depth={depth + 1}
+          ownsWork={false}
+          folderOwnerKey={folderOwnerKey}
+          ownerProjectId={ownerProjectId}
+          selectionScopeKey={selectionScopeKey}
           {...childContext}
           renderExtras={childRenderExtrasFor?.(child)}
         />
@@ -255,7 +255,6 @@ const areSessionTreeItemPropsEqual = (prev: SessionTreeItemProps, next: SessionT
   if ((prev.renderExtras?.subtreeContainsEditing?.has(id) ?? false) !== (next.renderExtras?.subtreeContainsEditing?.has(id) ?? false)) return false;
   if ((prev.secondaryMeta?.projectLabel ?? null) !== (next.secondaryMeta?.projectLabel ?? null)) return false;
   if ((prev.secondaryMeta?.branchLabel ?? null) !== (next.secondaryMeta?.branchLabel ?? null)) return false;
-  if ((prev.secondaryMeta?.inSpace ?? false) !== (next.secondaryMeta?.inSpace ?? false)) return false;
   const scalarKeys = [
     'depth', 'ownsWork', 'groupDirectory', 'projectId', 'folderOwnerKey', 'ownerProjectId', 'selectionScopeKey', 'archivedBucket',
     'renderContext', 'detailed', 'repeat', 'rowKey', 'dragKey', 'renderChildren',

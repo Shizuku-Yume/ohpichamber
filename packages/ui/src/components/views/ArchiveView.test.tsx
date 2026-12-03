@@ -9,7 +9,6 @@ let messageSearchRequests: URL[] = [];
 let messageSearchResponse: ((url: URL) => object) | null = null;
 let expandedRequests: URL[] = [];
 let expandedResponse: ((url: URL) => Response | Promise<Response>) | null = null;
-let spaceArchives: Array<{ spaceId: string; name: string; workspaceId: string }> = [];
 const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
   const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
   if (url.pathname === '/api/ohpichamber/message-search/sessions') {
@@ -23,7 +22,6 @@ const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input) => 
   }
   if (url.pathname === '/api/config/settings') return Response.json({ projects: useProjectsStore.getState().projects });
   if (url.pathname.endsWith('/fs/home')) return Response.json({ home: '/home/test' });
-  if (url.pathname === '/api/ohpichamber/spaces/archives') return Response.json({ archives: spaceArchives });
   if (url.pathname.endsWith('/archives')) return Response.json({ archives: [] });
   return Response.json({ data: [], cursor: {} });
 });
@@ -68,7 +66,6 @@ beforeEach(() => {
   messageSearchResponse = null;
   expandedRequests = [];
   expandedResponse = null;
-  spaceArchives = [];
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -128,31 +125,6 @@ test('archive search uses exact IDs and preserves title search and archive membe
   expect(await search('')).toHaveLength(2);
 });
 
-test('the chats of a deleted space are grouped under its name and cannot be restored', async () => {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = Object.assign(async () => new Response(JSON.stringify({
-    archives: [{ spaceId: 'a1b2c3d4e5f6', name: 'Fix login', workspaceId: 'space-workspace' }],
-  }), { status: 200 }), originalFetch);
-  try {
-    registerWorkspaceDirectory('space-workspace', '/data/spaces/archive/a1b2c3d4e5f6');
-    useGlobalSessionsStore.setState({
-      archivedSessions: [
-        { ...session('ses_space1', 'Agent chat'), workspaceId: 'space-workspace' },
-        session('ses_mine1', 'My chat'),
-      ],
-      activeSessions: [],
-    });
-    await act(async () => root.render(<I18nProvider><ArchiveView /></I18nProvider>));
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    const groups = [...document.querySelectorAll('.group\\/dir button[title]')].map((button) => button.textContent);
-    expect(groups.some((label) => label?.startsWith('Fix login'))).toBe(true);
-    expect(document.querySelector('[aria-label="Restore Agent chat"]')).toBeNull();
-    expect(document.querySelector('[aria-label="Restore My chat"]')).not.toBeNull();
-    expect(document.querySelector('[aria-label="Delete Agent chat"]')).not.toBeNull();
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
 
 test('the mobile layout names each row\'s project, offers Restore without Delete, and leaves when a session opens', async () => {
   useGlobalSessionsStore.setState({
@@ -482,23 +454,24 @@ test('search metadata retains a standalone child parent title and an unmatched q
 
 test('archive search renders project context, fallback folders, and ordered extras without dot separators', async () => {
   const advance = searchClock();
-  const spaceDirectory = '/data/spaces/archive/a1b2c3d4e5f6';
-  registerWorkspaceDirectory('space-workspace', spaceDirectory);
-  spaceArchives = [{ spaceId: 'a1b2c3d4e5f6', name: 'Fix login', workspaceId: 'space-workspace' }];
+  const orphanDirectory = '/data/orphan/a1b2c3d4e5f6';
+  registerWorkspaceDirectory('orphan-workspace', orphanDirectory);
   await renderSearch();
   await act(async () => {
-    useSessionUIStore.setState({ availableWorktreesByProject: new Map([
-      ['/workspace', [
-        { path: '/worktrees/feature', projectDirectory: '/workspace', branch: 'feature/archive', label: 'feature' },
-        { path: '/gone/worktree', projectDirectory: '/workspace', branch: '', label: 'gone' },
-      ]],
-    ]) });
+    useSessionUIStore.setState({
+      availableWorktreesByProject: new Map([
+        ['/workspace', [
+          { path: '/worktrees/feature', projectDirectory: '/workspace', branch: 'feature/archive', label: 'feature' },
+          { path: '/gone/worktree', projectDirectory: '/workspace', branch: '', label: 'gone' },
+        ]],
+      ])
+    });
     useGlobalSessionsStore.getState().applySnapshot(
       [session('ses_parent', 'Parent title', 0)],
       [
         inDirectory(session('ses_branch', 'Branch result'), '/worktrees/feature'),
         inDirectory(session('ses_gone', 'Gone result'), '/gone/worktree'),
-        inDirectory(session('ses_space', 'Space result'), spaceDirectory, 'space-workspace'),
+        { ...inDirectory(session('ses_orphan', 'Orphan result'), orphanDirectory, 'orphan-workspace'), projectId: 'gone-project' },
         { ...session('ses_child', 'Child result'), parentSessionId: 'ses_parent' },
       ],
       'ready',
@@ -509,7 +482,7 @@ test('archive search renders project context, fallback folders, and ordered extr
     hits: [
       { ...contentHit('ses_branch'), directory: '/worktrees/feature' },
       { ...contentHit('ses_gone'), directory: '/gone/worktree' },
-      { ...contentHit('ses_space'), directory: spaceDirectory },
+      { ...contentHit('ses_orphan'), directory: orphanDirectory },
       contentHit('ses_child'),
     ],
     next: null,
@@ -523,8 +496,8 @@ test('archive search renders project context, fallback folders, and ordered extr
   expect(branch?.querySelector('[data-search-meta-item="project"]')?.textContent).toContain('workspace');
   expect(branch?.querySelector('[data-search-meta-item="branch"]')?.textContent).toBe('feature/archive');
   expect(document.querySelector('[data-conversation-result="ses_gone"] [data-search-meta-item="worktree-folder"]')?.textContent).toBe('worktree');
-  expect(document.querySelector('[data-conversation-result="ses_space"] [data-search-meta-item="folder"]')?.textContent).toBe('Fix login');
-  expect(document.querySelector('[data-conversation-result="ses_space"] [data-search-meta-item="project"]')).toBeNull();
+  expect(document.querySelector('[data-conversation-result="ses_orphan"] [data-search-meta-item="folder"]')?.textContent).toBe('a1b2c3d4e5f6');
+  expect(document.querySelector('[data-conversation-result="ses_orphan"] [data-search-meta-item="project"]')).toBeNull();
   const childItems = [...document.querySelectorAll('[data-conversation-result="ses_child"] [data-search-meta-item]')];
   expect(childItems.map((item) => item.getAttribute('data-search-meta-item')).slice(-2)).toEqual(['parent', 'date']);
   expect(childItems.map((item) => item.textContent).join('')).not.toContain('·');
@@ -551,14 +524,18 @@ test('the Search in menu narrows a search to titles, and a cleared search starts
   messageSearchResponse = () => contentPage(['ses_content']);
   await renderSearch();
   await act(async () => {
-    useSessionUIStore.setState({ availableWorktreesByProject: new Map([
-      ['/workspace', [{ path: '/worktrees/task', projectDirectory: '/workspace', branch: 'quasar', label: 'task' }]],
-    ]) });
-    useGlobalSessionsStore.setState({ archivedSessions: [
-      session('ses_content', 'Ordinary title'),
-      inDirectory(session('ses_task', 'Ordinary current'), '/worktrees/task'),
-      session('ses_named', 'Quasar notes'),
-    ] });
+    useSessionUIStore.setState({
+      availableWorktreesByProject: new Map([
+        ['/workspace', [{ path: '/worktrees/task', projectDirectory: '/workspace', branch: 'quasar', label: 'task' }]],
+      ])
+    });
+    useGlobalSessionsStore.setState({
+      archivedSessions: [
+        session('ses_content', 'Ordinary title'),
+        inDirectory(session('ses_task', 'Ordinary current'), '/worktrees/task'),
+        session('ses_named', 'Quasar notes'),
+      ]
+    });
   });
   // Everything: a title, a worktree's branch and a message all match.
   await typeSearch('quasar');

@@ -17,7 +17,6 @@ export type ProjectDirectoryDependencies = DirectorySettingsSource & {
   path: Pick<PlatformPath, 'resolve'>;
   normalizeDirectoryPath: (value: string) => string;
   sanitizeProjects: (value: SettingsDocument[string]) => SessionProject[] | null | undefined;
-  refuseDirectory?: (candidate: string) => string | null;
   checkDirectory?: (directory: string) => Promise<Reachability>;
 };
 
@@ -60,7 +59,6 @@ export const createProjectDirectoryRuntime = (dependencies: ProjectDirectoryDepe
     readSettingsFromDiskMigrated,
     getReadSettingsFromDiskMigrated,
     sanitizeProjects,
-    refuseDirectory = () => null,
     checkDirectory = directoryReachability.check,
   } = dependencies;
   const realpathCache = createRealpathCache({
@@ -83,10 +81,6 @@ export const createProjectDirectoryRuntime = (dependencies: ProjectDirectoryDepe
     const resolved = resolveDirectoryCandidate(candidate);
     if (!resolved) {
       return { ok: false, error: 'Directory parameter is required' };
-    }
-    const refusal = refuseDirectory(resolved);
-    if (refusal !== null && refusal.length > 0) {
-      return { ok: false, error: refusal };
     }
     if (await checkDirectory(resolved) === 'unreachable') {
       return { ok: false, error: directoryUnreachableError(resolved).message };

@@ -26,6 +26,13 @@ test('extracted actions and the thin store share native preferences', () => {
   expect(persisted).not.toHaveProperty('isRuntimeStatusDialogOpen');
 });
 
+test('a safety default mode persisted by the version-33 store restores as ask', () => {
+  const persistedVersion = 33;
+  expect(persistedVersion).toBeLessThan(uiStorePersistOptions.version);
+  const migrated = uiStorePersistOptions.migrate({ permissionDefaultMode: 'safety' }, persistedVersion);
+  expect(migrated).toMatchObject({ permissionDefaultMode: 'ask' });
+});
+
 test('an absent persisted state retains native defaults and action owners', () => {
   const restored = uiStorePersistOptions.merge(undefined, useUIStore.getState());
   expect(restored.defaultSessionMode).toBe('main');

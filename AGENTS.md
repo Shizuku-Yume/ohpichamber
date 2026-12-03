@@ -38,12 +38,11 @@ Read-only investigations may run in parallel in one tree; parallel implementatio
 - Build agent execution around the Canonical API at `/api/agent/v1`, backed by the OMP SDK in a separate Bun Agent Service. Keep SDK objects private to the service and its workers.
 - **OMP TUI parity:** match what the user can do and see (status, tool intent, live streaming, tool summaries, todo, modes, goals, subagents) in OpenChamber's UI idioms rather than OMP's terminal data model. Settings expose only GUI-actionable controls—no terminal-presentation knobs, internal tuning, or duplicates of existing OpenChamber controls ("open config.yml" covers the rest), with one control surface per concept.
 - **Keep OpenChamber workbench UX:** never discard or degrade a useful UI/Host feature merely because the standalone OMP CLI lacks a 1:1 field; remove only OpenCode-specific workarounds, adapters, and duplicate runtime authorities.
-- **Hard fork & upstream sync:** forked from OpenChamber v2.8.0 (`30c70496a5`); upstream is never merged again. At each sync, port every fitting feature and fix whose surface exists in the fork without asking item by item (skip OpenCode-only, VS Code extension, unreleased isolated spaces, and deleted surfaces), rewrite against the fork, and add a `Ported-from: openchamber/openchamber@<sha>` commit trailer. OMP follows its newest release at each sync; fork behavior inside the OMP SDK lives in fork-owned files, with only hook calls in OMP's own modules.
+- **Hard fork & upstream sync:** forked from OpenChamber v2.8.0 (`30c70496a5`); upstream is never merged again. At each sync, port every fitting feature and fix whose surface exists in the fork without asking item by item (skip OpenCode-only, VS Code extension, and deleted surfaces), rewrite against the fork, and add a `Ported-from: openchamber/openchamber@<sha>` commit trailer. OMP follows its newest release at each sync; fork behavior inside the OMP SDK lives in fork-owned files, with only hook calls in OMP's own modules.
 - **UI standards:** new or modified UI and Settings surfaces must follow `packages/ui/src/components/sections/PATTERNS.md` and `packages/ui/src/lib/theme/STYLING.md`; never ship bespoke test-only forms.
 - **Host boundaries:** preserve Host services and security boundaries; keep host-owned capabilities behind the Host Gateway.
 - **No OpenCode residue:** never add OpenCode-shaped adapters, configuration readers, dual-engine selectors, or fallback engines.
 - **Retained desktop/theme workflows:** retiring the VS Code extension does not retire external editor launching or VS Code theme import.
-- **Isolated spaces:** remain unreleased behind `ISOLATED_SPACES_RELEASED = false`.
 
 ### Design reading
 
@@ -54,7 +53,6 @@ Read-only investigations may run in parallel in one tree; parallel implementatio
 | Product scope, retained surfaces, feature ownership | `.workflow/design/scope.md` |
 | Runtime topology, process boundaries, ADRs | `.workflow/design/architecture.md` |
 | Canonical Agent API v1 schemas, events, transitions | `.workflow/design/contracts.md` |
-| Isolated-space design, stages, testing, lessons | `.workflow/design/isolated-spaces/` |
 
 ## Development memory
 
@@ -150,7 +148,6 @@ Skills live under `.agents/skills/*/SKILL.md`. Load every matching skill and its
 | Shared UI data access, Canonical Client, server routes, `RuntimeAPIs`, runtime auth/URLs, bridges, or runtime switching | `ui-api-decoupling` |
 | Electron main/preload, IPC, native UI, updater, deep links, SSH/tunnels, packaging, or child processes | `desktop-shell` |
 | Session sync, bootstrap/reconnect, reducers, polling, optimistic state, queues, live status, reconciliation, or directory-scoped caches | `sync-state-invariants` |
-| Isolated-space trust boundaries: hardening, networks and gatekeeper policy, exec and lifecycle, grants and credentials, code transfer and apply, dispatcher isolation, preview content, or protection tests | `isolated-space-boundary` |
 | Render/store/event hot paths, large lists, caches/indexes, or reported lag, freezes, CPU/memory, startup, or performance regressions | `performance-engineering` |
 | WebSocket, SSE, streaming transport, runtime transport internals, or private relay | `relay-transport` |
 | User-facing or accessible UI text, labels, aria, toasts, dialogs, or navigation copy | `locale-ui-patterns` |
@@ -166,7 +163,6 @@ Keep each cross-cutting rule with one canonical owner; companion skills add only
 |---|---|
 | Change scope, abstraction discipline, and validation risk | `ohpichamber-change-discipline` |
 | State authority, reconciliation, optimistic state, and lifecycle correctness | `sync-state-invariants` |
-| Isolated-space trust boundaries and evidence | `isolated-space-boundary` |
 | Measurement, hot-path cost, caching performance, and optimization evidence | `performance-engineering` |
 | Shared UI API and runtime boundaries | `ui-api-decoupling` |
 | WebSocket/SSE and private relay mechanics | `relay-transport` |

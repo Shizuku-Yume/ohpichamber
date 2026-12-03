@@ -62,9 +62,6 @@ import { useAuthSessionStore } from '@/lib/runtime-auth-expiry';
 import { filterMissingInlineAttachments } from '../../composer/attachments/inlineMentionAttachments';
 import { buildOutgoingMessage, expandCommentSnippets } from '../../composer/submit/buildOutgoingMessage';
 import { buildCommandVariables, canRunCommand, findMagicPromptCommand, planLocalSlashCommand } from '../../composer/submit/slashCommands';
-import { spaceModelRefusal, stoppedSpaceOfTarget } from '@/lib/spaces/space-model-access';
-import { runSpaceAction } from '@/lib/spaces/space-repair';
-import { useSpacesStore } from '@/lib/spaces/spaces-store';
 import { buildChatInputHistorySubmissions } from '../../inputHistory';
 import { collectInlineSkillMentions } from './composerMentionTokens';
 import { recordLinkedReferences } from './recordLinkedReferences';
@@ -290,48 +287,9 @@ export function useComposerSubmission({
             draft: configuredReasoningEffort,
         });
 
-        // The isolated space the message targets, if any: a session by its directory, a draft by
-        // the creation request it still waits on or by its directory.
-        const spaceTarget = currentSessionId
-            ? { requestId: null, directory: currentSessionDirectoryForSync ?? currentDirectory ?? null }
-            : newSessionDraftOpen
-                ? { requestId: newSessionDraft?.pendingWorktreeRequestId ?? null, directory: newSessionDraft?.directoryOverride ?? null }
-                : null;
-        // A stopped space takes no message on any model, and its catalog does not load while it is
-        // stopped, so this comes before the model check. The message stays in the composer;
-        // "Start", where the group's menu offers it, brings the space back and the user sends again.
-        const stoppedSpace = spaceTarget ? stoppedSpaceOfTarget(spaceTarget) : null;
-        if (stoppedSpace) {
-            toast.error(t(stoppedSpace.reason === 'gone' ? 'spaces.draft.spaceGone' : 'spaces.draft.spaceStopped'), stoppedSpace.start ? {
-                action: {
-                    label: t('spaces.actions.start'),
-                    onClick: () => void runSpaceAction(stoppedSpace.spaceId, 'start'),
-                },
-            } : undefined);
-            return;
-        }
-
         if (!providerIdToSend || !modelIdToSend) {
             console.warn('Cannot send message: provider or model not selected');
             toast.error(t('chat.chatInput.toast.noModelSelected'));
-            return;
-        }
-
-        // A message to an isolated space goes only on a model the space holds a key for; otherwise
-        // it stays in the input with the reason and the way to the grant dialog.
-        const spaceRefusal = spaceTarget ? spaceModelRefusal(spaceTarget, providerIdToSend) : null;
-        if (spaceRefusal) {
-            const provider = useConfigStore.getState().providers.find((entry) => entry.providerId === spaceRefusal.providerId)?.name ?? spaceRefusal.providerId;
-            toast.error(spaceRefusal.reason === 'domain_blocked'
-                ? t('spaces.draft.modelDomainBlocked', { domain: spaceRefusal.domain })
-                : spaceRefusal.reason === 'needs_again'
-                    ? t('spaces.draft.modelNeedsKeyAgain', { provider })
-                    : t('spaces.draft.modelNotGranted', { provider }), {
-                action: {
-                    label: t('spaces.group.access.give'),
-                    onClick: () => useSpacesStore.getState().openAccessDialog(spaceRefusal.spaceId, spaceRefusal.providerId, spaceRefusal.reason === 'domain_blocked' ? spaceRefusal.domain : undefined),
-                },
-            });
             return;
         }
 

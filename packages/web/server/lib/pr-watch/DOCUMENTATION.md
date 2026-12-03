@@ -54,7 +54,7 @@ Mutations broadcast `ohpichamber:pr-watch.updated` `{ revision, sessionID, watch
 
 ## Runtime parity
 
-Web, desktop, and both mobile clients render the composer row and working mark for watches on the connected server. Servers running inside an isolated space (`insideSpace: true`) refuse `pr.watch` (`400`) because they hold no source-control accounts.
+Web, desktop, and both mobile clients render the composer row and working mark for watches on the connected server.
 
 ## Decisions
 

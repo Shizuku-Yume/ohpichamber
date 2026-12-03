@@ -4,7 +4,6 @@ import { buildKnownSessionDirectories } from '@/components/session/sidebar/list/
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { clearIntegrateCheckouts, publishIntegrateCheckouts } from './worktrees/integrateCheckouts';
 import { resolveProjectForSessionDirectory } from './projectResolution';
-import { useSpacesStore } from './spaces/spaces-store';
 
 const projects = [
   { id: 'ohpichamber', path: '/workspace/ohpichamber', label: 'OhPiChamber' },
@@ -49,18 +48,6 @@ describe('resolveProjectForSessionDirectory', () => {
     expect(resolveProjectForSessionDirectory(configuredProjects, worktrees, worktreePath)).toEqual(configuredProjects[1]);
   });
 
-  test('resolves a session in an isolated space to the project the space was made from', () => {
-    const space = '0123456789ab';
-    const initial = useSpacesStore.getState();
-    try {
-      // Unknown space: no project, rather than a guess from the path.
-      expect(resolveProjectForSessionDirectory(projects, new Map(), `/spaces/${space}/ohpichamber/src`)).toBeNull();
-      useSpacesStore.setState({ spaces: new Map([[space, { id: space, name: 'quick-falcon', state: 'complete', projectDirectory: '/workspace/ohpichamber', directory: `/spaces/${space}/ohpichamber` }]]) });
-      expect(resolveProjectForSessionDirectory(projects, new Map(), `/spaces/${space}/ohpichamber/src`)).toEqual(projects[0]);
-    } finally {
-      useSpacesStore.setState(initial, true);
-    }
-  });
 });
 
 describe('a checkout integration opened', () => {

@@ -12,8 +12,6 @@ import {
   readGlobalSessionSnapshot,
   readManagedChatSessions,
 } from '@/sync/persist-cache';
-import { spaceIdOfDirectory } from '@/lib/spaces/space-route';
-import { useSpacesStore } from '@/lib/spaces/spaces-store';
 import { ensureChatsRootDirectory, getChatsRoot, isChatDirectoryPath } from '@/lib/chatDirectories';
 import { countSyncPerformance } from '@/sync/performance-diagnostics';
 import { retry, STARTUP_RETRY } from '@/sync/retry';
@@ -989,10 +987,6 @@ export const useGlobalSessionsStore = create<GlobalSessionsState>((set, get) => 
 
     if (fetched.errors.length > 0) {
       console.warn('[GlobalSessions] Failed to refresh sessions for some directories:', fetched.errors[0]);
-    }
-    for (const directory of fetched.directories) {
-      const spaceId = spaceIdOfDirectory(directory);
-      if (spaceId !== null) useSpacesStore.getState().noteReachable(spaceId);
     }
 
     const { active, archived } = splitGlobalSessionsByArchived([...fetched.sessions, ...children.sessions].map((session) => (

@@ -7,7 +7,7 @@ import type { SessionInfo } from '@oh-my-pi/pi-coding-agent/session/session-list
 import { FileSessionStorage } from '@oh-my-pi/pi-coding-agent/session/session-storage';
 import { z } from 'zod';
 import { ApprovalReplySchema, QuestionReplySchema, RuntimeSessionSchema, SessionBranchRequestSchema, SubagentSchema } from '@ohpichamber/agent-contract';
-import type { ApprovalReply, HistoryPageRequest, ProblemCode, PromptReceipt, PromptReceiptOperation, QuestionReply, Run, RuntimeSession, SessionBranchRequest, SessionRecapEntry, SessionSnapshot, SessionToolsCatalog, Subagent, SubagentTranscriptResponse, SubagentTreeCostResponse, UsageQueryResult } from '@ohpichamber/agent-contract';
+import type { ApprovalReply, HistoryPageRequest, ProblemCode, PromptReceipt, PromptReceiptOperation, QuestionReply, Run, RuntimeSession, SessionBranchRequest, SessionRecapEntry, SessionToolsCatalog, Subagent, SubagentTranscriptResponse, SubagentTreeCostResponse, UsageQueryResult } from '@ohpichamber/agent-contract';
 import { listSessionRecaps } from '@oh-my-pi/pi-coding-agent/session/session-index';
 import { WorkerBootstrapSchema } from '../protocol.ts';
 import type { UsageSessionReference, WorkerBootstrap, WorkerInteraction, WorkerOperation } from '../protocol.ts';
@@ -18,7 +18,6 @@ import type { ProjectionInput, ProjectionSeed } from '../projection/protocol.ts'
 import { ProjectionError, SessionJournal } from '../projection/journal.ts';
 import { InteractionManager, type ApprovalPolicyCommit, type ApprovalPolicyLoad, type ApprovalPolicyLoadRequest, type ApprovalPolicyRecord, type PermissionAuthority } from '../interaction/manager.ts';
 import { WorkerOperationError, WorkerRegistry } from '../supervisor/workers.ts';
-import { assertArchiveActive, exportNativeArchive, importNativeArchive, type ArchiveImportRequest } from './archive.ts';
 import { PROMPT_RECEIPT_RETENTION_MS, SessionReferenceError, SessionReferences } from './references.ts';
 import type { SessionReference, SessionRelocationIntent } from './references.ts';
 import { hasRunningSubagent, queueSubagentLifecycle, readSubagentIdentity, settleSubagentsForExit, subagentKey, type ChildRecord, type Opened, type SubagentLifecycleInput } from './subagent-lifecycle.ts';
@@ -26,15 +25,12 @@ type RelocationAdmission = (input: WorkerBootstrap, launch: (bootstrap: WorkerBo
 type SessionBootstrap = z.infer<typeof HostSessionBootstrapSchema>;
 type ColdRoot = { reference: SessionReference; child?: ChildRecord };
 type NativeCold = { workspace: SessionWorkspaceScope; info: SessionInfo; identity: NativeSessionIdentity };
-type ArchiveChat = NativeArchiveInventory['chats'][number];
 export interface SessionList { items: RuntimeSession[]; errors: { sessionId: string; code: ProblemCode }[]; }
 export type SessionWorkspaceScope = Readonly<{ workspaceId: string; projectId: string; cwd: string; agentDirectory: string; agentDirectoryId?: string }>;
 export type SessionWarmingScope = Readonly<{ rootSessionId: string; workspaceId: string }>;
 type PromptOperation = Extract<WorkerOperation, { type: 'prompt' }>;
 export interface SessionForkResult { sessionId: string; rootSessionId: string; sessionFile: string; sourceSessionId: string; entryId: string | null; mode: 'selected' | 'full' }
 export interface NativeEntryResult { entryId: string }
-export interface NativeArchiveInventory { chats: { id: string; title?: string; parentSessionId?: string }[]; complete: true }
-export interface NativeArchiveImported { sessionId: string; session: RuntimeSession; children: Subagent[]; imported: true }
 export interface IdleSessionRestartTarget { rootSessionId: string; workerGeneration: string }
 export type IdleSessionRestartOutcome =
   | { rootSessionId: string; previousGeneration: string; outcome: 'restarted'; workerGeneration: string }
@@ -83,11 +79,7 @@ export class SessionRegistry {
   private readonly pendingRuns = new Set<string>();
   private readonly deleting = new Set<string>();
   private readonly controls = new Set<string>();
-  // Deleted-space sessions are never opened, so the journal that produced their
-  // snapshot has to outlive that request for the stream that follows it.
-  private readonly coldJournals = new Map<string, SessionJournal>();
   private readonly nativeCold = new Map<string, NativeCold>();
-  private readonly coldSnapshotOpenings = new Map<string, Promise<SessionSnapshot>>();
   private closing = false;
 
   constructor(
@@ -127,7 +119,7 @@ export class SessionRegistry {
         const durationMs = child.durationMs ?? Math.max(0, updatedAt - createdAt);
         return { ...child, status: 'cancelled' as const, createdAt, updatedAt, durationMs };
       });
-      if (settledAny && !reference.deletedSpace) {
+      if (settledAny) {
         await this.references.replaceSubagents(reference.rootSessionId, settledChildren);
       }
       for (const child of settledChildren) this.subagents.set(subagentKey(child.rootSessionId, child.subagentId), child);
@@ -340,8 +332,6 @@ export class SessionRegistry {
     const child = [...this.subagents.values()].find(record => record.childSessionId === sessionId);
     if (child) {
       this.get(child.rootSessionId);
-      const cold = this.coldJournals.get(sessionId);
-      if (cold) return cold.runtime();
       const root = this.runtime(child.rootSessionId);
       const runtimeStatus = root.runtimeStatus === 'unavailable' ? 'unavailable'
         : child.status === 'running' && root.activeRunId !== null ? root.runtimeStatus : 'idle';
@@ -349,8 +339,6 @@ export class SessionRegistry {
       return RuntimeSessionSchema.parse({ ...root, sessionId: child.childSessionId, rootSessionId: child.rootSessionId, parentSessionId: child.parentSessionId, runtimeStatus, activeRunId });
     }
     const entry = this.get(sessionId);
-    const cold = this.coldJournals.get(sessionId);
-    if (cold) return cold.runtime();
     if (entry.state === 'unloaded') return structuredClone(entry.runtime);
     if (!entry.opened) throw new WorkerOperationError(503, 'SERVICE_UNAVAILABLE', 'The live session has no opened projection');
     return entry.opened.journal.runtime();
@@ -364,9 +352,6 @@ export class SessionRegistry {
       if (scope.workspaceId !== workspace.workspaceId || entry.state === 'opening') continue;
       if (this.controls.has(id) || this.references.relocation(id)) { errors.push({ sessionId: id, code: 'COMMAND_IN_FLIGHT' }); continue; }
       items.set(id, this.runtime(id));
-      if (entry.state === 'unloaded' && entry.reference.deletedSpace) {
-        for (const child of this.subagents.values()) if (child.rootSessionId === id) items.set(child.childSessionId, this.runtime(child.childSessionId));
-      }
     }
     const native = await this.readNativeSessions(workspace);
     const nativeByPath = new Map(native.map(info => [resolve(info.path), info]));
@@ -570,8 +555,6 @@ export class SessionRegistry {
   journal(sessionId: string): SessionJournal {
     const child = [...this.subagents.values()].find(record => record.childSessionId === sessionId);
     const entry = this.get(child?.rootSessionId ?? sessionId);
-    const cold = this.coldJournals.get(sessionId);
-    if (cold) return cold;
     if (entry.state === 'unloaded' || !entry.opened) throw new WorkerOperationError(503, 'SESSION_RESTORE_FAILED', 'The session is unloaded and has no opened projection');
     return entry.opened.journal;
   }
@@ -583,16 +566,6 @@ export class SessionRegistry {
 
   assertBootstrapWritable(input: WorkerBootstrap): void {
     this.assertWritable(input.rootSessionId);
-    for (const reference of this.references.list().items) {
-      if (!reference.deletedSpace) continue;
-      for (const candidate of [input.sessionFile, input.sessionsDirectory]) {
-        if (!candidate) continue;
-        const local = relative(reference.deletedSpace.directory, candidate);
-        if (local === '' || (local !== '..' && !local.startsWith(`..${sep}`) && !isAbsolute(local))) {
-          throw new SessionReferenceError(409, 'SESSION_READ_ONLY', 'Deleted-space storage cannot be reopened under another identity');
-        }
-      }
-    }
   }
 
   private coldRoot(sessionId: string): ColdRoot {
@@ -618,84 +591,10 @@ export class SessionRegistry {
     const { reference, child } = this.coldRoot(sessionId);
     const file = child?.sessionFile ?? reference.sessionFile;
     const manager = await SessionManager.open(file, reference.sessionsDirectory, undefined, { initialCwd: reference.cwd, throwIfMissing: true, suppressBreadcrumb: true });
-    try { return { manager, projection: new WorkerProjection(manager, sessionId, reference.deletedSpace?.privateRoots) }; }
+    try { return { manager, projection: new WorkerProjection(manager, sessionId) }; }
     catch (error) { await manager.close(); throw error; }
   }
 
-  async archiveManifest(): Promise<NativeArchiveInventory> {
-    this.ensureOpen();
-    const inventory = this.references.list();
-    if (inventory.errors.length) throw new SessionReferenceError(503, 'SESSION_RESTORE_FAILED', 'Session inventory is incomplete');
-    if (inventory.items.length > 1000) throw new SessionReferenceError(413, 'PAYLOAD_TOO_LARGE', 'Space archive exceeds 1000 chats');
-    const byFile = new Map(inventory.items.map(reference => [reference.sessionFile, reference.rootSessionId]));
-    const pending = new Map<string, NativeArchiveInventory['chats'][number]>();
-    for (const reference of inventory.items) {
-      const manager = await SessionManager.open(reference.sessionFile, reference.sessionsDirectory, undefined, { initialCwd: reference.cwd, throwIfMissing: true, suppressBreadcrumb: true });
-      try {
-        const parentFile = manager.getHeader()?.parentSession;
-        const parentSessionId = reference.parentSessionId ?? (parentFile ? byFile.get(parentFile) : undefined);
-        const title = manager.getSessionName();
-        const chat: ArchiveChat = { id: reference.rootSessionId };
-        if (title) chat.title = title;
-        if (parentSessionId) chat.parentSessionId = parentSessionId;
-        pending.set(reference.rootSessionId, chat);
-      } finally { await manager.close(); }
-    }
-    const chats: NativeArchiveInventory['chats'] = [];
-    const emitted = new Set<string>();
-    while (pending.size) {
-      const before = pending.size;
-      for (const [id, chat] of pending) if (!chat.parentSessionId || emitted.has(chat.parentSessionId)) {
-        chats.push(chat); emitted.add(id); pending.delete(id);
-      }
-      if (pending.size === before) throw new SessionReferenceError(400, 'INVALID_REQUEST', 'Archive ancestry is cyclic or incomplete');
-    }
-    return { chats, complete: true };
-  }
-
-  async exportArchive(sessionId: string, signal?: AbortSignal): Promise<Buffer> {
-    const transfer = signal ? AbortSignal.any([signal, AbortSignal.timeout(300_000)]) : AbortSignal.timeout(300_000);
-    this.ensureOpen();
-    const reference = this.references.get(sessionId);
-    if (!reference) throw new WorkerOperationError(404, 'SESSION_NOT_FOUND', 'The session reference is not registered');
-    this.assertControlAvailable(sessionId);
-    this.controls.add(sessionId);
-    try {
-      const entry = this.entries.get(sessionId);
-      if (entry?.state !== 'unloaded') entry?.opened?.journal.close();
-      this.interactions.closeSession(sessionId);
-      if (!await this.workers.stop(sessionId)) throw new SessionReferenceError(503, 'SESSION_RESTORE_FAILED', 'Native worker did not flush and stop cleanly');
-      await this.subagentLifecycleTails.get(sessionId);
-      assertArchiveActive(transfer);
-      this.setUnloaded(reference);
-      const manager = await SessionManager.open(reference.sessionFile, reference.sessionsDirectory, undefined, { initialCwd: reference.cwd, throwIfMissing: true, suppressBreadcrumb: true });
-      let parentSessionId = reference.parentSessionId;
-      try {
-        const parentFile = manager.getHeader()?.parentSession;
-        parentSessionId ??= this.references.list().items.find(value => value.sessionFile === parentFile)?.rootSessionId;
-      } finally { await manager.close(); }
-      const exportReference = Object.assign({ ...reference }, parentSessionId ? { parentSessionId } : {});
-      return await exportNativeArchive(exportReference, this.references.listSubagents(sessionId), transfer);
-    } finally { this.controls.delete(sessionId); }
-  }
-
-  async importArchive(input: ArchiveImportRequest, signal?: AbortSignal): Promise<NativeArchiveImported> {
-    const transfer = signal ? AbortSignal.any([signal, AbortSignal.timeout(300_000)]) : AbortSignal.timeout(300_000);
-    this.ensureOpen();
-    this.assertControlAvailable(input.sessionId);
-    if (this.entries.has(input.sessionId) || this.workers.bootstrap(input.sessionId) || [...this.subagents.values()].some(child => child.childSessionId === input.sessionId)) {
-      throw new SessionReferenceError(409, 'INVALID_REQUEST', 'Archive identity already exists');
-    }
-    this.controls.add(input.sessionId);
-    try {
-      const imported = await importNativeArchive(input, transfer);
-      try { assertArchiveActive(transfer); await this.references.installArchive(imported.reference, imported.children, transfer); }
-      catch (error) { await rm(imported.reference.deletedSpace!.directory, { recursive: true, force: true }); throw error; }
-      const session = this.setUnloaded(imported.reference);
-      for (const child of imported.children) this.subagents.set(subagentKey(child.rootSessionId, child.subagentId), child);
-      return { sessionId: input.sessionId, session, children: imported.children.map(({ rootSessionId: _root, workspaceId: _workspace, projectId: _project, sessionFile: _file, ...publicRecord }) => SubagentSchema.parse(publicRecord)), imported: true };
-    } finally { this.controls.delete(input.sessionId); }
-  }
 
   private async coldHistory(request: HistoryPageRequest) {
     const { projection, manager } = await this.coldProjection(request.sessionId);
@@ -709,17 +608,6 @@ export class SessionRegistry {
     const entry = this.entries.get(rootSessionId);
     if (!entry && this.nativeCold.has(sessionId)) return this.openNativeColdSnapshot(sessionId, rootSessionId, child);
     if (entry?.state !== 'unloaded') return this.journal(sessionId).snapshot();
-    // Deleted-space journals outlive this request because the stream that follows must replay from the same epoch.
-    if (entry.reference.deletedSpace) {
-      const existing = this.coldJournals.get(sessionId);
-      if (existing) return existing.snapshot();
-      const opening = this.coldSnapshotOpenings.get(sessionId);
-      if (opening) return opening;
-      const operation = this.openColdSnapshot(sessionId, rootSessionId, entry, child);
-      this.coldSnapshotOpenings.set(sessionId, operation);
-      void operation.finally(() => { this.coldSnapshotOpenings.delete(sessionId); }).catch(() => { });
-      return operation;
-    }
     return this.openColdReadSnapshot(sessionId, rootSessionId, entry, child);
   }
 
@@ -753,48 +641,6 @@ export class SessionRegistry {
     } finally { await manager.close(); }
   }
 
-  private async openColdSnapshot(sessionId: string, rootSessionId: string, entry: Extract<Entry, { state: 'unloaded' }>, child: ChildRecord | undefined) {
-    const { projection, manager } = await this.coldProjection(sessionId);
-    try {
-      // The journal is cached rather than closed here: the stream that follows
-      // this snapshot must replay from the same epoch the cursor names.
-      if (this.closing || this.deleting.has(rootSessionId) || this.entries.get(rootSessionId) !== entry) throw new WorkerOperationError(503, 'SESSION_RESTORE_FAILED', 'The session entry left service while its cold snapshot was restored');
-      const journal = new SessionJournal({
-        sessionId, rootSessionId: entry.reference.rootSessionId,
-        parentSessionId: child?.parentSessionId ?? entry.reference.parentSessionId, projectId: entry.reference.projectId, workspaceId: entry.reference.workspaceId, displayPath: entry.reference.displayPath
-      }, projection.seed());
-      journal.unavailable();
-      this.coldJournals.set(sessionId, journal);
-      return journal.snapshot();
-    } finally { await manager.close(); }
-  }
-
-  private releaseColdJournals(rootSessionId: string, children: ChildRecord[]): void {
-    const ids = new Set([rootSessionId, ...children.map(child => child.childSessionId)]);
-    for (const id of ids) {
-      const journal = this.coldJournals.get(id);
-      if (!journal) continue;
-      journal.close();
-      this.coldJournals.delete(id);
-    }
-  }
-
-  private async coldDelete(sessionId: string) {
-    const { reference } = this.coldRoot(sessionId);
-    if (!reference.deletedSpace || sessionId !== reference.rootSessionId) throw new WorkerOperationError(409, 'SESSION_READ_ONLY', 'Only the root of a deleted space may be removed');
-    const children = this.references.listSubagents(reference.rootSessionId);
-    this.deleting.add(sessionId);
-    try {
-      await rm(reference.deletedSpace.directory, { recursive: true, force: true });
-      await this.references.removeArchive(reference.rootSessionId);
-      this.releaseColdJournals(reference.rootSessionId, children);
-      this.entries.delete(reference.rootSessionId);
-      for (const child of children) this.subagents.delete(subagentKey(child.rootSessionId, child.subagentId));
-      const deletedSessionIds = [reference.rootSessionId, ...children.map(child => child.childSessionId)];
-      await this.onSessionDeleted?.(deletedSessionIds);
-      return { sessionId, deletedSessionIds };
-    } finally { this.deleting.delete(sessionId); }
-  }
   async deleteWorktreeArchiveFamily(sessionId: string, expected: { operationId: string; projectId: string; workspaceId: string; agentDirectoryId: string; sessionIds: string[] }) {
     this.ensureOpen();
     if (this.deleting.has(sessionId) || this.controls.has(sessionId) || this.openings.has(sessionId) || this.pendingRuns.has(sessionId)
@@ -804,7 +650,7 @@ export class SessionRegistry {
     if (!reference) throw new WorkerOperationError(404, 'SESSION_NOT_FOUND', 'The session reference is not registered');
     const children = saved?.children ?? this.references.listSubagents(sessionId);
     const ids = [sessionId, ...children.map(child => child.childSessionId)].sort();
-    if ((saved && saved.operationId !== expected.operationId) || reference.deletedSpace || this.references.relocation(sessionId)
+    if ((saved && saved.operationId !== expected.operationId) || this.references.relocation(sessionId)
       || reference.projectId !== expected.projectId || reference.workspaceId !== expected.workspaceId
       || reference.agentDirectoryId !== expected.agentDirectoryId || new Set(ids).size !== ids.length
       || JSON.stringify(ids) !== JSON.stringify([...expected.sessionIds].sort())
@@ -880,7 +726,6 @@ export class SessionRegistry {
           if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
         }
         await this.references.completeWorktreeDelete(sessionId, expected.operationId);
-        this.releaseColdJournals(sessionId, children);
         if (entry?.state !== 'unloaded') entry?.opened?.journal.close();
         this.interactions.closeSession(sessionId);
         this.entries.delete(sessionId);
@@ -1070,7 +915,7 @@ export class SessionRegistry {
     const entry = this.entries.get(existing.sessionId);
     let known = entry?.state === 'live'
       ? entry.opened.journal.run(existing.runId)
-      : this.coldJournals.get(existing.sessionId)?.run(existing.runId);
+      : undefined;
     if (!known && entry?.state !== 'live') {
       try {
         const { reference } = this.coldRoot(existing.sessionId);
@@ -1633,7 +1478,7 @@ export class SessionRegistry {
         return result.diff;
       }
       const { reference } = this.coldRoot(sessionId);
-      return this.coldTurnDiff(reference.sessionFile, reference.sessionsDirectory, reference.cwd, sessionId, turnId, reference.sessionFile, record => record.parent === undefined, reference.deletedSpace?.privateRoots);
+      return this.coldTurnDiff(reference.sessionFile, reference.sessionsDirectory, reference.cwd, sessionId, turnId, reference.sessionFile, record => record.parent === undefined, undefined);
     }
     const rootEntry = this.entries.get(child.rootSessionId);
     const rootReference = this.references.get(child.rootSessionId);
@@ -1749,8 +1594,6 @@ export class SessionRegistry {
 
   async delete(sessionId: string) {
     this.ensureOpen();
-    const entry = this.entries.get(sessionId);
-    if (entry?.state === 'unloaded' && entry.reference.deletedSpace) return this.coldDelete(sessionId);
     this.assertWritable(sessionId);
     const opening = this.openings.get(sessionId);
     if (opening) await opening;
@@ -1884,12 +1727,8 @@ export class SessionRegistry {
         this.subagents.set(subagentKey(sessionId, next.subagentId), next);
       }
     }
-    const coldJournal = this.coldJournals.get(previousSessionId);
-    if (coldJournal) { this.coldJournals.delete(previousSessionId); coldJournal.rekey(sessionId); this.coldJournals.set(sessionId, coldJournal); }
     const nativeCold = this.nativeCold.get(previousSessionId);
     if (nativeCold) { this.nativeCold.delete(previousSessionId); this.nativeCold.set(sessionId, { ...nativeCold, identity: { ...nativeCold.identity, rootSessionId: sessionId } }); }
-    const opening = this.coldSnapshotOpenings.get(previousSessionId);
-    if (opening) { this.coldSnapshotOpenings.delete(previousSessionId); this.coldSnapshotOpenings.set(sessionId, opening); }
     this.interactions.rekey(previousSessionId, sessionId);
     this.openInteractions(sessionId, entry.opened, entry.input.workspaceId);
   }
@@ -1946,13 +1785,10 @@ export class SessionRegistry {
 
   async close(): Promise<void> {
     this.closing = true;
-    await Promise.allSettled(this.coldSnapshotOpenings.values());
     for (const entry of this.entries.values()) if (entry.state !== 'unloaded') {
       this.interactions.closeSession(entry.input.rootSessionId);
       entry.opened?.journal.close();
     }
-    for (const journal of this.coldJournals.values()) journal.close();
-    this.coldJournals.clear();
     await Promise.allSettled(this.openings.values());
     await this.workers.close();
     await this.references.close();

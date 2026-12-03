@@ -20,7 +20,8 @@ import { useGuestsStore } from '@/lib/guests/store';
 import { updateDesktopSettings } from '@/lib/persistence';
 import { useOmpPageSettings, type UseOmpPageSettingsResult } from '@/components/sections/shared/useOmpPageSettings';
 import { useUIStore } from '@/stores/useUIStore';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type I18nKey } from '@/lib/i18n';
+import { applySettingsToStores, type DesktopSettings } from '@/lib/settings/registry';
 import { isElectronShell } from '@/lib/desktop';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
 import { useSettingsImageModels } from '@/hooks/useSettingsModels';
@@ -190,99 +191,77 @@ const MemoryToolControl: React.FC<{ omp: OmpToolsContextValue }> = ({ omp }) => 
   );
 };
 
+type ToolToggleKey =
+  | 'agentControlToolEnabled' | 'agentScheduleToolEnabled' | 'agentTerminalToolEnabled' | 'agentActionsToolEnabled'
+  | 'agentScriptWaitsEnabled' | 'agentRenderToolEnabled' | 'agentSecretToolEnabled' | 'agentNotifyToolEnabled'
+  | 'agentKnowledgeToolEnabled' | 'agentUsageToolEnabled' | 'agentWebToolEnabled' | 'agentWorkflowToolEnabled';
+
+interface SimpleToolRowDefinition {
+  readonly key: Exclude<ToolToggleKey, 'agentWebToolEnabled' | 'agentWorkflowToolEnabled'>;
+  readonly settingsItem: string;
+  readonly icon: IconName;
+  readonly titleKey: I18nKey;
+  readonly summaryKey: I18nKey;
+  readonly ariaKey: I18nKey;
+}
+
+const SIMPLE_TOOL_ROWS: readonly SimpleToolRowDefinition[] = [
+  { key: 'agentControlToolEnabled', settingsItem: 'sessions.agent-control-tool', icon: 'node-tree', titleKey: 'settings.ohpichamber.tools.name.control', summaryKey: 'settings.ohpichamber.tools.field.agentControlToolSummary', ariaKey: 'settings.ohpichamber.tools.field.agentControlToolAria' },
+  { key: 'agentScheduleToolEnabled', settingsItem: 'sessions.agent-schedule-tool', icon: 'calendar-schedule', titleKey: 'settings.ohpichamber.tools.name.schedule', summaryKey: 'settings.ohpichamber.tools.field.agentScheduleToolSummary', ariaKey: 'settings.ohpichamber.tools.field.agentScheduleToolAria' },
+  { key: 'agentTerminalToolEnabled', settingsItem: 'sessions.agent-terminal-tool', icon: 'terminal-box', titleKey: 'settings.ohpichamber.tools.field.agentTerminalTool', summaryKey: 'settings.ohpichamber.tools.field.agentTerminalToolSummary', ariaKey: 'settings.ohpichamber.tools.field.agentTerminalTool' },
+  { key: 'agentActionsToolEnabled', settingsItem: 'sessions.agent-actions-tool', icon: 'play', titleKey: 'settings.ohpichamber.tools.field.agentActionsTool', summaryKey: 'settings.ohpichamber.tools.field.agentActionsToolSummary', ariaKey: 'settings.ohpichamber.tools.field.agentActionsTool' },
+  { key: 'agentScriptWaitsEnabled', settingsItem: 'sessions.agent-script-waits', icon: 'code', titleKey: 'settings.ohpichamber.tools.field.agentScriptWaits', summaryKey: 'settings.ohpichamber.tools.field.agentScriptWaitsSummary', ariaKey: 'settings.ohpichamber.tools.field.agentScriptWaits' },
+  { key: 'agentRenderToolEnabled', settingsItem: 'sessions.agent-render-tool', icon: 'bar-chart-box', titleKey: 'settings.ohpichamber.tools.name.render', summaryKey: 'settings.ohpichamber.tools.field.agentRenderToolSummary', ariaKey: 'settings.ohpichamber.tools.field.agentRenderToolAria' },
+  { key: 'agentSecretToolEnabled', settingsItem: 'sessions.agent-secret-tool', icon: 'shield-keyhole', titleKey: 'settings.ohpichamber.tools.name.secret', summaryKey: 'settings.ohpichamber.tools.field.agentSecretToolSummary', ariaKey: 'settings.ohpichamber.tools.field.agentSecretToolAria' },
+  { key: 'agentNotifyToolEnabled', settingsItem: 'sessions.agent-notify-tool', icon: 'notification-3', titleKey: 'settings.ohpichamber.tools.name.notify', summaryKey: 'settings.ohpichamber.tools.field.agentNotifyToolSummary', ariaKey: 'settings.ohpichamber.tools.field.agentNotifyToolAria' },
+  { key: 'agentKnowledgeToolEnabled', settingsItem: 'sessions.agent-knowledge-tool', icon: 'sticky-note', titleKey: 'settings.ohpichamber.tools.name.knowledge', summaryKey: 'settings.ohpichamber.tools.field.agentKnowledgeToolSummary', ariaKey: 'settings.ohpichamber.tools.field.agentKnowledgeToolAria' },
+  { key: 'agentUsageToolEnabled', settingsItem: 'sessions.agent-usage-tool', icon: 'bar-chart-2', titleKey: 'settings.ohpichamber.tools.name.usage', summaryKey: 'settings.ohpichamber.tools.field.agentUsageToolSummary', ariaKey: 'settings.ohpichamber.tools.field.agentUsageToolAria' },
+];
+
+const useToolToggle = (key: ToolToggleKey) => {
+  const checked = useUIStore((state) => state[key]);
+  const onChange = React.useCallback((enabled: boolean) => {
+    const change: DesktopSettings = {};
+    change[key] = enabled;
+    applySettingsToStores(change);
+    void updateDesktopSettings(change);
+  }, [key]);
+  return { checked, onChange };
+};
+
+const SimpleToolRow: React.FC<{ definition: SimpleToolRowDefinition }> = ({ definition }) => {
+  const { t } = useI18n();
+  const { checked, onChange } = useToolToggle(definition.key);
+  return (
+    <ToolRow
+      icon={definition.icon}
+      settingsItem={definition.settingsItem}
+      checked={checked}
+      onChange={onChange}
+      title={t(definition.titleKey)}
+      summary={t(definition.summaryKey)}
+      ariaLabel={t(definition.ariaKey)}
+    />
+  );
+};
+
+const simpleToolRow = (key: SimpleToolRowDefinition['key']): SimpleToolRowDefinition => {
+  const definition = SIMPLE_TOOL_ROWS.find((candidate) => candidate.key === key);
+  if (!definition) throw new Error(`No simple tool row declared for ${key}`);
+  return definition;
+};
+
 export const OhPiChamberToolsSettings: React.FC = () => {
   const { t } = useI18n();
   const omp = useOmpPageSettings('general');
-  const agentControlToolEnabled = useUIStore((state) => state.agentControlToolEnabled);
-  const setAgentControlToolEnabled = useUIStore((state) => state.setAgentControlToolEnabled);
-  const agentScheduleToolEnabled = useUIStore((state) => state.agentScheduleToolEnabled);
-  const setAgentScheduleToolEnabled = useUIStore((state) => state.setAgentScheduleToolEnabled);
-  const agentWebToolEnabled = useUIStore((state) => state.agentWebToolEnabled);
-  const setAgentWebToolEnabled = useUIStore((state) => state.setAgentWebToolEnabled);
+  const webTool = useToolToggle('agentWebToolEnabled');
+  const workflowTool = useToolToggle('agentWorkflowToolEnabled');
   const browserProvider = useUIStore((state) => state.browserProvider);
   const setBrowserProvider = useUIStore((state) => state.setBrowserProvider);
   const agentBrowserSharesLogins = useUIStore((state) => state.agentBrowserSharesLogins);
   const setAgentBrowserSharesLogins = useUIStore((state) => state.setAgentBrowserSharesLogins);
   const guests = useGuestsStore((state) => state.guests);
-  const agentKnowledgeToolEnabled = useUIStore((state) => state.agentKnowledgeToolEnabled);
-  const setAgentKnowledgeToolEnabled = useUIStore((state) => state.setAgentKnowledgeToolEnabled);
-  const agentNotifyToolEnabled = useUIStore((state) => state.agentNotifyToolEnabled);
-  const setAgentNotifyToolEnabled = useUIStore((state) => state.setAgentNotifyToolEnabled);
-  const agentUsageToolEnabled = useUIStore((state) => state.agentUsageToolEnabled);
-  const setAgentUsageToolEnabled = useUIStore((state) => state.setAgentUsageToolEnabled);
-  const agentTerminalToolEnabled = useUIStore((state) => state.agentTerminalToolEnabled);
-  const setAgentTerminalToolEnabled = useUIStore((state) => state.setAgentTerminalToolEnabled);
-  const agentActionsToolEnabled = useUIStore((state) => state.agentActionsToolEnabled);
-  const setAgentActionsToolEnabled = useUIStore((state) => state.setAgentActionsToolEnabled);
-  const agentScriptWaitsEnabled = useUIStore((state) => state.agentScriptWaitsEnabled);
-  const setAgentScriptWaitsEnabled = useUIStore((state) => state.setAgentScriptWaitsEnabled);
-  const agentRenderToolEnabled = useUIStore((state) => state.agentRenderToolEnabled);
-  const setAgentRenderToolEnabled = useUIStore((state) => state.setAgentRenderToolEnabled);
-  const agentSecretToolEnabled = useUIStore((state) => state.agentSecretToolEnabled);
-  const setAgentSecretToolEnabled = useUIStore((state) => state.setAgentSecretToolEnabled);
   const agentWorkflowAvailable = useUIStore((state) => state.agentWorkflowFeatureAvailable);
-  const agentWorkflowToolEnabled = useUIStore((state) => state.agentWorkflowToolEnabled);
-  const setAgentWorkflowToolEnabled = useUIStore((state) => state.setAgentWorkflowToolEnabled);
-
-  const handleAgentControlToolChange = React.useCallback((enabled: boolean) => {
-    setAgentControlToolEnabled(enabled);
-    void updateDesktopSettings({ agentControlToolEnabled: enabled });
-  }, [setAgentControlToolEnabled]);
-
-  const handleAgentScheduleToolChange = React.useCallback((enabled: boolean) => {
-    setAgentScheduleToolEnabled(enabled);
-    void updateDesktopSettings({ agentScheduleToolEnabled: enabled });
-  }, [setAgentScheduleToolEnabled]);
-
-  const handleAgentWebToolChange = React.useCallback((enabled: boolean) => {
-    setAgentWebToolEnabled(enabled);
-    void updateDesktopSettings({ agentWebToolEnabled: enabled });
-  }, [setAgentWebToolEnabled]);
-
-  const handleAgentNotifyToolChange = React.useCallback((enabled: boolean) => {
-    setAgentNotifyToolEnabled(enabled);
-    void updateDesktopSettings({ agentNotifyToolEnabled: enabled });
-  }, [setAgentNotifyToolEnabled]);
-
-  const handleAgentUsageToolChange = React.useCallback((enabled: boolean) => {
-    setAgentUsageToolEnabled(enabled);
-    void updateDesktopSettings({ agentUsageToolEnabled: enabled });
-  }, [setAgentUsageToolEnabled]);
-
-  const handleAgentTerminalToolChange = React.useCallback((enabled: boolean) => {
-    setAgentTerminalToolEnabled(enabled);
-    void updateDesktopSettings({ agentTerminalToolEnabled: enabled });
-  }, [setAgentTerminalToolEnabled]);
-
-  const handleAgentActionsToolChange = React.useCallback((enabled: boolean) => {
-    setAgentActionsToolEnabled(enabled);
-    void updateDesktopSettings({ agentActionsToolEnabled: enabled });
-  }, [setAgentActionsToolEnabled]);
-
-  const handleAgentScriptWaitsChange = React.useCallback((enabled: boolean) => {
-    setAgentScriptWaitsEnabled(enabled);
-    void updateDesktopSettings({ agentScriptWaitsEnabled: enabled });
-  }, [setAgentScriptWaitsEnabled]);
-
-  const handleAgentRenderToolChange = React.useCallback((enabled: boolean) => {
-    setAgentRenderToolEnabled(enabled);
-    void updateDesktopSettings({ agentRenderToolEnabled: enabled });
-  }, [setAgentRenderToolEnabled]);
-
-  const handleAgentSecretToolChange = React.useCallback((enabled: boolean) => {
-    setAgentSecretToolEnabled(enabled);
-    void updateDesktopSettings({ agentSecretToolEnabled: enabled });
-  }, [setAgentSecretToolEnabled]);
-
-  const handleAgentKnowledgeToolChange = React.useCallback((enabled: boolean) => {
-    setAgentKnowledgeToolEnabled(enabled);
-    void updateDesktopSettings({ agentKnowledgeToolEnabled: enabled });
-  }, [setAgentKnowledgeToolEnabled]);
-
-  const handleAgentWorkflowToolChange = React.useCallback((enabled: boolean) => {
-    setAgentWorkflowToolEnabled(enabled);
-    void updateDesktopSettings({ agentWorkflowToolEnabled: enabled });
-  }, [setAgentWorkflowToolEnabled]);
 
   React.useEffect(() => {
     void loadGuestCatalog();
@@ -305,46 +284,30 @@ export const OhPiChamberToolsSettings: React.FC = () => {
   return (
     <SettingsSection title={t('settings.ohpichamber.tools.title')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
       <SettingsControlGroup title={t('settings.ohpichamber.tools.group.work')} contentClassName={TOOL_LIST_CLASS}>
-        <ToolRow
-          icon="node-tree"
-          settingsItem="sessions.agent-control-tool"
-          checked={agentControlToolEnabled}
-          onChange={handleAgentControlToolChange}
-          title={t('settings.ohpichamber.tools.name.control')}
-          summary={t('settings.ohpichamber.tools.field.agentControlToolSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentControlToolAria')}
-        />
+        <SimpleToolRow definition={simpleToolRow('agentControlToolEnabled')} />
         {agentWorkflowAvailable ? (
           <ToolRow
             icon="flow-chart"
             settingsItem="sessions.agent-workflow-tool"
-            checked={agentWorkflowToolEnabled}
-            onChange={handleAgentWorkflowToolChange}
+            checked={workflowTool.checked}
+            onChange={workflowTool.onChange}
             title={t('settings.ohpichamber.tools.name.workflow')}
             summary={t('settings.ohpichamber.tools.field.agentWorkflowToolSummary')}
             ariaLabel={t('settings.ohpichamber.tools.field.agentWorkflowToolAria')}
           />
         ) : null}
-        <ToolRow
-          icon="calendar-schedule"
-          settingsItem="sessions.agent-schedule-tool"
-          checked={agentScheduleToolEnabled}
-          onChange={handleAgentScheduleToolChange}
-          title={t('settings.ohpichamber.tools.name.schedule')}
-          summary={t('settings.ohpichamber.tools.field.agentScheduleToolSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentScheduleToolAria')}
-        />
+        <SimpleToolRow definition={simpleToolRow('agentScheduleToolEnabled')} />
         <ToolRow
           icon="global"
           settingsItem="sessions.agent-web-tool"
           reveals={['sessions.browser-provider', 'sessions.agent-browser-logins']}
-          checked={agentWebToolEnabled}
-          onChange={handleAgentWebToolChange}
+          checked={webTool.checked}
+          onChange={webTool.onChange}
           title={t('settings.ohpichamber.tools.name.web')}
           summary={t('settings.ohpichamber.tools.field.agentWebToolSummary')}
           ariaLabel={t('settings.ohpichamber.tools.field.agentWebToolAria')}
         >
-          {agentWebToolEnabled ? (
+          {webTool.checked ? (
             <ToolOption
               settingsItem="sessions.browser-provider"
               label={t('settings.ohpichamber.tools.browserProvider.label')}
@@ -378,7 +341,7 @@ export const OhPiChamberToolsSettings: React.FC = () => {
               </Select>
             </ToolOption>
           ) : null}
-          {agentWebToolEnabled && isElectronShell() ? (
+          {webTool.checked && isElectronShell() ? (
             <div className="ps-7">
               <SettingsCheckboxRow
                 settingsItem="sessions.agent-browser-logins"
@@ -391,87 +354,24 @@ export const OhPiChamberToolsSettings: React.FC = () => {
             </div>
           ) : null}
         </ToolRow>
-        <ToolRow
-          icon="terminal-box"
-          settingsItem="sessions.agent-terminal-tool"
-          checked={agentTerminalToolEnabled}
-          onChange={handleAgentTerminalToolChange}
-          title={t('settings.ohpichamber.tools.field.agentTerminalTool')}
-          summary={t('settings.ohpichamber.tools.field.agentTerminalToolSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentTerminalTool')}
-        />
-        <ToolRow
-          icon="play"
-          settingsItem="sessions.agent-actions-tool"
-          checked={agentActionsToolEnabled}
-          onChange={handleAgentActionsToolChange}
-          title={t('settings.ohpichamber.tools.field.agentActionsTool')}
-          summary={t('settings.ohpichamber.tools.field.agentActionsToolSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentActionsTool')}
-        />
-        <ToolRow
-          icon="code"
-          settingsItem="sessions.agent-script-waits"
-          checked={agentScriptWaitsEnabled}
-          onChange={handleAgentScriptWaitsChange}
-          title={t('settings.ohpichamber.tools.field.agentScriptWaits')}
-          summary={t('settings.ohpichamber.tools.field.agentScriptWaitsSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentScriptWaits')}
-        />
+        <SimpleToolRow definition={simpleToolRow('agentTerminalToolEnabled')} />
+        <SimpleToolRow definition={simpleToolRow('agentActionsToolEnabled')} />
+        <SimpleToolRow definition={simpleToolRow('agentScriptWaitsEnabled')} />
       </SettingsControlGroup>
 
       <SettingsControlGroup title={t('settings.ohpichamber.tools.group.chat')} contentClassName={TOOL_LIST_CLASS}>
-        <ToolRow
-          icon="bar-chart-box"
-          settingsItem="sessions.agent-render-tool"
-          checked={agentRenderToolEnabled}
-          onChange={handleAgentRenderToolChange}
-          title={t('settings.ohpichamber.tools.name.render')}
-          summary={t('settings.ohpichamber.tools.field.agentRenderToolSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentRenderToolAria')}
-        />
+        <SimpleToolRow definition={simpleToolRow('agentRenderToolEnabled')} />
         <ImageToolControl omp={omp} />
-        <ToolRow
-          icon="shield-keyhole"
-          settingsItem="sessions.agent-secret-tool"
-          checked={agentSecretToolEnabled}
-          onChange={handleAgentSecretToolChange}
-          title={t('settings.ohpichamber.tools.name.secret')}
-          summary={t('settings.ohpichamber.tools.field.agentSecretToolSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentSecretToolAria')}
-        />
-        <ToolRow
-          icon="notification-3"
-          settingsItem="sessions.agent-notify-tool"
-          checked={agentNotifyToolEnabled}
-          onChange={handleAgentNotifyToolChange}
-          title={t('settings.ohpichamber.tools.name.notify')}
-          summary={t('settings.ohpichamber.tools.field.agentNotifyToolSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentNotifyToolAria')}
-        />
+        <SimpleToolRow definition={simpleToolRow('agentSecretToolEnabled')} />
+        <SimpleToolRow definition={simpleToolRow('agentNotifyToolEnabled')} />
       </SettingsControlGroup>
 
       <SettingsControlGroup title={t('settings.ohpichamber.tools.group.knowledge')} contentClassName={TOOL_LIST_CLASS}>
         <MemoryToolControl omp={omp} />
-        <ToolRow
-          icon="sticky-note"
-          settingsItem="sessions.agent-knowledge-tool"
-          checked={agentKnowledgeToolEnabled}
-          onChange={handleAgentKnowledgeToolChange}
-          title={t('settings.ohpichamber.tools.name.knowledge')}
-          summary={t('settings.ohpichamber.tools.field.agentKnowledgeToolSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentKnowledgeToolAria')}
-        />
-        <ToolRow
-          icon="bar-chart-2"
-          settingsItem="sessions.agent-usage-tool"
-          checked={agentUsageToolEnabled}
-          onChange={handleAgentUsageToolChange}
-          title={t('settings.ohpichamber.tools.name.usage')}
-          summary={t('settings.ohpichamber.tools.field.agentUsageToolSummary')}
-          ariaLabel={t('settings.ohpichamber.tools.field.agentUsageToolAria')}
-        />
+        <SimpleToolRow definition={simpleToolRow('agentKnowledgeToolEnabled')} />
+        <SimpleToolRow definition={simpleToolRow('agentUsageToolEnabled')} />
       </SettingsControlGroup>
+
     </SettingsSection>
   );
 };

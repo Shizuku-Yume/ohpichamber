@@ -96,8 +96,6 @@ without extra runtime dependencies or subscriptions.
 - Pending form and permission scope covers the column and descendant sessions.
   `btwPanel.pending` owns submission for `/btw` while queue actions stay on the
   parent; promoted `/btw` branches rekey the parent session.
-- Stopped isolated spaces are rejected before catalog checks; folder probing
-  skips container paths.
 - Bookkeeping references are attach-time snapshots whose failures do not fail an
   accepted send; new-session bookkeeping reads the minted ID only when the
   captured send had no session.

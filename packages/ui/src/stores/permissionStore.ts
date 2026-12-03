@@ -39,7 +39,6 @@ interface PermissionStore {
      */
     getCurrentPermissionMode: (sessionId: string) => PermissionMode | null;
     setSessionMode: (sessionId: string, mode: PermissionMode) => Promise<void>;
-    refreshSpaceModes: (spaceId: string) => Promise<boolean>;
 }
 
 const readSnapshot = async (response: Response): Promise<PermissionPolicySnapshot> => {
@@ -186,19 +185,6 @@ export const usePermissionStore = create<PermissionStore>()(persist((set, get) =
                 set({ saving: pendingSavingOperations.size > 0 });
             }
         }
-    },
-
-    refreshSpaceModes: async (spaceId: string): Promise<boolean> => {
-        const runtimeKey = getRuntimeKey();
-        let snapshot: PermissionPolicySnapshot;
-        try {
-            snapshot = await requestSnapshot("/api/permission-auto-accept", { directory: `/spaces/${spaceId}` });
-        } catch {
-            return false;
-        }
-        if (getRuntimeKey() !== runtimeKey) return false;
-        get().applySnapshot(snapshot, runtimeKey);
-        return true;
     },
 
 }), {

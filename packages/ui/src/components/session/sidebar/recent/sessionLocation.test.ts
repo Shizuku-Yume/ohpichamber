@@ -45,7 +45,7 @@ describe('resolveSidebarSessionLocations', () => {
   test('keeps a restored missing-worktree session in Timeline with its actual request directory', () => {
     const restored = session('restored', '/worktrees/deleted');
     const ownership = createSessionOwnershipIndex(
-      [restored], projects, new Map(), [], [{ id: 'opencode-repo', name: 'Repo space', state: 'complete', projectDirectory: '/repo', directory: '/repo' }],
+      [restored], projects, new Map(), [],
     );
     for (const hideBranchMatchingProjectLabel of [true, false]) {
       const locations = resolveSidebarSessionLocations({
@@ -55,7 +55,7 @@ describe('resolveSidebarSessionLocations', () => {
       });
       expect(locations.get(restored.sessionId)).toEqual({
         projectId: 'repo', groupDirectory: restored.displayPath, projectLabel: 'Repo',
-        branchLabel: null, inSpace: false, worktree: null,
+        branchLabel: null, worktree: null,
       });
       const items = deriveTimelineActivityItems({
         sessions: [restored], getSessionLocation: (id) => locations.get(id) ?? null,
@@ -174,20 +174,4 @@ describe('resolveSidebarSessionLocations', () => {
     expect(storedOnly.get('sub')?.branchLabel).toBe('stored-1');
   });
 
-  test('labels a session of an isolated space with the space name and groups it by the space directory', () => {
-    const SPACE = 'a1b2c3d4e5f6';
-    const records = [session('in-space', `/spaces/${SPACE}/repo/src`), session('at-root', '/repo')];
-    const ownership = createSessionOwnershipIndex(records, projects, new Map(), [], [{ id: SPACE, name: 'Fix login', state: 'complete', projectDirectory: '/repo', directory: `/spaces/${SPACE}/repo` }]);
-    const locations = resolveSidebarSessionLocations({
-      sessions: records, projects, ownerBySessionId: ownership.bySessionId,
-      availableWorktreesByProject: new Map(), gitBranches: new Map([[`/spaces/${SPACE}/repo`, 'master']]), homeDirectory: null,
-      hideBranchMatchingProjectLabel: false,
-      spaceLabelById: new Map([[SPACE, 'Fix login']]),
-    });
-    expect(locations.get('in-space')).toEqual({
-      projectId: 'repo', groupDirectory: `/spaces/${SPACE}/repo`, projectLabel: 'Repo', branchLabel: 'Fix login', inSpace: true, worktree: null,
-    });
-    expect(locations.get('at-root')?.branchLabel).toBeNull();
-    expect(locations.get('at-root')?.inSpace).toBe(false);
-  });
 });

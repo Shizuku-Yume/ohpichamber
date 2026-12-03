@@ -106,7 +106,7 @@ test('a new JavaScript module under server or bin is refused; entries, tests and
   try {
     for (const file of [
       'server/index.js', 'bin/cli.js', 'server/lib/git/ssh-wrapper.js',
-      'server/lib/leaf/value.test.js', 'server/lib/leaf/store.fixture.js', 'server/lib/spaces/program.cjs',
+      'server/lib/leaf/value.test.js', 'server/lib/leaf/store.fixture.js',
       'server/built-in-extensions/panel/index.js', 'server/lib/leaf/built-in-extensions/helper.js',
       'server/lib/leaf/value.js', 'bin/lib/command.js',
     ]) {

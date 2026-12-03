@@ -14,15 +14,6 @@ import type { SettingsDocument } from '../settings/settings-helpers.js';
 const WorkspaceDirectorySchema = z.string().refine((directory) => Boolean(directory.trim()) && path.isAbsolute(directory.trim()));
 const ErrorCodeSchema = z.object({ code: z.string() });
 
-export interface SpaceArchiveCatalogEntry {
-  spaceId: string;
-  name: string;
-  workspaceId: string;
-  projectDirectory: string | null;
-  directory: string;
-  archivedAt: number;
-}
-
 export type HostDirectoryValidationResult = DirectoryValidation & {
   requestedDirectory?: string | undefined;
 };
@@ -63,7 +54,6 @@ export interface HostAgentScopeRuntimeOptions {
   getWorktrees: (directory: string) => Promise<HostWorktreeEntry[]>;
   getRepositoryPrimaryRoot?: ((directory: string) => Promise<string | null>) | undefined;
   managedChatsScope?: Pick<ScheduledChatsScope, 'id' | 'root' | 'createChatDirectory' | 'discardChatDirectory'> | undefined;
-  getArchiveCatalog?: (() => SpaceArchiveCatalogEntry[]) | undefined;
   agentDirectory?: string | undefined;
   fsPromises?: HostAgentScopeRuntimeFs | undefined;
 }
@@ -71,17 +61,6 @@ export interface HostAgentScopeRuntimeOptions {
 export interface HostAgentScopeRuntime {
   initialize(): Promise<void>;
   createChatWorkspace(): Promise<HostWorkspaceScopeRecord>;
-  archiveScope(spaceId: string, directory: string): Promise<{
-    projectId: string;
-    workspaceId: string;
-    cwd: string;
-    agentDirectory: string;
-  }>;
-  registerArchiveSession(
-    session: { sessionId: string; rootSessionId: string },
-    children: ReadonlyArray<{ childSessionId: string }>,
-    scope: { projectId: string; workspaceId: string; cwd: string; agentDirectory: string },
-  ): Promise<HostWorkspaceScopeRecord>;
   resolveWorkspaceScope(workspaceId: string, claimId?: string): Promise<HostAgentScopeRuntimeScope | null>;
   resolveWorkspaceDirectory(directory: string): Promise<Workspace | null>;
   resolveRepositoryWorkspace(directory: string): Promise<Workspace | null>;
@@ -259,7 +238,6 @@ export const createHostAgentScopeRuntime = ({
   getWorktrees,
   getRepositoryPrimaryRoot,
   managedChatsScope,
-  getArchiveCatalog = () => [],
   agentDirectory = resolveDefaultAgentDirectory(),
   fsPromises = fs.promises,
 }: HostAgentScopeRuntimeOptions): HostAgentScopeRuntime => {
@@ -274,37 +252,6 @@ export const createHostAgentScopeRuntime = ({
     if (managedChatsScope) await fsPromises.mkdir(managedChatsScope.root, { recursive: true, mode: 0o700 });
   };
   const selectedDirectory = (): Promise<string> => fsPromises.realpath(agentDirectory);
-  const archiveSpaceId = (workspaceId: string): string | null => /^archive_([a-f0-9]{12})$/.exec(workspaceId)?.[1] ?? null;
-
-  const archiveScope = async (spaceId: string, directory: string) => ({
-    projectId: `archive_${spaceId}`,
-    workspaceId: `archive_${spaceId}`,
-    cwd: directory,
-    agentDirectory: await selectedDirectory(),
-  });
-  const registerArchiveWorkspace = (scope: { projectId: string; workspaceId: string; cwd: string; agentDirectory: string }) => store.ensureWorkspace({
-    hostProjectId: scope.projectId,
-    projectId: scope.projectId,
-    workspaceId: scope.workspaceId,
-    projectDirectory: scope.cwd,
-    workspaceDirectory: scope.cwd,
-    agentDirectory: scope.agentDirectory,
-    name: 'Deleted space archive',
-    displayPath: '.',
-  });
-  const registerArchiveSession = async (
-    session: { sessionId: string; rootSessionId: string },
-    children: ReadonlyArray<{ childSessionId: string }>,
-    scope: { projectId: string; workspaceId: string; cwd: string; agentDirectory: string },
-  ): Promise<HostWorkspaceScopeRecord> => {
-    const workspace = await registerArchiveWorkspace(scope);
-    const rootSessionId = session.rootSessionId;
-    await store.bindSession({ sessionId: session.sessionId, rootSessionId, workspaceId: workspace.workspaceId, agentDirectoryId: workspace.agentDirectoryId });
-    for (const child of children) {
-      await store.bindSession({ sessionId: child.childSessionId, rootSessionId, workspaceId: workspace.workspaceId, agentDirectoryId: workspace.agentDirectoryId });
-    }
-    return workspace;
-  };
   const validateDirectory = async (directory: string): Promise<string> => {
     const validated = await validateDirectoryPath(directory);
     if (!validated.ok) throw new MetadataReadError('A configured Host workspace is unavailable');
@@ -494,18 +441,6 @@ export const createHostAgentScopeRuntime = ({
         errors['managed-chats'] = failureCode(error instanceof Error ? error : String(error));
       }
     }
-    for (const entry of getArchiveCatalog()) {
-      const workspaceId = `archive_${entry.spaceId}`;
-      try {
-        let scope = await store.getWorkspace(workspaceId);
-        if (!scope) scope = await registerArchiveWorkspace(await archiveScope(entry.spaceId, entry.directory));
-        const allowed = await authorize(scope);
-        if (allowed) scopes.push(allowed);
-        else errors[workspaceId] = 'METADATA_READ_FAILED';
-      } catch (error) {
-        errors[workspaceId] = failureCode(error instanceof Error ? error : String(error));
-      }
-    }
     if (z.function().safeParse(store.listArchivedWorktreeWorkspaces).success) {
       const archivedWorkspaces = [...new Set([
         ...await store.listArchivedWorktreeWorkspaces(),
@@ -540,15 +475,6 @@ export const createHostAgentScopeRuntime = ({
       if (cwd !== scope.cwd) return null;
       await store.checkWorktreeScope(scope.cwd, claimId);
       return { ...scope, displayPath: displayPath(scope) };
-    }
-    const spaceId = archiveSpaceId(scope.workspaceId);
-    if (spaceId) {
-      const catalogEntry = getArchiveCatalog().find((entry) => entry.spaceId === spaceId && entry.directory === scope.cwd);
-      if (!catalogEntry || scope.projectId !== `archive_${spaceId}` || scope.projectDirectory !== scope.cwd) return null;
-      const directory = await fsPromises.realpath(scope.cwd);
-      if (directory !== scope.cwd || scope.agentDirectory !== selectedAgentDirectory) return null;
-      await store.checkWorktreeScope(scope.cwd, claimId);
-      return { ...scope, displayPath: '.' };
     }
     const checkoutRemoved = await fsPromises.lstat(scope.cwd).then(
       () => false,
@@ -732,8 +658,6 @@ export const createHostAgentScopeRuntime = ({
   return {
     initialize,
     createChatWorkspace,
-    archiveScope,
-    registerArchiveSession,
     resolveWorkspaceScope,
     resolveWorkspaceDirectory,
     resolveRepositoryWorkspace,

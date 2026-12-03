@@ -1,6 +1,6 @@
 import type { Questions } from '@oh-my-pi/pi-ai';
 import { resolveJudge } from '@oh-my-pi/pi-coding-agent/judgment';
-import { JudgmentResponseBodySchema, type JudgmentAnswer } from '@ohpichamber/agent-contract';
+import { JudgmentResponseBodySchema } from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import type { JudgmentOperation, JudgmentResult } from '../judgment/protocol.ts';
 import type { NativeWorkerRuntime } from './native-runtime.ts';

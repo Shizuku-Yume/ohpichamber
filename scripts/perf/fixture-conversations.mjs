@@ -569,6 +569,36 @@ const VERIFY_TURNS = [
   }],
   answer: "The workflow card is in the chat; its report comes back here when the run ends.\n",
 }, {
+  // W4 probe turn for the codebase-cleanup Host tool table: one direct
+  // `ohpichamber` extension-tool call per step, first listing the workspace
+  // terminals, then reading the one the scenario names in its prompt as
+  // TERMINAL_ID. The session's own directory is passed as the scoping
+  // directory, exactly what a real agent does.
+  id: "terminal_probe",
+  prompt: "List the terminals in this workspace, then read terminal TERMINAL_ID.",
+  steps: [{
+    text: "Listing the terminals in this workspace.",
+    calls: [{ name: "ohpichamber", arguments: { action: "terminal.list", input: {} } }],
+  }, {
+    text: "Reading the terminal output.",
+    calls: [{ name: "ohpichamber", arguments: { action: "terminal.read", input: { sessionId: "TERMINAL_ID" } } }],
+  }],
+  answer: "The terminal probe is done.\n",
+}, {
+  // Same probe through the execute tool's tools.ohpichamber bridge — the path
+  // production operator sessions use — for isolating direct extension-tool
+  // invocation from the host-action round trip itself.
+  id: "terminal_probe_bridge",
+  prompt: "Bridge-probe the terminals in this workspace and read terminal TERMINAL_ID.",
+  steps: [{
+    text: "Listing the terminals through the bridge.",
+    calls: [{ name: "execute", arguments: { code: "return await tools.ohpichamber({ action: 'terminal.list', input: {} })" } }],
+  }, {
+    text: "Reading the terminal through the bridge.",
+    calls: [{ name: "execute", arguments: { code: "return await tools.ohpichamber({ action: 'terminal.read', input: { sessionId: 'TERMINAL_ID' } })" } }],
+  }],
+  answer: "The bridge probe is done.\n",
+}, {
   id: "operator_1",
   prompt: OPERATOR_PROMPT,
   steps: [{

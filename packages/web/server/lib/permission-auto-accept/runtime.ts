@@ -87,7 +87,6 @@ export function createPermissionAutoAcceptRuntime({
   readSettingsFromDiskMigrated,
   persistSettings,
   broadcastGlobalUiEvent,
-  resolveLegacyEnabledMode = async () => 'auto',
   resolveSessionParent = async () => null,
   onSessionPolicyChanged = null,
 }: PermissionAutoAcceptOptions): PermissionAutoAcceptRuntime {
@@ -106,8 +105,9 @@ export function createPermissionAutoAcceptRuntime({
   const readPolicy = async (): Promise<PermissionPolicy> => {
     const settings = await readSettingsFromDiskMigrated();
     const stored = settings?.[SETTINGS_KEY];
-    const legacyEnabledMode = hasLegacyEntries(readStoredPolicy(stored)) ? await resolveLegacyEnabledMode() : 'auto';
-    const { policy: next, hadLegacy } = normalizePolicy(stored, legacyEnabledMode);
+    // A legacy boolean `true` always converts to `auto` (the retired safety net
+    // that once made it `safety` is gone), so no per-install mode is resolved.
+    const { policy: next, hadLegacy } = normalizePolicy(stored);
     if (hadLegacy) await persistSettings({ [SETTINGS_KEY]: next });
     return next;
   };

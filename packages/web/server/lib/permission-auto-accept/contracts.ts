@@ -29,5 +29,4 @@ export interface PermissionAutoAcceptOptions {
   broadcastGlobalUiEvent?: ((event: PermissionUiEvent) => void) | undefined;
   onSessionPolicyChanged?: ((sessionId: string, mode: PermissionMode, directory: PermissionDirectory) => Promise<void> | void) | null | undefined;
   resolveSessionParent?: ((sessionId: string, directory?: PermissionDirectory) => Promise<string | null | undefined> | string | null | undefined) | undefined;
-  resolveLegacyEnabledMode?: (() => Promise<PermissionMode>) | undefined;
 }

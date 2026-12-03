@@ -671,3 +671,4 @@ settings-search	routing.enabled	## 2026-12-03 - Auto model routing and the safet
 settings-search	routing.fallback-model	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
 settings-search	routing.preserve-cache	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
 settings-search	routing.token	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+route-deps	createPermissionAutoAcceptRuntime.resolveLegacyEnabledMode	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	Legacy boolean true always converts to auto; the per-install enabled-mode resolution is deleted with the safety net.

@@ -40,7 +40,7 @@ Public author pages live in `packages/docs/content/docs/sdk.mdx`, `sdk/host.mdx`
 - Quota provider IDs are validated by shape at install because credentials can arrive later. `configured: false` sends users to Providers settings and applies only to missing OMP credentials; a missing extension-owned key is `configured: true` with an error naming where to enter it.
 - Wait state is host-owned and accompanies every check so services can restart between checks without retaining state. Malformed start answers never create running waits; malformed check envelopes change no waits; malformed entries fail only their wait.
 - Manifest errors identify their field relative to `ohpichamber` for both bare manifests and package envelopes, including refinements.
-- Notification services can receive kind `pull-request` for host-initiated GitHub merges, without session identity. Event title and repository reference use ordinary notification text fields; enterprise mode strips the reference at the host boundary.
+- Notification services can receive kind `pull-request` for host-initiated GitHub merges, without session identity. Event title and repository reference use ordinary notification text fields.
 - `scripts/bump-version.mjs` refreshes `bun.lock` after bumping package versions so `workspace:*` resolves to matching archive versions in `bun publish` and frozen installs (`scripts/bump-version.test.mjs`).
 - Extension activity uses `useConfigStore.isConnected` plus live status records and directory `sessionStatusReady` authority. `useUIStore.eventStreamStatus` is an unmaintained diagnostic field whose default `idle` must not hide known running or idle sessions as `unknown`.
 
@@ -186,7 +186,7 @@ SDK types: `HostActionMessage`, `GuestActionResultMessage`, `GuestActionItem`, `
 
 ### Rationale
 
-Declaring descriptors in the manifest lets bindings, the Git planner, and tracked items read providers synchronously at install without starting third-party processes. Deriving `ext-<panel.id>` prevents collisions across versions and built-in providers. Keeping tokens in OhPiChamber's auth store and outbound proxy lets Git transport, origin pinning, enterprise policy, and audit act in one place while services receive per-call handles. Owning mutation kinds and digests in OhPiChamber keeps retry/replay semantics stable across extension versions. The quota role is the exception: its credential belongs to OMP's credential store, not to an account OhPiChamber holds.
+Declaring descriptors in the manifest lets bindings, the Git planner, and tracked items read providers synchronously at install without starting third-party processes. Deriving `ext-<panel.id>` prevents collisions across versions and built-in providers. Keeping tokens in OhPiChamber's auth store and outbound proxy lets Git transport, origin pinning, and audit act in one place while services receive per-call handles. Owning mutation kinds and digests in OhPiChamber keeps retry/replay semantics stable across extension versions. The quota role is the exception: its credential belongs to OMP's credential store, not to an account OhPiChamber holds.
 
 ## Notifications role
 
@@ -243,7 +243,7 @@ Because services already run unsandboxed with user access, metadata rides on the
 - One mark per extension per target (new call replaces old). Caps: `SERVICE_MARKS_MAX` (200) per extension (`409 TOO_MANY_MARKS`), `SERVICE_MARK_RATE_MAX` (60/min, `429 TOO_MANY_EVENTS`). No-op updates change nothing and skip rate/storage counts and broadcasts.
 - `marks.set` requires an active `marks` grant and `contributes.marks` in the installed manifest (`NOT_GRANTED`). `GET /api/guests/marks` filters via `mayGuestShowMarks` (enabled, approved, declared); changes broadcast `ohpichamber:guest-marks-changed` (`{ guestId, target }`), coalesced on the client while keeping prior marks on failed reads.
 - Marks live only for the setting service process lifetime (cleared on crash, idle stop, pause, grant withdrawal, update, or host restart), so services using marks typically declare `service.keepRunning`.
-- Each row shows at most two marks (one per extension, priority: session → branch → folder, then catalog order) right after the PR badge (`+N` is never shown); full row tooltips list every mark (`{extension name}: {text}`). Clicking opens the extension's panel on that session if `panel.entry` exists (ignoring `url`), else opens `url`. On one-line rows hover/focus row actions cover the cluster; touch and two-line rows remain clickable. Unknown Remixicon names fall back to `apps`. Enterprise mode blocks `service`, so no service can set marks.
+- Each row shows at most two marks (one per extension, priority: session → branch → folder, then catalog order) right after the PR badge (`+N` is never shown); full row tooltips list every mark (`{extension name}: {text}`). Clicking opens the extension's panel on that session if `panel.entry` exists (ignoring `url`), else opens `url`. On one-line rows hover/focus row actions cover the cluster; touch and two-line rows remain clickable. Unknown Remixicon names fall back to `apps`.
 
 ## Late generate answers
 

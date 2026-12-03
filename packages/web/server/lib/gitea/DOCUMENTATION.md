@@ -45,10 +45,6 @@ Minimum target: Gitea 1.21 (or Forgejo reporting a compatible `+gitea-` version,
   - `/issues/assignees` resolves candidate IDs against current assignees then `/repos/{o}/{r}/assignees` (single-page endpoint ignoring `page`/`limit`; selected via `/references/reviewers?role=assignee`) and writes `PATCH /issues/{n}`. `null` assignees normalize to empty; missing field stays `outcome-unknown`. Issues carry no `writeAccess` because `permissions.push` governs Code rather than Issues.
 - **Disabled capabilities:** Review threads (`start`, `reply`, `resolve`), `uploads`, `stacks`, and `referencePicker` are off and return `501`.
 
-## Enterprise mode
-
-Gitea and Forgejo are not gated by enterprise mode today: user-initiated connections to user-entered origins follow the same rule as self-hosted GitLab. Whether enterprise mode should gate or pin self-hosted source-control providers remains an open product decision.
-
 ## Verified against live instances
 
 Behavior observed against live Gitea 1.21.11, 1.27.3, and 28.3.0 (with `gt` 1.1.0), recorded in `fixtures/api.json`:

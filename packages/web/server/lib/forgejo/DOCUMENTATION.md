@@ -23,10 +23,6 @@ Target: Forgejo 7.0+ (reports Gitea 1.21 compatibility). Codeberg runs Forgejo.
 - **Branch updates (`POST /pulls/{n}/update`):** Forgejo does not expose a rebase endpoint (footer shows Update branch only) and takes no expected-head parameter. A pre-write `GET` rejects stale heads with `409 SOURCE_CONTROL_MUTATION_TARGET_MISMATCH` (`state: 'failed'`) before sending, while an interrupted post-send update reconciles as `outcome-unknown` (`../gitea/DOCUMENTATION.md`).
 - **Unverified environments:** Forgejo 7–14, authenticated Codeberg tokens, MySQL/PostgreSQL backends, Forgejo Actions statuses, and split SSH/web hosts.
 
-## Enterprise mode
-
-Like Gitea and self-managed GitLab, Forgejo sends credentials and PR/issue content only to user-configured instances (outside enterprise mode). Codeberg receives an anonymous `/version` check when opening the Forgejo Settings card.
-
 ## Decisions
 
 - **Edition over a separate dialect module:** API fields and routes match Gitea (`GITEA_EDITIONS.forgejo` carries the small differences); provider options (`authStore` vs provider-specific store) are owned by the Gitea family.

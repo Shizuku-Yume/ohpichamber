@@ -149,11 +149,6 @@ to create, submit).
 - Discarding a review deletes draft comments individually; failures leave
   remaining drafts intact for retry.
 
-## Enterprise mode
-
-User-initiated Gerrit actions toward a connected origin are outside enterprise
-mode gating.
-
 ## Gerrit 3.8 / 3.10 API behavior
 
 - ChangeInfo `id` is `project~branch~Change-Id` on 3.8 and `project~number` plus

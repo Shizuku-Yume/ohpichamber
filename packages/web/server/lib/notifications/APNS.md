@@ -76,7 +76,7 @@ Relay signatures authenticate requests without encrypting payloads. Content conf
 - **Relay / APNs / FCM**: see only the generic title, device token, `sessionId`, and opaque `data.enc` blob.
 - **Device**: decrypts `data.enc` to display the session name and event detail.
 
-Legacy registrations without a `pushKey` receive the generic title and session name in the clear with no message content. Enterprise mode sends no `sealed` payload and omits the session name, showing only the generic scenario title.
+Legacy registrations without a `pushKey` receive the generic title and session name in the clear with no message content.
 
 ## Android (FCM)
 

@@ -31,11 +31,6 @@ belong to `../DOCUMENTATION.md`.
 - Outbound proxy environment resolution accepts uppercase and lowercase names,
   appends loopback bypasses and writes both NO_PROXY spellings. Node's optional
   global proxy API and Bun's environment-based fetch retain their own behavior.
-- Enterprise policy parses file JSON through its existing schema. Invalid or
-  unreadable policy enables protection. Environment values cannot override a
-  file that enables enterprise mode. Policy polling rewrites managed config
-  when its effective value changes, including when the policy file first
-  appears.
 - Cloudflare YAML ingress and ngrok JSON logs/API responses remain untrusted;
   optional fields stay `unknown` until validated, and invalid ngrok log lines
   fall back to text matching.

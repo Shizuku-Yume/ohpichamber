@@ -657,3 +657,4 @@ settings-store	useUIStore.isolatedSpacesEnabled	## 2026-12-03 - Isolated spaces 
 settings-store	useUIStore.setIsolatedSpacesEnabled	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
 settings-store	useUIStore.setSpacesPageProjectId	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
 settings-store	useUIStore.spacesPageProjectId	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+route-deps	createProjectDirectoryRuntime.refuseDirectory	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the directory validator has no /spaces/ scope left to refuse.

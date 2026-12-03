@@ -553,6 +553,7 @@ describe('settings registry effects', () => {
     'packages/electron',
     'packages/mobile',
     'packages/agent-service',
+    'packages/agent-contract/src',
   ];
   const SOURCE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
   // Build outputs are not source. `resources/web-dist` and the staged agent

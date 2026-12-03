@@ -1,14 +1,13 @@
 # Permission Auto-Accept Runtime
 
-This module owns the authoritative Host-side per-session permission policy (`ask`, `safety`, `auto`) and the seam the Agent Service uses to answer tool execution approvals without prompting the user. `contracts.ts` defines the Host policy callbacks, parent lookup, and policy-change notifications.
+This module owns the authoritative Host-side per-session permission policy (`ask`, `auto`) and the seam the Agent Service uses to answer tool execution approvals without prompting the user. `contracts.ts` defines the Host policy callbacks, parent lookup, and policy-change notifications.
 
 ## Modes
 
 - `ask`: every tool execution request waits for the user.
-- `safety`: the Host safety net (`routingRuntime.evaluatePermission`, Jev) decides. Only an `accept` verdict approves the request; `hold`, a missing classifier, a timeout, and errors leave the card on screen.
 - `auto`: tool execution requests are approved immediately.
 
-An explicit workspace or session deny always wins: it rejects at request time and is re-checked immediately before every programmatic approval, including after an asynchronous safety verdict.
+An explicit workspace or session deny always wins: it rejects at request time and is re-checked immediately before every programmatic approval.
 
 ## Which approvals participate
 
@@ -19,10 +18,10 @@ Only tool execution approvals marked `permissionRequest: true` by the Agent Serv
 Policy state lives under the `permissionAutoAccept` settings key:
 
 ```json
-{ "permissionAutoAccept": { "sessions": { "ses_root_1": "auto", "ses_root_2": "safety" }, "revision": 3 } }
+{ "permissionAutoAccept": { "sessions": { "ses_root_1": "auto", "ses_root_2": "ask" }, "revision": 3 } }
 ```
 
-Boolean entries (`true`/`false`) convert on first read (`true` becomes `safety` when the legacy global safety net was enabled, otherwise `auto`). Writes are serialized and increment `revision`.
+Boolean entries (`true`/`false`) convert on first read (`true` becomes `auto`, `false` becomes `ask`). A stored `safety` entry — the retired mode — reads as `ask` through `migratePermissionMode`, both here and in the settings sanitizer. Writes are serialized and increment `revision`.
 
 ## Inheritance and defaults
 
@@ -32,7 +31,7 @@ Boolean entries (`true`/`false`) convert on first read (`true` becomes `safety` 
 
 ## Supervisor seam (`host-channel.ts`)
 
-Because the supervisor is constructed before this runtime, `host-channel.ts` registers the runtime after construction (`registerHostPermissionRuntime`) and exposes `resolveHostPermissionMode` and `evaluateHostPermission`. Before registration and on any thrown error, queries fail closed (`mode: 'ask'`, `null` evaluation).
+Because the supervisor is constructed before this runtime, `host-channel.ts` registers the runtime after construction (`registerHostPermissionRuntime`) and exposes `resolveHostPermissionMode`. Before registration and on any thrown error, queries fail closed (`mode: 'ask'`). The worker auto-answers every `auto` request itself, so the Host never evaluates a classifier: `isPermissionAutoAnswered` is exactly "the resolved mode is `auto`".
 
 ## Routes and events
 
@@ -42,16 +41,17 @@ Because the supervisor is constructed before this runtime, `host-channel.ts` reg
 Events published:
 
 - `ohpichamber:permission-auto-accept.updated` — `{ sessions, modes, revision }`.
-- `ohpichamber:permission-auto-accept.left-for-user` — `{ permissionId, sessionId, directory }`, emitted once per held safety request so the UI can explain why an approval card appeared.
+
+The retired safety net's `ohpichamber:permission-auto-accept.left-for-user` event is gone with the mode.
 
 These routes use normal authenticated runtime auth and must never be added to browser URL-token allowlists.
 
 ## UI ownership
 
-`packages/ui/src/stores/permissionStore.ts` renders a projection of server policy and pending requests without persisting an independent policy. The composer's shield button cycles `ask -> safety -> auto`, skipping `safety` while no classification provider is available (a `safety` session then behaves as `ask`).
+`packages/ui/src/stores/permissionStore.ts` renders a projection of server policy and pending requests without persisting an independent policy. The composer's shield button cycles `ask -> auto`.
 
 Permission mode answers prompts; `tools.approvalMode` (OMP worker setting, default `write`, exposed in Settings → Sessions beside the default permission mode) decides which tools prompt.
 
 ## Tests
 
-`runtime.test.js` covers restart persistence, legacy boolean conversion, the live default for sessions without an explicit mode, explicit overrides, ancestor inheritance, and notification outcomes.
+`runtime.test.js` covers restart persistence, legacy boolean conversion, the stored-`safety`-reads-as-`ask` migration, the live default for sessions without an explicit mode, explicit overrides, ancestor inheritance, and notification outcomes.

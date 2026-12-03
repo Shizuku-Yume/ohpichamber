@@ -237,7 +237,7 @@ export const CustomProviderForm: React.FC<CustomProviderFormProps> = ({
           const openRouter = await canonicalClient.openRouterModelInfo(missing);
           if (!isCurrent()) return;
           for (const entry of openRouter.models) answers.set(entry.modelId, entry.catalog);
-        } catch (error) {
+        } catch {
           if (!isCurrent()) return;
           lookupNotice = 'failed';
         }
@@ -253,7 +253,7 @@ export const CustomProviderForm: React.FC<CustomProviderFormProps> = ({
         filled: preview.filled,
         unresolved,
       }));
-    } catch (error) {
+    } catch {
       if (!isCurrent()) return;
       setAutoFillNotice('failed');
     } finally {

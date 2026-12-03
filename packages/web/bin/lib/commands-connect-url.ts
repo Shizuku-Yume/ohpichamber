@@ -16,7 +16,7 @@ import { createRemoteClientAuthRuntime } from '../../server/lib/client-auth/remo
 import { createClientPairingRuntime } from '../../server/lib/client-auth/pairing.js';
 import { createRelayIdentityRuntime } from '../../server/lib/relay/identity.js';
 import { createRelayKeyStore, type RelayLegacySettings } from '../../server/lib/relay/key-store.js';
-import { pinnedRelayUrl, type RelayPairingCandidate } from '../../server/lib/relay/service.js';
+import type { RelayPairingCandidate } from '../../server/lib/relay/service.js';
 import { bytesToBase64Url } from '../../server/lib/relay/e2ee.js';
 import { createSettingsAccessors as createSettingsAccessorsModule } from './cli-settings-accessors.js';
 import { isString } from '../../server/lib/shared/object-guards.js';
@@ -90,8 +90,6 @@ function isValidRelayUrl(value: unknown): value is string {
 }
 
 function resolveRelayUrl(settings: ConnectSettings | null | undefined): string | null {
-  const pinned = pinnedRelayUrl();
-  if (pinned) return pinned;
   const stored = (parseJsonObject(settings?.privateRelay) ?? {}).relayUrl;
   if (isValidRelayUrl(stored)) return stored.trim();
   return null;

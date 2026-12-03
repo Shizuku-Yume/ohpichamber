@@ -20,10 +20,14 @@
       },
       "sessionEvents": {
         "events": [
+          "turn-started",
           "turn-finished",
           "turn-failed",
           "permission-asked",
-          "question-asked"
+          "question-asked",
+          "session-created",
+          "session-archived",
+          "session-deleted"
         ],
         "content": true
       }

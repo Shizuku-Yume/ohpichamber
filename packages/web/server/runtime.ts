@@ -206,6 +206,7 @@ import { createAutoReviewRuntime } from './lib/auto-review/runtime.js';
 import { createPrWatchRuntime } from './lib/pr-watch/runtime.js';
 import { collectDesktopUpdateIdle } from './lib/desktop-update-idle-status.js';
 import { createExtensionWaitsRuntime } from './lib/extension-waits/runtime.js';
+import { createExtensionSessionEvents } from './lib/guests/session-events.js';
 import { createClientPushAccess } from './lib/notifications/client-push-access.js';
 import { proxyGuestServiceRequest } from './lib/guests/service.js';
 import { setHostCallbackRoute } from './lib/guests/host-callback.js';
@@ -861,9 +862,13 @@ const ohPiChamberSessionService = createOhPiChamberSessionService({
  listWorkspaceScopes,
  registerSessionScope: async (session) => Boolean(await agentScopeRuntime.registerSessionScope(session)),
  resolveAttachments,
- capturePrompt: (...args: Parameters<typeof hostPromptDeliveryRuntime.capturePrompt>) => hostPromptDeliveryRuntime.capturePrompt(...args),
+ capturePrompt: (scope, request) => hostPromptDeliveryRuntime.capturePrompt(scope, request),
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch(scope, capture.request),
  onPromptAccepted: async (scope, capture, receipt) => {
+  // A run was accepted at the real dispatch boundary: observe the session
+  // before its first frames can pass. `steer`/`followUp` ride the session's
+  // existing lease (`receipt.run` is present only on a fresh `send` run).
+  if (receipt && 'run' in receipt && receipt.run) extensionSessionEvents.runAccepted({ sessionId: scope.sessionId, runId: receipt.run.runId, directory: scope.cwd ?? null });
   const result = await hostPromptDeliveryRuntime.onPromptAccepted(scope, capture.request, receipt);
   try {
    if (globalMessageStreamHub.retainSession) {
@@ -887,6 +892,14 @@ const ohPiChamberSessionService = createOhPiChamberSessionService({
     void globalMessageStreamHub.subscribeSession(sessionId)
      .catch((error) => console.warn('[agent-events] session observation failed:', errorDetailsSchema.safeParse(error).data?.code ?? 'SERVICE_UNAVAILABLE'));
    }
+   if (event?.type === 'ohpichamber:session-created') {
+    const properties = event?.properties as { sessionId?: unknown; directory?: unknown; parentSessionId?: unknown } | undefined;
+    extensionSessionEvents.sessionCreated({
+     sessionId,
+     directory: typeof properties?.directory === 'string' ? properties.directory : null,
+     parentId: typeof properties?.parentSessionId === 'string' ? properties.parentSessionId : null,
+    });
+   }
   }
  },
  sessionMetadataStore,
@@ -904,6 +917,15 @@ const ohPiChamberSessionService = createOhPiChamberSessionService({
   for (const sessionId of sessionIds) {
    void ohPiChamberControlService.stopProjectActionRuns(sessionId).catch(() => { });
   }
+ },
+ onSessionArchiveChanged: ({ archived }) => {
+  for (const entry of archived) {
+   if (entry.archivedAt === null) extensionSessionEvents.sessionUnarchived({ sessionId: entry.id });
+   else extensionSessionEvents.sessionArchived({ sessionId: entry.id, archivedAt: entry.archivedAt, directory: entry.directory ?? null });
+  }
+ },
+ onSessionDeleted: ({ sessionIds, directory }) => {
+  extensionSessionEvents.sessionDeleted({ sessionIds, directory });
  },
 });
 
@@ -1165,6 +1187,17 @@ registerHostPermissionRuntime(permissionAutoAcceptRuntime);
 notificationTriggerRuntime.setGetIsSessionAutoAccepting(
  (sessionId, scope, approvalId) => permissionAutoAcceptRuntime.isPermissionAutoAnswered(sessionId, approvalId, scope?.cwd),
 );
+const extensionSessionEvents = createExtensionSessionEvents({
+ listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR) }),
+ proxyServiceRequest: proxyGuestServiceRequest,
+ persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR),
+ sessionService: ohPiChamberSessionService,
+ fetchLastAssistantMessageText,
+ readSessionMetadata: readStoredSessionMetadata,
+ isPermissionAutoAnswered: (sessionId, permissionId, directory) => permissionAutoAcceptRuntime.isPermissionAutoAnswered(sessionId, permissionId, directory ?? undefined),
+ isInAutoReview: (sessionId, turnEndedAt) => autoReviewRuntime?.speaksFor(sessionId, turnEndedAt) === true,
+});
+extensionSessionEvents.start(globalMessageStreamHub);
 const sessionWorkRuntime = createSessionWorkRuntime({
  activityProbe: createCanonicalActivityProbe({ service: hostAgentRuntime.service }),
  sessionService: ohPiChamberSessionService,
@@ -1190,7 +1223,12 @@ const messageQueueRuntime = createCanonicalQueueRuntime({
  }, attachments),
  capturePrompt: (scope, request) => hostPromptDeliveryRuntime.capturePrompt({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, request),
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request),
- onPromptAccepted: (scope, capture) => hostPromptDeliveryRuntime.onPromptAccepted({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request, { runId: capture.runId }),
+ onPromptAccepted: (scope, capture) => {
+  // The queue dispatches fresh runs only (`type: 'prompt'` with its own
+  // run id): its acceptance is the same dispatch boundary as a direct send.
+  extensionSessionEvents.runAccepted({ sessionId: scope.sessionId, runId: capture.runId, directory: scope.cwd ?? null });
+  return hostPromptDeliveryRuntime.onPromptAccepted({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request, { runId: capture.runId });
+ },
  onScheduledTaskResult: async (...args: Parameters<typeof scheduledTasksRuntime.onScheduledTaskResult>) => { await scheduledTasksRuntime.onScheduledTaskResult(...args); },
  publishQueue: (properties: { sessionId: string; queue: JsonValue }) => broadcastOhPiChamberUiEvent({ type: 'ohpichamber:message-queue.updated', properties }),
  reportFailure: ({ sessionId, code }: { sessionId?: string; code: string }) => {
@@ -1616,12 +1654,14 @@ const ohPiChamberControlService = createOhPiChamberControlService({
  onPageWaitChange: (change) => {
   sessionRuntime.trackWaitingPage(change);
   if (change.type === 'waiting') {
+   extensionSessionEvents.pageWaiting({ sessionId: change.sessionId, page: { id: change.callId, title: change.title }, directory: change.directory ?? null });
    broadcastOhPiChamberUiEvent({
     type: 'ohpichamber:page-waiting',
     properties: { sessionId: change.sessionId, page: { id: change.callId, title: change.title } },
    });
    return;
   }
+  extensionSessionEvents.pageSettled({ sessionId: change.sessionId, pageId: change.callId });
   broadcastOhPiChamberUiEvent({
    type: 'ohpichamber:page-settled',
    properties: { sessionId: change.sessionId, pageId: change.callId },
@@ -1688,6 +1728,7 @@ const gracefulShutdownRuntime = createGracefulShutdownRuntime({
  autoReviewRuntime,
  prWatchRuntime,
  extensionWaitsRuntime,
+ extensionSessionEvents,
  messageQueueRuntime,
  dispatchResultsRuntime,
  messageSearchRuntime,
@@ -2238,6 +2279,7 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   autoReviewRuntime,
   prWatchRuntime,
   extensionWaitsRuntime,
+  extensionSessionEvents,
   laterPagesRuntime,
   sharePagesRuntime,
   receivedPagesRuntime,

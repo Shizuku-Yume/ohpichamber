@@ -11,7 +11,7 @@ This directory owns Host metadata and archive persistence, linked-item helpers, 
 - `session-metadata-store.js` is the durable Host metadata authority. Its storage `SessionMetadata` type retains legacy projection fields and is distinct from the gateway's validated public Agent Contract DTO.
 - Read failures never pass as empty metadata and never authorize writes over unseen fields. Legacy file conversion is explicit and reports partial/error outcomes without writing SDK session records.
 - `archive-store.js` persists archive state independently of worker execution and checks session write authority.
-- Archive and root deletion call optional `onSessionsRetired` synchronously (fire-and-forget, never blocking or failing the archive/delete response) with the retired root and deleted family IDs so `project-actions` can stop agent-owned terminal runs (`../ohpichamber-control/project-actions.ts`). Unarchive is not a retirement.
+- Archive and root deletion call optional `onSessionsRetired` synchronously (fire-and-forget, never blocking or failing the archive/delete response) with the retired root and deleted family IDs so `project-actions` can stop agent-owned terminal runs (`../ohpichamber-control/project-actions.ts`). Unarchive is not a retirement. Archive and unarchive also call `onSessionArchiveChanged` with each id's project directory resolved at the route, and a successful delete — warm or cold, including worktree-archive family deletion — calls `onSessionDeleted` with every retired id and the project directory, because the canonical stream never reliably reports a deletion (the session's own stream is torn down with it). Both feeds are fire-and-forget like `onSessionsRetired`.
 
 ## Admission and liveness lifecycle
 

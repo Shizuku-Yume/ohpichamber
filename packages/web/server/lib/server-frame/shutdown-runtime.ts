@@ -43,6 +43,7 @@ export interface GracefulShutdownDependencies {
   autoReviewRuntime?: Stoppable | null;
   prWatchRuntime?: Stoppable | null;
   extensionWaitsRuntime?: { stop: () => void; flush: () => void | Promise<void> } | null;
+  extensionSessionEvents?: { stop: () => void } | null;
   messageQueueRuntime?: Stoppable | null;
   dispatchResultsRuntime?: Stoppable | null;
   messageSearchRuntime?: Stoppable | null;
@@ -88,6 +89,7 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
     autoReviewRuntime,
     prWatchRuntime,
     extensionWaitsRuntime,
+    extensionSessionEvents,
     messageQueueRuntime,
     dispatchResultsRuntime,
     messageSearchRuntime,
@@ -163,6 +165,7 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
         extensionWaitsRuntime?.stop();
         return extensionWaitsRuntime?.flush();
       },
+      () => extensionSessionEvents?.stop(),
       () => messageQueueRuntime?.stop?.(),
       () => dispatchResultsRuntime?.stop?.(),
       () => messageSearchRuntime?.stop?.(),

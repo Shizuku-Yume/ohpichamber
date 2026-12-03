@@ -227,7 +227,7 @@ Declaring descriptors in the manifest lets bindings, the Git planner, and tracke
 
 ## Session events
 
-**Current limit:** the Host parses, grants and persists `contributes.sessionEvents`, but no Host module posts events to `SESSION_EVENTS_PATH` (`packages/web/server/lib/guests/session-events-contracts.ts` has no importer). Subscribed services receive nothing until a delivery runtime exists.
+The Host delivers them through `packages/web/server/lib/guests/session-events.ts`, which consumes the canonical Agent Service event stream and posts one request per event per subscribed service at `SESSION_EVENTS_PATH` (see `GUEST_SERVICES.md` for the wire contract).
 
 `contributes.sessionEvents` (`SessionEventsContribution`, `src/session-events.ts`) subscribes a package's service (`contributes.service` required, else `invalid-session-events`; needs no frame) to 1–8 distinct `GUEST_SESSION_EVENT_TYPES`. Optional `content: true` adds `transcript` via `requestedGuestCapabilities` (`PublicSessionEvents`, `toPublicSessionEvents`). Hosts `POST` `GuestSessionEventRequest` to `SESSION_EVENTS_PATH` across all projects and expect strict `GuestSessionEventResult` (`{ ok: true } | { ok: false, error }`, parsed by `sessionEventResultSchema`; extra fields fail delivery). `readSessionEventRequest` validates envelope, event type, session/project metadata, `linked` shapes, and matching `content` type. Services filter by `event.project.directory`. Reference: `examples/session-events-log` (`scripts/session-events-example.test.ts`).
 

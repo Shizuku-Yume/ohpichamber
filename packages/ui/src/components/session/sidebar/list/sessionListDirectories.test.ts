@@ -3,7 +3,7 @@ import { buildKnownSessionDirectories } from './sessionListDirectories';
 import { buildSessionBootstrapDemands } from './sessionBootstrapDemands';
 
 describe('buildKnownSessionDirectories', () => {
-  test('normalizes project roots and optionally includes worktrees', () => {
+  test('normalizes project roots and includes worktrees', () => {
     const worktrees = new Map([
       ['/Repo', [{ path: '/repo/worktree', projectDirectory: '/Repo', branch: 'worktree', label: 'worktree' }]],
     ]);
@@ -11,9 +11,6 @@ describe('buildKnownSessionDirectories', () => {
     expect([...buildKnownSessionDirectories([{ path: '/Repo' }], worktrees)]).toEqual([
       '/Repo',
       '/repo/worktree',
-    ]);
-    expect([...buildKnownSessionDirectories([{ path: '/Repo' }], worktrees, { includeWorktrees: false })]).toEqual([
-      '/Repo',
     ]);
   });
 

@@ -36,7 +36,6 @@ const renderSections = (sessions: Session[]): Sections => {
       pinnedSessionIds: new Set(),
       sessionOrderRanks: new Map(),
       gitBranches: new Map(),
-      isVSCode: false,
       sessionById: new Map(sessions.map((entry) => [entry.sessionId, entry])),
       childrenMap: new Map(),
       nestedSessionIds: new Set(),

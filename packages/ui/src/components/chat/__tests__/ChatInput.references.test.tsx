@@ -148,7 +148,7 @@ const changeRequestContext: ChangeRequestContext = {
 let readChangeRequest = async (_number: number): Promise<ChangeRequestContext> => changeRequestContext;
 // SAFETY: Offline fixture implements the runtime capabilities these scenarios call.
 const runtimeAPIs = {
-  runtime: { platform: 'web', isDesktop: false, isVSCode: false },
+  runtime: { platform: 'web', isDesktop: false },
   sourceControl: { issueGet: (_context: SourceControlReadContext, number: number) => readIssue(number), issueComments: async () => [], changeRequestContext: (_context: SourceControlReadContext, number: number) => readChangeRequest(number) },
 } as unknown as RuntimeAPIs;
 const identity = (sessionId: string) => createChatDraftIdentity(getRuntimeKey(), DIRECTORY, sessionId);

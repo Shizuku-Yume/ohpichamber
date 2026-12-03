@@ -1,5 +1,5 @@
 import React from 'react';
-import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+import { isDesktopShell } from '@/lib/desktop';
 import { isCapacitorApp, isIPadApp } from '@/lib/platform';
 import { isMobileSurfaceRuntime, TABLET_LAYOUT_MIN_SHORT_SIDE_PX } from '@/lib/runtimeSurface';
 
@@ -85,7 +85,7 @@ export function getDeviceInfo(): DeviceInfo {
   const prefersCoarsePointer = pointerQuery?.matches ?? false;
   const noHover = hoverQuery?.matches ?? false;
   const maxTouchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints ?? 0 : 0;
-  const isDesktopShellRuntime = isDesktopShell() || isVSCodeRuntime() || hasDesktopSurfaceOverride();
+  const isDesktopShellRuntime = isDesktopShell() || hasDesktopSurfaceOverride();
   const { isExplicitTablet } = getNavigatorDeviceHints(maxTouchPoints);
 
   const hasTouchOnlyPointer = prefersCoarsePointer || noHover;
@@ -194,7 +194,7 @@ const scheduleDeviceInfoUpdate = () => {
 
 const attachMediaQueryListener = (query: MediaQueryList | null, listener: () => void): (() => void) => {
   if (!query) {
-    return () => {};
+    return () => { };
   }
 
   if (typeof query.addEventListener === 'function') {
@@ -207,12 +207,12 @@ const attachMediaQueryListener = (query: MediaQueryList | null, listener: () => 
     return () => query.removeListener(listener);
   }
 
-  return () => {};
+  return () => { };
 };
 
 const startDeviceInfoSource = (): (() => void) => {
   if (typeof window === 'undefined') {
-    return () => {};
+    return () => { };
   }
 
   deviceInfoSnapshot = getDeviceInfo();
@@ -240,7 +240,7 @@ const startDeviceInfoSource = (): (() => void) => {
 
 const subscribeDeviceInfo = (listener: () => void): (() => void) => {
   if (typeof window === 'undefined') {
-    return () => {};
+    return () => { };
   }
 
   deviceInfoSubscribers.add(listener);

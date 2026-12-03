@@ -24,7 +24,7 @@ import { useI18n } from '@/lib/i18n';
 import { buildFileActions } from './buildFileActions';
 import { renderFileToolbarPath } from './renderFileToolbarPath';
 
-export function useFileToolbar({ fileAssets, draft, fileKinds, canvasState, viewModes, diagram, editor, fileDocument, filePreviewModes, externalActions, fileSaving, markdownPreview, tabs, fileComments, files, isMobile, runtime, t }: {
+export function useFileToolbar({ fileAssets, draft, fileKinds, canvasState, viewModes, diagram, editor, fileDocument, filePreviewModes, externalActions, fileSaving, markdownPreview, tabs, fileComments, files, isMobile, t }: {
   fileAssets: Pick<ReturnType<typeof useFileAssets>, 'annotateWhenLoadedRef' | 'canAnnotateHtmlPreview' | 'exportDocument' | 'htmlPreviewAnnotation' | 'htmlPreviewUnreachable'>;
   draft: Pick<ReturnType<typeof useFileDraft>, 'autoSaveEnabled' | 'autoSaveStatus' | 'isSaving' | 'setAutoSaveEnabled' | 'shortcutOverrides'>;
   fileKinds: Pick<ReturnType<typeof useFileKinds>, 'binaryCanvas' | 'canCopy' | 'canCopyPath' | 'canEdit' | 'canUseShikiFileView' | 'displaySelectedPath' | 'hasCanvas' | 'isDrawio' | 'isHtml' | 'isJson' | 'isMarkdown' | 'isMermaid' | 'isNotebook' | 'isSelectedSvg' | 'isTable' | 'isTableView' | 'isTextFile' | 'sourceEditorShown'>;
@@ -41,7 +41,6 @@ export function useFileToolbar({ fileAssets, draft, fileKinds, canvasState, view
   fileComments: Pick<ReturnType<typeof useFileComments>, 'wholeFileComment'>;
   files: ReturnType<typeof useRuntimeAPIs>['files'];
   isMobile: boolean;
-  runtime: ReturnType<typeof useRuntimeAPIs>['runtime'];
   t: ReturnType<typeof useI18n>['t'];
 }) {
   const { annotateWhenLoadedRef, canAnnotateHtmlPreview, htmlPreviewAnnotation, htmlPreviewUnreachable } = fileAssets;
@@ -74,7 +73,7 @@ export function useFileToolbar({ fileAssets, draft, fileKinds, canvasState, view
     const { searchAction, outlineAction, goToLineAction, symbolsAction, wrapAction, readAloudAction } = sourceActions;
     const saveShortcut = formatShortcutForDisplay(getEffectiveShortcutCombo('save_file', shortcutOverrides));
 
-    const annotateAction: ToolbarAction | null = isHtml && !isMobile && !runtime.isVSCode && !htmlPreviewUnreachable ? {
+    const annotateAction: ToolbarAction | null = isHtml && !isMobile && !htmlPreviewUnreachable ? {
       id: 'annotate',
       label: t('contextPanel.browser.annotate.toggle'),
       icon: 'markup',
@@ -137,6 +136,6 @@ export function useFileToolbar({ fileAssets, draft, fileKinds, canvasState, view
     );
   };
   return {
-  renderFileToolbar,
+    renderFileToolbar,
   };
 }

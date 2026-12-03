@@ -1,6 +1,4 @@
 import { isCapacitorMobileApp } from '@/apps/mobileNativeChrome';
-import type { VSCodeAPI } from '@/lib/api/types';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { loadedAppFontCSS } from '@/lib/fontLoader';
 import { shareFileFromNativeApp } from '@/lib/nativeFileShare';
 import type { Theme } from '@/types/theme';
@@ -116,23 +114,13 @@ export const collapseMessageImageExportTables = (clone: HTMLElement): void => {
 
 export type MessageImageSaveResult = 'saved' | 'canceled';
 
-type VSCodeImageSavePayload = { saved?: boolean; canceled?: boolean; error?: string };
-
 const dataUrlToBlob = (dataUrl: string): Blob => {
     const [header = '', base64 = ''] = dataUrl.split(',');
     const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
     return new Blob([bytes], { type: header.match(/^data:([^;]+)/)?.[1] ?? 'image/png' });
 };
 
-const deliverMessageImage = async (dataUrl: string, fileName: string, vscode: VSCodeAPI | undefined): Promise<MessageImageSaveResult> => {
-    if (isVSCodeRuntime()) {
-        // SAFETY: the extension's `api:files/save-image` handler answers with this shape.
-        const payload = await vscode?.saveImage?.({ fileName, dataUrl }) as VSCodeImageSavePayload | undefined;
-        if (!payload) throw new Error('Failed to save image in VS Code');
-        if (payload.saved === true) return 'saved';
-        if (payload.canceled) return 'canceled';
-        throw new Error(payload.error || 'Failed to save image in VS Code');
-    }
+const deliverMessageImage = async (dataUrl: string, fileName: string): Promise<MessageImageSaveResult> => {
     const blob = dataUrlToBlob(dataUrl);
     if (isCapacitorMobileApp()) {
         try {
@@ -184,11 +172,10 @@ const prepareMessageImageClone = (source: HTMLElement): HTMLElement => {
     return clone;
 };
 
-export const saveMessageImageExport = async ({ source, width, fileName, vscode }: {
+export const saveMessageImageExport = async ({ source, width, fileName }: {
     source: HTMLElement;
     width: number;
     fileName: string;
-    vscode: VSCodeAPI | undefined;
 }): Promise<MessageImageSaveResult> => {
     let wrapper: HTMLDivElement | null = null;
     try {
@@ -231,7 +218,7 @@ export const saveMessageImageExport = async ({ source, width, fileName, vscode }
             backgroundColor,
             fontEmbedCSS: [stylesheetFontCSS, appFontCSS].filter(Boolean).join('\n'),
         });
-        return await deliverMessageImage(dataUrl, fileName, vscode);
+        return await deliverMessageImage(dataUrl, fileName);
     } finally {
         wrapper?.remove();
     }

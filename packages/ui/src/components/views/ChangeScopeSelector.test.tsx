@@ -26,7 +26,7 @@ test('the view picker shows a count only once it is known', async () => {
   const trigger = async (prCount: number | null) => {
     await act(async () => {
       root.render(<I18nProvider><ChangeScopeSelector scope="pr" workingCount={4} stagedCount={1} turnCount={0}
-        branchCount={null} commitCount={null} prCount={prCount} showCommitOption showBranchOption={false}
+        branchCount={null} commitCount={null} prCount={prCount} showBranchOption={false}
         changeRequestTerm="pullRequest" /></I18nProvider>);
     });
     return container.querySelector('button')?.textContent;
@@ -39,7 +39,7 @@ test('the view picker shows a count only once it is known', async () => {
     const requestedScopes: string[] = [];
     await act(async () => {
       root.render(<I18nProvider><ChangeScopeSelector scope="turn" historicalTurn={{ count: 2 }} workingCount={4} stagedCount={1} turnCount={5}
-        branchCount={null} commitCount={null} prCount={null} showCommitOption showBranchOption={false}
+        branchCount={null} commitCount={null} prCount={null} showBranchOption={false}
         changeRequestTerm="pullRequest" onScopeChange={(value) => requestedScopes.push(value)} /></I18nProvider>);
     });
     expect(container.querySelector('button')?.textContent).toBe('Earlier turn: 2');

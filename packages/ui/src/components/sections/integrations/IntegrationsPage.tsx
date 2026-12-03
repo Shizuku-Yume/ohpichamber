@@ -2,7 +2,6 @@ import React from 'react';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
 import { SettingsSection, SETTINGS_SPACE_ROW_CLASS } from '@/components/sections/shared/SettingsSection';
 import { useI18n } from '@/lib/i18n';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { GuestIntegrationCard, GuestIntegrationsSection } from './GuestIntegrationsSection';
 import { useGuestsStore } from '@/lib/guests/store';
@@ -23,18 +22,15 @@ import { useUIStore } from '@/stores/useUIStore';
 export const IntegrationsPage: React.FC = () => {
   const { t } = useI18n();
   const sourceControlProviders = useSourceControlProviders();
-  const servedSourceControl = isVSCodeRuntime() ? [] : sourceControlProviders;
   const trackerDescriptors = useTrackerDescriptors();
   const servedTrackers = getRegisteredRuntimeAPIs()?.trackers ? trackerDescriptors.filter((descriptor) => !isExtensionTrackerId(descriptor.id)) : [];
   const guests = useGuestsStore((state) => state.guests);
   const runtimeKey = useGuestsStore((state) => state.runtimeKey);
-  const builtInGuests = !isVSCodeRuntime()
-    ? guests.filter((guest) => guest.source === 'bundled' && guest.integration && isGuestActive(guest))
-    : [];
-  const hasBuiltIn = servedSourceControl.length > 0 || servedTrackers.length > 0 || builtInGuests.length > 0;
+  const builtInGuests = guests.filter((guest) => guest.source === 'bundled' && guest.integration && isGuestActive(guest));
+  const hasBuiltIn = sourceControlProviders.length > 0 || servedTrackers.length > 0 || builtInGuests.length > 0;
   const enterpriseMode = useEnterpriseMode();
   const { isMobile } = useDeviceInfo();
-  const canBrowseCatalog = !enterpriseMode && !isMobile && !isVSCodeRuntime() && !isMobileSurfaceRuntime();
+  const canBrowseCatalog = !enterpriseMode && !isMobile && !isMobileSurfaceRuntime();
   const openCatalog = () => {
     const ui = useUIStore.getState();
     ui.setSettingsDialogOpen(false);
@@ -68,7 +64,7 @@ export const IntegrationsPage: React.FC = () => {
           settingsItem="integrations.first-party"
           contentClassName={SETTINGS_SPACE_ROW_CLASS}
         >
-          {servedSourceControl.map((descriptor) => (
+          {sourceControlProviders.map((descriptor) => (
             <SourceControlProviderCard key={descriptor.id} descriptor={descriptor} />
           ))}
           {servedTrackers.map((descriptor) => (

@@ -11,8 +11,6 @@ import { isPathWithinProject, normalizePath } from '../utils';
 import { buildWorktreeByPathIndex, findPrefixWorktreeEntry } from '../worktreeIndex';
 import { compareSessionsByLifecycleOrder, useSessionOrderingStore } from '@/sync/session-ordering';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import { isVSCodeRuntime } from '@/lib/desktop';
-import { isChatDirectoryPath } from '@/lib/chatDirectories';
 import { spaceProjectDirectoryIn, useSpacesStore } from '@/lib/spaces/spaces-store';
 
 export type SwitcherItem = {
@@ -69,12 +67,10 @@ export const selectSwitcherParents = (
   currentSessionId: string | null,
   getProjectId: (session: Session) => string | null,
   maxParents = MAX_PARENT_SESSIONS,
-  isExcluded?: (session: Session) => boolean,
 ): Session[] => {
   const sessionsById = new Map(activeSessions.map((session) => [session.sessionId, session]));
   const isEligibleParent = (session: Session): boolean => {
     if (session.archivedAt !== undefined) return false;
-    if (isExcluded?.(session)) return false;
     if (session.parentSessionId) return false;
     return !scopeProjectId || getProjectId(session) === scopeProjectId;
   };
@@ -111,7 +107,6 @@ export const useSwitcherItems = (enabled: boolean, options: SwitcherItemsOptions
   const sessionOrderRanks = useSessionOrderingStore((state) => state.rankById);
   const branchesByDirectory = useGitAllBranches();
   const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
-  const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
 
   const normalizedProjects = React.useMemo(
     () => projects
@@ -170,8 +165,6 @@ export const useSwitcherItems = (enabled: boolean, options: SwitcherItemsOptions
       currentSessionId,
       (session) => findProjectForDirectory(resolveGlobalSessionDirectory(session))?.id ?? null,
       maxParents,
-      // btw forks stay hidden until promoted to a full session
-      (session) => isVSCode && isChatDirectoryPath(resolveGlobalSessionDirectory(session)),
     );
 
     const buildNode = (session: Session): SessionNode => {
@@ -200,7 +193,7 @@ export const useSwitcherItems = (enabled: boolean, options: SwitcherItemsOptions
         },
       };
     });
-  }, [activeSessions, branchesByDirectory, currentSessionId, enabled, findProjectForDirectory, ignorePins, isVSCode, maxParents, pinnedSessionIds, scopeProjectId, sessionOrderRanks, worktreeByPath]);
+  }, [activeSessions, branchesByDirectory, currentSessionId, enabled, findProjectForDirectory, ignorePins, maxParents, pinnedSessionIds, scopeProjectId, sessionOrderRanks, worktreeByPath]);
 
   return items;
 };

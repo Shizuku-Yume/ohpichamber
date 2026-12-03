@@ -17,7 +17,6 @@ import { summarizeSelectionForNotes } from '@/lib/smallModel';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { useSpaceProjectDirectory } from '@/lib/spaces/spaces-store';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { HoverTooltip } from '@/components/ui/row-tooltip';
 import { useI18n } from '@/lib/i18n';
 import { getTypeToCommentText } from '@/lib/typeToComment';
@@ -892,24 +891,22 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
               </button>
             ) : null}
 
-            {!isVSCodeRuntime() ? (
-              <button
-                onClick={handleAddToNotes}
-                disabled={isAddingToNotes}
-                className={cn(
-                  'flex min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-start',
-                  'text-sm font-medium leading-tight',
-                  'bg-foreground/[0.04] text-foreground',
-                  'active:opacity-80 disabled:opacity-60 disabled:cursor-not-allowed',
-                  'transition-opacity duration-150'
-                )}
-                title={t('chat.textSelection.title.saveInsightToNotes')}
-                type="button"
-              >
-                {isAddingToNotes ? <Icon name="loader-4" className="h-5 w-5 flex-shrink-0 animate-spin" /> : <Icon name="booklet" className="h-5 w-5 flex-shrink-0" />}
-                <span className="min-w-0 whitespace-normal">{t('chat.textSelection.actions.addToNotes')}</span>
-              </button>
-            ) : null}
+            <button
+              onClick={handleAddToNotes}
+              disabled={isAddingToNotes}
+              className={cn(
+                'flex min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-start',
+                'text-sm font-medium leading-tight',
+                'bg-foreground/[0.04] text-foreground',
+                'active:opacity-80 disabled:opacity-60 disabled:cursor-not-allowed',
+                'transition-opacity duration-150'
+              )}
+              title={t('chat.textSelection.title.saveInsightToNotes')}
+              type="button"
+            >
+              {isAddingToNotes ? <Icon name="loader-4" className="h-5 w-5 flex-shrink-0 animate-spin" /> : <Icon name="booklet" className="h-5 w-5 flex-shrink-0" />}
+              <span className="min-w-0 whitespace-normal">{t('chat.textSelection.actions.addToNotes')}</span>
+            </button>
 
             {selectionActions.map((entry) => (
               <button
@@ -998,31 +995,29 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
           ) : null}
 
 
-          {!isVSCodeRuntime() ? (
-            <>
-              <div className="mx-0.5 h-5 w-px shrink-0 bg-[var(--interactive-border)]" />
+          <>
+            <div className="mx-0.5 h-5 w-px shrink-0 bg-[var(--interactive-border)]" />
 
-              <HoverTooltip label={t('chat.textSelection.title.saveInsightToNotes')}>
-                <span className="inline-flex">
-                  <button
-                    onClick={handleAddToNotes}
-                    disabled={isAddingToNotes}
-                    className={cn(
-                      'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full',
-                      'text-sm font-medium',
-                      'text-foreground',
-                      'hover:bg-[var(--interactive-hover)] disabled:opacity-60 disabled:cursor-not-allowed',
-                      'transition-colors duration-150'
-                    )}
-                    type="button"
-                  >
-                    {isAddingToNotes ? <Icon name="loader-4" className="h-4 w-4 animate-spin" /> : null}
-                    <span className="whitespace-nowrap">{t('chat.textSelection.actions.addToNotes')}</span>
-                  </button>
-                </span>
-              </HoverTooltip>
-            </>
-          ) : null}
+            <HoverTooltip label={t('chat.textSelection.title.saveInsightToNotes')}>
+              <span className="inline-flex">
+                <button
+                  onClick={handleAddToNotes}
+                  disabled={isAddingToNotes}
+                  className={cn(
+                    'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full',
+                    'text-sm font-medium',
+                    'text-foreground',
+                    'hover:bg-[var(--interactive-hover)] disabled:opacity-60 disabled:cursor-not-allowed',
+                    'transition-colors duration-150'
+                  )}
+                  type="button"
+                >
+                  {isAddingToNotes ? <Icon name="loader-4" className="h-4 w-4 animate-spin" /> : null}
+                  <span className="whitespace-nowrap">{t('chat.textSelection.actions.addToNotes')}</span>
+                </button>
+              </span>
+            </HoverTooltip>
+          </>
 
           {selectionActions.length > 0 ? <div className="mx-0.5 h-5 w-px shrink-0 bg-[var(--interactive-border)]" /> : null}
           {selectionActions.map((entry) => (

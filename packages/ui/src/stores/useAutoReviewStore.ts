@@ -1,11 +1,8 @@
 import { create } from 'zustand';
 import { z } from 'zod';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { runtimeFetch, type RuntimeFetchOptions } from '@/lib/runtime-fetch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { spaceIdOfDirectory } from '@/lib/spaces/space-route';
-
-export const isAutoReviewAvailable = (): boolean => !isVSCodeRuntime();
 
 const runSchema = z.object({
   originalSessionID: z.string().min(1),
@@ -120,7 +117,6 @@ export const useAutoReviewStore = create<AutoReviewState>()((set, get) => {
   };
 
   const readOwner = async (owner: string) => {
-    if (!isAutoReviewAvailable()) return;
     const runtimeKey = getRuntimeKey();
     const snapshot = await requestJson(snapshotSchema, '/api/auto-review', {
       directory: owner ? `/spaces/${owner}` : null,
@@ -195,6 +191,5 @@ export const selectAutoReviewRunning = (sessionID: string | null | undefined, di
 };
 
 export const applyAutoReviewUpdatedEvent = (event: AutoReviewUpdatedEvent, expectedRuntimeKey: string): void => {
-  if (!isAutoReviewAvailable()) return;
   useAutoReviewStore.getState().applyUpdate(event.properties, expectedRuntimeKey);
 };

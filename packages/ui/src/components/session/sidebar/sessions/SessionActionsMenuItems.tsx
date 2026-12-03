@@ -8,7 +8,7 @@ import { SessionReadMenuItem } from '@/components/session/SessionReadMenuItem';
 import { openSessionInSidePanel } from '@/components/session/sessionSidePanel';
 import { useGuestActions } from '@/hooks/useGuestSurfaces';
 import { copyTextToClipboard } from '@/lib/clipboard';
-import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop, isVSCodeRuntime } from '@/lib/desktop';
+import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop } from '@/lib/desktop';
 import { guestSessionActions, type GuestActionEntry } from '@/lib/guests/actions';
 import { runGuestSessionAction } from '@/lib/guests/session-action';
 import { getChatsRootFromDirectory } from '@/lib/chatDirectories';
@@ -108,7 +108,6 @@ export function SessionActionsMenuItems({
 }: SessionActionsMenuItemsProps): React.ReactNode {
   const { Item, Separator, Sub, SubTrigger, SubContent } = slots;
   const { t } = useI18n();
-  const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
   const isElectron = React.useMemo(() => canUseElectronDesktopIPC(), []);
   const sessionTitle = session.title || t('sessions.sidebar.session.untitled');
   const isSubtaskSession = Boolean(session.parentSessionId);
@@ -331,7 +330,7 @@ export function SessionActionsMenuItems({
       const normalized = normalizePath(candidate ?? null);
       if (normalized && !scopes.includes(normalized)) scopes.push(normalized);
     };
-    const project = placement.projectId && !isVSCode
+    const project = placement.projectId
       ? useProjectsStore.getState().projects.find((entry) => entry.id === placement.projectId)
       : undefined;
     const projectRoot = normalizePath(project?.path ?? null);
@@ -420,11 +419,11 @@ export function SessionActionsMenuItems({
   };
 
   const canMoveToWorktree = Boolean(startWorktreeLoad)
-    && canShowSessionWorktreeMenu({ isSubtaskSession, archivedBucket: archived, isVSCode, sessionDirectory: directory });
-  const canMoveToProject = !isSubtaskSession && !archived && !isVSCode && Boolean(directory) && !isSpaceDirectory(directory);
+    && canShowSessionWorktreeMenu({ isSubtaskSession, archivedBucket: archived, sessionDirectory: directory });
+  const canMoveToProject = !isSubtaskSession && !archived && Boolean(directory) && !isSpaceDirectory(directory);
 
   const openTargets = [
-    !isVSCode ? {
+    {
       key: 'side-panel',
       icon: <Icon name="chat-4" className="me-1 h-4 w-4" />,
       label: t('sessions.sidebar.session.menu.openInSidePanel'),
@@ -432,7 +431,7 @@ export function SessionActionsMenuItems({
       hint: t('sessions.sidebar.session.menuHint.openInSidePanel'),
       disabled: !directory,
       run: () => { if (directory) openSessionInSidePanel(session.sessionId, directory, sessionTitle); },
-    } : null,
+    },
     isElectron ? {
       key: 'mini-chat',
       icon: <Icon name="picture-in-picture-2" className="me-1 h-4 w-4" />,

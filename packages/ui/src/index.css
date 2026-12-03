@@ -530,12 +530,6 @@ button,
   color: color-mix(in srgb, var(--syntax-comment) 85%, var(--syntax-foreground) 15%);
 }
 
-/* The composer draws its placeholder as a pseudo-element of the empty line
-   (editor/theme.ts); in VS Code it takes the editor's placeholder colour. */
-:root.vscode-runtime [data-chat-input="true"] .cm-content.cm-composer-empty .cm-line::before {
-  color: var(--vscode-input-placeholderForeground, var(--muted-foreground));
-}
-
 /* Match chat footer background to input in WebKit to avoid dual-tone hover/focus */
 div[data-chat-input-footer="true"] {
   background: transparent !important;
@@ -1333,21 +1327,21 @@ diffs-container {
 }
 
 /* Header tab responsiveness */
-:root:not(.mobile-pointer):not(.vscode-runtime) .header-tab-label {
+:root:not(.mobile-pointer) .header-tab-label {
   display: inline;
 }
-:root:not(.mobile-pointer):not(.vscode-runtime) .header-open-label {
+:root:not(.mobile-pointer) .header-open-label {
   display: inline;
 }
 
 @media (max-width: 940px) {
-  :root:not(.mobile-pointer):not(.vscode-runtime) .header-tab-label {
+  :root:not(.mobile-pointer) .header-tab-label {
     display: none;
   }
-  :root:not(.mobile-pointer):not(.vscode-runtime) .header-open-label {
+  :root:not(.mobile-pointer) .header-open-label {
     display: none;
   }
-  :root:not(.mobile-pointer):not(.vscode-runtime) .header-tab-badge {
+  :root:not(.mobile-pointer) .header-tab-badge {
     margin-inline-start: -0.125rem;
   }
 }
@@ -1372,19 +1366,6 @@ diffs-container {
   line-height: round(1.625em, 1px);
 }
 
-/* VSCode: tool cards should honor semantic code sizing, even when syntax themes inject sizes. */
-:root.vscode-runtime .tool-input-surface,
-:root.vscode-runtime .tool-output-surface {
-  font-size: var(--text-code) !important;
-}
-
-:root.vscode-runtime .tool-input-surface code,
-:root.vscode-runtime .tool-input-surface pre,
-:root.vscode-runtime .tool-output-surface code,
-:root.vscode-runtime .tool-output-surface pre {
-  font-size: inherit !important;
-}
-
 /* Model/agent controls: as the row narrows, the model's name truncates first
    (its trigger is the one that shrinks; the agent's does not). Past that the
    model's name and the agent's label give way, leaving the provider logo with
@@ -1392,28 +1373,22 @@ diffs-container {
    the mic and Send. The thinking level has no icon of its own in the desktop
    footer; below the narrowest width it goes too, before any icon. */
 @container model-controls (max-width: 14rem) {
-  :root:not(.vscode-runtime) .model-controls__model-label {
+  :root .model-controls__model-label {
     display: none;
   }
 }
 
 @container model-controls (max-width: 12rem) {
-  :root:not(.vscode-runtime) .model-controls__agent-label {
+  :root .model-controls__agent-label {
     display: none;
   }
 
   /* Collapsed, the groups sit closer: 12px to the agent, 12px (4px here plus
      the footer's 8px) to the mic. */
-  :root:not(.vscode-runtime) .model-controls__row {
+  :root .model-controls__row {
     column-gap: 12px;
     padding-inline-end: 4px;
   }
-}
-
-/* The effort trigger is "/ medium" after the model; only VS Code's narrow
-   panel swaps it for its icon. */
-.model-controls__variant-icon {
-  display: none;
 }
 
 /* The variant keeps its own width (it does not wrap or truncate here), so it
@@ -1422,31 +1397,7 @@ diffs-container {
    the harness). With the footer around it that is a composer narrower than
    about 287px. */
 @container model-controls (max-width: 110.9px) {
-  :root:not(.vscode-runtime) .model-controls__variant-trigger {
-    display: none;
-  }
-}
-
-/* VS Code side panel: tighter thresholds since the panel is narrow and labels are smaller. */
-@container model-controls (max-width: 11rem) {
-  :root.vscode-runtime .model-controls__agent-label {
-    display: none;
-  }
-}
-
-@container model-controls (max-width: 9rem) {
-  :root.vscode-runtime .model-controls__variant-label,
-  :root.vscode-runtime .model-controls__variant-slash {
-    display: none;
-  }
-
-  :root.vscode-runtime .model-controls__variant-icon {
-    display: block;
-  }
-}
-
-@container model-controls (max-width: 10rem) {
-  :root.vscode-runtime .model-controls__model-label {
+  .model-controls__variant-trigger {
     display: none;
   }
 }

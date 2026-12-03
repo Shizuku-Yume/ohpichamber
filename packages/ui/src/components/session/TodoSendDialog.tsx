@@ -12,7 +12,6 @@ import { useWaitingBlink } from '@/hooks/useDurationTicker';
 import { useDeviceInfo } from '@/lib/device';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/stores/useUIStore';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { ModelSelector } from '@/components/sections/agents/ModelSelector';
 import { AgentSelector } from '@/components/sections/commands/AgentSelector';
 import { ThinkingPill } from '@/components/session/ThinkingPill';
@@ -59,7 +58,6 @@ const EMPTY_EXECUTION: TodoSendExecution = {
 export function TodoSendDialog(props: TodoSendDialogProps) {
   const { t } = useI18n();
   const { open, onOpenChange, target, projectDirectory, submitting = false, allowRunAsGoal = false, onConfirm } = props;
-  const showRunAsGoal = allowRunAsGoal && !isVSCodeRuntime();
 
   const loadProviders = useConfigStore((state) => state.loadProviders);
 
@@ -210,8 +208,8 @@ export function TodoSendDialog(props: TodoSendDialogProps) {
           </div>
         </div>
 
-        <div className={`flex items-center gap-3 ${showRunAsGoal ? 'justify-between' : 'justify-end'}`}>
-          {showRunAsGoal ? (
+        <div className={`flex items-center gap-3 ${allowRunAsGoal ? 'justify-between' : 'justify-end'}`}>
+          {allowRunAsGoal ? (
             <div className="flex min-w-0 items-center gap-2">
               <Checkbox
                 checked={execution.runAsGoal === true}

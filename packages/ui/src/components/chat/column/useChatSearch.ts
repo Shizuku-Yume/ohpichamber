@@ -1,6 +1,5 @@
 import React from 'react';
 import { useUIStore } from '@/stores/useUIStore';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { eventMatchesShortcut, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 
 export const useChatSearch = ({
@@ -21,7 +20,7 @@ export const useChatSearch = ({
     const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
     const messageSearchEnabled = useUIStore((state) => state.messageSearchEnabled);
     React.useEffect(() => {
-        if (!active || !currentSessionId || !messageSearchEnabled || isVSCodeRuntime()) return;
+        if (!active || !currentSessionId || !messageSearchEnabled) return;
         const combo = getEffectiveShortcutCombo('find_in_file', shortcutOverrides);
         const onPointerDown = (event: PointerEvent) => {
             // SAFETY: a pointer event target inside the document is a Node.

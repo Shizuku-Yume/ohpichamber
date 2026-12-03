@@ -1,6 +1,5 @@
 import { useComposerAbortEscape } from './useComposerAbortEscape';
 import { isDesktopShell } from '@/lib/desktop';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import React from 'react';
 import { isVimEditorEventTarget } from '@/lib/editorFocus';
 import { getTerminalFocusOwner, isTerminalEventTarget } from '@/lib/terminalFocus';
@@ -363,7 +362,7 @@ export const useKeyboardShortcuts = () => {
         event.stopPropagation();
         return;
       }
-      if (getTerminalFocusOwner(event.target) === 'main' && !isDesktopShell() && !isVSCodeRuntime() && !isMobileSurfaceRuntime() && !event.defaultPrevented && !isIMECompositionEvent(event)) {
+      if (getTerminalFocusOwner(event.target) === 'main' && !isDesktopShell() && !isMobileSurfaceRuntime() && !event.defaultPrevented && !isIMECompositionEvent(event)) {
         const zoom = eventMatchesShortcut(event, getBinding('zoom_in')) ? 'zoom-in'
           : eventMatchesShortcut(event, getBinding('zoom_out')) ? 'zoom-out'
             : eventMatchesShortcut(event, getBinding('zoom_reset')) ? 'zoom-reset' : null;
@@ -489,7 +488,6 @@ export const useKeyboardShortcuts = () => {
           const visibleSurfaces = getVisibleContextRailSurfaces({
             railOrder: state.contextRailOrder,
             hiddenSurfaces: state.contextRailHiddenSurfaces,
-            isVSCode: false,
             workflowsShown: isWorkflowsSurfaceShown(panel?.tabs ?? [], effectiveDirectory),
             receivedPagesShown: hasReceivedPages(useReceivedPagesStore.getState()),
             subagentsShown: isSubagentsSurfaceShown(panel?.tabs ?? [], currentSessionId, getAllSyncSessions()),

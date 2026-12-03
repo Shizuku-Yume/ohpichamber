@@ -14,7 +14,6 @@ import type { useComposerAttachmentWork } from './useComposerAttachmentWork';
 import React from 'react';
 import { useInputStore } from '@/sync/input-store';
 import { toast } from '@/components/ui';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { isCapacitorApp } from '@/lib/platform';
 import { setNativeImagePasteEnabled, subscribeToNativeImagePastes } from '@/lib/nativeImagePaste';
 import { bareSessionId, findSessionLinks } from '@/lib/sessionLinks';
@@ -66,12 +65,12 @@ export function useComposerPaste({
         if (!clipboardData) return;
         const e = { ...event, clipboardData, preventDefault: () => event.preventDefault() };
 
-        if (!isVSCodeRuntime() && inputMode === 'normal') {
+        if (inputMode === 'normal') {
             const links = findSessionLinks(e.clipboardData.getData('text'), sessionLinkOrigins);
             if (links.length > 0) void resolveSessionLinks(links.map((range) => range.target), true);
         }
         const readLinksOfPaste = (text: string) => {
-            if (!isVSCodeRuntime() && inputMode === 'normal' && !isBtwActive) void readPastedReferenceLinks(text);
+            if (inputMode === 'normal' && !isBtwActive) void readPastedReferenceLinks(text);
         };
 
         if (inputMode === 'normal' && (currentSessionId || newSessionDraftOpen)) {
@@ -145,7 +144,7 @@ export function useComposerPaste({
                 if (pastedText.includes('@')) {
                     markFileMentionPasteSuppression();
                 }
-                const sessionId = !isVSCodeRuntime() && inputMode === 'normal' ? bareSessionId(pastedText) : null;
+                const sessionId = inputMode === 'normal' ? bareSessionId(pastedText) : null;
                 if (sessionId) pastedSessionIds.expect(sessionId);
                 readLinksOfPaste(pastedText);
                 return;

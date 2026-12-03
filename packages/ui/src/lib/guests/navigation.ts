@@ -1,5 +1,4 @@
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { isMiniChatWindow } from '@/lib/miniChatWindow';
 
 import { openGuestCommit, readCurrentBranch } from './open-commit';
@@ -13,7 +12,7 @@ export const guestNavigationEffects = (frameDirectory: () => string | null) => (
       directory: frameDirectory(),
       git,
       currentBranch: (dir) => (git ? readCurrentBranch(git, dir) : Promise.resolve(null)),
-      supported: !isVSCodeRuntime(),
+      supported: true,
     });
   },
   openWalkthrough: (base: string) => {
@@ -24,7 +23,7 @@ export const guestNavigationEffects = (frameDirectory: () => string | null) => (
       base,
       directory: frameDirectory(),
       readRepository: git && sourceControl ? (dir) => readWalkthroughRepository(git, sourceControl, dir) : null,
-      supported: !isVSCodeRuntime() && !isMiniChatWindow(),
+      supported: !isMiniChatWindow(),
     });
   },
 });

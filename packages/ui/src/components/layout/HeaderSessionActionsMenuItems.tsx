@@ -7,7 +7,6 @@ import { toggleSessionWork } from '@/components/session/sidebar/sessions/session
 import { collectNestedWorkInWork, resolveSessionMenuPlacement } from '@/components/session/sidebar/sessions/sessionMenuPlacement';
 import { useSessionWorktreeMenuLoader } from '@/components/session/sidebar/sessionWorktreeMenuLoader';
 import { isChatDirectoryPath } from '@/lib/chatDirectories';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import type { Session } from '@ohpichamber/agent-contract';
 import { normalizePath } from '@/lib/pathNormalization';
@@ -43,7 +42,6 @@ export function HeaderSessionActionsMenuItems({
   onDelete,
 }: HeaderSessionActionsMenuItemsProps): React.ReactNode {
   const { t } = useI18n();
-  const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
   const session = useGlobalSessionsStore((state) => state.entityById.get(sessionId));
   const restorable = useGlobalSessionsStore((state) => {
     const entry = state.entityById.get(sessionId);
@@ -57,7 +55,7 @@ export function HeaderSessionActionsMenuItems({
   const pinnedInWork = useSessionDisplayStore((state) => state.pinnedInWork);
   const projects = useProjectsStore((state) => state.projects);
   const authoritativeProjects = useGlobalSyncStore((state) => state.projects);
-  const spaces = useSidebarSpaces(!isVSCode);
+  const spaces = useSidebarSpaces(true);
   const startWorktreeLoad = useSessionWorktreeMenuLoader((state) => state.load);
 
   const placement = React.useMemo(() => (session ? resolveSessionMenuPlacement(session, {
@@ -65,11 +63,10 @@ export function HeaderSessionActionsMenuItems({
     availableWorktreesByProject,
     authoritativeProjects,
     spaces,
-    isVSCode,
     activeSessions,
     resolveLegacyScope: (entry) => normalizePath(worktreeMetadata.get(entry.sessionId)?.projectDirectory ?? resolveGlobalSessionDirectory(entry) ?? null),
     lookup: (id) => useGlobalSessionsStore.getState().entityById.get(id),
-  }) : null), [activeSessions, authoritativeProjects, availableWorktreesByProject, isVSCode, projects, session, spaces, worktreeMetadata]);
+  }) : null), [activeSessions, authoritativeProjects, availableWorktreesByProject, projects, session, spaces, worktreeMetadata]);
 
   if (!session || !placement) return null;
 

@@ -20,7 +20,6 @@ import { cn } from '@/lib/utils';
 export type ComposerTrackerPicker = { provider: string; icon: IconName; label: string; open: () => void };
 
 type ComposerAttachmentControlsProps = {
-    isVSCode: boolean;
     footerIconButtonClass: string;
     iconSizeClass: string;
     handlePickLocalFiles: () => void;
@@ -38,7 +37,6 @@ type ComposerAttachmentControlsProps = {
 export const ComposerAttachmentControls = React.memo(function ComposerAttachmentControls(props: ComposerAttachmentControlsProps) {
     const { t } = useI18n();
     const {
-        isVSCode,
         footerIconButtonClass,
         iconSizeClass,
         handlePickLocalFiles,
@@ -71,7 +69,7 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
                     >
                         <Icon name="add-circle" className={cn(iconSizeClass, 'text-current')} />
                     </button>
-                ) : isVSCode || filesOnly ? (
+                ) : filesOnly ? (
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <button
@@ -165,8 +163,7 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
         </div>
     );
 }, (prev, next) => (
-    prev.isVSCode === next.isVSCode
-    && prev.footerIconButtonClass === next.footerIconButtonClass
+    prev.footerIconButtonClass === next.footerIconButtonClass
     && prev.iconSizeClass === next.iconSizeClass
     && prev.trackerPickers === next.trackerPickers
     && prev.onOpenSettings === next.onOpenSettings

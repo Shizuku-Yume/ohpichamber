@@ -179,7 +179,7 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
   const addSessionToFolder = useSessionFoldersStore((state) => state.addSessionToFolder);
   const projectView = view.projectView;
   const { toggleGroup, toggleWork, toggleProject, setCollapsedActivities } = projectViewActions;
-  const collection = useSessionProjectCollection({ knownDirectories: topology.knownDirectories, isVSCode: false, isVisible: true, searchActive: view.isVisible && view.hasSessionSearchQuery, projectSortOrder: view.projectSortOrder });
+  const collection = useSessionProjectCollection({ knownDirectories: topology.knownDirectories, isVisible: true, searchActive: view.isVisible && view.hasSessionSearchQuery, projectSortOrder: view.projectSortOrder });
   const spaceList = useSidebarSpaces();
   const spaceLabelById = React.useMemo(() => new Map(spaceList.map((space) => [space.id, space.name])), [spaceList]);
   const spacesJourney = useSpacesStore((state) => state.journey);
@@ -214,7 +214,7 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
     return directories;
   }, [allSearchSessions, knownChatsRoot, topology.knownDirectories]);
   const searchScope = React.useMemo(() => resolveSidebarSearchScope({
-    projects: topology.projects, worktrees: topology.availableWorktreesByProject, knownDirectories: searchKnownDirectories, isVSCode: false, nestedSessionOwners,
+    projects: topology.projects, worktrees: topology.availableWorktreesByProject, knownDirectories: searchKnownDirectories, nestedSessionOwners,
   }), [topology.projects, topology.availableWorktreesByProject, searchKnownDirectories, nestedSessionOwners]);
   const searchMetadata = React.useMemo(() => searchActive ? sidebarSearchMetadata({
     sessions: allSearchSessions,
@@ -348,7 +348,6 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
     pinnedSessionIds: collection.pinnedSessionIds,
     sessionOrderRanks: collection.sessionOrderRanks,
     gitBranches: topology.gitBranches,
-    isVSCode: false,
     sessionById: collection.sessionById,
     childrenMap: collection.childrenMap,
     nestedSessionIds: collection.nestedSessionIds,
@@ -1265,7 +1264,6 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
     hideDirectoryControls: view.hideDirectoryControls,
     mobileVariant: view.mobileVariant,
     alwaysShowActions,
-    isVSCode: false,
     projectSortOrder: view.projectSortOrder,
   }), [
     view.homeDirectory,

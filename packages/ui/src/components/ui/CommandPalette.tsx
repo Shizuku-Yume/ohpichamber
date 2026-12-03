@@ -17,7 +17,6 @@ import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { rankConversationMetadata } from '@/lib/search/conversationSearch';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { Button } from './button';
 import React from 'react';
 import { appearanceCommands } from './commandPaletteAppearance';
@@ -98,7 +97,7 @@ type ProjectActionsRunnerLike = {
 };
 // Deferred to task 09 when landed; safe stub in the meantime
 const useProjectActions = (): ProjectActionsRunnerLike | null => null;
-const useObserveProjectActionRuns = (_enabled: boolean) => {};
+const useObserveProjectActionRuns = (_enabled: boolean) => { };
 import { resolveProjectActionIconName } from '@/lib/projectActions';
 import { problemMessage } from '@/lib/problemMessage';
 
@@ -356,23 +355,23 @@ export const CommandPalette: React.FC = () => {
         onSelect: run(() => useUIStore.getState().setOverviewOpen(true)),
       });
     }
-      list.push({
-        id: 'open-source-board',
-        secondary: true,
-        title: t('sourceBoard.title'),
-        icon: <Icon name="git-pull-request" className="me-2 h-4 w-4" />,
-        shortcutId: 'toggle_source_board',
-        searchText: t('sourceBoard.title'),
-        onSelect: run(() => useUIStore.getState().setSourceBoardOpen(true)),
-      });
-      list.push({
-        id: 'reload-ui',
-        secondary: true,
-        title: t('commandPalette.item.reloadUi'),
-        icon: <Icon name="refresh" className="me-2 h-4 w-4" />,
-        searchText: t('commandPalette.item.reloadUi'),
-        onSelect: run(() => window.location.reload()),
-      });
+    list.push({
+      id: 'open-source-board',
+      secondary: true,
+      title: t('sourceBoard.title'),
+      icon: <Icon name="git-pull-request" className="me-2 h-4 w-4" />,
+      shortcutId: 'toggle_source_board',
+      searchText: t('sourceBoard.title'),
+      onSelect: run(() => useUIStore.getState().setSourceBoardOpen(true)),
+    });
+    list.push({
+      id: 'reload-ui',
+      secondary: true,
+      title: t('commandPalette.item.reloadUi'),
+      icon: <Icon name="refresh" className="me-2 h-4 w-4" />,
+      searchText: t('commandPalette.item.reloadUi'),
+      onSelect: run(() => window.location.reload()),
+    });
     list.push(
 
       {
@@ -510,7 +509,7 @@ export const CommandPalette: React.FC = () => {
     t,
     run,
     isMobile,
-        setSessionSwitcherOpen,
+    setSessionSwitcherOpen,
     openNewSessionDraft,
     toggleSidebar,
     openContextSurface,
@@ -988,28 +987,25 @@ export const CommandPalette: React.FC = () => {
   const messageSearchOff = !messageSearchEnabled || (messageSearch.status === 'unavailable' && unavailableStatus === 'off');
   const messageUnavailableStatus = messageSearchOff
     ? null
-    : isVSCodeRuntime()
-      ? t('search.omni.status.unsupported')
-      : messageSearch.status === 'idle' || messageSearch.status === 'too-short'
-        ? t('search.omni.status.tooShort')
-        : messageSearch.status === 'loading' && messageHits.length === 0
-          ? t('search.omni.status.searching')
-          : messageSearch.status === 'error' || (messageSearch.status === 'ready' && messageSearch.pageError)
-            || archivedMessageSearch.status === 'error' || (archivedMessageSearch.status === 'ready' && archivedMessageSearch.pageError)
-            ? t('search.omni.status.error')
-            : messageSearch.status === 'unavailable'
-              ? unavailableStatus === 'failed'
-                ? t('search.omni.status.failed')
-                : t('search.omni.status.unsupported')
-              : null;
+    : messageSearch.status === 'idle' || messageSearch.status === 'too-short'
+      ? t('search.omni.status.tooShort')
+      : messageSearch.status === 'loading' && messageHits.length === 0
+        ? t('search.omni.status.searching')
+        : messageSearch.status === 'error' || (messageSearch.status === 'ready' && messageSearch.pageError)
+          || archivedMessageSearch.status === 'error' || (archivedMessageSearch.status === 'ready' && archivedMessageSearch.pageError)
+          ? t('search.omni.status.error')
+          : messageSearch.status === 'unavailable'
+            ? unavailableStatus === 'failed'
+              ? t('search.omni.status.failed')
+              : t('search.omni.status.unsupported')
+            : null;
   const messageIndexing = messageSearch.status === 'ready' && messageSearch.index?.backfill.state === 'running'
     ? t('commandPalette.messages.indexing', { done: messageSearch.index.backfill.done, total: messageSearch.index.backfill.total })
     : null;
   const noMessageHits = messageSearch.status === 'ready' && messageHits.length === 0 && archivedMessageHits.length === 0;
   const messageContentBlocksGlobalEmpty = hasQuery
     && !messageSearchOff
-    && (isVSCodeRuntime()
-      || messageSearch.status === 'loading'
+    && (messageSearch.status === 'loading'
       || messageSearch.status === 'error'
       || messageSearch.status === 'unavailable'
       || messageIndexing !== null);
@@ -1083,155 +1079,155 @@ export const CommandPalette: React.FC = () => {
             </div>
           ) : null}
           <div className={cn('min-h-0', view === 'messages' ? 'h-[min(403px,calc(60vh-37px))]' : 'h-[min(440px,60vh)]')}>
-          <CommandList>
-            {view === 'messages' ? (
-              <>
-                {messageHits.map((hit) => (
-                  <MessageHitItem key={`${hit.role}:${hit.id}`} hit={hit} projectLabel={projectLabelForDirectory(hit.directory)} onSelect={handleOpenMessage} />
-                ))}
-                {messageSearch.status === 'ready' && messageSearch.next ? (
-                  <CommandItem value="message:load-more" onSelect={loadMoreMessages} disabled={messageSearch.loadingMore}>
-                    <Icon name="more" className="me-2 h-4 w-4" />
-                    <span className="truncate text-muted-foreground">{t('commandPalette.messages.loadMore')}</span>
-                  </CommandItem>
-                ) : null}
-                {archivedMessageHits.length > 0 || moreArchivedMessages ? (
-                  <CommandGroup heading={t('search.omni.result.archivedTag')}>
-                    {archivedMessageHits.map((hit) => (
-                      <MessageHitItem key={`${hit.role}:${hit.id}`} hit={hit} projectLabel={projectLabelForDirectory(hit.directory)} onSelect={handleOpenMessage} />
-                    ))}
-                    {moreArchivedMessages ? (
-                      <CommandItem value="message:load-more-archived" onSelect={loadMoreArchivedMessages} disabled={archivedMessageSearch.status === 'ready' && archivedMessageSearch.loadingMore}>
-                        <Icon name="more" className="me-2 h-4 w-4" />
-                        <span className="truncate text-muted-foreground">{t('commandPalette.messages.loadMore')}</span>
-                      </CommandItem>
-                    ) : null}
-                  </CommandGroup>
-                ) : null}
-                <div className="px-4 py-2 typography-meta text-muted-foreground" role="status">
-                  {messageUnavailableStatus ?? (noMessageHits ? t('search.omni.empty') : null)}
-                  {messageIndexing ? ` ${messageIndexing}` : null}
-                </div>
-              </>
-            ) : (
-            <>
-            {messageContentBlocksGlobalEmpty ? null : <CommandEmpty>{t('commandPalette.empty.noResults')}</CommandEmpty>}
+            <CommandList>
+              {view === 'messages' ? (
+                <>
+                  {messageHits.map((hit) => (
+                    <MessageHitItem key={`${hit.role}:${hit.id}`} hit={hit} projectLabel={projectLabelForDirectory(hit.directory)} onSelect={handleOpenMessage} />
+                  ))}
+                  {messageSearch.status === 'ready' && messageSearch.next ? (
+                    <CommandItem value="message:load-more" onSelect={loadMoreMessages} disabled={messageSearch.loadingMore}>
+                      <Icon name="more" className="me-2 h-4 w-4" />
+                      <span className="truncate text-muted-foreground">{t('commandPalette.messages.loadMore')}</span>
+                    </CommandItem>
+                  ) : null}
+                  {archivedMessageHits.length > 0 || moreArchivedMessages ? (
+                    <CommandGroup heading={t('search.omni.result.archivedTag')}>
+                      {archivedMessageHits.map((hit) => (
+                        <MessageHitItem key={`${hit.role}:${hit.id}`} hit={hit} projectLabel={projectLabelForDirectory(hit.directory)} onSelect={handleOpenMessage} />
+                      ))}
+                      {moreArchivedMessages ? (
+                        <CommandItem value="message:load-more-archived" onSelect={loadMoreArchivedMessages} disabled={archivedMessageSearch.status === 'ready' && archivedMessageSearch.loadingMore}>
+                          <Icon name="more" className="me-2 h-4 w-4" />
+                          <span className="truncate text-muted-foreground">{t('commandPalette.messages.loadMore')}</span>
+                        </CommandItem>
+                      ) : null}
+                    </CommandGroup>
+                  ) : null}
+                  <div className="px-4 py-2 typography-meta text-muted-foreground" role="status">
+                    {messageUnavailableStatus ?? (noMessageHits ? t('search.omni.empty') : null)}
+                    {messageIndexing ? ` ${messageIndexing}` : null}
+                  </div>
+                </>
+              ) : (
+                <>
+                  {messageContentBlocksGlobalEmpty ? null : <CommandEmpty>{t('commandPalette.empty.noResults')}</CommandEmpty>}
 
-            {groupOrder.map((groupKey) => {
-              if (groupKey === 'messages') {
-                const canShowAll = messageHits.length > 0 || archivedMessageHits.length > 0 || moreArchivedMessages || (messageSearch.status === 'ready' && messageSearch.next !== null);
-                if (!canShowAll && !messageUnavailableStatus && !messageIndexing) return null;
-                return (
-                  <CommandGroup key="messages" heading={t('commandPalette.group.messages')}>
-                    {[...messageHits, ...archivedMessageHits].map((hit) => (
-                      <MessageHitItem key={`${hit.role}:${hit.id}`} hit={hit} projectLabel={projectLabelForDirectory(hit.directory)} onSelect={handleOpenMessage} />
-                    ))}
-                    {canShowAll ? (
-                      <CommandItem value="message:show-all" onSelect={() => setView('messages')}>
-                        <Icon name="search" className="me-2 h-4 w-4" />
-                        <span className="truncate text-muted-foreground">{t('commandPalette.messages.showAll')}</span>
-                      </CommandItem>
-                    ) : null}
-                    {messageUnavailableStatus || messageIndexing ? (
-                      <div className="px-2 py-1 typography-meta text-muted-foreground" role="status">
-                        {messageUnavailableStatus}
-                        {messageIndexing ? ` ${messageIndexing}` : null}
-                      </div>
-                    ) : null}
-                  </CommandGroup>
-                );
-              }
-              if (groupKey === 'openFiles' && visibleOpenFiles.length > 0) {
-                return (
-                  <CommandGroup key="openFiles" heading={t('commandPalette.group.openFiles')}>
-                    {visibleOpenFiles.map((file) => renderFileItem(file, 'open-file', NO_RANGES))}
-                  </CommandGroup>
-                );
-              }
-              if (groupKey === 'commands' && scoredCommands.length > 0) {
-                return (
-                  <CommandGroup key="commands" heading={t('commandPalette.group.commands')}>
-                    {scoredCommands.map(({ item: cmd, ranges }) => (
-                      <CommandItem key={cmd.id} value={cmd.id} onSelect={cmd.onSelect}>
-                        {cmd.icon}
-                        <span className="truncate"><Matched text={cmd.title} ranges={ranges} /></span>
-                        {cmd.detail ? (
-                          <span dir="auto" className="max-w-[180px] shrink-0 truncate text-muted-foreground typography-meta">{cmd.detail}</span>
-                        ) : null}
-                        {cmd.shortcutId ? (
-                          <CommandShortcut>{shortcut(cmd.shortcutId)}</CommandShortcut>
-                        ) : null}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                );
-              }
-              if (groupKey === 'settings' && scoredSettings.length > 0) {
-                return (
-                  <CommandGroup key="settings" heading={t('commandPalette.group.settings')}>
-                    {scoredSettings.map(({ item: cmd, ranges }) => (
-                      <CommandItem key={cmd.id} value={cmd.id} onSelect={cmd.onSelect}>
-                        {cmd.icon}
-                        <span className="truncate"><Matched text={cmd.title} ranges={ranges} /></span>
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                );
-              }
-              if (groupKey === 'sessions') {
-                return (
-                  <React.Fragment key="sessions">
-                    {scoredSessions.length > 0 ? <CommandGroup heading={t('commandPalette.group.sessions')}>
-                      {scoredSessions.map(({ item: session, ranges }) => renderSessionItem(session, ranges, handleOpenSession))}
-                    </CommandGroup> : null}
-                    {scoredArchivedSessions.length > 0 ? <CommandGroup heading={t('search.omni.result.archivedTag')}>
-                      {scoredArchivedSessions.map(({ item: session, ranges }) => renderSessionItem(session, ranges, handleOpenSession))}
-                    </CommandGroup> : null}
-                  </React.Fragment>
-                );
-              }
-              if (groupKey === 'files' && visibleFiles.length > 0) {
-                return (
-                  <CommandGroup key="files" heading={t('commandPalette.group.files')}>
-                    {visibleFiles.map(({ item, ranges }) => renderFileItem(item, 'file', ranges))}
-                  </CommandGroup>
-                );
-              }
-              if (groupKey === 'projects' && visibleProjects.length > 0) {
-                return (
-                  <CommandGroup key="projects" heading={t('commandPalette.group.projects')}>
-                    {visibleProjects.map(({ item: project, nameRanges, pathRanges }) => (
-                      <CommandItem
-                        key={`project:${project.id}`}
-                        value={`project:${project.id}`}
-                        onSelect={() => handleOpenProject(project.id, project.path)}
-                      >
-                        <Icon name="folder" className="me-2 h-4 w-4" />
-                        <span className="shrink-0 truncate"><Matched text={project.displayName} ranges={nameRanges} /></span>
-                        <LeadingTruncated text={project.path} ranges={pathRanges} className="flex-1" />
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                );
-              }
-              return null;
-            })}
+                  {groupOrder.map((groupKey) => {
+                    if (groupKey === 'messages') {
+                      const canShowAll = messageHits.length > 0 || archivedMessageHits.length > 0 || moreArchivedMessages || (messageSearch.status === 'ready' && messageSearch.next !== null);
+                      if (!canShowAll && !messageUnavailableStatus && !messageIndexing) return null;
+                      return (
+                        <CommandGroup key="messages" heading={t('commandPalette.group.messages')}>
+                          {[...messageHits, ...archivedMessageHits].map((hit) => (
+                            <MessageHitItem key={`${hit.role}:${hit.id}`} hit={hit} projectLabel={projectLabelForDirectory(hit.directory)} onSelect={handleOpenMessage} />
+                          ))}
+                          {canShowAll ? (
+                            <CommandItem value="message:show-all" onSelect={() => setView('messages')}>
+                              <Icon name="search" className="me-2 h-4 w-4" />
+                              <span className="truncate text-muted-foreground">{t('commandPalette.messages.showAll')}</span>
+                            </CommandItem>
+                          ) : null}
+                          {messageUnavailableStatus || messageIndexing ? (
+                            <div className="px-2 py-1 typography-meta text-muted-foreground" role="status">
+                              {messageUnavailableStatus}
+                              {messageIndexing ? ` ${messageIndexing}` : null}
+                            </div>
+                          ) : null}
+                        </CommandGroup>
+                      );
+                    }
+                    if (groupKey === 'openFiles' && visibleOpenFiles.length > 0) {
+                      return (
+                        <CommandGroup key="openFiles" heading={t('commandPalette.group.openFiles')}>
+                          {visibleOpenFiles.map((file) => renderFileItem(file, 'open-file', NO_RANGES))}
+                        </CommandGroup>
+                      );
+                    }
+                    if (groupKey === 'commands' && scoredCommands.length > 0) {
+                      return (
+                        <CommandGroup key="commands" heading={t('commandPalette.group.commands')}>
+                          {scoredCommands.map(({ item: cmd, ranges }) => (
+                            <CommandItem key={cmd.id} value={cmd.id} onSelect={cmd.onSelect}>
+                              {cmd.icon}
+                              <span className="truncate"><Matched text={cmd.title} ranges={ranges} /></span>
+                              {cmd.detail ? (
+                                <span dir="auto" className="max-w-[180px] shrink-0 truncate text-muted-foreground typography-meta">{cmd.detail}</span>
+                              ) : null}
+                              {cmd.shortcutId ? (
+                                <CommandShortcut>{shortcut(cmd.shortcutId)}</CommandShortcut>
+                              ) : null}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      );
+                    }
+                    if (groupKey === 'settings' && scoredSettings.length > 0) {
+                      return (
+                        <CommandGroup key="settings" heading={t('commandPalette.group.settings')}>
+                          {scoredSettings.map(({ item: cmd, ranges }) => (
+                            <CommandItem key={cmd.id} value={cmd.id} onSelect={cmd.onSelect}>
+                              {cmd.icon}
+                              <span className="truncate"><Matched text={cmd.title} ranges={ranges} /></span>
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      );
+                    }
+                    if (groupKey === 'sessions') {
+                      return (
+                        <React.Fragment key="sessions">
+                          {scoredSessions.length > 0 ? <CommandGroup heading={t('commandPalette.group.sessions')}>
+                            {scoredSessions.map(({ item: session, ranges }) => renderSessionItem(session, ranges, handleOpenSession))}
+                          </CommandGroup> : null}
+                          {scoredArchivedSessions.length > 0 ? <CommandGroup heading={t('search.omni.result.archivedTag')}>
+                            {scoredArchivedSessions.map(({ item: session, ranges }) => renderSessionItem(session, ranges, handleOpenSession))}
+                          </CommandGroup> : null}
+                        </React.Fragment>
+                      );
+                    }
+                    if (groupKey === 'files' && visibleFiles.length > 0) {
+                      return (
+                        <CommandGroup key="files" heading={t('commandPalette.group.files')}>
+                          {visibleFiles.map(({ item, ranges }) => renderFileItem(item, 'file', ranges))}
+                        </CommandGroup>
+                      );
+                    }
+                    if (groupKey === 'projects' && visibleProjects.length > 0) {
+                      return (
+                        <CommandGroup key="projects" heading={t('commandPalette.group.projects')}>
+                          {visibleProjects.map(({ item: project, nameRanges, pathRanges }) => (
+                            <CommandItem
+                              key={`project:${project.id}`}
+                              value={`project:${project.id}`}
+                              onSelect={() => handleOpenProject(project.id, project.path)}
+                            >
+                              <Icon name="folder" className="me-2 h-4 w-4" />
+                              <span className="shrink-0 truncate"><Matched text={project.displayName} ranges={nameRanges} /></span>
+                              <LeadingTruncated text={project.path} ranges={pathRanges} className="flex-1" />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      );
+                    }
+                    return null;
+                  })}
 
-            {isFileSearchStale ? (
-              <div className="px-4 py-2 typography-meta text-muted-foreground">
-                {t('commandPalette.empty.searchingFiles')}
-              </div>
-            ) : null}
-            </>
-            )}
-          </CommandList>
+                  {isFileSearchStale ? (
+                    <div className="px-4 py-2 typography-meta text-muted-foreground">
+                      {t('commandPalette.empty.searchingFiles')}
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </CommandList>
           </div>
           {isMobile ? null : (
-          <div className="flex items-center gap-4 border-t border-border px-3 py-1.5 typography-micro text-muted-foreground" aria-hidden="true">
-            <span><kbd className="font-sans">↑↓</kbd> {t('commandPalette.footer.navigate')}</span>
-            <span><kbd className="font-sans">↵</kbd> {t('commandPalette.footer.open')}</span>
-            <span><kbd className="font-sans">esc</kbd> {t('commandPalette.footer.close')}</span>
-          </div>
+            <div className="flex items-center gap-4 border-t border-border px-3 py-1.5 typography-micro text-muted-foreground" aria-hidden="true">
+              <span><kbd className="font-sans">↑↓</kbd> {t('commandPalette.footer.navigate')}</span>
+              <span><kbd className="font-sans">↵</kbd> {t('commandPalette.footer.open')}</span>
+              <span><kbd className="font-sans">esc</kbd> {t('commandPalette.footer.close')}</span>
+            </div>
           )}
         </Command>
       </DialogContent>

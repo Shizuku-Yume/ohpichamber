@@ -10,7 +10,6 @@ import React from 'react';
 import { useSnippetsStore } from '@/stores/useSnippetsStore';
 import { getChatDraftIdentityKey } from '@/lib/chatDraftPersistence';
 import { toast } from '@/components/ui';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useReadReferenceLink, useReferenceScope } from '@/components/references/useAttachReferences';
 import { trackerItemLabel } from '@/components/sourceBoard/openTrackerItem';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
@@ -84,7 +83,7 @@ export function useComposerLanguage({
 
     const knownSlashNames = React.useMemo(() => {
         const names = reservedComposerCommandNames(availableCommands);
-        if (isMobile || isVSCodeRuntime()) names.delete('handoff-review');
+        if (isMobile) names.delete('handoff-review');
         return names;
     }, [availableCommands, isMobile]);
 
@@ -166,7 +165,6 @@ export function useComposerLanguage({
     }, [rememberSessionMentions, t]);
 
     useComposerTextEffect(composerText, (message) => {
-        if (isVSCodeRuntime()) return;
         const pending = findSessionLinks(message, sessionLinkOrigins)
             .map((range) => range.target)
             .filter((target) => !attemptedSessionLinksRef.current.has(sessionLinkKey(target)));
@@ -178,7 +176,6 @@ export function useComposerLanguage({
     const referenceLinkReadsRef = React.useRef(new Map<string, Promise<unknown>>());
 
     const readSessionMentionsBeforeSend = React.useCallback(async (text: string): Promise<boolean> => {
-        if (isVSCodeRuntime()) return true;
         const pending = findSessionLinks(text, sessionLinkOrigins)
             .map((range) => range.target)
             .filter((target) => !sessionMentionsRef.current.has(sessionLinkKey(target)));
@@ -209,7 +206,7 @@ export function useComposerLanguage({
     });
 
     const sessionMentionsIn = React.useCallback((text: string): SessionReference[] => (
-        isVSCodeRuntime() ? [] : sessionReferencesInText(text, sessionLinkOrigins, sessionMentionsRef.current).references
+        sessionReferencesInText(text, sessionLinkOrigins, sessionMentionsRef.current).references
     ), [sessionLinkOrigins]);
 
     const sessionLinkChips = React.useMemo(() => new Map([...sessionMentions].map(([key, reference]) => {
@@ -276,7 +273,7 @@ export function useComposerLanguage({
     });
 
     const referenceLinksIn = React.useCallback((text: string): ComposerReference[] => (
-        isVSCodeRuntime() ? [] : referenceLinksInText(text, referenceLinksRef.current)
+        referenceLinksInText(text, referenceLinksRef.current)
     ), []);
 
     const linkedReferences = useDraftLinkedReferences(chatDraftIdentity);

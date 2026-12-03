@@ -197,7 +197,6 @@ type VisibleRailSurfacesOptions = {
   railOrder: readonly string[];
   hiddenSurfaces?: readonly string[];
   planModeEnabled?: boolean;
-  isVSCode?: boolean;
   screenWidth: number;
   tabs: readonly { mode: ContextPanelMode; targetPath?: string | null }[];
   sourceControlConnected: boolean;
@@ -220,20 +219,14 @@ export const getVisibleContextRailSurfaces = (options: VisibleRailSurfacesOption
     if ((surface.id as string) === 'plan' && options.planModeEnabled === false) {
       return false;
     }
-    if (isPluginContextPanelMode(surface.mode) && options.isVSCode) {
-      return false;
-    }
-    if (surface.id === 'walkthrough' && (options.isVSCode || options.screenWidth < WALKTHROUGH_MIN_WIDTH)) {
-      return false;
-    }
-    if (surface.id === 'browser' && options.isVSCode) {
+    if (surface.id === 'walkthrough' && options.screenWidth < WALKTHROUGH_MIN_WIDTH) {
       return false;
     }
     if (surface.id === 'pr' && !options.sourceControlConnected
       && !options.tabs.some((tab) => tab.mode === 'pr' && tab.targetPath)) {
       return false;
     }
-    if (surface.id === 'workflows' && (options.isVSCode || !options.workflowsShown && options.workflowsShown !== undefined)) {
+    if (surface.id === 'workflows' && (!options.workflowsShown && options.workflowsShown !== undefined)) {
       return false;
     }
     if (surface.id === 'subagents' && options.subagentsShown) {

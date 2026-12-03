@@ -7,7 +7,6 @@ import { openSubagentsPanel } from '@/components/chat/subagents/panel';
 import { Icon } from '@/components/icon/Icon';
 import type { IconName } from '@/components/icon/icons';
 import { Button } from '@/components/ui/button';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import { normalizeIntent, toolBaseName } from '@/lib/toolPresentation';
 import { cn } from '@/lib/utils';
@@ -422,7 +421,7 @@ export const VibeToolCard: React.FC<VibeToolCardProps> = React.memo(({
         : (op === 'spawn' ? findSubagentForWorker(subagents, spawnInput?.name, toolCallId, true) : undefined);
 
     const hasScreenForSpawned = spawnedInfo ? screens.some((screen) => screen.id === spawnedInfo.id) : false;
-    const showPanelButton = !isMobile && !isVSCodeRuntime() && Boolean(effectiveDirectory) && (screens.length > 0 || Boolean(spawnedInfo));
+    const showPanelButton = !isMobile && Boolean(effectiveDirectory) && (screens.length > 0 || Boolean(spawnedInfo));
     const hiddenKilledCount = parsedDetails?.hiddenKilled?.length ?? 0;
 
     const renderInputHeader = () => {

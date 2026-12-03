@@ -5,7 +5,7 @@ import { NewPinListDialog } from './sidebar/sections/NewPinListDialog';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { useDeviceInfo } from '@/lib/device';
-import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+import { isDesktopShell } from '@/lib/desktop';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { cn } from '@/lib/utils';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -179,21 +179,17 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
 
   const gitBranches = useGitAllBranches(isVisible);
 
-  const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
   const worktreeMetadata = useSessionUIStore((state) => state.worktreeMetadata);
   const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
   const openNewSessionDraft = useSessionUIStore((state) => state.openNewSessionDraft);
   const knownSessionDirectories = React.useMemo(
-    () => buildKnownSessionDirectories(projects, availableWorktreesByProject, { includeWorktrees: !isVSCode }),
-    [availableWorktreesByProject, isVSCode, projects],
+    () => buildKnownSessionDirectories(projects, availableWorktreesByProject),
+    [availableWorktreesByProject, projects],
   );
   const openNewSessionDraftFromTree = React.useCallback<typeof openNewSessionDraft>((options) => {
     useUIStore.getState().closeMainSurfaces();
     openNewSessionDraft(options);
-    if (isVSCode) {
-      window.dispatchEvent(new CustomEvent('ohpichamber:navigate', { detail: { view: 'chat' } }));
-    }
-  }, [isVSCode, openNewSessionDraft]);
+  }, [openNewSessionDraft]);
   const updateStore = useUpdateStore(useShallow((s) => ({
     checkForUpdates: s.checkForUpdates,
     available: s.available,
@@ -220,10 +216,10 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
     [projects, runtimeKey],
   );
   const [resolvedWorktreeTopologyKey, setResolvedWorktreeTopologyKey] = React.useState<string | null>(
-    isVSCode ? projectWorktreeDiscoveryKey : null,
+    null,
   );
   const [worktreeDiscoveryRevision, requestWorktreeDiscovery] = React.useReducer((revision) => revision + 1, 0);
-  const isWorktreeTopologyLoading = !isVSCode && resolvedWorktreeTopologyKey !== projectWorktreeDiscoveryKey;
+  const isWorktreeTopologyLoading = resolvedWorktreeTopologyKey !== projectWorktreeDiscoveryKey;
   const [unresolvedWorktreeProjectPaths, setUnresolvedWorktreeProjectPaths] = React.useState<ReadonlySet<string>>(new Set());
   const unresolvedWorktreeProjectPathsRef = React.useRef(unresolvedWorktreeProjectPaths);
   unresolvedWorktreeProjectPathsRef.current = unresolvedWorktreeProjectPaths;
@@ -243,7 +239,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       const connectedAtStart = useConfigStore.getState().isConnected;
       const projectEntries = useProjectsStore.getState().projects;
       useSessionUIStore.setState({ worktreeDiscoveryByProject: new Map(projectEntries.map((project) => [normalizePath(project.path) ?? project.path, 'loading'])) });
-      if (projectEntries.length === 0 || isVSCode) {
+      if (projectEntries.length === 0) {
         if (!cancelled) {
           rawWorktreesByProjectRef.current = {
             runtimeKey: null,
@@ -336,7 +332,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isVSCode, projectWorktreeDiscoveryKey, runtimeKey, worktreeDiscoveryRevision]);
+  }, [projectWorktreeDiscoveryKey, runtimeKey, worktreeDiscoveryRevision]);
 
   React.useEffect(() => {
     if (isConnected && unresolvedWorktreeProjectPathsRef.current.size > 0) {
@@ -513,35 +509,33 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
     () => sortProjectsByOrder(normalizedProjects, projectSortOrder, manualProjectOrder),
     [normalizedProjects, projectSortOrder, manualProjectOrder],
   );
-  const projectView = useSessionProjectViewState({ isVSCode, projects: sortedProjects });
+  const projectView = useSessionProjectViewState({ projects: sortedProjects });
 
   useKeybinds({
     collapse_sessions_all: () => {
-      if (isVSCode) return false;
       projectView.actions.collapseAll();
       return true;
     },
     expand_sessions_all: () => {
-      if (isVSCode) return false;
       projectView.actions.expandAll();
       return true;
     },
     toggle_chats_section: () => {
-      if (isVSCode || !isVisible) return false;
+      if (!isVisible) return false;
       const store = useSessionDisplayStore.getState();
       const next = !store.showChatsSection;
       store.setShowChatsSection(next);
       void updateDesktopSettings({ sidebarShowChatsSection: next });
     },
     toggle_pinned_section: () => {
-      if (isVSCode || !isVisible) return false;
+      if (!isVisible) return false;
       const store = useSessionDisplayStore.getState();
       const next = !store.showPinnedSection;
       store.setShowPinnedSection(next);
       void updateDesktopSettings({ sidebarShowPinnedSection: next });
     },
     toggle_work_section: () => {
-      if (isVSCode || !isVisible) return false;
+      if (!isVisible) return false;
       if (!useUIStore.getState().sessionWorkEnabled) return false;
       const store = useSessionDisplayStore.getState();
       const next = !store.showWorkSection;
@@ -549,21 +543,21 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       void updateDesktopSettings({ sidebarShowWorkSection: next });
     },
     toggle_detailed_rows: () => {
-      if (isVSCode || !isVisible) return false;
+      if (!isVisible) return false;
       const store = useSessionDisplayStore.getState();
       const next = !store.detailedZoneRows;
       store.setDetailedZoneRows(next);
       void updateDesktopSettings({ sidebarDetailedZoneRows: next });
     },
     toggle_list_grouping: () => {
-      if (isVSCode || !isVisible) return false;
+      if (!isVisible) return false;
       const store = useSessionDisplayStore.getState();
       const next = resolveSidebarGrouping(store) === 'time' ? 'project' : 'time';
       store.setSidebarGrouping(next);
       void updateDesktopSettings({ sidebarGrouping: next });
     },
     toggle_project_display: () => {
-      if (isVSCode || !isVisible) return false;
+      if (!isVisible) return false;
       const store = useSessionDisplayStore.getState();
       if (resolveSidebarGrouping(store) === 'time') return false;
       const next = store.projectDisplayMode === 'single' ? 'all' : 'single';
@@ -571,7 +565,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       void updateDesktopSettings({ sidebarProjectDisplayMode: next });
     },
     cycle_project_sort: () => {
-      if (isVSCode || !isVisible) return false;
+      if (!isVisible) return false;
       const store = useSessionDisplayStore.getState();
       if (resolveSidebarGrouping(store) === 'time') return false;
       const order = ['manual', 'a-z', 'z-a', 'date-added', 'recent'] as const;
@@ -580,7 +574,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       void updateDesktopSettings({ sidebarProjectSortOrder: next });
     },
     toggle_selection_mode: () => {
-      if (isVSCode || !isVisible) return false;
+      if (!isVisible) return false;
       useSessionMultiSelectStore.getState().toggleMode();
     },
   });
@@ -589,12 +583,11 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
     <SidebarSearchEmptyState />
   ), []);
 
-  // Web/desktop route archived sessions to the Archive page; only the VS Code
-  // compact webview keeps inline archived buckets behind its toggle.
+  // Web/desktop routes archived sessions to the Archive page instead of
+  // showing inline archived buckets.
   const showInlineArchived = false;
   // The projects view always groups by worktree (parallel-work overview).
-  // VS Code has no worktree groups, so it renders the merged per-project list.
-  const useGroupedSections = !isVSCode;
+  const useGroupedSections = true;
   const desktopHeaderActionButtonClass =
     'inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md leading-none text-foreground hover:bg-interactive-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed';
   const mobileHeaderActionButtonClass =
@@ -635,7 +628,6 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
   React.useEffect(() => publishSessionWorktreeMenuLoader(handleSessionWorktreeMenuLoad), [handleSessionWorktreeMenuLoad]);
 
   React.useEffect(() => {
-    if (isVSCode) return;
     const refreshProjects = (projects: ProjectRef[]) => {
       for (const project of projects) {
         const projectPath = normalizePath(project.path);
@@ -678,7 +670,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
 
       refreshProjects(resolveProjectsForWorktreeChange(event.directories));
     });
-  }, [isVSCode, worktreeRefreshDependencies]);
+  }, [worktreeRefreshDependencies]);
 
   const collection = (
     <SessionProjectCollection
@@ -752,9 +744,9 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       >
         <SidebarHeader
           hideDirectoryControls={hideDirectoryControls}
-          showProjectDisplayControls={!isVSCode}
-          showSectionControls={!isVSCode}
-          showPagesSection={!mobileVariant && !isVSCode}
+          showProjectDisplayControls
+          showSectionControls
+          showPagesSection={!mobileVariant}
           headerActionIconClass={headerActionIconClass}
           headerActionButtonClass={headerActionButtonClass}
           listControlsSlot={listControlsSlot}

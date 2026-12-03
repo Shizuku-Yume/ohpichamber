@@ -19,7 +19,6 @@ type PlacementSources = {
   availableWorktreesByProject: Map<string, WorktreeMetadata[]>;
   authoritativeProjects: readonly Project[];
   spaces: readonly SpaceMark[];
-  isVSCode: boolean;
   activeSessions: readonly Session[];
   resolveLegacyScope: (session: Session) => string | null;
   lookup: (sessionId: string) => Session | undefined;

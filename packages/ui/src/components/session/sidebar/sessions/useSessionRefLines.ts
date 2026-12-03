@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '@/lib/i18n';
-import { getLinkedSidebarChanges, getLinkedSidebarIssues, type LinkedSidebarChange, type LinkedSidebarIssue } from '@/lib/linkedIssues';
+import { getLinkedSidebarChanges, getLinkedSidebarIssues } from '@/lib/linkedIssues';
 import type { Session } from '@ohpichamber/agent-contract';
 import { formatChangeRequestReference } from '@/lib/source-control/providers/terminology';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
@@ -13,22 +13,20 @@ import { resolveSessionPrLookup } from './sessionNodeItemUtils';
 import { buildSessionIssueItems, combineSessionPrSummaries, findLinkedPrsWithoutState } from './sessionPrSummaries';
 import type { SidebarRefLink } from './SidebarRefLinks';
 
-const EMPTY_LINKED_SIDEBAR_ISSUES: readonly LinkedSidebarIssue[] = [];
-const EMPTY_LINKED_SIDEBAR_CHANGES: readonly LinkedSidebarChange[] = [];
 
 export type SessionRefLine = SidebarRefLink;
 
-export function useSessionRefLines(session: Session, worktree: WorktreeMetadata | null | undefined, isVSCode: boolean) {
+export function useSessionRefLines(session: Session, worktree: WorktreeMetadata | null | undefined) {
   const { t } = useI18n();
   const prLookup = React.useMemo(
-    () => resolveSessionPrLookup(worktree, isVSCode),
-    [isVSCode, worktree],
+    () => resolveSessionPrLookup(worktree),
+    [worktree],
   );
   const branchPrSummary = useFreshestSourceControlVisualSummaryForBranch(prLookup?.directory ?? null, prLookup?.branch ?? null);
   const urlMatcher = useRepositoryUrlMatcher();
   const linkedChanges = React.useMemo(
-    () => (isVSCode ? EMPTY_LINKED_SIDEBAR_CHANGES : getLinkedSidebarChanges(session, urlMatcher)),
-    [isVSCode, session, urlMatcher],
+    () => getLinkedSidebarChanges(session, urlMatcher),
+    [session, urlMatcher],
   );
   const repositoryChangeLinks = React.useMemo(
     () => linkedChanges.flatMap((change) => (change.repository ? [{ item: repositoryThread('pull', change.repository), url: change.url, title: change.title }] : [])),
@@ -49,8 +47,8 @@ export function useSessionRefLines(session: Session, worktree: WorktreeMetadata 
   const uncolouredChanges = React.useMemo(() => linkedChanges.filter((change) => !change.repository), [linkedChanges]);
   const branchPrIconColor = branchPrSummary ? `var(--pr-${branchPrSummary.visualState})` : undefined;
   const linkedIssues = React.useMemo(
-    () => (isVSCode ? EMPTY_LINKED_SIDEBAR_ISSUES : getLinkedSidebarIssues(session, urlMatcher)),
-    [isVSCode, session, urlMatcher],
+    () => getLinkedSidebarIssues(session, urlMatcher),
+    [session, urlMatcher],
   );
   const repositoryIssueItems = React.useMemo(
     () => linkedIssues.flatMap((issue) => (issue.source === 'repository' ? [repositoryThread(issue.ref.thread, issue.ref)] : [])),

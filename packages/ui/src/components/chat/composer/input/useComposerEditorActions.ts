@@ -14,7 +14,6 @@ import type { useComposerDraftText } from './useComposerDraftText';
 import type { useComposerAutocompleteState } from './useComposerAutocompleteState';
 import React from 'react';
 import { cycleThinkingVariant } from '@/lib/cycleThinkingVariant';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { composerReferenceKey, withComposerReferences } from '../../composer/composerReferences';
 import type { FileMentionAutocompleteInputSource } from '../../fileMentionAutocompleteState';
 import { resolveAutocompleteTrigger } from '../../composer/language/triggers';
@@ -32,9 +31,9 @@ type Dependencies = {
     expansion: Pick<ReturnType<typeof useComposerExpansion>, 'isComposerExpanded'>;
     largePasteScope: Pick<ReturnType<typeof useComposerLargePasteScope>, 'getLargeTextPasteScope'>;
     autocompleteState: Pick<ReturnType<typeof useComposerAutocompleteState>, 'openAutocomplete' | 'autocompleteQuery' | 'mentionCompletion' | 'setOpenAutocomplete' | 'setAutocompleteQuery' | 'completingMentionRef' | 'closeAutocomplete'>;
-    draftText: Pick<ReturnType<typeof useComposerDraftText>, 'composerText' | 'setMessage' | 'setEditorValueRevision' | 'setInputMode'>;
+    draftText: Pick<ReturnType<typeof useComposerDraftText>, 'composerText' | 'setMessage' | 'setInputMode'>;
     editorState: Pick<ReturnType<typeof useComposerEditorState>, 'composerRef' | 'shellTriggerNormalizationRef'>;
-    dropState: Pick<ReturnType<typeof useComposerDropState>, 'dropZoneRef' | 'suppressNextFileDropTextInsertRef' | 'pendingDroppedAbsolutePathsRef' | 'suppressNextFileDropTextInsertTimeoutRef' | 'suppressNextFileMentionPasteRef' | 'suppressNextFileMentionPasteTimeoutRef'>;
+    dropState: Pick<ReturnType<typeof useComposerDropState>, 'dropZoneRef' | 'suppressNextFileMentionPasteRef' | 'suppressNextFileMentionPasteTimeoutRef'>;
     i18n: Pick<ReturnType<typeof useI18n>, 't'>;
     largePasteState: Pick<ReturnType<typeof useComposerLargePasteState>, 'largeTextPasteGesture'>;
     sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'clearAbortPrompt' | 'isBtwActive' | 'btwSessionId' | 'currentSessionId' | 'abortCurrentOperation' | 'inputMode'>;
@@ -54,11 +53,10 @@ export function useComposerEditorActions({
         openAutocomplete, mentionCompletion, setOpenAutocomplete,
         setAutocompleteQuery, completingMentionRef, closeAutocomplete,
     } = autocompleteState;
-    const { composerText, setMessage, setEditorValueRevision, setInputMode } = draftText;
+    const { composerText, setMessage, setInputMode } = draftText;
     const { composerRef, shellTriggerNormalizationRef } = editorState;
     const {
-        dropZoneRef, suppressNextFileDropTextInsertRef, pendingDroppedAbsolutePathsRef,
-        suppressNextFileDropTextInsertTimeoutRef, suppressNextFileMentionPasteRef,
+        dropZoneRef, suppressNextFileMentionPasteRef,
         suppressNextFileMentionPasteTimeoutRef,
     } = dropState;
     const { t } = i18n;
@@ -129,9 +127,7 @@ export function useComposerEditorActions({
             inputSource,
             insertedText,
             mentionIsCompleted: (start) => mentionCompletion.isCompleted(start),
-            mentionContinuesPastSpace: isVSCodeRuntime()
-                ? undefined
-                : (query) => continuesSessionMention(query, currentSessionId),
+            mentionContinuesPastSpace: (query) => continuesSessionMention(query, currentSessionId),
         });
         setOpenAutocomplete(trigger?.kind ?? null);
         setAutocompleteQuery(trigger?.query ?? '');
@@ -161,24 +157,6 @@ export function useComposerEditorActions({
         editor.insertText(text);
         updateAutocompleteState(nextValue, cursorPosition, inputSource, text);
     }, [updateAutocompleteState, setMessage, composerText, composerRef]);
-
-    const clearDropTextSuppression = React.useCallback(() => {
-        suppressNextFileDropTextInsertRef.current = false;
-        pendingDroppedAbsolutePathsRef.current = [];
-        if (suppressNextFileDropTextInsertTimeoutRef.current) {
-            clearTimeout(suppressNextFileDropTextInsertTimeoutRef.current);
-            suppressNextFileDropTextInsertTimeoutRef.current = null;
-        }
-    }, [suppressNextFileDropTextInsertTimeoutRef, suppressNextFileDropTextInsertRef, pendingDroppedAbsolutePathsRef]);
-
-    const scheduleDropTextSuppressionExpiry = React.useCallback(() => {
-        if (suppressNextFileDropTextInsertTimeoutRef.current) {
-            clearTimeout(suppressNextFileDropTextInsertTimeoutRef.current);
-        }
-        suppressNextFileDropTextInsertTimeoutRef.current = setTimeout(() => {
-            clearDropTextSuppression();
-        }, 700);
-    }, [clearDropTextSuppression, suppressNextFileDropTextInsertTimeoutRef]);
 
     const clearFileMentionPasteSuppression = React.useCallback(() => {
         suppressNextFileMentionPasteRef.current = false;
@@ -217,15 +195,6 @@ export function useComposerEditorActions({
             shellTriggerNormalizationRef.current = false;
             composerText.set(value);
             return;
-        }
-
-        if (isVSCodeRuntime() && suppressNextFileDropTextInsertRef.current) {
-            const candidateAbsolutePaths = pendingDroppedAbsolutePathsRef.current;
-            if (candidateAbsolutePaths.some((path) => path.length > 0 && value.includes(path))) {
-                clearDropTextSuppression();
-                setEditorValueRevision((revision) => revision + 1);
-                return;
-            }
         }
 
         const pastedInsertedText = fromPaste ? insertedText : '';
@@ -270,14 +239,13 @@ export function useComposerEditorActions({
 
     React.useEffect(() => {
         return () => {
-            clearDropTextSuppression();
             clearFileMentionPasteSuppression();
         };
-    }, [clearDropTextSuppression, clearFileMentionPasteSuppression]);
+    }, [clearFileMentionPasteSuppression]);
 
     return {
         insertTextAtSelection, updateAutocompleteState, markFileMentionPasteSuppression,
-        clearDropTextSuppression, scheduleDropTextSuppressionExpiry, handleCycleThinking,
+        handleCycleThinking,
         handleOpenThinkingPanel, handleComposerChange, updateAutocompleteOverlayPosition, handleAbort,
         autocompleteOverlayPosition, dictationHeightHostRef, dictationContentHeight, dictationHeightLimit,
         useCompactChatPlaceholder, handleDictationContentHeightChange,

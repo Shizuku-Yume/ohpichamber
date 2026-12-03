@@ -20,7 +20,6 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { TextSelectionMenu } from '../TextSelectionMenu';
 import { useChatSurfaceMode } from '@/components/chat/useChatSurfaceMode';
 import { useChatSessionSelection } from '../../chatColumnSession';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { Icon } from '@/components/icon/Icon';
 import { formatTimestampForDisplay } from '../timeFormat';
 import { FadeInOnReveal } from '../FadeInOnReveal';
@@ -120,18 +119,17 @@ export const AssistantMessageBody = React.memo(({
     }, [visibleParts]);
     const assistantPlanText = React.useMemo(() => flattenAssistantTextParts(assistantTextParts), [assistantTextParts]);
 
-    const isVSCode = isVSCodeRuntime();
     const isMiniChatSurface = chatSurfaceMode === 'mini-chat';
-    const canUseProjectPlanActions = !isVSCode && !isMiniChatSurface && !isMobile;
-    const canShowMultiRunAction = !isVSCode && !isMiniChatSurface && !isMobile;
-    const canOpenMessagePreview = !isVSCode && !isMiniChatSurface && !isMobile;
+    const canUseProjectPlanActions = !isMiniChatSurface && !isMobile;
+    const canShowMultiRunAction = !isMiniChatSurface && !isMobile;
+    const canOpenMessagePreview = !isMiniChatSurface && !isMobile;
 
     const effectiveDirectory = useEffectiveDirectory();
     const currentSessionId = useChatSessionSelection().sessionId;
     const getDirectoryForSession = useSessionUIStore((state) => state.getDirectoryForSession);
     const openContextPreview = useUIStore((state) => state.openContextPreview);
     const isReviewSessionView = reviewTransferDirection === 'review-to-original';
-    const effectiveReviewTransferDirection = (!isMobile && !isVSCode) ? reviewTransferDirection : null;
+    const effectiveReviewTransferDirection = !isMobile ? reviewTransferDirection : null;
     const reviewTransferAction = useReviewTransferAction({ sessionId, effectiveDirectory, assistantPlanText, effectiveReviewTransferDirection });
     const chatRenderMode = useUIStore((state) => state.chatRenderMode);
     const showSplitAssistantMessageActions = useUIStore((state) => state.showSplitAssistantMessageActions);

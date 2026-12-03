@@ -1,4 +1,3 @@
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
@@ -11,10 +10,7 @@ import {
   takeExtensionWaits,
 } from './extension-waits';
 
-const isExtensionWaitsAvailable = (): boolean => !isVSCodeRuntime();
-
 const hydrateExtensionWaits = async (): Promise<void> => {
-  if (!isExtensionWaitsAvailable()) return;
   const isCurrent = captureRuntimeInstance();
   const response = await runtimeFetch('/api/extension-waits', { signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`Extension waits failed to load (${response.status})`);
@@ -26,7 +22,6 @@ const hydrateExtensionWaits = async (): Promise<void> => {
 };
 
 export const subscribeExtensionWaitsSync = (runtimeKey: string): (() => void) => {
-  if (!isExtensionWaitsAvailable()) return () => undefined;
   const isCurrent = captureRuntimeInstance();
   void hydrateExtensionWaits().catch(() => undefined);
   return subscribeOhpichamberEvents((event) => {

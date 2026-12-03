@@ -46,7 +46,7 @@ const terminalApi = {
   listShells: async () => [],
 };
 mock.module('@/hooks/useRuntimeAPIs', () => ({
-  useRuntimeAPIs: () => ({ terminal: terminalApi, runtime: { platform: 'web', isDesktop: false, isVSCode: false } }),
+  useRuntimeAPIs: () => ({ terminal: terminalApi, runtime: { platform: 'web', isDesktop: false } }),
 }));
 
 // Imported after the mocks above: mock.module only affects modules loaded

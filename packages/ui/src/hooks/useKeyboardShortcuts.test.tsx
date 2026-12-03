@@ -182,7 +182,6 @@ test('switch_context_surface digit shortcut indexes subagents when the active se
     const visibleSurfaces = getVisibleContextRailSurfaces({
       railOrder: [],
       hiddenSurfaces: [],
-      isVSCode: false,
       workflowsShown: false,
       subagentsShown: true,
       screenWidth: window.innerWidth,
@@ -303,7 +302,7 @@ test('a chord started in a field that is gone completes unless another editable 
     }
     return Response.json(path.endsWith('/location')
       ? { directory, project: { id: 'project', directory, canonical: directory } }
-        : { data: [] });
+      : { data: [] });
   };
   const originals = new Map<string, PropertyDescriptor | undefined>();
   for (const [name, value] of Object.entries({

@@ -1,4 +1,4 @@
-import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+import { isDesktopShell } from '@/lib/desktop';
 import { isCapacitorApp } from '@/lib/platform';
 
 export type HostedSurface = 'desktop' | 'mobile';
@@ -57,7 +57,7 @@ const detectHostedSurface = (): HostedSurface => {
   }
 
   if (isCapacitorApp()) return 'mobile';
-  if (isDesktopShell() || isVSCodeRuntime()) return 'desktop';
+  if (isDesktopShell()) return 'desktop';
 
   return isPhoneViewport() ? 'mobile' : 'desktop';
 };
@@ -73,9 +73,9 @@ export const resolveHostedSurface = (): HostedSurface => {
 export const isMobileSurfaceRuntime = (): boolean => detectHostedSurface() === 'mobile';
 
 export const watchHostedSurfaceViewport = (): (() => void) => {
-  if (typeof window === 'undefined') return () => {};
-  if (isCapacitorApp() || isDesktopShell() || isVSCodeRuntime()) return () => {};
-  if (hasSurfaceUrlOverride()) return () => {};
+  if (typeof window === 'undefined') return () => { };
+  if (isCapacitorApp() || isDesktopShell()) return () => { };
+  if (hasSurfaceUrlOverride()) return () => { };
 
   let timeout: ReturnType<typeof setTimeout> | null = null;
   const handleResize = () => {

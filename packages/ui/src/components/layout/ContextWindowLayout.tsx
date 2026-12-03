@@ -81,7 +81,7 @@ const CenterEmptyHint: React.FC = () => {
 export const ContextWindowLayout: React.FC = () => {
   const fileTabCloseGuard = React.useRef<FileTabCloseGuard | null>(null);
   const fileTabSelectionGuard = React.useRef<FileTabSelectionGuard | null>(null);
-  useSessionListSync({ isVSCode: false });
+  useSessionListSync();
   useTerminalSessionKeepalive();
   useContextWindowPanel();
   const hasHeader = isDesktopShell();

@@ -25,7 +25,7 @@ import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useI18n } from '@/lib/i18n';
 import { problemMessage } from '@/lib/problemMessage';
 
-export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scope, tabs, viewModes, files, isMobile, runtime, t }: {
+export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scope, tabs, viewModes, files, isMobile, t }: {
   draft: Pick<ReturnType<typeof useFileDraft>, 'draftContent'>;
   fileDocument: Pick<ReturnType<typeof useFileDocument>, 'desktopImageSrc' | 'fileContent' | 'fileContentRevision' | 'lastLoadedFileStatRef' | 'setFileError'>;
   fileKinds: Pick<ReturnType<typeof useFileKinds>, 'isHtml' | 'isSelectedFont' | 'isSelectedImage' | 'isSelectedMedia' | 'isSelectedPdf' | 'isSelectedSvg' | 'isTable'>;
@@ -35,7 +35,6 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
   viewModes: Pick<ReturnType<typeof useFileViewModes>, 'htmlViewMode'>;
   files: ReturnType<typeof useRuntimeAPIs>['files'];
   isMobile: boolean;
-  runtime: ReturnType<typeof useRuntimeAPIs>['runtime'];
   t: ReturnType<typeof useI18n>['t'];
 }) {
   const { draftContent } = draft;
@@ -63,7 +62,7 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
 
   const htmlPreviewUnreachable = isRelayModeActive();
   const htmlPreviewRequest = React.useMemo(
-    () => (selectedFile?.path && isHtml && htmlViewMode === 'preview' && !runtime.isVSCode && !htmlPreviewUnreachable
+    () => (selectedFile?.path && isHtml && htmlViewMode === 'preview' && !htmlPreviewUnreachable
       ? {
         path: selectedFile.path,
         directory: root || '',
@@ -71,7 +70,7 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
         outsideWorkspace: selectedFileReadOptions.allowOutsideWorkspace,
       }
       : null),
-    [selectedFile?.path, isHtml, htmlViewMode, runtime.isVSCode, htmlPreviewUnreachable, root, fileContentRevision, selectedFileReadOptions.allowOutsideWorkspace],
+    [selectedFile?.path, isHtml, htmlViewMode, htmlPreviewUnreachable, root, fileContentRevision, selectedFileReadOptions.allowOutsideWorkspace],
   );
 
   const assetAuthErrorFallback = t('filesView.error.readFileFailed');

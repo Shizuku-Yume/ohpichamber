@@ -6,7 +6,6 @@ import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { openSubagentsPanel } from '@/components/chat/subagents/panel';
 import { useI18n } from '@/lib/i18n';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { resolveGlobalSessionDirectory } from '@/stores/globalSessionStructure';
 import { useUIStore } from '@/stores/useUIStore';
 import { WorkStatusCollapsibleSection } from './WorkStatusPrimitives';
@@ -32,7 +31,7 @@ export const WorkStatusSubagentsSection: React.FC<Props> = ({ sessionId, directo
   const rows = useSubagentRows(sessionId, directory);
   const setSectionExpanded = useUIStore((state) => state.setWorkStatusSectionExpanded);
   const isMobile = useUIStore((state) => state.isMobile);
-  const panelAvailable = !isMobile && !isVSCodeRuntime();
+  const panelAvailable = !isMobile;
 
   // Subagents appearing where there were none is the one moment this section
   // has something urgent to say, so it opens itself. Only on the empty→present

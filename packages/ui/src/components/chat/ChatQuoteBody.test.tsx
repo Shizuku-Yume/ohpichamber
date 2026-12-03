@@ -17,7 +17,7 @@ import { ComposerContextRows } from './composer/ui/ComposerContextRows';
 
 const unavailable = (): never => { throw new Error('Chat quote tests must not call runtime APIs'); };
 const runtimeApis: RuntimeAPIs = {
-  runtime: { platform: 'web', isDesktop: false, isVSCode: false },
+  runtime: { platform: 'web', isDesktop: false },
   get terminal() { return unavailable(); },
   get git() { return unavailable(); },
   get files() { return unavailable(); },

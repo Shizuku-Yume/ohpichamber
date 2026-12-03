@@ -17,7 +17,6 @@ import {
 import { selectCatalogLoadedForDirectory, selectProvidersForDirectory, useConfigStore } from '@/stores/useConfigStore';
 
 import { updateProjectSetup, updateSharedProjectSetup, type ProjectRef } from '@/lib/ohpichamberConfig';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { ensureSharedSetupTrusted, resetSharedSetupTrust } from '@/lib/sharedTrustConfirmation';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -265,7 +264,7 @@ export const ProjectGeneralTab: React.FC<{
 }> = ({ form, projectRef, setupState }) => (
   <>
     <ChatDefaultsSection form={form} />
-    {isVSCodeRuntime() ? null : <NotesTodosSection projectRef={projectRef} setupState={setupState} />}
+    <NotesTodosSection projectRef={projectRef} setupState={setupState} />
     <TeamFileSection projectRef={projectRef} setupState={setupState} />
   </>
 );

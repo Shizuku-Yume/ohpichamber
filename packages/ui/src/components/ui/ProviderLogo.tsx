@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { getProviderLogoFallbackIcon } from './providerLogoFallback';
 import { useUIStore } from '@/stores/useUIStore';
 import { customProviderIconName } from '@/lib/customProviderIcons';
-import { providerLogoUploadSupported, useUploadedProviderLogoUrl } from '@/lib/customProviderLogos';
+import { useUploadedProviderLogoUrl } from '@/lib/customProviderLogos';
 import { useGuestProviderLogo, useGuestProviderLogoUrl } from '@/lib/guests/provider-logos';
 import type { RuntimeObjectUrl } from '@/lib/runtimeObjectUrl';
 
@@ -39,7 +39,7 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
     const { src, onError: handleInternalError, hasLogo, isBundled } = useProviderLogo(providerId);
     const customIcon = useUIStore((state) => state.customProviderIcons[providerId]);
     const storedLogo = useUIStore((state) => state.customProviderLogos[providerId]);
-    const wantsUploadedLogo = Boolean(storedLogo) && !ignoreCustomIcon && providerLogoUploadSupported();
+    const wantsUploadedLogo = Boolean(storedLogo) && !ignoreCustomIcon;
     const themeVariant = useOptionalThemeSystem()?.currentTheme.metadata.variant === 'light' ? 'light' : 'dark';
     const uploadedLogo = useUploadedProviderLogoUrl(providerId, wantsUploadedLogo ? storedLogo : undefined, themeVariant);
     // Images the browser fetched but cannot draw (an SVG without its namespace).

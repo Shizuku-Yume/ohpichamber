@@ -2,7 +2,7 @@ import { afterAll, jest, spyOn } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { DesktopSettings } from '@/lib/desktop';
 
-export function directoryEnvironment(options: { home?: string; lastDirectory?: string; vscode?: boolean; fakeTimers?: boolean } = {}) {
+export function directoryEnvironment(options: { home?: string; lastDirectory?: string; fakeTimers?: boolean } = {}) {
   const browser = new Window({ url: 'https://local.test/' });
   const globals = ['window', 'document', 'navigator', 'location', 'localStorage', 'CustomEvent'] as const;
   const previous = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -10,7 +10,6 @@ export function directoryEnvironment(options: { home?: string; lastDirectory?: s
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: browser[key] });
   }
   if (options.home) Object.assign(browser, { __OHPICHAMBER_HOME__: options.home });
-  if (options.vscode) Object.assign(browser, { __VSCODE_CONFIG__: { workspaceFolder: '', workspaceFolders: [] } });
   if (options.lastDirectory) browser.localStorage.setItem('lastDirectory', options.lastDirectory);
   if (options.fakeTimers !== false) jest.useFakeTimers();
 

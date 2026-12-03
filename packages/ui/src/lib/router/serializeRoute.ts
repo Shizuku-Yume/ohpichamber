@@ -71,10 +71,6 @@ export function updateBrowserURL(
     return;
   }
 
-  if (isVSCodeContext()) {
-    return;
-  }
-
   if (!options.force && routeMatchesURL(state)) {
     return;
   }
@@ -93,11 +89,3 @@ export function updateBrowserURL(
   }
 }
 
-function isVSCodeContext(): boolean {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-
-  const win = window as { __VSCODE_CONFIG__?: unknown };
-  return win.__VSCODE_CONFIG__ !== undefined;
-}

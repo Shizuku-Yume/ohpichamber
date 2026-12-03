@@ -5,11 +5,11 @@ import { Streamdown } from 'streamdown';
 import { getMarkdownCjk, getMarkdownProcessingOptions, markdownMath } from './streamdownPlugins';
 
 const dom = new Window();
-function render(source: string, raw = false, vscode = false, singleTilde = false) {
+function render(source: string) {
   const html = renderToStaticMarkup(<Streamdown
     mode="static" parseIncompleteMarkdown={false} controls={false}
-    plugins={{ math: markdownMath, cjk: getMarkdownCjk(singleTilde) }}
-    {...getMarkdownProcessingOptions(raw, vscode, singleTilde)}
+    plugins={{ math: markdownMath, cjk: getMarkdownCjk(false) }}
+    {...getMarkdownProcessingOptions(false, false, false)}
     urlTransform={(value) => value}
     components={{
       a: ({ node: _node, ...props }) => <a {...props} />,

@@ -4,7 +4,6 @@ import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useSubagentsStore } from '@/stores/useSubagentsStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -146,7 +145,7 @@ export const TimelineNoticeCard: React.FC<TimelineNoticeCardProps> = ({
   }, [isTaskAsyncDelivery, notice, subagents, t]);
 
   const hasDetails = Boolean(notice.message || notice.details);
-  const showSubagentsPanelAction = isTaskAsyncDelivery && Boolean(effectiveDirectory) && !isMobile && !isVSCodeRuntime();
+  const showSubagentsPanelAction = isTaskAsyncDelivery && Boolean(effectiveDirectory) && !isMobile;
   return (
     <div
       data-timeline-notice=""

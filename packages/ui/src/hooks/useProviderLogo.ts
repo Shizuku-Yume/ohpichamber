@@ -1,5 +1,4 @@
 import { useState, useCallback, useEffect } from 'react';
-import { providerLogoUploadSupported } from '@/lib/customProviderLogos';
 import { guestProviderLogoOf } from '@/lib/guests/provider-logos';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -163,7 +162,7 @@ const resolveProviderLogoSrc = (providerId: string | null | undefined): string |
 
 const preloadProviderLogo = (providerId: string | null | undefined): void => {
     if (typeof Image === 'undefined') return;
-    if (providerId && providerLogoUploadSupported() && useUIStore.getState().customProviderLogos[providerId]) return;
+    if (providerId && useUIStore.getState().customProviderLogos[providerId]) return;
     if (providerId && guestProviderLogoOf(providerLogoIds(providerId))) return;
     const src = resolveProviderLogoSrc(providerId);
     if (!src || PRELOADED_LOGO_SRCS.has(src)) return;

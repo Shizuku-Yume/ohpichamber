@@ -1,6 +1,6 @@
 import React from 'react';
 import { useUIStore } from '@/stores/useUIStore';
-import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+import { isDesktopShell } from '@/lib/desktop';
 import { toast } from '@/components/ui';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { useWaitingBlink } from '@/hooks/useDurationTicker';
@@ -43,13 +43,12 @@ const TEMPLATE_EVENT_LABEL_KEYS = {
 export const NotificationSettings: React.FC = () => {
   const { t } = useI18n();
   const isDesktop = React.useMemo(() => isDesktopShell(), []);
-  const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
   const isNativeApp = React.useMemo(() => {
     if (typeof window === 'undefined') return false;
     const capacitor = (window as typeof window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
     return capacitor?.isNativePlatform?.() === true || window.location.protocol === 'capacitor:';
   }, []);
-  const isBrowser = !isDesktop && !isVSCode && !isNativeApp;
+  const isBrowser = !isDesktop && !isNativeApp;
   const nativeNotificationsEnabled = useUIStore(state => state.nativeNotificationsEnabled);
   const setNativeNotificationsEnabled = useUIStore(state => state.setNativeNotificationsEnabled);
   const notificationMode = useUIStore(state => state.notificationMode);
@@ -174,7 +173,7 @@ export const NotificationSettings: React.FC = () => {
   const localOnlyDevice = pushLocalOnly === 'device';
   const pushLocalOnlyHintKey = pushDeliveryLocalOnlyHintKey(pushLocalOnly);
 
-  const canShowNotifications = isDesktop || isVSCode || (isNativeApp && !localOnlyDevice) || (isBrowser && typeof Notification !== 'undefined' && Notification.permission === 'granted');
+  const canShowNotifications = isDesktop || (isNativeApp && !localOnlyDevice) || (isBrowser && typeof Notification !== 'undefined' && Notification.permission === 'granted');
 
   const updateTemplate = (
     event: 'completion' | 'error' | 'question' | 'subtask',
@@ -487,159 +486,155 @@ export const NotificationSettings: React.FC = () => {
 
   return (
     <>
+      <SettingsSection
+        settingsItem="notifications.delivery"
+        title={t('settings.notifications.page.delivery.title')}
+      >
+        <div className={SETTINGS_SPACE_CHECKBOX_CLASS}>
+          <SettingsCheckboxRow
+            checked={nativeNotificationsEnabled && canShowNotifications}
+            onChange={(checked) => {
+              void handleToggleChange(checked);
+            }}
+            label={t('settings.notifications.page.delivery.enableLabel')}
+            disabled={localOnlyDevice}
+            description={pushLocalOnlyHintKey ? t(pushLocalOnlyHintKey) : undefined}
+            info={
+              isBrowser
+                ? t('settings.notifications.page.delivery.browserPermissionHint')
+                : undefined
+            }
+            ariaLabel={t('settings.notifications.page.delivery.enableAria')}
+            labelAccessory={(nativeNotificationsEnabled && canShowNotifications) || localOnlyDevice ? undefined : (
+              <SettingsNewBadge items={['notifications.events', 'notifications.pullRequests']} />
+            )}
+          />
+
+          {nativeNotificationsEnabled && canShowNotifications && !isNativeApp && (
+            <>
+              <SettingsCheckboxRow
+                checked={notificationMode === 'always'}
+                onChange={(checked) => setNotificationMode(checked ? 'always' : 'hidden-only')}
+                label={t('settings.notifications.page.delivery.focusedLabel')}
+                ariaLabel={t('settings.notifications.page.delivery.focusedAria')}
+              />
+
+              <div className="py-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleTestNotification()}
+                >
+                  {t('settings.notifications.page.delivery.testAction')}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+
+        {isBrowser && (
+          <div className="mt-1">
+            {notificationPermission === 'denied' && (
+              <p className="typography-meta text-[var(--status-error)] mt-1">
+                {t('settings.notifications.page.delivery.permissionDenied')}
+              </p>
+            )}
+            {notificationPermission === 'granted' && !nativeNotificationsEnabled && (
+              <p className="typography-meta text-muted-foreground mt-1">
+                {t('settings.notifications.page.delivery.permissionGrantedButDisabled')}
+              </p>
+            )}
+          </div>
+        )}
+
+        {isNativeApp && nativePushStatus?.available === false && (
+          // Remote push is the native app's only channel. Without a relay the server
+          // sends nothing, so the page names the setting that turns it on.
+          <p className="typography-meta mt-1 text-[var(--status-warning)]">
+            {nativePushStatus.reason === 'relay-url-missing'
+              ? t('settings.notifications.page.push.nativeUnavailableRelay', { setting: nativePushStatus.relaySetting })
+              : t('settings.notifications.page.push.nativeUnavailableDirect', {
+                setting: nativePushStatus.relaySetting,
+                disabled: nativePushStatus.disabledSetting,
+              })}
+          </p>
+        )}
+      </SettingsSection>
+
+      {nativeNotificationsEnabled && canShowNotifications && (
         <SettingsSection
-          settingsItem="notifications.delivery"
-          title={t('settings.notifications.page.delivery.title')}
+          settingsItem="notifications.events"
+          title={t('settings.notifications.page.events.title')}
         >
           <div className={SETTINGS_SPACE_CHECKBOX_CLASS}>
             <SettingsCheckboxRow
-              checked={nativeNotificationsEnabled && canShowNotifications}
-              onChange={(checked) => {
-                void handleToggleChange(checked);
-              }}
-              label={t('settings.notifications.page.delivery.enableLabel')}
-              disabled={localOnlyDevice}
-              description={pushLocalOnlyHintKey ? t(pushLocalOnlyHintKey) : undefined}
-              info={
-                isBrowser
-                  ? t('settings.notifications.page.delivery.browserPermissionHint')
-                  : isVSCode
-                    ? t('settings.notifications.page.delivery.vscodeHint')
-                    : undefined
-              }
-              ariaLabel={t('settings.notifications.page.delivery.enableAria')}
-              labelAccessory={(nativeNotificationsEnabled && canShowNotifications) || localOnlyDevice ? undefined : (
-                <SettingsNewBadge items={['notifications.events', ...(isVSCode ? [] : ['notifications.pullRequests'])]} />
-              )}
+              checked={notifyOnCompletion}
+              onChange={setNotifyOnCompletion}
+              label={t('settings.notifications.page.events.completionLabel')}
+              ariaLabel={t('settings.notifications.page.events.completionAria')}
             />
-
-            {nativeNotificationsEnabled && canShowNotifications && !isNativeApp && (
-              <>
-                <SettingsCheckboxRow
-                  checked={notificationMode === 'always'}
-                  onChange={(checked) => setNotificationMode(checked ? 'always' : 'hidden-only')}
-                  label={t('settings.notifications.page.delivery.focusedLabel')}
-                  ariaLabel={t('settings.notifications.page.delivery.focusedAria')}
-                />
-
-                <div className="py-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void handleTestNotification()}
-                  >
-                    {t('settings.notifications.page.delivery.testAction')}
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
-
-          {isBrowser && (
-            <div className="mt-1">
-              {notificationPermission === 'denied' && (
-                <p className="typography-meta text-[var(--status-error)] mt-1">
-                  {t('settings.notifications.page.delivery.permissionDenied')}
-                </p>
-              )}
-              {notificationPermission === 'granted' && !nativeNotificationsEnabled && (
-                <p className="typography-meta text-muted-foreground mt-1">
-                  {t('settings.notifications.page.delivery.permissionGrantedButDisabled')}
-                </p>
-              )}
-            </div>
-          )}
-
-          {isNativeApp && nativePushStatus?.available === false && (
-            // Remote push is the native app's only channel. Without a relay the server
-            // sends nothing, so the page names the setting that turns it on.
-            <p className="typography-meta mt-1 text-[var(--status-warning)]">
-              {nativePushStatus.reason === 'relay-url-missing'
-                ? t('settings.notifications.page.push.nativeUnavailableRelay', { setting: nativePushStatus.relaySetting })
-                : t('settings.notifications.page.push.nativeUnavailableDirect', {
-                  setting: nativePushStatus.relaySetting,
-                  disabled: nativePushStatus.disabledSetting,
-                })}
-            </p>
-          )}
-        </SettingsSection>
-
-        {nativeNotificationsEnabled && canShowNotifications && (
-          <SettingsSection
-            settingsItem="notifications.events"
-            title={t('settings.notifications.page.events.title')}
-          >
-            <div className={SETTINGS_SPACE_CHECKBOX_CLASS}>
-              <SettingsCheckboxRow
-                checked={notifyOnCompletion}
-                onChange={setNotifyOnCompletion}
-                label={t('settings.notifications.page.events.completionLabel')}
-                ariaLabel={t('settings.notifications.page.events.completionAria')}
-              />
-              {!isVSCode && (
-                <SettingsCheckboxRow
-                  settingsItem="notifications.pullRequests"
-                  checked={notifyOnPullRequests}
-                  onChange={setNotifyOnPullRequests}
-                  label={t('settings.notifications.pullRequests.label')}
-                  info={t('settings.notifications.pullRequests.info')}
-                />
-              )}
-
-              <SettingsCheckboxRow
-                checked={notifyOnSubtasks}
-                onChange={setNotifyOnSubtasks}
-                label={t('settings.notifications.page.events.subtaskLabel')}
-                ariaLabel={t('settings.notifications.page.events.subtaskAria')}
-              />
-
-              <SettingsCheckboxRow
-                checked={notifyOnError}
-                onChange={setNotifyOnError}
-                label={t('settings.notifications.page.events.errorLabel')}
-                ariaLabel={t('settings.notifications.page.events.errorAria')}
-              />
-
-              <SettingsCheckboxRow
-                checked={notifyOnQuestion}
-                onChange={setNotifyOnQuestion}
-                label={t('settings.notifications.page.events.questionLabel')}
-                ariaLabel={t('settings.notifications.page.events.questionAria')}
-              />
-            </div>
-          </SettingsSection>
-        )}
-
-        {isBrowser && (
-          <SettingsSection
-            settingsItem="notifications.push"
-            title={t('settings.notifications.page.push.title')}
-          >
             <SettingsCheckboxRow
-              checked={pushSupported ? pushSubscribed : false}
-              disabled={!pushSupported || pushBusy}
-              onChange={(checked) => {
-                if (checked) {
-                  void handleEnableBackgroundNotifications();
-                } else {
-                  void handleDisableBackgroundNotifications();
-                }
-              }}
-              label={t('settings.notifications.page.push.enableLabel')}
-              description={!pushSupported ? t('settings.notifications.page.push.unsupportedHint') : undefined}
-              info={pushSupported ? t('settings.notifications.page.push.supportedHint') : undefined}
-              ariaLabel={t('settings.notifications.page.push.enableAria')}
-              labelAccessory={
-                pushBusy ? (
-                  <span className={cn('inline-block h-1.5 w-1.5 rounded-full bg-current text-muted-foreground', pushBusyBlink)} aria-label={t('settings.notifications.page.push.loadingAria')} />
-                ) : null
-              }
+              settingsItem="notifications.pullRequests"
+              checked={notifyOnPullRequests}
+              onChange={setNotifyOnPullRequests}
+              label={t('settings.notifications.pullRequests.label')}
+              info={t('settings.notifications.pullRequests.info')}
             />
-          </SettingsSection>
-        )}
 
-        {nativeNotificationsEnabled && canShowNotifications && !isNativeApp && (
+            <SettingsCheckboxRow
+              checked={notifyOnSubtasks}
+              onChange={setNotifyOnSubtasks}
+              label={t('settings.notifications.page.events.subtaskLabel')}
+              ariaLabel={t('settings.notifications.page.events.subtaskAria')}
+            />
+
+            <SettingsCheckboxRow
+              checked={notifyOnError}
+              onChange={setNotifyOnError}
+              label={t('settings.notifications.page.events.errorLabel')}
+              ariaLabel={t('settings.notifications.page.events.errorAria')}
+            />
+
+            <SettingsCheckboxRow
+              checked={notifyOnQuestion}
+              onChange={setNotifyOnQuestion}
+              label={t('settings.notifications.page.events.questionLabel')}
+              ariaLabel={t('settings.notifications.page.events.questionAria')}
+            />
+          </div>
+        </SettingsSection>
+      )}
+
+      {isBrowser && (
+        <SettingsSection
+          settingsItem="notifications.push"
+          title={t('settings.notifications.page.push.title')}
+        >
+          <SettingsCheckboxRow
+            checked={pushSupported ? pushSubscribed : false}
+            disabled={!pushSupported || pushBusy}
+            onChange={(checked) => {
+              if (checked) {
+                void handleEnableBackgroundNotifications();
+              } else {
+                void handleDisableBackgroundNotifications();
+              }
+            }}
+            label={t('settings.notifications.page.push.enableLabel')}
+            description={!pushSupported ? t('settings.notifications.page.push.unsupportedHint') : undefined}
+            info={pushSupported ? t('settings.notifications.page.push.supportedHint') : undefined}
+            ariaLabel={t('settings.notifications.page.push.enableAria')}
+            labelAccessory={
+              pushBusy ? (
+                <span className={cn('inline-block h-1.5 w-1.5 rounded-full bg-current text-muted-foreground', pushBusyBlink)} aria-label={t('settings.notifications.page.push.loadingAria')} />
+              ) : null
+            }
+          />
+        </SettingsSection>
+      )}
+
+      {nativeNotificationsEnabled && canShowNotifications && !isNativeApp && (
         <SettingsSection
           title={t('settings.notifications.page.template.title')}
           description={(
@@ -685,7 +680,7 @@ export const NotificationSettings: React.FC = () => {
             ))}
           </SettingsTwoColumn>
         </SettingsSection>
-        )}
+      )}
     </>
   );
 };

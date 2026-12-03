@@ -98,12 +98,12 @@ const windowsChatDirectory = String.raw`C:\Users\example\.config\ohpichamber\cha
 const knownDirectories = new Set(['/repo/a', '/repo/b', windowsChatDirectory]);
 
 // The collection's own wiring: scope, metadata, the shared hook, the row model, the rows.
-function Search({ mobile = false, vscode = false }: { mobile?: boolean; vscode?: boolean }) {
+function Search({ mobile = false }: { mobile?: boolean }) {
   const [text, updateText] = React.useState('needle');
   const [scopeChoice, updateScope] = React.useState<SearchScope>('everything');
   setQuery = updateText;
   setScope = updateScope;
-  const scope = React.useMemo(() => resolveSidebarSearchScope({ projects, worktrees, knownDirectories: vscode ? new Set(['/repo/a']) : knownDirectories, isVSCode: vscode }), [vscode]);
+  const scope = React.useMemo(() => resolveSidebarSearchScope({ projects, worktrees, knownDirectories }), []);
   const metadata = React.useMemo(() => sidebarSearchMetadata({ sessions: [...sessions, ...archivedSessions], isAdmitted: scope.isAdmitted, owners: fixture.sessionOwnerById, projects, worktrees }), [scope]);
   const query = searchScopeQuery(scopeChoice);
   const search = useSidebarConversationSearch({ enabled: scope.available, text, searchIn: query.searchIn, author: query.author, metadataItems: metadata, directories: scope.directories, isAdmitted: scope.isAdmitted });

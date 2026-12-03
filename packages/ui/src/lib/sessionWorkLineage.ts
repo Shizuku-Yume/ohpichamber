@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { Session } from '@ohpichamber/agent-contract';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { parseMetadata } from '@/lib/metadataParse';
 import { normalizePath } from '@/lib/pathNormalization';
 import { getOriginalSessionID, isReviewSession } from '@/lib/sessionReviewMetadata';
@@ -31,7 +30,7 @@ export const resolveSessionNestingParentId = (
  session: Session,
  lookup: (sessionId: string) => Session | undefined,
 ): string | null => {
- if (isVSCodeRuntime() || session.archivedAt || isMultiRunLane(session)) return null;
+ if (session.archivedAt || isMultiRunLane(session)) return null;
  if (session.parentSessionId) return session.parentSessionId;
  const originId = getSessionOriginId(session);
  if (!originId || originId === session.sessionId) return null;

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { useRuntimeObjectUrl, type RuntimeObjectUrl } from '@/lib/runtimeObjectUrl';
 
@@ -13,8 +12,6 @@ export const customProviderLogoSchema = z.object({
 });
 
 export type CustomProviderLogo = z.infer<typeof customProviderLogoSchema>;
-
-export const providerLogoUploadSupported = (): boolean => !isVSCodeRuntime();
 
 const logoPath = (providerId: string) => `/api/provider/${encodeURIComponent(providerId)}/logo`;
 

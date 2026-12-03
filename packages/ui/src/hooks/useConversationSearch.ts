@@ -1,6 +1,5 @@
 import * as React from 'react';
 
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { type ConversationContentHit, type MessageSearchRole, readMessageSearchStatus, searchConversations } from '@/lib/messageSearch';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import type { ConversationMetadata, MetadataMatch } from '@/lib/search/conversationSearch';
@@ -9,11 +8,11 @@ import type { MatchRange } from '@/lib/search/matchSegments';
 import type { OmniAuthor, OmniLifecycle, OmniSearchIn } from '@/lib/search/omniQuery';
 import { useUIStore } from '@/stores/useUIStore';
 
-export type ConversationResult = { sessionId: string; title: string; titleRanges: ReadonlyArray<MatchRange>; directory: string | null; archived: boolean;   updatedAt: number | null; metadata: MetadataMatch | null; excerpt: { messageId: string; role: MessageSearchRole; snippet: string; createdAt: number } | null; moreMatches: number };
+export type ConversationResult = { sessionId: string; title: string; titleRanges: ReadonlyArray<MatchRange>; directory: string | null; archived: boolean; updatedAt: number | null; metadata: MetadataMatch | null; excerpt: { messageId: string; role: MessageSearchRole; snippet: string; createdAt: number } | null; moreMatches: number };
 export type ContentSearchStatus =
   | { kind: 'idle' } | { kind: 'off' } | { kind: 'unsupported' } | { kind: 'failed' } | { kind: 'too-short' } | { kind: 'loading' } | { kind: 'ready'; indexing: { done: number; total: number } | null; lifecycleComplete: boolean; hasMore: boolean; pageError?: boolean } | { kind: 'error' };
 
-type Options = { enabled: boolean; text: string; lifecycle: OmniLifecycle; searchIn: OmniSearchIn; author: OmniAuthor; metadataItems: ReadonlyArray<ConversationMetadata>; directories?: readonly string[]; isAdmitted: (directory: string | null, sessionId?: string) => boolean;   branchOnly?: boolean; contentDebounceMs?: number; pageSize?: number };
+type Options = { enabled: boolean; text: string; lifecycle: OmniLifecycle; searchIn: OmniSearchIn; author: OmniAuthor; metadataItems: ReadonlyArray<ConversationMetadata>; directories?: readonly string[]; isAdmitted: (directory: string | null, sessionId?: string) => boolean; branchOnly?: boolean; contentDebounceMs?: number; pageSize?: number };
 type ContentState = { key: string; hits: ConversationContentHit[]; totals: { sessions: number; byDirectory: Record<string, number> } | null; next: string | null; status: ContentSearchStatus };
 const idle: ContentState = { key: '', hits: [], totals: null, next: null, status: { kind: 'idle' } };
 const EMPTY_MATCHES: MetadataMatch[] = [];
@@ -42,7 +41,7 @@ export function useConversationSearch({ enabled, text, lifecycle, searchIn, auth
   const [content, setContent] = React.useState<ContentState>(idle);
   const [pagingKey, setPagingKey] = React.useState<string | null>(null);
   const metadataIdsKey = canCount ? [...metadataIds].sort().join('\n') : 'too-many';
-  const requestKey = `${runtimeKey}\0${enabled}\0${text}\0${lifecycle}\0${searchIn}\0${(directories ?? []).join('\n')}\0${normalizedAuthor}\0${reasoningAvailable}\0${messageSearchEnabled}\0${isVSCodeRuntime()}\0${metadataIdsKey}`;
+  const requestKey = `${runtimeKey}\0${enabled}\0${text}\0${lifecycle}\0${searchIn}\0${(directories ?? []).join('\n')}\0${normalizedAuthor}\0${reasoningAvailable}\0${messageSearchEnabled}\0${metadataIdsKey}`;
   const requestKeyRef = React.useRef(requestKey);
   const scopeRef = React.useRef({ directories, exclude: canCount ? metadataIds : undefined });
   scopeRef.current = { directories, exclude: canCount ? metadataIds : undefined };
@@ -60,7 +59,6 @@ export function useConversationSearch({ enabled, text, lifecycle, searchIn, auth
     pageControllerRef.current = null;
     if (!enabled || !text.trim() || searchIn === 'titles') { setContent({ ...idle, key: requestKey }); return; }
     if (!messageSearchEnabled) { setContent({ ...idle, key: requestKey, status: { kind: 'off' } }); return; }
-    if (isVSCodeRuntime()) { setContent({ ...idle, key: requestKey, status: { kind: 'unsupported' } }); return; }
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
       setContent({ ...idle, key: requestKey, status: { kind: 'loading' } });

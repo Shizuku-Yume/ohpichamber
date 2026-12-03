@@ -18,7 +18,6 @@ import {
 } from '@/components/sections/projects/useProjectIdentityForm';
 import { useProjectIdentityAutoSave } from '@/components/sections/projects/useProjectIdentityAutoSave';
 import type { ProjectEntry } from '@/lib/api/types';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 
 type ProjectSettingsPanelProps = {
@@ -54,23 +53,21 @@ export const ProjectSettingsPanel: React.FC<ProjectSettingsPanelProps> = ({
 
   const projectRef = React.useMemo(() => ({ id: project.id, path: project.path }), [project.id, project.path]);
   const setupState = useProjectSetup(projectRef);
-  const hasEnvironment = !isVSCodeRuntime();
-  const activeTab = tab === 'environment' && !hasEnvironment ? 'general' : tab;
 
   const tabs = React.useMemo<SortableTabsStripItem[]>(() => {
-    const ids: ProjectSettingsTab[] = ['general', 'actions', 'worktrees', ...(hasEnvironment ? ['environment' as const] : [])];
+    const ids: ProjectSettingsTab[] = ['general', 'actions', 'worktrees', 'environment'];
     return ids.map((id) => ({
       id,
       label: t(`settings.projects.tab.${id}`),
       accessory: <SettingsNewBadge items={projectSettingsTabAnchors(id)} />,
     }));
-  }, [hasEnvironment, t]);
+  }, [t]);
 
   const header = <ProjectSettingsHeader form={form} />;
   const tabStrip = (
     <SortableTabsStrip
       items={tabs}
-      activeId={activeTab}
+      activeId={tab}
       onSelect={(id) => {
         if (isProjectSettingsTab(id)) onTabChange(id);
       }}
@@ -83,10 +80,10 @@ export const ProjectSettingsPanel: React.FC<ProjectSettingsPanelProps> = ({
   );
   const tabContent = (
     <>
-      {activeTab === 'general' ? <ProjectGeneralTab form={form} projectRef={projectRef} setupState={setupState} /> : null}
-      {activeTab === 'actions' ? <ProjectActionsTab setupState={setupState} /> : null}
-      {activeTab === 'worktrees' ? <ProjectWorktreesTab projectRef={projectRef} setupState={setupState} onOpenWorktrees={onOpenWorktrees} /> : null}
-      {activeTab === 'environment' ? <ProjectEnvironmentSection projectRef={projectRef} /> : null}
+      {tab === 'general' ? <ProjectGeneralTab form={form} projectRef={projectRef} setupState={setupState} /> : null}
+      {tab === 'actions' ? <ProjectActionsTab setupState={setupState} /> : null}
+      {tab === 'worktrees' ? <ProjectWorktreesTab projectRef={projectRef} setupState={setupState} onOpenWorktrees={onOpenWorktrees} /> : null}
+      {tab === 'environment' ? <ProjectEnvironmentSection projectRef={projectRef} /> : null}
     </>
   );
 

@@ -4,7 +4,6 @@ import { Icon } from '@/components/icon/Icon';
 import { BusyDots } from '@/components/ui/busy-dots';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import { groupWorkflowAgentsByPhase, type WorkflowRun } from '@/lib/workflows/model';
 import { openWorkflowRunInPanel } from '@/lib/workflows/panel';
@@ -49,7 +48,7 @@ const WorkflowRunCardBody: React.FC<{ run: WorkflowRun }> = ({ run }) => {
   const phases = React.useMemo(() => groupWorkflowAgentsByPhase(run), [run]);
   const busy = pending === run.id;
   const isMobile = useUIStore((state) => state.isMobile);
-  const panelAvailable = !isMobile && !isVSCodeRuntime();
+  const panelAvailable = !isMobile;
 
   return (
     <div data-component="workflow-run" className="my-2 oc-tile rounded-xl px-3 py-2.5">

@@ -12,7 +12,6 @@ import type { IconName } from '@/components/icon/icons';
 import { useI18n } from '@/lib/i18n';
 import { useSubagentsStore } from '@/stores/useSubagentsStore';
 import { openSubagentsPanel } from '@/components/chat/subagents/panel';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { OpenSubtaskButton } from './OpenSubtaskButton';
 import { isActiveCallStatus, taskResultDetailsSchema } from './types';
@@ -131,7 +130,7 @@ export const TaskToolSessions: React.FC<{
     };
 
     const isAsyncRunning = parsedDetails?.async?.state === 'running' || isActiveCallStatus(call.status);
-    const showPanelButton = !isMobile && !isVSCodeRuntime() && (children.length > 0 || progressFallback.length > 0);
+    const showPanelButton = !isMobile && (children.length > 0 || progressFallback.length > 0);
 
     return (
         <div className="mb-2 space-y-1 typography-meta">

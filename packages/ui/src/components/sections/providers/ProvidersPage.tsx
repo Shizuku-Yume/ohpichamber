@@ -55,7 +55,7 @@ import {
 import { CUSTOM_PROVIDER_ID, type CustomProviderPersistPlan } from './custom-provider-form';
 import { problemMessage } from '@/lib/problemMessage';
 import { ProviderLogoImageControl } from './ProviderLogoImageControl';
-import { providerLogoUploadSupported, removeProviderLogo, uploadProviderLogo } from '@/lib/customProviderLogos';
+import { removeProviderLogo, uploadProviderLogo } from '@/lib/customProviderLogos';
 import type { CustomProviderLogoPlan } from './custom-provider-form';
 import { ProviderOptionsSection } from './ProviderOptionsSection';
 import { providerOptionSettingIds } from './providerOptionRows';
@@ -459,7 +459,7 @@ function ProviderDetail({
         <ProviderOptionsSection providerId={provider.providerId} />
       ) : null}
 
-      {providerLogoUploadSupported() && (!detail?.configuration || enterprise) ? (
+      {(!detail?.configuration || enterprise) ? (
         <SettingsSection
           title={t('settings.providers.page.logo.title')}
           info={t('settings.providers.page.logo.info')}
@@ -865,7 +865,7 @@ export const ProvidersPage: React.FC = () => {
 
   const [logoBusyId, setLogoBusyId] = React.useState<string | null>(null);
   const applyLogoPlan = async (providerId: string, logoPlan: CustomProviderLogoPlan) => {
-    if (logoPlan.kind === 'keep' || !providerLogoUploadSupported()) return;
+    if (logoPlan.kind === 'keep') return;
     if (logoPlan.kind === 'remove' && !useUIStore.getState().customProviderLogos[providerId]) return;
     setLogoBusyId(providerId);
     try {

@@ -27,7 +27,7 @@ import { LIVE_BROWSER_TABS_MAX, LIVE_BROWSER_TABS_MIN } from '@/lib/browser/live
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import type { TerminalShellOption } from '@/lib/api/types';
 import { parseVimMappings } from '@/lib/codemirror/vimMappings';
-import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+import { isDesktopShell } from '@/lib/desktop';
 import { useDeviceInfo } from '@/lib/device';
 import { setDirectoryShowHidden, useDirectoryShowHidden } from '@/lib/directoryShowHidden';
 import { useI18n } from '@/lib/i18n';
@@ -45,7 +45,6 @@ import { MobileWorkspaceTabsSettings } from './MobileWorkspaceTabsSettings';
 const FilesAndEditorSection: React.FC = () => {
   const { t } = useI18n();
   const { isMobile } = useDeviceInfo();
-  const isVSCode = isVSCodeRuntime();
   const fileEditorKeymap = useUIStore((state) => state.fileEditorKeymap);
   const setFileEditorKeymap = useUIStore((state) => state.setFileEditorKeymap);
   const fileEditorVimMappings = useUIStore((state) => state.fileEditorVimMappings);
@@ -70,7 +69,7 @@ const FilesAndEditorSection: React.FC = () => {
     window.dispatchEvent(new CustomEvent('ohpichamber:file-viewer-preview-mode-changed', { detail: { enabled } }));
   }, [setFileViewerPreview]);
 
-  const showTreeControls = !isVSCode && !isMobile;
+  const showTreeControls = !isMobile;
 
   return (
     <SettingsSection title={t('settings.layout.general.files.title')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
@@ -147,15 +146,13 @@ const FilesAndEditorSection: React.FC = () => {
             settingsItem="appearance.confirm-file-tree-move"
           />
         ) : null}
-        {!isVSCode ? (
-          <SettingsCheckboxRow
-            checked={directoryShowHidden}
-            onChange={setDirectoryShowHidden}
-            label={t('settings.ohpichamber.visual.field.showDotfiles')}
-            ariaLabel={t('settings.ohpichamber.visual.field.showDotfilesAria')}
-            settingsItem="chat.dotfiles"
-          />
-        ) : null}
+        <SettingsCheckboxRow
+          checked={directoryShowHidden}
+          onChange={setDirectoryShowHidden}
+          label={t('settings.ohpichamber.visual.field.showDotfiles')}
+          ariaLabel={t('settings.ohpichamber.visual.field.showDotfilesAria')}
+          settingsItem="chat.dotfiles"
+        />
         <SettingsCheckboxRow
           checked={fileViewerPreview}
           onChange={handleFileViewerPreviewChange}
@@ -394,7 +391,6 @@ const PanelsAndLinksSection: React.FC = () => {
 
 export const GeneralInterfaceSettings: React.FC = () => {
   const { isMobile } = useDeviceInfo();
-  if (isVSCodeRuntime()) return null;
   return (
     <>
       <PanelsAndLinksSection />
@@ -433,6 +429,6 @@ export const GeneralPowerSettings: React.FC = () => {
 export const GeneralFilesAndTerminalSettings: React.FC = () => (
   <>
     <FilesAndEditorSection />
-    {isVSCodeRuntime() ? null : <TerminalSection />}
+    <TerminalSection />
   </>
 );

@@ -82,7 +82,6 @@ const Harness = ({ inputs, capture }: { inputs: Inputs; capture: (sections: Sect
     globalActiveSessions: allSessions,
     liveSessions: [],
     knownDirectories,
-    isVSCode: false,
     pinnedSessionIds: stableMaps.pinnedSessionIds,
     sessionOrderRanks: inputs.ranks,
   });
@@ -101,7 +100,6 @@ const Harness = ({ inputs, capture }: { inputs: Inputs; capture: (sections: Sect
     pinnedSessionIds: stableMaps.pinnedSessionIds,
     sessionOrderRanks: inputs.ranks,
     gitBranches: stableMaps.gitBranches,
-    isVSCode: false,
     sessionOwners: inputs.owners,
     sessionById: projection.sessionById,
     childrenMap: projection.childrenMap,

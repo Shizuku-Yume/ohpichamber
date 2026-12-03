@@ -23,7 +23,6 @@ type Args = {
   pinnedSessionIds: Set<string>;
   sessionOrderRanks: ReadonlyMap<string, number>;
   gitBranches: Map<string, string | null>;
-  isVSCode: boolean;
   sessionById: ReadonlyMap<string, Session>;
   childrenMap: ReadonlyMap<string, readonly Session[]>;
   nestedSessionIds: ReadonlySet<string>;
@@ -80,7 +79,7 @@ export const useSessionGrouping = (args: Args) => {
       const sessionMap = sessionByIdRef.current;
 
       const worktreeByPath = buildProjectWorktreeIndex(availableWorktrees, normalizedProjectRoot);
-      const projectSpaces = (normalizedProjectRoot && !args.isVSCode ? args.spacesByProject?.get(normalizedProjectRoot) : undefined) ?? [];
+      const projectSpaces = (normalizedProjectRoot ? args.spacesByProject?.get(normalizedProjectRoot) : undefined) ?? [];
       const spaceByDirectory = new Map<string, SpaceMark>();
       for (const space of projectSpaces) {
         const directory = normalizePath(space.directory);
@@ -152,7 +151,6 @@ export const useSessionGrouping = (args: Args) => {
 
       const getGroupKey = (session: Session) => {
         if (session.archivedAt !== undefined) return archivedKey;
-        if (args.isVSCode) return normalizedProjectRoot ?? '__project_root__';
         if (args.runKeyBySessionId?.has(session.sessionId)) return normalizedProjectRoot ?? '__project_root__';
         const resolvedScope = sessionOwners?.get(session.sessionId)?.scopeDirectory;
         if (resolvedScope) {
@@ -236,7 +234,7 @@ export const useSessionGrouping = (args: Args) => {
         return compareWorktreeLabels(a, b);
       });
 
-      const worktreeGroups = args.isVSCode ? [] : sortedWorktrees;
+      const worktreeGroups = sortedWorktrees;
       worktreeGroups.forEach((meta) => {
         const directory = normalizePath(meta.path) ?? meta.path;
         const currentBranch = gitBranchesRef.current.get(directory)?.trim() || null;
@@ -284,14 +282,14 @@ export const useSessionGrouping = (args: Args) => {
           isArchivedBucket: true,
           worktree: null,
           directory: null,
-          folderScopeKey: !args.isVSCode && normalizedProjectRoot ? getArchivedScopeKey(normalizedProjectRoot) : null,
+          folderScopeKey: normalizedProjectRoot ? getArchivedScopeKey(normalizedProjectRoot) : null,
           sessions: archivedSessions,
         });
       }
 
       return groups;
     },
-    [args.homeDirectory, args.worktreeMetadata, args.isVSCode, sessionOwners, args.spacesByProject, args.runKeyBySessionId, showSubagentSessions, t],
+    [args.homeDirectory, args.worktreeMetadata, sessionOwners, args.spacesByProject, args.runKeyBySessionId, showSubagentSessions, t],
   );
 
   const getGroupingSessions = React.useCallback((projectSessions: readonly Session[]): Session[] => {

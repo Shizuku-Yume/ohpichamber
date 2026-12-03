@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOptionalThemeSystem } from '@/contexts/useThemeSystem';
 import { useMessageSelectionEscape } from '@/hooks/useMessageSelectionLifetime';
-import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useI18n } from '@/lib/i18n';
 import { problemMessage } from '@/lib/problemMessage';
 import { cn } from '@/lib/utils';
@@ -36,7 +35,6 @@ const exportWidthOf = (column: HTMLElement | null): number => {
 export const MessageSelectionBar: React.FC<MessageSelectionBarProps> = ({ sessionId, directory, isMobile, radius }) => {
     const { t } = useI18n();
     const keys = useMessageSelectionKeys(sessionId);
-    const vscode = useRuntimeAPIs().vscode;
     const theme = useOptionalThemeSystem()?.currentTheme;
     const readLoadedRecords = useLoadedSessionMessageRecords();
     const loadCompleteRecords = useSessionMessageRecordsForExport();
@@ -82,7 +80,6 @@ export const MessageSelectionBar: React.FC<MessageSelectionBarProps> = ({ sessio
                     width: exportWidthOf(column),
                     syntaxStyle: column?.closest('.chat-scroll')?.querySelector('[data-markdown-content]')?.getAttribute('style') ?? null,
                     theme,
-                    vscode,
                 });
                 if (result === 'canceled') return;
                 toast.success(t('chat.messageBody.toast.imageSaved'));
@@ -94,7 +91,7 @@ export const MessageSelectionBar: React.FC<MessageSelectionBarProps> = ({ sessio
         } finally {
             setBusy(null);
         }
-    }, [busy, keys.size, resolveUnits, t, theme, vscode]);
+    }, [busy, keys.size, resolveUnits, t, theme]);
 
     const nothingSelected = keys.size === 0;
     const buttonSize = isMobile ? 'lg' : 'default';

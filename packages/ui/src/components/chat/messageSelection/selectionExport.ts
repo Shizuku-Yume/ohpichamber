@@ -1,4 +1,3 @@
-import type { VSCodeAPI } from '@/lib/api/types';
 import type { Theme } from '@/types/theme';
 import { copyMarkdownToClipboard } from '@/lib/clipboard';
 import { getProviderModelDisplayName } from '@/lib/modelDisplay';
@@ -76,17 +75,15 @@ const buildSelectionImageSource = async (units: readonly SelectableUnit[], optio
     return source;
 };
 
-export const saveSelectionImage = async ({ units, width, syntaxStyle, theme, vscode }: {
+export const saveSelectionImage = async ({ units, width, syntaxStyle, theme }: {
     units: readonly SelectableUnit[];
     width: number;
     syntaxStyle: string | null;
     theme: Theme | undefined;
-    vscode: VSCodeAPI | undefined;
 }): Promise<MessageImageSaveResult> => saveMessageImageExport({
     source: await buildSelectionImageSource(units, { syntaxStyle, width, theme }),
     width,
     fileName: `messages-${units[0]?.messageId ?? 'selection'}.png`,
-    vscode,
 });
 
 export const copySelectionMarkdown = async (units: readonly SelectableUnit[]): Promise<boolean> => {

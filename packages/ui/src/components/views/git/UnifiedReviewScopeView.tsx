@@ -48,7 +48,6 @@ import { useUIStore, type PendingDiffScope } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useWalkthroughStore } from '@/stores/useWalkthroughStore';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import type { WalkthroughTarget } from '@/lib/walkthrough/types';
 
@@ -377,9 +376,9 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
   });
 
 
-  const showWalkthroughButton = changedFiles.length > 0 && activeDiffScope !== 'turn' && !isVSCodeRuntime()
+  const showWalkthroughButton = changedFiles.length > 0 && activeDiffScope !== 'turn'
     && (activeDiffScope !== 'pr' || Boolean(pullRequestContext));
-  const showReviewButton = Boolean(currentSessionId && onStartReview) && activeDiffScope === 'branch' && changedFiles.length > 0 && !isVSCodeRuntime();
+  const showReviewButton = Boolean(currentSessionId && onStartReview) && activeDiffScope === 'branch' && changedFiles.length > 0;
 
   const openWalkthrough = React.useCallback(() => {
     const directory = effectiveDirectory ?? '';
@@ -769,7 +768,6 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
             branchCount={branchFileCount}
             commitCount={activeDiffScope === 'commit' ? commitFiles?.length ?? null : null}
             prCount={activeDiffScope === 'pr' ? comparison.files?.length ?? null : null}
-            showCommitOption={!isVSCodeRuntime()}
             showBranchOption={showBranchOption}
             hideStagedOption
             changeRequestTerm={prChangeRequestTerm}

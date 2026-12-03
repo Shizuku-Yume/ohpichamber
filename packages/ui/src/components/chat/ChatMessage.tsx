@@ -34,7 +34,6 @@ import { useI18n } from '@/lib/i18n';
 import { useSnippetsStore } from '@/stores/useSnippetsStore';
 import { getContextObligatoryMessages } from '@/lib/contextObligatoryMessages';
 import { setContextObligatoryMessage } from '@/sync/session-actions';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { useChatColumnActions } from './chatColumnSession';
 import { problemMessage } from '@/lib/problemMessage';
 import { MessageSliceContext } from './message/messageSliceContext';
@@ -115,7 +114,6 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
     const { t } = useI18n();
     const { isMobile, isTablet, hasTouchInput } = useDeviceInfo();
     const alwaysShowMessageActions = isMobile || isTablet;
-    const canPinIntoContext = !isVSCodeRuntime();
     const { currentTheme } = useThemeSystem();
     const messageContainerRef = React.useRef<HTMLDivElement | null>(null);
     const slice = React.useContext(MessageSliceContext);
@@ -491,7 +489,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                                             onFork={isWaitingSteer ? undefined : handleFork}
                                             contextPinned={isPinnedIntoContext}
                                             contextPinPending={pinPending}
-                                            onToggleContextPin={!isWaitingSteer && canPinIntoContext && (isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
+                                            onToggleContextPin={!isWaitingSteer && (isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
                                             userMessagePart="bubble"
                                             isPending={isWaitingSteer}
                                             stickyUserHeaderEnabled={stickyUserHeader}
@@ -528,7 +526,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                                     onFork={isWaitingSteer ? undefined : handleFork}
                                     contextPinned={isPinnedIntoContext}
                                     contextPinPending={pinPending}
-                                    onToggleContextPin={!isWaitingSteer && canPinIntoContext && (isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
+                                    onToggleContextPin={!isWaitingSteer && (isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
                                     userMessagePart="actions"
                                     isPending={isWaitingSteer}
                                     stickyUserHeaderEnabled={stickyUserHeader}
@@ -547,7 +545,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                                 messageCreatedAt={messageCreatedAt}
                                 contextPinned={isPinnedIntoContext}
                                 contextPinPending={pinPending}
-                                onToggleContextPin={canPinIntoContext && (isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
+                                onToggleContextPin={(isPinnedIntoContext || messageCreatedAt) ? handleToggleContextPin : undefined}
                                 isMobile={isMobile}
                                 alwaysShowActions={alwaysShowMessageActions}
                                 hasTouchInput={hasTouchInput}

@@ -2,7 +2,6 @@ import React from 'react';
 
 import { iconSpriteData } from '@/components/icon/sprite';
 import type { BrowserAnnotationVoice } from '@/lib/browser/annotationOverlay';
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { isDictationCaptureSupported } from '@/lib/dictation/use-dictation-audio-source';
 import { useI18n } from '@/lib/i18n';
 import { parseShortcut } from '@/lib/shortcuts/bindings';
@@ -30,7 +29,7 @@ export const useAnnotationVoice = (): BrowserAnnotationVoice | null => {
   const { t } = useI18n();
   const dictationEnabled = useConfigStore((state) => state.dictationEnabled);
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
-  const [supported] = React.useState(() => !isVSCodeRuntime() && isDictationCaptureSupported());
+  const [supported] = React.useState(() => isDictationCaptureSupported());
   return React.useMemo(() => {
     if (!supported || !dictationEnabled) return null;
     return {

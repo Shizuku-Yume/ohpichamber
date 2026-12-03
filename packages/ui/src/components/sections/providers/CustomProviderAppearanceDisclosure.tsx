@@ -17,7 +17,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Icon } from '@/components/icon/Icon';
 import { useI18n } from '@/lib/i18n';
 import { CUSTOM_PROVIDER_ICONS } from '@/lib/customProviderIcons';
-import { providerLogoUploadSupported } from '@/lib/customProviderLogos';
 import { useUIStore } from '@/stores/useUIStore';
 import { cn } from '@/lib/utils';
 import { ProviderLogoImageControl } from './ProviderLogoImageControl';
@@ -143,22 +142,20 @@ export const CustomProviderAppearanceDisclosure: React.FC<CustomProviderAppearan
         </div>
       </SettingsStackedField>
 
-      {providerLogoUploadSupported() ? (
-        <SettingsFieldRow
-          label={t('settings.providers.page.logo.title')}
-          info={t('settings.providers.page.logo.info')}
-          settingsItem="providers.logo"
-        >
-          <ProviderLogoImageControl
-            preview={pickedLogoUrl
-              ? <img src={pickedLogoUrl} alt="" className="size-5 object-contain" />
-              : form.logo === null && storedLogo ? <ProviderLogo providerId={logoProviderId} alt="" className="size-5" /> : null}
-            busy={disabled}
-            onPick={(file) => setForm((previous) => ({ ...previous, logo: file }))}
-            onRemove={() => setForm((previous) => ({ ...previous, logo: 'removed' }))}
-          />
-        </SettingsFieldRow>
-      ) : null}
+      <SettingsFieldRow
+        label={t('settings.providers.page.logo.title')}
+        info={t('settings.providers.page.logo.info')}
+        settingsItem="providers.logo"
+      >
+        <ProviderLogoImageControl
+          preview={pickedLogoUrl
+            ? <img src={pickedLogoUrl} alt="" className="size-5 object-contain" />
+            : form.logo === null && storedLogo ? <ProviderLogo providerId={logoProviderId} alt="" className="size-5" /> : null}
+          busy={disabled}
+          onPick={(file) => setForm((previous) => ({ ...previous, logo: file }))}
+          onRemove={() => setForm((previous) => ({ ...previous, logo: 'removed' }))}
+        />
+      </SettingsFieldRow>
 
       <SettingsFieldRow
         label={t('settings.providers.page.custom.omp.authHeader.label')}

@@ -26,7 +26,6 @@ type ProjectSidebarActiveSessionsArgs = {
   globalActiveSessions: Session[];
   liveSessions: Session[];
   knownDirectories: Set<string>;
-  isVSCode: boolean;
   nestedSessionOwners?: ReadonlyMap<string, NestedSessionAssociation>;
 };
 
@@ -41,14 +40,11 @@ const nestingParentResolver = (sessionById: ReadonlyMap<string, Session>) => (
 
 export const partitionSidebarSessions = (
   sessions: readonly Session[],
-  isVSCode: boolean,
 ): SidebarSessionPartitions => {
   const projectSessions: Session[] = [];
   const chatSessions: Session[] = [];
-  const excludeChats = isVSCode;
   for (const session of sessions) {
     if (isChatDirectoryPath(resolveGlobalSessionDirectory(session))) {
-      if (excludeChats) continue;
       chatSessions.push(session);
       continue;
     }
@@ -61,14 +57,12 @@ export const partitionSidebarSessions = (
 const isKnownActiveSessionDirectory = (
   session: Session,
   knownDirectories: Set<string>,
-  isVSCode: boolean,
 ): boolean => {
-  const normalized = normalizePath(resolveGlobalSessionDirectory(session));
-  const directory = isVSCode ? normalized?.toLowerCase() : normalized;
+  const directory = normalizePath(resolveGlobalSessionDirectory(session));
   if (!directory) return false;
-  if (!isVSCode && isSpaceDirectory(directory)) return true;
+  if (isSpaceDirectory(directory)) return true;
   if (knownDirectories.size === 0) return false;
-  return knownDirectories.has(directory) || (!isVSCode && [...knownDirectories].some((root) => directory.startsWith(root.endsWith('/') ? root : `${root}/`)));
+  return knownDirectories.has(directory) || [...knownDirectories].some((root) => directory.startsWith(root.endsWith('/') ? root : `${root}/`));
 };
 
 const hasExactActiveAssociation = (
@@ -104,23 +98,22 @@ export const projectSidebarActiveSessions = ({
   globalActiveSessions,
   liveSessions,
   knownDirectories,
-  isVSCode,
   nestedSessionOwners,
 }: ProjectSidebarActiveSessionsArgs): Session[] => {
   const sessions = [...globalActiveSessions];
   const knownIds = new Set(globalActiveSessions.map((session) => session.sessionId));
-  const knownDirectoryKeys = new Set([...knownDirectories].map((directory) => isVSCode ? directory.toLowerCase() : directory));
+  const knownDirectoryKeys = new Set(knownDirectories);
 
   for (const session of liveSessions) {
     if (knownIds.has(session.sessionId)) continue;
     sessions.push(session);
   }
 
-  const partition = partitionSidebarSessions(sessions, isVSCode);
+  const partition = partitionSidebarSessions(sessions);
   return keepKnownSessionsWithDescendants(
     partition.projectSessions,
-    (session) => isKnownActiveSessionDirectory(session, knownDirectoryKeys, isVSCode)
-      || (!isVSCode && hasExactActiveAssociation(session, nestedSessionOwners)),
+    (session) => isKnownActiveSessionDirectory(session, knownDirectoryKeys)
+      || hasExactActiveAssociation(session, nestedSessionOwners),
     partition.chatSessions,
   );
 };
@@ -198,19 +191,18 @@ const buildSidebarSessionStructure = ({
   globalActiveSessions,
   liveSessions,
   knownDirectories,
-  isVSCode,
   nestedSessionOwners,
   globalStructure,
 }: SidebarSessionStructureArgs) => {
   countSyncPerformance('sidebarStructureBuilds');
   const indexedGlobalSessions = globalActiveSessions ?? [];
   const visibleSessions = mergeSidebarSessionSources(indexedGlobalSessions, liveSessions);
-  const partition = partitionSidebarSessions(visibleSessions, isVSCode);
-  const knownDirectoryKeys = new Set([...knownDirectories].map((directory) => isVSCode ? directory.toLowerCase() : directory));
+  const partition = partitionSidebarSessions(visibleSessions);
+  const knownDirectoryKeys = new Set(knownDirectories);
   const projectSessions = keepKnownSessionsWithDescendants(
     partition.projectSessions,
-    (session) => isKnownActiveSessionDirectory(session, knownDirectoryKeys, isVSCode)
-      || (!isVSCode && hasExactActiveAssociation(session, nestedSessionOwners)),
+    (session) => isKnownActiveSessionDirectory(session, knownDirectoryKeys)
+      || hasExactActiveAssociation(session, nestedSessionOwners),
     partition.chatSessions,
   );
   const sessions = [...projectSessions, ...partition.chatSessions];
@@ -268,7 +260,6 @@ export const buildSidebarSessionProjection = ({
   globalActiveSessions,
   liveSessions,
   knownDirectories,
-  isVSCode,
   pinnedSessionIds,
   sessionOrderRanks,
   nestedSessionOwners,
@@ -277,7 +268,6 @@ export const buildSidebarSessionProjection = ({
     globalActiveSessions,
     liveSessions,
     knownDirectories,
-    isVSCode,
     nestedSessionOwners,
   });
   const ordering = orderSidebarSessionStructure(structure, pinnedSessionIds, sessionOrderRanks);
@@ -291,7 +281,6 @@ export const buildSidebarSessionProjection = ({
 
 type UseSessionProjectCollectionArgs = {
   knownDirectories: Set<string>;
-  isVSCode: boolean;
   isVisible: boolean;
   searchActive: boolean;
   projectSortOrder: ProjectSortOrder;
@@ -341,7 +330,6 @@ type UseSessionProjectCollectionResult = {
 
 export const useSessionProjectCollection = ({
   knownDirectories,
-  isVSCode,
   isVisible,
   searchActive,
   projectSortOrder,
@@ -352,11 +340,11 @@ export const useSessionProjectCollection = ({
   const globalStructure = useStableHierarchy(useGlobalSessionsStore((state) => state.structure));
   const rawArchivedSessions = useGlobalSessionsStore((state) => state.archivedSessions);
   const archivedSessions = React.useMemo(() => {
-    const known = new Set([...knownDirectories].map((directory) => isVSCode ? directory.toLowerCase() : directory));
+    const known = new Set(knownDirectories);
     return rawArchivedSessions.filter((session) => (
-      isChatDirectoryPath(resolveGlobalSessionDirectory(session)) ? !isVSCode : isKnownActiveSessionDirectory(session, known, isVSCode)
+      isChatDirectoryPath(resolveGlobalSessionDirectory(session)) || isKnownActiveSessionDirectory(session, known)
     ));
-  }, [isVSCode, knownDirectories, rawArchivedSessions]);
+  }, [knownDirectories, rawArchivedSessions]);
   const hasAuthoritativeGlobalSessions = useGlobalSessionsStore((state) => state.status === 'ready');
   const pinnedSessionIds = useSessionPinnedStore((state) => state.ids);
   const sessionOrderRanks = useSessionOrderingStore(React.useCallback(
@@ -373,9 +361,8 @@ export const useSessionProjectCollection = ({
     globalStructure,
     liveSessions: liveGapSessions,
     knownDirectories,
-    isVSCode,
     nestedSessionOwners,
-  }), [globalActiveSessions, globalStructure, isVSCode, knownDirectories, liveGapSessions, nestedSessionOwners]);
+  }), [globalActiveSessions, globalStructure, knownDirectories, liveGapSessions, nestedSessionOwners]);
   const ordering = React.useMemo(
     () => orderSidebarSessionStructure(structure, pinnedSessionIds, sessionOrderRanks),
     [pinnedSessionIds, sessionOrderRanks, structure],

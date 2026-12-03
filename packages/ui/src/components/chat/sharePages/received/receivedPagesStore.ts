@@ -1,7 +1,6 @@
 import React from 'react';
 import { create } from 'zustand';
 
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { fetchReceivedPages, type ReceivedPageItem } from '@/lib/received-pages/api';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
@@ -35,7 +34,6 @@ const reload = async () => {
 };
 
 export const ensureReceivedPagesFeed = (enterpriseMode: boolean) => {
-  if (isVSCodeRuntime()) return;
   const key = `${getRuntimeKey()}\n${enterpriseMode}`;
   if (feedKey === key) return;
   stopFeed?.();

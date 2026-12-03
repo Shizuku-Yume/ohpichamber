@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { isVSCodeRuntime } from '@/lib/desktop';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { fetchReceivedPage, fetchReceivedPagesConfig, type ReceivedPage } from '@/lib/received-pages/api';
@@ -51,7 +50,7 @@ export function useReceivedPage(receivedId: string | null) {
   }, []);
 
   React.useEffect(() => {
-    if (!receivedId || isVSCodeRuntime()) return;
+    if (!receivedId) return;
     void reload();
     let connected = false;
     return subscribeOhpichamberEvents((event) => {
@@ -74,7 +73,6 @@ export function useReceivedPageBases(): readonly string[] {
   const enterpriseMode = useEnterpriseMode();
   const [bases, setBases] = React.useState<readonly string[]>([]);
   React.useEffect(() => {
-    if (isVSCodeRuntime()) return;
     const key = `${getRuntimeKey()}\n${enterpriseMode}`;
     if (configRequest?.key !== key) {
       const promise = fetchReceivedPagesConfig().then((config) => (config.available ? config.bases : []));

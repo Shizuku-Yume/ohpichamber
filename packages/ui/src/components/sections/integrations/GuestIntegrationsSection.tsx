@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { IntegrationCatalogCard } from './IntegrationCatalogCard';
 import { NotificationChannelCard } from './NotificationChannelCard';
 import { TrackerSettings } from './TrackerSettings';
-import { focusDesktopWindow, isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+import { focusDesktopWindow, isDesktopShell } from '@/lib/desktop';
 import { loadNotificationChannels, type NotificationChannel } from '@/lib/notifications/channels';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { useI18n } from '@/lib/i18n';
@@ -469,13 +469,8 @@ export const GuestIntegrationsSection: React.FC = () => {
   }, []);
 
   React.useEffect(() => {
-    if (isVSCodeRuntime()) return;
     void refreshChannels();
   }, [refreshChannels, guests]);
-
-  if (isVSCodeRuntime()) {
-    return null;
-  }
 
   const cards = guests.filter((guest) => guest.source !== 'bundled' && guest.integration && isGuestActive(guest));
   if (cards.length === 0 && channels.length === 0 && extensionTrackers.length === 0) {

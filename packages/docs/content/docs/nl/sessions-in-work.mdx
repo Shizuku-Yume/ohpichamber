@@ -51,12 +51,12 @@ Bij chats verschijnt het oog niet: dat zijn gewone gesprekken.
 
 ### 'Dit werk lijkt afgerond'
 
-Met een ingestelde [classificatieprovider](/nl/classification-providers/) bekijkt Jev elke beurt van een sessie in uitvoering. Als een beurt het einde van het werk lijkt te zijn, omdat de agent afgerond werk meldt, niet zelf verdergaat, niet op uw antwoord wacht en niets extra aanbiedt, geeft Jev een aanwijzing in plaats van zelf iets af te sluiten:
+OhPiChamber bekijkt automatisch elke beurt van een sessie in uitvoering. Als een beurt het einde van het werk lijkt te zijn, omdat de agent afgerond werk meldt, niet zelf verdergaat, niet op uw antwoord wacht en niets extra aanbiedt, sluit OhPiChamber niets af maar geeft een aanwijzing:
 
 - een grijs vinkje op de sessierij in de zijbalk
 - een balk boven het invoerveld met **Dit werk lijkt afgerond.** en een knop **Markeer als afgerond**
 
-De aanwijzing verschijnt pas als u na de beurt 10 minuten niets hebt geschreven, zodat hij niet in de weg zit terwijl u van stap naar stap gaat. Klik op **Markeer als afgerond** als Jev gelijk heeft. Zo niet, ga dan gewoon verder. De aanwijzing verdwijnt bij uw volgende bericht. Zonder classificatieprovider is er geen aanwijzing en markeert u sessies zelf als afgerond.
+De aanwijzing verschijnt pas als u na de beurt 10 minuten niets hebt geschreven, zodat hij niet in de weg zit terwijl u van stap naar stap gaat. Klik op **Markeer als afgerond** als de aanwijzing klopt. Zo niet, ga dan gewoon verder. De aanwijzing verdwijnt bij uw volgende bericht.
 
 **Opmerking:** Automatische sessieclassificatie, de hint "ziet er afgerond uit" en Session Assist zijn nog niet geverifieerd op de OMP-runtime. Deze pagina beschrijft het beoogde gedrag.
 
@@ -67,7 +67,7 @@ Nadat de agent klaar is en de sessie een minuut stil blijft, kan OhPiChamber met
 - **Samenvatting:** een korte herinnering aan wat er is gedaan en waar het werk staat, onder het laatste antwoord en in de tooltip van de sessie in de zijbalk.
 - **Suggestie:** het volgende bericht dat u waarschijnlijk zou sturen, bovenaan het invoerveld. Klik erop om de tekst in het invoerveld te plaatsen. De suggestie wordt nooit vanzelf verstuurd.
 
-Als Jev beschikbaar is, vraagt OhPiChamber eerst of deze beurt ze nodig heeft. Een eenvoudig 'bedankt, dat was het' na echt werk krijgt nog steeds een samenvatting. Als er niets meer te doen is, vervalt de suggestie. Als geen van beide nuttig is, wordt het Small Model helemaal niet aangeroepen. Zonder Jev worden beide zoals voorheen na elke beurt gegenereerd.
+Voordat OhPiChamber ze schrijft, controleert het eerst of deze beurt ze nodig heeft. Een eenvoudig 'bedankt, dat was het' na echt werk krijgt nog steeds een samenvatting. Als er niets meer te doen is, vervalt de suggestie. Als geen van beide nuttig is, wordt het Small Model helemaal niet aangeroepen.
 
 Schakel ze in of uit bij **Instellingen → Chat → Sessieassistentie**.
 
@@ -81,10 +81,9 @@ Het opschonen van sessies bewaart sessies in het blok In bewerking. Wilt u ze la
 
 ## Waar werkt het?
 
-Het blok en handmatig volgen of afronden werken overal. Een sessie in In bewerking zetten wanneer u een bericht stuurt, automatisch verplaatsen, de aanwijzing dat werk afgerond lijkt en het Jev-filter voor samenvattingen vereisen de OhPiChamber-server. Die werken dus op de desktop, in de webapp en op uw telefoon.
+Het blok en handmatig volgen of afronden werken overal. Een sessie in In bewerking zetten wanneer u een bericht stuurt, automatisch verplaatsen, de aanwijzing dat werk afgerond lijkt en het filter voor samenvattingen vereisen de OhPiChamber-server. Die werken dus op de desktop, in de webapp en op uw telefoon.
 
 ## Zie ook
 
-- [Classificatieproviders en Jev](/nl/classification-providers/) voor de aanwijzing dat werk afgerond lijkt
 - [Chats](/nl/chats/) voor gesprekken die buiten het werkoverzicht blijven
 - [Sessiedoelen](/nl/session-goals/) om de agent naar een concreet eindresultaat te laten doorwerken

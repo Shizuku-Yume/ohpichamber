@@ -53,12 +53,12 @@ Chats don't get the eye: they're plain conversations.
 
 ### "This work looks done"
 
-With a [classification provider](/classification-providers/) set up, Jev checks each turn of a session in work. When a turn looks like the end of the work (the agent reports finished work, isn't going on by itself, isn't waiting for your answer and offers nothing more), Jev leaves a hint instead of closing anything:
+OhPiChamber checks each turn of a session in work automatically. When a turn looks like the end of the work (the agent reports finished work, isn't going on by itself, isn't waiting for your answer and offers nothing more), it closes nothing and leaves a hint instead:
 
 - a grey check on the session row in the sidebar
 - a strip above the composer: **This work looks done.** with a **Mark done** button
 
-The hint shows once you've been quiet for 10 minutes after the turn, so it stays out of the way while you move from one step to the next. Press **Mark done** if Jev is right. If not, just keep going: the hint disappears with your next message. Without a classification provider there's no hint, and you mark sessions done yourself.
+The hint shows once you've been quiet for 10 minutes after the turn, so it stays out of the way while you move from one step to the next. Press **Mark done** if it's right. If not, just keep going: the hint disappears with your next message.
 
 **Note:** Automatic session classification, the "looks done" hint, and Session Assist are not yet verified on the OMP runtime. This page describes intended behavior.
 
@@ -69,7 +69,7 @@ After the agent finishes and the session stays quiet for a minute, OhPiChamber c
 - **Recap:** a short reminder of what was done and where things stand, shown under the last reply and in the session's tooltip in the sidebar
 - **Suggestion:** the next message you'd probably send, as a row at the top of the composer; click it to put the text in the composer, it never sends by itself
 
-With Jev available, OhPiChamber first asks it whether the turn needs them. A plain "thanks, that's it" after real work still gets a recap, but a suggestion is skipped when nothing is left to do, and the Small Model isn't called at all when neither is useful. Without Jev both are generated after every turn, as before.
+Before writing them, OhPiChamber first checks whether the turn needs them. A plain "thanks, that's it" after real work still gets a recap, but a suggestion is skipped when nothing is left to do, and the Small Model isn't called at all when neither is useful.
 
 Turn them on or off in **Settings → Chat → Session Assistance**.
 
@@ -83,10 +83,9 @@ Session cleanup keeps sessions in the In work block. To let them expire like any
 
 ## Where it works
 
-The block and the manual track/done work everywhere. Moving sessions in automatically, the "looks done" hint and the Jev filter for recaps need the OhPiChamber server, so they work in the desktop app, the web app and on your phone.
+The block and the manual track/done work everywhere. Moving sessions in automatically, the "looks done" hint and the recap filter need the OhPiChamber server, so they work in the desktop app, the web app and on your phone.
 
 ## Related
 
-- [Classification Providers (Jev)](/classification-providers/): set up the "looks done" hint
 - [Chats](/chats/): conversations that stay out of work
 - [Session Goals](/session-goals/): keep the agent working toward a finish line

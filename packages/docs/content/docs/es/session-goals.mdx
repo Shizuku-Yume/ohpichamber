@@ -34,7 +34,7 @@ Para pequeños ajustes contextuales no necesitas un objetivo — envía un mensa
 ## Cómo funciona
 
 1. OMP ejecuta el turno de la sesión y es dueño del bucle de continuación, el presupuesto de tokens opcional y la herramienta de finalización de objetivos del agente.
-2. Cuando un turno termina con un objetivo activo, OhPiChamber ejecuta su comprobación de objetivo con el comprobador configurado (tu proveedor de clasificación **Jev** o tu **modelo pequeño**) contra el objetivo:
+2. Cuando un turno termina con un objetivo activo, OhPiChamber ejecuta su comprobación de objetivo con el comprobador configurado (el clasificador integrado o tu **modelo pequeño**) contra el objetivo:
    - Si el trabajo está terminado, completa el objetivo y OMP registra la finalización.
    - Si el agente necesita tu intervención o alcanza el límite de turnos automáticos (**Límite de turnos**, 20 por defecto), pausa el objetivo.
    - En caso contrario, OMP continúa con el siguiente turno.
@@ -61,7 +61,7 @@ Mientras un objetivo está activo, las notificaciones de «agente listo» tras c
 
 En **Configuración → Sesiones → Objetivo** puedes configurar:
 
-- **Comprobación de progreso** — elige entre tu proveedor de clasificación (**Jev**) o tu **modelo pequeño** (`smol`, `tiny` o el predeterminado de la sesión).
+- **Comprobación de progreso** — elige entre el clasificador integrado (siempre disponible, no hay que configurar nada) o tu **modelo pequeño** (`smol`, `tiny` o el predeterminado de la sesión).
 - **Límite de turnos** — máximo de turnos automáticos antes de que el objetivo se pause (20 por defecto, hasta 200).
 - **Presupuesto de tokens predeterminado** — aplica automáticamente un límite de tokens a los nuevos objetivos; al alcanzarlo, el objetivo se detiene como **Presupuesto alcanzado** hasta que aumentes el presupuesto y lo reanudes.
 

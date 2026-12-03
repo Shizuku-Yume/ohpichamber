@@ -43,7 +43,6 @@ runtime-constructor	createImageGenerationAction	## 2026-11-13 - OMP owns image g
 settings-item	sessions.agent-memory-dreaming	## 2026-11-13 - OMP owns image generation and agent memory	The retired Host memory store has no independent dreaming toggle; native memory configuration has its own page.
 settings-item	sessions.agent-memory-dreaming-model	## 2026-11-13 - OMP owns image generation and agent memory	Do not expose a model picker for the removed Host memory implementation.
 runtime-constructor	createWorkNamer	## 2026-10-26 - OMP owns session titles	Native worker session/worktree title generation replaces the duplicate OpenCode title request.
-route-deps	createJevClient.timeoutMs	OMP packages/web/server/lib/routing/jev.ts	The constructor defaults to the same JEV_TIMEOUT_MS constant; omitting the explicit dependency does not change its timeout.
 route-deps	createChatDirectoryCleanupRuntime.createClient	OMP packages/web/server/lib/chat-directories/runtime.ts	The wired cleanup validates Canonical inventory through sessionService and resolves captured Host scopes; no OpenCode SDK client remains.
 settings-item	sessions.agent-workflow-auto-approve	## 2026-11-12 - A dead settings row is deleted, not kept for later	No runtime consumes this flag; remove the orphan store and sanitizer fields rather than expose an ineffective approval bypass.
 settings-registry	agentWorkflowAutoApprove	## 2026-11-12 - A dead settings row is deleted, not kept for later	Remove the unused flag throughout store and sanitizer plumbing; workflow admission does not read this setting.
@@ -345,9 +344,6 @@ route-deps	createGlobalMessageStreamHub.buildOpenCodeUrl	## 2026-11-11 - Product
 route-deps	createGlobalMessageStreamHub.getOpenCodeAuthHeaders	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
 route-deps	createGlobalMessageStreamHub.upstreamStallTimeoutMs	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
 route-deps	createGlobalMessageStreamHub.deltaCoalesceWindowMs	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createRoutingRuntime.buildOpenCodeUrl	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
-route-deps	createRoutingRuntime.getOpenCodeAuthHeaders	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
-route-deps	createRoutingRuntime.isSessionWarm	## 2026-10-29 - Delete upstream's per-session warming instead of rewiring it	Per-session warming deleted; replaced by workspace-level warming.
 route-deps	createSessionWorkRuntime.buildOpenCodeUrl	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
 route-deps	createSessionWorkRuntime.getOpenCodeAuthHeaders	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
 route-deps	createPermissionAutoAcceptRuntime.globalEventHub	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function

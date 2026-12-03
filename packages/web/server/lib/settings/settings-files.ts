@@ -13,7 +13,7 @@ const registry: { fields: Record<string, {
   secret?: boolean;
 }> } = createRequire(import.meta.url)('./settings-registry.json');
 
-export type SettingsSurface = 'web' | 'desktop' | 'vscode' | 'mobile';
+export type SettingsSurface = 'web' | 'desktop' | 'mobile';
 export interface PreferenceField {
   value?: SettingsDocument[string];
   updatedAt: number;
@@ -52,7 +52,7 @@ export const isNotifiableSettingsKey = (key: string) => {
 
 const isPerSurfaceSettingsKey = (key: string) => registry.fields[key]?.perSurface === true;
 
-const SETTINGS_SURFACES = Object.freeze(['web', 'desktop', 'vscode', 'mobile']);
+const SETTINGS_SURFACES = Object.freeze(['web', 'desktop', 'mobile']);
 
 const isSettingsSurface = (value: string): value is SettingsSurface => SETTINGS_SURFACES.includes(value);
 export const normalizeSettingsSurface = (value: SettingsDocument[string]) => {
@@ -97,7 +97,8 @@ export const parsePreferencesDocument = (raw: string): PreferencesParseResult =>
     if (isPlainObject(entry.surfaces)) {
       next.surfaces = {};
       for (const [surface, surfaceEntry] of Object.entries(entry.surfaces)) {
-        if (!isSettingsSurface(surface) || !isPlainObject(surfaceEntry) || !('value' in surfaceEntry)) {
+        if (!isSettingsSurface(surface)) continue;
+        if (!isPlainObject(surfaceEntry) || !('value' in surfaceEntry)) {
           return { ok: false, reason: `field "${key}" has an invalid surface entry "${surface}"` };
         }
         next.surfaces[surface] = { value: surfaceEntry.value, updatedAt: parseStamp(surfaceEntry.updatedAt) };

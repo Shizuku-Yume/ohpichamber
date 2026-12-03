@@ -22,7 +22,8 @@ export type SettingsDocument = z.infer<typeof settingsDocumentSchema>;
 
 const hasSettingsFields = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object');
 
-interface RegistryField {
+
+export interface SettingsRegistrySnapshotField {
       computed?: boolean;
       local?: boolean;
       owner?: string;
@@ -30,16 +31,10 @@ interface RegistryField {
       validate?: ValidationDescriptor;
 }
 
-const settingsRegistry: { fields: Record<string, RegistryField> } = createRequire(import.meta.url)('./settings-registry.json');
+const settingsRegistry: { fields: Record<string, SettingsRegistrySnapshotField> } = createRequire(import.meta.url)('./settings-registry.json');
 
-export type SettingsHelpersDependencies = SettingsCustomValidationDependencies;
-
-const isPersistableSettingsKey = (key: string) => {
-      const field = settingsRegistry.fields[key];
-      if (!field) return false;
-      if (field.computed || field.local) return false;
-      if (field.owner === 'desktop-shell') return false;
-      return true;
+export type SettingsHelpersDependencies = SettingsCustomValidationDependencies & {
+      settingsRegistryFields?: Record<string, SettingsRegistrySnapshotField>;
 };
 
 const SECRET_SETTINGS_KEYS = Object.freeze(
@@ -64,14 +59,21 @@ export interface DesktopSettingsFields {
 
 export type SanitizedSettings = Record<string, unknown>;
 
-const persistableEntries = Object.entries(settingsRegistry.fields)
-      .filter(([key]) => isPersistableSettingsKey(key))
-      .map(([key, field]) => [key, field] as const);
-
 export const isMessageSearchEnabled = (settings: SettingsDocument | null | undefined) => settings?.messageSearchEnabled !== false;
 
 export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies) => {
       const customHandlers = createCustomValidationHandlers(dependencies);
+      const registryFields = dependencies.settingsRegistryFields ?? settingsRegistry.fields;
+      const persistableEntries = Object.entries(registryFields)
+            .filter(([, field]) => !field.computed && !field.local && field.owner !== 'desktop-shell')
+            .map(([key, field]) => [key, field] as const);
+      const isPersistableKey = (key: string) => {
+            const field = registryFields[key];
+            if (!field) return false;
+            if (field.computed || field.local) return false;
+            if (field.owner === 'desktop-shell') return false;
+            return true;
+      };
 
       const normalizePwaAppName = (value: SettingsDocument[string], fallback = '') => {
             if (!isString(value)) {
@@ -158,7 +160,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
             }
 
             for (const key of Object.keys(result)) {
-                  if (!isPersistableSettingsKey(key)) {
+                  if (!isPersistableKey(key)) {
                         Reflect.deleteProperty(result, key);
                   }
             }

@@ -20,8 +20,6 @@ import type { normalizeTunnelProvider, normalizeTunnelMode, normalizeOptionalPat
 
 
 import { PROVIDER_LOGO_MIMES } from '../appearance/provider-logo-routes.js';
-import { sanitizeChatActivitySettings } from './settings-chat-activity.js';
-import { sanitizeDictationSettings } from './settings-dictation.js';
 import { keepOmittedBuiltinSections, sanitizeSidebarSections, sanitizeSidebarSettings, type SidebarSection } from './settings-sidebar.js';
 import { sanitizeSessionWorkSettings, sessionWorkResponseFields } from './settings-session-work.js';
 import { keepOrderedSessionCostAmounts, sanitizeSessionLimitSettings } from './settings-session-limits.js';
@@ -273,6 +271,69 @@ export type SanitizedSettings = Partial<Record<BooleanSettingsKey, boolean>>
       };
 
 export const isMessageSearchEnabled = (settings: SettingsDocument | null | undefined) => settings?.messageSearchEnabled !== false;
+
+const STT_SERVER_URL_MAX_LENGTH = 2048;
+const STT_ENDPOINT_PATH_MAX_LENGTH = 1024;
+const STT_MODEL_MAX_LENGTH = 256;
+const STT_LANGUAGE_MAX_LENGTH = 64;
+const STT_PROMPT_MAX_LENGTH = 4096;
+const sanitizeDictationSettings = (candidate: SettingsDocument, result: SanitizedSettings) => {
+  if (isBoolean(candidate.dictationEnabled)) {
+    result.dictationEnabled = candidate.dictationEnabled;
+  }
+  const dictationAutoSend = z.boolean().safeParse(candidate.dictationAutoSend);
+  if (dictationAutoSend.success) result.dictationAutoSend = dictationAutoSend.data;
+  if (isString(candidate.sttProvider)) {
+    const provider = candidate.sttProvider.trim();
+    if (provider === 'local' || provider === 'openai-compatible') {
+      result.sttProvider = provider;
+    } else if (provider === 'server') {
+      result.sttProvider = 'openai-compatible';
+    } else if (provider === 'browser' || provider === 'wasm') {
+      result.sttProvider = 'local';
+    }
+  }
+  if (isString(candidate.sttServerUrl)) {
+    const trimmed = candidate.sttServerUrl.trim();
+    if (trimmed.length <= STT_SERVER_URL_MAX_LENGTH) {
+      result.sttServerUrl = trimmed;
+    }
+  }
+  if (isString(candidate.sttModel)) {
+    const trimmed = candidate.sttModel.trim();
+    if (trimmed.length <= STT_MODEL_MAX_LENGTH) {
+      result.sttModel = trimmed;
+    }
+  }
+  const sttEndpointPath = z.string().trim().safeParse(candidate.sttEndpointPath);
+  if (sttEndpointPath.success && sttEndpointPath.data.length <= STT_ENDPOINT_PATH_MAX_LENGTH) {
+    result.sttEndpointPath = sttEndpointPath.data;
+  }
+  if (isString(candidate.sttLocalModel)) {
+    const trimmed = candidate.sttLocalModel.trim();
+    if (trimmed.length <= STT_MODEL_MAX_LENGTH) {
+      result.sttLocalModel = trimmed;
+    }
+  }
+  if (isString(candidate.sttLanguage)) {
+    const trimmed = candidate.sttLanguage.trim();
+    if (trimmed.length <= STT_LANGUAGE_MAX_LENGTH) {
+      result.sttLanguage = trimmed;
+    }
+  }
+  const sttPrompt = z.string().max(STT_PROMPT_MAX_LENGTH).safeParse(candidate.sttPrompt);
+  if (sttPrompt.success) result.sttPrompt = sttPrompt.data;
+  if (candidate.sttCorrectTranscript === true || candidate.sttCorrectTranscript === false) {
+    result.sttCorrectTranscript = candidate.sttCorrectTranscript;
+  }
+};
+
+const activityRenderModeSchema = z.string().trim().pipe(z.enum(['collapsed', 'text', 'grouped', 'summary']));
+
+const sanitizeChatActivitySettings = (candidate: SettingsDocument, result: SanitizedSettings) => {
+  const mode = activityRenderModeSchema.safeParse(candidate.activityRenderMode);
+  if (mode.success) result.activityRenderMode = mode.data === 'text' ? 'grouped' : mode.data;
+};
 
 export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies) => {
       const {

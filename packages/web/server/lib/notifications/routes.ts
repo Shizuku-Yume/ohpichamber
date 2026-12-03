@@ -1,10 +1,11 @@
-import { hasErrorMessage, isJsonObject, isString } from './inputs.js';
+import { hasErrorMessage, isJsonObject } from './inputs.js';
 import { z } from 'zod';
 import type { JsonValue, SseWriter } from './contracts.js';
 import type { UpdateSettingsFromDisk } from '../settings/settings-write-queue.js';
 import type { createPushRuntime } from './push-runtime.js';
 import type { createSessionRuntime } from '../host/session-runtime.js';
 import type { Application, Request, Response } from '../shared/http-contracts.js';
+import { isString } from '../shared/guards.js';
 
 interface NativePushStatusResponse {
   available: boolean;

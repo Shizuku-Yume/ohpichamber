@@ -4,7 +4,7 @@ import { guestIdOfServiceToken } from './service.js';
 import type { serviceHostCallSchema } from 'ohpichamber-sdk/schemas';
 import { z } from 'zod';
 import type { GuestRecord } from './contracts.js';
-import { isString } from './input-guards.js';
+import { isString } from '../shared/guards.js';
 
 type MarkInput = Extract<z.infer<typeof serviceHostCallSchema>, { method: 'marks.set' }>['input'];
 type MarkTarget = { sessionId?: string; directory?: string; branch?: string | undefined };

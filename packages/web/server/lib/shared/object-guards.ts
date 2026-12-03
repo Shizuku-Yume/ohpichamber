@@ -7,6 +7,15 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
     && Object.getPrototypeOf(value) === Object.prototype;
 }
 
+export function isPlainOrNullPrototypeObject<Value extends object>(value: Value): boolean;
+export function isPlainOrNullPrototypeObject(value: unknown): value is Record<string, unknown>;
+export function isPlainOrNullPrototypeObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object'
+    && value !== null
+    && !Array.isArray(value)
+    && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+}
+
 export const isString = (value: unknown): value is string => typeof value === 'string';
 
 export const asNonEmptyString = (value: unknown): string | null => {

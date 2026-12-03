@@ -15,6 +15,7 @@ import {
   encodeTunnelFrame,
 } from './tunnel-codec.js';
 import { relayProofHeaders } from './provenance.js';
+import { isString } from '../shared/guards.js';
 
 interface HttpRequestPayload {
   method: string;
@@ -54,7 +55,6 @@ export interface TunnelHostDependencies {
 const hasPayloadFields = (parsed: unknown): parsed is {
   method?: unknown; path?: unknown; query?: unknown; headers?: unknown; protocols?: unknown;
 } => Boolean(parsed && typeof parsed === 'object');
-const isString = (value: unknown): value is string => typeof value === 'string';
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 const hasErrorMessage = (value: unknown): value is { message?: unknown } => value !== null && value !== undefined;
 
@@ -186,7 +186,6 @@ export const createTunnelHost = ({ connectionId, getLocalPort, sendFrame, getBuf
       await sleep(BACKPRESSURE_POLL_MS);
     }
   };
-
 
   const buildRequestHeaders = (request: HttpRequestPayload, loopbackOrigin: string) => {
     const headers: Record<string, string> = {};
@@ -439,7 +438,6 @@ export const createTunnelHost = ({ connectionId, getLocalPort, sendFrame, getBuf
     }
   };
 
-
   const handleWsOpen = (streamId: number, payload: Uint8Array) => {
     if (streams.has(streamId)) {
       abortLocalStream(streamId, 'duplicate stream id');
@@ -571,7 +569,6 @@ export const createTunnelHost = ({ connectionId, getLocalPort, sendFrame, getBuf
       stream.socket.terminate();
     }
   };
-
 
   const handleFrame = async (plaintextFrame: Uint8Array) => {
     if (closed) return;

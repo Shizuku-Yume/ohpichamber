@@ -1,4 +1,5 @@
-import { isPlainObject, isProviderString } from './mappers.js';
+import { isProviderString } from './mappers.js';
+import { isPlainObject } from '../shared/guards.js';
 import { fieldAt } from './contracts.js';
 import type { Octokit } from './contracts.js';
 import type { SourceControlMutationTarget } from 'ohpichamber-sdk';

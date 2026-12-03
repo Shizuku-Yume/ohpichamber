@@ -11,8 +11,9 @@ import type { ClientHttp2Session, OutgoingHttpHeaders } from 'node:http2';
 import type { RelayKeyStore, RelayPublicJwk } from '../relay/key-store.js';
 import type { JsonValue, SessionRecords } from './contracts.js';
 import type { PushContent } from './push-seal.js';
-import { hasErrorProperties, isIncludesMessage, isJsonObject, isMissingFile, isNumber, isSessionRecords, isString } from './inputs.js';
+import { hasErrorProperties, isIncludesMessage, isJsonObject, isMissingFile, isNumber, isSessionRecords } from './inputs.js';
 import type { NotificationFailure } from './inputs.js';
+import { isString } from '../shared/guards.js';
 
 type ApnsEnvironment = 'sandbox' | 'production';
 

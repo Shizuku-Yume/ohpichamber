@@ -1,11 +1,11 @@
-import { asNonEmptyString } from '../shared/guards.js';
+import { asNonEmptyString, isBoolean } from '../shared/guards.js';
 import { projectConfigFileStemOf } from '../projects/project-id.js';
 import { createPlanSummaryCache } from './plan-progress.js';
 import { z } from 'zod';
 import type { NoteOrigin, NotesTodos, PlanInput, PlanLinks, PlanSessions, ProjectContext, ProjectContextDependencies, ProjectNote, ProjectTodo, PublicPlan, ReadPlan, StorageSwitch, StoredContext, StoredContextInput, StoredPlan, TodoInput, NoteInput } from './contracts.js';
 import {
   isContextInput, isNoteInput, isTodoInput, isPlanInput, isOriginInput, isSessionInput, isSessionMapInput,
-  isText, isBoolean, isTimestamp, hasErrorCode, isNoteSource, hasRandomUuid, PROJECT_CONTEXT_VERSION,
+  isText, isTimestamp, hasErrorCode, isNoteSource, hasRandomUuid, PROJECT_CONTEXT_VERSION,
   PROJECT_NOTE_BODY_MAX_LENGTH, PROJECT_NOTE_MAX_ITEMS, PROJECT_TODO_TEXT_MAX_LENGTH, PROJECT_PLAN_TITLE_MAX_LENGTH,
   PROJECT_PLAN_BODY_MAX_LENGTH, PROJECT_TODO_MAX_ITEMS, PROJECT_PLAN_MAX_ITEMS, NOTES_TODOS_STORE_LOCAL,
   NOTES_TODOS_STORE_REPOSITORY, MALFORMED_NOTES_TODOS_FILE, PROJECT_ID_PATTERN, PLAN_FILE_PATTERN,

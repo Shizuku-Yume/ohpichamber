@@ -25,7 +25,6 @@ export const isOriginInput = (value: unknown): value is NoteOriginInput => isRec
 export const isSessionInput = (value: unknown): value is PlanSessionInput => isRecord(value);
 export const isSessionMapInput = (value: unknown): value is object => isRecord(value);
 export const isText = (value: unknown): value is string => typeof value === 'string';
-export const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 export const isTimestamp = (value: unknown): value is number => typeof value === 'number'
   && Number.isFinite(value) && value >= 0;
 export const hasErrorCode = (cause: unknown): cause is { code: unknown } => cause !== null

@@ -8,8 +8,8 @@ import type { Application, Request, Response, QueryValue } from '../shared/http-
 import type { InstalledGuest } from './catalog.js';
 import type { GuestRecord, JsonValue } from './contracts.js';
 import type { TrackerRegistry } from '../trackers/tracker-contract.js';
-import { hasErrorCode, hasErrorMessage, hasErrorName, hasStatusCode, isString } from './input-guards.js';
-import { isRecord } from '../shared/object-guards.js';
+import { hasErrorCode, hasErrorMessage, hasErrorName, hasStatusCode } from './input-guards.js';
+import { isString } from '../shared/guards.js';import { isRecord } from '../shared/object-guards.js';
 
 import {
   GUEST_CAPABILITIES,

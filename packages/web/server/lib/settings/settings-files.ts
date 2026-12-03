@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { isRecord } from '../shared/guards.js';
 import type fsModule from 'node:fs';
 import type pathModule from 'node:path';
 import type { SettingsDocument } from './settings-helpers.js';
@@ -66,7 +67,6 @@ export const settingsSurfaceOf = (req: { query?: Query; get?(header: string): st
 
 export const preferencesFilePathFor = (settingsFilePath: string, path: Pick<typeof pathModule, 'join' | 'dirname'>) => path.join(path.dirname(settingsFilePath), PREFERENCES_FILE_NAME);
 
-const isPlainObject = (value: unknown): value is SettingsDocument => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const isFiniteNumber = (value: unknown): value is number => Number.isFinite(value);
 
 const sameValue = (left: SettingsDocument[string], right: SettingsDocument[string]) => {
@@ -84,21 +84,21 @@ export const parsePreferencesDocument = (raw: string): PreferencesParseResult =>
   } catch (error) {
     return { ok: false, reason: `invalid JSON: ${error instanceof Error ? error.message : String(error)}` };
   }
-  if (!isPlainObject(parsed) || parsed.version !== PREFERENCES_DOCUMENT_VERSION || !isPlainObject(parsed.fields)) {
+  if (!isRecord(parsed) || parsed.version !== PREFERENCES_DOCUMENT_VERSION || !isRecord(parsed.fields)) {
     return { ok: false, reason: 'not a version-1 preferences document' };
   }
   const fields: PreferenceFields = {};
   for (const [key, entry] of Object.entries(parsed.fields)) {
-    if (!isPlainObject(entry) || (!('value' in entry) && !isPlainObject(entry.surfaces))) {
+    if (!isRecord(entry) || (!('value' in entry) && !isRecord(entry.surfaces))) {
       return { ok: false, reason: `field "${key}" is not a { value, updatedAt } entry` };
     }
     const next: PreferenceField = { updatedAt: parseStamp(entry.updatedAt) };
     if ('value' in entry) next.value = entry.value;
-    if (isPlainObject(entry.surfaces)) {
+    if (isRecord(entry.surfaces)) {
       next.surfaces = {};
       for (const [surface, surfaceEntry] of Object.entries(entry.surfaces)) {
         if (!isSettingsSurface(surface)) continue;
-        if (!isPlainObject(surfaceEntry) || !('value' in surfaceEntry)) {
+        if (!isRecord(surfaceEntry) || !('value' in surfaceEntry)) {
           return { ok: false, reason: `field "${key}" has an invalid surface entry "${surface}"` };
         }
         next.surfaces[surface] = { value: surfaceEntry.value, updatedAt: parseStamp(surfaceEntry.updatedAt) };
@@ -194,7 +194,7 @@ export const readMergedSettingsSync = ({ fs, path, settingsFilePath }: {
   let settings: SettingsDocument = {};
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(settingsFilePath, 'utf8'));
-    if (isPlainObject(parsed)) settings = parsed;
+    if (isRecord(parsed)) settings = parsed;
   } catch {
     settings = {};
   }

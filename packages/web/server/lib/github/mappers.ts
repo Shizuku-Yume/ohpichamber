@@ -2,6 +2,7 @@
 import type { RestEndpointMethodTypes } from '@octokit/rest';
 import type { NetworkRepository } from './repo/fork-detection.js';
 import type { ChecksSummary } from './checks-summary.js';
+import { isPlainObject } from '../shared/guards.js';
 import { hasProperty } from './contracts.js';
 import type { GitHubEnvelope } from './contracts.js';
 
@@ -82,7 +83,6 @@ interface RunInput { id?: unknown; name?: unknown; status?: unknown }
 interface StatusInput { state?: unknown }
 interface JobInput { id?: unknown; name?: unknown }
 
-export const isPlainObject = <T>(value: T): value is NonNullable<T> & object => Object.prototype.toString.call(value) === '[object Object]';
 export const isProviderString = (value: unknown): value is string => Object.prototype.toString.call(value) === '[object String]';
 const isProviderBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 const isProviderNumber = (value: unknown): value is number => typeof value === 'number';

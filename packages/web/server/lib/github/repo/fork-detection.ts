@@ -1,4 +1,5 @@
 import { resolveGitHubRepoFromDirectory } from './index.js';
+import { isPlainObject } from '../../shared/guards.js';
 import { getOctokitCacheIdentity } from '../octokit.js';
 import type { Octokit } from '@octokit/rest';
 import type { GitHubRepository } from './index.js';
@@ -17,7 +18,6 @@ const REPO_METADATA_TTL_MS = 5 * 60_000;
 const REPO_METADATA_CACHE_MAX_ENTRIES = 200;
 const repoMetadataCache = new Map<string, { data: RepoMetadata | null; fetchedAt: number }>();
 
-const isPlainObject = <T>(value: T): value is NonNullable<T> & object => Object.prototype.toString.call(value) === '[object Object]';
 const isProviderString = (value: string | undefined) => Object.prototype.toString.call(value) === '[object String]';
 const isRepoKeyString = (value: unknown): value is string => typeof value === 'string';
 

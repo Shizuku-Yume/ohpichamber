@@ -3,6 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { Request } from '../shared/http-contracts.js';
+import { isString } from '../shared/guards.js';
 
 export interface PasskeyOptions {
   passwordBinding?: string;
@@ -72,7 +73,6 @@ interface VerificationInput {
 }
 
 const hasProperties = (value: unknown): value is PasskeyInput & StoreInput & VerificationInput => value != null;
-const isString = (value: unknown): value is string => typeof value === 'string';
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 const isObject = (value: unknown): value is PasskeyInput => Boolean(value) && typeof value === 'object';
 const isArray = (value: unknown): value is unknown[] => Array.isArray(value);

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { z } from 'zod';
 import type { JsonValue, TokenWindowLimit } from './contracts.js';
+import { isString } from '../../shared/guards.js';
 
 export { asNonEmptyString } from '../../shared/object-guards.js';
 
@@ -20,7 +21,6 @@ export const readJsonFile = (filePath: string): JsonValue | null => {
 
 const isObject = (value: unknown): value is object => value !== null && typeof value === 'object';
 const isNumber = (value: unknown): value is number => typeof value === 'number';
-const isString = (value: unknown): value is string => typeof value === 'string';
 const isSymbol = (value: unknown): value is symbol => typeof value === 'symbol';
 
 export const asObject = z.custom<object | null>(isObject).catch(null).parse;

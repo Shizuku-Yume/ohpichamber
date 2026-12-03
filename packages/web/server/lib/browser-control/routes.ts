@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { createBrowserControlBroker } from './broker.js';
 import type { BrowserControlApp, BrowserControlHandler } from './http-contracts.js';
 import type { PreferredBrowserClient } from './preferred-client.js';
+import { isString } from '../shared/guards.js';
 
 const activeBodySchema = z.object({
   connectionId: z.string().trim().min(1),
@@ -17,7 +18,6 @@ interface ResultBody {
 }
 
 const isResultBody = (value: unknown): value is ResultBody => Boolean(value) && typeof value === 'object';
-const isString = (value: unknown): value is string => typeof value === 'string';
 
 export function registerBrowserControlRoutes(app: Pick<BrowserControlApp, 'post'>, { express, broker, preferredClient }: {
   express: { json: (options: { limit: string }) => BrowserControlHandler };

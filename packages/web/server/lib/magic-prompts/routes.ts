@@ -1,5 +1,5 @@
 import type { promises as fsPromises } from 'node:fs';
-import { isRecord as isRecordValue } from '../shared/guards.js';
+import { isRecord } from '../shared/guards.js';
 import { createMagicPromptOwnerResolver, createMagicPromptRuntime, createProjectMagicPromptRuntime } from './runtime.js';
 import type { JsonValue, MagicPromptOwnerDependencies, MagicPromptProject, ProjectMagicPromptDependencies } from './runtime.js';
 import { createMagicPromptService } from './service.js';
@@ -19,7 +19,6 @@ type RouteDependencies = Omit<MagicPromptOwnerDependencies, 'realpath' | 'listPr
 };
 
 const valuesOf = (value: MagicPromptQueryValue | undefined) => (value === undefined ? [] : [value]);
-const isRecord = (value: unknown): value is { scope?: unknown; projectId?: unknown } => isRecordValue(value);
 const hasText = (value: unknown): value is { text: string } =>
   value !== null && typeof value === 'object' && 'text' in value && typeof value.text === 'string';
 

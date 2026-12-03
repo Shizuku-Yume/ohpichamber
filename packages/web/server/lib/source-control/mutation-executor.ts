@@ -1,13 +1,12 @@
 import { createHash } from 'node:crypto';
 
 import { providerTargetKind } from './audit-storage.js';
+import { isPlainOrNullPrototypeObject } from '../shared/guards.js';
 import { isSourceControlInteger } from './input-guards.js';
 import type { AuditPlan, AuditRuntime, createSourceControlAuditStore } from './audit-storage.js';
 import type { MutationClaim, MutationCompletionInput, MutationRecord, createMutationStore } from './mutation-storage.js';
 
 const valueTag = <Value>(value: Value) => Object.prototype.toString.call(value);
-const isPlainObject = (value: unknown): value is object => value === Object(value)
-  && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 const isArray = (value: unknown): value is unknown[] => Array.isArray(value);
 
 const canonicalJson = <Value>(value: Value, ancestors = new Set<object>()): string => {
@@ -20,7 +19,7 @@ const canonicalJson = <Value>(value: Value, ancestors = new Set<object>()): stri
       return JSON.stringify(value);
     }
   }
-  if (!isArray(value) && !isPlainObject(value)) {
+  if (!isArray(value) && !isPlainOrNullPrototypeObject(value)) {
     throw new TypeError('Mutation input contains an unsupported value');
   }
   if (ancestors.has(value)) throw new TypeError('Mutation input contains an unsupported value');
@@ -142,7 +141,7 @@ export function createMutationExecutor({ store, auditStore, runtimeIdentity }: E
   if ((auditStore || runtimeIdentity) && (!(auditStore?.plan instanceof Function)
     || !(auditStore.start instanceof Function) || !(auditStore.finish instanceof Function)
     || !(auditStore.read instanceof Function)
-    || !isPlainObject(runtimeIdentity))) {
+    || !isPlainOrNullPrototypeObject(runtimeIdentity))) {
     throw new TypeError('Mutation executor audit dependencies are invalid');
   }
   const inFlight = new Map<string, { inputDigest: string; promise: Promise<ExecutionResult> }>();
@@ -224,7 +223,7 @@ export function createMutationExecutor({ store, auditStore, runtimeIdentity }: E
     } catch {
       return markOutcomeUnknown(record, 'provider-reconciliation');
     }
-    if (!isPlainObject(reconciliation)
+    if (!isPlainOrNullPrototypeObject(reconciliation)
       || (reconciliation.state !== 'succeeded' && reconciliation.state !== 'failed' && reconciliation.state !== 'outcome-unknown')) {
       return markOutcomeUnknown(record, 'provider-reconciliation');
     }

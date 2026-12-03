@@ -1,5 +1,6 @@
-import { isNumber, isString } from './inputs.js';
+import { isNumber } from './inputs.js';
 import type { JsonValue } from './contracts.js';
+import { isString } from '../shared/guards.js';
 
 const DEFAULT_NOTIFICATION_MESSAGE_MAX_LENGTH = 250;
 

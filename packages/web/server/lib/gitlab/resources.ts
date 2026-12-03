@@ -72,7 +72,7 @@ export interface GitLabResourceOptions {
   providerUserId?: string;
 }
 
-const isPlainObject = (value: Reply | undefined): value is JsonObject => isPlain(value);
+const isGitLabObject = (value: Reply | undefined): value is JsonObject => isPlain(value);
 const hasFields = (value: unknown): value is JsonObject => value != null;
 const obj = (value: Reply | undefined): JsonObject | undefined => hasFields(value) ? value : undefined;
 const record = (value: Reply | undefined): JsonObject => {
@@ -81,8 +81,8 @@ const record = (value: Reply | undefined): JsonObject => {
 };
 const array = (value: Reply | undefined): value is JsonValue[] => Array.isArray(value);
 const integer = (value: Field): value is number => Number.isInteger(value);
-const hasIid = (value: Reply | undefined): value is JsonObject & { iid: number } => isPlainObject(value) && integer(value.iid);
-const hasId = (value: Reply): value is JsonObject & { id: number } => isPlainObject(value) && integer(value.id);
+const hasIid = (value: Reply | undefined): value is JsonObject & { iid: number } => isGitLabObject(value) && integer(value.iid);
+const hasId = (value: Reply): value is JsonObject & { id: number } => isGitLabObject(value) && integer(value.id);
 const last = (values: Projects): Project => values.at(-1) ?? values[0];
 
 const DRAFT_TITLE_PREFIX = /^\s*(?:\[draft\]|\(draft\)|draft:)\s*/i;
@@ -127,7 +127,7 @@ function requestStatus(cause: unknown) {
 }
 
 function readPage(payload: Reply) {
-  if (!isPlainObject(payload) || !array(payload.data)) return { items: null, hasMore: false };
+  if (!isGitLabObject(payload) || !array(payload.data)) return { items: null, hasMore: false };
   return { items: payload.data, hasMore: Boolean(obj(payload.paginationInfo)?.next) };
 }
 
@@ -277,7 +277,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
   let currentUsername: Promise<string> | null = null;
   const readCurrentUsername = async () => {
     currentUsername ??= client.Users.showCurrentUser().then((user) => {
-      if (!isPlainObject(user) || !isString(user.username) || !user.username.trim()) throw new Error('GitLab returned an invalid current user');
+      if (!isGitLabObject(user) || !isString(user.username) || !user.username.trim()) throw new Error('GitLab returned an invalid current user');
       return user.username;
     });
     return currentUsername;
@@ -364,7 +364,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
     const value = obj(raw);
     const mapped = requireMapped(mapGitLabMergeRequest(value, identity, project), 'GitLab returned an invalid merge request');
     if (!value) throw new Error('GitLab returned an invalid merge request');
-    if (value.author != null && (!isPlainObject(value.author)
+    if (value.author != null && (!isGitLabObject(value.author)
       || !Number.isInteger(value.author.id) || !isString(value.author.username) || !value.author.username.trim())) {
       throw new Error('GitLab returned an invalid merge request');
     }
@@ -384,7 +384,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
   };
 
   const requireUser = (value: Field, message: string) => {
-    if (!isPlainObject(value) || !integer(value.id) || value.id < 0
+    if (!isGitLabObject(value) || !integer(value.id) || value.id < 0
       || !isString(value.username) || !value.username.trim()) throw new Error(message);
   };
 
@@ -401,7 +401,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       if (!array(value.labels)) throw new Error('GitLab returned an invalid issue');
       for (const label of value.labels) {
         if (isString(label) && label.trim()) continue;
-        if (!isPlainObject(label) || !isString(label.name) || !label.name.trim()
+        if (!isGitLabObject(label) || !isString(label.name) || !label.name.trim()
           || (label.color != null && (!isString(label.color) || !label.color.trim()))) {
           throw new Error('GitLab returned an invalid issue');
         }
@@ -429,7 +429,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
   const loadCI = async (targetProjectId: string, rawMR: Reply, details = false) => {
     const raw = obj(rawMR);
     const pipeline = raw?.head_pipeline ?? raw?.pipeline;
-    if (!isPlainObject(pipeline) || !integer(pipeline.id)
+    if (!isGitLabObject(pipeline) || !integer(pipeline.id)
       || !isString(pipeline.status) || !pipeline.status.trim()) return null;
     try {
       const jobs = details
@@ -437,7 +437,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
           pipelineId: pipeline.id, maxPages: 1, perPage: 100,
         })
         : [];
-      if (details && (!array(jobs) || jobs.some((job) => !isPlainObject(job)
+      if (details && (!array(jobs) || jobs.some((job) => !isGitLabObject(job)
         || !Number.isInteger(job.id) || !isString(job.name) || !job.name.trim()
         || !isString(job.status) || !job.status.trim()))) {
         throw new Error('GitLab returned invalid CI jobs');
@@ -574,14 +574,14 @@ export function createGitLabResourceService({ origin, client, download, resolveP
 
   const postNote = async (create: () => Promise<Reply>) => {
     const raw = await create();
-    if (!isPlainObject(raw) || !Number.isInteger(raw.id)) throw new Error('GitLab returned an invalid note');
+    if (!isGitLabObject(raw) || !Number.isInteger(raw.id)) throw new Error('GitLab returned an invalid note');
   };
 
   const mutationTargetInvalid = (message: string) => Object.assign(new Error(message), {
     code: 'SOURCE_CONTROL_MUTATION_TARGET_INVALID', status: 409,
   });
   const requireNoteOnTarget = (raw: Reply, providerTarget: NumberedTarget, noteableType: string) => {
-    if (!isPlainObject(raw) || !Number.isInteger(raw.id)) throw new Error('GitLab returned an invalid note');
+    if (!isGitLabObject(raw) || !Number.isInteger(raw.id)) throw new Error('GitLab returned an invalid note');
     if ((raw.noteable_iid !== undefined && String(raw.noteable_iid) !== String(providerTarget.number))
       || (raw.noteable_type !== undefined && raw.noteable_type !== noteableType)) {
       throw mutationTargetInvalid('GitLab note is outside the resolved mutation target');
@@ -595,7 +595,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
     try {
       const raw = await notes.show(providerTarget.projectId, providerTarget.number, Number(commentId));
       if (action === 'delete') return { state: 'outcome-unknown' };
-      return isPlainObject(raw) && raw.body === body ? { state: 'succeeded', result: {} } : { state: 'outcome-unknown' };
+      return isGitLabObject(raw) && raw.body === body ? { state: 'succeeded', result: {} } : { state: 'outcome-unknown' };
     } catch (error) {
       return action === 'delete' && requestStatus(error) === 404
         ? { state: 'succeeded', result: {} }
@@ -620,17 +620,17 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       ...(array(result?.errors) ? result.errors : []),
     ].filter((message) => isString(message) && message.trim());
     if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 422 });
-    if (!isPlainObject(result?.mergeRequest)) throw new Error('GitLab returned an invalid request-changes result');
+    if (!isGitLabObject(result?.mergeRequest)) throw new Error('GitLab returned an invalid request-changes result');
   };
 
   const notesOfDiscussions = (discussions: JsonValue[] | null, permissions: Permissions | null, headSha: string | undefined) => {
     if (!array(discussions)) return discussions;
     return discussions.flatMap((discussion) => {
-      if (!isPlainObject(discussion) || !array(discussion.notes)) return [discussion];
+      if (!isGitLabObject(discussion) || !array(discussion.notes)) return [discussion];
       if (discussion.individual_note === true || !isString(discussion.id) || !discussion.id) return discussion.notes;
-      const opener = discussion.notes.find((note) => isPlainObject(note) && note.system !== true);
-      const resolvable = discussion.notes.filter((note): note is JsonObject => isPlainObject(note) && note.resolvable === true);
-      const position = isPlainObject(opener) && isPlainObject(opener.position) ? opener.position : null;
+      const opener = discussion.notes.find((note) => isGitLabObject(note) && note.system !== true);
+      const resolvable = discussion.notes.filter((note): note is JsonObject => isGitLabObject(note) && note.resolvable === true);
+      const position = isGitLabObject(opener) && isGitLabObject(opener.position) ? opener.position : null;
       const outdated = headSha !== undefined && position?.position_type !== 'file' && isString(position?.head_sha) && position.head_sha !== headSha;
       type ThreadState = { id: string; resolvable: boolean; resolved: boolean; outdated?: boolean; canResolve?: boolean; canReply?: boolean };
       const state: ThreadState = {
@@ -642,7 +642,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       const canResolve = permissions?.resolve.get(discussion.id);
       if (canResolve !== undefined) state.canResolve = canResolve;
       if (permissions) state.canReply = permissions.reply;
-      return discussion.notes.map((note) => (isPlainObject(note) && note.system !== true
+      return discussion.notes.map((note) => (isGitLabObject(note) && note.system !== true
         ? { ...note, discussionThread: { ...state, first: note === opener } }
         : note));
     });
@@ -663,7 +663,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       });
       const request = obj(obj(obj(response?.body)?.data)?.project)?.mergeRequest;
       const nodes = obj(obj(request)?.discussions)?.nodes;
-      if (!isPlainObject(request) || !array(nodes)) return null;
+      if (!isGitLabObject(request) || !array(nodes)) return null;
       const resolve = new Map<Field, boolean>();
       for (const value of nodes) {
         const node = obj(value);
@@ -732,8 +732,8 @@ export function createGitLabResourceService({ origin, client, download, resolveP
   };
 
   const discussionResolved = (raw: Reply) => {
-    if (!isPlainObject(raw) || !array(raw.notes)) return null;
-    const resolvable = raw.notes.filter((note): note is JsonObject => isPlainObject(note) && note.resolvable === true);
+    if (!isGitLabObject(raw) || !array(raw.notes)) return null;
+    const resolvable = raw.notes.filter((note): note is JsonObject => isGitLabObject(note) && note.resolvable === true);
     return resolvable.length > 0 && resolvable.every((note) => note.resolved === true);
   };
 
@@ -826,7 +826,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       const raw = await client.ProjectLabels.all(target.project.id, { perPage: 100, maxPages: 1 });
       if (!array(raw)) throw new Error('GitLab returned an invalid label list');
       return raw.flatMap((label) => {
-        if (!isPlainObject(label) || !isString(label.name) || !label.name) return [];
+        if (!isGitLabObject(label) || !isString(label.name) || !label.name) return [];
         return [isString(label.color) && label.color ? { name: label.name, color: label.color.replace(/^#/, '') } : { name: label.name }];
       });
     },
@@ -855,14 +855,14 @@ export function createGitLabResourceService({ origin, client, download, resolveP
     async replyToThread(payload: WithTarget & WithBody & { threadId: string }) {
       const { projectId, number } = payload.providerTarget;
       const raw = await client.MergeRequestDiscussions.addNote(projectId, number, payload.threadId, payload.body);
-      if (!isPlainObject(raw) || !Number.isInteger(raw.id)) throw new Error('GitLab returned an invalid note');
+      if (!isGitLabObject(raw) || !Number.isInteger(raw.id)) throw new Error('GitLab returned an invalid note');
       return {};
     },
 
     async resolveThread(payload: WithTarget & { threadId: string; resolved: boolean }) {
       const { projectId, number } = payload.providerTarget;
       const raw = await client.MergeRequestDiscussions.resolve(projectId, number, payload.threadId, payload.resolved);
-      if (!isPlainObject(raw) || raw.id !== payload.threadId || discussionResolved(raw) !== payload.resolved) {
+      if (!isGitLabObject(raw) || raw.id !== payload.threadId || discussionResolved(raw) !== payload.resolved) {
         throw new Error('GitLab returned an invalid thread');
       }
       return {};
@@ -871,7 +871,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
     async startThread(payload: WithTarget & WithBody) {
       const { projectId, number } = payload.providerTarget;
       const raw = await client.MergeRequestDiscussions.create(projectId, number, payload.body);
-      if (!isPlainObject(raw) || !isString(raw.id) || !raw.id) throw new Error('GitLab returned an invalid thread');
+      if (!isGitLabObject(raw) || !isString(raw.id) || !raw.id) throw new Error('GitLab returned an invalid thread');
       return {};
     },
 
@@ -905,9 +905,9 @@ export function createGitLabResourceService({ origin, client, download, resolveP
         } : null,
         threads: discussions.flatMap((value) => {
           const discussion = obj(value);
-          const notes = asArray(discussion?.notes).filter((note): note is JsonObject => isPlainObject(note) && note.system !== true);
+          const notes = asArray(discussion?.notes).filter((note): note is JsonObject => isGitLabObject(note) && note.system !== true);
           const [first] = notes;
-          if (first?.type !== 'DiffNote' || !isPlainObject(first.position)) return [];
+          if (first?.type !== 'DiffNote' || !isGitLabObject(first.position)) return [];
           const outdated = first.position.position_type !== 'file' && isString(first.position.head_sha) && isString(headSha) && first.position.head_sha !== headSha;
           return [{
             ...(outdated ? { ...positionOfNote(first.position), line: null, startLine: null } : positionOfNote(first.position)),
@@ -942,14 +942,14 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       const created = await client.MergeRequestDraftNotes.create(projectId, number, body, {
         position: draftPosition(position, diff, refs),
       });
-      if (!isPlainObject(created) || !Number.isInteger(created.id)) throw new Error('GitLab returned an invalid draft note');
+      if (!isGitLabObject(created) || !Number.isInteger(created.id)) throw new Error('GitLab returned an invalid draft note');
       return {};
     },
 
     async updateReviewComment({ providerTarget, commentId, body }: WithTarget & WithComment & WithBody) {
       const { projectId, number } = providerTarget;
       const updated = await client.MergeRequestDraftNotes.edit(projectId, number, Number(commentId), { note: body });
-      if (!isPlainObject(updated) || !Number.isInteger(updated.id)) throw new Error('GitLab returned an invalid draft note');
+      if (!isGitLabObject(updated) || !Number.isInteger(updated.id)) throw new Error('GitLab returned an invalid draft note');
       return {};
     },
 
@@ -978,7 +978,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       const raw = payload.kind === 'issue-labels'
         ? await client.Issues.edit(projectId, number, update)
         : await client.MergeRequests.edit(projectId, number, update);
-      if (!isPlainObject(raw) || raw.iid !== number) throw new Error('GitLab returned an invalid edit result');
+      if (!isGitLabObject(raw) || raw.iid !== number) throw new Error('GitLab returned an invalid edit result');
       return {};
     },
 
@@ -1038,7 +1038,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       const { projectId, number } = payload.providerTarget;
       await readNoteBeforeWrite(client.MergeRequestNotes, payload.providerTarget, payload.commentId, 'MergeRequest');
       const raw = await client.MergeRequestNotes.edit(projectId, number, Number(payload.commentId), { body: payload.body });
-      if (!isPlainObject(raw) || String(raw.id) !== String(payload.commentId) || raw.body !== payload.body) {
+      if (!isGitLabObject(raw) || String(raw.id) !== String(payload.commentId) || raw.body !== payload.body) {
         throw new Error('GitLab returned an unexpected note');
       }
       return {};
@@ -1058,7 +1058,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       const { projectId, number } = payload.providerTarget;
       await readNoteBeforeWrite(client.IssueNotes, payload.providerTarget, payload.commentId, 'Issue');
       const raw = await client.IssueNotes.edit(projectId, number, Number(payload.commentId), { body: payload.body });
-      if (!isPlainObject(raw) || String(raw.id) !== String(payload.commentId) || raw.body !== payload.body) {
+      if (!isGitLabObject(raw) || String(raw.id) !== String(payload.commentId) || raw.body !== payload.body) {
         throw new Error('GitLab returned an unexpected note');
       }
       return {};
@@ -1339,11 +1339,11 @@ export function createGitLabResourceService({ origin, client, download, resolveP
         const note = obj(value);
         const mapped = mapGitLabNote(note, identity, record(raw).web_url);
         if (mapped) {
-          if (canonicalReads && note?.author != null && (!isPlainObject(note.author)
+          if (canonicalReads && note?.author != null && (!isGitLabObject(note.author)
             || !Number.isInteger(note.author.id) || !isString(note.author.username) || !note.author.username.trim())) {
             throw new Error('GitLab returned an invalid merge request note');
           }
-          if (canonicalReads && note?.position != null && (!isPlainObject(note.position)
+          if (canonicalReads && note?.position != null && (!isGitLabObject(note.position)
             || (!isString(note.position.new_path) && !isString(note.position.old_path)))) {
             throw new Error('GitLab returned an invalid merge request note');
           }
@@ -1440,7 +1440,7 @@ export function createGitLabResourceService({ origin, client, download, resolveP
       });
       const diffs = await readCollection((page) => client.MergeRequests.allDiffs(target.project.id, number, page), 'GitLab merge request has more changed files than OhPiChamber reads', DIFF_PER_PAGE);
       if (!array(diffs)) throw new Error('GitLab returned an invalid merge request diff list');
-      const files = diffs.filter((diff): diff is JsonObject => isPlainObject(diff) && Boolean(text(diff.new_path) || text(diff.old_path)));
+      const files = diffs.filter((diff): diff is JsonObject => isGitLabObject(diff) && Boolean(text(diff.new_path) || text(diff.old_path)));
       if (files.length !== diffs.length) throw new Error('GitLab returned an invalid merge request diff');
       return {
         patch: files.map(gitPatchForDiff).join(''),

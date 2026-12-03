@@ -22,8 +22,9 @@ import type { GuestRecord } from '../guests/contracts.js';
 import type { proxyGuestServiceRequest } from '../guests/service.js';
 import type { createOutboundHandles } from '../source-control/outbound-handles.js';
 import type { createNotificationChannelAccounts, NotificationChannelAccount, StoredNotificationChannel } from './channel-accounts.js';
-import { hasErrorProperties, isString, isNumber } from './inputs.js';
+import { hasErrorProperties, isNumber } from './inputs.js';
 import type { NotificationFailure } from './inputs.js';
+import { isString } from '../shared/guards.js';
 
 export type NotificationChannelGuest = GuestRecord & { notifications: NotificationsContribution; service: ServiceContribution };
 export type ChannelProbeData = z.infer<typeof schemas.data['auth.probe']>;

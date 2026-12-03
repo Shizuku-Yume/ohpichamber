@@ -1,15 +1,13 @@
-import { isRecord } from '../shared/guards.js';
+import { isBoolean, isRecord } from '../shared/guards.js';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { JsonObject, JsonValue } from '../magic-prompts/runtime.js';
 import type { ActionPlatform, DraftStarter, PersonalProjectSetup, ProjectAction, SharedProjectConfig, SharedProjectDocument, SharedProjectRead, StoredProjectSetupPatch } from './contracts.js';
 const sanitizeCreateWorktreeCommand = z.unknown().transform((value) => clamp(trimmedString(value), SETUP_COMMAND_MAX_LENGTH)).parse;
 
-
 const isObjectRecord = (value: unknown): value is SharedProjectDocument => isRecord(value);
 const isInputArray = (value: unknown): value is unknown[] => Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === 'string';
-const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 const isWorktreeMode = (value: unknown): value is 'append' | 'replace' => isText(value) && SETUP_WORKTREE_MODES.has(value);
 const isActionPlatform = (value: string): value is ActionPlatform => ACTION_PLATFORMS.has(value);

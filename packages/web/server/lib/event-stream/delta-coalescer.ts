@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { JsonObject, StreamEvent } from './contracts.js';
-import { isJsonObject, isString } from './guards.js';
+import { isJsonObject } from './guards.js';
+import { isString } from '../shared/guards.js';
 
 export const DELTA_COALESCE_WINDOW_MS = 50;
 const MAX_DELTA_COALESCE_WINDOW_MS = 1000;

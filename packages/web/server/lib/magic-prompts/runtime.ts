@@ -1,5 +1,6 @@
 import type { promises as fsPromises } from 'node:fs';
 import type { PlatformPath } from 'node:path';
+import { isRecord, isString } from '../shared/guards.js';
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
@@ -47,8 +48,7 @@ const PROMPT_ID_PATTERN = /^[A-Za-z0-9._-]{1,160}$/;
 const isVisiblePromptID = (id: string) => id.endsWith('.visible');
 
 const hasOwn = (input: JsonObject, key: string) => Object.prototype.hasOwnProperty.call(input, key);
-const isPlainObject = (value: JsonValue | undefined): value is JsonObject => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-const isString = (value: unknown): value is string => typeof value === 'string';
+const isJsonObject = (value: JsonValue | undefined): value is JsonObject => isRecord(value);
 const isMissingFileError = (value: unknown): value is { code: 'ENOENT' } =>
   value !== null && typeof value === 'object' && 'code' in value && value.code === 'ENOENT';
 const isSharedConfigError = (value: unknown): value is { code: 'shared_config_invalid'; message: string } =>
@@ -98,7 +98,7 @@ const validatePromptText = (id: string, text: string) => {
 
 const sanitizeOverrides = (value: JsonValue | undefined) => {
   const next: MagicPromptOverrides = {};
-  if (!isPlainObject(value)) {
+  if (!isJsonObject(value)) {
     return next;
   }
 
@@ -173,7 +173,7 @@ export const createMagicPromptOwnerResolver = ({ path: pathModule, realpath, lis
 };
 
 const parseProjectOverrides = (value: JsonValue | undefined) => {
-  if (!isPlainObject(value)) {
+  if (!isJsonObject(value)) {
     throw new MagicPromptStorageError('magicPrompts must be an object', 'project_prompts_invalid');
   }
   const overrides: MagicPromptOverrides = {};
@@ -214,7 +214,7 @@ export const createMagicPromptRuntime = (dependencies: MagicPromptRuntimeDepende
     } catch (error) {
       throw new MagicPromptStorageError(`Magic prompts file is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, 'global_prompts_invalid');
     }
-    if (!isPlainObject(parsed)) {
+    if (!isJsonObject(parsed)) {
       throw new MagicPromptStorageError('Magic prompts file is not an object', 'global_prompts_invalid');
     }
     return parsed;

@@ -21,7 +21,8 @@ import { resolveServiceSocketEnv } from './sockets.js';
 import { guestDataDir } from './storage.js';
 import type { ChildProcess } from 'node:child_process';
 import type { ServiceContribution } from 'ohpichamber-sdk';
-import { hasErrorMessage, isString } from './input-guards.js';
+import { hasErrorMessage } from './input-guards.js';
+import { isString } from '../shared/guards.js';
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const SERVICE_READY_TIMEOUT_MS = 15_000;

@@ -1,7 +1,8 @@
 import { sessionKeyFor, withHashedSessionKeys } from './session-key.js';
-import { hasStatusCode, isJsonObject, isMissingFile, isNumber, isSessionRecords, isString } from './inputs.js';
+import { hasStatusCode, isJsonObject, isMissingFile, isNumber, isSessionRecords } from './inputs.js';
 import type { JsonValue, PushSettings, SessionRecords } from './contracts.js';
 import type { UpdateSettingsFromDisk } from '../settings/settings-write-queue.js';
+import { isString } from '../shared/guards.js';
 
 interface PushStore {
   version: number;

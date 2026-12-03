@@ -11,6 +11,7 @@ import { DictationStreamManager } from './stream-manager.js';
 import { createDictationService } from './service.js';
 import { createTranscriptCorrector } from './transcript-correction.js';
 import { isOpaqueOriginRequest, isPasswordlessSocketOriginAllowed } from '../security/request-security.js';
+import { isString } from '../shared/guards.js';
 
 const DICTATION_WS_PATH = '/api/dictation/ws';
 
@@ -40,10 +41,6 @@ interface DictationReadinessError {
   error: string;
   retryable: boolean;
   reasonCode?: string;
-}
-
-function isString(value: unknown): value is string {
-  return typeof value === 'string';
 }
 
 function isNumber(value: unknown): value is number {

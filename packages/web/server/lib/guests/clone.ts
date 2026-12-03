@@ -4,7 +4,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { ChildProcess } from 'node:child_process';
-import { isString } from './input-guards.js';
+import { isString } from '../shared/guards.js';
+
 
 const CLONE_TIMEOUT_MS = 60_000;
 export type PublicAddress = { address: string; family: 4 | 6 };

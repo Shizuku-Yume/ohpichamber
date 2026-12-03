@@ -1,10 +1,10 @@
-import { isRecord as isObjectRecord } from '../shared/guards.js';
+import { isRecord as isObjectRecord, isBoolean } from '../shared/guards.js';
 import express from 'express';
 import { z } from 'zod';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { createProjectContextRuntime } from './runtime.js';
 import type { NoteInput, TodoInput } from './contracts.js';
-import { isBoolean, isNoteSource, isText } from './contracts.js';
+import { isNoteSource, isText } from './contracts.js';
 
 export interface ProjectContextRouteDependencies {
   projectContextRuntime: ReturnType<typeof createProjectContextRuntime>;

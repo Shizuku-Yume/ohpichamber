@@ -1,3 +1,4 @@
+import { isBoolean } from '../shared/guards.js';
 
 export interface FormField {
   key: string;
@@ -18,7 +19,6 @@ export interface FormValues {
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isText = (value: unknown): value is string => typeof value === 'string';
-const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 
 const defaultOf = (field: FormField) => {
   switch (field.type) {

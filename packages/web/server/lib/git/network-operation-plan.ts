@@ -1,4 +1,4 @@
-import { isPlainObject } from '../shared/guards.js';
+import { isBoolean, isPlainObject } from '../shared/guards.js';
 import { isGitArray as isArray, isGitString as isString } from './input-guards.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -43,8 +43,6 @@ const isNetworkInput = (value: unknown): value is UncheckedNetworkInput & { oper
 };
 const SHA_PATTERN = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i;
 const REF_COMPONENT_PATTERN = /^(?!\.)(?!.*(?:\.\.|\/\.|\.lock(?:\/|$)))(?!.*[~^:?*[\\\s])(?!.*\/$)(?!.*\/\/)[^\0-\x20\x7f]+$/;
-const isBoolean = (value: unknown): value is boolean => Object.prototype.toString.call(value) === '[object Boolean]'
-  && (value === true || value === false);
 const hasExactKeys = (value: JsonObject, required: string[], optional: string[] = []) => {
   const keys = Object.keys(value);
   return required.every((key) => keys.includes(key))

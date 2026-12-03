@@ -13,7 +13,7 @@ import { buildTerminalShellLaunch, createTerminalShellResolver, normalizeTermina
 import { stripAppImageArgv0Leak, stripAppImageLauncherEnv, resolvePosixPtyLaunch } from '../inherited-env.js';
 import { shutdownTerminalProcesses } from './shutdown.js';
 import { bunVersionRunsBunPty } from './bun-pty-support.js';
-import { isString as isText } from '../shared/object-guards.js';
+import { isString as isText, isBoolean, isString } from '../shared/guards.js';
 import type { Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Stats } from 'node:fs';
@@ -219,8 +219,6 @@ const MAX_PURPOSE_ID_CHARS = 128;
 const OBJECT_TAG = '[object Object]';
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 const validateSize = (value: unknown, max: number): value is number => isInteger(value) && value >= 1 && value <= max;
-const isString = (value: unknown): value is string => String(value) === value;
-const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 const hasRequestFields = (value: unknown): value is TerminalRequestFields => value != null;
 const hasErrorFields = (value: unknown): value is { message?: unknown; code?: unknown } => value != null;
 type DecodedFrame = TerminalWsJsonObject | TerminalWsJsonValue[];

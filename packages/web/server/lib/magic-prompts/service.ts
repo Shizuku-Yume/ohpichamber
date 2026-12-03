@@ -1,6 +1,7 @@
 import type { PlatformPath } from 'node:path';
 import { MagicPromptStorageError, MagicPromptValidationError, mergeEffectiveOverrides } from './runtime.js';
 import type { MagicPromptGlobalState, MagicPromptOverrides, MagicPromptProject, MagicPromptRuntime, MagicPromptScopeState, ProjectMagicPromptRuntime } from './runtime.js';
+import { isString } from '../shared/guards.js';
 
 export type MagicPromptQueryValue = string | { [key: string]: MagicPromptQueryValue | undefined } | MagicPromptQueryValue[];
 
@@ -39,8 +40,6 @@ type ScopeChange = {
   global: () => Promise<MagicPromptGlobalState>;
   project: (project: MagicPromptProject) => Promise<void>;
 };
-
-const isString = (value: unknown): value is string => typeof value === 'string';
 
 const PROJECT_FILE = '.ohpichamber/project.json';
 

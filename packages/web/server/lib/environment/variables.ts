@@ -1,3 +1,5 @@
+import { isRecord, isString } from '../shared/guards.js';
+
 const VARIABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export type EnvironmentVariables = Record<string, string>;
 export type ProcessEnvironment = Record<string, string | undefined>;
@@ -14,14 +16,11 @@ export const isVariableName = (name: string) => name.length <= MAX_VARIABLE_NAME
 
 const hasOwn = (record: ProcessEnvironment, key: string) => Object.prototype.hasOwnProperty.call(record, key);
 
-const isRecord = (value: EnvironmentOutputJson | undefined): value is EnvironmentOutputRecord => value !== null
-  && !Array.isArray(value) && Object(value) === value;
-
-const isString = (value: unknown): value is string => String(value) === value;
+const isEnvironmentRecord = (value: EnvironmentOutputJson | undefined): value is EnvironmentOutputRecord => isRecord(value);
 
 const readTypedVariables = (variables: EnvironmentOutputRecord, out: EnvironmentVariables) => {
   for (const [name, entry] of Object.entries(variables)) {
-    if (!isVariableName(name) || !isRecord(entry)) continue;
+    if (!isVariableName(name) || !isEnvironmentRecord(entry)) continue;
     if (entry.type !== 'exported' || !isString(entry.value)) continue;
     out[name] = entry.value;
   }
@@ -87,9 +86,9 @@ export const parseEnvironmentOutput = (stdout: string, baseEnv: ProcessEnvironme
     } catch {
       parsed = null;
     }
-    if (isRecord(parsed)) {
+    if (isEnvironmentRecord(parsed)) {
       const typed = parsed.variables;
-      if (isRecord(typed)) {
+      if (isEnvironmentRecord(typed)) {
         readTypedVariables(typed, out);
       } else {
         readFlatVariables(parsed, out);

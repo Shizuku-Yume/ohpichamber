@@ -10,6 +10,7 @@ import type { RelaySigningDependencies } from './signing-key.js';
 import type { RelayLegacySettings, RelayPublicJwk } from './key-store.js';
 import type { RelayHostLock } from './host-lock.js';
 import type { UpdateSettingsFromDisk } from '../settings/settings-write-queue.js';
+import { isString } from '../shared/guards.js';
 
 export interface RelayServiceDependencies extends RelaySigningDependencies {
   readSettingsFromDiskMigrated: () => Promise<RelayLegacySettings>;
@@ -52,7 +53,6 @@ interface RelayConfig {
   relayUrl: string | null;
 }
 
-const isString = (value: unknown): value is string => typeof value === 'string';
 const hasRelayConfigFields = (value: unknown): value is { enabled?: unknown; relayUrl?: unknown } =>
   value !== null && value !== undefined;
 const hasErrorMessage = (value: unknown): value is { message?: unknown } => value !== null && value !== undefined;

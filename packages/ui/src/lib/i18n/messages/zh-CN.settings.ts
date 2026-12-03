@@ -883,7 +883,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.chooseProjectPlaceholder': '选择项目',
   'settings.skills.catalog.shared.field.searchSkillsPlaceholder': '搜索技能…',
   'settings.skills.catalog.shared.toast.repositoryRequired': '仓库来源为必填项',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': 'VS Code 暂不支持私有仓库',
   'settings.skills.catalog.shared.toast.foundSkills': '找到 {count} 个技能',
   'settings.skills.catalog.shared.noDescription': '未提供描述',
   'settings.skills.catalog.shared.actions.scan': '扫描',

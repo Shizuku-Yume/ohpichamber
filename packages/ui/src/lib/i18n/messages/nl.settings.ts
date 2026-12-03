@@ -917,7 +917,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.chooseProjectPlaceholder': 'Kies project',
   'settings.skills.catalog.shared.field.searchSkillsPlaceholder': 'Skills zoeken…',
   'settings.skills.catalog.shared.toast.repositoryRequired': 'Repositorybron is verplicht',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': 'Privérepositories worden nog niet ondersteund in VS Code',
   'settings.skills.catalog.shared.toast.foundSkills': '{count} skill(s) gevonden',
   'settings.skills.catalog.shared.noDescription': 'Geen beschrijving opgegeven',
   'settings.skills.catalog.shared.actions.scan': 'Scannen',

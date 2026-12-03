@@ -128,7 +128,7 @@ const deferred = <T>() => {
 
 const registerSettingsApi = (
   save: (changes: Partial<SettingsPayload>, options?: { keepalive?: boolean }) => Promise<SettingsPayload>,
-  load: () => Promise<{ settings: SettingsPayload; source: 'web' | 'vscode' }> = async () => ({ settings: {}, source: 'web' }),
+  load: () => Promise<{ settings: SettingsPayload; source: 'web' }> = async () => ({ settings: {}, source: 'web' }),
 ): void => {
   registerRuntimeAPIs({
     runtime: { platform: 'web', isDesktop: false },
@@ -429,7 +429,7 @@ describe('updateDesktopSettings', () => {
   });
 
   test('rejects stale loads by generation across an A to B to A switch', async () => {
-    const originalLoad = deferred<{ settings: SettingsPayload; source: 'web' | 'vscode' }>();
+    const originalLoad = deferred<{ settings: SettingsPayload; source: 'web' }>();
     switchRuntimeEndpoint({ apiBaseUrl: 'https://load-a.example', runtimeKey: 'load-a' });
     registerSettingsApi(async () => ({}), () => originalLoad.promise);
     const firstSync = syncDesktopSettings();
@@ -766,7 +766,7 @@ describe('updateDesktopSettings', () => {
   });
 
   test('does not broadcast a stale loaded project selection over a newer pending update', async () => {
-    const loadedSettings = deferred<{ settings: SettingsPayload; source: 'web' | 'vscode' }>();
+    const loadedSettings = deferred<{ settings: SettingsPayload; source: 'web' }>();
     registerSettingsApi(async (changes) => changes as SettingsPayload, () => loadedSettings.promise);
     invalidateSettingsCache();
     const syncedSettings: SettingsPayload[] = [];
@@ -798,7 +798,7 @@ describe('updateDesktopSettings', () => {
   });
 
   test('a file invalidation starts a fresh read and rejects the older cache response', async () => {
-    const oldRead = deferred<{ settings: SettingsPayload; source: 'web' | 'vscode' }>();
+    const oldRead = deferred<{ settings: SettingsPayload; source: 'web' }>();
     let calls = 0;
     registerSettingsApi(async (changes) => {
       // SAFETY: the runtime save API echoes the changes object it receives.
@@ -872,7 +872,7 @@ describe('updateDesktopSettings', () => {
 
   test('a file refresh cannot discard an overlapping bootstrap adoption', async () => {
     const testWindow = getWindow();
-    const oldRead = deferred<{ settings: SettingsPayload; source: 'web' | 'vscode' }>();
+    const oldRead = deferred<{ settings: SettingsPayload; source: 'web' }>();
     const synced: SettingsSyncedDetail[] = [];
     // SAFETY: persistence emits SettingsSyncedDetail on this subscribed event channel.
     const listener = (event: Event) => synced.push((event as CustomEvent<SettingsSyncedDetail>).detail);
@@ -902,7 +902,7 @@ describe('updateDesktopSettings', () => {
   });
 
   test('does not broadcast a stale load after a newer project update has saved', async () => {
-    const loadedSettings = deferred<{ settings: SettingsPayload; source: 'web' | 'vscode' }>();
+    const loadedSettings = deferred<{ settings: SettingsPayload; source: 'web' }>();
     registerSettingsApi(async (changes) => changes as SettingsPayload, () => loadedSettings.promise);
     invalidateSettingsCache();
     const syncedSettings: SettingsPayload[] = [];
@@ -933,7 +933,7 @@ describe('updateDesktopSettings', () => {
   });
 
   test('preserves only the latest settings values across repeated pending updates', async () => {
-    const loadedSettings = deferred<{ settings: SettingsPayload; source: 'web' | 'vscode' }>();
+    const loadedSettings = deferred<{ settings: SettingsPayload; source: 'web' }>();
     registerSettingsApi(async (changes) => changes as SettingsPayload, () => loadedSettings.promise);
     invalidateSettingsCache();
     const syncedSettings: SettingsPayload[] = [];

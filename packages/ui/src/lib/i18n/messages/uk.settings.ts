@@ -883,7 +883,6 @@ export const settingsDict = {
   "settings.skills.catalog.shared.field.chooseProjectPlaceholder": "Виберіть проєкт",
   "settings.skills.catalog.shared.field.searchSkillsPlaceholder": "Пошук навичок…",
   "settings.skills.catalog.shared.toast.repositoryRequired": "Потрібне джерело сховища",
-  "settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode": "Приватні репозиторії ще не підтримуються в VS Code",
   "settings.skills.catalog.shared.toast.foundSkills": "Знайдено навички {count}",
   "settings.skills.catalog.shared.noDescription": "Опис відсутній",
   "settings.skills.catalog.shared.actions.scan": "Сканувати",

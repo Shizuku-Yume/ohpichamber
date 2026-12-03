@@ -2239,7 +2239,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.targetLocation': 'Lokalizacja docelowa',
   'settings.skills.catalog.shared.noDescription': 'Nie podano opisu',
   'settings.skills.catalog.shared.toast.foundSkills': 'Znaleziono {count} umiejętności',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': 'Prywatne repozytoria nie są jeszcze obsługiwane w VS Code',
   'settings.skills.catalog.shared.toast.repositoryRequired': 'Źródło repozytorium jest wymagane',
   'settings.skills.location.option.projectAgents.description': 'Bieżąca lokalizacja zgodna z .agents dla projektu',
   'settings.skills.location.option.projectAgents.label': 'Projekt / Agents',

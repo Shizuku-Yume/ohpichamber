@@ -891,7 +891,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.chooseProjectPlaceholder': 'Proje seçin',
   'settings.skills.catalog.shared.field.searchSkillsPlaceholder': 'Skill ara…',
   'settings.skills.catalog.shared.toast.repositoryRequired': 'Depo kaynağı zorunludur',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': 'Özel depolar henüz VS Code\'da desteklenmiyor',
   'settings.skills.catalog.shared.toast.foundSkills': '{count} skill bulundu',
   'settings.skills.catalog.shared.noDescription': 'Açıklama sağlanmadı',
   'settings.skills.catalog.shared.actions.scan': 'Tara',

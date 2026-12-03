@@ -883,7 +883,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.chooseProjectPlaceholder': '프로젝트 선택',
   'settings.skills.catalog.shared.field.searchSkillsPlaceholder': '스킬 검색…',
   'settings.skills.catalog.shared.toast.repositoryRequired': '저장소 소스는 필수입니다',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': '비공개 저장소는 아직 VS Code에서 지원되지 않습니다',
   'settings.skills.catalog.shared.toast.foundSkills': '스킬 {count}개를 찾았습니다',
   'settings.skills.catalog.shared.noDescription': '설명이 제공되지 않았습니다',
   'settings.skills.catalog.shared.actions.scan': '스캔',

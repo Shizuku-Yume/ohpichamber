@@ -882,7 +882,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.chooseProjectPlaceholder': '選擇專案',
   'settings.skills.catalog.shared.field.searchSkillsPlaceholder': '搜尋 skills…',
   'settings.skills.catalog.shared.toast.repositoryRequired': '儲存庫來源為必填項',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': 'VS Code 暫不支援私有儲存庫',
   'settings.skills.catalog.shared.toast.foundSkills': '找到 {count} 個 skill(s)',
   'settings.skills.catalog.shared.noDescription': '未提供說明',
   'settings.skills.catalog.shared.actions.scan': '掃描',

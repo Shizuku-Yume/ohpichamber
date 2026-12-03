@@ -883,7 +883,6 @@ export const settingsDict = {
   "settings.skills.catalog.shared.field.chooseProjectPlaceholder": "Elige un proyecto",
   "settings.skills.catalog.shared.field.searchSkillsPlaceholder": "Buscar habilidades…",
   "settings.skills.catalog.shared.toast.repositoryRequired": "Se requiere la fuente del repositorio",
-  "settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode": "Los repositorios privados no son compatibles en VS Code aún",
   "settings.skills.catalog.shared.toast.foundSkills": "Se encontraron {count} habilidad(es)",
   "settings.skills.catalog.shared.noDescription": "No se proporcionó una descripción",
   "settings.skills.catalog.shared.actions.scan": "Escanear",

@@ -916,7 +916,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.chooseProjectPlaceholder': 'اختر مشروعًا',
   'settings.skills.catalog.shared.field.searchSkillsPlaceholder': 'البحث في المهارات…',
   'settings.skills.catalog.shared.toast.repositoryRequired': 'مصدر المستودع مطلوب',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': 'المستودعات الخاصة غير مدعومة في VS Code بعد',
   'settings.skills.catalog.shared.toast.foundSkills': 'تم العثور على {count} مهارة',
   'settings.skills.catalog.shared.noDescription': 'لا يوجد وصف',
   'settings.skills.catalog.shared.actions.scan': 'فحص',

@@ -916,7 +916,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.chooseProjectPlaceholder': 'בחר פרויקט',
   'settings.skills.catalog.shared.field.searchSkillsPlaceholder': 'חיפוש מיומנויות…',
   'settings.skills.catalog.shared.toast.repositoryRequired': 'חובה לציין מאגר מקור',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': 'מאגרים פרטיים עדיין לא נתמכים ב-VS Code',
   'settings.skills.catalog.shared.toast.foundSkills': 'נמצאו {count} מיומנויות',
   'settings.skills.catalog.shared.noDescription': 'אין תיאור',
   'settings.skills.catalog.shared.actions.scan': 'סרוק',

@@ -916,7 +916,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.chooseProjectPlaceholder': 'プロジェクトを選択',
   'settings.skills.catalog.shared.field.searchSkillsPlaceholder': 'Skill を検索...',
   'settings.skills.catalog.shared.toast.repositoryRequired': 'リポジトリソースが必要です',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': 'プライベートリポジトリは VS Code ではまだサポートされていません',
   'settings.skills.catalog.shared.toast.foundSkills': '{count} 個の Skill が見つかりました',
   'settings.skills.catalog.shared.noDescription': '説明がありません',
   'settings.skills.catalog.shared.actions.scan': 'スキャン',

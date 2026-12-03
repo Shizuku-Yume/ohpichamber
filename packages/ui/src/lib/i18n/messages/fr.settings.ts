@@ -788,7 +788,6 @@ export const settingsDict = {
   'settings.skills.catalog.shared.field.chooseProjectPlaceholder': 'Choisir un projet',
   'settings.skills.catalog.shared.field.searchSkillsPlaceholder': 'Rechercher des skills…',
   'settings.skills.catalog.shared.toast.repositoryRequired': 'La source du dépôt est requise',
-  'settings.skills.catalog.shared.toast.privateRepoNotSupportedVsCode': 'Les dépôts privés ne sont pas encore pris en charge dans VS Code',
   'settings.skills.catalog.shared.toast.foundSkills': 'Skill(s) trouvé(s) : {count}',
   'settings.skills.catalog.shared.noDescription': 'Aucune description fournie',
   'settings.skills.catalog.shared.actions.scan': 'Analyser',

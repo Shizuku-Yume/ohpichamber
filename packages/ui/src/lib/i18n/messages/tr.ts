@@ -3972,6 +3972,7 @@ export const dict = {
   'chat.trustPaused.action': 'İncele ve güven',
   "chat.worktreeSetup.running": "Worktree hazırlanıyor: projenin kurulum komutları çalışıyor…",
   'chat.draft.creatingSession': 'Oturum oluşturuluyor…',
+  'chat.draft.queuedForWorktree': 'Worktree hazır olduğunda mesajınız gönderilecek.',
   "desktopHostSwitcher.startup.fellBackToLocal": "Bağlantısı açılamadı, bu yüzden OhPiChamber Local ile başladı. Erişilebilir olduğunda örnek değiştiriciden bağlanın.",
   "desktopSafeStart.title": "OhPiChamber art arda çöktü",
   "desktopSafeStart.description": "Paneller kapatıldı ve klasörler daraltıldı.",

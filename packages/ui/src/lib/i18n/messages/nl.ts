@@ -3975,6 +3975,7 @@ const part2 = {
   'chat.trustPaused.action': 'Bekijken en vertrouwen',
   "chat.worktreeSetup.running": "Worktree wordt ingericht: de setupopdrachten van het project lopen…",
   'chat.draft.creatingSession': 'Sessie wordt aangemaakt…',
+  'chat.draft.queuedForWorktree': 'Je bericht wordt verzonden zodra de worktree klaar is.',
   "desktopHostSwitcher.startup.fellBackToLocal": "De verbinding kwam niet tot stand, dus OhPiChamber is op Local gestart. Verbind haar via de instantiekiezer zodra ze bereikbaar is.",
   "desktopSafeStart.title": "OhPiChamber bleef crashen",
   "desktopSafeStart.description": "Panelen zijn gesloten en mappen ingeklapt.",

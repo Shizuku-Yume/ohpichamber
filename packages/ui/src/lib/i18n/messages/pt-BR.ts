@@ -3973,6 +3973,7 @@ export const dict: Record<I18nKey, string> = {
   'chat.trustPaused.action': 'Revisar e confiar',
   "chat.worktreeSetup.running": "Preparando o worktree: executando os comandos de configuração do projeto…",
   'chat.draft.creatingSession': 'Criando a sessão…',
+  'chat.draft.queuedForWorktree': 'Sua mensagem será enviada quando o worktree estiver pronto.',
   "desktopHostSwitcher.startup.fellBackToLocal": "A conexão não abriu, então o OhPiChamber iniciou no Local. Conecte-a pelo seletor de instâncias quando estiver acessível.",
   "desktopSafeStart.title": "O OhPiChamber travou várias vezes seguidas",
   "desktopSafeStart.description": "Os painéis foram fechados e as pastas, recolhidas.",

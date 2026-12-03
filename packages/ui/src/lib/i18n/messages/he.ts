@@ -3868,6 +3868,7 @@ const part2 = {
   'chat.trustPaused.action': 'לבדוק ולסמוך',
   "chat.worktreeSetup.running": "מכין את עץ העבודה: מריץ את פקודות ההכנה של הפרויקט…",
   'chat.draft.creatingSession': 'יוצר הפעלה…',
+  'chat.draft.queuedForWorktree': 'ההודעה שלך תישלח כשעץ העבודה יהיה מוכן.',
   "desktopHostSwitcher.startup.fellBackToLocal": "החיבור אליו לא נפתח, ולכן OhPiChamber הופעל על המופע המקומי. אפשר להתחבר אליו ממחליף המופעים כשהוא יהיה זמין.",
   "desktopSafeStart.title": "OhPiChamber קרס שוב ושוב",
   "desktopSafeStart.description": "החלוניות נסגרו והתיקיות כווצו.",

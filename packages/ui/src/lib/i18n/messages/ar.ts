@@ -3866,6 +3866,7 @@ export const dict: Record<I18nKey, string> = {
   'chat.trustPaused.action': 'مراجعة والثقة',
   "chat.worktreeSetup.running": "جارٍ إعداد شجرة العمل: تشغيل أوامر الإعداد الخاصة بالمشروع…",
   'chat.draft.creatingSession': 'جارٍ إنشاء الجلسة…',
+  'chat.draft.queuedForWorktree': 'ستُرسل رسالتك عندما تصبح شجرة العمل جاهزة.',
   "desktopHostSwitcher.startup.fellBackToLocal": "لم يُفتح اتصالها، لذا بدأ OhPiChamber على النسخة المحلية. اتصل بها من مبدّل النسخ عندما يصبح الوصول إليها ممكنًا.",
   "desktopSafeStart.title": "تعطّل OhPiChamber مرارًا",
   "desktopSafeStart.description": "أُغلقت اللوحات وطُويت المجلدات.",

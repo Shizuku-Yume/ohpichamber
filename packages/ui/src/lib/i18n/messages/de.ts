@@ -3972,6 +3972,7 @@ export const dict = {
   'chat.trustPaused.action': 'Prüfen und vertrauen',
   "chat.worktreeSetup.running": "Worktree wird eingerichtet: Setup-Befehle des Projekts laufen…",
   'chat.draft.creatingSession': 'Sitzung wird erstellt…',
+  'chat.draft.queuedForWorktree': 'Ihre Nachricht wird gesendet, sobald der Worktree bereit ist.',
   "desktopHostSwitcher.startup.fellBackToLocal": "Die Verbindung kam nicht zustande, daher wurde OhPiChamber mit Local gestartet. Verbinde sie über den Instanzwechsler, sobald sie erreichbar ist.",
   "desktopSafeStart.title": "OhPiChamber ist wiederholt abgestürzt",
   "desktopSafeStart.description": "Panels sind geschlossen und Ordner eingeklappt.",

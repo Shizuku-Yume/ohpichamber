@@ -3974,6 +3974,7 @@ const part2 = {
   'chat.trustPaused.action': 'Review and trust',
   "chat.worktreeSetup.running": "Setting up the worktree: running the project's setup commands…",
   'chat.draft.creatingSession': 'Creating session…',
+  'chat.draft.queuedForWorktree': 'Your message will send when the worktree is ready.',
   "desktopHostSwitcher.startup.fellBackToLocal": "Its connection didn't open, so OhPiChamber started on Local. Connect it from the instance switcher once it's reachable.",
   "desktopSafeStart.title": "OhPiChamber kept crashing",
   "desktopSafeStart.description": "Panels are closed and folders collapsed.",

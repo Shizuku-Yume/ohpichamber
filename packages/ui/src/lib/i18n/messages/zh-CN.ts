@@ -3973,6 +3973,7 @@ export const dict: Record<I18nKey, string> = {
   'chat.trustPaused.action': '查看并信任',
   "chat.worktreeSetup.running": "正在设置 worktree：正在运行项目的设置命令…",
   'chat.draft.creatingSession': '正在创建会话…',
+  'chat.draft.queuedForWorktree': 'worktree 就绪后将发送您的消息。',
   "desktopHostSwitcher.startup.fellBackToLocal": "未能建立连接，因此 OhPiChamber 以 Local 启动。待其可访问后，请在实例切换器中连接。",
   "desktopSafeStart.title": "OhPiChamber 多次崩溃",
   "desktopSafeStart.description": "面板已关闭，文件夹已折叠。",

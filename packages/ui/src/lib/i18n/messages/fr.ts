@@ -3975,6 +3975,7 @@ const part2 = {
   'chat.trustPaused.action': 'Vérifier et faire confiance',
   "chat.worktreeSetup.running": "Préparation du worktree : exécution des commandes de configuration du projet…",
   'chat.draft.creatingSession': 'Création de la session…',
+  'chat.draft.queuedForWorktree': 'Votre message sera envoyé lorsque le worktree sera prêt.',
   "desktopHostSwitcher.startup.fellBackToLocal": "Sa connexion ne s’est pas ouverte, OhPiChamber a donc démarré sur Local. Connectez-la depuis le sélecteur d’instances dès qu’elle est joignable.",
   "desktopSafeStart.title": "OhPiChamber a planté à plusieurs reprises",
   "desktopSafeStart.description": "Les panneaux sont fermés et les dossiers réduits.",

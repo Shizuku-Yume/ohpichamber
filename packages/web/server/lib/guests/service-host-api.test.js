@@ -3,7 +3,6 @@ import { describe, expect, test, vi } from 'vitest';
 import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import { SERVICE_MARKS_MAX, SERVICE_MARK_RATE_MAX } from 'ohpichamber-sdk';
 
-import { enterpriseBlockedCapabilities } from './enterprise.js';
 import { createGuestMarks } from './marks.js';
 import { createServiceHostApi } from './service-host-api.js';
 
@@ -291,17 +290,6 @@ describe('sidebar marks', () => {
       expect(await call('marks.set', { target, mark: failed })).toMatchObject({ status: 403, body: { error: { code: 'DISABLED' } } });
       expect(marks.list('desk')).toEqual([]);
     }
-  });
-
-  test('enterprise mode refuses the service, and its marks with it', async () => {
-    const guest = marking();
-    const blocked = enterpriseBlockedCapabilities(guest, { source: 'zip' }, { enterpriseMode: true, allowedExtensions: [] });
-    expect(blocked).toEqual(['service']);
-    // As the catalog lists it then: the refused capability is no longer granted.
-    const listed = { ...guest, enterpriseBlocked: blocked, capabilityGrants: guest.capabilityGrants.filter((capability) => !blocked.includes(capability)) };
-    const { call, marks } = harness(listed);
-    expect(await call('marks.set', { target, mark: failed })).toMatchObject({ status: 403, body: { error: { code: 'DISABLED' } } });
-    expect(marks.list('desk')).toEqual([]);
   });
 
   test('a mark that does not parse is refused before anything is read', async () => {

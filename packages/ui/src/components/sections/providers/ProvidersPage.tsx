@@ -14,7 +14,6 @@ import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { createProviderSettingsStore } from '@/stores/useProviderSettingsStore';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
 import { useUIStore } from '@/stores/useUIStore';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { updateDesktopSettings } from '@/lib/persistence';
 import { useI18n } from '@/lib/i18n';
@@ -80,7 +79,6 @@ interface ProviderDetailProps {
   methods: Methods | null;
   methodsFailed: boolean;
   existingIds: ReadonlySet<string>;
-  enterprise: boolean;
   busy: boolean;
   initialEdit: boolean;
   /** The card asked for the key form, so it opens on arrival. */
@@ -103,7 +101,6 @@ function ProviderDetail({
   methods,
   methodsFailed,
   existingIds,
-  enterprise,
   busy,
   initialEdit,
   initialAddKey,
@@ -288,7 +285,7 @@ function ProviderDetail({
   if (!detail) {
     return <p role="status" className="typography-meta text-muted-foreground">{t('settings.providers.page.state.loading')}</p>;
   }
-  const canEditConfiguration = Boolean((detail.configuration?.native || detail.configuration?.configuration) && !enterprise);
+  const canEditConfiguration = Boolean(detail.configuration?.native || detail.configuration?.configuration);
   if (editing && detail.configuration && canEditConfiguration) {
     return (
       <CustomProviderForm
@@ -325,7 +322,6 @@ function ProviderDetail({
       .filter((model) => model.providerID === provider.providerId)
       .map((model) => model.modelID),
   );
-  const canConnect = !enterprise;
   const authStatusIncomplete = requiresProviderAuth(provider);
   const environment = getProviderEnvironment(provider);
 
@@ -350,30 +346,28 @@ function ProviderDetail({
                 {t('settings.providers.page.actions.edit')}
               </Button>
             ) : null}
-            {canConnect ? (
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  const nextOpen = !showAuthPanel;
-                  setShowAuthPanel(nextOpen);
-                  setAuthPanelDismissed(!nextOpen);
-                }}
-              >
-                {showAuthPanel ? (
-                  t('settings.providers.page.actions.cancel')
-                ) : (
-                  <>
-                    <Icon name="add" className="size-3.5" />
-                    {accounts.length > 0
-                      ? t('settings.providers.accounts.add')
-                      : environment
-                        ? t('settings.providers.page.actions.addKey')
-                        : t('settings.providers.page.actions.connect')}
-                  </>
-                )}
-              </Button>
-            ) : null}
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => {
+                const nextOpen = !showAuthPanel;
+                setShowAuthPanel(nextOpen);
+                setAuthPanelDismissed(!nextOpen);
+              }}
+            >
+              {showAuthPanel ? (
+                t('settings.providers.page.actions.cancel')
+              ) : (
+                <>
+                  <Icon name="add" className="size-3.5" />
+                  {accounts.length > 0
+                    ? t('settings.providers.accounts.add')
+                    : environment
+                      ? t('settings.providers.page.actions.addKey')
+                      : t('settings.providers.page.actions.connect')}
+                </>
+              )}
+            </Button>
           </div>
         )}
         settingsItem="providers.auth"
@@ -417,11 +411,7 @@ function ProviderDetail({
           </SettingsFieldRow>
         ) : null}
 
-        {enterprise ? (
-          <p className="typography-meta text-muted-foreground">{t('settings.providers.native.enterprise')}</p>
-        ) : null}
-
-        {!showAuthPanel || enterprise ? null : methodsLoading ? (
+        {!showAuthPanel ? null : methodsLoading ? (
           <ProviderAuthMethodsLoading reserveApiKey={provider.authMethods.includes('api-key')} />
         ) : (
           <div className={SETTINGS_SPACE_ROW_CLASS}>
@@ -459,7 +449,7 @@ function ProviderDetail({
         <ProviderOptionsSection providerId={provider.providerId} />
       ) : null}
 
-      {(!detail?.configuration || enterprise) ? (
+      {!detail?.configuration ? (
         <SettingsSection
           title={t('settings.providers.page.logo.title')}
           info={t('settings.providers.page.logo.info')}
@@ -604,7 +594,6 @@ function ProviderDetail({
 export const ProvidersPage: React.FC = () => {
   const { t } = useI18n();
   const directory = useSettingsDirectory();
-  const enterprise = useEnterpriseMode();
   const [store] = React.useState(() => createProviderSettingsStore());
   const state = useStore(store);
   const [selected, setSelected] = React.useState('');
@@ -654,10 +643,10 @@ export const ProvidersPage: React.FC = () => {
     if (!connectRequested) return;
     if (current) {
       setCandidate('');
-      setSelected(enterprise ? '' : ADD_PROVIDER_ID);
+      setSelected(ADD_PROVIDER_ID);
       useUIStore.getState().setSettingsProvidersConnectRequested(false);
     }
-  }, [connectRequested, current, enterprise]);
+  }, [connectRequested, current]);
 
   React.useEffect(() => {
     if (!classificationRequested || !current) return;
@@ -672,14 +661,6 @@ export const ProvidersPage: React.FC = () => {
     setSelected(openRequested);
     useUIStore.getState().setSettingsProvidersOpenRequested(null);
   }, [openRequested, current]);
-
-  React.useEffect(() => {
-    if (!enterprise) return;
-    setSelected((value) => value === ADD_PROVIDER_ID ? '' : value);
-    setCandidate('');
-    setPartialProvider(null);
-    setAddKeyFor(null);
-  }, [enterprise]);
 
   React.useEffect(() => {
     if (!state.workspaceId || !current) {
@@ -740,14 +721,13 @@ export const ProvidersPage: React.FC = () => {
   };
 
   const requestProviderKey = (providerId: string) => {
-    if (enterprise) return;
     setAddKeyFor(providerId);
     setCandidate('');
     setSelected(providerId);
   };
 
   const saveCustomProvider = async (plan: CustomProviderPersistPlan) => {
-    if (!state.workspaceId || !current || enterprise || busy) throw new Error('Provider settings are not writable');
+    if (!state.workspaceId || !current || busy) throw new Error('Provider settings are not writable');
     const workspaceId = state.workspaceId;
     const runtime = getRuntimeKey();
     const providerId = plan.providerId;
@@ -806,7 +786,7 @@ export const ProvidersPage: React.FC = () => {
   };
 
   const deleteCustomProvider = async (providerId: string) => {
-    if (!state.workspaceId || !current || enterprise || busy) throw new Error('Provider settings are not writable');
+    if (!state.workspaceId || !current || busy) throw new Error('Provider settings are not writable');
     const workspaceId = state.workspaceId;
     const runtime = getRuntimeKey();
     const expectedRevision = state.providers?.revision ?? '0';
@@ -827,7 +807,7 @@ export const ProvidersPage: React.FC = () => {
   };
 
   const resetBuiltInOverrides = async (providerId: string) => {
-    if (!state.workspaceId || !current || enterprise || busy) throw new Error('Provider settings are not writable');
+    if (!state.workspaceId || !current || busy) throw new Error('Provider settings are not writable');
     const workspaceId = state.workspaceId;
     const runtime = getRuntimeKey();
     const expectedRevision = state.providers?.revision ?? '0';
@@ -896,7 +876,7 @@ export const ProvidersPage: React.FC = () => {
   };
 
   const writeCandidateKey = async (apiKey: string) => {
-    if (!state.workspaceId || !state.providers || !current || enterprise) throw new Error('Provider settings are not writable');
+    if (!state.workspaceId || !state.providers || !current) throw new Error('Provider settings are not writable');
     await canonicalClient.writeProviderCredential(state.workspaceId, candidate, {
       expectedRevision: state.providers.revision,
       providerId: candidate,
@@ -930,7 +910,7 @@ export const ProvidersPage: React.FC = () => {
     );
   }
 
-  if (selected === ADD_PROVIDER_ID && !enterprise) {
+  if (selected === ADD_PROVIDER_ID) {
     const backButton = <SettingsBackButton label={t('settings.providers.page.back')} onClick={backToGrid} />;
     if (!candidate) {
       return (
@@ -1051,7 +1031,6 @@ export const ProvidersPage: React.FC = () => {
           methods={methods}
           methodsFailed={methodsFailed}
           existingIds={existingIds}
-          enterprise={enterprise}
           busy={busy}
           initialEdit={partialProvider === provider.providerId}
           initialAddKey={addKeyFor === provider.providerId}

@@ -70,18 +70,6 @@ Cole o endereço completo em que o serviço responde, como `https://api.typesafe
 
 Salvar também seleciona o endpoint. Assim como a chave da TypeSafe, o endpoint e a chave dele ficam no servidor do OhPiChamber, em um arquivo próprio, e a chave nunca é enviada ao navegador.
 
-Um servidor também pode receber o endpoint pelo ambiente, o que ajuda quando você configura o OhPiChamber para uma equipe:
-
-```bash
-OHPICHAMBER_JEV_URL=https://jev.example.com/v1/systemone
-OHPICHAMBER_JEV_MODEL=jev-latest        # opcional, este é o padrão
-OHPICHAMBER_JEV_API_KEY=...             # opcional
-```
-
-Nos notebooks que você gerencia, coloque o mesmo endpoint em `jev` no [arquivo de política](/pt-br/security/) da máquina. Ele tem prioridade sobre o ambiente.
-
-De qualquer forma, esse endpoint substitui o endpoint salvo nas Configurações, e as Configurações o mostram sem deixar ninguém editá-lo. No [modo empresarial](/pt-br/security/), é a única fonte do Jev permitida além de **Desativado**, e vem selecionada por padrão.
-
 Assim que um provedor funciona, o cartão em **Configurações → Provedores** mostra **Pronto**.
 
 ## Quando a sua escolha para de funcionar

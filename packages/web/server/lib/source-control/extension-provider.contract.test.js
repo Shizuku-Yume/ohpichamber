@@ -359,22 +359,6 @@ describe('an extension as a Git host, end to end', () => {
     expect((await read('/issues/list')).status).toBe(200);
   });
 
-  it('enterprise mode turned on at runtime stops the extension at its next call', async () => {
-    expect((await read('/issues/list')).status).toBe(200);
-    process.env.OHPICHAMBER_ENTERPRISE_MODE = '1';
-    try {
-      const refused = await read('/issues/list');
-      expect(refused.status).not.toBe(200);
-      await vi.waitFor(async () => {
-        expect((await request('GET', '/api/source-control/providers')).body.providers.map(({ id }) => id)).not.toContain(PROVIDER);
-      });
-    } finally {
-      delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
-    }
-    await extensionProviders.reconcile();
-    expect((await read('/issues/list')).status).toBe(200);
-  });
-
   it('a 401 the forge gives writes the account off and its bindings become unavailable', async () => {
     expect((await read('/pr/status', { branch: 'feature' })).status).toBe(200);
     forge.refuseToken(TOKEN);

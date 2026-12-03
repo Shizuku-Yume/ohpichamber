@@ -46,9 +46,6 @@ minute until it is back.
  "directory":"/Users/me/repo","url":"/?session=ses_…","account":{"id":"webhook","login":"receiver"}}
 ```
 
-In enterprise mode the title is the kind's generic title and `body`,
-`sessionName` and `directory` are empty, as they are for the phone.
-
 ## Rebuild
 
 ```bash

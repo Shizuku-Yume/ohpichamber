@@ -11,8 +11,6 @@ import type { EffectiveExtensionRoots } from '@oh-my-pi/pi-coding-agent/capabili
 import { cfgDisabledExtensions, cfgExtensions, cfgSkills } from '@oh-my-pi/pi-coding-agent/extensibility/settings';
 import type { LoadSkillsOptions } from '@oh-my-pi/pi-coding-agent/extensibility/skills';
 import { NativeModels, type BoundProviderCredentialResolution, type NativeCatalogModel, type NativeModelsContext } from './catalog-models.ts';
-import { lookup } from '@oh-my-pi/pi-coding-agent/config/registry';
-import type { JsonValue } from '@ohpichamber/agent-contract';
 import { cfgMcpShared } from '@oh-my-pi/pi-coding-agent/mcp/settings';
 import { cfgToolsApprovalMode } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { pinForkApprovalModeDefault } from '@oh-my-pi/pi-coding-agent/ohpichamber/session-settings';
@@ -87,21 +85,6 @@ export interface NativeWorkerRuntime {
   modelsPath: string;
   bindSessionId: (currentNativeSessionId: () => string) => void;
   sanitizeProviderError: (text: string) => string;
-}
-
-const HOST_CONTROLLED_SETTINGS = {
-  'web_search.enabled': true,
-  'memory.backend': true,
-} satisfies Record<string, true>;
-
-export function applyHostControlledSettings(settings: Settings, overrides: Record<string, JsonValue> | undefined): void {
-  if (!overrides) return;
-  for (const [id, value] of Object.entries(overrides)) {
-    if (!Object.hasOwn(HOST_CONTROLLED_SETTINGS, id)) continue;
-    const setting = lookup(id);
-    if (!setting) continue;
-    try { setting.override(settings, value); } catch { continue; }
-  }
 }
 
 export async function openNativeRuntime(input: { cwd: string; agentDirectory: string }): Promise<NativeWorkerRuntime> {

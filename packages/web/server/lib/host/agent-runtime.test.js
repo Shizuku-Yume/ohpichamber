@@ -136,7 +136,6 @@ describe('agent-runtime resolution and supervisor creation', () => {
         validateDirectoryPath: () => true,
         getEnvironmentForDirectory: async () => ({}),
         invokeHostAction: async () => null,
-        enterprisePolicyOptions: {},
         bunPath: '/custom/bin/bun',
         entrypoint: '/custom/service/index.js',
       });
@@ -169,7 +168,6 @@ describe('agent-runtime resolution and supervisor creation', () => {
         validateDirectoryPath: () => true,
         getEnvironmentForDirectory: async () => ({ TEST_ENV: '1' }),
         invokeHostAction: async () => null,
-        enterprisePolicyOptions: {},
         bunPath: '/custom/bin/bun',
         entrypoint: '/custom/service/index.js',
         resolveHostTools: async () => ({
@@ -207,18 +205,18 @@ describe('agent-runtime resolution and supervisor creation', () => {
       fs.rmSync(dataDir, { recursive: true, force: true });
     }
   });
-  it('admitWorkspace pins enterprise ompSettings in enterprise mode and none otherwise', async () => {
-    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-rt-enterprise-'));
+  it('admitWorkspace registers the full directory environment and no ompSettings', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-rt-env-'));
     try {
       const fakeScope = {
-        workspaceId: 'workspace-ent-1',
-        projectId: 'project-ent-1',
+        workspaceId: 'workspace-env-1',
+        projectId: 'project-env-1',
         cwd: '/test/cwd',
         agentDirectory: '/test/agent',
         agentDirectoryId: 'agent-dir-1',
       };
       const bodies = [];
-      const buildRuntime = (enterprisePolicyOptions) => createHostAgentRuntime({
+      const runtime = createHostAgentRuntime({
         dataDir,
         scopeRuntime: {
           resolveWorkspaceScope: async () => fakeScope,
@@ -228,40 +226,30 @@ describe('agent-runtime resolution and supervisor creation', () => {
           resolveRelocationSourceScope: async () => null,
         },
         validateDirectoryPath: () => true,
-        getEnvironmentForDirectory: async () => ({}),
+        getEnvironmentForDirectory: async () => ({ TEST_ENV: '1', ANOTHER: 'two' }),
         invokeHostAction: async () => null,
-        enterprisePolicyOptions,
         bunPath: '/custom/bin/bun',
         entrypoint: '/custom/service/index.js',
         resolveHostTools: async () => ({ web: false, ohpichamber: false, notify: false }),
       });
-      const wireCapture = (runtime) => {
-        runtime.service.request = async (requestPath, options) => {
-          if (requestPath === `/internal/workspaces/${encodeURIComponent(fakeScope.workspaceId)}`) {
-            bodies.push(JSON.parse(options.body));
-            return new Response(JSON.stringify({
-              workspaceId: fakeScope.workspaceId,
-              projectId: fakeScope.projectId,
-              agentDirectoryId: fakeScope.agentDirectoryId,
-              authorizationRootId: 'auth-root-1',
-              catalogRevision: '1',
-            }), { status: 201, headers: { 'Content-Type': 'application/json' } });
-          }
-          return new Response(JSON.stringify({}), { status: 404 });
-        };
+      runtime.service.request = async (requestPath, options) => {
+        if (requestPath === `/internal/workspaces/${encodeURIComponent(fakeScope.workspaceId)}`) {
+          bodies.push(JSON.parse(options.body));
+          return new Response(JSON.stringify({
+            workspaceId: fakeScope.workspaceId,
+            projectId: fakeScope.projectId,
+            agentDirectoryId: fakeScope.agentDirectoryId,
+            authorizationRootId: 'auth-root-1',
+            catalogRevision: '1',
+          }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response(JSON.stringify({}), { status: 404 });
       };
 
-      const enterprise = buildRuntime({ env: { OHPICHAMBER_ENTERPRISE_MODE: '1' } });
-      wireCapture(enterprise);
-      await enterprise.resolveWorkspaceScope(fakeScope.workspaceId);
+      await runtime.resolveWorkspaceScope(fakeScope.workspaceId);
       expect(bodies).toHaveLength(1);
-      expect(bodies[0].ompSettings).toEqual({ 'web_search.enabled': false, 'memory.backend': 'off' });
-
-      const plain = buildRuntime({ env: {} });
-      wireCapture(plain);
-      await plain.resolveWorkspaceScope(fakeScope.workspaceId);
-      expect(bodies).toHaveLength(2);
-      expect(bodies[1].ompSettings).toBeUndefined();
+      expect(bodies[0].env).toEqual({ TEST_ENV: '1', ANOTHER: 'two' });
+      expect(bodies[0].ompSettings).toBeUndefined();
     } finally {
       fs.rmSync(dataDir, { recursive: true, force: true });
     }
@@ -282,7 +270,6 @@ describe('agent-runtime resolution and supervisor creation', () => {
         validateDirectoryPath: () => true,
         getEnvironmentForDirectory: async () => { throw new Error('Unexpected environment read'); },
         invokeHostAction: async () => null,
-        enterprisePolicyOptions: {},
         bunPath: '/custom/bin/bun',
         entrypoint: '/custom/service/index.js',
         resolveHostTools: async () => ({ web: false, ohpichamber: false, notify: false }),

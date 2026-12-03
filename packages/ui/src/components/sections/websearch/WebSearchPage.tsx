@@ -34,7 +34,6 @@ import {
 import { SettingsSortableList, type SettingsSortableListItem } from '@/components/sections/shared/SettingsSortableList';
 import { getWebSearchScopeKey, useWebSearchStore, type WebSearchSnapshot } from '@/stores/useWebSearchStore';
 import { getWebSearchProviderName } from './websearchProviderName';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 
 
 /** OMP's native `providers.webSearchTimeoutSeconds` default, used by the reset action. */
@@ -355,8 +354,6 @@ const FallbacksSection: React.FC<{
 const ProviderDetail: React.FC<{ provider: WebSearchProviderEntry; snapshot: WebSearchSnapshot; onBack: () => void }> = ({ provider, snapshot, onBack }) => {
   const { t } = useI18n();
   const { chooseProvider, busy } = useChoose(snapshot);
-  // Enterprise mode blocks adding a key; a saved one can still be removed.
-  const enterprise = useEnterpriseMode();
   const saveKey = useWebSearchStore((store) => store.saveKey);
   const removeKey = useWebSearchStore((store) => store.removeKey);
   const [draft, setDraft] = React.useState('');
@@ -364,7 +361,7 @@ const ProviderDetail: React.FC<{ provider: WebSearchProviderEntry; snapshot: Web
 
   const handleSave = async () => {
     const key = draft.trim();
-    if (!key || busy || enterprise) return;
+    if (!key || busy) return;
     reportSettingsSaveState('saving');
     const ok = await saveKey(provider.providerId, key);
     if (ok) setDraft('');
@@ -405,7 +402,6 @@ const ProviderDetail: React.FC<{ provider: WebSearchProviderEntry; snapshot: Web
       </SettingsSection>
       <SettingsSection>
         <div className={SETTINGS_SPACE_ROW_CLASS}>
-          {enterprise ? <p className={SETTINGS_HELPER_CLASS}>{t('settings.webSearch.keys.enterpriseMode')}</p> : null}
           {!provider.credentialWritable ? (
             <p className={SETTINGS_HELPER_CLASS}>{t('settings.webSearch.detail.noKey')}</p>
           ) : provider.credentialConfigured ? (
@@ -417,7 +413,7 @@ const ProviderDetail: React.FC<{ provider: WebSearchProviderEntry; snapshot: Web
                 </Button>
               </div>
             </SettingsFieldRow>
-          ) : enterprise ? null : (
+          ) : (
             <SettingsFieldRow label={t('settings.webSearch.keys.label')} info={t('settings.webSearch.native.keyInfo')}>
               <div className={`${SETTINGS_WIDTH_LONG_TEXT_CLASS} flex items-center gap-2`}>
                 <Input

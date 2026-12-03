@@ -33,14 +33,4 @@ describe('pull request notifications', () => {
     await h.runtime.notifyPullRequest({ item, event: 'merged' });
     for (const sink of [h.native, h.ui, h.push, h.apns, h.channels]) expect(sink).not.toHaveBeenCalled();
   });
-  it('keeps repository content out of external channels in enterprise mode', async () => {
-    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', '1');
-    const h = harness();
-    await h.runtime.notifyPullRequest({ item, event: 'removed' });
-    expect(h.native.mock.calls[0][0].body).toBe('acme/private#7');
-    expect(h.push.mock.calls[0][0].body).toBe('');
-    expect(h.apns.mock.calls[0][0].body).toBe('');
-    expect(h.apns.mock.calls[0][0].sealed).toBeUndefined();
-    expect(h.channels.mock.calls[0][0].notification.body).toBe('');
-  });
 });

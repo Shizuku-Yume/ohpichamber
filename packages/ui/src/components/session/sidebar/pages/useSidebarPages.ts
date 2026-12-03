@@ -5,7 +5,6 @@ import { useI18n } from '@/lib/i18n';
 import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
 import { getRuntimeUrlResolver } from '@/lib/runtime-url';
 import type { ShortcutActionId } from '@/lib/shortcuts';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { orderSidebarPages } from './sidebarPageOrder';
@@ -59,7 +58,6 @@ const useAvailableSidebarPages = (enabled: boolean): readonly SidebarPage[] => {
   const isUsageOpen = useUIStore((state) => state.isUsageStatsPageOpen);
   const isIntegrationsCatalogOpen = useUIStore((state) => state.isIntegrationsCatalogOpen);
   const openGuestPageId = useUIStore((state) => state.openGuestPageId);
-  const enterpriseMode = useEnterpriseMode();
   const guestPages = useGuestPages();
 
   return React.useMemo((): readonly SidebarPage[] => {
@@ -78,9 +76,7 @@ const useAvailableSidebarPages = (enabled: boolean): readonly SidebarPage[] => {
       builtin('archive', t('sessions.sidebar.nav.archive'), isArchiveOpen, (open) => ui().setArchivePageOpen(open), 'open_archive'),
       builtin('stats', t('usageStats.openAction'), isUsageOpen, (open) => ui().setUsageStatsPageOpen(open)),
     );
-    if (!enterpriseMode) {
-      pages.push(builtin('integrations', t('integrationsCatalog.sidebar.open'), isIntegrationsCatalogOpen, (open) => ui().setIntegrationsCatalogOpen(open)));
-    }
+    pages.push(builtin('integrations', t('integrationsCatalog.sidebar.open'), isIntegrationsCatalogOpen, (open) => ui().setIntegrationsCatalogOpen(open)));
     for (const guest of guestPages) {
       const open = openGuestPageId === guest.id;
       pages.push({
@@ -94,5 +90,5 @@ const useAvailableSidebarPages = (enabled: boolean): readonly SidebarPage[] => {
       });
     }
     return pages;
-  }, [enabled, enterpriseMode, guestPages, isArchiveOpen, isIntegrationsCatalogOpen, isOverviewOpen, isScheduledOpen, isSourceBoardOpen, isUsageOpen, openGuestPageId, overviewAvailable, t]);
+  }, [enabled, guestPages, isArchiveOpen, isIntegrationsCatalogOpen, isOverviewOpen, isScheduledOpen, isSourceBoardOpen, isUsageOpen, openGuestPageId, overviewAvailable, t]);
 };

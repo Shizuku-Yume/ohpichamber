@@ -61,7 +61,6 @@ describe('commands-connect-url relay configuration', () => {
 
   it('keeps privateRelay.enabled when the stored relayUrl is mistyped', async () => {
     process.env.OHPICHAMBER_DATA_DIR = createTempDataDir({ privateRelay: { enabled: true, relayUrl: 42 } });
-    process.env.OHPICHAMBER_RELAY_URL = 'wss://relay.selfhosted.test/ws';
     const serveCommand = vi.fn(async () => { });
     let output = '';
     vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
@@ -72,17 +71,17 @@ describe('commands-connect-url relay configuration', () => {
 
     await command({ port: 3000, server: 'http://192.168.1.20:3000', json: true });
 
-    // relayUrl: 42 degrades only itself — the pinned env relay still applies,
-    // and the valid enabled: true beside it must survive, so plain connect-url
-    // keeps advertising the relay candidate.
+    // relayUrl: 42 degrades only itself — there is no relay endpoint left to
+    // advertise, and the valid enabled: true beside it must survive.
     const payload = JSON.parse(output);
-    expect(payload.candidates).toHaveLength(2);
-    expect(payload.candidates[1]).toMatchObject({ type: 'relay', relayUrl: 'wss://relay.selfhosted.test/ws' });
+    expect(payload.candidates).toEqual([
+      { type: 'lan', url: 'http://192.168.1.20:3000', priority: 10 },
+    ]);
   });
 
-  it('includes the configured relay candidate when OHPICHAMBER_RELAY_URL is set', async () => {
-    process.env.OHPICHAMBER_DATA_DIR = createTempDataDir({});
-    process.env.OHPICHAMBER_RELAY_URL = 'wss://relay.selfhosted.test/ws';
+  it('includes the configured relay candidate from settings and ignores the removed OHPICHAMBER_RELAY_URL variable', async () => {
+    process.env.OHPICHAMBER_DATA_DIR = createTempDataDir({ privateRelay: { enabled: true, relayUrl: 'wss://relay.selfhosted.test/ws' } });
+    process.env.OHPICHAMBER_RELAY_URL = 'wss://relay.ignored.test/ws';
     const serveCommand = vi.fn(async () => { });
     let output = '';
     vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
@@ -100,5 +99,20 @@ describe('commands-connect-url relay configuration', () => {
       relayUrl: 'wss://relay.selfhosted.test/ws',
       priority: 30,
     });
+  });
+
+  it('no longer reads OHPICHAMBER_RELAY_URL as a relay endpoint', async () => {
+    process.env.OHPICHAMBER_DATA_DIR = createTempDataDir({});
+    process.env.OHPICHAMBER_RELAY_URL = 'wss://relay.ignored.test/ws';
+    const serveCommand = vi.fn(async () => { });
+    const command = createConnectUrlCommand({ serveCommand });
+
+    await expect(
+      command({ port: 3000, relay: true, server: 'http://127.0.0.1:3000', json: true }),
+    ).rejects.toMatchObject({
+      exitCode: EXIT_CODE.USAGE_ERROR,
+      message: expect.stringContaining('No relay URL is configured'),
+    });
+    expect(serveCommand).not.toHaveBeenCalled();
   });
 });

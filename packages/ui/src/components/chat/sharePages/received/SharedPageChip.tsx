@@ -5,7 +5,6 @@ import { BusyDots } from '@/components/ui/busy-dots';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { refreshReceivedPage } from '@/lib/received-pages/api';
-import { isSharingTurnedOff } from '@/lib/share-pages/api';
 
 import type { ComposerReference } from '../../composer/composerReferences';
 
@@ -26,7 +25,7 @@ export function SharedPageChip({ reference, onChange }: {
   const [relayError, setRelayError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const state = useReceivedPage(reference.receivedId);
-  const { accept, fail } = state;
+  const { accept } = state;
   const page = state.page;
   const text = useReceivedPageText(page);
 
@@ -46,11 +45,10 @@ export function SharedPageChip({ reference, onChange }: {
       onChange({ ...latest.current, receivedId: registered.receivedId });
     }, (error) => {
       if (!live) return;
-      if (error instanceof Error && isSharingTurnedOff(error)) fail(error);
-      else setRegisterError(error instanceof Error ? error.message : t('chat.sharedPage.chip.failed'));
+      setRegisterError(error instanceof Error ? error.message : t('chat.sharedPage.chip.failed'));
     });
     return () => { live = false; };
-  }, [accept, fail, onChange, reference.receivedId, reference.shareKey, t]);
+  }, [accept, onChange, reference.receivedId, reference.shareKey, t]);
 
   const [checked, setChecked] = React.useState(false);
   React.useEffect(() => {
@@ -60,13 +58,12 @@ export function SharedPageChip({ reference, onChange }: {
       if (live) accept(next);
     }, (error) => {
       if (!live) return;
-      if (error instanceof Error && isSharingTurnedOff(error)) fail(error);
-      else setRelayError(error instanceof Error ? error.message : String(error));
+      setRelayError(error instanceof Error ? error.message : String(error));
     }).finally(() => {
       if (live) setChecked(true);
     });
     return () => { live = false; };
-  }, [accept, fail, reference.receivedId]);
+  }, [accept, reference.receivedId]);
 
   React.useEffect(() => {
     if (!page?.opened || !text) return;
@@ -93,9 +90,7 @@ export function SharedPageChip({ reference, onChange }: {
   const needsPin = page && !page.opened && page.status === 'open' && !relayError;
 
   let detail: React.ReactNode;
-  if (state.turnedOff) {
-    detail = <span className="text-muted-foreground">{t('chat.sharedPage.turnedOff')}</span>;
-  } else if (registerError) {
+  if (registerError) {
     detail = <span className="min-w-0 truncate text-[var(--status-error)]" title={registerError}>{t('chat.sharedPage.chip.failed')}</span>;
   } else if (!page || (!checked && !page.opened && !relayError)) {
     detail = <span className="text-muted-foreground">{t('chat.sharedPage.chip.loading')}<BusyDots /></span>;
@@ -107,7 +102,7 @@ export function SharedPageChip({ reference, onChange }: {
       </span>
     );
   } else if (needsPin && reference.receivedId) {
-    detail = <PinPrompt receivedId={reference.receivedId} onPage={accept} onFailure={fail} />;
+    detail = <PinPrompt receivedId={reference.receivedId} onPage={accept} />;
   } else if (look) {
     detail = (
       <span className="flex min-w-0 flex-col gap-0.5">

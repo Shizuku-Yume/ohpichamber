@@ -13,7 +13,6 @@ import { NumberInput } from '@/components/ui/number-input';
 import { JevAccessNote, SettingsInlineLink } from '@/components/sections/classification/JevAccessNote';
 import { openClassificationProviders } from '@/components/sections/classification/classifierSources';
 import { useI18n } from '@/lib/i18n';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { selectSafetyNetAvailable, useRoutingStore } from '@/stores/useRoutingStore';
 import { DEFAULT_SESSION_GOAL_MAX_AUTO_TURNS, SESSION_GOAL_MAX_AUTO_TURNS_LIMIT, type SessionGoalChecker } from '@/lib/sessionGoalTurnLimit';
 import { openModelRoleEditor } from '@/components/sections/shared/openModelRoleEditor';
@@ -28,7 +27,6 @@ export const SessionGoalCheckerField: React.FC<{ disabled?: boolean }> = ({ disa
   const checker = useUIStore((state) => state.sessionGoalChecker);
   const setChecker = useUIStore((state) => state.setSessionGoalChecker);
   const jevAvailable = useRoutingStore(selectSafetyNetAvailable);
-  const canSetUpJev = !useEnterpriseMode();
   const shown: SessionGoalChecker = jevAvailable ? checker : 'small-model';
 
   return (
@@ -55,7 +53,7 @@ export const SessionGoalCheckerField: React.FC<{ disabled?: boolean }> = ({ disa
             : t('settings.ohpichamber.visual.goal.checker.jevMissing')}
           {' '}
           <SettingsInlineLink onClick={openSmallModelSettings}>{t('settings.ohpichamber.visual.goal.checker.smallModelLink')}</SettingsInlineLink>
-          {jevAvailable || !canSetUpJev ? null : (
+          {jevAvailable ? null : (
             <>
               {' · '}
               <SettingsInlineLink onClick={openClassificationProviders}>{t('settings.jevAccess.setUp')}</SettingsInlineLink>

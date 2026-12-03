@@ -93,11 +93,9 @@ export const McpOAuthSignIn: React.FC<McpOAuthSignInProps> = ({ serverId, direct
     });
   }, []);
 
-  /** The line for a sign-in failure: policy refusals read as policy in the
-   * user's language, a cancel is neutral, and everything else is the provider's
-   * own sentence in red. */
+  /** The line for a sign-in failure: a cancel is neutral and everything else
+   * is the provider's own sentence in red. */
   const failureLine = React.useCallback((code: string, detail: string): OAuthError => {
-    if (code === 'enterprise_mode') return { text: t('integrationsCatalog.oauth.enterpriseMode'), tone: 'info' };
     if (code === 'MCP_OAUTH_CANCELLED') return { text: t('integrationsCatalog.oauth.cancelled'), tone: 'neutral' };
     return { text: detail, tone: 'error' };
   }, [t]);
@@ -138,9 +136,9 @@ export const McpOAuthSignIn: React.FC<McpOAuthSignInProps> = ({ serverId, direct
 
   const handleFailure = React.useCallback(async (failure: Error, workspace: string) => {
     const code = failure instanceof CanonicalApiError ? failure.problem.code : undefined;
-    // A Host refusal (enterprise mode) and a cancel are not provider failures;
-    // `failureLine` says so in the user's language.
-    if (code === 'enterprise_mode' || code === 'MCP_OAUTH_CANCELLED') {
+    // A cancel is not a provider failure; `failureLine` says so in the user's
+    // language.
+    if (code === 'MCP_OAUTH_CANCELLED') {
       setError(failureLine(code, problemMessage(failure, t('integrationsCatalog.oauth.failed'))));
       return;
     }

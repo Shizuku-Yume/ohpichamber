@@ -37,7 +37,6 @@ describe('environment runtime', () => {
     listProjects: async () => [{ id: 'path_project', path: projectPath }],
     spawn: vi.fn(() => fakeChild({ stdout: '{"FROM_COMMAND":"1"}' })),
     commandBaseEnv: () => ({ PATH: '/usr/bin' }),
-    isEnterpriseMode: () => false,
     now: () => clock,
     logger,
     ...overrides,

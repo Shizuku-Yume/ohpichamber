@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { createRelayIdentityRuntime } from './identity.js';
 import { describeRelayError, startRelayHost } from './host-client.js';
 import { consumeRelayProof } from './provenance.js';
-import { isEnterpriseMode, readEnterprisePolicy } from '../enterprise-mode.js';
 import type { Application } from '../shared/http-contracts.js';
 import type { RelaySigningDependencies } from './signing-key.js';
 import type { RelayLegacySettings, RelayPublicJwk } from './key-store.js';
@@ -44,8 +43,6 @@ export interface RelayStatus {
   serverId: string;
   connectedClients: number;
   relayUrl: string | null;
-  relayUrlLocked: boolean;
-  blockedByEnterprise: boolean;
   identityConflict: boolean | undefined;
   lastError?: string;
 }
@@ -79,14 +76,7 @@ export const normalizeRelayUrl = (value: string | null | undefined) => {
   return trimmed;
 };
 
-export const pinnedRelayUrl = () => {
-  const raw = readEnterprisePolicy().relayUrl;
-  return raw && isValidRelayUrl(raw) ? raw.trim() : null;
-};
-
-const RELAY_BLOCKED_ERROR = 'In enterprise mode the relay runs on your own endpoint: set relayUrl in the policy file or OHPICHAMBER_RELAY_URL to a self-hosted relay.';
-const RELAY_UNCONFIGURED_ERROR = 'No relay URL is configured. Set OHPICHAMBER_RELAY_URL, relayUrl in the policy file, or privateRelay.relayUrl in settings.json.';
-export const relayBlockedByEnterprise = () => isEnterpriseMode() && pinnedRelayUrl() === null;
+const RELAY_UNCONFIGURED_ERROR = 'No relay URL is configured. Set privateRelay.relayUrl in settings.json.';
 
 export const createRelayService = ({
   crypto,
@@ -113,11 +103,9 @@ export const createRelayService = ({
     const settings = await readSettingsFromDiskMigrated();
     const rawStored = settings?.privateRelay;
     const stored = hasRelayConfigFields(rawStored) ? rawStored : null;
-    const override = pinnedRelayUrl();
     return {
       enabled: stored?.enabled === true,
-      relayUrl: override ?? normalizeRelayUrl(isString(stored?.relayUrl) ? stored.relayUrl : undefined),
-      relayUrlLocked: override !== null,
+      relayUrl: normalizeRelayUrl(isString(stored?.relayUrl) ? stored.relayUrl : undefined),
     };
   };
 
@@ -148,12 +136,12 @@ export const createRelayService = ({
       void serializedLifecycle(async () => {
         try {
           const config = await readConfig();
-          if (!config.enabled || relayBlockedByEnterprise() || !config.relayUrl) {
+          if (!config.enabled || !config.relayUrl) {
             stopClaimWatch();
             stopHostClient();
             status = {
               state: 'disabled',
-              lastError: config.enabled && !relayBlockedByEnterprise() && !config.relayUrl ? RELAY_UNCONFIGURED_ERROR : null,
+              lastError: config.enabled && !config.relayUrl ? RELAY_UNCONFIGURED_ERROR : null,
               connectedClients: 0,
             };
             return;
@@ -198,10 +186,6 @@ export const createRelayService = ({
 
   const startHost = async (relayUrl: string | null, { claim = 'try' }: { claim?: 'try' | 'force' } = {}) => {
     if (hostClient) return;
-    if (relayBlockedByEnterprise()) {
-      status = { state: 'disabled', lastError: RELAY_BLOCKED_ERROR, connectedClients: 0 };
-      return;
-    }
     const normalizedUrl = normalizeRelayUrl(relayUrl);
     if (!normalizedUrl) {
       status = { state: 'disabled', lastError: RELAY_UNCONFIGURED_ERROR, connectedClients: 0 };
@@ -262,11 +246,6 @@ export const createRelayService = ({
       const demand = await hasRelayDemand();
       const config = await readConfig();
       if (demand) {
-        if (relayBlockedByEnterprise()) {
-          stopHost();
-          status = { state: 'disabled', lastError: RELAY_BLOCKED_ERROR, connectedClients: 0 };
-          return;
-        }
         if (!config.relayUrl) {
           stopHost();
           status = { state: 'disabled', lastError: RELAY_UNCONFIGURED_ERROR, connectedClients: 0 };
@@ -301,8 +280,6 @@ export const createRelayService = ({
       serverId: identity.serverId,
       connectedClients: live.connectedClients,
       relayUrl: config.relayUrl,
-      relayUrlLocked: config.relayUrlLocked,
-      blockedByEnterprise: relayBlockedByEnterprise(),
       identityConflict: hostClient ? live.identityConflict : false,
     };
     if (live.lastError) result.lastError = live.lastError;
@@ -312,7 +289,6 @@ export const createRelayService = ({
   const buildPairingCandidate = async (configOverride?: {
     enabled: boolean;
     relayUrl: string | null;
-    relayUrlLocked: boolean;
   }): Promise<RelayPairingCandidate | null> => {
     const config = configOverride ?? await readConfig();
     if (!config.relayUrl) return null;
@@ -328,12 +304,11 @@ export const createRelayService = ({
 
   const getPairingCandidate = async () => {
     const config = await readConfig();
-    if (!config.enabled || !config.relayUrl || relayBlockedByEnterprise()) return null;
+    if (!config.enabled || !config.relayUrl) return null;
     return buildPairingCandidate(config);
   };
 
   const ensureEnabledForPairingHost = async () => {
-    if (relayBlockedByEnterprise()) throw Object.assign(new Error(RELAY_BLOCKED_ERROR), { statusCode: 403 });
     const config = await readConfig();
     if (!config.relayUrl) throw Object.assign(new Error(RELAY_UNCONFIGURED_ERROR), { statusCode: 400 });
     if (!config.enabled) {
@@ -354,7 +329,7 @@ export const createRelayService = ({
     stopHostClient();
     if (!wasHosting) return;
     const config = await readConfig();
-    if (!config.enabled || !config.relayUrl || relayBlockedByEnterprise()) return;
+    if (!config.enabled || !config.relayUrl) return;
     await startHost(config.relayUrl, { claim: 'force' });
   };
 
@@ -386,9 +361,6 @@ export const createRelayService = ({
     });
 
     app.post('/api/ohpichamber/relay/enable', express.json({ limit: '16kb' }), async (req, res) => {
-      if (relayBlockedByEnterprise()) {
-        return res.status(403).json({ error: RELAY_BLOCKED_ERROR, code: 'enterprise_mode' });
-      }
       try {
         const current = await readConfig();
         const parsedBody = enableRelayBodySchema.safeParse(req.body);
@@ -397,11 +369,9 @@ export const createRelayService = ({
         if (hasExplicitUrl && !isValidRelayUrl(requestedUrl)) {
           return res.status(400).json({ error: 'Invalid relay URL. Use a ws:// or wss:// URL.' });
         }
-        const relayUrl = current.relayUrlLocked
-          ? current.relayUrl
-          : hasExplicitUrl && isString(requestedUrl)
-            ? normalizeRelayUrl(requestedUrl)
-            : current.relayUrl;
+        const relayUrl = hasExplicitUrl && isString(requestedUrl)
+          ? normalizeRelayUrl(requestedUrl)
+          : current.relayUrl;
         if (!relayUrl) {
           return res.status(400).json({ error: RELAY_UNCONFIGURED_ERROR });
         }
@@ -441,7 +411,7 @@ export const createRelayService = ({
     reconcile,
     stop,
     getStatus,
-    isConfigured: async () => !relayBlockedByEnterprise() && (await readConfig()).relayUrl !== null,
+    isConfigured: async () => (await readConfig()).relayUrl !== null,
     getServerId,
     resetIdentity,
     getPairingCandidate,

@@ -3,35 +3,31 @@ import React from 'react';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { fetchReceivedPage, fetchReceivedPagesConfig, type ReceivedPage } from '@/lib/received-pages/api';
-import { isSharingTurnedOff, SharePageRequestError } from '@/lib/share-pages/api';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
+import { SharePageRequestError } from '@/lib/share-pages/api';
 
 export type ReceivedPageState = {
   page: ReceivedPage | null;
   error: string | null;
   missing: boolean;
-  turnedOff: boolean;
 };
 
-const INITIAL: ReceivedPageState = { page: null, error: null, missing: false, turnedOff: false };
+const INITIAL: ReceivedPageState = { page: null, error: null, missing: false };
 
 const failedReceivedReadState = (current: ReceivedPageState, error: Error): ReceivedPageState => {
-  if (isSharingTurnedOff(error)) return { page: null, error: null, missing: false, turnedOff: true };
   const missing = error instanceof SharePageRequestError && error.status === 404;
-  return { page: missing ? null : current.page, error: error.message, missing, turnedOff: false };
+  return { page: missing ? null : current.page, error: error.message, missing };
 };
 
 export function useReceivedPage(receivedId: string | null) {
   const [state, setState] = React.useState<ReceivedPageState>(INITIAL);
   const sequence = React.useRef(0);
-  const enterpriseMode = useEnterpriseMode();
 
   const reload = React.useCallback(async () => {
     if (!receivedId) return;
     const request = ++sequence.current;
     try {
       const page = await fetchReceivedPage(receivedId);
-      if (request === sequence.current) setState({ page, error: null, missing: false, turnedOff: false });
+      if (request === sequence.current) setState({ page, error: null, missing: false });
     } catch (error) {
       if (request !== sequence.current) return;
       const failure = error instanceof Error ? error : new Error(String(error));
@@ -41,12 +37,7 @@ export function useReceivedPage(receivedId: string | null) {
 
   const accept = React.useCallback((page: ReceivedPage) => {
     sequence.current += 1;
-    setState({ page, error: null, missing: false, turnedOff: false });
-  }, []);
-
-  const fail = React.useCallback((error: Error) => {
-    sequence.current += 1;
-    setState((current) => failedReceivedReadState(current, error));
+    setState({ page, error: null, missing: false });
   }, []);
 
   React.useEffect(() => {
@@ -62,18 +53,17 @@ export function useReceivedPage(receivedId: string | null) {
       const changed = event as { type: string; receivedId?: string };
       if (changed.type === 'received-page-changed' && changed.receivedId === receivedId) void reload();
     });
-  }, [enterpriseMode, receivedId, reload]);
+  }, [receivedId, reload]);
 
-  return { ...state, reload, accept, fail };
+  return { ...state, reload, accept };
 }
 
 let configRequest: { key: string; promise: Promise<readonly string[]> } | null = null;
 
 export function useReceivedPageBases(): readonly string[] {
-  const enterpriseMode = useEnterpriseMode();
   const [bases, setBases] = React.useState<readonly string[]>([]);
   React.useEffect(() => {
-    const key = `${getRuntimeKey()}\n${enterpriseMode}`;
+    const key = getRuntimeKey();
     if (configRequest?.key !== key) {
       const promise = fetchReceivedPagesConfig().then((config) => (config.available ? config.bases : []));
       configRequest = { key, promise };
@@ -82,6 +72,6 @@ export function useReceivedPageBases(): readonly string[] {
     let live = true;
     configRequest.promise.then((next) => { if (live) setBases(next); }, () => { if (live) setBases([]); });
     return () => { live = false; };
-  }, [enterpriseMode]);
+  }, []);
   return bases;
 }

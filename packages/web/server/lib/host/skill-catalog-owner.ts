@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import * as C from '@ohpichamber/agent-contract';
-import type { EnterprisePolicyOptions } from '../enterprise-mode.js';
 import type { SettingsDocument } from '../settings/settings-helpers.js';
 import type { NormalizedSkillCatalog } from '../settings/settings-normalization-runtime.js';
 import { getCuratedSkillsSources } from '../skills-catalog/curated-sources.js';
@@ -26,7 +25,6 @@ export interface SkillCatalogDependencies {
 export interface SkillCatalogOwnerOptions {
   owner: Pick<SkillFileOwner, 'catalog' | 'install'>;
   getDependencies: () => SkillCatalogDependencies;
-  policyOptions?: EnterprisePolicyOptions | undefined;
   scan?: typeof scanSkillsRepository;
   prepare?: typeof prepareSkillsFromRepository;
   metadata?: typeof fetchGitHubRepoMetas;
@@ -88,7 +86,6 @@ const GitHubRepoMetaSchema = z.object({
 export function createSkillCatalogOwner({
   owner,
   getDependencies,
-  policyOptions,
   scan = scanSkillsRepository,
   prepare = prepareSkillsFromRepository,
   metadata = fetchGitHubRepoMetas,
@@ -104,7 +101,7 @@ export function createSkillCatalogOwner({
       defaultSubpath: entry.subpath,
       gitIdentityId: entry.gitIdentityId,
     }));
-    return [...getCuratedSkillsSources(policyOptions), ...customSources];
+    return [...getCuratedSkillsSources(), ...customSources];
   }
 
   async function identity(input: ScanInput): Promise<CatalogGitIdentity | null> {

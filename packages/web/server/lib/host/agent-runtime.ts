@@ -17,7 +17,6 @@ import {
   type AgentServiceSupervisorState,
 } from './agent-service-supervisor.js';
 import { openApprovalPolicyStore } from './approval-policy-store.js';
-import { isEnterpriseMode, type EnterprisePolicyOptions } from '../enterprise-mode.js';
 import { createSkillFileOwner, type SkillFileOwner } from './skill-file-owner.js';
 import type { HostAgentScopeRuntime, HostAgentScopeRuntimeScope } from './agent-scope-runtime.js';
 import type { HostSessionScopeRecord } from './agent-scope-store.js';
@@ -56,7 +55,6 @@ export interface HostAgentRuntimeOptions {
   >;
   getEnvironmentForDirectory: (directory: string) => Promise<Record<string, string>>;
   invokeHostAction: AgentServiceSupervisorOptions['invokeHostAction'];
-  enterprisePolicyOptions?: EnterprisePolicyOptions | undefined;
   bunPath?: string | undefined;
   entrypoint?: string | undefined;
   resolveHostTools: () => Promise<Record<string, boolean>>;
@@ -106,7 +104,6 @@ export function createHostAgentRuntime({
   scopeRuntime,
   getEnvironmentForDirectory,
   invokeHostAction,
-  enterprisePolicyOptions = undefined,
   bunPath,
   entrypoint,
   resolveHostTools,
@@ -155,10 +152,7 @@ export function createHostAgentRuntime({
     checkoutRemoved?: boolean;
   }>(scope: Scope): Promise<Scope & { env: Record<string, string> }> => {
     if (scope.checkoutRemoved) return { ...scope, env: {} };
-    const enterprise = isEnterpriseMode(enterprisePolicyOptions);
-    const env = enterprise
-      ? {}
-      : await getEnvironmentForDirectory(scope.cwd);
+    const env = await getEnvironmentForDirectory(scope.cwd);
     const hostTools = await resolveHostTools();
     const registrationBody = {
       projectId: scope.projectId,
@@ -167,7 +161,6 @@ export function createHostAgentRuntime({
       agentDirectoryId: scope.agentDirectoryId,
       env,
       hostTools,
-      ompSettings: enterprise ? { 'web_search.enabled': false as const, 'memory.backend': 'off' as const } : undefined,
     };
     const registration = await readResponse(await service.request(
       `/internal/workspaces/${encodeURIComponent(scope.workspaceId)}`,

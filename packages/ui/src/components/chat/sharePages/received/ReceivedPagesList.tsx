@@ -11,12 +11,11 @@ import { receivedStatusLook } from './status';
 
 export function ReceivedPagesList({ onOpen }: { onOpen: (page: ReceivedPageItem, title: string) => void }) {
   const { t } = useI18n();
-  const { pages, error, turnedOff } = useReceivedPages();
+  const { pages, error } = useReceivedPages();
 
   const message = (text: ReactNode) => (
     <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">{text}</div>
   );
-  if (turnedOff) return message(t('chat.sharedPage.turnedOff'));
   if (pages === null) {
     return message(error ? (
       <span className="flex items-center gap-2">

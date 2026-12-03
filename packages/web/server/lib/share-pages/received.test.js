@@ -78,24 +78,21 @@ const createAuthorShare = async ({ wantsAnswer = true, document = { v: 1, title:
   return { link: `${PUBLIC_SHARE_ORIGIN}/p/${SHARE_ID}#${toBase64Url(linkKey)}`, keys, share, relay };
 };
 
-const createApp = async ({ relay, enterprise = false, pinned = null, now = Date.now }) => {
+const createApp = async ({ relay, now = Date.now }) => {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-received-'));
   directories.push(dataDir);
-  const policy = { enterprise, pinned };
   const events = [];
   const runtime = createReceivedPagesRuntime({
     crypto,
     store: createReceivedPageStore({ fsPromises: fs, path, dataDir }),
     relay,
-    isAvailable: () => !policy.enterprise || policy.pinned !== null,
-    isEnterpriseMode: () => policy.enterprise,
-    allowedBases: async () => (policy.enterprise ? (policy.pinned ? [policy.pinned] : []) : [PUBLIC_SHARE_ORIGIN]),
+    allowedBases: async () => [PUBLIC_SHARE_ORIGIN],
     broadcast: (event) => events.push(event),
     now,
   });
   const app = express();
   registerReceivedPageRoutes(app, runtime);
-  return { app, policy, events, dataDir };
+  return { app, events, dataDir };
 };
 
 const BASE = '/api/ohpichamber/received-pages';
@@ -208,31 +205,6 @@ describe('received page routes', () => {
     const foreign = await request(app).post(BASE).send({ url: author.link.replace(PUBLIC_SHARE_ORIGIN, 'https://evil.test') }).expect(400);
     expect(foreign.body.code).toBe('link_not_allowed');
     await request(app).get(`${BASE}/rp_${'0'.repeat(32)}`).expect(404);
-  });
-
-  it('in enterprise mode without a pinned relay, report nothing and refuse every route', async () => {
-    const author = await createAuthorShare();
-    const { app, policy } = await createApp({ relay: author.relay });
-    const id = (await request(app).post(BASE).send({ url: author.link })).body.receivedId;
-    policy.enterprise = true;
-    expect((await request(app).get(`${BASE}/config`).expect(200)).body).toEqual({ available: false, bases: [] });
-    for (const call of [
-      request(app).post(BASE).send({ url: author.link }),
-      request(app).get(`${BASE}/${id}`),
-      request(app).post(`${BASE}/${id}/open`).send({ pin: PIN }),
-      request(app).get(`${BASE}/${id}/document`),
-      request(app).get(BASE),
-    ]) {
-      const refused = await call.expect(403);
-      expect(refused.body.code).toBe('enterprise_mode');
-    }
-    expect(author.relay.calls.filter(([name]) => name === 'open')).toHaveLength(0);
-
-    // A pinned relay brings it back, for links on that relay only.
-    policy.pinned = 'https://relay.acme.test';
-    expect((await request(app).get(`${BASE}/config`).expect(200)).body).toEqual({ available: true, bases: ['https://relay.acme.test'] });
-    expect((await request(app).get(`${BASE}/${id}`).expect(403)).body.code).toBe('enterprise_mode');
-    expect((await request(app).post(BASE).send({ url: author.link }).expect(403)).body.code).toBe('enterprise_mode');
   });
 
   it('list every received page newest first, with what a row shows and nothing of the page itself', async () => {

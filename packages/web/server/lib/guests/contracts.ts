@@ -1,5 +1,4 @@
 import type { AttachMode, GuestCapability, OhPiChamberManifest, PublicSocketBinding } from 'ohpichamber-sdk';
-import type { EnterpriseBlockedCapability } from './enterprise.js';
 import type { GitOrigin } from './persist.js';
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
@@ -39,7 +38,6 @@ export type GuestRecord = GuestPackage & {
   socketBindings?: PublicSocketBinding[] | undefined;
   revision?: number | undefined;
   storageId?: unknown;
-  enterpriseBlocked?: EnterpriseBlockedCapability[] | undefined;
   folders?: string[] | undefined;
   update?: { version: string } | undefined;
 };

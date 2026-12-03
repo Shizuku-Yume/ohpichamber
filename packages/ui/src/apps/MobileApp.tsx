@@ -31,7 +31,6 @@ import { usePushVisibilityBeacon } from '@/hooks/usePushVisibilityBeacon';
 import { useRouter } from '@/hooks/useRouter';
 import { useTerminalSessionKeepalive } from '@/hooks/useTerminalSessionKeepalive';
 import { useWindowTitle } from '@/hooks/useWindowTitle';
-import { useEnterprisePolicySync } from '@/hooks/useEnterprisePolicySync';
 import { bootServerStateStores, installServerStateBootEvents } from '@/stores/serverStateBoot';
 import { useRoutingSync } from '@/hooks/useRoutingSync';
 import { useHostInvalidationSync } from '@/hooks/useHostInvalidationSync';
@@ -1192,7 +1191,6 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
   usePushVisibilityBeacon({ enabled: true });
   useWindowTitle();
   useRoutingSync();
-  useEnterprisePolicySync();
   // The phone mounts the same server-owned stores as the desktop app; without
   // this it read the previous instance's values until a page happened to load.
   React.useEffect(() => {

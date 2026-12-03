@@ -1,6 +1,5 @@
 import type { JsonValue } from '../shared/json-values.js';
 import type { CustomEndpoint, RoutingCategory, RoutingConfig, createRoutingStore } from './store.js';
-import type { readPinnedCustomEndpoint } from './classifier.js';
 import type { RoutingHistory } from './history.js';
 import type { createJevClient } from './jev.js';
 import type { RoutingPermission } from './jev.js';
@@ -83,8 +82,6 @@ export interface RoutingRuntimeOptions {
   store?: ReturnType<typeof createRoutingStore>;
   jev?: ReturnType<typeof createJevClient>;
   readProviderKeys?: () => ProviderKeys | Promise<ProviderKeys>;
-  enterpriseMode?: () => boolean;
-  readPinnedEndpoint?: typeof readPinnedCustomEndpoint;
   listCatalogModels?: ((directory: SessionScope['directory']) => Promise<{ providerID: string; modelID: string; variants: { id: string }[] }[]>) | null;
   readSessionHistory?: ((scope: SessionScope) => Promise<RoutingHistory>) | null;
   readSessionAgent?: ((scope: SessionScope) => Promise<string | null>) | null;

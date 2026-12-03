@@ -749,7 +749,7 @@ export class WorkerMcp extends MCPManager {
       }
     } catch (error) {
       // A Host policy refusal is not a provider failure: keeping its code and
-      // status lets the panel answer it as policy (enterprise mode) while the
+      // status lets the panel answer it as a policy refusal while the
       // provider's own sentence still travels for a genuine sign-in failure.
       const nativeError = error instanceof ProjectionError
         ? error

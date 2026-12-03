@@ -124,36 +124,6 @@ describe('relay service passive hosting', () => {
     }
   });
 
-  it('in enterprise mode runs only on a relay pinned by OHPICHAMBER_RELAY_URL', async () => {
-    process.env.OHPICHAMBER_ENTERPRISE_MODE = '1';
-    delete process.env.OHPICHAMBER_RELAY_URL;
-    const blocked = makeService();
-    try {
-      await blocked.service.startIfEnabled();
-      await blocked.service.reconcile();
-      const status = await blocked.service.getStatus();
-      expect(status).toMatchObject({ state: 'disabled', blockedByEnterprise: true });
-      expect(blocked.hostLock.tryClaim).not.toHaveBeenCalled();
-      expect(await blocked.service.getPairingCandidate()).toBeNull();
-      await expect(blocked.service.ensureEnabledForPairing()).rejects.toMatchObject({ statusCode: 403 });
-      expect(blocked.hostLock.forceClaim).not.toHaveBeenCalled();
-
-      process.env.OHPICHAMBER_RELAY_URL = 'wss://relay.company.test/ws';
-      const own = makeService();
-      try {
-        const candidate = await own.service.ensureEnabledForPairing();
-        expect(candidate).toMatchObject({ type: 'relay', relayUrl: 'wss://relay.company.test/ws' });
-        expect((await own.service.getStatus()).blockedByEnterprise).toBe(false);
-      } finally {
-        own.service.stop();
-      }
-    } finally {
-      blocked.service.stop();
-      delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
-      delete process.env.OHPICHAMBER_RELAY_URL;
-    }
-  });
-
   it('force-claims for an explicit pairing even when passive hosting is disabled', async () => {
     const { service, hostLock } = makeService({ allowPassiveHost: false });
     try {
@@ -168,7 +138,6 @@ describe('relay service passive hosting', () => {
 
 describe('relay service without a configured relay URL', () => {
   it('stays disabled, never claims or dials, and rejects pairing enable when no relay URL is configured', async () => {
-    delete process.env.OHPICHAMBER_RELAY_URL;
     const { service, hostLock, getSettings } = makeService({
       settings: { privateRelay: { enabled: true } },
       hasRelayDemand: async () => true,
@@ -200,7 +169,6 @@ describe('relay service without a configured relay URL', () => {
   });
 
   it('rejects /api/ohpichamber/relay/enable when no valid relay URL is configured or supplied', async () => {
-    delete process.env.OHPICHAMBER_RELAY_URL;
     const { service, getSettings } = makeService({ settings: { privateRelay: undefined } });
     const app = express();
     service.registerRoutes(app, createServer(app));
@@ -231,21 +199,6 @@ describe('relay service without a configured relay URL', () => {
       });
     } finally {
       service.stop();
-    }
-  });
-
-  it('enables and reports configured when OHPICHAMBER_RELAY_URL is pinned', async () => {
-    process.env.OHPICHAMBER_RELAY_URL = 'wss://relay.pinned.test/ws';
-    const { service } = makeService({ settings: { privateRelay: undefined } });
-    try {
-      expect(await service.isConfigured()).toBe(true);
-      expect(await service.getStatus()).toMatchObject({
-        relayUrl: 'wss://relay.pinned.test/ws',
-        relayUrlLocked: true,
-      });
-    } finally {
-      service.stop();
-      delete process.env.OHPICHAMBER_RELAY_URL;
     }
   });
 });

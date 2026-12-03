@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { publicEnterprisePolicy } from '../enterprise-mode.js';
 import { registerOpenRouterModelInfoRoute } from '../host/openrouter-model-info.js';
 import type { Application } from '../shared/http-contracts.js';
 
@@ -15,10 +14,6 @@ export const registerOhPiChamberRoutes = (app: Application, dependencies: OhPiCh
     modelsDevApiUrl,
     modelsMetadataCacheTtl,
   } = dependencies;
-
-  app.get('/api/ohpichamber/enterprise-policy', (_req, res) => {
-    res.json(publicEnterprisePolicy());
-  });
 
   app.get('/api/ohpichamber/release-notes', async (req, res) => {
     const { fetchReleaseNotes, VERSION_PATTERN } = await import('../changelog/update-notes.js');

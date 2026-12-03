@@ -4,7 +4,6 @@ import { normalizeCustomOpenAIBaseURL, normalizeSelectedOpenAIBaseURL } from './
 import { summarizeText, sanitizeForTTS, sanitizeForNote } from '../text/summarization.js';
 import { detectTextLanguage, languageOfLocale, pickVoiceForLanguage } from './language-detect.js';
 import { listCustomServerVoices } from './voices.js';
-import { ENTERPRISE_MODE_ERROR, isEnterpriseMode } from '../enterprise-mode.js';
 import { describeVoiceKeys, readVoiceKey, updateVoiceKeys, voiceKeysPatchSchema } from './voice-keys.js';
 import { isRecord } from '../shared/guards.js';
 import type { Application, Request } from '../shared/http-contracts.js';
@@ -90,7 +89,6 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
 
   app.post('/api/voice/token', async (req, res) => {
     try {
-      if (isEnterpriseMode()) return res.status(403).json({ allowed: false, error: ENTERPRISE_MODE_ERROR });
       const selection = await selectionFor(req);
       if (!await ttsService.isAvailable(selection)) return res.status(503).json({ allowed: false, error: 'Voice service unavailable' });
       return res.json({ allowed: true, provider: 'openai', message: 'OpenAI TTS is available' });
@@ -110,9 +108,8 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
       if (requested.error) return res.status(400).json({ error: requested.error });
       const selection = await selectionFor(req);
       const normalized = normalizeSelectedOpenAIBaseURL(selection.baseURL ?? undefined);
-      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return res.status(isEnterpriseMode() ? 403 : 503).json({ error: isEnterpriseMode() ? ENTERPRISE_MODE_ERROR : 'Selected TTS provider unavailable' });
+      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return res.status(503).json({ error: 'Selected TTS provider unavailable' });
       if (requested.value && selection.providerId !== undefined && requested.value !== normalized.value) return res.status(400).json({ error: 'TTS endpoint must match the selected provider' });
-      if (isEnterpriseMode() && !normalized.value) return res.status(403).json({ error: ENTERPRISE_MODE_ERROR });
       const result = await ttsService.generateSpeechStream({ ...selection, text: text.trim(), voice, model, speed, instructions, baseURL: normalized.value ?? requested.value });
       res.setHeader('Content-Type', result.contentType);
       res.setHeader('Cache-Control', 'no-cache');
@@ -132,13 +129,12 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
       const { baseURL } = voicesBodySchema.parse(bodyOf(req.body));
       const requested = normalizeCustomOpenAIBaseURL(baseURL);
       if (requested.error) {
-        const code = isEnterpriseMode() ? 'enterprise_mode' : 'invalid_base_url';
-        return res.status(isEnterpriseMode() ? 403 : 400).json({ error: requested.error, code });
+        return res.status(400).json({ error: requested.error, code: 'invalid_base_url' });
       }
       if (!requested.value) return res.status(400).json({ error: 'A custom server URL is required', code: 'invalid_base_url' });
       const selection = await selectionFor(req);
       const normalized = normalizeSelectedOpenAIBaseURL(selection.baseURL ?? undefined);
-      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return res.status(isEnterpriseMode() ? 403 : 503).json({ error: isEnterpriseMode() ? ENTERPRISE_MODE_ERROR : 'Selected TTS provider unavailable', code: 'upstream_error' });
+      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return res.status(503).json({ error: 'Selected TTS provider unavailable', code: 'upstream_error' });
       if (selection.providerId !== undefined && requested.value !== normalized.value) return res.status(400).json({ error: 'TTS endpoint must match the selected provider', code: 'invalid_base_url' });
       const apiKey = await ttsService.resolveSpeechKey(selection) ?? undefined;
       const result = await listCustomServerVoices(requested.value, apiKey);
@@ -182,8 +178,7 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
   app.get('/api/tts/status', async (req, res) => {
     try {
       const selection = await selectionFor(req);
-      const enterpriseMode = isEnterpriseMode();
-      return res.json({ available: !enterpriseMode && await ttsService.isAvailable(selection), enterpriseMode, voices: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse', 'marin', 'cedar'] });
+      return res.json({ available: await ttsService.isAvailable(selection), voices: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse', 'marin', 'cedar'] });
     } catch {
       return res.status(503).json({ error: 'TTS service unavailable' });
     }

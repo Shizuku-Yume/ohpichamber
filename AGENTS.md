@@ -153,7 +153,6 @@ Skills live under `.agents/skills/*/SKILL.md`. Load every matching skill and its
 | Isolated-space trust boundaries: hardening, networks and gatekeeper policy, exec and lifecycle, grants and credentials, code transfer and apply, dispatcher isolation, preview content, or protection tests | `isolated-space-boundary` |
 | Render/store/event hot paths, large lists, caches/indexes, or reported lag, freezes, CPU/memory, startup, or performance regressions | `performance-engineering` |
 | WebSocket, SSE, streaming transport, runtime transport internals, or private relay | `relay-transport` |
-| External conversation-data transfer, non-loopback listeners/tunnels/relay/pairing/share links, provider keys/endpoints, usage reporting, or enterprise policy / `enterprise-mode.ts` | `enterprise-boundary` |
 | User-facing or accessible UI text, labels, aria, toasts, dialogs, or navigation copy | `locale-ui-patterns` |
 | Sortable or drag-to-reorder behavior, especially `@dnd-kit` and touch/wrapping layouts | `drag-to-reorder` |
 
@@ -172,7 +171,6 @@ Keep each cross-cutting rule with one canonical owner; companion skills add only
 | Shared UI API and runtime boundaries | `ui-api-decoupling` |
 | WebSocket/SSE and private relay mechanics | `relay-transport` |
 | Electron native ownership and privilege boundary | `desktop-shell` |
-| Enterprise egress, exposure, provider entry, and telemetry policy | `enterprise-boundary` |
 | User-facing text and localization | `locale-ui-patterns` |
 
 Module documents own styling and Settings composition/search; the optional authoring reference owns document-structure advice. Route affected branches through the on-demand table rather than copying contracts into skills.

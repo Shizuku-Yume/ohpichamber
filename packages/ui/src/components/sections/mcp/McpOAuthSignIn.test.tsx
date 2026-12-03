@@ -341,22 +341,6 @@ test('a rejected client registration shows the provider message and focuses the 
   });
 });
 
-test('an enterprise-mode refusal reads as policy, in the user’s language', async () => {
-  startFailure = new CanonicalApiError({
-    type: 'urn:ohpichamber:problem:enterprise_mode', title: 'Enterprise mode', status: 403,
-    detail: 'MCP OAuth is not available in enterprise mode.', code: 'enterprise_mode', retryable: false,
-  });
-  await render({ autoStart: true });
-  await settle();
-  // The Host's refusal is a policy decision, not a broken connection: it reads
-  // as a status line with the reason and who decided, never as a red failure.
-  expect(container.querySelector('[role="alert"]')).toBeNull();
-  const status = container.querySelector('[role="status"]')?.textContent ?? '';
-  expect(status).toContain('enterprise mode');
-  expect(status).toContain('administrator');
-  expect(status).not.toContain('MCP OAuth is not available');
-});
-
 test('a remote runtime hands the Host its own callback instead of a loopback URI', async () => {
   const windowWithRuntime = window as typeof window & { __OHPICHAMBER_API_BASE_URL__?: string };
   windowWithRuntime.__OHPICHAMBER_API_BASE_URL__ = 'https://chamber.example.test';

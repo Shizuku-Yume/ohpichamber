@@ -316,5 +316,4 @@ A local copy needs nothing more. An extension in a Git repository installs from 
 ## Limits worth knowing
 
 - VS Code and the phone load no extensions.
-- In enterprise mode, an extension with a service, a network or skills installs only from an allowed repository.
 - Secrets go to `integration.token` or a `secret` field, never into a page.

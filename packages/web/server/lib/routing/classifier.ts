@@ -8,8 +8,6 @@ import {
   VERCEL_JEV_API_URL,
   VERCEL_JEV_MODEL,
 } from './defaults.js';
-import { readEnterprisePolicy } from '../enterprise-mode.js';
-import type { EnterprisePolicyOptions } from '../enterprise-mode.js';
 import type { CustomEndpoint } from './store.js';
 
 export const CLASSIFIER_SOURCES = ['off', 'openrouter', 'vercel', 'gemini', 'typesafe', 'custom'] as const;
@@ -48,23 +46,6 @@ export const parseCustomEndpointUrl = (input: string | null | undefined) => {
   if (url.username || url.password) throw invalid('Put the key in the API key field, not in the URL');
   url.hash = '';
   return url.toString();
-};
-
-let warnedInvalidPin = false;
-
-export const readPinnedCustomEndpoint = (options?: EnterprisePolicyOptions): CustomEndpoint | null => {
-  const pinned = readEnterprisePolicy(options).jev;
-  if (!pinned) return null;
-  let url;
-  try {
-    url = parseCustomEndpointUrl(pinned.url);
-  } catch (error) {
-    if (!warnedInvalidPin) console.warn('[routing] the pinned Jev endpoint is ignored:', error instanceof Error ? error.message : undefined);
-    warnedInvalidPin = true;
-    return null;
-  }
-  const model = pinned.model || JEV_MODEL;
-  return pinned.apiKey ? { url, model, key: pinned.apiKey } : { url, model };
 };
 
 const LEGACY_SOURCES: ClassifierSource[] = ['typesafe'];

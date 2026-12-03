@@ -24,7 +24,6 @@ import { toast } from '@/components/ui';
 import { loadGuestServiceFailure, setGuestServiceSocketPath } from '@/lib/guests/service';
 import { guestNeedsApproval } from '@/lib/guests/capabilities';
 import { SESSION_EVENT_LABEL_KEYS } from '@/lib/guests/session-event-labels';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
 import { getGuestSourceUrl } from '@/lib/guests/source-url';
 import { approveGuestCapabilities, installGuest, setGuestEnabled, uninstallGuest, uploadGuestZip } from '@/lib/guests/install';
@@ -192,20 +191,16 @@ const SocketOverrideRow: React.FC<{
 
 const extensionState = (guest: InstalledGuest) => {
   const enabled = guest.enabled !== false;
-  const enterpriseBlocked = (guest.enterpriseBlocked?.length ?? 0) > 0;
-  const needsApproval = !enterpriseBlocked && guestNeedsApproval(guest);
+  const needsApproval = guestNeedsApproval(guest);
   const builtIn = guest.source === 'bundled';
-  const statusKey: I18nKey = enterpriseBlocked
-    ? 'settings.extensions.status.enterpriseBlocked'
-    : needsApproval
-      ? 'settings.extensions.status.needsApproval'
-      : enabled
-        ? 'settings.extensions.status.enabled'
-        : 'settings.extensions.status.disabled';
-  const statusTone: SettingsCardTone = enterpriseBlocked || needsApproval ? 'warning' : enabled ? 'success' : 'neutral';
+  const statusKey: I18nKey = needsApproval
+    ? 'settings.extensions.status.needsApproval'
+    : enabled
+      ? 'settings.extensions.status.enabled'
+      : 'settings.extensions.status.disabled';
+  const statusTone: SettingsCardTone = needsApproval ? 'warning' : enabled ? 'success' : 'neutral';
   return {
     enabled,
-    enterpriseBlocked,
     needsApproval,
     builtIn,
     canRemove: Boolean(guest.source && guest.source !== 'bundled'),
@@ -252,11 +247,11 @@ const ExtensionCard: React.FC<ExtensionHandlers & { guest: InstalledGuest; onOpe
       icon: 'shield-check' as const,
       onSelect: () => onReview(guest),
     }] : []),
-    ...(state.enterpriseBlocked ? [] : [{
+    {
       label: state.enabled ? t('settings.extensions.actions.disable') : t('settings.extensions.actions.enable'),
       icon: state.enabled ? 'eye-off' as const : 'eye' as const,
       onSelect: () => void onSetEnabled(guest.id, guest.name, !state.enabled),
-    }]),
+    },
     ...(state.sourceUrl ? [{
       label: t('settings.extensions.actions.openSource'),
       icon: 'external-link' as const,
@@ -326,7 +321,7 @@ const ExtensionDetail: React.FC<ExtensionHandlers & { guest: InstalledGuest; onB
   }, [guest.id, guest.revision, watchesService]);
   const location = guest.path || guest.id;
   const hasPermissions = Boolean(permissions) || Boolean(guest.service);
-  const hasNotices = state.enterpriseBlocked || state.needsApproval || Boolean(state.update);
+  const hasNotices = state.needsApproval || Boolean(state.update);
 
   return (
     <SettingsPageLayout
@@ -340,20 +335,18 @@ const ExtensionDetail: React.FC<ExtensionHandlers & { guest: InstalledGuest; onB
       titleAccessory={<SettingsCardPill tone={state.statusTone}>{t(state.statusKey)}</SettingsCardPill>}
       headerEnd={(
         <div className="flex items-center gap-2">
-          {state.enterpriseBlocked ? null : (
-            <Button
-              type="button"
-              size="sm"
-              variant={state.enabled ? 'outline' : 'default'}
-              disabled={busy}
-              aria-label={state.enabled
-                ? t('settings.extensions.actions.disable.aria', { name: guest.name })
-                : t('settings.extensions.actions.enable.aria', { name: guest.name })}
-              onClick={() => void onSetEnabled(guest.id, guest.name, !state.enabled)}
-            >
-              {state.enabled ? t('settings.extensions.actions.disable') : t('settings.extensions.actions.enable')}
-            </Button>
-          )}
+          <Button
+            type="button"
+            size="sm"
+            variant={state.enabled ? 'outline' : 'default'}
+            disabled={busy}
+            aria-label={state.enabled
+              ? t('settings.extensions.actions.disable.aria', { name: guest.name })
+              : t('settings.extensions.actions.enable.aria', { name: guest.name })}
+            onClick={() => void onSetEnabled(guest.id, guest.name, !state.enabled)}
+          >
+            {state.enabled ? t('settings.extensions.actions.disable') : t('settings.extensions.actions.enable')}
+          </Button>
           {state.canRemove ? (
             <Button
               type="button"
@@ -373,11 +366,6 @@ const ExtensionDetail: React.FC<ExtensionHandlers & { guest: InstalledGuest; onB
     >
       {hasNotices ? (
         <SettingsSection contentClassName={SETTINGS_SPACE_ROW_CLASS}>
-          {state.enterpriseBlocked ? (
-            <div className="rounded-lg bg-[var(--status-warning)]/10 p-3 typography-meta text-[var(--status-warning)]">
-              {t('settings.extensions.enterpriseBlocked')}
-            </div>
-          ) : null}
           {state.needsApproval ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--status-warning)]/10 p-3">
               <span className="typography-meta text-[var(--status-warning)]">{t('settings.extensions.status.needsApproval')}</span>
@@ -561,7 +549,6 @@ export const ExtensionsPage: React.FC = () => {
   const [selectedGitIdentityId, setSelectedGitIdentityId] = React.useState('global');
   const unsupported = status === 'unsupported';
   const [installValue, setInstallValue] = React.useState('');
-  const enterpriseMode = useEnterpriseMode();
   const [busy, setBusy] = React.useState(false);
   const [newlyAddedId, setNewlyAddedId] = React.useState<string | null>(null);
   const [checking, setChecking] = React.useState(false);
@@ -944,12 +931,7 @@ export const ExtensionsPage: React.FC = () => {
           <DialogHeader>
             <DialogTitle>{t('settings.extensions.grid.addTitle')}</DialogTitle>
             <DialogDescription>
-              {enterpriseMode ? (
-                <>
-                  <span className="block">{t('settings.extensions.add.enterpriseRule')}</span>
-                  <span className="mt-2 block">{t('settings.extensions.add.info')}</span>
-                </>
-              ) : t('settings.extensions.add.info')}
+              {t('settings.extensions.add.info')}
             </DialogDescription>
           </DialogHeader>
           <div

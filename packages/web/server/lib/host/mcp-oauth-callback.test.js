@@ -58,7 +58,6 @@ let clients;
 let token;
 let requests;
 let servicePhase;
-let enterpriseModeEnabled;
 let onProxy;
 
 beforeEach(async () => {
@@ -69,7 +68,6 @@ beforeEach(async () => {
   const security = createRequestSecurityRuntime({ readSettingsFromDiskMigrated: async () => ({}) });
   requests = [];
   servicePhase = 'ready';
-  enterpriseModeEnabled = false;
   onProxy = (url, init) => (JSON.parse(init.body).action === 'start' ? pendingResult : authenticatedResult);
 
   app = express();
@@ -87,7 +85,6 @@ beforeEach(async () => {
     uiAuthController: auth,
     tunnelAuthController: createTunnelAuth(),
     isRequestOriginAllowed: security.isRequestOriginAllowed,
-    enterprisePolicyOptions: { env: {}, readFile: () => JSON.stringify({ enterpriseMode: enterpriseModeEnabled }) },
     resolveWorkspaceScope: async (id) => (id === workspaceId
       ? { workspaceId, projectId: 'project_1', agentDirectoryId: 'agent_1', cwd: directory, agentDirectory: path.join(directory, 'agent') }
       : null),
@@ -241,26 +238,6 @@ describe('MCP OAuth Host callback route', () => {
     expect(res.text).not.toContain('the-code');
   });
 
-  it('refuses the callback in enterprise mode with 403 enterprise_mode', async () => {
-    enterpriseModeEnabled = true;
-    await startSignIn().expect(403);
-    requests.length = 0;
-
-    const res = await request(app).get(`${callbackEndpoint}?code=the-code&state=${STATE}`);
-    expect(res.status).toBe(403);
-    expect(res.headers['content-type']).toContain('application/problem+json');
-    expect(res.body).toMatchObject({ status: 403, code: 'enterprise_mode' });
-    expect(requests).toHaveLength(0);
-  });
-
-  it('refuses starting a sign-in in enterprise mode before forwarding', async () => {
-    enterpriseModeEnabled = true;
-    const res = await startSignIn();
-    expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ status: 403, code: 'enterprise_mode' });
-    expect(requests).toHaveLength(0);
-  });
-
   it('completes a session-scoped start through the session route it started on', async () => {
     const sessionEndpoint = '/api/agent/v1/sessions/session_1/mcp/servers/server_1/oauth';
     app = express();
@@ -277,7 +254,6 @@ describe('MCP OAuth Host callback route', () => {
       uiAuthController: auth,
       tunnelAuthController: createTunnelAuth(),
       isRequestOriginAllowed: (await createRequestSecurityRuntime({ readSettingsFromDiskMigrated: async () => ({}) })).isRequestOriginAllowed,
-      enterprisePolicyOptions: { env: {}, readFile: () => JSON.stringify({ enterpriseMode: false }) },
       resolveWorkspaceScope: async () => null,
       resolveWorkspaceDirectory: async () => null,
       resolveSessionScope: async (id) => (id === 'session_1'

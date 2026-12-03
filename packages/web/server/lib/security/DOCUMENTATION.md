@@ -2,7 +2,7 @@
 
 ## Ownership
 
-This module owns bind-address helpers (`bind-host.ts`), rate-limit client-address resolution (`client-address.ts`), and browser-origin/CORS/CSP helpers (`request-security.ts`). `../ui-auth` owns credentials and session cookies; `../enterprise-mode.js` owns administrator policy.
+This module owns bind-address helpers (`bind-host.ts`), rate-limit client-address resolution (`client-address.ts`), and browser-origin/CORS/CSP helpers (`request-security.ts`). `../ui-auth` owns credentials and session cookies.
 
 ## Invariants
 

@@ -25,8 +25,6 @@ describe('mobile Settings page list', () => {
       isDesktop: false,
       isMobile: true,
       routingAvailable: true,
-      enterpriseMode: false,
-      jevBlockedByEnterprise: false,
     };
     const expected = SETTINGS_PAGE_METADATA
       .filter((page) => page.slug !== 'home' && page.slug !== 'shortcuts')

@@ -15,7 +15,7 @@ This module owns the small jokes the app tells at ordinary moments: the rotating
 - Seasons start on the 1st of March, June, September and December; a southern-hemisphere time zone gets the opposite season.
 - A moving holiday (Lunar New Year, Eid al-Fitr, Hanukkah) is read from the engine's own calendar through `Intl`. An engine without that calendar shows no holiday rather than one on the wrong day. Engines can disagree by a day (Chromium puts Lunar New Year 2027 on February 7th, WebKit on the 6th); the day either side keeps the holiday itself inside the window.
 - Zone tables list both the current and the old zone names: Chromium reports `America/Indianapolis` and `America/Cordoba` where WebKit reports `America/Indiana/Indianapolis` and `America/Argentina/Cordoba`.
-- Enterprise mode shows all of this. The jokes are part of the product, not a consumer extra.
+- The jokes are part of the product, not a consumer extra.
 
 ## Decisions
 

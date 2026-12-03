@@ -1,13 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { SessionSchema, SessionSnapshotSchema } from '@ohpichamber/agent-contract';
 import type { CanonicalEvent, SessionSnapshot } from '@ohpichamber/agent-contract';
-import { isEnterpriseMode } from '../enterprise-mode.js';
 import { parseCanonicalEvent } from '../event-stream/validated-event.js';
 import { redactGitText } from '../git/redaction.js';
 import type { JsonValue, NotificationPayload } from './contracts.js';
 import type { ExtensionNotificationDelivery } from './extension-channels.js';
 import { hasErrorMessage, isString } from './inputs.js';
-import { genericNotificationTitle, truncateNotificationText } from './message.js';
+import { truncateNotificationText } from './message.js';
 import { pullRequestNotificationTitle } from './pull-request-locales.js';
 import type { PullRequestNotificationEvent } from './pull-request-locales.js';
 import { createPluginPush } from './plugin-push.js';
@@ -230,7 +229,6 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
   const fanoutPush = async ({ phoneBody, apnsTag, ...input }: FanoutPushInput) => {
     const type = input.data.type;
     const generic = TITLE_BY_TYPE.get(type) ?? 'Agent update';
-    const enterprise = isEnterpriseMode();
     const visible = isAnyInteractiveClientVisible?.() === true;
     const delivery = visible ? null : await pushTags.add(input.tag, apnsTag ?? input.tag, input.data.sessionId ?? null);
     const clear = pushTags.clearEntriesFor(input.tag);
@@ -240,21 +238,9 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
       payload.data = { ...input.data, nid: delivery.nid };
     }
     if (clear.length > 0) payload.clear = clear;
-    let web = payload;
-    if (enterprise) {
-      const stripped: WebPushPayload = {
-        title: generic,
-        body: '',
-        tag: payload.tag,
-        data: { url: payload.data.url, sessionId: payload.data.sessionId, type },
-      };
-      if (payload.clear) stripped.clear = payload.clear;
-      if (payload.nid) stripped.nid = payload.nid;
-      if (payload.data.nid) stripped.data.nid = payload.data.nid;
-      web = stripped;
-    }
+    const web = payload;
     const knownSessionName = isString(payload.data.sessionName) ? payload.data.sessionName.trim() : '';
-    const sealed = phoneBody && !enterprise
+    const sealed = phoneBody
       ? { title: knownSessionName || generic, body: phoneBody }
       : undefined;
     const apnsData: ApnsFanoutData = {
@@ -267,7 +253,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
       Promise.resolve().then(() => sendPushToAllUiSessions?.(web, { requireNoSse: true })).catch(() => console.warn('Web push delivery failed')),
       visible ? Promise.resolve() : Promise.resolve().then(() => sendApnsToAllUiSessions?.({
         title: generic,
-        body: enterprise ? '' : (knownSessionName || (type === 'pull-request' || type === 'plugin' ? '' : 'Session')),
+        body: knownSessionName || (type === 'pull-request' || type === 'plugin' ? '' : 'Session'),
         sealed, badge: delivery?.badge,
         tag: apnsTag ?? payload.tag, data: apnsData,
       }, { requireNoSse: true })).catch(() => console.warn('Native push delivery failed')),
@@ -448,16 +434,15 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     settings: NotificationSettings | undefined,
   ) => {
     if (!isCallable(deliverToExtensionChannels)) return;
-    const enterprise = isEnterpriseMode();
     const notification: ExtensionNotificationDelivery['notification'] = {
       kind,
-      title: enterprise ? genericNotificationTitle(kind) : title,
-      body: enterprise ? '' : body,
+      title,
+      body,
       tag,
       at: Date.now(),
       sessionId: sessionId || null,
-      sessionName: enterprise ? null : (isString(sessionName) && sessionName.trim() ? sessionName.trim() : null),
-      directory: enterprise ? null : (isString(directory) && directory ? directory : null),
+      sessionName: isString(sessionName) && sessionName.trim() ? sessionName.trim() : null,
+      directory: isString(directory) && directory ? directory : null,
       url: sessionId ? deepLink(sessionId) : null,
     };
     Promise.resolve(deliverToExtensionChannels({ notification, requireHidden: settings?.notificationMode !== 'always' })).catch((error) => {

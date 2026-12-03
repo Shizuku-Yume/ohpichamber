@@ -137,12 +137,4 @@ describe('OpenAI audio SDK compatibility', () => {
     expect(method === 'generateSpeechStream' ? result.buffer : result).toEqual(audio);
   });
 
-  it('refuses a trusted remote official endpoint in enterprise mode before resolving its credential', async () => {
-    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', 'true');
-    vi.stubEnv('OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS', 'true');
-    const resolveCredential = vi.fn();
-    const service = new TTSService({ resolveCredential });
-    await expect(service.generateSpeechStream({ ...selection, baseURL: 'https://api.openai.com/v1', text: 'Hello' })).rejects.toThrow(/enterprise mode/);
-    expect(resolveCredential).not.toHaveBeenCalled();
-  });
 });

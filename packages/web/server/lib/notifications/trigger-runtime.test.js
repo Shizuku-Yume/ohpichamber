@@ -172,13 +172,4 @@ describe('canonical notification triggers', () => {
     expect(f.native[0].sealed.body).not.toContain('/private/workspace');
   });
 
-  it('strips conversation names and text at enterprise push egress while retaining local notifications', async () => {
-    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', '1');
-    const f = fixture({ notificationTemplates: { completion: { title: '{session_name}', message: '{last_message}' } } });
-    await f.runtime.processCanonicalEvent(terminal(), scope);
-    expect(f.web[0].title).toBe('Agent response is ready'); expect(f.web[0].body).toBe('');
-    expect(JSON.stringify(f.web)).not.toContain('Host session'); expect(f.native[0].body).toBe('');
-    expect(f.native[0].sealed).toBeUndefined();
-    expect(f.ui[0].title).toBe('Host session');
-  });
 });

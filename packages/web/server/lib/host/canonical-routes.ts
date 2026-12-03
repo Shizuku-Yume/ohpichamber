@@ -8,7 +8,6 @@ import {
   SelectedCredentialHandoffRequestSchema,
   SelectedCredentialHandoffResultSchema,
 } from '@ohpichamber/agent-service/private-protocol';
-import { isEnterpriseMode, type EnterprisePolicyOptions } from '../enterprise-mode.js';
 import type { Application, ErrorRequestHandler, ExpressFactory, Response, Router } from '../shared/http-contracts.js';
 import type { SelectedCredentialHandoffRequest, SelectedCredentialHandoffResult } from './private-credential.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -55,7 +54,6 @@ const CredentialErrorSchema = z.object({
 const BodyErrorTypeSchema = z.object({ type: z.string() });
 const PluginTargetSchema = z.object({ target: z.object({ name: z.string() }) });
 const ExtensionTargetSchema = z.object({ extensionId: z.string() });
-const ActionFieldSchema = z.object({ action: z.string() });
 const WorkspaceIdFieldSchema = z.object({ workspaceId: z.string() });
 const ProviderIdFieldSchema = z.object({ providerId: z.string() });
 const WebSearchWorkspaceResultSchema = z.object({
@@ -90,7 +88,6 @@ export interface CanonicalHostRoutesOptions {
   uiAuthController: Pick<ReturnType<typeof createUiAuth>, 'resolveAuthContext'>;
   tunnelAuthController: Pick<ReturnType<typeof createTunnelAuth>, 'classifyRequestScope' | 'getTunnelSessionFromRequest'>;
   isRequestOriginAllowed: RequestOriginChecker;
-  enterprisePolicyOptions?: EnterprisePolicyOptions | undefined;
   resolveWorkspaceScope: (workspaceId: string) => Promise<CanonicalScopeInput | null>;
   resolveWorkspaceDirectory: (directory: string) => Promise<C.Workspace | null>;
   resolveSessionScope: (sessionId: string) => Promise<CanonicalScopeInput | null>;
@@ -116,13 +113,10 @@ interface CanonicalAgentRoute {
   query?: readonly string[] | undefined;
   usage?: boolean | undefined;
   subagent?: boolean | undefined;
-  imageEgress?: boolean | undefined;
-  providerEntry?: boolean | undefined;
   providerOAuth?: boolean | undefined;
   quotaMutation?: boolean | undefined;
   websearch?: boolean | undefined;
   mcpOAuth?: boolean | undefined;
-  pluginEgress?: boolean | undefined;
   coldSessionMutation?: boolean | undefined;
   shellObservation?: boolean | undefined;
   stream?: boolean | undefined;
@@ -178,11 +172,11 @@ const AGENT_ROUTES: CanonicalAgentRoute[] = [
   { method: 'GET', pattern: /^\/usage\/tools$/, response: C.UsageToolsResponseSchema, query: ['from', 'to', 'timezone', 'workspaceId', 'projectId'], usage: true },
   { method: 'GET', pattern: /^\/subagents$/, response: z.array(C.SubagentSchema), query: ['sessionId'], subagent: true },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/models$/, response: C.ModelCatalogSchema },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/images\/generate$/, request: C.ImageGenerateRequestSchema, response: C.ImageGenerateResultSchema, imageEgress: true },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/images\/config$/, request: C.ImageModelConfigureRequestSchema, response: C.ImageModelMutationResultSchema, providerEntry: true },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/images\/generate$/, request: C.ImageGenerateRequestSchema, response: C.ImageGenerateResultSchema },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/images\/config$/, request: C.ImageModelConfigureRequestSchema, response: C.ImageModelMutationResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers$/, response: C.ProviderCatalogSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/oauth-methods$/, response: C.ProviderOAuthMethodsSchema },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/discover$/, request: C.ProviderModelDiscoveryRequestSchema, response: C.ProviderModelDiscoveryResultSchema, providerEntry: true },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/discover$/, request: C.ProviderModelDiscoveryRequestSchema, response: C.ProviderModelDiscoveryResultSchema },
   { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/enrich$/, request: C.ProviderModelEnrichRequestSchema, response: C.ProviderModelEnrichResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/accounts$/, response: C.ProviderAccountsSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/account-selection$/, response: C.ProviderAccountSelectionSchema },
@@ -197,32 +191,32 @@ const AGENT_ROUTES: CanonicalAgentRoute[] = [
   { method: 'PATCH', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/(?:omp\/)?settings$/, request: C.OmpSettingsUpdateRequestSchema, response: C.OmpSettingsStateSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search$/, response: C.WebSearchConfigStateSchema },
   { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search$/, request: C.WebSearchUpdateRequestSchema, response: C.WebSearchMutationResultSchema, websearch: true },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search\/credentials\/(?<websearchProviderId>[^/]+)$/, request: C.WebSearchCredentialWriteRequestSchema, response: C.WebSearchMutationResultSchema, providerEntry: true, websearch: true },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search\/credentials\/(?<websearchProviderId>[^/]+)$/, request: C.WebSearchCredentialWriteRequestSchema, response: C.WebSearchMutationResultSchema, websearch: true },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/web-search\/credentials\/(?<websearchProviderId>[^/]+)$/, request: C.WebSearchCredentialDeleteRequestSchema, response: C.WebSearchMutationResultSchema, websearch: true },
   { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/agents$/, request: C.AgentCreateRequestSchema, response: C.AgentMutationResultSchema },
   { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/agents\/[^/]+$/, request: C.AgentUpdateRequestSchema, response: C.AgentMutationResultSchema },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/agents\/[^/]+$/, request: C.AgentDeleteRequestSchema, response: C.AgentMutationResultSchema },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/config$/, request: C.ProviderConfigureRequestSchema, response: C.ProviderMutationResultSchema, providerEntry: true, quotaMutation: true },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/config$/, request: C.ProviderConfigureRequestSchema, response: C.ProviderMutationResultSchema, quotaMutation: true },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+$/, request: C.ProviderDeleteRequestSchema, response: C.ProviderMutationResultSchema, quotaMutation: true },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/models\/[^/]+$/, request: C.ModelConfigureRequestSchema, response: C.ModelMutationResultSchema, providerEntry: true },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/models\/[^/]+$/, request: C.ModelConfigureRequestSchema, response: C.ModelMutationResultSchema },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/models\/[^/]+$/, request: C.ModelDeleteRequestSchema, response: C.ModelMutationResultSchema },
-  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/credential$/, request: C.ProviderCredentialWriteRequestSchema, response: C.ProviderCredentialMutationResultSchema, providerEntry: true, quotaMutation: true },
+  { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/credential$/, request: C.ProviderCredentialWriteRequestSchema, response: C.ProviderCredentialMutationResultSchema, quotaMutation: true },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/providers\/[^/]+\/credential\/[^/]+$/, request: C.ProviderCredentialDeleteRequestSchema, response: C.ProviderCredentialMutationResultSchema, quotaMutation: true },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/extensions$/, response: C.ExtensionInventoryStateSchema },
   { method: 'PATCH', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/extensions$/, request: C.ExtensionToggleRequestSchema, response: C.ExtensionInventoryStateSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins$/, response: C.PluginCatalogStateSchema },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/install$/, request: C.PluginInstallRequestSchema, response: C.PluginMutationResultSchema, pluginEgress: true },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/uninstall$/, request: C.PluginUninstallRequestSchema, response: C.PluginMutationResultSchema, pluginEgress: true },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/install$/, request: C.PluginInstallRequestSchema, response: C.PluginMutationResultSchema },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/uninstall$/, request: C.PluginUninstallRequestSchema, response: C.PluginMutationResultSchema },
   { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/apply$/, request: C.PluginApplyRequestSchema, response: C.PluginMutationResultSchema },
-  { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace$/, response: C.PluginMarketplaceStateSchema, pluginEgress: true },
-  { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/updates$/, response: C.PluginUpdateCheckResultSchema, pluginEgress: true },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/manage$/, request: C.PluginMarketplaceManageRequestSchema, response: z.union([C.PluginMutationResultSchema, C.PluginMarketplaceSourcesSchema]), pluginEgress: true },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/preview-upgrade$/, request: C.PluginPreviewUpgradeRequestSchema, response: C.PluginUpgradePreviewResultSchema, pluginEgress: true },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/upgrade-all$/, request: C.PluginUpgradeAllRequestSchema, response: C.PluginMutationResultSchema, pluginEgress: true },
+  { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace$/, response: C.PluginMarketplaceStateSchema },
+  { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/updates$/, response: C.PluginUpdateCheckResultSchema },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/manage$/, request: C.PluginMarketplaceManageRequestSchema, response: z.union([C.PluginMutationResultSchema, C.PluginMarketplaceSourcesSchema]) },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/preview-upgrade$/, request: C.PluginPreviewUpgradeRequestSchema, response: C.PluginUpgradePreviewResultSchema },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/marketplace\/upgrade-all$/, request: C.PluginUpgradeAllRequestSchema, response: C.PluginMutationResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/doctor$/, response: C.PluginDoctorResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/lifecycle$/, response: C.PluginLifecycleStateSchema },
   { method: 'PATCH', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/(?<pluginName>[^/]+)$/, request: C.PluginConfigureRequestSchema, response: C.PluginMutationResultSchema },
-  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/(?<pluginName>[^/]+)\/update$/, request: C.PluginUpgradeRequestSchema, response: C.PluginMutationResultSchema, pluginEgress: true },
+  { method: 'POST', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/(?<pluginName>[^/]+)\/update$/, request: C.PluginUpgradeRequestSchema, response: C.PluginMutationResultSchema },
   { method: 'GET', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/local\/(?<extensionId>[^/]+)$/, response: C.LocalExtensionSourceSchema },
   { method: 'PUT', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/local\/(?<extensionId>[^/]+)$/, request: C.LocalExtensionWriteRequestSchema, response: C.PluginMutationResultSchema },
   { method: 'DELETE', pattern: /^\/workspaces\/(?<workspaceId>[^/]+)\/plugins\/local\/(?<extensionId>[^/]+)$/, request: C.LocalExtensionDeleteRequestSchema, response: C.PluginMutationResultSchema },
@@ -307,7 +301,6 @@ export function registerCanonicalHostRoutes(app: Application, {
   uiAuthController,
   tunnelAuthController,
   isRequestOriginAllowed,
-  enterprisePolicyOptions,
   resolveWorkspaceScope,
   resolveWorkspaceDirectory,
   resolveSessionScope,
@@ -361,9 +354,6 @@ export function registerCanonicalHostRoutes(app: Application, {
   router.get(MCP_OAUTH_CALLBACK_PATH.slice(PREFIX.length), async (req, res) => {
     const sendPage = ({ status, title, message }: { status: number; title: string; message: string }) =>
       res.status(status).type('html').send(renderMcpOAuthCallbackPage({ title, message }));
-    if (isEnterpriseMode(enterprisePolicyOptions)) {
-      return problem(res, 403, 'enterprise_mode', 'MCP sign-in is not available in enterprise mode.');
-    }
     return sendPage(await completeMcpOAuthCallback({
       service,
       pendingFlows: mcpOAuthPendingFlows,
@@ -454,7 +444,6 @@ export function registerCanonicalHostRoutes(app: Application, {
         catalogOwner: createSkillCatalogOwner({
           owner: skillFileOwner,
           getDependencies: getSkillRepositoryDependencies,
-          policyOptions: enterprisePolicyOptions,
         }),
       });
     }
@@ -462,7 +451,6 @@ export function registerCanonicalHostRoutes(app: Application, {
   router.post(
     '/credentials/preflight',
     (_req, res, next) => {
-      if (isEnterpriseMode(enterprisePolicyOptions)) return problem(res, 403, 'enterprise_mode', 'Credential handoff is not available in enterprise mode.');
       if (service.getState().phase !== 'ready') return problem(res, 503, 'SERVICE_UNAVAILABLE', 'No credentials were read because the Agent Service is not ready.');
       next();
     },
@@ -482,15 +470,6 @@ export function registerCanonicalHostRoutes(app: Application, {
     const route = AGENT_ROUTES.find((candidate) => candidate.method === req.method && candidate.pattern.test(req.path));
     if (!route) return problem(res, 404, 'NOT_IMPLEMENTED', 'No canonical operation matches this route.');
     if (service.getState().phase !== 'ready') return problem(res, 503, 'SERVICE_UNAVAILABLE', 'The Agent Service is not ready.');
-    if (route.providerEntry && isEnterpriseMode(enterprisePolicyOptions)) {
-      return problem(res, 403, 'enterprise_mode', 'Provider entry is not available in enterprise mode.');
-    }
-    if (route.imageEgress && isEnterpriseMode(enterprisePolicyOptions)) {
-      return problem(res, 403, 'enterprise_mode', 'Image generation is not available in enterprise mode.');
-    }
-    if (route.pluginEgress && isEnterpriseMode(enterprisePolicyOptions)) {
-      return problem(res, 403, 'enterprise_mode', 'Native plugin package management and marketplace access are not available in enterprise mode.');
-    }
     if (route.request && !req.is('application/json')) {
       return problem(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send an application/json request body.');
     }
@@ -629,17 +608,7 @@ export function registerCanonicalHostRoutes(app: Application, {
             return problem(res, 400, 'INVALID_REQUEST', 'The extension target does not match its route.');
           }
         }
-        if (route.providerOAuth) {
-          const oauthAction = ActionFieldSchema.parse(parsed.data);
-          if (['start', 'input', 'commit'].includes(oauthAction.action) && isEnterpriseMode(enterprisePolicyOptions)) {
-            return problem(res, 403, 'enterprise_mode', 'Provider entry is not available in enterprise mode.');
-          }
-        }
         if (route.mcpOAuth) {
-          const oauthAction = ActionFieldSchema.parse(parsed.data);
-          if (oauthAction.action === 'start' && isEnterpriseMode(enterprisePolicyOptions)) {
-            return problem(res, 403, 'enterprise_mode', 'MCP sign-in is not available in enterprise mode.');
-          }
           routeState.canonicalMcpOAuthPath = `${PREFIX}${req.path}`;
         }
         const workspaceField = WorkspaceIdFieldSchema.safeParse(parsed.data);

@@ -26,7 +26,6 @@ const errorSchema = z.object({
     'clone-auth-failed',
     'extract-failed',
     'too-large',
-    'enterprise-mode',
     'invalid-folders',
   ]),
   required: z.string().trim().min(1).max(64).optional(),
@@ -50,7 +49,6 @@ export type InstallGuestErrorCode =
   | 'clone-auth-failed'
   | 'extract-failed'
   | 'too-large'
-  | 'enterprise-mode'
   | 'invalid-folders'
   | 'unreadable'
   | 'failed';

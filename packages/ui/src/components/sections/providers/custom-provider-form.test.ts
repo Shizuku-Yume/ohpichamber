@@ -382,8 +382,7 @@ test('the OpenRouter step asks only for ids the OMP catalog did not answer', () 
   expect(idsMissingCatalog([known, unknown], answers)).toEqual(['unknown']);
 });
 
-test('an enterprise refusal is reported even when no catalog answered any id', () => {
-  expect(autoFillNoticeFor({ lookup: 'enterprise', answered: 0, filled: 0, unresolved: ['a', 'b'] })).toBe('enterprise');
+test('a failed lookup is reported even when no catalog answered any id', () => {
   expect(autoFillNoticeFor({ lookup: 'failed', answered: 0, filled: 0, unresolved: [] })).toBe('failed');
 });
 

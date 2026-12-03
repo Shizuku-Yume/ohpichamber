@@ -18,8 +18,6 @@ import {
   SETTINGS_SPACE_ROW_CLASS,
   SETTINGS_WIDTH_SHORT_TEXT_CLASS,
 } from '@/components/sections/shared/SettingsSection';
-import { useEnterprisePolicyStore } from '@/stores/useEnterprisePolicyStore';
-
 import { saveDesktopRestartDrafts, useDesktopRestartDrafts } from './desktopRestartDrafts';
 
 export const DesktopNetworkSettings: React.FC = () => {
@@ -121,8 +119,6 @@ export const DesktopNetworkSettings: React.FC = () => {
   const passwordWillBeSet = nextPassword.length > 0 || (hasSavedPassword && !removePassword);
   const lanRequiresPassword = draftValue && !passwordWillBeSet;
   const lanBlockedByMissingPassword = savedValue && !lanAccessActive && lanAccessBlockedReason === 'missing-password';
-  const lanBlockedByEnterprise = useEnterprisePolicyStore((state) => state.networkAccessBlocked)
-    || lanAccessBlockedReason === 'enterprise-mode';
   const setRestartDraft = useDesktopRestartDrafts((state) => state.setDraft);
   const hasPendingRestart = useDesktopRestartDrafts((state) => Boolean(state.patches.app || state.patches.network));
   const saveDisabled = isLoading || isSaving || !hasPendingRestart || lanRequiresPassword;
@@ -221,14 +217,12 @@ export const DesktopNetworkSettings: React.FC = () => {
 
       <SettingsCheckboxRow
         settingsItem="sessions.desktop-lan-access"
-        checked={draftValue && !lanBlockedByEnterprise}
+        checked={draftValue}
         onChange={setDraftValue}
-        disabled={isLoading || isSaving || lanBlockedByEnterprise}
+        disabled={isLoading || isSaving}
         label={t('settings.ohpichamber.desktopNetwork.field.allowLanAccess')}
         info={t('settings.ohpichamber.desktopNetwork.field.allowLanAccessDescription')}
-        description={lanBlockedByEnterprise ? (
-          <span className="block">{t('settings.ohpichamber.desktopNetwork.field.enterpriseBlocked')}</span>
-        ) : (
+        description={(
           <>
             <span className="block text-[var(--status-warning)]/85">
               {t('settings.ohpichamber.desktopNetwork.field.warning')}
@@ -243,7 +237,7 @@ export const DesktopNetworkSettings: React.FC = () => {
         ariaLabel={t('settings.ohpichamber.desktopNetwork.field.allowLanAccessAria')}
       />
 
-      {lanUrl && !lanBlockedByEnterprise ? (
+      {lanUrl ? (
         <p className="typography-meta text-muted-foreground">
           {isDirty && !savedValue
             ? t('settings.ohpichamber.desktopNetwork.hint.openAfterRestart')

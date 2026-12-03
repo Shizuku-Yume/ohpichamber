@@ -41,7 +41,6 @@ let requests;
 let resolveCalls;
 let requestService;
 let servicePhase;
-let policyEnabled;
 
 beforeEach(async () => {
   directory = await mkdtemp(path.join(root, 'case-'));
@@ -54,7 +53,6 @@ beforeEach(async () => {
   requests = [];
   resolveCalls = [];
   servicePhase = 'ready';
-  policyEnabled = false;
   requestService = async (_url, init) => Response.json(['PUT', 'PATCH'].includes(init.method) ? updated : state);
   app = express();
   registerCommonRequestMiddleware(app, { express });
@@ -67,7 +65,6 @@ beforeEach(async () => {
     uiAuthController: auth,
     tunnelAuthController: createTunnelAuth(),
     isRequestOriginAllowed: security.isRequestOriginAllowed,
-    enterprisePolicyOptions: { env: {}, readFile: () => JSON.stringify({ enterpriseMode: policyEnabled }) },
     resolveWorkspaceScope: async workspaceId => {
       resolveCalls.push(workspaceId);
       return workspaceId === 'workspace_1' ? { workspaceId, projectId: 'project_1', agentDirectoryId: 'agent_1', cwd: directory, agentDirectory: path.join(directory, 'agent') } : null;
@@ -146,8 +143,7 @@ describe('canonical OMP settings Host boundary', () => {
     assertProblem(await request(app).patch(ompEndpoint).set('Authorization', `Bearer ${token}`).send({ expectedRevision: '7', changes: [] }), 400, 'INVALID_REQUEST');
   });
 
-  it('keeps behaviour settings available in enterprise mode and refuses service-unready operations', async () => {
-    policyEnabled = true;
+  it('refuses service-unready operations', async () => {
     await request(app).get(endpoint).set('Authorization', `Bearer ${token}`).expect(200);
     servicePhase = 'starting';
     assertProblem(await request(app).get(endpoint).set('Authorization', `Bearer ${token}`), 503, 'SERVICE_UNAVAILABLE');

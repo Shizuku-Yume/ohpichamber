@@ -555,8 +555,7 @@ export class CanonicalClient {
   }
   /**
    * The Host's OpenRouter model info for these ids (a Host route, not the
-   * agent contract). The route answers 403 `enterprise_mode` instead of making
-   * the outbound request; only ids travel, never keys or the endpoint.
+   * agent contract). Only ids travel, never keys or the endpoint.
    */
   openRouterModelInfo(modelIds: string[], signal?: AbortSignal): Promise<OpenRouterModelInfoResult> {
     const body = OpenRouterModelInfoRequestSchema.parse({ modelIds });

@@ -9,7 +9,6 @@ import { z } from 'zod';
 
 import type { HostSkillSourceResult } from './file-resources-host-protocol.ts';
 import { AgentService } from './service.ts';
-import { mergeOmpSettings } from './omp-settings-merge.ts';
 import { WorkerRegistry } from './workers.ts';
 
 const workerEntrypoint = fileURLToPath(new URL('./fixtures/bootstrap-dump-worker.mjs', import.meta.url));
@@ -30,7 +29,6 @@ const BootstrapDumpSchema = z.looseObject({
   type: z.string(),
   rootSessionId: z.string().optional(),
   authorizationRootId: z.string().optional(),
-  ompSettings: z.record(z.string(), z.unknown()).optional(),
 });
 type BootstrapDump = z.infer<typeof BootstrapDumpSchema>;
 
@@ -59,8 +57,8 @@ function hostSkillSource(operation: { action: string }): Promise<HostSkillSource
   return Promise.resolve(operation.action === 'reconcile' ? { status: 'reconciled', sources: { workspace: '0', agent: '0' } } : { status: 'failed', code: 'SERVICE_UNAVAILABLE' });
 }
 
-test('workspace registration ompSettings reach the stateless worker bootstrap through the running service', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'service-omp-settings-'));
+test('workspace registration reaches the stateless worker bootstrap through the running service', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'service-stateless-bootstrap-'));
   const previousHome = process.env.HOME;
   process.env.HOME = root;
   const cwd = join(root, 'workspace');
@@ -71,7 +69,6 @@ test('workspace registration ompSettings reach the stateless worker bootstrap th
   const projectId = randomUUID();
   const workspaceId = randomUUID();
   const port = await freePort();
-  const ompSettings = { 'web_search.enabled': false, 'memory.backend': 'off' };
   const service = new AgentService({
     workerEntrypoint,
     internalSecret: secret,
@@ -93,14 +90,12 @@ test('workspace registration ompSettings reach the stateless worker bootstrap th
       method: 'POST',
       body: JSON.stringify({
         projectId, cwd, agentDirectory, agentDirectoryId: 'owner-omp',
-        env: { WORKER_BOOTSTRAP_DUMP: dumpPath }, ompSettings,
+        env: { WORKER_BOOTSTRAP_DUMP: dumpPath },
       }),
     });
     expect(registered.status).toBe(201);
 
-    const entries = await waitForDump(dumpPath, dump => dump.some(entry => entry.type === 'completion.bootstrap'));
-    const stateless = entries.find(entry => entry.type === 'completion.bootstrap');
-    expect(stateless?.ompSettings).toEqual(ompSettings);
+    await waitForDump(dumpPath, dump => dump.some(entry => entry.type === 'completion.bootstrap'));
   } finally {
     await service.stop();
     if (previousHome === undefined) delete process.env.HOME; else process.env.HOME = previousHome;
@@ -108,30 +103,26 @@ test('workspace registration ompSettings reach the stateless worker bootstrap th
   }
 }, 30_000);
 
-test('a session worker bootstrap carries the merged ompSettings to the worker process', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'session-omp-settings-'));
+test('a session worker bootstrap reaches the worker process', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'session-bootstrap-'));
   const dumpPath = join(root, 'bootstrap-dump.jsonl');
   const registry = new WorkerRegistry({ workerEntrypoint, startupTimeoutMs: 5_000, stopTimeoutMs: 1_000 });
   try {
-    const ompSettings = { 'web_search.enabled': false, 'memory.backend': 'off' };
     const info = await registry.start({
       rootSessionId: 'root-session-omp', projectId: 'project', workspaceId: 'workspace',
       cwd: root, agentDirectory: join(root, 'agent'),
       env: { WORKER_BOOTSTRAP_DUMP: dumpPath },
-      ompSettings,
     });
     expect(info.state).toBe('ready');
-    const entries = await waitForDump(dumpPath, dump => dump.some(entry => entry.type === 'bootstrap' && entry.rootSessionId === 'root-session-omp'));
-    const session = entries.find(entry => entry.type === 'bootstrap' && entry.rootSessionId === 'root-session-omp');
-    expect(session?.ompSettings).toEqual(ompSettings);
+    await waitForDump(dumpPath, dump => dump.some(entry => entry.type === 'bootstrap' && entry.rootSessionId === 'root-session-omp'));
   } finally {
     await registry.close();
     await rm(root, { recursive: true, force: true });
   }
 }, 15_000);
 
-test('a changed ompSettings pin restarts the stateless worker instead of reusing it', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'stateless-omp-identity-'));
+test('an identical stateless bootstrap reuses the running worker instead of restarting it', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'stateless-identity-'));
   const dumpPath = join(root, 'bootstrap-dump.jsonl');
   const registry = new WorkerRegistry({ workerEntrypoint, startupTimeoutMs: 5_000, stopTimeoutMs: 1_000 });
   const input = {
@@ -140,58 +131,13 @@ test('a changed ompSettings pin restarts the stateless worker instead of reusing
     env: { WORKER_BOOTSTRAP_DUMP: dumpPath },
   };
   try {
-    const pinned = { 'web_search.enabled': false as const, 'memory.backend': 'off' as const };
-    const first = await registry.startStateless({ ...input, ompSettings: pinned });
+    const first = await registry.startStateless(input);
     expect(first.state).toBe('ready');
-    const reused = await registry.startStateless({ ...input, ompSettings: pinned });
+    const reused = await registry.startStateless(input);
     expect(reused.workerGeneration).toBe(first.workerGeneration);
-    const changed = await registry.startStateless({ ...input, ompSettings: { ...pinned, 'web_search.enabled': true } });
-    expect(changed.state).toBe('ready');
-    expect(changed.workerGeneration).not.toBe(first.workerGeneration);
-    const dropped = await registry.startStateless(input);
-    expect(dropped.state).toBe('ready');
-    expect(dropped.workerGeneration).not.toBe(changed.workerGeneration);
   } finally {
     await registry.close();
     await rm(root, { recursive: true, force: true });
   }
 }, 15_000);
 
-test('workspace enterprise pins win over a session bootstrap carrying a colliding ompSettings key', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'service-omp-merge-order-'));
-  const dumpPath = join(root, 'bootstrap-dump.jsonl');
-  // The merge is `prepareBootstrap`'s contract; the test drives the seam
-  // through the same exported helper the service installs, so re-inverting
-  // the spread order in service.ts fails here. A full `/internal/sessions`
-  // round-trip would re-prove the routing the other service tests already
-  // cover, at the cost of the whole catalog-admission chain — nothing about
-  // the merge itself needs it.
-  const workspaceSettings = { 'web_search.enabled': false, 'memory.backend': 'off' } as const;
-  const registry = new WorkerRegistry({
-    workerEntrypoint,
-    startupTimeoutMs: 5_000,
-    stopTimeoutMs: 1_000,
-    prepareBootstrap: async input => {
-      const merged = mergeOmpSettings(input.ompSettings, workspaceSettings);
-      return { ...input, ompSettings: merged };
-    },
-  });
-  try {
-    // The session bootstrap carries a COLLIDING key — the inversion the merge
-    // order exists to refuse. The workspace pin must win: the bootstrap fills
-    // gaps, never overrides a Host-controlled key the workspace pinned.
-    const info = await registry.start({
-      rootSessionId: 'root-merge-order', projectId: 'project', workspaceId: 'workspace',
-      cwd: root, agentDirectory: join(root, 'agent'),
-      env: { WORKER_BOOTSTRAP_DUMP: dumpPath },
-      ompSettings: { 'web_search.enabled': true },
-    });
-    expect(info.state).toBe('ready');
-    const entries = await waitForDump(dumpPath, dump => dump.some(entry => entry.type === 'bootstrap' && entry.rootSessionId === 'root-merge-order'));
-    const session = entries.find(entry => entry.type === 'bootstrap' && entry.rootSessionId === 'root-merge-order');
-    expect(session?.ompSettings).toEqual({ 'web_search.enabled': false, 'memory.backend': 'off' });
-  } finally {
-    await registry.close();
-    await rm(root, { recursive: true, force: true });
-  }
-}, 15_000);

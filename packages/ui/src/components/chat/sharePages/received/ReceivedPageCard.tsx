@@ -18,7 +18,7 @@ export function ReceivedPageCard({ payload }: { payload: Extract<ContextPartPayl
   const title = page?.title || payload.title || t('chat.sharedPage.chip.label', { host: payload.host });
   const look = page ? receivedStatusLook(page) : null;
   const receivedId = payload.receivedId;
-  const canOpen = !state.missing && !state.turnedOff;
+  const canOpen = !state.missing;
 
   return (
     <div data-component="received-page-card" className="my-1.5 min-w-0 max-w-full border-s-2 border-[var(--interactive-border)] ps-3">
@@ -42,15 +42,14 @@ export function ReceivedPageCard({ payload }: { payload: Extract<ContextPartPayl
         </ul>
       ) : null}
       <p className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground" style={look?.color ? { color: look.color } : undefined}>
-        {state.turnedOff ? t('chat.sharedPage.turnedOff')
-          : state.missing ? t('chat.sharedPage.card.gone')
-            : !payload.receivedId ? t('chat.sharedPage.status.notOpened')
-              : look ? (
-                <>
-                  <Icon name={look.icon} className="size-3.5 shrink-0" />
-                  <span className="min-w-0 truncate">{t(look.key)}</span>
-                </>
-              ) : null}
+        {state.missing ? t('chat.sharedPage.card.gone')
+          : !payload.receivedId ? t('chat.sharedPage.status.notOpened')
+            : look ? (
+              <>
+                <Icon name={look.icon} className="size-3.5 shrink-0" />
+                <span className="min-w-0 truncate">{t(look.key)}</span>
+              </>
+            ) : null}
       </p>
     </div>
   );

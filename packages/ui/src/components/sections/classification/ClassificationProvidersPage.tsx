@@ -107,7 +107,6 @@ export const ClassificationProvidersPage: React.FC<ClassificationProvidersPagePr
   const classifier = useRoutingStore((state) => state.classifier);
   const tokenPresent = useRoutingStore((state) => state.tokenPresent);
   const customEndpoint = useRoutingStore((state) => state.customEndpoint);
-  const locked = useRoutingStore((state) => state.enterpriseMode);
   const load = useRoutingStore((state) => state.load);
   const setClassifierSource = useRoutingStore((state) => state.setClassifierSource);
   const setToken = useRoutingStore((state) => state.setToken);
@@ -161,9 +160,7 @@ export const ClassificationProvidersPage: React.FC<ClassificationProvidersPagePr
     }
   };
 
-  const status = locked
-    ? (customEndpoint?.pinned ? t('settings.classification.status.enterprisePinned') : t('settings.classification.status.enterprise'))
-    : !classifier || classifier.selected === 'off'
+  const status = !classifier || classifier.selected === 'off'
       ? null
       : classifier.effective === null
         ? t('settings.classification.status.none')
@@ -209,109 +206,101 @@ export const ClassificationProvidersPage: React.FC<ClassificationProvidersPagePr
                   label={t('settings.classification.source.off.name')}
                   description={t('settings.classification.source.off.description')}
                 />
-                {locked ? null : (
-                  <>
-                    <SettingsRadioOption
-                      selected={classifier.selected === 'openrouter'}
-                      onSelect={() => void pick('openrouter')}
-                      disabled={!openrouterUsable}
-                      label={t('settings.classification.source.openrouter.name')}
-                      description={openrouterUsable
-                        ? t('settings.classification.source.openrouter.description')
-                        : (
-                          <MissingKeyDescription
-                            text={t('settings.classification.source.openrouter.missing')}
-                            linkLabel={t('settings.classification.source.openProvider', { provider: 'OpenRouter' })}
-                            onOpen={() => onOpenProvider('openrouter')}
-                          />
-                        )}
-                    />
-                    <SettingsRadioOption
-                      selected={classifier.selected === 'vercel'}
-                      onSelect={() => void pick('vercel')}
-                      disabled={!vercelUsable}
-                      label={t('settings.classification.source.vercel.name')}
-                      description={vercelUsable
-                        ? t('settings.classification.source.vercel.description')
-                        : (
-                          <MissingKeyDescription
-                            text={t('settings.classification.source.vercel.missing')}
-                            linkLabel={t('settings.classification.source.openProvider', { provider: 'Vercel AI Gateway' })}
-                            onOpen={() => onOpenProvider('vercel-ai-gateway')}
-                          />
-                        )}
-                    />
-                    <SettingsRadioOption
-                      selected={classifier.selected === 'gemini'}
-                      onSelect={() => void pick('gemini')}
-                      disabled={!geminiUsable}
-                      label={t('settings.classification.source.gemini.name')}
-                      description={geminiUsable
-                        ? t('settings.classification.source.gemini.description')
-                        : `${t('settings.classification.source.gemini.description')} ${t('settings.classification.source.gemini.missing')}`}
-                    />
-                    <SettingsRadioOption
-                      selected={classifier.selected === 'typesafe'}
-                      onSelect={() => void pick('typesafe')}
-                      disabled={!tokenPresent}
-                      label={t('settings.classification.source.typesafe.name')}
-                      description={tokenPresent
-                        ? t('settings.classification.source.typesafe.description')
-                        : t('settings.classification.source.typesafe.missing')}
-                    />
-                  </>
-                )}
-                {!locked || customEndpoint?.pinned ? (
-                  <SettingsRadioOption
-                    selected={classifier.selected === 'custom'}
-                    onSelect={() => void pick('custom')}
-                    disabled={!customUsable}
-                    label={t('settings.classification.source.custom.name')}
-                    description={customEndpoint && customUsable
-                      ? t('settings.classification.source.custom.description', { url: customEndpoint.url })
-                      : t('settings.classification.source.custom.missing')}
-                  />
-                ) : null}
+                <SettingsRadioOption
+                  selected={classifier.selected === 'openrouter'}
+                  onSelect={() => void pick('openrouter')}
+                  disabled={!openrouterUsable}
+                  label={t('settings.classification.source.openrouter.name')}
+                  description={openrouterUsable
+                    ? t('settings.classification.source.openrouter.description')
+                    : (
+                      <MissingKeyDescription
+                        text={t('settings.classification.source.openrouter.missing')}
+                        linkLabel={t('settings.classification.source.openProvider', { provider: 'OpenRouter' })}
+                        onOpen={() => onOpenProvider('openrouter')}
+                      />
+                    )}
+                />
+                <SettingsRadioOption
+                  selected={classifier.selected === 'vercel'}
+                  onSelect={() => void pick('vercel')}
+                  disabled={!vercelUsable}
+                  label={t('settings.classification.source.vercel.name')}
+                  description={vercelUsable
+                    ? t('settings.classification.source.vercel.description')
+                    : (
+                      <MissingKeyDescription
+                        text={t('settings.classification.source.vercel.missing')}
+                        linkLabel={t('settings.classification.source.openProvider', { provider: 'Vercel AI Gateway' })}
+                        onOpen={() => onOpenProvider('vercel-ai-gateway')}
+                      />
+                    )}
+                />
+                <SettingsRadioOption
+                  selected={classifier.selected === 'gemini'}
+                  onSelect={() => void pick('gemini')}
+                  disabled={!geminiUsable}
+                  label={t('settings.classification.source.gemini.name')}
+                  description={geminiUsable
+                    ? t('settings.classification.source.gemini.description')
+                    : `${t('settings.classification.source.gemini.description')} ${t('settings.classification.source.gemini.missing')}`}
+                />
+                <SettingsRadioOption
+                  selected={classifier.selected === 'typesafe'}
+                  onSelect={() => void pick('typesafe')}
+                  disabled={!tokenPresent}
+                  label={t('settings.classification.source.typesafe.name')}
+                  description={tokenPresent
+                    ? t('settings.classification.source.typesafe.description')
+                    : t('settings.classification.source.typesafe.missing')}
+                />
+                <SettingsRadioOption
+                  selected={classifier.selected === 'custom'}
+                  onSelect={() => void pick('custom')}
+                  disabled={!customUsable}
+                  label={t('settings.classification.source.custom.name')}
+                  description={customEndpoint && customUsable
+                    ? t('settings.classification.source.custom.description', { url: customEndpoint.url })
+                    : t('settings.classification.source.custom.missing')}
+                />
               </SettingsRadioGroup>
 
-              {locked ? null : (
-                <SettingsFieldRow
-                  label={t('settings.routing.token.label')}
-                  info={t('settings.routing.token.info')}
-                  settingsItem="routing.token"
-                >
-                  <div className="flex w-full min-w-0 items-center gap-2">
-                    <Input
-                      type="password"
-                      inputSize="compact"
-                      autoComplete="off"
-                      value={tokenInput}
-                      onChange={(event) => setTokenInput(event.target.value)}
-                      onKeyDown={(event) => { if (event.key === 'Enter') void handleSaveToken(); }}
-                      placeholder={tokenPresent ? t('settings.routing.token.replacePlaceholder') : t('settings.routing.token.placeholder')}
-                      aria-label={t('settings.routing.token.label')}
-                      className="min-w-0 flex-1"
-                      disabled={tokenBusy}
-                    />
-                    <Button size="sm" variant="outline" onClick={() => void handleSaveToken()} disabled={tokenBusy || tokenInput.trim().length === 0}>
-                      {t('settings.routing.token.save')}
+              <SettingsFieldRow
+                label={t('settings.routing.token.label')}
+                info={t('settings.routing.token.info')}
+                settingsItem="routing.token"
+              >
+                <div className="flex w-full min-w-0 items-center gap-2">
+                  <Input
+                    type="password"
+                    inputSize="compact"
+                    autoComplete="off"
+                    value={tokenInput}
+                    onChange={(event) => setTokenInput(event.target.value)}
+                    onKeyDown={(event) => { if (event.key === 'Enter') void handleSaveToken(); }}
+                    placeholder={tokenPresent ? t('settings.routing.token.replacePlaceholder') : t('settings.routing.token.placeholder')}
+                    aria-label={t('settings.routing.token.label')}
+                    className="min-w-0 flex-1"
+                    disabled={tokenBusy}
+                  />
+                  <Button size="sm" variant="outline" onClick={() => void handleSaveToken()} disabled={tokenBusy || tokenInput.trim().length === 0}>
+                    {t('settings.routing.token.save')}
+                  </Button>
+                  {tokenPresent ? (
+                    <Button size="sm" variant="ghost" onClick={() => void handleClearToken()} disabled={tokenBusy}>
+                      {t('settings.routing.token.remove')}
                     </Button>
-                    {tokenPresent ? (
-                      <Button size="sm" variant="ghost" onClick={() => void handleClearToken()} disabled={tokenBusy}>
-                        {t('settings.routing.token.remove')}
-                      </Button>
-                    ) : null}
-                  </div>
-                </SettingsFieldRow>
-              )}
+                  ) : null}
+                </div>
+              </SettingsFieldRow>
               {tokenError ? <p className={SETTINGS_DESCRIPTION_CLASS}>{tokenError}</p> : null}
-              {locked ? null : <GeminiKeyField />}
+              <GeminiKeyField />
               <SettingsFieldRow label={null}>
                 <ClassifierTestButton disabled={classifier.effective === null} />
               </SettingsFieldRow>
             </div>
           </SettingsSection>
-          {!locked || customEndpoint?.pinned ? <CustomEndpointFields /> : null}
+          <CustomEndpointFields />
         </>
       )}
     </SettingsPageLayout>

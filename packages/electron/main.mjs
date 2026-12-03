@@ -153,7 +153,6 @@ import { openWindowsFolder } from 'ohpichamber/server/lib/fs/windows-shell-open.
 import { fetchUpdateNotes } from 'ohpichamber/server/lib/changelog/update-notes.js';
 import { compareVersions } from 'ohpichamber/server/lib/version-order.js';
 import { applyConnectAttemptTimeout } from 'ohpichamber/server/lib/network-defaults.js';
-import { isNetworkAccessBlocked } from 'ohpichamber/server/lib/enterprise-mode.js';
 import { assignInjectedEnv } from 'ohpichamber/server/lib/injected-env.js';
 
 const execFileAsync = promisify(execFile);
@@ -1523,15 +1522,10 @@ const spawnLocalServer = async () => {
   const lanAccessEnabled = settings.desktopLanAccessEnabled === true;
   setDesktopKeepAwakeActive(settings.desktopKeepAwakeEnabled === true);
   const desktopUiPassword = typeof settings.desktopUiPassword === 'string' ? settings.desktopUiPassword.trim() : '';
-  // Enterprise mode keeps the app on this machine unless the administrator
-  // allowed network access (the server refuses a network bind as well).
-  const lanAccessBlockedByEnterprise = lanAccessEnabled && isNetworkAccessBlocked();
-  const lanAccessBlockedByMissingPassword = lanAccessEnabled && !lanAccessBlockedByEnterprise && !desktopUiPassword;
-  const effectiveLanAccessEnabled = lanAccessEnabled && !lanAccessBlockedByEnterprise && !lanAccessBlockedByMissingPassword;
+  const lanAccessBlockedByMissingPassword = lanAccessEnabled && !desktopUiPassword;
+  const effectiveLanAccessEnabled = lanAccessEnabled && !lanAccessBlockedByMissingPassword;
   const bindHost = effectiveLanAccessEnabled ? LAN_BIND_HOST : LOOPBACK_BIND_HOST;
-  if (lanAccessBlockedByEnterprise) {
-    log.warn('[desktop] LAN access is turned off by enterprise mode; starting on loopback only.');
-  } else if (lanAccessBlockedByMissingPassword) {
+  if (lanAccessBlockedByMissingPassword) {
     log.warn('[desktop] LAN access was requested without a desktop UI password; starting on loopback only.');
   }
 
@@ -1556,7 +1550,7 @@ const spawnLocalServer = async () => {
   // both the Electron main and the server running inside it.
   // They are recorded as injected, so a shell opened from this app (the
   // integrated terminal, an agent) can tell them from the user's own exports.
-  if (!lanAccessBlockedByEnterprise && !lanAccessBlockedByMissingPassword) {
+  if (!lanAccessBlockedByMissingPassword) {
     delete process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
   }
   if (!desktopUiPassword) {
@@ -1565,9 +1559,7 @@ const spawnLocalServer = async () => {
   assignInjectedEnv(process.env, {
     OHPICHAMBER_HOST: bindHost,
     OHPICHAMBER_DESKTOP_LAN_ACCESS_ACTIVE: effectiveLanAccessEnabled ? 'true' : 'false',
-    OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON: lanAccessBlockedByEnterprise
-      ? 'enterprise-mode'
-      : lanAccessBlockedByMissingPassword ? 'missing-password' : undefined,
+    OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON: lanAccessBlockedByMissingPassword ? 'missing-password' : undefined,
     OHPICHAMBER_DIST_DIR: resolveWebDistDir(),
     OHPICHAMBER_RUNTIME: 'desktop',
     OHPICHAMBER_DESKTOP_NOTIFY: 'true',

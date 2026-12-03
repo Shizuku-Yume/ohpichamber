@@ -10,8 +10,6 @@ import { parseManifestJson } from 'ohpichamber-sdk/schemas';
 
 import { listRelativeGuestScriptHrefs, resolveGuestHtmlRelativePath } from './html-tokens.js';
 import { effectiveGrants, guestGrantScope } from './grant-scope.js';
-import { enterpriseBlockedCapabilities, type EnterpriseBlockedCapability } from './enterprise.js';
-import { readEnterprisePolicy } from '../enterprise-mode.js';
 import { ensureGuestStorageIds, onExtensionStoreWrite, readExtensionStore } from './persist.js';
 import { buildPublicSocketBindings } from './sockets.js';
 import { isReservedBuiltInId, readBuiltInRegistry } from './builtins.js';
@@ -33,7 +31,6 @@ export interface PublicGuest {
   source: string | undefined;
   path: string | null;
   enabled: boolean;
-  enterpriseBlocked?: EnterpriseBlockedCapability[];
   folders?: string[];
   entry?: string;
   entryDock?: GuestPackage['entryDock'];
@@ -513,9 +510,6 @@ export const toPublicGuest = (guest: GuestRecord, toolLinkSettings: Record<strin
       granted: Array.isArray(guest.capabilityGrants) ? guest.capabilityGrants : [],
     },
   };
-  if (guest.enterpriseBlocked?.length) {
-    row.enterpriseBlocked = [...guest.enterpriseBlocked];
-  }
   if (guest.folders?.length) {
     row.folders = [...guest.folders];
   }
@@ -695,31 +689,17 @@ export const noteGuestPackageChanged = (persistPath: string, id: string) => {
 
 export type InstalledGuest = GuestRecord & { source: string; capabilityGrants: GuestCapability[] };
 
-const withEnterprisePolicy = (guests: InstalledGuest[]): InstalledGuest[] => {
-  const policy = readEnterprisePolicy();
-  if (!policy.enterpriseMode) return guests;
-  return guests.map((guest) => {
-    const blocked = enterpriseBlockedCapabilities(guest, { source: guest.source, gitUrl: guest.gitOrigin?.url }, policy);
-    if (blocked.length === 0) return guest;
-    return {
-      ...guest,
-      capabilityGrants: guest.capabilityGrants.filter((capability) => !blocked.some((item) => item === capability)),
-      enterpriseBlocked: blocked,
-    };
-  });
-};
-
 export const listInstalledGuests = async ({ persistPath }: { persistPath: string }) => {
   const cached = persistPath ? catalogCache.get(persistPath) : undefined;
   if (cached && cached.expiresAt > Date.now()) {
-    return withEnterprisePolicy(cached.guests);
+    return cached.guests;
   }
   const version = persistPath ? catalogVersionOf(persistPath) : 0;
   const guests = await listInstalledGuestsUncached({ persistPath });
   if (persistPath && catalogVersionOf(persistPath) === version) {
     catalogCache.set(persistPath, { guests, expiresAt: Date.now() + CATALOG_CACHE_TTL_MS });
   }
-  return withEnterprisePolicy(guests);
+  return guests;
 };
 
 const listInstalledGuestsUncached = async ({ persistPath }: { persistPath: string }): Promise<InstalledGuest[]> => {

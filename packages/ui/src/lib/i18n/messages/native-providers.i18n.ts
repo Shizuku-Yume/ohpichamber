@@ -1,7 +1,6 @@
 export const nativeProvidersI18n = {
   "en": {
     "settings.providers.native.description": "Native model providers. Open one to manage accounts and models.",
-    "settings.providers.native.enterprise": "Your administrator manages providers. Adding credentials, signing in, discovering models, and changing endpoints are disabled. Existing accounts can still be selected, renamed, or removed.",
     "settings.providers.native.customDescription": "Configure a native provider endpoint, protocol, and models for this workspace.",
     "settings.providers.native.secretHint": "Secrets are write-only. Leave the API key blank to keep the stored credential.",
     "settings.providers.native.configuredHeaders": "Configured header names: {names}",
@@ -12,7 +11,6 @@ export const nativeProvidersI18n = {
   },
   "nl": {
     "settings.providers.native.description": "Native modelproviders. Open er een om accounts en modellen te beheren.",
-    "settings.providers.native.enterprise": "Uw beheerder beheert providers. Inloggegevens toevoegen, aanmelden, modellen zoeken en eindpunten wijzigen zijn uitgeschakeld. Bestaande accounts kunt u nog selecteren, hernoemen of verwijderen.",
     "settings.providers.native.customDescription": "Stel een native provider-eindpunt, protocol en modellen in voor deze werkruimte.",
     "settings.providers.native.secretHint": "Geheimen zijn alleen schrijfbaar. Laat de API-sleutel leeg om de opgeslagen inloggegevens te behouden.",
     "settings.providers.native.configuredHeaders": "Ingestelde headernamen: {names}",
@@ -23,7 +21,6 @@ export const nativeProvidersI18n = {
   },
   "uk": {
     "settings.providers.native.description": "Нативні провайдери моделей. Відкрийте провайдера, щоб керувати акаунтами й моделями.",
-    "settings.providers.native.enterprise": "Провайдерами керує адміністратор. Додавання облікових даних, вхід, пошук моделей і зміна кінцевих точок вимкнені. Наявні акаунти можна вибирати, перейменовувати й видаляти.",
     "settings.providers.native.customDescription": "Налаштуйте кінцеву точку, протокол і моделі нативного провайдера для цього робочого простору.",
     "settings.providers.native.secretHint": "Секрети доступні лише для запису. Залиште API-ключ порожнім, щоб зберегти наявні облікові дані.",
     "settings.providers.native.configuredHeaders": "Назви налаштованих заголовків: {names}",
@@ -34,7 +31,6 @@ export const nativeProvidersI18n = {
   },
   "de": {
     "settings.providers.native.description": "Native Modellanbieter. Öffne einen, um Konten und Modelle zu verwalten.",
-    "settings.providers.native.enterprise": "Dein Administrator verwaltet Anbieter. Neue Zugangsdaten, Anmeldungen, Modellsuche und Änderungen an Endpunkten sind gesperrt. Bestehende Konten können weiterhin ausgewählt, umbenannt oder entfernt werden.",
     "settings.providers.native.customDescription": "Konfiguriere Endpunkt, Protokoll und Modelle eines nativen Anbieters für diesen Arbeitsbereich.",
     "settings.providers.native.secretHint": "Geheimnisse können nur geschrieben werden. Lass den API-Schlüssel leer, um die gespeicherten Zugangsdaten zu behalten.",
     "settings.providers.native.configuredHeaders": "Konfigurierte Headernamen: {names}",
@@ -45,7 +41,6 @@ export const nativeProvidersI18n = {
   },
   "es": {
     "settings.providers.native.description": "Proveedores de modelos nativos. Abre uno para gestionar cuentas y modelos.",
-    "settings.providers.native.enterprise": "El administrador gestiona los proveedores. No se pueden añadir credenciales, iniciar sesión, buscar modelos ni cambiar endpoints. Puedes seleccionar, renombrar o eliminar cuentas existentes.",
     "settings.providers.native.customDescription": "Configura el endpoint, el protocolo y los modelos de un proveedor nativo para este espacio de trabajo.",
     "settings.providers.native.secretHint": "Los secretos solo se pueden escribir. Deja la clave API vacía para conservar la credencial guardada.",
     "settings.providers.native.configuredHeaders": "Nombres de cabeceras configuradas: {names}",
@@ -56,7 +51,6 @@ export const nativeProvidersI18n = {
   },
   "fr": {
     "settings.providers.native.description": "Fournisseurs de modèles natifs. Ouvrez-en un pour gérer ses comptes et ses modèles.",
-    "settings.providers.native.enterprise": "Votre administrateur gère les fournisseurs. L’ajout d’identifiants, la connexion, la recherche de modèles et la modification des points d’accès sont désactivés. Vous pouvez sélectionner, renommer ou supprimer les comptes existants.",
     "settings.providers.native.customDescription": "Configurez le point d’accès, le protocole et les modèles d’un fournisseur natif pour cet espace de travail.",
     "settings.providers.native.secretHint": "Les secrets sont accessibles uniquement en écriture. Laissez la clé API vide pour conserver l’identifiant enregistré.",
     "settings.providers.native.configuredHeaders": "Noms des en-têtes configurés : {names}",
@@ -67,7 +61,6 @@ export const nativeProvidersI18n = {
   },
   "ja": {
     "settings.providers.native.description": "ネイティブのモデルプロバイダーです。開くとアカウントとモデルを管理できます。",
-    "settings.providers.native.enterprise": "プロバイダーは管理者が管理しています。認証情報の追加、サインイン、モデルの検出、エンドポイントの変更は無効です。既存のアカウントの選択、名前変更、削除は可能です。",
     "settings.providers.native.customDescription": "このワークスペースで使うネイティブプロバイダーのエンドポイント、プロトコル、モデルを設定します。",
     "settings.providers.native.secretHint": "シークレットは書き込み専用です。保存済みの認証情報を保持するには API キーを空欄にしてください。",
     "settings.providers.native.configuredHeaders": "設定済みヘッダー名：{names}",
@@ -78,7 +71,6 @@ export const nativeProvidersI18n = {
   },
   "ko": {
     "settings.providers.native.description": "네이티브 모델 제공자입니다. 열어서 계정과 모델을 관리하세요.",
-    "settings.providers.native.enterprise": "관리자가 제공자를 관리합니다. 자격 증명 추가, 로그인, 모델 검색, 엔드포인트 변경은 비활성화되어 있습니다. 기존 계정은 선택하거나 이름을 바꾸거나 삭제할 수 있습니다.",
     "settings.providers.native.customDescription": "이 작업 공간에서 사용할 네이티브 제공자의 엔드포인트, 프로토콜, 모델을 설정합니다.",
     "settings.providers.native.secretHint": "비밀 값은 쓰기 전용입니다. 저장된 자격 증명을 유지하려면 API 키를 비워 두세요.",
     "settings.providers.native.configuredHeaders": "설정된 헤더 이름: {names}",
@@ -89,7 +81,6 @@ export const nativeProvidersI18n = {
   },
   "pl": {
     "settings.providers.native.description": "Natywni dostawcy modeli. Otwórz dostawcę, aby zarządzać kontami i modelami.",
-    "settings.providers.native.enterprise": "Dostawcami zarządza administrator. Dodawanie poświadczeń, logowanie, wyszukiwanie modeli i zmiana punktów końcowych są wyłączone. Istniejące konta można wybierać, zmieniać ich nazwy lub usuwać.",
     "settings.providers.native.customDescription": "Skonfiguruj punkt końcowy, protokół i modele natywnego dostawcy dla tego obszaru roboczego.",
     "settings.providers.native.secretHint": "Sekrety można tylko zapisywać. Pozostaw klucz API pusty, aby zachować zapisane poświadczenia.",
     "settings.providers.native.configuredHeaders": "Nazwy skonfigurowanych nagłówków: {names}",
@@ -100,7 +91,6 @@ export const nativeProvidersI18n = {
   },
   "pt-BR": {
     "settings.providers.native.description": "Provedores de modelos nativos. Abra um para gerenciar contas e modelos.",
-    "settings.providers.native.enterprise": "O administrador gerencia os provedores. Adicionar credenciais, entrar, buscar modelos e alterar endpoints estão desativados. Você ainda pode selecionar, renomear ou remover contas existentes.",
     "settings.providers.native.customDescription": "Configure o endpoint, o protocolo e os modelos de um provedor nativo para este espaço de trabalho.",
     "settings.providers.native.secretHint": "Segredos são somente para gravação. Deixe a chave API vazia para manter a credencial salva.",
     "settings.providers.native.configuredHeaders": "Nomes dos cabeçalhos configurados: {names}",
@@ -111,7 +101,6 @@ export const nativeProvidersI18n = {
   },
   "tr": {
     "settings.providers.native.description": "Yerel model sağlayıcıları. Hesapları ve modelleri yönetmek için birini açın.",
-    "settings.providers.native.enterprise": "Sağlayıcıları yöneticiniz yönetir. Kimlik bilgisi ekleme, oturum açma, model keşfi ve uç nokta değişiklikleri devre dışıdır. Mevcut hesaplar seçilebilir, yeniden adlandırılabilir veya kaldırılabilir.",
     "settings.providers.native.customDescription": "Bu çalışma alanı için yerel sağlayıcı uç noktasını, protokolünü ve modellerini yapılandırın.",
     "settings.providers.native.secretHint": "Gizli değerler yalnızca yazılabilir. Saklanan kimlik bilgisini korumak için API anahtarını boş bırakın.",
     "settings.providers.native.configuredHeaders": "Yapılandırılmış başlık adları: {names}",
@@ -122,7 +111,6 @@ export const nativeProvidersI18n = {
   },
   "zh-CN": {
     "settings.providers.native.description": "原生模型提供商。打开即可管理账号和模型。",
-    "settings.providers.native.enterprise": "提供商由管理员管理。添加凭据、登录、发现模型和修改端点已禁用。仍可选择、重命名或移除已有账号。",
     "settings.providers.native.customDescription": "为此工作区配置原生提供商的端点、协议和模型。",
     "settings.providers.native.secretHint": "密钥仅可写入。将 API 密钥留空可保留已存储的凭据。",
     "settings.providers.native.configuredHeaders": "已配置的请求头名称：{names}",
@@ -133,7 +121,6 @@ export const nativeProvidersI18n = {
   },
   "zh-TW": {
     "settings.providers.native.description": "原生模型供應商。開啟即可管理帳號和模型。",
-    "settings.providers.native.enterprise": "供應商由管理員管理。新增憑證、登入、探索模型及修改端點已停用。仍可選取、重新命名或移除現有帳號。",
     "settings.providers.native.customDescription": "為此工作區設定原生供應商的端點、協定和模型。",
     "settings.providers.native.secretHint": "機密值僅供寫入。將 API 金鑰留空可保留已儲存的憑證。",
     "settings.providers.native.configuredHeaders": "已設定的標頭名稱：{names}",

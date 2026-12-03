@@ -10,7 +10,7 @@ import { registerSkillRepositoryRoutes } from './skill-catalog-routes.js';
 
 const roots = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))); });
-async function fixture({ hideBuiltins = false, denyIdentity = false, failApply = false, scanError = null } = {}) {
+async function fixture({ denyIdentity = false, failApply = false, scanError = null } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'skill-repository-boundary-')); roots.push(root);
   const cwd = path.join(root, 'workspace'); const agentDirectory = path.join(root, 'agent'); const stagingDirectory = path.join(root, 'staged');
   await Promise.all([cwd, agentDirectory, stagingDirectory].map(directory => fs.mkdir(directory)));
@@ -61,7 +61,6 @@ async function fixture({ hideBuiltins = false, denyIdentity = false, failApply =
   };
   const catalog = createSkillCatalogOwner({
     owner, getDependencies: () => dependencies,
-    policyOptions: { env: {}, readFile: () => JSON.stringify({ hideBuiltinSkillCatalogs: hideBuiltins }) },
     metadata: async () => ({}),
     scan: async input => { scans.push(input); return scanError ? { ok: false, error: scanError } : { ok: true, items: ['review', 'docx'].map(skillName => ({ repoSource: input.source, skillDir: `skills/${skillName}`, skillName, installable: true })) }; },
     prepare: async (input, consume) => consume(input.selections.map(selection => ({ name: selection.skillDir.split('/').at(-1), stagingDirectory }))),
@@ -106,20 +105,20 @@ describe('Host canonical skill repository boundary', () => {
     expect((await f.owner.catalog(f.scope)).sources.workspace).toBe('1');
     expect(f.publications).toHaveLength(1);
   });
-  it('rejects arbitrary source URLs, hidden sources and selections outside authorized catalog items', async () => {
-    const f = await fixture({ hideBuiltins: true });
+  it('rejects arbitrary source URLs, unknown sources and selections outside authorized catalog items', async () => {
+    const f = await fixture();
     await expect(f.catalog.install(f.scope, { ...install, source: 'https://attacker.example/repo' })).rejects.toThrow();
-    await expect(f.catalog.install(f.scope, { ...install, sourceId: 'anthropic' })).rejects.toMatchObject({ status: 404 });
+    await expect(f.catalog.install(f.scope, { ...install, sourceId: 'attacker-unknown' })).rejects.toMatchObject({ status: 404 });
     await expect(f.catalog.install(f.scope, { ...install, selections: [{ skillDir: 'unlisted/skill' }] })).rejects.toMatchObject({ status: 403 });
     expect((await f.owner.catalog(f.scope)).sources.workspace).toBe('0');
   });
-  it('hides builtins at the authoritative boundary but retains configured repositories', async () => {
-    const hidden = await fixture({ hideBuiltins: true });
-    expect((await hidden.catalog.catalog(hidden.scope)).sources.map(source => source.id)).toEqual(['custom:team']);
-    await expect(hidden.catalog.source(hidden.scope, { sourceId: 'anthropic' })).rejects.toMatchObject({ status: 404 });
-    expect(hidden.scans).toHaveLength(0);
-    const normal = await fixture();
-    expect((await normal.catalog.catalog(normal.scope)).sources.some(source => source.id === 'anthropic')).toBe(true);
+  it('lists the curated builtin sources alongside configured repositories', async () => {
+    const f = await fixture();
+    expect((await f.catalog.catalog(f.scope)).sources.map(source => source.id)).toEqual(['anthropic', 'openai', 'cursor', 'mattpocock', 'custom:team']);
+    expect((await f.catalog.source(f.scope, { sourceId: 'anthropic' })).items.length).toBeGreaterThan(0);
+    const scansBefore = f.scans.length;
+    await expect(f.catalog.source(f.scope, { sourceId: 'attacker-unknown' })).rejects.toMatchObject({ status: 404 });
+    expect(f.scans).toHaveLength(scansBefore);
   });
   it('preserves licensed exclusions and refuses unavailable selected credentials before scanning', async () => {
     const normal = await fixture();

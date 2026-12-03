@@ -1,7 +1,6 @@
 import React from 'react';
 import { SETTINGS_HELPER_CLASS } from '@/components/sections/shared/SettingsSection';
 import { useI18n } from '@/lib/i18n';
-import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useRoutingStore } from '@/stores/useRoutingStore';
 import { openClassificationProviders, useClassifierSourceName } from './classifierSources';
 
@@ -23,12 +22,8 @@ export const JevAccessNote: React.FC = () => {
   const jevAvailable = useRoutingStore((state) => state.jevAvailable);
   const effective = useRoutingStore((state) => state.classifier?.effective ?? null);
   const sourceName = useClassifierSourceName(effective);
-  const enterpriseMode = useEnterpriseMode();
 
   if (!available) return null;
-  if (enterpriseMode && !jevAvailable) {
-    return <p className={SETTINGS_HELPER_CLASS}>{t('settings.jevAccess.enterprise')}</p>;
-  }
 
   return (
     <p className={SETTINGS_HELPER_CLASS}>

@@ -76,45 +76,6 @@ Electron, and mobile clients. Each feature owns its contract in
   and live workflow/queue/review work. Unfinished or failed reads return
   `unknown`; future scheduled tasks that are not due do not block updates.
 
-## Enterprise policy invariants
-
-- The machine policy and server environment can each enable enterprise mode.
-  An unreadable or invalid existing policy enables protection, pins nothing
-  and allows nothing. Policy is read at use time and watched for managed-config
-  changes, so a policy change applies to a running instance.
-- A file enabling enterprise mode is the sole authority for endpoint and
-  network allowances. Otherwise file values take precedence and environment
-  values fill missing fields. Fixed policy paths precede Windows ProgramData
-  lookup, so user-controlled environment changes cannot hide installed policy.
-- `hideBuiltinSkillCatalogs` is a file-only policy control even outside
-  enterprise mode.
-- In enterprise mode, Host boundaries (`lib/host/canonical-routes.ts`) refuse
-  provider credential entry and provider OAuth `start`/`input`/`commit`,
-  web-search credential writes, `/credentials/preflight`, MCP OAuth `start` and
-  `/mcp/oauth/callback`, image generation, and native plugin package/marketplace
-  egress. Cancelling connections and removing existing credentials remain
-  allowed.
-- Jev requires an administrator-pinned endpoint. Private relay hosting and
-  outgoing or received shared pages require the pinned self-hosted relay;
-  external tunnels are refused, speech stays on this machine, and push omits
-  conversation content.
-- In enterprise mode, `lib/host/agent-runtime.ts` omits directory environment
-  overlays (`env: {}`) and forces `web_search.enabled: false` and
-  `memory.backend: 'off'` in `ompSettings`. Enterprise mode does not impose a
-  per-session provider/model allowlist on configured credentials.
-- Network binds require explicit allowance (`allowNetworkAccess`). A policy
-  change cannot rebind a running listener, so nonlocal connections are dropped
-  at socket admission until restart.
-- Conversation-capable extensions require an administrator-approved Git
-  repository or an allowed local folder; `allowScriptWaits` gates script waits
-  even when user settings enable them.
-- Allowed extension notification channels receive generic titles only;
-  trackers receive searches, ids, and fixed-label session links; usage providers
-  receive only approved providers' credentials.
-- Browser-only disclosures are gated in the UI: draw.io opens as XML, public
-  CDN fonts use system fallbacks without erasing the choice, and the built-in
-  integrations catalog and Claude Code install card stay hidden.
-
 ## TypeScript and JavaScript runtime layout
 
 Every implementation module under `server/` and `bin/` is TypeScript, except the

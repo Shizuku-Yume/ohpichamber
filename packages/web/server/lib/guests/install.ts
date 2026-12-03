@@ -14,7 +14,6 @@ import {
 import { forgetServiceFailure, stopGuestService } from './service.js';
 import { cloneGitRepository, isHttpsZipUrl, isPublicHostname, parseGitInstallUrl, publicAddressesOf } from './clone.js';
 import { isReservedBuiltInId } from './builtins.js';
-import { enterpriseBlockedCapabilities } from './enterprise.js';
 import { extractZipBuffer, unwrapGuestRoot } from './extract-zip.js';
 import {
   guestCopiesDir,
@@ -142,11 +141,6 @@ const installCopiedGuest = async ({ source, prepare, persistPath, ohpichamberVer
     if (isReservedBuiltInId(inspected.guest.id)) {
       await removeDir(staging);
       return { ok: false, code: 'reserved-id' };
-    }
-    const blocked = enterpriseBlockedCapabilities(inspected.guest, { source, gitUrl: origin?.url });
-    if (blocked.length > 0) {
-      await removeDir(staging);
-      return { ok: false, code: 'enterprise-mode', capabilities: blocked };
     }
     const dest = path.join(copies, inspected.guest.id);
     const store = await readExtensionStore(persistPath);
@@ -316,10 +310,6 @@ export const installGuestFromPath = async (rawPath: string, persistPath: string,
   const inspected = await inspectGuestPackage(root, { ohpichamberVersion });
   if (!inspected.ok) {
     return inspected;
-  }
-  const blocked = enterpriseBlockedCapabilities(inspected.guest, { source: 'path' });
-  if (blocked.length > 0) {
-    return { ok: false, code: 'enterprise-mode', capabilities: blocked };
   }
   return persistGuest(inspected.guest, root, 'path', persistPath, { replace, folders });
 };

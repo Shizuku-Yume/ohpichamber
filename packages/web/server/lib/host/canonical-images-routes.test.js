@@ -66,7 +66,6 @@ let token;
 let requests;
 let resolveCalls;
 let servicePhase;
-let enterpriseModeEnabled;
 
 beforeEach(async () => {
   directory = await mkdtemp(path.join(root, 'case-'));
@@ -78,7 +77,6 @@ beforeEach(async () => {
   requests = [];
   resolveCalls = [];
   servicePhase = 'ready';
-  enterpriseModeEnabled = false;
 
   app = express();
   registerCommonRequestMiddleware(app, { express });
@@ -95,7 +93,6 @@ beforeEach(async () => {
     uiAuthController: auth,
     tunnelAuthController: createTunnelAuth(),
     isRequestOriginAllowed: security.isRequestOriginAllowed,
-    enterprisePolicyOptions: { env: {}, readFile: () => JSON.stringify({ enterpriseMode: enterpriseModeEnabled }) },
     resolveWorkspaceScope: async (workspaceId) => {
       resolveCalls.push(workspaceId);
       return workspaceId === 'workspace_1'
@@ -170,18 +167,6 @@ describe('canonical OMP images Host boundary', () => {
     expect(requests).toHaveLength(0);
   });
 
-  it('refuses image generation in enterprise mode with 403 enterprise_mode', async () => {
-    enterpriseModeEnabled = true;
-
-    const res = await request(app)
-      .post(generateEndpoint)
-      .set('Authorization', `Bearer ${token}`)
-      .send(validGeneratePayload);
-
-    assertProblem(res, 403, 'enterprise_mode');
-    expect(requests).toHaveLength(0);
-  });
-
   it('authorizes PUT images/config and forwards to Agent Service', async () => {
     const res = await request(app)
       .put(configEndpoint)
@@ -193,18 +178,6 @@ describe('canonical OMP images Host boundary', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0].url).toBe('/api/agent/v1/workspaces/workspace_1/images/config');
     expect(requests[0].init.method).toBe('PUT');
-  });
-
-  it('refuses PUT images/config in enterprise mode with 403 enterprise_mode', async () => {
-    enterpriseModeEnabled = true;
-
-    const res = await request(app)
-      .put(configEndpoint)
-      .set('Authorization', `Bearer ${token}`)
-      .send(validConfigPayload);
-
-    assertProblem(res, 403, 'enterprise_mode');
-    expect(requests).toHaveLength(0);
   });
 
   it('returns 404 NOT_IMPLEMENTED for unknown image routes', async () => {

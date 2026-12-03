@@ -11,7 +11,6 @@ import { registerGuestRoutes } from './routes.js';
 
 const roots = [];
 afterEach(async () => {
-  delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
   await Promise.all(roots.splice(0).map((root) => fs.rm(root, { recursive: true, force: true })));
 });
 
@@ -88,16 +87,6 @@ describe('extension marks on the guest routes', () => {
     await request(app).put('/api/guests/desk/enabled').send({ enabled: false }).expect(200);
     expect(await listed()).toEqual({ marks: [] });
     await request(app).delete('/api/guests/desk').expect(204);
-    expect(await listed()).toEqual({ marks: [] });
-  });
-
-  it('shows none in enterprise mode, which refuses the service that sets them', async () => {
-    const { marks, install, approve, listed } = await harness();
-    await install('desk');
-    await approve('desk');
-    marks.set('desk', 'token-desk', { sessionId: 'ses_1' }, failed);
-    expect((await listed()).marks).toHaveLength(1);
-    process.env.OHPICHAMBER_ENTERPRISE_MODE = '1';
     expect(await listed()).toEqual({ marks: [] });
   });
 

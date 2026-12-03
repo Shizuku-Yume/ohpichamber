@@ -13,6 +13,3 @@ export const shareRequestFailure = async (response: Response, fallback: string):
   return new SharePageRequestError(payload.error || `${fallback} (${response.status})`, response.status, payload.code ?? null);
 };
 
-export const isSharingTurnedOff = (error: Error): boolean => (
-  error instanceof SharePageRequestError && error.status === 403 && error.code === 'enterprise_mode'
-);

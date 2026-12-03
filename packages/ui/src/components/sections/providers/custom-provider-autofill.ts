@@ -126,7 +126,6 @@ export function autoFillIds(models: readonly ModelRow[]): string[] {
 }
 
 export type AutoFillNotice =
-  | 'enterprise'
   | 'failed'
   | 'none'
   | 'nothing'
@@ -147,7 +146,7 @@ export function unresolvedAutoFillIds(ids: readonly string[], answers: ModelCata
 const AUTO_FILL_NOTICE_ID_LIMIT = 10;
 
 export function autoFillNoticeFor(input: {
-  lookup: 'enterprise' | 'failed' | null;
+  lookup: 'failed' | null;
   answered: number;
   filled: number;
   unresolved: readonly string[];

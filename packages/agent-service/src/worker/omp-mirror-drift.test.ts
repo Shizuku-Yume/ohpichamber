@@ -60,7 +60,7 @@ const EXCLUDED_BUILTIN_COMMANDS = {
   export: 'HTML session export is handled at the OhPiChamber Host/UI layer rather than worker slash dispatch',
   trace: 'Opens local TUI stats trace dashboard; not applicable in headless WorkerSession',
   dump: 'Writes transcript to host clipboard and /tmp JSON; unsafe/TUI-oriented in remote host architecture',
-  share: 'External share link / secret gist egress is governed by OhPiChamber enterprise/egress policy',
+  share: 'External share link / secret gist egress is governed by OhPiChamber egress policy',
   collab: 'TUI-only (handleTui); live relay collaboration UI is not supported in headless WorkerSession',
   join: 'TUI-only (handleTui); live relay collaboration join is not supported in headless WorkerSession',
   leave: 'TUI-only (handleTui); live relay collaboration leave is not supported in headless WorkerSession',

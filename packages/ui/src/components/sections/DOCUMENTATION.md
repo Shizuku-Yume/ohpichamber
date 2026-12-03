@@ -46,7 +46,7 @@ A new agent, command, skill, MCP server, or native behavior file stays an in-mem
 
 ## Providers
 
-Every OMP built-in provider and custom provider appears as a card (`providers/ProviderGrid.tsx`). Selecting a card opens its detail view (`ProviderAccounts`, `ProviderApiKeyForm`, `ProviderOAuthMethods`, and `ProviderOptionsSection`). Environment-backed credentials display `"From $VAR"` (variable name only, never its value) from `ProviderAuthState.environment` (`{ variable, active }`) while keeping the API-key form available so a saved key can outrank the environment variable. In enterprise mode, stored accounts remain visible and credential/configuration writes stay disabled.
+Every OMP built-in provider and custom provider appears as a card (`providers/ProviderGrid.tsx`). Selecting a card opens its detail view (`ProviderAccounts`, `ProviderApiKeyForm`, `ProviderOAuthMethods`, and `ProviderOptionsSection`). Environment-backed credentials display `"From $VAR"` (variable name only, never its value) from `ProviderAuthState.environment` (`{ variable, active }`) while keeping the API-key form available so a saved key can outrank the environment variable.
 
 Native OAuth (`providers/ProviderOAuthMethods.tsx`) runs one attempt at a time (`start` → `status` poll / `input` → `commit`), cancels abandoned or unmounted flows upstream, and tracks `expectedRevision`.
 
@@ -55,7 +55,7 @@ Custom provider IDs match the model selector grammar (letters, digits, `.`, `_`,
 ### Discovery and metadata autofill
 
 - **Find models** (`POST /api/agent/v1/workspaces/:id/providers/discover`) opens `CustomProviderModelsDialog` with filter chips (`all`, `stale`, `text`, `image`, `embedding`, `audio`) and counts. Staleness is evaluated against form rows regardless of how a row was added, **Add all models** adds missing discovered IDs prefilled from the catalog, **Remove stale models** confirms before deleting, and family grouping activates only when all visible rows carry a family. Discovery never sets up recurring sync or removes rows on failure.
-- **Try to fill in model info** fills only untouched fields: first offline via `POST /api/agent/v1/workspaces/:id/providers/enrich` (cap 500 IDs), then remaining unknown IDs via Host route `POST /api/ohpichamber/openrouter/model-info` (cap 200 IDs, sending model IDs only; returns `403` `enterprise_mode` under enterprise policy or `502` on upstream failure while preserving offline results). Beyond-cap IDs report with unresolved IDs (naming up to 10 plus `"and N more"`), and each filled value tracks provenance (`"From the OMP model catalog"` / `"From OpenRouter"`). Typed or explicitly cleared limits are not overwritten.
+- **Try to fill in model info** fills only untouched fields: first offline via `POST /api/agent/v1/workspaces/:id/providers/enrich` (cap 500 IDs), then remaining unknown IDs via Host route `POST /api/ohpichamber/openrouter/model-info` (cap 200 IDs, sending model IDs only; returns `502` on upstream failure while preserving offline results). Beyond-cap IDs report with unresolved IDs (naming up to 10 plus `"and N more"`), and each filled value tracks provenance (`"From the OMP model catalog"` / `"From OpenRouter"`). Typed or explicitly cleared limits are not overwritten.
 
 ### Custom providers and overrides
 
@@ -90,7 +90,7 @@ Custom providers and built-in provider overrides edit OMP `models.yml` via `Prov
 - Non-local redirects drop `launchUrl` on the worker so OMP does not point to an unreachable loopback `/launch` route.
 - With `autoStart` (catalog install), a single-shot ref (`autoStarted`) prevents StrictMode/re-render double starts and clears via `onAutoStartConsumed`.
 - Pending flows open `launchUrl ?? authorizationUrl` once per `flowId`, poll every 1.5 s up to a 5-minute timeout budget (ignoring transient poll transport errors), stop the elapsed clock on timeout with **Try again**, and funnel both polling and manual callback completion through one `applyResult` latch that resets if auth clears. Unmounting cancels any active flow with its `persistedRevision`, `workerGeneration`, and `flowId`.
-- Error codes map explicitly: `MCP_OAUTH_CANCELLED` (neutral style), `MCP_OAUTH_IN_PROGRESS` (info banner; adopts active flow), `MCP_OAUTH_CLIENT_REGISTRATION_REJECTED` (shows provider message and focuses client-ID field), `enterprise_mode` (localized policy info banner), and other errors in red.
+- Error codes map explicitly: `MCP_OAUTH_CANCELLED` (neutral style), `MCP_OAUTH_IN_PROGRESS` (info banner; adopts active flow), `MCP_OAUTH_CLIENT_REGISTRATION_REJECTED` (shows provider message and focuses client-ID field), and other errors in red.
 
 ### Usage: what was spent and what is left
 
@@ -191,13 +191,13 @@ Custom agents remain editable, renameable, and deletable in `agents/AgentsPage.t
 ### Desktop, models and status
 
 - Either desktop Save + restart action writes all pending restart drafts together; invalid network drafts block restart so another section's restart cannot discard them.
-- The network password is write-only and omitted when unchanged; LAN access requires a valid password draft and enterprise restrictions remain server-enforced.
+- The network password is write-only and omitted when unchanged; LAN access requires a valid password draft.
 - Global Mini Chat and Quake combos check in-app conflicts and release an in-app binding only after storing the global combo succeeds; releasing a global combo stores it as unassigned so clearing does not restore its default.
 - Shortcut recording suspends the global/in-app registry and cancels armed sequences before field handlers; recorded `Escape` stays in the recorder. Global shortcuts allow one chord (all 4 modifiers + key); in-app shortcuts allow sequences with a smaller simultaneous-key cap. `mod` maps to Command on macOS and Control elsewhere; non-macOS Meta maps to `super`.
 - The reset dialog stays mounted when its trigger disappears after reset so it can finish closing.
 - Passkeys are web-only. Capacitor uses native notification permissions, suppresses focused notifications, and uses generic notification text.
 - Classification, goal automation, and per-session warming require an OhPiChamber server. Unavailable classification shows the server's effective safety-mode and goal-checker fallback without erasing the saved choice; admin-pinned endpoints stay read-only, and empty custom-endpoint keys keep the saved key (including draft tests).
-- Server-persisted language survives cleared browser storage and syncs across clients. Enterprise font previews show the effective system font when a stored font requires a CDN.
+- Server-persisted language survives cleared browser storage and syncs across clients.
 - Session defaults preserve manual chat models and pinned agent models; offered choices require verified credentials and the live catalog. Thinking levels reset when changing models; clearing the goal-model picker returns to the small model.
 - Walkthrough models exclude only explicit lack of structured output; missing metadata keeps models eligible.
 - A memory-organizing model missing from the catalog stays named; removing a browser-provider extension falls back to the built-in provider. Memory refresh runs after the persisted setting write settles.
@@ -211,7 +211,7 @@ Custom agents remain editable, renameable, and deletable in `agents/AgentsPage.t
 ### Extensions, plugins and catalogs
 
 - Local desktop extension installation passes a path; web and remote desktop upload archives (with file drops suppressing browser navigation).
-- Extension updates serialize so failures leave completed updates intact; runtime switches abort the batch and increased capability requests require review. Declining a new extension removes it while existing extensions may stay pending; changed credential grants require re-approval and cannot override enterprise refusal.
+- Extension updates serialize so failures leave completed updates intact; runtime switches abort the batch and increased capability requests require review. Declining a new extension removes it while existing extensions may stay pending; changed credential grants require re-approval.
 - Plugin pending state is per row; failed plugin revisions stay visible over active older revisions.
 - Failed catalog-list reads disable mutations so assumed empty lists cannot overwrite other sources. Only identities with credentials change cloning; System transport uses standard Git setup. Catalog skill paths already include their source subpath.
 

@@ -380,7 +380,7 @@ Delivers notifications to external channels (Slack, Matrix, webhooks). Requires 
 | `instances` | `{ kind: "fixed", origin }` (`https`) or `{ kind: "user", label, placeholder? }` (`https`, or loopback `http` for local dev; no paths/queries/credentials) |
 | `token` | Same shape as source-control `token` (`header`, `scheme`, `username?`, `scopes?`, `createPath?`) |
 
-Receives `GUEST_NOTIFICATION_KINDS` (`ready`, `error`, `question`, `permission`, `review`, `goal_complete`, `goal_blocked`, `goal_budget`) governed by existing Notification settings. Pausing stops delivery; uninstalling forgets accounts. In enterprise mode, channels receive only generic kind titles (no body, session name, or directory, matching mobile push redaction) and require allowed-repo installation.
+Receives `GUEST_NOTIFICATION_KINDS` (`ready`, `error`, `question`, `permission`, `review`, `goal_complete`, `goal_blocked`, `goal_budget`) governed by existing Notification settings. Pausing stops delivery; uninstalling forgets accounts.
 
 ### Calls
 
@@ -396,7 +396,7 @@ Invalid responses count as failed deliveries (never retried; logged rate-limited
 
 ### Reaching the server
 
-`createNotificationsOutbound({ env: process.env })` posts to `${OHPICHAMBER_HOST_CALLBACK_URL}/notifications/outbound` with `Authorization: Bearer <handle>` (same path/header/1 MB body rules as source-control; throws `NotificationsOutboundError`). Never store handles. Stops after `NOTIFICATIONS_PROVIDER_IDLE_MS` (10 min) idle. Calls share a 200-item ordered queue per channel (excess dropped; pause cancels in-flight and clears queue; disconnect supersedes pending connect; enterprise mode is re-checked immediately before send). Reference: `examples/notification-webhook`.
+`createNotificationsOutbound({ env: process.env })` posts to `${OHPICHAMBER_HOST_CALLBACK_URL}/notifications/outbound` with `Authorization: Bearer <handle>` (same path/header/1 MB body rules as source-control; throws `NotificationsOutboundError`). Never store handles. Stops after `NOTIFICATIONS_PROVIDER_IDLE_MS` (10 min) idle. Calls share a 200-item ordered queue per channel (excess dropped; pause cancels in-flight and clears queue; disconnect supersedes pending connect). Reference: `examples/notification-webhook`.
 
 ## Tracker (`provides: ["tracker"]`)
 
@@ -430,7 +430,7 @@ Integrates external work-item trackers alongside Linear. Requires `contributes.t
 | `identifier` | `key-number` (`PROJ-42`), `number` (`123`), or `short-code` (case-insensitive, sent upper-cased) |
 | `urls.item` | 1–8 link templates using `[A-Za-z0-9._~-]` and `TRACKER_URL_TOKENS` (`{id}` once, `{segment}`, `{segments+}`), optional `?name={id}`; compiled by host |
 
-Without `contributes.integration`, frames receive `{ connected, account }` via `host.onConnection` (reads disconnected until status loads). Pausing removes UI surfaces while keeping accounts; uninstalling deletes accounts. Enterprise mode restricts install to allowed repos, passes no conversation content, and posts only fixed labels + session links in `sessionComments`.
+Without `contributes.integration`, frames receive `{ connected, account }` via `host.onConnection` (reads disconnected until status loads). Pausing removes UI surfaces while keeping accounts; uninstalling deletes accounts.
 
 ### Calls
 
@@ -486,7 +486,7 @@ Subscribes a `service` to session lifecycle events (`invalid-session-events` wit
 | `session-created` | Session or subagent (`session.parentId`) created |
 | `session-archived` / `session-deleted` | Session archived / deleted, with the project directory in `project.directory` |
 
-`content: true` requires the `transcript` capability (gated with `service` in enterprise mode). Grant scope tracks both `events` and `content`.
+`content: true` requires the `transcript` capability. Grant scope tracks both `events` and `content`.
 
 ### Wire
 

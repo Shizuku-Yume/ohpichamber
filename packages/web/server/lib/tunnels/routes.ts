@@ -1,4 +1,3 @@
-import { isEnterpriseMode } from '../enterprise-mode.js';
 import type { Application, RequestHandler } from '../shared/http-contracts.js';
 import type { SettingsDocument } from '../settings/settings-helpers.js';
 import type { TunnelController, TunnelDoctorCheck, TunnelDoctorRequest } from './contracts.js';
@@ -84,8 +83,6 @@ interface TunnelRouteBody {
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 
-const TUNNEL_BLOCKED_ERROR = 'External tunnels are not available in enterprise mode. Pair devices on your network or through your own relay instead.';
-
 export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies) => {
   const {
     crypto,
@@ -153,9 +150,6 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
     selectedPresetId,
     selectedPresetName,
   }: NormalizedTunnelRouteRequest) => {
-    if (isEnterpriseMode()) {
-      throw Object.assign(new Error(TUNNEL_BLOCKED_ERROR), { code: 'enterprise_mode' });
-    }
     if (!hasUiPassword) {
       throw new Error('A UI password is required before starting a public tunnel. Restart OhPiChamber with --ui-password.');
     }
@@ -446,7 +440,6 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
         if (!publicUrl) {
           return res.json({
             active: false,
-            enterpriseMode: isEnterpriseMode(),
             url: null,
             mode: normalizedMode,
             provider,
@@ -541,9 +534,6 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
     });
 
     app.post<TunnelRouteBody>('/api/ohpichamber/tunnel/start', async (_req, res) => {
-      if (isEnterpriseMode()) {
-        return res.status(403).json({ ok: false, code: 'enterprise_mode', error: TUNNEL_BLOCKED_ERROR });
-      }
       if (!hasUiPassword) {
         return res.status(403).json({ ok: false, code: 'ui_password_required', error: 'A UI password is required before starting a public tunnel. Restart OhPiChamber with --ui-password.' });
       }

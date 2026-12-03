@@ -64,7 +64,7 @@ const createFakeRelay = () => {
   return { relay, shares, answer, failNext };
 };
 
-const createHarness = async ({ dataDir, relayFake = createFakeRelay(), available = () => true, allowed = () => true, postSynthetic = vi.fn(async () => {}), failSaves = () => false, onAnswerDelivered = vi.fn() } = {}) => {
+const createHarness = async ({ dataDir, relayFake = createFakeRelay(), postSynthetic = vi.fn(async () => {}), failSaves = () => false, onAnswerDelivered = vi.fn() } = {}) => {
   const directory = dataDir ?? await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-share-pages-'));
   if (!dataDir) directories.push(directory);
   const diskStore = createSharePageStore({ fsPromises: fs, path, dataDir: directory });
@@ -84,8 +84,6 @@ const createHarness = async ({ dataDir, relayFake = createFakeRelay(), available
     postSynthetic,
     onAnswerDelivered,
     broadcast,
-    isAvailable: available,
-    isRelayBaseAllowed: allowed,
     resolveRelayBase: async () => BASE,
     now: () => clock,
     sleep: async () => {},
@@ -228,21 +226,6 @@ describe('share pages runtime', () => {
     expect(group.recipients[0]).toMatchObject({ delivery: { delivered: true }, relayClosed: true });
   });
 
-  it('refuses to share while unavailable, and does not reach a relay it may not use', async () => {
-    const off = await createHarness({ available: () => false });
-    await expect(off.runtime.createGroup({ sessionId: 's', callId: 'c', title: 'T', share: share() }))
-      .rejects.toMatchObject({ statusCode: 403, code: 'enterprise_mode' });
-
-    let allowed = true;
-    const harness = await createHarness({ allowed: () => allowed });
-    await harness.runtime.createGroup({ sessionId: 's', callId: 'c', title: 'T', share: share() });
-    allowed = false;
-    await expect(harness.runtime.uploadDocument('s', 'c', { html: '<p>A</p>' })).rejects.toMatchObject({ statusCode: 403, code: 'enterprise_mode' });
-    await harness.runtime.poll();
-    expect(harness.relayFake.relay.create).not.toHaveBeenCalled();
-    expect(harness.relayFake.relay.states).not.toHaveBeenCalled();
-  });
-
   it('marks a share the relay reports expired, and an upload too late as expired', async () => {
     const { runtime, relayFake, advance } = await createHarness();
     await runtime.createGroup({ sessionId: 's', callId: 'late', title: 'T', share: share({ recipients: ['A'], expiresInHours: 1 }) });
@@ -345,24 +328,6 @@ describe('share pages runtime review fixes', () => {
     expect(await second.relayFake.answer(view.recipients[0].link, view.recipients[0].pin, { data: null, summary: '' })).toMatchObject({ html: '<p>stored</p>' });
   });
 
-  it('refuses every card route once sharing is unavailable or its relay no longer allowed', async () => {
-    let available = true;
-    let allowed = true;
-    const { runtime } = await createHarness({ available: () => available, allowed: () => allowed });
-    await runtime.createGroup({ sessionId: 's', callId: 'ent', title: 'T', share: share() });
-    await runtime.uploadDocument('s', 'ent', { html: '<p>A</p>' });
-    for (const flip of [() => { available = false; }, () => { available = true; allowed = false; }]) {
-      flip();
-      for (const call of [
-        () => runtime.getGroup('s', 'ent'),
-        () => runtime.preview('s', 'ent'),
-        () => runtime.cancelRecipient('s', 'ent', 'r1'),
-        () => runtime.uploadDocument('s', 'ent', { html: '<p>A</p>' }),
-      ]) {
-        await expect(call()).rejects.toMatchObject({ statusCode: 403, code: 'enterprise_mode' });
-      }
-    }
-  });
 });
 
 describe('share pages runtime notification hook', () => {

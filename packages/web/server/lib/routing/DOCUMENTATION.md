@@ -15,7 +15,7 @@ Routing runs in the OhPiChamber server with no env gate.
 ## Files
 
 - `defaults.ts` — the Auto sentinel (`ohpichamber/auto`), Jev endpoints and models, built-in categories (`trivial`, `research`, `implement`, `hard`), `ROUTING_INSTRUCTIONS`, `SAFETY_INSTRUCTIONS`, and history excerpt limits (`3` turns, `600` user chars, `300+300` answer chars).
-- `classifier.ts` — classification provider resolution (`resolveClassifier`, `classifierEndpoint`, `legacyClassifier`, `parseCustomEndpointUrl`, `readPinnedCustomEndpoint`).
+- `classifier.ts` — classification provider resolution (`resolveClassifier`, `classifierEndpoint`, `legacyClassifier`, `parseCustomEndpointUrl`).
 - `store.ts` — persists `routing.json` (only overrides from built-ins), `routing-auth.json` (TypeSafe key, mode `0600`), `classification.json` (provider pick), `classifier-endpoint.json` (custom endpoint, mode `0600`), and `classifier-gemini-key.json` (Gemini key, mode `0600`) in the data directory. Missing files read as defaults; unreadable pick/endpoint/key files read as absent; malformed `routing.json` throws.
 - `jev.ts` — request builders, answer parsing, and timeout-bounded HTTP calls (`4,000 ms`) to `classifierEndpoint`.
 - `history.ts` — bounded text excerpts from settled turns (`loadSettledTurns` in `../session-assist/context.ts`). Only `Turn.status === 'completed'` settles an answer, and its `finishedAt` sets prompt-cache age; tool payloads and unfinished answers never establish a warm model.
@@ -27,9 +27,8 @@ Routing runs in the OhPiChamber server with no env gate.
 
 - Gemini classification retains its Host-owned key store and authenticated
   `PUT`/`DELETE /api/routing/classifier/gemini` routes. Saving selects Gemini;
-  deleting removes only its key. State exposes presence, never the key. Enterprise
-  mode refuses new keys and cannot select Gemini for execution. All four retained
-  clients use the same Host policy and transport.
+  deleting removes only its key. State exposes presence, never the key.
+  All four retained clients use the same Host policy and transport.
 
 - The Auto sentinel is a Host choice, never an OMP model. A native send passes
   `{ providerId: 'ohpichamber', modelId: 'auto' }` to `resolveAutoSelection`.
@@ -75,8 +74,7 @@ Routing runs in the OhPiChamber server with no env gate.
   `actionType`, `toolName`, `commandSummary` and `details`, not its identity or
   CAS tokens. Terminal or malformed requests cannot produce acceptance.
 - Verdicts are cached for 15 minutes, bound to approval ID, session, epoch,
-  worker generation, version, effective source and safety threshold. Availability
-  and enterprise policy are rechecked before a cached acceptance. Reconciliation
+  worker generation, version, effective source and safety threshold. Availability is rechecked before a cached acceptance. Reconciliation
   cannot reuse a verdict across a worker/epoch or threshold change; forgetting
   one request leaves independent siblings. The permission owner applies approval
   CAS and forgets resolved requests.
@@ -102,25 +100,10 @@ Classification providers:
   and no path segments appended), bypassing the TTS remote-URL gate. Saving
   selects `custom` unless `key` is `null`; an omitted or empty `key` keeps the
   existing key, while `null` removes it without changing the pick.
-  An administrator can pin the endpoint (`readPinnedCustomEndpoint`): `jev` in
-  the machine policy file, else `OHPICHAMBER_JEV_URL`, `OHPICHAMBER_JEV_MODEL`
-  defaulting to `jev-latest`, optional `OHPICHAMBER_JEV_API_KEY` (source rules
-  in `../enterprise-mode.js`). The pin
-  replaces the saved endpoint, `customEndpoint.pinned` tells the page to show
-  it read-only, and `setCustomEndpoint` / `clearCustomEndpoint` answer 409.
-
-In enterprise mode (policy file or `OHPICHAMBER_ENTERPRISE_MODE`, `../enterprise-mode.js`)
-`resolveAccess` treats the pick as `off` whatever is stored (the stored pick is
-kept for when the mode is lifted), `setClassifierSource` refuses anything but
-`off` and `setToken` and `setCustomEndpoint` refuse every write with 403, and `describe` reports
-`enterpriseMode` so the page shows why only Off is offered. With a pinned
-endpoint it is the administrator's own infrastructure, so it becomes the
-default (`custom` unless the stored pick is `off`) and `custom` is the one
-other pick allowed.
 
 Jev reads conversation excerpts, so it defaults to `off` unless a TypeSafe key is saved (which defaults to `typesafe`). Retired picks (`zen-promo`, `zen-key`) normalize on read to the first usable key in fallback order (`typesafe`, `custom`, `openrouter`, `vercel`) or `off`; an unusable selected source falls back along the same order.
 
-Native availability comes from `GET /api/agent/v1/workspaces/:workspaceId/providers` (presence and opaque `credentialRef` only). Execution resolves only the chosen provider with the authorized workspace, agent-directory, provider ID, credential reference, and purpose `routing`, rechecking presence and enterprise policy on every call. Unscoped calls can use Host TypeSafe/Gemini/custom settings but cannot borrow workspace keys.
+Native availability comes from `GET /api/agent/v1/workspaces/:workspaceId/providers` (presence and opaque `credentialRef` only). Execution resolves only the chosen provider with the authorized workspace, agent-directory, provider ID, credential reference, and purpose `routing`, rechecking presence on every call. Unscoped calls can use Host TypeSafe/Gemini/custom settings but cannot borrow workspace keys.
 
 ## Events
 
@@ -155,8 +138,8 @@ deleted built-ins, malformed
 file, token file mode, classifier pick, custom endpoint file), `runtime.test.js`
 (native captured selections, bounded settled history, fallback/confidence,
 cache hysteresis, model variants and agent choice, canonical safety inputs,
-request-identity cache boundaries, durable settings, enterprise policy and
+request-identity cache boundaries, durable settings, and
 selected-provider use-time resolution), and `routes.http.test.js` (real runtime
 and durable settings through HTTP, scoped catalog presence, secret-free state,
-draft probes, preserved service errors and enterprise refusal). Native delivery
+draft probes, and preserved service errors). Native delivery
 and permission auto-accept owner suites exercise their consumers.

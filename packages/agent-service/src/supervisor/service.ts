@@ -37,7 +37,6 @@ import { WorkerOperationError, WorkerRegistry, type RegisteredWorkerInfo, type W
 import { deliverSessionStream } from './event-stream.ts';
 import { CatalogCoordinator, CatalogCoordinatorError, type CatalogAdmission, type CatalogBootstrap } from './catalog.ts';
 import { WorkspaceCatalogs } from './workspaces.ts';
-import { mergeOmpSettings } from './omp-settings-merge.ts';
 import { SessionWarming } from './session-warming.ts';
 import { WorkspaceRoutes } from './workspace-routes.ts';
 import { WebSearchCoordinator } from './websearch.ts';
@@ -156,17 +155,13 @@ export class AgentService {
         if (!this.workspaceCatalogs.matches(input)) throw new WorkerOperationError(403, 'UNAUTHORIZED', 'The session bootstrap does not match the admitted workspace');
         const workspace = this.workspaceCatalogs.get(input.workspaceId);
         const agentDirectoryId = input.agentDirectoryId ?? workspace.agentDirectoryId;
-        const workspaceSettings = this.workspaceCatalogs.ompSettings(input.workspaceId);
-        const merged = mergeOmpSettings(input.ompSettings, workspaceSettings);
-        const prepared = {
+        return {
           ...input,
           agentDirectoryId,
           catalogRevision: this.workspaceCatalogs.revision(input.workspaceId, agentDirectoryId),
           observationEpoch: this.observationEpoch,
           sessionWarmingMode: this.sessionWarming.overrideMode(input.rootSessionId),
         };
-        if (merged === undefined) return prepared;
-        return { ...prepared, ompSettings: merged };
       }, callbacks: {
         onOpened: (...args) => this.sessions.onOpened(...args),
         onEvents: (...args) => this.sessions.onEvents(...args),

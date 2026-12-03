@@ -184,8 +184,8 @@ function defaultWorkerRuntime(): string {
 // would be readable from the worker process. Only process needs (Bun, the OMP
 // profile and XDG paths, locale, proxies and trust roots) are inherited.
 // Provider credentials are not inherited from the Host's own environment; the
-// Host-authorized per-directory overlay (`input.env`, which enterprise mode
-// blanks) and OMP AuthStorage are the supported sources. This keeps unrelated
+// Host-authorized per-directory overlay (`input.env`) and OMP AuthStorage are
+// the supported sources. This keeps unrelated
 // Host tokens written as `*_TOKEN` out of a model-invoked shell while still
 // letting a project configure its own provider environment.
 const WORKER_ENV_KEYS = Object.freeze([
@@ -1036,8 +1036,7 @@ export class WorkerRegistry {
       && previous.workspaceId === input.workspaceId && previous.cwd === input.cwd
       && previous.agentDirectory === input.agentDirectory && previous.agentDirectoryId === input.agentDirectoryId
       && previous.mcpConfigPath === input.mcpConfigPath && isDeepStrictEqual(entry.environment, environment)
-      && isDeepStrictEqual(previous.hostTools, input.hostTools)
-      && isDeepStrictEqual(previous.ompSettings ?? null, input.ompSettings ?? null);
+      && isDeepStrictEqual(previous.hostTools, input.hostTools);
   }
 
   private workerEnvironment(input: WorkerInput['input']): NodeJS.ProcessEnv {

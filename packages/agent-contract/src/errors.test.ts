@@ -48,7 +48,7 @@ describe('error schemas', () => {
   test('accepts existing Host authentication, readiness and request failures', () => {
     const failures = [
       ['SERVICE_UNAVAILABLE', 503], ['UNAUTHORIZED', 401], ['INTERNAL_ERROR', 500],
-      ['INVALID_ORIGIN', 403], ['enterprise_mode', 403], ['UNSUPPORTED_MEDIA_TYPE', 415],
+      ['INVALID_ORIGIN', 403], ['UNSUPPORTED_MEDIA_TYPE', 415],
       ['INVALID_REQUEST', 400], ['NOT_IMPLEMENTED', 501],
     ] as const;
     for (const [code, status] of failures) {

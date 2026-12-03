@@ -22,8 +22,6 @@ const runtimeCtx = {
   isWindows: false,
   isLinux: false,
   routingAvailable: false,
-  enterpriseMode: false,
-  jevBlockedByEnterprise: false,
 };
 
 describe('ChatSettings', () => {

@@ -6,7 +6,6 @@ import { parseManifestJson } from 'ohpichamber-sdk/schemas';
 import { requestedGuestCapabilities } from 'ohpichamber-sdk';
 
 import { inspectGuestPackage, invalidateGuestCatalog, listInstalledGuests } from './catalog.js';
-import { enterpriseBlockedCapabilities } from './enterprise.js';
 import { cloneGitRepository, prepareGuestGitNetwork, runGit, runGitNetwork } from './clone.js';
 import { unwrapGuestRoot } from './extract-zip.js';
 import { guestCopiesDir, isCopiedGuestRoot } from './persist.js';
@@ -238,10 +237,6 @@ export const updateGuest = async ({ guest, origin, persistPath, ohpichamberVersi
     if (inspected.guest.id !== guest.id) {
       await removeDir(staging);
       return { ok: false, code: 'invalid-manifest' };
-    }
-    if (enterpriseBlockedCapabilities(inspected.guest, { source: 'git', gitUrl: origin.url }).length > 0) {
-      await removeDir(staging);
-      return { ok: false, code: 'enterprise-mode' };
     }
   } catch {
     await removeDir(staging);

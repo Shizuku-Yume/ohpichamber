@@ -837,11 +837,10 @@ export const createExtensionSessionEvents = ({
 
   /**
    * The catalog is consulted again at delivery, never trusted from
-   * preparation: an approval withdrawn, a pause, a removal or an enterprise
-   * policy that started blocking the package while the event waited all take
-   * effect before anything is sent. An event whose content the guest is no
-   * longer approved to read is dropped with it — rebuilding it without the
-   * content would announce half an event.
+   * preparation: an approval withdrawn, a pause or a removal while the event
+   * waited all take effect before anything is sent. An event whose content
+   * the guest is no longer approved to read is dropped with it — rebuilding
+   * it without the content would announce half an event.
    */
   const deliver = async (queue: SessionEventQueue, { type, body, hasContent }: { type: GuestSessionEventType; body: string; hasContent: boolean }): Promise<'done' | 'pause'> => {
     if (stopped) return 'done';

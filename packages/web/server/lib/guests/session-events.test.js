@@ -590,11 +590,11 @@ describe('delivery-time eligibility', () => {
     expect(types).not.toContain('turn-finished');
   });
 
-  test('an enterprise-blocked guest (grants stripped after preparation) loses its queued events', async () => {
-    // Enterprise policy applies inside listInstalledGuests: the fresh row the
-    // delivery reads already carries the policy effect, modelled here as the
-    // grants disappearing. The turn-started delivery is held open so the
-    // completion is already prepared and queued when the policy lands.
+  test('a guest whose grants are stripped after preparation loses its queued events', async () => {
+    // The catalog row is read fresh at delivery time: a grant withdrawn after
+    // the event was prepared drops it, modelled here as the grants
+    // disappearing. The turn-started delivery is held open so the completion
+    // is already prepared and queued when the withdrawal lands.
     let blocked = false;
     let releaseFirst;
     const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
@@ -612,7 +612,7 @@ describe('delivery-time eligibility', () => {
     await settle();
     h.runtime.processCanonicalEvent(runCompleted());
     await settle();
-    // turn-started is in flight, turn-finished is prepared and queued. Policy lands now.
+    // turn-started is in flight, turn-finished is prepared and queued. The withdrawal lands now.
     blocked = true;
     releaseFirst();
     await settle();

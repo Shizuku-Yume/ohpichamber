@@ -8,7 +8,7 @@ The server half, including the fixed vocabulary for routes and error messages, i
 
 ## What the file contains
 
-1. Header: `OhPiChamber` version and runtime (`desktop` or `web`), `navigator.userAgent`, and runtime/agent status. Canonical `/health` payloads report `Agent service: <phase>`; legacy engine-shaped `/health` payloads fall back to the `OpenCode` version from `/api/info`, `opencodeBinarySource`, `opencodeLaunchWrapperType`, and `classifyStartError(lastOpenCodeError)` in `capture.ts` (mapping errors to fixed labels such as `exited before serving (code 1)` or `binary not found` while keeping paths and stderr out of the export).
+1. Header: `OhPiChamber` version and runtime (`desktop` or `web`), `navigator.userAgent`, and runtime/agent status. Canonical `/health` payloads report `Agent service: <phase>`; a `/health` response without the canonical `status` word is rejected as invalid.
 2. Current health summary from `/health`, or an explicit `unavailable` line when the request fails or the payload is invalid.
 3. `Sources`: what was read, missing, filtered or truncated, and what is never read. Missing or filtered sources are listed explicitly rather than appearing as empty successes.
 4. Events from every source, sorted by time.
@@ -24,7 +24,7 @@ Because server events cross a process boundary, `parseFileDiagnostics()` validat
 ## Runtimes
 
 - Local web and desktop: capture and export as above. Web reads server events from `GET /api/diagnostics/local-files`; desktop reads them plus SSH manager history over `desktop_collect_local_diagnostics` IPC.
-- Remote runtime (another machine's server or SSH host): capture records nothing, and the export reads only the active server via `readServerHealth(..., { repeatHistory: true })` and probes. Local files, server journal, SSH manager, UI buffer, turn errors and rejected sends are skipped and listed in `Sources`. A failed health request or probe appears as `unavailable` or `probe failed`. A runtime switch during export returns an "Export interrupted" file and clears the buffer and label map.
+- Remote runtime (another machine's server or SSH host): capture records nothing, and the export reads only the active server via `readServerHealth` and probes. Local files, server journal, SSH manager, UI buffer, turn errors and rejected sends are skipped and listed in `Sources`. A failed health request or probe appears as `unavailable` or `probe failed`. A runtime switch during export returns an "Export interrupted" file and clears the buffer and label map.
 - Hosted mobile and Capacitor render `MobileApp` without `MainLayout` or `RuntimeStatusDialog` (`DiagnosticDialogAvailableContext` in `dialog-availability.ts` is provided only by `MainLayout` and `ContextWindowLayout`).
 
 All diagnostic buffers are process-local: reloading the UI empties the renderer buffer, and restarting the server empties the journal.

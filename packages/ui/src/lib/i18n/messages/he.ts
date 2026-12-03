@@ -32,7 +32,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -2897,7 +2896,6 @@ const part2 = {
   "commandPalette.item.showContextUsage": "הצג שימוש בהקשר",
   "commandPalette.item.toggleTerminal": "הצג/הסתר מסוף",
   "commandPalette.item.cycleTheme": "החלף ערכת נושא",
-  "commandPalette.item.showOpenCodeStatus": "הצג ציר זמן אבחון",
   "commandPalette.item.toggleMemoryDebug": "הצג/הסתר חלונית ניפוי זיכרון",
   "commandPalette.item.pinSession": "הצמד או בטל הצמדה של הפעלה",
   "commandPalette.item.copySessionId": "העתק מזהה הפעלה",
@@ -3918,7 +3916,6 @@ const part2 = {
   ...imageToolI18n.he,
   ...sharePagesI18n.he,
   ...receivedPagesI18n.he,
-  ...memoryDreamingI18n.he,
   ...usageToolI18n.he,
   ...externalOpenCodePluginI18n.he,
   ...ohpichamberToolsLayoutI18n.he,
@@ -6015,7 +6012,6 @@ const part3 = {
   "settings.ohpichamber.defaults.field.defaultModel": "מודל ברירת מחדל",
   "settings.ohpichamber.defaults.field.defaultThinking": "רמת חשיבה כברירת מחדל",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "חשיבה",
-  "settings.ohpichamber.defaults.field.defaultAgent": "סוכן ברירת מחדל",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "החלה אוטומטית של המודל המוגדר של הסוכן",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "החלה אוטומטית של המודל המוגדר של הסוכן",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "כאשר נבחר סוכן עבור הפעלה חדשה, הפעל אותה עם המודל שהסוכן מצמיד.",
@@ -6026,8 +6022,6 @@ const part3 = {
   "settings.ohpichamber.defaults.field.sessionWarming": "שמור הפעלות לא פעילות חמות",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "משתמש בחימום זיכרון מטמון הנחיות מקורי עבור סביבת עבודה זו. בקשות עשויות לחייב בתשלום מהספק; המצב המוגדר אינו מבטיח פגיעה במטמון או ביצוע פעיל.",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "הצג תיבת דו-שיח למחיקה",
-  "settings.ohpichamber.defaults.smallModel.thinking": "חשיבה",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "מודל קטן",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "פתח קבצים שניתן להציג בתצוגה מקדימה במצב תצוגה מקדימה",
   "settings.ohpichamber.defaults.field.openFilesPreview": "פתח קבצים שניתן להציג בתצוגה מקדימה במצב תצוגה מקדימה",
   "settings.ohpichamber.defaults.option.default": "ברירת מחדל",
@@ -6044,8 +6038,6 @@ const part3 = {
   "settings.ohpichamber.defaults.warming.failed": "נשמר; העובדים הפעילים לא הצליחו להחיל את המצב הזה.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "נשמר; אין עובדים פעילים להחלת המצב הזה.",
   "settings.ohpichamber.defaults.warming.partialWrite": "התצורה המקורית נשמרה, אך לא ניתן היה לרשום את הגרסה, וההחלה בזמן אמת לא החלה. טען מחדש לפני שינוי ההגדרה הזו שוב.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "מודל חלופי",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "מודל הסיור",
   "settings.ohpichamber.defaults.option.defaultLowercase": "ברירת מחדל",
   "settings.ohpichamber.git.title": "העדפות Git",
   "settings.ohpichamber.git.changesViewTitle": "תצוגת שינויים",
@@ -8288,9 +8280,6 @@ const part4 = {
   "settings.providers.accounts.info": "הצ'אטים משתמשים בחשבון הפעיל. חשבון שנוסף זה עתה הופך לפעיל.",
   "settings.providers.accounts.add": "הוסף חשבון",
   "settings.providers.accounts.active": "פעיל",
-  "settings.ohpichamber.defaults.field.fallbackModel": "מודל גיבוי",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "ללא",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "רמת חשיבה של מודל הגיבוי",
   "settings.ohpichamber.defaults.newSessionsTitle": "סשנים חדשים",
   "settings.ohpichamber.defaults.field.model": "מודל",
   "settings.ohpichamber.defaults.field.agent": "סוכן",

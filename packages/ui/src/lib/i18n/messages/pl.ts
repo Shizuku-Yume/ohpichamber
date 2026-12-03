@@ -33,7 +33,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -246,7 +245,6 @@ export const dict: Record<I18nKey, string> = {
   ...imageToolI18n.pl,
   ...sharePagesI18n.pl,
   ...receivedPagesI18n.pl,
-  ...memoryDreamingI18n.pl,
   ...usageToolI18n.pl,
   ...externalOpenCodePluginI18n.pl,
   ...ohpichamberToolsLayoutI18n.pl,
@@ -1759,7 +1757,6 @@ export const dict: Record<I18nKey, string> = {
   "commandPalette.item.toggleSidebar": "Przełącz panel boczny",
   "commandPalette.item.toggleTerminal": "Przełącz terminal",
   "commandPalette.item.cycleTheme": "Przełącz motyw",
-  "commandPalette.item.showOpenCodeStatus": "Pokaż oś czasu diagnostyki",
   "commandPalette.item.toggleMemoryDebug": "Przełącz panel debugowania pamięci",
   "commandPalette.item.pinSession": "Przypnij lub odepnij sesję",
   "commandPalette.item.copySessionId": "Kopiuj ID sesji",
@@ -4768,7 +4765,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.about.title": "O OhPiChamber",
   "settings.ohpichamber.about.credit": "Oparte na OpenChamber",
   "settings.ohpichamber.about.creditLicense": "Używane na licencji MIT. Copyright (c) 2025 Bohdan Triapitsyn.",
-  "settings.ohpichamber.defaults.field.defaultAgent": "Domyślny Agent",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "Automatycznie stosuj skonfigurowany model agenta",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "Automatycznie stosuj skonfigurowany model agenta",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "Gdy dla nowej sesji zostanie wybrany agent, uruchom ją z modelem przypiętym przez tego agenta.",
@@ -4783,8 +4779,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.showDeletionDialogAria": "Pokaż dialog usuwania",
   "settings.ohpichamber.defaults.field.sessionWarming": "Podgrzewanie pamięci podręcznej poleceń obszaru roboczego",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "Używa natywnego podgrzewania pamięci podręcznej w tym obszarze. Żądania mogą być płatne; ustawiony tryb nie gwarantuje trafienia w pamięć podręczną ani aktywnego wykonania.",
-  "settings.ohpichamber.defaults.smallModel.thinking": "Myślenie",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "Mały model",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "Myślenie",
   "settings.ohpichamber.defaults.option.default": "Domyślne",
   "settings.ohpichamber.defaults.title": "Domyślne ustawienia sesji",
@@ -8195,9 +8189,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.providers.accounts.info": "Czaty używają aktywnego konta. Nowo dodane konto staje się aktywne.",
   "settings.providers.accounts.add": "Dodaj konto",
   "settings.providers.accounts.active": "Aktywne",
-  "settings.ohpichamber.defaults.field.fallbackModel": "Model zapasowy",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "Brak",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "Myślenie modelu zapasowego",
   "settings.ohpichamber.defaults.newSessionsTitle": "Nowe sesje",
   "settings.ohpichamber.defaults.field.model": "Model",
   "settings.ohpichamber.defaults.field.agent": "Agent",
@@ -8884,8 +8875,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.warming.failed": "Zapisano; aktywne procesy robocze nie mogły zastosować tego trybu.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "Zapisano; brak aktywnych procesów roboczych do zastosowania tego trybu.",
   "settings.ohpichamber.defaults.warming.partialWrite": "Zapisano natywną konfigurację, ale nie udało się zatwierdzić rewizji i nie rozpoczęto stosowania w aktywnych sesjach. Odśwież przed ponowną zmianą tego ustawienia.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "Model zastępczy",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "Model przewodnika",
   "settings.ohpichamber.defaults.option.defaultLowercase": "domyślne",
   "settings.ohpichamber.defaults.summaryPrefix": "Nowe sesje będą rozpoczynać się od:",
   "settings.ohpichamber.defaults.summaryRuntimeDefault": "Domyślne środowiska uruchomieniowego",

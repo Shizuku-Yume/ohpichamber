@@ -19,8 +19,6 @@ export const createNavigationActions: UIStoreSlice<
   | 'setHelpDialogOpen'
   | 'setProjectActionsDialogOpen'
   | 'setAboutDialogOpen'
-  | 'setOpenCodeStatusDialogOpen'
-  | 'setOpenCodeStatusText'
   | 'setSessionCreateDialogOpen'
   | 'setScheduledTasksDialogOpen'
   | 'setArchivePageOpen'
@@ -140,14 +138,6 @@ export const createNavigationActions: UIStoreSlice<
 
   setAboutDialogOpen: (open) => {
     set({ isAboutDialogOpen: open });
-  },
-
-  setOpenCodeStatusDialogOpen: (open) => {
-    set({ isOpenCodeStatusDialogOpen: open });
-  },
-
-  setOpenCodeStatusText: (text) => {
-    set({ openCodeStatusText: text });
   },
 
   setSessionCreateDialogOpen: (open) => {

@@ -7,7 +7,6 @@ export const createAgentActions: UIStoreSlice<
   | 'setMessageSearchEnabled'
   | 'setMessageSearchReasoningEnabled'
   | 'setBrowserProvider'
-  | 'setAgentMemoryToolEnabled'
   | 'setAgentKnowledgeToolEnabled'
   | 'setIsolatedSpacesEnabled'
   | 'setPermissionDefaultMode'
@@ -16,19 +15,12 @@ export const createAgentActions: UIStoreSlice<
   | 'setAgentTerminalToolEnabled'
   | 'setAgentActionsToolEnabled'
   | 'setAgentScriptWaitsEnabled'
-  | 'setAgentImageToolEnabled'
-  | 'setAgentImageModel'
-  | 'setAgentMemoryDreamingEnabled'
-  | 'setAgentMemoryDreamingModel'
-  | 'setAgentMemoryDreamingVariant'
   | 'setAgentRenderToolEnabled'
   | 'setAgentSecretToolEnabled'
   | 'setAgentWorkflowToolEnabled'
-  | 'setAgentMemoryFeatureAvailable'
   | 'setAgentWorkflowFeatureAvailable'
   | 'setRoutingFeatureAvailable'
   | 'setOverviewFeatureAvailable'
-  | 'markAgentMemoryViewed'
   | 'setProjectContextTab'
   | 'openProjectKnowledgePlan'
   | 'clearProjectKnowledgePlanRequest'
@@ -55,10 +47,6 @@ export const createAgentActions: UIStoreSlice<
 
   setBrowserProvider: (value) => {
     set({ browserProvider: value });
-  },
-
-  setAgentMemoryToolEnabled: (value) => {
-    set({ agentMemoryToolEnabled: value });
   },
 
   setAgentKnowledgeToolEnabled: (value) => {
@@ -93,26 +81,6 @@ export const createAgentActions: UIStoreSlice<
     set({ agentScriptWaitsEnabled: value });
   },
 
-  setAgentImageToolEnabled: (value) => {
-    set({ agentImageToolEnabled: value });
-  },
-
-  setAgentImageModel: (value) => {
-    set({ agentImageModel: value });
-  },
-
-  setAgentMemoryDreamingEnabled: (value) => {
-    set({ agentMemoryDreamingEnabled: value });
-  },
-
-  setAgentMemoryDreamingModel: (value) => {
-    set({ agentMemoryDreamingModel: value });
-  },
-
-  setAgentMemoryDreamingVariant: (value) => {
-    set({ agentMemoryDreamingVariant: value });
-  },
-
   setAgentRenderToolEnabled: (value) => {
     set({ agentRenderToolEnabled: value });
   },
@@ -130,10 +98,6 @@ export const createAgentActions: UIStoreSlice<
     }
   },
 
-  setAgentMemoryFeatureAvailable: (value) => {
-    set({ agentMemoryFeatureAvailable: value });
-  },
-
   setAgentWorkflowFeatureAvailable: (value) => {
     set({ agentWorkflowFeatureAvailable: value });
   },
@@ -144,14 +108,6 @@ export const createAgentActions: UIStoreSlice<
 
   setOverviewFeatureAvailable: (value) => {
     set(value ? { overviewFeatureAvailable: true } : { overviewFeatureAvailable: false, isOverviewOpen: false });
-  },
-
-  markAgentMemoryViewed: (key, viewedAt) => {
-    set((state) => ({
-      agentMemoryViewedAt: viewedAt > (state.agentMemoryViewedAt[key] ?? 0)
-        ? { ...state.agentMemoryViewedAt, [key]: viewedAt }
-        : state.agentMemoryViewedAt,
-    }));
   },
 
   setProjectContextTab: (value) => {

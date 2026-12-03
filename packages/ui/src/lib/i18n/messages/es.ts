@@ -33,7 +33,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -256,7 +255,6 @@ export const dict: Record<I18nKey, string> = {
   ...imageToolI18n.es,
   ...sharePagesI18n.es,
   ...receivedPagesI18n.es,
-  ...memoryDreamingI18n.es,
   ...usageToolI18n.es,
   ...externalOpenCodePluginI18n.es,
   ...ohpichamberToolsLayoutI18n.es,
@@ -2956,7 +2954,6 @@ export const dict: Record<I18nKey, string> = {
   "commandPalette.item.showContextUsage": "Mostrar uso del contexto",
   "commandPalette.item.toggleTerminal": "Mostrar u ocultar terminal",
   "commandPalette.item.cycleTheme": "Cambiar tema",
-  "commandPalette.item.showOpenCodeStatus": "Mostrar cronología de diagnósticos",
   "commandPalette.item.toggleMemoryDebug": "Alternar panel de depuración de memoria",
   "commandPalette.item.pinSession": "Anclar o desanclar sesión",
   "commandPalette.item.copySessionId": "Copiar ID de sesión",
@@ -5886,7 +5883,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.defaultModel": "Modelo por defecto",
   "settings.ohpichamber.defaults.field.defaultThinking": "Pensamiento por defecto",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "Pensando",
-  "settings.ohpichamber.defaults.field.defaultAgent": "Agente por defecto",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "Aplicar automáticamente el modelo configurado del agente",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "Aplicar automáticamente el modelo configurado del agente",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "Cuando se elige un agente para una nueva sesión, se inicia con el modelo que dicho agente tiene fijado.",
@@ -5896,8 +5892,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.field.showDeletionDialogAria": "Mostrar diálogo de eliminación",
   "settings.ohpichamber.defaults.field.sessionWarming": "Calentamiento de caché de instrucciones del espacio de trabajo",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "Usa el calentamiento nativo de caché de este espacio de trabajo. Las solicitudes pueden generar cargos; el modo configurado no garantiza aciertos de caché ni ejecución activa.",
-  "settings.ohpichamber.defaults.smallModel.thinking": "Pensamiento",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "Modelo pequeño",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "Mostrar diálogo de eliminación",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "Abrir archivos previsualizables en modo vista previa",
   "settings.ohpichamber.defaults.field.openFilesPreview": "Abrir archivos previsualizables en modo vista previa",
@@ -8195,9 +8189,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.providers.accounts.info": "Los chats usan la cuenta activa. Una cuenta recién añadida pasa a ser la activa.",
   "settings.providers.accounts.add": "Añadir cuenta",
   "settings.providers.accounts.active": "Activa",
-  "settings.ohpichamber.defaults.field.fallbackModel": "Modelo de respaldo",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "Ninguno",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "Pensamiento del modelo de respaldo",
   "settings.ohpichamber.defaults.newSessionsTitle": "Sesiones nuevas",
   "settings.ohpichamber.defaults.field.model": "Modelo",
   "settings.ohpichamber.defaults.field.agent": "Agente",
@@ -8935,8 +8926,6 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.defaults.warming.failed": "Guardado; los procesos activos no pudieron aplicar este modo.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "Guardado; no hay procesos activos a los que aplicar este modo.",
   "settings.ohpichamber.defaults.warming.partialWrite": "Se guardó la configuración nativa, pero no se pudo confirmar la revisión y no se inició la aplicación en vivo. Recarga antes de volver a cambiar este ajuste.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "Modelo de anulación",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "Modelo del recorrido",
   "settings.ohpichamber.defaults.option.defaultLowercase": "default",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",

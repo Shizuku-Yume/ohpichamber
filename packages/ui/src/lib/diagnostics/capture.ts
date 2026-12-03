@@ -17,79 +17,11 @@ export type DiagnosticHealthSample = {
   status: string | null;
   /** The Agent Service phase the Host reports, such as `ready`. */
   agentService: string | null;
-  running: boolean | 'unknown';
-  ready: boolean | 'unknown';
-  secure: boolean | 'unknown';
-  port: number | null;
-  wsl: boolean | 'unknown';
-  binarySource: string;
-  wrapper: string;
-  lastError: string | null;
 };
 const healthSchema = z.object({
-  // The Host's canonical payload (no orchestrated engine underneath it).
-  status: z.string().min(1).optional(),
+  status: z.string().min(1),
   agentService: z.object({ phase: z.string().min(1) }).nullish(),
-  // The inherited engine-shaped payload, still accepted for a runtime that reports it.
-  openCodeRunning: z.boolean().optional(),
-  isOpenCodeReady: z.boolean().optional(),
-  openCodeSecureConnection: z.boolean().optional(),
-  openCodePort: z.number().int().min(1).max(65535).optional(),
-  opencodeViaWsl: z.boolean().optional(),
-  opencodeBinarySource: z.enum(['bundled', 'env', 'path', 'fallback', 'where', 'shell', 'policy', 'settings', 'wsl', 'shared-service', 'external', 'unknown']).nullish().catch(null),
-  opencodeLaunchWrapperType: z.enum(['bun-shebang', 'cmd-wrapper', 'node-launcher', 'node-shebang']).nullish().catch(null),
-  lastOpenCodeError: z.string().nullish().catch(null),
-}).refine((health) => health.status !== undefined || (health.openCodeRunning !== undefined && health.isOpenCodeReady !== undefined));
-const healthFailureSchema = z.object({
-  lastOpenCodeHealthFailure: z.object({
-    at: z.iso.datetime(),
-    class: z.enum(['timeout', 'connection_refused', 'connection_reset', 'invalid_response', 'error']),
-  }).nullish(),
 });
-const launchSchema = z.object({
-  lastOpenCodeLaunchDiagnostics: z.object({
-    launchedAt: z.iso.datetime(),
-    hasShellEnv: z.boolean().optional(),
-    pathEntryCount: z.number().int().nonnegative().optional(),
-  }).nullish(),
-});
-const processSchema = z.object({
-  lastManagedOpenCodeProcess: z.object({
-    pid: z.number().int().positive().nullish(),
-    exitCode: z.number().int().nullish(),
-    signalCode: z.enum(['SIGINT', 'SIGTERM', 'SIGKILL', 'SIGABRT', 'SIGHUP', 'SIGSEGV']).nullish().catch(null),
-  }).nullish(),
-});
-const restartSchema = z.object({
-  lastOpenCodeRestartDiagnostics: z.object({
-    at: z.iso.datetime(),
-    busySessionCount: z.number().int().nonnegative().optional(),
-  }).nullish(),
-});
-const START_ERROR_CLASSES: [RegExp, string][] = [
-  [/^OpenCode process exited before serving with code (-?\d{1,5})\b/, 'exited before serving (code $1)'],
-  [/^OpenCode process exited before serving with signal ([A-Z]{3,10})\b/, 'exited before serving (signal $1)'],
-  [/^Timeout waiting for OpenCode to start\b/, 'start timed out'],
-  [/^Timed out waiting for OpenCode (?:port|to become ready)\b/, 'readiness timed out'],
-  [/^Server started but health check failed\b/, 'health check failed after start'],
-  [/^External OpenCode server on port \d{1,5} is not responding$/, 'external server not responding'],
-  [/did not identify itself as OpenCode 2\.x/, 'server is not OpenCode 2.x'],
-  [/through WSL is no longer supported/, 'WSL launch unsupported'],
-  [/\bENOENT\b/, 'binary not found'],
-  [/\bEACCES\b/, 'binary not executable'],
-];
-
-export function classifyStartError(message: string): string {
-  for (const [pattern, label] of START_ERROR_CLASSES) {
-    const match = pattern.exec(message);
-    if (match) return label.replace('$1', match[1] ?? '');
-  }
-  return 'unclassified';
-}
-
-let lastHealthFailureAt = '';
-let lastLaunchAt = '';
-let lastRestartAt = '';
 
 export function isLocalDiagnosticRuntime(): boolean {
   if (canUseElectronDesktopIPC()) return isDesktopLocalOriginActive();
@@ -161,9 +93,6 @@ export function startDiagnosticCapture({ captureConsole = !import.meta.env.DEV }
     scope = getRuntimeKey();
     clearDiagnosticEvents();
     local = isLocalDiagnosticRuntime();
-    lastHealthFailureAt = '';
-    lastLaunchAt = '';
-    lastRestartAt = '';
     snapshot();
   });
   const consoleMethods = (captureConsole ? (['debug', 'info', 'log', 'warn', 'error'] as const) : []).map((level) => {
@@ -206,12 +135,11 @@ export function startDiagnosticCapture({ captureConsole = !import.meta.env.DEV }
 
 export async function sampleServerHealth(): Promise<DiagnosticHealthSample | null> {
   if (!isLocalDiagnosticRuntime()) return null;
-  return readServerHealth(recordDiagnosticEvent, { repeatHistory: false });
+  return readServerHealth(recordDiagnosticEvent);
 }
 
 export async function readServerHealth(
   emit: (event: DiagnosticEvent) => void,
-  { repeatHistory }: { repeatHistory: boolean },
 ): Promise<DiagnosticHealthSample | null> {
   const scope = getRuntimeKey();
   const url = getRuntimeUrlResolver().health();
@@ -236,54 +164,13 @@ export async function readServerHealth(
     const health = parsed.data;
     const sample: DiagnosticHealthSample = {
       at: Date.now(), http: response.status,
-      status: health.status ?? null,
+      status: health.status,
       agentService: health.agentService?.phase ?? null,
-      running: health.openCodeRunning ?? 'unknown', ready: health.isOpenCodeReady ?? 'unknown',
-      secure: health.openCodeSecureConnection ?? 'unknown', port: health.openCodePort ?? null,
-      wsl: health.opencodeViaWsl ?? 'unknown',
-      binarySource: health.opencodeBinarySource ?? 'unknown',
-      wrapper: health.opencodeLaunchWrapperType ?? 'none',
-      lastError: health.lastOpenCodeError ? classifyStartError(health.lastOpenCodeError) : null,
     };
     emit({
       at: sample.at, source: 'server', action: 'health probe',
-      detail: sample.status !== null
-        ? `http=${sample.http} timeMs=${sample.at - startedAt} status=${sample.status} agentService=${sample.agentService ?? 'unknown'}`
-        : `http=${sample.http} timeMs=${sample.at - startedAt} running=${sample.running} ready=${sample.ready} secure=${sample.secure} port=${sample.port ?? 'unknown'} wsl=${sample.wsl}`,
+      detail: `http=${sample.http} timeMs=${sample.at - startedAt} status=${sample.status} agentService=${sample.agentService ?? 'unknown'}`,
     });
-    const processResult = processSchema.safeParse(raw);
-    const managedProcess = processResult.success ? processResult.data.lastManagedOpenCodeProcess : null;
-    if (managedProcess) {
-      const { pid, exitCode, signalCode } = managedProcess;
-      emit({
-        at: Date.now(), source: 'OpenCode process', action: 'process snapshot',
-        detail: `pid=${pid ?? 'none'} exit=${exitCode ?? 'running'} signal=${signalCode ?? 'none'}`,
-      });
-    }
-    const failureResult = healthFailureSchema.safeParse(raw);
-    const failure = failureResult.success ? failureResult.data.lastOpenCodeHealthFailure : null;
-    if (failure && (repeatHistory || lastHealthFailureAt !== failure.at)) {
-      if (!repeatHistory) lastHealthFailureAt = failure.at;
-      emit({ at: Date.parse(failure.at), source: 'OpenCode process', action: `health failed: ${failure.class}` });
-    }
-    const launchResult = launchSchema.safeParse(raw);
-    const launch = launchResult.success ? launchResult.data.lastOpenCodeLaunchDiagnostics : null;
-    if (launch && (repeatHistory || lastLaunchAt !== launch.launchedAt)) {
-      if (!repeatHistory) lastLaunchAt = launch.launchedAt;
-      emit({
-        at: Date.parse(launch.launchedAt), source: 'OpenCode process', action: 'managed launch',
-        detail: `shellEnv=${launch.hasShellEnv ?? 'unknown'} pathEntries=${launch.pathEntryCount ?? 'unknown'}`,
-      });
-    }
-    const restartResult = restartSchema.safeParse(raw);
-    const restart = restartResult.success ? restartResult.data.lastOpenCodeRestartDiagnostics : null;
-    if (restart && (repeatHistory || lastRestartAt !== restart.at)) {
-      if (!repeatHistory) lastRestartAt = restart.at;
-      emit({
-        at: Date.parse(restart.at), source: 'OpenCode process', action: 'managed restart',
-        detail: `busySessions=${restart.busySessionCount ?? 'unknown'}`,
-      });
-    }
     return sample;
   } catch {
     if (getRuntimeKey() === scope) emit({ at: Date.now(), source: 'server', action: 'health probe failed' });

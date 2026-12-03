@@ -26,7 +26,7 @@ Server lifecycle, CLI parsing, base auth/core routes, static serving, and featur
 - `skill-file-owner.ts`, `skill-file-routes.ts`, `skill-catalog-owner.ts`, `skill-catalog-routes.ts`, & `skill-repository-identity.ts`: manage workspace (`.omp/skills/`) and agent (`skills/`) authored skill files, marketplace/repository installs, and revision-checked explicit worker application.
 - `prompt-delivery-runtime.ts`, `direct-command-admission-store.ts`, `behavior-prompt.ts`, & `behavior-routes.ts`: prompt delivery, direct command admission tracking, and workspace behavior instructions.
 - `legacy-data.ts` & `legacy-attachment-importer.ts`: detect legacy OpenCode data directories and import explicit selected legacy attachments.
-- `models-metadata.ts`, `openrouter-model-info.ts`, & `ohpichamber-routes.ts`: register `/api/ohpichamber/enterprise-policy`, `/api/ohpichamber/release-notes`, `/api/ohpichamber/models-metadata`, and `POST /api/ohpichamber/openrouter/model-info`.
+- `models-metadata.ts` & `openrouter-model-info.ts`: the `/api/ohpichamber/models-metadata` cache and the `POST /api/ohpichamber/openrouter/model-info` handler; the routes themselves are registered by `self-update/ohpichamber-routes.ts` (the self-update module owns `/api/ohpichamber/enterprise-policy`, `/api/ohpichamber/release-notes`, `/api/ohpichamber/models-metadata`, and the openrouter model-info route).
 - `session-runtime.ts`: in-memory state machine for session activity phases (`busy`, `cooldown`, `idle`), attention state, and pending approvals/questions/page waits driven by Canonical events and snapshots.
 - `shared.ts`: Markdown/YAML frontmatter read/write helpers (`parseMdFile`, `writeMdFile`) and directory helpers (`getAncestors`, `findWorktreeRoot`).
 
@@ -131,9 +131,6 @@ Server lifecycle, CLI parsing, base auth/core routes, static serving, and featur
 
 ### openrouter-model-info.ts
 - `registerOpenRouterModelInfoRoute(app, options)`: mounts `POST /api/ohpichamber/openrouter/model-info` (`{ modelIds }`, 1–200 trimmed ids <= 256 chars, strict schema). Fetches `https://openrouter.ai/api/v1/models` (8 s timeout, 8 MiB cap, 10-minute cache without caching failures) and matches exact ids or unambiguous publisher-unique base ids; returns `{ models: [{ modelId, catalog }] }` (omitting models missing positive context/max tokens, input modalities, or input/output prices) and `application/problem+json` errors (`400 INVALID_REQUEST`, `403 enterprise_mode` before fetch, `502 PROVIDER_UNAVAILABLE`).
-
-### ohpichamber-routes.ts
-- `registerOhPiChamberRoutes(app, { modelsDevApiUrl, modelsMetadataCacheTtl })`: registers `GET /api/ohpichamber/enterprise-policy`, `GET /api/ohpichamber/release-notes` (bundled changelog, `400` on invalid version, `503` if missing), `GET /api/ohpichamber/models-metadata`, and `POST /api/ohpichamber/openrouter/model-info`.
 
 ### session-runtime.ts
 - `createSessionRuntime({ broadcastEvent, now })`: tracks session status, activity phases (`busy`, `cooldown`, `idle`), attention state, and pending approvals/questions/host page waits (`trackWaitingPage`; preserved across `applySnapshot`, cleared on settle/session deletion/run end without exposing secrets or directories in `ohpichamber:page-waiting`). Exposes `applySnapshot`, `processCanonicalEvent`, `getSessionState`, `getSessionStateSnapshot`, `getPendingBlockingRequestsSnapshot`, `trackWaitingPage`, `getSessionActivitySnapshot`, `getActiveSessionCount`, `getSessionAttentionSnapshot`, `getSessionAttentionState`, `markUserMessageSent`, `markSessionViewed`, `markSessionUnviewed`, `interruptBusySessionsAfterRestart`, and `dispose`.

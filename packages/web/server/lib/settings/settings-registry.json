@@ -882,34 +882,6 @@
       "scope": "device",
       "local": true
     },
-    "agentMemoryToolEnabled": {
-      "scope": "device",
-      "local": true
-    },
-    "agentImageToolEnabled": {
-      "scope": "device",
-      "local": true
-    },
-    "agentImageModel": {
-      "scope": "device",
-      "local": true
-    },
-    "agentMemoryDreamingEnabled": {
-      "scope": "device",
-      "local": true
-    },
-    "agentMemoryDreamingModel": {
-      "scope": "device",
-      "local": true
-    },
-    "agentMemoryDreamingVariant": {
-      "scope": "device",
-      "local": true
-    },
-    "agentMemoryViewedAt": {
-      "scope": "device",
-      "local": true
-    },
     "theme": {
       "scope": "device",
       "local": true

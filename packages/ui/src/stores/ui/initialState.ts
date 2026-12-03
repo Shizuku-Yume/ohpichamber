@@ -56,8 +56,6 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'isHelpDialogOpen'
   | 'isProjectActionsDialogOpen'
   | 'isAboutDialogOpen'
-  | 'isOpenCodeStatusDialogOpen'
-  | 'openCodeStatusText'
   | 'isSessionCreateDialogOpen'
   | 'isScheduledTasksDialogOpen'
   | 'isArchivePageOpen'
@@ -183,29 +181,21 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'messageSearchEnabled'
   | 'messageSearchReasoningEnabled'
   | 'browserProvider'
-  | 'agentMemoryToolEnabled'
   | 'agentKnowledgeToolEnabled'
   | 'agentNotifyToolEnabled'
   | 'agentUsageToolEnabled'
   | 'agentTerminalToolEnabled'
   | 'agentActionsToolEnabled'
   | 'agentScriptWaitsEnabled'
-  | 'agentImageToolEnabled'
-  | 'agentImageModel'
-  | 'agentMemoryDreamingEnabled'
-  | 'agentMemoryDreamingModel'
-  | 'agentMemoryDreamingVariant'
   | 'agentRenderToolEnabled'
   | 'agentSecretToolEnabled'
   | 'agentWorkflowToolEnabled'
   | 'agentWorkflowAutoApprove'
   | 'isolatedSpacesEnabled'
   | 'permissionDefaultMode'
-  | 'agentMemoryFeatureAvailable'
   | 'agentWorkflowFeatureAvailable'
   | 'routingFeatureAvailable'
   | 'overviewFeatureAvailable'
-  | 'agentMemoryViewedAt'
   | 'projectContextTab'
   | 'projectKnowledgePlanRequest'
   | 'inputSpellcheckEnabled'
@@ -286,8 +276,6 @@ export const createInitialUIState = (): Pick<UIStore,
   isHelpDialogOpen: false,
   isProjectActionsDialogOpen: false,
   isAboutDialogOpen: false,
-  isOpenCodeStatusDialogOpen: false,
-  openCodeStatusText: '',
   isSessionCreateDialogOpen: false,
   isScheduledTasksDialogOpen: false,
   isArchivePageOpen: false,
@@ -418,29 +406,21 @@ export const createInitialUIState = (): Pick<UIStore,
   messageSearchEnabled: false,
   messageSearchReasoningEnabled: false,
   browserProvider: 'builtin',
-  agentMemoryToolEnabled: false,
   agentKnowledgeToolEnabled: true,
   agentNotifyToolEnabled: false,
   agentUsageToolEnabled: false,
   agentTerminalToolEnabled: false,
   agentActionsToolEnabled: false,
   agentScriptWaitsEnabled: false,
-  agentImageToolEnabled: false,
-  agentImageModel: '',
-  agentMemoryDreamingEnabled: false,
-  agentMemoryDreamingModel: '',
-  agentMemoryDreamingVariant: '',
   agentRenderToolEnabled: true,
   agentSecretToolEnabled: true,
   agentWorkflowToolEnabled: true,
   agentWorkflowAutoApprove: false,
   isolatedSpacesEnabled: false,
   permissionDefaultMode: 'ask',
-  agentMemoryFeatureAvailable: false,
   agentWorkflowFeatureAvailable: false,
   routingFeatureAvailable: false,
   overviewFeatureAvailable: false,
-  agentMemoryViewedAt: {},
   projectContextTab: 'notes',
   projectKnowledgePlanRequest: null,
   inputSpellcheckEnabled: false,

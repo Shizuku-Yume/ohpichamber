@@ -32,7 +32,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -184,7 +183,6 @@ export const dict = {
   ...imageToolI18n.tr,
   ...sharePagesI18n.tr,
   ...receivedPagesI18n.tr,
-  ...memoryDreamingI18n.tr,
   ...usageToolI18n.tr,
   ...externalOpenCodePluginI18n.tr,
   ...ohpichamberToolsLayoutI18n.tr,
@@ -3625,7 +3623,6 @@ export const dict = {
   "chat.textSelection.comment.save": "Yorumu kaydet",
   "chat.textSelection.comment.attachFailed": "Yorum eklenemedi. Yorumu kısaltın veya ekli diğer bağlamı kaldırıp tekrar deneyin.",
   "commandPalette.item.cycleTheme": "Temayı değiştir",
-  "commandPalette.item.showOpenCodeStatus": "Tanılama zaman çizelgesini göster",
   "commandPalette.item.toggleMemoryDebug": "Memory debug panelini aç/kapat",
   "commandPalette.item.pinSession": "Session'ı sabitle/kaldır",
   "commandPalette.item.copySessionId": "Session ID'yi kopyala",
@@ -5817,7 +5814,6 @@ export const dict = {
   "settings.ohpichamber.defaults.field.defaultModel": "Varsayılan Model",
   "settings.ohpichamber.defaults.field.defaultThinking": "Varsayılan Düşünme",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "Düşünme",
-  "settings.ohpichamber.defaults.field.defaultAgent": "Varsayılan Agent",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "Agent'ın yapılandırılmış modelini otomatik uygula",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "Agent'ın yapılandırılmış modelini otomatik uygula",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "Yeni bir oturum için bir agent seçildiğinde, o agent'ın sabitlediği modelle başlatın.",
@@ -5828,8 +5824,6 @@ export const dict = {
   "settings.ohpichamber.defaults.field.sessionWarming": "Çalışma alanı istem önbelleği ısıtma",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "Bu çalışma alanı için yerel istem önbelleği ısıtmayı kullanır. İstekler ücretlendirilebilir; yapılandırılan mod önbellek isabetini veya etkin yürütmeyi garanti etmez.",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "Silme İletişim Kutusunu Göster",
-  "settings.ohpichamber.defaults.smallModel.thinking": "Düşünme",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "Küçük model",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "Önizlenebilir dosyaları önizleme modunda aç",
   "settings.ohpichamber.defaults.field.openFilesPreview": "Önizlenebilir dosyaları önizleme modunda aç",
   "settings.ohpichamber.defaults.option.default": "Varsayılan",
@@ -8194,9 +8188,6 @@ export const dict = {
   "settings.providers.accounts.info": "Sohbetler etkin hesabı kullanır. Yeni eklenen hesap etkin olur.",
   "settings.providers.accounts.add": "Hesap ekle",
   "settings.providers.accounts.active": "Etkin",
-  "settings.ohpichamber.defaults.field.fallbackModel": "Yedek model",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "Yok",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "Yedek model düşünmesi",
   "settings.ohpichamber.defaults.newSessionsTitle": "Yeni oturumlar",
   "settings.ohpichamber.defaults.field.model": "Model",
   "settings.ohpichamber.defaults.field.agent": "Agent",
@@ -8934,8 +8925,6 @@ export const dict = {
   "settings.ohpichamber.defaults.warming.failed": "Kaydedildi; etkin işçiler bu modu uygulayamadı.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "Kaydedildi; bu modu uygulayacak etkin işçi yok.",
   "settings.ohpichamber.defaults.warming.partialWrite": "Yerel yapılandırma kaydedildi, ancak revizyon kesinleştirilemedi ve canlı uygulama başlatılmadı. Bu ayarı yeniden değiştirmeden önce sayfayı yenileyin.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "Modeli geçersiz kıl",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "İnceleme turu modeli",
   "settings.ohpichamber.defaults.option.defaultLowercase": "varsayılan",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",

@@ -32,7 +32,6 @@ import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
-import { memoryDreamingI18n } from './memory-dreaming.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
 import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
@@ -245,7 +244,6 @@ const part1 = {
   ...imageToolI18n.nl,
   ...sharePagesI18n.nl,
   ...receivedPagesI18n.nl,
-  ...memoryDreamingI18n.nl,
   ...usageToolI18n.nl,
   ...externalOpenCodePluginI18n.nl,
   ...ohpichamberToolsLayoutI18n.nl,
@@ -3004,7 +3002,6 @@ const part2 = {
   "commandPalette.item.showContextUsage": "Contextgebruik tonen",
   "commandPalette.item.toggleTerminal": "Terminal tonen of verbergen",
   "commandPalette.item.cycleTheme": "Thema wisselen",
-  "commandPalette.item.showOpenCodeStatus": "Diagnostische tijdlijn tonen",
   "commandPalette.item.toggleMemoryDebug": "Debugpaneel voor geheugen tonen of verbergen",
   "commandPalette.item.pinSession": "Sessie vastzetten of opheffen",
   "commandPalette.item.copySessionId": "Sessie-ID kopiëren",
@@ -5925,7 +5922,6 @@ const part3 = {
   "settings.ohpichamber.defaults.field.defaultModel": "Standaardmodel",
   "settings.ohpichamber.defaults.field.defaultThinking": "Standaard denken",
   "settings.ohpichamber.defaults.field.thinkingPlaceholder": "Denken",
-  "settings.ohpichamber.defaults.field.defaultAgent": "Standaardagent",
   "settings.ohpichamber.defaults.field.autoApplyAgentModel": "Geconfigureerd model van agent automatisch toepassen",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelAria": "Geconfigureerd model van agent automatisch toepassen",
   "settings.ohpichamber.defaults.field.autoApplyAgentModelInfo": "Wanneer een agent voor een nieuwe sessie wordt gekozen, start deze met het model dat door die agent is vastgezet.",
@@ -5936,8 +5932,6 @@ const part3 = {
   "settings.ohpichamber.defaults.field.sessionWarming": "Promptcache opwarmen voor werkruimte",
   "settings.ohpichamber.defaults.field.sessionWarmingInfo": "Gebruikt de ingebouwde promptcache-opwarming voor deze werkruimte. Verzoeken kunnen kosten met zich meebrengen; de ingestelde modus garandeert geen cachetreffer of actieve uitvoering.",
   "settings.ohpichamber.defaults.field.showDeletionDialog": "Verwijderdialoog tonen",
-  "settings.ohpichamber.defaults.smallModel.thinking": "Denken",
-  "settings.ohpichamber.defaults.walkthroughModel.usesSmallModel": "Klein model",
   "settings.ohpichamber.defaults.field.openFilesPreviewAria": "Bestanden die een preview hebben, in previewmodus openen",
   "settings.ohpichamber.defaults.field.openFilesPreview": "Bestanden die een preview hebben, in previewmodus openen",
   "settings.ohpichamber.defaults.option.default": "Standaard",
@@ -8203,9 +8197,6 @@ const part4 = {
   "settings.providers.accounts.info": "Chats gebruiken het actieve account. Een nieuw toegevoegd account wordt het actieve account.",
   "settings.providers.accounts.add": "Account toevoegen",
   "settings.providers.accounts.active": "Actief",
-  "settings.ohpichamber.defaults.field.fallbackModel": "Terugvalmodel",
-  "settings.ohpichamber.defaults.field.fallbackModelNone": "Geen",
-  "settings.ohpichamber.defaults.field.fallbackThinking": "Denken van terugvalmodel",
   "settings.ohpichamber.defaults.newSessionsTitle": "Nieuwe sessies",
   "settings.ohpichamber.defaults.field.model": "Model",
   "settings.ohpichamber.defaults.field.agent": "Agent",
@@ -8943,8 +8934,6 @@ const part4 = {
   "settings.ohpichamber.defaults.warming.failed": "Opgeslagen; actieve werkprocessen konden deze modus niet toepassen.",
   "settings.ohpichamber.defaults.warming.noActiveWorkers": "Opgeslagen; geen actieve werkprocessen om deze modus op toe te passen.",
   "settings.ohpichamber.defaults.warming.partialWrite": "De ingebouwde configuratie is opgeslagen, maar de revisie kon niet worden vastgelegd en de live toepassing is niet gestart. Laad opnieuw voordat u deze instelling weer wijzigt.",
-  "settings.ohpichamber.defaults.smallModel.overrideModel": "Model overschrijven",
-  "settings.ohpichamber.defaults.walkthroughModel.overrideModel": "Rondleidingsmodel",
   "settings.ohpichamber.defaults.option.defaultLowercase": "standaard",
   "settings.github.page.accountSource.oauth": "OAuth",
   "settings.github.page.accountSource.cli": "CLI",

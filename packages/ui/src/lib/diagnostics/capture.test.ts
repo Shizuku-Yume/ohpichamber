@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolver } from '@/lib/runtime-url';
-import { classifyStartError, isLocalDiagnosticRuntime, startDiagnosticCapture } from './capture';
+import { isLocalDiagnosticRuntime, startDiagnosticCapture } from './capture';
 import { buildDiagnosticLog, parseFileDiagnostics } from './export';
 import { clearDiagnosticEvents, formatDiagnosticEvents, getDiagnosticEvents, recordDiagnosticEvent } from './timeline';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -50,10 +50,8 @@ describe('local diagnostic runtime', () => {
         const url = new URL(input instanceof Request ? input.url : input.toString());
         requested.push(url.pathname);
         if (url.pathname === '/health') return Response.json({
-          openCodeRunning: false, isOpenCodeReady: false, openCodePort: 4096,
-          opencodeBinarySource: 'path', opencodeLaunchWrapperType: 'bun-shebang',
-          lastOpenCodeError: 'spawn /home/private-user/.bun/bin/opencode ENOENT',
-          lastOpenCodeHealthFailure: { at: new Date().toISOString(), class: 'connection_refused' },
+          status: 'ok', timestamp: new Date().toISOString(), ohpichamberVersion: '3.0.0', runtime: 'web',
+          agentService: { phase: 'ready' },
         });
         if (url.pathname === '/api/info') return Response.json({ version: '2.0.31', paths: { home: '/home/private-user' } });
         return new Response('upstream secret-123', { status: 503 });
@@ -63,10 +61,8 @@ describe('local diagnostic runtime', () => {
       recordSessionError({ sessionId: 'ses_privateR', directory: '/private/path-R', name: 'provider.auth', message: 'Bearer secret-456' });
 
       const output = await buildDiagnosticLog();
-      expect(output).toContain('OpenCode: 2.0.31, binary source=path, wrapper=bun-shebang');
-      expect(output).toContain('Last OpenCode start error: binary not found');
-      expect(output).toContain('Current health: HTTP 200, OpenCode running=false, ready=false');
-      expect(output).toContain('[OpenCode process] health failed: connection_refused');
+      expect(output).toContain('Agent service: ready');
+      expect(output).toContain('Current health: HTTP 200, status=ok, agent service=ready');
       expect(output).toContain('[OpenCode API] info probe method=GET route=/api/info function=probeOpenCode http=200 content=json');
       expect(output).toContain('[OpenCode API] provider probe method=GET route=/api/provider function=probeOpenCode http=503');
       expect(output).toContain('- Local log files, server journal and SSH manager: skipped on a remote runtime');
@@ -79,12 +75,12 @@ describe('local diagnostic runtime', () => {
       expect(failed).toContain('Current health: unavailable (health request failed or response invalid)');
       expect(failed).toContain('[server] health probe failed');
       expect(failed).toContain('[OpenCode API] info probe failed method=GET route=/api/info function=probeOpenCode reason=transport');
-      expect(failed).toContain('OpenCode: unknown\n');
+      expect(failed).toContain('Agent service: unknown');
       expect(/private|devbox/.test(failed)).toBe(false);
 
       globalThis.fetch = async () => {
         Object.assign(globalThis.window, { __OHPICHAMBER_API_BASE_URL__: 'https://other-runtime.example' });
-        return Response.json({ openCodeRunning: true, isOpenCodeReady: true });
+        return Response.json({ status: 'ok' });
       };
       const switched = await buildDiagnosticLog();
       expect(switched).toContain('Export interrupted: the active runtime changed while it was collected');
@@ -432,10 +428,8 @@ describe('local diagnostic runtime', () => {
       globalThis.fetch = async (input) => {
         const url = new URL(input instanceof Request ? input.url : input.toString());
         if (url.pathname === '/health') return Response.json({
-          openCodeRunning: true, isOpenCodeReady: false, openCodePort: 5001,
-          openCodeSecureConnection: true, opencodeViaWsl: false,
-          opencodeBinarySource: 'bundled', opencodeLaunchWrapperType: 'node-launcher',
-          lastOpenCodeError: 'OpenCode process exited before serving with code 1. Binary used: /private/file. stderr:\nBearer secret-123',
+          status: 'ok', timestamp: new Date().toISOString(), ohpichamberVersion: '3.0.0', runtime: 'web',
+          agentService: { phase: 'ready', pid: 1234, port: 45207 },
         });
         if (url.pathname === '/api/info') return Response.json({ version: '2.0.31', paths: { home: '/private/file' } });
         if (url.pathname === '/api/diagnostics/local-files') return Response.json({
@@ -446,9 +440,8 @@ describe('local diagnostic runtime', () => {
       };
       clearDiagnosticEvents();
       const output = await buildDiagnosticLog();
-      expect(output).toContain('Current health: HTTP 200, OpenCode running=true, ready=false, secure=true, port=5001, WSL=false');
-      expect(output).toContain('OpenCode: 2.0.31, binary source=bundled, wrapper=node-launcher');
-      expect(output).toContain('Last OpenCode start error: exited before serving (code 1)');
+      expect(output).toContain('Current health: HTTP 200, status=ok, agent service=ready');
+      expect(output).toContain('Agent service: ready');
       expect(output).toContain('[server] health probe http=200 timeMs=');
       expect(output).toContain('[OpenCode API] info probe method=GET route=/api/info function=probeOpenCode http=200 content=json timeMs=');
       expect(output).toContain('[proxy] error: api proxy failed method=GET route=/api/info function=onApiProxyError class=connection_refused message="connect ECONNREFUSED [address]"');
@@ -464,8 +457,7 @@ describe('local diagnostic runtime', () => {
       };
       const failed = await buildDiagnosticLog();
       expect(failed).toContain('Current health: unavailable (health request failed or response invalid)');
-      expect(failed).toContain('OpenCode: unknown\n');
-      expect(failed).toContain('Last OpenCode start error: unknown');
+      expect(failed).toContain('Agent service: unknown');
       expect(failed).toContain('[server] health probe http=503 timeMs=');
       expect(failed).not.toContain('secret-789');
 
@@ -523,12 +515,5 @@ describe('local diagnostic runtime', () => {
       setRuntimeUrlResolver(originalResolver);
       Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
     }
-  });
-
-  test('names the kind of a startup error without its paths or process output', () => {
-    expect(classifyStartError('OpenCode process exited before serving with signal SIGKILL. Binary used: /Users/me/bin/opencode.')).toBe('exited before serving (signal SIGKILL)');
-    expect(classifyStartError('spawn /Users/me/bin/opencode ENOENT')).toBe('binary not found');
-    expect(classifyStartError('External OpenCode server on port 4096 is not responding')).toBe('external server not responding');
-    expect(classifyStartError('token=secret-123')).toBe('unclassified');
   });
 });

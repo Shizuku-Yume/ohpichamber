@@ -21,12 +21,22 @@ import type { ContextZonePlacement } from '@/lib/workspace/zones';
 export const uiStorePersistOptions = {
   name: 'ui-store',
   storage: createDeferredSafeJSONStorage(),
-  version: 31,
+  version: 32,
   migrate: (persistedState, version) => {
     if (!persistedState || typeof persistedState !== 'object') {
       return persistedState;
     }
     const state = persistedState as Record<string, unknown>;
+
+    if (version < 32) {
+      delete state.agentMemoryToolEnabled;
+      delete state.agentImageToolEnabled;
+      delete state.agentImageModel;
+      delete state.agentMemoryDreamingEnabled;
+      delete state.agentMemoryDreamingModel;
+      delete state.agentMemoryDreamingVariant;
+      delete state.agentMemoryViewedAt;
+    }
 
     if (version < 31) {
       const legacyActivityRenderMode = z.enum(['text', 'summary']).safeParse(state.activityRenderMode);
@@ -420,24 +430,17 @@ export const uiStorePersistOptions = {
     messageSearchEnabled: state.messageSearchEnabled,
     messageSearchReasoningEnabled: state.messageSearchReasoningEnabled,
     browserProvider: state.browserProvider,
-    agentMemoryToolEnabled: state.agentMemoryToolEnabled,
     agentKnowledgeToolEnabled: state.agentKnowledgeToolEnabled,
     agentNotifyToolEnabled: state.agentNotifyToolEnabled,
     agentUsageToolEnabled: state.agentUsageToolEnabled,
     agentTerminalToolEnabled: state.agentTerminalToolEnabled,
     agentActionsToolEnabled: state.agentActionsToolEnabled,
     agentScriptWaitsEnabled: state.agentScriptWaitsEnabled,
-    agentImageToolEnabled: state.agentImageToolEnabled,
-    agentImageModel: state.agentImageModel,
-    agentMemoryDreamingEnabled: state.agentMemoryDreamingEnabled,
-    agentMemoryDreamingModel: state.agentMemoryDreamingModel,
-    agentMemoryDreamingVariant: state.agentMemoryDreamingVariant,
     agentRenderToolEnabled: state.agentRenderToolEnabled,
     agentSecretToolEnabled: state.agentSecretToolEnabled,
     agentWorkflowToolEnabled: state.agentWorkflowToolEnabled,
     isolatedSpacesEnabled: state.isolatedSpacesEnabled,
     permissionDefaultMode: state.permissionDefaultMode,
-    agentMemoryViewedAt: state.agentMemoryViewedAt,
     inputSpellcheckEnabled: state.inputSpellcheckEnabled,
     largeTextPasteBehavior: state.largeTextPasteBehavior,
     documentAttachBehavior: state.documentAttachBehavior,

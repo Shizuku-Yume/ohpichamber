@@ -183,36 +183,27 @@ const probeOpenCode = async (): Promise<OpenCodeProbe[]> => {
 
 declare const __APP_VERSION__: string | undefined;
 
-const formatEnvironment = (health: DiagnosticHealthSample | null, openCodeVersion: string | undefined): string[] => [
+const formatEnvironment = (health: DiagnosticHealthSample | null): string[] => [
   `OhPiChamber: ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'unknown'} (${canUseElectronDesktopIPC() ? 'desktop' : 'web'})`,
   `Platform: ${navigator.userAgent}`,
-  // An engine-shaped Host still reports its engine; the fork's Host does not run one.
-  ...(health && health.status !== null
-    ? [`Agent service: ${health.agentService ?? 'unknown'}`]
-    : [
-      `OpenCode: ${openCodeVersion ?? 'unknown'}${health ? `, binary source=${health.binarySource}, wrapper=${health.wrapper}` : ''}`,
-      `Last OpenCode start error: ${health ? health.lastError ?? 'none' : 'unknown'}`,
-    ]),
+  `Agent service: ${health?.agentService ?? 'unknown'}`,
 ];
 
 const formatHealth = (health: DiagnosticHealthSample | null): string => {
   if (!health) return 'unavailable (health request failed or response invalid)';
-  if (health.status !== null) {
-    return `HTTP ${health.http}, status=${health.status}, agent service=${health.agentService ?? 'unknown'}`;
-  }
-  return `HTTP ${health.http}, OpenCode running=${health.running}, ready=${health.ready}, secure=${health.secure}, port=${health.port ?? 'unknown'}, WSL=${health.wsl}`;
+  return `HTTP ${health.http}, status=${health.status}, agent service=${health.agentService ?? 'unknown'}`;
 };
 
-const formatLog = (at: number, health: DiagnosticHealthSample | null, openCodeVersion: string | undefined, coverage: string[], events: DiagnosticEvent[]): string =>
-  `OhPiChamber diagnostic timeline\nGenerated: ${new Date(at).toISOString()}\n${formatEnvironment(health, openCodeVersion).join('\n')}\n\nCurrent health: ${formatHealth(health)}\n\nSources:\n${coverage.map((item) => `- ${item}`).join('\n')}\n\nEvents (${events.length}):\n${formatDiagnosticEvents(events)}`;
+const formatLog = (at: number, health: DiagnosticHealthSample | null, coverage: string[], events: DiagnosticEvent[]): string =>
+  `OhPiChamber diagnostic timeline\nGenerated: ${new Date(at).toISOString()}\n${formatEnvironment(health).join('\n')}\n\nCurrent health: ${formatHealth(health)}\n\nSources:\n${coverage.map((item) => `- ${item}`).join('\n')}\n\nEvents (${events.length}):\n${formatDiagnosticEvents(events)}`;
 
-const runtimeChanged = () => `OhPiChamber diagnostic timeline\nGenerated: ${new Date().toISOString()}\n${formatEnvironment(null, undefined).slice(0, 2).join('\n')}\n\nSources:\n- Export interrupted: the active runtime changed while it was collected; export again\n\nEvents (0):\n`;
+const runtimeChanged = () => `OhPiChamber diagnostic timeline\nGenerated: ${new Date().toISOString()}\n${formatEnvironment(null).slice(0, 2).join('\n')}\n\nSources:\n- Export interrupted: the active runtime changed while it was collected; export again\n\nEvents (0):\n`;
 
 const buildRemoteDiagnosticLog = async (): Promise<string> => {
   const scope = getRuntimeKey();
   const events: DiagnosticEvent[] = [];
   const [health, probes] = await Promise.all([
-    readServerHealth((event) => events.push(event), { repeatHistory: true }),
+    readServerHealth((event) => events.push(event)),
     probeOpenCode(),
   ]);
   if (getRuntimeKey() !== scope) return runtimeChanged();
@@ -224,7 +215,7 @@ const buildRemoteDiagnosticLog = async (): Promise<string> => {
     'OpenCode log files and output: not read; the startup screen shows the last start error in full',
   ];
   const at = Date.now();
-  return formatLog(at, health, probes.find((probe) => probe.version)?.version, coverage,
+  return formatLog(at, health, coverage,
     mergeDiagnosticEvents(events, probes.map((probe) => probe.event)));
 };
 
@@ -233,7 +224,6 @@ export async function buildDiagnosticLog(): Promise<string> {
   const scope = getRuntimeKey();
   recordDiagnosticEvent({ at: Date.now(), source: 'ui', action: 'diagnostic export requested' });
   const [health, probes] = await Promise.all([sampleServerHealth(), probeOpenCode()]);
-  const openCodeVersion = probes.find((probe) => probe.version)?.version;
   const at = Date.now();
   let files: FileDiagnostics | null = null;
   try { files = await collectFiles(); } catch { /* Include all other sources and mark files unavailable. */ }
@@ -265,7 +255,7 @@ export async function buildDiagnosticLog(): Promise<string> {
   coverage.push(`UI/renderer buffer: 1,500 events or 24 hours; ${getDiagnosticOmittedCount()} older events omitted`);
   coverage.push('Server journal: bounded history of OpenCode lifecycle transitions and failed HTTP responses');
   const events = mergeDiagnosticEvents(files?.events ?? [], getDiagnosticEvents(), buffered, probes.map((probe) => probe.event));
-  return formatLog(at, health, openCodeVersion, coverage, events);
+  return formatLog(at, health, coverage, events);
 }
 
 /**

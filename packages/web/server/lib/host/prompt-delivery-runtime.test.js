@@ -14,14 +14,6 @@ describe('createHostPromptDeliveryRuntime', () => {
 
   const setup = (overrides = {}) => {
     const resolveSessionScope = vi.fn(async (sessionId) => (sessionId === 'ses_1' ? scope : null));
-    const resolveAutoSelection = vi.fn(async ({ model }) => {
-      if (model?.providerId !== 'ohpichamber' || model?.modelId !== 'auto') return null;
-      return {
-        model: { providerId: 'anthropic', modelId: 'claude-3-7-sonnet', reasoningEffort: 'high' },
-        agent: null,
-        decision: { category: 'hard' },
-      };
-    });
     const resolvePendingForSession = vi.fn(async () => ({ text: '', signature: '' }));
     const markUserMessageSent = vi.fn();
     const scheduledTasksRuntime = {
@@ -31,7 +23,6 @@ describe('createHostPromptDeliveryRuntime', () => {
 
     const runtime = createHostPromptDeliveryRuntime({
       resolveSessionScope,
-      routingRuntime: { resolveAutoSelection },
       sessionKnowledgeRuntime: { resolvePendingForSession },
       sessionRuntime: { markUserMessageSent },
       scheduledTasksRuntime,
@@ -41,36 +32,29 @@ describe('createHostPromptDeliveryRuntime', () => {
     return {
       runtime,
       resolveSessionScope,
-      resolveAutoSelection,
       resolvePendingForSession,
       markUserMessageSent,
     };
   };
 
-  it('captures an ohpichamber/auto prompt by rewriting providerId, modelId, and reasoningEffort with null agentId', async () => {
-    const { runtime, resolveAutoSelection } = setup();
+  it('passes prompt model options through verbatim without rewriting them', async () => {
+    // With Auto model routing deleted the Host no longer resolves a model at the
+    // send boundary: whatever selection the caller resolved — already the
+    // default model when nothing was chosen — is forwarded untouched.
+    const { runtime } = setup();
 
     const request = PromptRequestSchema.parse({
       input: { text: 'implement complex feature', attachments: [], context: [] },
       options: {
-        providerId: 'ohpichamber',
-        modelId: 'auto',
+        providerId: 'anthropic',
+        modelId: 'claude-3-7-sonnet',
         agentId: null,
         variant: null,
-        reasoningEffort: null,
+        reasoningEffort: 'high',
       },
     });
 
     const captured = await runtime.capturePrompt(scope, request);
-
-    expect(resolveAutoSelection).toHaveBeenCalledWith({
-      sessionId: 'ses_1',
-      directory: '/repo',
-      workspaceId: 'ws_1',
-      model: { providerId: 'ohpichamber', modelId: 'auto' },
-      agent: null,
-      requestText: 'implement complex feature',
-    });
 
     expect(captured.options).toMatchObject({
       providerId: 'anthropic',
@@ -84,8 +68,8 @@ describe('createHostPromptDeliveryRuntime', () => {
     expect(() => assertRootPromptAdmission(captured)).not.toThrow();
   });
 
-  it('leaves non-auto prompt options intact while enforcing null agentId admission', async () => {
-    const { runtime, resolveAutoSelection } = setup();
+  it('leaves prompt options intact while enforcing null agentId admission', async () => {
+    const { runtime } = setup();
 
     const request = PromptRequestSchema.parse({
       input: { text: 'simple question', attachments: [], context: [] },
@@ -100,7 +84,6 @@ describe('createHostPromptDeliveryRuntime', () => {
 
     const captured = await runtime.capturePrompt(scope, request);
 
-    expect(resolveAutoSelection).toHaveBeenCalled();
     expect(captured.options).toMatchObject({
       providerId: 'openai',
       modelId: 'gpt-4o',

@@ -306,7 +306,7 @@ function createConnectUrlCommand({ serveCommand }: ConnectUrlCommandDependencies
     const relay = await buildRelayPairingCandidate();
     if (options.relay && !relay.candidate) {
       throw new TunnelCliError(
-        'No relay URL is configured. Set OHPICHAMBER_RELAY_URL or privateRelay.relayUrl in settings.json.',
+        'No relay URL is configured. Set privateRelay.relayUrl in settings.json.',
         EXIT_CODE.USAGE_ERROR,
       );
     }

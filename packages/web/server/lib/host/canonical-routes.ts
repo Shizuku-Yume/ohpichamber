@@ -54,7 +54,6 @@ const CredentialErrorSchema = z.object({
 const BodyErrorTypeSchema = z.object({ type: z.string() });
 const PluginTargetSchema = z.object({ target: z.object({ name: z.string() }) });
 const ExtensionTargetSchema = z.object({ extensionId: z.string() });
-const ActionFieldSchema = z.object({ action: z.string() });
 const WorkspaceIdFieldSchema = z.object({ workspaceId: z.string() });
 const ProviderIdFieldSchema = z.object({ providerId: z.string() });
 const WebSearchWorkspaceResultSchema = z.object({

@@ -1490,6 +1490,37 @@ describe('authoritative idle clears stale busy', () => {
     expect(releaseCalls).toEqual(['ses_1']);
   });
 
+  test('a busy session with a genuinely running snapshot keeps its lease; once idle the sweep releases it', async () => {
+    // The redesign's central invariant: the busy marker never overrides a live
+    // run, and the lease survives while the snapshot corroborates it. With a
+    // running snapshot the sweep must NOT release; once the snapshot goes idle
+    // the same sweep releases.
+    const running = snap('ses_1', { session: { runtimeStatus: 'running', activeRunId: 'run_1' } });
+    // The schema requires the activeRun record to corroborate the live identity.
+    running.activeRun = { runId: 'run_1', sessionId: 'ses_1', origin: 'host', status: 'running', createdAt: 1 };
+    const h = harness({ sessions: { ses_1: running } });
+    const { retainCalls, releaseCalls } = makeLeaseHarness(h);
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'), scope);
+    await settle();
+    expect(retainCalls).toEqual(['ses_1']);
+    // Several sweep rounds while the snapshot is running: no release.
+    for (let round = 0; round < 2; round += 1) {
+      h.advance(SESSION_EVENT_SWEEP_INTERVAL_MS + 500);
+      h.fireTimers();
+      await settle();
+    }
+    expect(releaseCalls).toEqual([]);
+    // The run ends and the snapshot goes idle with no active run: now the sweep releases.
+    running.session.runtimeStatus = 'idle';
+    running.session.activeRunId = null;
+    running.activeRun = null;
+    h.advance(SESSION_EVENT_SWEEP_INTERVAL_MS + 500);
+    h.fireTimers();
+    await settle();
+    expect(releaseCalls).toEqual(['ses_1']);
+  });
+
   test('a failed retain drops the observed entry so the next accepted run retains again', async () => {
     // Regression: a rejected retainSession left the entry in observedSessions,
     // so `observedSessions.has()` stayed true and no later run re-observed.

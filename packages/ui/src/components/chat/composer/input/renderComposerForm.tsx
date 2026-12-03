@@ -81,7 +81,7 @@ type Dependencies = {
     sendActions: Pick<ReturnType<typeof useComposerSendActions>, 'handlePrimaryAction' | 'handlePresetChipSubmit'>;
     expansion: Pick<ReturnType<typeof useComposerExpansion>, 'isDesktopExpanded' | 'isMobileExpanded' | 'isComposerExpanded'>;
     preferences: Pick<ReturnType<typeof useComposerPreferences>, 'isMobile' | 'inputBarOffset' | 'currentTheme' | 'chatInputRadius' | 'hasHardwareKeyboard' | 'mobileReturnKeySends' | 'inputSpellcheckEnabled'>;
-    draftTarget: Pick<ReturnType<typeof useComposerDraftTarget>, 'showDesktopDraftPresentation' | 'draftPresentationClassName' | 'draftHeading' | 'draftProjectLabel' | 'showDraftTargetSelectors' | 'selectedDraftProject' | 'draftProjects' | 'selectedDraftDirectory' | 'selectedDraftBranchLabel' | 'selectedDraftBranchIsKnown' | 'selectedDraftDirectoryHasUncommittedChanges' | 'projectRootBranchOption' | 'worktreeBranchOptions' | 'spaceBranchOptions' | 'draftBranchItems' | 'shouldShowDraftBranchSelector' | 'handleDraftProjectChange' | 'handleDraftDirectoryChange' | 'refreshDraftTarget' | 'handleCreateSpace' | 'handleCreateCustomWorktree' | 'handleMobileDraftPickerChange'>;
+    draftTarget: Pick<ReturnType<typeof useComposerDraftTarget>, 'showDesktopDraftPresentation' | 'draftPresentationClassName' | 'draftHeading' | 'draftProjectLabel' | 'showDraftTargetSelectors' | 'selectedDraftProject' | 'draftProjects' | 'selectedDraftDirectory' | 'selectedDraftBranchLabel' | 'selectedDraftBranchIsKnown' | 'selectedDraftDirectoryHasUncommittedChanges' | 'projectRootBranchOption' | 'worktreeBranchOptions' | 'draftBranchItems' | 'shouldShowDraftBranchSelector' | 'handleDraftProjectChange' | 'handleDraftDirectoryChange' | 'refreshDraftTarget' | 'handleCreateCustomWorktree' | 'handleMobileDraftPickerChange'>;
     controls: Pick<ReturnType<typeof useComposerControls>, 'abortShortcutReaches' | 'pillText' | 'footerIconButtonClass' | 'iconSizeClass' | 'sendIconSizeClass' | 'stopIconSizeClass' | 'openMobileAttachSheet' | 'toggleDictation' | 'desktopDictating' | 'iconButtonBaseClass' | 'goalObjectiveLength' | 'footerPaddingClass' | 'shownPermissionMode' | 'isPermissionAutoAcceptInteractive' | 'handlePermissionModeCycle' | 'setDesktopDictating' | 'waitingForAgent' | 'footerGapClass'>;
     props: Pick<ChatInputProps, 'draftPresentationExiting' | 'onOpenSettings'>;
     mobileShell: Pick<ReturnType<typeof useComposerMobileShell>, 'mobileComposerExpanded' | 'mobileShell'>;
@@ -146,7 +146,7 @@ export function renderComposerForm({
         selectedDraftBranchLabel, selectedDraftBranchIsKnown,
         selectedDraftDirectoryHasUncommittedChanges, projectRootBranchOption, worktreeBranchOptions,
         draftBranchItems, shouldShowDraftBranchSelector, handleDraftProjectChange,
-        handleDraftDirectoryChange, handleCreateSpace, handleCreateCustomWorktree,
+        handleDraftDirectoryChange, handleCreateCustomWorktree,
         handleMobileDraftPickerChange,
     } = draftTarget;
     const {
@@ -170,7 +170,7 @@ export function renderComposerForm({
         dictationHeightLimit, useCompactChatPlaceholder, handleDictationContentHeightChange,
     } = editorActions;
     const {
-        handleCommandSelect, handleSkillSelect, 
+        handleCommandSelect, handleSkillSelect,
         handleFileSelect, handleExtensionMentionSelect,
         handleEmojiSelect,
     } = completions;
@@ -230,28 +230,27 @@ export function renderComposerForm({
             ) : null}
             <div className={cn('chat-input-column relative overflow-visible', isComposerExpanded && 'flex flex-1 min-h-0 flex-col')}>
                 {!mobileCommentActive ? (<>
-                <ComposerDraftTargets
-                            isMobile={isMobile}
-                            showSelectors={showDraftTargetSelectors}
-                            exiting={draftPresentationExiting ?? false}
-                            presentationClassName={draftPresentationClassName}
-                            onOpenPicker={handleMobileDraftPickerChange}
-                            projects={draftProjects}
-                            selectedProject={selectedDraftProject}
-                            selectedDirectory={selectedDraftDirectory}
-                            selectedBranchLabel={selectedDraftBranchLabel}
-                            selectedBranchIsKnown={selectedDraftBranchIsKnown}
-                            hasUncommittedChanges={selectedDraftDirectoryHasUncommittedChanges}
-                            projectRootBranchOption={projectRootBranchOption}
-                            worktreeBranchOptions={worktreeBranchOptions}
-                            branchItems={draftBranchItems}
-                            showBranchSelector={shouldShowDraftBranchSelector}
-                            onProjectChange={handleDraftProjectChange}
-                            onDirectoryChange={handleDraftDirectoryChange}
-                            onCreateSpace={handleCreateSpace}
-                            onCreateCustomWorktree={handleCreateCustomWorktree}
-                            theme={currentTheme}
-                />
+                    <ComposerDraftTargets
+                        isMobile={isMobile}
+                        showSelectors={showDraftTargetSelectors}
+                        exiting={draftPresentationExiting ?? false}
+                        presentationClassName={draftPresentationClassName}
+                        onOpenPicker={handleMobileDraftPickerChange}
+                        projects={draftProjects}
+                        selectedProject={selectedDraftProject}
+                        selectedDirectory={selectedDraftDirectory}
+                        selectedBranchLabel={selectedDraftBranchLabel}
+                        selectedBranchIsKnown={selectedDraftBranchIsKnown}
+                        hasUncommittedChanges={selectedDraftDirectoryHasUncommittedChanges}
+                        projectRootBranchOption={projectRootBranchOption}
+                        worktreeBranchOptions={worktreeBranchOptions}
+                        branchItems={draftBranchItems}
+                        showBranchSelector={shouldShowDraftBranchSelector}
+                        onProjectChange={handleDraftProjectChange}
+                        onDirectoryChange={handleDraftDirectoryChange}
+                        onCreateCustomWorktree={handleCreateCustomWorktree}
+                        theme={currentTheme}
+                    />
                 </>) : null}
                 <div
                     data-dictation-host="true"
@@ -261,283 +260,283 @@ export function renderComposerForm({
                         isMobileExpanded && 'flex min-h-0 flex-1 flex-col',
                     )}
                 >
-                {messageSelectionActive && currentSessionId ? (
-                    <MessageSelectionBar
-                        sessionId={currentSessionId}
-                        directory={chatColumnSession?.directory ?? currentSessionDirectoryForSync ?? currentDirectory ?? null}
-                        isMobile={isMobile}
-                        radius={chatInputRadius}
-                    />
-                ) : mobileCommentActive && mobileComment.draft.status === 'open' ? (
-                    <MobileCommentComposer
-                        key={mobileComment.draft.generation}
-                        draft={mobileComment.draft}
-                        theme={currentTheme}
-                        handlers={mobileComment.handlers}
-                    />
-                ) : isMobile && !mobileComposerExpanded && !isBtwActive ? (
-                    <MobilePillComposer
-                        message={pillText}
-                        messageContent={withAttachmentChips(pillText, attachmentFilenames, 'pill')}
-                        sessionId={currentSessionId}
-                        newSessionDraftOpen={newSessionDraftOpen}
-                        hasContent={Boolean(hasContent) && !pendingFirstSend}
-                        canAbort={canAbort}
-                        footerIconButtonClass={footerIconButtonClass}
-                        iconSizeClass={iconSizeClass}
-                        sendIconSizeClass={sendIconSizeClass}
-                        stopIconSizeClass={stopIconSizeClass}
-                        topRow={composerTopRows}
-                        attachments={(
-                            contextRows ? <div className="px-3 pt-1">{contextRows}</div> : null
-                        )}
-                        bottomRow={mobileModelAgentRow}
-                        onExpand={mobileShell.expand}
-                        onPrimaryAction={handlePrimaryAction}
-                        onPickLocalFiles={handlePickLocalFiles}
-                        onOpenGitHubPicker={openGitHubPicker}
-                        repositoryProvider={repositoryProvider ?? undefined}
-                        trackerPickers={trackerPickers}
-                        onOpenAttachSheet={openMobileAttachSheet}
-                        onStartDictation={toggleDictation}
-                        onAbort={handleAbort}
-                    />
-                ) : (
-                <>
-                <div
-                    className={cn('relative', isComposerExpanded && 'flex flex-1 min-h-0 flex-col')}
-                >
-                    {largeTextPasteOffer ? (
-                        <LargeTextPasteChoice
-                            key={largeTextPasteOffer.id}
-                            kind={largeTextPasteOffer.kind}
-                            takeFocus={!isMobile}
-                            expanded={isComposerExpanded}
-                            onChoose={(action, explicitlyChosen) => largeTextPasteOffer.resolve(action, explicitlyChosen)}
-                            onTypeThrough={(text) => largeTextPasteOffer.resolve('inline', true, text)}
+                    {messageSelectionActive && currentSessionId ? (
+                        <MessageSelectionBar
+                            sessionId={currentSessionId}
+                            directory={chatColumnSession?.directory ?? currentSessionDirectoryForSync ?? currentDirectory ?? null}
+                            isMobile={isMobile}
+                            radius={chatInputRadius}
                         />
-                    ) : null}
-                    <ComposerAutocompletePopups
-                        open={openAutocomplete}
-                        query={autocompleteQuery}
-                        overlayPosition={autocompleteOverlayPosition}
-                        commandRef={commandRef}
-                        skillRef={skillRef}
-                        mentionRef={mentionRef}
-                        emojiRef={emojiRef}
-                        onCommandSelect={handleCommandSelect}
-                        onSkillSelect={handleSkillSelect}
-                        onFileSelect={handleFileSelect}
-                        onExtensionMentionSelect={handleExtensionMentionSelect}
-                        onEmojiSelect={handleEmojiSelect}
-                        onClose={closeAutocomplete}
-                    />
-                <div
-                    className={cn(
-                        'flex flex-col',
-                        isComposerExpanded && 'relative flex-1 min-h-0',
-                    )}
-                    style={{ borderRadius: chatInputRadius }}
-                >
-                <div
-                    className={cn(isComposerExpanded ? 'absolute inset-s-0 inset-e-0 bottom-0 h-0' : 'relative h-0')}
-                    data-prompt-history-search-anchor
-                >
-                    {isPromptHistorySearchOpen && promptHistorySearch ? (
-                        <PromptHistorySearchPanel
-                            history={historyValues}
-                            initialQuery={promptHistorySearch.initialQuery}
-                            olderRequest={promptHistorySearch.olderRequest}
-                            onPick={pickPromptHistoryCandidate}
-                            onClose={closePromptHistorySearch}
+                    ) : mobileCommentActive && mobileComment.draft.status === 'open' ? (
+                        <MobileCommentComposer
+                            key={mobileComment.draft.generation}
+                            draft={mobileComment.draft}
+                            theme={currentTheme}
+                            handlers={mobileComment.handlers}
                         />
-                    ) : null}
-                </div>
-                <div
-                    className={cn(
-                        "flex flex-col relative overflow-visible",
-                        isComposerExpanded && 'flex-1 min-h-0',
-                        'oc-surface-floating oc-composer-surface',
-                        isDragging ? "ring-2 ring-primary ring-offset-2" : 'oc-glass-floating oc-composer-sheen',
-                    )}
-                    style={{ borderRadius: chatInputRadius }}
-                    ref={dropZoneRef}
-                    data-composer-box={isMobile ? 'true' : undefined}
-                    data-dictating={desktopDictating && !isMobile && !isBtwActive ? 'true' : undefined}
-                    onDropCapture={handleDropCapture}
-                    onDragEnter={handleDragEnter}
-                    onDragOver={handleDragOver}
-                    onDragLeave={handleDragLeave}
-                    onDrop={handleDrop}
-                    onDragEnd={handleDragEnd}
-                >
-                    {isDragging && (
-                        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/90 rounded-xl">
-                            <div className="text-center">
-                                <div className="inline-flex justify-center">
-                                    <button
-                                        type="button"
-                                        className={iconButtonBaseClass}
-                                        onClick={() => handlePickLocalFiles()}
-                                        title={t('chat.chatInput.actions.attachFiles')}
-                                        aria-label={t('chat.chatInput.actions.attachFiles')}
+                    ) : isMobile && !mobileComposerExpanded && !isBtwActive ? (
+                        <MobilePillComposer
+                            message={pillText}
+                            messageContent={withAttachmentChips(pillText, attachmentFilenames, 'pill')}
+                            sessionId={currentSessionId}
+                            newSessionDraftOpen={newSessionDraftOpen}
+                            hasContent={Boolean(hasContent) && !pendingFirstSend}
+                            canAbort={canAbort}
+                            footerIconButtonClass={footerIconButtonClass}
+                            iconSizeClass={iconSizeClass}
+                            sendIconSizeClass={sendIconSizeClass}
+                            stopIconSizeClass={stopIconSizeClass}
+                            topRow={composerTopRows}
+                            attachments={(
+                                contextRows ? <div className="px-3 pt-1">{contextRows}</div> : null
+                            )}
+                            bottomRow={mobileModelAgentRow}
+                            onExpand={mobileShell.expand}
+                            onPrimaryAction={handlePrimaryAction}
+                            onPickLocalFiles={handlePickLocalFiles}
+                            onOpenGitHubPicker={openGitHubPicker}
+                            repositoryProvider={repositoryProvider ?? undefined}
+                            trackerPickers={trackerPickers}
+                            onOpenAttachSheet={openMobileAttachSheet}
+                            onStartDictation={toggleDictation}
+                            onAbort={handleAbort}
+                        />
+                    ) : (
+                        <>
+                            <div
+                                className={cn('relative', isComposerExpanded && 'flex flex-1 min-h-0 flex-col')}
+                            >
+                                {largeTextPasteOffer ? (
+                                    <LargeTextPasteChoice
+                                        key={largeTextPasteOffer.id}
+                                        kind={largeTextPasteOffer.kind}
+                                        takeFocus={!isMobile}
+                                        expanded={isComposerExpanded}
+                                        onChoose={(action, explicitlyChosen) => largeTextPasteOffer.resolve(action, explicitlyChosen)}
+                                        onTypeThrough={(text) => largeTextPasteOffer.resolve('inline', true, text)}
+                                    />
+                                ) : null}
+                                <ComposerAutocompletePopups
+                                    open={openAutocomplete}
+                                    query={autocompleteQuery}
+                                    overlayPosition={autocompleteOverlayPosition}
+                                    commandRef={commandRef}
+                                    skillRef={skillRef}
+                                    mentionRef={mentionRef}
+                                    emojiRef={emojiRef}
+                                    onCommandSelect={handleCommandSelect}
+                                    onSkillSelect={handleSkillSelect}
+                                    onFileSelect={handleFileSelect}
+                                    onExtensionMentionSelect={handleExtensionMentionSelect}
+                                    onEmojiSelect={handleEmojiSelect}
+                                    onClose={closeAutocomplete}
+                                />
+                                <div
+                                    className={cn(
+                                        'flex flex-col',
+                                        isComposerExpanded && 'relative flex-1 min-h-0',
+                                    )}
+                                    style={{ borderRadius: chatInputRadius }}
+                                >
+                                    <div
+                                        className={cn(isComposerExpanded ? 'absolute inset-s-0 inset-e-0 bottom-0 h-0' : 'relative h-0')}
+                                        data-prompt-history-search-anchor
                                     >
-                                        <Icon name="attachment-2" className={cn(iconSizeClass, 'text-current')} />
-                                    </button>
+                                        {isPromptHistorySearchOpen && promptHistorySearch ? (
+                                            <PromptHistorySearchPanel
+                                                history={historyValues}
+                                                initialQuery={promptHistorySearch.initialQuery}
+                                                olderRequest={promptHistorySearch.olderRequest}
+                                                onPick={pickPromptHistoryCandidate}
+                                                onClose={closePromptHistorySearch}
+                                            />
+                                        ) : null}
+                                    </div>
+                                    <div
+                                        className={cn(
+                                            "flex flex-col relative overflow-visible",
+                                            isComposerExpanded && 'flex-1 min-h-0',
+                                            'oc-surface-floating oc-composer-surface',
+                                            isDragging ? "ring-2 ring-primary ring-offset-2" : 'oc-glass-floating oc-composer-sheen',
+                                        )}
+                                        style={{ borderRadius: chatInputRadius }}
+                                        ref={dropZoneRef}
+                                        data-composer-box={isMobile ? 'true' : undefined}
+                                        data-dictating={desktopDictating && !isMobile && !isBtwActive ? 'true' : undefined}
+                                        onDropCapture={handleDropCapture}
+                                        onDragEnter={handleDragEnter}
+                                        onDragOver={handleDragOver}
+                                        onDragLeave={handleDragLeave}
+                                        onDrop={handleDrop}
+                                        onDragEnd={handleDragEnd}
+                                    >
+                                        {isDragging && (
+                                            <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/90 rounded-xl">
+                                                <div className="text-center">
+                                                    <div className="inline-flex justify-center">
+                                                        <button
+                                                            type="button"
+                                                            className={iconButtonBaseClass}
+                                                            onClick={() => handlePickLocalFiles()}
+                                                            title={t('chat.chatInput.actions.attachFiles')}
+                                                            aria-label={t('chat.chatInput.actions.attachFiles')}
+                                                        >
+                                                            <Icon name="attachment-2" className={cn(iconSizeClass, 'text-current')} />
+                                                        </button>
+                                                    </div>
+                                                    <p className="mt-2 typography-ui-label text-muted-foreground">
+                                                        {isInternalDrag ? t('chat.chatInput.drop.insertMention') : t('chat.chatInput.drop.attachFiles')}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className={cn('relative flex flex-col', isComposerExpanded && 'flex-1 min-h-0')} data-dictation-chain="true">
+                                            <div className={cn("overflow-hidden", isComposerExpanded && 'flex flex-1 min-h-0 flex-col')}>
+                                                {parallel.isActive ? <ParallelComposerStrip parallel={parallel} project={parallelProjectRef} /> : null}
+                                                {composerTopRows}
+                                                {contextRows ? <div className="relative z-10 px-1.5">{contextRows}</div> : null}
+                                                <div
+                                                    ref={dictationHeightHostRef}
+                                                    className={cn("relative overflow-hidden", isComposerExpanded && 'flex flex-1 min-h-0 flex-col')}
+                                                    data-composer-morph-prompt={isMobile ? 'true' : undefined}
+                                                    onDragEnter={handleDragEnter}
+                                                    onDragOver={handleDragOver}
+                                                    onDropCapture={handleDropCapture}
+                                                    onDrop={handleDrop}
+                                                    onDragEnd={handleDragEnd}
+                                                    style={dictationContentHeight !== null && !isComposerExpanded
+                                                        ? {
+                                                            minHeight: `${Math.min(
+                                                                dictationContentHeight,
+                                                                dictationHeightLimit ?? dictationContentHeight,
+                                                            )}px`,
+                                                        }
+                                                        : undefined}
+                                                >
+                                                    <ComposerEditor
+                                                        ref={composerRef}
+                                                        scriptAwareWords
+                                                        viewStore={composerViewStore}
+                                                        data-testid="chat-input"
+                                                        value={composerText.get()}
+                                                        valueRevision={editorValueRevision}
+                                                        languageContext={languageContext}
+                                                        onChange={handleEditorChange}
+                                                        onKeyDown={handleEditorKeyDown}
+                                                        onPaste={handlePaste}
+                                                        onKeyUp={handleEditorKeyUp}
+                                                        onSelectionChange={handleEditorSelectionChange}
+                                                        onFocus={mobileShell.onEditorFocus}
+                                                        onBlur={handleEditorBlur}
+                                                        placeholder={isBtwActive
+                                                            ? t('chat.btw.mainComposerPlaceholder')
+                                                            : currentSessionId || newSessionDraftOpen
+                                                                ? inputMode === 'shell'
+                                                                    ? t('chat.chatInput.placeholder.shell')
+                                                                    : t(useCompactChatPlaceholder ? 'chat.chatInput.placeholder.chatCompact' : 'chat.chatInput.placeholder.chat')
+                                                                : t('chat.chatInput.placeholder.selectSession')}
+                                                        editable={Boolean(currentSessionId || newSessionDraftOpen)}
+                                                        autoCorrect={composerAutoCorrect({ isMobile })}
+                                                        autoCapitalize={isMobile ? 'sentences' : 'none'}
+                                                        preserveDeferredEnterShift={shouldPreserveDeferredEnterShift({ isMobile, hasHardwareKeyboard })}
+                                                        returnKeySends={isMobile && mobileReturnKeySends}
+                                                        spellCheck={isMobile || inputSpellcheckEnabled}
+                                                        fillContainer={isComposerExpanded}
+                                                        maxLines={isMobile ? MAX_MOBILE_COMPOSER_LINES : MAX_VISIBLE_COMPOSER_LINES}
+                                                        boundSelector={isMobile ? '[data-composer-bound]' : undefined}
+                                                        boundGapPx={MOBILE_COMPOSER_BOUND_GAP_PX}
+                                                        className={cn(
+                                                            'min-h-[52px] px-3 relative z-10',
+                                                            isComposerExpanded
+                                                                ? cn('h-full min-h-0', isMobile ? 'py-2.5' : 'py-4')
+                                                                : isMobile
+                                                                    ? 'pt-4 pb-2.5'
+                                                                    : 'pt-4 pb-2',
+                                                            inputMode === 'shell' ? 'font-mono' : 'typography-markdown md:typography-ui-label',
+                                                        )}
+                                                    />
+                                                </div>
+                                            </div>
+                                            <ComposerFooter
+                                                isVSCode={isVSCode}
+                                                planRoleAvailable={footerModes.planRoleAvailable}
+                                                goalModeEnabled={footerModes.goalModeEnabled}
+                                                onDraftModeChange={footerModes.handleDraftModeChange}
+                                                runActive={footerModes.runActive}
+                                                mode={footerModes.mode}
+                                                draftMode={footerModes.draftMode}
+                                                draftGoalObjective={footerModes.draftGoalObjective}
+                                                isExpandedInput={footerModes.isExpandedInput}
+                                                onToggleExpandedInput={footerModes.handleToggleExpandedInput}
+                                                onQueueMessage={footerModes.handleQueueFromFooter}
+                                                isMobile={isMobile}
+                                                escapeStops={abortShortcutReaches}
+                                                sessionId={currentSessionId}
+                                                directory={currentSessionDirectoryForSync ?? currentDirectory}
+                                                newSessionDraftOpen={newSessionDraftOpen}
+                                                radius={chatInputRadius}
+                                                footerPaddingClass={footerPaddingClass}
+                                                footerGapClass={footerGapClass}
+                                                footerIconButtonClass={footerIconButtonClass}
+                                                iconSizeClass={iconSizeClass}
+                                                sendIconSizeClass={sendIconSizeClass}
+                                                stopIconSizeClass={stopIconSizeClass}
+                                                canSend={canSend}
+                                                canAbort={canAbort}
+                                                hasContent={Boolean(hasContent)}
+                                                permissionMode={shownPermissionMode}
+                                                isPermissionAutoAcceptInteractive={isPermissionAutoAcceptInteractive}
+                                                dictationActive={mobileShell.dictationActive}
+                                                onOpenSettings={onOpenSettings}
+                                                onPickLocalFiles={handlePickLocalFiles}
+                                                onOpenGitHubPicker={openGitHubPicker}
+                                                repositoryProvider={repositoryProvider ?? undefined}
+                                                trackerPickers={trackerPickers}
+                                                attachGuests={isMobile ? NO_ATTACH_GUESTS : guestAttachItems}
+                                                onOpenGuestAttach={openGuestAttach}
+                                                onOpenAttachSheet={openMobileAttachSheet}
+                                                onCyclePermissionMode={handlePermissionModeCycle}
+                                                onPrimaryAction={handlePrimaryAction}
+                                                onAbort={handleAbort}
+                                                onStartDictation={toggleDictation}
+                                                onDictationInsert={handleDictationInsert}
+                                                onDictationInsertAndSend={handleDictationInsertAndSend}
+                                                onDictationSendStart={handleDictationSendStart}
+                                                onDictationStart={markDictationStart}
+                                                onDictationContentHeightChange={handleDictationContentHeightChange}
+                                                onDictationActiveChange={setDesktopDictating}
+                                                isBtw={isBtwActive}
+                                                pinnedSelection={pinnedComposerSelection}
+                                                onRunInParallel={!isMobile && !isBtwActive && !columnPinned ? handleRunInParallel : undefined}
+                                                parallelRun={parallelRun}
+                                                waitingForAgent={waitingForAgent}
+                                            />
+                                            {mobileModelAgentRow}
+                                        </div>
+
+                                    </div>
                                 </div>
-                                <p className="mt-2 typography-ui-label text-muted-foreground">
-                                    {isInternalDrag ? t('chat.chatInput.drop.insertMention') : t('chat.chatInput.drop.attachFiles')}
-                                </p>
                             </div>
-                        </div>
+                        </>
                     )}
-
-                    <div className={cn('relative flex flex-col', isComposerExpanded && 'flex-1 min-h-0')} data-dictation-chain="true">
-                    <div className={cn("overflow-hidden", isComposerExpanded && 'flex flex-1 min-h-0 flex-col')}>
-                        {parallel.isActive ? <ParallelComposerStrip parallel={parallel} project={parallelProjectRef} /> : null}
-                        {composerTopRows}
-                        {contextRows ? <div className="relative z-10 px-1.5">{contextRows}</div> : null}
-                        <div
-                            ref={dictationHeightHostRef}
-                            className={cn("relative overflow-hidden", isComposerExpanded && 'flex flex-1 min-h-0 flex-col')}
-                            data-composer-morph-prompt={isMobile ? 'true' : undefined}
-                            onDragEnter={handleDragEnter}
-                            onDragOver={handleDragOver}
-                            onDropCapture={handleDropCapture}
-                            onDrop={handleDrop}
-                            onDragEnd={handleDragEnd}
-                            style={dictationContentHeight !== null && !isComposerExpanded
-                                ? {
-                                    minHeight: `${Math.min(
-                                        dictationContentHeight,
-                                        dictationHeightLimit ?? dictationContentHeight,
-                                    )}px`,
-                                }
-                                : undefined}
-                        >
-                            <ComposerEditor
-                                ref={composerRef}
-                                scriptAwareWords
-                                viewStore={composerViewStore}
-                                data-testid="chat-input"
-                                value={composerText.get()}
-                                valueRevision={editorValueRevision}
-                                languageContext={languageContext}
-                                onChange={handleEditorChange}
-                                onKeyDown={handleEditorKeyDown}
-                                onPaste={handlePaste}
-                                onKeyUp={handleEditorKeyUp}
-                                onSelectionChange={handleEditorSelectionChange}
-                                onFocus={mobileShell.onEditorFocus}
-                                onBlur={handleEditorBlur}
-                                placeholder={isBtwActive
-                                    ? t('chat.btw.mainComposerPlaceholder')
-                                    : currentSessionId || newSessionDraftOpen
-                                        ? inputMode === 'shell'
-                                            ? t('chat.chatInput.placeholder.shell')
-                                            : t(useCompactChatPlaceholder ? 'chat.chatInput.placeholder.chatCompact' : 'chat.chatInput.placeholder.chat')
-                                        : t('chat.chatInput.placeholder.selectSession')}
-                                editable={Boolean(currentSessionId || newSessionDraftOpen)}
-                                autoCorrect={composerAutoCorrect({ isMobile })}
-                                autoCapitalize={isMobile ? 'sentences' : 'none'}
-                                preserveDeferredEnterShift={shouldPreserveDeferredEnterShift({ isMobile, hasHardwareKeyboard })}
-                                returnKeySends={isMobile && mobileReturnKeySends}
-                                spellCheck={isMobile || inputSpellcheckEnabled}
-                                fillContainer={isComposerExpanded}
-                                maxLines={isMobile ? MAX_MOBILE_COMPOSER_LINES : MAX_VISIBLE_COMPOSER_LINES}
-                                boundSelector={isMobile ? '[data-composer-bound]' : undefined}
-                                boundGapPx={MOBILE_COMPOSER_BOUND_GAP_PX}
-                                className={cn(
-                                    'min-h-[52px] px-3 relative z-10',
-                                    isComposerExpanded
-                                        ? cn('h-full min-h-0', isMobile ? 'py-2.5' : 'py-4')
-                                        : isMobile
-                                            ? 'pt-4 pb-2.5'
-                                            : 'pt-4 pb-2',
-                                    inputMode === 'shell' ? 'font-mono' : 'typography-markdown md:typography-ui-label',
-                                )}
-                            />
-                        </div>
-                    </div>
-                    <ComposerFooter
-                        isVSCode={isVSCode}
-                        planRoleAvailable={footerModes.planRoleAvailable}
-                        goalModeEnabled={footerModes.goalModeEnabled}
-                        onDraftModeChange={footerModes.handleDraftModeChange}
-                        runActive={footerModes.runActive}
-                        mode={footerModes.mode}
-                        draftMode={footerModes.draftMode}
-                        draftGoalObjective={footerModes.draftGoalObjective}
-                        isExpandedInput={footerModes.isExpandedInput}
-                        onToggleExpandedInput={footerModes.handleToggleExpandedInput}
-                        onQueueMessage={footerModes.handleQueueFromFooter}
-                        isMobile={isMobile}
-                        escapeStops={abortShortcutReaches}
-                        sessionId={currentSessionId}
-                        directory={currentSessionDirectoryForSync ?? currentDirectory}
-                        newSessionDraftOpen={newSessionDraftOpen}
-                        radius={chatInputRadius}
-                        footerPaddingClass={footerPaddingClass}
-                        footerGapClass={footerGapClass}
-                        footerIconButtonClass={footerIconButtonClass}
-                        iconSizeClass={iconSizeClass}
-                        sendIconSizeClass={sendIconSizeClass}
-                        stopIconSizeClass={stopIconSizeClass}
-                        canSend={canSend}
-                        canAbort={canAbort}
-                        hasContent={Boolean(hasContent)}
-                        permissionMode={shownPermissionMode}
-                        isPermissionAutoAcceptInteractive={isPermissionAutoAcceptInteractive}
-                        dictationActive={mobileShell.dictationActive}
-                        onOpenSettings={onOpenSettings}
-                        onPickLocalFiles={handlePickLocalFiles}
-                        onOpenGitHubPicker={openGitHubPicker}
-                        repositoryProvider={repositoryProvider ?? undefined}
-                        trackerPickers={trackerPickers}
-                        attachGuests={isMobile ? NO_ATTACH_GUESTS : guestAttachItems}
-                        onOpenGuestAttach={openGuestAttach}
-                        onOpenAttachSheet={openMobileAttachSheet}
-                        onCyclePermissionMode={handlePermissionModeCycle}
-                        onPrimaryAction={handlePrimaryAction}
-                        onAbort={handleAbort}
-                        onStartDictation={toggleDictation}
-                        onDictationInsert={handleDictationInsert}
-                        onDictationInsertAndSend={handleDictationInsertAndSend}
-                        onDictationSendStart={handleDictationSendStart}
-                        onDictationStart={markDictationStart}
-                        onDictationContentHeightChange={handleDictationContentHeightChange}
-                        onDictationActiveChange={setDesktopDictating}
-                        isBtw={isBtwActive}
-                        pinnedSelection={pinnedComposerSelection}
-                        onRunInParallel={!isMobile && !isBtwActive && !columnPinned ? handleRunInParallel : undefined}
-                        parallelRun={parallelRun}
-                        waitingForAgent={waitingForAgent}
-                    />
-                    {mobileModelAgentRow}
-                    </div>
-
-                </div>
-                </div>
-                </div>
-                </>
-                )}
-                {isMobile && !isBtwActive && !mobileCommentActive && !messageSelectionActive ? (
-                    <MemoComposerDictation
-                        radius={chatInputRadius}
-                        isMobile={isMobile}
-                        footerIconButtonClass={footerIconButtonClass}
-                        footerPaddingClass={footerPaddingClass}
-                        iconSizeClass={iconSizeClass}
-                        sendIconSizeClass={sendIconSizeClass}
-                        onInsert={handleDictationInsert}
-                        onInsertAndSend={handleDictationInsertAndSend}
-                        onSendStart={handleDictationSendStart}
-                        onStart={markDictationStart}
-                        onActiveChange={handleDictationActiveChange}
-                        onContentHeightChange={handleDictationContentHeightChange}
-                        renderTrigger={false}
-                    />
-                ) : null}
+                    {isMobile && !isBtwActive && !mobileCommentActive && !messageSelectionActive ? (
+                        <MemoComposerDictation
+                            radius={chatInputRadius}
+                            isMobile={isMobile}
+                            footerIconButtonClass={footerIconButtonClass}
+                            footerPaddingClass={footerPaddingClass}
+                            iconSizeClass={iconSizeClass}
+                            sendIconSizeClass={sendIconSizeClass}
+                            onInsert={handleDictationInsert}
+                            onInsertAndSend={handleDictationInsertAndSend}
+                            onSendStart={handleDictationSendStart}
+                            onStart={markDictationStart}
+                            onActiveChange={handleDictationActiveChange}
+                            onContentHeightChange={handleDictationContentHeightChange}
+                            renderTrigger={false}
+                        />
+                    ) : null}
                 </div>
                 {isMobile && !isBtwActive ? (
                     <MemoModelControls

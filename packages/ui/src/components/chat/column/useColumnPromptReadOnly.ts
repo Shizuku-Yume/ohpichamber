@@ -5,7 +5,6 @@ import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { isSessionDirectoryAdmitted } from '@/sync/session-admission-rule';
 import { useSession } from '@/sync/sync-context';
-import { ensureSpaceArchives, useSpaceArchiveOf } from '@/lib/spaces/space-archives';
 import { resolveChatPromptReadOnly } from '../chatPromptReadOnly';
 import { useEndMessageSelectionOnLeave } from '@/hooks/useMessageSelectionLifetime';
 import { useMessageSelecting } from '@/stores/useMessageSelectionStore';
@@ -22,14 +21,10 @@ export const useColumnPromptReadOnly = ({
     const allowPromptingSubagentSessions = useUIStore((state) => state.allowPromptingSubagentSessions);
     const listedSession = useGlobalSessionsStore((state) => (currentSessionId ? state.entityById.get(currentSessionId) : undefined));
     const currentSession = useSession(currentSessionId, effectiveSessionDirectory) ?? listedSession;
-    React.useEffect(() => {
-        ensureSpaceArchives();
-    }, []);
-    const spaceArchive = useSpaceArchiveOf(currentSession?.workspaceId);
     const projects = useProjectsStore((state) => state.projects);
     const worktrees = useSessionUIStore((state) => state.availableWorktreesByProject);
     const ownDirectory = currentSession ? resolveGlobalSessionDirectory(currentSession) : null;
-    const promptReadOnly = spaceArchive !== null || resolveChatPromptReadOnly(
+    const promptReadOnly = resolveChatPromptReadOnly(
         currentSession,
         allowPromptingSubagentSessions,
         readOnly,
@@ -38,5 +33,5 @@ export const useColumnPromptReadOnly = ({
     const messageSelectionActive = useMessageSelecting(currentSessionId);
     useEndMessageSelectionOnLeave(currentSessionId);
 
-    return { spaceArchive, promptReadOnly, messageSelectionActive };
+    return { promptReadOnly, messageSelectionActive };
 };

@@ -4,14 +4,12 @@ import type { useComposerPreferences } from './useComposerPreferences';
 import type { useComposerMobilePanels } from './useComposerMobilePanels';
 import type { useComposerExpansion } from './useComposerExpansion';
 import React from 'react';
-import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { cn } from '@/lib/utils';
 import { useChatSurfaceMode } from '../../useChatSurfaceMode';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useDraftHeading } from '../../useDraftHeading';
 import { useDraftTarget } from '../../composer/state/useDraftTarget';
-import { isSpaceCreationRequest } from '@/lib/spaces/space-creation-requests';
 import { isDraftSendWaiting, subscribeDraftSendWaiting } from '@/lib/worktrees/pendingDraftWorktree';
 import type { ChatInputProps } from './chatInputProps';
 
@@ -47,7 +45,6 @@ export function useComposerDraftTarget({
         selectedDraftDirectoryHasUncommittedChanges,
         projectRootBranchOption,
         worktreeBranchOptions,
-        spaceBranchOptions,
         draftBranchItems,
         shouldShowDraftBranchSelector,
         handleDraftProjectChange,
@@ -64,22 +61,12 @@ export function useComposerDraftTarget({
         setMobileDraftPicker(picker);
     }, [refreshDraftTarget, setMobileDraftPicker]);
 
-    const isolatedSpacesEnabled = useUIStore((state) => state.isolatedSpacesEnabled);
-
-    const [newSpaceProject, setNewSpaceProject] = React.useState<{ id: string; path: string } | null>(null);
-
     const draftRequestId = newSessionDraft?.pendingWorktreeRequestId ?? null;
 
-    const messageWaitsForSpace = React.useSyncExternalStore(
+    const messageWaitsForWorktree = React.useSyncExternalStore(
         subscribeDraftSendWaiting,
-        () => isDraftSendWaiting(draftRequestId) && isSpaceCreationRequest(draftRequestId),
+        () => isDraftSendWaiting(draftRequestId),
     );
-
-    const handleCreateSpace = React.useMemo(() => {
-        if (!isolatedSpacesEnabled || isVSCode || !selectedDraftProject || selectedDraftProject.kind === 'chat') return undefined;
-        const project = { id: selectedDraftProject.id, path: selectedDraftProject.path };
-        return () => setNewSpaceProject(project);
-    }, [isVSCode, isolatedSpacesEnabled, selectedDraftProject]);
 
     const [newWorktreeProject, setNewWorktreeProject] = React.useState<{ id: string; path: string } | null>(null);
 
@@ -146,13 +133,13 @@ export function useComposerDraftTarget({
     }, [draftBranchInventoryReady, draftBranchItems, newSessionDraft?.bootstrapPendingDirectory, newSessionDraft?.pendingWorktreeRequestId, newSessionDraft?.preserveDirectoryOverride, selectedDraftDirectory, selectedDraftProject, setNewSessionDraftTarget, showDraftTargetSelectors]);
 
     return {
-        showDraftTargetSelectors, messageWaitsForSpace, showDesktopDraftPresentation,
+        showDraftTargetSelectors, messageWaitsForWorktree, showDesktopDraftPresentation,
         draftPresentationClassName, draftHeading, draftProjectLabel, selectedDraftProject, draftProjects,
         selectedDraftDirectory, selectedDraftBranchLabel, selectedDraftBranchIsKnown,
         selectedDraftDirectoryHasUncommittedChanges, projectRootBranchOption, worktreeBranchOptions,
-        spaceBranchOptions, draftBranchItems, shouldShowDraftBranchSelector, handleDraftProjectChange,
-        handleDraftDirectoryChange, refreshDraftTarget, handleCreateSpace, handleCreateCustomWorktree,
-        handleMobileDraftPickerChange, newSpaceProject, setNewSpaceProject,
+        draftBranchItems, shouldShowDraftBranchSelector, handleDraftProjectChange,
+        handleDraftDirectoryChange, refreshDraftTarget, handleCreateCustomWorktree,
+        handleMobileDraftPickerChange,
         newWorktreeProject, setNewWorktreeProject, handleCustomWorktreeCreated,
     };
 }

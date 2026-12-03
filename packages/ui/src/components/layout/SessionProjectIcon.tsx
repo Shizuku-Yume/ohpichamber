@@ -4,7 +4,6 @@ import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { isChatDirectoryForHome } from '@/lib/chatDirectories';
 import { PROJECT_ICON_MAP, resolveProjectColor, ProjectIconImage } from '@/lib/projectMeta';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
-import { useSpaceProjectDirectory } from '@/lib/spaces/spaces-store';
 import { cn } from '@/lib/utils';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
@@ -16,12 +15,12 @@ export function SessionProjectIcon({ directory, className }: { directory: string
   const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
   const homeDirectory = useDirectoryStore((state) => state.homeDirectory);
 
-  const spaceProject = useSpaceProjectDirectory(directory);
   const isChat = isChatDirectoryForHome(directory, homeDirectory);
   const project = React.useMemo(
-    () => (isChat || !directory ? null : resolveProjectForSessionDirectory(projects, worktreesByProject, directory, spaceProject)),
-    [directory, isChat, projects, spaceProject, worktreesByProject],
+    () => (isChat || !directory ? null : resolveProjectForSessionDirectory(projects, worktreesByProject, directory)),
+    [directory, isChat, projects, worktreesByProject],
   );
+
 
   if (isChat) {
     return <Icon name="chat-4" className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground', className)} />;

@@ -12,7 +12,6 @@ import { useI18n } from '@/lib/i18n';
 import type { Session } from '@ohpichamber/agent-contract';
 import { normalizePath } from '@/lib/pathNormalization';
 import { isSessionPinnedInMetadata } from '@/lib/sessionPins';
-import { useSidebarSpaces } from '@/lib/spaces/spaces-store';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
@@ -57,19 +56,17 @@ export function HeaderSessionActionsMenuItems({
   const pinnedInWork = useSessionDisplayStore((state) => state.pinnedInWork);
   const projects = useProjectsStore((state) => state.projects);
   const authoritativeProjects = useGlobalSyncStore((state) => state.projects);
-  const spaces = useSidebarSpaces(!isVSCode);
   const startWorktreeLoad = useSessionWorktreeMenuLoader((state) => state.load);
 
   const placement = React.useMemo(() => (session ? resolveSessionMenuPlacement(session, {
     projects,
     availableWorktreesByProject,
     authoritativeProjects,
-    spaces,
     isVSCode,
     activeSessions,
     resolveLegacyScope: (entry) => normalizePath(worktreeMetadata.get(entry.sessionId)?.projectDirectory ?? resolveGlobalSessionDirectory(entry) ?? null),
     lookup: (id) => useGlobalSessionsStore.getState().entityById.get(id),
-  }) : null), [activeSessions, authoritativeProjects, availableWorktreesByProject, isVSCode, projects, session, spaces, worktreeMetadata]);
+  }) : null), [activeSessions, authoritativeProjects, availableWorktreesByProject, isVSCode, projects, session, worktreeMetadata]);
 
   if (!session || !placement) return null;
 

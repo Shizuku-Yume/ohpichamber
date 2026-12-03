@@ -1,6 +1,5 @@
 import React from 'react';
 import { useAuthSessionStore } from '@/lib/runtime-auth-expiry';
-import { useSpaceDirectoryStopped } from '@/lib/spaces/spaces-store';
 import type { useSync } from '@/sync/use-sync';
 
 export const useColumnSessionLoad = ({
@@ -28,7 +27,6 @@ export const useColumnSessionLoad = ({
 }) => {
     const authSessionExpired = useAuthSessionStore((store) => store.state !== 'ok');
     const wasAuthExpiredRef = React.useRef(false);
-    const spaceStopped = useSpaceDirectoryStopped(effectiveSessionDirectory);
 
     const isSessionHydrating =
         Boolean(currentSessionId)
@@ -75,16 +73,9 @@ export const useColumnSessionLoad = ({
 
     React.useEffect(() => {
         if (!active || !currentSessionId) return;
-        if (hasRenderableSessionSnapshot || spaceStopped) return;
+        if (hasRenderableSessionSnapshot) return;
         void ensureSessionRenderable(currentSessionId);
-    }, [currentSessionId, ensureSessionRenderable, hasRenderableSessionSnapshot, active, spaceStopped]);
+    }, [currentSessionId, ensureSessionRenderable, hasRenderableSessionSnapshot, active]);
 
-    const wasSpaceStoppedRef = React.useRef(spaceStopped);
-    React.useEffect(() => {
-        const wasStopped = wasSpaceStoppedRef.current;
-        wasSpaceStoppedRef.current = spaceStopped;
-        if (wasStopped && !spaceStopped && !hasRenderableSessionSnapshot) retrySessionLoad();
-    }, [hasRenderableSessionSnapshot, retrySessionLoad, spaceStopped]);
-
-    return { authSessionExpired, spaceStopped, isSessionHydrating, retrySessionLoad };
+    return { authSessionExpired, isSessionHydrating, retrySessionLoad };
 };

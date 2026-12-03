@@ -150,7 +150,7 @@ const DefaultsSettingsContent: React.FC<{ directory: string | null }> = ({ direc
           // name, and listing a failure notice there would target nothing.
           <SettingsInset>
             <p className="text-xs text-muted-foreground" role="status">
-              {t('settings.ohpichamber.spaces.idleStop.loadFailed')}
+              {t('settings.ohpichamber.defaults.loadFailed')}
             </p>
           </SettingsInset>
         )}

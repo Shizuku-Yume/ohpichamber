@@ -3,7 +3,6 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useChatSessionSelection } from '../../chatColumnSession';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
-import { useSpaceProjectDirectory } from '@/lib/spaces/spaces-store';
 
 export const useSessionProjectRef = ({
     effectiveDirectory,
@@ -19,11 +18,10 @@ export const useSessionProjectRef = ({
     const sessionDirectory = effectiveDirectory
         ?? (currentSessionId ? getDirectoryForSession(currentSessionId) : null)
         ?? '';
-    const spaceProjectDirectory = useSpaceProjectDirectory(sessionDirectory);
     const sessionProjectRef = React.useMemo(() => {
-        const resolved = resolveProjectForSessionDirectory(projects, availableWorktreesByProject, sessionDirectory, spaceProjectDirectory);
+        const resolved = resolveProjectForSessionDirectory(projects, availableWorktreesByProject, sessionDirectory);
         return resolved ? { id: resolved.id, path: resolved.path } : null;
-    }, [availableWorktreesByProject, projects, sessionDirectory, spaceProjectDirectory]);
+    }, [availableWorktreesByProject, projects, sessionDirectory]);
     const currentProjectRef = canUseProjectPlanActions ? sessionProjectRef : null;
     return { sessionProjectRef, currentProjectRef };
 };

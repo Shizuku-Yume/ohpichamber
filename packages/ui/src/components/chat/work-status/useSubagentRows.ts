@@ -8,7 +8,6 @@ import type { I18nKey } from '@/lib/i18n';
 import { getProviderModelDisplayName, humanizeModelId } from '@/lib/modelDisplay';
 import { normalizePath } from '@/lib/pathNormalization';
 import { isWorkflowAgentSession } from '@/lib/sessionWorkflowMetadata';
-import { spaceIdOfDirectory } from '@/lib/spaces/space-route';
 import { useSessionWorkflowRuns, useWorkflowRunsStore } from '@/lib/workflows/store';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -264,7 +263,6 @@ export const deriveSubagentRows = (input: DeriveSubagentRowsInput): SubagentRow[
   }
 
   const panelDirectory = normalizePath(directory);
-  const panelSpaceId = spaceIdOfDirectory(panelDirectory);
 
   const ranked = mergedEntries.map(({ key, subagent, child }) => {
     const childSessionId = (subagent?.childSessionId && subagent.childSessionId !== subagent.subagentId
@@ -295,13 +293,11 @@ export const deriveSubagentRows = (input: DeriveSubagentRowsInput): SubagentRow[
     const cancelled = !busy && subagentCancelled;
     const failed = !busy && !cancelled && (subagentFailed || observed === 'failed');
 
-    const childDir = child ? normalizePath(resolveGlobalSessionDirectory(child)) : null;
     const snapshotCovers = Boolean(
       child
       && statusReady
       && !statusInvalidated?.[child.sessionId]
-      && panelDirectory !== null
-      && spaceIdOfDirectory(childDir) === panelSpaceId,
+      && panelDirectory !== null,
     );
     const done = !busy && !failed && !cancelled && (
       subagentCompleted

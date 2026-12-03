@@ -21,7 +21,6 @@ import { MobileSheetRow } from '@/components/ui/MobileSheetList';
 import { ReferencePickerDialog } from '@/components/references/ReferencePickerDialog';
 import { composerReferenceKey, withComposerReferences } from '../../composer/composerReferences';
 import { MobileDraftTargetSheets } from '../../composer/ui/DraftTargetSelectors';
-import { NewSpaceDialog } from '@/components/session/spaces/NewSpaceDialog';
 import { NewWorktreeDialog } from '@/components/session/NewWorktreeDialog';
 import { SharedPageCardDialog } from '../../sharePages/received/SharedPageCardDialog';
 import { SharedPageChip } from '../../sharePages/received/SharedPageChip';
@@ -42,7 +41,7 @@ type Dependencies = {
     filePicker: Pick<ReturnType<typeof useComposerFilePicker>, 'fileInputRef' | 'handleLocalFileSelect' | 'handlePickLocalFiles'>;
     mobilePanels: Pick<ReturnType<typeof useComposerMobilePanels>, 'mobileAttachMenuOpen' | 'setMobileAttachMenuOpen' | 'mobileDraftPicker'>;
     i18n: Pick<ReturnType<typeof useI18n>, 't'>;
-    draftTarget: Pick<ReturnType<typeof useComposerDraftTarget>, 'showDraftTargetSelectors' | 'selectedDraftProject' | 'draftProjects' | 'selectedDraftDirectory' | 'selectedDraftBranchLabel' | 'selectedDraftBranchIsKnown' | 'selectedDraftDirectoryHasUncommittedChanges' | 'projectRootBranchOption' | 'worktreeBranchOptions' | 'spaceBranchOptions' | 'draftBranchItems' | 'shouldShowDraftBranchSelector' | 'handleDraftProjectChange' | 'handleDraftDirectoryChange' | 'handleCreateSpace' | 'handleCreateCustomWorktree' | 'handleMobileDraftPickerChange' | 'newSpaceProject' | 'setNewSpaceProject' | 'newWorktreeProject' | 'setNewWorktreeProject' | 'handleCustomWorktreeCreated'>;
+    draftTarget: Pick<ReturnType<typeof useComposerDraftTarget>, 'showDraftTargetSelectors' | 'selectedDraftProject' | 'draftProjects' | 'selectedDraftDirectory' | 'selectedDraftBranchLabel' | 'selectedDraftBranchIsKnown' | 'selectedDraftDirectoryHasUncommittedChanges' | 'projectRootBranchOption' | 'worktreeBranchOptions' | 'draftBranchItems' | 'shouldShowDraftBranchSelector' | 'handleDraftProjectChange' | 'handleDraftDirectoryChange' | 'handleCreateCustomWorktree' | 'handleMobileDraftPickerChange' | 'newWorktreeProject' | 'setNewWorktreeProject' | 'handleCustomWorktreeCreated'>;
 };
 
 export function renderComposerDialogs({
@@ -74,166 +73,162 @@ export function renderComposerDialogs({
         selectedDraftBranchLabel, selectedDraftBranchIsKnown,
         selectedDraftDirectoryHasUncommittedChanges, projectRootBranchOption, worktreeBranchOptions,
         draftBranchItems, shouldShowDraftBranchSelector, handleDraftProjectChange,
-        handleDraftDirectoryChange, handleCreateSpace, handleCreateCustomWorktree,
-        handleMobileDraftPickerChange, newSpaceProject, setNewSpaceProject, newWorktreeProject,
+        handleDraftDirectoryChange, handleCreateCustomWorktree,
+        handleMobileDraftPickerChange, newWorktreeProject,
         setNewWorktreeProject, handleCustomWorktreeCreated,
     } = draftTarget;
 
     return (
         <>
 
-        {referencePicker ? (
-            <ReferencePickerDialog
-                open
-                onOpenChange={(open) => {
-                    if (!open) setReferencePicker(null);
-                }}
-                source={referencePicker.source}
-                purpose="attach"
-                selection="multiple"
-                directory={referencePickerDirectory}
-                directories={referenceScope.directories}
-                initialGitHubKind={referencePicker.source === 'repository' ? referencePicker.kind : undefined}
-                onConfirm={attachReferences}
-            />
-        ) : null}
-        {attachDialogGuestId ? (
-            <React.Suspense fallback={null}>
-                <GuestAttachDialog
-                    guestId={attachDialogGuestId}
-                    item={attachDialogItem}
+            {referencePicker ? (
+                <ReferencePickerDialog
+                    open
                     onOpenChange={(open) => {
-                        if (!open) {
-                            setAttachDialogGuestId(null);
-                            setAttachDialogItem(null);
-                        }
+                        if (!open) setReferencePicker(null);
                     }}
+                    source={referencePicker.source}
+                    purpose="attach"
+                    selection="multiple"
+                    directory={referencePickerDirectory}
+                    directories={referenceScope.directories}
+                    initialGitHubKind={referencePicker.source === 'repository' ? referencePicker.kind : undefined}
+                    onConfirm={attachReferences}
                 />
-            </React.Suspense>
-        ) : null}
-        {reviewDialogMounted ? <ReviewFlowDialog
-            open={reviewDialogOpen}
-            onOpenChange={setReviewDialogOpen}
-            projectDirectory={currentSessionDirectoryForSync ?? currentDirectory ?? null}
-            submitting={reviewFlowSubmitting}
-            onConfirm={handleStartReviewFlow}
-        /> : null}
-        <div hidden>
-            {linkedReferences.flatMap((reference) => (
-                reference.kind === 'shared-page' && composerReferenceKey(reference) !== openSharedPageKey
-                    ? [<SharedPageChip
-                        key={composerReferenceKey(reference)}
-                        reference={reference}
-                        onChange={(next) => updateLinkedReferences((current) => withComposerReferences(current, [next]))}
-                    />]
-                    : []
-            ))}
-        </div>
-        <SharedPageCardDialog
-            reference={openSharedPage}
-            onChange={(next) => updateLinkedReferences((current) => withComposerReferences(current, [next]))}
-            onClose={() => setOpenSharedPageKey(null)}
-        />
+            ) : null}
+            {attachDialogGuestId ? (
+                <React.Suspense fallback={null}>
+                    <GuestAttachDialog
+                        guestId={attachDialogGuestId}
+                        item={attachDialogItem}
+                        onOpenChange={(open) => {
+                            if (!open) {
+                                setAttachDialogGuestId(null);
+                                setAttachDialogItem(null);
+                            }
+                        }}
+                    />
+                </React.Suspense>
+            ) : null}
+            {reviewDialogMounted ? <ReviewFlowDialog
+                open={reviewDialogOpen}
+                onOpenChange={setReviewDialogOpen}
+                projectDirectory={currentSessionDirectoryForSync ?? currentDirectory ?? null}
+                submitting={reviewFlowSubmitting}
+                onConfirm={handleStartReviewFlow}
+            /> : null}
+            <div hidden>
+                {linkedReferences.flatMap((reference) => (
+                    reference.kind === 'shared-page' && composerReferenceKey(reference) !== openSharedPageKey
+                        ? [<SharedPageChip
+                            key={composerReferenceKey(reference)}
+                            reference={reference}
+                            onChange={(next) => updateLinkedReferences((current) => withComposerReferences(current, [next]))}
+                        />]
+                        : []
+                ))}
+            </div>
+            <SharedPageCardDialog
+                reference={openSharedPage}
+                onChange={(next) => updateLinkedReferences((current) => withComposerReferences(current, [next]))}
+                onClose={() => setOpenSharedPageKey(null)}
+            />
 
-        {attachmentPreviewMounted ? (
-            <React.Suspense fallback={null}>
-                <ToolOutputDialog
-                    popup={attachmentPreview}
-                    onOpenChange={handleAttachmentPreviewOpenChange}
-                    isMobile={isMobile}
-                />
-            </React.Suspense>
-        ) : null}
+            {attachmentPreviewMounted ? (
+                <React.Suspense fallback={null}>
+                    <ToolOutputDialog
+                        popup={attachmentPreview}
+                        onOpenChange={handleAttachmentPreviewOpenChange}
+                        isMobile={isMobile}
+                    />
+                </React.Suspense>
+            ) : null}
 
-        <AttachmentPickerInput ref={fileInputRef} onChange={handleLocalFileSelect} />
+            <AttachmentPickerInput ref={fileInputRef} onChange={handleLocalFileSelect} />
 
-        {isMobile ? (
-            <MobileOverlayPanel
-                open={mobileAttachMenuOpen}
-                title={t('chat.chatInput.actions.addAttachment')}
-                onClose={() => setMobileAttachMenuOpen(false)}
-            >
-                <MobileSheetRow
-                    icon="attachment-2"
-                    onClick={() => {
-                        mobileShell.cancelOverlayCloseRestore();
-                        setMobileAttachMenuOpen(false);
-                        requestAnimationFrame(handlePickLocalFiles);
-                    }}
+            {isMobile ? (
+                <MobileOverlayPanel
+                    open={mobileAttachMenuOpen}
+                    title={t('chat.chatInput.actions.addAttachment')}
+                    onClose={() => setMobileAttachMenuOpen(false)}
                 >
-                    {t('chat.chatInput.actions.attachFiles')}
-                </MobileSheetRow>
-                <MobileSheetRow
-                    leading={<ProviderIcon descriptor={repositoryDescriptor} className="size-4 flex-shrink-0 text-muted-foreground" />}
-                    onClick={() => {
-                        mobileShell.skipNextOverlayCloseRestore();
-                        setMobileAttachMenuOpen(false);
-                        requestAnimationFrame(openGitHubPicker);
-                    }}
-                >
-                    {t(`chat.chatInput.actions.linkRepositoryItem.${repositoryDescriptor.terminology.changeRequest}`, { provider: repositoryDescriptor.label })}
-                </MobileSheetRow>
-                {trackerPickers.map((picker) => (
                     <MobileSheetRow
-                        key={picker.provider}
-                        icon={picker.icon}
+                        icon="attachment-2"
+                        onClick={() => {
+                            mobileShell.cancelOverlayCloseRestore();
+                            setMobileAttachMenuOpen(false);
+                            requestAnimationFrame(handlePickLocalFiles);
+                        }}
+                    >
+                        {t('chat.chatInput.actions.attachFiles')}
+                    </MobileSheetRow>
+                    <MobileSheetRow
+                        leading={<ProviderIcon descriptor={repositoryDescriptor} className="size-4 flex-shrink-0 text-muted-foreground" />}
                         onClick={() => {
                             mobileShell.skipNextOverlayCloseRestore();
                             setMobileAttachMenuOpen(false);
-                            requestAnimationFrame(picker.open);
+                            requestAnimationFrame(openGitHubPicker);
                         }}
                     >
-                        {picker.label}
+                        {t(`chat.chatInput.actions.linkRepositoryItem.${repositoryDescriptor.terminology.changeRequest}`, { provider: repositoryDescriptor.label })}
                     </MobileSheetRow>
-                ))}
-                {guestAttachItems.map((guest) => (
-                    <MobileSheetRow
-                        key={guest.id}
-                        leading={<GuestIcon icon={guest.icon} iconSrc={guest.iconSrc} className="size-4 flex-shrink-0 text-muted-foreground" />}
-                        onClick={() => {
-                            mobileShell.skipNextOverlayCloseRestore();
-                            setMobileAttachMenuOpen(false);
-                            requestAnimationFrame(() => openGuestAttach(guest.id));
-                        }}
-                    >
-                        {guest.name}
-                    </MobileSheetRow>
-                ))}
-            </MobileOverlayPanel>
-        ) : null}
+                    {trackerPickers.map((picker) => (
+                        <MobileSheetRow
+                            key={picker.provider}
+                            icon={picker.icon}
+                            onClick={() => {
+                                mobileShell.skipNextOverlayCloseRestore();
+                                setMobileAttachMenuOpen(false);
+                                requestAnimationFrame(picker.open);
+                            }}
+                        >
+                            {picker.label}
+                        </MobileSheetRow>
+                    ))}
+                    {guestAttachItems.map((guest) => (
+                        <MobileSheetRow
+                            key={guest.id}
+                            leading={<GuestIcon icon={guest.icon} iconSrc={guest.iconSrc} className="size-4 flex-shrink-0 text-muted-foreground" />}
+                            onClick={() => {
+                                mobileShell.skipNextOverlayCloseRestore();
+                                setMobileAttachMenuOpen(false);
+                                requestAnimationFrame(() => openGuestAttach(guest.id));
+                            }}
+                        >
+                            {guest.name}
+                        </MobileSheetRow>
+                    ))}
+                </MobileOverlayPanel>
+            ) : null}
 
-        {isMobile && showDraftTargetSelectors && selectedDraftProject ? (
-            <MobileDraftTargetSheets
-                projects={draftProjects}
-                selectedProject={selectedDraftProject}
-                selectedDirectory={selectedDraftDirectory}
-                selectedBranchLabel={selectedDraftBranchLabel}
-                selectedBranchIsKnown={selectedDraftBranchIsKnown}
-                hasUncommittedChanges={selectedDraftDirectoryHasUncommittedChanges}
-                projectRootBranchOption={projectRootBranchOption}
-                worktreeBranchOptions={worktreeBranchOptions}
-                branchItems={draftBranchItems}
-                showBranchSelector={shouldShowDraftBranchSelector}
-                onProjectChange={handleDraftProjectChange}
-                onDirectoryChange={handleDraftDirectoryChange}
-                onCreateSpace={handleCreateSpace}
-                onCreateCustomWorktree={handleCreateCustomWorktree}
-                theme={currentTheme}
-                openPicker={mobileDraftPicker}
-                onOpenPickerChange={handleMobileDraftPickerChange}
-            />
-        ) : null}
-        {newSpaceProject ? (
-            <NewSpaceDialog open onOpenChange={(open) => { if (!open) setNewSpaceProject(null); }} project={newSpaceProject} />
-        ) : null}
-        {newWorktreeProject ? (
-            <NewWorktreeDialog
-                open
-                onOpenChange={(open) => { if (!open) setNewWorktreeProject(null); }}
-                project={newWorktreeProject}
-                onWorktreeCreated={handleCustomWorktreeCreated}
-            />
-        ) : null}
+            {isMobile && showDraftTargetSelectors && selectedDraftProject ? (
+                <MobileDraftTargetSheets
+                    projects={draftProjects}
+                    selectedProject={selectedDraftProject}
+                    selectedDirectory={selectedDraftDirectory}
+                    selectedBranchLabel={selectedDraftBranchLabel}
+                    selectedBranchIsKnown={selectedDraftBranchIsKnown}
+                    hasUncommittedChanges={selectedDraftDirectoryHasUncommittedChanges}
+                    projectRootBranchOption={projectRootBranchOption}
+                    worktreeBranchOptions={worktreeBranchOptions}
+                    branchItems={draftBranchItems}
+                    showBranchSelector={shouldShowDraftBranchSelector}
+                    onProjectChange={handleDraftProjectChange}
+                    onDirectoryChange={handleDraftDirectoryChange}
+                    onCreateCustomWorktree={handleCreateCustomWorktree}
+                    theme={currentTheme}
+                    openPicker={mobileDraftPicker}
+                    onOpenPickerChange={handleMobileDraftPickerChange}
+                />
+            ) : null}
+            {newWorktreeProject ? (
+                <NewWorktreeDialog
+                    open
+                    onOpenChange={(open) => { if (!open) setNewWorktreeProject(null); }}
+                    project={newWorktreeProject}
+                    onWorktreeCreated={handleCustomWorktreeCreated}
+                />
+            ) : null}
         </>
     );
 }

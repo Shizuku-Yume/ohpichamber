@@ -6,7 +6,7 @@ import { isOverviewFeatureAvailable } from '../overview/feature-flag.js';
 
 const isWorkflowFeatureAvailable = () => true;
 
-import { isPermissionMode } from '../permission-auto-accept/modes.js';
+import { isPermissionMode, migratePermissionMode } from '../permission-auto-accept/modes.js';
 
 import type { PermissionMode } from '../permission-auto-accept/modes.js';
 
@@ -606,7 +606,8 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   const sourceSessions = candidate.permissionAutoAccept.sessions;
                   if (hasSettingsFields(sourceSessions) && !Array.isArray(sourceSessions)) {
                         for (const [sessionId, mode] of Object.entries(sourceSessions)) {
-                              if (sessionId && (isBoolean(mode) || isPermissionMode(mode))) sessions[sessionId] = mode;
+                              if (sessionId && isBoolean(mode)) sessions[sessionId] = mode;
+                              else if (sessionId) { const migrated = migratePermissionMode(mode); if (migrated) sessions[sessionId] = migrated; }
                         }
                   }
                   result.permissionAutoAccept = {
@@ -618,8 +619,9 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   };
             }
 
-            if (isPermissionMode(candidate.permissionDefaultMode)) {
-                  result.permissionDefaultMode = candidate.permissionDefaultMode;
+            const migratedDefaultMode = migratePermissionMode(candidate.permissionDefaultMode);
+            if (migratedDefaultMode) {
+                  result.permissionDefaultMode = migratedDefaultMode;
             }
 
             if (isBoolean(candidate.messageSearchEnabled)) {

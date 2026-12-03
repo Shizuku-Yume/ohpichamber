@@ -2,11 +2,11 @@
 
 ## Purpose
 
-This directory holds `callback-address.ts`, the same-machine rule shared with the repository credential helper. The managed agent tools are declared in `../ohpichamber-control/actions.ts` and dispatched by the same control service the CLI uses (`../ohpichamber-control/DOCUMENTATION.md`), so tool, UI, and CLI behavior share one owner.
+This directory holds `callback-address.ts`, the same-machine rule shared with the repository credential helper. The managed agent tools are declared once in the Host tool table (`packages/agent-contract/src/host-tools.ts`): each row owns the tool name, its settings key, default enablement polarity, agent-exposed actions, and description. The worker schema (`packages/agent-service/src/host-action-protocol.ts`), the worker registration, the Host enablement push, the control-service allowlist, and the Settings rows all derive from that table, so a new tool or action cannot drift out of sync between the sides. Tools are dispatched by the same control service the CLI uses (`../ohpichamber-control/DOCUMENTATION.md`), so tool, UI, and CLI behavior share one owner.
 
 The Agent Service worker (`packages/agent-service/src/worker/host-tool.ts`) registers these tools via `createHostToolController`:
 
-- `ohpichamber` (`agentControlToolEnabled !== false`) — projects, models, sessions, pull request watches (`pr.watch`/`pr.unwatch`), timer/script/extension waits (`wait.*`), scheduled tasks, and `file.open`.
+- `ohpichamber` (`agentControlToolEnabled !== false`) — projects, models, sessions, pull request watches (`pr.watch`/`pr.unwatch`), timer/script/extension waits (`wait.*`), scheduled tasks, `file.open`, and the terminal panel (`terminal.list`/`terminal.read`, additionally gated by the profile-scoped `agentTerminalToolEnabled` preference inside the action itself).
 - `web` (`agentWebToolEnabled !== false`) — in-app browser panel navigation, snapshots, interaction, capture, and resize.
 - `ohpichamber_knowledge` (`agentKnowledgeToolEnabled !== false`) — project Notes, Todos, and Plans (`knowledge.list`, `knowledge.save`, `knowledge.delete`, `knowledge.show`).
 - `notify` (`agentNotifyToolEnabled === true`, default off) — `notify.send` via `../notifications/emit-route.ts`.

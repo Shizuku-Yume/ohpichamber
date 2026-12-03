@@ -63,6 +63,8 @@ import {
 } from '@ohpichamber/agent-service/private-protocol';
 import { OhPiChamberControlError, asControlError } from '../ohpichamber-control/error.js';
 import type { WorktreeArchiveOwner, WorktreeArchiveOwnerKey } from '../ohpichamber-control/error.js';
+import { resolveHostToolsFromSettings } from '../ohpichamber-control/host-tools.js';
+import type { SettingsDocument } from '../settings/settings-helpers.js';
 import { asNonEmptyString } from '../shared/guards.js';
 import type { Application, Query, QueryValue, Request, Response as HttpResponse, Router } from '../shared/http-contracts.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
@@ -420,7 +422,7 @@ export interface OhPiChamberSessionServiceDependencies {
   onSessionArchiveChanged?: (change: { archived: Array<{ id: string; archivedAt: number | null; directory: string | null }> }) => void;
   onSessionDeleted?: (deleted: { sessionIds: readonly string[]; directory: string | null }) => void;
   resolveHostTools?: () => Promise<Record<string, boolean> | undefined>;
-  readSettings?: () => Promise<z.infer<typeof SettingsToolsSchema> | null>;
+  readSettings?: () => Promise<SettingsDocument | null>;
   worktreeMove?: { [Key in keyof Omit<WorktreeMoverDependencies, 'resolveStartDirectory' | 'moveSession' | 'resolveWorktreeSetup'>]?: WorktreeMoverDependencies[Key] | undefined };
   createSessionWorktreeMover?: typeof createSessionWorktreeMover;
   resolveWorktreeTopLevel?: (directory: string) => Promise<{ prefix?: string }>;
@@ -480,14 +482,6 @@ const ErrorMetaSchema = z.object({
 
 const StatusCodeSchema = z.number().int().min(400).max(599);
 
-const SettingsToolsSchema = z.object({
-  agentControlToolEnabled: z.boolean().optional(),
-  agentWebToolEnabled: z.boolean().optional(),
-  agentKnowledgeToolEnabled: z.boolean().optional(),
-  agentNotifyToolEnabled: z.boolean().optional(),
-  agentRenderToolEnabled: z.boolean().optional(),
-  agentWorkflowToolEnabled: z.boolean().optional(),
-});
 
 const WorkspaceDisplaySchema = z.looseObject({
   displayPath: z.string().nullable().optional(),
@@ -759,20 +753,11 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
   const resolveHostTools = dependencies.resolveHostTools
     ? dependencies.resolveHostTools
     : async (): Promise<Record<string, boolean> | undefined> => {
-      const rawSettings = dependencies.readSettings
+      const settings = dependencies.readSettings
         ? await dependencies.readSettings().catch(() => null)
         : null;
-      const parsedSettings = SettingsToolsSchema.safeParse(rawSettings);
-      if (!parsedSettings.success) return undefined;
-      const settings = parsedSettings.data;
-      return {
-        ohpichamber: settings.agentControlToolEnabled !== false,
-        web: settings.agentWebToolEnabled !== false,
-        ohpichamber_knowledge: settings.agentKnowledgeToolEnabled !== false,
-        notify: settings.agentNotifyToolEnabled === true,
-        ohpichamber_render: settings.agentRenderToolEnabled !== false,
-        ohpichamber_workflow: settings.agentWorkflowToolEnabled !== false,
-      };
+      if (!settings) return undefined;
+      return { ...resolveHostToolsFromSettings(settings) };
     };
 
   const request = async (pathname: string, init: RequestInit = {}): Promise<JsonValue | null> => {

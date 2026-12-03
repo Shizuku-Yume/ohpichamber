@@ -72,3 +72,11 @@ Plugin setting and feature writes select `settingsScope: "global" | "workspace"`
 ## Agent tool grants
 
 `Agent.allowedTools` is required: `null` inherits the SDK's captured default active tool set, `[]` grants no model tools, and a non-empty array is the exact allowlist. Canonical profile metadata preserves that distinction; native frontmatter is parsed by the SDK when canonical metadata is absent.
+
+## Host tool table
+
+`host-tools.ts` is the one declaration of every Host tool: its name, the settings key that gates it, its default enablement, the actions it admits, and the prompt-facing description the worker registers. The worker schema (`packages/agent-service/src/host-action-protocol.ts`), worker registration, Host enablement push, control-service allowlist and the Settings rows all derive from this table so the copies cannot drift apart — the original incident motivating the table was the Terminal panel toggle doing nothing because the worker's action allowlist never admitted `terminal.list`/`terminal.read`. `agentExposed: false` keeps an implemented action CLI-only; the worker schema never admits it.
+
+`ohpichamberToolDescription({ scriptWaits })` is the `ohpichamber` tool description with script-wait syntax admitted; the base description never teaches the syntax. The script-wait gate is a placeholder seam the codebase-cleanup effort's task 05 removes.
+
+`resolveHostToolEnablement(settings, { workflowAvailable })` maps the settings document onto per-tool booleans using each tool's declared key and polarity. A malformed (non-boolean) or missing key falls back to the declared default, so a settings read failure or a corrupt entry never silently flips a tool off its default-on or default-off posture. `workflowAvailable: false` force-disables `ohpichamber_workflow` regardless of the setting.

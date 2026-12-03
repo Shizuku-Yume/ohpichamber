@@ -69,6 +69,31 @@ describe('HostActionRequestSchema', () => {
       input: {},
     }).success).toBe(false);
   });
+
+  test('admits the drifted server actions: terminal, browser close/select/upload, models.search, session.moveToWorktree', () => {
+    const admissions: Array<[string, string]> = [
+      ['ohpichamber', 'terminal.list'],
+      ['ohpichamber', 'terminal.read'],
+      ['ohpichamber', 'models.search'],
+      ['ohpichamber', 'session.moveToWorktree'],
+      ['web', 'browser.select'],
+      ['web', 'browser.upload'],
+      ['web', 'browser.close'],
+    ];
+    for (const [toolName, action] of admissions) {
+      const parsed = HostActionRequestSchema.safeParse({ sessionId: 'session-123', toolName, action, input: {} });
+      expect(parsed.success, `${toolName} must admit ${action}`).toBe(true);
+    }
+  });
+
+  test('keeps CLI-only schedule.status out of the agent-exposed schema', () => {
+    expect(HostActionRequestSchema.safeParse({
+      sessionId: 'session-123',
+      toolName: 'ohpichamber',
+      action: 'schedule.status',
+      input: {},
+    }).success).toBe(false);
+  });
 });
 
 describe('createHostToolExtension & controller', () => {
@@ -350,8 +375,8 @@ test('normalizeHostToolEnablement preserves valid flags when an entry has a non-
 
 test('usage is opt-in, schema-restricted and publishes the native usage card envelope', async () => {
   expect(normalizeHostToolEnablement({}).ohpichamber_usage).toBe(false);
-  expect(normalizeHostToolEnablement({ agentUsageToolEnabled: true }).ohpichamber_usage).toBe(true);
-  expect(normalizeHostToolEnablement({ agentUsageToolEnabled: false }).ohpichamber_usage).toBe(false);
+  expect(normalizeHostToolEnablement({ ohpichamber_usage: true }).ohpichamber_usage).toBe(true);
+  expect(normalizeHostToolEnablement({ ohpichamber_usage: false }).ohpichamber_usage).toBe(false);
   for (const action of ['usage.read', 'session.track', 'session.markDone']) {
     expect(HostActionRequestSchema.safeParse({ toolName: action === 'usage.read' ? 'ohpichamber_usage' : 'ohpichamber', action, sessionId: 'session-123', input: {} }).success).toBe(true);
   }
@@ -371,8 +396,8 @@ test('usage is opt-in, schema-restricted and publishes the native usage card env
 
 test('ohpichamber_actions is opt-in, schema-restricted and dispatches through host invocation', async () => {
   expect(normalizeHostToolEnablement({}).ohpichamber_actions).toBe(false);
-  expect(normalizeHostToolEnablement({ agentActionsToolEnabled: true }).ohpichamber_actions).toBe(true);
-  expect(normalizeHostToolEnablement({ agentActionsToolEnabled: false }).ohpichamber_actions).toBe(false);
+  expect(normalizeHostToolEnablement({ ohpichamber_actions: true }).ohpichamber_actions).toBe(true);
+  expect(normalizeHostToolEnablement({ ohpichamber_actions: false }).ohpichamber_actions).toBe(false);
   for (const action of ['actions.list', 'actions.run', 'actions.logs', 'actions.stop']) {
     expect(HostActionRequestSchema.safeParse({ toolName: 'ohpichamber_actions', action, sessionId: 'session-123', input: {} }).success).toBe(true);
   }

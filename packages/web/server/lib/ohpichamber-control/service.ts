@@ -13,22 +13,19 @@ import type {
   PromptRequest,
   RuntimeSession,
 } from '@ohpichamber/agent-contract';
+import { HostActionRequestSchema } from '@ohpichamber/agent-service/private-protocol';
 import type { HostActionRequest, HostActionResult, HostAuthorizationScope } from '@ohpichamber/agent-service/private-protocol';
 import { asNonEmptyString, isBoolean, isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { OhPiChamberControlError, asControlError } from './error.js';
 import {
   OHPICHAMBER_ALL_ACTIONS,
-  OHPICHAMBER_AGENT_TOOL_ACTIONS,
-  OHPICHAMBER_WEB_ACTIONS,
   OHPICHAMBER_KNOWLEDGE_ACTIONS,
-  OHPICHAMBER_NOTIFY_ACTIONS,
-  OHPICHAMBER_RENDER_ACTIONS,
-  OHPICHAMBER_USAGE_ACTIONS,
-  OHPICHAMBER_SECRET_ACTIONS,
   OHPICHAMBER_PROJECT_ACTIONS_ACTIONS,
-  OHPICHAMBER_WORKFLOW_ACTIONS,
+  OHPICHAMBER_SECRET_ACTIONS,
 } from './actions.js';
+import { HOST_TOOLS, resolveAgentToolActions, resolveHostToolEnablement } from '@ohpichamber/agent-contract';
+import type { HostToolEnablement, HostToolName } from '@ohpichamber/agent-contract';
 import { createProjectKnowledgeActions } from './project-knowledge.js';
 import type { ProjectKnowledgeDependencies } from './project-knowledge.js';
 import { writeScreenshot } from './screenshots.js';
@@ -58,17 +55,9 @@ const MESSAGE_PAGE_LIMIT = 100;
 const RESULT_PENDING_NOTE = 'The session runs in the background. Its final answer will be delivered to you automatically as a message when it finishes, and you will continue from there. Do not poll, sleep, or call session.messages to wait for it; carry on with other work or end your turn.';
 
 const CONTROL_ACTIONS = new Set(OHPICHAMBER_ALL_ACTIONS);
-const TOOL_ACTIONS = new Map<string, Set<string>>([
-  ['ohpichamber', new Set(OHPICHAMBER_AGENT_TOOL_ACTIONS)],
-  ['web', new Set(OHPICHAMBER_WEB_ACTIONS)],
-  ['ohpichamber_knowledge', new Set(OHPICHAMBER_KNOWLEDGE_ACTIONS)],
-  ['notify', new Set(OHPICHAMBER_NOTIFY_ACTIONS)],
-  ['ohpichamber_render', new Set(OHPICHAMBER_RENDER_ACTIONS)],
-  ['ohpichamber_usage', new Set(OHPICHAMBER_USAGE_ACTIONS)],
-  ['ohpichamber_secret', new Set(OHPICHAMBER_SECRET_ACTIONS)],
-  ['ohpichamber_workflow', new Set(OHPICHAMBER_WORKFLOW_ACTIONS)],
-  ['ohpichamber_actions', new Set(OHPICHAMBER_PROJECT_ACTIONS_ACTIONS)],
-]);
+const TOOL_ACTIONS = new Map<string, Set<string>>(
+  HOST_TOOLS.map((tool) => [tool.toolName, new Set(resolveAgentToolActions(tool.toolName))]),
+);
 const SCHEDULE_TASK_ID_ACTIONS = new Set([
   'schedule.update',
   'schedule.run',
@@ -136,14 +125,6 @@ const hostScopeSchema = z.object({
   cwd: z.string().min(1),
   agentDirectory: z.string().min(1),
   agentDirectoryId: z.string().min(1).optional(),
-});
-
-const hostRequestSchema = z.object({
-  toolName: z.string().min(1),
-  action: z.string().min(1),
-  sessionId: z.string().min(1),
-  toolCallId: z.string().optional(),
-  input: z.record(z.string(), z.union([z.json(), z.undefined()])).optional(),
 });
 
 const hostErrorSchema = z.object({
@@ -540,6 +521,7 @@ export interface ControlSessionLinks {
 
 export interface OhPiChamberControlDependencies {
   readSettingsFromDiskMigrated: () => Promise<ControlSettings | null | undefined>;
+  readHostToolEnablement?: (() => HostToolEnablement) | undefined;
   service: ControlAgentService;
   sessionService: ControlSessionService;
   resolveSessionScope: (sessionId: string) => Promise<ControlScope | null | undefined>;
@@ -595,6 +577,7 @@ const sessionKindFromMetadata = (metadata: SessionMetadata | JsonValue | null | 
 export const createOhPiChamberControlService = (dependencies: OhPiChamberControlDependencies) => {
   const {
     readSettingsFromDiskMigrated,
+    readHostToolEnablement,
     service,
     sessionService,
     resolveSessionScope,
@@ -642,6 +625,14 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
     throw new Error('control service requires canonical workspace and project listings');
   }
   if (!readSettingsFromDiskMigrated) throw new Error('control service requires settings for feature policy');
+
+  const hostToolEnablement = async (): Promise<HostToolEnablement> => {
+    if (readHostToolEnablement) return readHostToolEnablement();
+    const settings = await readSettingsFromDiskMigrated().catch(() => null);
+    return resolveHostToolEnablement(settings ? { ...settings } : null);
+  };
+  const isHostToolEnabled = async (toolName: HostToolName): Promise<boolean> =>
+    (await hostToolEnablement())[toolName] === true;
 
   const wait = (duration: number, signal?: AbortSignal): Promise<void> => {
     if (!signal) return sleep(duration);
@@ -1635,16 +1626,16 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
     }
   }
 
-  const featurePolicy = async (toolName: string, action: string) => {
+  const featurePolicy = async (toolName: HostToolName, action: string) => {
     const actions = TOOL_ACTIONS.get(toolName);
     if (!actions || !actions.has(action)) {
       return { code: 'INVALID_REQUEST' as const, status: 400, detail: `Unsupported ${toolName} action: ${action}` };
     }
-    if (toolName === 'ohpichamber_actions') {
-      const settings = await readSettingsFromDiskMigrated().catch(() => null);
-      if (settings?.agentActionsToolEnabled !== true) {
-        return { code: 'UNAUTHORIZED' as const, status: 403, detail: 'The project actions tool is turned off in OhPiChamber settings' };
-      }
+    if (!await isHostToolEnabled(toolName)) {
+      const detail = toolName === 'ohpichamber_actions'
+        ? 'The project actions tool is turned off in OhPiChamber settings'
+        : `The ${toolName} tool is turned off in OhPiChamber settings`;
+      return { code: 'UNAUTHORIZED' as const, status: 403, detail };
     }
     return null;
   };
@@ -1667,7 +1658,7 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
       return fail('INVALID_REQUEST', 400, 'Invalid session scope');
     }
     const scope = parsedScope.data;
-    const parsedRequest = hostRequestSchema.safeParse(rawRequest);
+    const parsedRequest = HostActionRequestSchema.safeParse(rawRequest);
     if (!parsedRequest.success || parsedRequest.data.sessionId !== scope.rootSessionId) {
       return fail('INVALID_REQUEST', 400, 'Invalid host action request');
     }
@@ -1702,7 +1693,7 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
         value = await execute(request.action, input, scope.cwd, {
           signal,
           contextSessionId: request.sessionId,
-          contextCallId: request.toolCallId,
+          contextCallId: 'toolCallId' in request ? request.toolCallId : undefined,
         });
       }
       const jsonValue = value === undefined ? null : z.json().parse(JSON.parse(JSON.stringify(value)));

@@ -1,4 +1,5 @@
 import { isString } from '../shared/guards.js';
+import { HOST_TOOLS, resolveAgentToolActions, resolveAllToolActions } from '@ohpichamber/agent-contract';
 
 interface ControlActionDefinition {
   readonly action: string;
@@ -38,13 +39,6 @@ const OHPICHAMBER_CONTROL_ACTION_DEFINITIONS: readonly ControlActionDefinition[]
   { action: 'file.open', title: 'Show a file to the user', description: 'Open path in the user\'s file panel, in front of whatever they had open, so they can look at a result you produced: a screenshot, report, CSV, recording, or generated page. Relative to the session directory. Use it only when seeing the file moves the work forward, not for every file you touch' },
 ]);
 
-const OHPICHAMBER_CONTROL_ACTIONS: readonly string[] = Object.freeze(
-  OHPICHAMBER_CONTROL_ACTION_DEFINITIONS.map(({ action }) => action),
-);
-
-const AGENT_EXPOSED_CONTROL_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = OHPICHAMBER_CONTROL_ACTION_DEFINITIONS
-  .filter(({ agentExposed }) => agentExposed !== false);
-
 const OHPICHAMBER_WEB_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
   { action: 'browser.open', title: 'Open a page in the browser panel', description: 'Open url in the in-app browser panel; use it to look at the running app. Without tabId it opens a new background tab and answers with its tabId: pass that tabId to the following actions to keep working there. With tabId it loads url in that tab. Set viewport to mobile, tablet or desktop to lay the page out at that size. The result says whether this client can drive the page: drivable false means display-only, so later browser actions cannot run there' },
   { action: 'browser.snapshot', title: 'Read the open page', description: 'Read the open page: url, title, visible text, and interactive elements with the selectors the other browser actions accept. Pass selector to read only that part of a long page. Reports any errors the page logged, and lists the open tabs with the ids tabId accepts and who opened each: you, the user, or another session' },
@@ -61,9 +55,7 @@ const OHPICHAMBER_WEB_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = O
   { action: 'browser.close', title: 'Close a browser tab', description: 'Close a tab this session opened; without tabId, its most recent one. Never a tab the user opened' },
 ]);
 
-export const OHPICHAMBER_WEB_ACTIONS: readonly string[] = Object.freeze(
-  OHPICHAMBER_WEB_ACTION_DEFINITIONS.map(({ action }) => action),
-);
+export const OHPICHAMBER_WEB_ACTIONS: readonly string[] = Object.freeze(resolveAllToolActions('web'));
 
 const OHPICHAMBER_KNOWLEDGE_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
   { action: 'knowledge.list', title: 'List project knowledge', description: 'Notes with text, todos with state and links, plans with their file paths and session. Optional planId and ready filters. List before adding, to avoid duplicates' },
@@ -72,35 +64,27 @@ const OHPICHAMBER_KNOWLEDGE_ACTION_DEFINITIONS: readonly ControlActionDefinition
   { action: 'knowledge.show', title: 'Show a plan to the user', description: 'Open a plan for the user to read, comment on and send to a session; requires kind plan and id' },
 ]);
 
-export const OHPICHAMBER_KNOWLEDGE_ACTIONS: readonly string[] = Object.freeze(
-  OHPICHAMBER_KNOWLEDGE_ACTION_DEFINITIONS.map(({ action }) => action),
-);
+export const OHPICHAMBER_KNOWLEDGE_ACTIONS: readonly string[] = Object.freeze(resolveAllToolActions('ohpichamber_knowledge'));
 
 const OHPICHAMBER_NOTIFY_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
   { action: 'notify.send', title: 'Notify the user', description: 'Send the user a notification; requires title, body is optional. By default it appears only while the user is away from OhPiChamber; set showWhenFocused only when it cannot wait' },
 ]);
 
-export const OHPICHAMBER_NOTIFY_ACTIONS: readonly string[] = Object.freeze(
-  OHPICHAMBER_NOTIFY_ACTION_DEFINITIONS.map(({ action }) => action),
-);
+export const OHPICHAMBER_NOTIFY_ACTIONS: readonly string[] = Object.freeze(resolveAllToolActions('notify'));
 
 const OHPICHAMBER_RENDER_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
   { action: 'render.page', title: 'Show a page', description: 'Requires html and title' },
 ]);
 
-export const OHPICHAMBER_RENDER_ACTIONS: readonly string[] = Object.freeze(
-  OHPICHAMBER_RENDER_ACTION_DEFINITIONS.map(({ action }) => action),
-);
+export const OHPICHAMBER_RENDER_ACTIONS: readonly string[] = Object.freeze(resolveAllToolActions('ohpichamber_render'));
 
-export const OHPICHAMBER_SECRET_ACTIONS: readonly string[] = Object.freeze(['secret.run', 'secret.forget', 'secret.request']);
+export const OHPICHAMBER_SECRET_ACTIONS: readonly string[] = Object.freeze(resolveAllToolActions('ohpichamber_secret'));
 
 export const OHPICHAMBER_USAGE_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
   { action: 'usage.read', title: 'Read usage limits', description: 'Usage windows, percentages and resets for configured providers in this workspace; providerId reads one' },
 ]);
 
-export const OHPICHAMBER_USAGE_ACTIONS: readonly string[] = Object.freeze(
-  OHPICHAMBER_USAGE_ACTION_DEFINITIONS.map(({ action }) => action),
-);
+export const OHPICHAMBER_USAGE_ACTIONS: readonly string[] = Object.freeze(resolveAllToolActions('ohpichamber_usage'));
 
 export const OHPICHAMBER_PROJECT_ACTIONS_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
   { action: 'actions.list', title: 'List project actions', description: "This project's actions for this computer: id, name, command, the folder it runs in, url when set, and its current or last run with who started it" },
@@ -109,9 +93,7 @@ export const OHPICHAMBER_PROJECT_ACTIONS_ACTION_DEFINITIONS: readonly ControlAct
   { action: 'actions.stop', title: 'Stop a project action', description: 'Stop the action name, only a run you started' },
 ]);
 
-export const OHPICHAMBER_PROJECT_ACTIONS_ACTIONS: readonly string[] = Object.freeze(
-  OHPICHAMBER_PROJECT_ACTIONS_ACTION_DEFINITIONS.map(({ action }) => action),
-);
+export const OHPICHAMBER_PROJECT_ACTIONS_ACTIONS: readonly string[] = Object.freeze(resolveAllToolActions('ohpichamber_actions'));
 
 const OHPICHAMBER_WORKFLOW_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
   { action: 'workflow.check', title: 'Check a workflow', description: 'Compile script, or a saved workflow by name, without running it: its name, description and phases' },
@@ -130,49 +112,39 @@ const OHPICHAMBER_WORKFLOW_ANSWER_ACTION_DEFINITIONS: readonly ControlActionDefi
   { action: 'workflow.answer', title: 'Submit a workflow answer', description: 'Only for a workflow agent whose prompt asks for it: answer, a JSON value matching the schema in that prompt. Checked on the spot; a mismatch says what to fix' },
 ]);
 
-const OHPICHAMBER_WORKFLOW_ANSWER_ACTIONS: readonly string[] = Object.freeze(
-  OHPICHAMBER_WORKFLOW_ANSWER_ACTION_DEFINITIONS.map(({ action }) => action),
+const OHPICHAMBER_WORKFLOW_ANSWER_ACTIONS: readonly string[] = Object.freeze(['workflow.answer']);
+
+export const OHPICHAMBER_WORKFLOW_ACTIONS: readonly string[] = Object.freeze(resolveAllToolActions('ohpichamber_workflow'));
+
+export const OHPICHAMBER_AGENT_TOOL_ACTIONS: readonly string[] = Object.freeze(resolveAgentToolActions('ohpichamber'));
+
+export const OHPICHAMBER_ALL_ACTIONS: readonly string[] = Object.freeze(
+  HOST_TOOLS.flatMap((tool) => tool.actions.map(({ action }) => action)),
 );
-
-export const OHPICHAMBER_WORKFLOW_ACTIONS: readonly string[] = Object.freeze([
-  ...OHPICHAMBER_WORKFLOW_ACTION_DEFINITIONS.map(({ action }) => action),
-  ...OHPICHAMBER_WORKFLOW_ANSWER_ACTIONS,
-]);
-
-const OHPICHAMBER_AGENT_TOOL_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
-  ...AGENT_EXPOSED_CONTROL_ACTION_DEFINITIONS,
-  ...OHPICHAMBER_WORKFLOW_ACTION_DEFINITIONS,
-]);
-
-export const OHPICHAMBER_AGENT_TOOL_ACTIONS: readonly string[] = Object.freeze(
-  OHPICHAMBER_AGENT_TOOL_ACTION_DEFINITIONS.map(({ action }) => action),
-);
-
-export const OHPICHAMBER_ALL_ACTIONS: readonly string[] = Object.freeze([
-  ...OHPICHAMBER_USAGE_ACTIONS,
-  ...OHPICHAMBER_CONTROL_ACTIONS,
-  ...OHPICHAMBER_WEB_ACTIONS,
-  ...OHPICHAMBER_KNOWLEDGE_ACTIONS,
-  ...OHPICHAMBER_NOTIFY_ACTIONS,
-  ...OHPICHAMBER_RENDER_ACTIONS,
-  ...OHPICHAMBER_SECRET_ACTIONS,
-  ...OHPICHAMBER_PROJECT_ACTIONS_ACTIONS,
-  ...OHPICHAMBER_WORKFLOW_ACTIONS,
-  ...OHPICHAMBER_WORKFLOW_ANSWER_ACTIONS,
-]);
 
 const ACTIONS_BY_TOOL = new Map<string, readonly string[]>([
-  ['ohpichamber_usage', OHPICHAMBER_USAGE_ACTIONS],
-  ['ohpichamber', OHPICHAMBER_AGENT_TOOL_ACTIONS],
-  ['web', OHPICHAMBER_WEB_ACTIONS],
-  ['ohpichamber_knowledge', OHPICHAMBER_KNOWLEDGE_ACTIONS],
-  ['notify', OHPICHAMBER_NOTIFY_ACTIONS],
-  ['ohpichamber_render', OHPICHAMBER_RENDER_ACTIONS],
-  ['ohpichamber_secret', OHPICHAMBER_SECRET_ACTIONS],
-  ['ohpichamber_workflow', OHPICHAMBER_WORKFLOW_ACTIONS],
-  ['ohpichamber_actions', OHPICHAMBER_PROJECT_ACTIONS_ACTIONS],
+  ...HOST_TOOLS.map((tool) => [tool.toolName, resolveAllToolActions(tool.toolName)] as const),
   [WORKFLOW_ANSWER_TOOL, OHPICHAMBER_WORKFLOW_ANSWER_ACTIONS],
 ]);
+
+{
+  const tableActions: ReadonlySet<string> = new Set(HOST_TOOLS.flatMap((tool) => tool.actions.map(({ action }) => action)));
+  const cataloged = [
+    ...OHPICHAMBER_CONTROL_ACTION_DEFINITIONS,
+    ...OHPICHAMBER_WEB_ACTION_DEFINITIONS,
+    ...OHPICHAMBER_KNOWLEDGE_ACTION_DEFINITIONS,
+    ...OHPICHAMBER_NOTIFY_ACTION_DEFINITIONS,
+    ...OHPICHAMBER_RENDER_ACTION_DEFINITIONS,
+    ...OHPICHAMBER_USAGE_ACTION_DEFINITIONS,
+    ...OHPICHAMBER_PROJECT_ACTIONS_ACTION_DEFINITIONS,
+    ...OHPICHAMBER_WORKFLOW_ACTION_DEFINITIONS,
+    ...OHPICHAMBER_WORKFLOW_ANSWER_ACTION_DEFINITIONS,
+  ];
+  const deadDefinitions = cataloged.map(({ action }) => action).filter((action) => !tableActions.has(action));
+  if (deadDefinitions.length > 0) {
+    throw new Error(`ohpichamber-control action catalog drifted from the Host tool table: dead definitions [${deadDefinitions.join(', ')}]`);
+  }
+}
 
 const bareName = (action: string): string => {
   const separator = action.indexOf('.');

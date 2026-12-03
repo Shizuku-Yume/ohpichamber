@@ -32,8 +32,8 @@ const createRuntime = async ({
     normalizeManagedRemoteTunnelHostname: (value) => value,
     normalizeManagedRemoteTunnelPresets: (value) => value,
     normalizeManagedRemoteTunnelPresetTokens: (value) => value,
-    syncManagedRemoteTunnelConfigWithPresets: async () => {},
-    upsertManagedRemoteTunnelToken: async () => {},
+    syncManagedRemoteTunnelConfigWithPresets: async () => { },
+    upsertManagedRemoteTunnelToken: async () => { },
     refreshCanonicalPaths,
   });
 
@@ -79,7 +79,7 @@ describe('settings runtime', () => {
       // A racing read observes a broken preferences file; the file is then repaired.
       const valid = await fsPromises.readFile(preferencesPath, 'utf8');
       await fsPromises.writeFile(preferencesPath, '{broken');
-      await runtime.readSettingsFromDisk().catch(() => {});
+      await runtime.readSettingsFromDisk().catch(() => { });
       await fsPromises.writeFile(preferencesPath, valid);
 
       // The save writes through the status its own read takes: with the file healthy
@@ -95,7 +95,7 @@ describe('settings runtime', () => {
       // And the mirrored contract: a save whose own read saw the file broken must not
       // publish profile keys into it even if a repair lands before its write entry.
       await fsPromises.writeFile(preferencesPath, '{broken');
-      await runtime.readSettingsFromDisk().catch(() => {});
+      await runtime.readSettingsFromDisk().catch(() => { });
       await runtime.writeSettingsToDisk({ ...settings, darkThemeId: 'dropped' }, { profileUnreadable: true });
       expect(await fsPromises.readFile(preferencesPath, 'utf8')).toBe('{broken');
     } finally { await cleanup(); }
@@ -139,6 +139,54 @@ describe('settings runtime', () => {
         // Reads serve the last valid snapshot: the project list survives.
         const settings = await runtime.readSettingsFromDisk();
         expect(settings.projects).toEqual([expect.objectContaining({ path: projectDir })]);
+      } finally { await cleanup(); }
+    });
+
+    it('keeps the last valid enablement snapshot across a settings read failure', async () => {
+      const { runtime, settingsFilePath, tempRoot, cleanup } = await merging();
+      const preferencesFile = path.join(tempRoot, 'preferences.json');
+      try {
+        await runtime.persistSettings({ agentTerminalToolEnabled: true, desktopKeepAwakeEnabled: true });
+        const healthy = runtime.readValidSettingsSnapshot();
+        expect(healthy.unreadable).toBe(false);
+        expect(healthy.settings.agentTerminalToolEnabled).toBe(true);
+        expect(healthy.settings.desktopKeepAwakeEnabled).toBe(true);
+
+        // A torn preferences file must not flip its keys to file-absent
+        // defaults: the default-off terminal key stays true, and instance
+        // content (the device key) survives beside it.
+        const validPreferences = await fsPromises.readFile(preferencesFile, 'utf8');
+        await fsPromises.writeFile(preferencesFile, '{"fields":{"agentTerminalToolEnabled":{"value": tru');
+        await runtime.readSettingsFromDisk().catch(() => { });
+        const torn = runtime.readValidSettingsSnapshot();
+        expect(torn.unreadable).toBe(true);
+        expect(torn.settings.agentTerminalToolEnabled).toBe(true);
+        expect(torn.settings.desktopKeepAwakeEnabled).toBe(true);
+
+        // A repaired file restores a healthy read on its own content.
+        const repairedPreferences = JSON.parse(validPreferences);
+        repairedPreferences.fields.agentTerminalToolEnabled = { value: false, updatedAt: 9 };
+        await fsPromises.writeFile(preferencesFile, JSON.stringify(repairedPreferences));
+        await runtime.readSettingsFromDisk();
+        const repaired = runtime.readValidSettingsSnapshot();
+        expect(repaired.unreadable).toBe(false);
+        expect(repaired.settings.agentTerminalToolEnabled).toBe(false);
+      } finally { await cleanup(); }
+    });
+
+    it('keeps last valid preference fields in the migrated read across a preferences read failure', async () => {
+      const { runtime, tempRoot, cleanup } = await merging();
+      const preferencesFile = path.join(tempRoot, 'preferences.json');
+      try {
+        await runtime.persistSettings({ agentTerminalToolEnabled: true, desktopKeepAwakeEnabled: true });
+        const healthy = await runtime.readSettingsFromDiskMigrated();
+        expect(healthy.agentTerminalToolEnabled).toBe(true);
+        expect(healthy.desktopKeepAwakeEnabled).toBe(true);
+
+        await fsPromises.writeFile(preferencesFile, '{"fields":{"agentTerminalToolEnabled":{"value": tru');
+        const torn = await runtime.readSettingsFromDiskMigrated();
+        expect(torn.agentTerminalToolEnabled).toBe(true);
+        expect(torn.desktopKeepAwakeEnabled).toBe(true);
       } finally { await cleanup(); }
     });
 
@@ -209,16 +257,18 @@ describe('settings runtime', () => {
       // read but before publication; the conflict retry and the following
       // reconcile must still end with both keys on disk.
       let armed = true;
-      const fs = { ...fsPromises, writeFile: async (file, text, options) => {
-        await fsPromises.writeFile(file, text, options);
-        if (armed && path.basename(file).startsWith('settings.json.tmp-')) {
-          armed = false;
-          const preferencesFile = path.join(path.dirname(file), 'preferences.json');
-          const preferences = JSON.parse(await fsPromises.readFile(preferencesFile, 'utf8'));
-          preferences.fields.lightThemeId = { value: 'outside', updatedAt: 5000 };
-          await fsPromises.writeFile(preferencesFile, JSON.stringify(preferences));
+      const fs = {
+        ...fsPromises, writeFile: async (file, text, options) => {
+          await fsPromises.writeFile(file, text, options);
+          if (armed && path.basename(file).startsWith('settings.json.tmp-')) {
+            armed = false;
+            const preferencesFile = path.join(path.dirname(file), 'preferences.json');
+            const preferences = JSON.parse(await fsPromises.readFile(preferencesFile, 'utf8'));
+            preferences.fields.lightThemeId = { value: 'outside', updatedAt: 5000 };
+            await fsPromises.writeFile(preferencesFile, JSON.stringify(preferences));
+          }
         }
-      } };
+      };
       const { runtime, cleanup } = await merging({ fs });
       try {
         await runtime.persistSettings({ lightThemeId: 'orig' });
@@ -237,14 +287,16 @@ describe('settings runtime', () => {
       const released = new Promise((resolve) => { release = resolve; });
       let reached;
       const held = new Promise((resolve) => { reached = resolve; });
-      const fs = { ...fsPromises, rename: async (from, to) => {
-        if (hold && path.basename(to) === 'settings.json') {
-          hold = false;
-          reached();
-          await released;
+      const fs = {
+        ...fsPromises, rename: async (from, to) => {
+          if (hold && path.basename(to) === 'settings.json') {
+            hold = false;
+            reached();
+            await released;
+          }
+          return fsPromises.rename(from, to);
         }
-        return fsPromises.rename(from, to);
-      } };
+      };
       const { runtime, settingsFilePath, cleanup } = await merging({ fs });
       try {
         await fsPromises.writeFile(settingsFilePath, JSON.stringify({ approvedDirectories: ['/old'] }));
@@ -501,7 +553,7 @@ describe('settings runtime', () => {
 
   it('migrates a legacy id into the bounded file of a project whose path is too long for a file name', async () => {
     const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
     try {
       const projectPath = path.join(tempRoot, 'a'.repeat(160));
       const oldProjectId = 'legacy-project-id';
@@ -571,8 +623,8 @@ describe('settings runtime', () => {
       normalizeManagedRemoteTunnelHostname: (value) => value,
       normalizeManagedRemoteTunnelPresets: (value) => value,
       normalizeManagedRemoteTunnelPresetTokens: (value) => value,
-      syncManagedRemoteTunnelConfigWithPresets: async () => {},
-      upsertManagedRemoteTunnelToken: async () => {},
+      syncManagedRemoteTunnelConfigWithPresets: async () => { },
+      upsertManagedRemoteTunnelToken: async () => { },
     });
 
     try {
@@ -723,8 +775,8 @@ describe('settings runtime', () => {
       fs,
       mergePersistedSettings: (current, changes) => ({ ...current, ...changes }),
     });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => { });
     try {
       await expect(runtime.persistSettings({ lightThemeId: 'flexoki-light' })).rejects.toThrow('ENOSPC');
       await expect(runtime.persistSettings({ lastDirectory: '/work/a' })).resolves.toMatchObject({ lastDirectory: '/work/a' });
@@ -756,8 +808,8 @@ describe('settings runtime', () => {
       fs,
       mergePersistedSettings: (current, changes) => ({ ...current, ...changes }),
     });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => { });
     try {
       const first = runtime.persistSettings({ lightThemeId: 'flexoki-light' });
       const second = runtime.persistSettings({ lastDirectory: '/work/b' });
@@ -801,8 +853,8 @@ describe('settings runtime', () => {
       normalizeManagedRemoteTunnelHostname: (value) => value,
       normalizeManagedRemoteTunnelPresets: (value) => value,
       normalizeManagedRemoteTunnelPresetTokens: (value) => value,
-      syncManagedRemoteTunnelConfigWithPresets: async () => {},
-      upsertManagedRemoteTunnelToken: async () => {},
+      syncManagedRemoteTunnelConfigWithPresets: async () => { },
+      upsertManagedRemoteTunnelToken: async () => { },
     });
 
     try {
@@ -899,7 +951,7 @@ describe('settings runtime: preferences.json split', () => {
       },
     };
     const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime({ fs });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
     try {
       await fsPromises.writeFile(settingsFilePath, JSON.stringify({ projects: [], fontSize: 110 }));
       const seeding = runtime.readSettingsFromDisk();

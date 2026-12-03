@@ -1,7 +1,7 @@
 import type fs from 'node:fs/promises';
 import type path from 'node:path';
 import type { PlanProgress } from './plan-progress.js';
-import { isRecord, isString } from '../shared/guards.js';
+import { isRecord } from '../shared/guards.js';
 
 export const PROJECT_CONTEXT_VERSION = 2;
 export const PROJECT_NOTE_BODY_MAX_LENGTH = 3000;

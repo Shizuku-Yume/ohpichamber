@@ -6,6 +6,7 @@ import {
   isBoolean,
   isPlainObject,
   isPlainOrNullPrototypeObject,
+  isNonNullObject,
   isRecord,
   isStrictString,
   isString,
@@ -134,6 +135,22 @@ describe('isPlainOrNullPrototypeObject', () => {
     for (const value of [[], 's', 42, true, null, undefined, boxedString, new Example(), new Date(), new Map()]) {
       expect(isPlainOrNullPrototypeObject(value), `isPlainOrNullPrototypeObject(${label(value)})`).toBe(false);
     }
+  });
+});
+
+describe('isNonNullObject', () => {
+  it('accepts any non-null object, arrays and built-ins included', () => {
+    for (const value of [{}, [], nullPrototype, boxedString, new Example(), new Date(), new Map()]) {
+      expect(isNonNullObject(value), `isNonNullObject(${label(value)})`).toBe(true);
+    }
+  });
+
+  it('rejects primitives and absent values where isRecord accepts objects only', () => {
+    for (const value of ['s', '', 42, true, null, undefined, NaN]) {
+      expect(isNonNullObject(value), `isNonNullObject(${label(value)})`).toBe(false);
+    }
+    expect(isNonNullObject([])).toBe(true);
+    expect(isRecord([])).toBe(false);
   });
 });
 

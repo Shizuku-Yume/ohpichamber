@@ -14,7 +14,7 @@ module.exports = async (context) => {
 
   const { verifyAgentPayload } = await import('./verify-agent-runtime.mjs');
   if (context.electronPlatformName === 'win32') {
-    const { prepareWindowsAgentLinks } = await import('../windows-agent-links.mjs');
+    const { prepareWindowsAgentLinks } = await import('../../web/scripts/windows-agent-links.mjs');
     prepareWindowsAgentLinks(path.join(resourcesPath, 'agent-runtime'));
   }
   const architecture = ['ia32', 'x64', 'armv7l', 'arm64', 'universal'][context.arch];

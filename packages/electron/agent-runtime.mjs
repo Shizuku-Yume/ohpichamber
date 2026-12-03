@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { verifyWindowsAgentLinks } from './windows-agent-links.mjs';
+import { verifyWindowsAgentLinks } from 'ohpichamber/scripts/windows-agent-links.mjs';
 import { withoutInjectedEnv } from 'ohpichamber/server/lib/injected-env.js';
 
 const CODING_AGENT = '@oh-my-pi/pi-coding-agent';

@@ -404,6 +404,8 @@ The desktop Host always runs this bundled runtime; it never probes, prefers, or 
 
 The Desktop Host starts the staged Bun Agent Service from `resources/agent-runtime` and reaches it through the authenticated `/api/agent/v1` namespace.
 
+The npm package does not bundle a runtime. Each release attaches the verified payload of every desktop build as `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz` (`scripts/archive-agent-runtime.mjs`; Windows archives the after-pack payload, whose links are already junction entries), and the npm CLI downloads the one for its platform on first start. The Windows junction helper therefore lives in `packages/web/scripts/windows-agent-links.mjs`, shared by both surfaces.
+
 ## Bundled ripgrep
 
 Find in files (the contents mode of the sidebar's file search) runs ripgrep. `prepare:ripgrep` copies an executable to `resources/ripgrep` for packaged Desktop builds (which exclude `@vscode/ripgrep-*` via `build.files`), using `OHPICHAMBER_RIPGREP` when set and failing if that executable does not run, or otherwise looking for `rg` on `PATH`. A cross-built app for another architecture must set `OHPICHAMBER_RIPGREP` to a binary for that target. The server (`packages/web/server/lib/fs/ripgrep.ts`) looks for ripgrep in this order: staged `resources/ripgrep` in a packaged build, the `@vscode/ripgrep` fallback declared in `packages/web/package.json` when present, then `rg` on `PATH`. Without any of them the search route answers 501 and the file tree says the server cannot search contents.

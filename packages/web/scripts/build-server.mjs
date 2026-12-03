@@ -49,8 +49,11 @@ export async function buildServer(outputDirectory = path.join(webRoot, 'build'))
   await copyAssets('server');
   await copyAssets('bin');
   await fs.mkdir(path.join(outputDirectory, 'scripts'), { recursive: true });
-  await fs.copyFile(path.join(webRoot, 'scripts/standalone-loader.mjs'), path.join(outputDirectory, 'scripts/standalone-loader.mjs'));
-  runtimeModules.add('scripts/standalone-loader.mjs');
+  // The loader and the two modules it imports run as plain files next to the build.
+  for (const script of ['standalone-loader.mjs', 'agent-runtime-install.mjs', 'windows-agent-links.mjs']) {
+    await fs.copyFile(path.join(webRoot, 'scripts', script), path.join(outputDirectory, 'scripts', script));
+    runtimeModules.add(`scripts/${script}`);
+  }
   const verified = await assertServerRuntimeClosure(outputDirectory, runtimeModules);
   await fs.chmod(path.join(outputDirectory, 'bin', 'cli.js'), 0o755);
   console.log(`Server runtime closure verified: ${verified} files`);

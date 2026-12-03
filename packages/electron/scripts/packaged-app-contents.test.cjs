@@ -21,7 +21,11 @@ const completeApp = () => [
   `${web}/build/server/lib/host/agent-service-supervisor.js`,
   `${web}/build/server/lib/host/agent-runtime.js`,
   `${web}/build/scripts/standalone-loader.mjs`,
+  `${web}/build/scripts/agent-runtime-install.mjs`,
+  `${web}/build/scripts/windows-agent-links.mjs`,
   `${web}/scripts/standalone-loader.mjs`,
+  `${web}/scripts/agent-runtime-install.mjs`,
+  `${web}/scripts/windows-agent-links.mjs`,
   `${web}/resources/standalone-sdk/dist/index.js`,
   `${web}/resources/changelog/index.json`,
 ].map((filePath) => ({ path: filePath, unpacked: false }))

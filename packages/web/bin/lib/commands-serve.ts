@@ -23,6 +23,7 @@ import {
   createSpinner,
   printJson,
   logStatus,
+  type OutputOptions,
 } from '../cli-output.js';
 import type { CliOptions } from './cli-args.js';
 
@@ -40,6 +41,7 @@ export interface ServeOptions extends Partial<Omit<CliOptions, 'port' | 'host' |
 export interface ServeCommandDependencies {
   serverPath: string;
   getServerRuntimeBinary: () => string;
+  ensureAgentRuntime: (options: OutputOptions) => Promise<void>;
   setForegroundServerActive: (value: boolean) => void;
   setForegroundShutdown: (handler: ((signal?: string) => Promise<void>) | null) => void;
 }
@@ -80,6 +82,7 @@ const DAEMON_READY_TIMEOUT_MS = 30000;
 function createServeCommand({
   serverPath,
   getServerRuntimeBinary,
+  ensureAgentRuntime,
   setForegroundServerActive,
   setForegroundShutdown,
 }: ServeCommandDependencies) {
@@ -151,6 +154,7 @@ function createServeCommand({
       }
     }
 
+    await ensureAgentRuntime(options);
     const runtimeBin = getServerRuntimeBinary();
 
     ensureLogsDir();

@@ -51,7 +51,9 @@ test('emits server and CLI with declarations, inline source maps and runtime sib
     await fs.mkdir(path.join(packageRoot, 'bin'));
     await fs.copyFile(new URL('../bin/cli.js', import.meta.url), path.join(packageRoot, 'bin/cli.js'));
     await fs.mkdir(path.join(packageRoot, 'scripts'));
-    await fs.copyFile(new URL('./standalone-loader.mjs', import.meta.url), path.join(packageRoot, 'scripts/standalone-loader.mjs'));
+    for (const script of ['standalone-loader.mjs', 'agent-runtime-install.mjs', 'windows-agent-links.mjs']) {
+      await fs.copyFile(new URL(`./${script}`, import.meta.url), path.join(packageRoot, 'scripts', script));
+    }
     linkFixtureNodeModules(
       fileURLToPath(new URL('../node_modules', import.meta.url)),
       path.join(packageRoot, 'node_modules'),

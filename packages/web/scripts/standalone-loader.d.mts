@@ -25,6 +25,6 @@ export interface WebAgentRuntime {
   manifest: StandaloneRuntimeManifest;
 }
 
-export function ensureAgentRuntimeSymlinks(root: string): void;
+export function ensureAgentRuntimeSymlinks(root: string, packageRoot?: string): void;
 export function resolveWebAgentRuntime(packageRoot?: string, platform?: NodeJS.Platform): WebAgentRuntime | null;
 export function registerStandaloneLoader(options?: { packageRoot?: string; runtimeRoot?: string; sdkRoot?: string }): void;

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { verifyWindowsAgentLinks } from '../windows-agent-links.mjs';
+import { verifyWindowsAgentLinks } from '../../web/scripts/windows-agent-links.mjs';
 
 const electronRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

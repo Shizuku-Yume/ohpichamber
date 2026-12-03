@@ -15,7 +15,9 @@ test('the exported standalone loader locates package resources from source and c
     }
     await fs.writeFile(path.join(root, 'resources/agent-runtime/manifest.json'), JSON.stringify({ files: [], packages: [] }));
     for (const directory of ['scripts', 'build/scripts']) {
-      await fs.copyFile(new URL('./standalone-loader.mjs', import.meta.url), path.join(root, directory, 'standalone-loader.mjs'));
+      for (const script of ['standalone-loader.mjs', 'agent-runtime-install.mjs', 'windows-agent-links.mjs']) {
+        await fs.copyFile(new URL(`./${script}`, import.meta.url), path.join(root, directory, script));
+      }
     }
     const compiled = pathToFileURL(path.join(root, 'build/scripts/standalone-loader.mjs')).href;
     const source = pathToFileURL(path.join(root, 'scripts/standalone-loader.mjs')).href;

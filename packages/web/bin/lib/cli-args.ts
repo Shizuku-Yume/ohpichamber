@@ -766,6 +766,7 @@ ENVIRONMENT:
   OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS Sign-in lifetime on a trusted device in days (default: 7)
   OHPICHAMBER_API_ONLY         Set to true/1 to start API routes only
   OHPICHAMBER_DATA_DIR         Override OhPiChamber data directory
+  OHPICHAMBER_AGENT_RUNTIME_ARCHIVE  Local path or URL of the Agent runtime archive, for installs without GitHub access
 
 EXAMPLES:
   ohpichamber                    # Start in daemon mode on default port 3000 (or free port)

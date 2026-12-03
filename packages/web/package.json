@@ -19,7 +19,8 @@
       "default": "./build/server/*"
     },
     "./package.json": "./package.json",
-    "./scripts/standalone-loader.mjs": "./scripts/standalone-loader.mjs"
+    "./scripts/standalone-loader.mjs": "./scripts/standalone-loader.mjs",
+    "./scripts/windows-agent-links.mjs": "./scripts/windows-agent-links.mjs"
   },
   "publishConfig": {
     "access": "public"
@@ -138,9 +139,11 @@
     "public",
     "package.json",
     "README.md",
-    "resources/agent-runtime",
+    "resources/agent-runtime-index.json",
     "resources/changelog",
     "scripts/standalone-loader.mjs",
+    "scripts/agent-runtime-install.mjs",
+    "scripts/windows-agent-links.mjs",
     "resources/standalone-sdk"
   ],
   "repository": {

@@ -53,6 +53,8 @@ packages/web/server/.builtin-build-*/
 packages/web/resources/agent-runtime/
 packages/web/resources/changelog/
 packages/web/resources/agent-runtime.staging/
+packages/web/resources/agent-runtime-archives/
+packages/web/resources/agent-runtime-index.json
 packages/web/resources/standalone-sdk/
 build/
 .gradle/

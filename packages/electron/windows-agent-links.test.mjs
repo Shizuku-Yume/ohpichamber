@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { prepareWindowsAgentLinks, verifyWindowsAgentLinks } from './windows-agent-links.mjs';
+import { prepareWindowsAgentLinks, verifyWindowsAgentLinks } from '../web/scripts/windows-agent-links.mjs';
 
 function fixture(t, platform = 'win32') {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'windows-agent-links-'));

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { hasDesktopInvoke, invokeDesktop, isDesktopShell } from '@/lib/desktop';
 import { getRuntimeKey, isSshForwardedRuntime } from '@/lib/runtime-switch';
+import { isNonNullObject } from '@/lib/guards';
 
 type DesktopInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -101,10 +102,6 @@ export type DesktopSshImportCandidate = {
   sshCommand: string;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === 'object' && value !== null;
-};
-
 const readString = (obj: Record<string, unknown>, key: string): string | null => {
   const value = obj[key];
   return typeof value === 'string' ? value : null;
@@ -131,7 +128,7 @@ const getInvoke = (): DesktopInvoke | null => {
 };
 
 const parseStoredSecret = (value: unknown): DesktopSshStoredSecret | undefined => {
-  if (!isRecord(value)) return undefined;
+  if (!isNonNullObject(value)) return undefined;
   const enabled = readBoolean(value, 'enabled') ?? false;
   const rawStore = readString(value, 'store')?.toLowerCase();
   const store: DesktopSshSecretStore = rawStore === 'settings' ? 'settings' : 'never';
@@ -148,7 +145,7 @@ const parseForwardType = (value: unknown): DesktopSshPortForwardType => {
 };
 
 const parseForward = (value: unknown): DesktopSshPortForward | null => {
-  if (!isRecord(value)) return null;
+  if (!isNonNullObject(value)) return null;
   const id = readString(value, 'id');
   if (!id) return null;
   const enabled = readBoolean(value, 'enabled') ?? true;
@@ -169,33 +166,33 @@ const parseForward = (value: unknown): DesktopSshPortForward | null => {
 };
 
 const parseInstance = (value: unknown): DesktopSshInstance | null => {
-  if (!isRecord(value)) return null;
+  if (!isNonNullObject(value)) return null;
   const id = readString(value, 'id');
   const sshCommand = readString(value, 'sshCommand') || readString(value, 'ssh_command');
   if (!id || !sshCommand) return null;
   const nickname = readString(value, 'nickname');
 
   const parsedRaw = value.sshParsed;
-  const parsed = isRecord(parsedRaw)
+  const parsed = isNonNullObject(parsedRaw)
     ? {
         destination: readString(parsedRaw, 'destination') || '',
         args: asStringArray(parsedRaw.args),
       }
     : undefined;
 
-  const remoteRaw = isRecord(value.remoteOhpichamber)
+  const remoteRaw = isNonNullObject(value.remoteOhpichamber)
     ? value.remoteOhpichamber
-    : isRecord(value.remote_ohpichamber)
+    : isNonNullObject(value.remote_ohpichamber)
       ? value.remote_ohpichamber
       : {};
 
-  const localRaw = isRecord(value.localForward)
+  const localRaw = isNonNullObject(value.localForward)
     ? value.localForward
-    : isRecord(value.local_forward)
+    : isNonNullObject(value.local_forward)
       ? value.local_forward
       : {};
 
-  const authRaw = isRecord(value.auth) ? value.auth : {};
+  const authRaw = isNonNullObject(value.auth) ? value.auth : {};
 
   const rawMode = readString(remoteRaw, 'mode')?.toLowerCase();
   const mode: DesktopSshRemoteMode = rawMode === 'external' ? 'external' : 'managed';
@@ -282,7 +279,7 @@ const parsePhase = (value: unknown): DesktopSshPhase => {
 };
 
 const parseStatus = (value: unknown): DesktopSshInstanceStatus | null => {
-  if (!isRecord(value)) return null;
+  if (!isNonNullObject(value)) return null;
   const id = readString(value, 'id');
   if (!id) return null;
   return {
@@ -309,7 +306,7 @@ const parseStatus = (value: unknown): DesktopSshInstanceStatus | null => {
 };
 
 const parseImportCandidate = (value: unknown): DesktopSshImportCandidate | null => {
-  if (!isRecord(value)) return null;
+  if (!isNonNullObject(value)) return null;
   const host = readString(value, 'host');
   const source = readString(value, 'source');
   const sshCommand = readString(value, 'sshCommand') || readString(value, 'ssh_command');
@@ -349,7 +346,7 @@ export const desktopSshInstancesGet = async (): Promise<DesktopSshInstancesConfi
   }
 
   const raw = await invoke('desktop_ssh_instances_get');
-  if (!isRecord(raw)) {
+  if (!isNonNullObject(raw)) {
     return { instances: [] };
   }
 

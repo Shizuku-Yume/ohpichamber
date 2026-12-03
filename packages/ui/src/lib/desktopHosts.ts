@@ -2,17 +2,14 @@ import { hasDesktopInvoke, invokeDesktop } from '@/lib/desktop';
 import { createRelayTunnelClient, isRelayLimitReached } from '@/lib/relay/tunnel-client';
 import { parsePairingConnectionPayload, type PairingEndpointCandidate } from '@/lib/connectionPayload';
 import { fetchBypassingRuntimeBridge } from '@/lib/runtime-fetch';
+import { isNonNullObject } from '@/lib/guards';
 
 type DesktopInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === 'object' && value !== null;
-};
 
 const isReservedRequestHeaderName = (name: string): boolean => name.trim().toLowerCase() === 'authorization';
 
 const sanitizeRequestHeaders = (headers: unknown): Record<string, string> | undefined => {
-  if (!isRecord(headers)) return undefined;
+  if (!isNonNullObject(headers)) return undefined;
   const next: Record<string, string> = {};
   for (const [key, value] of Object.entries(headers)) {
     const name = key.trim();
@@ -44,11 +41,11 @@ export type DesktopHost = {
 export const relayHostDisplayUrl = (serverId: string): string => `relay://${serverId}`;
 
 const parseHostRelay = (value: unknown): DesktopHostRelay | null => {
-  if (!isRecord(value)) return null;
+  if (!isNonNullObject(value)) return null;
   const relayUrl = readString(value, 'relayUrl') || readString(value, 'relay_url');
   const serverId = readString(value, 'serverId') || readString(value, 'server_id');
   const jwk = value.hostEncPubJwk ?? value.host_enc_pub_jwk;
-  if (!relayUrl || !serverId || !isRecord(jwk)) return null;
+  if (!relayUrl || !serverId || !isNonNullObject(jwk)) return null;
   return { relayUrl, serverId, hostEncPubJwk: jwk as JsonWebKey };
 };
 
@@ -301,7 +298,7 @@ const readNumber = (obj: Record<string, unknown>, key: string): number | null =>
 };
 
 const parseHost = (value: unknown): DesktopHost | null => {
-  if (!isRecord(value)) return null;
+  if (!isNonNullObject(value)) return null;
   const id = readString(value, 'id');
   const label = readString(value, 'label');
   const url = readString(value, 'url');
@@ -339,7 +336,7 @@ export const desktopHostsGet = async (): Promise<DesktopHostsConfig> => {
   }
 
   const raw = await invoke('desktop_hosts_get');
-  if (!isRecord(raw)) {
+  if (!isNonNullObject(raw)) {
     return { hosts: [], defaultHostId: null, initialHostChoiceCompleted: false };
   }
 
@@ -476,7 +473,7 @@ export const desktopHostProbe = async (url: string, options?: { clientToken?: st
   }
 
   const raw = await invoke('desktop_host_probe', { url, clientToken: options?.clientToken || undefined, requestHeaders: options?.requestHeaders || undefined, expectedServerId: options?.expectedServerId || undefined });
-  if (!isRecord(raw)) {
+  if (!isNonNullObject(raw)) {
     return { status: 'unreachable', latencyMs: 0 };
   }
 

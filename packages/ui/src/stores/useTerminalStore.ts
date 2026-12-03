@@ -7,6 +7,7 @@ import { getSafeSessionStorage } from '@/stores/utils/safeStorage';
 import type { TerminalReplaySize, TerminalServerSession } from '@/lib/api/types';
 import { normalizeTerminalDirectory } from '@/lib/pathNormalization';
 import type { TerminalTab, TerminalTabLifecycle, TerminalTabPurpose } from './terminalTab';
+import { isNonNullObject } from '@/lib/guards';
 export type { TerminalTab } from './terminalTab';
 
 export type TerminalChunkSize = { cols: number; rows: number };
@@ -146,9 +147,6 @@ type PersistedTerminalStoreState = {
   sessions: Array<[string, PersistedDirectoryTerminalState]>;
   nextTabId: number;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 const isProjectActionPurpose = (purpose: TerminalTabPurpose): purpose is Extract<TerminalTabPurpose, { type: 'project-action' }> =>
   purpose.type === 'project-action';
@@ -429,7 +427,6 @@ export const useTerminalStore = create<TerminalStore>()(
           if (!key) {
             return 'tab-invalid';
           }
-
 
           set((state) => {
             const newSessions = new Map(state.sessions);
@@ -1189,7 +1186,7 @@ export const useTerminalStore = create<TerminalStore>()(
         storage: createDedupedTerminalStorage(),
         partialize: partializeTerminalStore,
         merge: (persistedState, currentState) => {
-          if (!isRecord(persistedState)) {
+          if (!isNonNullObject(persistedState)) {
             return currentState;
           }
 
@@ -1206,7 +1203,7 @@ export const useTerminalStore = create<TerminalStore>()(
             }
 
             const [directory, rawState] = entry as [unknown, unknown];
-            if (typeof directory !== 'string' || !isRecord(rawState)) {
+            if (typeof directory !== 'string' || !isNonNullObject(rawState)) {
               continue;
             }
 
@@ -1215,7 +1212,7 @@ export const useTerminalStore = create<TerminalStore>()(
             const migratedTabIds = new Map<string, string>();
 
             for (const rawTab of rawTabs) {
-              if (!isRecord(rawTab)) {
+              if (!isNonNullObject(rawTab)) {
                 continue;
               }
 

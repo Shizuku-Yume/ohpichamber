@@ -1,5 +1,5 @@
 import { type ProviderWithModelList, type ConfigStore, type DirectoryScopedConfig } from "./types";
-import { isRecord } from "./metadata";
+import { isNonNullObject } from "@/lib/guards";
 import { readLocalCatalogSnapshot } from "../configCatalogCache";
 import { getRuntimeKey } from "@/lib/runtime-switch";
 import { createDeferredSafeJSONStorage } from "../utils/safeStorage";
@@ -12,7 +12,7 @@ import { isRetiredAutoSelection, isRetiredAutoSelector } from "@/lib/models/auto
 // persisted as a stable provider selection.
 const ADD_PROVIDER_SENTINEL = "__add_provider__";
 const sanitizePersistedSelectedProviderId = (providerId: string | undefined): string => providerId === ADD_PROVIDER_SENTINEL ? "" : providerId ?? "";
-const hasCompatibleCachedVariants = (providers: ProviderWithModelList[] | undefined): boolean => Array.isArray(providers) && providers.every(provider => isRecord(provider) && Array.isArray(provider.models) && provider.models.every(model => isRecord(model) && Array.isArray(model.variants) && model.variants.every(isRecord)));
+const hasCompatibleCachedVariants = (providers: ProviderWithModelList[] | undefined): boolean => Array.isArray(providers) && providers.every(provider => isNonNullObject(provider) && Array.isArray(provider.models) && provider.models.every(model => isNonNullObject(model) && Array.isArray(model.variants) && model.variants.every(isNonNullObject)));
 
 /**
   * The effort the next send carries after a loader resolved `resolved` for the
@@ -159,12 +159,12 @@ export const configPersistence = {
         const persisted = persistedState as Partial<ConfigStore> | undefined;
         if (!persisted || persisted.configRuntimeKey !== getRuntimeKey()) return currentState;
         for (const key of ['agents', 'agentsLoaded', 'opencodeDefaultAgent']) Reflect.deleteProperty(persisted, key);
-        const storedScopes = isRecord(persisted.directoryScoped) && !Array.isArray(persisted.directoryScoped) ? persisted.directoryScoped : currentState.directoryScoped;
+        const storedScopes = isNonNullObject(persisted.directoryScoped) && !Array.isArray(persisted.directoryScoped) ? persisted.directoryScoped : currentState.directoryScoped;
         const directoryScoped = {
             ...storedScopes
         };
         for (const [directory, snapshot] of Object.entries(directoryScoped)) {
-            if (!isRecord(snapshot)) {
+            if (!isNonNullObject(snapshot)) {
                 delete directoryScoped[directory];
             } else if (snapshot.providers === undefined) {
                 // Version 1 persists selections without catalogs; give the
@@ -209,7 +209,7 @@ export const configPersistence = {
             merged.settingsDefaultModel = undefined;
         }
         for (const snapshot of Object.values(merged.directoryScoped)) {
-            if (isRecord(snapshot) && isRetiredAutoSelection(snapshot.currentProviderId as string | undefined, snapshot.currentModelId as string | undefined)) {
+            if (isNonNullObject(snapshot) && isRetiredAutoSelection(snapshot.currentProviderId as string | undefined, snapshot.currentModelId as string | undefined)) {
                 snapshot.currentProviderId = "";
                 snapshot.currentModelId = "";
             }

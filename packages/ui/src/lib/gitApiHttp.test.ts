@@ -182,7 +182,7 @@ describe('remote Fetch operation contract', () => {
 import type { GitStatus } from './api/types';
 import { sessionEvents } from './sessionEvents';
 import { gitPushScopeKey, subscribeGitPush } from './gitPushEvents';
-import { getRuntimeKey } from './runtime-switch';
+import { getRuntimeApiBaseUrl, getRuntimeKey } from './runtime-switch';
 import { GitPathUnavailableError } from './api/git-path-diff';
 
 type FetchCall = {
@@ -1957,6 +1957,10 @@ describe('batched project reads', () => {
         // A server without the route proxies the POST to OpenCode, whose answer is not NDJSON.
         return new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } });
       }
+      if (!url.includes('/api/git/status?')) {
+        // Endpoint switching refreshes the URL auth token in the background; it is not a git read.
+        return Response.json({});
+      }
       activeReads += 1;
       peakReads = Math.max(peakReads, activeReads);
       await new Promise((resolve) => setTimeout(resolve, 5));
@@ -1964,6 +1968,9 @@ describe('batched project reads', () => {
       const directory = new URL(url).searchParams.get('directory') ?? '';
       return Response.json({ current: directory.split('/').pop(), tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
     }) as typeof fetch;
+    const previousKey = getRuntimeKey();
+    const previousBaseUrl = getRuntimeApiBaseUrl();
+    switchRuntimeEndpoint({ apiBaseUrl: 'https://batch-fallback.example', runtimeKey: 'batch-fallback-runtime' });
     try {
       const directories = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `${oldServer}/${name}`);
       const statuses = await Promise.all(directories.map((directory) => getGitStatus(directory)));
@@ -1977,6 +1984,7 @@ describe('batched project reads', () => {
       expect(later.map((status) => status.current)).toEqual(['g', 'h']);
       expect(calls.some((url) => url.includes('/api/git/status/batch'))).toBe(false);
     } finally {
+      switchRuntimeEndpoint({ apiBaseUrl: previousBaseUrl || 'http://localhost:3000', runtimeKey: previousKey });
       restoreMocks();
     }
   });

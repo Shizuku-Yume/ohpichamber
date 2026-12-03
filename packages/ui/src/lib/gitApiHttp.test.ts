@@ -1945,7 +1945,7 @@ describe('batched project reads', () => {
 
   test('falls back to two single reads at a time against a server without the batch route', async () => {
     installWindowMock();
-    const oldServer = '/spaces/0123456789ab';
+    const oldServer = '/legacy-server';
     const calls: string[] = [];
     let activeReads = 0;
     let peakReads = 0;
@@ -1990,7 +1990,7 @@ describe('batched project reads', () => {
       return new Response('boom', { status: 500, statusText: 'Internal Server Error' });
     }) as typeof fetch;
     try {
-      const reads = ['x', 'y'].map((name) => getGitStatus(`/spaces/0123456789ac/${name}`).then(() => null, (error: Error) => error));
+      const reads = ['x', 'y'].map((name) => getGitStatus(`/server-b/${name}`).then(() => null, (error: Error) => error));
       const errors = await Promise.all(reads);
       expect(errors.every((error) => error?.message.includes('500'))).toBe(true);
       expect(calls).toHaveLength(1);
@@ -2109,12 +2109,11 @@ describe('batched project reads', () => {
     }
   });
 
-  test('keeps host and space directories in separate batches', async () => {
+  test('batches repository checks across directories into one request', async () => {
     installWindowMock();
     const calls: FetchCall[] = [];
-    const spaceId = 'a'.repeat(12);
-    const hostDirectory = '/batch/host-project';
-    const spaceDirectory = `/spaces/${spaceId}/repo`;
+    const firstDirectory = '/batch/first-project';
+    const secondDirectory = '/batch/second-project';
     // SAFETY: this is a fetch test double; the cast restores the `fetch` signature the test assigns.
     globalThis.fetch = (async (input, init) => {
       calls.push({ input, init });
@@ -2127,25 +2126,16 @@ describe('batched project reads', () => {
     }) as typeof fetch;
     try {
       const results = await Promise.all([
-        checkIsGitRepository(hostDirectory),
-        checkIsGitRepository(spaceDirectory),
+        checkIsGitRepository(firstDirectory),
+        checkIsGitRepository(secondDirectory),
       ]);
       expect(results).toEqual([true, true]);
 
       const projectCalls = calls.filter((call) => String(call.input).includes('git/projects'));
-      // One URL cannot serve a mixed batch, so the two routing contexts split.
-      expect(projectCalls).toHaveLength(2);
-      const urls = projectCalls.map((call) => String(call.input));
-      // Each batch names its own context in the URL, where the server reads it.
-      expect(urls.some((url) => url.includes(`/api/git/projects?directory=${encodeURIComponent(spaceDirectory)}`))).toBe(true);
-      expect(urls.some((url) => url.includes(`/api/git/projects?directory=${encodeURIComponent(hostDirectory)}`))).toBe(true);
-      for (const call of projectCalls) {
-        // SAFETY: the captured request body is this test's own JSON.stringify payload, so it parses to the { directories } shape the adapter sent.
-        const sent = JSON.parse(String(call.init?.body)) as { directories: string[] };
-        const hasSpace = sent.directories.some((entry) => entry.startsWith('/spaces/'));
-        const hasHost = sent.directories.some((entry) => !entry.startsWith('/spaces/'));
-        expect(hasSpace && hasHost).toBe(false);
-      }
+      expect(projectCalls).toHaveLength(1);
+      // SAFETY: the captured request body is this test's own JSON.stringify payload, so it parses to the { directories } shape the adapter sent.
+      const sent = JSON.parse(String(projectCalls[0].init?.body)) as { directories: string[] };
+      expect(sent.directories.sort()).toEqual([firstDirectory, secondDirectory].sort());
     } finally {
       restoreMocks();
     }

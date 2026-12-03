@@ -102,9 +102,9 @@ const snapshot = (items: QueueState[] = [], revision = "0"): { items: QueueState
   errors: [],
 })
 
-const updated = (revision: string, queue: QueueState, spaceId?: string): MessageQueueUpdatedEvent => ({
+const updated = (revision: string, queue: QueueState): MessageQueueUpdatedEvent => ({
   type: "ohpichamber:message-queue.updated",
-  properties: { sessionId: queue.sessionId, revision, queue, spaceId },
+  properties: { sessionId: queue.sessionId, revision, queue },
 })
 
 const attachment: AttachedFile = {
@@ -821,67 +821,3 @@ describe("server-owned message queue", () => {
   })
 })
 
-describe("a session in an isolated space", () => {
-  const SPACE = "a1b2c3d4e5f6"
-  const spaceDirectory = `/spaces/${SPACE}/repo`
-  const spaceTarget = createMessageQueueTarget("space-session", spaceDirectory, "runtime-a")!
-  const spaceKey = getMessageQueueKey(spaceTarget)
-  const spaceQueue = (items: QueueItem[], revision = "1") => queueState(items, revision, "space-session")
-
-  beforeEach(() => {
-    useMessageQueueStore.getState().forgetQueue(spaceTarget)
-  })
-
-  test("its queue requests go to the space, and the space's answer settles the projection", async () => {
-    respond = () => json(spaceQueue([serverItem("s1", "later")], "1"))
-    await useMessageQueueStore.getState().addToQueue(spaceTarget, { content: "later", sendConfig: { providerID: "p", modelID: "m" } })
-    useMessageQueueStore.getState().removeFromQueue(spaceTarget, "s1")
-    await environment.settle()
-
-    expect(calls.map((call) => [call.method, call.path, call.directory])).toEqual([
-      ["POST", "/api/message-queue/sessions/space-session/items", spaceDirectory],
-      ["DELETE", "/api/message-queue/sessions/space-session/items/s1", spaceDirectory],
-    ])
-  })
-
-  test("the host's snapshot leaves a space's queue alone, and the space's snapshot leaves the host's", async () => {
-    useMessageQueueStore.setState({
-      queuedMessages: {
-        [key]: [{ id: "h0", content: "host", text: "host", createdAt: 1, originalAvailable: true }],
-        [spaceKey]: [{ id: "s0", content: "space", text: "space", createdAt: 1, originalAvailable: true }],
-      },
-    })
-    respond = () => json(snapshot([queueState([], "9")]))
-    await useMessageQueueStore.getState().hydrate()
-    expect(Object.keys(useMessageQueueStore.getState().queuedMessages)).toEqual([spaceKey])
-
-    useMessageQueueStore.setState({ queuedMessages: { ...useMessageQueueStore.getState().queuedMessages, [key]: [{ id: "h1", content: "host", text: "host", createdAt: 1, originalAvailable: true }] } })
-    respond = () => json(snapshot([spaceQueue([], "2")]))
-    await useMessageQueueStore.getState().refreshSpaceQueue(SPACE)
-    expect(calls.at(-1)).toMatchObject({ method: "GET", path: "/api/message-queue", directory: `/spaces/${SPACE}` })
-    expect(Object.keys(useMessageQueueStore.getState().queuedMessages)).toEqual([key])
-  })
-
-  test("a space that cannot be read keeps what was last known of its queue", async () => {
-    useMessageQueueStore.setState({ queuedMessages: { [spaceKey]: [{ id: "s0", content: "space", text: "space", createdAt: 1, originalAvailable: true }] } })
-    respond = () => new Response("{}", { status: 503 })
-    await useMessageQueueStore.getState().refreshSpaceQueue(SPACE)
-    expect(useMessageQueueStore.getState().queuedMessages[spaceKey]?.map((m) => m.id)).toEqual(["s0"])
-  })
-
-  test("a change forwarded from the space applies with the space's own revisions, and only for that space", async () => {
-    respond = () => json(snapshot([]))
-    await useMessageQueueStore.getState().hydrate()
-
-    applyMessageQueueUpdatedEvent(updated("1", spaceQueue([serverItem("s1", "next")], "1"), SPACE), "runtime-a")
-    expect(useMessageQueueStore.getState().queuedMessages[spaceKey]?.map((m) => m.id)).toEqual(["s1"])
-
-    // Another space, or the host, does not speak for this space's session.
-    applyMessageQueueUpdatedEvent(updated("2", spaceQueue([], "2"), "0f0f0f0f0f0f"), "runtime-a")
-    applyMessageQueueUpdatedEvent(updated("51", spaceQueue([], "51")), "runtime-a")
-    expect(useMessageQueueStore.getState().queuedMessages[spaceKey]?.map((m) => m.id)).toEqual(["s1"])
-
-    applyMessageQueueUpdatedEvent(updated("2", spaceQueue([], "2"), SPACE), "runtime-a")
-    expect(useMessageQueueStore.getState().queuedMessages[spaceKey]).toBeUndefined()
-  })
-})

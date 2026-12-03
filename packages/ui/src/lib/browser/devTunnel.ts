@@ -5,7 +5,6 @@ import { openRuntimeWebSocket } from '@/lib/relay/runtime-socket';
 import type { RelayTunnelWebSocket } from '@/lib/relay/tunnel-client';
 import { getRuntimeApiBaseUrl, getRuntimeKey, isSshForwardedRuntime, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { getRuntimeUrlResolver } from '@/lib/runtime-url';
-import { spaceIdOfDirectory, spaceRootDirectory } from '@/lib/spaces/space-route';
 import { DEV_TUNNEL_HOSTNAME, framableUrl, isLoopbackUrl } from './url';
 import { isCapacitorApp } from '@/lib/platform';
 import { openMobileDevTunnel, closeMobileDevTunnels } from './mobileDevTunnel';
@@ -19,13 +18,9 @@ const originByLocalPort = new Map<number, string>();
 const relaySockets = new Map<string, RelayTunnelWebSocket>();
 const pendingRelayConnections = new Set<string>();
 
-const tunnelPath = (spaceId: string | null, port: number): string => (
-  spaceId
-    ? `/api/dev-tunnel?port=${port}&directory=${encodeURIComponent(spaceRootDirectory(spaceId))}`
-    : `/api/dev-tunnel?port=${port}`
-);
+const tunnelPath = (port: number): string => `/api/dev-tunnel?port=${port}`;
 
-const openRelayConnection = async (connectionId: string, remotePort: number, spaceId: string | null): Promise<void> => {
+const openRelayConnection = async (connectionId: string, remotePort: number): Promise<void> => {
   if (!getActiveRelayTunnel()) {
     pendingRelayConnections.delete(connectionId);
     postDesktopRelayDevTunnelMessage(connectionId, { type: 'close' });
@@ -33,7 +28,7 @@ const openRelayConnection = async (connectionId: string, remotePort: number, spa
   }
   await refreshRuntimeUrlAuthToken(getRuntimeApiBaseUrl());
   if (!pendingRelayConnections.has(connectionId) || !getActiveRelayTunnel()) return;
-  const url = getRuntimeUrlResolver().websocket(tunnelPath(spaceId, remotePort));
+  const url = getRuntimeUrlResolver().websocket(tunnelPath(remotePort));
   const socket = openRuntimeWebSocket(url);
   relaySockets.set(connectionId, socket);
   socket.binaryType = 'arraybuffer';
@@ -47,7 +42,7 @@ const openRelayConnection = async (connectionId: string, remotePort: number, spa
   };
 };
 
-listenForDesktopRelayDevTunnels(({ connectionId, remotePort, spaceId, message }) => {
+listenForDesktopRelayDevTunnels(({ connectionId, remotePort, message }) => {
   switch (message.type) {
     case 'data': {
       const socket = relaySockets.get(connectionId);
@@ -61,7 +56,7 @@ listenForDesktopRelayDevTunnels(({ connectionId, remotePort, spaceId, message })
       return;
     case 'connect':
       pendingRelayConnections.add(connectionId);
-      void openRelayConnection(connectionId, remotePort, spaceId).catch(() => {
+      void openRelayConnection(connectionId, remotePort).catch(() => {
         pendingRelayConnections.delete(connectionId);
         postDesktopRelayDevTunnelMessage(connectionId, { type: 'close' });
       });
@@ -90,13 +85,8 @@ const isRemoteRuntime = (baseUrl: string): boolean => {
 
 export const isRemoteWebLoopbackUrl = (url: string, directory?: string | null): boolean => {
   if (!url || isDesktopRuntime() || !isLoopbackUrl(url) || !globalThis.window) return false;
-  if (spaceIdOfDirectory(directory) !== null) return true;
   return isRemoteRuntime(getRuntimeApiBaseUrl() || globalThis.window.location.href);
 };
-
-export const isSpaceUnreachableFromHere = (directory: string | null | undefined): boolean => (
-  spaceIdOfDirectory(directory) !== null && !isDesktopRuntime() && !isCapacitorApp()
-);
 
 export const resolveIframeBrowserUrl = (url: string, directory?: string | null): string => (
   isRemoteWebLoopbackUrl(url, directory) ? '' : framableUrl(url)
@@ -146,14 +136,13 @@ export class DevTunnelUnavailableError extends Error {
 export const resolveBrowsableUrl = async (url: string, directory?: string | null): Promise<string> => {
   if (!url || (!isDesktopRuntime() && !isCapacitorApp()) || !isLoopbackUrl(url)) return url;
 
-  const spaceId = spaceIdOfDirectory(directory);
-  const baseUrl = getRuntimeApiBaseUrl() || (spaceId !== null ? localOrigin() : '');
-  if (spaceId === null && !isRemoteRuntime(baseUrl)) return url;
+  const baseUrl = getRuntimeApiBaseUrl();
+  if (!isRemoteRuntime(baseUrl)) return url;
 
   const port = loopbackPort(url);
   if (!port) return url;
 
-  const key = `${baseUrl}|${spaceId ?? ''}|${port}`;
+  const key = `${baseUrl}|${port}`;
   const cached = localPortByTarget.get(key);
   if (cached) {
     rememberOriginalOrigin(url, cached);
@@ -165,7 +154,7 @@ export const resolveBrowsableUrl = async (url: string, directory?: string | null
       let pendingPort = pendingMobilePorts.get(key);
       if (!pendingPort) {
         let openedPort = 0;
-        pendingPort = openMobileDevTunnel(tunnelPath(spaceId, port), () => {
+        pendingPort = openMobileDevTunnel(tunnelPath(port), () => {
           if (!openedPort || localPortByTarget.get(key) !== openedPort) return;
           localPortByTarget.delete(key);
           originByLocalPort.delete(openedPort);
@@ -189,7 +178,6 @@ export const resolveBrowsableUrl = async (url: string, directory?: string | null
     const result = await invokeDesktopCommand<TunnelResult>('desktop_dev_tunnel_open', {
       baseUrl,
       port,
-      spaceId,
       relay: isRelayModeActive(),
       targetKey: getRuntimeKey(),
       clientToken: getRuntimeBearerTokenSync(),
@@ -209,7 +197,7 @@ export const resolveBrowsableUrl = async (url: string, directory?: string | null
 
 export const shouldTunnelLoopbackUrl = (url: string, directory?: string | null): boolean => {
   if (!url || !isDesktopRuntime() || !isLoopbackUrl(url)) return false;
-  if (spaceIdOfDirectory(directory) === null && !isRemoteRuntime(getRuntimeApiBaseUrl())) return false;
+  if (!isRemoteRuntime(getRuntimeApiBaseUrl())) return false;
   const port = loopbackPort(url);
   return port > 0 && !originByLocalPort.has(port);
 };

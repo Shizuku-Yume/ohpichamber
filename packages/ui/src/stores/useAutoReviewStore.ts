@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { runtimeFetch, type RuntimeFetchOptions } from '@/lib/runtime-fetch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import { spaceIdOfDirectory } from '@/lib/spaces/space-route';
 
 export const isAutoReviewAvailable = (): boolean => !isVSCodeRuntime();
 
@@ -34,7 +33,6 @@ export const autoReviewUpdatedEventSchema = z.object({
     originalSessionID: z.string().min(1),
     directory: z.string().min(1),
     run: runSchema.nullable(),
-    spaceId: z.string().optional(),
   }),
 });
 
@@ -53,10 +51,6 @@ type AutoReviewStartInput = {
   };
 };
 
-const ownerOf = (directory: string | null | undefined): string => (directory ? spaceIdOfDirectory(directory) : null) ?? '';
-
-const runKey = (owner: string, sessionID: string): string => `${owner}\n${sessionID}`;
-
 const requestJson = async <T,>(schema: z.ZodType<T>, path: string, init?: RuntimeFetchOptions): Promise<T> => {
   const response = await runtimeFetch(path, init);
   const body: unknown = await response.json().catch(() => null);
@@ -71,12 +65,11 @@ const requestJson = async <T,>(schema: z.ZodType<T>, path: string, init?: Runtim
 const runPath = (originalSessionID: string) => `/api/auto-review/runs/${encodeURIComponent(originalSessionID)}`;
 
 const appliedRevisions = new Map<string, number>();
-const snapshotRevisions = new Map<string, number>();
+let snapshotRevision = -1;
 
 interface AutoReviewState {
   runs: Record<string, AutoReviewRun>;
   hydrate: () => Promise<void>;
-  refreshSpace: (spaceId: string) => Promise<void>;
   applyUpdate: (update: AutoReviewUpdatedEvent['properties'], expectedRuntimeKey: string) => void;
   startRun: (input: AutoReviewStartInput) => Promise<void>;
   removeRun: (originalSessionID: string, directory: string) => Promise<void>;
@@ -84,11 +77,10 @@ interface AutoReviewState {
 }
 
 export const useAutoReviewStore = create<AutoReviewState>()((set, get) => {
-  const applyRun = (owner: string, revision: number, originalSessionID: string, directory: string, run: AutoReviewRun | null) => {
-    if (ownerOf(directory) !== owner) return;
-    if (run && (run.originalSessionID !== originalSessionID || ownerOf(run.directory) !== owner)) return;
-    if ((snapshotRevisions.get(owner) ?? -1) > revision) return;
-    const key = runKey(owner, originalSessionID);
+  const applyRun = (revision: number, originalSessionID: string, run: AutoReviewRun | null) => {
+    if (run && run.originalSessionID !== originalSessionID) return;
+    if (snapshotRevision > revision) return;
+    const key = originalSessionID;
     if ((appliedRevisions.get(key) ?? -1) > revision) return;
     appliedRevisions.set(key, revision);
     set((state) => {
@@ -99,19 +91,19 @@ export const useAutoReviewStore = create<AutoReviewState>()((set, get) => {
     });
   };
 
-  const applySnapshot = (owner: string, snapshot: z.infer<typeof snapshotSchema>, runtimeKey: string) => {
+  const applySnapshot = (snapshot: z.infer<typeof snapshotSchema>, runtimeKey: string) => {
     if (runtimeKey !== getRuntimeKey()) return;
-    if ((snapshotRevisions.get(owner) ?? -1) > snapshot.revision) return;
-    snapshotRevisions.set(owner, snapshot.revision);
+    if (snapshotRevision > snapshot.revision) return;
+    snapshotRevision = snapshot.revision;
     const isNewer = (key: string) => (appliedRevisions.get(key) ?? -1) > snapshot.revision;
     set((state) => {
       const runs: Record<string, AutoReviewRun> = {};
       for (const [key, run] of Object.entries(state.runs)) {
-        if (ownerOf(run.directory) !== owner || isNewer(key)) runs[key] = run;
+        if (isNewer(key)) runs[key] = run;
       }
       for (const run of snapshot.runs) {
-        const key = runKey(owner, run.originalSessionID);
-        if (ownerOf(run.directory) !== owner || isNewer(key)) continue;
+        const key = run.originalSessionID;
+        if (isNewer(key)) continue;
         appliedRevisions.set(key, snapshot.revision);
         runs[key] = run;
       }
@@ -119,28 +111,22 @@ export const useAutoReviewStore = create<AutoReviewState>()((set, get) => {
     });
   };
 
-  const readOwner = async (owner: string) => {
+  const readSnapshot = async () => {
     if (!isAutoReviewAvailable()) return;
     const runtimeKey = getRuntimeKey();
     const snapshot = await requestJson(snapshotSchema, '/api/auto-review', {
-      directory: owner ? `/spaces/${owner}` : null,
       signal: AbortSignal.timeout(15_000),
     });
-    applySnapshot(owner, snapshot, runtimeKey);
+    applySnapshot(snapshot, runtimeKey);
   };
 
   return {
     runs: {},
 
-    hydrate: () => readOwner(''),
-
-    refreshSpace: async (spaceId) => {
-      await readOwner(spaceId).catch(() => undefined);
-    },
-
+    hydrate: () => readSnapshot(),
     applyUpdate: (update, expectedRuntimeKey) => {
       if (expectedRuntimeKey !== getRuntimeKey()) return;
-      applyRun(update.spaceId ?? '', update.revision, update.originalSessionID, update.directory, update.run);
+      applyRun(update.revision, update.originalSessionID, update.run);
     },
 
     startRun: async (input) => {
@@ -152,13 +138,12 @@ export const useAutoReviewStore = create<AutoReviewState>()((set, get) => {
         directory: input.directory,
       });
       if (runtimeKey !== getRuntimeKey()) return;
-      applyRun(ownerOf(input.directory), result.revision, input.originalSessionID, input.directory, result.run);
+      applyRun(result.revision, input.originalSessionID, result.run);
     },
 
     removeRun: async (originalSessionID, directory) => {
       const runtimeKey = getRuntimeKey();
-      const owner = ownerOf(directory);
-      const key = runKey(owner, originalSessionID);
+      const key = originalSessionID;
       const previous = get().runs[key];
       set((state) => {
         const runs = { ...state.runs };
@@ -168,25 +153,25 @@ export const useAutoReviewStore = create<AutoReviewState>()((set, get) => {
       try {
         const result = await requestJson(mutationSchema, runPath(originalSessionID), { method: 'DELETE', directory });
         if (runtimeKey !== getRuntimeKey()) return;
-        applyRun(owner, result.revision, originalSessionID, directory, result.run);
+        applyRun(result.revision, originalSessionID, result.run);
       } catch (error) {
         if (runtimeKey !== getRuntimeKey()) return;
         if (previous) set((state) => ({ runs: { ...state.runs, [key]: previous } }));
-        await readOwner(owner).catch(() => undefined);
+        await readSnapshot().catch(() => undefined);
         throw error;
       }
     },
 
     resetForRuntimeSwitch: () => {
       appliedRevisions.clear();
-      snapshotRevisions.clear();
+      snapshotRevision = -1;
       set({ runs: {} });
     },
   };
 });
 
 export const selectAutoReviewRun = (sessionID: string | null | undefined, directory: string | null | undefined) => (
-  (state: AutoReviewState): AutoReviewRun | null => (sessionID ? state.runs[runKey(ownerOf(directory), sessionID)] ?? null : null)
+  (state: AutoReviewState): AutoReviewRun | null => (sessionID ? state.runs[sessionID] ?? null : null)
 );
 
 export const selectAutoReviewRunning = (sessionID: string | null | undefined, directory: string | null | undefined) => {

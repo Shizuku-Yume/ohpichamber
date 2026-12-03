@@ -21,12 +21,17 @@ import type { ContextZonePlacement } from '@/lib/workspace/zones';
 export const uiStorePersistOptions = {
   name: 'ui-store',
   storage: createDeferredSafeJSONStorage(),
-  version: 32,
+  version: 33,
   migrate: (persistedState, version) => {
     if (!persistedState || typeof persistedState !== 'object') {
       return persistedState;
     }
     const state = persistedState as Record<string, unknown>;
+
+    if (version < 33) {
+      delete state.isolatedSpacesEnabled;
+      delete state.spacesPageProjectId;
+    }
 
     if (version < 32) {
       delete state.agentMemoryToolEnabled;
@@ -439,7 +444,6 @@ export const uiStorePersistOptions = {
     agentRenderToolEnabled: state.agentRenderToolEnabled,
     agentSecretToolEnabled: state.agentSecretToolEnabled,
     agentWorkflowToolEnabled: state.agentWorkflowToolEnabled,
-    isolatedSpacesEnabled: state.isolatedSpacesEnabled,
     permissionDefaultMode: state.permissionDefaultMode,
     inputSpellcheckEnabled: state.inputSpellcheckEnabled,
     largeTextPasteBehavior: state.largeTextPasteBehavior,

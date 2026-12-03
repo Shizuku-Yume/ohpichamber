@@ -5,8 +5,6 @@ import type { WorktreeMetadata } from '@/types/worktree';
 import { isChatDirectoryPath } from '@/lib/chatDirectories';
 import { normalizePath } from '@/lib/pathNormalization';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
-import { isSpaceArchiveDirectory } from '@/lib/spaces/space-archives';
 
 const MAX_LINEAGE_DEPTH = 8;
 
@@ -31,6 +29,6 @@ export const isSessionDirectoryAdmitted = (
 ): boolean => {
   const normalized = normalizePath(directory);
   if (!normalized) return false;
-  return isChatDirectoryPath(normalized) || isSpaceDirectory(normalized) || isSpaceArchiveDirectory(normalized)
+  return isChatDirectoryPath(normalized)
     || resolveProjectForSessionDirectory(projects, worktrees, normalized) !== null;
 };

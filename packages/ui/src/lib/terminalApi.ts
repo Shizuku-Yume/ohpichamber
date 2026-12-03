@@ -8,7 +8,6 @@ import { getRuntimeUrlResolver } from './runtime-url';
 import { clearRuntimeUrlAuthToken, hasSameOriginTunnelSession, refreshRuntimeUrlAuthToken } from './runtime-auth';
 import { isTerminalShell } from './terminalShell';
 import { getClientPlatform } from './platform';
-import { spaceIdOfDirectory, spaceRootDirectory } from './spaces/space-route';
 import { z } from 'zod';
 
 type ClientMessage =
@@ -306,7 +305,7 @@ export class TerminalTransport {
   private inflating: Promise<void> | null = null;
   private gunzipFailed = false;
 
-  constructor(private readonly dependencies: TerminalTransportDependencies = hostTransportDependencies(null)) {}
+  constructor(private readonly dependencies: TerminalTransportDependencies = hostTransportDependencies()) { }
 
   subscribe(sessionId: string, handlers: TerminalHandlers): () => void {
     this.cancelIdleClose();
@@ -631,20 +630,15 @@ export class TerminalTransport {
   private closeSocket(): void { this.stopKeepalive(); this.attached.clear(); const socket = this.socket; this.socket = null; if (socket && (socket.readyState === SOCKET_CONNECTING || socket.readyState === SOCKET_OPEN)) socket.close(); }
 }
 
-const HOST_TARGET = '';
-const transports = new Map<string, TerminalTransport>();
+let hostTransport: TerminalTransport | null = null;
 
-const terminalSocketPath = (spaceId: string | null): string => (
-  spaceId === null ? '/api/terminal/ws' : `/api/terminal/ws?directory=${encodeURIComponent(spaceRootDirectory(spaceId))}`
-);
-
-function hostTransportDependencies(spaceId: string | null): TerminalTransportDependencies {
-  const path = terminalSocketPath(spaceId);
+function hostTransportDependencies(): TerminalTransportDependencies {
+  const path = '/api/terminal/ws';
   let cookieSession: { url: string; statusUrl: string; resolver: ReturnType<typeof getRuntimeUrlResolver> } | null = null;
   return {
     refreshAuth: async () => {
       cookieSession = null;
-      if (spaceId === null && getClientPlatform() === 'web') {
+      if (getClientPlatform() === 'web') {
         const resolver = getRuntimeUrlResolver();
         const url = resolver.sameOriginCookieWebSocket?.(path);
         const statusUrl = resolver.auth('/auth/session');
@@ -671,14 +665,9 @@ function hostTransportDependencies(spaceId: string | null): TerminalTransportDep
   };
 }
 
-function transportFor(directory?: string | null): TerminalTransport {
-  const spaceId = spaceIdOfDirectory(directory);
-  const target = spaceId ?? HOST_TARGET;
-  const existing = transports.get(target);
-  if (existing) return existing;
-  const created = new TerminalTransport(hostTransportDependencies(spaceId));
-  transports.set(target, created);
-  return created;
+function transportFor(): TerminalTransport {
+  if (!hostTransport) hostTransport = new TerminalTransport(hostTransportDependencies());
+  return hostTransport;
 }
 
 export async function createTerminalSession(options: CreateTerminalOptions): Promise<TerminalSession> {
@@ -714,13 +703,13 @@ export async function listTerminalShells(): Promise<TerminalShellOption[]> {
   const payload = await response.json().catch(() => []);
   return Array.isArray(payload)
     ? payload.filter((entry): entry is TerminalShellOption => (
-        entry && typeof entry === 'object' && isTerminalShell(entry.id) && typeof entry.name === 'string' && typeof entry.supportsLogin === 'boolean'
-      ))
+      entry && typeof entry === 'object' && isTerminalShell(entry.id) && typeof entry.name === 'string' && typeof entry.supportsLogin === 'boolean'
+    ))
     : [];
 }
-export function connectTerminalStream(sessionId: string, onEvent: TerminalHandlers['onEvent'], onError?: TerminalHandlers['onError'], directory?: string | null): () => void { return transportFor(directory).subscribe(sessionId, { onEvent, onError }); }
+export function connectTerminalStream(sessionId: string, onEvent: TerminalHandlers['onEvent'], onError?: TerminalHandlers['onError'], directory?: string | null): () => void { return transportFor().subscribe(sessionId, { onEvent, onError }); }
 export async function sendTerminalInput(sessionId: string, data: string, directory?: string | null, options?: TerminalInputOptions): Promise<void> {
-  await transportFor(directory).write(sessionId, data, options?.requireAttachment);
+  await transportFor().write(sessionId, data, options?.requireAttachment);
 }
 
 async function command(path: string, method: string, body?: unknown, directory?: string | null): Promise<Response> {
@@ -734,20 +723,20 @@ async function command(path: string, method: string, body?: unknown, directory?:
   return response;
 }
 export async function resizeTerminal(sessionId: string, cols: number, rows: number, directory?: string | null): Promise<void> {
-  await transportFor(directory).resize(sessionId, cols, rows, directory);
+  await transportFor().resize(sessionId, cols, rows, directory);
 }
 export async function updateTerminalAppearance(sessionId: string, appearance: Pick<CreateTerminalOptions, 'themeMode' | 'terminalBackground' | 'terminalForeground'>, directory?: string | null): Promise<void> { await command(`/api/terminal/${sessionId}/appearance`, 'POST', appearance, directory); }
-export async function closeTerminal(sessionId: string, directory?: string | null): Promise<void> { await command(`/api/terminal/${sessionId}`, 'DELETE', undefined, directory); transportFor(directory).forget(sessionId); }
+export async function closeTerminal(sessionId: string, directory?: string | null): Promise<void> { await command(`/api/terminal/${sessionId}`, 'DELETE', undefined, directory); transportFor().forget(sessionId); }
 export async function restartTerminalSession(currentSessionId: string, options: CreateTerminalOptions): Promise<TerminalSession> { return (await command(`/api/terminal/${currentSessionId}/restart`, 'POST', options, options.cwd)).json() as Promise<TerminalSession>; }
 export async function forceKillTerminal(options: { sessionId?: string; cwd?: string }): Promise<void> {
   const response = await command('/api/terminal/force-kill', 'POST', options, options.cwd);
   const result = await response.json().catch(() => null) as { killedSessionIds?: unknown } | null;
-  const transport = transportFor(options.cwd);
+  const transport = transportFor();
   if (Array.isArray(result?.killedSessionIds)) {
     for (const sessionId of result.killedSessionIds) if (typeof sessionId === 'string') transport.forget(sessionId);
   } else if (options.sessionId) transport.forget(options.sessionId);
 }
 export function disposeTerminalInputTransport(): void {
-  for (const transport of transports.values()) transport.dispose();
-  transports.clear();
+  hostTransport?.dispose();
+  hostTransport = null;
 }

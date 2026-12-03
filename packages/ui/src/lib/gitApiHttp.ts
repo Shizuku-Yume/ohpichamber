@@ -1,4 +1,3 @@
-import { spaceIdOfDirectory } from '@/lib/spaces/space-route';
 import { readGitStatus } from './git-status/batch';
 import { z } from 'zod';
 import type {
@@ -865,9 +864,6 @@ const projectOverviewEndpoint = (field: ProjectOverviewField): string =>
 const projectOverviewBody = (field: ProjectOverviewField, directories: string[]): string =>
   JSON.stringify(field === 'root' ? { directories, fields: [field] } : { directories });
 
-const projectOverviewBatchKey = (field: ProjectOverviewField, directory: string): string =>
-  `${field}\0${spaceIdOfDirectory(directory) ?? ''}`;
-
 const pendingProjectOverviews = new Map<string, ProjectOverviewBatch>();
 
 const flushProjectOverviews = async (batchKey: string): Promise<void> => {
@@ -944,7 +940,7 @@ const flushProjectOverviews = async (batchKey: string): Promise<void> => {
 
 const readProjectOverview = (directory: string, field: ProjectOverviewField): Promise<ProjectOverviewResponse> => {
   const runtimeKey = getRuntimeKey();
-  const batchKey = projectOverviewBatchKey(field, directory);
+  const batchKey = field;
   const existing = pendingProjectOverviews.get(batchKey);
   if (existing && existing.runtimeKey !== runtimeKey) {
     void flushProjectOverviews(batchKey);

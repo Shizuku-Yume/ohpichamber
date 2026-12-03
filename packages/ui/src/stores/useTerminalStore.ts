@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { getSafeSessionStorage } from '@/stores/utils/safeStorage';
 import type { TerminalReplaySize, TerminalServerSession } from '@/lib/api/types';
 import { normalizeTerminalDirectory } from '@/lib/pathNormalization';
-import { spaceIdOfDirectory } from '@/lib/spaces/space-route';
 import type { TerminalTab, TerminalTabLifecycle, TerminalTabPurpose } from './terminalTab';
 export type { TerminalTab } from './terminalTab';
 
@@ -265,13 +264,12 @@ const originOf = (url: string): string | null => {
 
 export const runningProjectActionPreviewUrls = (
   sessions: ReadonlyMap<string, DirectoryTerminalState>,
-  sameNetworkAs?: string,
 ): string[] => (
-  [...sessions].flatMap(([directory, state]) => (
-    sameNetworkAs === undefined || spaceIdOfDirectory(directory) === spaceIdOfDirectory(sameNetworkAs) ? state.tabs : []
-  ).flatMap((tab) => (
-    tab.previewUrl !== null && tab.lifecycle !== 'stopping' && isActiveProjectActionTab(tab) ? [tab.previewUrl] : []
-  )))
+  [...sessions].flatMap(([, state]) => (
+    state.tabs.flatMap((tab) => (
+      tab.previewUrl !== null && tab.lifecycle !== 'stopping' && isActiveProjectActionTab(tab) ? [tab.previewUrl] : []
+    ))
+  ))
 );
 
 export const isProjectActionRunningAtOrigin = (

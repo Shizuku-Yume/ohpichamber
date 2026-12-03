@@ -2,7 +2,6 @@ import { z } from 'zod';
 import type { GitStatus } from '../api/types';
 import { runtimeFetch } from '../runtime-fetch';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '../runtime-switch';
-import { spaceIdOfDirectory } from '../spaces/space-route';
 import { GIT_REPOSITORY_UNREADABLE, GitRepositoryUnreadableError } from '../gitRepositoryUnreadable';
 
 const lineStats = z.record(z.string(), z.object({ insertions: z.number(), deletions: z.number() }));
@@ -32,7 +31,7 @@ let pending: Read[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 const active = new Set<AbortController>();
 const withoutBatchRoute = new Set<string>();
-const serverKey = (read: Read) => `${read.runtime}\0${spaceIdOfDirectory(read.directory) ?? ''}`;
+const serverKey = (read: Read) => read.runtime;
 
 const lacksBatchRoute = (response: Response) =>
   response.status === 404 || response.status === 405
@@ -51,7 +50,7 @@ async function* readStatusEntries(response: Response) {
   const decoder = new TextDecoder();
   let buffer = '';
   try {
-    for (;;) {
+    for (; ;) {
       const { done, value } = await reader.read();
       buffer += decoder.decode(value, { stream: !done });
       let newline;
@@ -74,11 +73,10 @@ async function flush() {
   if (active.size >= 2 || pending.length === 0) return;
 
   const first = pending[0];
-  const space = spaceIdOfDirectory(first.directory);
   const limit = withoutBatchRoute.has(serverKey(first)) ? 1 : 200;
   const directories = new Set<string>();
   const batch = pending.filter((read) => {
-    if (directories.size === limit || directories.has(read.directory) || read.runtime !== first.runtime || read.mode !== first.mode || spaceIdOfDirectory(read.directory) !== space) return false;
+    if (directories.size === limit || directories.has(read.directory) || read.runtime !== first.runtime || read.mode !== first.mode) return false;
     directories.add(read.directory);
     return true;
   });

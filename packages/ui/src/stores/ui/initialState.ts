@@ -66,7 +66,6 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'isOverviewOpen'
   | 'openGuestPageId'
   | 'worktreesPageProjectId'
-  | 'spacesPageProjectId'
   | 'isSettingsDialogOpen'
   | 'isNewWorktreeDialogOpen'
   | 'isModelSelectorOpen'
@@ -191,7 +190,6 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'agentSecretToolEnabled'
   | 'agentWorkflowToolEnabled'
   | 'agentWorkflowAutoApprove'
-  | 'isolatedSpacesEnabled'
   | 'permissionDefaultMode'
   | 'agentWorkflowFeatureAvailable'
   | 'routingFeatureAvailable'
@@ -286,7 +284,6 @@ export const createInitialUIState = (): Pick<UIStore,
   isOverviewOpen: false,
   openGuestPageId: null,
   worktreesPageProjectId: null,
-  spacesPageProjectId: null,
   isSettingsDialogOpen: false,
   isNewWorktreeDialogOpen: false,
   isModelSelectorOpen: false,
@@ -416,7 +413,6 @@ export const createInitialUIState = (): Pick<UIStore,
   agentSecretToolEnabled: true,
   agentWorkflowToolEnabled: true,
   agentWorkflowAutoApprove: false,
-  isolatedSpacesEnabled: false,
   permissionDefaultMode: 'ask',
   agentWorkflowFeatureAvailable: false,
   routingFeatureAvailable: false,

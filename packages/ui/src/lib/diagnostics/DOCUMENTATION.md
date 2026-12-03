@@ -8,7 +8,7 @@ The server half, including the fixed vocabulary for routes and error messages, i
 
 ## What the file contains
 
-1. Header: `OhPiChamber` version and runtime (`desktop` or `web`), `navigator.userAgent`, and runtime/agent status. Canonical `/health` payloads report `Agent service: <phase>`; legacy engine-shaped `/health` payloads fall back to the `OpenCode` version from `/api/info`, `opencodeBinarySource`, `opencodeLaunchWrapperType`, and `classifyStartError(lastOpenCodeError)` in `capture.ts` (mapping errors to fixed labels such as `exited before serving (code 1)` or `binary not found` while keeping paths and stderr out of the export).
+1. Header: `OhPiChamber` version and runtime (`desktop` or `web`), `navigator.userAgent`, and runtime/agent status. Canonical `/health` payloads report `Agent service: <phase>`; a `/health` response without the canonical `status` word is rejected as invalid.
 2. Current health summary from `/health`, or an explicit `unavailable` line when the request fails or the payload is invalid.
 3. `Sources`: what was read, missing, filtered or truncated, and what is never read. Missing or filtered sources are listed explicitly rather than appearing as empty successes.
 4. Events from every source, sorted by time.

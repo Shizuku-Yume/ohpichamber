@@ -729,7 +729,7 @@ describe('the host terminal socket', () => {
       return socket;
     };
     try {
-      stopHost = connectTerminalStream('t-cookie-host', () => undefined, () => undefined, '/home/me/app');
+      stopHost = connectTerminalStream('t-cookie-host', () => undefined, () => undefined);
       await opened;
 
       expect(openedSocketUrls).toEqual(['wss://host.example/api/terminal/ws']);
@@ -750,8 +750,8 @@ describe('the host terminal socket', () => {
     socketPaths.length = 0;
     const errors: unknown[] = [];
     const onError = (error: unknown) => { errors.push(error); };
-    const stopHost = connectTerminalStream('t-host', () => undefined, onError, '/home/me/app');
-    const stopOther = connectTerminalStream('t-other', () => undefined, onError, '/home/me/other');
+    const stopHost = connectTerminalStream('t-host', () => undefined, onError);
+    const stopOther = connectTerminalStream('t-other', () => undefined, onError);
     await tick();
     // The dial fails in this test, which is fine: the path is what is under test.
     expect(socketPaths).toEqual(['/api/terminal/ws']);

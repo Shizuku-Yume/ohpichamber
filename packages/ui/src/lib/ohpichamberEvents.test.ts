@@ -621,7 +621,7 @@ describe('ohpichamber events', () => {
     usePermissionStore.getState().reset();
     const originalFetch = globalThis.fetch;
     let reads = 0;
-    globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = Object.assign(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'http://runtime.test');
       if (url.pathname !== '/api/permission-auto-accept') return new Response(null, { status: 404 });
       reads += 1;

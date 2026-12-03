@@ -231,7 +231,7 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
     restoredLoadRef.current = false;
     setAddress(next);
     setTunnelFailedUrl(null);
-    void resolveBrowsableUrl(next, directory).then((target) => {
+    void resolveBrowsableUrl(next).then((target) => {
       const webview = webviewRef.current;
       if (!webview) {
         setInitialSrc(target);
@@ -245,12 +245,12 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
     }).catch((error: unknown) => {
       if (error instanceof DevTunnelUnavailableError) setTunnelFailedUrl(next);
     });
-  }, [directory]);
+  }, []);
 
   React.useEffect(() => {
     if (!startUrl) return;
     let active = true;
-    void resolveBrowsableUrl(startUrl, directory)
+    void resolveBrowsableUrl(startUrl)
       .then((target) => { if (active) { setLinkTarget(target); setInitialSrc(target); } })
       .catch((error: unknown) => {
         if (!active) return;
@@ -769,7 +769,7 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
     const onWillNavigate = (event: Event) => {
       const detail = readEventPayload<{ url?: string }>(event);
       const target = typeof detail.url === 'string' ? detail.url : '';
-      if (!target || !shouldTunnelLoopbackUrl(target, directory)) return;
+      if (!target || !shouldTunnelLoopbackUrl(target)) return;
       event.preventDefault();
       loadUrl(target);
     };
@@ -783,7 +783,7 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
       if (detail.isMainFrame === false) return;
       if (detail.errorCode === -3) return;
       const target = typeof detail.validatedURL === 'string' ? detail.validatedURL : '';
-      if (!target || !shouldTunnelLoopbackUrl(target, directory)) return;
+      if (!target || !shouldTunnelLoopbackUrl(target)) return;
       if (retunneledUrlsRef.current.has(target)) return;
       retunneledUrlsRef.current.add(target);
       loadUrl(target);
@@ -1015,9 +1015,9 @@ const IframeBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tabs
   const startUrl = normalized !== BLANK_URL ? normalized : '';
 
   const [address, setAddress] = React.useState(startUrl);
-  const [loadedUrl, setLoadedUrl] = React.useState(resolveIframeBrowserUrl(startUrl, directory));
+  const [loadedUrl, setLoadedUrl] = React.useState(resolveIframeBrowserUrl(startUrl));
   const [unreachableUrl, setUnreachableUrl] = React.useState(
-    !isCapacitorApp() && isRemoteWebLoopbackUrl(startUrl, directory) ? startUrl : '',
+    !isCapacitorApp() && isRemoteWebLoopbackUrl(startUrl) ? startUrl : '',
   );
   const [tunnelFailedUrl, setTunnelFailedUrl] = React.useState('');
   const [resolvingTunnel, setResolvingTunnel] = React.useState(false);
@@ -1049,14 +1049,14 @@ const IframeBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tabs
     setUnreachableUrl('');
     setTunnelFailedUrl('');
     setResolvingTunnel(false);
-    if (!isCapacitorApp() || !isRemoteWebLoopbackUrl(url, directory)) {
-      const resolved = resolveIframeBrowserUrl(url, directory);
+    if (!isCapacitorApp() || !isRemoteWebLoopbackUrl(url)) {
+      const resolved = resolveIframeBrowserUrl(url);
       setLoadedUrl(resolved);
       setUnreachableUrl(resolved ? '' : url);
       return;
     }
     setResolvingTunnel(true);
-    void resolveBrowsableUrl(url, directory).then((resolved) => {
+    void resolveBrowsableUrl(url).then((resolved) => {
       if (requestId !== navigationId.current) return;
       setLoadedUrl(resolved);
       setResolvingTunnel(false);
@@ -1065,10 +1065,10 @@ const IframeBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tabs
       setTunnelFailedUrl(url);
       setResolvingTunnel(false);
     });
-  }, [directory]);
+  }, []);
 
   React.useEffect(() => {
-    if (startUrl && isCapacitorApp() && isRemoteWebLoopbackUrl(startUrl, directory)) {
+    if (startUrl && isCapacitorApp() && isRemoteWebLoopbackUrl(startUrl)) {
       loadAddress(startUrl);
     }
     return () => { navigationId.current += 1; };
@@ -1155,9 +1155,9 @@ const IframeBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tabs
 
   const reload = React.useCallback(() => {
     const current = history[historyIndex];
-    if (current && isCapacitorApp() && isRemoteWebLoopbackUrl(current, directory)) loadAddress(current);
+    if (current && isCapacitorApp() && isRemoteWebLoopbackUrl(current)) loadAddress(current);
     else bumpReload();
-  }, [directory, history, historyIndex, loadAddress]);
+  }, [history, historyIndex, loadAddress]);
 
   React.useEffect(() => {
     if (!registerBackHandler) return;
@@ -1182,7 +1182,7 @@ const IframeBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tabs
         onForward={() => goTo(historyIndex + 1)}
         onReload={reload}
         onOpenExternal={() => void openExternalUrl(loadedUrl || address)}
-        canOpenExternal={!unreachableUrl && !tunnelFailedUrl && !(isCapacitorApp() && isRemoteWebLoopbackUrl(address, directory))}
+        canOpenExternal={!unreachableUrl && !tunnelFailedUrl && !(isCapacitorApp() && isRemoteWebLoopbackUrl(address))}
         canGoBack={historyIndex > 0 || (showHome && historyIndex === 0)}
         canGoForward={historyIndex < history.length - 1}
         isLoading={false}

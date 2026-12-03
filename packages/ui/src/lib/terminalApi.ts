@@ -707,7 +707,7 @@ export async function listTerminalShells(): Promise<TerminalShellOption[]> {
     ))
     : [];
 }
-export function connectTerminalStream(sessionId: string, onEvent: TerminalHandlers['onEvent'], onError?: TerminalHandlers['onError'], directory?: string | null): () => void { return transportFor().subscribe(sessionId, { onEvent, onError }); }
+export function connectTerminalStream(sessionId: string, onEvent: TerminalHandlers['onEvent'], onError?: TerminalHandlers['onError']): () => void { return transportFor().subscribe(sessionId, { onEvent, onError }); }
 export async function sendTerminalInput(sessionId: string, data: string, directory?: string | null, options?: TerminalInputOptions): Promise<void> {
   await transportFor().write(sessionId, data, options?.requireAttachment);
 }

@@ -31,7 +31,7 @@ const update = (revision: number, sessionID: string, value: AutoReviewRun | null
 });
 
 /** What a chat in `directory` shows for `sessionID`. */
-const shown = (sessionID: string, directory = '/repo') => selectAutoReviewRun(sessionID, directory)(useAutoReviewStore.getState());
+const shown = (sessionID: string) => selectAutoReviewRun(sessionID)(useAutoReviewStore.getState());
 
 beforeEach(() => {
   configureRuntimeUrlResolver({ apiBaseUrl: 'https://auto-review.example' });

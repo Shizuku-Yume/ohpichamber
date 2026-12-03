@@ -67,8 +67,6 @@ const isDesktopRuntime = (): boolean => (
   typeof window !== 'undefined' && Boolean(window.__OHPICHAMBER_ELECTRON__)
 );
 
-const localOrigin = (): string => globalThis.window?.__OHPICHAMBER_LOCAL_ORIGIN__ ?? '';
-
 const isRemoteRuntime = (baseUrl: string): boolean => {
   if (!baseUrl) return false;
   if (isRelayModeActive()) return true;
@@ -83,13 +81,13 @@ const isRemoteRuntime = (baseUrl: string): boolean => {
   }
 };
 
-export const isRemoteWebLoopbackUrl = (url: string, directory?: string | null): boolean => {
+export const isRemoteWebLoopbackUrl = (url: string): boolean => {
   if (!url || isDesktopRuntime() || !isLoopbackUrl(url) || !globalThis.window) return false;
   return isRemoteRuntime(getRuntimeApiBaseUrl() || globalThis.window.location.href);
 };
 
-export const resolveIframeBrowserUrl = (url: string, directory?: string | null): string => (
-  isRemoteWebLoopbackUrl(url, directory) ? '' : framableUrl(url)
+export const resolveIframeBrowserUrl = (url: string): string => (
+  isRemoteWebLoopbackUrl(url) ? '' : framableUrl(url)
 );
 
 export const reachesDevServersThroughTunnel = (): boolean => (
@@ -133,7 +131,7 @@ export class DevTunnelUnavailableError extends Error {
   }
 }
 
-export const resolveBrowsableUrl = async (url: string, directory?: string | null): Promise<string> => {
+export const resolveBrowsableUrl = async (url: string): Promise<string> => {
   if (!url || (!isDesktopRuntime() && !isCapacitorApp()) || !isLoopbackUrl(url)) return url;
 
   const baseUrl = getRuntimeApiBaseUrl();
@@ -195,7 +193,7 @@ export const resolveBrowsableUrl = async (url: string, directory?: string | null
   }
 };
 
-export const shouldTunnelLoopbackUrl = (url: string, directory?: string | null): boolean => {
+export const shouldTunnelLoopbackUrl = (url: string): boolean => {
   if (!url || !isDesktopRuntime() || !isLoopbackUrl(url)) return false;
   if (!isRemoteRuntime(getRuntimeApiBaseUrl())) return false;
   const port = loopbackPort(url);

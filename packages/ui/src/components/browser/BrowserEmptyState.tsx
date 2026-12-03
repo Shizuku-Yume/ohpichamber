@@ -37,7 +37,7 @@ const pathLabel = (url: string): string => {
 
 const REFRESH_INTERVAL_MS = 2_000;
 
-const isUnreachableFromHere = (directory: string): boolean => !isCapacitorApp() && isRemoteWebLoopbackUrl('http://localhost', directory);
+const isUnreachableFromHere = (): boolean => !isCapacitorApp() && isRemoteWebLoopbackUrl('http://localhost');
 
 export const BrowserEmptyState: React.FC<{
   onOpen: (url: string) => void;
@@ -48,7 +48,7 @@ export const BrowserEmptyState: React.FC<{
   const [discovery, setDiscovery] = React.useState<DevServerDiscovery>({ kind: 'loading' });
   const announced = useAnnouncedDevServers(directory);
   const actionUrls = useTerminalStore(useShallow((state) => runningProjectActionPreviewUrls(state.sessions)));
-  const [remoteOnly] = React.useState(() => isUnreachableFromHere(directory));
+  const [remoteOnly] = React.useState(() => isUnreachableFromHere());
 
   React.useEffect(() => {
     if (!visible) return;

@@ -170,12 +170,12 @@ export const useAutoReviewStore = create<AutoReviewState>()((set, get) => {
   };
 });
 
-export const selectAutoReviewRun = (sessionID: string | null | undefined, directory: string | null | undefined) => (
+export const selectAutoReviewRun = (sessionID: string | null | undefined) => (
   (state: AutoReviewState): AutoReviewRun | null => (sessionID ? state.runs[sessionID] ?? null : null)
 );
 
-export const selectAutoReviewRunning = (sessionID: string | null | undefined, directory: string | null | undefined) => {
-  const selectRun = selectAutoReviewRun(sessionID, directory);
+export const selectAutoReviewRunning = (sessionID: string | null | undefined) => {
+  const selectRun = selectAutoReviewRun(sessionID);
   return (state: AutoReviewState): boolean => selectRun(state)?.status === 'running';
 };
 

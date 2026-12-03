@@ -338,7 +338,7 @@ export const SETTINGS_REGISTRY = {
  themeVariant: field({ scope: 'profile', effect: ['server', 'shell', 'ui'], derived: true, parse: parseOneOf(['light', 'dark']), validate: validateEnum(['light', 'dark']) }),
  lightThemeId: field({ scope: 'profile', effect: ['server', 'ui'], perSurface: true, parse: parseNonEmptyString, validate: validateNonEmptyString() }),
  darkThemeId: field({ scope: 'profile', effect: ['server', 'ui'], perSurface: true, parse: parseNonEmptyString, validate: validateNonEmptyString() }),
- sttPrompt: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseTextUpTo(STT_PROMPT_MAX_LENGTH), validate: validateStringCapped(STT_PROMPT_MAX_LENGTH), ui: { read: readTranscriptionPrompt, write: setTranscriptionPrompt, autoSave: false } }),
+ sttPrompt: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseTextUpTo(STT_PROMPT_MAX_LENGTH), validate: validateStringCapped(STT_PROMPT_MAX_LENGTH), ui: { read: readTranscriptionPrompt, write: setTranscriptionPrompt, autoSave: false } }),
 
  // ── Interface language (profile; the i18n store owns the live copy and keeps
  // browser storage as the first-paint copy; the language picker writes it) ──
@@ -431,15 +431,15 @@ export const SETTINGS_REGISTRY = {
  terminalShell: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseTerminalShell, validate: validateCustom('terminalShell'), ui: uiStore('terminalShell', (v) => useUIStore.getState().setTerminalShell(v)) }),
  terminalLoginShells: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseTerminalShells(isTerminalShell), validate: validateCustom('terminalLoginShells'), ui: uiStore('terminalLoginShells', (v) => useUIStore.getState().setTerminalLoginShells(v)) }),
  openInAppId: field({ scope: 'instance', effect: ['store'], parse: parseNonEmptyTrimmedString, validate: validateNonEmptyTrimmedString() }),
- dictationEnabled: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseBoolean, validate: validateBoolean(), ui: configField('dictationEnabled') }),
- dictationAutoSend: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseBoolean, validate: validateBoolean(), ui: configField('dictationAutoSend') }),
- sttProvider: field({ scope: 'instance', effect: ['store', 'ui', 'server'], parse: parseSttProvider, validate: validateCustom('sttProvider'), ui: configField('sttProvider') }),
- sttServerUrl: field({ scope: 'instance', effect: ['store', 'ui', 'server'], parse: parseTrimmedStringUpTo(2048), validate: validateTrimmedStringMax(2048), ui: configField('sttServerUrl') }),
- sttEndpointPath: field({ scope: 'instance', effect: ['store', 'ui', 'server'], parse: fromSchema(z.string().trim().max(1024)), validate: validateTrimmedStringMax(1024), ui: configField('sttEndpointPath') }),
- sttModel: field({ scope: 'instance', effect: ['store', 'ui', 'server'], parse: parseTrimmedStringUpTo(256), validate: validateTrimmedStringMax(256), ui: configField('sttModel') }),
- sttLocalModel: field({ scope: 'instance', effect: ['store', 'ui', 'server'], parse: parseTrimmedStringUpTo(256), validate: validateTrimmedStringMax(256), ui: configField('sttLocalModel') }),
- sttLanguage: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseTrimmedStringUpTo(64), validate: validateTrimmedStringMax(64), ui: configField('sttLanguage') }),
- sttCorrectTranscript: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseBoolean, validate: validateBoolean(), ui: configField('sttCorrectTranscript') }),
+ dictationEnabled: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: configField('dictationEnabled') }),
+ dictationAutoSend: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: configField('dictationAutoSend') }),
+ sttProvider: field({ scope: 'instance', effect: ['store', 'ui'], parse: parseSttProvider, validate: validateCustom('sttProvider'), ui: configField('sttProvider') }),
+ sttServerUrl: field({ scope: 'instance', effect: ['store', 'ui'], parse: parseTrimmedStringUpTo(2048), validate: validateTrimmedStringMax(2048), ui: configField('sttServerUrl') }),
+ sttEndpointPath: field({ scope: 'instance', effect: ['store', 'ui'], parse: fromSchema(z.string().trim().max(1024)), validate: validateTrimmedStringMax(1024), ui: configField('sttEndpointPath') }),
+ sttModel: field({ scope: 'instance', effect: ['store', 'ui'], parse: parseTrimmedStringUpTo(256), validate: validateTrimmedStringMax(256), ui: configField('sttModel') }),
+ sttLocalModel: field({ scope: 'instance', effect: ['store', 'ui'], parse: parseTrimmedStringUpTo(256), validate: validateTrimmedStringMax(256), ui: configField('sttLocalModel') }),
+ sttLanguage: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseTrimmedStringUpTo(64), validate: validateTrimmedStringMax(64), ui: configField('sttLanguage') }),
+ sttCorrectTranscript: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: configField('sttCorrectTranscript') }),
 
  // ── Tunnels (instance) ──
  tunnelProvider: field({ scope: 'instance', effect: ['server', 'ui'], parse: mapParser(parseNonEmptyTrimmedString, (value) => value.toLowerCase()), validate: validateCustom('tunnelProvider') }),
@@ -524,7 +524,7 @@ export const SETTINGS_REGISTRY = {
  expandReasoningWhileStreaming: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('expandReasoningWhileStreaming', (v) => useUIStore.getState().setExpandReasoningWhileStreaming(v)) }),
  showTextJustificationActivity: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean() }),
  chatRenderMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['sorted', 'live']), validate: validateEnum(['sorted', 'live']), ui: uiStore('chatRenderMode', (v) => useUIStore.getState().setChatRenderMode(v)) }),
- activityRenderMode: field({ scope: 'profile', effect: ['store', 'ui', 'server'], parse: parseActivityRenderMode, validate: validateCustom('activityRenderMode'), ui: uiStore('activityRenderMode', (v) => useUIStore.getState().setActivityRenderMode(v)) }),
+ activityRenderMode: field({ scope: 'profile', effect: ['store', 'ui'], parse: parseActivityRenderMode, validate: validateCustom('activityRenderMode'), ui: uiStore('activityRenderMode', (v) => useUIStore.getState().setActivityRenderMode(v)) }),
  mermaidRenderingMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['svg', 'ascii']), validate: validateEnum(['svg', 'ascii']), ui: uiStore('mermaidRenderingMode', (v) => useUIStore.getState().setMermaidRenderingMode(v)) }),
  userMessageRenderingMode: field({ scope: 'profile', effect: ['ui'], parse: parseOneOf(['markdown', 'plain']), validate: validateEnum(['markdown', 'plain']), ui: uiStore('userMessageRenderingMode', (v) => useUIStore.getState().setUserMessageRenderingMode(v)) }),
  collapsibleUserMessages: field({ scope: 'profile', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('collapsibleUserMessages', (v) => useUIStore.getState().setCollapsibleUserMessages(v)) }),

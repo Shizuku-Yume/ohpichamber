@@ -557,6 +557,9 @@ describe('settings registry effects', () => {
     'packages/web/server/lib/settings/settings-runtime.ts',
     'packages/web/server/lib/settings/settings-files.ts',
     'packages/web/server/lib/settings/settings-normalization-runtime.ts',
+    'packages/web/server/lib/settings/settings-validation.ts',
+    'packages/web/server/lib/settings/settings-custom-validation.ts',
+    'packages/ui/src/lib/settings/validation.ts',
   ]);
 
   const SOURCE_ROOTS = [

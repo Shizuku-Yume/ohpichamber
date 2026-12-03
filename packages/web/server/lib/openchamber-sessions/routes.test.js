@@ -1539,6 +1539,149 @@ describe('canonical session list persistence', () => {
   });
 });
 
+describe('worktree archive/delete session-event publication', () => {
+  // Build a host state with one worktree-bound session, plus a service whose
+  // archive/delete callbacks are captured. Returns the pieces the tests drive.
+  const setupWorktreeService = async (state, directory) => {
+    const anchor = await state.agentScopeStore.ensureWorkspace({
+      hostProjectId: 'project', projectId: 'project', workspaceId: 'ws_anchor',
+      projectDirectory: directory, workspaceDirectory: directory, agentDirectory: directory, name: 'Project',
+    });
+    fs.mkdirSync(directory + '/worktree', { recursive: true });
+    const worktree = await state.agentScopeStore.ensureWorkspace({
+      hostProjectId: 'project', projectId: 'project', workspaceId: 'ws_worktree',
+      projectDirectory: directory, workspaceDirectory: directory + '/worktree', agentDirectory: directory + '/worktree', name: 'Worktree',
+    });
+    await state.agentScopeStore.bindSession({
+      sessionId: 'ses_wt', rootSessionId: 'ses_wt', workspaceId: worktree.workspaceId, agentDirectoryId: worktree.agentDirectoryId,
+    });
+    const archivedEvents = [];
+    const deletedEvents = [];
+    const { createOpenChamberSessionService } = await import('./routes.js');
+    const service = createOpenChamberSessionService({
+      service: {
+        getState: () => ({ phase: 'ready' }),
+        request: async (pathname, init = {}) => {
+          if (typeof pathname === 'string' && pathname.endsWith('/worktree-archive-delete')) {
+            const body = JSON.parse(init.body);
+            const rootId = decodeURIComponent(pathname.split('/internal/sessions/')[1].split('/')[0]);
+            return Response.json({ sessionId: rootId, operationId: body.operationId, deletedSessionIds: body.sessionIds });
+          }
+          return Response.json({ items: [], errors: [] });
+        },
+      },
+      agentScopeStore: state.agentScopeStore,
+      resolveWorkspaceDirectory: async (dir) => {
+        if (dir === directory) return { hostProjectId: 'project', projectId: 'project', workspaceId: anchor.workspaceId };
+        if (dir === directory + '/worktree') return { hostProjectId: 'project', projectId: 'project', workspaceId: worktree.workspaceId };
+        return null;
+      },
+      resolveWorkspaceScope: async () => anchor,
+      resolveHostWorkspaceScope: async (id) => (id === worktree.workspaceId ? { ...worktree, hostProjectId: 'project', projectId: 'project', cwd: directory + '/worktree' } : null),
+      resolveSessionScope: async (id) => validScope(id),
+      resolveHostSessionScope: async (id) => ({ ...validScope(id), cwd: directory + '/worktree' }),
+      registerSessionScope: async () => true,
+      resolveAttachments: async () => [],
+      capturePrompt: async (_scope, body) => body,
+      beforeDispatch: async () => { },
+      onPromptAccepted: async () => { },
+      onSessionArchiveChanged: (change) => { archivedEvents.push(...(change.archived ?? [])); },
+      onSessionDeleted: (deleted) => { deletedEvents.push(deleted); },
+      sessionMetadataStore: state.sessionMetadataStore,
+      archiveStore: state.archiveStore,
+      directCommandAdmissionStore: state.directCommandAdmissionStore,
+    });
+    return { anchor, worktree, service, archivedEvents, deletedEvents };
+  };
+
+  const captureArgs = (worktreeDirectory) => ({
+    projectDirectory: worktreeDirectory.replace(/\/worktree$/, ''),
+    worktreeDirectory,
+    archiveId: 'arc_pub',
+    archiveRef: 'refs/openchamber/archive/arc_pub',
+    snapshotCommit: 'a'.repeat(40),
+    claimId: 'claim_pub',
+    branchName: 'feature',
+    branchOid: null,
+    archivedAt: 1700,
+  });
+
+  it('publishes session-archived only after finishWorktreeArchive, never on rollback', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-archive-publish-'));
+    const state = createHostSessionState({ dataDir });
+    try {
+      await state.initialize();
+      const directory = path.dirname(state.databasePath);
+      const worktreeDirectory = directory + '/worktree';
+      const { service, archivedEvents } = await setupWorktreeService(state, directory);
+
+      // Capture: nothing publishes yet — worktree removal has not committed.
+      const owner = await service.captureWorktreeArchive(captureArgs(worktreeDirectory));
+      expect(archivedEvents).toEqual([]);
+
+      // Rollback path: the archive never happened, so nothing is published.
+      await service.rollbackWorktreeArchive({ key: owner.key, claimId: owner.claimId }, false);
+      expect(archivedEvents).toEqual([]);
+    } finally {
+      await state.close();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it('publishes session-archived with the worktree directory once the archive finishes', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-archive-finish-'));
+    const state = createHostSessionState({ dataDir });
+    try {
+      await state.initialize();
+      const directory = path.dirname(state.databasePath);
+      const worktreeDirectory = directory + '/worktree';
+      const { service, archivedEvents } = await setupWorktreeService(state, directory);
+
+      const owner = await service.captureWorktreeArchive(captureArgs(worktreeDirectory));
+      expect(archivedEvents).toEqual([]);
+
+      // The real flow: capture → prepare removal → (worktree removal) → finish.
+      await service.prepareWorktreeArchiveRemoval({ key: owner.key, claimId: owner.claimId });
+      expect(archivedEvents).toEqual([]);
+      await service.finishWorktreeArchive({ key: owner.key, claimId: owner.claimId });
+      expect(archivedEvents).toHaveLength(1);
+      expect(archivedEvents[0]).toMatchObject({ id: 'ses_wt', archivedAt: 1700, directory: worktreeDirectory });
+    } finally {
+      await state.close();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it('publishes session-deleted with the worktree directory for the deleted family', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-delete-publish-'));
+    const state = createHostSessionState({ dataDir });
+    try {
+      await state.initialize();
+      const directory = path.dirname(state.databasePath);
+      const worktreeDirectory = directory + '/worktree';
+      const { service, deletedEvents } = await setupWorktreeService(state, directory);
+
+      // The family must be archived before it can be deleted.
+      const owner = await service.captureWorktreeArchive(captureArgs(worktreeDirectory));
+      await service.prepareWorktreeArchiveRemoval({ key: owner.key, claimId: owner.claimId });
+      await service.finishWorktreeArchive({ key: owner.key, claimId: owner.claimId });
+      expect(deletedEvents).toEqual([]);
+
+      // The real delete flow: prepare → claim (fresh delete claim) → delete.
+      const projectDirectory = worktreeDirectory.replace(/\/worktree$/, '');
+      const prepared = await service.prepareWorktreeArchiveDelete({ projectDirectory, archiveId: 'arc_pub' });
+      const claimed = await service.claimWorktreeArchiveDelete(prepared);
+      await service.deleteWorktreeArchiveSessions({ key: claimed.key, claimId: claimed.claimId });
+      expect(deletedEvents).toHaveLength(1);
+      expect(deletedEvents[0].sessionIds).toContain('ses_wt');
+      expect(deletedEvents[0].directory).toBe(worktreeDirectory);
+    } finally {
+      await state.close();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('Host metadata conversion authorization', () => {
   it('canonicalizes selected directories and refuses isolated scopes before reading', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'session-scope-')); const selected = path.join(root, 'selected'); fs.mkdirSync(selected); const dataDir = path.join(root, 'data'); fs.mkdirSync(dataDir); const db = new DatabaseSync(path.join(dataDir, 'host-metadata.sqlite')); const store = (await import('./session-metadata-store.js')).createSessionMetadataStore({ dataDir, database: db, closeDatabase: true }); const runtime = createProjectDirectoryRuntime({ fsPromises: fs.promises, path, normalizeDirectoryPath: value => value, refuseDirectory: () => null }); expect(runtime).toBeTruthy(); await store.close(); fs.rmSync(root, { recursive: true, force: true });

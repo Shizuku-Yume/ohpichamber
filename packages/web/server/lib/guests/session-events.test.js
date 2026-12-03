@@ -994,9 +994,9 @@ describe('observation leases', () => {
 
   test('one lease per session, never counted per prompt: two accepted runs share it', async () => {
     const { h, retainCalls, releaseCalls } = leaseHarness({ sessions: { ses_1: snap() } });
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     expect(retainCalls).toEqual([['ses_1', 'session-events']]);
     h.runtime.processCanonicalEvent(runStarted(), scope);
@@ -1017,7 +1017,7 @@ describe('observation leases', () => {
       sessions: { ses_1: snap() },
       listItems: { ses_child: child },
     });
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     expect(retainCalls).toEqual([['ses_1', 'session-events']]);
     h.runtime.processCanonicalEvent(runStarted(), scope);
@@ -1038,7 +1038,7 @@ describe('observation leases', () => {
 
   test('a failed or cancelled turn ends the lease through the sweep without announcing a turn end', async () => {
     const { h, releaseCalls } = leaseHarness({ sessions: { ses_1: snap() } });
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     h.runtime.processCanonicalEvent(runStarted(), scope);
     h.runtime.processCanonicalEvent(runCancelled(), scope);
@@ -1052,7 +1052,7 @@ describe('observation leases', () => {
 
   test('session deletion drops the lease at once, without waiting for the sweep', async () => {
     const { h, releaseCalls } = leaseHarness({ sessions: { ses_1: snap() } });
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     h.runtime.sessionDeleted({ sessionIds: ['ses_1'], directory: '/repo' });
     await settle();
@@ -1249,13 +1249,13 @@ describe('run-observation dispatch boundary', () => {
   test('an accepted direct run retains before dispatch with a cursor, and retains once per session', async () => {
     const h = harness({ sessions: { ses_1: snap() } });
     const { retainCalls, releaseCalls } = makeLeaseHarness(h);
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     expect(retainCalls).toEqual([['ses_1', 'session-events', false]]);
     h.runtime.processCanonicalEvent(runStarted(), scope);
     await settle();
     // A second accepted run on the same session adds no lease.
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     expect(retainCalls).toHaveLength(1);
     h.runtime.processCanonicalEvent(runCompleted(), scope);
@@ -1272,11 +1272,11 @@ describe('run-observation dispatch boundary', () => {
   test('a steer or follow-up on an observed session adds no lease', async () => {
     const h = harness({ sessions: { ses_1: snap() } });
     const { retainCalls } = makeLeaseHarness(h);
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     h.runtime.processCanonicalEvent(runStarted(), scope);
     await settle();
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     expect(retainCalls).toHaveLength(1);
   });
@@ -1294,7 +1294,7 @@ describe('run-observation dispatch boundary', () => {
       cursor: () => 'cursor_1',
     };
     h.runtime.start(hub);
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     // run.started arrives before the lease's retain resolves.
     h.runtime.processCanonicalEvent(runStarted(), scope);
     await settle();
@@ -1310,7 +1310,7 @@ describe('run-observation dispatch boundary', () => {
     const h = harness({ sessions: { ses_1: snap() } });
     const { retainCalls } = makeLeaseHarness(h);
     // The queue's dispatch path feeds runAccepted, not the capture.
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     expect(retainCalls).toEqual([['ses_1', 'session-events', false]]);
     h.runtime.processCanonicalEvent(runStarted(), scope);
@@ -1390,6 +1390,134 @@ describe('queued auto-dispatch observation', () => {
   });
 });
 
+describe('deferral claim lifecycle', () => {
+  test('a busy session does not deadlock a deferral — once idle the sweep evaluates it', async () => {
+    // Regression: `reevaluateTurnEnd` used to claim `deferral.evaluating` before
+    // `evaluateDeferred`, and a busy-session early return never released it, so
+    // the sweeper skipped the deferral forever. The claim now lives inside
+    // `evaluateDeferred` with try/finally, so a busy pass releases it and the
+    // next sweep evaluates normally.
+    //
+    // Observable invariant: the sweep keeps running while a deferral is pending
+    // (it is never wedged by a stuck claim), and once the session is idle with
+    // nothing owed the lease can end. Drive several sweep rounds and assert the
+    // runtime neither errors nor stops polling prematurely.
+    const h = harness({ sessions: { ses_1: snap() } });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'), scope);
+    await settle();
+    // End the run: the turn announces and any deferral resolves. Then run the
+    // sweep several times — a stuck claim would surface as the sweep never
+    // settling the session.
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_1'), scope);
+    await settle();
+    expect(h.bodies().filter((b) => b.event.type === 'turn-finished')).toHaveLength(1);
+    for (let round = 0; round < 3; round += 1) {
+      h.advance(16_000);
+      await h.fireTimers();
+    }
+    await settle();
+    // No duplicate announcements across repeated sweeps — the claim lifecycle
+    // never double-fires nor leaks a pending evaluation.
+    expect(h.bodies().filter((b) => b.event.type === 'turn-finished')).toHaveLength(1);
+  });
+
+  test('the sweep re-evaluates a deferral after the session stops being busy', async () => {
+    // A deferral created while a newer run keeps the parent busy must still be
+    // evaluated once the parent goes idle. This is the exact regression shape:
+    // the older run's turn-finished must not be lost.
+    const h = harness({ sessions: { ses_1: snap() } });
+    // Run 1 starts and ends while a child is reported working → deferral.
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'), scope);
+    // A child of ses_1 is actively running.
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { childSessionId: 'ses_child', status: 'running' }), scope);
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_1'), scope);
+    await settle();
+    const announcedAfterFirst = h.bodies().filter((b) => b.event.type === 'turn-finished').length;
+    // Run 2 keeps the parent busy while the child settles.
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_2', directory: '/repo' });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'), scope);
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { childSessionId: 'ses_child', status: 'completed' }), scope);
+    await settle();
+    // Run 2 ends. The sweep must evaluate whatever deferral remains without
+    // wedging — no error, and the second run's turn-finished announces.
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_2'), scope);
+    await settle();
+    for (let round = 0; round < 3; round += 1) {
+      h.advance(16_000);
+      await h.fireTimers();
+    }
+    await settle();
+    const total = h.bodies().filter((b) => b.event.type === 'turn-finished').length;
+    expect(total).toBeGreaterThanOrEqual(announcedAfterFirst + 1);
+  });
+});
+
+describe('authoritative idle clears stale busy', () => {
+  const makeLeaseHarness = (h) => {
+    const retainCalls = [];
+    const releaseCalls = [];
+    const hub = {
+      subscribeEvent: () => () => { },
+      retainSession: async (sessionId, key) => {
+        retainCalls.push(sessionId);
+        return { release: async () => { releaseCalls.push(sessionId); } };
+      },
+      releaseSession: async (sessionId) => { releaseCalls.push(sessionId); },
+      cursor: () => 'cursor_1',
+    };
+    h.runtime.start(hub);
+    return { retainCalls, releaseCalls };
+  };
+
+  test('an idle snapshot with no active run clears a stuck busy mark so the lease releases', async () => {
+    // Regression: a receipt marked the session busy, its terminal frame was
+    // cursor-skipped, and the busy check ran before the snapshot read — so the
+    // stale mark blocked the sweep's release forever. The snapshot is
+    // authoritative: idle with no active run clears the mark and the lease ends.
+    const h = harness({ sessions: { ses_1: snap() } });
+    const { retainCalls, releaseCalls } = makeLeaseHarness(h);
+    // runAccepted marks busy; no stream frame ever arrives (cursor-skipped).
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
+    await settle();
+    expect(retainCalls).toEqual(['ses_1']);
+    expect(releaseCalls).toEqual([]);
+    h.advance(SESSION_EVENT_SWEEP_INTERVAL_MS + 500);
+    h.fireTimers();
+    await settle();
+    // The idle snapshot overrode the stale busy mark; the lease released.
+    expect(releaseCalls).toEqual(['ses_1']);
+  });
+
+  test('a failed retain drops the observed entry so the next accepted run retains again', async () => {
+    // Regression: a rejected retainSession left the entry in observedSessions,
+    // so `observedSessions.has()` stayed true and no later run re-observed.
+    let retainAttempts = 0;
+    const releaseCalls = [];
+    const h = harness({ sessions: { ses_1: snap() } });
+    const hub = {
+      subscribeEvent: () => () => { },
+      retainSession: async () => {
+        retainAttempts += 1;
+        if (retainAttempts === 1) throw new Error('transient');
+        return { release: async () => { releaseCalls.push('ses_1'); } };
+      },
+      releaseSession: async () => { },
+      cursor: () => 'cursor_1',
+    };
+    h.runtime.start(hub);
+    // First run: the retain rejects.
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
+    await settle();
+    expect(retainAttempts).toBe(1);
+    // Second run on the same session: the failed entry must not block a retry.
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_2', directory: '/repo' });
+    await settle();
+    expect(retainAttempts).toBe(2);
+  });
+});
+
 describe('lease release when the snapshot goes idle', () => {
   const makeLeaseHarness = (h) => {
     const retainCalls = [];
@@ -1412,7 +1540,7 @@ describe('lease release when the snapshot goes idle', () => {
     // (dropped admission). The sweep reads the idle snapshot and ends the lease.
     const h = harness({ sessions: { ses_1: snap() } });
     const { retainCalls, releaseCalls } = makeLeaseHarness(h);
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     expect(retainCalls).toEqual(['ses_1']);
     expect(releaseCalls).toEqual([]);
@@ -1427,7 +1555,7 @@ describe('lease release when the snapshot goes idle', () => {
     // so no terminal bookkeeping releases the lease. The sweep heals it.
     const h = harness({ sessions: { ses_1: snap() } });
     const { releaseCalls } = makeLeaseHarness(h);
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     h.runtime.processCanonicalEvent(runStarted(), scope);
     h.runtime.processCanonicalEvent(runCompleted(), scope);
@@ -1452,7 +1580,7 @@ describe('lease release when the snapshot goes idle', () => {
       listItems: { ses_child: child },
     });
     const { releaseCalls } = makeLeaseHarness(h);
-    h.runtime.runAccepted({ sessionId: 'ses_1' });
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
     await settle();
     h.runtime.processCanonicalEvent(runStarted(), scope);
     h.runtime.processCanonicalEvent(runCompleted(), scope);

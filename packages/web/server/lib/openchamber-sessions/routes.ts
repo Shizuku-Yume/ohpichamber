@@ -1588,6 +1588,10 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     });
   };
 
+  // Archive facts held between capture and finish so a rolled-back archive
+  // never publishes. Keyed by claim; a claim is single-use.
+  const pendingWorktreeArchives = new Map<string, { archived: Array<{ id: string; archivedAt: number; directory: string }> }>();
+
   const captureWorktreeArchive = async ({
     projectDirectory,
     worktreeDirectory,
@@ -1641,18 +1645,19 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     try {
       binding = await agentScopeStore.archiveWorktreeSessions(key, claimId, archivedAt);
       if (!binding) throw new OpenChamberControlError('Worktree archive binding is unavailable', 503);
-      try {
-        // The worktree archive route writes `session_archive` directly: no
-        // Host archive callback and no canonical frame report it, so the
-        // archive facts are published here with the worktree directory the
-        // family lives under.
-        const archivedSessions = binding.sessions
+      // The archive is not done yet: worktree removal still runs, and its
+      // failure rolls the archive back. Publishing `session-archived` now would
+      // leave subscribers with an event for an archive that never happened, so
+      // the facts are held against the claim and only `finishWorktreeArchive` —
+      // after removal commits — publishes them.
+      pendingWorktreeArchives.set(claimId, {
+        archived: binding.sessions
           .filter((item) => item.progress === 'archived')
-          .map((item) => ({ id: item.sessionId, archivedAt, directory: worktreeDirectory }));
-        if (archivedSessions.length > 0) onSessionArchiveChanged?.({ archived: archivedSessions });
-      } catch { void 0; }
+          .map((item) => ({ id: item.sessionId, archivedAt, directory: worktreeDirectory })),
+      });
       return { key, claimId, revision: binding.revision };
     } catch (error) {
+      pendingWorktreeArchives.delete(claimId);
       await agentScopeStore.rollbackWorktreeSessions(key, claimId, false);
       const controlError = asControlError(error, 'Failed to archive worktree sessions');
       controlError.worktreeArchiveOwner = { key, claimId };
@@ -1670,16 +1675,30 @@ const createCanonicalSessionService = (dependencies: OpenChamberSessionServiceDe
     if (!agentScopeStore) throw new OpenChamberControlError('Host archive authority is unavailable', 503);
     const binding = await agentScopeStore.finishWorktreeArchive(owner.key, owner.claimId);
     if (!binding) throw new OpenChamberControlError('Archive binding is unavailable', 503);
+    // Removal has committed: the archive is final, and only now do its
+    // sessions announce. The worktree archive route writes `session_archive`
+    // directly — no Host archive callback, no canonical frame — so without
+    // this the subscriber would never learn of it.
+    const pending = pendingWorktreeArchives.get(owner.claimId);
+    pendingWorktreeArchives.delete(owner.claimId);
+    if (pending && pending.archived.length > 0) {
+      try {
+        onSessionArchiveChanged?.({ archived: pending.archived });
+      } catch { void 0; }
+    }
     return binding;
   };
 
   const rollbackWorktreeArchive = (owner: WorktreeArchiveOwner, partial: boolean): Promise<WorktreeArchiveBinding | null> => {
     if (!agentScopeStore) throw new OpenChamberControlError('Host archive authority is unavailable', 503);
+    // The archive never happened: nothing was or will be published for it.
+    pendingWorktreeArchives.delete(owner.claimId);
     return agentScopeStore.rollbackWorktreeSessions(owner.key, owner.claimId, partial);
   };
 
   const discardWorktreeArchive = (owner: WorktreeArchiveOwner): Promise<void> => {
     if (!agentScopeStore) throw new OpenChamberControlError('Host archive authority is unavailable', 503);
+    pendingWorktreeArchives.delete(owner.claimId);
     return agentScopeStore.discardWorktreeArchive(owner.key);
   };
 

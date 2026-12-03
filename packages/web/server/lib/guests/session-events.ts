@@ -465,6 +465,7 @@ export const createExtensionSessionEvents = ({
   const observeSession = (sessionId: string): void => {
     if (stopped || !eventHub || typeof eventHub.retainSession !== 'function' || !isText(sessionId)) return;
     if (observedSessions.has(sessionId)) return;
+    bound(observedSessions);
     const entry: { lease?: { release: () => Promise<void> | void } | undefined; retaining: boolean } = { retaining: true };
     observedSessions.set(sessionId, entry);
     scheduleSweep();
@@ -485,9 +486,9 @@ export const createExtensionSessionEvents = ({
       })
       .catch(() => {
         entry.retaining = false;
-        // Observation is best-effort: the canonical events of an unobserved
-        // session never arrive, exactly as before the lease existed. The
-        // sweep still reads the snapshot and ends the lease when idle.
+        // A failed retain holds nothing: the session is not observed, so the
+        // next accepted run can try again rather than wait on a dead entry.
+        if (observedSessions.get(sessionId) === entry) observedSessions.delete(sessionId);
       });
   };
 
@@ -526,31 +527,31 @@ export const createExtensionSessionEvents = ({
     for (const [key, deferral] of [...deferredTurnEnds]) {
       if (stopped) break;
       if (deferral.evaluating) continue;
-      deferral.evaluating = true;
-      try {
-        const snapshot = await fetchSessionSnapshot(deferral.sessionId);
-        if (stopped) return;
-        if (snapshot && snapshot.session.runtimeStatus !== 'idle') { deferral.evaluating = false; continue; }
-        if (await hasWorkingChildren(deferral.sessionId, snapshot)) { deferral.evaluating = false; continue; }
-        prepareInOrder(async (admitted) => {
-          if (!admitted) return;
-          return evaluateDeferred(deferral.sessionId, null, now(), deferral.runId, key);
-        });
-      } finally {
-        // The claim is held through evaluation; the announce path clears it.
-      }
+      const snapshot = await fetchSessionSnapshot(deferral.sessionId);
+      if (stopped) return;
+      if (snapshot && snapshot.session.runtimeStatus !== 'idle') continue;
+      if (await hasWorkingChildren(deferral.sessionId, snapshot)) continue;
+      prepareInOrder(async (admitted) => {
+        // Not admitted announces nothing, but the evaluation still ran its
+        // course: the claim lifecycle inside `evaluateDeferred` is unaffected.
+        if (!admitted) return;
+        return evaluateDeferred(deferral.sessionId, null, now(), deferral.runId, key);
+      });
     }
-    // Observed sessions: idle snapshot, nothing deferred, nothing busy — the
-    // lease ends.
+    // Observed sessions: the snapshot is authoritative over the busy marker.
+    // A session whose snapshot is idle with no active run is not busy — a
+    // terminal frame that never arrived must not pin the lease — so the stale
+    // mark clears here, deferrals re-evaluate, and the lease ends.
     for (const [sessionId] of [...observedSessions]) {
       if (stopped) break;
-      if (busySessions.has(sessionId)) continue;
-      if ([...deferredTurnEnds.values()].some((deferral) => deferral.sessionId === sessionId)) continue;
       const snapshot = await fetchSessionSnapshot(sessionId);
       if (stopped) return;
-      if (!snapshot || snapshot.session.runtimeStatus === 'idle') {
-        releaseObservation(sessionId);
-      }
+      const idle = !snapshot || (snapshot.session.runtimeStatus === 'idle' && !snapshot.session.activeRunId);
+      if (idle && busySessions.has(sessionId)) busySessions.delete(sessionId);
+      if (!idle) continue;
+      if (busySessions.has(sessionId)) continue;
+      if ([...deferredTurnEnds.values()].some((deferral) => deferral.sessionId === sessionId)) continue;
+      releaseObservation(sessionId);
     }
     if (sweepWanted()) scheduleSweep();
   };
@@ -1015,9 +1016,21 @@ export const createExtensionSessionEvents = ({
    * entry is consumed exactly once, when the turn end announces.
    */
   const evaluateDeferred = async (sessionId: string, scope: EventScope, turnEndedAt: number, runId: string, key: string): Promise<PreparedSessionEvent[] | undefined> => {
-    if (announcedRuns.has(runId)) return undefined;
-    if (evaluatingRuns.has(runId)) return undefined;
-    if (busySessions.has(sessionId)) return undefined;
+    // The deferral's in-flight claim is taken and released here, in one place,
+    // so every early return — already announced, already evaluating, a busy
+    // session — frees the sweeper to try again instead of skipping it forever.
+    const claim = deferredTurnEnds.get(key);
+    if (!claim || claim.runId !== runId) return undefined;
+    if (claim.evaluating) return undefined;
+    claim.evaluating = true;
+    const releaseClaim = () => {
+      const current = deferredTurnEnds.get(key);
+      if (current) current.evaluating = false;
+    };
+    if (announcedRuns.has(runId) || evaluatingRuns.has(runId) || busySessions.has(sessionId)) {
+      releaseClaim();
+      return undefined;
+    }
     evaluatingRuns.add(runId);
     let turn = lastTerminalAt.get(sessionId);
     if (!turn) {
@@ -1028,15 +1041,20 @@ export const createExtensionSessionEvents = ({
     turn.at = turnEndedAt;
     try {
       const result = await evaluateTurnEnd(sessionId, scope, turnEndedAt, turnEndedAt, runId);
-      if (result !== undefined && !result.waitingOnChildren) {
+      if (result === undefined) {
+        // Nothing is owed (no subscriber, or the session still waits on
+        // something that is not a child): the deferral is spent either way.
+        deferredTurnEnds.delete(key);
+        return undefined;
+      }
+      if (!result.waitingOnChildren) {
         markRunAnnounced(runId);
         return result.prepared;
       }
-      // Still waiting (on children or anything else): the deferral stays.
-      const deferral = deferredTurnEnds.get(key);
-      if (deferral) deferral.evaluating = false;
+      // Still waiting on children: the deferral stays for the next settle.
       return undefined;
     } finally {
+      releaseClaim();
       evaluatingRuns.delete(runId);
       turn.at = undefined;
     }
@@ -1052,8 +1070,7 @@ export const createExtensionSessionEvents = ({
     const prepared: PreparedSessionEvent[] = [];
     const turnEndedAt = now();
     for (const [key, deferral] of [...deferredTurnEnds]) {
-      if (deferral.sessionId !== sessionId || deferral.evaluating) continue;
-      deferral.evaluating = true;
+      if (deferral.sessionId !== sessionId) continue;
       const items = await evaluateDeferred(sessionId, scope, turnEndedAt, deferral.runId, key);
       if (Array.isArray(items)) prepared.push(...items);
     }

@@ -90,13 +90,15 @@ export class InteractionManager {
   }
 
   /**
-   * Reconsider every execution approval still waiting in this session, after
-   * the Host says its mode changed. The mode is read from the Host again, so
-   * this holds no second copy of it.
+   * Reconsider execution approvals still waiting, after the Host says a mode
+   * changed: one session's own mode, or the default every session without its
+   * own mode follows (no `sessionId`). The mode is read from the Host again,
+   * so this holds no second copy of it.
    */
-  reconsiderPending(sessionId: string): void {
+  reconsiderPending(sessionId?: string): void {
     for (const record of [...this.records.values()]) {
-      if (record.kind !== 'approval' || record.permissionRequest !== true || record.request.sessionId !== sessionId || record.request.status !== 'pending') continue;
+      if (record.kind !== 'approval' || record.permissionRequest !== true || record.request.status !== 'pending') continue;
+      if (sessionId !== undefined && record.request.sessionId !== sessionId) continue;
       this.scheduleReconsider(record.request, record.publish);
     }
   }

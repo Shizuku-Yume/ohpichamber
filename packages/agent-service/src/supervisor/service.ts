@@ -689,6 +689,11 @@ export class AgentService {
         this.sessions.reconsiderPermissions(sessionId);
         respondJson(response, 200, { sessionId, permissionMode: mode }); return;
       }
+      // The Host default mode changed: every session without its own mode follows it.
+      if (url.pathname === '/internal/permission-mode/reconsider' && request.method === 'POST') {
+        this.sessions.reconsiderPermissions();
+        response.writeHead(204, { 'Cache-Control': 'no-store' }); response.end(); return;
+      }
       const controlRoute = /^\/api\/agent\/v1\/sessions\/([^/]+)\/control$/.exec(url.pathname);
       if (controlRoute && request.method === 'POST') {
         const sessionId = identity(controlRoute[1]);

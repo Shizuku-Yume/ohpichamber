@@ -550,6 +550,11 @@ const settingsRuntime = createSettingsRuntime({
  upsertManagedRemoteTunnelToken,
  onMessageSearchEnabledChanged: (enabled) => messageSearchRuntime.setEnabled(enabled),
  onMessageSearchReasoningChanged: (enabled) => messageSearchRuntime.setReasoningEnabled(enabled),
+ // Sessions without their own mode follow the default; approvals already waiting are answered again.
+ onPermissionDefaultModeChanged: () => {
+  void hostAgentRuntime.service.request('/internal/permission-mode/reconsider', { method: 'POST' })
+   .catch((error) => console.warn('[permission-auto-accept] default mode push failed:', error instanceof Error ? error.message : String(error)));
+ },
 });
 
 const {
@@ -881,10 +886,6 @@ const ohPiChamberSessionService = createOhPiChamberSessionService({
    } else {
     void globalMessageStreamHub.subscribeSession(sessionId)
      .catch((error) => console.warn('[agent-events] session observation failed:', errorDetailsSchema.safeParse(error).data?.code ?? 'SERVICE_UNAVAILABLE'));
-   }
-   if (event?.type === 'ohpichamber:session-created') {
-    void permissionAutoAcceptRuntime?.applyDefaultMode(sessionId)
-     .catch((error) => console.warn('[permission-auto-accept] failed to apply the default mode:', error instanceof Error ? error.message : String(error)));
    }
   }
  },

@@ -26,10 +26,9 @@ Boolean entries (`true`/`false`) convert on first read (`true` becomes `safety` 
 
 ## Inheritance and defaults
 
-- New top-level sessions enroll once at creation in `permissionDefaultMode` (default `ask`); an explicit mode set by the creating flow wins.
-- Forks (carrying source session `parentSessionId`) and subagents inherit their nearest explicit ancestor mode through `parentSessionId` lineage and never enroll in `permissionDefaultMode`. A fork or session with no explicit ancestor resolves to `ask`.
-- An explicit policy on a session overrides inherited modes.
-- A failed lineage lookup returns unknown lineage without writing or caching a root, so a transient failure cannot block inheritance.
+- A session's mode is the nearest explicit mode in its `parentSessionId` lineage (its own first; forks and subagents inherit their ancestor's).
+- A lineage with no explicit mode that reaches a confirmed root follows the current `permissionDefaultMode` (default `ask`), read on every resolution and never written into the policy. Changing the default therefore applies at once to every session nobody set by hand; `onPermissionDefaultModeChanged` (settings runtime) posts `POST /internal/permission-mode/reconsider` so approvals already waiting are answered again.
+- An unknown parent (failed or missing lineage lookup), a lineage cycle, or an unreadable policy resolves to `ask` without caching a root, so a transient failure cannot block inheritance or grant a mode.
 
 ## Supervisor seam (`host-channel.ts`)
 
@@ -55,4 +54,4 @@ Permission mode answers prompts; `tools.approvalMode` (OMP worker setting, defau
 
 ## Tests
 
-`runtime.test.js` covers restart persistence, legacy boolean conversion, default-mode enrollment, explicit overrides, ancestor inheritance, and notification outcomes.
+`runtime.test.js` covers restart persistence, legacy boolean conversion, the live default for sessions without an explicit mode, explicit overrides, ancestor inheritance, and notification outcomes.

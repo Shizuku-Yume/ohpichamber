@@ -56,6 +56,7 @@ export interface SettingsRuntimeDependencies {
   upsertManagedRemoteTunnelToken: ManagedTunnelConfig['upsertManagedRemoteTunnelToken'];
   onMessageSearchEnabledChanged?: (enabled: boolean) => void;
   onMessageSearchReasoningChanged?: (enabled: boolean) => void;
+  onPermissionDefaultModeChanged?: () => void;
 }
 
 interface NotificationTemplateEntry {
@@ -112,7 +113,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     sanitizeSettingsUpdate,
     mergePersistedSettings,
     normalizeSettingsPaths,
-    refreshCanonicalPaths = async () => {},
+    refreshCanonicalPaths = async () => { },
     normalizeStringArray,
     formatSettingsResponse,
     resolveDirectoryCandidate,
@@ -124,6 +125,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     upsertManagedRemoteTunnelToken,
     onMessageSearchEnabledChanged = () => { },
     onMessageSearchReasoningChanged = () => { },
+    onPermissionDefaultModeChanged = () => { },
   } = deps;
 
   const PREFERENCES_FILE_PATH = preferencesFilePathFor(SETTINGS_FILE_PATH, path);
@@ -1011,6 +1013,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
   const applyRuntimeSettings = createRuntimeSettingsApplier({
     onMessageSearchEnabledChanged,
     onMessageSearchReasoningChanged,
+    onPermissionDefaultModeChanged,
   });
 
   const exclusive = createExclusiveSettingsSave({

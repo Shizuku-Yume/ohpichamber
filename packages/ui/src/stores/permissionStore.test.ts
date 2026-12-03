@@ -39,6 +39,20 @@ describe('permission store server policy', () => {
     expect(usePermissionStore.getState().getSessionMode('root')).toBe(useUIStore.getState().permissionDefaultMode);
   });
 
+  test('a session with no explicit mode follows the configured default after the read', async () => {
+    // The server answers such a session with the current default, so the shield shows it too.
+    const previousDefault = useUIStore.getState().permissionDefaultMode;
+    useUIStore.setState({ permissionDefaultMode: 'auto' });
+    try {
+      fetchImpl = async () => json({ sessions: { manual: false }, modes: { manual: 'ask' }, revision: 1 });
+      await usePermissionStore.getState().hydrate();
+      expect(usePermissionStore.getState().getSessionMode('root')).toBe('auto');
+      expect(usePermissionStore.getState().getSessionMode('manual')).toBe('ask');
+    } finally {
+      useUIStore.setState({ permissionDefaultMode: previousDefault });
+    }
+  });
+
   test('a failed read is an error phase, not a read policy with no modes', async () => {
     fetchImpl = async () => json({}, 503);
     await expect(usePermissionStore.getState().hydrate()).rejects.toThrow();

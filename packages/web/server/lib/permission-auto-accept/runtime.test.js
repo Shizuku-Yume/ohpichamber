@@ -102,28 +102,34 @@ describe('permission auto-accept runtime', () => {
     await expect(runtime.isPermissionAutoAnswered('manual', 'unseen', '/repo')).resolves.toBe(false);
   });
 
-  it('writes the default mode onto a new top-level session only', async () => {
+  it('answers a session nobody set by hand with the current default, live', async () => {
     const { runtime, getSettings } = createRuntime({ resolveSessionParent: async () => null });
-    getSettings().permissionDefaultMode = 'safety';
-    await runtime.applyDefaultMode('root');
-    await expect(runtime.load()).resolves.toMatchObject({ modes: { root: 'safety' } });
-    // A subagent inherits instead of receiving its own default.
+    await expect(runtime.resolveSessionMode('root', '/repo')).resolves.toBe('ask');
+    getSettings().permissionDefaultMode = 'auto';
+    await expect(runtime.evaluateSessionPermission('root', { approvalId: 'd1' }, '/repo')).resolves.toEqual({ mode: 'auto', action: 'accept' });
+    getSettings().permissionDefaultMode = 'ask';
+    await expect(runtime.resolveSessionMode('root', '/repo')).resolves.toBe('ask');
+    // An explicit mode wins over the default, and the default writes nothing.
+    getSettings().permissionDefaultMode = 'auto';
+    await runtime.setSessionPolicy('manual', 'ask');
+    await expect(runtime.resolveSessionMode('manual', '/repo')).resolves.toBe('ask');
+    await expect(runtime.load()).resolves.toMatchObject({ modes: { manual: 'ask' } });
+  });
+
+  it('lets a subagent follow its root, and asks when the lineage is unknown', async () => {
+    const { runtime, getSettings } = createRuntime({ resolveSessionParent: async () => undefined });
+    getSettings().permissionDefaultMode = 'auto';
+    runtime.observeSession({ sessionId: 'root', rootSessionId: 'root' });
     runtime.observeSession({ sessionId: 'child', parentSessionId: 'root', rootSessionId: 'root' });
-    await runtime.applyDefaultMode('child');
-    await expect(runtime.load()).resolves.toMatchObject({ modes: { root: 'safety' } });
-    // A creating flow that already set a mode wins.
-    await runtime.setSessionPolicy('explicit', 'ask');
-    await runtime.applyDefaultMode('explicit');
-    await expect(runtime.load()).resolves.toMatchObject({ modes: { root: 'safety', explicit: 'ask' } });
+    await expect(runtime.resolveSessionMode('child', '/repo')).resolves.toBe('auto');
+    await expect(runtime.resolveSessionMode('orphan', '/repo')).resolves.toBe('ask');
   });
 
   it('asks a session owner for lineage when no event has arrived', async () => {
     const resolveSessionParent = vi.fn(async () => 'parent');
-    const { runtime, getSettings } = createRuntime({ resolveSessionParent, stored: { permissionAutoAccept: { sessions: { parent: 'auto' } } } });
-    getSettings().permissionDefaultMode = 'auto';
-    await runtime.applyDefaultMode('late-child');
-    await expect(runtime.load()).resolves.toMatchObject({ modes: { parent: 'auto' } });
+    const { runtime } = createRuntime({ resolveSessionParent, stored: { permissionAutoAccept: { sessions: { parent: 'auto' } } } });
     await expect(runtime.resolveSessionMode('late-child', '/repo')).resolves.toBe('auto');
+    expect(resolveSessionParent).toHaveBeenCalledWith('late-child', '/repo');
   });
 
   it('broadcasts the policy and reconsiders pending approvals on a mode change', async () => {

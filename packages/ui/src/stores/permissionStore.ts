@@ -33,9 +33,9 @@ interface PermissionStore {
     reset: () => void;
     getSessionMode: (sessionId: string) => PermissionMode;
     /**
-     * The session's mode, or `null` when the policy has not answered yet.
-     * Callers that act on a mode use `getSessionMode`, which falls back to the
-     * configured default rather than inventing `ask`.
+     * The explicit mode nearest in the session's lineage, or `null` when the
+     * policy is unread or holds none. Callers that act on a mode use
+     * `getSessionMode`, which falls back to the configured default.
      */
     getCurrentPermissionMode: (sessionId: string) => PermissionMode | null;
     setSessionMode: (sessionId: string, mode: PermissionMode) => Promise<void>;
@@ -154,19 +154,17 @@ export const usePermissionStore = create<PermissionStore>()(persist((set, get) =
 
     /**
      * A concrete mode for the composer and for anything else that must act.
-     * Before the policy is read the instance's configured default is the honest
-     * answer — it is what the server gives a new top-level session — so the
-     * shield reflects that instead of claiming Ask.
+     * A session with no explicit mode in its lineage follows the configured
+     * default, exactly as the server answers it; before the policy is read
+     * the default is likewise the honest answer rather than Ask.
      */
     getSessionMode: (sessionId) => (
         get().getCurrentPermissionMode(sessionId) ?? useUIStore.getState().permissionDefaultMode
     ),
 
     getCurrentPermissionMode: (sessionId) => {
-        if (!sessionId) return null;
-        const modes = get().modes;
-        if (get().phase !== "ready" || Object.keys(modes).length === 0) return null;
-        return modeOf(modes, getAllSyncSessionMap(), sessionId);
+        if (!sessionId || get().phase !== "ready") return null;
+        return modeOf(get().modes, getAllSyncSessionMap(), sessionId);
     },
 
     setSessionMode: async (sessionId, mode) => {

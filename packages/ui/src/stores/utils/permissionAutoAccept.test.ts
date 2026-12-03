@@ -4,7 +4,6 @@ import {
   displayedPermissionMode,
   nextPermissionMode,
   resolvePermissionMode,
-  resolvePermissionModeOrDefault,
   type PermissionModeMap,
 } from "./permissionAutoAccept"
 
@@ -44,15 +43,6 @@ describe("resolvePermissionMode", () => {
       sessions: [makeSession("s1")],
       sessionId: "s1",
     })).toBeNull()
-  })
-
-  test("takes the configured default only where a concrete mode is required", () => {
-    expect(resolvePermissionModeOrDefault({
-      modes: {},
-      sessions: [makeSession("s1")],
-      sessionId: "s1",
-      defaultMode: "auto",
-    })).toBe("auto")
   })
 
   test("returns the session's own mode", () => {

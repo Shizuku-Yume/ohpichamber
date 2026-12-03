@@ -1730,8 +1730,8 @@ export class SessionRegistry {
 
   questions(sessionId: string) { this.get(sessionId); return this.interactions.questions(sessionId); }
 
-  /** The Host says this session's mode changed; pending execution approvals are reconsidered. */
-  reconsiderPermissions(sessionId: string): void {
+  /** The Host says a mode changed (one session's, or the default with no `sessionId`); pending execution approvals are reconsidered. */
+  reconsiderPermissions(sessionId?: string): void {
     this.interactions.reconsiderPending(sessionId);
   }
 

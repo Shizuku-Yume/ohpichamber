@@ -70,18 +70,6 @@ Collez l’adresse complète sur laquelle le service répond, comme `https://api
 
 Enregistrer sélectionne aussi le point de terminaison. Comme la clé TypeSafe, le point de terminaison et sa clé restent sur le serveur OhPiChamber, dans leur propre fichier, et la clé n’est jamais envoyée au navigateur.
 
-Un serveur peut aussi recevoir son point de terminaison depuis l’environnement, ce qui est pratique quand vous configurez OhPiChamber pour une équipe :
-
-```bash
-OHPICHAMBER_JEV_URL=https://jev.example.com/v1/systemone
-OHPICHAMBER_JEV_MODEL=jev-latest        # facultatif, c’est la valeur par défaut
-OHPICHAMBER_JEV_API_KEY=...             # facultatif
-```
-
-Sur les portables que vous gérez, placez plutôt le même point de terminaison sous `jev` dans le [fichier de politique](/fr/security/) de la machine. Il l’emporte sur l’environnement.
-
-Dans les deux cas, ce point de terminaison remplace celui enregistré dans les Paramètres, et les Paramètres l’affichent sans que personne puisse le modifier. En [mode entreprise](/fr/security/), c’est la seule source Jev autorisée en plus de **Désactivé**, et elle est sélectionnée par défaut.
-
 Dès qu’un fournisseur fonctionne, la carte dans **Paramètres → Fournisseurs** affiche **Prêt**.
 
 ## Quand votre choix ne fonctionne plus

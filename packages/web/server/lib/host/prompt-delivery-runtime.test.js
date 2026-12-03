@@ -68,6 +68,33 @@ describe('createHostPromptDeliveryRuntime', () => {
     expect(() => assertRootPromptAdmission(captured)).not.toThrow();
   });
 
+  it('normalizes a captured Auto sentinel selection to no selection', async () => {
+    // The retired Auto sentinel names no real provider: a stored or captured
+    // `ohpichamber/auto` selection is normalized to none at the send boundary,
+    // so downstream default-model resolution applies instead of routing nowhere.
+    const { runtime } = setup();
+
+    const request = PromptRequestSchema.parse({
+      input: { text: 'implement complex feature', attachments: [], context: [] },
+      options: {
+        providerId: 'ohpichamber',
+        modelId: 'auto',
+        agentId: null,
+        variant: 'fast',
+        reasoningEffort: 'high',
+      },
+    });
+
+    const captured = await runtime.capturePrompt(scope, request);
+
+    expect(captured.options).toMatchObject({
+      providerId: null,
+      modelId: null,
+      variant: null,
+      reasoningEffort: null,
+    });
+  });
+
   it('leaves prompt options intact while enforcing null agentId admission', async () => {
     const { runtime } = setup();
 

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { isEnterpriseMode } from '../enterprise-mode.js';
 
 const OFFICIAL_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const baseUrlInput = z.string();
@@ -65,10 +64,6 @@ const normalizeOpenAIBaseURL = (
   const pathname = parsed.pathname.replace(/\/+$/, '');
   const normalizedPath = pathname.length > 0 ? pathname : '';
   const normalized = `${parsed.protocol}//${parsed.host}${normalizedPath}`;
-
-  if (isEnterpriseMode() && !isAllowedLocalHost(parsed.hostname)) {
-    return { error: 'In enterprise mode a custom speech server has to run on this machine.' };
-  }
 
   if (selected && normalized === OFFICIAL_OPENAI_BASE_URL) {
     return { value: normalized, official: true };

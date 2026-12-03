@@ -75,7 +75,6 @@ const SAFE_CODES = new Set([
   'CATALOG_CONFLICT',
   'PROVIDER_UNAVAILABLE',
   'INVALID_REQUEST',
-  'enterprise_mode',
 ]);
 
 const ErrorDetailsSchema = z.object({

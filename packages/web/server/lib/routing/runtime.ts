@@ -27,7 +27,6 @@ import {
   classifierEndpoint,
   legacyClassifier,
   parseCustomEndpointUrl,
-  readPinnedCustomEndpoint,
   resolveClassifier,
 } from './classifier.js';
 import type { Classifier, ClassifierEndpoint, ClassifierKeys, ClassifierSource } from './classifier.js';
@@ -35,7 +34,6 @@ import { turnsToHistory } from './history.js';
 import type { HistoryEntry, RoutingHistory } from './history.js';
 import { loadSettledTurns } from '../session-assist/context.js';
 import { PROMPT_CACHE_TTL_MS, cacheHoldCategory } from './cache.js';
-import { ENTERPRISE_MODE_ERROR, isEnterpriseMode } from '../enterprise-mode.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { QueryValue } from '../shared/http-contracts.js';
 
@@ -201,8 +199,6 @@ export interface RoutingRuntimeOptions {
   store?: ReturnType<typeof createRoutingStore>;
   jev?: Pick<ReturnType<typeof createJevClient>, 'ask'>;
   resolveCredential: (selection: RoutingCredentialSelection) => Promise<RoutingCredential | null | undefined>;
-  enterpriseMode?: () => boolean;
-  readPinnedEndpoint?: typeof readPinnedCustomEndpoint;
   listCatalogModels?: ((workspaceId: string) => Promise<Model[]>) | null;
   readSessionHistory?: ((scope: { sessionId: string; directory?: string | null | undefined }) => Promise<RoutingHistory>) | null;
   now?: () => number;
@@ -215,7 +211,6 @@ export interface RoutingDescribeResult {
   tokenPresent: boolean;
   geminiKeyPresent: boolean;
   customEndpoint: { url: string; model: string; keyPresent: boolean; pinned: boolean } | null;
-  enterpriseMode: boolean;
   jevSource: 'typesafe' | 'zen-free';
   classifier: ReturnType<typeof legacyClassifier>;
   classification: Classifier;
@@ -300,8 +295,6 @@ export function createRoutingRuntime({
   store = createRoutingStore({ dataDir }),
   jev = createJevClient({ fetchImpl }),
   resolveCredential,
-  enterpriseMode = isEnterpriseMode,
-  readPinnedEndpoint = readPinnedCustomEndpoint,
   listCatalogModels = null,
   readSessionHistory = null,
   now = Date.now,
@@ -364,15 +357,11 @@ export function createRoutingRuntime({
     const [typesafeKey, stored, savedEndpoint, geminiKey] = await Promise.all([
       store.readToken(), store.readClassifierSource(), store.readCustomEndpoint(), store.readGeminiKey(),
     ]);
-    const pinned = readPinnedEndpoint();
-    const customEndpoint = pinned ?? savedEndpoint;
-    const enterprise = enterpriseMode();
-    const selected: ClassifierSource | 'zen-promo' | 'zen-key' | null = !enterprise
-      ? stored
-      : pinned && stored !== 'off' ? 'custom' : 'off';
+    const customEndpoint = savedEndpoint;
+    const selected: ClassifierSource | 'zen-promo' | 'zen-key' | null = stored;
     const keys: ClassifierKeys = { typesafeKey, customEndpoint, geminiKey };
     const selections: Partial<Record<NativeSourceKey, RoutingCredentialSelection>> = {};
-    if (scope && !enterprise) {
+    if (scope) {
       const catalog = ProviderCatalogSchema.parse(
         await requestAgent(`/api/agent/v1/workspaces/${encodeURIComponent(scope.workspaceId)}/providers`),
       );
@@ -429,18 +418,12 @@ export function createRoutingRuntime({
       tokenPresent: Boolean(typesafeKey),
       geminiKeyPresent: Boolean(geminiKey),
       customEndpoint,
-      pinned: pinned !== null,
     };
   };
 
-  const describeCustomEndpoint = (endpoint: CustomEndpoint | null, pinned: boolean) => (endpoint
-    ? { url: endpoint.url, model: endpoint.model, keyPresent: Boolean(endpoint.key), pinned }
+  const describeCustomEndpoint = (endpoint: CustomEndpoint | null) => (endpoint
+    ? { url: endpoint.url, model: endpoint.model, keyPresent: Boolean(endpoint.key), pinned: false }
     : null);
-
-  const pinnedEndpointError = () => createProblem(
-    'The custom endpoint is set by your administrator and cannot be changed here',
-    409,
-  );
 
   const describe = async (workspaceId?: QueryValue): Promise<RoutingDescribeResult> => {
     const scope = workspaceId === undefined ? null : await scopeForWorkspace(workspaceId);
@@ -453,8 +436,7 @@ export function createRoutingRuntime({
       jevAvailable,
       tokenPresent: access.tokenPresent,
       geminiKeyPresent: access.geminiKeyPresent,
-      customEndpoint: describeCustomEndpoint(access.customEndpoint, access.pinned),
-      enterpriseMode: enterpriseMode(),
+      customEndpoint: describeCustomEndpoint(access.customEndpoint),
       jevSource: access.classifier.effective === 'typesafe' ? 'typesafe' : 'zen-free',
       classifier: legacyClassifier(access.classifier),
       classification: access.classifier,
@@ -755,7 +737,6 @@ export function createRoutingRuntime({
   const setToken = async (token: JsonValue | undefined): Promise<RoutingDescribeResult> => {
     const parsed = z.string().trim().min(1).max(4000).safeParse(token);
     if (!parsed.success) throw createProblem('A Jev API key is required', 400);
-    if (enterpriseMode()) throw createProblem(ENTERPRISE_MODE_ERROR, 403);
     await store.writeToken(parsed.data);
     await store.writeClassifierSource('typesafe');
     return publishUpdated();
@@ -767,7 +748,6 @@ export function createRoutingRuntime({
   };
 
   const setGeminiKey = async (key: JsonValue | undefined): Promise<RoutingDescribeResult> => {
-    if (enterpriseMode()) throw createProblem(ENTERPRISE_MODE_ERROR, 403);
     const parsed = z.string().trim().min(1).max(4000).safeParse(key);
     if (!parsed.success) throw createProblem('A Gemini API key is required', 400);
     await store.writeGeminiKey(parsed.data);
@@ -783,15 +763,11 @@ export function createRoutingRuntime({
   const setClassifierSource = async (source: JsonValue | undefined): Promise<RoutingDescribeResult> => {
     const parsed = z.enum(CLASSIFIER_SOURCES).safeParse(source);
     if (!parsed.success) throw createProblem(`Unknown classification provider: ${String(source)}`, 400);
-    const allowedInEnterprise = parsed.data === 'off' || (parsed.data === 'custom' && readPinnedEndpoint() !== null);
-    if (enterpriseMode() && !allowedInEnterprise) throw createProblem(ENTERPRISE_MODE_ERROR, 403);
     await store.writeClassifierSource(parsed.data);
     return publishUpdated();
   };
 
   const setCustomEndpoint = async (input: JsonValue | undefined): Promise<RoutingDescribeResult> => {
-    if (readPinnedEndpoint()) throw pinnedEndpointError();
-    if (enterpriseMode()) throw createProblem(ENTERPRISE_MODE_ERROR, 403);
     const parsed = customEndpointInputSchema.safeParse(input);
     if (!parsed.success) throw createProblem('A URL and a model are required', 400);
     const { model, key } = parsed.data;
@@ -806,7 +782,6 @@ export function createRoutingRuntime({
   };
 
   const clearCustomEndpoint = async (): Promise<RoutingDescribeResult> => {
-    if (readPinnedEndpoint()) throw pinnedEndpointError();
     await store.clearCustomEndpoint();
     return publishUpdated();
   };
@@ -816,8 +791,6 @@ export function createRoutingRuntime({
     let source: Exclude<ClassifierSource, 'off'> | null;
     let endpoint: ClassifierEndpoint | null;
     if (draft !== undefined) {
-      if (readPinnedEndpoint()) throw pinnedEndpointError();
-      if (enterpriseMode()) throw createProblem(ENTERPRISE_MODE_ERROR, 403);
       const parsed = customEndpointInputSchema.safeParse(draft);
       if (!parsed.success) throw createProblem('A URL and a model are required', 400);
       const key = parsed.data.key || (await store.readCustomEndpoint())?.key;

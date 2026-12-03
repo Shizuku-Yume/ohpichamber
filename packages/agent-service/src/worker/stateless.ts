@@ -31,7 +31,6 @@ import { NativeFileResources } from './catalog-resources.ts';
 import { nativeSkillOptions } from './native-runtime.ts';
 import { NativeCacheWarming } from './catalog-warming.ts';
 import { NativeWebSearch } from './catalog-websearch.ts';
-import { applyHostControlledSettings } from './native-runtime.ts';
 import { NativeSettings } from './catalog-settings.ts';
 
 /** A workspace process owns native catalogs and completion, never a session or transcript. */
@@ -91,7 +90,6 @@ export class StatelessWorker {
   static async open(input: CompletionWorkerBootstrap): Promise<StatelessWorker> {
     const runtime = await openNativeRuntime(input);
     try {
-      applyHostControlledSettings(runtime.settings, input.ompSettings);
       return new StatelessWorker(runtime, input);
     }
     catch (error) { runtime.authStorage.close(); throw error; }

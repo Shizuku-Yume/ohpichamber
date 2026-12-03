@@ -158,7 +158,6 @@ export const createBootstrapRuntime = (dependencies: BootstrapDependencies) => {
 
     registerCanonicalHostRoutes(app, {
       ...canonicalAgentRoutes,
-      enterprisePolicyOptions: canonicalAgentRoutes?.enterprisePolicyOptions,
       onProviderConfigurationMutation: canonicalAgentRoutes?.onProviderConfigurationMutation,
       express,
       uiAuthController,

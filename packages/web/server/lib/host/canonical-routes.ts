@@ -8,7 +8,6 @@ import {
   SelectedCredentialHandoffRequestSchema,
   SelectedCredentialHandoffResultSchema,
 } from '@ohpichamber/agent-service/private-protocol';
-import { isEnterpriseMode, type EnterprisePolicyOptions } from '../enterprise-mode.js';
 import type { Application, ErrorRequestHandler, ExpressFactory, Response, Router } from '../shared/http-contracts.js';
 import type { SelectedCredentialHandoffRequest, SelectedCredentialHandoffResult } from './private-credential.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -90,7 +89,6 @@ export interface CanonicalHostRoutesOptions {
   uiAuthController: Pick<ReturnType<typeof createUiAuth>, 'resolveAuthContext'>;
   tunnelAuthController: Pick<ReturnType<typeof createTunnelAuth>, 'classifyRequestScope' | 'getTunnelSessionFromRequest'>;
   isRequestOriginAllowed: RequestOriginChecker;
-  enterprisePolicyOptions?: EnterprisePolicyOptions | undefined;
   resolveWorkspaceScope: (workspaceId: string) => Promise<CanonicalScopeInput | null>;
   resolveWorkspaceDirectory: (directory: string) => Promise<C.Workspace | null>;
   resolveSessionScope: (sessionId: string) => Promise<CanonicalScopeInput | null>;
@@ -307,7 +305,6 @@ export function registerCanonicalHostRoutes(app: Application, {
   uiAuthController,
   tunnelAuthController,
   isRequestOriginAllowed,
-  enterprisePolicyOptions,
   resolveWorkspaceScope,
   resolveWorkspaceDirectory,
   resolveSessionScope,
@@ -361,9 +358,6 @@ export function registerCanonicalHostRoutes(app: Application, {
   router.get(MCP_OAUTH_CALLBACK_PATH.slice(PREFIX.length), async (req, res) => {
     const sendPage = ({ status, title, message }: { status: number; title: string; message: string }) =>
       res.status(status).type('html').send(renderMcpOAuthCallbackPage({ title, message }));
-    if (isEnterpriseMode(enterprisePolicyOptions)) {
-      return problem(res, 403, 'enterprise_mode', 'MCP sign-in is not available in enterprise mode.');
-    }
     return sendPage(await completeMcpOAuthCallback({
       service,
       pendingFlows: mcpOAuthPendingFlows,
@@ -454,7 +448,6 @@ export function registerCanonicalHostRoutes(app: Application, {
         catalogOwner: createSkillCatalogOwner({
           owner: skillFileOwner,
           getDependencies: getSkillRepositoryDependencies,
-          policyOptions: enterprisePolicyOptions,
         }),
       });
     }
@@ -462,7 +455,6 @@ export function registerCanonicalHostRoutes(app: Application, {
   router.post(
     '/credentials/preflight',
     (_req, res, next) => {
-      if (isEnterpriseMode(enterprisePolicyOptions)) return problem(res, 403, 'enterprise_mode', 'Credential handoff is not available in enterprise mode.');
       if (service.getState().phase !== 'ready') return problem(res, 503, 'SERVICE_UNAVAILABLE', 'No credentials were read because the Agent Service is not ready.');
       next();
     },
@@ -482,15 +474,6 @@ export function registerCanonicalHostRoutes(app: Application, {
     const route = AGENT_ROUTES.find((candidate) => candidate.method === req.method && candidate.pattern.test(req.path));
     if (!route) return problem(res, 404, 'NOT_IMPLEMENTED', 'No canonical operation matches this route.');
     if (service.getState().phase !== 'ready') return problem(res, 503, 'SERVICE_UNAVAILABLE', 'The Agent Service is not ready.');
-    if (route.providerEntry && isEnterpriseMode(enterprisePolicyOptions)) {
-      return problem(res, 403, 'enterprise_mode', 'Provider entry is not available in enterprise mode.');
-    }
-    if (route.imageEgress && isEnterpriseMode(enterprisePolicyOptions)) {
-      return problem(res, 403, 'enterprise_mode', 'Image generation is not available in enterprise mode.');
-    }
-    if (route.pluginEgress && isEnterpriseMode(enterprisePolicyOptions)) {
-      return problem(res, 403, 'enterprise_mode', 'Native plugin package management and marketplace access are not available in enterprise mode.');
-    }
     if (route.request && !req.is('application/json')) {
       return problem(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send an application/json request body.');
     }
@@ -629,17 +612,7 @@ export function registerCanonicalHostRoutes(app: Application, {
             return problem(res, 400, 'INVALID_REQUEST', 'The extension target does not match its route.');
           }
         }
-        if (route.providerOAuth) {
-          const oauthAction = ActionFieldSchema.parse(parsed.data);
-          if (['start', 'input', 'commit'].includes(oauthAction.action) && isEnterpriseMode(enterprisePolicyOptions)) {
-            return problem(res, 403, 'enterprise_mode', 'Provider entry is not available in enterprise mode.');
-          }
-        }
         if (route.mcpOAuth) {
-          const oauthAction = ActionFieldSchema.parse(parsed.data);
-          if (oauthAction.action === 'start' && isEnterpriseMode(enterprisePolicyOptions)) {
-            return problem(res, 403, 'enterprise_mode', 'MCP sign-in is not available in enterprise mode.');
-          }
           routeState.canonicalMcpOAuthPath = `${PREFIX}${req.path}`;
         }
         const workspaceField = WorkspaceIdFieldSchema.safeParse(parsed.data);

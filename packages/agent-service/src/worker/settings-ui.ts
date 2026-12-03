@@ -15,7 +15,7 @@ import type { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';
  * - `engine`: long-tail settings rendered on the OMP Settings page.
  * - `tui-only`: terminal presentation or terminal interaction.
  * - `owned-by <settingsItem>`: an existing OhPiChamber control already owns and writes the concept.
- * - `boundary`: crosses the enterprise boundary (endpoint, key, relay, share, listener or telemetry). Configured in config.yml only; never rendered or written by a GUI route.
+ * - `boundary`: holds endpoints, credentials or listeners (relay, share, telemetry). Configured in config.yml only; never rendered or written by a GUI route.
  *
  * Every TUI-visible setting from OMP's `orderedSettings()` is placed here.
  * Untabbed settings default to `hidden` unless explicitly placed below.
@@ -572,8 +572,8 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'tools.commandNotices': 'engine',
   // `dev.autoqa` posts tool grievances to https://qa.omp.sh and the fork never
   // registers a consent handler, so this toggle silently re-arms recording
-  // with no GUI consent surface. It crosses the enterprise boundary and stays
-  // in config.yml like `dev.autoqaPush.endpoint`.
+  // with no GUI consent surface. It is endpoint and telemetry configuration
+  // and stays in config.yml like `dev.autoqaPush.endpoint`.
   'dev.autoqa': 'boundary',
   'dev.autoqaPush.endpoint': 'boundary',
   'extensionHandlers.toolCallTimeoutMs': 'engine',

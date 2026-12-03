@@ -282,9 +282,6 @@ export const createRenderPageAction = ({ isEnabled, pageAnswers, hasUnreadChat =
   const sharing = shareRequested ? sharePages : null;
   if (shareRequested) {
     if (!sharing) throw new OhPiChamberControlError('Sharing pages is not available on this server', 503);
-    if (!sharing.isAvailable()) {
-      throw new OhPiChamberControlError('Sharing pages is not available in enterprise mode without a relay the policy allows.', 403, { code: 'enterprise_mode' });
-    }
     if (input.awaitAnswer === true) {
       throw new OhPiChamberControlError('share and awaitAnswer do not go together: a shared page is answered by other people, later, as messages. Drop awaitAnswer', 400);
     }

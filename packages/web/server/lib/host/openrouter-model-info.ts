@@ -1,7 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
 import { ProblemDetailsSchema } from '@ohpichamber/agent-contract';
-import { isEnterpriseMode, type EnterprisePolicyOptions } from '../enterprise-mode.js';
 import { isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { Application, NextFunction, Request, Response } from '../shared/http-contracts.js';
@@ -70,7 +69,6 @@ export interface OpenRouterModelMatch {
 
 export interface OpenRouterModelInfoRouteOptions {
   fetchImpl?: typeof fetch;
-  enterprisePolicyOptions?: EnterprisePolicyOptions;
   url?: string;
   ttlMs?: number;
   timeoutMs?: number;
@@ -252,7 +250,7 @@ const createOpenRouterModelCatalog = ({
   ttlMs = DEFAULT_TTL_MS,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   now = Date.now,
-}: Omit<OpenRouterModelInfoRouteOptions, 'enterprisePolicyOptions'> = {}) => {
+}: OpenRouterModelInfoRouteOptions = {}) => {
   let models: OpenRouterModel[] | null = null;
   let fetchedAt = 0;
   let inflight: Promise<OpenRouterModel[]> | null = null;
@@ -318,14 +316,13 @@ export const registerOpenRouterModelInfoRoute = (
   app: Application,
   {
     fetchImpl,
-    enterprisePolicyOptions,
     url,
     ttlMs,
     timeoutMs,
     now,
   }: OpenRouterModelInfoRouteOptions = {},
 ): void => {
-  const catalogOptions: Omit<OpenRouterModelInfoRouteOptions, 'enterprisePolicyOptions'> = {};
+  const catalogOptions: OpenRouterModelInfoRouteOptions = {};
   if (fetchImpl !== undefined) catalogOptions.fetchImpl = fetchImpl;
   if (url !== undefined) catalogOptions.url = url;
   if (ttlMs !== undefined) catalogOptions.ttlMs = ttlMs;
@@ -333,14 +330,8 @@ export const registerOpenRouterModelInfoRoute = (
   if (now !== undefined) catalogOptions.now = now;
   const catalog = createOpenRouterModelCatalog(catalogOptions);
   const refusals = {
-    enterprise: (res: Response) => problem(res, 403, 'enterprise_mode', 'Model info from OpenRouter is not available in enterprise mode.'),
     invalid: (res: Response) => problem(res, 400, 'INVALID_REQUEST', 'Send 1 to 200 modelIds, each a non-empty string of at most 256 characters.', 'Model info request invalid'),
   };
-  const refuseInEnterpriseMode = (_req: Request, res: Response, next: NextFunction): void | Response => (
-    isEnterpriseMode(enterprisePolicyOptions)
-      ? refusals.enterprise(res)
-      : next()
-  );
   const jsonBody = (req: Request, res: Response, next: NextFunction): void => {
     express.json({ limit: '64kb', strict: true })(req, res, (error) => {
       if (!error) return next();
@@ -355,7 +346,6 @@ export const registerOpenRouterModelInfoRoute = (
 
   app.post(
     '/api/ohpichamber/openrouter/model-info',
-    refuseInEnterpriseMode,
     jsonBody,
     async (req, res) => {
       const parsed = ModelInfoRequestSchema.safeParse(req.body);

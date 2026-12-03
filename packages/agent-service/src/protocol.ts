@@ -33,7 +33,6 @@ export const WorkerBootstrapSchema = z.strictObject({
   skillSources: SkillSourceRevisionsSchema.optional(),
   hostTools: z.record(z.string(), z.boolean()).optional(),
   sessionWarmingMode: CacheWarmingModeSchema.nullable().optional(),
-  ompSettings: z.record(z.string(), JsonValueSchema).optional(),
 });
 export type WorkerBootstrap = z.infer<typeof WorkerBootstrapSchema>;
 export const WorkerBootstrapMessageSchema = WorkerBootstrapSchema.omit({ env: true }).extend({
@@ -50,7 +49,6 @@ export const CompletionWorkerBootstrapSchema = z.strictObject({
   catalogRevision: CounterSchema,
   mcpConfigPath: PrivatePathSchema.optional(),
   hostTools: z.record(z.string(), z.boolean()).optional(),
-  ompSettings: z.record(z.string(), JsonValueSchema).optional(),
 });
 export type CompletionWorkerBootstrap = z.infer<typeof CompletionWorkerBootstrapSchema>;
 

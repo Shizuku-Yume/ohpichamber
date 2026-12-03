@@ -4,8 +4,6 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { readEnterprisePolicy } from '../enterprise-mode.js';
-import { enterpriseBlockedCapabilities } from '../guests/enterprise.js';
 import { createOutboundHandles } from '../source-control/outbound-handles.js';
 import { createTrackerAccounts, trackerAccountsPersistPath } from './extension-accounts.js';
 import { createTrackerOAuth } from './extension-oauth.js';
@@ -133,35 +131,10 @@ describe('extension trackers follow the catalog', () => {
     h.state.catalog = [];
     await h.trackers.deactivated({ guestId: 'youtrack', removed: true });
     expect(await h.accounts.read('ext-youtrack')).toBeNull();
-    // A withdrawn grant and a refused policy read the same way: not eligible.
+    // A withdrawn grant reads the same way: not eligible.
     h.state.catalog = [guestRow({ capabilityGrants: [] })];
     await h.trackers.reconcile();
     expect(h.registry.list()).toEqual([]);
-  });
-
-  it('enterprise mode: an extension outside the allowlist loses its tracker on the next reconcile and on its next call, and keeps its accounts', async () => {
-    const h = await harness();
-    await h.trackers.reconcile();
-    const tracker = await h.registry.implementation('ext-youtrack');
-    await h.accounts.connect('ext-youtrack', {
-      instance: 'https://yt.example.com', account: { id: 'u-1', login: 'mona', name: 'Mona' }, credential: { kind: 'token', token: 'secret-1', login: null },
-    });
-    // The catalog applies the policy on every read: a blocked guest keeps its row, loses the grant and names what was blocked.
-    h.state.catalog = [guestRow({ capabilityGrants: [], enterpriseBlocked: ['service'] })];
-    // Nothing announced the policy yet: the next call reads the catalog and refuses, and withdraws the tracker itself.
-    await expect(tracker.list()).rejects.toMatchObject({ code: 'NO_SERVICE', status: 503 });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await h.trackers.reconcile();
-    expect(h.registry.list()).toEqual([]);
-    expect(h.sessionStatus.forget).toHaveBeenCalledWith('ext-youtrack');
-    expect(h.revokeGuest).toHaveBeenCalledWith('youtrack');
-    // Blocked is paused, not removed: the account waits for the administrator's allowlist.
-    expect((await h.accounts.publicView('ext-youtrack')).accounts).toHaveLength(1);
-
-    h.state.catalog = [guestRow()];
-    await h.trackers.reconcile();
-    expect(h.registry.list()).toEqual(['ext-youtrack']);
-    expect((await h.accounts.publicView('ext-youtrack')).accounts).toHaveLength(1);
   });
 
   it('a browser sign-in started before a pause cannot finish after the resume', async () => {
@@ -183,50 +156,6 @@ describe('extension trackers follow the catalog', () => {
     await expect(second.auth.completeAuthorization({ code: 'c', state, error: '', errorDescription: '' })).rejects.toMatchObject({ code: 'STATE_MISMATCH' });
     // The client the user saved is still there for a fresh sign-in.
     expect((await second.auth.status()).connect.hasClient).toBe(true);
-  });
-
-  it('enterprise mode through the real policy: outside the allowlist every crossing refuses and the tracker leaves; inside it, and with the mode off, it serves', async () => {
-    // What the catalog does on every read (`withEnterprisePolicy`), from the real policy reader and the real gate; no policy file on this machine is consulted.
-    const noPolicyFile = () => { throw Object.assign(new Error('no policy file'), { code: 'ENOENT' }); };
-    const underPolicy = (guest, env) => {
-      const policy = readEnterprisePolicy({ env, readFile: noPolicyFile });
-      const blocked = enterpriseBlockedCapabilities(guest, { source: guest.source, gitUrl: guest.gitOrigin?.url }, policy);
-      if (blocked.length === 0) return guest;
-      return { ...guest, capabilityGrants: guest.capabilityGrants.filter((capability) => !blocked.includes(capability)), enterpriseBlocked: blocked };
-    };
-    const guest = guestRow({ source: 'git', gitOrigin: { url: 'https://github.com/acme/youtrack-bridge.git' } });
-    const off = {};
-    const blocked = { OHPICHAMBER_ENTERPRISE_MODE: '1', OHPICHAMBER_ALLOWED_EXTENSIONS: 'https://github.com/acme/another-extension' };
-    const allowed = { OHPICHAMBER_ENTERPRISE_MODE: '1', OHPICHAMBER_ALLOWED_EXTENSIONS: 'https://github.com/acme/youtrack-bridge' };
-    expect(underPolicy(guest, blocked)).toMatchObject({ capabilityGrants: [], enterpriseBlocked: ['service'] });
-    expect(underPolicy(guest, allowed)).toBe(guest);
-    expect(underPolicy(guest, off)).toBe(guest);
-
-    const h = await harness([underPolicy(guest, off)]);
-    await h.trackers.reconcile();
-    const tracker = await h.registry.implementation('ext-youtrack');
-    await tracker.auth.connectToken({ instance: 'https://yt.example.com', token: 't' });
-    await tracker.preferences.set({ sessionComments: true });
-    expect(await tracker.sessionStatus.post({ kind: 'started', sessionId: 'ses_1', identifier: 'PROJ-1', sessionOrigin: 'https://app.example.com' })).toMatchObject({ posted: true });
-
-    // The administrator turns the mode on with this extension outside the allowlist. Nothing announced it yet.
-    h.state.catalog = [underPolicy(guest, blocked)];
-    const sent = h.proxied();
-    await expect(tracker.list()).rejects.toMatchObject({ code: 'NO_SERVICE', status: 503 });
-    await expect(tracker.sessionStatus.post({ kind: 'completed', sessionId: 'ses_1' })).rejects.toMatchObject({ code: 'NO_SERVICE' });
-    expect(h.proxied()).toBe(sent);
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
-    await h.trackers.reconcile();
-    expect(h.registry.list()).toEqual([]);
-    expect((await h.accounts.publicView('ext-youtrack')).accounts).toHaveLength(1);
-
-    // Added to the allowlist: the tracker is back with its account, and comments flow again.
-    h.state.catalog = [underPolicy(guest, allowed)];
-    await h.trackers.reconcile();
-    expect(h.registry.list()).toEqual(['ext-youtrack']);
-    const again = await h.registry.implementation('ext-youtrack');
-    expect((await again.auth.status()).connected).toBe(true);
-    expect(await again.sessionStatus.post({ kind: 'completed', sessionId: 'ses_1' })).toMatchObject({ posted: true });
   });
 
   it('keeps the trackers as they are when the catalog cannot be read, and one broken contribution leaves the others', async () => {

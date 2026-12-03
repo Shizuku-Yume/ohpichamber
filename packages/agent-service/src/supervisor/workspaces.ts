@@ -16,7 +16,7 @@ export type PrivateWorkspaceRegistration = z.infer<typeof HostWorkspaceBootstrap
 const isStatelessCatalogRead = (operation: CatalogOperation): boolean => (
   operation.type === 'catalog.models.read' || operation.type === 'catalog.providers.read'
 );
-const WorkspaceSchema = HostWorkspaceBootstrapSchema.omit({ env: true, hostTools: true, ompSettings: true }).extend({
+const WorkspaceSchema = HostWorkspaceBootstrapSchema.omit({ env: true, hostTools: true }).extend({
   workspaceId: EntityIdSchema, authorizationRootId: EntityIdSchema,
   agentDirectoryIds: z.array(EntityIdSchema).min(1),
 });
@@ -41,7 +41,6 @@ export class WorkspaceCatalogs {
   private readonly pluginBindings = new Map<string, z.infer<typeof PluginBindingSchema>>();
   private readonly environments = new Map<string, Record<string, string>>();
   private readonly hostToolsByWorkspace = new Map<string, Record<string, boolean>>();
-  private readonly ompSettingsByWorkspace = new Map<string, Record<string, JsonValue>>();
   private readonly tails = new Map<string, Promise<void>>();
   private readonly prewarming = new Map<string, Promise<void>>();
   private stateTail: Promise<void> = Promise.resolve();
@@ -95,7 +94,6 @@ export class WorkspaceCatalogs {
       }
       this.environments.set(workspaceId, input.env ?? {});
       if (input.hostTools) this.hostToolsByWorkspace.set(workspaceId, input.hostTools);
-      if (input.ompSettings) this.ompSettingsByWorkspace.set(workspaceId, input.ompSettings);
       // Warm the stateless catalog worker off the request path so the first
       // models/providers read does not pay worker startup. A failure is
       // reported to the next real read, never to workspace registration.
@@ -142,10 +140,6 @@ export class WorkspaceCatalogs {
     const owner = agentDirectoryId === undefined ? undefined : this.owners.get(agentDirectoryId);
     return workspace !== undefined && workspace.projectId === input.projectId && workspace.cwd === input.cwd && agentDirectoryId !== undefined && workspace.agentDirectoryIds.includes(agentDirectoryId) && owner?.agentDirectory === input.agentDirectory;
   }
-  ompSettings(workspaceId: string): Record<string, JsonValue> | undefined {
-    const stored = this.ompSettingsByWorkspace.get(workspaceId);
-    return stored === undefined ? undefined : structuredClone(stored);
-  }
   async stateless(workspaceId: string): Promise<string> {
     const workspace = this.get(workspaceId);
     // Environments are refreshed only by authenticated Host admission, never restored from disk.
@@ -164,8 +158,6 @@ export class WorkspaceCatalogs {
       env,
     };
     if (hostTools) input.hostTools = hostTools;
-    const ompSettings = this.ompSettingsByWorkspace.get(workspaceId);
-    if (ompSettings) input.ompSettings = structuredClone(ompSettings);
     await this.workers.startStateless(input);
     return workspace.authorizationRootId;
   }

@@ -22,7 +22,6 @@ interface EnvironmentRuntimeOptions {
   spawn: typeof spawnProcess;
   commandBaseEnv: () => ProcessEnvironment;
   readOpenCodeServiceEnv?: () => EnvironmentVariables;
-  isEnterpriseMode: () => boolean;
   readFile?: typeof fsPromises.readFile;
   stat?: typeof fsPromises.stat;
   now?: () => number;

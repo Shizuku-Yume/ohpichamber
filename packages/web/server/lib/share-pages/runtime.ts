@@ -41,8 +41,6 @@ const RELAY_FORGETS_AFTER_MS = 8 * 24 * 60 * 60_000;
 const MAX_ANSWER_SUMMARY_LENGTH = 500;
 const MAX_ANSWER_DATA_LENGTH = 16_000;
 
-const ENTERPRISE_ERROR = 'Sharing pages is not available in enterprise mode without a relay the policy allows.';
-const enterpriseRefusal = () => new OhPiChamberControlError(ENTERPRISE_ERROR, 403, { code: 'enterprise_mode' });
 
 const shareInputSchema = z.object({
   recipients: z.array(z.string().trim()).min(1),
@@ -124,8 +122,6 @@ export interface SharePagesOptions {
   postSynthetic: (sessionId: string, message: SyntheticMessage) => Promise<void>;
   onAnswerDelivered?: (answer: { sessionId: string; label: string; title: string; summary: string }) => void;
   broadcast?: (event: { type: 'ohpichamber:share-page'; properties: { sessionId: string; callId: string } }) => void;
-  isAvailable: () => boolean;
-  isRelayBaseAllowed: (base: string) => boolean;
   resolveRelayBase: () => Promise<string>;
   now?: () => number;
   sleep?: (duration: number) => Promise<void>;
@@ -198,8 +194,6 @@ export const createSharePagesRuntime = ({
   postSynthetic,
   onAnswerDelivered = () => {},
   broadcast = () => {},
-  isAvailable,
-  isRelayBaseAllowed,
   resolveRelayBase,
   now = Date.now,
   sleep = (duration) => new Promise((resolve) => setTimeout(resolve, duration)),
@@ -255,17 +249,14 @@ export const createSharePagesRuntime = ({
     if (!isString(sessionId) || !isString(callId) || !sessionId || !callId) {
       throw new OhPiChamberControlError('sessionId and callId are required', 400);
     }
-    if (!isAvailable()) throw enterpriseRefusal();
     const group = await store.get(shareGroupId(crypto, sessionId, callId));
     if (!group || group.sessionId !== sessionId || group.callId !== callId) {
       throw new OhPiChamberControlError('No shared page for this call', 404);
     }
-    if (!isRelayBaseAllowed(group.relayBase)) throw enterpriseRefusal();
     return group;
   };
 
   const createGroup = async ({ sessionId, callId, title, share }: CreateShareGroupInput) => {
-    if (!isAvailable()) throw enterpriseRefusal();
     if (!sessionId || !callId) {
       throw new OhPiChamberControlError('This connection cannot share pages; show the page without share', 400);
     }
@@ -501,7 +492,6 @@ export const createSharePagesRuntime = ({
       }
     }
     for (const [base, entries] of byBase) {
-      if (!isRelayBaseAllowed(base)) continue;
       let states;
       try {
         states = await relay.states(base, [...entries.keys()]);
@@ -526,7 +516,7 @@ export const createSharePagesRuntime = ({
       }
       for (const recipient of group.recipients) {
         if (recipient.delivery && !recipient.delivery.delivered) await deliver(group, recipient, recipient.delivery).catch(() => undefined);
-        if (isClosable(recipient) && isRelayBaseAllowed(group.relayBase)) await closeShare(group, recipient).catch(() => undefined);
+        if (isClosable(recipient)) await closeShare(group, recipient).catch(() => undefined);
       }
     }
   };
@@ -575,7 +565,6 @@ export const createSharePagesRuntime = ({
       if (recipient.status === 'answered') throw new OhPiChamberControlError('They already answered', 409);
       if (recipient.status === 'expired') throw new OhPiChamberControlError('The link already expired', 409);
       if (recipient.shareId && !recipient.relayClosed) {
-        if (!isRelayBaseAllowed(group.relayBase)) throw enterpriseRefusal();
         const [state] = await relay.states(group.relayBase, [recipient.shareId]).catch((error) => {
           throw new OhPiChamberControlError(`Could not reach the relay: ${controlErrorFields(error)?.message ?? 'unknown error'}`, 502);
         });
@@ -616,7 +605,7 @@ export const createSharePagesRuntime = ({
 
   const resumeUploads = async () => {
     for (const group of await store.list()) {
-      if (group.documentState !== 'ready' || !isAvailable() || !isRelayBaseAllowed(group.relayBase)) continue;
+      if (group.documentState !== 'ready') continue;
       if (!group.recipients.some((recipient) => !recipient.shareId && recipient.status === 'preparing')) continue;
       await withLock(group.id, () => uploadPending(group, {}, ['preparing'])).catch((error) => {
         logger.warn(`[share-pages] resuming the uploads of ${group.id} failed:`, controlErrorFields(error)?.message ?? error);
@@ -624,5 +613,5 @@ export const createSharePagesRuntime = ({
     }
   };
 
-  return { isAvailable, parseRequest: parseShareRequest, createGroup, getGroup, uploadDocument, cancelRecipient, preview, poll, handleShareState, start };
+  return { parseRequest: parseShareRequest, createGroup, getGroup, uploadDocument, cancelRecipient, preview, poll, handleShareState, start };
 };

@@ -36,12 +36,10 @@ import { createTailscaleTunnelProvider } from './lib/tunnels/providers/tailscale
 import { allowsLocalDevOrigins, buildFrameAncestorsPolicy, createClientCorsMiddleware, createRequestSecurityRuntime } from './lib/security/request-security.js';
 import {
  getUnauthenticatedLanErrorMessage,
- isLoopbackBindHost,
  isNetworkExposedBindHost,
  isUnsafeUnauthenticatedLanAllowed,
  readAdvertisedLanUrl,
 } from './lib/security/bind-host.js';
-import { isEnterpriseMode, isNetworkAccessBlocked, NETWORK_ACCESS_BLOCKED_ERROR, readEnterprisePolicy } from './lib/enterprise-mode.js';
 import {
  TUNNEL_MODE_MANAGED_LOCAL,
  TUNNEL_MODE_MANAGED_REMOTE,
@@ -149,7 +147,7 @@ import { createWorktreeBootstrapStore } from './lib/git/worktree-bootstrap-stora
 import { createRemoteClientAuthRuntime } from './lib/client-auth/remote-clients.js';
 import { createClientPairingRuntime } from './lib/client-auth/pairing.js';
 import { attachRealtimeProxy } from './lib/realtime-proxy.js';
-import { createRelayService, pinnedRelayUrl, relayBlockedByEnterprise } from './lib/relay/service.js';
+import { createRelayService } from './lib/relay/service.js';
 import { createRelayHostLock } from './lib/relay/host-lock.js';
 import { createRelayKeyStore } from './lib/relay/key-store.js';
 import { createBrowserControlBroker } from './lib/browser-control/broker.js';
@@ -181,8 +179,6 @@ import {
  createRelayShareSigner,
  createShareRelayClient,
  createShareViewerClient,
- isRelayBaseAllowed,
- isSharingAvailable,
  resolveShareRelayBase,
 } from './lib/share-pages/relay-client.js';
 import { allowedReceiveBases } from './lib/share-pages/received-link.js';
@@ -660,7 +656,6 @@ const agentScopeRuntime = createHostAgentScopeRuntime({
 });
 const resolveHostTools = async () => {
  const settings = await readSettingsFromDiskMigrated().catch(() => null);
- const scriptWaitsPolicy = readEnterprisePolicy();
  return {
   ohpichamber: settings?.agentControlToolEnabled !== false,
   web: settings?.agentWebToolEnabled !== false,
@@ -671,7 +666,7 @@ const resolveHostTools = async () => {
   ohpichamber_render: settings?.agentRenderToolEnabled !== false,
   ohpichamber_secret: settings?.agentSecretToolEnabled !== false,
   ohpichamber_workflow: isWorkflowFeatureAvailable() && settings?.agentWorkflowToolEnabled !== false,
-  agentScriptWaitsEnabled: settings?.agentScriptWaitsEnabled === true && !(scriptWaitsPolicy.enterpriseMode && !scriptWaitsPolicy.allowScriptWaits),
+  agentScriptWaitsEnabled: settings?.agentScriptWaitsEnabled === true,
  };
 };
 const hostAgentRuntime = createHostAgentRuntime({
@@ -1102,8 +1097,6 @@ const extensionWaitsRuntime = createExtensionWaitsRuntime({
  isSessionArchived: (sessionID) => archiveStore.isArchived(sessionID),
  insideSpace: Boolean(process.env.OHPICHAMBER_SPACE_IDLE_STOP_FILE),
  scriptWaitsEnabled: async () => {
-  const policy = readEnterprisePolicy();
-  if (policy.enterpriseMode && !policy.allowScriptWaits) return false;
   const settings = await readSettingsFromDiskMigrated().catch(() => null);
   return settings?.agentScriptWaitsEnabled === true;
  },
@@ -1124,8 +1117,6 @@ const sharePagesRuntime = createSharePagesRuntime({
  postSynthetic: postSyntheticToSession,
  onAnswerDelivered: (answer) => notificationTriggerRuntime.notifyShareAnswer(answer),
  broadcast: (event) => broadcastOhPiChamberUiEvent(event),
- isAvailable: isSharingAvailable,
- isRelayBaseAllowed,
  resolveRelayBase: async () => resolveShareRelayBase(await readSettingsFromDiskMigrated().catch(() => null)),
 });
 void sharePagesRuntime.start().catch((error) => {
@@ -1138,8 +1129,6 @@ const receivedPagesRuntime = createReceivedPagesRuntime({
  crypto,
  store: createReceivedPageStore({ fsPromises, path, dataDir: OHPICHAMBER_DATA_DIR }),
  relay: createShareViewerClient(),
- isAvailable: isSharingAvailable,
- isEnterpriseMode: () => isEnterpriseMode(),
  allowedBases: async () => allowedReceiveBases(await readSettingsFromDiskMigrated().catch(() => null)),
  broadcast: (event) => broadcastOhPiChamberUiEvent(event),
 });
@@ -1335,7 +1324,6 @@ const environmentRuntime = createEnvironmentRuntime({
  listProjects: listConfiguredProjects,
  spawn,
  commandBaseEnv: () => ({ ...process.env, PATH: serverUtilsRuntime.buildAugmentedPath() }),
- isEnterpriseMode: () => isEnterpriseMode(),
 });
 configureGitEnvironment(environmentRuntime);
 const staticRoutesRuntime = createStaticRoutesRuntime({
@@ -1798,8 +1786,7 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
  const resolvePairingTransports = async (req: Request) => {
   const activePort = tunnelRuntimeContext.getActivePort() || port;
   const local = `http://127.0.0.1:${activePort}`;
-  const relayAvailable = !relayBlockedByEnterprise()
-   && (relayServiceInstance ? await relayServiceInstance.isConfigured() : pinnedRelayUrl() !== null);
+  const relayAvailable = relayServiceInstance ? await relayServiceInstance.isConfigured() : false;
   if (advertisedLanUrl) {
    return { local, lan: advertisedLanUrl, relayAvailable };
   }
@@ -1860,9 +1847,6 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   && !isUnsafeUnauthenticatedLanAllowed(process.env)
  ) {
   throw new Error(getUnauthenticatedLanErrorMessage(effectiveBindHost));
- }
- if (isNetworkExposedBindHost(effectiveBindHost) && isNetworkAccessBlocked()) {
-  throw new Error(NETWORK_ACCESS_BLOCKED_ERROR);
  }
  const tryCfTunnel = options.tryCfTunnel === true;
  const apiOnly = options.apiOnly === true || isEnvFlagEnabled(process.env.OHPICHAMBER_API_ONLY);
@@ -2009,11 +1993,6 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
  }));
  server = http.createServer(app);
  gracefulShutdownRuntime.trackServerConnections(server);
- if (isNetworkExposedBindHost(effectiveBindHost)) {
-  server.on('connection', (socket) => {
-   if (!isLoopbackBindHost(socket.remoteAddress ?? '') && isNetworkAccessBlocked()) socket.destroy();
-  });
- }
  let tunnelRuntimeContextHolder: ReturnType<ReturnType<typeof createTunnelWiringRuntime>['initialize']> | null = null;
  const bootstrapResult = bootstrapRuntime.setupBaseRoutes(app, {
   process,
@@ -2245,7 +2224,7 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
      ohpichamber_render: settings?.agentRenderToolEnabled !== false,
      ohpichamber_secret: settings?.agentSecretToolEnabled !== false,
      ohpichamber_workflow: isWorkflowFeatureAvailable() && settings?.agentWorkflowToolEnabled !== false,
-     agentScriptWaitsEnabled: settings?.agentScriptWaitsEnabled === true && !(readEnterprisePolicy().enterpriseMode && !readEnterprisePolicy().allowScriptWaits),
+     agentScriptWaitsEnabled: settings?.agentScriptWaitsEnabled === true,
     };
     await hostAgentRuntime.service.request('/internal/workers/host-tools', {
      method: 'POST',

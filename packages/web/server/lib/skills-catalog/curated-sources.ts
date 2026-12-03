@@ -1,6 +1,3 @@
-import { readEnterprisePolicy } from '../enterprise-mode.js';
-import type { EnterprisePolicyOptions } from '../enterprise-mode.js';
-
 export interface CuratedSkillsSource {
   id: string;
   label: string;
@@ -46,7 +43,6 @@ const CURATED_SKILLS_SOURCES: CuratedSkillsSource[] = [
   },
 ];
 
-export function getCuratedSkillsSources(policyOptions?: EnterprisePolicyOptions) {
-  if (readEnterprisePolicy(policyOptions).hideBuiltinSkillCatalogs) return [];
+export function getCuratedSkillsSources() {
   return CURATED_SKILLS_SOURCES.slice();
 }

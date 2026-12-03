@@ -1,5 +1,4 @@
-import { isEnterpriseMode } from '../enterprise-mode.js';
-import { normalizeRelayUrl, pinnedRelayUrl } from '../relay/service.js';
+import { normalizeRelayUrl } from '../relay/service.js';
 import { relayHttpBase } from './relay-client.js';
 import type { ShareRelaySettings } from './contracts.js';
 import type { Request } from '../shared/http-contracts.js';
@@ -10,11 +9,7 @@ const SHARE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const LINK_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export const allowedReceiveBases = (settings: ShareRelaySettings | null | undefined) => {
-  if (isEnterpriseMode()) {
-    const pinned = pinnedRelayUrl();
-    return pinned === null ? [] : [relayHttpBase(pinned)];
-  }
-  const relayUrl = pinnedRelayUrl() ?? normalizeRelayUrl(settings?.privateRelay?.relayUrl);
+  const relayUrl = normalizeRelayUrl(settings?.privateRelay?.relayUrl);
   return relayUrl ? [...new Set([PUBLIC_SHARE_ORIGIN, relayHttpBase(relayUrl)])] : [PUBLIC_SHARE_ORIGIN];
 };
 

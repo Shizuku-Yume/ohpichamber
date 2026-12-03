@@ -25,8 +25,6 @@ const MAX_ANSWER_SUMMARY_LENGTH = 500;
 const MAX_ANSWER_DATA_LENGTH = 16_000;
 const MAX_SOURCE_LENGTH = 200_000;
 
-const ENTERPRISE_ERROR = 'Opening shared pages is not available in enterprise mode without a relay the policy allows.';
-const enterpriseRefusal = () => new OhPiChamberControlError(ENTERPRISE_ERROR, 403, { code: 'enterprise_mode' });
 const relayUnreachable = (cause: unknown) => new OhPiChamberControlError(`Could not reach the share relay: ${controlErrorFields(cause)?.message ?? 'unknown error'}`, 502);
 
 const documentSchema = z.object({
@@ -44,8 +42,6 @@ export interface ReceivedPagesOptions {
   crypto: typeof import('node:crypto');
   store: ReturnType<typeof createReceivedPageStore>;
   relay: ReturnType<typeof createShareViewerClient>;
-  isAvailable: () => boolean;
-  isEnterpriseMode: () => boolean;
   allowedBases: () => Promise<string[]>;
   broadcast?: (event: { type: 'ohpichamber:received-page'; properties: { receivedId: string } }) => void;
   now?: () => number;
@@ -63,8 +59,6 @@ export const createReceivedPagesRuntime = ({
   crypto,
   store,
   relay,
-  isAvailable,
-  isEnterpriseMode,
   allowedBases,
   broadcast = () => {},
   now = Date.now,
@@ -106,16 +100,10 @@ export const createReceivedPagesRuntime = ({
     answer: record.answer,
   });
 
-  const requireAvailable = () => {
-    if (!isAvailable()) throw enterpriseRefusal();
-  };
-
   const findRecord = async (id: string | undefined) => {
-    requireAvailable();
     if (!isString(id) || !RECEIVED_ID_PATTERN.test(id)) throw new OhPiChamberControlError('No such shared page', 404);
     const record = await store.get(id);
     if (!record) throw new OhPiChamberControlError('No such shared page', 404);
-    if (isEnterpriseMode() && !(await allowedBases()).includes(record.base)) throw enterpriseRefusal();
     return record;
   };
 
@@ -135,19 +123,14 @@ export const createReceivedPagesRuntime = ({
     }
   };
 
-  const config = async () => {
-    if (!isAvailable()) return { available: false, bases: [] };
-    return { available: true, bases: await allowedBases() };
-  };
+  const config = async () => ({ available: true, bases: await allowedBases() });
 
   const register = async (url: Request['body']) => {
-    requireAvailable();
     let link;
     try {
       link = parseShareLink(url, await allowedBases());
     } catch (error) {
       if (error instanceof ShareLinkError) {
-        if (error.code === 'link_not_allowed' && isEnterpriseMode()) throw enterpriseRefusal();
         throw new OhPiChamberControlError(error.message, 400, { code: error.code });
       }
       throw error;
@@ -194,10 +177,7 @@ export const createReceivedPagesRuntime = ({
   const get = async (id: string | undefined) => viewOf(await findRecord(id));
 
   const list = async () => {
-    requireAvailable();
-    const bases = isEnterpriseMode() ? await allowedBases() : null;
     const pages = (await store.list())
-      .filter((record) => !bases || bases.includes(record.base))
       .sort((left, right) => right.createdAt - left.createdAt)
       .map((record) => {
         const { source: _source, answer, ...view } = viewOf(record);

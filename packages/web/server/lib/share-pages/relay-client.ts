@@ -3,8 +3,7 @@ import { z } from 'zod';
 import type { JsonValue, ShareRelaySettings } from './contracts.js';
 import type { createRelayKeyStore } from '../relay/key-store.js';
 
-import { isEnterpriseMode } from '../enterprise-mode.js';
-import { normalizeRelayUrl, pinnedRelayUrl } from '../relay/service.js';
+import { normalizeRelayUrl } from '../relay/service.js';
 import {
   canonicalPublicJwkString,
   deriveServerId,
@@ -26,10 +25,8 @@ const statesResponseSchema = z.object({ states: z.array(z.unknown()) });
 const REQUEST_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 
-export const isSharingAvailable = () => !isEnterpriseMode() || pinnedRelayUrl() !== null;
-
 export const resolveShareRelayBase = (settings: ShareRelaySettings | null | undefined) => {
-  const relayUrl = pinnedRelayUrl() ?? normalizeRelayUrl(settings?.privateRelay?.relayUrl);
+  const relayUrl = normalizeRelayUrl(settings?.privateRelay?.relayUrl);
   if (!relayUrl) throw new ShareRelayError('No share relay URL is configured', 503);
   return relayHttpBase(relayUrl);
 };
@@ -41,12 +38,6 @@ export const relayHttpBase = (relayUrl: string) => {
   url.search = '';
   url.hash = '';
   return url.toString().replace(/\/+$/, '');
-};
-
-export const isRelayBaseAllowed = (base: string) => {
-  if (!isEnterpriseMode()) return true;
-  const pinned = pinnedRelayUrl();
-  return pinned !== null && relayHttpBase(pinned) === base;
 };
 
 export interface ShareSigner {

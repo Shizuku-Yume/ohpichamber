@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { ApprovalRequestSchema, CounterSchema, DisplayPathSchema, EntityIdSchema, JsonValueSchema, RuntimeSessionSchema } from '@ohpichamber/agent-contract';
+import { ApprovalRequestSchema, CounterSchema, DisplayPathSchema, EntityIdSchema, RuntimeSessionSchema } from '@ohpichamber/agent-contract';
 import { WorkerBootstrapSchema } from '../protocol.ts';
 export { WorkerBootstrapSchema } from '../protocol.ts';
 
@@ -18,7 +18,7 @@ export type CapturedHostBootstrapScope = z.infer<typeof CapturedHostBootstrapSco
 export const HostAuthorizationScopeSchema = CapturedHostBootstrapScopeSchema.extend({ workerGeneration: EntityIdSchema });
 export type HostAuthorizationScope = z.infer<typeof HostAuthorizationScopeSchema>;
 export const HostSessionBootstrapSchema = WorkerBootstrapSchema.extend({ displayPath: DisplayPathSchema, deferred: z.boolean().optional() });
-export const HostWorkspaceBootstrapSchema = z.strictObject({ projectId: EntityIdSchema, cwd: PrivatePathSchema, agentDirectory: PrivatePathSchema, agentDirectoryId: EntityIdSchema, env: z.record(z.string(), z.string()).optional(), hostTools: z.record(z.string(), z.boolean()).optional(), ompSettings: z.record(z.string(), JsonValueSchema).optional() });
+export const HostWorkspaceBootstrapSchema = z.strictObject({ projectId: EntityIdSchema, cwd: PrivatePathSchema, agentDirectory: PrivatePathSchema, agentDirectoryId: EntityIdSchema, env: z.record(z.string(), z.string()).optional(), hostTools: z.record(z.string(), z.boolean()).optional() });
 export const HostWorkspaceRegisteredSchema = z.strictObject({ workspaceId: EntityIdSchema, projectId: EntityIdSchema, agentDirectoryId: EntityIdSchema, authorizationRootId: EntityIdSchema, catalogRevision: CounterSchema });
 export const HostSessionRelocationPrepareSchema = z.strictObject({
   transactionId: EntityIdSchema, sourceWorkspaceId: EntityIdSchema,

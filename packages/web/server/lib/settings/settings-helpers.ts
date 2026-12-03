@@ -214,7 +214,7 @@ export interface AppNameFields {
 
 export interface DesktopSettingsFields {
       desktopLanAccessActive?: boolean;
-      desktopLanAccessBlockedReason?: 'missing-password' | 'enterprise-mode' | null;
+      desktopLanAccessBlockedReason?: 'missing-password' | null;
 }
 
 export type SanitizedSettings = Partial<Record<BooleanSettingsKey, boolean>>
@@ -1631,7 +1631,6 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
                   response.desktopLanAccessActive = process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_ACTIVE === 'true';
                   response.desktopLanAccessBlockedReason =
                         process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON === 'missing-password'
-                              || process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON === 'enterprise-mode'
                               ? process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON
                               : null;
             }

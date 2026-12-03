@@ -62,7 +62,7 @@ import { WorkerMcp } from './mcp.ts';
 import { NativeMcpCredentials } from './mcp-credentials.ts';
 import { WorkerShell } from './shell.ts';
 import { WorkerCompletion } from './completion.ts';
-import { applyHostControlledSettings, consumePrewarmedNativeRuntime, nativeExtensionRoots, nativeModelsContext, nativeSkillOptions, openNativeRuntime } from './native-runtime.ts';
+import { consumePrewarmedNativeRuntime, nativeExtensionRoots, nativeModelsContext, nativeSkillOptions, openNativeRuntime } from './native-runtime.ts';
 import { failedTurnDiff, mutationEvidenceInMessages, readTurnDiffArtifacts, TurnDiffNotFoundError } from '../sessions/turn-diff.ts';
 import { applyValidatedSettingsChanges, handle as handleOmpSetting } from './catalog-settings.ts';
 import { WEB_SEARCH_SETTINGS_ENTRIES, WEB_SEARCH_SETTINGS_KEYS, type WebSearchOperation, type WebSearchResult, type WebSearchSettingsChange } from './websearch/protocol.ts';
@@ -530,7 +530,6 @@ export class WorkerSession {
     }) : undefined;
     try {
       const pluginExtensionPaths = await (prewarmed?.pluginExtensionPaths ?? nativePluginExtensionPaths(input.cwd));
-      applyHostControlledSettings(settings, input.ompSettings);
       pinForkApprovalModeDefault(settings, cfgToolsApprovalMode);
       const directory = input.sessionsDirectory ?? SessionManager.getDefaultSessionDir(input.cwd, input.agentDirectory);
       manager = input.sessionFile

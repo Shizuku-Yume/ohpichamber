@@ -16,8 +16,6 @@ import {
 import { notificationsProviderSchemasV1 as schemas } from 'ohpichamber-sdk/schemas';
 
 import { isProviderUsername } from '../source-control/provider-id.js';
-import { isEnterpriseMode } from '../enterprise-mode.js';
-import { genericNotificationTitle } from './message.js';
 import type { GuestNotification, NotificationsContribution, NotificationsProviderAccount, NotificationsProviderMethod, NotificationsProviderInputs, ServiceContribution } from 'ohpichamber-sdk';
 import type { z } from 'zod';
 import type { GuestRecord } from '../guests/contracts.js';
@@ -364,18 +362,11 @@ export const createExtensionNotificationChannels = ({
       const instance = accountInstanceOf(guest.notifications, stored);
       if (!instance) return;
       try {
-        const outgoing = isEnterpriseMode() ? {
-          ...notification,
-          title: genericNotificationTitle(notification.kind),
-          body: '',
-          sessionName: null,
-          directory: null,
-        } : notification;
         await forward(providerId, guest, 'notify', {
           instance,
           credential: credentialOf(guest.notifications, stored.account.token, stored.account.login),
           account: { id: stored.account.id, login: stored.account.login },
-          input: { notification: outgoing },
+          input: { notification },
         }, signal);
       } catch (error) {
         const failure = isChannelFailure(error) ? error : undefined;

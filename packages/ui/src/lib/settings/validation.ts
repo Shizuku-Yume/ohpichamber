@@ -8,7 +8,6 @@
  */
 export type SettingsValidation =
  | { kind: 'boolean' }
- | { kind: 'string' }
  | { kind: 'trimmedString' }
  | { kind: 'nonEmptyString' }
  | { kind: 'nonEmptyTrimmedString' }
@@ -20,27 +19,19 @@ export type SettingsValidation =
  | { kind: 'integerInRange'; min: number; max: number }
  | { kind: 'integerAtLeast'; min: number }
  | { kind: 'positiveInteger' }
- | { kind: 'positiveNumber' }
- | { kind: 'finiteNumber' }
- | { kind: 'nullableFiniteNumber' }
  | { kind: 'stringSet' }
- | { kind: 'stringList' }
  | { kind: 'stringRecordOfStringLists' }
  | { kind: 'custom'; name: string };
 
 const booleanValidation: SettingsValidation = { kind: 'boolean' };
-const stringValidation: SettingsValidation = { kind: 'string' };
 const trimmedStringValidation: SettingsValidation = { kind: 'trimmedString' };
 const nonEmptyStringValidation: SettingsValidation = { kind: 'nonEmptyString' };
 const nonEmptyTrimmedStringValidation: SettingsValidation = { kind: 'nonEmptyTrimmedString' };
 const stringSetValidation: SettingsValidation = { kind: 'stringSet' };
-const stringListValidation: SettingsValidation = { kind: 'stringList' };
 const stringRecordValidation: SettingsValidation = { kind: 'stringRecordOfStringLists' };
-const finiteNumberValidation: SettingsValidation = { kind: 'finiteNumber' };
 const positiveIntegerValidation: SettingsValidation = { kind: 'positiveInteger' };
 
 export const validateBoolean = (): SettingsValidation => booleanValidation;
-export const validateString = (): SettingsValidation => stringValidation;
 export const validateTrimmedString = (): SettingsValidation => trimmedStringValidation;
 export const validateNonEmptyString = (): SettingsValidation => nonEmptyStringValidation;
 export const validateNonEmptyTrimmedString = (): SettingsValidation => nonEmptyTrimmedStringValidation;
@@ -52,10 +43,6 @@ export const validateClampedInteger = (min: number, max: number): SettingsValida
 export const validateIntegerInRange = (min: number, max: number): SettingsValidation => ({ kind: 'integerInRange', min, max });
 export const validateIntegerAtLeast = (min: number): SettingsValidation => ({ kind: 'integerAtLeast', min });
 export const validatePositiveInteger = (): SettingsValidation => positiveIntegerValidation;
-export const validatePositiveNumber = (): SettingsValidation => ({ kind: 'positiveNumber' });
-export const validateFiniteNumber = (): SettingsValidation => finiteNumberValidation;
-export const validateNullableFiniteNumber = (): SettingsValidation => ({ kind: 'nullableFiniteNumber' });
 export const validateStringSet = (): SettingsValidation => stringSetValidation;
-export const validateStringList = (): SettingsValidation => stringListValidation;
 export const validateStringRecordOfStringLists = (): SettingsValidation => stringRecordValidation;
 export const validateCustom = (name: string): SettingsValidation => ({ kind: 'custom', name });

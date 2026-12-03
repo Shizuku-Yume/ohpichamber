@@ -11,10 +11,9 @@ export interface ValidationDescriptor {
 }
 
 const GENERIC_KINDS = new Set([
-      'boolean', 'string', 'trimmedString', 'nonEmptyString', 'nonEmptyTrimmedString',
+      'boolean', 'trimmedString', 'nonEmptyString', 'nonEmptyTrimmedString',
       'stringMax', 'stringCapped', 'trimmedStringMax', 'enum', 'clampedInteger', 'integerInRange', 'integerAtLeast',
-      'positiveInteger', 'positiveNumber', 'finiteNumber', 'nullableFiniteNumber',
-      'stringSet', 'stringList', 'stringRecordOfStringLists',
+      'positiveInteger', 'stringSet', 'stringRecordOfStringLists',
 ]);
 
 export const isGenericValidationKind = (kind: string): boolean => GENERIC_KINDS.has(kind);
@@ -23,8 +22,6 @@ export const validateSettingsValue = (descriptor: ValidationDescriptor, value: u
       switch (descriptor.kind) {
             case 'boolean':
                   return isBoolean(value) ? value : undefined;
-            case 'string':
-                  return isString(value) ? value : undefined;
             case 'trimmedString':
                   return isString(value) ? value.trim() : undefined;
             case 'nonEmptyString':
@@ -70,20 +67,9 @@ export const validateSettingsValue = (descriptor: ValidationDescriptor, value: u
                   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined;
                   return Math.floor(value);
             }
-            case 'positiveNumber':
-                  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
-            case 'finiteNumber':
-                  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-            case 'nullableFiniteNumber':
-                  if (value === null) return null;
-                  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
             case 'stringSet': {
                   if (!Array.isArray(value)) return undefined;
                   return [...new Set(value.filter((entry) => isString(entry) && entry.length > 0))];
-            }
-            case 'stringList': {
-                  if (!Array.isArray(value)) return undefined;
-                  return value.filter((entry) => isString(entry) && entry.length > 0);
             }
             case 'stringRecordOfStringLists': {
                   if (!hasSettingsFields(value)) return undefined;

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Serializable } from 'node:child_process';
 import { z } from 'zod';
 import { CounterSchema, EntityIdSchema } from '@ohpichamber/agent-contract';
-import { HostPermissionModeReplySchema, HostPermissionVerdictSchema, type HostPermissionEvaluateRequest, type HostPermissionModeLoadRequest } from '../supervisor/host-protocol.ts';
+import { HostPermissionModeReplySchema, type HostPermissionModeLoadRequest } from '../supervisor/host-protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import type { ApprovalPolicyCommit, ApprovalPolicyLoad } from './manager.ts';
 
@@ -14,16 +14,14 @@ const ReplySchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('approval.policy.committed'), requestId: EntityIdSchema, policyId: EntityIdSchema, revision: CounterSchema }),
   z.strictObject({ type: z.literal('approval.policy.listed'), requestId: EntityIdSchema, policies: z.array(PolicySchema) }),
   z.strictObject({ type: z.literal('approval.policy.failed'), requestId: EntityIdSchema, code: z.literal('APPROVAL_POLICY_WRITE_FAILED') }),
-  HostPermissionVerdictSchema,
   HostPermissionModeReplySchema,
 ]);
 const POLICY_REQUEST_TIMEOUT_MS = 5_000;
-// A safety verdict waits on a classifier round trip; a worker turn must not
-// hang on it, so the wait stays bounded and a timeout leaves the request to the user.
-const EVALUATION_REQUEST_TIMEOUT_MS = 20_000;
-type RequestType = 'approval.policy.commit' | 'approval.policy.list' | 'permission.evaluate' | 'permission.mode.load';
-type RequestBody = Parameters<ApprovalPolicyCommit>[0] | Parameters<ApprovalPolicyLoad>[0] | Omit<HostPermissionEvaluateRequest, 'type' | 'requestId'>
-  | Omit<HostPermissionModeLoadRequest, 'type' | 'requestId'>;
+// A mode read waits on the Host policy runtime; a worker turn must not hang on
+// it, so the wait stays bounded and a timeout falls back to `ask`.
+const MODE_REQUEST_TIMEOUT_MS = 20_000;
+type RequestType = 'approval.policy.commit' | 'approval.policy.list' | 'permission.mode.load';
+type RequestBody = Parameters<ApprovalPolicyCommit>[0] | Parameters<ApprovalPolicyLoad>[0] | Omit<HostPermissionModeLoadRequest, 'type' | 'requestId'>;
 type Reply = z.infer<typeof ReplySchema>;
 
 /** Only the Node Host can acknowledge a committed policy. No worker owns this IPC channel. */
@@ -65,23 +63,13 @@ export class HostApprovalPolicies {
     this.pending.clear();
   }
 
-  /** Ask the Host safety net about one `safety` request; no channel means `unavailable`. */
-  readonly evaluate = async (request: Omit<HostPermissionEvaluateRequest, 'type' | 'requestId'>): Promise<'accept' | 'hold' | 'unavailable'> => {
-    try {
-      const verdict = await this.request('permission.evaluate', request);
-      return verdict.type === 'permission.verdict' ? verdict.verdict : 'unavailable';
-    } catch {
-      // A timeout or a closed channel is not a verdict; the request waits.
-      return 'unavailable';
-    }
-  };
 
   /**
    * The mode the Host policy resolves for this session right now. The Host is
    * the authority, so an unreadable policy falls back to `ask` here rather than
    * guessing an answering mode.
    */
-  readonly mode = async (request: Omit<HostPermissionModeLoadRequest, 'type' | 'requestId'>): Promise<'ask' | 'safety' | 'auto'> => {
+  readonly mode = async (request: Omit<HostPermissionModeLoadRequest, 'type' | 'requestId'>): Promise<'ask' | 'auto'> => {
     try {
       const reply = await this.request('permission.mode.load', request);
       return reply.type === 'permission.mode' ? reply.mode : 'ask';
@@ -105,11 +93,11 @@ export class HostApprovalPolicies {
       clearTimeout(pending.timer);
       pending.reject(this.failure());
     };
-    const timer = setTimeout(fail, type === 'permission.evaluate' || type === 'permission.mode.load' ? EVALUATION_REQUEST_TIMEOUT_MS : POLICY_REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(fail, type === 'permission.mode.load' ? MODE_REQUEST_TIMEOUT_MS : POLICY_REQUEST_TIMEOUT_MS);
     this.pending.set(requestId, { resolve, reject, timer });
     // The two IPC families carry different envelopes: policy replies mirror the
-    // nested `request`, while the permission ones are flat on the wire.
-    const message = type === 'permission.evaluate' || type === 'permission.mode.load'
+    // nested `request`, while the mode load is flat on the wire.
+    const message = type === 'permission.mode.load'
       ? { type, requestId, ...request }
       : { type, requestId, request };
     process.send!(message, error => { if (error) fail(); });

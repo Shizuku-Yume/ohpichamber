@@ -221,8 +221,6 @@ settings-search	sessions.opencode-restart	## 2026-11-11 - Product docs describe 
 settings-search	sessions.opencode-update-notifications	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Dead OpenCode CLI binary/update configuration 'sessions.opencode-update-notifications' retired in OMP-only agent architecture.
 settings-search	usage.model-quotas	## 2026-11-12 - A dead settings row is deleted, not kept for later	Setting 'usage.model-quotas' has no functional consumer outside settings plumbing; deleted by dead-settings cleanup.
 settings-search	usage.work-status-panel	## 2026-11-12 - A dead settings row is deleted, not kept for later	Setting 'usage.work-status-panel' has no functional consumer outside settings plumbing; deleted by dead-settings cleanup.
-route-deps	registerSpaceRoutes.getDockerSetup	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired or superseded in OMP architecture
-route-deps	registerSpaceRoutes.setMachine	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired or superseded in OMP architecture
 route-deps	featureRoutesRuntime.registerRoutes.sessionWarmingRuntime	## 2026-10-29 - Delete upstream's per-session warming instead of rewiring it	Per-session warming deleted; replaced by workspace-level warming.
 route-deps	featureRoutesRuntime.registerRoutes.fs	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 route-deps	featureRoutesRuntime.registerRoutes.onExtensionSessionEventsChanged	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
@@ -284,10 +282,6 @@ route-deps	createOhPiChamberControlService.workNaming	## 2026-11-10 - Merge upst
 unused-route-fn	createDeltaCoalescer	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 unused-route-fn	createGuestAgentContext	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 unused-route-fn	createServiceLifetime	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
-unused-route-fn	createLocalPlace	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired or superseded in OMP architecture
-unused-route-fn	createLiveDockerPlace	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired or superseded in OMP architecture
-unused-route-fn	createFakeDocker	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired or superseded in OMP architecture
-unused-route-fn	createMemoryPlace	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired or superseded in OMP architecture
 ui-call-no-route	/api/info	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 ui-call-no-route	/api/provider	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode proxy route vocabulary in diagnostics export; not a live request.
 ui-call-no-route	/api/session	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode proxy route vocabulary in diagnostics export; not a live request.
@@ -428,12 +422,6 @@ route-deps	createGracefulShutdownRuntime.waitForPortRelease	## 2026-11-10 - Merg
 route-deps	createGracefulShutdownRuntime.extensionSessionEvents	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
 route-deps	createGracefulShutdownRuntime.extensionServiceLifetime	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
 route-deps	createGracefulShutdownRuntime.stopFolderWatches	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createSpaceArchive.hostOpenCode	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
-route-deps	createSpacesHost.sshDockerHost	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired OpenCode runtime dependency or internal function
-route-deps	createSpacesHost.findProgram	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired OpenCode runtime dependency or internal function
-route-deps	createSpacesHost.readPermissionDefault	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired OpenCode runtime dependency or internal function
-route-deps	createSpacesHost.userAgent	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	Retired OpenCode runtime dependency or internal function
-route-deps	createSwitchController.persistMachine	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
 route-deps	createNetworkOperations.sourceControlProviders	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
 route-deps	createMessageStreamWsRuntime.buildOpenCodeUrl	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
 route-deps	createMessageStreamWsRuntime.getOpenCodeAuthHeaders	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
@@ -518,9 +506,6 @@ route-registration	registerOpenCodeProxy	## 2026-11-18 - Remove OpenCode service
 route-deps	registerPwaManifestRoute.buildOpenCodeUrl	## 2026-11-18 - Remove OpenCode service and environment variables	PWA shortcuts read Canonical listSessions; OpenCode URL and auth dependencies are intentionally absent.
 route-deps	registerPwaManifestRoute.getOpenCodeAuthHeaders	## 2026-11-18 - Remove OpenCode service and environment variables	PWA shortcuts read Canonical listSessions; OpenCode URL and auth dependencies are intentionally absent.
 route-deps	createServeCommand.checkOpenCodeCLI	## 2026-11-18 - Remove OpenCode service and environment variables	Retired OpenCode process/proxy/CLI lifecycle wiring is not an OMP Host dependency.
-route-deps	manager.createSpace.onStep	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Upstream owner packages/web/server/lib/spaces/journey.js belongs to the standing OpenCode engine, folder-trust or isolated-spaces exclusion; do not restore its runtime wiring.
-route-deps	manager.createSpace.startConfig	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Upstream owner packages/web/server/lib/spaces/journey.js belongs to the standing OpenCode engine, folder-trust or isolated-spaces exclusion; do not restore its runtime wiring.
-route-deps	createDockerEngine.dockerHost	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Upstream owner packages/web/server/lib/spaces/places/docker.js belongs to the standing OpenCode engine, folder-trust or isolated-spaces exclusion; do not restore its runtime wiring.
 runtime-constructor	createOpenCodeSessionArchive	## 2026-11-11 - Resolve the web work modules to the fork host boundary in the upstream merge	The recorded web-work decision explicitly retires the OpenCode session-archive helper; canonical archive ownership remains separate.
 runtime-constructor	createSessionDirectoryResolver	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Upstream owner packages/web/server/lib/opencode-trust/fetch-guard.ts, packages/web/server/lib/opencode/proxy.ts belongs to the standing OpenCode engine, folder-trust or isolated-spaces exclusion; do not restore its runtime wiring.
 runtime-constructor	createOpenCodeTrustStore	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Upstream owner packages/web/server/lib/opencode-trust/index.ts belongs to the standing OpenCode engine, folder-trust or isolated-spaces exclusion; do not restore its runtime wiring.
@@ -620,3 +605,55 @@ route-deps	createTerminalRuntime.TERMINAL_INPUT_WS_MAX_REBINDS_PER_WINDOW	## 202
 runtime-constructor	createIntegrateTempWorktree	OMP packages/web/server/lib/git/integrate-checkouts.ts	Upstream v2.8.1 itself deleted the v2.8.0 branch-checkout helper when C53 reworked integration onto detached temporary checkouts; the fork ports the v2.8.1 shape, whose temp-checkout creation lives in integrate-checkouts.ts, so no separate constructor exists to call.
 route-deps	createSettingsNormalizationRuntime.realpathSync	OMP packages/web/server/lib/settings/canonical-paths.ts	The offline-drive port (C93) replaces the v2.8.0 synchronous realpathSync injection with the async canonicalPaths cache (createServerCanonicalPaths, reachability-gated). This matches upstream v2.8.1 runtime.ts which also wires canonicalPaths and drops realpathSync; injecting the sync call would reintroduce main-thread filesystem blocking on offline shares.
 route-deps	createSettingsNormalizationRuntime.readdirSync	OMP packages/web/server/lib/settings/canonical-paths.ts	The offline-drive port (C93) replaces the v2.8.0 synchronous readdirSync injection with the async canonicalPaths cache (createServerCanonicalPaths) whose readdir is promise-based and reachability-gated. This matches upstream v2.8.1 runtime.ts which also wires canonicalPaths and drops readdirSync; injecting the sync call would reintroduce main-thread filesystem blocking on offline shares.
+route-registration	registerSpaceRoutes	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the fork runtime no longer wires a space-aware dependency.
+route-deps	createPrWatchRuntime.insideSpace	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the fork runtime no longer wires a space-aware dependency.
+route-deps	createExtensionWaitsRuntime.insideSpace	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the fork runtime no longer wires a space-aware dependency.
+route-deps	createGracefulShutdownRuntime.getSpacesHost	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the fork runtime no longer wires a space-aware dependency.
+runtime-constructor	createHostGit	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createCodeIn	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createCodeOut	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createTestHost	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createTransferSession	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createRegistryToolsSource	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createDockerPlace	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createPlaceRegistry	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceRecords	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceManager	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceServerChannel	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createGatekeeperChannel	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceDispatcher	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceJourney	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceWebSocketForwarder	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createIdleStop	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceSetup	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	manager.createSpace	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceId	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceToken	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createDockerEngine	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createDockerTools	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createDockerDisk	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	host.createPlainInternalNetwork	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	journey.createSpace	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createInsideSpaceTaskNaming	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpaceArchive	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSpacesHost	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createSwitchController	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+settings-item	general.isolated-spaces	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-search	general.isolated-spaces	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-item	general.isolated-spaces-idle-stop	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-search	general.isolated-spaces-idle-stop	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-item	general.isolated-spaces-machine	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-search	general.isolated-spaces-machine	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-registry	isolatedSpacesEnabled	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-sanitizer	isolatedSpacesEnabled	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-registry	isolatedSpacesIdleStop	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-sanitizer	isolatedSpacesIdleStop	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-registry	isolatedSpacesSshHost	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-sanitizer	isolatedSpacesSshHost	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-store	useMessageQueueStore.refreshSpaceQueue	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-store	usePermissionStore.refreshSpaceModes	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-store	usePermissionStore.spaceModes	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-store	useUIStore.isolatedSpacesEnabled	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-store	useUIStore.setIsolatedSpacesEnabled	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-store	useUIStore.setSpacesPageProjectId	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
+settings-store	useUIStore.spacesPageProjectId	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.

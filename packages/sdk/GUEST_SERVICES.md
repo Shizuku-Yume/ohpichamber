@@ -191,7 +191,7 @@ await host.setMark({ sessionId }, null);
 
 `mark` fields: `icon` (Remixicon kebab name; unknown names draw a generic glyph), `tone` (`neutral` | `info` | `success` | `warning` | `error`), `text` (plain text ≤ `SERVICE_MARK_TEXT_MAX`, 200; prefixed with extension name), optional `url` (`https` without credentials, ≤ `SERVICE_MARK_URL_MAX`, 2,048). Invalid values return 400. Clicking opens the extension's panel in that session (ignoring `url`), else opens `url`, else shows tooltip only (on one-line rows hover buttons cover marks; clicks work on two-line rows and touch).
 
-Per-row priority is session → branch → folder; rows show up to 2 marks (one per extension in catalog order; tooltip lists all). Marks live in memory for the current process only (re-apply on start with `keepRunning`). Target existence is not validated; max `SERVICE_MARKS_MAX` (200) marks (`409 TOO_MANY_MARKS`; identical re-sets do not count). Isolated-space rows show no marks. Declare `engines.ohpichamber: ">=1.0.0"`.
+Per-row priority is session → branch → folder; rows show up to 2 marks (one per extension in catalog order; tooltip lists all). Marks live in memory for the current process only (re-apply on start with `keepRunning`). Target existence is not validated; max `SERVICE_MARKS_MAX` (200) marks (`409 TOO_MANY_MARKS`; identical re-sets do not count). Declare `engines.ohpichamber: ">=1.0.0"`.
 
 ## Running with nobody asking
 
@@ -461,7 +461,7 @@ Reports quota windows alongside built-in providers under `ext-<panel.id>` (`pane
 "quota": { "providers": ["openrouter", "deepinfra"] }
 ```
 
-`providers` lists up to `QUOTA_PROVIDERS_MAX` (16) unique OMP provider ids (`OPENCODE_PROVIDER_ID`); may be empty when credentials live in extension settings. The approval dialog lists the providers and warns that the service receives the credential OMP holds for each of them and nothing else. Changing `providers` requires re-approval. Usage UI reads configured `ext-*` quota providers from `/api/quota/extensions` directly (not the guest catalog), while isolated-space servers carry no extensions.
+`providers` lists up to `QUOTA_PROVIDERS_MAX` (16) unique OMP provider ids (`OPENCODE_PROVIDER_ID`); may be empty when credentials live in extension settings. The approval dialog lists the providers and warns that the service receives the credential OMP holds for each of them and nothing else. Changing `providers` requires re-approval. Usage UI reads configured `ext-*` quota providers from `/api/quota/extensions` directly (not the guest catalog).
 
 ### Calls
 
@@ -497,7 +497,7 @@ Subscribes a `service` to session lifecycle events (`invalid-session-events` wit
 
 ### Delivery
 
-Delivers host sessions across all projects (excluding isolated spaces), whether or not anyone watches the session in a UI: the host holds one lease per observed session — never counted per prompt — from the moment a run is accepted at the dispatch boundary, and releases it when the session's snapshot shows no active run and no deferred turn end (a turn end deferred on detached subagents keeps the stream open until they settle). Starts on first event, stops after `SESSION_EVENTS_IDLE_MS` (10 min) idle, queues up to `SESSION_EVENT_PENDING_MAX` (200) events (preparation also caps at 1 oldest + 200 pending), and sends 1 in-flight request at a time (`SESSION_EVENT_TIMEOUT_MS` = 10 s). Failures trigger a 30 s drop backoff. At-most-once delivery with no persistence; duplicate idle events collapse. Reference: `examples/session-events-log`.
+Delivers host sessions across all projects, whether or not anyone watches the session in a UI: the host holds one lease per observed session — never counted per prompt — from the moment a run is accepted at the dispatch boundary, and releases it when the session's snapshot shows no active run and no deferred turn end (a turn end deferred on detached subagents keeps the stream open until they settle). Starts on first event, stops after `SESSION_EVENTS_IDLE_MS` (10 min) idle, queues up to `SESSION_EVENT_PENDING_MAX` (200) events (preparation also caps at 1 oldest + 200 pending), and sends 1 in-flight request at a time (`SESSION_EVENT_TIMEOUT_MS` = 10 s). Failures trigger a 30 s drop backoff. At-most-once delivery with no persistence; duplicate idle events collapse. Reference: `examples/session-events-log`.
 
 ## Waits (`contributes.waits`)
 
@@ -518,7 +518,7 @@ Lets agents suspend a turn via `ohpichamber`'s `wait.start` (`<panel.id>/<id>`) 
 - `WAITS_START_PATH` (`/waits/start`): `{ v: 1, requestId, wait: { id, type, args, session: { id, directory } } }` → `{ ok: true, state?, label? }` or `{ ok: false, error }`.
 - `WAITS_CHECK_PATH` (`/waits/check`): `{ v: 1, requestId, waits: [{ id, type, args, state }] }` (≤ 50 waits) → `{ results: [{ id, fired: false, state? } | { id, fired: true, summary }] }` (omitted waits stay pending).
 
-`state` ≤ 4,096 JSON chars (persisted by host across idle restarts), `label` ≤ 80 chars, `summary` 1–2,000 chars (`<`/`>` stripped, wrapped as extension report). Invalid check envelopes double the interval up to 10 min and expire with a wake after 6 hours; per-entry limit violations expire that wait only. Timeout: `WAIT_REQUEST_TIMEOUT_MS` (10 s); stops after 10 min idle. Each wait fires once when session/subagents are idle (skipped if archived; ended with wake if paused, uninstalled, unapproved, or wait type removed). Unsupported in isolated spaces. Reference: `examples/wait-kit`.
+`state` ≤ 4,096 JSON chars (persisted by host across idle restarts), `label` ≤ 80 chars, `summary` 1–2,000 chars (`<`/`>` stripped, wrapped as extension report). Invalid check envelopes double the interval up to 10 min and expire with a wake after 6 hours; per-entry limit violations expire that wait only. Timeout: `WAIT_REQUEST_TIMEOUT_MS` (10 s); stops after 10 min idle. Each wait fires once when session/subagents are idle (skipped if archived; ended with wake if paused, uninstalled, unapproved, or wait type removed). Reference: `examples/wait-kit`.
 
 ## Shared surface (`surface: true`)
 

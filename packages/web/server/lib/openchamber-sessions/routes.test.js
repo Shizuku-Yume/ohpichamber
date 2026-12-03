@@ -1652,11 +1652,8 @@ describe('worktree archive/delete session-event publication', () => {
     }
   });
 
-  it('does not publish and does not leak the pending entry when the finish store call fails', async () => {
-    // Regression (nonblocking): if `finishWorktreeArchive` throws or returns
-    // null after removal committed, the pending facts used to stay in the map
-    // forever — neither published nor deleted. The entry is now consumed in a
-    // finally, and nothing publishes because the commit is uncertain.
+  it('publishes nothing when the finish store call fails', async () => {
+    // The archive's commit is uncertain, so its sessions are not announced.
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-archive-failfinish-'));
     const state = createHostSessionState({ dataDir });
     try {
@@ -1667,20 +1664,10 @@ describe('worktree archive/delete session-event publication', () => {
 
       const owner = await service.captureWorktreeArchive(captureArgs(worktreeDirectory));
       await service.prepareWorktreeArchiveRemoval({ key: owner.key, claimId: owner.claimId });
-      // Force the store finish to throw once, with the correct claim — the
-      // uncertain-commit path. The pending entry must still be consumed.
-      const realFinish = state.agentScopeStore.finishWorktreeArchive.bind(state.agentScopeStore);
-      let thrown = false;
-      state.agentScopeStore.finishWorktreeArchive = async (key, claimId) => {
-        if (!thrown) { thrown = true; throw new Error('store write failed'); }
-        return realFinish(key, claimId);
-      };
+      state.agentScopeStore.finishWorktreeArchive = async () => { throw new Error('store write failed'); };
       const finish = await service.finishWorktreeArchive({ key: owner.key, claimId: owner.claimId }).catch((error) => error);
       expect(finish).toBeInstanceOf(Error);
       expect(archivedEvents).toEqual([]);
-      // The failed finish consumed the pending entry in its finally: a retry
-      // does not resurrect it into a duplicate publication.
-      expect(thrown).toBe(true);
     } finally {
       await state.close();
       fs.rmSync(dataDir, { recursive: true, force: true });

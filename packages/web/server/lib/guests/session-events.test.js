@@ -270,12 +270,17 @@ describe('turn-finished', () => {
   });
 
   test('waits for an open question and announces the completion after the answer', async () => {
-    const h = harness({ sessions: { ses_1: snap() } });
+    const record = snap();
+    const h = harness({ sessions: { ses_1: record } });
+    const asked = questionRequested('ses_1', 'q_1', askSchema);
+    // The snapshot lists the question as pending until it resolves.
+    record.questions = [asked.question];
     h.runtime.processCanonicalEvent(runStarted());
-    h.runtime.processCanonicalEvent(questionRequested('ses_1', 'q_1', askSchema));
+    h.runtime.processCanonicalEvent(asked);
     h.runtime.processCanonicalEvent(runCompleted());
     await settle();
     expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started', 'question-asked']);
+    record.questions = [];
     h.runtime.processCanonicalEvent(questionResolved('ses_1', 'q_1'));
     h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'));
     h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_2'));
@@ -1390,109 +1395,111 @@ describe('queued auto-dispatch observation', () => {
   });
 });
 
-describe('deferral claim lifecycle', () => {
-  // A deferral is genuinely booked: a working child in the workspace listing
-  // holds the parent's turn end until the child settles.
-  const bookingHarness = (childStatus = 'running') => {
-    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: childStatus };
-    const h = harness({ sessions: { ses_1: snap() }, listItems: { ses_child: child } });
-    return { h, child };
+describe('deferral lifecycle', () => {
+  // Two settled turns with distinct replies, so each turn-finished shows which
+  // run it belongs to.
+  const twoRuns = () => snapshotFixture(
+    [
+      { messageId: 'msg_1', sessionId: 'ses_1', turnId: 'turn_1', role: 'assistant', createdAt: 2, parts: [{ type: 'text', partId: 'p1', content: 'first answer' }] },
+      { messageId: 'msg_2', sessionId: 'ses_1', turnId: 'turn_2', role: 'assistant', createdAt: 4, parts: [{ type: 'text', partId: 'p2', content: 'second answer' }] },
+    ],
+    [
+      { turnId: 'turn_1', sessionId: 'ses_1', runId: 'run_1', status: 'completed', userMessageId: 'u1', assistantMessageIds: ['msg_1'], startedAt: 1, finishedAt: 2 },
+      { turnId: 'turn_2', sessionId: 'ses_1', runId: 'run_2', status: 'completed', userMessageId: 'u2', assistantMessageIds: ['msg_2'], startedAt: 3, finishedAt: 4 },
+    ],
+    runtimeSession({ sessionId: 'ses_1', rootSessionId: 'ses_1', title: 'Two turns' }),
+  );
+  const setRun = (record, runId) => {
+    record.session.runtimeStatus = runId ? 'running' : 'idle';
+    record.session.activeRunId = runId;
+    record.activeRun = runId ? { runId, sessionId: 'ses_1', origin: 'host', status: 'running', createdAt: 1 } : null;
   };
-  const bookDeferral = async (h) => {
-    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
-    h.runtime.processCanonicalEvent(runStarted(), scope);
-    h.runtime.processCanonicalEvent(runCompleted(), scope);
+  const setup = ({ catalog = [reader()] } = {}) => {
+    const record = twoRuns();
+    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
+    const h = harness({ catalog, sessions: { ses_1: record }, listItems: { ses_child: child } });
+    const released = [];
+    h.runtime.start({
+      subscribeEvent: () => () => { },
+      retainSession: async (sessionId) => ({ release: async () => { released.push(sessionId); } }),
+      releaseSession: async () => { },
+    });
+    return { h, record, child, released };
+  };
+  const sweepOnce = async (h) => {
+    h.advance(SESSION_EVENT_SWEEP_INTERVAL_MS + 500);
+    h.fireTimers();
     await settle();
-    // The child still works: the end is owed but not yet announced.
-    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
+  };
+  const finished = (h) => h.bodies().filter((body) => body.event.type === 'turn-finished');
+  // run_1 completes while the child works: its turn end is booked, not announced.
+  const bookRun1 = async (h, { askId } = {}) => {
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'), scope);
+    if (askId) h.runtime.processCanonicalEvent(approvalRequested('ses_1', askId), scope);
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_1'), scope);
+    await settle();
+    expect(finished(h)).toHaveLength(0);
   };
 
-  test('a deferred turn end survives a busy pass and announces once the child settles and the parent is idle', async () => {
-    // Regression (round-2 finding 1): the evaluating claim used to be left set
-    // when evaluation hit a busy session, so the sweeper skipped the deferral
-    // forever and the owed turn-finished was lost. The claim now releases on
-    // every early return, so a later sweep evaluates the deferral.
-    //
-    // The snapshot is genuinely running while run_2 is active, so the busy mark
-    // is corroborated and the deferral cannot be evaluated early; once run_2
-    // completes and the snapshot goes idle, the deferred run_1 end announces.
-    const running = snap('ses_1', { session: { runtimeStatus: 'running', activeRunId: 'run_2' } });
-    running.activeRun = { runId: 'run_2', sessionId: 'ses_1', origin: 'host', status: 'running', createdAt: 1 };
-    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
-    const h = harness({ sessions: { ses_1: running }, listItems: { ses_child: child } });
-    // run_1 completes while the child works: the deferral is booked.
-    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
-    h.runtime.processCanonicalEvent(runStarted(), scope);
-    h.runtime.processCanonicalEvent(runCompleted(), scope);
-    await settle();
-    expect(h.bodies().map((body) => body.event.type)).toEqual(['turn-started']);
-    // run_2 keeps the parent busy with a corroborating running snapshot; the
-    // child settles. Across a sweep the deferral is evaluated, hits the busy
-    // session, and must not wedge.
+  test('a deferred end survives passes while a later run is active, then announces its own reply with its directory', async () => {
+    const { h, record, child } = setup();
+    await bookRun1(h);
+    h.advance(SESSION_EVENT_IDLE_DEDUPE_MS + 1_000);
+    setRun(record, 'run_2');
     h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_2', directory: '/repo' });
     h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_2'), scope);
     child.runtimeStatus = 'idle';
-    h.advance(SESSION_EVENT_SWEEP_INTERVAL_MS + 500);
-    h.fireTimers();
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
     await settle();
-    expect(h.bodies().filter((b) => b.event.type === 'turn-finished')).toHaveLength(0);
-    // run_2 completes and the snapshot goes idle: the deferred run_1 end must
-    // still announce — the claim survived the busy pass.
-    running.session.runtimeStatus = 'idle';
-    running.session.activeRunId = null;
-    running.activeRun = null;
+    await sweepOnce(h);
+    await sweepOnce(h);
+    expect(finished(h)).toHaveLength(0);
+    setRun(record, null);
     h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_2'), scope);
-    for (let round = 0; round < 3; round += 1) {
-      h.advance(SESSION_EVENT_SWEEP_INTERVAL_MS + 500);
-      h.fireTimers();
-      await settle();
-    }
-    const finished = h.bodies().filter((b) => b.event.type === 'turn-finished');
-    expect(finished.length).toBeGreaterThanOrEqual(1);
+    await settle();
+    await sweepOnce(h);
+    const replies = finished(h).map((body) => body.content.reply);
+    expect([...replies].sort()).toEqual(['first answer', 'second answer']);
+    // The sweep evaluates without a stream scope: the directory comes from the
+    // completion that booked the deferral.
+    const first = finished(h).find((body) => body.content.reply === 'first answer');
+    expect(first.event.project).toEqual({ directory: '/repo' });
   });
 
-  test('a deferral is kept while an ask is open and announced after the ask resolves', async () => {
-    // Regression (fix-round finding 2): a deferral evaluated during a transient
-    // wait — here an open ask — used to be dropped, losing the owed end. It is
-    // kept now, and resolving the ask re-evaluates it without waiting for the
-    // sweep.
-    const { h, child } = bookingHarness();
-    await bookDeferral(h);
+  test('a parent whose snapshot reads unavailable still announces its deferred end, then releases', async () => {
+    const { h, record, child, released } = setup();
+    await bookRun1(h);
+    record.session.runtimeStatus = 'unavailable';
     child.runtimeStatus = 'idle';
-    // An ask opens after the child settles: the end is owed but the session
-    // waits on the ask, so the deferral must be kept, not dropped.
-    h.runtime.processCanonicalEvent(canonical('approval.requested', 'ses_1', {
-      approval: { approvalId: 'appr_1', sessionId: 'ses_1', requestedAt: 11_000 },
-    }), scope);
-    h.advance(SESSION_EVENT_SWEEP_INTERVAL_MS + 500);
-    h.fireTimers();
-    await settle();
-    expect(h.bodies().filter((b) => b.event.type === 'turn-finished')).toHaveLength(0);
-    // Resolving the ask re-evaluates the deferral immediately: the owed end announces.
-    h.runtime.processCanonicalEvent(canonical('approval.resolved', 'ses_1', {
-      approval: { approvalId: 'appr_1', sessionId: 'ses_1', resolvedAt: 12_000 },
-    }), scope);
-    await settle();
-    expect(h.bodies().filter((b) => b.event.type === 'turn-finished').length).toBeGreaterThanOrEqual(1);
+    await sweepOnce(h);
+    expect(finished(h).map((body) => body.content.reply)).toEqual(['first answer']);
+    await sweepOnce(h);
+    expect(released).toEqual(['ses_1']);
   });
 
-  test('a deferral is dropped only when no subscriber remains', async () => {
-    // With no turn-finished subscriber the evaluation owes nothing, so the
-    // deferral is spent rather than re-evaluated forever.
-    const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
-    const h = harness({ catalog: [], sessions: { ses_1: snap() }, listItems: { ses_child: child } });
-    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
-    h.runtime.processCanonicalEvent(runStarted(), scope);
-    h.runtime.processCanonicalEvent(runCompleted(), scope);
-    await settle();
+  test('an ask whose resolve frame never arrived does not hold the end once the parent has no run', async () => {
+    const { h, child, released } = setup();
+    await bookRun1(h, { askId: 'perm_lost' });
     child.runtimeStatus = 'idle';
-    // Several sweeps with no subscriber: nothing announces and nothing errors.
-    for (let round = 0; round < 3; round += 1) {
-      h.advance(SESSION_EVENT_SWEEP_INTERVAL_MS + 500);
-      h.fireTimers();
-      await settle();
-    }
-    expect(h.bodies().filter((b) => b.event.type === 'turn-finished')).toHaveLength(0);
+    await sweepOnce(h);
+    expect(finished(h).map((body) => body.content.reply)).toEqual(['first answer']);
+    await sweepOnce(h);
+    expect(released).toEqual(['ses_1']);
+  });
+
+  test('a booked deferral is dropped once no subscriber remains, and stays dropped', async () => {
+    let catalog = [reader()];
+    const { h, child, released } = setup({ catalog: () => catalog });
+    await bookRun1(h);
+    catalog = [];
+    child.runtimeStatus = 'idle';
+    await sweepOnce(h);
+    await sweepOnce(h);
+    expect(released).toEqual(['ses_1']);
+    catalog = [reader()];
+    await sweepOnce(h);
+    expect(finished(h)).toHaveLength(0);
   });
 });
 
@@ -1633,30 +1640,35 @@ describe('authoritative idle clears stale busy', () => {
     expect(releaseCalls).toEqual(['ses_1']);
   });
 
-  test('evicting an observed session at the limit releases its hub lease', async () => {
-    // Regression (nonblocking): bounding `observedSessions` used to drop the
-    // oldest entry with a plain delete, leaking the hub lease — the hub kept
-    // reading that session's stream forever. Eviction now routes through
-    // `releaseObservation`, so the lease is released.
+  test('eviction at the bound releases the oldest session with nothing pending, never a busy one', async () => {
+    const retained = [];
     const released = [];
     const h = harness({ sessions: {} });
-    const hub = {
+    h.runtime.start({
       subscribeEvent: () => () => { },
-      retainSession: async (sessionId) => ({ release: async () => { released.push(sessionId); } }),
+      retainSession: async (sessionId) => {
+        retained.push(sessionId);
+        return { release: async () => { released.push(sessionId); } };
+      },
       releaseSession: async () => { },
-      cursor: () => 'cursor_1',
-    };
-    h.runtime.start(hub);
-    // Fill the bound and let every lease land, so the evicted entry carries a
-    // lease that eviction must release.
+    });
+    // Every accepted run marks its session busy; ses_fill_1's run is then
+    // cancelled, so it is the only observed session with nothing pending.
     for (let index = 0; index < 2000; index += 1) {
       h.runtime.runAccepted({ sessionId: `ses_fill_${index}`, runId: `run_fill_${index}`, directory: '/repo' });
     }
     await settle();
-    // The 2,001st observation evicts ses_fill_0, whose lease must be released.
-    h.runtime.runAccepted({ sessionId: 'ses_fill_2000', runId: 'run_fill_2000', directory: '/repo' });
+    h.runtime.processCanonicalEvent(runCancelled('ses_fill_1', 'run_fill_1'), scope);
+    h.runtime.runAccepted({ sessionId: 'ses_new', runId: 'run_new', directory: '/repo' });
     await settle();
-    expect(released).toContain('ses_fill_0');
+    expect(released).toEqual(['ses_fill_1']);
+    expect(retained).toContain('ses_new');
+    // Every observed session is busy now: a further run goes unobserved
+    // rather than cutting a running session's stream.
+    h.runtime.runAccepted({ sessionId: 'ses_full', runId: 'run_full', directory: '/repo' });
+    await settle();
+    expect(released).toEqual(['ses_fill_1']);
+    expect(retained).not.toContain('ses_full');
   });
 });
 

@@ -478,7 +478,7 @@ Subscribes a `service` to session lifecycle events (`invalid-session-events` wit
 
 | Type | Trigger |
 |---|---|
-| `turn-finished` | Session went idle with no running subagent, open ask, goal, or auto-review (stopped turns excluded); `reply` is the reply of the run that completed |
+| `turn-finished` | Session's run ended (session idle, or unloaded after it) with no running subagent, open ask, goal, or auto-review (stopped turns excluded); `reply` is the reply of the run that completed |
 | `turn-failed` | Turn ended in error |
 | `permission-asked` | Unsettled permission ask 500 ms after prompt |
 | `question-asked` | Session form or page ask (MCP elicitations excluded) |
@@ -497,7 +497,7 @@ Subscribes a `service` to session lifecycle events (`invalid-session-events` wit
 
 ### Delivery
 
-Delivers host sessions across all projects (excluding isolated spaces), whether or not anyone watches the session in a UI: the host holds one lease per observed session — never counted per prompt — from the moment a run is accepted at the dispatch boundary, and releases it when the session's snapshot reads idle with no deferred turn end (a turn end deferred on detached subagents keeps the stream open until they settle). Starts on first event, stops after `SESSION_EVENTS_IDLE_MS` (10 min) idle, queues up to `SESSION_EVENT_PENDING_MAX` (200) events (preparation also caps at 1 oldest + 200 pending), and sends 1 in-flight request at a time (`SESSION_EVENT_TIMEOUT_MS` = 10 s). Failures trigger a 30 s drop backoff. At-most-once delivery with no persistence; duplicate idle events collapse. Reference: `examples/session-events-log`.
+Delivers host sessions across all projects (excluding isolated spaces), whether or not anyone watches the session in a UI: the host holds one lease per observed session — never counted per prompt — from the moment a run is accepted at the dispatch boundary, and releases it when the session's snapshot shows no active run and no deferred turn end (a turn end deferred on detached subagents keeps the stream open until they settle). Starts on first event, stops after `SESSION_EVENTS_IDLE_MS` (10 min) idle, queues up to `SESSION_EVENT_PENDING_MAX` (200) events (preparation also caps at 1 oldest + 200 pending), and sends 1 in-flight request at a time (`SESSION_EVENT_TIMEOUT_MS` = 10 s). Failures trigger a 30 s drop backoff. At-most-once delivery with no persistence; duplicate idle events collapse. Reference: `examples/session-events-log`.
 
 ## Waits (`contributes.waits`)
 

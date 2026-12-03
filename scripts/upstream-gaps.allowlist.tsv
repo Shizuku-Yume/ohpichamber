@@ -43,7 +43,6 @@ runtime-constructor	createImageGenerationAction	## 2026-11-13 - OMP owns image g
 settings-item	sessions.agent-memory-dreaming	## 2026-11-13 - OMP owns image generation and agent memory	The retired Host memory store has no independent dreaming toggle; native memory configuration has its own page.
 settings-item	sessions.agent-memory-dreaming-model	## 2026-11-13 - OMP owns image generation and agent memory	Do not expose a model picker for the removed Host memory implementation.
 runtime-constructor	createWorkNamer	## 2026-10-26 - OMP owns session titles	Native worker session/worktree title generation replaces the duplicate OpenCode title request.
-route-deps	createJevClient.timeoutMs	OMP packages/web/server/lib/routing/jev.ts	The constructor defaults to the same JEV_TIMEOUT_MS constant; omitting the explicit dependency does not change its timeout.
 route-deps	createChatDirectoryCleanupRuntime.createClient	OMP packages/web/server/lib/chat-directories/runtime.ts	The wired cleanup validates Canonical inventory through sessionService and resolves captured Host scopes; no OpenCode SDK client remains.
 settings-item	sessions.agent-workflow-auto-approve	## 2026-11-12 - A dead settings row is deleted, not kept for later	No runtime consumes this flag; remove the orphan store and sanitizer fields rather than expose an ineffective approval bypass.
 settings-registry	agentWorkflowAutoApprove	## 2026-11-12 - A dead settings row is deleted, not kept for later	Remove the unused flag throughout store and sanitizer plumbing; workflow admission does not read this setting.
@@ -330,9 +329,6 @@ route-deps	createGlobalMessageStreamHub.buildOpenCodeUrl	## 2026-11-11 - Product
 route-deps	createGlobalMessageStreamHub.getOpenCodeAuthHeaders	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
 route-deps	createGlobalMessageStreamHub.upstreamStallTimeoutMs	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
 route-deps	createGlobalMessageStreamHub.deltaCoalesceWindowMs	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createRoutingRuntime.buildOpenCodeUrl	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
-route-deps	createRoutingRuntime.getOpenCodeAuthHeaders	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
-route-deps	createRoutingRuntime.isSessionWarm	## 2026-10-29 - Delete upstream's per-session warming instead of rewiring it	Per-session warming deleted; replaced by workspace-level warming.
 route-deps	createSessionWorkRuntime.buildOpenCodeUrl	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
 route-deps	createSessionWorkRuntime.getOpenCodeAuthHeaders	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
 route-deps	createPermissionAutoAcceptRuntime.globalEventHub	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
@@ -609,6 +605,34 @@ route-deps	createSharePagesRuntime.isAvailable	## 2026-12-03 - Enterprise mode i
 route-deps	createSharePagesRuntime.isRelayBaseAllowed	## 2026-12-03 - Enterprise mode is deleted	Relay-base restriction was an enterprise-policy pin; without a policy every configured relay base is allowed and the dependency is gone.
 route-deps	createReceivedPagesRuntime.isAvailable	## 2026-12-03 - Enterprise mode is deleted	Received-page availability was an enterprise-policy gate; with the policy gone the runtime takes no availability dependency.
 route-deps	createReceivedPagesRuntime.isEnterpriseMode	## 2026-12-03 - Enterprise mode is deleted	Enterprise mode is deleted; the received-pages runtime no longer scopes records by policy.
+route-registration	registerRoutingRoutes	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings routes are deleted with Auto model routing; nothing registers them.
+route-deps	featureRoutesRuntime.registerRoutes.routingRuntime	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing runtime is deleted; the feature-routes runtime no longer takes it.
+route-deps	createSessionWorkRuntime.classifierEndpoint	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	Session work judges through OMP’s judge via the internal judgment operation; it no longer takes a fork classifier endpoint.
+route-deps	createSessionWorkRuntime.jev	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	Session work judges through OMP’s judge via the internal judgment operation; the fork Jev client is deleted.
+route-deps	createPermissionAutoAcceptRuntime.evaluatePermission	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The safety permission mode is deleted; the worker auto-answers an auto session itself and the Host never evaluates a classifier.
+runtime-constructor	createRoutingStore	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	Auto model routing is deleted; there is no routing store to construct.
+runtime-constructor	createJevClient	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The fork Jev classifier is deleted; session work and the goal checker use OMP’s judge.
+runtime-constructor	createRoutingRuntime	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	Auto model routing is deleted; there is no routing runtime to construct.
+settings-item	providers.classification	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The classification-providers settings surface is deleted with the fork Jev classifier.
+settings-item	routing.add-category	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+settings-item	routing.enabled	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+settings-item	routing.fallback-model	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+settings-item	routing.fallback-thinking	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+settings-item	routing.preserve-cache	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+settings-registry	routingFeatureAvailable	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The always-true routingFeatureAvailable field is deleted with Auto model routing.
+settings-sanitizer	routingFeatureAvailable	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The always-true routingFeatureAvailable field is deleted with Auto model routing.
+settings-store	useConfigStore.dropStaleAutoSelection	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The Auto sentinel machinery is deleted; a stored ohpichamber/auto selection resolves as no selection.
+settings-store	useUIStore.routingFeatureAvailable	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The always-true routingFeatureAvailable field is deleted with Auto model routing.
+settings-store	useUIStore.setRoutingFeatureAvailable	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The always-true routingFeatureAvailable field is deleted with Auto model routing.
+settings-store	useUIStore.settingsProvidersClassificationRequested	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The classification-providers settings surface is deleted with the fork Jev classifier.
+settings-store	useUIStore.setSettingsProvidersClassificationRequested	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The classification-providers settings surface is deleted with the fork Jev classifier.
+settings-search	providers.classification	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The classification-providers settings surface is deleted with the fork Jev classifier.
+settings-search	routing.add-category	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+settings-search	routing.enabled	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+settings-search	routing.fallback-model	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+settings-search	routing.preserve-cache	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+settings-search	routing.token	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	The routing settings page is deleted with Auto model routing.
+route-deps	createPermissionAutoAcceptRuntime.resolveLegacyEnabledMode	## 2026-12-03 - Auto model routing and the safety permission mode are deleted	Legacy boolean true always converts to auto; the per-install enabled-mode resolution is deleted with the safety net.
 route-registration	registerSpaceRoutes	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the fork runtime no longer wires a space-aware dependency.
 route-deps	createPrWatchRuntime.insideSpace	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the fork runtime no longer wires a space-aware dependency.
 route-deps	createExtensionWaitsRuntime.insideSpace	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the fork runtime no longer wires a space-aware dependency.

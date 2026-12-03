@@ -96,7 +96,6 @@ async function main(): Promise<void> {
       approvalPolicyLoad: policies.load,
       permissionAuthority: {
         resolveMode: (sessionId) => policies.mode({ sessionId }),
-        evaluate: (sessionId, approval) => policies.evaluate({ sessionId, approval }),
       },
       invokeHostAction: hostActions.invoke,
       hostSkillSource: skillSources.execute,

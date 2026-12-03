@@ -61,10 +61,10 @@ describe('permission store server policy', () => {
   });
 
   test('reads modes when the server has them and on/off as auto/ask when it does not', async () => {
-    fetchImpl = async () => json({ sessions: { root: true, off: false }, modes: { root: 'safety', off: 'ask' }, revision: 1 });
+    fetchImpl = async () => json({ sessions: { root: true, off: false }, modes: { root: 'auto', off: 'ask' }, revision: 1 });
     await usePermissionStore.getState().hydrate();
-    expect(usePermissionStore.getState().modes).toEqual({ root: 'safety', off: 'ask' });
-    expect(usePermissionStore.getState().getSessionMode('root')).toBe('safety');
+    expect(usePermissionStore.getState().modes).toEqual({ root: 'auto', off: 'ask' });
+    expect(usePermissionStore.getState().getSessionMode('root')).toBe('auto');
 
     usePermissionStore.getState().reset();
     fetchImpl = async () => json({ sessions: { root: true, off: false } });

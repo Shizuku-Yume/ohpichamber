@@ -1,16 +1,11 @@
-import { HISTORY_LIMITS } from './defaults.js';
 import type { AssistTurn } from '../session-assist/contracts.js';
-import type { RoutingModel } from './store.js';
 
 export interface HistoryEntry {
   role: 'user' | 'assistant';
   text: string;
 }
 
-export interface RoutingHistory {
-  history: HistoryEntry[];
-  lastAnswer: (RoutingModel & { finishedAt: number }) | null;
-}
+export const HISTORY_LIMITS = { turns: 3, user: 600, answerHead: 300, answerTail: 300 };
 
 export const excerptHead = (text: string, limit: number) => (text.length <= limit ? text : `${text.slice(0, limit).trimEnd()} […]`);
 

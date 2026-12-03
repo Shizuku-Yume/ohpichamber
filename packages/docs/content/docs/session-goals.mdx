@@ -34,7 +34,7 @@ For small contextual follow-ups you don't need a goal — just send a normal mes
 ## How it works
 
 1. OMP runs the session turn and owns the continuation loop, the optional token budget, and the agent's goal completion tool.
-2. When a turn ends while a goal is active, OhPiChamber runs its goal check using the configured checker (your classification provider **Jev** or your **Small model**) against the objective:
+2. When a turn ends while a goal is active, OhPiChamber runs its goal check using the configured checker (the built-in classifier or your **Small model**) against the objective:
    - If the work is complete, it completes the goal and OMP records the completion.
    - If the agent needs your input or hits the automatic turn cap (**Turn limit**, 20 by default), it pauses the goal.
    - Otherwise, OMP continues to the next turn.
@@ -61,7 +61,7 @@ When a goal is active, per-turn "agent is ready" notifications are suppressed. W
 
 In **Settings → Sessions → Goal** you can configure:
 
-- **Progress check** — choose between your classification provider (**Jev**) or your **Small model** (`smol`, `tiny`, or session default).
+- **Progress check** — choose between the built-in classifier (always available, nothing to set up) or your **Small model** (`smol`, `tiny`, or session default).
 - **Turn limit** — maximum automatic turns before the goal pauses (20 by default, up to 200).
 - **Default token budget** — apply a token limit to new goals automatically; when reached, the goal stops as **Budget reached** until you raise the budget and resume.
 

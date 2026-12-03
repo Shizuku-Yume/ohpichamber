@@ -13,6 +13,7 @@ import {
   MCPConfigureRequestSchema, MCPApplyRequestSchema, MCPOAuthRequestSchema, MCPSecretWriteRequestSchema,
   CacheWarmingUpdateRequestSchema,
   ImageGenerateRequestSchema, ImageModelConfigureRequestSchema,
+  JudgmentRequestBodySchema, JudgmentResponseBodySchema,
   UsageQuerySchema, UsageStatsSchema, UsageToolsResponseSchema,
   WebSearchUpdateRequestSchema, WebSearchCredentialWriteRequestSchema, WebSearchCredentialDeleteRequestSchema,
   OmpSettingsUpdateRequestSchema,
@@ -326,6 +327,18 @@ export class WorkspaceRoutes {
       if (result.type !== 'catalog.credential.resolved' && result.type !== 'catalog.credential.handed-off')
         throw new WorkerOperationError(503, 'INTERNAL_ERROR', 'The worker reply did not match the requested catalog credential operation.');
       return { status: 200, body: result.result };
+    }
+    // Host-internal typed judgments: one stateless round trip on the workspace
+    // worker. A judge failure reaches the Host as the problem the worker or the
+    // dispatch reported, never as an empty answer map.
+    const judgment = /^\/internal\/workspaces\/([^/]+)\/judgment$/.exec(url.pathname);
+    if (judgment && request.method === 'POST') {
+      const workspaceId = id(judgment[1]);
+      const body = await readBody(request, JudgmentRequestBodySchema);
+      const rootSessionId = await this.catalogs.stateless(workspaceId);
+      const result = await this.workers.request(rootSessionId, { type: 'judgment', operation: { type: 'judgment.judge', request: body } });
+      if (result.type !== 'judgment' || result.result.type !== 'judgment.result') throw new WorkerOperationError(503, 'INTERNAL_ERROR', 'The worker reply did not match the requested judgment operation.');
+      return { status: 200, body: JudgmentResponseBodySchema.parse(result.result.result) };
     }
     const completion = /^\/api\/agent\/v1\/workspaces\/([^/]+)\/completions(?:\/([^/]+)\/cancel)?$/.exec(url.pathname);
     if (completion && request.method === 'POST') {

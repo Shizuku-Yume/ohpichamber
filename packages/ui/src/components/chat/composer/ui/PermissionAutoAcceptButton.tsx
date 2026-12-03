@@ -22,7 +22,6 @@ type PermissionAutoAcceptButtonProps = {
 
 const MODE_ICON = {
     ask: { icon: 'shield-user', color: undefined },
-    safety: { icon: 'shield-star', color: 'var(--status-success)' },
     auto: { icon: 'shield-check', color: 'var(--status-info)' },
 } satisfies Record<PermissionMode, { icon: IconName; color: string | undefined }>;
 
@@ -38,12 +37,10 @@ export const PermissionAutoAcceptButton = React.memo(function PermissionAutoAcce
         withTooltip = false,
     } = props;
 
-    const label = permissionMode === 'safety'
-        ? t('chat.chatInput.permissionMode.safety')
-        : permissionMode === 'auto'
-            ? t('chat.chatInput.permissionMode.auto')
-            : t('chat.chatInput.permissionMode.ask');
-    const { icon, color } = MODE_ICON[permissionMode];
+    const label = permissionMode === 'auto'
+        ? t('chat.chatInput.permissionMode.auto')
+        : t('chat.chatInput.permissionMode.ask');
+    const { icon, color } = MODE_ICON[permissionMode] ?? MODE_ICON.ask;
 
     const button = (
         <button

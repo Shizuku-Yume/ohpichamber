@@ -8,8 +8,8 @@ export type MobileSettingsStage = 'nav' | 'page-content';
  * Pages the phone's Settings surface can show. `home` is the nav stage, so a
  * deep link to `home` (or to any page listed here, which is the same list the
  * nav renders) opens the list rather than a page. `shortcuts` is keyboard-only
- * and the phone filters it out of the nav; guest `extensions` and `routing`
- * are availability-gated at render time; `routing` shows when the server offers it.
+ * and the phone filters it out of the nav; guest `extensions` is
+ * availability-gated at render time.
  */
 export const MOBILE_SETTINGS_PAGES: readonly SettingsPageSlug[] = [
   'general',
@@ -17,7 +17,6 @@ export const MOBILE_SETTINGS_PAGES: readonly SettingsPageSlug[] = [
   'chat',
   'notifications',
   'sessions',
-  'routing',
   'projects',
   'remote-instances',
   'tunnel',

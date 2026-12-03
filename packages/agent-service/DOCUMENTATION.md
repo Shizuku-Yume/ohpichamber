@@ -170,6 +170,10 @@ Named daemon services remain owned by their broker session id after `/btw` promo
 
 Registered workspaces pre-warm stateless workers in the background (pre-warm failures surface on the next real read). Read-only catalog ops (`catalog.models.read`, `catalog.providers.read`) run concurrently; mutations serialize per agent directory with CAS. Ready stateless workers are reused only when execution scope, directories, config paths, and effective spawn environment match; changed scope/env triggers an idle stop and fresh worker (refused if operations are pending). Spawn env combines an explicit process/locale/proxy/OMP allowlist with the Host-authorized directory overlay (stripping/overriding `OHPICHAMBER_INTERNAL_SECRET`, `OHPICHAMBER_MANAGED_PROCESS_TOKEN`, and `PI_CODING_AGENT_DIR`, while preserving `OMP_PROFILE`/`PI_PROFILE`).
 
+## Host-internal typed judgments
+
+`POST /internal/workspaces/:workspaceId/judgment` answers OMP typed judgments (`noul`/`choice`/`score`; `box` is not accepted because the route carries no images) on the workspace's stateless worker. The body is `{ purpose, state, questions }` — the canonical `JudgmentRequestBody` wire shape, with `state`/`questions` matching `@oh-my-pi/pi-ai` judgment types verbatim — and the success body is `{ answers }` keyed by question id. `WorkerJudgment` resolves OMP's `resolveJudge` from the workspace settings and model registry alone (no session model fallback, session ledger, or cost gate: the stateless worker owns no session), passing `purpose` through so ledger entries and telemetry spans name the caller. A judge that resolves no candidate or fails every candidate throws `MODEL_UNAVAILABLE` (503); validation failures are `INVALID_REQUEST` (400); neither ever becomes an empty answer map. Session workers refuse the operation (`UNSUPPORTED_CAPABILITY`): judgments are stateless-only.
+
 ## Native plugin catalogs
 
 Workspace `/plugins` routes dispatch typed envelopes to Bun workers (`NativePlugins` constructs fresh `PluginManager` and `MarketplaceManager` per operation so SDK file caches never mask committed edits). Node performs auth, schema validation, and routing only; neither Node nor UI imports native plugin code.
@@ -234,8 +238,8 @@ Workers keep exact native tool inputs service-private and publish only the tool 
 
 Execution approvals (`WorkerInteraction.requestPermission` and `InteractionManager.requestApproval` via `approveBash`, `ui.approve`, or observed `ui.select`) set `permissionRequest: true`. Unobserved `ui.select`, `confirm`, `input`, `askDialog`, and plan reviews always remain on screen.
 
-- Each request loads the session's permission mode from the Host over `permission.mode.load` IPC (`ask`, `auto`, or `safety`; never cached). Workspace or session deny policies win at request time and before programmatic acceptance.
-- Policy-resolved requests emit no canonical card events; visible cards emit `approval.requested` / `approval.resolved`. `safety` accepts only after re-verifying pending status, epoch, generation, unchanged mode, and no deny.
+- Each request loads the session's permission mode from the Host over `permission.mode.load` IPC (`ask` or `auto`; never cached). Workspace or session deny policies win at request time and before programmatic acceptance.
+- Policy-resolved requests emit no canonical card events; visible cards emit `approval.requested` / `approval.resolved`. An `auto` request is approved only after re-verifying pending status, epoch, generation, unchanged mode, and no deny.
 - Host mode updates push to `POST /internal/sessions/:id/permission-mode`, triggering `SessionRegistry.reconsiderPermissions` on pending execution approvals.
 
 ## Goal verification, guidance, and native goal mode

@@ -34,7 +34,7 @@ Für kleine nachgelagerte Rückfragen mit Kontext brauchst du kein Ziel — send
 ## So funktioniert es
 
 1. OMP führt den Sitzungszug aus und besitzt die Fortsetzungsschleife, das optionale Token-Budget und das Goal-Completion-Tool des Agenten.
-2. Wenn ein Zug endet, während ein Ziel aktiv ist, führt OhPiChamber seine Zielprüfung mit dem konfigurierten Prüfer (dein Klassifikations-Provider **Jev** oder dein **kleines Modell**) gegen die Zielbeschreibung aus:
+2. Wenn ein Zug endet, während ein Ziel aktiv ist, führt OhPiChamber seine Zielprüfung mit dem konfigurierten Prüfer (dem eingebauten Klassifizierer oder deinem **kleinen Modell**) gegen die Zielbeschreibung aus:
    - Ist die Arbeit abgeschlossen, schließt es das Ziel ab, und OMP verzeichnet den Abschluss.
    - Braucht der Agent deine Eingabe oder erreicht er die automatische Zug-Obergrenze (**Zug-Limit**, standardmäßig 20), pausiert es das Ziel.
    - Andernfalls macht OMP mit dem nächsten Zug weiter.
@@ -61,7 +61,7 @@ Während ein Ziel aktiv ist, werden die Benachrichtigungen „Agent ist bereit�
 
 In **Einstellungen → Sitzungen → Ziel** kannst du Folgendes konfigurieren:
 
-- **Fortschrittsprüfung** — wähle zwischen deinem Klassifikations-Provider (**Jev**) oder deinem **kleinen Modell** (`smol`, `tiny` oder dem Sitzungsstandard).
+- **Fortschrittsprüfung** — wähle zwischen dem eingebauten Klassifizierer (immer verfügbar, nichts einzurichten) oder deinem **kleinen Modell** (`smol`, `tiny` oder dem Sitzungsstandard).
 - **Zug-Limit** — maximale automatische Züge, bevor das Ziel pausiert (standardmäßig 20, bis zu 200).
 - **Standard-Token-Budget** — wendet automatisch ein Token-Limit auf neue Ziele an; bei Erreichen stoppt das Ziel als **Budget erreicht**, bis du das Budget erhöhst und fortsetzt.
 

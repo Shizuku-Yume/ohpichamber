@@ -2036,6 +2036,8 @@ export class WorkerSession {
         throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'Historical usage reads belong to the cold usage worker');
       case 'mcp.configuration.read':
         throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'Configuration hydration belongs to the workspace worker');
+      case 'judgment':
+        throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'Stateless judgments belong to the workspace worker');
       case 'mcp': return this.mcpResult(operation.operation);
       case 'shell':
         return { type: 'shell', result: await this.shell.operation(operation.operation) };

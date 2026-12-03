@@ -7,10 +7,8 @@ import { z } from 'zod';
 import {
   CapturedHostBootstrapScopeSchema,
   HostApprovalPolicyListRequestSchema,
-  HostPermissionEvaluateRequestSchema,
   HostPermissionModeLoadRequestSchema,
   HostPermissionModeReplySchema,
-  HostPermissionVerdictSchema,
   HostSessionBootstrapSchema,
   HostSessionForkAckSchema,
   HostSessionRelocationFinalizeSchema,
@@ -29,7 +27,7 @@ import {
   type HostSkillSourceResult,
 } from '@ohpichamber/agent-service/private-protocol';
 import { AgentServiceReadySchema } from '@ohpichamber/agent-contract';
-import { evaluateHostPermission, resolveHostPermissionMode } from '../permission-auto-accept/host-channel.js';
+import { resolveHostPermissionMode } from '../permission-auto-accept/host-channel.js';
 import { isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { createHostActionChannel, type HostActionChild } from './host-action-channel.js';
@@ -438,53 +436,33 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     if (!header.success) return;
     const messageType = header.data.type;
     const send = (value: Serializable) => { if (launched.connected) launched.send(value, () => { }); };
-    if (!['approval.policy.commit', 'approval.policy.list', 'permission.evaluate', 'permission.mode.load'].includes(messageType)) return;
-    if (messageType === 'permission.evaluate' || messageType === 'permission.mode.load') {
-      const parsed = messageType === 'permission.evaluate'
-        ? HostPermissionEvaluateRequestSchema.safeParse(rawMessage)
-        : HostPermissionModeLoadRequestSchema.safeParse(rawMessage);
+    if (!['approval.policy.commit', 'approval.policy.list', 'permission.mode.load'].includes(messageType)) return;
+    if (messageType === 'permission.mode.load') {
+      const parsed = HostPermissionModeLoadRequestSchema.safeParse(rawMessage);
       const sendVerdict = (verdict: Serializable) => { if (launched.connected) launched.send(verdict, () => { }); };
       if (!parsed.success) {
-        sendVerdict(messageType === 'permission.evaluate'
-          ? { type: 'permission.verdict', requestId: header.data.requestId, verdict: 'unavailable' }
-          : { type: 'permission.mode', requestId: header.data.requestId, mode: 'ask' });
+        sendVerdict({ type: 'permission.mode', requestId: header.data.requestId, mode: 'ask' });
         return;
       }
       const parsedRequest = parsed.data;
       const sessionId = parsedRequest.sessionId;
       const captured = scopes.get(sessionId);
-      const failClosed = () => sendVerdict(parsedRequest.type === 'permission.evaluate'
-        ? { type: 'permission.verdict', requestId: parsedRequest.requestId, verdict: 'unavailable' }
-        : { type: 'permission.mode', requestId: parsedRequest.requestId, mode: 'ask' });
+      const failClosed = () => sendVerdict({ type: 'permission.mode', requestId: parsedRequest.requestId, mode: 'ask' });
       if (!captured || captured.rootSessionId !== sessionId || child !== launched) {
         pendingModeSessions.add(sessionId);
         failClosed();
         return;
       }
       void (async () => {
-        let reply:
-          | { type: 'permission.verdict'; requestId: string; verdict: 'accept' | 'hold' | 'unavailable' }
-          | { type: 'permission.mode'; requestId: string; mode: 'ask' | 'safety' | 'auto' };
+        let reply: { type: 'permission.mode'; requestId: string; mode: 'ask' | 'auto' };
         try {
-          if (parsedRequest.type === 'permission.evaluate') {
-            const verdict = await evaluateHostPermission(parsedRequest.approval);
-            reply = {
-              type: 'permission.verdict',
-              requestId: parsedRequest.requestId,
-              verdict: verdict?.action === 'accept' ? 'accept' : verdict?.unavailable ? 'unavailable' : 'hold',
-            };
-          } else {
-            const mode = await resolveHostPermissionMode(sessionId);
-            reply = { type: 'permission.mode', requestId: parsedRequest.requestId, mode };
-          }
+          const mode = await resolveHostPermissionMode(sessionId);
+          reply = { type: 'permission.mode', requestId: parsedRequest.requestId, mode };
         } catch {
-          reply = parsedRequest.type === 'permission.evaluate'
-            ? { type: 'permission.verdict', requestId: parsedRequest.requestId, verdict: 'unavailable' }
-            : { type: 'permission.mode', requestId: parsedRequest.requestId, mode: 'ask' };
+          reply = { type: 'permission.mode', requestId: parsedRequest.requestId, mode: 'ask' };
         }
         if (child !== launched) return;
-        const schema = reply.type === 'permission.verdict' ? HostPermissionVerdictSchema : HostPermissionModeReplySchema;
-        if (schema.safeParse(reply).success) sendVerdict(reply);
+        if (HostPermissionModeReplySchema.safeParse(reply).success) sendVerdict(reply);
       })();
       return;
     }

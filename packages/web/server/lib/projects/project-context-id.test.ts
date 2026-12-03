@@ -48,7 +48,6 @@ describe('project context directory resolution', () => {
     const scope = { sessionId: 'session-new', rootSessionId: 'session-new', projectId: 'project-a', workspaceId: 'workspace-a', cwd: directory };
     const delivery = createHostPromptDeliveryRuntime({
       resolveSessionScope: async () => scope,
-      routingRuntime: { resolveAutoSelection: async () => null },
       sessionKnowledgeRuntime,
       sessionRuntime: { markUserMessageSent: vi.fn() },
       scheduledTasksRuntime: undefined,

@@ -152,7 +152,6 @@ const OHPICHAMBER_FILE_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
 const SECTION_DIR_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
   'agents': 'agents',
   'behavior': 'behavior',
-  'classification': 'providers',
   'commands': 'commands',
   'extensions': 'extensions',
   'git-identities': 'git',
@@ -165,7 +164,6 @@ const SECTION_DIR_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
   'projects': 'projects',
   'providers': 'providers',
   'remote-instances': 'remote-instances',
-  'routing': 'routing',
   'skills': 'skills.installed',
   'snippets': 'snippets',
   'tools': 'tools',

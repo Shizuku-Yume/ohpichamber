@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { createSelectedCredentialResolver, createSelectedCredentialHandoff, createCatalogCredentialSelections } from './private-credential.js';
 
-const selection = { workspaceId: 'workspace_1', agentDirectoryId: 'agent_1', providerId: 'proxy', credentialRef: 'credential_1', purpose: 'routing' };
+const selection = { workspaceId: 'workspace_1', agentDirectoryId: 'agent_1', providerId: 'proxy', credentialRef: 'credential_1', purpose: 'quota' };
 const scope = { workspaceId: 'workspace_1', projectId: 'project_1', agentDirectoryId: 'agent_1', cwd: '/private/workspace', agentDirectory: '/private/agent', label: 'Host only' };
 
 describe('selected private credential boundary', () => {

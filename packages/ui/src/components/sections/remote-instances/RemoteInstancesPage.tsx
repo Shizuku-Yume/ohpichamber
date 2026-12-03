@@ -1,4 +1,4 @@
-import { SettingsInlineLink } from '@/components/sections/classification/JevAccessNote';
+import { SettingsInlineLink } from '@/components/sections/shared/SettingsInlineLink';
 import { fetchBypassingRuntimeBridge } from '@/lib/runtime-fetch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { rankByQuery } from '@/lib/search/fuzzySearch';

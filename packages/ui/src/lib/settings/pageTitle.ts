@@ -27,7 +27,6 @@ const SETTINGS_PAGE_TITLE_KEYS = {
   chat: 'settings.page.chat.title',
   shortcuts: 'settings.page.shortcuts.title',
   sessions: 'settings.page.sessions.title',
-  routing: 'settings.page.routing.title',
   'magic-prompts': 'settings.page.magicPrompts.title',
   snippets: 'settings.page.snippets.title',
   notifications: 'settings.page.notifications.title',

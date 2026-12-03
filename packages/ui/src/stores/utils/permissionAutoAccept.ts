@@ -1,21 +1,15 @@
 import { z } from "zod";
 import type { Session } from '@ohpichamber/agent-contract';
 
-const permissionModeSchema = z.enum(["ask", "safety", "auto"]);
+// A wire `'safety'` mode predates its removal: it asked the classifier to
+// screen permissions. With the classifier gone it behaves as `'ask'`.
+const permissionModeSchema = z.enum(["ask", "safety", "auto"]).transform((mode) => (mode === "safety" ? "ask" : mode));
 
-export type PermissionMode = z.infer<typeof permissionModeSchema>;
+export type PermissionMode = "ask" | "auto";
 
 export type PermissionModeMap = Record<string, PermissionMode>;
 
-export const displayedPermissionMode = (mode: PermissionMode, safetyAvailable: boolean): PermissionMode =>
-  mode === "safety" && !safetyAvailable ? "ask" : mode;
-
-export const nextPermissionMode = (mode: PermissionMode, safetyAvailable: boolean): PermissionMode => {
-  const shown = displayedPermissionMode(mode, safetyAvailable);
-  if (shown === "ask") return safetyAvailable ? "safety" : "auto";
-  if (shown === "safety") return "auto";
-  return "ask";
-};
+export const nextPermissionMode = (mode: PermissionMode): PermissionMode => (mode === "ask" ? "auto" : "ask");
 
 
 export type PermissionPolicySnapshot = {

@@ -34,7 +34,6 @@ export const createNavigationActions: UIStoreSlice<
   | 'setModelSelectorOpen'
   | 'setSidebarSection'
   | 'setSettingsPage'
-  | 'setSettingsProvidersClassificationRequested'
   | 'setSettingsProvidersOpenRequested'
   | 'requestSettingsJump'
   | 'openSettingsAt'
@@ -237,9 +236,6 @@ export const createNavigationActions: UIStoreSlice<
     set({ settingsPage: slug });
   },
 
-  setSettingsProvidersClassificationRequested: (requested) => {
-    set({ settingsProvidersClassificationRequested: requested });
-  },
 
   setSettingsProvidersOpenRequested: (providerId) => {
     set({ settingsProvidersOpenRequested: providerId });

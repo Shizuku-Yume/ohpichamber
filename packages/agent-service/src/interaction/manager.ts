@@ -48,15 +48,13 @@ export interface ApprovalPolicyRecord {
 export type ApprovalPolicyLoadRequest = z.infer<typeof HostApprovalPolicyListRequestSchema>;
 
 /** A session's execution-permission mode, owned by the Host policy runtime. */
-export type SessionPermissionMode = 'ask' | 'safety' | 'auto';
+export type SessionPermissionMode = 'ask' | 'auto';
 /**
- * The Host policy runtime owns both the mode and the safety net; the service
- * asks and never keeps a second copy. `unavailable` and a failed read both mean
- * the request waits for the user.
+ * The Host policy runtime owns the mode; the service asks and never keeps a
+ * second copy. A failed read means the request waits for the user.
  */
 export interface PermissionAuthority {
   resolveMode: (sessionId: string, approval: ApprovalRequest) => Promise<SessionPermissionMode>;
-  evaluate: (sessionId: string, approval: ApprovalRequest) => Promise<'accept' | 'hold' | 'unavailable'>;
 }
 export interface ApprovalPolicyLoad {
   (request: ApprovalPolicyLoadRequest): Promise<ApprovalPolicyRecord[]>;
@@ -104,10 +102,9 @@ export class InteractionManager {
   }
 
   /**
-   * Start one attempt per mode change. Attempts may overlap, and that is the
-   * point: a slow `safety` verdict for an old mode must not delay the `auto`
-   * switch that supersedes it. CAS makes exactly one attempt win and the rest
-   * report `409/410/404`, which is expected coordination rather than failure.
+   * Start one attempt per mode change. CAS makes exactly one attempt win and
+   * the rest report `409/410/404`, which is expected coordination rather than
+   * failure.
    */
   private scheduleReconsider(request: ApprovalRequest, publish?: () => void): void {
     void this.reconsider(request.sessionId, request.approvalId, request.epoch, request.workerGeneration, publish)
@@ -119,8 +116,7 @@ export class InteractionManager {
 
   /**
    * Answer one pending execution approval through the same CAS path a user
-   * reply takes. `auto` accepts at once; `safety` asks the Host safety net
-   * first, and a hold or an unavailable verdict leaves the request on screen.
+   * reply takes. `auto` accepts at once; `ask` leaves the request on screen.
    * Questions, plan review, native grants and capability prompts never reach
    * here.
    */
@@ -162,22 +158,7 @@ export class InteractionManager {
     if (!state) return;
     // An explicit policy deny is the last word: no mode may approve its target.
     if (this.matchingPolicy(sessionId, state.workspaceId, pending.record.target)?.decision === 'deny') { ensurePublished(); return; }
-    if (mode === 'safety') {
-      const verdict = await this.permission.evaluate(sessionId, pending.request).catch(() => 'unavailable' as const);
-      if (verdict !== 'accept') { ensurePublished(); return; }
-      // The mode, the record and the worker may all have changed while the
-      // safety net ran; only a still-pending, still-current record is approved.
-      const latest = this.pendingExecutionApproval(sessionId, approvalId, epoch, generation);
-      if (!latest) return;
-      const reread = await this.permission.resolveMode(sessionId, latest.request).catch(() => 'ask' as const);
-      if (reread !== mode) { ensurePublished(); return; }
-      if (this.matchingPolicy(sessionId, latest.state.workspaceId, latest.record.target)?.decision === 'deny') { ensurePublished(); return; }
-      // The policy answers the request it just accepted; there was never a card.
-      await this.resolveApproval(sessionId, approvalId, {
-        decision: 'approve', version: latest.request.version, epoch, workerGeneration: generation,
-      });
-      return;
-    }
+
     // `auto` answers before publication: no card is ever advertised or resolved.
     await this.resolveApproval(sessionId, approvalId, {
       decision: 'approve', version: pending.request.version, epoch, workerGeneration: generation,

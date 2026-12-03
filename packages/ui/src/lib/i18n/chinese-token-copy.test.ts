@@ -49,7 +49,6 @@ const CREDENTIAL_ALLOWLIST: Record<string, true> = {
   'settings.gitlab.status.tokenRejected': true,
   'settings.gitlab.token.label': true,
   'settings.gitlab.token.info': true,
-  'settings.classification.custom.key.info': true,
   'settings.integrations.guests.info': true,
   'settings.integrations.guests.field.token': true,
   'settings.integrations.guests.field.token.info': true,
@@ -89,7 +88,6 @@ function isCredentialKey(key: string): boolean {
     key.startsWith('settings.remoteInstances.') ||
     key.startsWith('settings.sourceControl.') ||
     key.startsWith('settings.gitlab.') ||
-    key.startsWith('settings.routing.token.') ||
     key.startsWith('mobile.connect.') ||
     key.startsWith('settings.providers.page.quotaCredentials.')
   );

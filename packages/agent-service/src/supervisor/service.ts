@@ -16,7 +16,7 @@ import type {
   ShellJob, ShellSnapshot, ShellOutput, ShellStopResult, ShellStreamResponse, ShellStdinResult, SkillsCatalogState, SkillsApplyResult, SkillExpandResult, SkillInstallResult,
   ProviderAccounts, ProviderAccountSelection, ProviderOAuthMethods, ProviderOAuthResult, ProviderModelDiscoveryResult, ProviderModelEnrichResult, ProviderConfigurationRead,
   CacheWarmingState, CacheWarmingApplyResult, SessionCacheWarmingState, SessionCacheWarmingApplyResult, OmpSettingsState,
-  UsageStats, UsageToolsResponse, ImageGenerateResult, ImageModelMutationResult,
+  UsageStats, UsageToolsResponse, ImageGenerateResult, ImageModelMutationResult, JudgmentResponseBody,
   WebSearchConfigState, WebSearchMutationResult,
   PluginCatalogState, PluginLifecycleState, PluginMutationResult, PluginDoctorResult, PluginMarketplaceState,
   PluginUpdateCheckResult, PluginUpgradePreviewResult, PluginMarketplaceSources,
@@ -98,7 +98,7 @@ type ServiceResponse =
   | CacheWarmingState | CacheWarmingApplyResult | SessionCacheWarmingState | SessionCacheWarmingApplyResult | OmpSettingsState
   | WebSearchConfigState | WebSearchMutationResult
   | { sessionId: string; permissionMode: PermissionMode }
-  | CompletionResult | CompletionCancelResult | UsageStats | UsageToolsResponse | ImageGenerateResult | ImageModelMutationResult
+  | CompletionResult | CompletionCancelResult | UsageStats | UsageToolsResponse | ImageGenerateResult | ImageModelMutationResult | JudgmentResponseBody
   | PrivateCredentialResolveResult | PrivateCredentialHandoffResult
   | BehaviorFileCatalog | CommandCatalogState | PromptTemplateCatalogState | FileResourceSkillCatalog | FileResourceExpandResult | FileResourcePromptInputResult
   | { sources: SkillSourceRevisions }

@@ -114,10 +114,9 @@ import { createApnsRuntime } from './lib/notifications/apns-runtime.js';
 import { createNotificationTemplateRuntime } from './lib/notifications/template-runtime.js';
 import { createCanonicalQueueRuntime, createPromptQueueStore, registerCanonicalQueueRoutes } from './lib/message-queue/runtime.js';
 import { createDispatchResultsRuntime } from './lib/dispatch-results/runtime.js';
-import { createRoutingRuntime } from './lib/routing/runtime.js';
 import { registerHostPermissionRuntime } from './lib/permission-auto-accept/host-channel.js';
 import { createPermissionAutoAcceptRuntime } from './lib/permission-auto-accept/runtime.js';
-import { createJevClient } from './lib/routing/jev.js';
+import { createHostJudge } from './lib/host/judgment.js';
 import { createSessionWorkRuntime } from './lib/session-work/runtime.js';
 import { createSelectedUsageQuota } from './lib/quota/selected-usage.js';
 import { createCanonicalActivityProbe } from './lib/session-work/activity-probe.js';
@@ -1094,21 +1093,10 @@ const receivedPagesRuntime = createReceivedPagesRuntime({
  allowedBases: async () => allowedReceiveBases(await readSettingsFromDiskMigrated().catch(() => null)),
  broadcast: (event) => broadcastOhPiChamberUiEvent(event),
 });
-const routingRuntime = createRoutingRuntime({
- dataDir: OHPICHAMBER_DATA_DIR,
- service: hostAgentRuntime.service,
- resolveWorkspaceScope: hostAgentRuntime.resolveWorkspaceScope,
- resolveSessionScope: hostAgentRuntime.resolveSessionScope,
- resolveCredential,
- broadcastGlobalUiEvent: broadcastOhPiChamberUiEvent,
-});
-
 const permissionAutoAcceptRuntime = createPermissionAutoAcceptRuntime({
  readSettingsFromDiskMigrated,
  persistSettings,
  broadcastGlobalUiEvent: broadcastOhPiChamberUiEvent,
- evaluatePermission: (permission, directory) => routingRuntime.evaluatePermission(permission, directory),
- resolveLegacyEnabledMode: async () => ((await routingRuntime.legacySafetyNetEnabled()) ? 'safety' : 'auto'),
  resolveSessionParent: async (sessionId) => {
   try {
    const response = await hostAgentRuntime.service.request(`/api/agent/v1/sessions/${encodeURIComponent(sessionId)}`);
@@ -1153,8 +1141,7 @@ const sessionWorkRuntime = createSessionWorkRuntime({
  activityProbe: createCanonicalActivityProbe({ service: hostAgentRuntime.service }),
  sessionService: ohPiChamberSessionService,
  resolveSessionScope: hostAgentRuntime.resolveSessionScope,
- classifierEndpoint: (workspaceId) => routingRuntime.classifierEndpoint(workspaceId),
- jev: createJevClient(),
+ judge: createHostJudge(hostAgentRuntime.service, 'session-work'),
  readMetadata: (sessionID) => sessionMetadataStore.get(sessionID),
  updateMetadata: updateSessionMetadataWith,
  isSessionArchived: (sessionID) => archiveStore.isArchived(sessionID),
@@ -1441,7 +1428,6 @@ const scheduledTasksRuntime = createScheduledTasksRuntime({
 });
 const hostPromptDeliveryRuntime = createHostPromptDeliveryRuntime({
  resolveSessionScope: hostAgentRuntime.resolveHostSessionScope,
- routingRuntime,
  sessionKnowledgeRuntime,
  scheduledTasksRuntime,
  sessionRuntime,
@@ -2183,7 +2169,6 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   worktreeLeaseControl,
   worktreeArchiveSessionService: ohPiChamberSessionService,
   messageQueueRuntime,
-  routingRuntime,
   permissionAutoAcceptRuntime,
  });
  guestSurfaceRuntime = createGuestSurfaceRuntime({

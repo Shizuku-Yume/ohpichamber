@@ -1,14 +1,12 @@
 import React from 'react';
 import { SettingsCheckboxRow, SettingsInset, SettingsSection } from '@/components/sections/shared/SettingsSection';
-import { JevAccessNote } from '@/components/sections/classification/JevAccessNote';
 import { useI18n } from '@/lib/i18n';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { selectSafetyNetAvailable, useRoutingStore } from '@/stores/useRoutingStore';
 import { updateDesktopSettings } from '@/lib/persistence';
 /**
- * "In work": the sidebar block and the Track / Done actions, and whether Jev
- * moves sessions in on its own. Jev runs on the OhPiChamber server.
+ * "In work": the sidebar block and the Track / Done actions, and whether the
+ * judge model moves sessions in on its own.
  */
 export const SessionWorkSettings: React.FC = () => {
   const { t } = useI18n();
@@ -26,8 +24,6 @@ export const SessionWorkSettings: React.FC = () => {
     useSessionDisplayStore.getState().setShowSubagentSessions(value);
     void updateDesktopSettings({ sidebarShowSubagentSessions: value });
   }, []);
-  const jevAvailable = useRoutingStore(selectSafetyNetAvailable);
-
   return (
     <SettingsSection
       title={t('settings.ohpichamber.sessionWork.title')}
@@ -61,14 +57,13 @@ export const SessionWorkSettings: React.FC = () => {
       <SettingsInset className="space-y-0">
         <SettingsCheckboxRow
           settingsItem="sessions.work-auto-open"
-          checked={enabled && jevAvailable && autoOpen}
+          checked={enabled && autoOpen}
           onChange={setAutoOpen}
-          disabled={!enabled || !jevAvailable}
+          disabled={!enabled}
           label={t('settings.ohpichamber.sessionWork.field.autoOpen')}
           ariaLabel={t('settings.ohpichamber.sessionWork.field.autoOpen')}
           info={t('settings.ohpichamber.sessionWork.field.autoOpenInfo')}
         />
-        <JevAccessNote />
       </SettingsInset>
     </SettingsSection>
   );

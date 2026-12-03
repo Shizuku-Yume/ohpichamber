@@ -254,7 +254,6 @@ const {
 const { invalidateConfigCatalogsForReload } = await import('./config/catalogLifecycle');
 const { useSelectionStore } = await import('@/sync/selection-store');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
-const { useRoutingStore } = await import('@/stores/useRoutingStore');
 const { useUIStore } = await import('@/stores/useUIStore');
 let testRuntime = 0;
 
@@ -266,7 +265,6 @@ test('configuration subscriptions stay singleton when setup is called again', as
   const subscriptions = [
     spyOn(configSync, 'subscribeToConfigChanges'),
     spyOn(useDirectoryStore, 'subscribe'),
-    spyOn(useRoutingStore, 'subscribe'),
     spyOn(useUIStore, 'subscribe'),
     spyOn(useConfigStore, 'subscribe'),
   ];
@@ -1033,15 +1031,15 @@ describe('useConfigStore provider persistence', () => {
     expect(persisted.state.directoryScoped[DIRECTORY].selectedProviderId).toBe('');
   });
 
-  test('following a session agent switch keeps Auto and the effort on screen', () => {
+  test('following a session agent switch keeps the model and the effort on screen', () => {
     useSessionUIStore.setState({ currentSessionId: 'ses_follow_agent' });
     seedAgentCatalog([testAgent('plan', { model: { providerId: 'openai', modelId: 'gpt-5.5' } })], DIRECTORY);
     useConfigStore.setState({
       activeDirectoryKey: DIRECTORY,
       providers: [provider('openai', 'gpt-5.5', ['low', 'high'])],
 
-      currentProviderId: 'ohpichamber',
-      currentModelId: 'auto',
+      currentProviderId: 'openai',
+      currentModelId: 'gpt-5.5',
       currentVariant: 'low',
       currentVariantSelection: { override: 'low', inherited: undefined },
       directoryScoped: {},
@@ -1051,7 +1049,7 @@ describe('useConfigStore provider persistence', () => {
 
     const state = useConfigStore.getState();
     expect(state.currentAgentName).toBe('plan');
-    expect([state.currentProviderId, state.currentModelId, state.currentVariant]).toEqual(['ohpichamber', 'auto', 'low']);
+    expect([state.currentProviderId, state.currentModelId, state.currentVariant]).toEqual(['openai', 'gpt-5.5', 'low']);
     expect(useSelectionStore.getState().getSessionAgentSelection('ses_follow_agent')).toBe('plan');
   });
 
@@ -2728,51 +2726,6 @@ describe('useConfigStore provider persistence', () => {
 
   test('defaults to disabled until the user enables it', () => {
     expect(useConfigStore.getState().ttsChunkedMode).toBe(false);
-  });
-});
-
-describe('stale Auto selection', () => {
-  const AUTO = { currentProviderId: 'ohpichamber', currentModelId: 'auto' };
-
-  beforeEach(() => {
-    useUIStore.setState({ routingFeatureAvailable: false });
-    useRoutingStore.getState().resetForRuntime();
-    useConfigStore.setState({ settingsDefaultsLoaded: true });
-  });
-
-  test('a manual Auto pick is replaced on providers load when this server has no routing', async () => {
-    useConfigStore.setState({ ...AUTO, selectionSource: 'manual' });
-    await useConfigStore.getState().loadProviders({ directory: DIRECTORY });
-    expect(useConfigStore.getState().currentProviderId).not.toBe('ohpichamber');
-    expect(useConfigStore.getState().currentModelId).not.toBe('auto');
-  });
-
-  test('Auto survives while routing readiness is unknown and while it is ready', async () => {
-    useUIStore.setState({ routingFeatureAvailable: true });
-    useConfigStore.setState({ ...AUTO, selectionSource: 'manual', providers: [provider('live')], providersLoaded: true });
-    useConfigStore.getState().dropStaleAutoSelection();
-    expect(useConfigStore.getState().currentModelId).toBe('auto');
-
-    useRoutingStore.setState({ loaded: true, available: true, autoReady: true, tokenPresent: true });
-    useConfigStore.getState().dropStaleAutoSelection();
-    expect(useConfigStore.getState().currentModelId).toBe('auto');
-  });
-
-  test('Auto is dropped, and the session pick overwritten, once routing reports not ready', () => {
-    useUIStore.setState({ routingFeatureAvailable: true });
-    useRoutingStore.setState({ loaded: true, available: true, autoReady: false, tokenPresent: false });
-    const sessionId = 'ses_auto';
-    useSessionUIStore.setState({ currentSessionId: sessionId });
-    useSelectionStore.getState().saveSessionModelSelection(sessionId, 'ohpichamber', 'auto');
-    useConfigStore.setState({ ...AUTO, selectionSource: 'manual', providers: [provider('live')], providersLoaded: true });
-
-    useConfigStore.getState().dropStaleAutoSelection();
-
-    const state = useConfigStore.getState();
-    expect(state.currentProviderId).toBe('live');
-    expect(state.currentModelId).toBe('live-model');
-    expect(state.selectionSource).toBe('auto');
-    expect(useSelectionStore.getState().getSessionModelSelection(sessionId)).toEqual({ providerId: 'live', modelId: 'live-model' });
   });
 });
 

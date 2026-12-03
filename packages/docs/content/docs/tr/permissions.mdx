@@ -1,9 +1,9 @@
 ---
-title: İzinler ve güvenlik ağı
+title: İzinler
 description: Ajanın sormadan ne kadar şey yapabileceğini oturum bazında seçin.
 ---
 
-# İzinler ve güvenlik ağı
+# İzinler
 
 Ajanın yaptığı her eylem (bir komut çalıştırmak, bir dosyayı düzenlemek, bir MCP aracını çağırmak, bir sayfa getirmek) Host yetkilendiricisi ve Agent Service worker politikası tarafından değerlendirilir. OhPiChamber'ın izin modları, bir eylem onay gerektirdiğinde ne olacağına karar verir.
 
@@ -17,12 +17,11 @@ Host Gateway, dosya sistemi erişimini proje dizinine göre doğrular. Proje kö
 
 Bir ajanın görebileceği ve çağırabileceği araçları yapılandırmak için **Ayarlar → Agent'ler** altındaki **izin verilen araçlar** (allowed tools) alanını kullanın. Yeni oturumlar için varsayılan izin modunu seçmek için **Ayarlar → Session'lar** bölümünü kullanın.
 
-## Üç mod
+## İki mod
 
 | Mod | "ask"a kim yanıt verir |
 | --- | --- |
 | **Her seferinde sor** | Siz. Her istek yanıtınızı bekler. |
-| **Güvenlik ağı** | Jev rutin eylemleri geçirir, riskli olanları size bırakır. |
 | **Her şeyi kabul et** | OhPiChamber, her zaman evet. Her isteğe kontrol yapılmadan hemen izin verilir. |
 
 **Her şeyi kabul et** başka bir şeye ihtiyaç duymaz: Bu mod her "ask"ı basitçe izin verilmiş sayar. Göreve güvendiğinizde ve kesintiye uğramak istemediğinizde kullanın.
@@ -34,14 +33,6 @@ Bir ajanın görebileceği ve çağırabileceği araçları yapılandırmak içi
 
 Alt ajanlar, kendilerini başlatan oturumu izler.
 
-## Güvenlik ağı
-
-Bu modda OhPiChamber her istek için [Jev](/tr/classification-providers/)'e sorar: Bu rutin mi, yoksa karar sizin mi olmalı? Okuma, derleme, testleri çalıştırma, proje dosyalarını düzenleme ve sıradan commit'ler geçer. Git geçmişini yeniden yazmak, veri silmek, sistemi değiştirmek, deploy etmek, bir yerde bir şey yayımlamak ya da dosyaları dışarı göndermek, belirsiz olan her şey gibi sizi bekler.
-
-Beklemeye alınan bir istek, olağan izin kartını bir satır fazlasıyla gösterir: **Güvenlik ağı bu eylemi karar vermeniz için beklemeye aldı** ve eylemin türü. Jev dört saniye içinde yanıt vermezse eylem yine sizi bekler. Güvenlik ağı, kontrol başarısız oldu diye hiçbir şeye izin vermez.
-
-Güvenlik ağının bir [sınıflandırma sağlayıcısına](/tr/classification-providers/) ihtiyacı vardır. Sağlayıcı yoksa kalkan düğmesi bu modu atlar ve ayarlarda devre dışı görünür.
-
 ## Siz yokken de çalışır
 
 Mod OhPiChamber sunucusunda yaşar; sekmeyi kapattığınızda ya da telefonunuzu kilitlediğinizde isteklere yanıt vermeye devam eder ve yeniden başlatmalardan sonra da korunur.
@@ -49,5 +40,4 @@ Mod OhPiChamber sunucusunda yaşar; sekmeyi kapattığınızda ya da telefonunuz
 
 ## İlgili
 
-- [Sınıflandırma sağlayıcıları (Jev)](/tr/classification-providers/): güvenlik ağının arkasındaki modeli kurun
 - [Bildirimler](/tr/notifications/): bir istek sizi beklediğinde haberdar olun

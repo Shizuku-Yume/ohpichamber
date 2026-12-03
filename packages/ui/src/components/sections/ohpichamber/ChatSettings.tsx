@@ -18,7 +18,6 @@ import { SortableTabsStrip, type SortableTabsStripItem } from '@/components/ui/s
 import { useOmpPageSettings } from '@/components/sections/shared/useOmpPageSettings';
 import { OmpRowControl } from '@/components/sections/shared/OmpRowControl';
 import { SettingsSection, SettingsFieldRow, SettingsCheckboxRow, SettingsChipGroup, SettingsControlGroup, SettingsRadioGroup, SettingsRadioOption, SettingsNewBadge, SETTINGS_NUMBER_STEPPER_ROW_CLASS, SETTINGS_NUMBER_UNIT_CLASS, SETTINGS_SPACE_CHECKBOX_CLASS, SETTINGS_SPACE_ROW_CLASS, SETTINGS_WIDTH_SELECT_CLASS } from '@/components/sections/shared/SettingsSection';
-import { JevAccessNote } from '@/components/sections/classification/JevAccessNote';
 import { useDeviceInfo } from '@/lib/device';
 import { useI18n, type I18nKey } from '@/lib/i18n';
 import {
@@ -30,7 +29,6 @@ import {
 import { updateDesktopSettings } from '@/lib/persistence';
 import { useInputHistoryStore } from '@/stores/useInputHistoryStore';
 import { useMessageQueueStore, type FollowUpBehavior } from '@/stores/messageQueueStore';
-import { selectSafetyNetAvailable, useRoutingStore } from '@/stores/useRoutingStore';
 import { DEFAULT_SELECTION_APPROVAL_TEXT, useUIStore } from '@/stores/useUIStore';
 
 import { MessageSearchSettings } from './MessageSearchSettings';
@@ -782,8 +780,6 @@ const AssistanceTab: React.FC = () => {
   );
   const sessionReviewOfferEnabled = useUIStore((state) => state.sessionReviewOfferEnabled);
   const setSessionReviewOfferEnabled = useUIStore((state) => state.setSessionReviewOfferEnabled);
-  const jevAvailable = useRoutingStore(selectSafetyNetAvailable);
-
   return (
     <>
       <SettingsSection
@@ -854,13 +850,11 @@ const AssistanceTab: React.FC = () => {
           />
         </SettingsFieldRow>
         <SettingsCheckboxRow
-          checked={jevAvailable && sessionReviewOfferEnabled}
+          checked={sessionReviewOfferEnabled}
           onChange={setSessionReviewOfferEnabled}
-          disabled={!jevAvailable}
           label={t('settings.ohpichamber.visual.field.sessionReviewOffer')}
           ariaLabel={t('settings.ohpichamber.visual.field.sessionReviewOffer')}
           info={t('settings.ohpichamber.visual.field.sessionReviewOfferInfo')}
-          footer={<JevAccessNote />}
           settingsItem="chat.session-review-offer"
         />
       </SettingsSection >

@@ -120,59 +120,10 @@ const limitFailoverSchema = z.discriminatedUnion('kind', [
 ]);
 type LimitFailoverEvent = { type: 'limit-failover'; failover: z.infer<typeof limitFailoverSchema> };
 
-const routingUpdatedSchema = z.object({
- available: z.boolean(),
- autoReady: z.boolean(),
- jevAvailable: z.boolean().default(true),
- tokenPresent: z.boolean(),
- jevSource: z.enum(['typesafe', 'zen-free']),
-});
-
-const routingDecisionSchema = z.object({
- sessionId: z.string().min(1),
- at: z.number(),
- category: z.string().nullable(),
- confidence: z.number(),
- reason: z.enum(['routed', 'low-confidence', 'unknown-category', 'error', 'not-ready']),
- providerID: z.string().optional(),
- modelID: z.string().optional(),
- variant: z.string().nullable().optional(),
- agent: z.string().nullable().optional(),
- error: z.string().optional(),
-});
-
-const routingPermissionHeldSchema = z.object({
- permissionId: z.string().min(1),
- sessionId: z.string().min(1),
- directory: z.string().nullable().default(null),
- score: z.number(),
- kind: z.string().nullable(),
-});
-
-const routingSafetySkippedSchema = z.object({
- permissionId: z.string().min(1),
- sessionId: z.string().min(1),
- directory: z.string().nullable().default(null),
- error: z.string(),
-});
-
-type RoutingUpdatedEvent = { type: 'routing-updated' } & z.infer<typeof routingUpdatedSchema>;
-type RoutingDecisionEvent = { type: 'routing-decision'; decision: z.infer<typeof routingDecisionSchema> };
-type RoutingPermissionHeldEvent = { type: 'routing-permission-held' } & z.infer<typeof routingPermissionHeldSchema>;
-type RoutingSafetySkippedEvent = { type: 'routing-safety-skipped' } & z.infer<typeof routingSafetySkippedSchema>;
-
 const permissionPolicyEventSchema = z.discriminatedUnion('type', [
  z.object({
   type: z.literal('ohpichamber:permission-auto-accept.updated'),
   properties: permissionPolicyWireSchema,
- }),
- z.object({
-  type: z.literal('ohpichamber:permission-auto-accept.left-for-user'),
-  properties: z.object({
-   permissionId: z.string().min(1),
-   sessionId: z.string().min(1),
-   directory: z.string().nullable(),
-  }),
  }),
 ]);
 export type PermissionPolicySyncEvent = z.infer<typeof permissionPolicyEventSchema>;
@@ -219,10 +170,6 @@ type OhPiChamberEvent =
  | TrackedItemsChangedEvent
  /** An agent turn finished in `directory`; its branches may have a new pull request. */
  | { type: 'source-control-activity'; directory: string }
- | RoutingUpdatedEvent
- | RoutingDecisionEvent
- | RoutingPermissionHeldEvent
- | RoutingSafetySkippedEvent
  | MessageQueueUpdatedEvent
  | PrWatchUpdatedEvent
  | ExtensionWaitsUpdatedEvent
@@ -593,7 +540,7 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   return;
  }
 
- if (envelope.type === 'ohpichamber:permission-auto-accept.updated' || envelope.type === 'ohpichamber:permission-auto-accept.left-for-user') {
+ if (envelope.type === 'ohpichamber:permission-auto-accept.updated') {
   const parsed = permissionPolicyEventSchema.safeParse(envelope);
   if (parsed.success) {
    for (const listener of listeners) listener({ type: 'permission-policy', event: parsed.data });
@@ -605,29 +552,9 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   return;
  }
 
- if (envelope.type === 'ohpichamber:routing.updated') {
-  const parsed = routingUpdatedSchema.safeParse(envelope.properties);
-  if (parsed.success) for (const listener of listeners) listener({ type: 'routing-updated', ...parsed.data });
-  return;
- }
 
- if (envelope.type === 'ohpichamber:routing.decision') {
-  const parsed = routingDecisionSchema.safeParse(envelope.properties);
-  if (parsed.success) for (const listener of listeners) listener({ type: 'routing-decision', decision: parsed.data });
-  return;
- }
 
- if (envelope.type === 'ohpichamber:routing.permission-held') {
-  const parsed = routingPermissionHeldSchema.safeParse(envelope.properties);
-  if (parsed.success) for (const listener of listeners) listener({ type: 'routing-permission-held', ...parsed.data });
-  return;
- }
 
- if (envelope.type === 'ohpichamber:routing.safety-skipped') {
-  const parsed = routingSafetySkippedSchema.safeParse(envelope.properties);
-  if (parsed.success) for (const listener of listeners) listener({ type: 'routing-safety-skipped', ...parsed.data });
-  return;
- }
 
  if (envelope.type === 'ohpichamber:plan-open-request') {
   const parsed = planOpenRequestSchema.safeParse(envelope.properties);

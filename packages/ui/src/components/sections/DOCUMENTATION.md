@@ -159,7 +159,6 @@ Custom agents remain editable, renameable, and deletable in `agents/AgentsPage.t
 - Settings project selection leaves the chat, session list, and file tree unchanged; provider detail selection is page-local.
 - Renaming a skill moves its directory in place to preserve supporting files.
 - Snippet editors reset when switching snippets or drafts (including a new draft reusing a discarded name), preserve edits when refreshing the same file, and select an async create result only while that draft remains active.
-- Routing saves serialize against the starting runtime (dropping pending saves on runtime switch), update only idle drafts, and preserve trailing whitespace when a response only trims the current draft; Routing prefills its initial fallback only from a concrete session-default model (never Auto).
 - Existing `AGENTS.md` content (including empty files) is authoritative on disk. Window focus/visibility refreshes `AGENTS.md` while preserving dirty drafts and passes `expectedContent` on PUT so external edits return `409` instead of overwriting.
 
 ### Provider configuration and authentication
@@ -196,7 +195,6 @@ Custom agents remain editable, renameable, and deletable in `agents/AgentsPage.t
 - Shortcut recording suspends the global/in-app registry and cancels armed sequences before field handlers; recorded `Escape` stays in the recorder. Global shortcuts allow one chord (all 4 modifiers + key); in-app shortcuts allow sequences with a smaller simultaneous-key cap. `mod` maps to Command on macOS and Control elsewhere; non-macOS Meta maps to `super`.
 - The reset dialog stays mounted when its trigger disappears after reset so it can finish closing.
 - Passkeys are web-only. Capacitor uses native notification permissions, suppresses focused notifications, and uses generic notification text.
-- Classification, goal automation, and per-session warming require an OhPiChamber server. Unavailable classification shows the server's effective safety-mode and goal-checker fallback without erasing the saved choice; admin-pinned endpoints stay read-only, and empty custom-endpoint keys keep the saved key (including draft tests).
 - Server-persisted language survives cleared browser storage and syncs across clients.
 - Session defaults preserve manual chat models and pinned agent models; offered choices require verified credentials and the live catalog. Thinking levels reset when changing models; clearing the goal-model picker returns to the small model.
 - Walkthrough models exclude only explicit lack of structured output; missing metadata keeps models eligible.
@@ -239,13 +237,9 @@ Custom agents remain editable, renameable, and deletable in `agents/AgentsPage.t
 - `SettingsNewBadge` reads the Settings device context and stays hidden outside it.
 - Disabled subcontrols preserve layout space so toggling does not shift neighboring rows.
 - Project setup's personal-only mode omits team setup commands while keeping team teardown commands; migrating notes/todos between local and repository storage delegates to the server.
-- Model-picker Auto appears only for routing-processed selections; routing categories and fallback selections require concrete models, and compact triggers retain accessible names.
+- Model-picker compact triggers retain accessible names.
 - Phone workspace tabs are device-local and keep at least one visible tab; plain Settings page titles remain accessible focus targets when the mobile header already names them.
 - The floating Settings close button reserves scrollbar clearance (`settingsScrollbarClearance.ts`).
-
-### Why Jev has a dedicated page
-
-Jev answers OhPiChamber classification requests and the server owns its selection and keys. A dedicated Gemini key enables Jev without enabling Gemini chat models.
 
 ### Why settings links use text color and not the accent
 

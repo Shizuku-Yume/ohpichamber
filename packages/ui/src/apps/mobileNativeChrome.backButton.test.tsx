@@ -26,7 +26,6 @@ for (const [folder, names] of [
  ['snippets', ['SnippetsSidebar', 'SnippetsPage']],
  ['git-identities', ['GitPage']],
  ['integrations', ['IntegrationsPage']],
- ['routing', ['RoutingPage']],
  ['extensions', ['ExtensionsPage']],
  ['ohpichamber', ['OhPiChamberPage', 'AboutSettings']],
 ] as const) {

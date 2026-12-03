@@ -12,15 +12,9 @@ import { refreshKnownProviderDirectories } from "./providers";
 import { useDirectoryStore } from "@/stores/useDirectoryStore";
 import { toDirectoryKey, toConfigDirectoryKey } from "./directories";
 import { markStartupTrace } from "@/lib/startupTrace";
-import { useRoutingStore } from "@/stores/useRoutingStore";
-import { useUIStore } from "@/stores/useUIStore";
 
 let unsubscribeConfigStoreChanges: (() => void) | null = null;
 let unsubscribeConfigStoreDirectoryChanges: (() => void) | null = null;
-// Auto is only a model while the server says so. Whenever that answer changes
-// (routing state loaded or updated, the feature flag learned from settings,
-// settings defaults loaded), a selection this server cannot honour is replaced.
-let unsubscribeConfigStoreRoutingChanges: (() => void) | null = null;
 let runtimeSubscribed = false;
 export const subscribeConfigRuntimeChanges = (): void => {
     if (runtimeSubscribed) return;
@@ -109,24 +103,5 @@ export const subscribeConfigStoreChanges = (): void => {
             void hydrateConfigCatalogFromCache(toConfigDirectoryKey(state.currentDirectory));
             void useConfigStore.getState().activateDirectory(state.currentDirectory);
         });
-    }
-
-    // Auto is only a model while the server says so. Whenever that answer changes
-    // (routing state loaded or updated, the feature flag learned from settings,
-    // settings defaults loaded), a selection this server cannot honour is replaced.
-    if (typeof window !== "undefined" && !unsubscribeConfigStoreRoutingChanges) {
-        const drop = () => useConfigStore.getState().dropStaleAutoSelection();
-        const unsubscribeRouting = useRoutingStore.subscribe(drop);
-        const unsubscribeUi = useUIStore.subscribe((state, prevState) => {
-            if (state.routingFeatureAvailable !== prevState.routingFeatureAvailable) drop();
-        });
-        const unsubscribeSelf = useConfigStore.subscribe((state, prevState) => {
-            if (state.settingsDefaultsLoaded && !prevState.settingsDefaultsLoaded) drop();
-        });
-        unsubscribeConfigStoreRoutingChanges = () => {
-            unsubscribeRouting();
-            unsubscribeUi();
-            unsubscribeSelf();
-        };
     }
 };

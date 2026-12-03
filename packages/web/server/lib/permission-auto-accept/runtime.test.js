@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createPermissionAutoAcceptRuntime, registerPermissionAutoAcceptRoutes } from './runtime.js';
 
-const createRuntime = ({ stored, evaluatePermission, broadcastGlobalUiEvent, resolveSessionParent, onSessionPolicyChanged, beforePersist } = {}) => {
+const createRuntime = ({ stored, broadcastGlobalUiEvent, resolveSessionParent, onSessionPolicyChanged, beforePersist } = {}) => {
   let settings = stored ?? { permissionAutoAccept: { sessions: {} } };
   const runtime = createPermissionAutoAcceptRuntime({
     readSettingsFromDiskMigrated: async () => settings,
@@ -10,7 +10,6 @@ const createRuntime = ({ stored, evaluatePermission, broadcastGlobalUiEvent, res
       settings = { ...settings, ...changes };
     },
     broadcastGlobalUiEvent,
-    evaluatePermission,
     resolveSessionParent,
     onSessionPolicyChanged,
   });
@@ -36,11 +35,11 @@ const respond = () => {
 describe('permission auto-accept runtime', () => {
   it('persists explicit session modes and answers the pre-modes on/off shape', async () => {
     const { runtime, getSettings } = createRuntime();
-    const first = await runtime.setSessionPolicy('root', 'safety');
-    expect(first).toMatchObject({ modes: { root: 'safety' }, sessions: { root: true }, revision: 1 });
+    const first = await runtime.setSessionPolicy('root', 'auto');
+    expect(first).toMatchObject({ modes: { root: 'auto' }, sessions: { root: true }, revision: 1 });
     const second = await runtime.setSessionPolicy('manual', 'ask');
-    expect(second).toMatchObject({ modes: { root: 'safety', manual: 'ask' }, sessions: { root: true, manual: false }, revision: 2 });
-    expect(getSettings().permissionAutoAccept).toEqual({ sessions: { root: 'safety', manual: 'ask' }, revision: 2 });
+    expect(second).toMatchObject({ modes: { root: 'auto', manual: 'ask' }, sessions: { root: true, manual: false }, revision: 2 });
+    expect(getSettings().permissionAutoAccept).toEqual({ sessions: { root: 'auto', manual: 'ask' }, revision: 2 });
     // A restarted runtime reads the same policy.
     const restarted = createRuntime({ stored: getSettings() });
     await expect(restarted.runtime.load()).resolves.toEqual(second);
@@ -54,13 +53,26 @@ describe('permission auto-accept runtime', () => {
     await expect(runtime.setSessionPolicy('bad', 'always')).rejects.toThrow(TypeError);
   });
 
+  it('reads a stored safety mode as ask, migrating on read', async () => {
+    // The retired safety mode never survives a read: it is the explicit
+    // migration the cleanup promises, on both the policy and the default.
+    const { runtime, getSettings } = createRuntime({ stored: { permissionAutoAccept: { sessions: { root: 'safety' } } } });
+    await expect(runtime.resolveSessionMode('root', '/repo')).resolves.toBe('ask');
+    await expect(runtime.isPermissionAutoAnswered('root', 'unseen', '/repo')).resolves.toBe(false);
+    // Writing safety through the legacy API persists ask, never safety.
+    await runtime.setSessionPolicy('manual', 'safety');
+    expect(getSettings().permissionAutoAccept.sessions.manual).toBe('ask');
+    const restarted = createRuntime({ stored: getSettings() });
+    await expect(restarted.runtime.resolveSessionMode('manual', '/repo')).resolves.toBe('ask');
+  });
+
   it('fails closed to ask when the policy cannot be read', async () => {
     const runtime = createPermissionAutoAcceptRuntime({
       readSettingsFromDiskMigrated: async () => { throw new Error('unreadable'); },
       persistSettings: async () => { },
     });
     await expect(runtime.resolveSessionMode('root', '/repo')).resolves.toBe('ask');
-    await expect(runtime.evaluateSessionPermission('root', { approvalId: 'p' }, '/repo')).resolves.toMatchObject({ mode: 'ask', action: 'hold' });
+    await expect(runtime.isPermissionAutoAnswered('root', 'p', '/repo')).resolves.toBe(false);
   });
 
   it('inherits the nearest explicit ancestor mode and fails closed on a failed lookup', async () => {
@@ -71,28 +83,11 @@ describe('permission auto-accept runtime', () => {
     await expect(failing.runtime.resolveSessionMode('unknown-child', '/repo')).resolves.toBe('ask');
   });
 
-  it('accepts automatically in auto and only on a classifier accept in safety', async () => {
-    const broadcastGlobalUiEvent = vi.fn();
-    const { runtime } = createRuntime({ stored: { permissionAutoAccept: { sessions: { auto: 'auto', safe: 'safety' } } }, broadcastGlobalUiEvent });
-    await expect(runtime.evaluateSessionPermission('auto', { approvalId: 'a1' }, '/repo')).resolves.toEqual({ mode: 'auto', action: 'accept' });
-    // No classifier configured: safety holds rather than guessing.
-    await expect(runtime.evaluateSessionPermission('safe', { approvalId: 's1' }, '/repo')).resolves.toEqual({ mode: 'safety', action: 'hold' });
-    expect(broadcastGlobalUiEvent).toHaveBeenCalledWith({
-      type: 'ohpichamber:permission-auto-accept.left-for-user',
-      properties: { permissionId: 's1', sessionId: 'safe', directory: '/repo' },
-    });
-    const accept = createRuntime({ stored: { permissionAutoAccept: { sessions: { safe: 'safety' } } }, evaluatePermission: async () => ({ action: 'accept' }) });
-    await expect(accept.runtime.evaluateSessionPermission('safe', { approvalId: 's2' }, '/repo')).resolves.toEqual({ mode: 'safety', action: 'accept' });
-    // A throwing or holding classifier never accepts.
-    const throwing = createRuntime({ stored: { permissionAutoAccept: { sessions: { safe: 'safety' } } }, evaluatePermission: async () => { throw new Error('jev down'); } });
-    await expect(throwing.runtime.evaluateSessionPermission('safe', { approvalId: 's3' }, '/repo')).resolves.toMatchObject({ action: 'hold' });
-    const holding = createRuntime({ stored: { permissionAutoAccept: { sessions: { safe: 'safety' } } }, evaluatePermission: async () => ({ action: 'hold' }) });
-    await expect(holding.runtime.evaluateSessionPermission('safe', { approvalId: 's4' }, '/repo')).resolves.toMatchObject({ action: 'hold' });
-  });
-
-  it('never answers for an ask session', async () => {
-    const { runtime } = createRuntime({ stored: { permissionAutoAccept: { sessions: { manual: 'ask' } } }, evaluatePermission: async () => ({ action: 'accept' }) });
-    await expect(runtime.evaluateSessionPermission('manual', { approvalId: 'm1' }, '/repo')).resolves.toEqual({ mode: 'ask', action: 'hold' });
+  it('auto-answers exactly in auto mode and never in ask mode', async () => {
+    const { runtime } = createRuntime({ stored: { permissionAutoAccept: { sessions: { auto: 'auto', manual: 'ask' } } } });
+    await expect(runtime.isPermissionAutoAnswered('auto', 'a1', '/repo')).resolves.toBe(true);
+    await expect(runtime.isSessionAutoAccepting('auto', '/repo')).resolves.toBe(true);
+    await expect(runtime.isPermissionAutoAnswered('manual', 'm1', '/repo')).resolves.toBe(false);
     await expect(runtime.isSessionAutoAccepting('manual', '/repo')).resolves.toBe(false);
   });
 
@@ -106,8 +101,12 @@ describe('permission auto-accept runtime', () => {
     const { runtime, getSettings } = createRuntime({ resolveSessionParent: async () => null });
     await expect(runtime.resolveSessionMode('root', '/repo')).resolves.toBe('ask');
     getSettings().permissionDefaultMode = 'auto';
-    await expect(runtime.evaluateSessionPermission('root', { approvalId: 'd1' }, '/repo')).resolves.toEqual({ mode: 'auto', action: 'accept' });
+    await expect(runtime.resolveSessionMode('root', '/repo')).resolves.toBe('auto');
+    await expect(runtime.isPermissionAutoAnswered('root', 'd1', '/repo')).resolves.toBe(true);
     getSettings().permissionDefaultMode = 'ask';
+    await expect(runtime.resolveSessionMode('root', '/repo')).resolves.toBe('ask');
+    // A stored safety default reads as ask.
+    getSettings().permissionDefaultMode = 'safety';
     await expect(runtime.resolveSessionMode('root', '/repo')).resolves.toBe('ask');
     // An explicit mode wins over the default, and the default writes nothing.
     getSettings().permissionDefaultMode = 'auto';
@@ -157,9 +156,16 @@ describe('permission auto-accept runtime', () => {
 
     const putHandler = app.routes.get('PUT /api/permission-auto-accept/sessions/:sessionId');
     const putRes = respond();
-    await putHandler({ params: { sessionId: 'root' }, body: { mode: 'safety', enabled: true, directory: '/repo' } }, putRes);
+    await putHandler({ params: { sessionId: 'root' }, body: { mode: 'auto', enabled: true, directory: '/repo' } }, putRes);
     expect(putRes.statusCode).toBe(200);
-    expect(putRes.body).toEqual({ sessions: { root: true }, modes: { root: 'safety' }, revision: 1 });
+    expect(putRes.body).toEqual({ sessions: { root: true }, modes: { root: 'auto' }, revision: 1 });
+
+    // A legacy safety write migrates to ask rather than persisting safety.
+    const safetyRes = respond();
+    await putHandler({ params: { sessionId: 'legacy-safety' }, body: { mode: 'safety', enabled: true, directory: '/repo' } }, safetyRes);
+    expect(safetyRes.statusCode).toBe(200);
+    expect(safetyRes.body.modes['legacy-safety']).toBe('ask');
+    expect(safetyRes.body.sessions['legacy-safety']).toBe(false);
 
     const legacyRes = respond();
     await putHandler({ params: { sessionId: 'legacy' }, body: { enabled: true } }, legacyRes);
@@ -180,7 +186,7 @@ describe('permission auto-accept runtime', () => {
       },
     });
     await expect(runtime.setSessionPolicy('root', 'auto')).rejects.toThrow('ENOSPC');
-    await expect(runtime.setSessionPolicy('root', 'safety')).resolves.toMatchObject({ modes: { root: 'safety' }, revision: 1 });
-    expect(getSettings().permissionAutoAccept).toEqual({ sessions: { root: 'safety' }, revision: 1 });
+    await expect(runtime.setSessionPolicy('root', 'ask')).resolves.toMatchObject({ modes: { root: 'ask' }, revision: 1 });
+    expect(getSettings().permissionAutoAccept).toEqual({ sessions: { root: 'ask' }, revision: 1 });
   });
 });

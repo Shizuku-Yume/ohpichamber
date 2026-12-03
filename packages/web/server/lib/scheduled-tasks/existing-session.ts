@@ -9,6 +9,7 @@ import { asNonEmptyString } from '../shared/guards.js';
 import { parseJsonObject } from '../shared/json-values.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { ScheduledTask, ScheduledTaskStatePatch, ScheduledTaskStateResult, ScheduledTaskStatus } from '../projects/contracts.js';
+import { normalizeRetiredAutoSendOptions } from '../host/auto-sentinel.js';
 
 export interface ScheduledTaskProvenance {
   projectId: string;
@@ -234,7 +235,7 @@ export const createExistingSessionTasks = ({
       if (await messageQueueRuntime.hasScheduledTask(projectId, task.id)) {
         throw new OhPiChamberControlError('task is already queued', 409);
       }
-      const options = task.execution.useDefaults
+      const options = normalizeRetiredAutoSendOptions(task.execution.useDefaults
         ? { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null }
         : {
           providerId: task.execution.providerID ?? null,
@@ -242,7 +243,7 @@ export const createExistingSessionTasks = ({
           agentId: null,
           variant: task.execution.variant ?? null,
           reasoningEffort: null,
-        };
+        });
       const scheduledTask: ScheduledTaskProvenance = {
         projectId,
         taskId: task.id,

@@ -182,8 +182,11 @@ describe('settings registry', () => {
   test('keeps the Host-owned permission policy as a profile key the server reads back', () => {
     expect(SETTINGS_REGISTRY.permissionAutoAccept.scope).toBe('profile');
     expect(MIRRORED_KEYS).toContain('permissionAutoAccept');
-    const policy = { sessions: { ses_a: 'safety', ses_legacy: true }, revision: 2 };
+    const policy = { sessions: { ses_a: 'auto', ses_legacy: true }, revision: 2 };
     expect(parseSettingsDocument({ permissionAutoAccept: policy })).toEqual({ permissionAutoAccept: policy });
+    // A stored safety entry predates the mode's removal and reads as ask.
+    expect(parseSettingsDocument({ permissionAutoAccept: { sessions: { ses_a: 'safety' }, revision: 2 } }))
+      .toEqual({ permissionAutoAccept: { sessions: { ses_a: 'ask' }, revision: 2 } });
     // An entry that is neither a mode nor a legacy boolean is dropped, never
     // defaulted; the permission runtime fails closed to `ask` for it anyway.
     expect(parseSettingsDocument({ permissionAutoAccept: { sessions: { ses_a: 'always' }, revision: 1 } }))
@@ -191,6 +194,15 @@ describe('settings registry', () => {
     expect(parseSettingsDocument({ permissionAutoAccept: { sessions: {} } }))
       .toEqual({ permissionAutoAccept: { sessions: {}, revision: 0 } });
     expect(parseSettingsDocument({ permissionAutoAccept: 'on' })).toEqual({});
+  });
+
+  test('parses a stored safety permission default mode as ask', () => {
+    // The retired safety mode never survives a read: it parses as ask, matching
+    // the Host migration, while the current modes pass through.
+    expect(parseSettingsDocument({ permissionDefaultMode: 'safety' })).toEqual({ permissionDefaultMode: 'ask' });
+    expect(parseSettingsDocument({ permissionDefaultMode: 'auto' })).toEqual({ permissionDefaultMode: 'auto' });
+    expect(parseSettingsDocument({ permissionDefaultMode: 'ask' })).toEqual({ permissionDefaultMode: 'ask' });
+    expect(parseSettingsDocument({ permissionDefaultMode: 'always' })).toEqual({});
   });
 
   test('applies the server-owned overview feature flag to the UI store', () => {

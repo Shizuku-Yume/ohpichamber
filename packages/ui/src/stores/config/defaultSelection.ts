@@ -2,12 +2,9 @@ import { type ConfigSlice, type DirectoryScopedConfig, type ConfigStore } from "
 import { resolveConfigDirectory, toConfigDirectoryKey, fromDirectoryKey } from "./directories";
 import { useAgentsStore } from "@/stores/useAgentsStore";
 import { getProjectDefaultsForConfigDirectory } from "./projectDefaults";
-import { resolveDefaultAgentModelSelection, readFallbackModelPrefs, resolveProviderModelSelection } from "./selectionResolution";
-import { isStaleAutoSelection } from "./selectors";
-import { useSessionUIStore } from "@/sync/session-ui-store";
-import { useSelectionStore } from "@/sync/selection-store";
+import { resolveDefaultAgentModelSelection, readFallbackModelPrefs } from "./selectionResolution";
 
-export const createDefaultSelection: ConfigSlice<"resolveDirectoryDefaultSelection" | "dropStaleAutoSelection" | "applyDefaultModelAgentSelection"> = (set, get) => ({
+export const createDefaultSelection: ConfigSlice<"resolveDirectoryDefaultSelection" | "applyDefaultModelAgentSelection"> = (set, get) => ({
     resolveDirectoryDefaultSelection: async directory => {
         const configDirectory = resolveConfigDirectory(directory);
         if (!configDirectory) return null;
@@ -37,66 +34,6 @@ export const createDefaultSelection: ConfigSlice<"resolveDirectoryDefaultSelecti
             modelId: resolved.modelId,
             variant: resolved.variant
         };
-    },
-    // Fresh drafts resolve project preferences against the native workspace roster.
-    dropStaleAutoSelection: () => {
-        const current = get();
-        if (!isStaleAutoSelection(current.currentProviderId, current.currentModelId)) return;
-        const projectDefaults = getProjectDefaultsForConfigDirectory(fromDirectoryKey(current.activeDirectoryKey));
-        const resolved = resolveProviderModelSelection({
-            providers: current.providers,
-            settingsDefaultModel: projectDefaults.projectDefaultModel || current.settingsDefaultModel,
-            defaultVariant: projectDefaults.projectDefaultModel ? projectDefaults.projectDefaultVariant : undefined,
-            allowFallback: true,
-            fallbackPrefs: readFallbackModelPrefs()
-        });
-        if (!resolved) return;
-        set(state => {
-            const directoryKey = state.activeDirectoryKey;
-            const baseSnapshot: DirectoryScopedConfig = state.directoryScoped[directoryKey] ?? {
-                providers: state.providers,
-                currentProviderId: state.currentProviderId,
-                currentModelId: state.currentModelId,
-                currentVariant: state.currentVariant,
-                currentAgentName: state.currentAgentName,
-                selectedProviderId: state.selectedProviderId,
-                agentModelSelections: state.agentModelSelections,
-                defaultProviders: state.defaultProviders
-            };
-            const nextSnapshot: DirectoryScopedConfig = {
-                ...baseSnapshot,
-                currentProviderId: resolved.providerId,
-                currentModelId: resolved.modelId,
-                currentVariant: resolved.variant,
-                currentVariantSelection: {
-                    override: undefined,
-                    inherited: resolved.variant
-                },
-                selectionSource: "auto"
-            };
-            return {
-                currentProviderId: resolved.providerId,
-                currentModelId: resolved.modelId,
-                currentVariant: resolved.variant,
-                currentVariantSelection: {
-                    override: undefined,
-                    inherited: resolved.variant
-                },
-                selectionSource: "auto",
-                directoryScoped: {
-                    ...state.directoryScoped,
-                    [directoryKey]: nextSnapshot
-                }
-            };
-        });
-        // The session remembers its own pick; overwrite the stale one so the
-        // next restore does not bring Auto back.
-        const sessionId = useSessionUIStore.getState().currentSessionId;
-        if (sessionId) {
-            const selection = useSelectionStore.getState();
-            selection.saveSessionModelSelection(sessionId, resolved.providerId, resolved.modelId);
-            if (current.currentAgentName) selection.saveAgentModelForSession(sessionId, current.currentAgentName, resolved.providerId, resolved.modelId);
-        }
     },
     applyDefaultModelAgentSelection: options => {
         const projectDefaults = options ?? getProjectDefaultsForConfigDirectory(fromDirectoryKey(get().activeDirectoryKey));

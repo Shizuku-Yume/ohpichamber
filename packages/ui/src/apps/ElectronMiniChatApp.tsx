@@ -10,7 +10,6 @@ import { AppLinkConfirmDialog } from '@/components/chat/AppLinkConfirmDialog';
 import { GlobalQuestionDialogs } from '@/components/layout/GlobalQuestionDialogs';
 import { usePushVisibilityBeacon } from '@/hooks/usePushVisibilityBeacon';
 import { useWindowTitle } from '@/hooks/useWindowTitle';
-import { useRoutingSync } from '@/hooks/useRoutingSync';
 import { useRootScrollLock } from '@/hooks/useRootScrollLock';
 import type { RuntimeAPIs } from '@/lib/api/types';
 import { useConfigStore } from '@/stores/useConfigStore';
@@ -308,7 +307,6 @@ export function ElectronMiniChatApp({ apis }: ElectronMiniChatAppProps) {
   useAppFontEffects();
   usePushVisibilityBeacon({ enabled: true });
   useWindowTitle();
-  useRoutingSync();
   useRootScrollLock();
   useRecentSessions();
 

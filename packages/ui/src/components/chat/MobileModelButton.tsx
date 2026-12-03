@@ -4,7 +4,6 @@ import { useConfigStore } from '@/stores/useConfigStore';
 import { getModelDisplayName } from './mobileControlsUtils';
 import { ProviderLogo } from '@/components/ui/ProviderLogo';
 import { useI18n } from '@/lib/i18n';
-import { isAutoModel } from '@/lib/routing/autoModel';
 import { useActiveRunModelSelection } from './useActiveRunModelSelection';
 
 interface MobileModelButtonProps {
@@ -22,10 +21,7 @@ export const MobileModelButton: React.FC<MobileModelButtonProps> = ({ onOpenMode
     const currentProviderId = model === undefined ? (activeRunModel?.providerId ?? configProviderId) : configProviderId;
     const providers = useConfigStore((state) => state.providers);
     const currentProvider = providers.find((provider) => provider.providerId === currentProviderId);
-    const isAuto = isAutoModel(currentProviderId, currentModelId);
-    const modelLabel = isAuto
-        ? t('chat.modelControls.autoModel')
-        : getModelDisplayName(currentProvider, currentModelId, t('chat.modelControls.selectModel'));
+    const modelLabel = getModelDisplayName(currentProvider, currentModelId, t('chat.modelControls.selectModel'));
 
     return (
         <button
@@ -52,7 +48,7 @@ export const MobileModelButton: React.FC<MobileModelButtonProps> = ({ onOpenMode
             title={modelLabel}
         >
             <span className="flex h-full w-full min-w-0 items-center gap-1">
-                {currentProviderId && !isAuto ? (
+                {currentProviderId ? (
                     <ProviderLogo providerId={currentProviderId} className="size-4 flex-shrink-0" />
                 ) : null}
                 <span className="truncate">{modelLabel}</span>

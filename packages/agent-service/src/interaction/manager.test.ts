@@ -419,11 +419,11 @@ describe('service-owned interaction CAS', () => {
     sessionRuleKey: 'bash', policyTarget: { toolName: 'bash', pattern: '{"command":"rm -rf build"}' },
   };
 
-  const authority = (modes: Record<string, 'ask' | 'safety' | 'auto'>, verdict: 'accept' | 'hold' | 'unavailable' = 'accept') => {
+  const authority = (modes: Record<string, 'ask' | 'auto'>) => {
     const resolveMode = vi.fn(async (sessionId: string) => modes[sessionId] ?? 'ask');
-    const evaluate = vi.fn(async () => verdict);
-    return { resolveMode, evaluate };
+    return { resolveMode };
   };
+
   const withAuthority = (authorityInput: ReturnType<typeof authority>) => {
     const operations: WorkerOperation[] = [];
     const events: ProjectionInput[] = [];
@@ -432,31 +432,6 @@ describe('service-owned interaction CAS', () => {
     return { manager, operations, events };
   };
   const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-
-  const runWithSafety = (
-    gate: Promise<'accept' | 'hold'>,
-    verdict: 'accept' | 'hold' = 'accept',
-    afterVerdictMode: 'safety' | 'ask' = 'safety',
-  ) => {
-    const decisions: { value: 'safety' | 'ask' } = { value: 'safety' };
-    const resolveMode = vi.fn(async () => decisions.value);
-    const evaluate = vi.fn(async () => {
-      decisions.value = afterVerdictMode;
-      return verdict === 'accept' ? gate : Promise.resolve('hold');
-    });
-    const { manager, operations, events } = withAuthority({ resolveMode, evaluate });
-    manager.onRequest('session-1', 'worker-1', permissionApproval);
-    return { manager, operations, events };
-  };
-
-  const settleSafety = async (run: ReturnType<typeof withAuthority>) => {
-    await settle();
-    return {
-      approvals: run.manager.approvals('session-1'),
-      requested: run.events.filter(input => input.event.type === 'approval.requested'),
-      operations: run.operations,
-    };
-  };
 
   test('auto answers the execution gate through CAS and leaves every other card', async () => {
     const { manager, operations, events } = withAuthority(authority({ 'session-1': 'auto' }));
@@ -480,52 +455,16 @@ describe('service-owned interaction CAS', () => {
     } finally { manager.closeSession('session-1'); }
   });
 
-  test('ask and a held or unavailable safety verdict keep the card', async () => {
-    for (const [mode, verdict] of [['ask', 'accept'], ['safety', 'hold'], ['safety', 'unavailable']] as const) {
-      const authorityInput = authority({ 'session-1': mode }, verdict);
-      const { manager, operations, events } = withAuthority(authorityInput);
-      try {
-        manager.onRequest('session-1', 'worker-1', permissionApproval);
-        await settle();
-        expect(manager.approvals('session-1')).toHaveLength(1);
-        // A held request is published exactly once, as the card the user acts on.
-        expect(events.filter(input => input.event.type === 'approval.requested')).toHaveLength(1);
-        if (mode === 'ask') expect(authorityInput.evaluate).not.toHaveBeenCalled();
-        else expect(authorityInput.evaluate).toHaveBeenCalledTimes(1);
-        expect(operations).toHaveLength(0);
-      } finally { manager.closeSession('session-1'); }
-    }
-  });
-
-  test('safety publishes only after a hold, and never accepts a downgraded mode', async () => {
-    // A pending verdict hides the request: nothing is advertised as a card yet.
-    const gate = Promise.withResolvers<'accept' | 'hold'>();
-    const held = runWithSafety(gate);
-    expect(held.manager.approvals('session-1')).toHaveLength(0);
-    gate.resolve('hold');
-    // A hold publishes the card the user must answer, exactly once.
-    const afterHold = await settleSafety(held);
-    expect(afterHold.approvals).toHaveLength(1);
-    expect(afterHold.requested).toHaveLength(1);
-    expect(afterHold.operations).toHaveLength(0);
-
-    // Switching to ask while the safety net runs leaves the request unpublished.
-    const downgraded = runWithSafety(Promise.withResolvers<'accept'>(), 'accept', 'ask');
-    const afterDowngrade = await settleSafety(downgraded);
-    expect(afterDowngrade.operations).toHaveLength(0);
-    expect(afterDowngrade.approvals).toHaveLength(1);
-
-    // A worker replacement during the evaluation cannot approve the stale record.
-    const stale = Promise.withResolvers<'accept'>();
-    const replacementOps: WorkerOperation[] = [];
-    const replacement = new InteractionManager(60_000, undefined, { resolveMode: async () => 'safety', evaluate: async () => stale.promise });
-    replacement.openSession('session-1', 'epoch-1', 'worker-1', 'workspace-1', async operation => { replacementOps.push(operation); }, () => { });
-    replacement.onRequest('session-1', 'worker-1', permissionApproval);
-    replacement.openSession('session-1', 'epoch-2', 'worker-2', 'workspace-1', async operation => { replacementOps.push(operation); }, () => { });
-    stale.resolve('accept');
-    await settle();
-    expect(replacementOps).toEqual([]);
-    replacement.closeSession('session-1');
+  test('ask keeps the card for the user to answer', async () => {
+    const { manager, operations, events } = withAuthority(authority({ 'session-1': 'ask' }));
+    try {
+      manager.onRequest('session-1', 'worker-1', permissionApproval);
+      await settle();
+      expect(manager.approvals('session-1')).toHaveLength(1);
+      // The request is published exactly once, as the card the user acts on.
+      expect(events.filter(input => input.event.type === 'approval.requested')).toHaveLength(1);
+      expect(operations).toHaveLength(0);
+    } finally { manager.closeSession('session-1'); }
   });
 
   test('reconsidering pending approvals answers one already waiting on a mode switch', async () => {
@@ -543,58 +482,6 @@ describe('service-owned interaction CAS', () => {
     } finally { manager.closeSession('session-1'); }
   });
 
-  test('a mode switch and a user reply racing the safety net do not raise an unhandled rejection', async () => {
-    const gate = Promise.withResolvers<'accept'>();
-    const { manager, events, operations } = withAuthority({ resolveMode: async () => 'safety', evaluate: async () => gate.promise });
-    try {
-      manager.onRequest('session-1', 'worker-1', permissionApproval);
-      // The user answers first; the pending verdict must not resolve twice.
-      const userReply = manager.resolveApproval('session-1', 'permission-1', {
-        decision: 'reject', version: '1', epoch: 'epoch-1', workerGeneration: 'worker-1',
-      });
-      manager.reconsiderPending('session-1');
-      manager.reconsiderPending('session-1');
-      gate.resolve('accept');
-      await expect(userReply).resolves.toMatchObject({ status: 'rejected' });
-      await settle();
-      // Exactly one resolution reaches the worker, and the competing safety
-      // verdict neither duplicates it nor rejects unhandled.
-      expect(operations.filter(operation => operation.type === 'approval.resolve')).toHaveLength(1);
-      // The reply landed before the card was announced, so nothing was published
-      // and nothing is resolved on the wire; no duplicate CAS attempt either.
-      expect(events.filter(input => input.event.type === 'approval.requested')).toHaveLength(0);
-      expect(events.filter(input => input.event.type === 'approval.resolved')).toHaveLength(0);
-    } finally { manager.closeSession('session-1'); }
-  });
-
-  test('a switch to auto supersedes an in-flight safety verdict for the same request', async () => {
-    const verdict = Promise.withResolvers<'accept' | 'hold'>();
-    const decisions: { value: 'ask' | 'safety' | 'auto' } = { value: 'safety' };
-    const resolveMode = vi.fn(async () => decisions.value);
-    const evaluate = vi.fn(async () => verdict.promise);
-    const operations: WorkerOperation[] = [];
-    const events: ProjectionInput[] = [];
-    const manager = new InteractionManager(60_000, undefined, { resolveMode, evaluate });
-    manager.openSession('session-1', 'epoch-1', 'worker-1', 'workspace-1', async operation => { operations.push(operation); }, input => { events.push(input); });
-    try {
-      manager.onRequest('session-1', 'worker-1', permissionApproval);
-      await settle();
-      // The safety net is still running when the Host switches the session to auto.
-      decisions.value = 'auto';
-      manager.reconsiderPending('session-1');
-      await settle();
-      // Auto wins immediately: the old verdict is not allowed to block it.
-      expect(operations).toEqual([{ type: 'approval.resolve', approvalId: 'permission-1', decision: 'approve' }]);
-      expect(manager.approvals('session-1')).toHaveLength(0);
-      // The late verdict must be discarded, not publish or duplicate anything.
-      verdict.resolve('hold');
-      await settle();
-      expect(operations).toHaveLength(1);
-      expect(events.filter(input => input.event.type === 'approval.requested' && input.event.approval.approvalId === 'permission-1')).toHaveLength(0);
-      expect(events.filter(input => input.event.type === 'approval.resolved' && input.event.approval.approvalId === 'permission-1')).toHaveLength(0);
-    } finally { manager.closeSession('session-1'); }
-  });
-
   test('an explicit workspace deny wins over every mode', async () => {
     const { manager, operations } = withAuthority(authority({ 'session-1': 'auto' }));
     manager.loadPolicies('session-1', 'workspace-1', [{
@@ -609,55 +496,55 @@ describe('service-owned interaction CAS', () => {
     } finally { manager.closeSession('session-1'); }
   });
 
-test('a session rekey moves a pending approval to the minted id it must be answered under', async () => {
-  const { manager, operations } = sessionHarness();
-  const previousSessionId = 'session-1';
-  const sessionId = 'session-minted';
-  try {
-    manager.onRequest(previousSessionId, 'worker-1', approval);
-    expect(manager.approvals(previousSessionId)[0]?.sessionId).toBe(previousSessionId);
-    manager.rekey(previousSessionId, sessionId);
-    // The Host and the worker only know the minted id after the native branch,
-    // so a card left under the retired id is unreachable for the user.
-    expect(manager.approvals(previousSessionId)).toEqual([]);
-    expect(manager.approvals(sessionId)[0]).toMatchObject({ approvalId: 'approval-1', sessionId });
-    const resolved = await manager.resolveApproval(sessionId, 'approval-1', {
-      decision: 'approve', version: '1', epoch: 'epoch-1', workerGeneration: 'worker-1',
-    });
-    // Resolving under the minted id succeeds and returns the request it closed,
-    // which proves the card itself moved rather than only a lookup alias.
-    expect(resolved).toMatchObject({ approvalId: 'approval-1', sessionId, status: 'approved' });
-    expect(operations).toEqual([{ type: 'approval.resolve', approvalId: 'approval-1', decision: 'approve' }]);
-  } finally { manager.closeSession(sessionId); }
-});
+  test('a session rekey moves a pending approval to the minted id it must be answered under', async () => {
+    const { manager, operations } = sessionHarness();
+    const previousSessionId = 'session-1';
+    const sessionId = 'session-minted';
+    try {
+      manager.onRequest(previousSessionId, 'worker-1', approval);
+      expect(manager.approvals(previousSessionId)[0]?.sessionId).toBe(previousSessionId);
+      manager.rekey(previousSessionId, sessionId);
+      // The Host and the worker only know the minted id after the native branch,
+      // so a card left under the retired id is unreachable for the user.
+      expect(manager.approvals(previousSessionId)).toEqual([]);
+      expect(manager.approvals(sessionId)[0]).toMatchObject({ approvalId: 'approval-1', sessionId });
+      const resolved = await manager.resolveApproval(sessionId, 'approval-1', {
+        decision: 'approve', version: '1', epoch: 'epoch-1', workerGeneration: 'worker-1',
+      });
+      // Resolving under the minted id succeeds and returns the request it closed,
+      // which proves the card itself moved rather than only a lookup alias.
+      expect(resolved).toMatchObject({ approvalId: 'approval-1', sessionId, status: 'approved' });
+      expect(operations).toEqual([{ type: 'approval.resolve', approvalId: 'approval-1', decision: 'approve' }]);
+    } finally { manager.closeSession(sessionId); }
+  });
 
-test('a subagent-linked approval keeps its linkage on the canonical record', () => {
-  const { manager } = sessionHarness();
-  try {
-    manager.onRequest('session-1', 'worker-1', {
-      ...approval,
-      approvalId: 'approval-child', toolCallId: 'call-child',
-      subagentId: 'BetaWorker-2', childSessionId: 'child-session-uuid',
-    });
-    const pending = manager.approvals('session-1');
-    expect(pending).toHaveLength(1);
-    expect(pending[0]).toMatchObject({ approvalId: 'approval-child', sessionId: 'session-1', subagentId: 'BetaWorker-2', childSessionId: 'child-session-uuid' });
-    expect(ApprovalRequestSchema.parse(pending[0])).toEqual(pending[0]);
-  } finally { manager.closeSession('session-1'); }
-});
+  test('a subagent-linked approval keeps its linkage on the canonical record', () => {
+    const { manager } = sessionHarness();
+    try {
+      manager.onRequest('session-1', 'worker-1', {
+        ...approval,
+        approvalId: 'approval-child', toolCallId: 'call-child',
+        subagentId: 'BetaWorker-2', childSessionId: 'child-session-uuid',
+      });
+      const pending = manager.approvals('session-1');
+      expect(pending).toHaveLength(1);
+      expect(pending[0]).toMatchObject({ approvalId: 'approval-child', sessionId: 'session-1', subagentId: 'BetaWorker-2', childSessionId: 'child-session-uuid' });
+      expect(ApprovalRequestSchema.parse(pending[0])).toEqual(pending[0]);
+    } finally { manager.closeSession('session-1'); }
+  });
 
-test('a subagent-linked question keeps its linkage on the canonical record', () => {
-  const { manager } = sessionHarness();
-  try {
-    manager.onRequest('session-1', 'worker-1', {
-      kind: 'question', questionId: 'question-child', turnId: 'turn-1', prompt: 'Pick one',
-      schema: { type: 'omp.ask', questions: [] },
-      subagentId: 'BetaWorker-2', childSessionId: 'child-session-uuid',
-    });
-    const pending = manager.questions('session-1');
-    expect(pending).toHaveLength(1);
-    expect(pending[0]).toMatchObject({ questionId: 'question-child', sessionId: 'session-1', subagentId: 'BetaWorker-2', childSessionId: 'child-session-uuid' });
-    expect(QuestionRequestSchema.parse(pending[0])).toEqual(pending[0]);
-  } finally { manager.closeSession('session-1'); }
-});
+  test('a subagent-linked question keeps its linkage on the canonical record', () => {
+    const { manager } = sessionHarness();
+    try {
+      manager.onRequest('session-1', 'worker-1', {
+        kind: 'question', questionId: 'question-child', turnId: 'turn-1', prompt: 'Pick one',
+        schema: { type: 'omp.ask', questions: [] },
+        subagentId: 'BetaWorker-2', childSessionId: 'child-session-uuid',
+      });
+      const pending = manager.questions('session-1');
+      expect(pending).toHaveLength(1);
+      expect(pending[0]).toMatchObject({ questionId: 'question-child', sessionId: 'session-1', subagentId: 'BetaWorker-2', childSessionId: 'child-session-uuid' });
+      expect(QuestionRequestSchema.parse(pending[0])).toEqual(pending[0]);
+    } finally { manager.closeSession('session-1'); }
+  });
 });

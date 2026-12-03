@@ -51,7 +51,6 @@ import { SnippetsSidebar } from '@/components/sections/snippets/SnippetsSidebar'
 import { SnippetsPage } from '@/components/sections/snippets/SnippetsPage';
 import { GitPage } from '@/components/sections/git-identities/GitPage';
 import { IntegrationsPage } from '@/components/sections/integrations/IntegrationsPage';
-import { RoutingPage } from '@/components/sections/routing/RoutingPage';
 import { ExtensionsPage } from '@/components/sections/extensions/ExtensionsPage';
 import type { OhPiChamberSection } from '@/components/sections/ohpichamber/types';
 import { OhPiChamberPage } from '@/components/sections/ohpichamber/OhPiChamberPage';
@@ -126,7 +125,6 @@ const pageOrder: SettingsPageSlug[] = [
   'chat',
   'notifications',
   'sessions',
-  'routing',
   'shortcuts',
   'voice',
   'integrations',
@@ -157,9 +155,9 @@ const pageOrder: SettingsPageSlug[] = [
 
 const NAV_GROUP_ORDER = ['general', 'projects', 'agent', 'content'] as const;
 
-function buildRuntimeContext(isDesktop: boolean, isMobile: boolean, routingAvailable: boolean): SettingsRuntimeContext {
+function buildRuntimeContext(isDesktop: boolean, isMobile: boolean): SettingsRuntimeContext {
   const isWeb = !isDesktop && isWebRuntime();
-  return { isWeb, isDesktop, isMobile, routingAvailable };
+  return { isWeb, isDesktop, isMobile };
 }
 
 function isPageAvailable(page: SettingsPageMeta, ctx: SettingsRuntimeContext): boolean {
@@ -242,10 +240,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
   }, []);
 
 
-  const routingAvailable = useUIStore((state) => state.routingFeatureAvailable);
   const runtimeCtx = React.useMemo(
-    () => buildRuntimeContext(isDesktopApp, isMobile, routingAvailable),
-    [isDesktopApp, isMobile, routingAvailable],
+    () => buildRuntimeContext(isDesktopApp, isMobile),
+    [isDesktopApp, isMobile],
   );
 
   const visiblePages = React.useMemo(() => {
@@ -413,10 +410,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
 
     if (result.id === 'providers.connect') {
       useUIStore.getState().setSettingsProvidersConnectRequested(true);
-    }
-
-    if (result.id === 'providers.classification') {
-      useUIStore.getState().setSettingsProvidersClassificationRequested(true);
     }
 
     if (result.id === 'plugins.create') {
@@ -672,8 +665,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
         return <MemoryPage />;
       case 'model-roles':
         return <ModelRolesPage />;
-      case 'routing':
-        return <RoutingPage />;
       case 'extensions':
         return <ExtensionsPage />;
       case 'general':

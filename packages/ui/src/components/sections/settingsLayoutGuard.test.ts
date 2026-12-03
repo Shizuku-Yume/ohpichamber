@@ -242,10 +242,6 @@ const RAW_FORM_EXEMPTIONS = new Map(Object.entries({
     tags: ['button'],
     reason: 'provider connect grid rows: one labelled toggle per provider, not a form field',
   },
-  'routing/CreateRoutingCategoryDialog.tsx': {
-    tags: ['form'],
-    reason: 'category create form runs an explicit dialog submit lifecycle',
-  },
   'projects/ProjectEnvironmentSection.tsx': {
     tags: ['form'],
     reason: 'environment variable add runs an explicit submit lifecycle',
@@ -259,9 +255,9 @@ const RAW_FORM_EXEMPTIONS = new Map(Object.entries({
     reason: 'editor dialog disclosure/control toggles, not form fields',
   },
   // Feature-specific bespoke toggles.
-  'classification/JevAccessNote.tsx': {
+  'shared/SettingsInlineLink.tsx': {
     tags: ['button'],
-    reason: 'inline access-note acknowledge link, not a form field',
+    reason: 'inline settings link-styled action, not a form field',
   },
   'ohpichamber/InstanceServiceUrls.tsx': {
     tags: ['button'],
@@ -402,10 +398,6 @@ const LABEL_EXEMPTIONS: ReadonlyArray<{ file: RegExp; reason: string }> = [
   {
     file: /(^|\/)shared\/SettingsSortableVisibilityList\.tsx$/,
     reason: 'label is item.label supplied already-translated by each caller',
-  },
-  {
-    file: /(^|\/)classification\/(?:ClassificationProvidersPage|CustomEndpointFields)\.tsx$/,
-    reason: 'label={null} deliberately renders an unlabeled continuation row',
   },
   {
     file: /(^|\/)plugins\/PluginsPage\.tsx$/,

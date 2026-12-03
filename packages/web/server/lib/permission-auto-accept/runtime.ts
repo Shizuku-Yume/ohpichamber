@@ -2,15 +2,11 @@ import express from 'express';
 import { z } from 'zod';
 import { PERMISSION_MODES, isAutoAnsweringMode, isPermissionMode, toPermissionMode, type PermissionMode } from './modes.js';
 import type {
-  PermissionApprovalInput,
   PermissionAutoAcceptOptions,
   PermissionDirectory,
-  PermissionEvaluationResult,
-  PermissionOutcome,
   PermissionPolicy,
   PermissionPolicySnapshot,
 } from './contracts.js';
-export type { PermissionApprovalInput, PermissionEvaluationResult } from './contracts.js';
 import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 import type { Application } from '../shared/http-contracts.js';
@@ -18,10 +14,10 @@ import type { JsonValue } from '../shared/json-values.js';
 
 const SETTINGS_KEY = 'permissionAutoAccept';
 const DEFAULT_MODE_SETTINGS_KEY = 'permissionDefaultMode';
-const OUTCOME_CACHE_LIMIT = 1000;
-const HELD_BROADCAST_LIMIT = 5000;
 
-const storedEntrySchema = z.union([z.boolean(), z.enum(PERMISSION_MODES)]).nullable().catch(null);
+// A stored entry may be a legacy boolean, a current mode, or the retired
+// `safety` string; `toPermissionMode` migrates the latter to `ask` on read.
+const storedEntrySchema = z.union([z.boolean(), z.string()]).nullable().catch(null);
 const storedPolicySchema = z.object({
   sessions: z.record(z.string().min(1), storedEntrySchema).catch({}).default({}),
   revision: z.number().int().nonnegative().catch(0).default(0),
@@ -80,11 +76,6 @@ export interface PermissionAutoAcceptRuntime extends PermissionAutoAcceptRoutesR
   observeSession: (session: ObservedPermissionSession | null | undefined) => void;
   resolveSessionMode: (sessionId: string, directory?: PermissionDirectory) => Promise<PermissionMode>;
   isSessionAutoAccepting: (sessionId: string, directory?: PermissionDirectory) => Promise<boolean>;
-  evaluateSessionPermission: (
-    sessionId: string,
-    approval: PermissionApprovalInput | null | undefined,
-    directory?: PermissionDirectory,
-  ) => Promise<PermissionEvaluationResult>;
   isPermissionAutoAnswered: (
     sessionId: string,
     permissionId?: string | null,
@@ -96,8 +87,6 @@ export function createPermissionAutoAcceptRuntime({
   readSettingsFromDiskMigrated,
   persistSettings,
   broadcastGlobalUiEvent,
-  evaluatePermission = null,
-  resolveLegacyEnabledMode = async () => 'auto',
   resolveSessionParent = async () => null,
   onSessionPolicyChanged = null,
 }: PermissionAutoAcceptOptions): PermissionAutoAcceptRuntime {
@@ -106,8 +95,6 @@ export function createPermissionAutoAcceptRuntime({
   let loadPromise: Promise<PermissionPolicySnapshot> | null = null;
   let writePromise: Promise<void> = Promise.resolve();
   const lineage = new Map<string, string | null>();
-  const outcomes = new Map<string, PermissionOutcome>();
-  const heldBroadcasts = new Set<string>();
 
   const snapshot = (): PermissionPolicySnapshot => {
     const legacySessions: Record<string, boolean> = {};
@@ -118,8 +105,9 @@ export function createPermissionAutoAcceptRuntime({
   const readPolicy = async (): Promise<PermissionPolicy> => {
     const settings = await readSettingsFromDiskMigrated();
     const stored = settings?.[SETTINGS_KEY];
-    const legacyEnabledMode = hasLegacyEntries(readStoredPolicy(stored)) ? await resolveLegacyEnabledMode() : 'auto';
-    const { policy: next, hadLegacy } = normalizePolicy(stored, legacyEnabledMode);
+    // A legacy boolean `true` always converts to `auto` (the retired safety net
+    // that once made it `safety` is gone), so no per-install mode is resolved.
+    const { policy: next, hadLegacy } = normalizePolicy(stored);
     if (hadLegacy) await persistSettings({ [SETTINGS_KEY]: next });
     return next;
   };
@@ -160,9 +148,9 @@ export function createPermissionAutoAcceptRuntime({
     directory?: PermissionDirectory,
   ): Promise<PermissionPolicySnapshot> => {
     if (!sessionId.trim()) throw new TypeError('sessionId is required');
-    const parsedMode = isPermissionMode(mode) || mode === true || mode === false ? mode : null;
+    const parsedMode = isPermissionMode(mode) || mode === 'safety' || mode === true || mode === false ? mode : null;
     const next = toPermissionMode(parsedMode);
-    if (!next) throw new TypeError('mode must be ask, safety or auto');
+    if (!next) throw new TypeError('mode must be ask or auto');
     await load();
     const trimmed = sessionId.trim();
     const result = await persistUpdate((current) => ({
@@ -192,7 +180,7 @@ export function createPermissionAutoAcceptRuntime({
 
   const readDefaultMode = async (): Promise<PermissionMode> => {
     const mode = (await readSettingsFromDiskMigrated())?.[DEFAULT_MODE_SETTINGS_KEY];
-    return isPermissionMode(mode) ? mode : 'ask';
+    return toPermissionMode(isPermissionMode(mode) || mode === 'safety' ? (mode as PermissionMode) : null) ?? 'ask';
   };
 
   /**
@@ -234,55 +222,14 @@ export function createPermissionAutoAcceptRuntime({
   const isSessionAutoAccepting = async (sessionId: string, directory?: PermissionDirectory): Promise<boolean> =>
     isAutoAnsweringMode(await resolveSessionMode(sessionId, directory));
 
-  const rememberOutcome = (permissionId: string | undefined, outcome: PermissionOutcome): void => {
-    if (!permissionId) return;
-    outcomes.delete(permissionId);
-    outcomes.set(permissionId, outcome);
-    if (outcomes.size > OUTCOME_CACHE_LIMIT) {
-      const oldest = outcomes.keys().next().value;
-      if (oldest !== undefined) outcomes.delete(oldest);
-    }
-  };
-
-  const evaluateSessionPermission = async (
-    sessionId: string,
-    approval: PermissionApprovalInput | null | undefined,
-    directory?: PermissionDirectory,
-  ): Promise<PermissionEvaluationResult> => {
-    const mode = await resolveSessionMode(sessionId, directory);
-    if (mode === 'ask') return { mode, action: 'hold' };
-    if (mode === 'auto') {
-      rememberOutcome(approval?.approvalId, 'replied');
-      return { mode, action: 'accept' };
-    }
-    const verdict = evaluatePermission && approval ? await evaluatePermission(approval, directory).catch(() => null) : null;
-    if (verdict?.action === 'accept') {
-      rememberOutcome(approval?.approvalId, 'replied');
-      return { mode, action: 'accept' };
-    }
-    rememberOutcome(approval?.approvalId, 'held');
-    const permissionId = approval?.approvalId;
-    if (isString(permissionId) && permissionId && !heldBroadcasts.has(permissionId)) {
-      heldBroadcasts.add(permissionId);
-      if (heldBroadcasts.size > HELD_BROADCAST_LIMIT) {
-        const oldest = heldBroadcasts.values().next().value;
-        if (oldest !== undefined) heldBroadcasts.delete(oldest);
-      }
-      broadcastGlobalUiEvent?.({
-        type: 'ohpichamber:permission-auto-accept.left-for-user',
-        properties: { permissionId, sessionId, directory: directory ?? null },
-      });
-    }
-    return { mode, action: 'hold' };
-  };
-
+  // The worker auto-answers every `auto` request itself, so an approval is
+  // auto-answered exactly when the session's resolved mode is `auto`.
   const isPermissionAutoAnswered = async (
     sessionId: string,
     permissionId?: string | null,
     directory?: PermissionDirectory,
   ): Promise<boolean> => {
-    const outcome = permissionId ? outcomes.get(permissionId) : undefined;
-    if (outcome) return outcome === 'replied';
+    void permissionId;
     return (await resolveSessionMode(sessionId, directory)) === 'auto';
   };
 
@@ -293,7 +240,6 @@ export function createPermissionAutoAcceptRuntime({
     observeSession,
     resolveSessionMode,
     isSessionAutoAccepting,
-    evaluateSessionPermission,
     isPermissionAutoAnswered,
   };
 }

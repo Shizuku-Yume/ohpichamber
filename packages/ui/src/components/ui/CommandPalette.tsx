@@ -596,11 +596,10 @@ export const CommandPalette: React.FC = () => {
     return list;
   }, [guestActions, guestCommands, guestGuests, hasCurrentSession, run, runCurrentSessionGuestAction]);
 
-  const routingAvailable = useUIStore((state) => state.routingFeatureAvailable);
   const settingsRuntimeCtx = React.useMemo<SettingsRuntimeContext>(() => {
     const isDesktop = isDesktopShell();
-    return { isWeb: !isDesktop && isWebRuntime(), isDesktop, isMobile, routingAvailable };
-  }, [isMobile, routingAvailable]);
+    return { isWeb: !isDesktop && isWebRuntime(), isDesktop, isMobile };
+  }, [isMobile]);
 
   const settingsEntries = React.useMemo<CommandEntry[]>(() => {
     return SETTINGS_PAGE_METADATA

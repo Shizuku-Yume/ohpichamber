@@ -1,6 +1,5 @@
 import { type ConfigSlice, type DirectoryScopedConfig } from "./types";
-import { AUTO_PROVIDER_ID, AUTO_MODEL_ID } from "@/lib/routing/autoModel";
-import { hasProviderModel, isUnchangedSelection, variantResetForModelChange, resolveVariantFromSelection, modelVariantIds, resolveConfiguredDefaultVariant } from "./selectionResolution";
+import { isUnchangedSelection, variantResetForModelChange, resolveVariantFromSelection, modelVariantIds, resolveConfiguredDefaultVariant } from "./selectionResolution";
 import { getProjectDefaultsForConfigDirectory } from "./projectDefaults";
 import { fromDirectoryKey } from "./directories";
 
@@ -10,12 +9,11 @@ export const createModelSelection: ConfigSlice<"setProvider" | "setModel" | "set
             providers
         } = get();
         const provider = providers.find(p => p.providerId === providerId);
-        const isAuto = providerId === AUTO_PROVIDER_ID && hasProviderModel(providers, AUTO_PROVIDER_ID, AUTO_MODEL_ID);
-        if (!provider && !isAuto) {
+        if (!provider) {
             return;
         }
-        const firstModel = provider?.models[0];
-        const newModelId = isAuto ? AUTO_MODEL_ID : firstModel?.modelId || "";
+        const firstModel = provider.models[0];
+        const newModelId = firstModel?.modelId || "";
         if (isUnchangedSelection(get(), {
             currentProviderId: providerId,
             currentModelId: newModelId,

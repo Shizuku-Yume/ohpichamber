@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import type { Session } from '@ohpichamber/agent-contract'
 import {
-  displayedPermissionMode,
   nextPermissionMode,
+  permissionPolicyWireSchema,
+  policySnapshotFromWire,
   resolvePermissionMode,
   type PermissionModeMap,
 } from "./permissionAutoAccept"
@@ -46,12 +47,12 @@ describe("resolvePermissionMode", () => {
   })
 
   test("returns the session's own mode", () => {
-    const modes: PermissionModeMap = { s1: "safety" }
+    const modes: PermissionModeMap = { s1: "auto" }
     expect(resolvePermissionMode({
       modes,
       sessions: [makeSession("s1")],
       sessionId: "s1",
-    })).toBe("safety")
+    })).toBe("auto")
   })
 
   test("inherits from the nearest ancestor", () => {
@@ -108,17 +109,16 @@ describe("resolvePermissionMode", () => {
 })
 
 describe("permission mode cycle", () => {
-  test("goes ask, safety, auto while the safety net is available", () => {
-    expect(nextPermissionMode("ask", true)).toBe("safety")
-    expect(nextPermissionMode("safety", true)).toBe("auto")
-    expect(nextPermissionMode("auto", true)).toBe("ask")
+  test("toggles ask and auto", () => {
+    expect(nextPermissionMode("ask")).toBe("auto")
+    expect(nextPermissionMode("auto")).toBe("ask")
   })
+})
 
-  test("skips safety, and shows a safety session as ask, while it is unavailable", () => {
-    expect(displayedPermissionMode("safety", false)).toBe("ask")
-    expect(nextPermissionMode("safety", false)).toBe("auto")
-    expect(nextPermissionMode("ask", false)).toBe("auto")
-    expect(nextPermissionMode("auto", false)).toBe("ask")
+describe("policySnapshotFromWire", () => {
+  test("parses a legacy safety mode as ask", () => {
+    const wire = permissionPolicyWireSchema.parse({ sessions: {}, modes: { s1: "safety" } })
+    expect(policySnapshotFromWire(wire).modes).toEqual({ s1: "ask" })
   })
 })
 

@@ -3,8 +3,8 @@ import { fork } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  HostPermissionEvaluateRequestSchema, HostPermissionModeLoadRequestSchema,
-  HostPermissionModeReplySchema, HostPermissionVerdictSchema,
+  HostPermissionModeLoadRequestSchema,
+  HostPermissionModeReplySchema,
 } from '../supervisor/host-protocol.ts';
 
 // The permission channel crosses a real parent/child IPC boundary, and the two
@@ -24,26 +24,16 @@ describe('permission IPC envelopes', () => {
         // The child announces readiness on the same channel before it asks.
         if ((raw as { type?: string })?.type === 'ready') { handshake = true; return; }
         const loaded = HostPermissionModeLoadRequestSchema.safeParse(raw);
-        const evaluate = HostPermissionEvaluateRequestSchema.safeParse(raw);
-        const request = loaded.success ? loaded.data : evaluate.success ? evaluate.data : null;
-        if (!request) throw new Error('Host supervisor would fail closed on this envelope');
-        if (request.sessionId !== 'session-1') throw new Error('envelope carries the wrong session');
-        if (evaluate.success) {
-          // Identity travels with the request; the Host evaluates the real one.
-          expect(evaluate.data.approval.approvalId).toBe('approval-1');
-          expect(evaluate.data.approval.commandSummary).toBe('rm -rf build');
-          expect(evaluate.data.approval.status).toBe('pending');
-          reverse.push(HostPermissionVerdictSchema.parse({ type: 'permission.verdict', requestId: request.requestId, verdict: 'accept' }));
-        } else {
-          reverse.push(HostPermissionModeReplySchema.parse({ type: 'permission.mode', requestId: request.requestId, mode: 'safety' }));
-        }
+        if (!loaded.success) throw new Error('Host supervisor would fail closed on this envelope');
+        if (loaded.data.sessionId !== 'session-1') throw new Error('envelope carries the wrong session');
+        reverse.push(HostPermissionModeReplySchema.parse({ type: 'permission.mode', requestId: loaded.data.requestId, mode: 'auto' }));
         child.send(reverse.at(-1)!);
       });
       const exited = Promise.withResolvers<number | null>();
       child.once('exit', code => { exited.resolve(code); });
       expect(await exited.promise).toBe(0);
       expect(handshake).toBe(true);
-      expect(reverse).toHaveLength(2);
+      expect(reverse).toHaveLength(1);
       const envelopeLog = process.env.OHPICHAMBER_SMOKE_LOG;
       if (envelopeLog) fs.writeFileSync(envelopeLog, JSON.stringify(reverse, null, 2));
     } finally {

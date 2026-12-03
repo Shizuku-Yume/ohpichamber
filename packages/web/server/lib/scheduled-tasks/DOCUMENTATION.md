@@ -90,9 +90,9 @@ The scheduler starts before Git routes register the worktree bridge. The initial
 
 Missing project background is a smaller loss than skipping the task, so knowledge sync is non-throwing. Permission auto-accept enrollment precedes dispatch to cover the first request; an enrollment failure leaves requests waiting for the user and allows the task to execute.
 
-### Why Auto selection passes through prompt options
+### Why run selection resolves to concrete prompt options
 
-`resolveRunSelection` passes `CapturedSendOptions` (or `ohpichamber/auto` when configured as default/pinned) into `sessionService.create` and `sessionService.send`; Host prompt delivery resolves `ohpichamber/auto` before execution rather than sending the sentinel to the Agent Service.
+`resolveRunSelection` reads the project's stored session defaults — already a concrete provider/model — or falls back to the task's own `execution.providerID`/`modelID`, and passes the result into `sessionService.create` and `sessionService.send`. The retired Auto model sentinel never reaches this path: with routing deleted, no default or pinned selection carries the sentinel, so the Host forwards the resolved model to the Agent Service unchanged.
 ### Why model checks reuse target validation and tolerate paused stale targets
 
 An enabled targeted save reuses its validated directory so the guard and catalog

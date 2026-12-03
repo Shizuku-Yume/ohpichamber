@@ -51,12 +51,12 @@ Les discussions n’ont pas d’œil : ce sont de simples conversations.
 
 ### « Ce travail semble terminé. »
 
-Avec un [fournisseur de classification](/fr/classification-providers/) configuré, Jev examine chaque tour d’une session en cours. Quand un tour ressemble à la fin du travail (l’agent rend compte d’un travail terminé, ne continue pas de lui-même, n’attend pas votre réponse et ne propose rien de plus), Jev ne ferme rien et laisse une indication :
+OhPiChamber examine automatiquement chaque tour d’une session en cours. Quand un tour ressemble à la fin du travail (l’agent rend compte d’un travail terminé, ne continue pas de lui-même, n’attend pas votre réponse et ne propose rien de plus), rien n’est fermé : OhPiChamber laisse simplement une indication :
 
 - une coche grise sur la ligne de la session dans la barre latérale
 - un bandeau au-dessus du champ de saisie : **Ce travail semble terminé.** avec un bouton **Marquer comme terminé**
 
-L’indication n’apparaît qu’après 10 minutes sans nouveau message de votre part, pour ne pas gêner pendant que vous passez d’une étape à l’autre. Cliquez sur **Marquer comme terminé** si Jev a raison. Sinon, continuez simplement : l’indication disparaît avec votre prochain message. Sans fournisseur de classification, il n’y a pas d’indication et vous marquez les sessions comme terminées vous-même.
+L’indication n’apparaît qu’après 10 minutes sans nouveau message de votre part, pour ne pas gêner pendant que vous passez d’une étape à l’autre. Cliquez sur **Marquer comme terminé** si elle a raison. Sinon, continuez simplement : l’indication disparaît avec votre prochain message.
 
 **Remarque :** La classification automatique des sessions, l'indice "semble terminée" et Session Assist ne sont pas encore vérifiés sur le runtime OMP. Cette page décrit le comportement prévu.
 
@@ -67,7 +67,7 @@ Quand l’agent a fini et que la session reste calme pendant une minute, OhPiCha
 - **Récapitulatif :** un court rappel de ce qui a été fait et de l’état actuel, affiché sous la dernière réponse et dans l’infobulle de la session dans la barre latérale
 - **Suggestion :** le message que vous enverriez probablement ensuite, sous forme de ligne en haut du champ de saisie ; un clic place le texte dans le champ, il ne part jamais tout seul
 
-Quand Jev est disponible, OhPiChamber lui demande d’abord si le tour en a besoin. Un simple « merci, c’est tout » après un vrai travail reçoit quand même un récapitulatif, mais la suggestion est sautée quand il ne reste rien à faire, et le petit modèle n’est pas appelé du tout quand aucun des deux n’est utile. Sans Jev, les deux sont générés après chaque tour, comme avant.
+Avant de les écrire, OhPiChamber vérifie d’abord si le tour en a besoin. Un simple « merci, c’est tout » après un vrai travail reçoit quand même un récapitulatif, mais la suggestion est sautée quand il ne reste rien à faire, et le petit modèle n’est pas appelé du tout quand aucun des deux n’est utile.
 
 Activez-les ou désactivez-les dans **Paramètres → Chat → Assistance de session**.
 
@@ -81,10 +81,9 @@ Le nettoyage des sessions conserve les sessions du bloc En cours. Pour qu’elle
 
 ## Où ça fonctionne
 
-Le bloc et le suivi manuel fonctionnent partout. Le passage en cours à l’envoi d’un message, le placement automatique, l’indication « semble terminé » et le filtre Jev pour les récapitulatifs ont besoin du serveur OhPiChamber : ils fonctionnent donc dans l’application desktop, dans l’application web et sur le téléphone.
+Le bloc et le suivi manuel fonctionnent partout. Le passage en cours à l’envoi d’un message, le placement automatique, l’indication « semble terminé » et le filtre pour les récapitulatifs ont besoin du serveur OhPiChamber : ils fonctionnent donc dans l’application desktop, dans l’application web et sur le téléphone.
 
 ## Voir aussi
 
-- [Fournisseurs de classification (Jev)](/fr/classification-providers/) : configurer l’indication « semble terminé »
 - [Discussions](/fr/chats/) : des conversations qui restent hors du travail en cours
 - [Objectifs de session](/fr/session-goals/) : faire travailler l’agent jusqu’à la ligne d’arrivée

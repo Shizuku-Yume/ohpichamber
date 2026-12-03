@@ -4,7 +4,7 @@ import { parseModelString } from '@ohpichamber/agent-contract';
 import {
   findAnsweringModelKey,
   type ContextWindowLimits,
-} from '@/lib/routing/contextWindowLimits';
+} from '@/lib/models/contextWindowLimits';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useDirectorySync } from '@/sync/sync-context';
 

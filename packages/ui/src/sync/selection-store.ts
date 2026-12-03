@@ -1,4 +1,5 @@
 import { modelRefKey } from '@ohpichamber/agent-contract';
+import { dropRetiredAutoSelections, isRetiredAutoSelection } from "@/lib/models/autoSentinel";
 /**
  * Selection Store — per-session model, agent, and variant selections.
  * Extracted from session-ui-store for subscription isolation.
@@ -9,7 +10,6 @@ import { persist } from "zustand/middleware"
 import { z } from "zod"
 import { createDeferredSafeJSONStorage } from "@/stores/utils/safeStorage"
 import { getRuntimeKey } from "@/lib/runtime-switch"
-import { isAutoModel } from "@/lib/routing/autoModel"
 
 /** Root chats have no agent, so their per-session choices use this stable key. */
 export const ROOT_SELECTION_AGENT = ''
@@ -203,7 +203,7 @@ export const useSelectionStore = create<SelectionState>()(
         const modelRevision = get().sessionFollowedModelRevisions.get(sessionId)
         const agentRevision = get().sessionFollowedAgentRevisions.get(sessionId)
         return () => {
-          if (!isAutoModel(providerId, modelId) && get().sessionFollowedModelRevisions.get(sessionId) === modelRevision) {
+          if (get().sessionFollowedModelRevisions.get(sessionId) === modelRevision) {
             get().markSessionModelFollowed(sessionId, `${modelRefKey(providerId, modelId)}#${variant ?? ''}`)
           }
           if (agent && get().sessionFollowedAgentRevisions.get(sessionId) === agentRevision) {
@@ -361,15 +361,32 @@ export const useSelectionStore = create<SelectionState>()(
           })
         }
 
+        // The retired Auto sentinel is dropped on hydrate: any persisted Auto
+        // selection rehydrates as no selection, so resolution falls to the default.
+        const hydratedSessionModels = persisted.sessionModelSelections
+          ? dropRetiredAutoSelections(new Map(persisted.sessionModelSelections))
+          : currentState.sessionModelSelections;
+        const hydratedAgentModels = new Map<string, Map<string, ModelSelection>>();
+        for (const [sessionId, agents] of agentModelSelections) {
+          hydratedAgentModels.set(sessionId, dropRetiredAutoSelections(agents));
+        }
+        // A persisted Auto last-used provider rehydrates as none; a genuine one
+        // survives, an absent one keeps the current state.
+        const persistedLastUsed = persisted?.lastUsedProvider ?? null;
+        const lastUsedProvider = persistedLastUsed === null
+          ? currentState.lastUsedProvider
+          : isRetiredAutoSelection(persistedLastUsed.providerID, persistedLastUsed.modelID)
+            ? null
+            : persistedLastUsed;
         return {
           ...currentState,
-          lastUsedProvider: persisted?.lastUsedProvider ?? currentState.lastUsedProvider,
-          sessionModelSelections: persisted.sessionModelSelections ? new Map(persisted.sessionModelSelections) : currentState.sessionModelSelections,
+          lastUsedProvider,
+          sessionModelSelections: hydratedSessionModels,
           sessionAgentSelections: persisted.sessionAgentSelections ? new Map(persisted.sessionAgentSelections) : currentState.sessionAgentSelections,
           sessionPickedAgents: persisted.sessionPickedAgents ? new Map(persisted.sessionPickedAgents) : currentState.sessionPickedAgents,
           sessionFollowedAgents: persisted.sessionFollowedAgents ? new Map(persisted.sessionFollowedAgents) : currentState.sessionFollowedAgents,
           sessionFollowedModels: persisted.sessionFollowedModels ? new Map(persisted.sessionFollowedModels) : currentState.sessionFollowedModels,
-          sessionAgentModelSelections: agentModelSelections,
+          sessionAgentModelSelections: hydratedAgentModels,
           agentModelVariantSelections,
           agentModelReasoningEffortSelections,
         }

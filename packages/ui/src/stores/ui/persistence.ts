@@ -21,12 +21,16 @@ import type { ContextZonePlacement } from '@/lib/workspace/zones';
 export const uiStorePersistOptions = {
   name: 'ui-store',
   storage: createDeferredSafeJSONStorage(),
-  version: 33,
+  version: 34,
   migrate: (persistedState, version) => {
     if (!persistedState || typeof persistedState !== 'object') {
       return persistedState;
     }
     const state = persistedState as Record<string, unknown>;
+
+    if (version < 34 && state.permissionDefaultMode === 'safety') {
+      state.permissionDefaultMode = 'ask';
+    }
 
     if (version < 33) {
       delete state.isolatedSpacesEnabled;

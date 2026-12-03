@@ -169,16 +169,4 @@ describe('resolveActiveRunModelSelection', () => {
       sessionSavedModel: { providerId: 'cliproxy', modelId: 'devin-swe-2' },
     })).toEqual({ providerId: 'cliproxy', modelId: 'devin-swe-2' })
   })
-
-  test('preserves ohpichamber/auto while routing is ready', () => {
-    expect(resolveActiveRunModelSelection({
-      isRunActive: true,
-      activeRun: activeRun('r1'),
-      turns: [runningTurn('t1', 'r1', ['a1'])],
-      messages: [assistantMessage('a1', 'devin-swe-2', 'cliproxy')],
-      sessionSavedModel: { providerId: 'ohpichamber', modelId: 'auto' },
-      autoReady: true,
-      isStaleAuto: false,
-    })).toEqual({ providerId: 'ohpichamber', modelId: 'auto' })
-  })
 })

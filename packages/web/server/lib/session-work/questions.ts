@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { HistoryEntry } from '../routing/history.js';
-import type { JevAnswers, JevQuestion, JevRequest } from '../routing/jev.js';
+import type { HistoryEntry } from './history.js';
+import type { SessionWorkJudgeAnswers, SessionWorkJudgeQuestion, SessionWorkJudgeRequest } from './judge.js';
 
 const TURN_END_CONTEXT = 'This is a turn in a chat between a user and an AI coding agent. `request` is the latest user message, `answer` is the agent\'s reply to it, and `history` holds earlier turns, oldest first, only to explain what a short `request` refers to.';
 const SEND_CONTEXT = 'This is a message a user just sent to an AI coding agent. `request` is that message and `history` holds earlier turns, oldest first, only to explain what a short `request` refers to.';
@@ -65,13 +65,13 @@ const OPEN_THRESHOLDS = { change: 0.85, towardChange: 0.9 };
 const WRAP_UP_THRESHOLD = 0.8;
 const REVIEW_READY_THRESHOLD = 0.7;
 const RECAP_SKIP_BELOW = 0.3;
-const noul = (context: string, { question, criteria }: NoulSpec): JevQuestion => {
-  const asked: JevQuestion = { type: 'noul', instructions: [context, question] };
+const noul = (context: string, { question, criteria }: NoulSpec): SessionWorkJudgeQuestion => {
+  const asked: SessionWorkJudgeQuestion = { type: 'noul', instructions: `${context}\n\n${question}` };
   if (criteria) asked.criteria = criteria;
   return asked;
 };
 
-export const buildSendRequest = ({ history, request }: { history: HistoryEntry[]; request: string }): JevRequest => ({
+export const buildSendRequest = ({ history, request }: { history: HistoryEntry[]; request: string }): SessionWorkJudgeRequest => ({
   state: { history, request },
   questions: {
     change: noul(SEND_CONTEXT, CHANGE),
@@ -84,8 +84,8 @@ export const buildTurnEndRequest = ({ history, request, answer, ask }: {
   request: string;
   answer: string;
   ask: TurnEndAskFlags;
-}): JevRequest | null => {
-  const questions: Record<string, JevQuestion> = {};
+}): SessionWorkJudgeRequest | null => {
+  const questions: Record<string, SessionWorkJudgeQuestion> = {};
   if (ask.open) {
     questions.change = noul(TURN_END_CONTEXT, CHANGE);
     questions.toward_change = noul(TURN_END_CONTEXT, TOWARD_CHANGE);
@@ -99,28 +99,28 @@ export const buildTurnEndRequest = ({ history, request, answer, ask }: {
 };
 
 const noulAnswer = z.object({ noul: z.number() });
-const answerOf = (answers: JevAnswers | null | undefined, id: string): number | null => (
+const answerOf = (answers: SessionWorkJudgeAnswers | null | undefined, id: string): number | null => (
   noulAnswer.safeParse(answers?.[id]).data?.noul ?? null
 );
 
-export const decideOpen = (answers: JevAnswers | null | undefined): boolean => {
+export const decideOpen = (answers: SessionWorkJudgeAnswers | null | undefined): boolean => {
   const change = answerOf(answers, 'change');
   const towardChange = answerOf(answers, 'toward_change');
   return (change !== null && change >= OPEN_THRESHOLDS.change)
     || (towardChange !== null && towardChange >= OPEN_THRESHOLDS.towardChange);
 };
 
-export const decideWrapUp = (answers: JevAnswers | null | undefined): boolean => {
+export const decideWrapUp = (answers: SessionWorkJudgeAnswers | null | undefined): boolean => {
   const score = answerOf(answers, 'wrap_up');
   return score !== null && score >= WRAP_UP_THRESHOLD;
 };
 
-export const decideReviewReady = (answers: JevAnswers | null | undefined): boolean => {
+export const decideReviewReady = (answers: SessionWorkJudgeAnswers | null | undefined): boolean => {
   const score = answerOf(answers, 'review_ready');
   return score !== null && score >= REVIEW_READY_THRESHOLD;
 };
 
-export const decideAssist = (answers: JevAnswers | null | undefined): AssistGateDecision => {
+export const decideAssist = (answers: SessionWorkJudgeAnswers | null | undefined): AssistGateDecision => {
   const recap = answerOf(answers, 'recap');
   return {
     recap: recap === null || recap >= RECAP_SKIP_BELOW,

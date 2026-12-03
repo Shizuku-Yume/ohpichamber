@@ -55,7 +55,6 @@
 - Catalog hooks (guests, marks, source control, trackers, quota providers) re-read on control-stream reconnect; hooks that only read stores leave loading/switching to the owning surface. Notifications share the single control stream (avoiding extra HTTP/1.1 `EventSource` slots).
 - When an active `browserProvider` extension is paused, removed, or loses approval, the server resets it to `builtin` and announces the reset; the hook mirrors the store and notifies the user.
 - `useConversationSearch` discards stale non-current responses; `useMessageSearch` keeps prior hits visible while the next query loads to avoid flashing empty.
-- `useFallbackPrefill` prefills an empty routing fallback once from the first loaded server config; clearing saves `fallback: null` and consumes the prefill so later config reloads never resurrect it.
 - `useSettingsFileSync` listens for `settings-files-changed` and reconnects, invalidating the settings cache immediately on event arrival (advancing the read revision so in-flight reads cannot commit stale documents or discard racing save echoes) and coalescing sync + theme adoption to one follow-up read.
 
 ### Routing, directories & worktrees

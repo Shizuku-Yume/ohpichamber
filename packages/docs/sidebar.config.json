@@ -307,37 +307,20 @@
           }
         },
         {
-          "label": "Permissions & Safety Net",
+          "label": "Permissions",
           "link": "/permissions/",
           "translations": {
-            "nl": "Toestemmingen en vangnet",
-            "uk": "Дозволи та запобіжник",
-            "zh-CN": "权限与安全网",
-            "es": "Permisos y red de seguridad",
-            "pt-BR": "Permissões e rede de segurança",
-            "ko": "권한과 안전망",
-            "pl": "Uprawnienia i siatka bezpieczeństwa",
-            "fr": "Permissions et filet de sécurité",
-            "ja": "権限とセーフティネット",
-            "de": "Berechtigungen und Sicherheitsnetz",
-            "tr": "İzinler ve güvenlik ağı"
-          }
-        },
-        {
-          "label": "Auto Model Routing",
-          "link": "/auto-model-routing/",
-          "translations": {
-            "nl": "Automatische modelkeuze",
-            "uk": "Автоматичний вибір моделі",
-            "zh-CN": "自动模型路由",
-            "es": "Enrutamiento automático de modelos",
-            "pt-BR": "Roteamento automático de modelos",
-            "ko": "자동 모델 라우팅",
-            "pl": "Automatyczny wybór modelu",
-            "fr": "Routage automatique des modèles",
-            "ja": "自動モデルルーティング",
-            "de": "Automatische Modellwahl",
-            "tr": "Otomatik model yönlendirme"
+            "nl": "Toestemmingen",
+            "uk": "Дозволи",
+            "zh-CN": "权限",
+            "es": "Permisos",
+            "pt-BR": "Permissões",
+            "ko": "권한",
+            "pl": "Uprawnienia",
+            "fr": "Permissions",
+            "ja": "権限",
+            "de": "Berechtigungen",
+            "tr": "İzinler"
           }
         },
         {
@@ -549,23 +532,6 @@
             "ja": "プロバイダー、モデル、エージェント",
             "de": "Anbieter, Modelle und Agenten",
             "tr": "Sağlayıcılar, modeller ve agentlar"
-          }
-        },
-        {
-          "label": "Classification Providers (Jev)",
-          "link": "/classification-providers/",
-          "translations": {
-            "nl": "Classificatieproviders en Jev",
-            "uk": "Постачальники класифікації (Jev)",
-            "zh-CN": "分类提供方（Jev）",
-            "es": "Proveedores de clasificación (Jev)",
-            "pt-BR": "Provedores de classificação (Jev)",
-            "ko": "분류 제공자 (Jev)",
-            "pl": "Dostawcy klasyfikacji (Jev)",
-            "fr": "Fournisseurs de classification (Jev)",
-            "ja": "分類プロバイダー（Jev）",
-            "de": "Klassifizierungsanbieter (Jev)",
-            "tr": "Sınıflandırma sağlayıcıları (Jev)"
           }
         },
         {

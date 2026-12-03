@@ -58,7 +58,6 @@ describe('prompt delivery with behavior text', () => {
   const setup = (behaviorPromptSource) => {
     const runtime = createHostPromptDeliveryRuntime({
       resolveSessionScope: async () => scope,
-      routingRuntime: { resolveAutoSelection: async () => null },
       sessionKnowledgeRuntime: { resolvePendingForSession: async () => ({ text: '', signature: '' }) },
       sessionRuntime: { markUserMessageSent: () => {} },
       behaviorPromptSource,

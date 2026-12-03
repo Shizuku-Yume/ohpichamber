@@ -43,7 +43,7 @@ mock.module('@/hooks/useLocalTTS', () => ({ useLocalTTS: () => ({}) }));
 mock.module('@/lib/voice/browserVoiceService', () => ({ browserVoiceService: { waitForVoices: async () => [] } }));
 mock.module('@/stores/useSmallModelStore', () => ({ useSmallModelStore: () => ({}), selectSmallModelAvailability: () => false }));
 mock.module('@/stores/useUIStore', () => ({ useUIStore: () => ({}) }));
-mock.module('@/components/sections/classification/JevAccessNote', () => ({ SettingsInlineLink: () => null }));
+mock.module('@/components/sections/shared/SettingsInlineLink', () => ({ SettingsInlineLink: () => null }));
 mock.module('@/components/ui', () => ({ toast: { error: () => { } } }));
 mock.module('@/components/icon/Icon', () => ({ Icon: ({ name }: { name: string }) => <span data-icon={name} /> }));
 mock.module('@/components/ui/select', () => ({

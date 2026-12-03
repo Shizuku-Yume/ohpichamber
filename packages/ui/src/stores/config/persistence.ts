@@ -4,6 +4,8 @@ import { readLocalCatalogSnapshot } from "../configCatalogCache";
 import { getRuntimeKey } from "@/lib/runtime-switch";
 import { createDeferredSafeJSONStorage } from "../utils/safeStorage";
 import { type PersistOptions } from "zustand/middleware";
+import { parseModelSelector } from "@ohpichamber/agent-contract";
+import { isRetiredAutoSelection, isRetiredAutoSelector } from "@/lib/models/autoSentinel";
 
 // Sentinel selectedProviderId used by the providers UI while the "Add provider"
 // form is open. It is intentionally not a real provider id and must not be
@@ -194,6 +196,23 @@ export const configPersistence = {
             merged.providers = currentState.providers;
             merged.providersLoaded = currentState.providersLoaded;
             merged.defaultProviders = currentState.defaultProviders;
+        }
+        // The retired Auto sentinel is no selection wherever it was persisted: a
+        // manual/promoted current selection, a settings or project default, or a
+        // directory-scoped snapshot that is the sentinel rehydrates cleared, so the
+        // default/fallback resolution applies rather than resolving to Auto.
+        if (isRetiredAutoSelection(merged.currentProviderId, merged.currentModelId)) {
+            merged.currentProviderId = "";
+            merged.currentModelId = "";
+        }
+        if (typeof merged.settingsDefaultModel === "string" && isRetiredAutoSelector(parseModelSelector(merged.settingsDefaultModel))) {
+            merged.settingsDefaultModel = undefined;
+        }
+        for (const snapshot of Object.values(merged.directoryScoped)) {
+            if (isRecord(snapshot) && isRetiredAutoSelection(snapshot.currentProviderId as string | undefined, snapshot.currentModelId as string | undefined)) {
+                snapshot.currentProviderId = "";
+                snapshot.currentModelId = "";
+            }
         }
         return hydrateActiveDirectorySnapshot(merged, currentState);
     },

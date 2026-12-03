@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { ApprovalRequestSchema, CounterSchema, DisplayPathSchema, EntityIdSchema, RuntimeSessionSchema } from '@ohpichamber/agent-contract';
+import { CounterSchema, DisplayPathSchema, EntityIdSchema, RuntimeSessionSchema } from '@ohpichamber/agent-contract';
 import { WorkerBootstrapSchema } from '../protocol.ts';
 export { WorkerBootstrapSchema } from '../protocol.ts';
 
@@ -40,19 +40,11 @@ export const HostSessionForkAckSchema = z.strictObject({
   sessionId: EntityIdSchema, rootSessionId: EntityIdSchema, sessionFile: z.string().min(1),
   sourceSessionId: EntityIdSchema, entryId: EntityIdSchema.nullable(), mode: z.enum(['selected', 'full']),
 });
-const PERMISSION_MODES = ['ask', 'safety', 'auto'] as const;
+const PERMISSION_MODES = ['ask', 'auto'] as const;
 const PermissionModeSchema = z.enum(PERMISSION_MODES);
 export type PermissionMode = z.infer<typeof PermissionModeSchema>;
 export const HostSessionPermissionModeSchema = z.strictObject({ mode: PermissionModeSchema });
-export const HostPermissionEvaluateRequestSchema = z.strictObject({
-  type: z.literal('permission.evaluate'), requestId: EntityIdSchema,
-  sessionId: EntityIdSchema, approval: ApprovalRequestSchema,
-});
-export type HostPermissionEvaluateRequest = z.infer<typeof HostPermissionEvaluateRequestSchema>;
-export const HostPermissionVerdictSchema = z.strictObject({
-  type: z.literal('permission.verdict'), requestId: EntityIdSchema,
-  verdict: z.enum(['accept', 'hold', 'unavailable']),
-});
+
 export const HostPermissionModeLoadRequestSchema = z.strictObject({
   type: z.literal('permission.mode.load'), requestId: EntityIdSchema, sessionId: EntityIdSchema,
   directory: z.string().min(1).optional(),

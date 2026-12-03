@@ -17,6 +17,7 @@ import { CatalogOperationSchema, CatalogResultSchema, type CatalogOperation, typ
 import type { CompletionWorkerBootstrap, WorkerOperation, WorkerOperationResult } from '../protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import { WorkerCompletion } from './completion.ts';
+import { WorkerJudgment } from './judgment.ts';
 import type { NativeModels } from './catalog-models.ts';
 import { NativeAgents } from './catalog-agents.ts';
 import { NativeCredentials } from './catalog-credentials.ts';
@@ -36,6 +37,7 @@ import { NativeSettings } from './catalog-settings.ts';
 /** A workspace process owns native catalogs and completion, never a session or transcript. */
 export class StatelessWorker {
   private readonly completion: WorkerCompletion;
+  private readonly judgment: WorkerJudgment;
   private readonly models: NativeModels;
   private readonly agents: NativeAgents;
   private readonly credentials: NativeCredentials;
@@ -85,6 +87,7 @@ export class StatelessWorker {
       availableToolNames: () => BUILTIN_TOOL_NAMES,
     });
     this.completion = new WorkerCompletion(runtime.modelRegistry, input.workspaceId, (selection, controls) => models.selection(selection, controls));
+    this.judgment = new WorkerJudgment(runtime);
   }
 
   static async open(input: CompletionWorkerBootstrap): Promise<StatelessWorker> {
@@ -259,6 +262,8 @@ export class StatelessWorker {
         default: throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'MCP operation requires a live session worker');
       }
     }
+    if (operation.type === 'judgment') return { type: 'judgment', result: await this.judgment.operation(operation.operation) };
+
     if (operation.type !== 'completion') throw new ProjectionError(400, 'UNSUPPORTED_CAPABILITY', 'Operation requires a live session worker');
     if (operation.operation.type === 'completion.cancel') return { type: 'completion', result: await this.completion.operation(operation.operation) };
     if (this.activeCompletionId !== undefined) throw new ProjectionError(409, 'INVALID_REQUEST', 'Completion is already active');

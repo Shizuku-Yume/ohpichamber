@@ -80,6 +80,7 @@ import type {
   WorktreeSetupResult,
 } from './worktree-move.js';
 import { createStartDirectoryResolver } from './worktree-start-directory.js';
+import { normalizeRetiredAutoSendOptions } from '../host/auto-sentinel.js';
 
 export interface HostWorkspaceScope {
   projectId: string;
@@ -1063,7 +1064,10 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
     const parsed = SessionCreateRequestSchema.safeParse(payload);
     if (!parsed.success) throw new OhPiChamberControlError('Session create request is invalid', 400);
     const { projectId, workspaceId, metadata: requestedMetadata, parentSessionId } = parsed.data;
-    const options = CapturedSendOptionsSchema.parse(parsed.data.options);
+    // The retired Auto sentinel is no selection: a creation selection that is the
+    // sentinel is normalized to none, so worker initialization resolves the
+    // default model instead of failing on a provider that does not exist.
+    const options = normalizeRetiredAutoSendOptions(CapturedSendOptionsSchema.parse(parsed.data.options));
     const workspace = await resolveWorkspaceScope(workspaceId);
     if (!workspace || workspace.projectId !== projectId) {
       throw new OhPiChamberControlError('Workspace does not belong to project', 404);

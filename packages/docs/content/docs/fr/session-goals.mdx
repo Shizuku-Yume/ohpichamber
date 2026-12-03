@@ -34,7 +34,7 @@ Pour de petits ajustements contextuels, pas besoin d'objectif — envoyez un mes
 ## Comment ça marche
 
 1. OMP exécute le tour de la session et possède la boucle de continuation, le budget de tokens optionnel et l'outil de complétion d'objectif de l'agent.
-2. Quand un tour se termine alors qu'un objectif est actif, OhPiChamber exécute sa vérification d'objectif avec le vérificateur configuré (votre fournisseur de classification **Jev** ou votre **petit modèle**) par rapport à l'objectif :
+2. Quand un tour se termine alors qu'un objectif est actif, OhPiChamber exécute sa vérification d'objectif avec le vérificateur configuré (le classifieur intégré ou votre **petit modèle**) par rapport à l'objectif :
    - Si le travail est terminé, il termine l'objectif et OMP enregistre la complétion.
    - Si l'agent a besoin de votre intervention ou atteint la limite de tours automatiques (**Limite de tours**, 20 par défaut), il met l'objectif en pause.
    - Sinon, OMP continue au tour suivant.
@@ -61,7 +61,7 @@ Tant qu'un objectif est actif, les notifications « agent prêt » après chaque
 
 Dans **Paramètres → Sessions → Objectif**, vous pouvez configurer :
 
-- **Vérification de progression** — choisissez entre votre fournisseur de classification (**Jev**) ou votre **petit modèle** (`smol`, `tiny` ou celui par défaut de la session).
+- **Vérification de progression** — choisissez entre le classifieur intégré (toujours disponible, rien à configurer) ou votre **petit modèle** (`smol`, `tiny` ou celui par défaut de la session).
 - **Limite de tours** — nombre maximal de tours automatiques avant que l'objectif ne se mette en pause (20 par défaut, jusqu'à 200).
 - **Budget de tokens par défaut** — applique automatiquement une limite de tokens aux nouveaux objectifs ; une fois atteinte, l'objectif s'arrête en **Budget atteint** jusqu'à ce que vous augmentiez le budget et repreniez.
 

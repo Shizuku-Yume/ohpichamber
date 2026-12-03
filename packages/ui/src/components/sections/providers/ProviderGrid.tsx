@@ -18,41 +18,11 @@ import {
   SETTINGS_ICON_BUTTON_CLASS,
   SETTINGS_WIDTH_SHORT_TEXT_CLASS,
 } from '@/components/sections/shared/SettingsSection';
-import { useRoutingStore } from '@/stores/useRoutingStore';
 import {
   getProviderCardStatus,
   type ProviderCardStatus,
   type ProviderEnvironmentStatus,
 } from './providerAuth';
-
-/**
- * Classification providers answer OhPiChamber's own Jev decisions (safety
- * net, Auto), not the native model catalog, so they get one card of their own
- * that opens a dedicated page.
- */
-const ClassificationCard: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
-  const { t } = useI18n();
-  const available = useRoutingStore((state) => state.available);
-  const jevAvailable = useRoutingStore((state) => state.jevAvailable);
-  const off = useRoutingStore((state) => state.classifier?.selected === 'off');
-  if (!available) return null;
-  return (
-    <SettingsCard
-      icon={<ProviderLogo providerId="typesafe" className="size-5" />}
-      title={t('settings.classification.page.title')}
-      subtitle="jev"
-      badges={(
-        <SettingsCardPill tone={jevAvailable ? 'success' : off ? 'neutral' : 'warning'}>
-          {jevAvailable
-            ? t('settings.classification.card.ready')
-            : off ? t('settings.classification.card.off') : t('settings.classification.card.notSetUp')}
-        </SettingsCardPill>
-      )}
-      footer={<span className="min-w-0 truncate">{t('settings.classification.card.usedFor')}</span>}
-      onOpen={onOpen}
-    />
-  );
-};
 
 const EnvironmentPill: React.FC<{ environment: ProviderEnvironmentStatus | null }> = ({ environment }) => {
   const { t } = useI18n();
@@ -87,7 +57,6 @@ interface ProviderGridProps {
   onSelect: (providerId: string) => void;
   onConnect: () => void;
   onAddKey: (providerId: string) => void;
-  onOpenClassification: () => void;
   loadFailed?: boolean;
   onRetry?: () => void;
 }
@@ -100,7 +69,6 @@ export const ProviderGrid: React.FC<ProviderGridProps> = ({
   onSelect,
   onConnect,
   onAddKey,
-  onOpenClassification,
   loadFailed = false,
   onRetry,
 }) => {
@@ -150,7 +118,6 @@ export const ProviderGrid: React.FC<ProviderGridProps> = ({
             settingsItem="providers.connect"
           />
         )}
-        {hasQuery ? null : <ClassificationCard onOpen={onOpenClassification} />}
         {filtered.map((provider) => {
           const status = getProviderCardStatus(provider);
           const count = modelCounts.get(provider.providerId) ?? 0;

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { createSessionWorkRuntime } from './runtime.js';
 
 const scope = { sessionId: 'ses_1', rootSessionId: 'ses_1', projectId: 'project-1', workspaceId: 'workspace-1', agentDirectoryId: 'agent-1', cwd: '/repo' };
-const endpoint = { url: 'https://jev.test', model: 'jev', headers: {} };
 const rootSession = { sessionId: 'ses_1', projectId: 'project-1', workspaceId: 'workspace-1', displayPath: '.', rootSessionId: 'ses_1', createdAt: 1, updatedAt: 2, epoch: 'epoch_1', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' } };
 const childSession = { ...rootSession, sessionId: 'ses_child', rootSessionId: 'ses_1' };
 const historyPage = (sessionId, pending = true) => {
@@ -20,7 +19,9 @@ const historyPage = (sessionId, pending = true) => {
 };
 
 const makeRuntime = ({ ask, session = rootSession, sessionScope = { ...scope, sessionId: session.sessionId }, pending = true,
-  classifierEndpoint = async (workspaceId) => { expect(workspaceId).toBe(scope.workspaceId); return endpoint; },
+  judge = ask
+    ? async (_workspaceId, _request) => ask(_request)
+    : async () => ({ answers: { change: { noul: 1 }, toward_change: { noul: 1 } } }),
   updateMetadata = async () => ({ changed: true, metadata: {} }), isWorktreePinned = async () => false,
   readMetadata = async () => ({}), activityProbe = null, now = Date.now, getSettings = () => ({ enabled: true, autoOpen: true, pinnedInWork: false, reviewOffer: false }) } = {}) => createSessionWorkRuntime({
     sessionService: {
@@ -29,8 +30,7 @@ const makeRuntime = ({ ask, session = rootSession, sessionScope = { ...scope, se
     },
     resolveSessionScope: async () => sessionScope,
     getSettings,
-    classifierEndpoint,
-    jev: { ask: ask || (async () => ({ answers: { change: { noul: 1 }, toward_change: { noul: 1 } } })) },
+    judge,
     readMetadata,
     activityProbe,
     now,
@@ -74,27 +74,53 @@ describe('session-work canonical consumer', () => {
     runtime.stop();
   });
 
-  it('suppresses next-step suggestions even when no classifier questions are needed', async () => {
-    const runtime = makeRuntime({ pending: false,
+  it('suppresses next-step suggestions even when no judge questions are needed', async () => {
+    const runtime = makeRuntime({
+      pending: false,
       getSettings: () => ({ enabled: false, pinnedInWork: false, reviewOffer: false }),
       activityProbe: { fetchRunningBackgroundJobs: async () => [{ kind: 'async', startedAt: 0 }] },
-      ask: async () => { throw new Error('No classifier call expected'); },
+      ask: async () => { throw new Error('No judge call expected'); },
     });
     expect(await runtime.evaluateTurnEnd({ sessionId: scope.sessionId, assist: { recap: false, suggestion: true } }))
       .toEqual({ recap: true, suggestion: false });
     runtime.stop();
   });
 
-  it('keeps the background gate when classification fails', async () => {
-    const runtime = makeRuntime({ pending: false,
+  it('keeps the background gate when the judge throws', async () => {
+    const runtime = makeRuntime({
+      pending: false,
       activityProbe: { fetchRunningBackgroundJobs: async () => [{ kind: 'async', startedAt: 0 }] },
-      ask: async () => { throw new Error('Classifier unavailable'); },
+      judge: async () => { throw new Error('Judge unavailable'); },
     });
     expect(await runtime.evaluateTurnEnd({ sessionId: scope.sessionId, assist: { recap: true, suggestion: true } }))
       .toEqual({ recap: true, suggestion: false });
     runtime.stop();
   });
-  it('does not classify or open work in a pinned worktree', async () => {
+
+  it('keeps the background gate when the judge returns no answer', async () => {
+    const runtime = makeRuntime({
+      pending: false,
+      activityProbe: { fetchRunningBackgroundJobs: async () => [{ kind: 'async', startedAt: 0 }] },
+      judge: async () => null,
+    });
+    expect(await runtime.evaluateTurnEnd({ sessionId: scope.sessionId, assist: { recap: true, suggestion: true } }))
+      .toEqual({ recap: true, suggestion: false });
+    runtime.stop();
+  });
+
+  it('treats a null judgment as unknown and writes nothing', async () => {
+    let writes = 0;
+    const runtime = makeRuntime({
+      judge: async () => null,
+      updateMetadata: async () => { writes += 1; return { changed: true }; },
+    });
+    runtime.processCanonicalEvent(userEvent(), scope);
+    await runtime.flush();
+    expect(writes).toBe(0);
+    expect(await runtime.evaluateTurnEnd({ sessionId: scope.sessionId, assist: { recap: true, suggestion: false } })).toBeNull();
+    runtime.stop();
+  });
+  it('does not judge or open work in a pinned worktree', async () => {
     let asks = 0;
     let writes = 0;
     const runtime = makeRuntime({
@@ -107,7 +133,7 @@ describe('session-work canonical consumer', () => {
     expect({ asks, writes }).toEqual({ asks: 0, writes: 0 });
     runtime.stop();
   });
-  it('classifies and opens work in a pinned worktree while pinned ones may be in work', async () => {
+  it('judges and opens work in a pinned worktree while pinned ones may be in work', async () => {
     let asks = 0;
     const writes = [];
     const runtime = makeRuntime({
@@ -123,13 +149,12 @@ describe('session-work canonical consumer', () => {
     expect(writes).toEqual([{ ohpichamber: { work: { state: 'open', openedAt: expect.any(Number), openedBy: 'jev', doneAt: null, suggestDoneAt: null } } }]);
     runtime.stop();
   });
-  it('opens work only from a canonical user message and a workspace-scoped positive classifier answer', async () => {
+  it('opens work only from a canonical user message and a workspace-scoped positive judgment', async () => {
     const writes = [];
     const workspaces = [];
     const runtime = makeRuntime({
-      classifierEndpoint: async (workspaceId) => { workspaces.push(workspaceId); return workspaceId === scope.workspaceId ? endpoint : null; },
-      ask: async (request, selectedEndpoint) => {
-        expect(selectedEndpoint).toBe(endpoint);
+      judge: async (workspaceId, request) => {
+        workspaces.push(workspaceId);
         expect(request.state.history).toEqual([{ role: 'user', text: 'Implement the bounded fix.' }, { role: 'assistant', text: 'Ready.' }]);
         return { answers: { change: { noul: 1 } } };
       },
@@ -162,14 +187,13 @@ describe('session-work canonical consumer', () => {
     runtime.stop();
   });
 
-  it('resolves the Host workspace before classifying a canonical completed turn', async () => {
+  it('resolves the Host workspace before judging a canonical completed turn', async () => {
     const workspaces = [];
     const writes = [];
     const runtime = makeRuntime({
       pending: false,
-      classifierEndpoint: async (workspaceId) => { workspaces.push(workspaceId); return workspaceId === scope.workspaceId ? endpoint : null; },
-      ask: async (request, selectedEndpoint) => {
-        expect(selectedEndpoint).toBe(endpoint);
+      judge: async (workspaceId, request) => {
+        workspaces.push(workspaceId);
         expect(request.state).toEqual({ history: [], request: 'Implement the bounded fix.', answer: 'Ready.' });
         return { answers: { change: { noul: 1 }, recap: { noul: 1 } } };
       },
@@ -182,11 +206,11 @@ describe('session-work canonical consumer', () => {
     runtime.stop();
   });
 
-  it('never resolves an unscoped endpoint when the Host session scope is missing', async () => {
+  it('never judges when the Host session scope is missing', async () => {
     const workspaces = [];
     const runtime = makeRuntime({
       sessionScope: null,
-      classifierEndpoint: async (workspaceId) => { workspaces.push(workspaceId); return endpoint; },
+      judge: async (workspaceId) => { workspaces.push(workspaceId); return { answers: { change: { noul: 1 } } }; },
     });
     runtime.processCanonicalEvent(userEvent(), scope);
     await runtime.flush();

@@ -1577,6 +1577,13 @@ describe('deferral lifecycle', () => {
     gate.release();
     await settle();
     expect(released).toEqual([]);
+    // The busy mark survived: a start frame for another run of the busy
+    // session is the same running turn, not a new one.
+    const started = () => h.bodies().filter((body) => body.event.type === 'turn-started').length;
+    const before = started();
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_3'), scope);
+    await settle();
+    expect(started()).toBe(before);
   });
 });
 

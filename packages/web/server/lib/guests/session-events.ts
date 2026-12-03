@@ -1006,7 +1006,7 @@ export const createExtensionSessionEvents = ({
   const evaluateTurnEnd = async (sessionId: string, scope: EventScope, finishedAt: number, turnEndedAt: number, runId: string): Promise<{ prepared: PreparedSessionEvent[]; waitingOnChildren: boolean } | typeof NO_SUBSCRIBER | undefined> => {
     // Cheapest gate first: without a subscriber nothing is ever owed, whatever
     // the session still waits on. An unreadable catalog is not "no
-    // subscriber": the turn end stays owed for the next evaluation.
+    // subscriber": a booked deferral stays owed for the next evaluation.
     const subscribers = await readSubscribers('turn-finished');
     if (subscribers === null) return undefined;
     if (subscribers.length === 0) return NO_SUBSCRIBER;
@@ -1018,9 +1018,7 @@ export const createExtensionSessionEvents = ({
     // An unloaded or crashed parent whose run completed still owes its end.
     if (snapshot && snapshot.session.activeRunId !== null) return undefined;
     // The snapshot's pending approvals and questions are authoritative over
-    // the ingested frames — unless a run was accepted or started after the
-    // read began, whose new asks the snapshot may not show yet.
-    // the ingested frames, for asks tracked before the read began — and only
+    // the ingested frames, for asks tracked before the read began, and only
     // while no run was accepted or started since, whose asks the snapshot may
     // not show yet.
     if (snapshot && markBefore === undefined && !busySessions.has(sessionId)) reconcileAsks(sessionId, snapshot, knownAsks);

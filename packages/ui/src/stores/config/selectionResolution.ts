@@ -19,7 +19,7 @@ export const normalizeOptionalString = (value: unknown): string | undefined => {
 export const findProviderModel = (providers: ProviderWithModelList[], providerId: string, modelId: string): Model | undefined => providers.find(provider => provider.providerId === providerId)?.models.find(model => model.modelId === modelId);
 export const modelVariantIds = (model: Model | undefined): string[] => model?.variants.map(variant => variant.variant) ?? [];
 export const modelHasVariant = (model: Model | undefined, variant: string | null | undefined): boolean => typeof variant === "string" && modelVariantIds(model).includes(variant);
-export const hasProviderModel = (providers: ProviderWithModelList[], providerId: string, modelId: string): boolean => findProviderModel(providers, providerId, modelId) !== undefined;
+const hasProviderModel = (providers: ProviderWithModelList[], providerId: string, modelId: string): boolean => findProviderModel(providers, providerId, modelId) !== undefined;
 
 export const resolveProviderModelSelection = ({
     providers,

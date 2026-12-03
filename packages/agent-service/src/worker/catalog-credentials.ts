@@ -182,7 +182,7 @@ export class NativeCredentials {
       credential: { method: 'api-key', apiKey: parsed.key } }, revision);
     if (written.auth.status !== 'configured') throw new ProjectionError(503, 'CREDENTIAL_WRITE_FAILED', 'Selected credential persistence failed');
     const verified = await this.resolve({ workspaceId: this.workspaceId, agentDirectoryId: this.agentDirectoryId,
-      providerId, credentialRef: written.auth.credentialRef, purpose: 'routing' });
+      providerId, credentialRef: written.auth.credentialRef, purpose: 'quota' });
     if (verified.credential.type !== 'api_key' || verified.credential.key !== parsed.key)
       throw new ProjectionError(503, 'CREDENTIAL_WRITE_FAILED', 'Selected credential reload verification failed');
     return PrivateCredentialHandoffResultSchema.parse({ workspaceId: this.workspaceId, agentDirectoryId: this.agentDirectoryId,

@@ -153,7 +153,7 @@ Comparison comments attach `lib/diffCommentOrigin.ts` so drafts stay scoped to t
 
 ## Archive page
 
-`ArchiveView` separates empty-query browsing (workspace buckets + sessionless archived worktrees on desktop; all archived items on mobile) from `useConversationSearch` (`lifecycle: 'archived'`, matching `ses_` IDs, fuzzy titles and message excerpts via `openSessionLink` without restoring). `SearchStatusMark` and `SearchInMenu` reset on clear/close; mobile renders failed-search errors inline. Entries filter through `isRestorableOnItsOwn` (`sync/session-restore-rule.ts`), hiding subsessions whose parents are also archived. Archived worktrees (`lib/worktrees/worktreeArchive.ts`, `useWorktreeArchiveActions`) and read-only deleted isolated-space buckets (`useSpaceArchivesStore`) list above sessions; deletions stay desktop-only.
+`ArchiveView` separates empty-query browsing (workspace buckets + sessionless archived worktrees on desktop; all archived items on mobile) from `useConversationSearch` (`lifecycle: 'archived'`, matching `ses_` IDs, fuzzy titles and message excerpts via `openSessionLink` without restoring). `SearchStatusMark` and `SearchInMenu` reset on clear/close; mobile renders failed-search errors inline. Entries filter through `isRestorableOnItsOwn` (`sync/session-restore-rule.ts`), hiding subsessions whose parents are also archived. Archived worktrees (`lib/worktrees/worktreeArchive.ts`, `useWorktreeArchiveActions`) list above sessions; deletions stay desktop-only.
 
 ## Terminal exits, reconnects and office diffs
 

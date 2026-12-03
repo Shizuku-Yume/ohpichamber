@@ -11,7 +11,7 @@ ordering, and work-specific rows; layout and projection rules live in `../DOCUME
   use gaps between root sessions, keeping project order within a gap; the list by time
   (`timelineAnchors`) uses gaps between top-level rows (counting top-level orphan
   subagents, excluding nested ones) and orders worktrees in the same gap newest
-  archived session first. A work is a linked worktree or isolated space group
+  archived session first. A work is a linked worktree group
   (`isGroupWork`: non-main, non-archive) with all of its sessions, or a project-root
   session with its nested subtree. Work keys are `<projectId>:<groupId>` (shared with
   collapse state) and `session:<id>`; `worktreeFolderMemberId` formats a worktree member

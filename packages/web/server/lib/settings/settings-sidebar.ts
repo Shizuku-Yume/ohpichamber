@@ -19,7 +19,6 @@ const sidebarIdList = (schema: z.ZodString) => z.array(z.unknown()).transform((e
 ));
 const sidebarIds = sidebarIdList(sidebarSectionIdSchema);
 const sidebarProjectIds = sidebarIdList(z.string().trim().min(1).max(4096));
-const sidebarPageIds = sidebarIdList(z.string().trim().min(1).max(128));
 const sidebarSectionSchema = z.union([
   z.object({ kind: z.literal('builtin'), id: z.enum(SIDEBAR_BUILTIN_SECTION_IDS) }),
   z.object({
@@ -75,15 +74,4 @@ export const keepOmittedBuiltinSections = (stored: SidebarSection[], incoming: S
   return result;
 };
 
-const sanitizeSidebarPinLists = (entries: readonly unknown[]) => {
-  const result: { id: string; name: string }[] = [];
-  const seen = new Set(['pinned']);
-  for (const entry of entries) {
-    const parsed = z.object({ id: sidebarSectionIdSchema, name: sidebarSectionNameSchema }).safeParse(entry);
-    if (!parsed.success || seen.has(parsed.data.id) || result.length >= 24) continue;
-    seen.add(parsed.data.id);
-    result.push(parsed.data);
-  }
-  return result;
-};
 

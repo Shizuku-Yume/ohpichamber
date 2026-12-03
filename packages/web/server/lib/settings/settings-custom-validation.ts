@@ -221,7 +221,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                         if (!hasSettingsFields(entry)) continue;
                         const id = isString(entry.id) ? entry.id.trim() : '';
                         const name = isString(entry.name) ? entry.name.trim().slice(0, 60) : '';
-                        if (!id || !name || seen.has(id)) continue;
+                        if (!id || id.length > 64 || !name || seen.has(id) || result.length >= 24) continue;
                         seen.add(id);
                         result.push({ id, name });
                   }

@@ -1,3 +1,5 @@
+import { isString } from '../shared/guards.js';
+
 export interface SummarizeTextOptions {
   text?: string | null;
   threshold?: number;
@@ -14,12 +16,8 @@ export interface SummarizeTextResult {
   summaryLength?: number;
 }
 
-function isText(value: unknown): value is string {
-  return typeof value === 'string';
-}
-
 export function sanitizeForTTS(text: string | null | undefined) {
-  if (!text || !isText(text)) return '';
+  if (!text || !isString(text)) return '';
 
   return text
     .replace(/```[\s\S]*?```/g, ' ')
@@ -55,7 +53,7 @@ function sanitizeForNotification(text: string) {
 }
 
 export function sanitizeForNote(text: string | null | undefined) {
-  if (!text || !isText(text)) return '';
+  if (!text || !isString(text)) return '';
 
   return text
     .replace(/```[\s\S]*?```/g, ' ')

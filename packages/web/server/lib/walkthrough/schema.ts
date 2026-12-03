@@ -1,3 +1,5 @@
+import { isString } from '../shared/guards.js';
+
 export type ModelJson = null | boolean | number | string | ModelJson[] | ModelJsonObject;
 
 export interface ModelJsonObject {
@@ -36,7 +38,6 @@ interface RoutineDigestFile {
 
 const isModelObject = (value: ModelJson | undefined): value is ModelJsonObject => Boolean(value) && typeof value === 'object';
 const isModelArray = (value: ModelJson | undefined): value is ModelJson[] => Array.isArray(value);
-const isModelString = (value: ModelJson | undefined): value is string => typeof value === 'string';
 
 export const WALKTHROUGH_VERSION = 1;
 
@@ -120,7 +121,7 @@ export const responseSchema = {
 };
 
 const asString = (value: ModelJson | undefined, max?: number) => {
-  if (!isModelString(value)) return '';
+  if (!isString(value)) return '';
   const trimmed = value.trim();
   return max && trimmed.length > max ? trimmed.slice(0, max) : trimmed;
 };
@@ -147,7 +148,7 @@ export function normalizeWalkthrough(raw: ModelJson, idByAlias: Map<string, stri
 
       const hunkIds: string[] = [];
       for (const alias of isModelArray(rawStop.hunks) ? rawStop.hunks : []) {
-        const id = idByAlias.get(isModelString(alias) ? alias.trim() : '');
+        const id = idByAlias.get(isString(alias) ? alias.trim() : '');
         if (!id) {
           droppedAnchors += 1;
           continue;
@@ -229,7 +230,7 @@ function normalizeRoutine(rawRoutine: ModelJson | undefined, digestFiles: Routin
 }
 
 export function parseModelJson(text: string): ModelJson {
-  if (!isModelString(text) || !text.trim()) {
+  if (!isString(text) || !text.trim()) {
     throw Object.assign(new Error('Model returned an empty response'), { code: 'invalid-walkthrough' });
   }
 

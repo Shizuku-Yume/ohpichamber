@@ -58,8 +58,8 @@ export const resolveProviderModelSelection = ({
     }
     if (settingsDefaultModel) {
         const parsed = parseModelSelector(settingsDefaultModel);
-        // The retired Auto sentinel (`ohpichamber/auto`) names no real provider and
-        // never will, so a stored Auto default is no selection at all: it falls
+        // The retired Auto sentinel names no real provider and never will, so a
+        // stored Auto default is no selection at all: it falls
         // through to the fallback/default resolution below. A genuine configured
         // default keeps its tolerant behaviour — its provider may simply not have
         // registered yet — so only the sentinel is excluded here.

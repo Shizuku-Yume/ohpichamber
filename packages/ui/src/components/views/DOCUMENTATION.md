@@ -79,7 +79,7 @@ See [`../terminal/DOCUMENTATION.md`](../terminal/DOCUMENTATION.md) for cell sizi
 
 ## Retained view lifecycle
 
-Archive rows apply the shared session-admission rule before search, counts and grouping; unregistered host destinations stay hidden without mutating the global cache, while managed chats, live spaces and read-only space archives keep existing ownership and selection gates.
+Archive rows apply the shared session-admission rule before search, counts and grouping; unregistered host destinations stay hidden without mutating the global cache, while managed chats keep existing ownership and selection gates.
 
 `ContextPanel` keeps file, diff and walkthrough views mounted and passes `visible` (panel open + active tab) so hidden surfaces pause effects that CSS hiding would leave running. The desktop tab strip checks the file editor's selection guard alongside its close guard (`Save/Discard/Cancel`; non-file switches keep the dirty draft in memory without prompting; there is no per-tab draft cache). Tabs belong to the project root even when viewing a nested repository in Git/Changes.
 

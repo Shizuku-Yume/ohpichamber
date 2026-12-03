@@ -4,8 +4,6 @@ import { useGitStatus, useGitStore } from '@/stores/useGitStore';
 import { useDirectoryShowHidden } from '@/lib/directoryShowHidden';
 import { useFilesViewShowGitignored } from '@/lib/filesViewShowGitignored';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
-import { useDraftSpaceTarget } from '@/lib/spaces/useDraftSpaceTarget';
-import { panelContentDirectory } from '@/lib/spaces/space-creation-requests';
 import { normalizePath } from './fileViewPaths';
 
 export function useFileScope({ isMobile, visible }: {
@@ -17,7 +15,7 @@ export function useFileScope({ isMobile, visible }: {
   const zoneInteractive = useZoneInteractive();
 
   const panelDirectory = useEffectiveDirectory() ?? '';
-  const currentDirectory = panelContentDirectory(useDraftSpaceTarget(), panelDirectory) ?? '';
+  const currentDirectory = panelDirectory;
   const root = normalizePath(currentDirectory.trim());
   const panelRoot = normalizePath(panelDirectory.trim());
   const treeEnabled = isMobile;

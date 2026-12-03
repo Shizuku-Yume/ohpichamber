@@ -116,13 +116,12 @@ test('a deleted worktree shows its folder only when no branch is known and it is
 });
 
 
-test('a folder override replaces the location items and the extras keep their order', () => {
+test('extras keep their order after the location items', () => {
   const context = conversationContextFromLocation({
-    location: locationOf({ branchLabel: 'main' }), directory: '/deleted/space', project: { id: 'p', label: 'Repo' }, projectRoot: '/repo', homeDirectory: HOME,
-    folderOverride: 'Deleted space', extras: [{ key: 'parent', text: 'Parent', dir: 'auto' }, { key: 'date', text: 'Today', dir: 'auto' }],
+    location: locationOf({ branchLabel: 'main' }), directory: '/repo', project: { id: 'p', label: 'Repo' }, projectRoot: '/repo', homeDirectory: HOME,
+    extras: [{ key: 'parent', text: 'Parent', dir: 'auto' }, { key: 'date', text: 'Today', dir: 'auto' }],
   });
-  expect(conversationContextItems(context, kindLabels).map((item) => item.key)).toEqual(['folder', 'parent', 'date']);
-  expect(context).toMatchObject({ project: null, folderLabel: 'Deleted space', branchLabel: null });
+  expect(conversationContextItems(context, kindLabels).map((item) => item.key)).toEqual(['project', 'branch', 'parent', 'date']);
 });
 
 test('the title button holds a span, not a div, for its first line', () => withDom(async () => {

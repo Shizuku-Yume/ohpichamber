@@ -44,8 +44,6 @@ import { openExternalUrl } from '@/lib/url';
 import { useToolbarFit } from '@/components/views/useDiffToolbarFit';
 import { useToolbarStep } from '@/hooks/useToolbarStep';
 import { GIT_PANEL_HEADER_FIT, GIT_PANEL_REVIEW_MENU_STEP } from './gitPanelHeaderFit';
-import { SpaceApplyButton } from '@/components/session/spaces/SpaceApplyButton';
-import { isSpaceDirectory } from '@/lib/spaces/space-route';
 
 type SyncAction = 'fetch' | 'pull' | 'sync' | 'publish' | null;
 
@@ -557,7 +555,7 @@ export const GitHeader: React.FC<GitHeaderProps> = ({
     </Tooltip>
   ) : null;
 
-  const syncButtons = isSpaceDirectory(directory) ? null : (
+  const syncButtons = (
     <SyncActions
       syncAction={syncAction}
       remotes={remotes}
@@ -642,7 +640,6 @@ export const GitHeader: React.FC<GitHeaderProps> = ({
           <div ref={panelToolbarRef} className="flex min-w-0 flex-1 items-center gap-1.5 pe-1">
             {scopeControl}
             <div className="min-w-0 flex-1" />
-            <SpaceApplyButton directory={directory} />
             {inlineReviewButtons}
             {managementButtons}
             <div className="shrink-0">{syncButtons}</div>
@@ -676,7 +673,6 @@ export const GitHeader: React.FC<GitHeaderProps> = ({
         {upstreamStatusPill ? (
           <div className="min-w-0 shrink">{upstreamStatusPill}</div>
         ) : null}
-        <SpaceApplyButton directory={directory} />
         {managementButtons}
         <div className="shrink-0">{syncButtons}</div>
       </div>

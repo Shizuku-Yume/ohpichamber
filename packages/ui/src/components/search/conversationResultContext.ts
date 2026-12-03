@@ -36,7 +36,6 @@ export type ConversationContextInput = {
   project: ConversationResultProject | null;
   projectRoot: string | null;
   homeDirectory: string | null;
-  folderOverride?: string | null;
   extras?: readonly SearchMetaItem[];
 };
 
@@ -60,15 +59,13 @@ export function conversationContextFromLocation({
   project,
   projectRoot,
   homeDirectory,
-  folderOverride,
   extras,
 }: ConversationContextInput): ConversationResultContext {
-  const context = contextWithoutExtras({ location, directory, project, projectRoot, homeDirectory, folderOverride });
+  const context = contextWithoutExtras({ location, directory, project, projectRoot, homeDirectory });
   return extras ? { ...context, extras } : context;
 }
 
-function contextWithoutExtras({ location, directory, project, projectRoot, homeDirectory, folderOverride }: ConversationContextInput): ConversationResultContext {
-  if (folderOverride) return { ...EMPTY_CONVERSATION_CONTEXT, folderLabel: folderOverride };
+function contextWithoutExtras({ location, directory, project, projectRoot, homeDirectory }: Pick<ConversationContextInput, 'location' | 'directory' | 'project' | 'projectRoot' | 'homeDirectory'>): ConversationResultContext {
   if (location) {
     const worktree = worktreeFolderFor(location, directory, projectRoot);
     return {

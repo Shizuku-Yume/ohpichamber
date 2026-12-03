@@ -348,8 +348,13 @@ export const createExtensionSessionEvents = ({
   const lastTerminalAt = new Map<string, { at: number | undefined }>();
   /** Per session: cached snapshot fields (parent, title) for events that need them. */
   const sessionCache = new Map<string, SessionCacheEntry>();
-  /** Sessions whose running turn was announced, so a repeated start of one turn is one event. */
-  const busySessions = new Map<string, true>();
+  /**
+   * Sessions whose running turn was announced, so a repeated start of one
+   * turn is one event. The value is the generation of the mark: a sweep read
+   * clears or releases only when no run was marked while it was reading.
+   */
+  const busySessions = new Map<string, number>();
+  let busyGeneration = 0;
   /**
    * Deferred turn ends, keyed by the completing run's id: a run that finished
    * while a detached child still ran owes its announcement once the child
@@ -430,14 +435,35 @@ export const createExtensionSessionEvents = ({
    * lists as pending: their resolve frame never arrived. Page waits are
    * Host-tracked and settle through `pageSettled`, so they stay.
    */
-  const reconcileAsks = (sessionId: string, snapshot: SessionSnapshot) => {
+  const reconcileAsks = (sessionId: string, snapshot: SessionSnapshot, known: ReadonlySet<string>) => {
     const asks = openAsks.get(sessionId);
     if (!asks) return;
-    for (const key of [...asks]) {
+    // Only asks tracked before the snapshot read began: one ingested while the
+    // read was in flight may be missing from it without being resolved.
+    for (const key of known) {
       if (key.startsWith('permission:') && !snapshot.approvals.some((approval) => `permission:${approval.approvalId}` === key)) asks.delete(key);
       if (key.startsWith('question:') && !snapshot.questions.some((question) => `question:${question.questionId}` === key)) asks.delete(key);
     }
     if (asks.size === 0) openAsks.delete(sessionId);
+  };
+
+  /**
+   * Marks a session busy. At the bound, the oldest mark of a session this
+   * runtime does not observe goes first; an observed session's mark is never
+   * dropped (eviction and release read it), so with every mark observed the
+   * unobserved newcomer goes unmarked.
+   */
+  const markBusy = (sessionId: string) => {
+    if (!busySessions.has(sessionId) && busySessions.size >= TRACKED_SESSIONS_MAX) {
+      let victim: string | undefined;
+      for (const candidate of busySessions.keys()) {
+        if (!observedSessions.has(candidate)) { victim = candidate; break; }
+      }
+      if (victim === undefined) return;
+      busySessions.delete(victim);
+    }
+    busyGeneration += 1;
+    busySessions.set(sessionId, busyGeneration);
   };
 
   const markPermissionDelivered = (key: string) => {
@@ -489,9 +515,10 @@ export const createExtensionSessionEvents = ({
     // deferred session is never evicted: its owed turn end would be lost.
     // With every observed session pending, this run goes unobserved instead.
     if (observedSessions.size >= TRACKED_SESSIONS_MAX) {
+      const deferred = new Set([...deferredTurnEnds.values()].map((deferral) => deferral.sessionId));
       let victim: string | undefined;
       for (const candidate of observedSessions.keys()) {
-        if (!busySessions.has(candidate) && !hasDeferral(candidate)) { victim = candidate; break; }
+        if (!busySessions.has(candidate) && !deferred.has(candidate)) { victim = candidate; break; }
       }
       if (victim === undefined) return;
       releaseObservation(victim);
@@ -557,16 +584,20 @@ export const createExtensionSessionEvents = ({
     for (const [key, deferral] of [...deferredTurnEnds]) {
       if (stopped) break;
       if (deferral.evaluating) continue;
+      const markBefore = busySessions.get(deferral.sessionId);
       const snapshot = await fetchSessionSnapshot(deferral.sessionId);
       if (stopped) return;
       // Only a snapshot that was read and parsed may clear the busy mark or
       // drive evaluation: a null read (timeout, error, schema) changes nothing.
       if (!snapshot) continue;
+      // A run marked while the read was in flight is newer than the snapshot
+      // and keeps its mark.
+      if (busySessions.get(deferral.sessionId) !== markBefore) continue;
       const noRun = snapshot.session.activeRunId === null;
       // A read snapshot with no active run overrides a stale busy mark — the
       // same rule the observed loop applies — so a lost terminal frame cannot
       // wedge this deferral's evaluation either.
-      if (noRun && busySessions.has(deferral.sessionId)) busySessions.delete(deferral.sessionId);
+      if (noRun && markBefore !== undefined) busySessions.delete(deferral.sessionId);
       if (!noRun) continue;
       if (await hasWorkingChildren(deferral.sessionId, snapshot)) continue;
       prepareInOrder(async (admitted) => {
@@ -584,15 +615,18 @@ export const createExtensionSessionEvents = ({
     // unavailable, so an unavailable snapshot releases too.
     for (const [sessionId] of [...observedSessions]) {
       if (stopped) break;
+      const markBefore = busySessions.get(sessionId);
       const snapshot = await fetchSessionSnapshot(sessionId);
       if (stopped) return;
       if (!snapshot) continue;
+      // A run marked while the read was in flight is newer than the snapshot:
+      // neither its mark nor its lease may go on this read.
+      if (busySessions.get(sessionId) !== markBefore) continue;
       const noRun = snapshot.session.activeRunId === null;
       // A read snapshot with no active run overrides a stale busy mark: a
       // terminal frame that never arrived must not pin the lease.
-      if (noRun && busySessions.has(sessionId)) busySessions.delete(sessionId);
+      if (noRun && markBefore !== undefined) busySessions.delete(sessionId);
       if (!noRun) continue;
-      if (busySessions.has(sessionId)) continue;
       if (hasDeferral(sessionId)) continue;
       releaseObservation(sessionId);
     }
@@ -672,18 +706,22 @@ export const createExtensionSessionEvents = ({
     }
   };
 
-  const subscribersFor = async (type: GuestSessionEventType): Promise<SessionEventGuestRecord[]> => {
+  /** The subscribers to one event type, or null when the catalog cannot be read — never an empty list for a failed read. */
+  const readSubscribers = async (type: GuestSessionEventType): Promise<SessionEventGuestRecord[] | null> => {
     if (stopped) return [];
     let guests;
     try {
       guests = await listGuests();
     } catch (error) {
       warn('[session-events] the extension catalog could not be read:', errorFields(error).message ?? error);
-      return [];
+      return null;
     }
     if (!Array.isArray(guests)) return [];
     return guests.filter((guest): guest is SessionEventGuestRecord => isSessionEventSubscriber(guest) && guest.sessionEvents.events.includes(type));
   };
+
+  /** Announcements with nothing owed after them treat an unreadable catalog as no subscriber. */
+  const subscribersFor = async (type: GuestSessionEventType): Promise<SessionEventGuestRecord[]> => (await readSubscribers(type)) ?? [];
 
   // `transcript` also covers `sessionControl.content`; this subscription asks on its own.
   const holdsTranscript = (guest: SessionEventGuestRecord) => guest.sessionEvents.content === true && guest.capabilityGrants.includes('transcript');
@@ -967,9 +1005,13 @@ export const createExtensionSessionEvents = ({
   const NO_SUBSCRIBER = 'no-subscriber';
   const evaluateTurnEnd = async (sessionId: string, scope: EventScope, finishedAt: number, turnEndedAt: number, runId: string): Promise<{ prepared: PreparedSessionEvent[]; waitingOnChildren: boolean } | typeof NO_SUBSCRIBER | undefined> => {
     // Cheapest gate first: without a subscriber nothing is ever owed, whatever
-    // the session still waits on.
-    const subscribers = await subscribersFor('turn-finished');
+    // the session still waits on. An unreadable catalog is not "no
+    // subscriber": the turn end stays owed for the next evaluation.
+    const subscribers = await readSubscribers('turn-finished');
+    if (subscribers === null) return undefined;
     if (subscribers.length === 0) return NO_SUBSCRIBER;
+    const knownAsks = new Set(openAsks.get(sessionId) ?? []);
+    const markBefore = busySessions.get(sessionId);
     const snapshot = await fetchSessionSnapshot(sessionId);
     if (stopped) return undefined;
     // "No run" is `activeRunId === null` — idle or unavailable, per the schema.
@@ -978,7 +1020,10 @@ export const createExtensionSessionEvents = ({
     // The snapshot's pending approvals and questions are authoritative over
     // the ingested frames — unless a run was accepted or started after the
     // read began, whose new asks the snapshot may not show yet.
-    if (snapshot && !busySessions.has(sessionId)) reconcileAsks(sessionId, snapshot);
+    // the ingested frames, for asks tracked before the read began — and only
+    // while no run was accepted or started since, whose asks the snapshot may
+    // not show yet.
+    if (snapshot && markBefore === undefined && !busySessions.has(sessionId)) reconcileAsks(sessionId, snapshot, knownAsks);
     if (openAsks.has(sessionId)) return undefined;
     if (snapshot?.session.mode.kind === 'goal' && snapshot.session.mode.status === 'active') return undefined;
     if (await hasWorkingChildren(sessionId, snapshot)) return { prepared: [], waitingOnChildren: true };
@@ -1435,8 +1480,7 @@ export const createExtensionSessionEvents = ({
       lastTerminalAt.delete(event.sessionId);
       if (isText(event.runId) && startedRuns.has(event.runId)) return;
       if (busySessions.has(event.sessionId)) return;
-      bound(busySessions);
-      busySessions.set(event.sessionId, true);
+      markBusy(event.sessionId);
       if (isText(event.runId)) { boundSet(startedRuns); startedRuns.add(event.runId); }
     }
     if (event.type === 'session.updated') {
@@ -1582,8 +1626,7 @@ export const createExtensionSessionEvents = ({
     if (isText(runId) && !startedRuns.has(runId)) {
       boundSet(startedRuns);
       startedRuns.add(runId);
-      bound(busySessions);
-      busySessions.set(sessionId, true);
+      markBusy(sessionId);
       prepareInOrder((admitted) => onLifecycle('turn-started', sessionId, now(), isText(directory) ? directory : null, admitted));
     }
   };

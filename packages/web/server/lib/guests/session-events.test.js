@@ -1417,14 +1417,24 @@ describe('deferral lifecycle', () => {
   const setup = ({ catalog = [reader()] } = {}) => {
     const record = twoRuns();
     const child = { sessionId: 'ses_child', parentSessionId: 'ses_1', runtimeStatus: 'running' };
-    const h = harness({ catalog, sessions: { ses_1: record }, listItems: { ses_child: child } });
+    // `gate.hold` freezes the next read of ses_1 at the moment it is taken and
+    // keeps it in flight until `gate.release()`.
+    const gate = { hold: false, release: () => { } };
+    const open = async (sessionId) => {
+      if (sessionId !== 'ses_1') throw Object.assign(new Error('not found'), { statusCode: 404 });
+      if (!gate.hold) return record;
+      gate.hold = false;
+      const frozen = structuredClone(record);
+      return new Promise((resolve) => { gate.release = () => resolve(frozen); });
+    };
+    const h = harness({ catalog, reads: { open }, listItems: { ses_child: child } });
     const released = [];
     h.runtime.start({
       subscribeEvent: () => () => { },
       retainSession: async (sessionId) => ({ release: async () => { released.push(sessionId); } }),
       releaseSession: async () => { },
     });
-    return { h, record, child, released };
+    return { h, record, child, released, gate };
   };
   const sweepOnce = async (h) => {
     h.advance(SESSION_EVENT_SWEEP_INTERVAL_MS + 500);
@@ -1500,6 +1510,73 @@ describe('deferral lifecycle', () => {
     catalog = [reader()];
     await sweepOnce(h);
     expect(finished(h)).toHaveLength(0);
+  });
+
+  test('an ask that arrives while the turn-end read is in flight is kept and announced', async () => {
+    const { h, record, child, gate } = setup();
+    await bookRun1(h);
+    child.runtimeStatus = 'idle';
+    gate.hold = true;
+    h.runtime.processCanonicalEvent(subagentUpdated('ses_1', { status: 'completed' }), scope);
+    await settle();
+    // The read was taken before this ask existed, so it does not list it.
+    const asked = approvalRequested('ses_1', 'perm_live');
+    h.runtime.processCanonicalEvent(asked, scope);
+    record.approvals = [asked.approval];
+    gate.release();
+    await settle();
+    expect(finished(h)).toHaveLength(0);
+    h.advance(1_000);
+    h.fireTimers();
+    await settle();
+    expect(h.bodies().map((body) => body.event.type)).toContain('permission-asked');
+    expect(finished(h)).toHaveLength(0);
+  });
+
+  test('a deferral waiting on an ask announces as soon as the ask resolves, with its directory', async () => {
+    const { h, record, child } = setup();
+    await bookRun1(h);
+    const asked = approvalRequested('ses_1', 'perm_open');
+    h.runtime.processCanonicalEvent(asked, scope);
+    record.approvals = [asked.approval];
+    child.runtimeStatus = 'idle';
+    await sweepOnce(h);
+    expect(finished(h)).toHaveLength(0);
+    record.approvals = [];
+    h.runtime.processCanonicalEvent(approvalResolved('ses_1', 'perm_open'), scope);
+    await settle();
+    expect(finished(h).map((body) => body.content.reply)).toEqual(['first answer']);
+    expect(finished(h)[0].event.project).toEqual({ directory: '/repo' });
+  });
+
+  test('an unreadable catalog keeps the deferral owed; it announces once the catalog reads again', async () => {
+    let catalogFails = false;
+    const { h, child } = setup({ catalog: () => { if (catalogFails) throw new Error('catalog unreadable'); return [reader()]; } });
+    await bookRun1(h);
+    catalogFails = true;
+    child.runtimeStatus = 'idle';
+    await sweepOnce(h);
+    expect(finished(h)).toHaveLength(0);
+    catalogFails = false;
+    await sweepOnce(h);
+    expect(finished(h).map((body) => body.content.reply)).toEqual(['first answer']);
+  });
+
+  test('a run accepted while a sweep read is in flight keeps its busy mark and its lease', async () => {
+    const { h, child, released, gate } = setup();
+    child.runtimeStatus = 'idle';
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_1', directory: '/repo' });
+    h.runtime.processCanonicalEvent(runStarted('ses_1', 'run_1'), scope);
+    h.runtime.processCanonicalEvent(runCompleted('ses_1', 'run_1'), scope);
+    await settle();
+    expect(finished(h)).toHaveLength(1);
+    gate.hold = true;
+    await sweepOnce(h);
+    // run_2 is accepted after the idle read was taken.
+    h.runtime.runAccepted({ sessionId: 'ses_1', runId: 'run_2', directory: '/repo' });
+    gate.release();
+    await settle();
+    expect(released).toEqual([]);
   });
 });
 
@@ -1669,6 +1746,12 @@ describe('authoritative idle clears stale busy', () => {
     await settle();
     expect(released).toEqual(['ses_fill_1']);
     expect(retained).not.toContain('ses_full');
+    // The refused run must not displace a running session's busy mark, or
+    // the next accepted run would evict that session mid-run.
+    h.runtime.runAccepted({ sessionId: 'ses_more', runId: 'run_more', directory: '/repo' });
+    await settle();
+    expect(released).toEqual(['ses_fill_1']);
+    expect(retained).not.toContain('ses_more');
   });
 });
 

@@ -9,7 +9,6 @@ import { setSessionWorkState } from '@/sync/session-actions';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { leaveFinishedSessions } from '@/lib/sessionTabs';
-import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { recordSessionActionFailure } from '@/sync/session-action-failures';
 import { mapWithConcurrency } from '@/lib/concurrency';
 import { captureRuntimeInstance } from '@/lib/runtime-switch';
@@ -150,6 +149,5 @@ export const finishBulkDoneWork = (
     const archive = archiveOnDone && canArchiveWorktrees() && !isWorktreeRemoving(worktree.path);
     return finishWorktreeWork({ sessions, worktree, project: { id: project.id, path: project.path }, title, archive, alreadyDone });
   }
-  const directory = normalizePath(group.directory ?? null);
   return null;
 };

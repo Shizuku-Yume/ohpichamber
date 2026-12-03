@@ -3,7 +3,7 @@ import type { Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import type { SessionGroup, SessionNode } from '../types';
 import type { ProjectSection } from '../projects/sessionProjectRender';
-import { buildSessionRootIndex, buildSidebarWorkIndex, buildWorktreeArchiveAnchors, isGroupWork, orderInWorkWorks, orderSidebarWorks, resolveWorkActivity } from './sidebarWorks';
+import { buildSessionRootIndex, buildSidebarWorkIndex, buildWorktreeArchiveAnchors, orderInWorkWorks, orderSidebarWorks, resolveWorkActivity } from './sidebarWorks';
 import { pickWorkSessionToOpen } from './workActions';
 
 const session = (sessionId: string, extra: Partial<Session> = {}): Session => {

@@ -730,7 +730,6 @@ describe('canonical queue runtime', () => {
         uiAuthController: { resolveAuthContext: async () => (authenticate ? { type: 'client' } : null) },
         tunnelAuthController: { classifyRequestScope: () => 'local', getTunnelSessionFromRequest: () => null },
         isRequestOriginAllowed: () => true,
-        enterprisePolicyOptions: {},
         resolveWorkspaceScope: async () => null,
         resolveWorkspaceDirectory: async () => null,
         resolveSessionScope: async () => scope,

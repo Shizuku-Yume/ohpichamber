@@ -62,7 +62,7 @@ const assertProblem = (response, status, code) => {
   expect(response.body).toMatchObject({ status, code, type: `urn:ohpichamber:problem:${code}` });
 };
 
-const createApp = ({ fetchImpl, enterprise = false, now, ttlMs, timeoutMs } = {}) => {
+const createApp = ({ fetchImpl, now, ttlMs, timeoutMs } = {}) => {
   const app = express();
   // The Host's shared middleware leaves this path unparsed for the route's own
   // bounded parser; include it so the test exercises production order.
@@ -72,13 +72,6 @@ const createApp = ({ fetchImpl, enterprise = false, now, ttlMs, timeoutMs } = {}
     now,
     ttlMs,
     timeoutMs,
-    enterprisePolicyOptions: {
-      platform: 'linux',
-      env: enterprise ? { OHPICHAMBER_ENTERPRISE_MODE: '1' } : {},
-      readFile: () => {
-        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
-      },
-    },
   });
   return app;
 };
@@ -181,18 +174,6 @@ describe('OpenRouter model info route', () => {
       .expect(200);
 
     expect(res.body.models.map((model) => model.modelId)).toEqual(['anthropic/claude-sonnet-4.6']);
-  });
-
-  it('answers 403 enterprise_mode without making an outbound request', async () => {
-    const fetchImpl = vi.fn(async () => jsonResponse(listPayload));
-    const app = createApp({ fetchImpl, enterprise: true });
-
-    const res = await request(app).post(ENDPOINT).send({ modelIds: ['anthropic/claude-sonnet-4.6'] }).expect(403);
-
-    expect(res.body).toMatchObject({ status: 403, code: 'enterprise_mode', type: 'urn:ohpichamber:problem:enterprise_mode' });
-    expect(fetchImpl).not.toHaveBeenCalled();
-    // Refused before the body is even parsed.
-    await request(app).post(ENDPOINT).set('Content-Type', 'application/json').send('not json').expect(403);
   });
 
   it('answers 502 when OpenRouter fails and never as an empty success', async () => {

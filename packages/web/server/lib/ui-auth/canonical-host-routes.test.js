@@ -51,7 +51,6 @@ let tunnel;
 let app;
 let token;
 let clientId;
-let policyEnabled;
 let privateDir;
 let servicePhase;
 let requests;
@@ -74,7 +73,6 @@ function createApp() {
   registerCanonicalHostRoutes(composed, {
     express, service, uiAuthController: auth, tunnelAuthController: tunnel,
     isRequestOriginAllowed: originSecurity.isRequestOriginAllowed,
-    enterprisePolicyOptions: { env: {}, readFile: () => JSON.stringify({ enterpriseMode: policyEnabled }) },
     resolveWorkspaceScope: async id => resolveScope(id),
     resolveWorkspaceDirectory: async directory => directory === '/workspace' ? { workspaceId: 'workspace_1', projectId: 'project_1', name: 'Workspace', displayPath: '/workspace' } : null,
     resolveSessionScope: async id => id === 'session_1' ? resolveScope('workspace_1') : null,
@@ -99,7 +97,6 @@ beforeEach(async () => {
   clientId = created.client.id;
   auth = createUiAuth({ password: 'canonical-route-test', clientAuthController: clients });
   tunnel = createTunnelAuth();
-  policyEnabled = false;
   servicePhase = 'failed';
   requests = [];
   requestService = async url => {
@@ -141,16 +138,14 @@ describe('canonical Host authenticated real-service boundary', () => {
     expect(requests).toHaveLength(0);
   });
 
-  it('blocks credential entry in enterprise mode but permits configuration and credential removal', async () => {
+  it('forwards credential entry, configuration and credential removal to the service', async () => {
     servicePhase = 'ready';
-    policyEnabled = true;
     const endpoint = '/api/agent/v1/workspaces/workspace_1/web-search';
-    assertProblem(await request(app).put(`${endpoint}/credentials/exa`).set('Authorization', `Bearer ${token}`).send({ expectedRevision: '0', providerId: 'exa', apiKey: 'SECRET' }), 403, 'enterprise_mode');
-    expect(requests).toHaveLength(0);
     requestService = async () => Response.json({ type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', title: 'Unavailable', status: 503, code: 'SERVICE_UNAVAILABLE', detail: 'Worker unavailable', retryable: true }, { status: 503 });
+    assertProblem(await request(app).put(`${endpoint}/credentials/exa`).set('Authorization', `Bearer ${token}`).send({ expectedRevision: '0', providerId: 'exa', apiKey: 'SECRET' }), 503, 'SERVICE_UNAVAILABLE');
     assertProblem(await request(app).put(endpoint).set('Authorization', `Bearer ${token}`).send({ expectedRevision: '0', enabled: false }), 503, 'SERVICE_UNAVAILABLE');
     assertProblem(await request(app).delete(`${endpoint}/credentials/openai%2Fgpt-5`).set('Authorization', `Bearer ${token}`).send({ expectedRevision: '0', providerId: 'openai/gpt-5' }), 503, 'SERVICE_UNAVAILABLE');
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(3);
   });
 
   it('rejects secret-bearing and foreign-workspace search responses rather than exposing them', async () => {
@@ -206,7 +201,7 @@ describe('canonical Host authenticated real-service boundary', () => {
     requestService = async () => Response.json(overridden);
     expect((await request(app).get(`${base}/account-selection`).set('Authorization', `Bearer ${token}`).expect(200)).body).toEqual(overridden);
   });
-  it('gates OAuth entry actions at use time but permits cancellation, polling and existing account changes', async () => {
+  it('forwards OAuth entry actions, cancellation, polling and existing account changes to the service', async () => {
     servicePhase = 'ready';
     const identity = { flowId: 'flow', generation: 'generation' };
     const oauth = '/api/agent/v1/workspaces/workspace_1/providers/login-method/oauth';
@@ -215,24 +210,11 @@ describe('canonical Host authenticated real-service boundary', () => {
       if (body.credentialRef || body.action === 'automatic') return Response.json({ revision: '1', providerId: 'stored-provider', accounts: [] });
       return Response.json({ ...identity, providerId: 'stored-provider', revision: '0', status: body.action === 'cancel' ? 'cancelled' : 'pending', manualInput: false });
     };
-    policyEnabled = true;
     for (const body of [{ action: 'start', expectedRevision: '0' }, { action: 'input', ...identity, input: 'private-input' }, { action: 'commit', ...identity, expectedRevision: '0' }]) {
-      const response = await request(app).post(oauth).set('Authorization', `Bearer ${token}`).send(body);
-      assertProblem(response, 403, 'enterprise_mode');
-      expect(response.text).not.toContain('private-input');
+      await request(app).post(oauth).set('Authorization', `Bearer ${token}`).send(body).expect(200);
     }
-    assertProblem(await request(app).post('/api/agent/v1/workspaces/workspace_1/providers/discover').set('Authorization', `Bearer ${token}`)
-      .send({ endpoint: 'https://provider.invalid/v1', protocol: 'responses' }), 403, 'enterprise_mode');
-    assertProblem(await request(app).put('/api/agent/v1/workspaces/workspace_1/providers/CLIProxyAPI/config').set('Authorization', `Bearer ${token}`)
-      .send({
-        expectedRevision: '0',
-        native: {
-          providerId: 'CLIProxyAPI',
-          baseUrl: 'https://proxy.example/v1',
-          models: [{ id: 'gpt-5', api: 'openai-responses' }],
-        },
-      }), 403, 'enterprise_mode');
-    expect(requests).toHaveLength(0);
+    // The forwarded input is never echoed back in the response.
+    expect((await request(app).post(oauth).set('Authorization', `Bearer ${token}`).send({ action: 'input', ...identity, input: 'private-input' })).text).not.toContain('private-input');
     for (const action of ['status', 'cancel']) await request(app).post(oauth).set('Authorization', `Bearer ${token}`).send({ action, ...identity }).expect(200);
     for (const action of ['select', 'automatic', 'remove', 'label']) {
       const body = { action, expectedRevision: '0', ...(action === 'automatic' ? {} : { credentialRef: 'opaque' }), ...(action === 'label' ? { label: 'Work' } : {}) };
@@ -242,9 +224,6 @@ describe('canonical Host authenticated real-service boundary', () => {
       assertProblem(await request(app).post('/api/agent/v1/workspaces/workspace_foreign/providers/stored-provider/accounts')
         .set('Authorization', `Bearer ${token}`).send(body), 403, 'UNAUTHORIZED');
     }
-    policyEnabled = false;
-    await request(app).post(oauth).set('Authorization', `Bearer ${token}`).send({ action: 'start', expectedRevision: '0' }).expect(200);
-    expect(requests).toHaveLength(7);
   });
   it('authorizes workspace MCP Settings independently of session admission and rejects foreign workspace access', async () => {
     servicePhase = 'ready';
@@ -258,9 +237,8 @@ describe('canonical Host authenticated real-service boundary', () => {
     assertProblem(await request(app).get('/api/agent/v1/workspaces/workspace_foreign/mcp/config').set('Authorization', `Bearer ${token}`), 403, 'UNAUTHORIZED');
     expect(requests).toHaveLength(1);
   });
-  it('keeps policy-authorized MCP secret and OAuth operations available in enterprise mode', async () => {
+  it('keeps MCP secret and OAuth operations available and never echoes secret values', async () => {
     servicePhase = 'ready';
-    policyEnabled = true;
     const endpoint = '/api/agent/v1/workspaces/workspace_1/mcp/servers/server_1';
     requestService = async () => Response.json({ workspaceId: 'workspace_1', serverId: 'server_1', persistedRevision: '0', credentialRef: 'credential_1' });
     const response = await request(app).put(`${endpoint}/credentials`).set('Authorization', `Bearer ${token}`).send({ persistedRevision: '0', value: 'private-value' }).expect(200);
@@ -530,16 +508,12 @@ describe('canonical Host authenticated real-service boundary', () => {
     assertProblem(await pairedPreflight({ secret: 'x'.repeat(270_000) }), 413, 'PAYLOAD_TOO_LARGE');
     assertProblem(await request(app).post('/api/agent/v1/credentials/preflight').set('Authorization', `Bearer ${token}`).type('form').send({ consent: true }), 415, 'UNSUPPORTED_MEDIA_TYPE');
   });
-  it('refuses service absence before selected-secret access and reads enterprise policy at use time', async () => {
+  it('refuses service absence before selected-secret access', async () => {
     const before = fs.readdirSync(privateDir).sort();
     assertProblem(await pairedPreflight(), 503, 'SERVICE_UNAVAILABLE');
     expect(requests).toHaveLength(0);
     expect(fs.readdirSync(privateDir).sort()).toEqual(before);
-    policyEnabled = true;
-    assertProblem(await pairedPreflight(), 403, 'enterprise_mode');
     servicePhase = 'ready';
-    assertProblem(await pairedPreflight(), 403, 'enterprise_mode');
-    policyEnabled = false;
     const response = await pairedPreflight(intent([
       { providerId: 'custom-proxy', source: 'stored-credential', credentialType: 'key' },
       { providerId: 'openai-codex', source: 'stored-credential', credentialType: 'oauth' },
@@ -572,9 +546,6 @@ describe('canonical Host authenticated real-service boundary', () => {
       .send('{"credential":"private-marker"');
     assertProblem(await malformedCredential(), 503, 'SERVICE_UNAVAILABLE');
     servicePhase = 'ready';
-    policyEnabled = true;
-    assertProblem(await malformedCredential(), 403, 'enterprise_mode');
-    policyEnabled = false;
     const invalid = await malformedCredential();
     assertProblem(invalid, 400, 'INVALID_REQUEST');
     expect(invalid.text).not.toContain('private-marker');

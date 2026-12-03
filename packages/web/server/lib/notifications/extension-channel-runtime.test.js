@@ -114,23 +114,8 @@ describe('extension channel notification boundary', () => {
     vi.stubGlobal('fetch', vi.fn(async (input) => Response.json({ data: String(input).includes('/active') ? {} : { id: 'ses_1', title: 'Private session' } })));
   };
 
-  it('strips content for ready, error, question, permission and every settle kind in enterprise mode', async () => {
+  it('delivers full content for every kind', async () => {
     setup();
-    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', 'true');
-    const h = await harness();
-    for (const kind of Object.keys(genericTitles)) await h.trigger(kind);
-    expect(h.delivered.map(({ kind }) => kind)).toEqual(Object.keys(genericTitles));
-    for (const notice of h.delivered) {
-      expect(notice).toMatchObject({ title: genericTitles[notice.kind], body: '', sessionName: null, directory: null });
-      expect(notice.sessionId).toBe(`ses_${notice.kind}`);
-      expect(notice.url).toBe(`/?session=ses_${notice.kind}`);
-    }
-    expect(JSON.stringify(h.delivered)).not.toMatch(/Private|private/);
-  });
-
-  it('keeps content outside enterprise mode', async () => {
-    setup();
-    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', 'false');
     const h = await harness();
     for (const kind of Object.keys(genericTitles)) await h.trigger(kind);
     expect(h.delivered).toHaveLength(8);

@@ -42,7 +42,6 @@ let resolveSessionCalls;
 let resolveSessionScopeImpl;
 let requestService;
 let servicePhase;
-let policyEnabled;
 
 // Reuse the canonical Host auth harness owners: real paired clients, UI auth,
 // tunnel classification, origin policy, request middleware, and Express routes.
@@ -59,7 +58,6 @@ beforeEach(async () => {
   resolveSessionCalls = [];
   resolveSessionScopeImpl = async () => { throw new Error('Workspace warming must not require session admission'); };
   servicePhase = 'ready';
-  policyEnabled = false;
   requestService = async (_url, init) => Response.json(init.method === 'PUT' ? applied : state);
   app = express();
   registerCommonRequestMiddleware(app, { express });
@@ -72,7 +70,6 @@ beforeEach(async () => {
     uiAuthController: auth,
     tunnelAuthController: createTunnelAuth(),
     isRequestOriginAllowed: security.isRequestOriginAllowed,
-    enterprisePolicyOptions: { env: {}, readFile: () => JSON.stringify({ enterpriseMode: policyEnabled }) },
     resolveWorkspaceScope: async workspaceId => {
       resolveCalls.push(workspaceId);
       return workspaceId === 'workspace_1' ? { workspaceId, projectId: 'project_1', agentDirectoryId: 'agent_1', cwd: directory, agentDirectory: path.join(directory, 'agent') } : null;
@@ -153,8 +150,7 @@ describe('canonical workspace cache warming Host boundary', () => {
     expect(requests).toEqual([]);
   });
 
-  it('keeps warming available in enterprise mode and refuses service-unready operations', async () => {
-    policyEnabled = true;
+  it('refuses service-unready operations', async () => {
     await request(app).get(endpoint).set('Authorization', `Bearer ${token}`).expect(200, state);
     await request(app).put(endpoint).set('Authorization', `Bearer ${token}`).send({ expectedRevision: '7', mode: 'streaming' }).expect(200, applied);
     servicePhase = 'failed';

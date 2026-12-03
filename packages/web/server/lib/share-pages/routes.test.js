@@ -16,7 +16,7 @@ afterEach(async () => {
   await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
 });
 
-const createApp = async ({ available = true } = {}) => {
+const createApp = async () => {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-share-routes-'));
   directories.push(dataDir);
   let counter = 0;
@@ -28,21 +28,18 @@ const createApp = async ({ available = true } = {}) => {
     states: vi.fn(async (_base, ids) => ids.map((id) => ({ id, status: 'open', opens: [] }))),
     close: vi.fn(async (_base, id) => ({ id, status: 'cancelled', closed: true })),
   };
-  let enabled = true;
   const runtime = createSharePagesRuntime({
     crypto,
     store: createSharePageStore({ fsPromises: fs, path, dataDir }),
     relay,
     postSynthetic: vi.fn(),
-    isAvailable: () => available && enabled,
-    isRelayBaseAllowed: () => available && enabled,
     resolveRelayBase: async () => 'https://share.test',
     setIntervalImpl: () => ({ unref() {} }),
   });
   await runtime.createGroup({ sessionId: 'ses_1', callId: 'call_1', title: 'Schema', share: parseShareRequest({ recipients: ['Yulia'], summary: 'Pick a schema' }) });
   const app = express();
   registerSharePageRoutes(app, runtime);
-  return { app, relay, disable: () => { enabled = false; } };
+  return { app, relay };
 };
 
 const BASE = '/api/ohpichamber/sessions/ses_1/share-pages/call_1';
@@ -68,15 +65,12 @@ describe('share page routes', () => {
     expect(cancelled.body.recipients[0].status).toBe('cancelled');
   });
 
-  it('answer 404 for an unknown call and 403 enterprise_mode when sharing is unavailable', async () => {
-    const { app, disable, relay } = await createApp();
+  it('answer 404 for an unknown call and upload the document for a known one', async () => {
+    const { app, relay } = await createApp();
     await request(app).get('/api/ohpichamber/sessions/ses_1/share-pages/other').expect(404);
-    disable();
-    const refused = await request(app).post(`${BASE}/document`).send({ html: '<p>Pick</p>' }).expect(403);
-    expect(refused.body.code).toBe('enterprise_mode');
-    expect(relay.create).not.toHaveBeenCalled();
-    // The card hides itself on this refusal.
-    expect((await request(app).get(BASE).expect(403)).body.code).toBe('enterprise_mode');
+    const uploaded = await request(app).post(`${BASE}/document`).send({ html: '<p>Pick</p>' }).expect(200);
+    expect(uploaded.body.documentState).toBe('ready');
+    expect(relay.create).toHaveBeenCalled();
   });
 
   it('keeps document fields unchecked and preserves missing-body and array errors', async () => {

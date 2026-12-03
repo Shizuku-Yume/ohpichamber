@@ -33,7 +33,6 @@ const fixture = (overrides = {}) => {
     uiAuthController: { resolveAuthContext: async () => ({ type: 'client' }) },
     tunnelAuthController: { classifyRequestScope: () => 'local', getTunnelSessionFromRequest: () => null },
     isRequestOriginAllowed: () => true,
-    enterprisePolicyOptions: {},
     resolveWorkspaceScope: async () => scope,
     resolveWorkspaceDirectory: async () => null,
     resolveSessionScope: async (sessionId) => (admitted.has(sessionId) ? { ...scope, rootSessionId: sessionId } : null),

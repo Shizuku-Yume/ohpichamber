@@ -184,9 +184,7 @@ describe('connecting an account', () => {
 });
 
 describe('delivery', () => {
-  test('rechecks enterprise mode after a notification waits behind another call', async () => {
-    const previousMode = process.env.OHPICHAMBER_ENTERPRISE_MODE;
-    process.env.OHPICHAMBER_ENTERPRISE_MODE = 'false';
+  test('delivers every waiting notification with its full content once the call ahead finishes', async () => {
     const h = await harness();
     const started = deferred();
     const gate = deferred();
@@ -200,25 +198,16 @@ describe('delivery', () => {
       };
       const first = h.channels.deliver({ notification, requireHidden: false });
       await started.promise;
-      const titles = {
-        ready: 'Agent response is ready', error: 'Agent hit an error', question: 'Agent needs your input',
-        permission: 'Agent needs permission', review: 'Review finished', goal_complete: 'Goal complete',
-        goal_blocked: 'Goal blocked', goal_budget: 'Goal reached its token budget',
-      };
-      const waiting = Object.keys(titles).map((kind) => h.channels.deliver({ notification: { ...notification, kind }, requireHidden: false }));
-      process.env.OHPICHAMBER_ENTERPRISE_MODE = 'true';
+      const kinds = ['ready', 'error', 'question', 'permission', 'review', 'goal_complete', 'goal_blocked', 'goal_budget'];
+      const waiting = kinds.map((kind) => h.channels.deliver({ notification: { ...notification, kind }, requireHidden: false }));
       gate.resolve();
       await Promise.all([first, ...waiting]);
       expect(h.calls[0].request.input.notification).toEqual(notification);
-      expect(h.calls.slice(1).map(({ request }) => request.input.notification)).toEqual(Object.entries(titles).map(([kind, title]) => ({
-        ...notification, kind, title, body: '', sessionName: null, directory: null,
-      })));
+      expect(h.calls.slice(1).map(({ request }) => request.input.notification)).toEqual(kinds.map((kind) => ({ ...notification, kind })));
       expect(notification.body).toBe('The parser passes.');
     } finally {
       gate.resolve();
       await h.cleanup();
-      if (previousMode === undefined) delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
-      else process.env.OHPICHAMBER_ENTERPRISE_MODE = previousMode;
     }
   });
 

@@ -100,19 +100,6 @@ describe('shared page answer notifications', () => {
     for (const sink of [h.native, h.ui, h.push, h.apns, h.channels]) expect(sink).not.toHaveBeenCalled();
   });
 
-  it('keeps the name and the page title off outside channels in enterprise mode', async () => {
-    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', '1');
-    const h = harness();
-    h.runtime.notifyShareAnswer(answer('Yulia'));
-    await settle();
-    expect(h.native.mock.calls[0][0].title).toContain('Yulia');
-    expect(h.push.mock.calls[0][0]).toMatchObject({ title: 'A shared page was answered', body: '' });
-    expect(JSON.stringify(h.push.mock.calls[0][0])).not.toMatch(/Yulia|Migration|Schema work/);
-    expect(h.apns.mock.calls[0][0]).toMatchObject({ title: 'A shared page was answered', body: '' });
-    expect(h.apns.mock.calls[0][0].sealed).toBeUndefined();
-    expect(JSON.stringify(h.channels.mock.calls[0][0].notification)).not.toMatch(/Yulia|Migration|Schema work/);
-  });
-
   const busy = (h, sessionId = 'ses_1', createdAt = 1) => {
     runSequence += 1;
     return h.runtime.processCanonicalEvent(event(runSequence, {

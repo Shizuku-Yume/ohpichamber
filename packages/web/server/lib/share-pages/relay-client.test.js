@@ -1,21 +1,13 @@
 import crypto from 'node:crypto';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   createRelayShareSigner,
   createShareRelayClient,
-  isRelayBaseAllowed,
-  isSharingAvailable,
   relayHttpBase,
   resolveShareRelayBase,
 } from './relay-client.js';
-
-const saved = { mode: process.env.OHPICHAMBER_ENTERPRISE_MODE, relay: process.env.OHPICHAMBER_RELAY_URL };
-afterEach(() => {
-  process.env.OHPICHAMBER_ENTERPRISE_MODE = saved.mode ?? '';
-  process.env.OHPICHAMBER_RELAY_URL = saved.relay ?? '';
-});
 
 const memoryKeyStore = () => {
   const entries = new Map();
@@ -82,28 +74,9 @@ describe('where shares go', () => {
     expect(relayHttpBase('wss://acme.test/relay/ws')).toBe('https://acme.test/relay');
   });
 
-  it('uses the pinned relay or the setting and refuses an unconfigured relay', () => {
-    process.env.OHPICHAMBER_ENTERPRISE_MODE = '';
-    process.env.OHPICHAMBER_RELAY_URL = '';
+  it('uses the configured relay setting and refuses an unconfigured relay', () => {
     expect(() => resolveShareRelayBase(null)).toThrow('No share relay URL is configured');
     expect(resolveShareRelayBase({ privateRelay: { relayUrl: 'wss://mine.test/ws' } })).toBe('https://mine.test');
-    process.env.OHPICHAMBER_RELAY_URL = 'ws://localhost:8788/ws';
-    expect(resolveShareRelayBase({ privateRelay: { relayUrl: 'wss://mine.test/ws' } })).toBe('http://localhost:8788');
-  });
-
-  it('in enterprise mode exists only with a pinned relay, and talks only to that one', () => {
-    process.env.OHPICHAMBER_ENTERPRISE_MODE = '';
-    process.env.OHPICHAMBER_RELAY_URL = '';
-    expect(isSharingAvailable()).toBe(true);
-    expect(isRelayBaseAllowed('https://relay.openchamber.dev')).toBe(true);
-
-    process.env.OHPICHAMBER_ENTERPRISE_MODE = '1';
-    expect(isSharingAvailable()).toBe(false);
-    expect(isRelayBaseAllowed('https://relay.openchamber.dev')).toBe(false);
-
-    process.env.OHPICHAMBER_RELAY_URL = 'wss://relay.acme.test/ws';
-    expect(isSharingAvailable()).toBe(true);
-    expect(isRelayBaseAllowed('https://relay.acme.test')).toBe(true);
-    expect(isRelayBaseAllowed('https://relay.openchamber.dev')).toBe(false);
+    expect(resolveShareRelayBase({ privateRelay: { relayUrl: 'ws://localhost:8788/ws' } })).toBe('http://localhost:8788');
   });
 });

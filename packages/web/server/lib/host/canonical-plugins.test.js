@@ -28,7 +28,6 @@ let clients;
 let app;
 let token;
 let clientId;
-let policy;
 let workspace;
 let scopes;
 const nativeEnvironment = (profile = '') => ({
@@ -66,13 +65,11 @@ beforeEach(async () => {
     workspaceId: 'plugin_workspace', projectId: 'plugin_project',
     agentDirectoryId: 'plugin_agent', cwd: workspace, agentDirectory
   }]]);
-  policy = { enterpriseMode: false };
   const security = createRequestSecurityRuntime({ readSettingsFromDiskMigrated: async () => ({}) });
   app = express();
   registerCanonicalHostRoutes(app, {
     express, service, uiAuthController: auth, tunnelAuthController: createTunnelAuth(),
     isRequestOriginAllowed: security.isRequestOriginAllowed,
-    enterprisePolicyOptions: { env: {}, readFile: () => JSON.stringify(policy) },
     resolveWorkspaceScope: async workspaceId => scopes.get(workspaceId) ?? null,
     resolveWorkspaceDirectory: async () => null,
     resolveSessionScope: async () => null,
@@ -95,7 +92,7 @@ const problem = (response, status, code) => {
   expect(response.body).toMatchObject({ status, code });
 };
 
-describe('native plugin Host authorization and enterprise boundary', () => {
+describe('native plugin Host authorization boundary', () => {
   it('requires real client credentials and the authorized workspace for catalog reads', async () => {
     problem(await request(app).get(endpoint), 401, 'UNAUTHORIZED');
     problem(await request(app).get(`${endpoint}?oc_client_token=${token}`), 401, 'UNAUTHORIZED');
@@ -118,33 +115,14 @@ describe('native plugin Host authorization and enterprise boundary', () => {
     const payload = { expectedRevision: '42', target: { kind: 'package', name: 'fixture' }, settingsScope: 'workspace', enabledFeatures: [] };
     problem(await authorized(request(app).patch(`${endpoint}/fixture`)).send(payload), 409, 'CATALOG_CONFLICT');
     problem(await authorized(request(app).patch(`${endpoint}/other`)).send(payload), 400, 'INVALID_REQUEST');
-    policy.enterpriseMode = true;
     expect((await authorized(request(app).get(`${endpoint}/lifecycle`)).expect(200)).body).toEqual(lifecycle);
     problem(await authorized(request(app).post(`${endpoint}/install`)).send({
       expectedRevision: initial.revision, source: { kind: 'local-directory', path: '.' }
-    }), 403, 'enterprise_mode');
+    }), 400, 'INVALID_REQUEST');
     expect((await authorized(request(app).get(endpoint)).expect(200)).body).toEqual(initial);
   }, 60_000);
 
-  it('rechecks enterprise authority for every package-manager or marketplace request', async () => {
-    policy.enterpriseMode = true;
-    const initial = (await authorized(request(app).get(endpoint)).expect(200)).body;
-    for (const operation of [
-      () => authorized(request(app).post(`${endpoint}/install`)).send({ expectedRevision: '0', source: { kind: 'package', spec: 'native-boundary-never-fetch' } }),
-      () => authorized(request(app).post(`${endpoint}/uninstall`)).send({ expectedRevision: '0', target: { kind: 'package', name: 'native-boundary-never-fetch' } }),
-      () => authorized(request(app).post(`${endpoint}/native-boundary-never-fetch/update`)).send({ expectedRevision: '0', target: { kind: 'package', name: 'native-boundary-never-fetch' } }),
-      () => authorized(request(app).get(`${endpoint}/marketplace`)),
-    ]) problem(await operation(), 403, 'enterprise_mode');
-    await authorized(request(app).get(endpoint)).expect(200);
-    expect((await authorized(request(app).get(endpoint)).expect(200)).body).toEqual(initial);
-    policy.enterpriseMode = false;
-    problem(await authorized(request(app).post(`${endpoint}/install`)).send({}), 400, 'INVALID_REQUEST');
-    policy.enterpriseMode = true;
-    problem(await authorized(request(app).post(`${endpoint}/install`)).send({}), 403, 'enterprise_mode');
-  }, 60_000);
-
-  it('keeps local authoring available in enterprise mode and refuses writes before persistence', async () => {
-    policy.enterpriseMode = true;
+  it('keeps local authoring available and refuses invalid writes before persistence', async () => {
     const catalog = (await authorized(request(app).get(endpoint)).expect(200)).body;
     const extensionId = 'boundary.ts';
     const content = 'export default function () {}\n';

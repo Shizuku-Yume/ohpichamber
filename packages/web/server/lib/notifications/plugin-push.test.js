@@ -104,18 +104,6 @@ describe('plugin notifications on devices away from OhPiChamber', () => {
     expect(f.native[0]).toMatchObject({ title: 'Agent update', body: '', sealed: { title: 'Agent update', body: 'Release is out: v2.0.0' } });
   });
 
-  it('keeps the text out of push in enterprise mode', async () => {
-    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', '1');
-    const f = fixture();
-    f.sessionService.add('ses_1', 'Release check');
-    await f.runtime.pushPluginNotification({ title: 'Release is out', body: 'v2.0.0', sessionId: 'ses_1' });
-    expect(f.web[0]).toMatchObject({ title: 'Agent update', body: '' });
-    expect(f.web[0].data.sessionName).toBeUndefined();
-    expect(f.native[0]).toMatchObject({ title: 'Agent update', body: '' });
-    expect(f.native[0].sealed).toBeUndefined();
-    expect(JSON.stringify(f.web[0])).not.toContain('Release');
-  });
-
   it('pushes nothing while the desktop window is focused, unless notifications show in focus', async () => {
     const focused = fixture({ overrides: { getIsWindowFocused: () => true } });
     await focused.runtime.pushPluginNotification({ title: 'Release is out' });

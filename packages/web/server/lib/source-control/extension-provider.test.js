@@ -472,7 +472,7 @@ describe('an extension provider', () => {
 
   describe('the catalog row as it is now', () => {
     it.each([
-      ['enterprise policy took the service grant', { ...guest, capabilityGrants: [], enterpriseBlocked: ['service'] }],
+      ['the service grant was withdrawn', { ...guest, capabilityGrants: [] }],
       ['the extension was paused', { ...guest, enabled: false }],
       ['the extension is gone', null],
     ])('refuses a call when %s, sends nothing and reconciles', async (_name, row) => {

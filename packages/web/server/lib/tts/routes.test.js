@@ -113,20 +113,6 @@ describe('tts routes', () => {
     expect(speechVoiceHeaderValue('Samantha')).toBe('Samantha');
   });
 
-  it('refuses OpenAI cloud speech in enterprise mode and says so in the status', async () => {
-    process.env.OHPICHAMBER_ENTERPRISE_MODE = 'true';
-    try {
-      const app = createApp();
-      const status = await request(app).get('/api/tts/status');
-      expect(status.body).toMatchObject({ available: false, enterpriseMode: true });
-      const speak = await request(app).post('/api/tts/speak').send({ text: 'The migration is done', apiKey: 'sk-test' });
-      expect(speak.status).toBe(403);
-      expect((await request(app).post('/api/voice/token').send({})).status).toBe(403);
-    } finally {
-      delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
-    }
-  });
-
   it('returns local note fallback while model summarization is retired', async () => {
     const response = await request(createApp())
       .post('/api/text/summarize')
@@ -583,16 +569,11 @@ describe('normalizeCustomOpenAIBaseURL', () => {
     expect(result.value).toBe('https://my-server.com/v1');
   });
 
-  it('keeps custom servers on this machine in enterprise mode, whatever else allows remote', () => {
+  it('accepts remote custom servers on desktop when the env var allows them, and loopback either way', () => {
     process.env.OHPICHAMBER_RUNTIME = 'desktop';
     process.env.OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS = 'true';
-    process.env.OHPICHAMBER_ENTERPRISE_MODE = '1';
-    try {
-      expect(normalizeCustomOpenAIBaseURL('https://my-tts-server.example.com/v1').error).toMatch(/enterprise mode/);
-      expect(normalizeCustomOpenAIBaseURL('http://127.0.0.1:8880/v1').value).toBe('http://127.0.0.1:8880/v1');
-    } finally {
-      delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
-    }
+    expect(normalizeCustomOpenAIBaseURL('https://my-tts-server.example.com/v1').value).toBe('https://my-tts-server.example.com/v1');
+    expect(normalizeCustomOpenAIBaseURL('http://127.0.0.1:8880/v1').value).toBe('http://127.0.0.1:8880/v1');
   });
 
   it('denies remote URLs on desktop when env var is explicitly false', () => {
@@ -606,7 +587,7 @@ describe('normalizeCustomOpenAIBaseURL', () => {
 });
 
 describe('trusted selected OpenAI endpoint normalization', () => {
-  it('recognizes only the standard official endpoint outside enterprise mode', () => {
+  it('recognizes only the standard official endpoint', () => {
     vi.stubEnv('OHPICHAMBER_RUNTIME', '');
     vi.stubEnv('OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS', 'false');
     expect(normalizeSelectedOpenAIBaseURL('https://api.openai.com/v1')).toEqual({ value: 'https://api.openai.com/v1', official: true });
@@ -616,13 +597,11 @@ describe('trusted selected OpenAI endpoint normalization', () => {
     expect(normalizeSelectedOpenAIBaseURL('http://127.0.0.1:8880/v1')).toEqual({ value: 'http://127.0.0.1:8880/v1' });
   });
 
-  it('retains custom endpoint remote policy and enterprise rejection for the official endpoint', () => {
+  it('retains custom endpoint remote policy and flags the official endpoint', () => {
     vi.stubEnv('OHPICHAMBER_RUNTIME', 'desktop');
     vi.stubEnv('OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS', 'true');
     expect(normalizeSelectedOpenAIBaseURL('https://custom.example.com/v1')).toEqual({ value: 'https://custom.example.com/v1' });
-    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', 'true');
-    expect(normalizeSelectedOpenAIBaseURL('https://api.openai.com/v1').error).toMatch(/enterprise mode/);
-    expect(normalizeSelectedOpenAIBaseURL('https://custom.example.com/v1').error).toMatch(/enterprise mode/);
+    expect(normalizeSelectedOpenAIBaseURL('https://api.openai.com/v1')).toEqual({ value: 'https://api.openai.com/v1', official: true });
     expect(normalizeSelectedOpenAIBaseURL('http://localhost:8880/v1')).toEqual({ value: 'http://localhost:8880/v1' });
   });
 });

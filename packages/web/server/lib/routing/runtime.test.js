@@ -63,7 +63,7 @@ const catalogModel = (model, variants) => ({
 // legacy auth/config readers, or mocked runtime methods participate.
 const makeRuntime = async ({
   config = readyConfig(), token = 'key', classifierSource = 'typesafe', customEndpoint = null,
-  credentials = {}, credentialError = null, providerError = null, enterprise = false, pinned = null,
+  credentials = {}, credentialError = null, providerError = null,
   catalog = [], history = historyPage(), answers = { category: { choice: 'hard', confidence: 0.97 } },
   askError = null, sessionScope = SCOPE, workspaceScope = SCOPE, nowMs = NOW,
 } = {}) => {
@@ -75,7 +75,7 @@ const makeRuntime = async ({
   if (classifierSource !== null) await store.writeClassifierSource(classifierSource);
   if (customEndpoint) await store.writeCustomEndpoint(customEndpoint);
   const events = [];
-  const state = { answers, askError, history, catalog, credentials, credentialError, providerError, enterprise, pinned, nowMs };
+  const state = { answers, askError, history, catalog, credentials, credentialError, providerError, nowMs };
   const service = {
     getState: () => ({ phase: 'ready' }),
     request: vi.fn(async (resource) => {
@@ -117,8 +117,6 @@ const makeRuntime = async ({
     resolveSessionScope: async (sessionId) => sessionId === 's1' ? sessionScope : null,
     resolveWorkspaceScope: async (workspaceId) => workspaceId === SCOPE.workspaceId ? workspaceScope : null,
     resolveCredential,
-    enterpriseMode: () => state.enterprise,
-    readPinnedEndpoint: () => state.pinned,
     broadcastGlobalUiEvent: (event) => events.push(event),
     now: () => state.nowMs,
   });
@@ -151,13 +149,10 @@ describe('Gemini classifier HTTP composition', () => {
     expect(await store.readGeminiKey()).toBe(null);
   });
 
-  it('refuses saves in enterprise mode and preserves a saved key when its write fails', async () => {
-    const { runtime, store, state } = await makeRuntime({ enterprise: true });
+  it('preserves the saved source when a key write fails', async () => {
+    const { runtime, store } = await makeRuntime();
     const app = express();
     registerRoutingRoutes(app, runtime);
-    await request(app).put('/api/routing/classifier/gemini').send({ key: 'test-classifier-key' }).expect(403);
-    expect(await store.readGeminiKey()).toBe(null);
-    state.enterprise = false;
     const write = vi.spyOn(store, 'writeGeminiKey').mockRejectedValueOnce(new Error('unavailable'));
     await request(app).put('/api/routing/classifier/gemini').send({ key: 'test-classifier-key' }).expect(500);
     expect(await store.readClassifierSource()).toBe('typesafe');
@@ -427,13 +422,9 @@ describe('permission safety', () => {
     expect(await made.runtime.evaluatePermission({ ...permission, version: '2', status: 'revoked', resolvedAt: NOW + 1 })).toEqual({ action: 'hold' });
     expect(made.jev.ask).not.toHaveBeenCalled();
   });
-  it('rechecks enterprise availability and changed safety thresholds before using a cached acceptance', async () => {
+  it('rechecks changed safety thresholds before using a cached acceptance', async () => {
     const made = await makeRuntime({ answers: { ask: { noul: 0.4 } } });
     expect((await made.runtime.evaluatePermission(permission)).action).toBe('accept');
-    made.state.enterprise = true;
-    expect(await made.runtime.evaluatePermission(permission)).toEqual({ action: 'hold', unavailable: true });
-    expect(made.jev.ask).toHaveBeenCalledTimes(1);
-    made.state.enterprise = false;
     await made.runtime.updateConfig({ ...readyConfig(), safetyNet: { enabled: true, threshold: 0.3 } });
     expect((await made.runtime.evaluatePermission(permission)).action).toBe('hold');
     expect(made.jev.ask).toHaveBeenCalledTimes(2);
@@ -506,33 +497,6 @@ describe('classifier policy and durable settings', () => {
     expect((await store.readCustomEndpoint()).key).toBeUndefined();
     await expect(runtime.setCustomEndpoint({ url: 'file:///etc/hosts', model: 'm' })).rejects.toMatchObject({ status: 400 });
     expect((await store.readCustomEndpoint()).url).toBe(url);
-  });
-  it('checks enterprise policy at use time and refuses provider entry without losing stored picks', async () => {
-    const { runtime, store, state, jev } = await makeRuntime();
-    state.enterprise = true;
-    expect(await runtime.classifierEndpoint(SCOPE.workspaceId)).toBeNull();
-    await expect(runtime.setToken('secret')).rejects.toMatchObject({ status: 403 });
-    await expect(runtime.setClassifierSource('openrouter')).rejects.toMatchObject({ status: 403 });
-    await expect(runtime.setCustomEndpoint({ url: 'https://jev.example/decision', model: 'm' })).rejects.toMatchObject({ status: 403 });
-    await expect(runtime.testClassifier({ url: 'https://jev.example/decision', model: 'm' })).rejects.toMatchObject({ status: 403 });
-    expect(await store.readClassifierSource()).toBe('typesafe');
-    expect(jev.ask).not.toHaveBeenCalled();
-    state.enterprise = false;
-    expect(await runtime.classifierEndpoint(SCOPE.workspaceId)).not.toBeNull();
-  });
-  it('uses only the administrator-pinned endpoint in enterprise mode, permits Off and never publishes its key', async () => {
-    const pinned = { url: 'https://company.example/decision', model: 'jev-org', key: 'org-secret' };
-    const { runtime, state } = await makeRuntime({ enterprise: true, pinned });
-    expect(await runtime.describe()).toMatchObject({ classification: { selected: 'custom', effective: 'custom' }, customEndpoint: { url: pinned.url, pinned: true } });
-    expect(JSON.stringify(await runtime.describe())).not.toContain('org-secret');
-    await expect(runtime.clearCustomEndpoint()).rejects.toMatchObject({ status: 409 });
-    await expect(runtime.setCustomEndpoint({ url: 'https://other.example', model: 'm' })).rejects.toMatchObject({ status: 409 });
-    await runtime.setClassifierSource('off');
-    expect(await runtime.classifierEndpoint(SCOPE.workspaceId)).toBeNull();
-    await runtime.setClassifierSource('custom');
-    expect((await runtime.classifierEndpoint(SCOPE.workspaceId)).url).toBe(pinned.url);
-    state.pinned = null;
-    expect(await runtime.classifierEndpoint(SCOPE.workspaceId)).toBeNull();
   });
   it('requires an authorized workspace before resolving any classifier endpoint', async () => {
     const { runtime, service, resolveCredential } = await makeRuntime();

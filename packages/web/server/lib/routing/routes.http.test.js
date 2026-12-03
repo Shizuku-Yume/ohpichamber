@@ -16,17 +16,15 @@ afterEach(async () => {
 
 // Exercise the actual Host routes and runtime over durable settings and native
 // catalog/credential inputs. No mocked routing methods or legacy proxy exist.
-const createApp = async ({ enterprise = false, credentials = {} } = {}) => {
+const createApp = async ({ credentials = {} } = {}) => {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'routing-http-'));
   directories.push(dataDir);
   const store = createRoutingStore({ dataDir });
-  const state = { enterprise, credentials, providerError: null, credentialError: null, answers: { probe: { choice: 'blue', confidence: 0.98 } } };
+  const state = { credentials, providerError: null, credentialError: null, answers: { probe: { choice: 'blue', confidence: 0.98 } } };
   const resolved = [];
   const sent = [];
   const runtime = createRoutingRuntime({
     dataDir, store,
-    enterpriseMode: () => state.enterprise,
-    readPinnedEndpoint: () => null,
     resolveSessionScope: async (sessionId) => sessionId === 's1' ? SCOPE : null,
     resolveWorkspaceScope: async (workspaceId) => workspaceId === SCOPE.workspaceId ? SCOPE : null,
     service: {
@@ -133,19 +131,29 @@ describe('canonical routing settings HTTP boundary', () => {
     expect(sent).toEqual([]);
   });
 
-  it('enforces enterprise policy at execution and entry time while retaining the saved source', async () => {
-    const { app, state, store, resolved, sent } = await createApp();
+  it('accepts classifier mutations at entry time and probes the effective source', async () => {
+    const { app, store, resolved, sent } = await createApp();
     await request(app).put('/api/routing/token').send({ token: 'saved-secret' }).expect(200);
-    state.enterprise = true;
-    await request(app).put('/api/routing/token').send({ token: 'replacement' }).expect(403);
-    await request(app).put('/api/routing/classifier').send({ source: 'openrouter' }).expect(403);
-    await request(app).put('/api/routing/classifier/custom').send({ url: 'https://outside.example/decision', model: 'm' }).expect(403);
-    await request(app).post('/api/routing/classifier/test').send({ custom: { url: 'https://outside.example/decision', model: 'm' } }).expect(403);
-    const probe = await request(app).post('/api/routing/classifier/test').send({}).expect(200);
+    await request(app).put('/api/routing/token').send({ token: 'replacement' }).expect(200);
+    expect(await store.readToken()).toBe('replacement');
+    await request(app).put('/api/routing/classifier/custom').send({ url: 'https://outside.example/decision', model: 'm' }).expect(200);
+    expect((await store.readCustomEndpoint())).toMatchObject({ url: 'https://outside.example/decision', model: 'm' });
+    await request(app).delete('/api/routing/classifier/custom').expect(200);
+    expect(await store.readCustomEndpoint()).toBeNull();
+    // An unconfigured provider pick is free to save; with no configured key at
+    // all the probe answers unavailable without reading a credential.
+    await request(app).put('/api/routing/classifier').send({ source: 'openrouter' }).expect(200);
+    expect(await store.readClassifierSource()).toBe('openrouter');
+    await request(app).delete('/api/routing/token').expect(200);
+    const probe = await request(app).post(`/api/routing/classifier/test?workspaceId=${SCOPE.workspaceId}`).send({}).expect(200);
     expect(probe.body).toEqual({ ok: false, reason: 'unavailable' });
-    expect(await store.readClassifierSource()).toBe('typesafe');
     expect(resolved).toEqual([]);
     expect(sent).toEqual([]);
+    // With the token back the probe reaches the classifier endpoint through the fallback.
+    await request(app).put('/api/routing/token').send({ token: 'replacement' }).expect(200);
+    const typesafe = await request(app).post(`/api/routing/classifier/test?workspaceId=${SCOPE.workspaceId}`).send({}).expect(200);
+    expect(typesafe.body).toMatchObject({ ok: true, source: 'typesafe' });
+    expect(sent.at(-1).headers.authorization).toBe('Bearer replacement');
   });
 
   it('normalizes legacy zen-promo and zen-key on-disk selections on GET /api/routing without throwing', async () => {

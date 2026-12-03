@@ -24,7 +24,7 @@ Because server events cross a process boundary, `parseFileDiagnostics()` validat
 ## Runtimes
 
 - Local web and desktop: capture and export as above. Web reads server events from `GET /api/diagnostics/local-files`; desktop reads them plus SSH manager history over `desktop_collect_local_diagnostics` IPC.
-- Remote runtime (another machine's server or SSH host): capture records nothing, and the export reads only the active server via `readServerHealth(..., { repeatHistory: true })` and probes. Local files, server journal, SSH manager, UI buffer, turn errors and rejected sends are skipped and listed in `Sources`. A failed health request or probe appears as `unavailable` or `probe failed`. A runtime switch during export returns an "Export interrupted" file and clears the buffer and label map.
+- Remote runtime (another machine's server or SSH host): capture records nothing, and the export reads only the active server via `readServerHealth` and probes. Local files, server journal, SSH manager, UI buffer, turn errors and rejected sends are skipped and listed in `Sources`. A failed health request or probe appears as `unavailable` or `probe failed`. A runtime switch during export returns an "Export interrupted" file and clears the buffer and label map.
 - Hosted mobile and Capacitor render `MobileApp` without `MainLayout` or `RuntimeStatusDialog` (`DiagnosticDialogAvailableContext` in `dialog-availability.ts` is provided only by `MainLayout` and `ContextWindowLayout`).
 
 All diagnostic buffers are process-local: reloading the UI empties the renderer buffer, and restarting the server empties the journal.

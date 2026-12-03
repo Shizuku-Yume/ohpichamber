@@ -135,12 +135,11 @@ export function startDiagnosticCapture({ captureConsole = !import.meta.env.DEV }
 
 export async function sampleServerHealth(): Promise<DiagnosticHealthSample | null> {
   if (!isLocalDiagnosticRuntime()) return null;
-  return readServerHealth(recordDiagnosticEvent, { repeatHistory: false });
+  return readServerHealth(recordDiagnosticEvent);
 }
 
 export async function readServerHealth(
   emit: (event: DiagnosticEvent) => void,
-  { repeatHistory }: { repeatHistory: boolean },
 ): Promise<DiagnosticHealthSample | null> {
   const scope = getRuntimeKey();
   const url = getRuntimeUrlResolver().health();

@@ -10,8 +10,6 @@ import { isPermissionMode } from '../permission-auto-accept/modes.js';
 
 import type { PermissionMode } from '../permission-auto-accept/modes.js';
 
-import { asNonEmptyString } from '../shared/guards.js';
-
 import { isBoolean, isString } from '../shared/object-guards.js';
 
 import type { JsonValue } from '../shared/json-values.js';
@@ -307,8 +305,6 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
       const STT_MODEL_MAX_LENGTH = 256;
 
       const STT_LANGUAGE_MAX_LENGTH = 64;
-
-      const VERSION_STRING_MAX_LENGTH = 128;
 
       const SHORTCUT_OVERRIDE_KEY_MAX_LENGTH = 128;
 

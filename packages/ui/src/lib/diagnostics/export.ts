@@ -203,7 +203,7 @@ const buildRemoteDiagnosticLog = async (): Promise<string> => {
   const scope = getRuntimeKey();
   const events: DiagnosticEvent[] = [];
   const [health, probes] = await Promise.all([
-    readServerHealth((event) => events.push(event), { repeatHistory: true }),
+    readServerHealth((event) => events.push(event)),
     probeOpenCode(),
   ]);
   if (getRuntimeKey() !== scope) return runtimeChanged();

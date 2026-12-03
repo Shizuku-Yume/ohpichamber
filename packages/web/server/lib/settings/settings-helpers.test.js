@@ -772,10 +772,14 @@ describe('settings helpers', () => {
   });
 
   describe('permission policy persistence', () => {
-    it('keeps the Host-owned per-session policy instead of dropping it', () => {
+    it('keeps the Host-owned per-session policy instead of dropping it, migrating a stored safety to ask', () => {
       const helpers = createTestHelpersWithRealSanitizers();
+      // A stored safety entry never survives the sanitizer: it reads as ask,
+      // the migration the mode removal promises. Current modes and legacy
+      // booleans pass through untouched.
       const policy = { sessions: { ses_a: 'safety', ses_b: 'ask', ses_legacy: true }, revision: 4 };
-      expect(helpers.sanitizeSettingsUpdate({ permissionAutoAccept: policy })).toEqual({ permissionAutoAccept: policy });
+      expect(helpers.sanitizeSettingsUpdate({ permissionAutoAccept: policy }))
+        .toEqual({ permissionAutoAccept: { sessions: { ses_a: 'ask', ses_b: 'ask', ses_legacy: true }, revision: 4 } });
       // The registry is the write gate: the key survives the registry filter
       // that the sanitizer applies last, so a restart reads the policy back.
       expect(helpers.sanitizeSettingsUpdate({ permissionAutoAccept: { sessions: {}, revision: 0 } }))

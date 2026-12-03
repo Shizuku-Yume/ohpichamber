@@ -14,7 +14,6 @@ import type { useComposerDraftText } from './useComposerDraftText';
 import type { useComposerAutocompleteState } from './useComposerAutocompleteState';
 import React from 'react';
 import { cycleThinkingVariant } from '@/lib/cycleThinkingVariant';
-
 import { composerReferenceKey, withComposerReferences } from '../../composer/composerReferences';
 import type { FileMentionAutocompleteInputSource } from '../../fileMentionAutocompleteState';
 import { resolveAutocompleteTrigger } from '../../composer/language/triggers';

@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { AGENT_RUNTIME_INDEX_FILE, sha256File } from './agent-runtime-install.mjs';
+import { AGENT_RUNTIME_INDEX_FILE, sha256File, systemTar } from './agent-runtime-install.mjs';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workspaceRoot = path.resolve(webRoot, '../..');
@@ -38,7 +38,7 @@ export function runPostpack() {
   // 3. The tarball carries the runtime index, never the runtime itself
   const stagingDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-postpack-'));
   try {
-    execSync(`tar -xzf "${tarballPath}" -C "${stagingDir}"`);
+    execFileSync(systemTar(), ['-xzf', tarballPath, '-C', stagingDir]);
     const unpackedPackage = path.join(stagingDir, 'package');
     if (fs.existsSync(path.join(unpackedPackage, 'resources', 'agent-runtime'))) {
       throw new Error('Tarball must not bundle resources/agent-runtime; the CLI downloads it on first start');

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { verifyWindowsAgentLinks } from './windows-agent-links.mjs';
 
 // The npm package carries an index of per-platform runtime archives instead of
 // the runtime itself; the CLI installs the matching archive on first start.
@@ -130,7 +131,9 @@ function checkExtractedRuntime(root, { platform, architecture }) {
     throw new Error(`archive holds a ${manifest.platform}-${manifest.architecture} runtime`);
   }
   // POSIX links are relative, so they survive the rename into place. Windows
-  // junctions are absolute and are created at each start (standalone-loader).
+  // junctions are absolute: only their targets are checked here, and the
+  // standalone loader creates them where the runtime ends up.
+  if (platform === 'win32') verifyWindowsAgentLinks(root, manifest);
   for (const item of manifest.files) {
     if (item.link === undefined) continue;
     const link = within(root, item.path);
@@ -146,10 +149,15 @@ function checkExtractedRuntime(root, { platform, architecture }) {
 // Keeps the installed version and the newest other one: a daemon started before
 // an upgrade may still be running from it.
 function pruneOtherVersions(directory, current) {
-  const entries = fs.readdirSync(directory, { withFileTypes: true }).map((entry) => ({
-    name: entry.name,
-    mtime: fs.statSync(path.join(directory, entry.name)).mtimeMs,
-  }));
+  // A concurrent start may remove its own temporary entry while this runs.
+  const entries = fs.readdirSync(directory).flatMap((name) => {
+    try {
+      return [{ name, mtime: fs.statSync(path.join(directory, name)).mtimeMs }];
+    } catch (error) {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    }
+  });
   const now = Date.now();
   const previous = entries
     .filter((entry) => !entry.name.startsWith('.') && entry.name !== current)

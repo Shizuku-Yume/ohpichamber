@@ -83,7 +83,9 @@
       "!**/node_modules/7zip-bin/win/!(${arch}){,/**}",
       "!node_modules/node-pty/prebuilds/!(${platform}-${arch}){,/**}",
       "!**/node_modules/@vscode/ripgrep-*{,/**}",
-      "!node_modules/ohpichamber/resources/agent-runtime{,/**}"
+      "!node_modules/ohpichamber/resources/agent-runtime{,/**}",
+      "!node_modules/ohpichamber/resources/agent-runtime-archives{,/**}",
+      "!node_modules/ohpichamber/resources/agent-runtime-index.json"
     ],
     "extraResources": [
       {

@@ -12,14 +12,13 @@ interface AgentRuntimeInstallDependencies {
 }
 
 // npm installs carry only an index of per-platform runtimes; the first server
-// start downloads this version's runtime into the data directory. Returns
-// whether a runtime was installed now.
+// start downloads this version's runtime into the data directory.
 export async function installAgentRuntimeForCli(
   options: OutputOptions,
   { packageRoot, setCancelCleanup }: AgentRuntimeInstallDependencies,
-): Promise<boolean> {
+): Promise<void> {
   const target = installedAgentRuntimeRoot(packageRoot);
-  if (!target || fs.existsSync(path.join(target, 'manifest.json'))) return false;
+  if (!target || fs.existsSync(path.join(target, 'manifest.json'))) return;
   const human = shouldRenderHumanOutput(options);
   const bar = await createProgress(options, { max: PROGRESS_STEPS, style: 'heavy' });
   let shownSteps = 0;
@@ -55,13 +54,14 @@ export async function installAgentRuntimeForCli(
     // Another start installed it while this one downloaded.
     if (result.status !== 'installed') {
       bar?.stop('Agent runtime ready');
-      return false;
+      return;
     }
     const line = `Agent runtime installed in ${result.root}`;
     if (bar) bar.stop(line);
     else if (human) console.log(line);
-    return true;
   } catch (error) {
+    // Ctrl+C: the SIGINT handler awaits this install's cleanup and exits 130.
+    if (controller.signal.aborted) await new Promise(() => undefined);
     bar?.error('Agent runtime download failed');
     throw error;
   } finally {

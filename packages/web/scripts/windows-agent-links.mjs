@@ -37,7 +37,12 @@ export function verifyWindowsAgentLinks(root, manifest, { create = false } = {})
       }
     } else if (create) {
       fs.mkdirSync(path.dirname(link), { recursive: true });
-      fs.symlinkSync(target, link, 'junction');
+      try {
+        fs.symlinkSync(target, link, 'junction');
+      } catch (error) {
+        // Another start created it first; accept it only if it points at the same target.
+        if (error.code !== 'EEXIST' || comparable(fs.realpathSync(link)) !== comparable(resolvedTarget)) throw error;
+      }
     }
   }
 }

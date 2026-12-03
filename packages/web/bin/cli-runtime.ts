@@ -110,7 +110,8 @@ if (bundledAgentRuntime) adoptAgentRuntime(bundledAgentRuntime);
 
 async function ensureAgentRuntime(options: OutputOptions) {
   if (bundledAgentRuntime) return;
-  if (!await installAgentRuntimeForCli(options, { packageRoot: webPackagePaths.root, setCancelCleanup })) return;
+  await installAgentRuntimeForCli(options, { packageRoot: webPackagePaths.root, setCancelCleanup });
+  // Also when a concurrent start installed it: this process still has to adopt it.
   bundledAgentRuntime = resolveWebAgentRuntime(webPackagePaths.root);
   if (!bundledAgentRuntime) return;
   adoptAgentRuntime(bundledAgentRuntime);

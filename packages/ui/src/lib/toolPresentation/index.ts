@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 import { fallbackPresentation, KNOWN_TOOL_NAMES, TOOL_PRESENTATIONS, type KnownToolName } from './presentations';

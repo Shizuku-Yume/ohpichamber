@@ -14,13 +14,13 @@ import { createRemoteClientAuthRuntime } from '../client-auth/remote-clients.js'
 // so the Electron helper's contract is verified against the owning server
 // behavior instead of a hand-written echo.
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'desktop-client-bootstrap-'));
-const originalDataDirectory = process.env.OPENCHAMBER_DATA_DIR;
-process.env.OPENCHAMBER_DATA_DIR = root;
+const originalDataDirectory = process.env.OHPICHAMBER_DATA_DIR;
+process.env.OHPICHAMBER_DATA_DIR = root;
 const { createUiAuth } = await import('../ui-auth/ui-auth.js');
 
 afterAll(async () => {
-  if (originalDataDirectory === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-  else process.env.OPENCHAMBER_DATA_DIR = originalDataDirectory;
+  if (originalDataDirectory === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+  else process.env.OHPICHAMBER_DATA_DIR = originalDataDirectory;
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -62,7 +62,7 @@ const createHarness = async ({ password, requireClientAuth = false } = {}) => {
 const mintDesktopClient = (app) => request(app)
   .post('/api/client-auth/clients')
   .set('Accept', 'application/json')
-  .send({ label: 'OpenChamber Desktop', clientKind: 'desktop-local', dedupeKey: 'desktop-local' });
+  .send({ label: 'OhPiChamber Desktop', clientKind: 'desktop-local', dedupeKey: 'desktop-local' });
 
 describe('desktop client bootstrap against the real Host auth boundary', () => {
   it('issues a desktop-local bearer for a passwordless Host and that bearer authenticates later requests', async () => {
@@ -78,7 +78,7 @@ describe('desktop client bootstrap against the real Host auth boundary', () => {
       .set('Authorization', `Bearer ${created.body.token}`)
       .expect(200);
     expect(listed.body.clients).toHaveLength(1);
-    expect(listed.body.clients[0]).toMatchObject({ label: 'OpenChamber Desktop', clientKind: 'desktop-local' });
+    expect(listed.body.clients[0]).toMatchObject({ label: 'OhPiChamber Desktop', clientKind: 'desktop-local' });
 
     const store = JSON.parse(await fs.readFile(path.join(directory, 'clients.json'), 'utf8'));
     expect(store.clients).toHaveLength(1);

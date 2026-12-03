@@ -18,7 +18,7 @@ interface TrackerRegistryState {
   resetForRuntimeSwitch: (runtimeKey: string) => void;
 }
 
-const snapshot = createRuntimeListSnapshot('openchamber.trackerProviders.v1', trackerDescriptorListSchema);
+const snapshot = createRuntimeListSnapshot('ohpichamber.trackerProviders.v1', trackerDescriptorListSchema);
 
 const listState = (served: readonly TrackerDescriptor[]) => {
   const sourceControl = useSourceControlProviderRegistry.getState().byId;

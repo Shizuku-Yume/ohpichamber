@@ -43,7 +43,7 @@ in `project-context/DOCUMENTATION.md`. Space UI contracts live in
 - Mobile sheets keep the shared overlay width (`max-w-lg`) and avoid autofocus
   that would cover the folder list with the keyboard.
 - Forks inside an isolated space stay there because a host worktree contains none
-  of the space's changes. Goal and review loops require the OpenChamber server.
+  of the space's changes. Goal and review loops require the OhPiChamber server.
 - Dialog defaults reset on opening. Background configuration refreshes and goal
   toggles preserve user-edited instructions; closing retains fields through the
   exit animation.

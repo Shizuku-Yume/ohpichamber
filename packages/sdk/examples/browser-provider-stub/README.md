@@ -22,7 +22,7 @@ provider can keep one browser per project or chat on them.
 
 Use it to see the host side work before writing a real provider:
 
-1. `bunx openchamber-guest-bundle --node service/main.ts service/main.js` and `bunx openchamber-guest-bundle panel/main.ts panel/main.js` in this folder.
+1. `bunx ohpichamber-guest-bundle --node service/main.ts service/main.js` and `bunx ohpichamber-guest-bundle panel/main.ts panel/main.js` in this folder.
 2. Install the folder from Settings → Extensions and allow the local service.
 3. Settings → General → OhPiChamber Tools → Browser provider: pick "Browser Provider Stub".
 4. Ask an agent to open a page and read it. The snapshot says it came from the stub.

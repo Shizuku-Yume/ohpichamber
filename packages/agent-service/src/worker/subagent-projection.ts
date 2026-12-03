@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Subagent } from '@openchamber/agent-contract';
+import type { Subagent } from '@ohpichamber/agent-contract';
 import type { SubagentLifecyclePayload } from '@oh-my-pi/pi-coding-agent/task';
 import type { AgentSessionEvent } from '@oh-my-pi/pi-coding-agent/session/agent-session-events';
 import { ProjectionError } from '../projection/journal.ts';

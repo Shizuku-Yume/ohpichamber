@@ -1,4 +1,4 @@
-import type { CatalogOperationError, MCPCatalogRead } from '@openchamber/agent-contract';
+import type { CatalogOperationError, MCPCatalogRead } from '@ohpichamber/agent-contract';
 
 export class NativeMcpError extends Error {
   constructor(readonly code: string, detail: string, readonly retryable: boolean, readonly state?: MCPCatalogRead) {

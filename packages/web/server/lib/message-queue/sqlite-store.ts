@@ -8,7 +8,7 @@ import {
   QueueAppendRequestSchema, QueueDeleteRequestSchema, QueueOriginalDraftSchema, QueueReorderRequestSchema, QueueStateSchema, QueueTakeRequestSchema,
   type CapturedSendOptions, type PromptAttachment, type PromptContext, type PromptRequest, type QueueAppendRequest, type QueueDeleteRequest,
   type QueueItem, type QueueOriginalDraft, type QueueReorderRequest, type QueueState, type QueueTakeRequest,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { createMetadataLifecycle, ensureHostMetadataSchema, openHostMetadataDatabase, withTransaction } from '../host/metadata-sqlite.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Model } from '@openchamber/agent-contract';
+import type { Model } from '@ohpichamber/agent-contract';
 import { resolveReasoningEffortToSend } from '../resolveReasoningEffort';
 
 const model = (efforts: string[]): Model => ({

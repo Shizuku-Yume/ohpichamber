@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import {
   GUEST_PROVIDER_LOGO_BYTES_MAX, hasGuestPage, requestedGuestCapabilities, resolveAttachEntry, resolveAttachMode, resolvePageEntry, resolvePageMobile, resolveStatusSectionEntry, resolveStatusSectionSource, toPublicNotifications,
-  toPublicQuota, toPublicTracker, toPublicService, toPublicSessionEvents, toPublicSourceControl, toPublicIntegration, toPublicWaits, hostMeetsOpenChamberEngine, openChamberEngineMinimum
+  toPublicQuota, toPublicTracker, toPublicService, toPublicSessionEvents, toPublicSourceControl, toPublicIntegration, toPublicWaits, hostMeetsOhPiChamberEngine, ohPiChamberEngineMinimum
 } from 'ohpichamber-sdk';
 import { parseManifestJson } from 'ohpichamber-sdk/schemas';
 
@@ -22,7 +22,7 @@ import type { GuestPackage, GuestRecord } from './contracts.js';
 import { hasErrorMessage, isString } from './input-guards.js';
 
 const rawPluginManifestSchema = z.object({
-  openchamber: z.object({ contributes: z.object({ opencodePlugin: z.string().optional() }).optional() }).optional(),
+  ohpichamber: z.object({ contributes: z.object({ opencodePlugin: z.string().optional() }).optional() }).optional(),
   contributes: z.object({ opencodePlugin: z.string().optional() }).optional(),
 });
 
@@ -233,10 +233,10 @@ const isDrawableProviderLogo = async (packageRoot: string, relativePath: string)
   return size > 0 && size <= GUEST_PROVIDER_LOGO_BYTES_MAX;
 };
 
-type InspectionOptions = { openchamberVersion?: string | undefined; skipEngineCheck?: boolean };
+type InspectionOptions = { ohpichamberVersion?: string | undefined; skipEngineCheck?: boolean };
 type InspectionResult = { ok: true; guest: GuestPackage } | { ok: false; code: string; reason?: string; required?: string };
 
-export const inspectGuestPackage = async (packageRoot: string, { openchamberVersion, skipEngineCheck }: InspectionOptions = {}): Promise<InspectionResult> => {
+export const inspectGuestPackage = async (packageRoot: string, { ohpichamberVersion, skipEngineCheck }: InspectionOptions = {}): Promise<InspectionResult> => {
   let raw;
   try {
     raw = await fs.readFile(path.join(packageRoot, 'package.json'), 'utf8');
@@ -250,14 +250,14 @@ export const inspectGuestPackage = async (packageRoot: string, { openchamberVers
   if (!skipEngineCheck && !parsed.version) {
     return { ok: false, code: 'invalid-manifest' };
   }
-  const engine = parsed.manifest.engines?.openchamber;
+  const engine = parsed.manifest.engines?.ohpichamber;
   if (engine && !skipEngineCheck) {
-    const hostVersion = openchamberVersion ?? '';
-    if (!hostMeetsOpenChamberEngine(hostVersion, engine)) {
+    const hostVersion = ohpichamberVersion ?? '';
+    if (!hostMeetsOhPiChamberEngine(hostVersion, engine)) {
       return {
         ok: false,
         code: 'host-too-old',
-        required: openChamberEngineMinimum(engine) ?? engine,
+        required: ohPiChamberEngineMinimum(engine) ?? engine,
       };
     }
   }
@@ -461,7 +461,7 @@ export const inspectGuestPackage = async (packageRoot: string, { openchamberVers
   try {
     const parsedRaw = rawPluginManifestSchema.safeParse(JSON.parse(raw));
     if (parsedRaw.success) {
-      rawPlugin = parsedRaw.data.openchamber?.contributes?.opencodePlugin ?? parsedRaw.data.contributes?.opencodePlugin;
+      rawPlugin = parsedRaw.data.ohpichamber?.contributes?.opencodePlugin ?? parsedRaw.data.contributes?.opencodePlugin;
     }
   } catch {
     rawPlugin = undefined;

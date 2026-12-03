@@ -1,9 +1,9 @@
 // packages/sdk/examples/tracker-provider/service/main.ts
 import http from "node:http";
 // packages/sdk/src/bootstrap.ts
-var GUEST_BOOTSTRAP_CHANNEL = "openchamber.guest-bootstrap";
+var GUEST_BOOTSTRAP_CHANNEL = "ohpichamber.guest-bootstrap";
 var GUEST_BOOTSTRAP_API_VERSION = 2;
-var GUEST_BOOTSTRAP_EVENT = "openchamber:guest-bootstrap";
+var GUEST_BOOTSTRAP_EVENT = "ohpichamber:guest-bootstrap";
 var bootstrap = (channelName, apiVersion, eventName) => {
   const hostWindow = globalThis.window;
   const Channel = globalThis.MessageChannel;
@@ -224,7 +224,7 @@ var BROWSER_CONTROL_ACTIONS = [
 var BROWSER_PROVIDER_IDLE_MS = 10 * 60000;
 var CONTROL_ACTIONS = new Set(BROWSER_CONTROL_ACTIONS);
 var SOURCE_CONTROL_PROVIDER_IDLE_MS = 10 * 60000;
-var OPENCHAMBER_HOST_CALLBACK_URL = "OPENCHAMBER_HOST_CALLBACK_URL";
+var OHPICHAMBER_HOST_CALLBACK_URL = "OHPICHAMBER_HOST_CALLBACK_URL";
 var postOutbound = async (url, handle, request, timeoutMs, fail) => {
   let response;
   try {
@@ -332,9 +332,9 @@ class TrackerOutboundError extends Error {
   }
 }
 var createTrackerOutbound = ({ env }) => {
-  const base = env[OPENCHAMBER_HOST_CALLBACK_URL];
+  const base = env[OHPICHAMBER_HOST_CALLBACK_URL];
   if (!base)
-    throw new Error(`${OPENCHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "tracker" can reach a tracker's server.`);
+    throw new Error(`${OHPICHAMBER_HOST_CALLBACK_URL} is not set: only a service that provides "tracker" can reach a tracker's server.`);
   const url = `${base.replace(/\/+$/, "")}${TRACKER_OUTBOUND_PATH}`;
   return {
     request: (handle, request) => postOutbound(url, handle, request, TRACKER_OUTBOUND_TIMEOUT_MS, (message, code, status) => new TrackerOutboundError(message, code, status))
@@ -345,10 +345,10 @@ var QUOTA_PROVIDER_IDLE_MS = 10 * 60000;
 var SURFACE_CONTROLLERS = ["none", "agent", "user"];
 var CONTROLLERS = new Set(SURFACE_CONTROLLERS);
 // packages/sdk/examples/tracker-provider/service/main.ts
-var port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-var serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
+var port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+var serviceToken = process.env.OHPICHAMBER_SERVICE_TOKEN ?? "";
 if (!port || !serviceToken) {
-  console.error("OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required");
+  console.error("OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required");
   process.exit(1);
 }
 var outbound = createTrackerOutbound({ env: process.env });

@@ -74,7 +74,7 @@ describe('OpenAICompatibleTranscriptionSession endpoint path', () => {
   });
 
   it.each([
-    ['sends the prompt with every committed segment', 'Español e inglés.\nTérminos: OpenChamber, 東京'],
+    ['sends the prompt with every committed segment', 'Español e inglés.\nTérminos: OhPiChamber, 東京'],
     ['sends no prompt field without a prompt', undefined],
   ])('%s', async (_name, prompt) => {
     const requests = [];

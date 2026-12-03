@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
 // Native SearchSource/SearchResponse/SearchResultDetails are defined in
 // pi-tui/tools/web-search-types and pi-coding-agent/web/search/types.

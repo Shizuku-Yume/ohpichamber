@@ -251,7 +251,7 @@ export const startRendererRecorder = async ({ port, outputDir, cpuProfile, reloa
 }
 
 /**
- * CPU profile of the Electron main process, which hosts the OpenChamber
+ * CPU profile of the Electron main process, which hosts the OhPiChamber
  * server, through its Node inspector (`--inspect=<port>` at launch).
  */
 export const startMainProfile = async ({ port, outputDir, samplingIntervalUs = 2_000 }) => {

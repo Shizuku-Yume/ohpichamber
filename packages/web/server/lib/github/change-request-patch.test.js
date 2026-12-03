@@ -29,14 +29,14 @@ describe('readGitHubChangeRequestPatch', () => {
     // The bound repository is a fork of `upstream/project`: the same network the
     // bound pull request list reads.
     resolveRepoNetwork = vi.fn().mockResolvedValue([
-      { owner: 'openchamber', repo: 'openchamber', source: 'origin' },
+      { owner: 'ohpichamber', repo: 'ohpichamber', source: 'origin' },
       { owner: 'upstream', repo: 'project', source: 'upstream' },
     ]);
     // The resolver hands back a wrapper, not the repo. Reading `.owner` off the
     // wrapper made every repository look remote-less, which is what this suite
     // exists to prevent.
     resolveGitHubRepoFromDirectory = vi.fn().mockResolvedValue({
-      repo: { owner: 'openchamber', repo: 'openchamber' },
+      repo: { owner: 'ohpichamber', repo: 'ohpichamber' },
       remoteUrl: 'git@github.com:openchamber/openchamber.git',
     });
   });
@@ -45,10 +45,10 @@ describe('readGitHubChangeRequestPatch', () => {
     const result = await read();
 
     expect(result.patch).toBe(PATCH);
-    expect(result.meta).toEqual({ owner: 'openchamber', repo: 'openchamber', number: 2122 });
+    expect(result.meta).toEqual({ owner: 'ohpichamber', repo: 'ohpichamber', number: 2122 });
     expect(request).toHaveBeenCalledWith('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
-      owner: 'openchamber',
-      repo: 'openchamber',
+      owner: 'ohpichamber',
+      repo: 'ohpichamber',
       pull_number: 2122,
       headers: { accept: 'application/vnd.github.v3.diff' },
     });
@@ -67,9 +67,9 @@ describe('readGitHubChangeRequestPatch', () => {
   });
 
   it('reads a named source repository when it is the bound one, without resolving the network', async () => {
-    const result = await read({ sourceRepo: { owner: 'OpenChamber', repo: 'OpenChamber' } });
+    const result = await read({ sourceRepo: { owner: 'OhPiChamber', repo: 'OhPiChamber' } });
 
-    expect(result.meta).toEqual({ owner: 'openchamber', repo: 'openchamber', number: 2122 });
+    expect(result.meta).toEqual({ owner: 'ohpichamber', repo: 'ohpichamber', number: 2122 });
     expect(request).toHaveBeenCalledOnce();
     expect(resolveRepoNetwork).not.toHaveBeenCalled();
   });

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { useUIStore } from '@/stores/useUIStore';

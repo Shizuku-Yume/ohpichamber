@@ -108,7 +108,7 @@ describe('composer word gestures at script boundaries', () => {
     };
 
     test(`${wordKey}+ArrowLeft steps one script run at a time`, async () => {
-        await type('检查openchamber的配置');
+        await type('检查ohpichamber的配置');
         press('ArrowLeft', wordModifier);
         expect(editor.current?.getSelection()).toEqual({ start: 13, end: 13 });
         press('ArrowLeft', wordModifier);
@@ -118,7 +118,7 @@ describe('composer word gestures at script boundaries', () => {
     });
 
     test(`${wordKey}+ArrowRight steps one script run at a time`, async () => {
-        await type('检查openchamber的配置', 0);
+        await type('检查ohpichamber的配置', 0);
         press('ArrowRight', wordModifier);
         expect(editor.current?.getSelection()).toEqual({ start: 2, end: 2 });
         press('ArrowRight', wordModifier);
@@ -128,7 +128,7 @@ describe('composer word gestures at script boundaries', () => {
     });
 
     test(`${wordKey}+Shift+ArrowRight selects one script run per press`, async () => {
-        await type('检查openchamber的配置', 0);
+        await type('检查ohpichamber的配置', 0);
         expect(pressKeymap('ArrowRight', { ...wordModifier, shiftKey: true })).toBe(true);
         expect(editor.current?.getSelection()).toEqual({ start: 0, end: 2 });
         pressKeymap('ArrowRight', { ...wordModifier, shiftKey: true });
@@ -138,7 +138,7 @@ describe('composer word gestures at script boundaries', () => {
     });
 
     test(`${wordKey}+Shift+ArrowLeft shrinks a forward selection one run at a time`, async () => {
-        await type('检查openchamber的配置', 16);
+        await type('检查ohpichamber的配置', 16);
         pressKeymap('ArrowLeft', { ...wordModifier, shiftKey: true });
         expect(editor.current?.getSelection()).toEqual({ start: 13, end: 16 });
         pressKeymap('ArrowLeft', { ...wordModifier, shiftKey: true });
@@ -146,20 +146,20 @@ describe('composer word gestures at script boundaries', () => {
     });
 
     test(`${wordKey}+Backspace deletes only the Chinese run before the caret`, async () => {
-        await type('检查openchamber的配置');
+        await type('检查ohpichamber的配置');
         press('Backspace', wordModifier);
-        expect(editor.current?.getValue()).toBe('检查openchamber');
+        expect(editor.current?.getValue()).toBe('检查ohpichamber');
         expect(editor.current?.getSelection()).toEqual({ start: 13, end: 13 });
     });
 
     test(`${wordKey}+Backspace stops where the script changes inside a word`, async () => {
-        await type('检查openchamber');
+        await type('检查ohpichamber');
         press('Backspace', wordModifier);
         expect(editor.current?.getValue()).toBe('检查');
     });
 
     test(`each ${wordKey}+Backspace removes one script run`, async () => {
-        await type('检查openchamber的配置');
+        await type('检查ohpichamber的配置');
         press('Backspace', wordModifier);
         press('Backspace', wordModifier);
         expect(editor.current?.getValue()).toBe('检查');
@@ -174,9 +174,9 @@ describe('composer word gestures at script boundaries', () => {
     });
 
     test(`${wordKey}+Delete deletes only the run after the caret`, async () => {
-        await type('检查openchamber的配置', 0);
+        await type('检查ohpichamber的配置', 0);
         press('Delete', wordModifier);
-        expect(editor.current?.getValue()).toBe('openchamber的配置');
+        expect(editor.current?.getValue()).toBe('ohpichamber的配置');
     });
 
     // Whitespace transitions match CodeMirror's stock group commands: a word
@@ -241,9 +241,9 @@ describe('composer word gestures at script boundaries', () => {
 
     // A macOS-only binding: elsewhere Ctrl+Alt+H stays unbound.
     test('Ctrl+Alt+H deletes one script run on macOS', async () => {
-        await type('检查openchamber的配置');
+        await type('检查ohpichamber的配置');
         expect(pressKeymap('h', { ctrlKey: true, altKey: true })).toBe(mac);
-        expect(editor.current?.getValue()).toBe(mac ? '检查openchamber' : '检查openchamber的配置');
+        expect(editor.current?.getValue()).toBe(mac ? '检查ohpichamber' : '检查ohpichamber的配置');
     });
 
     test('plain Backspace still deletes one character', async () => {
@@ -253,19 +253,19 @@ describe('composer word gestures at script boundaries', () => {
     });
 
     test(`${undoKey}+Z restores a ${wordKey}+Backspace deletion`, async () => {
-        await type('检查openchamber的配置');
+        await type('检查ohpichamber的配置');
         press('Backspace', wordModifier);
-        expect(editor.current?.getValue()).toBe('检查openchamber');
+        expect(editor.current?.getValue()).toBe('检查ohpichamber');
         press('z', undoModifier);
-        expect(editor.current?.getValue()).toBe('检查openchamber的配置');
+        expect(editor.current?.getValue()).toBe('检查ohpichamber的配置');
     });
 
     test(`one ${undoKey}+Z restores a run of adjacent ${wordKey}+Backspace deletions`, async () => {
-        await type('检查openchamber的配置');
+        await type('检查ohpichamber的配置');
         press('Backspace', wordModifier);
         press('Backspace', wordModifier);
         expect(editor.current?.getValue()).toBe('检查');
         press('z', undoModifier);
-        expect(editor.current?.getValue()).toBe('检查openchamber的配置');
+        expect(editor.current?.getValue()).toBe('检查ohpichamber的配置');
     });
 });

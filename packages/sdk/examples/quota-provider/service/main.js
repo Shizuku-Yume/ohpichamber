@@ -1,9 +1,9 @@
 // packages/sdk/examples/quota-provider/service/main.ts
 import http from "node:http";
 // packages/sdk/src/bootstrap.ts
-var GUEST_BOOTSTRAP_CHANNEL = "openchamber.guest-bootstrap";
+var GUEST_BOOTSTRAP_CHANNEL = "ohpichamber.guest-bootstrap";
 var GUEST_BOOTSTRAP_API_VERSION = 2;
-var GUEST_BOOTSTRAP_EVENT = "openchamber:guest-bootstrap";
+var GUEST_BOOTSTRAP_EVENT = "ohpichamber:guest-bootstrap";
 var bootstrap = (channelName, apiVersion, eventName) => {
   const hostWindow = globalThis.window;
   const Channel = globalThis.MessageChannel;
@@ -264,10 +264,10 @@ var readQuotaProviderRequest = (body) => {
 var SURFACE_CONTROLLERS = ["none", "agent", "user"];
 var CONTROLLERS = new Set(SURFACE_CONTROLLERS);
 // packages/sdk/examples/quota-provider/service/main.ts
-var port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-var serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
+var port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+var serviceToken = process.env.OHPICHAMBER_SERVICE_TOKEN ?? "";
 if (!port || !serviceToken) {
-  console.error("OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required");
+  console.error("OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required");
   process.exit(1);
 }
 var USAGE_API = (process.env.TEAPOT_USAGE_URL ?? "http://127.0.0.1:4569").replace(/\/+$/, "");

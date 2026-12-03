@@ -23,7 +23,7 @@ import { createChatDraftIdentity, type ChatDraftIdentity } from '@/lib/chatDraft
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import type { RuntimeAPIs } from '@/lib/api/types';
-import type { ProblemCode, Session, SessionSnapshot } from '@openchamber/agent-contract';
+import type { ProblemCode, Session, SessionSnapshot } from '@ohpichamber/agent-contract';
 
 const draftIdentity = () => {
     const identity = createChatDraftIdentity('host', '/repo', 'session-1');
@@ -297,7 +297,7 @@ describe('useComposerSubmission control command draft retention', () => {
                 },
             },
         });
-        getDeferredSafeStorage().removeItem('openchamber.chatDrafts.v2');
+        getDeferredSafeStorage().removeItem('ohpichamber.chatDrafts.v2');
         useInputStore.getState().selectAttachmentDraft(draftIdentity());
         spy(toast, 'info', (message: string | React.ReactNode) => { infoToasts.push(String(message)); return 0; });
         spy(toast, 'error', (message: string | React.ReactNode) => { errorToasts.push(String(message)); return 0; });
@@ -544,7 +544,7 @@ describe('useComposerDraft persistNow non-current clear', () => {
         const session1 = createChatDraftIdentity('host', '/repo', 'session-1');
         const session2 = createChatDraftIdentity('host', '/repo', 'session-2');
         if (!session1 || !session2) throw new Error('draft identities missing');
-        getDeferredSafeStorage().removeItem('openchamber.chatDrafts.v2');
+        getDeferredSafeStorage().removeItem('ohpichamber.chatDrafts.v2');
 
         const host = document.createElement('div');
         document.body.appendChild(host);

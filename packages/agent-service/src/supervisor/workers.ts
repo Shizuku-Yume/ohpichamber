@@ -10,7 +10,7 @@ import { UsageWorkerBootstrapSchema, CompletionWorkerBootstrapSchema, WorkerBoot
 import type { CompletionWorkerBootstrap, WorkerBootstrap, WorkerInfo, WorkerOperation, WorkerOperationResult, WorkerInteraction } from '../protocol.ts';
 import type { ProjectionSeed, ProjectionInput } from '../projection/protocol.ts';
 import type { HostActionRequest, HostActionResult } from './host-protocol.ts';
-import type { JsonObject, ProblemCode } from '@openchamber/agent-contract';
+import type { JsonObject, ProblemCode } from '@ohpichamber/agent-contract';
 
 /** `message` is the cause a reader sees in the problem response; it is required
  * and never a placeholder. Argument order matches `ProjectionError`. */
@@ -209,7 +209,7 @@ const WORKER_ENV_KEYS = Object.freeze([
 // directory captured by the Host.
 const RESERVED_WORKER_ENV_KEYS: Record<string, true> = Object.freeze({
   ohpichamber_internal_secret: true,
-  openchamber_managed_process_token: true,
+  ohpichamber_managed_process_token: true,
   pi_coding_agent_dir: true,
   bun_be_bun: true,
 });
@@ -228,8 +228,8 @@ const buildWorkerEnvironment = (input: Pick<WorkerBootstrap, 'env' | 'agentDirec
   }
   environment.PI_CODING_AGENT_DIR = input.agentDirectory;
   if (sourceEnv.BUN_BE_BUN === '1') environment.BUN_BE_BUN = '1';
-  const managedToken = sourceEnv.OPENCHAMBER_MANAGED_PROCESS_TOKEN;
-  if (managedToken !== undefined) environment.OPENCHAMBER_MANAGED_PROCESS_TOKEN = managedToken;
+  const managedToken = sourceEnv.OHPICHAMBER_MANAGED_PROCESS_TOKEN;
+  if (managedToken !== undefined) environment.OHPICHAMBER_MANAGED_PROCESS_TOKEN = managedToken;
   return environment;
 };
 
@@ -1320,7 +1320,7 @@ export class WorkerRegistry {
     // Only normalized event classes cross the process boundary. Free-form
     // stderr may contain prompts or tool output and is deliberately dropped.
     const DiagnosticEventSchema = z.looseObject({
-      type: z.enum(['mcp.runtime.failure', 'openchamber.diagnostic']),
+      type: z.enum(['mcp.runtime.failure', 'ohpichamber.diagnostic']),
       level: z.enum(['error', 'warn', 'info']).optional(),
       code: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/).optional(),
       error: z.unknown().optional(),

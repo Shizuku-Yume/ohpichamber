@@ -33,9 +33,9 @@ function isUnsafeBrowserPort(port: number | undefined) {
 }
 
 function resolveConfiguredBindHost(hostOverride?: JsonValue) {
-  const configuredHost = injectedEnvKeys(process.env).has('OPENCHAMBER_HOST')
+  const configuredHost = injectedEnvKeys(process.env).has('OHPICHAMBER_HOST')
     ? undefined
-    : process.env.OPENCHAMBER_HOST;
+    : process.env.OHPICHAMBER_HOST;
   const configured = isNetworkText(hostOverride) && hostOverride.trim()
     ? hostOverride.trim()
     : isNetworkText(configuredHost)

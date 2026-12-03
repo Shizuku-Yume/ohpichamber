@@ -7,7 +7,7 @@ export const createHistoryMenuAction = ({ getFocusedWebContents, getAppWindows }
   if (appWindow) {
     try {
       const handled = await focused.executeJavaScript(
-        `!window.dispatchEvent(new CustomEvent('openchamber:history-action', { detail: ${JSON.stringify(action)}, cancelable: true }))`,
+        `!window.dispatchEvent(new CustomEvent('ohpichamber:history-action', { detail: ${JSON.stringify(action)}, cancelable: true }))`,
         true,
       );
       if (handled !== false) return;

@@ -242,8 +242,8 @@ const PANEL_SERVICE_IDLE_MS = 10 * 60_000;
 const isWorkspaceResolver = (value: unknown): value is (id: string) => Promise<{ workspaceId: string; cwd: string } | null> => typeof value === 'function';
 
 export type GuestRoutesOptions = {
-  openchamberDataDir: string;
-  openchamberVersion?: string | undefined;
+  ohpichamberDataDir: string;
+  ohpichamberVersion?: string | undefined;
   resolveGitBinaryForSpawn?: () => string;
   resolveOptionalProjectDirectory?: ((req: Request) => Promise<{ directory: string | null }> | { directory: string | null }) | undefined;
   resolveWorkspaceScope?: ((id: string) => Promise<{ workspaceId: string; cwd: string } | null>) | undefined;
@@ -265,8 +265,8 @@ export type GuestRoutesOptions = {
 };
 
 export const registerGuestRoutes = (app: Application, {
-  openchamberDataDir,
-  openchamberVersion,
+  ohpichamberDataDir,
+  ohpichamberVersion,
   resolveGitBinaryForSpawn = () => 'git',
   resolveOptionalProjectDirectory = () => ({ directory: null }),
   resolveWorkspaceScope = async (id) => ({ workspaceId: id, cwd: process.cwd() }),
@@ -281,10 +281,10 @@ export const registerGuestRoutes = (app: Application, {
   marks = guestMarks,
 }: GuestRoutesOptions) => {
   if (!isWorkspaceResolver(resolveWorkspaceScope)) throw new TypeError('Guest workspace scope resolver is required');
-  const persistPath = extensionsPersistPath(openchamberDataDir);
-  const authPath = guestAuthPersistPath(openchamberDataDir);
+  const persistPath = extensionsPersistPath(ohpichamberDataDir);
+  const authPath = guestAuthPersistPath(ohpichamberDataDir);
   const frameGrants = createGuestFrameGrants();
-  const installOptions = () => ({ openchamberVersion, gitBinary: resolveGitBinaryForSpawn() });
+  const installOptions = () => ({ ohpichamberVersion, gitBinary: resolveGitBinaryForSpawn() });
 
   const announce = () => {
     try {
@@ -487,7 +487,7 @@ export const registerGuestRoutes = (app: Application, {
       }
       const replace = req.query?.replace === 'true';
       const declaredBefore = await quotaDeclarationSnapshot();
-      const result = await installGuestFromZipBuffer(body.buffer, persistPath, { openchamberVersion, replace, folders });
+      const result = await installGuestFromZipBuffer(body.buffer, persistPath, { ohpichamberVersion, replace, folders });
       if (result.ok) await packageChanged(result.guest.id, declaredBefore === null ? undefined : declaredBefore.has(result.guest.id));
       sendInstallResult(res, result);
     } catch (error) {
@@ -900,8 +900,8 @@ export const registerGuestRoutes = (app: Application, {
         return res.status(404).json({ error: 'WORKSPACE_NOT_FOUND' });
       }
       const directory = workspace.cwd;
-      const provider = providerHeaderSchema.safeParse(req.get('x-openchamber-provider'));
-      const composerModel = providerHeaderSchema.safeParse(req.get('x-openchamber-model'));
+      const provider = providerHeaderSchema.safeParse(req.get('x-ohpichamber-provider'));
+      const composerModel = providerHeaderSchema.safeParse(req.get('x-ohpichamber-model'));
       if (!getSmallModelService) throw new TypeError('Small model service is unavailable');
       const { generateSmallModelText } = await getSmallModelService();
       let generated;

@@ -3,9 +3,9 @@ import type {
   DesktopSshPortForward,
 } from '@/lib/desktopSsh';
 import type { IconName } from "@/components/icon/icons";
-import type { OpenChamberProjectAction, ProjectSetup } from '@/lib/openchamberConfig';
+import type { OhPiChamberProjectAction, ProjectSetup } from '@/lib/ohpichamberConfig';
 
-export const isProjectActionForPlatform = (action: Pick<OpenChamberProjectAction, 'platforms'>, platform: ProjectSetup['platform']): boolean => (
+export const isProjectActionForPlatform = (action: Pick<OhPiChamberProjectAction, 'platforms'>, platform: ProjectSetup['platform']): boolean => (
   platform === undefined || !action.platforms?.length || (platform !== null && action.platforms.includes(platform))
 );
 
@@ -55,7 +55,7 @@ type ProjectActionIconKey =
   | 'windows'
   | 'linux';
 
-export const AUTO_DISCOVER_ACTION_ID = '__openchamber_auto_discover_preview__';
+export const AUTO_DISCOVER_ACTION_ID = '__ohpichamber_auto_discover_preview__';
 
 export const PROJECT_ACTION_ICONS: Array<{
   key: ProjectActionIconKey;
@@ -112,7 +112,7 @@ export const PROJECT_ACTION_ICON_MAP = Object.fromEntries(
   PROJECT_ACTION_ICONS.map((entry) => [entry.key, entry.Icon])
 ) as Record<ProjectActionIconKey, IconName>;
 
-export const PROJECT_ACTIONS_UPDATED_EVENT = 'openchamber:project-actions-updated';
+export const PROJECT_ACTIONS_UPDATED_EVENT = 'ohpichamber:project-actions-updated';
 
 export const normalizeProjectActionDirectory = (value: string): string => {
   const trimmed = (value || '').trim().replace(/\\/g, '/');

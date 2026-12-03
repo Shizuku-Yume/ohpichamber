@@ -24,7 +24,7 @@ const createFixture = async () => {
   registerMagicPromptRoutes(app, {
     fsPromises,
     path,
-    openchamberDataDir: dataDir,
+    ohpichamberDataDir: dataDir,
     projectConfigRuntime: createProjectConfigRuntime({ fsPromises, path, projectsDirPath: path.join(dataDir, 'projects') }),
     readSettingsFromDisk: async () => ({ projects }),
     sanitizeProjects: (input) => input,
@@ -32,7 +32,7 @@ const createFixture = async () => {
     resolveWorktreeTopLevel,
   });
 
-  const sharedPathOf = (checkout) => path.join(checkout, '.openchamber', 'project.json');
+  const sharedPathOf = (checkout) => path.join(checkout, '.ohpichamber', 'project.json');
   const writeShared = async (checkout, document) => {
     await fsPromises.mkdir(path.dirname(sharedPathOf(checkout)), { recursive: true });
     await fsPromises.writeFile(sharedPathOf(checkout), typeof document === 'string' ? document : JSON.stringify(document));

@@ -39,7 +39,7 @@ describe('buildSystemdUserService', () => {
   });
 
   it.skipIf(process.platform === 'win32')('starts a pnpm 11+ global install through the link that survives updates', () => {
-    const pnpmHome = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-pnpm-'));
+    const pnpmHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-pnpm-'));
     const globalDir = join(pnpmHome, 'global', 'v11');
     const packageEntry = join('node_modules', 'ohpichamber', 'bin', 'cli.js');
     const previousEntry = process.argv[1];
@@ -63,16 +63,16 @@ describe('buildSystemdUserService', () => {
 
 describe('macOS startup service', () => {
   it('writes a launch agent without background process throttling', () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-startup-'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-startup-'));
     const platform = Object.getOwnPropertyDescriptor(process, 'platform');
-    const previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
+    const previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
     const plistPath = path.join(home, 'Library', 'LaunchAgents', 'dev.ohpichamber.web.plist');
     const writeFileSync = fs.writeFileSync;
     const stopBeforeLaunchctl = new Error('Stop before activating launchd');
 
     try {
       Object.defineProperty(process, 'platform', { configurable: true, value: 'darwin' });
-      process.env.OPENCHAMBER_DATA_DIR = path.join(home, '.config', 'ohpichamber');
+      process.env.OHPICHAMBER_DATA_DIR = path.join(home, '.config', 'ohpichamber');
       vi.spyOn(os, 'homedir').mockReturnValue(home);
       vi.spyOn(fs, 'writeFileSync').mockImplementation((file, ...args) => {
         writeFileSync(file, ...args);
@@ -87,14 +87,14 @@ describe('macOS startup service', () => {
     } finally {
       vi.restoreAllMocks();
       Object.defineProperty(process, 'platform', platform);
-      if (previousDataDir === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-      else process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
+      if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+      else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
       fs.rmSync(home, { recursive: true, force: true });
     }
   });
 
   it('leaves what OhPiChamber put into the enabling shell out of the service environment', () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-startup-'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-startup-'));
     const platform = Object.getOwnPropertyDescriptor(process, 'platform');
     const plistPath = path.join(home, 'Library', 'LaunchAgents', 'dev.ohpichamber.web.plist');
     const writeFileSync = fs.writeFileSync;
@@ -102,16 +102,16 @@ describe('macOS startup service', () => {
     // The shell of a desktop app's terminal, or an agent's: the user's own
     // exports next to what the app and the managed OpenCode set.
     const ours = {
-      OPENCHAMBER_RUNTIME: 'desktop',
-      OPENCHAMBER_SKIP_API_COMPRESSION: 'true',
-      OPENCHAMBER_UI_PASSWORD: 'desktop-password',
+      OHPICHAMBER_RUNTIME: 'desktop',
+      OHPICHAMBER_SKIP_API_COMPRESSION: 'true',
+      OHPICHAMBER_UI_PASSWORD: 'desktop-password',
       OPENCODE_SERVER_PASSWORD: 'managed-password',
       OPENCODE_BINARY: '/injected/retired-opencode',
     };
     const theirs = {
       OPENCODE_HOST: 'http://opencode.lan:4096',
       MY_PROVIDER_TOKEN: 'token',
-      OPENCHAMBER_DATA_DIR: path.join(home, '.config', 'ohpichamber'),
+      OHPICHAMBER_DATA_DIR: path.join(home, '.config', 'ohpichamber'),
     };
     const touched = [...Object.keys(ours), ...Object.keys(theirs), INJECTED_ENV_KEY];
     const previous = Object.fromEntries(touched.map((key) => [key, process.env[key]]));
@@ -129,7 +129,7 @@ describe('macOS startup service', () => {
 
       expect(() => enableStartupService({ port: 3000, host: '0.0.0.0', uiPassword: 'service-password' })).toThrow(stopBeforeLaunchctl);
       const plist = fs.readFileSync(plistPath, 'utf8');
-      for (const key of ['OPENCHAMBER_RUNTIME', 'OPENCHAMBER_SKIP_API_COMPRESSION', 'OPENCODE_SERVER_PASSWORD', 'OPENCODE_BINARY', INJECTED_ENV_KEY]) {
+      for (const key of ['OHPICHAMBER_RUNTIME', 'OHPICHAMBER_SKIP_API_COMPRESSION', 'OPENCODE_SERVER_PASSWORD', 'OPENCODE_BINARY', INJECTED_ENV_KEY]) {
         expect(plist).not.toContain(`<key>${key}</key>`);
       }
       for (const key of Object.keys(theirs)) {

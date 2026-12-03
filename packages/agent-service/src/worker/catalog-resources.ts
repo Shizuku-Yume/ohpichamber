@@ -29,7 +29,7 @@ import {
   BehaviorFileCatalogSchema, BehaviorFileKindSchema, BehaviorFileFieldsSchema, BehaviorRuleFieldsSchema,
   type BehaviorFileEntry, type BehaviorFileFields,
   type CommandEntry, type PromptTemplateEntry, type FileResourceScope, type FileResourceSkillEntry,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { FileResourceOperation, FileResourceResult } from '../catalogs/file-resources-protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import { buildPublicSkillPrompt, sanitizeSkillRoots } from './catalog-skills.ts';
@@ -45,7 +45,7 @@ export interface NativeFileResourcesContext {
 }
 const MetadataSchema = z.object({
   description: z.string().optional(),
-  openchamber: z.object({ modelSelection: ModelSelectionSchema.optional(), agentId: EntityIdSchema.optional(), group: z.string().optional() }).optional(),
+  ohpichamber: z.object({ modelSelection: ModelSelectionSchema.optional(), agentId: EntityIdSchema.optional(), group: z.string().optional() }).optional(),
   'argument-hint': z.string().optional(), argumentHint: z.string().optional(),
 });
 const NativeFrontmatterSchema = z.record(z.string(), z.unknown());
@@ -316,7 +316,7 @@ export class NativeFileResources {
   private metadata(text: string, path: string) {
     const parsed = parseFrontmatter(text, { source: path, level: 'fatal' });
     const metadata = MetadataSchema.parse(parsed.frontmatter);
-    return { content: text.slice(frontmatterBoundary(text).header.length), description: metadata.description, argumentHint: metadata['argument-hint'] ?? metadata.argumentHint, ...metadata.openchamber };
+    return { content: text.slice(frontmatterBoundary(text).header.length), description: metadata.description, argumentHint: metadata['argument-hint'] ?? metadata.argumentHint, ...metadata.ohpichamber };
   }
   private async commands() {
     resetCapabilities();
@@ -430,20 +430,20 @@ export class NativeFileResources {
         delete metadata['argument-hint'];
         if (request.argumentHint) metadata['argument-hint'] = request.argumentHint;
       }
-      const bindings = NativeFrontmatterSchema.safeParse(frontmatter.openchamber);
-      const openchamber = bindings.success ? { ...bindings.data } : {};
+      const bindings = NativeFrontmatterSchema.safeParse(frontmatter.ohpichamber);
+      const ohpichamber = bindings.success ? { ...bindings.data } : {};
       if (modelChanged) {
-        delete openchamber['model-selection'];
-        if (request.modelSelection) openchamber.modelSelection = request.modelSelection;
-        else delete openchamber.modelSelection;
+        delete ohpichamber['model-selection'];
+        if (request.modelSelection) ohpichamber.modelSelection = request.modelSelection;
+        else delete ohpichamber.modelSelection;
       }
       if (agentChanged) {
-        delete openchamber['agent-id'];
-        if (request.agentId) openchamber.agentId = request.agentId;
-        else delete openchamber.agentId;
+        delete ohpichamber['agent-id'];
+        if (request.agentId) ohpichamber.agentId = request.agentId;
+        else delete ohpichamber.agentId;
       }
-      if (groupChanged) openchamber.group = group;
-      if (bindings.success || Object.keys(openchamber).length) metadata.openchamber = openchamber;
+      if (groupChanged) ohpichamber.group = group;
+      if (bindings.success || Object.keys(ohpichamber).length) metadata.ohpichamber = ohpichamber;
       if (!isDeepStrictEqual(frontmatter, metadata)) editedMetadata = metadata;
     }
     const nextHeader = editedMetadata === undefined && (header || !request.content.startsWith('---') && !frontmatterBoundary(request.content).header)

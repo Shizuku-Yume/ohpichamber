@@ -1,4 +1,4 @@
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useWorkflowRunsStore } from '@/lib/workflows/store';
 import { seedGlobalSessionStatusFromHost } from './host-session-status-seed';
@@ -8,7 +8,7 @@ import { handleUiNotificationEvent } from './surface-notifications';
 
 export const subscribeControlStreamSync = (
   runtimeKey: string,
-): (() => void) => subscribeOpenchamberEvents((event) => {
+): (() => void) => subscribeOhpichamberEvents((event) => {
   if (runtimeKey !== getRuntimeKey()) return;
   if (event.type === 'notification') {
     const shareAnswer = shareAnswerToastFor(event.payload);

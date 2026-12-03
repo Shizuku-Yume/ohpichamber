@@ -34,7 +34,7 @@ test('buildOmpCommandContext strips injected env and carries the runtime shape',
   try {
     const ctx = buildOmpCommandContext({
       agentRuntime: makeRuntime(),
-      env: { PATH: '/usr/bin', OPENCHAMBER_INJECTED_ENV: 'OHPICHAMBER_BUN', OHPICHAMBER_BUN: '/injected/bun' },
+      env: { PATH: '/usr/bin', OHPICHAMBER_INJECTED_ENV: 'OHPICHAMBER_BUN', OHPICHAMBER_BUN: '/injected/bun' },
       homeDir,
       appUpdateMessage: 'msg',
     });

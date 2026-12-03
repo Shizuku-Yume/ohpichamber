@@ -15,7 +15,7 @@ Alle plekken waar een extensie iets kan toevoegen staan in [Een extensie bouwen]
 
 Een map met drie bestanden:
 
-- `package.json` met een `openchamber`-blok: het manifest
+- `package.json` met een `ohpichamber`-blok: het manifest
 - `panel/index.html`: de pagina die OhPiChamber toont
 - `panel/main.js`: uw script, gebundeld als één klassiek scriptbestand, een IIFE en geen ES-module, omdat de pagina in een afgeschermd iframe draait
 
@@ -23,7 +23,7 @@ OhPiChamber compileert uw code niet. Lever het gebouwde `.js`-bestand mee. De SD
 
 ```bash
 npm install ohpichamber-sdk
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
+bunx ohpichamber-guest-bundle panel/main.ts panel/main.js
 ```
 
 De bundelopdracht draait op Bun. Gebruik zonder Bun esbuild of een andere bundler met `--format=iife --platform=browser`.
@@ -48,9 +48,9 @@ U kunt ook een lokale `.zip` of een https-link naar een Git-repository of ZIP-be
 {
   "name": "@acme/hello",
   "version": "1.0.0",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
-    "engines": { "openchamber": ">=1.0.0" },
+    "engines": { "ohpichamber": ">=1.0.0" },
     "id": "acme-hello",
     "name": "Hello",
     "icon": "window",
@@ -80,7 +80,7 @@ U kunt ook een lokale `.zip` of een https-link naar een Git-repository of ZIP-be
 
 SDK 3 vervangt de transport via het bovenliggende venster van SDK 2 door een privé, geversioneerde `MessagePort`-bootstrap. Een paneel dat nog de legacy-v1-`hello` verstuurt, kan geen verbinding maken: OhPiChamber toont een versiemismatch in het paneel en geeft het geen poort of hoststatus. Een v1-bootstrapaankondiging wordt zonder toekenning weggegooid. Bouw het paneel opnieuw met `ohpichamber-sdk` 3. `apiVersion` blijft `1`, omdat het manifestschema niet is gewijzigd.
 
-`engines.openchamber` is optioneel. Geef de oudste ondersteunde OhPiChamber-versie op als `1.0.0` of `>=1.0.0`. Oudere builds weigeren de installatie dan meteen, in plaats van later vast te lopen.
+`engines.ohpichamber` is optioneel. Geef de oudste ondersteunde OhPiChamber-versie op als `1.0.0` of `>=1.0.0`. Oudere builds weigeren de installatie dan meteen, in plaats van later vast te lopen.
 
 `id`, `name` en `icon` benoemen de extensie. `id` gebruikt kebab-case en moet uniek zijn onder de geïnstalleerde extensies. `icon` is een Remixicon-naam: `RiWindowLine` wordt `window`. Een SVG-bestand in uw map, zoals `icon.svg`, mag ook. `contributes.panel` is het paneel van de extensie in de balk. De `entry` daarvan verwijst naar het HTML-bestand in de map. Een extensie zonder paneel in de balk laat `panel` weg. Oudere pakketten houden `id`, `name` en `icon` in `panel`, en dat blijft werken.
 
@@ -368,7 +368,7 @@ Een deel waarvan de waarde niet in de uitvoer staat, wordt weggelaten. Staat er 
 
 De link opent alleen een `https`-adres. `"{output.url}"` neemt het adres ongewijzigd over uit de uitvoer. U kunt het adres ook zelf rond waarden schrijven, zoals `"https://tracker.example.com/browse/{output.key}"`. Elke waarde wordt dan procentgecodeerd en kan de host of het pad dat u hebt geschreven dus niet veranderen. Een extensie met `settings` van een integratie (zie Accounts en netwerk hierboven) kan ook een instelling lezen die niet geheim is: `"https://{settings.site}/browse/{output.key}"`, waarbij de gebruiker een hostnaam zoals `acme.atlassian.net` heeft opgeslagen als `site`. Een instelling met een volledig adres, een poort of een pad levert geen link op, en een ontbrekende waarde ook niet.
 
-`card` bestaat sinds OhPiChamber 1.0.0, de eerste versie van de fork; declareer `engines.openchamber` `>=1.0.0` wanneer je het gebruikt. Een upstream-host die ouder is dan deze functie weigert de extensie als ongeldig, en `engines.openchamber` verandert daar niets aan.
+`card` bestaat sinds OhPiChamber 1.0.0, de eerste versie van de fork; declareer `engines.ohpichamber` `>=1.0.0` wanneer je het gebruikt. Een upstream-host die ouder is dan deze functie weigert de extensie als ongeldig, en `engines.ohpichamber` verandert daar niets aan.
 
 ## Het logo van uw provider
 

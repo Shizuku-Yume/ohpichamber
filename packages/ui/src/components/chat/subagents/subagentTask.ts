@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { Message, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { Message, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { isSubagentTool, toolBaseName } from '@/lib/toolPresentation';
 import { nativeToolResultContent } from '@/lib/toolResultContent';
 

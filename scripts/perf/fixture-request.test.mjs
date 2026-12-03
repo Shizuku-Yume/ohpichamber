@@ -26,7 +26,7 @@ test("verification observes the actual follow-up request and clears closed reque
     controllers.push(controller)
     const response = await fetch(`${base}/v1/chat/completions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-openchamber-fixture-session-id": "session-a" },
+      headers: { "Content-Type": "application/json", "x-ohpichamber-fixture-session-id": "session-a" },
       body: JSON.stringify({ model, stream: true, messages: [{ role: "user", content: prompt }] }),
       signal: controller.signal,
     })
@@ -54,7 +54,7 @@ test("verification observes the actual follow-up request and clears closed reque
     assert.equal(await active("first prompt"), true)
     const auxiliary = await fetch(`${base}/v1/chat/completions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-openchamber-fixture-session-id": "session-a" },
+      headers: { "Content-Type": "application/json", "x-ohpichamber-fixture-session-id": "session-a" },
       body: JSON.stringify({ stream: false, messages: [{ role: "user", content: "queued follow up" }] }),
     })
     await auxiliary.json()

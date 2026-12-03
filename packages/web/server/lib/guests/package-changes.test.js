@@ -24,14 +24,14 @@ describe('folder install edits', () => {
     roots.push(root);
     const packageRoot = path.join(root, 'package');
     await fs.mkdir(packageRoot);
-    await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'hot-folder', version: '1.0.0', openchamber: {
+    await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'hot-folder', version: '1.0.0', ohpichamber: {
       apiVersion: 1, contributes: { panel: { id: 'hot-folder', name: 'Hot Folder', icon: 'apps', entry: 'index.html' } },
     } }));
     await fs.writeFile(path.join(packageRoot, 'index.html'), '<script src="main.js"></script>');
     await fs.writeFile(path.join(packageRoot, 'main.js'), 'void 0;');
     const onGuestsChanged = vi.fn();
     const app = express();
-    registerGuestRoutes(app, { openchamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', onGuestsChanged, watchFolderInstalls: true });
+    registerGuestRoutes(app, { ohpichamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', onGuestsChanged, watchFolderInstalls: true });
     await request(app).post('/api/guests').send({ path: packageRoot }).expect(201);
     const installed = await revisionOf(app);
     onGuestsChanged.mockClear();

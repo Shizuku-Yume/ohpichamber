@@ -11,8 +11,8 @@ import { installNativeElectron } from './test-support/native-electron.mjs';
 // never finishes loading.
 test('main.mjs module load wires the invoke handler without a dead-zone reference', async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'oc-tdz-'));
-  const dataDirectory = process.env.OPENCHAMBER_DATA_DIR;
-  process.env.OPENCHAMBER_DATA_DIR = directory;
+  const dataDirectory = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = directory;
   const { handlers, hooks } = installNativeElectron({ directory });
   await import('../web/scripts/register-server-sources.mjs');
   const cwd = process.cwd();
@@ -27,8 +27,8 @@ test('main.mjs module load wires the invoke handler without a dead-zone referenc
     hooks.deregister();
     delete globalThis.nativeElectronTestEdges;
     rmSync(directory, { recursive: true, force: true });
-    if (dataDirectory === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-    else process.env.OPENCHAMBER_DATA_DIR = dataDirectory;
+    if (dataDirectory === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+    else process.env.OHPICHAMBER_DATA_DIR = dataDirectory;
   }
-  assert.ok(handlers.has('openchamber:invoke'), 'the invoke handler is wired once the module finishes loading');
+  assert.ok(handlers.has('ohpichamber:invoke'), 'the invoke handler is wired once the module finishes loading');
 });

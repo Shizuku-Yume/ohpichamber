@@ -17,7 +17,7 @@ import type { Wait } from './runtime.js';
 
 export const TIMER_SOURCE = 'timer';
 const TIMER_MINUTES_MAX = 24 * 60;
-export const BUILT_IN_EXTENSION = 'OpenChamber';
+export const BUILT_IN_EXTENSION = 'OhPiChamber';
 export const SCRIPT_RUN_CONCURRENCY = 2;
 export const SCRIPTS_DISABLED_RECHECK_MS = 60_000;
 

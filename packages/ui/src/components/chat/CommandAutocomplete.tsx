@@ -1,5 +1,5 @@
 import { useHeightMorph } from '@/lib/motion/useSizeMorph';
-import type { ModelSelection } from '@openchamber/agent-contract';
+import type { ModelSelection } from '@ohpichamber/agent-contract';
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -17,7 +17,7 @@ import { AutocompleteRowDetail } from './composer/ui/AutocompleteRowParts';
 import { useAutocompleteSelectionScroll } from './composer/ui/useAutocompleteSelectionScroll';
 
 // Skills are not here: they have their own `$` picker.
-type CommandSource = 'openchamber' | 'native' | 'extension';
+type CommandSource = 'ohpichamber' | 'native' | 'extension';
 
 export interface CommandInfo {
   id: string;
@@ -27,7 +27,7 @@ export interface CommandInfo {
   searchAliases?: string[];
   modelSelection?: ModelSelection;
   isBuiltIn?: boolean;
-  isOpenChamber?: boolean;
+  isOhPiChamber?: boolean;
   scope?: string;
   /** Name of the extension that contributed the command; shown as its badge. */
   extensionName?: string;
@@ -40,7 +40,7 @@ const LOCAL_COMMAND_NAMES = [
   'plan-feature', 'craft-goal', 'schedule-task', 'catch-up', 'debug', 'weigh', 'explore',
 ];
 // Descriptions resolve through the dictionary so a locale switch re-renders
-// every builtin command; `compact` already owns a key on the openchamber list.
+// every builtin command; `compact` already owns a key on the ohpichamber list.
 const BUILTIN_COMMAND_DESCRIPTION_KEYS: Record<string, I18nKey> = {
   compact: 'chat.commandAutocomplete.command.compactDescription',
   shake: 'chat.commandAutocomplete.command.shakeDescription',
@@ -169,14 +169,14 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
         };
       }) : []),
       ...(hasSession
-        ? [{ id: 'openchamber:init', name: 'init', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.initDescription'), isBuiltIn: true }]
+        ? [{ id: 'ohpichamber:init', name: 'init', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.initDescription'), isBuiltIn: true }]
         : []
       ),
       ...(hasSession  // Show when session exists, not when hasMessages
         ? [
-          { id: 'openchamber:undo', name: 'undo', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.undoDescription'), isBuiltIn: true },
-          { id: 'openchamber:redo', name: 'redo', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.redoDescription'), isBuiltIn: true },
-          { id: 'openchamber:timeline', name: 'timeline', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.timelineDescription'), isBuiltIn: true },
+          { id: 'ohpichamber:undo', name: 'undo', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.undoDescription'), isBuiltIn: true },
+          { id: 'ohpichamber:redo', name: 'redo', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.redoDescription'), isBuiltIn: true },
+          { id: 'ohpichamber:timeline', name: 'timeline', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.timelineDescription'), isBuiltIn: true },
         ]
         : []
       ),
@@ -188,47 +188,47 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
         : []
       ),
       ...(hasSession
-        ? [{ id: 'openchamber:fork', name: 'fork', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.forkDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:fork', name: 'fork', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.forkDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(hasSession
-        ? [{ id: 'openchamber:summary', name: 'summary', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.summaryDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:summary', name: 'summary', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.summaryDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(canStartSessionCommand
-        ? [{ id: 'openchamber:workspace-review', name: 'workspace-review', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.workspaceReviewDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:workspace-review', name: 'workspace-review', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.workspaceReviewDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(canUseReviewHandoffFlow
-        ? [{ id: 'openchamber:handoff-review', name: 'handoff-review', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.handoffReviewDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:handoff-review', name: 'handoff-review', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.handoffReviewDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(canStartSessionCommand
-        ? [{ id: 'openchamber:plan-feature', name: 'plan-feature', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.featurePlanDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:plan-feature', name: 'plan-feature', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.featurePlanDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(canStartSessionCommand
-        ? [{ id: 'openchamber:craft-goal', name: 'craft-goal', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.craftGoalDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:craft-goal', name: 'craft-goal', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.craftGoalDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(canStartSessionCommand
-        ? [{ id: 'openchamber:schedule-task', name: 'schedule-task', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.scheduleTaskDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:schedule-task', name: 'schedule-task', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.scheduleTaskDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(canStartSessionCommand
-        ? [{ id: 'openchamber:catch-up', name: 'catch-up', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.catchUpDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:catch-up', name: 'catch-up', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.catchUpDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(canStartSessionCommand
-        ? [{ id: 'openchamber:debug', name: 'debug', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.debugDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:debug', name: 'debug', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.debugDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(canStartSessionCommand
-        ? [{ id: 'openchamber:weigh', name: 'weigh', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.weighDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:weigh', name: 'weigh', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.weighDescription'), isOhPiChamber: true }]
         : []
       ),
       ...(canStartSessionCommand
-        ? [{ id: 'openchamber:explore', name: 'explore', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.exploreDescription'), isOpenChamber: true }]
+        ? [{ id: 'ohpichamber:explore', name: 'explore', source: 'ohpichamber' as const, description: t('chat.commandAutocomplete.command.exploreDescription'), isOhPiChamber: true }]
         : []
       ),
     ];
@@ -377,7 +377,7 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
               >
                 <span className="max-w-[60%] shrink-0 truncate font-medium">/{command.name}</span>
                 <AutocompleteRowDetail
-                  scope={command.isOpenChamber ? 'openchamber' : command.isBuiltIn ? 'omp' : (command.scope === 'project' || command.scope === 'workspace') ? 'project' : command.scope ? 'user' : null}
+                  scope={command.isOhPiChamber ? 'ohpichamber' : command.isBuiltIn ? 'omp' : (command.scope === 'project' || command.scope === 'workspace') ? 'project' : command.scope ? 'user' : null}
                   extension={command.extensionName}
                   description={command.description}
                 />

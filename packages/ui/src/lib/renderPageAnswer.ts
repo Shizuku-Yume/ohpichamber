@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { runtimeFetch } from './runtime-fetch';
 
 const errorSchema = z.object({ error: z.string().min(1) }).catch({ error: '' });
@@ -9,7 +9,7 @@ export async function answerRenderedPage(input: {
     sessionId: string;
     callId: string;
 } & ({ summary: string; data: JsonValue } | { notDrawn: string[] } | { declined: true })): Promise<void> {
-    const response = await runtimeFetch('/api/openchamber/render/answer', {
+    const response = await runtimeFetch('/api/ohpichamber/render/answer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),

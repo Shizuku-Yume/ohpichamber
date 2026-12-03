@@ -13,7 +13,7 @@ import { cfgWebSearchEnabled } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { cfgModelRoles } from '@oh-my-pi/pi-coding-agent/config/model-settings';
 import { cfgProvidersWebSearchTimeoutSeconds, cfgRetryFallbackChains } from '@oh-my-pi/pi-coding-agent/session/settings';
 import { cfgExaEnabled, cfgExaSearchDelayMs, cfgSearxngCategories, cfgSearxngEndpoint, cfgSearxngEngines, cfgSearxngLanguage, cfgSearxngSafesearch } from '@oh-my-pi/pi-coding-agent/web/settings';
-import { CounterSchema, WebSearchConfigStateSchema, WebSearchMutationResultSchema, WebSearchProviderEntrySchema, WebSearchProviderOptionsSchema, type WebSearchConfigState, type WebSearchProviderEntry, type WebSearchProviderOptions } from '@openchamber/agent-contract';
+import { CounterSchema, WebSearchConfigStateSchema, WebSearchMutationResultSchema, WebSearchProviderEntrySchema, WebSearchProviderOptionsSchema, type WebSearchConfigState, type WebSearchProviderEntry, type WebSearchProviderOptions } from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import type { NativeWorkerRuntime } from './native-runtime.ts';
 import { WebSearchOperationSchema, type WebSearchOperation, type WebSearchResult, type WebSearchSettingsChange } from './websearch/protocol.ts';
@@ -151,7 +151,7 @@ export class NativeWebSearch {
   private failed = false;
   private tail: Promise<void> = Promise.resolve();
   constructor(private readonly runtime: NativeWebSearchRuntime, private readonly workspaceId: string) {
-    this.revisionPath = join(realpathSync(runtime.settings.getAgentDir()), 'openchamber-web-search-revision');
+    this.revisionPath = join(realpathSync(runtime.settings.getAgentDir()), 'ohpichamber-web-search-revision');
   }
 
   get requiresRestart(): boolean { return this.failed; }

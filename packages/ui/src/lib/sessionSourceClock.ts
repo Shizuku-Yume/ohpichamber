@@ -1,28 +1,28 @@
 import { z } from 'zod';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 /**
  * Host-written timestamps on a session record, and nothing else.
  *
  * `session.updatedAt` is the native transcript file's modification time, which
- * comes from the machine running the Agent Service. `metadata.openchamber.*`
+ * comes from the machine running the Agent Service. `metadata.ohpichamber.*`
  * stamps are `Date.now()` on the Host. Comparing the two measured the distance
  * between two clocks: touching a session file purged suggestions that still
  * applied, and a skewed clock purged them permanently. Every comparison in this
  * module stays inside one of those clocks.
  */
 const hostClocksSchema = z.object({
-  openchamber: z.object({
+  ohpichamber: z.object({
     workbench: z.object({ lastIdleAt: z.number().optional() }).optional(),
     turn: z.object({ endedAt: z.number(), durationMs: z.number().nonnegative() }).optional(),
     reviewOffer: z.object({ at: z.number() }).optional(),
   }).optional(),
 });
 
-type HostClocks = z.infer<typeof hostClocksSchema>['openchamber'];
+type HostClocks = z.infer<typeof hostClocksSchema>['ohpichamber'];
 
 const readHostClocks = (session: Session | null | undefined): HostClocks => (
-  hostClocksSchema.safeParse(session?.metadata).data?.openchamber
+  hostClocksSchema.safeParse(session?.metadata).data?.ohpichamber
 );
 
 /**

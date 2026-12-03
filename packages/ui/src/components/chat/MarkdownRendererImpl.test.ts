@@ -206,7 +206,7 @@ test('file navigation respects disabling, stream settlement and selection-ending
       expect(open.mock.calls).toHaveLength(0);
     }
     await draw(true, true);
-    const targets = host.querySelectorAll<HTMLElement>('a, code[data-openchamber-file-ref], pre [data-openchamber-file-ref]');
+    const targets = host.querySelectorAll<HTMLElement>('a, code[data-ohpichamber-file-ref], pre [data-ohpichamber-file-ref]');
     expect(targets.length).toBe(3);
     for (const target of targets) {
       const range = document.createRange();
@@ -582,7 +582,7 @@ test('ordinary code copy and desktop menu use raw selected source under both pro
       code.dispatchEvent(event);
       expect(copied.get('text/plain')).toBe('alpha\nbeta\n');
       expect(copied.has('text/html')).toBe(false);
-      const menu = new Event('openchamber:copy', { cancelable: true });
+      const menu = new Event('ohpichamber:copy', { cancelable: true });
       window.dispatchEvent(menu);
       expect(menu.defaultPrevented).toBe(true);
       expect(write.mock.calls.at(-1)).toEqual(['alpha\nbeta\n']);
@@ -628,7 +628,7 @@ test('desktop prose menu follows the copy setting and prevents the menu fallback
   try {
     for (const plain of [false, true]) {
       state.copyMessagesAsPlainText = plain;
-      const menu = new Event('openchamber:copy', { cancelable: true });
+      const menu = new Event('ohpichamber:copy', { cancelable: true });
       window.dispatchEvent(menu);
       expect(menu.defaultPrevented).toBe(true);
       expect(write.mock.calls.at(-1)).toEqual([plain ? 'menu' : '**menu**']);

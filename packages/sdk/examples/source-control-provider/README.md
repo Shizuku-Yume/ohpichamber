@@ -40,7 +40,7 @@ review back.
 The service never sees a token. OhPiChamber keeps the accounts, checks a new
 token by calling `auth.verify`, and hands the service a handle for each call.
 The service sends forge requests through `createSourceControlForge`, which
-posts them to OhPiChamber's callback listener (`OPENCHAMBER_HOST_CALLBACK_URL`);
+posts them to OhPiChamber's callback listener (`OHPICHAMBER_HOST_CALLBACK_URL`);
 OhPiChamber keeps them on the instance's origin, adds the token, and relays the
 answer. The handle stops working when the call ends.
 
@@ -53,7 +53,7 @@ This is least exposure, not a sandbox: an approved service runs as the user.
 
 ## Version floor
 
-`engines.openchamber` is `>=1.0.0`. Hosts older than the declared floor refuse the manifest as `host-too-old`, and hosts that do not support the `source-control` role refuse it as `invalid-service`.
+`engines.ohpichamber` is `>=1.0.0`. Hosts older than the declared floor refuse the manifest as `host-too-old`, and hosts that do not support the `source-control` role refuse it as `invalid-service`.
 
 ## Try it
 
@@ -142,7 +142,7 @@ Gerrit does, adds them to `contributes.sourceControl`:
   OhPiChamber sends `Basic base64(<login>:<token>)` on every forge request.
 - `changeRequestStatus` may add `localRevision` and `stack`.
 
-OhPiChamber sends `revision` and `votes` only to a host that declares the capability, so Teahouse never sees them. Creating a change by pushing to `refs/for/<branch>` stays host-only; an extension's host opens one through `/pr/create`. Set `engines.openchamber: ">=1.0.0"` when using these fields; older hosts refuse them. See [GUEST_SERVICES.md](../../GUEST_SERVICES.md#source-control-provider-provides-source-control) for the full contract.
+OhPiChamber sends `revision` and `votes` only to a host that declares the capability, so Teahouse never sees them. Creating a change by pushing to `refs/for/<branch>` stays host-only; an extension's host opens one through `/pr/create`. Set `engines.ohpichamber: ">=1.0.0"` when using these fields; older hosts refuse them. See [GUEST_SERVICES.md](../../GUEST_SERVICES.md#source-control-provider-provides-source-control) for the full contract.
 
 ## Tests
 

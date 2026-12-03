@@ -1,4 +1,4 @@
-import type { Model, Provider } from '@openchamber/agent-contract';
+import type { Model, Provider } from '@ohpichamber/agent-contract';
 import type { ModelRef } from '@/lib/settings/parsers';
 
 type ProviderWithModelList = Provider & { models: Model[] };

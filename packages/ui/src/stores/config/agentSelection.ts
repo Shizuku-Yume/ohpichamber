@@ -4,7 +4,7 @@ import { fromDirectoryKey } from "./directories";
 import { isUnchangedSelection, resolveVariantFromSelection, findProviderModel, modelVariantIds, modelHasVariant } from "./selectionResolution";
 import { useSessionUIStore } from "@/sync/session-ui-store";
 import { useSelectionStore } from "@/sync/selection-store";
-import { parseModelSelector } from "@openchamber/agent-contract";
+import { parseModelSelector } from "@ohpichamber/agent-contract";
 
 export const createAgentSelection: ConfigSlice<"setAgent"> = (set, get) => ({
     setAgent: (agentName: string | undefined, options?: {

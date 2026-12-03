@@ -24,7 +24,7 @@ import {
 const isPosix = process.platform !== 'win32';
 
 const RUNTIME_VERSION = '19.2.1';
-const RUNTIME_ID = 'openchamber-test-runtime';
+const RUNTIME_ID = 'ohpichamber-test-runtime';
 
 const makeRuntime = (root) => {
   const binDir = path.join(root, 'runtime', 'bin');
@@ -50,7 +50,7 @@ const makeCtx = (root, overrides = {}) => {
   fs.mkdirSync(pathBin, { recursive: true });
   return {
     platform: process.platform,
-    env: { PATH: pathBin, HOME: homeDir, OPENCHAMBER_DATA_DIR: path.join(root, 'data') },
+    env: { PATH: pathBin, HOME: homeDir, OHPICHAMBER_DATA_DIR: path.join(root, 'data') },
     homeDir,
     runtime: makeRuntime(root),
     pathBin,
@@ -505,7 +505,7 @@ describe('Windows user PATH management with a recording runner', () => {
     const localAppData = path.join(root, 'localappdata');
     return {
       platform: 'win32',
-      env: { PATH: '', LOCALAPPDATA: localAppData, OPENCHAMBER_DATA_DIR: path.join(root, 'data') },
+      env: { PATH: '', LOCALAPPDATA: localAppData, OHPICHAMBER_DATA_DIR: path.join(root, 'data') },
       homeDir,
       runtime: { bunPath: 'C:\\runtime\\bun.exe', cliEntry: 'C:\\runtime\\cli.js', version: RUNTIME_VERSION, id: RUNTIME_ID },
       runWindowsCommand: rig.runner,
@@ -581,7 +581,7 @@ describe('Windows user PATH management with a recording runner', () => {
     const rig = makeWindowsRig([]);
     const hostileLocalAppData = 'C:\\Users\\John Smith\\a&b$(x)\\AppData\\Local';
     const ctx = makeWinCtx(rig, {
-      env: { PATH: '', LOCALAPPDATA: hostileLocalAppData, OPENCHAMBER_DATA_DIR: path.join(root, 'data') },
+      env: { PATH: '', LOCALAPPDATA: hostileLocalAppData, OHPICHAMBER_DATA_DIR: path.join(root, 'data') },
     });
     const binDir = resolveBinDir(ctx);
     expect(binDir).toContain('John Smith');
@@ -962,7 +962,7 @@ describe('rendered Docker launcher behavior', () => {
   it.runIf(isPosix)('renders with the marker, the image paths and no leftover placeholders', async () => {
     const target = path.join(root, 'omp');
     const content = await renderDockerLauncher(target);
-    expect(content).toContain('runtime=openchamber-docker-image version=19.2.1 template=3');
+    expect(content).toContain('runtime=ohpichamber-docker-image version=19.2.1 template=3');
     expect(content).toContain('/usr/local/bin/bun');
     expect(content).toContain('@oh-my-pi/pi-coding-agent/dist/cli.js');
     expect(content).toContain('Pull or rebuild a newer image');

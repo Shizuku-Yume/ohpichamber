@@ -21,7 +21,7 @@ const createRuntime = () => createStaticRoutesRuntime({
 const createServingRuntime = (distPath) => createStaticRoutesRuntime({
   fs,
   path,
-  process: { env: { OPENCHAMBER_DIST_DIR: distPath } },
+  process: { env: { OHPICHAMBER_DIST_DIR: distPath } },
   express,
   resolveProjectDirectory: () => '',
   listSessions: async () => ({ items: [], errors: {} }),

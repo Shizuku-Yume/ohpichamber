@@ -14,7 +14,7 @@ import { WINDOWS_REGISTRY_PATH_KEYS, expandWindowsEnvReferences, parseWindowsReg
 
 export { UI_PROTOCOL };
 
-export const isDev = process.env.OPENCHAMBER_ELECTRON_DEV === '1' || !app.isPackaged;
+export const isDev = process.env.OHPICHAMBER_ELECTRON_DEV === '1' || !app.isPackaged;
 
 export const DEEP_LINK_PROTOCOL = 'ohpichamber';
 const PACKAGED_APP_USER_MODEL_ID = 'dev.ohpichamber.desktop';
@@ -76,8 +76,8 @@ const DEFAULT_WINDOW_WIDTH = 1280;
 const DEFAULT_WINDOW_HEIGHT = 800;
 
 export const settingsFilePath = () => {
-  if (typeof process.env.OPENCHAMBER_DATA_DIR === 'string' && process.env.OPENCHAMBER_DATA_DIR.trim()) {
-    return path.join(process.env.OPENCHAMBER_DATA_DIR.trim(), 'settings.json');
+  if (typeof process.env.OHPICHAMBER_DATA_DIR === 'string' && process.env.OHPICHAMBER_DATA_DIR.trim()) {
+    return path.join(process.env.OHPICHAMBER_DATA_DIR.trim(), 'settings.json');
   }
   return path.join(os.homedir(), '.config', 'ohpichamber', 'settings.json');
 };
@@ -295,7 +295,7 @@ export const resolveBrowserPanelPreloadPath = () => (
 );
 
 const resolveDevUiOrigin = () => (
-  isDev ? `http://127.0.0.1:${process.env.OPENCHAMBER_HMR_UI_PORT || '5173'}` : ''
+  isDev ? `http://127.0.0.1:${process.env.OHPICHAMBER_HMR_UI_PORT || '5173'}` : ''
 );
 
 export const buildRendererAdditionalArguments = ({
@@ -310,18 +310,18 @@ export const buildRendererAdditionalArguments = ({
   trayEnabled = isMacMenuBarEnabled(),
   nativeFrame = usesLinuxNativeFrame(),
 } = {}) => [
-  `--openchamber-local-origin=${localOrigin}`,
-  `--openchamber-dev-ui-origin=${devUiOrigin}`,
-  `--openchamber-api-base-url=${apiBaseUrl}`,
-  `--openchamber-client-token=${clientToken}`,
-  `--openchamber-runtime-headers=${JSON.stringify(requestHeaders)}`,
-  `--openchamber-home=${os.homedir() || ''}`,
-  `--openchamber-macos-major=${String(macosMajorVersion())}`,
-  `--openchamber-tray-enabled=${trayEnabled ? '1' : '0'}`,
-  `--openchamber-boot-outcome=${JSON.stringify(bootOutcome)}`,
-  `--openchamber-relay-host-id=${relayHostId}`,
-  `--openchamber-explicit-runtime=${explicitRuntime ? '1' : '0'}`,
-  `--openchamber-native-frame=${nativeFrame ? '1' : '0'}`,
+  `--ohpichamber-local-origin=${localOrigin}`,
+  `--ohpichamber-dev-ui-origin=${devUiOrigin}`,
+  `--ohpichamber-api-base-url=${apiBaseUrl}`,
+  `--ohpichamber-client-token=${clientToken}`,
+  `--ohpichamber-runtime-headers=${JSON.stringify(requestHeaders)}`,
+  `--ohpichamber-home=${os.homedir() || ''}`,
+  `--ohpichamber-macos-major=${String(macosMajorVersion())}`,
+  `--ohpichamber-tray-enabled=${trayEnabled ? '1' : '0'}`,
+  `--ohpichamber-boot-outcome=${JSON.stringify(bootOutcome)}`,
+  `--ohpichamber-relay-host-id=${relayHostId}`,
+  `--ohpichamber-explicit-runtime=${explicitRuntime ? '1' : '0'}`,
+  `--ohpichamber-native-frame=${nativeFrame ? '1' : '0'}`,
 ];
 
 export const usesLinuxNativeFrame = () => (
@@ -367,8 +367,8 @@ export const buildMainWindowOptions = ({ bounds, backgroundColor, additionalArgu
 };
 
 export const shouldUsePackagedUi = () => {
-  if (process.env.OPENCHAMBER_ELECTRON_LOAD_SERVER_UI === '1') return false;
-  if (process.env.OPENCHAMBER_ELECTRON_USE_BUNDLED_UI === '1') return true;
+  if (process.env.OHPICHAMBER_ELECTRON_LOAD_SERVER_UI === '1') return false;
+  if (process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI === '1') return true;
   return app.isPackaged;
 };
 

@@ -8,7 +8,7 @@ import { cfgDisabledProviders } from '@oh-my-pi/pi-coding-agent/config/model-set
 import { formatModelStringWithRouting as selector } from '@oh-my-pi/pi-coding-agent/config/model-resolver';
 import { resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import { cfgRetryFallbackChains } from '@oh-my-pi/pi-coding-agent/session/settings';
-import { WebSearchConfigStateSchema } from '@openchamber/agent-contract';
+import { WebSearchConfigStateSchema } from '@ohpichamber/agent-contract';
 import type { CompletionWorkerBootstrap } from '../protocol.ts';
 import { NativeWebSearch } from './catalog-websearch.ts';
 import { openNativeRuntime } from './native-runtime.ts';
@@ -290,7 +290,7 @@ test('project settings remain authoritative when native search updates would ove
       .rejects.toMatchObject({ status: 409, code: 'CATALOG_CONFLICT' });
     await expect(worker.operation({ type: 'web-search', operation: { type: 'update', request: { expectedRevision: '0', fallbackProviderIds: null } } }))
       .rejects.toMatchObject({ status: 409, code: 'CATALOG_CONFLICT' });
-    expect(await readFile(join(bootstrap.agentDirectory, 'openchamber-web-search-revision'), 'utf8').catch(() => null)).toBeNull();
+    expect(await readFile(join(bootstrap.agentDirectory, 'ohpichamber-web-search-revision'), 'utf8').catch(() => null)).toBeNull();
   } finally { await worker.close(); await rm(directory, { recursive: true, force: true }); }
 });
 

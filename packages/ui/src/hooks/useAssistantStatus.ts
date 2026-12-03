@@ -1,6 +1,6 @@
 import React from 'react';
 import { useChatSessionSelection } from '@/components/chat/chatColumnSession';
-import type { Message, Part, ToolCallPart } from '@openchamber/agent-contract';
+import type { Message, Part, ToolCallPart } from '@ohpichamber/agent-contract';
 
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useDirectorySync, useSessionCompacting, useSessionForms, useSessionMessages, useSessionPermissions } from '@/sync/sync-context';

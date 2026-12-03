@@ -1,5 +1,5 @@
 import React from 'react';
-import type { TurnDiff, TurnDiffState } from '@openchamber/agent-contract';
+import type { TurnDiff, TurnDiffState } from '@ohpichamber/agent-contract';
 
 import { canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey } from '@/lib/runtime-switch';

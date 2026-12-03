@@ -1,5 +1,5 @@
 import type { JsonValue } from './shared/json-values.js';
-export const INJECTED_ENV_KEY = 'OPENCHAMBER_INJECTED_ENV';
+export const INJECTED_ENV_KEY = 'OHPICHAMBER_INJECTED_ENV';
 
 export function injectedEnvKeys(env: NodeJS.ProcessEnv): Set<string> {
   const record = env[INJECTED_ENV_KEY] ?? '';

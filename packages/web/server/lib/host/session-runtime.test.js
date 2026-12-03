@@ -77,7 +77,7 @@ describe('canonical Host session activity', () => {
     f.process({ type: 'run.completed', runId: 'next', finishedAt: 5 }, 5);
     vi.advanceTimersByTime(2000);
     expect(f.runtime.getSessionActivitySnapshot().session.type).toBe('idle');
-    expect(f.events.filter((payload) => payload.type === 'openchamber:session-activity').map((payload) => payload.properties.phase))
+    expect(f.events.filter((payload) => payload.type === 'ohpichamber:session-activity').map((payload) => payload.properties.phase))
       .toEqual(['busy', 'cooldown', 'busy', 'cooldown', 'idle']);
   });
 

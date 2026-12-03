@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { TurnDiffSchema } from '@openchamber/agent-contract';
-import type { TurnDiff, TurnDiffFile } from '@openchamber/agent-contract';
+import { TurnDiffSchema } from '@ohpichamber/agent-contract';
+import type { TurnDiff, TurnDiffFile } from '@ohpichamber/agent-contract';
 import { computeTurnDiff, sanitizeErrorMessage } from './turn-diff-core.ts';
 import type { TurnDiffCoreFile, TurnDiffCoreResult } from './turn-diff-core.ts';
 

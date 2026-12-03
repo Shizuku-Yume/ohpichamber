@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { SessionDraft } from '@/stores/useSessionDraftsStore';
 import type { SessionSidebarTimelineEntry, SessionSidebarWorkEntry } from '../sessionSidebarRowModel';
 import { localDayStart, type TimelineActivity } from '../timelineDates';

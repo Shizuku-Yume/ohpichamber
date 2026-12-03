@@ -1,6 +1,6 @@
 import React from 'react';
 import { listIntegrateConflicts, type IntegrateConflict } from '@/lib/git/integrateWorktreeCommits';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { captureRuntimeInstance, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { isSpaceDirectory } from '@/lib/spaces/space-route';
 
@@ -19,7 +19,7 @@ export interface IntegrateConflictsEnvironment {
 
 const defaultIntegrateConflictsEnvironment: IntegrateConflictsEnvironment = {
   source: { list: listIntegrateConflicts },
-  subscribeEvents: subscribeOpenchamberEvents,
+  subscribeEvents: subscribeOhpichamberEvents,
   subscribeRuntimeChange: subscribeRuntimeEndpointChanged,
   isSpace: isSpaceDirectory,
 };

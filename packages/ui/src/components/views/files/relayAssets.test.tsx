@@ -62,7 +62,7 @@ test('over the relay, Files media and prepared chat images are read through the 
     expect(latest?.src.startsWith('blob:')).toBe(true);
     chat.register('/tmp/qr.png');
     expect(await chat.resolve('/tmp/qr.png')).toBe(`data:image/png;base64,${png.toString('base64')}`);
-    expect(paths).toContain('/api/openchamber/sessions/ses_media/markdown-image-grants');
+    expect(paths).toContain('/api/ohpichamber/sessions/ses_media/markdown-image-grants');
   } finally {
     chat.dispose();
     await act(async () => root.unmount());

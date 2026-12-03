@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { Part, ToolCallPart } from '@openchamber/agent-contract';
+import type { Part, ToolCallPart } from '@ohpichamber/agent-contract';
 import { countActivityGroup, segmentActivity } from './activityGroups';
 import type { ChatMessageEntry } from './types';
 

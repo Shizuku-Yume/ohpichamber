@@ -35,7 +35,7 @@ Un agent peut lier une note ou une todo à un plan et faire dépendre une todo d
 
 ## Notes et tâches dans le dépôt
 
-Les notes et les tâches sont enregistrées dans les données d'OhPiChamber sur cette machine. Pour les synchroniser avec Git, ouvrez **Settings → Projects**, choisissez le projet et activez **Garder les notes et tâches dans le dépôt** dans l'onglet General. Elles sont alors enregistrées dans `.openchamber/notes-todos.json` ; committez ce fichier comme n'importe quel autre. L'option ne vaut que pour cette machine : activez-la sur chaque machine qui doit utiliser le fichier.
+Les notes et les tâches sont enregistrées dans les données d'OhPiChamber sur cette machine. Pour les synchroniser avec Git, ouvrez **Settings → Projects**, choisissez le projet et activez **Garder les notes et tâches dans le dépôt** dans l'onglet General. Elles sont alors enregistrées dans `.ohpichamber/notes-todos.json` ; committez ce fichier comme n'importe quel autre. L'option ne vaut que pour cette machine : activez-la sur chaque machine qui doit utiliser le fichier.
 
 Activer l'option déplace vos notes et tâches dans le fichier, après celles qui s'y trouvent déjà. La désactiver recopie les entrées du fichier sur cette machine, et le fichier reste dans le dépôt. Les plans ne font pas partie du fichier ; pour partager un plan, déplacez-le dans le dossier des plans du dépôt. Si le fichier a un conflit Git, le panneau ne peut ni charger ni enregistrer les notes et tâches tant que vous ne l'avez pas corrigé.
 

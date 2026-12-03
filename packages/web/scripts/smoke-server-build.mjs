@@ -18,17 +18,17 @@ const port = listener.address().port;
 await new Promise((resolve) => listener.close(resolve));
 const env = Object.fromEntries(['PATH', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'SystemRoot', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP']
   .filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]));
-for (const folder of ['home', 'config', 'data', 'cache', 'state', 'openchamber', 'desktop', 'agent']) fs.mkdirSync(path.join(root, folder));
+for (const folder of ['home', 'config', 'data', 'cache', 'state', 'ohpichamber', 'desktop', 'agent']) fs.mkdirSync(path.join(root, folder));
 Object.assign(env, {
   HOME: path.join(root, 'home'),
   XDG_CONFIG_HOME: path.join(root, 'config'),
   XDG_DATA_HOME: path.join(root, 'data'),
   XDG_CACHE_HOME: path.join(root, 'cache'),
   XDG_STATE_HOME: path.join(root, 'state'),
-  OPENCHAMBER_DATA_DIR: path.join(root, 'openchamber'),
-  OPENCHAMBER_DESKTOP_USER_DATA_DIR: path.join(root, 'desktop'),
+  OHPICHAMBER_DATA_DIR: path.join(root, 'ohpichamber'),
+  OHPICHAMBER_DESKTOP_USER_DATA_DIR: path.join(root, 'desktop'),
   PI_CONFIG_DIR: path.join(root, 'agent'),
-  OPENCHAMBER_RELAY_HOST: 'off',
+  OHPICHAMBER_RELAY_HOST: 'off',
 });
 const log = fs.openSync(path.join(root, 'server.log'), 'w');
 const args = sourceCli
@@ -104,7 +104,7 @@ try {
     const stale = { ...projects.find(({ id }) => id === activeProjectId), lastOpenedAt: project.lastOpenedAt + 1 };
     const rewritten = await requestJson('/api/config/settings', 'PUT', { projects: [stale], activeProjectId });
     assert.equal(rewritten.status, 200, 'Queued project activation settings save');
-    const persisted = JSON.parse(fs.readFileSync(path.join(env.OPENCHAMBER_DATA_DIR, 'settings.json'), 'utf8'));
+    const persisted = JSON.parse(fs.readFileSync(path.join(env.OHPICHAMBER_DATA_DIR, 'settings.json'), 'utf8'));
     const persistedProject = persisted.projects.find(({ id }) => id === activeProjectId);
     assert.equal(persistedProject.lastOpenedAt, stale.lastOpenedAt);
     assert.deepEqual(persistedProject.iconImage, savedIcon);

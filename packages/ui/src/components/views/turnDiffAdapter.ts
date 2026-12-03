@@ -1,4 +1,4 @@
-import type { TurnDiff, TurnDiffFile } from '@openchamber/agent-contract';
+import type { TurnDiff, TurnDiffFile } from '@ohpichamber/agent-contract';
 
 import type { DiffData } from './diffView/types';
 import { createTextDiffDataFromPatch } from './diffView/diffData';

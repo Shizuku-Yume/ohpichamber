@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { buildSidebarWorkFacts, EMPTY_SIDEBAR_LIVE_FACTS } from './workFacts';
 
@@ -8,9 +8,9 @@ import { buildSidebarWorkFacts, EMPTY_SIDEBAR_LIVE_FACTS } from './workFacts';
  * scheduled-run marker), handed over unparsed so the sidebar's own parser
  * reads it.
  */
-const serverMetadata = (openchamber: Record<string, unknown>): SessionMetadata => ({
+const serverMetadata = (ohpichamber: Record<string, unknown>): SessionMetadata => ({
   // SAFETY: the fixture stands in for a server record the sidebar parses itself.
-  openchamber,
+  ohpichamber,
 } as unknown as SessionMetadata);
 
 const session = (metadata: SessionMetadata): Session => {

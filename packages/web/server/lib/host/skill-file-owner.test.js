@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import * as C from '@openchamber/agent-contract';
+import * as C from '@ohpichamber/agent-contract';
 import { createSkillFileOwner } from './skill-file-owner.js';
 
 function serviceBoundary(scope, currentOwner) {
@@ -118,8 +118,8 @@ describe('skill file source ownership', () => {
   }
   function ledger(selection) {
     return selection === 'workspace'
-      ? path.join(scope.cwd, '.omp', '.openchamber-skill-source.json')
-      : path.join(scope.agentDirectory, '.openchamber-skill-source.json');
+      ? path.join(scope.cwd, '.omp', '.ohpichamber-skill-source.json')
+      : path.join(scope.agentDirectory, '.ohpichamber-skill-source.json');
   }
   async function seed(selection, relative, content) {
     const target = path.join(root(selection), relative);
@@ -415,8 +415,8 @@ describe('skill file source ownership', () => {
 
       it('finishes an installation interrupted after the old directory was backed up', async () => {
         await seed(selection, 'review/SKILL.md', 'original');
-        const staging = '.openchamber-skill-stage-33333333-3333-3333-3333-333333333333';
-        const backup = '.openchamber-skill-backup-44444444-4444-4444-4444-444444444444';
+        const staging = '.ohpichamber-skill-stage-33333333-3333-3333-3333-333333333333';
+        const backup = '.ohpichamber-skill-backup-44444444-4444-4444-4444-444444444444';
         const parent = path.dirname(root(selection));
         await fs.mkdir(path.join(parent, staging));
         await fs.writeFile(path.join(parent, staging, 'SKILL.md'), 'installed after interrupted swap');
@@ -426,7 +426,7 @@ describe('skill file source ownership', () => {
         expect(await owner.read(scope, selection, 'review', 'SKILL.md')).toMatchObject({
           sourceRevision: '1', content: 'installed after interrupted swap',
         });
-        expect((await fs.readdir(parent)).filter(name => /^\.openchamber-skill-(?:stage|backup)-/.test(name))).toEqual([]);
+        expect((await fs.readdir(parent)).filter(name => /^\.ohpichamber-skill-(?:stage|backup)-/.test(name))).toEqual([]);
         owner = createSkillFileOwner({ service });
         expect((await owner.catalog(scope)).sources[selection]).toBe('1');
         expect(service.applications).toEqual([]);
@@ -522,8 +522,8 @@ describe('skill file source ownership', () => {
               pending = { kind, target: 'review', destination: 'renamed' };
               if (alreadyApplied) await fs.rename(path.join(root(selection), 'review'), path.join(root(selection), 'renamed'));
             } else {
-              const staging = '.openchamber-skill-stage-11111111-1111-1111-1111-111111111111';
-              const backup = '.openchamber-skill-backup-22222222-2222-2222-2222-222222222222';
+              const staging = '.ohpichamber-skill-stage-11111111-1111-1111-1111-111111111111';
+              const backup = '.ohpichamber-skill-backup-22222222-2222-2222-2222-222222222222';
               const stagedRoot = path.join(path.dirname(root(selection)), staging);
               await fs.mkdir(path.join(stagedRoot, 'assets'), { recursive: true });
               await fs.writeFile(path.join(stagedRoot, 'SKILL.md'), 'installed recovery');
@@ -545,7 +545,7 @@ describe('skill file source ownership', () => {
               expect((await owner.read(scope, selection, skillId, 'SKILL.md')).content).toBe(content);
               if (kind === 'install') {
                 expect(await fs.readFile(path.join(root(selection), 'review', 'assets', 'bytes.bin'))).toEqual(Buffer.from([0, 255, 128]));
-                expect((await fs.readdir(path.dirname(root(selection)))).filter(name => /^\.openchamber-skill-(?:stage|backup)-/.test(name))).toEqual([]);
+                expect((await fs.readdir(path.dirname(root(selection)))).filter(name => /^\.ohpichamber-skill-(?:stage|backup)-/.test(name))).toEqual([]);
               }
             }
             owner = createSkillFileOwner({ service });

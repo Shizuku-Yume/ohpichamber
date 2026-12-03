@@ -1,4 +1,4 @@
-import { parseModelSelector } from '@openchamber/agent-contract';
+import { parseModelSelector } from '@ohpichamber/agent-contract';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useSelectionStore } from '@/sync/selection-store';
 

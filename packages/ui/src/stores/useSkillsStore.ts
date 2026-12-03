@@ -2,8 +2,8 @@
 import { create } from 'zustand';
 import type { StoreApi, UseBoundStore } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-import type { FileResourceSkillEntry, SkillFileCatalogState, SkillFilesState, SkillInstallResult } from '@openchamber/agent-contract';
-import { SkillInstallResultSchema } from '@openchamber/agent-contract';
+import type { FileResourceSkillEntry, SkillFileCatalogState, SkillFilesState, SkillInstallResult } from '@ohpichamber/agent-contract';
+import { SkillInstallResultSchema } from '@ohpichamber/agent-contract';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { emitConfigChange, scopeMatches, subscribeToConfigChanges } from '@/lib/configSync';
 import { createDeferredSafeJSONStorage } from './utils/safeStorage';

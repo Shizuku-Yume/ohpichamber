@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Message, Part } from '@openchamber/agent-contract';
+import type { Message, Part } from '@ohpichamber/agent-contract';
 import { buildPromptPreviewsByTurnId } from '../lib/promptPreviews';
 
 export const usePromptRail = ({

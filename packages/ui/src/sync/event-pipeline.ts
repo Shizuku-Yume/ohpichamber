@@ -1,9 +1,12 @@
 import { isServerOffline } from "@/lib/server-offline"
-import type { CanonicalEvent, SessionRuntimeStatus, SessionSnapshot } from "@openchamber/agent-contract"
+import type { CanonicalEvent, SessionRuntimeStatus, SessionSnapshot } from "@ohpichamber/agent-contract"
 import type { CanonicalClient } from "@/api/canonicalClient"
 import type { SessionMessageTarget } from "./session-message-loader"
 
 const FLUSH_FRAME_MS = 33
+// A running child reports progress at streaming frequency; its opened
+// transcript re-reads at most this often while events keep arriving.
+const LIVE_CHILD_TRANSCRIPT_MIN_INTERVAL_MS = 2_000
 const RETRY_BACKOFF_BASE_MS = 250
 const RETRY_BACKOFF_CAP_VISIBLE_MS = 5_000
 const RETRY_BACKOFF_CAP_BACKGROUND_MS = 60_000
@@ -43,6 +46,73 @@ export type EventPipeline = {
   reconnect: () => void
   cleanup: () => void
 }
+/**
+ * A child session has no event stream of its own; its opened transcript stays
+ * fresh by re-reading the history route while its parent reports it running.
+ * Progress events arrive at streaming frequency, so refreshes coalesce into
+ * one in-flight load and re-arm at most once per interval per child.
+ */
+export type LiveChildTranscriptSync = {
+  noteProgress: (parentSessionId: string, childSessionId: string) => void
+  clear: () => void
+}
+
+/**
+ * Creates the coalescer. `refresh` starts the loader's child history read and
+ * returns its promise; the coalescer stays single-flight per child, so a
+ * stream of progress events produces at most one refresh per interval.
+ */
+export function createLiveChildTranscriptSync(refresh: (childSessionId: string) => Promise<void>): LiveChildTranscriptSync {
+  type Lane = { timer: number | NodeJS.Timeout | undefined; inflight: boolean; queued: boolean; lastStartedAt: number }
+  const lanes = new Map<string, Lane>()
+  const laneFor = (childSessionId: string): Lane => {
+    const existing = lanes.get(childSessionId)
+    if (existing) return existing
+    const lane: Lane = { timer: undefined, inflight: false, queued: false, lastStartedAt: 0 }
+    lanes.set(childSessionId, lane)
+    return lane
+  }
+  const start = (childSessionId: string, lane: Lane) => {
+    lane.queued = false
+    lane.inflight = true
+    lane.lastStartedAt = Date.now()
+    // This runs inside the parent's event batch: a throwing refresh must never
+    // break the reducer, and the lane must never stick in-flight.
+    let pending: Promise<void>
+    try {
+      pending = refresh(childSessionId)
+    } catch {
+      lane.inflight = false
+      return
+    }
+    void pending.catch(() => undefined).then(() => {
+      lane.inflight = false
+      if (lane.queued && lanes.get(childSessionId) === lane) noteProgress(childSessionId, lane)
+    })
+  }
+  const noteProgress = (childSessionId: string, lane: Lane) => {
+    lane.queued = true
+    if (lane.inflight || lane.timer !== undefined) return
+    const remaining = LIVE_CHILD_TRANSCRIPT_MIN_INTERVAL_MS - (Date.now() - lane.lastStartedAt)
+    if (remaining <= 0) start(childSessionId, lane)
+    else lane.timer = setTimeout(() => {
+      lane.timer = undefined
+      if (!lane.queued || lane.inflight || lanes.get(childSessionId) !== lane) return
+      start(childSessionId, lane)
+    }, remaining)
+  }
+  return {
+    noteProgress(parentSessionId, childSessionId) {
+      if (!childSessionId || childSessionId === parentSessionId) return
+      noteProgress(childSessionId, laneFor(childSessionId))
+    },
+    clear() {
+      for (const lane of lanes.values()) clearTimeout(lane.timer)
+      lanes.clear()
+    },
+  }
+}
+
 
 /** One session stream and one recovery owner; no event translation or SDK transport. */
 export function createEventPipeline(input: EventPipelineInput): EventPipeline {

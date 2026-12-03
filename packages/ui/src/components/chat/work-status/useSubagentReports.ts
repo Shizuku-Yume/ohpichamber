@@ -1,7 +1,7 @@
 import React from 'react';
 import { z } from 'zod';
 
-import type { JsonValue, Message, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { JsonValue, Message, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { isSubagentTool, toolBaseName } from '@/lib/toolPresentation';
 import { nativeToolResultContent } from '@/lib/toolResultContent';
 import { useDirectorySync } from '@/sync/sync-context';

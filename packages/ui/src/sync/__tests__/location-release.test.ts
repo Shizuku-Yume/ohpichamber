@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { createLocationRelease, directoryUse, isWorktreeDirectory, type DirectoryUse } from "../location-release"
 import { applyGlobalSessionStatusEvent, replaceGlobalSessionStatusById } from "../global-session-status"
 import { replaceDirectoryShells, resetBackgroundShells } from "../background-shells"
-import type { ShellJob, ShellSnapshot } from '@openchamber/agent-contract'
+import type { ShellJob, ShellSnapshot } from '@ohpichamber/agent-contract'
 import type { WorktreeMetadata } from "@/types/worktree"
 import type { State } from "../types"
 

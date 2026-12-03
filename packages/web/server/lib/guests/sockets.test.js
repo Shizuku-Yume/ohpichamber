@@ -103,7 +103,7 @@ describe('buildPublicSocketBindings', () => {
 });
 
 describe('resolveServiceSocketEnv', () => {
-  test('builds OPENCHAMBER_SERVICE_SOCKETS map from resolved bindings', async () => {
+  test('builds OHPICHAMBER_SERVICE_SOCKETS map from resolved bindings', async () => {
     const env = await resolveServiceSocketEnv(
       [dockerBinding],
       {},

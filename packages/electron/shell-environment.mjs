@@ -25,7 +25,7 @@ const executeShell = (shell, args, options) => new Promise((resolve, reject) => 
   });
 });
 
-const ENV_MARKER = '__OPENCHAMBER_ENV__';
+const ENV_MARKER = '__OHPICHAMBER_ENV__';
 const ENV_COMMAND = `echo ${ENV_MARKER}; env -0`;
 
 const stripShellStartupOutput = (text) => {

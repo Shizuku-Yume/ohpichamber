@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import type { Session, SessionBranchRequest, SessionBranchResult, SessionRelocateResult } from '@openchamber/agent-contract';
+import type { Session, SessionBranchRequest, SessionBranchResult, SessionRelocateResult } from '@ohpichamber/agent-contract';
 import * as transport from '../lib/runtime-fetch';
 import { CanonicalClient } from './canonicalClient';
 

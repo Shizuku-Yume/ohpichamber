@@ -74,7 +74,7 @@ test('the mounted sync composition drives a provider refetch on quota-providers-
     expect(source).toBeDefined();
     const baselineReads = quotaReads.length;
 
-    await act(async () => source.emit('openchamber:quota-providers-changed', { providerId: 'codex' }));
+    await act(async () => source.emit('ohpichamber:quota-providers-changed', { providerId: 'codex' }));
     await act(async () => { });
     await act(async () => { });
     expect(quotaReads.length).toBeGreaterThan(baselineReads);
@@ -95,7 +95,7 @@ test('the mounted sync composition drives a provider refetch on quota-providers-
 // The production mount point rendered as the roots render it — with the
 // trackers API wired: a tracker-providers-changed broadcast must reach the
 // tracker registry's refresh through this composition. When the
-// useTrackerProviderSync mount or the openchamber:tracker-providers-changed
+// useTrackerProviderSync mount or the ohpichamber:tracker-providers-changed
 // parse branch is removed this test fails — the frame is emitted and no
 // tracker read ever happens.
 test('the mounted sync composition re-reads the tracker list on tracker-providers-changed', async () => {
@@ -146,13 +146,13 @@ test('the mounted sync composition re-reads the tracker list on tracker-provider
     // An extension's tracker attached server-side: the announcement drives a
     // re-read through the composition, and the registry holds the new list.
     served = [linearLikeTrackerDescriptor(), acmeTrackerDescriptor({ id: 'ext-acme' })];
-    await act(async () => source.emit('openchamber:tracker-providers-changed'));
+    await act(async () => source.emit('ohpichamber:tracker-providers-changed'));
     await act(async () => { });
     expect(providerReads).toBe(2);
     expect(ids()).toEqual(['linear', 'ext-acme']);
 
     // An unrelated broadcast does not re-read the tracker list.
-    await act(async () => source.emit('openchamber:guests-changed'));
+    await act(async () => source.emit('ohpichamber:guests-changed'));
     await act(async () => { });
     expect(providerReads).toBe(2);
   } finally {

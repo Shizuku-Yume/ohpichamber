@@ -11,7 +11,7 @@ import android.service.quicksettings.TileService;
 
 /**
  * The Quick Settings tile that starts a new session, the Android counterpart of the iOS
- * Control Center control (OpenChamberControl.swift).
+ * Control Center control (OhPiChamberControl.swift).
  *
  * A tile is a toggle in the panel's model, but there is nothing to toggle here, so it always
  * reports inactive and the tap is what matters: it opens the same ohpichamber://new deep link

@@ -1,7 +1,7 @@
 import { useUIStore } from '@/stores/useUIStore';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo, type ShortcutActionId } from '@/lib/shortcuts';
 import React from 'react';
-import type { ApprovalRequest } from '@openchamber/agent-contract';
+import type { ApprovalRequest } from '@ohpichamber/agent-contract';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';

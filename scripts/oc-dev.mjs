@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * OpenChamber local development helper.
+ * OhPiChamber local development helper.
  *
  * This script owns the interactive `bun run oc-dev` menu and the equivalent
  * non-interactive commands for common local workflows: web deploys, mobile
@@ -284,12 +284,12 @@ function stopInstalledInstance(directory, port) {
 
 function startInstalledInstance(directory, port) {
   const cliPath = installedWebCli(directory);
-  if (!cliPath) throw new Error(`OpenChamber CLI was not installed in ${directory}`);
+  if (!cliPath) throw new Error(`OhPiChamber CLI was not installed in ${directory}`);
   run('node', [cliPath, '--port', port], {
     cwd: directory,
     env: {
-      OPENCHAMBER_UI_PASSWORD: process.env.OPENCHAMBER_PASSWORD || '',
-      OPENCHAMBER_HOST: '0.0.0.0',
+      OHPICHAMBER_UI_PASSWORD: process.env.OHPICHAMBER_PASSWORD || '',
+      OHPICHAMBER_HOST: '0.0.0.0',
     },
     label: `start instance on ${port}`,
   });
@@ -380,7 +380,7 @@ async function deployWeb(options, config) {
   step(`Stopping global instance on ${GLOBAL_PORT}`, () => stopInstalledInstance(globalBunDir(), GLOBAL_PORT));
   step('Removing old global package', () => {
     run('bun', ['remove', '-g', 'ohpichamber'], { allowFail: true, label: 'remove ohpichamber' });
-    run('bun', ['remove', '-g', 'openchamber'], { allowFail: true, label: 'remove openchamber' });
+    run('bun', ['remove', '-g', 'ohpichamber'], { allowFail: true, label: 'remove ohpichamber' });
   });
   step('Installing package globally', () => {
     // Only for this install: `ohpichamber update` later runs `bun add -g` on the
@@ -396,8 +396,8 @@ async function deployWeb(options, config) {
   });
   step(`Starting global instance on ${GLOBAL_PORT}`, () => {
     const cliPath = installedGlobalWebCli();
-    if (!cliPath) throw new Error('Global OpenChamber CLI was not installed by bun add -g');
-    run('node', [cliPath, '--port', GLOBAL_PORT], { env: { OPENCHAMBER_UI_PASSWORD: process.env.OPENCHAMBER_PASSWORD || '', OPENCHAMBER_HOST: '0.0.0.0' } });
+    if (!cliPath) throw new Error('Global OhPiChamber CLI was not installed by bun add -g');
+    run('node', [cliPath, '--port', GLOBAL_PORT], { env: { OHPICHAMBER_UI_PASSWORD: process.env.OHPICHAMBER_PASSWORD || '', OHPICHAMBER_HOST: '0.0.0.0' } });
   });
 }
 
@@ -415,7 +415,7 @@ async function deployRemoteWeb(options, config) {
   if (!host || !dir || !port) throw new Error(`Remote deployment ${remote.id} must define host, dir, and port.`);
 
   step('Preparing remote directories', () => run('ssh', [host, `mkdir -p ~/${dir}/releases`]));
-  step(`Stopping remote instance on ${host}:${port}`, () => run('ssh', [host, `set -e; ${REMOTE_RUNTIME_ENV}; cd ~/${dir} 2>/dev/null || exit 0; PORT=${quote(port)}; TMPDIR=$(node -p "require('os').tmpdir()" 2>/dev/null || echo /tmp); PIDFILE="$TMPDIR/openchamber-${port}.pid"; INSTANCEFILE="$TMPDIR/openchamber-${port}.json"; if [ -f ./node_modules/ohpichamber/bin/cli.js ]; then bun ./node_modules/ohpichamber/bin/cli.js stop --port "$PORT" >/dev/null 2>&1 || node ./node_modules/ohpichamber/bin/cli.js stop --port "$PORT" >/dev/null 2>&1 || true; fi; if command -v lsof >/dev/null 2>&1; then lsof -ti :"$PORT" | xargs -r kill >/dev/null 2>&1 || true; sleep 0.5; lsof -ti :"$PORT" | xargs -r kill -9 >/dev/null 2>&1 || true; fi; rm -f "$PIDFILE" "$INSTANCEFILE"`], { label: 'stop remote instance' }));
+  step(`Stopping remote instance on ${host}:${port}`, () => run('ssh', [host, `set -e; ${REMOTE_RUNTIME_ENV}; cd ~/${dir} 2>/dev/null || exit 0; PORT=${quote(port)}; TMPDIR=$(node -p "require('os').tmpdir()" 2>/dev/null || echo /tmp); PIDFILE="$TMPDIR/ohpichamber-${port}.pid"; INSTANCEFILE="$TMPDIR/ohpichamber-${port}.json"; if [ -f ./node_modules/ohpichamber/bin/cli.js ]; then bun ./node_modules/ohpichamber/bin/cli.js stop --port "$PORT" >/dev/null 2>&1 || node ./node_modules/ohpichamber/bin/cli.js stop --port "$PORT" >/dev/null 2>&1 || true; fi; if command -v lsof >/dev/null 2>&1; then lsof -ti :"$PORT" | xargs -r kill >/dev/null 2>&1 || true; sleep 0.5; lsof -ti :"$PORT" | xargs -r kill -9 >/dev/null 2>&1 || true; fi; rm -f "$PIDFILE" "$INSTANCEFILE"`], { label: 'stop remote instance' }));
   step('Copying package to remote', () => {
     run('ssh', [host, `mkdir -p ~/${dir}/releases && rm -f ~/${dir}/releases/*.tgz`]);
     run('scp', ['-q', packageFile, `${host}:~/${dir}/releases/${packageBase}`]);
@@ -424,7 +424,7 @@ async function deployRemoteWeb(options, config) {
   step('Resetting remote install state', () => run('ssh', [host, `cd ~/${dir} && rm -f package.json package-lock.json pnpm-lock.yaml bun.lockb && rm -rf node_modules`]));
   step('Preparing remote package manifest', () => run('ssh', [host, `set -e; cd ~/${dir}; ${REMOTE_RUNTIME_ENV}; if command -v bun >/dev/null 2>&1; then bun init -y; else npm init -y; fi; ${sdkOverrideScript(`./releases/${sdkBase}`)}`]));
   step('Installing remote package', () => run('ssh', [host, `set -e; cd ~/${dir}; ${REMOTE_RUNTIME_ENV}; if command -v bun >/dev/null 2>&1; then bun add ./releases/${packageBase}; else npm install ./releases/${packageBase}; fi`]));
-  step(`Starting remote instance on ${host}:${port}`, () => run('ssh', [host, `set -e; cd ~/${dir}; ${REMOTE_RUNTIME_ENV}; PASSWORD_VALUE=$(grep '^export OPENCHAMBER_UI_PASSWORD=' ~/.bashrc 2>/dev/null | sed -E 's/.*=["“]?([^"”]+)["”]?/\\1/' || true); if [ -n "$PASSWORD_VALUE" ]; then export OPENCHAMBER_UI_PASSWORD="$PASSWORD_VALUE"; fi; if [ ${quote(apiOnly)} = 'true' ]; then export OPENCHAMBER_API_ONLY=true; fi; if command -v bun >/dev/null 2>&1; then OPENCHAMBER_HOST=${quote(bindHost)} bun ./node_modules/ohpichamber/bin/cli.js --port ${quote(port)} >/dev/null 2>&1; else OPENCHAMBER_HOST=${quote(bindHost)} node ./node_modules/ohpichamber/bin/cli.js --port ${quote(port)} >/dev/null 2>&1; fi; sleep 0.5; if command -v lsof >/dev/null 2>&1; then lsof -ti :${quote(port)} >/dev/null 2>&1 || exit 1; fi`]));
+  step(`Starting remote instance on ${host}:${port}`, () => run('ssh', [host, `set -e; cd ~/${dir}; ${REMOTE_RUNTIME_ENV}; PASSWORD_VALUE=$(grep '^export OHPICHAMBER_UI_PASSWORD=' ~/.bashrc 2>/dev/null | sed -E 's/.*=["“]?([^"”]+)["”]?/\\1/' || true); if [ -n "$PASSWORD_VALUE" ]; then export OHPICHAMBER_UI_PASSWORD="$PASSWORD_VALUE"; fi; if [ ${quote(apiOnly)} = 'true' ]; then export OHPICHAMBER_API_ONLY=true; fi; if command -v bun >/dev/null 2>&1; then OHPICHAMBER_HOST=${quote(bindHost)} bun ./node_modules/ohpichamber/bin/cli.js --port ${quote(port)} >/dev/null 2>&1; else OHPICHAMBER_HOST=${quote(bindHost)} node ./node_modules/ohpichamber/bin/cli.js --port ${quote(port)} >/dev/null 2>&1; fi; sleep 0.5; if command -v lsof >/dev/null 2>&1; then lsof -ti :${quote(port)} >/dev/null 2>&1 || exit 1; fi`]));
   log.success(`Remote deployment ready: ${host}:${port}`);
 }
 
@@ -439,7 +439,7 @@ async function startWebDev(options) {
     run('bun', ['run', 'dev'], { env: { VITE_ENABLE_REACT_SCAN: '1' } });
   } else if (mode === 'hmr-lan') {
     log.info('Starting web HMR LAN/mobile loop. Open the LAN URL printed after startup.');
-    run('bun', ['run', 'dev'], { env: { OPENCHAMBER_HMR_HOST: '0.0.0.0' } });
+    run('bun', ['run', 'dev'], { env: { OHPICHAMBER_HMR_HOST: '0.0.0.0' } });
   } else {
     run('bun', ['run', 'dev']);
   }
@@ -598,7 +598,7 @@ async function chooseAction(config) {
   if (config.remoteDeployments.length > 0) {
     options.splice(1, 0, { value: 'remote-deploy-web', label: 'Deploy configured remote web' });
   }
-  const action = await chooseValue('', options, 'Select OpenChamber dev action');
+  const action = await chooseValue('', options, 'Select OhPiChamber dev action');
   return action;
 }
 
@@ -611,7 +611,7 @@ async function main() {
 
   const config = loadConfig();
   const interactive = !options.action;
-  if (interactive) intro('OpenChamber dev');
+  if (interactive) intro('OhPiChamber dev');
   let action = normalizeAction(options.action || await chooseAction(config));
 
   switch (action) {

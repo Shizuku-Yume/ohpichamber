@@ -3,7 +3,7 @@ import { AsyncJobManager, type AsyncJob } from '@oh-my-pi/pi-coding-agent/async/
 import type { AgentRegistryApi } from '@oh-my-pi/pi-coding-agent/registry/agent-registry';
 import type { PipeStreams } from '@oh-my-pi/pi-natives';
 import type { UnitSnapshot } from '@oh-my-pi/pi-coding-agent/daemon/daemon-types';
-import type { RunningShell } from '@openchamber/agent-contract';
+import type { RunningShell } from '@ohpichamber/agent-contract';
 import { WorkerShell } from './shell.ts';
 
 function createMockStreams(records: Array<{ id: number; producer: string; consumer: string; data: string | Uint8Array; open: boolean }>): PipeStreams {

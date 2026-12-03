@@ -4,7 +4,7 @@ import { runtimeFetch } from "@/lib/runtime-fetch";
 import { markStartupTrace, measureStartupTrace } from "@/lib/startupTrace";
 
 const MODELS_DEV_API_URL = "https://models.dev/api.json";
-const MODELS_DEV_PROXY_URL = "/api/openchamber/models-metadata";
+const MODELS_DEV_PROXY_URL = "/api/ohpichamber/models-metadata";
 const normalizeProviderId = (value: string) => value?.toLowerCase?.() ?? '';
 interface ModelsDevModelEntry {
     id?: string;

@@ -8,13 +8,13 @@ import type { CompletionWorkerBootstrap } from '../protocol.ts';
 import { StatelessWorker } from './stateless.ts';
 import { openNativeRuntime } from './native-runtime.ts';
 import { NativeMcpCredentials } from './mcp-credentials.ts';
-import type { MCPServerConfig } from '@openchamber/agent-contract';
+import type { MCPServerConfig } from '@ohpichamber/agent-contract';
 
 beforeEach(resetSettingsForTest);
 afterEach(resetSettingsForTest);
 
 function workspacePrefix(workspaceId: string): string {
-  return `openchamber-mcp-${createHash('sha256').update(workspaceId).digest('hex')}-`;
+  return `ohpichamber-mcp-${createHash('sha256').update(workspaceId).digest('hex')}-`;
 }
 
 async function fixture(workspaceId: string) {
@@ -63,7 +63,7 @@ test('a user-file credential written in workspace A saves and resolves from work
     const runtimeA = await openNativeRuntime(a.bootstrap);
     try {
       await runtimeA.authStorage.credentials.reload();
-      expect(runtimeA.authStorage.credentials.get(`openchamber-mcp-user-${reference}`)).toMatchObject({ type: 'api_key', key: 'user-scope-private-value' });
+      expect(runtimeA.authStorage.credentials.get(`ohpichamber-mcp-user-${reference}`)).toMatchObject({ type: 'api_key', key: 'user-scope-private-value' });
       expect(runtimeA.authStorage.credentials.get(`${workspacePrefix('workspace-a')}${reference}`)).toBeUndefined();
     } finally { runtimeA.authStorage.close(); }
     await workerA.close();
@@ -86,7 +86,7 @@ test('a user-file credential written in workspace A saves and resolves from work
     try {
       const ownerB = new NativeMcpCredentials(runtimeB.authStorage, 'workspace-b');
       const provider = await ownerB.resolve(reference, { scope: 'user' });
-      expect(provider).toBe(`openchamber-mcp-user-${reference}`);
+      expect(provider).toBe(`ohpichamber-mcp-user-${reference}`);
       expect(runtimeB.authStorage.credentials.get(provider)).toMatchObject({ key: 'user-scope-private-value' });
       await runtimeB.authStorage.close();
     } catch (error) { runtimeB.authStorage.close(); throw error; }
@@ -110,7 +110,7 @@ test('a project-file credential written in workspace A is still refused in works
     try {
       await runtimeA.authStorage.credentials.reload();
       expect(runtimeA.authStorage.credentials.get(`${workspacePrefix('workspace-a')}${reference}`)).toMatchObject({ key: 'project-private-value' });
-      expect(runtimeA.authStorage.credentials.get(`openchamber-mcp-user-${reference}`)).toBeUndefined();
+      expect(runtimeA.authStorage.credentials.get(`ohpichamber-mcp-user-${reference}`)).toBeUndefined();
     } finally { runtimeA.authStorage.close(); }
     await workerA.close();
     workerA = undefined;
@@ -156,7 +156,7 @@ test('a legacy workspace-hashed user-file reference is migrated and resolves fro
     const userPath = join(a.bootstrap.agentDirectory, 'mcp.json');
     const seededUserFile = {
       mcpServers: { shared: { type: 'stdio', command: 'mcp-shared', args: [], enabled: false } },
-      openchamber: {
+      ohpichamber: {
         credentials: { shared: { envCredentialRefs: { SHARED_KEY: reference } } },
         servers: { shared: { label: 'Shared', managed: true } },
       },
@@ -171,7 +171,7 @@ test('a legacy workspace-hashed user-file reference is migrated and resolves fro
     const runtimeCheck = await openNativeRuntime(a.bootstrap);
     try {
       await runtimeCheck.authStorage.credentials.reload();
-      expect(runtimeCheck.authStorage.credentials.get(`openchamber-mcp-user-${reference}`)).toBeUndefined();
+      expect(runtimeCheck.authStorage.credentials.get(`ohpichamber-mcp-user-${reference}`)).toBeUndefined();
     } finally { runtimeCheck.authStorage.close(); }
 
     // The first persist migrates: the credential moves to the
@@ -181,14 +181,14 @@ test('a legacy workspace-hashed user-file reference is migrated and resolves fro
     const saved = await persist(workerA, 'workspace-a', [carried], read.configuration.persistedRevision);
     expect(saved.config.servers).toHaveLength(1);
     const migrated = JSON.parse(await readFile(userPath, 'utf8'));
-    expect(migrated.openchamber.migratedCredentials).toEqual([reference]);
+    expect(migrated.ohpichamber.migratedCredentials).toEqual([reference]);
     expect(migrated.mcpServers).toEqual(seededUserFile.mcpServers);
-    expect(migrated.openchamber.credentials).toEqual(seededUserFile.openchamber.credentials);
+    expect(migrated.ohpichamber.credentials).toEqual(seededUserFile.ohpichamber.credentials);
     expect(JSON.stringify(migrated)).not.toContain('legacy-private-value');
     const runtimeAfter = await openNativeRuntime(a.bootstrap);
     try {
       await runtimeAfter.authStorage.credentials.reload();
-      expect(runtimeAfter.authStorage.credentials.get(`openchamber-mcp-user-${reference}`)).toMatchObject({ type: 'api_key', key: 'legacy-private-value' });
+      expect(runtimeAfter.authStorage.credentials.get(`ohpichamber-mcp-user-${reference}`)).toMatchObject({ type: 'api_key', key: 'legacy-private-value' });
       expect(runtimeAfter.authStorage.credentials.get(legacyProvider)).toBeUndefined();
     } finally { runtimeAfter.authStorage.close(); }
     await workerA.close();
@@ -202,7 +202,7 @@ test('a legacy workspace-hashed user-file reference is migrated and resolves fro
     const runtimeB = await openNativeRuntime(bBootstrap);
     try {
       const ownerB = new NativeMcpCredentials(runtimeB.authStorage, 'workspace-b');
-      expect(await ownerB.resolve(reference, { scope: 'user' })).toBe(`openchamber-mcp-user-${reference}`);
+      expect(await ownerB.resolve(reference, { scope: 'user' })).toBe(`ohpichamber-mcp-user-${reference}`);
     } finally { runtimeB.authStorage.close(); }
     const readB = await workerB.operation({ type: 'mcp.configuration.read' });
     if (readB.type !== 'mcp.configuration' || !readB.configuration) throw new Error('Expected configuration');
@@ -237,7 +237,7 @@ test('migration run twice is a byte-for-byte no-op and a missing credential is n
         shared: { type: 'stdio', command: 'mcp-shared', args: [], enabled: false },
         broken: { type: 'stdio', command: 'mcp-broken', args: [], enabled: false },
       },
-      openchamber: {
+      ohpichamber: {
         credentials: {
           shared: { envCredentialRefs: { SHARED_KEY: present } },
           broken: { envCredentialRefs: { BROKEN_KEY: missing } },
@@ -257,14 +257,14 @@ test('migration run twice is a byte-for-byte no-op and a missing credential is n
       const once = JSON.parse(onceBytes);
       // The reference whose credential exists is claimed; the missing one is
       // deliberately not marked, so a later store repair can still adopt it.
-      expect(once.openchamber.migratedCredentials).toEqual([present]);
+      expect(once.ohpichamber.migratedCredentials).toEqual([present]);
       await owner.migrateUserCredentials(userPath);
       expect(await readFile(userPath, 'utf8')).toBe(onceBytes);
       // The missing reference still resolves to nothing, in either workspace.
       await expect(owner.resolve(missing, { scope: 'user' })).rejects.toMatchObject({ status: 403, code: 'UNAUTHORIZED' });
       // Adopting the credential late makes it resolvable without any file edit.
-      await runtimeOwner.authStorage.credentials.set(`openchamber-mcp-user-${missing}`, { type: 'api_key', key: 're-entered-value', source: 'login' });
-      expect(await owner.resolve(missing, { scope: 'user' })).toBe(`openchamber-mcp-user-${missing}`);
+      await runtimeOwner.authStorage.credentials.set(`ohpichamber-mcp-user-${missing}`, { type: 'api_key', key: 're-entered-value', source: 'login' });
+      expect(await owner.resolve(missing, { scope: 'user' })).toBe(`ohpichamber-mcp-user-${missing}`);
     } finally { runtimeOwner.authStorage.close(); }
   } finally {
     await rm(a.root, { recursive: true, force: true });

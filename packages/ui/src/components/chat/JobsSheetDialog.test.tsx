@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import type { TrackedShell } from '@/sync/background-shells';
-import type { JobWidgetView } from '@openchamber/agent-contract';
+import type { JobWidgetView } from '@ohpichamber/agent-contract';
 
 const browser = new Window({ url: 'http://localhost' });
 let root: Root;

@@ -17,7 +17,7 @@ export const computeTrayTooltip = (counts, sessionCount, locale = 'en') => {
   if (counts.unseen > 0) bits.push(t('unread', counts.unseen));
   const category = new Intl.PluralRules(normalizeMenuLocale(locale)).select(sessionCount);
   const sessionKey = category === 'one' ? 'sessionOne' : category === 'few' ? 'sessionFew' : 'sessionMany';
-  return `OpenChamber — ${t(sessionKey, sessionCount)} · ${bits.length ? bits.join(', ') : t('idle')}`;
+  return `OhPiChamber — ${t(sessionKey, sessionCount)} · ${bits.length ? bits.join(', ') : t('idle')}`;
 };
 
 const truncate = (value, max) => {

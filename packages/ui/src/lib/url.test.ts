@@ -14,7 +14,7 @@ describe('confirmed desktop app links', () => {
     const browserOpened: string[] = [];
     Object.defineProperty(globalThis, 'window', {
       configurable: true, value: {
-        __OPENCHAMBER_DESKTOP__: { openExternal: async (url: string) => { opened.push(url); } },
+        __OHPICHAMBER_DESKTOP__: { openExternal: async (url: string) => { opened.push(url); } },
         open: (url: string) => { browserOpened.push(url); },
       }
     });
@@ -30,7 +30,7 @@ describe('confirmed desktop app links', () => {
     const browserOpened: string[] = [];
     Object.defineProperty(globalThis, 'window', {
       configurable: true, value: {
-        __OPENCHAMBER_DESKTOP__: { openExternal: async () => { throw new Error('No protocol handler'); } },
+        __OHPICHAMBER_DESKTOP__: { openExternal: async () => { throw new Error('No protocol handler'); } },
         open: (url: string) => { browserOpened.push(url); },
       }
     });
@@ -45,7 +45,7 @@ describe('confirmed desktop app links', () => {
     const browserOpened: string[] = [];
     Object.defineProperty(globalThis, 'window', {
       configurable: true, value: {
-        __OPENCHAMBER_DESKTOP__: { openExternal: async (url: string) => { opened.push(url); } },
+        __OHPICHAMBER_DESKTOP__: { openExternal: async (url: string) => { opened.push(url); } },
         open: (url: string) => { browserOpened.push(url); },
       }
     });
@@ -56,7 +56,7 @@ describe('confirmed desktop app links', () => {
 
     Object.defineProperty(globalThis, 'window', {
       configurable: true, value: {
-        __OPENCHAMBER_DESKTOP__: { openExternal: async () => { throw new Error('No mail client'); } },
+        __OHPICHAMBER_DESKTOP__: { openExternal: async () => { throw new Error('No mail client'); } },
         open: (url: string) => { browserOpened.push(url); },
       }
     });
@@ -64,7 +64,7 @@ describe('confirmed desktop app links', () => {
 
     Object.defineProperty(globalThis, 'window', {
       configurable: true, value: {
-        __OPENCHAMBER_DESKTOP__: {},
+        __OHPICHAMBER_DESKTOP__: {},
         open: (url: string) => { browserOpened.push(url); },
       }
     });
@@ -131,9 +131,9 @@ describe('isAppLinkUrl', () => {
     expect(isAppLinkUrl('shell:AppsFolder')).toBe(false);
   });
 
-  test('rejects OpenChamber and Capacitor self-deep-links', () => {
+  test('rejects OhPiChamber and Capacitor self-deep-links', () => {
     expect(isAppLinkUrl('ohpichamber://connect?host=x')).toBe(false);
-    expect(isAppLinkUrl('openchamber-ui://app/index.html')).toBe(false);
+    expect(isAppLinkUrl('ohpichamber-ui://app/index.html')).toBe(false);
     expect(isAppLinkUrl('capacitor://localhost/index.html')).toBe(false);
   });
 

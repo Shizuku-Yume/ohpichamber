@@ -10,7 +10,7 @@ import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useUIStore } from '@/stores/useUIStore';
 import { getSafeStorage } from '@/stores/utils/safeStorage';
 
-const ANNOUNCED_KEY = 'openchamber.guests.announcedUpdates';
+const ANNOUNCED_KEY = 'ohpichamber.guests.announcedUpdates';
 
 export const useGuestUpdateNotice = (): void => {
   const { t } = useI18n();

@@ -516,7 +516,7 @@ describe('page action scripts', () => {
     drawn(win.document.querySelector('#save')!);
     const old = JSON.parse(runInWindow(win, buildSnapshotScript()));
     // A navigation gives the frame a new document, and with it a new registry.
-    Reflect.deleteProperty(win, '__openchamberAgent');
+    Reflect.deleteProperty(win, '__ohpichamberAgent');
     win.document.body.innerHTML = '<button id="delete">Delete</button>';
     drawn(win.document.querySelector('#delete')!);
     runInWindow(win, buildSnapshotScript());

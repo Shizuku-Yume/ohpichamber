@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
-import type { Session } from "@openchamber/agent-contract"
+import type { Session } from "@ohpichamber/agent-contract"
 import { canonicalClient } from "@/api/canonicalClient"
 import { hostFilesystem } from '@/lib/host-filesystem'
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/lib/runtime-switch"
 import * as gitApi from "@/lib/gitApi"
-import * as openchamberConfig from "@/lib/openchamberConfig"
+import * as ohpichamberConfig from "@/lib/ohpichamberConfig"
 import { clearIntegrateCheckouts, publishIntegrateCheckouts } from "@/lib/worktrees/integrateCheckouts"
 import { resetWorkspaceDirectories } from "@/stores/globalSessions"
 import { useConfigStore } from "@/stores/useConfigStore"
@@ -113,7 +113,7 @@ beforeEach(async () => {
     createSessionCalls.push({ ...request, directory: resolveWorkspaceCalls.at(-1) ?? null })
     return { session: nativeSession("ses_draft_start", request.workspaceId) }
   })
-  spyOn(openchamberConfig, "getWorktreeSetupWaitEnabled").mockResolvedValue(false)
+  spyOn(ohpichamberConfig, "getWorktreeSetupWaitEnabled").mockResolvedValue(false)
 })
 
 afterEach(() => {

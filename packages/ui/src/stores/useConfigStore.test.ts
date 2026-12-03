@@ -1,6 +1,6 @@
 import { flushDeferredStorage } from './utils/safeStorage';
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import type { Agent, ImageModel } from '@openchamber/agent-contract';
+import type { Agent, ImageModel } from '@ohpichamber/agent-contract';
 import type { DesktopSettings } from '@/lib/desktop';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 
@@ -19,7 +19,7 @@ let liveAgents: TestAgent[] = [];
 let getAgentsImpl: ((directory?: string | null) => Promise<TestAgent[]>) | null = null;
 let getProvidersForConfigImpl: ((directory?: string | null) => Promise<TestProviderResponse>) | null = null;
 let resolvedWorkspaceDirectories: string[] = [];
-let persistedOpenChamberSettings: DesktopSettings | null = {};
+let persistedOhPiChamberSettings: DesktopSettings | null = {};
 let settingsLoadCalls = 0;
 let checkReadyImpl = async () => true;
 let loadSettingsImpl: (() => Promise<DesktopSettings | null>) | null = null;
@@ -220,10 +220,10 @@ mock.module('@/lib/persistence', () => ({
   updateDesktopSettings: mock(async () => ({ ok: true })),
   reportSettingsSaveState: () => undefined,
   // The store reads the shared document through this; an empty document
-  // keeps every OpenChamber default unset, like the settings route used to.
+  // keeps every OhPiChamber default unset, like the settings route used to.
   loadDesktopSettings: mock(async () => {
     settingsLoadCalls += 1;
-    return loadSettingsImpl ? loadSettingsImpl() : persistedOpenChamberSettings;
+    return loadSettingsImpl ? loadSettingsImpl() : persistedOhPiChamberSettings;
   }),
 }));
 
@@ -249,7 +249,7 @@ const {
   selectCatalogLoadedForDirectory,
   selectKnownCatalogModel,
   selectProvidersForDirectory,
-  invalidateOpenChamberDefaultsCache,
+  invalidateOhPiChamberDefaultsCache,
 } = await import('./useConfigStore');
 const { invalidateConfigCatalogsForReload } = await import('./config/catalogLifecycle');
 const { useSelectionStore } = await import('@/sync/selection-store');
@@ -340,7 +340,7 @@ describe('useConfigStore provider persistence', () => {
     liveAgents = [];
     getAgentsImpl = null;
     getProvidersForConfigImpl = null;
-    persistedOpenChamberSettings = {};
+    persistedOhPiChamberSettings = {};
     settingsLoadCalls = 0;
     checkReadyImpl = async () => true;
     loadSettingsImpl = null;
@@ -380,7 +380,7 @@ describe('useConfigStore provider persistence', () => {
       isInitialized: false,
       lastInitFailure: null,
     });
-    invalidateOpenChamberDefaultsCache();
+    invalidateOhPiChamberDefaultsCache();
   });
 
   test('provider and agent discovery gaps preserve a manual model and effort', async () => {
@@ -774,7 +774,7 @@ describe('useConfigStore provider persistence', () => {
       configurable: true,
       value: {
         ...makeStorage(),
-        getItem: (key: string) => (key.startsWith('openchamber-config-catalog:') ? '{"providers": [{"providerId": 7}]}' : (storage.get(key) ?? null)),
+        getItem: (key: string) => (key.startsWith('ohpichamber-config-catalog:') ? '{"providers": [{"providerId": 7}]}' : (storage.get(key) ?? null)),
       },
     });
     const initializing = useConfigStore.getState().initializeApp();
@@ -1040,7 +1040,7 @@ describe('useConfigStore provider persistence', () => {
       activeDirectoryKey: DIRECTORY,
       providers: [provider('openai', 'gpt-5.5', ['low', 'high'])],
 
-      currentProviderId: 'openchamber',
+      currentProviderId: 'ohpichamber',
       currentModelId: 'auto',
       currentVariant: 'low',
       currentVariantSelection: { override: 'low', inherited: undefined },
@@ -1051,7 +1051,7 @@ describe('useConfigStore provider persistence', () => {
 
     const state = useConfigStore.getState();
     expect(state.currentAgentName).toBe('plan');
-    expect([state.currentProviderId, state.currentModelId, state.currentVariant]).toEqual(['openchamber', 'auto', 'low']);
+    expect([state.currentProviderId, state.currentModelId, state.currentVariant]).toEqual(['ohpichamber', 'auto', 'low']);
     expect(useSelectionStore.getState().getSessionAgentSelection('ses_follow_agent')).toBe('plan');
   });
 
@@ -1701,7 +1701,7 @@ describe('useConfigStore provider persistence', () => {
   test('loads preferences before a slow Agent Service readiness check finishes', async () => {
     const ready = deferred<boolean>();
     checkReadyImpl = () => ready.promise;
-    persistedOpenChamberSettings = { zenModel: 'zen-model' };
+    persistedOhPiChamberSettings = { zenModel: 'zen-model' };
     useConfigStore.setState({ settingsDefaultsLoaded: false });
     liveAgents = [testAgent('review')];
     const initialization = useConfigStore.getState().initializeApp();
@@ -1719,7 +1719,7 @@ describe('useConfigStore provider persistence', () => {
     const pendingProviders = deferred<TestProviderResponse>();
     getProvidersForConfigImpl = async () => pendingProviders.promise;
     liveAgents = [testAgent('build'), testAgent('review')];
-    persistedOpenChamberSettings = { zenModel: 'zen-model' };
+    persistedOhPiChamberSettings = { zenModel: 'zen-model' };
     useConfigStore.setState({ providers: [], currentProviderId: '', currentModelId: '' });
 
     const providerLoad = useConfigStore.getState().loadProviders({ directory: DIRECTORY, source: 'test:defaults-provider-wait' });
@@ -1776,7 +1776,7 @@ describe('useConfigStore provider persistence', () => {
   test('does not retain another runtime defaults or directory snapshots on a failed read', async () => {
     switchRuntimeEndpoint({ apiBaseUrl: 'https://retained-a.example', runtimeKey: 'retained-a' });
     liveAgents = [testAgent('build')];
-    persistedOpenChamberSettings = { zenModel: 'zen-model' };
+    persistedOhPiChamberSettings = { zenModel: 'zen-model' };
     getProvidersForConfigImpl = async () => providerResponse('live', 'live-model', undefined, {
       model: { providerId: 'live', modelId: 'live-model' }, thinkingLevel: 'high',
     });
@@ -1785,7 +1785,7 @@ describe('useConfigStore provider persistence', () => {
     expect(useConfigStore.getState().directoryScoped[DIRECTORY]).toBeDefined();
 
     switchRuntimeEndpoint({ apiBaseUrl: 'https://retained-b.example', runtimeKey: 'retained-b' });
-    persistedOpenChamberSettings = null;
+    persistedOhPiChamberSettings = null;
     expect(useConfigStore.getState().directoryScoped).toEqual({});
     await useConfigStore.getState().activateDirectory(DIRECTORY);
     expect(useConfigStore.getState().providers).toEqual([]);
@@ -2084,7 +2084,7 @@ describe('useConfigStore provider persistence', () => {
   });
 
   test('a route picked in a draft survives the settings document arriving late', async () => {
-    persistedOpenChamberSettings = { zenModel: 'zen-model' };
+    persistedOhPiChamberSettings = { zenModel: 'zen-model' };
     seedAgentCatalog([testAgent('build')], DIRECTORY);
     useConfigStore.setState({
       activeDirectoryKey: DIRECTORY,
@@ -2375,7 +2375,7 @@ describe('useConfigStore provider persistence', () => {
       },
     });
 
-    persistedOpenChamberSettings = { zenModel: 'zen-model' };
+    persistedOhPiChamberSettings = { zenModel: 'zen-model' };
     expect(await useConfigStore.getState().loadSessionDefaults()).toBe(true);
 
     const state = useConfigStore.getState();
@@ -2732,7 +2732,7 @@ describe('useConfigStore provider persistence', () => {
 });
 
 describe('stale Auto selection', () => {
-  const AUTO = { currentProviderId: 'openchamber', currentModelId: 'auto' };
+  const AUTO = { currentProviderId: 'ohpichamber', currentModelId: 'auto' };
 
   beforeEach(() => {
     useUIStore.setState({ routingFeatureAvailable: false });
@@ -2743,7 +2743,7 @@ describe('stale Auto selection', () => {
   test('a manual Auto pick is replaced on providers load when this server has no routing', async () => {
     useConfigStore.setState({ ...AUTO, selectionSource: 'manual' });
     await useConfigStore.getState().loadProviders({ directory: DIRECTORY });
-    expect(useConfigStore.getState().currentProviderId).not.toBe('openchamber');
+    expect(useConfigStore.getState().currentProviderId).not.toBe('ohpichamber');
     expect(useConfigStore.getState().currentModelId).not.toBe('auto');
   });
 
@@ -2763,7 +2763,7 @@ describe('stale Auto selection', () => {
     useRoutingStore.setState({ loaded: true, available: true, autoReady: false, tokenPresent: false });
     const sessionId = 'ses_auto';
     useSessionUIStore.setState({ currentSessionId: sessionId });
-    useSelectionStore.getState().saveSessionModelSelection(sessionId, 'openchamber', 'auto');
+    useSelectionStore.getState().saveSessionModelSelection(sessionId, 'ohpichamber', 'auto');
     useConfigStore.setState({ ...AUTO, selectionSource: 'manual', providers: [provider('live')], providersLoaded: true });
 
     useConfigStore.getState().dropStaleAutoSelection();

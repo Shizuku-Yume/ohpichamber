@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
-import type { ProviderAccounts, ProviderAccountSelection, ProviderAccountMutationRequest } from '@openchamber/agent-contract';
+import type { ProviderAccounts, ProviderAccountSelection, ProviderAccountMutationRequest } from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 

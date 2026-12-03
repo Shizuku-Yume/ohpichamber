@@ -41,11 +41,11 @@ describe('PR merge method preference', () => {
     rememberMergeMethod('rebase');
     rememberMergeMethod('submit');
     expect(readMergeMethod()).toBe('rebase');
-    expect(storage.getItem('openchamber:pr-merge-method:v1')).toBe('rebase');
+    expect(storage.getItem('ohpichamber:pr-merge-method:v1')).toBe('rebase');
   });
 
   test('ignores a stored value that is not a merge method', () => {
-    storage.setItem('openchamber:pr-merge-method:v1', 'fast-forward');
+    storage.setItem('ohpichamber:pr-merge-method:v1', 'fast-forward');
     expect(readMergeMethod()).toBe('squash');
   });
 

@@ -61,7 +61,7 @@ describe('graceful shutdown runtime', () => {
     const server = { close: vi.fn((callback) => { callback(); }) };
     const runtime = createRuntime(server, {
       chatDirectoryCleanupRuntime: { stop: vi.fn(async () => { order.push('chat-cleanup'); }) },
-      openChamberSessionService: { close: vi.fn(async () => { order.push('session-service'); }) },
+      ohPiChamberSessionService: { close: vi.fn(async () => { order.push('session-service'); }) },
       hostAgentRuntime: { close: vi.fn(async () => { order.push('agent-runtime'); }) },
     });
     await runtime.gracefulShutdown({ exitProcess: false });

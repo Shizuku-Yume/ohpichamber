@@ -11,7 +11,7 @@ import type {
     RuntimeSession,
     Session,
     SessionSnapshot,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 
 import { applyDirectoryEvent } from '@/sync/event-reducer';
 import { INITIAL_STATE, type State } from '@/sync/types';

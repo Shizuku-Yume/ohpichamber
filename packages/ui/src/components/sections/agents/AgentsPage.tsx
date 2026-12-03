@@ -1,6 +1,6 @@
 import React from 'react';
 import type { AutosaveResult } from '@/components/sections/shared/SettingsAutosave';
-import type { Agent, AgentThinkingLevel, ToolCatalogEntry } from '@openchamber/agent-contract';
+import type { Agent, AgentThinkingLevel, ToolCatalogEntry } from '@ohpichamber/agent-contract';
 import { useOmpPageSettings } from '@/components/sections/shared/useOmpPageSettings';
 import { OmpRowControl } from '@/components/sections/shared/OmpRowControl';
 import { ModelRoleEditor } from '@/components/sections/shared/ModelRoleEditor';

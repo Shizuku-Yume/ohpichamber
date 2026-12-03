@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { PromptTemplateEntry } from '@openchamber/agent-contract';
+import type { PromptTemplateEntry } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 
 const browser = new Window({ url: 'http://localhost/' });

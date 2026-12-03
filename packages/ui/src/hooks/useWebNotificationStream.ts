@@ -2,7 +2,7 @@ import React from 'react';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { toast } from '@/components/ui';
 import { isDesktopShell, isWebRuntime } from '@/lib/desktop';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { useUIStore } from '@/stores/useUIStore';
 
 const isFocused = () => {
@@ -36,7 +36,7 @@ export const useWebNotificationStream = (options?: { enabled?: boolean }) => {
       return;
     }
 
-    return subscribeOpenchamberEvents((event) => {
+    return subscribeOhpichamberEvents((event) => {
       if (event.type !== 'notification') return;
       if (event.payload.kind === 'share-answer' && event.payload.toastOnly === true) return;
       const settings = useUIStore.getState();

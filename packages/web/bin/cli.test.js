@@ -7,7 +7,7 @@ import net from 'net';
 import { spawn } from 'child_process';
 import { fileURLToPath, pathToFileURL } from 'url';
 
-import { formatModelRef } from '@openchamber/agent-contract';
+import { formatModelRef } from '@ohpichamber/agent-contract';
 import { isModuleCliExecution, normalizeCliEntryPath } from './cli-entry.js';
 import { INJECTED_ENV_KEY, assignInjectedEnv } from '../server/lib/injected-env.js';
 import { requestJson } from './lib/cli-http.js';
@@ -27,7 +27,7 @@ import { resolveTargetPort } from './lib/cli-api-target.js';
 import {
   assertAuthenticatedNetworkExposure,
   commands,
-  discoverOpenChamberInstanceOnPort,
+  discoverOhPiChamberInstanceOnPort,
   discoverLifecycleInstances,
   discoverRunningInstances,
   discoverUnconfirmedRegistryInstanceOnPort,
@@ -36,25 +36,25 @@ import {
   generateUiPassword,
   getInstanceFilePath,
   getPidFilePath,
-  isOpenchamberCmdline,
-  isOpenchamberProcessRunning,
+  isOhpichamberCmdline,
+  isOhpichamberProcessRunning,
   parseArgs,
   resolveServeHost,
   resolveServeUiPassword,
 } from './cli.js';
 import { buildWindowsStartupTaskCommand } from './lib/cli-startup.js';
 
-async function withTempOpenChamberDataDir(fn) {
-  const previous = process.env.OPENCHAMBER_DATA_DIR;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-cli-test-'));
-  process.env.OPENCHAMBER_DATA_DIR = dir;
+async function withTempOhPiChamberDataDir(fn) {
+  const previous = process.env.OHPICHAMBER_DATA_DIR;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-cli-test-'));
+  process.env.OHPICHAMBER_DATA_DIR = dir;
   try {
     return await fn(dir);
   } finally {
     if (typeof previous === 'string') {
-      process.env.OPENCHAMBER_DATA_DIR = previous;
+      process.env.OHPICHAMBER_DATA_DIR = previous;
     } else {
-      delete process.env.OPENCHAMBER_DATA_DIR;
+      delete process.env.OHPICHAMBER_DATA_DIR;
     }
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -84,7 +84,7 @@ async function captureStdout(fn) {
   }
 }
 
-async function startMockOpenChamberServer(options = {}) {
+async function startMockOhPiChamberServer(options = {}) {
   const runtime = options.runtime || 'web';
   const pid = Number.isFinite(options.pid) ? options.pid : null;
   let shutdownRequested = false;
@@ -172,11 +172,11 @@ async function waitForTcpPort(port, timeoutMs = 3000) {
   return false;
 }
 
-function spawnOpenChamberLikeIdleProcess() {
+function spawnOhPiChamberLikeIdleProcess() {
   return spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'ohpichamber-idle'], { stdio: 'ignore' });
 }
 
-function spawnOpenChamberLikeHungServer(port) {
+function spawnOhPiChamberLikeHungServer(port) {
   const script = `
     const net = require('net');
     const sockets = new Set();
@@ -390,7 +390,7 @@ describe('cli args', () => {
       '--worktree',
       'side-task',
       '--branch',
-      'openchamber/side-task',
+      'ohpichamber/side-task',
       '--base',
       'main',
       '--no-upstream',
@@ -403,7 +403,7 @@ describe('cli args', () => {
     expect(parsed.options.prompt).toBe('Investigate cache invalidation');
     expect(parsed.options.model).toBe('openai/gpt-5.5');
     expect(parsed.options.worktree).toBe('side-task');
-    expect(parsed.options.branch).toBe('openchamber/side-task');
+    expect(parsed.options.branch).toBe('ohpichamber/side-task');
     expect(parsed.options.startRef).toBe('main');
     expect(parsed.options.setUpstream).toBe(false);
   });
@@ -422,7 +422,7 @@ describe('cli args', () => {
       model: 'openai/gpt-5.5',
       agent: 'build',
       worktree: 'side-task',
-      branch: 'openchamber/side-task',
+      branch: 'ohpichamber/side-task',
       startRef: 'main',
       setUpstream: true,
     })).toEqual({
@@ -430,7 +430,7 @@ describe('cli args', () => {
       title: 'Side task',
       worktree: {
         name: 'side-task',
-        branchName: 'openchamber/side-task',
+        branchName: 'ohpichamber/side-task',
         startRef: 'main',
       },
       prompt: 'Investigate cache invalidation',
@@ -661,9 +661,9 @@ describe('cli args', () => {
   it('formats projects compactly', () => {
     expect(formatProjectLine({
       id: 'path_repo',
-      label: 'Openchamber',
-      path: '/repo/openchamber',
-    })).toBe('- `Openchamber` — `path_repo` — `/repo/openchamber`');
+      label: 'Ohpichamber',
+      path: '/repo/ohpichamber',
+    })).toBe('- `Ohpichamber` — `path_repo` — `/repo/ohpichamber`');
   });
 
   it('formats model defaults and favorites compactly', () => {
@@ -789,15 +789,15 @@ describe('network-exposed auth validation', () => {
   });
 
   it('allows explicit unsafe LAN override from process env only', () => {
-    const previous = process.env.OPENCHAMBER_ALLOW_UNAUTHENTICATED_LAN;
-    process.env.OPENCHAMBER_ALLOW_UNAUTHENTICATED_LAN = 'true';
+    const previous = process.env.OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN;
+    process.env.OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN = 'true';
     try {
       expect(() => assertAuthenticatedNetworkExposure({ host: '0.0.0.0' })).not.toThrow();
     } finally {
       if (typeof previous === 'string') {
-        process.env.OPENCHAMBER_ALLOW_UNAUTHENTICATED_LAN = previous;
+        process.env.OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN = previous;
       } else {
-        delete process.env.OPENCHAMBER_ALLOW_UNAUTHENTICATED_LAN;
+        delete process.env.OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN;
       }
     }
   });
@@ -841,25 +841,25 @@ describe('serve UI password resolution', () => {
 });
 
 describe('serve host resolution', () => {
-  it('uses OPENCHAMBER_HOST when --host is not provided', () => {
-    const previous = process.env.OPENCHAMBER_HOST;
-    process.env.OPENCHAMBER_HOST = '192.0.2.20';
+  it('uses OHPICHAMBER_HOST when --host is not provided', () => {
+    const previous = process.env.OHPICHAMBER_HOST;
+    process.env.OHPICHAMBER_HOST = '192.0.2.20';
     try {
       expect(resolveServeHost(undefined)).toBe('192.0.2.20');
     } finally {
       if (typeof previous === 'string') {
-        process.env.OPENCHAMBER_HOST = previous;
+        process.env.OHPICHAMBER_HOST = previous;
       } else {
-        delete process.env.OPENCHAMBER_HOST;
+        delete process.env.OHPICHAMBER_HOST;
       }
     }
   });
 
-  it('ignores an OPENCHAMBER_HOST that OpenChamber put into the shell', () => {
-    const previous = { OPENCHAMBER_HOST: process.env.OPENCHAMBER_HOST, [INJECTED_ENV_KEY]: process.env[INJECTED_ENV_KEY] };
+  it('ignores an OHPICHAMBER_HOST that OhPiChamber put into the shell', () => {
+    const previous = { OHPICHAMBER_HOST: process.env.OHPICHAMBER_HOST, [INJECTED_ENV_KEY]: process.env[INJECTED_ENV_KEY] };
     delete process.env[INJECTED_ENV_KEY];
-    delete process.env.OPENCHAMBER_HOST;
-    assignInjectedEnv(process.env, { OPENCHAMBER_HOST: '0.0.0.0' });
+    delete process.env.OHPICHAMBER_HOST;
+    assignInjectedEnv(process.env, { OHPICHAMBER_HOST: '0.0.0.0' });
     try {
       expect(resolveServeHost(undefined)).toBe('127.0.0.1');
       expect(resolveServeHost('192.0.2.21')).toBe('192.0.2.21');
@@ -871,16 +871,16 @@ describe('serve host resolution', () => {
     }
   });
 
-  it('prefers explicit --host over OPENCHAMBER_HOST', () => {
-    const previous = process.env.OPENCHAMBER_HOST;
-    process.env.OPENCHAMBER_HOST = '192.0.2.20';
+  it('prefers explicit --host over OHPICHAMBER_HOST', () => {
+    const previous = process.env.OHPICHAMBER_HOST;
+    process.env.OHPICHAMBER_HOST = '192.0.2.20';
     try {
       expect(resolveServeHost('192.0.2.21')).toBe('192.0.2.21');
     } finally {
       if (typeof previous === 'string') {
-        process.env.OPENCHAMBER_HOST = previous;
+        process.env.OHPICHAMBER_HOST = previous;
       } else {
-        delete process.env.OPENCHAMBER_HOST;
+        delete process.env.OHPICHAMBER_HOST;
       }
     }
   });
@@ -888,7 +888,7 @@ describe('serve host resolution', () => {
 
 describe('compatibility exports', () => {
   it('allows tunnel profile migration before command options are initialized', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const store = ensureTunnelProfilesMigrated();
 
       expect(store).toEqual({ version: 1, profiles: [] });
@@ -896,7 +896,7 @@ describe('compatibility exports', () => {
   });
 
   it('includes ngrok in fallback tunnel providers when no server is reachable', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = await allocateLoopbackPort();
       const output = await captureStdout(async () => {
         await commands.tunnel({ json: true, explicitPort: true, port }, 'providers');
@@ -909,7 +909,7 @@ describe('compatibility exports', () => {
   });
 
   it('supports ngrok quick dry-run with an explicit port', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const output = await captureStdout(async () => {
         await commands.tunnel({
           json: true,
@@ -936,7 +936,7 @@ describe('CLI HTTP helpers', () => {
   it('sends one typed request to the shared control endpoint', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (url, options = {}) => {
-      expect(new URL(String(url)).pathname).toBe('/api/openchamber/control');
+      expect(new URL(String(url)).pathname).toBe('/api/ohpichamber/control');
       expect(options.method).toBe('POST');
       expect(JSON.parse(options.body)).toEqual({
         action: 'session.status',
@@ -1089,7 +1089,7 @@ describe('CLI HTTP helpers', () => {
   });
 
   it.each(['oc_ui_session', 'oc_ui_session_3000'])('retries UI-authenticated API requests with the %s cookie', async (cookieName) => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45678;
       fs.writeFileSync(await getInstanceFilePath(port), JSON.stringify({ port, uiPassword: 'secret' }, null, 2));
       const originalFetch = globalThis.fetch;
@@ -1115,7 +1115,7 @@ describe('CLI HTTP helpers', () => {
       };
 
       try {
-        const { response, body } = await requestJson(port, '/api/openchamber/tunnel/start', {
+        const { response, body } = await requestJson(port, '/api/ohpichamber/tunnel/start', {
           method: 'POST',
           body: JSON.stringify({ provider: 'ngrok', mode: 'quick' }),
         });
@@ -1124,9 +1124,9 @@ describe('CLI HTTP helpers', () => {
         expect(body).toEqual({ ok: true });
         expect(calls.at(-1).options.headers.Cookie).toBe(`${cookieName}=session-token`);
         expect(calls.map((call) => new URL(call.url).pathname)).toEqual([
-          '/api/openchamber/tunnel/start',
+          '/api/ohpichamber/tunnel/start',
           '/auth/session',
-          '/api/openchamber/tunnel/start',
+          '/api/ohpichamber/tunnel/start',
         ]);
       } finally {
         globalThis.fetch = originalFetch;
@@ -1135,7 +1135,7 @@ describe('CLI HTTP helpers', () => {
   });
 
   it.each(['oc_ui_session', 'oc_ui_session_3000'])('uses the stored password and getSetCookie for %s', async (cookieName) => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45679;
       fs.writeFileSync(await getInstanceFilePath(port), JSON.stringify({ port, uiPassword: 'stored-secret' }, null, 2));
       const originalFetch = globalThis.fetch;
@@ -1159,7 +1159,7 @@ describe('CLI HTTP helpers', () => {
       };
 
       try {
-        const { response, body } = await requestJson(port, '/api/openchamber/scheduled-tasks/status', {
+        const { response, body } = await requestJson(port, '/api/ohpichamber/scheduled-tasks/status', {
           uiPassword: 'stale-env-secret',
           explicitUiPassword: false,
         });
@@ -1173,7 +1173,7 @@ describe('CLI HTTP helpers', () => {
   });
 
   it('authenticates desktop-local API requests with the stored client token', async () => {
-    await withTempOpenChamberDataDir(async (dir) => {
+    await withTempOhPiChamberDataDir(async (dir) => {
       const port = 57123;
       fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({
         desktopLocalPort: port,
@@ -1192,7 +1192,7 @@ describe('CLI HTTP helpers', () => {
       };
 
       try {
-        const { response, body } = await requestJson(port, '/api/openchamber/scheduled-tasks/status');
+        const { response, body } = await requestJson(port, '/api/ohpichamber/scheduled-tasks/status');
 
         expect(response.ok).toBe(true);
         expect(body).toEqual({ ok: true });
@@ -1204,11 +1204,11 @@ describe('CLI HTTP helpers', () => {
 });
 
 describe('cli entry detection', () => {
-  const modulePath = '/tmp/openchamber/bin/cli.js';
+  const modulePath = '/tmp/ohpichamber/bin/cli.js';
   const moduleUrl = pathToFileURL(modulePath).href;
 
   it('resolves symlinked entry paths before comparing', () => {
-    const symlinkPath = '/usr/local/bin/openchamber';
+    const symlinkPath = '/usr/local/bin/ohpichamber';
     const realpath = (filePath) => {
       if (filePath === path.resolve(symlinkPath)) {
         return modulePath;
@@ -1254,37 +1254,37 @@ describe('cli entry detection', () => {
   });
 });
 
-describe('isOpenchamberCmdline', () => {
+describe('isOhpichamberCmdline', () => {
   it('accepts the packaged CLI and daemon cmdlines', () => {
-    expect(isOpenchamberCmdline('node /x/node_modules/ohpichamber/bin/cli.js serve')).toBe(true);
-    expect(isOpenchamberCmdline('node /x/node_modules/ohpichamber/server/index.js --port 9090')).toBe(true);
-    expect(isOpenchamberCmdline('bun /home/u/projects/ohpichamber/packages/web/server/index.js --port 3001')).toBe(true);
+    expect(isOhpichamberCmdline('node /x/node_modules/ohpichamber/bin/cli.js serve')).toBe(true);
+    expect(isOhpichamberCmdline('node /x/node_modules/ohpichamber/server/index.js --port 9090')).toBe(true);
+    expect(isOhpichamberCmdline('bun /home/u/projects/ohpichamber/packages/web/server/index.js --port 3001')).toBe(true);
   });
 
   it('rejects recycled and unrelated processes (issue #1721)', () => {
-    expect(isOpenchamberCmdline('node /x/OpenChamber/bin/cli.js serve')).toBe(false);
-    expect(isOpenchamberCmdline('node /home/herjarsa/npm-global/bin/agentmemory')).toBe(false);
-    expect(isOpenchamberCmdline('node /usr/lib/node_modules/npm/bin/npm-cli.js install')).toBe(false);
-    expect(isOpenchamberCmdline('')).toBe(false);
-    expect(isOpenchamberCmdline(null)).toBe(false);
+    expect(isOhpichamberCmdline('node /x/OhPiChamber/bin/cli.js serve')).toBe(false);
+    expect(isOhpichamberCmdline('node /home/herjarsa/npm-global/bin/agentmemory')).toBe(false);
+    expect(isOhpichamberCmdline('node /usr/lib/node_modules/npm/bin/npm-cli.js install')).toBe(false);
+    expect(isOhpichamberCmdline('')).toBe(false);
+    expect(isOhpichamberCmdline(null)).toBe(false);
   });
 });
 
-describe('isOpenchamberProcessRunning', () => {
+describe('isOhpichamberProcessRunning', () => {
   it('returns false for a dead PID', () => {
-    expect(isOpenchamberProcessRunning(2147483646)).toBe(false);
+    expect(isOhpichamberProcessRunning(2147483646)).toBe(false);
   });
 
   // Identity verification is available on Linux (/proc) and macOS (ps); on those
   // platforms a live but unrelated process (a recycled stale PID) must read as
   // not-running so it can't trip the "already running" guard (issue #1721).
   it.skipIf(process.platform !== 'linux' && process.platform !== 'darwin')(
-    'returns false for a live non-OpenChamber PID',
+    'returns false for a live non-OhPiChamber PID',
     async () => {
       const child = spawn('sleep', ['30'], { stdio: 'ignore' });
       try {
         await new Promise((resolve) => setTimeout(resolve, 150));
-        expect(isOpenchamberProcessRunning(child.pid)).toBe(false);
+        expect(isOhpichamberProcessRunning(child.pid)).toBe(false);
       } finally {
         child.kill('SIGKILL');
       }
@@ -1294,10 +1294,10 @@ describe('isOpenchamberProcessRunning', () => {
 
 describe('lifecycle instance discovery', () => {
   it('does not attribute a desktop runtime response to a different explicit port', async () => {
-    await withTempOpenChamberDataDir(async (dir) => {
+    await withTempOhPiChamberDataDir(async (dir) => {
       fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ desktopLocalPort: 57123 }, null, 2));
 
-      const instance = await discoverOpenChamberInstanceOnPort(3003, {
+      const instance = await discoverOhPiChamberInstanceOnPort(3003, {
         fetchImpl: async () => createMockJsonResponse({ runtime: 'desktop', pid: 934 }),
       });
 
@@ -1306,10 +1306,10 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('attributes a desktop runtime response to its configured desktop port', async () => {
-    await withTempOpenChamberDataDir(async (dir) => {
+    await withTempOhPiChamberDataDir(async (dir) => {
       fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ desktopLocalPort: 57123 }, null, 2));
 
-      const instance = await discoverOpenChamberInstanceOnPort(57123, {
+      const instance = await discoverOhPiChamberInstanceOnPort(57123, {
         fetchImpl: async () => createMockJsonResponse({ runtime: 'desktop', pid: 934 }),
       });
 
@@ -1322,7 +1322,7 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('does not mark tunnel attachability as desktop for a different explicit port', async () => {
-    await withTempOpenChamberDataDir(async (dir) => {
+    await withTempOhPiChamberDataDir(async (dir) => {
       fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ desktopLocalPort: 57123 }, null, 2));
       const originalFetch = globalThis.fetch;
       globalThis.fetch = async () => createMockJsonResponse({ runtime: 'desktop', pid: 934 });
@@ -1337,7 +1337,7 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('keeps pid and instance files when live port probe confirms a cmdline mismatch', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45123;
       const pid = 12345;
       const pidFile = await getPidFilePath(port);
@@ -1347,7 +1347,7 @@ describe('lifecycle instance discovery', () => {
 
       const instances = await discoverRunningInstances({
         fetchImpl: async () => createMockJsonResponse({ runtime: 'web', pid }),
-        getOpenchamberProcessState: () => 'mismatched',
+        getOhpichamberProcessState: () => 'mismatched',
       });
 
       expect(instances).toEqual([
@@ -1359,7 +1359,7 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('removes stale pid and instance files when a cmdline mismatch is not confirmed by live probe', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45124;
       const pid = 12346;
       const pidFile = await getPidFilePath(port);
@@ -1369,7 +1369,7 @@ describe('lifecycle instance discovery', () => {
 
       const instances = await discoverRunningInstances({
         fetchImpl: async () => createMockJsonResponse(null, false),
-        getOpenchamberProcessState: () => 'mismatched',
+        getOhpichamberProcessState: () => 'mismatched',
       });
 
       expect(instances).toEqual([]);
@@ -1379,7 +1379,7 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('preserves matched pid and instance files when the recorded port probe is inconclusive', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45126;
       const pid = 12347;
       const pidFile = await getPidFilePath(port);
@@ -1389,7 +1389,7 @@ describe('lifecycle instance discovery', () => {
 
       const instances = await discoverRunningInstances({
         fetchImpl: async () => createMockJsonResponse(null, false),
-        getOpenchamberProcessState: () => 'matched',
+        getOhpichamberProcessState: () => 'matched',
       });
 
       expect(instances).toEqual([]);
@@ -1399,7 +1399,7 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('preserves unknown-identity pid and instance files when the recorded port probe is inconclusive', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45129;
       const pid = 12350;
       const pidFile = await getPidFilePath(port);
@@ -1409,7 +1409,7 @@ describe('lifecycle instance discovery', () => {
 
       const instances = await discoverRunningInstances({
         fetchImpl: async () => createMockJsonResponse(null, false),
-        getOpenchamberProcessState: () => 'unknown',
+        getOhpichamberProcessState: () => 'unknown',
       });
 
       expect(instances).toEqual([]);
@@ -1418,8 +1418,8 @@ describe('lifecycle instance discovery', () => {
     });
   });
 
-  it('uses the live system-info pid instead of a stale OpenChamber-looking pid-file pid', async () => {
-    await withTempOpenChamberDataDir(async () => {
+  it('uses the live system-info pid instead of a stale OhPiChamber-looking pid-file pid', async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45127;
       const stalePid = 12348;
       const livePid = 54321;
@@ -1430,7 +1430,7 @@ describe('lifecycle instance discovery', () => {
 
       const instances = await discoverRunningInstances({
         fetchImpl: async () => createMockJsonResponse({ runtime: 'web', pid: livePid }),
-        getOpenchamberProcessState: () => 'matched',
+        getOhpichamberProcessState: () => 'matched',
       });
 
       expect(instances).toEqual([
@@ -1440,7 +1440,7 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('uses the explicit host when probing a pid-file entry without a stored host', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45128;
       const pid = 12349;
       const host = '192.0.2.10';
@@ -1455,7 +1455,7 @@ describe('lifecycle instance discovery', () => {
             urls.push(String(url));
             return createMockJsonResponse({ runtime: 'web', pid });
           },
-          getOpenchamberProcessState: () => 'matched',
+          getOhpichamberProcessState: () => 'matched',
         },
       );
 
@@ -1467,7 +1467,7 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('tries loopback before treating an explicit-host pid-file probe as inconclusive', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45130;
       const pid = 12351;
       const host = '192.0.2.11';
@@ -1484,7 +1484,7 @@ describe('lifecycle instance discovery', () => {
               ? createMockJsonResponse({ runtime: 'web', pid })
               : createMockJsonResponse(null, false);
           },
-          getOpenchamberProcessState: () => 'matched',
+          getOhpichamberProcessState: () => 'matched',
         },
       );
 
@@ -1497,7 +1497,7 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('does not accept a fallback loopback probe with a different pid for a concrete host registry', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45131;
       const pid = 12352;
       const otherPid = 54322;
@@ -1515,7 +1515,7 @@ describe('lifecycle instance discovery', () => {
               ? createMockJsonResponse({ runtime: 'web', pid: otherPid })
               : createMockJsonResponse(null, false);
           },
-          getOpenchamberProcessState: () => 'matched',
+          getOhpichamberProcessState: () => 'matched',
         },
       );
 
@@ -1525,8 +1525,8 @@ describe('lifecycle instance discovery', () => {
     });
   });
 
-  it('discovers an explicit live OpenChamber port without a pid-file registry entry', async () => {
-    await withTempOpenChamberDataDir(async () => {
+  it('discovers an explicit live OhPiChamber port without a pid-file registry entry', async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = 45125;
       const instances = await discoverLifecycleInstances(
         { explicitPort: true, port },
@@ -1540,9 +1540,9 @@ describe('lifecycle instance discovery', () => {
   });
 
   it('cleans a matched pid-file entry without stopping it when the recorded port is free', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = await allocateLoopbackPort();
-      const child = spawnOpenChamberLikeIdleProcess();
+      const child = spawnOhPiChamberLikeIdleProcess();
       const pidFile = await getPidFilePath(port);
       const instanceFile = await getInstanceFilePath(port);
       try {
@@ -1564,9 +1564,9 @@ describe('lifecycle instance discovery', () => {
 });
 
 describe('lifecycle commands with unmanaged explicit ports', () => {
-  it('serve refuses to start on a live OpenChamber port without requiring pid files', async () => {
-    await withTempOpenChamberDataDir(async () => {
-      const server = await startMockOpenChamberServer();
+  it('serve refuses to start on a live OhPiChamber port without requiring pid files', async () => {
+    await withTempOhPiChamberDataDir(async () => {
+      const server = await startMockOhPiChamberServer();
       try {
         await expect(commands.serve({ explicitPort: true, port: server.port, quiet: true })).rejects.toThrow(
           /already running on port/
@@ -1578,8 +1578,8 @@ describe('lifecycle commands with unmanaged explicit ports', () => {
   });
 
   it('status --port reports a live unmanaged server when the registry is empty', async () => {
-    await withTempOpenChamberDataDir(async () => {
-      const server = await startMockOpenChamberServer();
+    await withTempOhPiChamberDataDir(async () => {
+      const server = await startMockOhPiChamberServer();
       try {
         const output = await captureStdout(() => commands.status({ explicitPort: true, port: server.port, json: true }));
         const payload = JSON.parse(output);
@@ -1595,9 +1595,9 @@ describe('lifecycle commands with unmanaged explicit ports', () => {
   });
 
   it('status --json reports the address a registered server was asked to bind', async () => {
-    await withTempOpenChamberDataDir(async () => {
-      const server = await startMockOpenChamberServer();
-      const child = spawnOpenChamberLikeIdleProcess();
+    await withTempOhPiChamberDataDir(async () => {
+      const server = await startMockOhPiChamberServer();
+      const child = spawnOhPiChamberLikeIdleProcess();
       try {
         await new Promise((resolve) => setTimeout(resolve, 150));
         fs.writeFileSync(await getPidFilePath(server.port), String(child.pid));
@@ -1617,8 +1617,8 @@ describe('lifecycle commands with unmanaged explicit ports', () => {
   });
 
   it('stop --port reaches unmanaged shutdown when the registry is empty', async () => {
-    await withTempOpenChamberDataDir(async () => {
-      const server = await startMockOpenChamberServer();
+    await withTempOhPiChamberDataDir(async () => {
+      const server = await startMockOhPiChamberServer();
       try {
         await commands.stop({ explicitPort: true, port: server.port, quiet: true, suppressQuietOutput: true });
         expect(server.shutdownRequested).toBe(true);
@@ -1632,7 +1632,7 @@ describe('lifecycle commands with unmanaged explicit ports', () => {
     { shutdownMs: 6000, forced: false },
     { shutdownMs: Infinity, forced: true },
   ])('waits for accepted shutdown and bounds a stuck server: $shutdownMs ms', async ({ shutdownMs, forced }) => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       vi.useFakeTimers();
       const pid = 987654321;
       const port = 52073;
@@ -1671,9 +1671,9 @@ describe('lifecycle commands with unmanaged explicit ports', () => {
   });
 
   it('stop --port can recover a matched pid-file instance whose HTTP endpoint is unresponsive', async () => {
-    await withTempOpenChamberDataDir(async () => {
+    await withTempOhPiChamberDataDir(async () => {
       const port = await allocateLoopbackPort();
-      const child = spawnOpenChamberLikeHungServer(port);
+      const child = spawnOhPiChamberLikeHungServer(port);
       const pidFile = await getPidFilePath(port);
       const instanceFile = await getInstanceFilePath(port);
       try {
@@ -1693,8 +1693,8 @@ describe('lifecycle commands with unmanaged explicit ports', () => {
   });
 
   it('plain stop ignores a stale CLI registry entry that resolves to desktop runtime', async () => {
-    await withTempOpenChamberDataDir(async () => {
-      const server = await startMockOpenChamberServer({ runtime: 'desktop' });
+    await withTempOhPiChamberDataDir(async () => {
+      const server = await startMockOhPiChamberServer({ runtime: 'desktop' });
       const child = spawn('sleep', ['30'], { stdio: 'ignore' });
       const pidFile = await getPidFilePath(server.port);
       const instanceFile = await getInstanceFilePath(server.port);
@@ -1716,8 +1716,8 @@ describe('lifecycle commands with unmanaged explicit ports', () => {
   });
 
   it('restart --port restarts a live unmanaged server through the shared explicit-port discovery path', async () => {
-    await withTempOpenChamberDataDir(async () => {
-      const server = await startMockOpenChamberServer();
+    await withTempOhPiChamberDataDir(async () => {
+      const server = await startMockOhPiChamberServer();
       const calls = [];
       const host = '127.0.0.1';
       try {
@@ -1750,19 +1750,19 @@ describe('lifecycle commands with unmanaged explicit ports', () => {
 describe('Windows startup task command builder', () => {
   it('default-path length stays under 200 chars', () => {
     const cmd = buildWindowsStartupTaskCommand(
-      'C:\\Users\\test\\.config\\openchamber\\bin\\OpenChamber.ps1'
+      'C:\\Users\\test\\.config\\ohpichamber\\bin\\OhPiChamber.ps1'
     );
     expect(cmd).toMatch(/^powershell\.exe -NoProfile -ExecutionPolicy Bypass -File /);
     expect(cmd.length).toBeLessThan(200);
   });
 
   it('worst-case long path stays under 261-char Task Scheduler ceiling', () => {
-    // Build a wrapper path >= 180 chars (simulates long OPENCHAMBER_DATA_DIR)
+    // Build a wrapper path >= 180 chars (simulates long OHPICHAMBER_DATA_DIR)
     // Overhead = 57 chars (prefix + closing quote), so max wrapper for <261 total is 203
     const longPath =
       'C:\\Users\\' +
       'a'.repeat(139) +
-      '\\.config\\openchamber\\bin\\OpenChamber.ps1';
+      '\\.config\\ohpichamber\\bin\\OhPiChamber.ps1';
     expect(longPath.length).toBeGreaterThanOrEqual(180);
 
     const cmd = buildWindowsStartupTaskCommand(longPath);
@@ -1877,7 +1877,7 @@ describe('schedule errors at the CLI entrypoint', () => {
   // Runs the real entrypoint as a script would: piped output, own data dir, explicit port.
   const runCli = (argv, dataDir) => new Promise((resolve) => {
     const child = spawn(process.execPath, [cliPath, ...argv], {
-      env: { ...process.env, OPENCHAMBER_DATA_DIR: dataDir, HOME: dataDir, NO_COLOR: '1' },
+      env: { ...process.env, OHPICHAMBER_DATA_DIR: dataDir, HOME: dataDir, NO_COLOR: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
@@ -1896,7 +1896,7 @@ describe('schedule errors at the CLI entrypoint', () => {
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
-      await withTempOpenChamberDataDir((dir) => fn(server.address().port, requests, dir));
+      await withTempOhPiChamberDataDir((dir) => fn(server.address().port, requests, dir));
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
@@ -1944,7 +1944,7 @@ describe('schedule errors at the CLI entrypoint', () => {
     await withControlServer(async (port, requests, dir) => {
       const result = await runCli(['schedule', 'update', '--dir', '/repo', '--task', 't', '--target-session', 'ses_gone', ...modeFlags, '--port', String(port)], dir);
       expect(result.code).toBe(EXIT_CODE.USAGE_ERROR);
-      expect(requests).toEqual(['/api/openchamber/control']);
+      expect(requests).toEqual(['/api/ohpichamber/control']);
       check(result);
     });
   });

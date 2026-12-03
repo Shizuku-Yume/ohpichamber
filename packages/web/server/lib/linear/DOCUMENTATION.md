@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns the Linear tracker (`../trackers/`): OAuth, workspace accounts, issue lookup/updates, team-to-project mapping, and opt-in session status comments. Credentials live on the OpenChamber server so web, desktop, and paired mobile clients share them. Multiple Linear workspaces can be stored with one marked current; issue lists, mappings, and new OAuth target the current workspace, while session status comments use the workspace that started the session.
+Owns the Linear tracker (`../trackers/`): OAuth, workspace accounts, issue lookup/updates, team-to-project mapping, and opt-in session status comments. Credentials live on the OhPiChamber server so web, desktop, and paired mobile clients share them. Multiple Linear workspaces can be stored with one marked current; issue lists, mappings, and new OAuth target the current workspace, while session status comments use the workspace that started the session.
 
 ## Entrypoints and structure
 
@@ -26,8 +26,8 @@ Implementation files are `.ts` (relative imports retain `.js` specifiers):
 
 Shared UI uses `/api/tracker/linear/*` (`../trackers/DOCUMENTATION.md`). The legacy routes below share the same backing functions; `POST /api/linear/auth/start`, `PUT /api/linear/mapping`, `POST /api/linear/issues/update`, and `POST /api/linear/session-status` use a `16kb` JSON parser. List/get/states/update/mapping/session-status return `200 { connected: false }` when disconnected.
 
-- `GET /linear/oauth/callback`: direct redirect fallback when `OPENCHAMBER_LINEAR_REDIRECT_URI` / `linearRedirectUri` is configured instead of a broker.
-- `GET /api/linear/auth/status`: returns `{ connected, user, organization, scope, workspaces }` (never tokens) plus `signIn: { reason: 'broker-url-missing', setting: 'OPENCHAMBER_LINEAR_BROKER_URL', settingsKey: 'linearBrokerUrl' }` when sign-in is unconfigured. Drops only a 401 workspace; identity refresh preserves `authorizedAt`.
+- `GET /linear/oauth/callback`: direct redirect fallback when `OHPICHAMBER_LINEAR_REDIRECT_URI` / `linearRedirectUri` is configured instead of a broker.
+- `GET /api/linear/auth/status`: returns `{ connected, user, organization, scope, workspaces }` (never tokens) plus `signIn: { reason: 'broker-url-missing', setting: 'OHPICHAMBER_LINEAR_BROKER_URL', settingsKey: 'linearBrokerUrl' }` when sign-in is unconfigured. Drops only a 401 workspace; identity refresh preserves `authorizedAt`.
 - `POST /api/linear/auth/start`: returns `{ authorizationUrl, expiresIn, scope }`. Accepts `origin: "desktop"` for deep-link return and uses `prompt=consent`. Returns `400` with `LINEAR_BROKER_NOT_CONFIGURED` or `LINEAR_CLIENT_ID_MISSING` when unconfigured.
 - `POST /api/linear/auth/activate`: `{ organizationId }` switches the current workspace (`400` if missing, `404` if unknown).
 - `DELETE /api/linear/auth`: revokes the current workspace refresh token when present and removes only that workspace; other workspaces and mappings remain.
@@ -37,7 +37,7 @@ Shared UI uses `/api/tracker/linear/*` (`../trackers/DOCUMENTATION.md`). The leg
 - `POST /api/linear/issues/update`: `{ id, stateId }` resolves identifier/URL to UUID and updates state (`400` on missing/invalid inputs; 401 drops only that workspace).
 - `GET /api/linear/mapping` / `PUT /api/linear/mapping`: reads or replaces `{ defaultProjectPath, teamProjectPaths }`. Missing mapping file is empty; malformed file is `500`.
 - `GET /api/linear/preferences` / `PUT /api/linear/preferences`: reads or sets `{ sessionComments: boolean }` (`400` on non-boolean).
-- `POST /api/linear/session-status`: `{ kind, sessionId, issueIdentifier?, sessionOrigin? }` (`started` requires `issueIdentifier`; `completed`/`failure` reuse the stored issue/origin; deduplicated up to 500 sessions). Checks disconnected (`{ connected: false }`), disabled (`skipped: 'disabled'`), and public origin (`skipped: 'origin-not-public'`, rejecting loopback, private LAN, CGNAT, link-local, single-label hosts, and deep links). Comment body is `[OpenChamber session started|completed|failed](url)` without titles so brackets cannot break Markdown links.
+- `POST /api/linear/session-status`: `{ kind, sessionId, issueIdentifier?, sessionOrigin? }` (`started` requires `issueIdentifier`; `completed`/`failure` reuse the stored issue/origin; deduplicated up to 500 sessions). Checks disconnected (`{ connected: false }`), disabled (`skipped: 'disabled'`), and public origin (`skipped: 'origin-not-public'`, rejecting loopback, private LAN, CGNAT, link-local, single-label hosts, and deep links). Comment body is `[OhPiChamber session started|completed|failed](url)` without titles so brackets cannot break Markdown links.
 
 ## Invariants
 
@@ -50,18 +50,18 @@ Shared UI uses `/api/tracker/linear/*` (`../trackers/DOCUMENTATION.md`). The leg
 
 ## Auth storage and config
 
-All storage files live in `$OPENCHAMBER_DATA_DIR` (default `~/.config/ohpichamber`), written atomically with best-effort `0o600` permissions (so platforms without POSIX mode support still complete writes):
+All storage files live in `$OHPICHAMBER_DATA_DIR` (default `~/.config/ohpichamber`), written atomically with best-effort `0o600` permissions (so platforms without POSIX mode support still complete writes):
 
 - `linear-auth.json`: `{ workspaces: [{ accessToken, refreshToken, user, organization, workspaceId, current, authorizedAt, ... }] }`. `workspaceId` is organization id, `user:<id>`, or `legacy`. Legacy single-object files rewrite to this shape on read.
 - `linear-mapping.json`: `{ workspaces: { [workspaceId]: { defaultProjectPath, teamProjectPaths } } }`.
 - `linear-session-status.json`: newest 500 session records.
 
 Configuration precedence (env → `settings.json` → default):
-- Client ID: `OPENCHAMBER_LINEAR_CLIENT_ID` → `linearClientId` → built-in default.
-- Client secret (optional with PKCE): `OPENCHAMBER_LINEAR_CLIENT_SECRET` → `linearClientSecret`.
-- Scopes: `OPENCHAMBER_LINEAR_SCOPES` → `linearScopes` → `read,write,comments:create`.
+- Client ID: `OHPICHAMBER_LINEAR_CLIENT_ID` → `linearClientId` → built-in default.
+- Client secret (optional with PKCE): `OHPICHAMBER_LINEAR_CLIENT_SECRET` → `linearClientSecret`.
+- Scopes: `OHPICHAMBER_LINEAR_SCOPES` → `linearScopes` → `read,write,comments:create`.
 - Session comments: `linearSessionComments` boolean (default off; written via `PUT /api/linear/preferences`).
-- Broker / redirect: `OPENCHAMBER_LINEAR_BROKER_URL` → `linearBrokerUrl` → none; `OPENCHAMBER_LINEAR_REDIRECT_URI` → `linearRedirectUri` → `<broker-url>/callback`. See [`OAUTH-BROKER-HANDOFF.md`](./OAUTH-BROKER-HANDOFF.md) for the self-hosted broker contract and `400`/`status` responses when unconfigured.
+- Broker / redirect: `OHPICHAMBER_LINEAR_BROKER_URL` → `linearBrokerUrl` → none; `OHPICHAMBER_LINEAR_REDIRECT_URI` → `linearRedirectUri` → `<broker-url>/callback`. See [`OAUTH-BROKER-HANDOFF.md`](./OAUTH-BROKER-HANDOFF.md) for the self-hosted broker contract and `400`/`status` responses when unconfigured.
 
 ## OAuth contract
 

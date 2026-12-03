@@ -21,7 +21,7 @@ interface SourceControlProviderRegistryState {
   resetForRuntimeSwitch: (runtimeKey: string) => void;
 }
 
-const snapshot = createRuntimeListSnapshot('openchamber.sourceControlProviders.v1', sourceControlProviderListSchema);
+const snapshot = createRuntimeListSnapshot('ohpichamber.sourceControlProviders.v1', sourceControlProviderListSchema);
 
 const listState = (runtimeKey: string, descriptors: readonly SourceControlProviderDescriptor[]) => ({
   ordered: descriptors,

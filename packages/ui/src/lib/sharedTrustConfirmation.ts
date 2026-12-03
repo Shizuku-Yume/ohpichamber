@@ -1,5 +1,5 @@
 
-import { fetchProjectSetup, getProjectSetup, updateProjectSetup, type ProjectRef, type ProjectSetup } from './openchamberConfig';
+import { fetchProjectSetup, getProjectSetup, updateProjectSetup, type ProjectRef, type ProjectSetup } from './ohpichamberConfig';
 
 export type SharedTrustChoice = 'trust' | 'skip' | 'cancel';
 

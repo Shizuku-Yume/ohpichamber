@@ -7,7 +7,7 @@ import { formatShortcutForDisplay } from '@/lib/shortcuts/bindings';
 import { getEffectiveShortcutCombo } from '@/lib/shortcuts/schema';
 
 import type { SourceControlProvider } from '@/lib/api/types';
-import type { SessionMode } from '@openchamber/agent-contract';
+import type { SessionMode } from '@ohpichamber/agent-contract';
 import React from 'react';
 
 import { ComposerDictation } from '@/components/dictation/ComposerDictation';

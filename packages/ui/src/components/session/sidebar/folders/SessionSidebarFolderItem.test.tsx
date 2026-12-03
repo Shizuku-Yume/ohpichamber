@@ -2,7 +2,7 @@ import { act } from 'react';
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { I18nProvider } from '@/lib/i18n';
 import { replaceGlobalSessionStatusById } from '@/sync/global-session-status';
 import { useNotificationStore } from '@/sync/notification-store';
@@ -40,7 +40,7 @@ test('a collapsed virtual folder shows live and unread descendants without mount
   // The fork reads unread from the session record's own watermark: `lastIdleAt`
   // is when a turn ended, `viewedAt` the last ending a viewer saw.
   const unreadMetadata = (lastIdleAt: number): Session['metadata'] => ({
-    openchamber: { workbench: { lastIdleAt } },
+    ohpichamber: { workbench: { lastIdleAt } },
   });
   const sessions = [{ session: session('parent'), worktree: null, children: [{ session: session('child', 'parent'), worktree: null, children: [] }] }];
   const render = (isCollapsed = true, archivedBucket = false) => root.render(

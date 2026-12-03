@@ -1,4 +1,4 @@
-import type { Part, TextPart, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { Part, TextPart, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { toolBaseName } from '@/lib/toolPresentation';
 import { filterVisibleParts, isEmptyTextPart } from '../../message/partUtils';
 import { isSettledAsk, isShownInPlace } from '../../message/parts/pageRenderView';

@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { TurnDiffSchema, type TurnDiff, type TurnDiffFile } from '@openchamber/agent-contract';
+import { TurnDiffSchema, type TurnDiff, type TurnDiffFile } from '@ohpichamber/agent-contract';
 import type { GitStatus } from '@/lib/api/types';
 import { clearCanonicalTurnDiffCache } from '@/hooks/useCanonicalTurnDiff';
 

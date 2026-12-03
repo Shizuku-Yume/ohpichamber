@@ -2,7 +2,7 @@
 
 
 
-import type { JsonValue, ToolCallPart } from '@openchamber/agent-contract';
+import type { JsonValue, ToolCallPart } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 import {

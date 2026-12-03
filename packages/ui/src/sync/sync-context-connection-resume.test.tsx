@@ -6,7 +6,7 @@ import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from '@/li
 import { resetWorkspaceDirectories } from '@/stores/globalSessions';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
-import type { SessionSnapshot, Subagent } from '@openchamber/agent-contract';
+import type { SessionSnapshot, Subagent } from '@ohpichamber/agent-contract';
 import { useSubagentsStore } from '@/stores/useSubagentsStore';
 import { useSessionUIStore } from './session-ui-store';
 import { ChildStoreManager } from './child-store';

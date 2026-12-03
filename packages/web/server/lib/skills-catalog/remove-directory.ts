@@ -4,7 +4,7 @@ import path from 'path';
 
 const RETRY_DELAYS_MS = [250, 500, 1000, 2000];
 
-const CATALOG_FOLDER_PATTERN = /^openchamber-(vscode-)?skills-(scan|install)-/;
+const CATALOG_FOLDER_PATTERN = /^ohpichamber-(vscode-)?skills-(scan|install)-/;
 
 const STALE_AFTER_MS = 60 * 60 * 1000;
 

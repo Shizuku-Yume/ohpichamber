@@ -2,12 +2,12 @@ import { promises as fs, type Stats } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import * as C from '@openchamber/agent-contract';
-import { HostSkillSourceOperationSchema, type HostSkillSourceResult } from '@openchamber/agent-service/private-protocol';
+import * as C from '@ohpichamber/agent-contract';
+import { HostSkillSourceOperationSchema, type HostSkillSourceResult } from '@ohpichamber/agent-service/private-protocol';
 
 const RelativePath = C.FileResourcePathSchema;
 const Scope = C.FileResourceScopeSchema;
-const StageName = z.string().regex(/^\.openchamber-skill-(?:stage|backup)-[a-f0-9-]+$/);
+const StageName = z.string().regex(/^\.ohpichamber-skill-(?:stage|backup)-[a-f0-9-]+$/);
 const WriteOperationSchema = z.strictObject({ kind: z.literal('write'), target: RelativePath, content: z.string() });
 const DeleteOperationSchema = z.strictObject({ kind: z.literal('delete'), target: RelativePath });
 const RenameOperationSchema = z.strictObject({ kind: z.literal('rename'), target: RelativePath, destination: RelativePath });
@@ -115,7 +115,7 @@ async function confined(root: string, relative: string, createParents = false): 
 }
 
 async function atomicWrite(target: string, content: string): Promise<void> {
-  const temporary = path.join(path.dirname(target), `.openchamber-${randomUUID()}.tmp`);
+  const temporary = path.join(path.dirname(target), `.ohpichamber-${randomUUID()}.tmp`);
   try {
     const original = await exists(target);
     const handle = await fs.open(temporary, 'wx', original?.isFile() ? original.mode & 0o777 : 0o600);
@@ -152,7 +152,7 @@ export function createSkillFileOwner({ service }: SkillFileOwnerOptions) {
     const root = path.join(selectedRoot, relative);
     let ledger: string | null;
     try {
-      ledger = await confined(selectedRoot, selection === 'workspace' ? '.omp/.openchamber-skill-source.json' : '.openchamber-skill-source.json');
+      ledger = await confined(selectedRoot, selection === 'workspace' ? '.omp/.ohpichamber-skill-source.json' : '.ohpichamber-skill-source.json');
     } catch (error) {
       if (!(error instanceof SkillFileError && error.code === 'UNAUTHORIZED')) throw error;
       ledger = null;
@@ -223,7 +223,7 @@ export function createSkillFileOwner({ service }: SkillFileOwnerOptions) {
     const entries = await fs.readdir(relative ? await confined(root, relative) : root, { withFileTypes: true });
     const files: string[] = [];
     for (const entry of entries) {
-      if (entry.isSymbolicLink() || entry.name.startsWith('.openchamber-')) continue;
+      if (entry.isSymbolicLink() || entry.name.startsWith('.ohpichamber-')) continue;
       const child = relative ? `${relative}/${entry.name}` : entry.name;
       if (entry.isDirectory()) files.push(...await walk(root, child));
       else if (entry.isFile()) files.push(child);
@@ -326,8 +326,8 @@ export function createSkillFileOwner({ service }: SkillFileOwnerOptions) {
         if (await exists(await confined(owner.root, name)) && !installation.overwrite) {
           throw new SkillFileError(409, 'CATALOG_CONFLICT', 'A skill already exists at this destination.');
         }
-        const staging = `.openchamber-skill-stage-${randomUUID()}`;
-        const backup = `.openchamber-skill-backup-${randomUUID()}`;
+        const staging = `.ohpichamber-skill-stage-${randomUUID()}`;
+        const backup = `.ohpichamber-skill-backup-${randomUUID()}`;
         replacements.push({ target: name, staging, backup });
         await fs.cp(installation.stagingDirectory, await confined(path.dirname(owner.root), staging), {
           recursive: true,

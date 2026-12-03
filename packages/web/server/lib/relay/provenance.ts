@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import { isString } from '../shared/guards.js';
 
-export const RELAY_PROOF_HEADER = 'x-openchamber-relay-proof';
+export const RELAY_PROOF_HEADER = 'x-ohpichamber-relay-proof';
 
 const proof = randomBytes(32).toString('base64url');
 const proofBytes = Buffer.from(proof, 'utf8');

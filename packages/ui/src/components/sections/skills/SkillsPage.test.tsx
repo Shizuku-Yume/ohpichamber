@@ -1,6 +1,6 @@
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { OmpSettingsState } from '@openchamber/agent-contract';
+import type { OmpSettingsState } from '@ohpichamber/agent-contract';
 import type { DiscoveredSkill } from '@/stores/useSkillsStore';
 
 const browser = new Window({ url: 'http://localhost/' });

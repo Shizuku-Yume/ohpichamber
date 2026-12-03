@@ -1,5 +1,5 @@
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { ConversationMetadata } from '@/lib/search/conversationSearch';
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { NestedSessionAssociation } from '@/lib/worktrees/nestedSessionAssociation';

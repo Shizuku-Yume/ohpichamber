@@ -13,7 +13,7 @@ let dataDir;
 
 beforeEach(() => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-cli-paths-'));
-  vi.stubEnv('OPENCHAMBER_DATA_DIR', dataDir);
+  vi.stubEnv('OHPICHAMBER_DATA_DIR', dataDir);
 });
 
 afterEach(() => {

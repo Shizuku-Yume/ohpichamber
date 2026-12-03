@@ -24,7 +24,7 @@ description: Налаштуйте OhPiChamber коректно за Nginx, Nginx
   - `/api/global/event/ws`
 - SSE без буферизації:
   - `/api/agent/v1/sessions/:sessionId/events`
-  - `/api/openchamber/events`
+  - `/api/ohpichamber/events`
   - `/api/notifications/stream`
 - Великі тіла запитів для вкладень і файлових операцій
 - Довгі таймаути читання для живих потоків і термінальних сесій
@@ -36,7 +36,7 @@ description: Налаштуйте OhPiChamber коректно за Nginx, Nginx
 - Вимкніть gzip на проксі, якщо OhPiChamber уже стискає відповіді.
 - Тримайте стиснення увімкненим лише в одному шарі.
 - Передавайте звичайні проксі-заголовки, як-от `Host`, `X-Forwarded-For` та `X-Forwarded-Proto`.
-- Якщо проксі працює на іншій машині чи в іншому контейнері, додайте його адресу в [`OPENCHAMBER_TRUSTED_PROXIES`](/uk/environment/#openchamber_trusted_proxies). Інакше всі, хто за ним, ділять один ліміт невдалих спроб входу.
+- Якщо проксі працює на іншій машині чи в іншому контейнері, додайте його адресу в [`OHPICHAMBER_TRUSTED_PROXIES`](/uk/environment/#ohpichamber_trusted_proxies). Інакше всі, хто за ним, ділять один ліміт невдалих спроб входу.
 - Збільшіть ліміти розміру тіла, якщо користувачі завантажують файли.
 
 ## Швидкий чеклист
@@ -88,7 +88,7 @@ server {
         proxy_send_timeout 3600s;
     }
 
-    location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+    location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Accept "text/event-stream";
         proxy_set_header Cache-Control "no-cache";
@@ -148,7 +148,7 @@ location ~ ^/api/(terminal/ws|dictation/ws|guests/[^/]+/surface/ws|dev-tunnel|ev
     proxy_connect_timeout 30s;
 }
 
-location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Accept "text/event-stream";
     proxy_set_header Cache-Control "no-cache";
@@ -187,7 +187,7 @@ location / {
 
 ### Потокові відповіді, сповіщення або живий статус зависають чи не оновлюються
 
-- SSE-маршрут (`/api/agent/v1/sessions/:sessionId/events`, `/api/openchamber/events` або `/api/notifications/stream`) буферизується або кешується
+- SSE-маршрут (`/api/agent/v1/sessions/:sessionId/events`, `/api/ohpichamber/events` або `/api/notifications/stream`) буферизується або кешується
 - відсутній `X-Accel-Buffering "no"`
 
 ### Завантаження файлів не вдається

@@ -9,7 +9,7 @@ import type { ComposerReference } from './composerReferences';
 
 type SharedPageReference = Extract<ComposerReference, { kind: 'shared-page' }>;
 
-const STORAGE_KEY = 'openchamber.sharedPageChips.v1';
+const STORAGE_KEY = 'ohpichamber.sharedPageChips.v1';
 const MAX_DRAFTS = 50;
 
 const storedChipSchema = z.object({

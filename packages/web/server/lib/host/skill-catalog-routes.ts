@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import * as C from '@openchamber/agent-contract';
+import * as C from '@ohpichamber/agent-contract';
 import type { ExpressFactory, Router } from '../shared/http-contracts.js';
 import type { SkillCatalogOwner } from './skill-catalog-owner.js';
 import { SkillFileError, type SkillFileErrorCode, type SkillFileScope } from './skill-file-owner.js';

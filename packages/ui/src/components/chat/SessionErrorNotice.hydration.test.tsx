@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { SessionSnapshot } from '@openchamber/agent-contract';
+import type { SessionSnapshot } from '@ohpichamber/agent-contract';
 import type { StoreApi } from 'zustand';
 import { I18nProvider } from '@/lib/i18n';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';

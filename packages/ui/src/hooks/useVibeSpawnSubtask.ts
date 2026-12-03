@@ -1,5 +1,5 @@
 import React from 'react';
-import type { JsonValue, Subagent } from '@openchamber/agent-contract';
+import type { JsonValue, Subagent } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { useSubagentsStore } from '@/stores/useSubagentsStore';
 

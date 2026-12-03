@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { formatSessionAsMarkdown } from './exportSession';
 
 const message = (messageId: string, role: Message['role'], content: string, createdAt = 1): Message => ({

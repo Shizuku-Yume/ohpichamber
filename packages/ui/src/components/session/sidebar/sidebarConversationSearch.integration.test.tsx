@@ -60,7 +60,7 @@ beforeEach(async () => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
       if (url.pathname === '/api/fs/home') return Response.json({ home: '/fixture', chatsRoot: '/fixture/chats' });
       if (url.pathname === '/api/config/settings') return Response.json({});
-      if (!url.pathname.startsWith('/api/openchamber/message-search/')) return new Response(null, { status: 404 });
+      if (!url.pathname.startsWith('/api/ohpichamber/message-search/')) return new Response(null, { status: 404 });
       requests.push(url);
       if (failRequest) throw new Error('offline');
       return Response.json(url.searchParams.get('lifecycle') === 'archived' ? archivedResponse : response);
@@ -94,7 +94,7 @@ sessions[1]!.archivedAt = 2;
 const archivedSessions = Array.from({ length: 7 }, (_, index) => canonicalSession(`old-${index}`, '/repo/a', { title: `Legacy plan ${index}`, archivedAt: 2 }));
 const projects = fixture.sections.map((section) => section.project);
 const worktrees = new Map<string, WorktreeMetadata[]>();
-const windowsChatDirectory = String.raw`C:\Users\example\.config\openchamber\chats\2026-10-13\session-1a2b3c4d`;
+const windowsChatDirectory = String.raw`C:\Users\example\.config\ohpichamber\chats\2026-10-13\session-1a2b3c4d`;
 const knownDirectories = new Set(['/repo/a', '/repo/b', windowsChatDirectory]);
 
 // The collection's own wiring: scope, metadata, the shared hook, the row model, the rows.

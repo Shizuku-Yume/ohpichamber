@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Agent } from '@openchamber/agent-contract';
+import type { Agent } from '@ohpichamber/agent-contract';
 import { dict, type I18nKey } from '@/lib/i18n/messages/en';
 import { dict as esDict } from '@/lib/i18n/messages/es';
 import { formatEffortLabel, getAgentDisplayName } from './mobileControlsUtils';

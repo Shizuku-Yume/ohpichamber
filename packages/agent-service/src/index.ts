@@ -24,7 +24,7 @@ type IpcMessage = Parameters<NonNullable<typeof process.send>>[0];
 
 const DIAGNOSTIC_LEVELS = { off: 0, error: 1, warn: 2, info: 3 } as const;
 const DiagnosticLevelSchema = z.enum(['off', 'error', 'warn', 'info']);
-const requestedDiagnosticLevel = DiagnosticLevelSchema.safeParse(process.env.OPENCHAMBER_AGENT_DIAGNOSTICS_LEVEL ?? 'error');
+const requestedDiagnosticLevel = DiagnosticLevelSchema.safeParse(process.env.OHPICHAMBER_AGENT_DIAGNOSTICS_LEVEL ?? 'error');
 const diagnosticLevel = DIAGNOSTIC_LEVELS[requestedDiagnosticLevel.success ? requestedDiagnosticLevel.data : 'error'];
 
 export const redactDiagnostic = (message: string): string => message

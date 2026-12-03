@@ -1,6 +1,6 @@
 import React from 'react';
 import { toast } from 'sonner';
-import type { SessionMode } from '@openchamber/agent-contract';
+import type { SessionMode } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { Icon } from '@/components/icon/Icon';
 import type { IconName } from '@/components/icon/icons';

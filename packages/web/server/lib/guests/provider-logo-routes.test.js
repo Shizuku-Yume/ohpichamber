@@ -22,12 +22,12 @@ const installed = async () => {
   await fs.mkdir(packageRoot);
   await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({
     name: 'logos', version: '1.0.0',
-    openchamber: { apiVersion: 1, contributes: { panel: { id: 'logos', name: 'Logos', icon: 'cup' }, providerLogos: { acme: 'acme.svg', other: 'acme.png' } } },
+    ohpichamber: { apiVersion: 1, contributes: { panel: { id: 'logos', name: 'Logos', icon: 'cup' }, providerLogos: { acme: 'acme.svg', other: 'acme.png' } } },
   }));
   await fs.writeFile(path.join(packageRoot, 'acme.svg'), SVG);
   await fs.writeFile(path.join(packageRoot, 'acme.png'), 'png-bytes');
   const app = express();
-  registerGuestRoutes(app, { openchamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', onGuestsChanged: () => {} });
+  registerGuestRoutes(app, { ohpichamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', onGuestsChanged: () => {} });
   await request(app).post('/api/guests').send({ path: packageRoot }).expect(201);
   return app;
 };

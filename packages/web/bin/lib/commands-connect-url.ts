@@ -101,7 +101,7 @@ function createSettingsAccessors() {
   return createSettingsAccessorsModule({
     fsPromises: fs.promises,
     path,
-    dataDir: getOpenChamberDataDir(),
+    dataDir: getOhPiChamberDataDir(),
     settingsFileName: 'settings.json',
   });
 }
@@ -143,7 +143,7 @@ async function buildRelayPairingCandidate(): Promise<{
   const relayKeyStore = createRelayKeyStore({
     fsPromises: fs.promises,
     path,
-    dataDir: getOpenChamberDataDir(),
+    dataDir: getOhPiChamberDataDir(),
     readSettingsFromDiskMigrated: async (): Promise<RelayLegacySettings> => {
       const loaded = await accessors.readSettingsFromDiskMigrated();
       return parseJsonObject(loaded) ?? {};
@@ -168,7 +168,7 @@ async function buildRelayPairingCandidate(): Promise<{
 }
 
 function createCliPairingRuntime() {
-  const dataDir = getOpenChamberDataDir();
+  const dataDir = getOhPiChamberDataDir();
   const remoteClientAuthRuntime = createRemoteClientAuthRuntime({
     fsPromises: fs.promises,
     path,
@@ -215,7 +215,7 @@ async function resolveConnectUrlServerUrl(options: ConnectUrlOptions & { port: n
   source: 'configured-host' | 'loopback-fallback' | 'lan-detected';
 }> {
   let hostOverride: JsonValue | undefined = options.host;
-  if (!isString(hostOverride) && !process.env.OPENCHAMBER_HOST) {
+  if (!isString(hostOverride) && !process.env.OHPICHAMBER_HOST) {
     const storedRaw = readInstanceOptions(await getInstanceFilePath(options.port));
     const storedOptions = hasInstanceFields(storedRaw) ? storedRaw : null;
     if (isString(storedOptions?.host) && storedOptions.host.trim()) {
@@ -278,9 +278,9 @@ function normalizeServerUrlForConnection(value: string | null | undefined): stri
   }
 }
 
-function getOpenChamberDataDir(): string {
-  return process.env.OPENCHAMBER_DATA_DIR
-    ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+function getOhPiChamberDataDir(): string {
+  return process.env.OHPICHAMBER_DATA_DIR
+    ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
     : path.join(os.homedir(), '.config', 'ohpichamber');
 }
 
@@ -308,7 +308,7 @@ function createConnectUrlCommand({ serveCommand }: ConnectUrlCommandDependencies
     const relay = await buildRelayPairingCandidate();
     if (options.relay && !relay.candidate) {
       throw new TunnelCliError(
-        'No relay URL is configured. Set OPENCHAMBER_RELAY_URL or privateRelay.relayUrl in settings.json.',
+        'No relay URL is configured. Set OHPICHAMBER_RELAY_URL or privateRelay.relayUrl in settings.json.',
         EXIT_CODE.USAGE_ERROR,
       );
     }

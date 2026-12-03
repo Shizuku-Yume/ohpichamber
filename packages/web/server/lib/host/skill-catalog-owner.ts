@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import * as C from '@openchamber/agent-contract';
+import * as C from '@ohpichamber/agent-contract';
 import type { EnterprisePolicyOptions } from '../enterprise-mode.js';
 import type { SettingsDocument } from '../settings/settings-helpers.js';
 import type { NormalizedSkillCatalog } from '../settings/settings-normalization-runtime.js';

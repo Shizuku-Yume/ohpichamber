@@ -11,11 +11,11 @@ import type {
   SourceControlMutationContext,
   SourceControlReadContext,
   UpdateChangeRequestInput,
-} from '@openchamber/ui/lib/api/types';
-import { SourceControlInstanceOtherProviderError } from '@openchamber/ui/lib/api/types';
-import type { RuntimeFetchOptions } from '@openchamber/ui/lib/runtime-fetch';
-import { buildManagedAccountOptions } from '@openchamber/ui/lib/source-control/identity';
-import { githubLikeDescriptor } from '@openchamber/ui/lib/source-control/providers/descriptor.fixture';
+} from '@ohpichamber/ui/lib/api/types';
+import { SourceControlInstanceOtherProviderError } from '@ohpichamber/ui/lib/api/types';
+import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
+import { buildManagedAccountOptions } from '@ohpichamber/ui/lib/source-control/identity';
+import { githubLikeDescriptor } from '@ohpichamber/ui/lib/source-control/providers/descriptor.fixture';
 import { configureWebTransportBinding, createWebSourceControlAPI, removeWebTransportBinding } from './source-control';
 
 const runtimeFetchMock = vi.fn(async (_input?: string, _init?: RuntimeFetchOptions): Promise<Response> => Response.json({}));
@@ -31,12 +31,12 @@ const readContext: SourceControlReadContext = {
 const mutationContext: SourceControlMutationContext<SourceControlExistingMutationTarget> = {
   ...readContext,
   idempotencyKey: 'mutation-1',
-  target: { project: { owner: 'openchamber', name: 'openchamber' }, number: 5, head: 'feature', base: 'main', headSha: 'abc123' },
+  target: { project: { owner: 'ohpichamber', name: 'ohpichamber' }, number: 5, head: 'feature', base: 'main', headSha: 'abc123' },
 };
 const createMutationContext: SourceControlMutationContext<SourceControlCreateMutationTarget> = {
   ...readContext,
   idempotencyKey: 'mutation-1',
-  target: { project: { owner: 'openchamber', name: 'openchamber' }, head: 'feature', base: 'main' },
+  target: { project: { owner: 'ohpichamber', name: 'ohpichamber' }, head: 'feature', base: 'main' },
 };
 
 interface MutationTestResult {
@@ -57,7 +57,7 @@ const mutationReceipt = (result: MutationTestResult = {}) => ({
     repositoryId: 'repo_one',
     bindingRevision: 4,
     primaryRemote: 'upstream',
-    project: { id: 'R_1', owner: 'openchamber', name: 'openchamber' },
+    project: { id: 'R_1', owner: 'ohpichamber', name: 'ohpichamber' },
     number: 5,
     head: 'feature',
     base: 'main',
@@ -553,7 +553,7 @@ describe('createWebSourceControlAPI', () => {
         ...githubIdentity,
         id: 'openchamber/openchamber#17',
         number: 17,
-        project: githubProject('openchamber', 'openchamber'),
+        project: githubProject('ohpichamber', 'ohpichamber'),
         title: 'Migrate source control',
         url: 'https://github.com/openchamber/openchamber/issues/17',
         state: 'open',
@@ -562,7 +562,7 @@ describe('createWebSourceControlAPI', () => {
       }],
       page: 2,
       hasMore: true,
-      incompleteProjectIds: ['upstream/openchamber'],
+      incompleteProjectIds: ['upstream/ohpichamber'],
     }));
 
     const result = await createWebSourceControlAPI({ fetch: runtimeFetchMock })
@@ -591,8 +591,8 @@ describe('createWebSourceControlAPI', () => {
           provider: 'github',
           instance: 'github.com',
           id: 'openchamber/openchamber',
-          owner: 'openchamber',
-          name: 'openchamber',
+          owner: 'ohpichamber',
+          name: 'ohpichamber',
           url: 'https://github.com/openchamber/openchamber',
         },
         title: 'Migrate source control',
@@ -609,7 +609,7 @@ describe('createWebSourceControlAPI', () => {
       }],
       page: 2,
       hasMore: true,
-      incompleteProjectIds: ['upstream/openchamber'],
+      incompleteProjectIds: ['upstream/ohpichamber'],
     });
   });
 
@@ -622,30 +622,30 @@ describe('createWebSourceControlAPI', () => {
       .mockResolvedValueOnce(Response.json({ branches: ['main'] }));
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
 
-    await expect(api.issueGet(readContext, 17, { owner: 'openchamber', name: 'openchamber' })).resolves.toBeNull();
-    await expect(api.issueComments(readContext, 17, { owner: 'openchamber', name: 'openchamber' })).resolves.toEqual([]);
+    await expect(api.issueGet(readContext, 17, { owner: 'ohpichamber', name: 'ohpichamber' })).resolves.toBeNull();
+    await expect(api.issueComments(readContext, 17, { owner: 'ohpichamber', name: 'ohpichamber' })).resolves.toEqual([]);
     await expect(api.projectUpstream(readContext)).resolves.toEqual({
       identity: { provider: 'github', instance: 'github.com' }, isFork: false, upstream: null,
     });
-    await expect(api.projectBranches(readContext, 'openchamber', 'openchamber')).resolves.toEqual(['main']);
+    await expect(api.projectBranches(readContext, 'ohpichamber', 'ohpichamber')).resolves.toEqual(['main']);
 
     const base = {
       instance: 'github.com', directory: '/workspace/a b', repositoryId: 'repo_one', accountId: 'github.com#7',
       bindingRevision: '4', primaryRemote: 'upstream',
     };
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(1, '/api/source-control/github/issues/get', {
-      query: new URLSearchParams({ ...base, number: '17', owner: 'openchamber', repo: 'openchamber' }),
+      query: new URLSearchParams({ ...base, number: '17', owner: 'ohpichamber', repo: 'ohpichamber' }),
       headers: { Accept: 'application/json' },
     });
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(2, '/api/source-control/github/issues/comments', {
-      query: new URLSearchParams({ ...base, number: '17', owner: 'openchamber', repo: 'openchamber' }),
+      query: new URLSearchParams({ ...base, number: '17', owner: 'ohpichamber', repo: 'ohpichamber' }),
       headers: { Accept: 'application/json' },
     });
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(3, '/api/source-control/github/repo/upstream', {
       query: new URLSearchParams(base), headers: { Accept: 'application/json' },
     });
     expect(runtimeFetchMock).toHaveBeenNthCalledWith(4, '/api/source-control/github/repo/branches', {
-      query: new URLSearchParams({ ...base, owner: 'openchamber', repo: 'openchamber' }),
+      query: new URLSearchParams({ ...base, owner: 'ohpichamber', repo: 'ohpichamber' }),
       headers: { Accept: 'application/json' },
     });
   });
@@ -948,7 +948,7 @@ describe('createWebSourceControlAPI', () => {
       items: [],
       page: 2,
       hasMore: false,
-      incompleteProjectIds: ['upstream/openchamber'],
+      incompleteProjectIds: ['upstream/ohpichamber'],
     }));
     const context = {
       ...identity,
@@ -960,7 +960,7 @@ describe('createWebSourceControlAPI', () => {
     };
 
     await expect(createWebSourceControlAPI({ fetch: runtimeFetchMock }).changeRequestsList(context, { page: 2, query: 'fix' }))
-      .resolves.toEqual({ items: [], page: 2, hasMore: false, incompleteProjectIds: ['upstream/openchamber'] });
+      .resolves.toEqual({ items: [], page: 2, hasMore: false, incompleteProjectIds: ['upstream/ohpichamber'] });
 
     expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/github/pulls/list', {
       query: new URLSearchParams({
@@ -975,12 +975,12 @@ describe('createWebSourceControlAPI', () => {
     runtimeFetchMock.mockResolvedValueOnce(Response.json({
       identity: githubIdentity,
       fetchedAt: 42,
-      project: githubProject('openchamber', 'openchamber'),
+      project: githubProject('ohpichamber', 'ohpichamber'),
       changeRequest: {
         ...githubIdentity,
         id: 'openchamber/openchamber#4',
         number: 4,
-        project: githubProject('openchamber', 'openchamber'),
+        project: githubProject('ohpichamber', 'ohpichamber'),
         title: 'Generic adapter',
         body: 'Body',
         url: 'https://github.com/openchamber/openchamber/pull/4',
@@ -1012,13 +1012,13 @@ describe('createWebSourceControlAPI', () => {
     const result = await createWebSourceControlAPI({ fetch: runtimeFetchMock }).changeRequestContext(
       { ...identity, directory: '/workspace', repositoryId: 'repo_one', accountId: 'github.com#7', bindingRevision: 4, primaryRemote: 'upstream' },
       4,
-      { includeDiff: true, includeCIDetails: true, project: { owner: 'openchamber', name: 'openchamber' } },
+      { includeDiff: true, includeCIDetails: true, project: { owner: 'ohpichamber', name: 'ohpichamber' } },
     );
 
     expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/github/pulls/context', {
       query: new URLSearchParams({
         instance: 'github.com', directory: '/workspace', repositoryId: 'repo_one', accountId: 'github.com#7', bindingRevision: '4',
-        primaryRemote: 'upstream', number: '4', diff: '1', checkDetails: '1', owner: 'openchamber', repo: 'openchamber',
+        primaryRemote: 'upstream', number: '4', diff: '1', checkDetails: '1', owner: 'ohpichamber', repo: 'ohpichamber',
       }),
       headers: { Accept: 'application/json' },
     });
@@ -1092,9 +1092,9 @@ describe('createWebSourceControlAPI', () => {
   it('rejects malformed nested GitHub check details', async () => {
     runtimeFetchMock.mockResolvedValueOnce(Response.json({
       identity: githubIdentity,
-      project: githubProject('openchamber', 'openchamber'),
+      project: githubProject('ohpichamber', 'ohpichamber'),
       changeRequest: {
-        ...githubIdentity, id: 'openchamber/openchamber#4', number: 4, project: githubProject('openchamber', 'openchamber'),
+        ...githubIdentity, id: 'openchamber/openchamber#4', number: 4, project: githubProject('ohpichamber', 'ohpichamber'),
         title: 'Generic adapter', url: 'https://github.com/openchamber/openchamber/pull/4',
         state: 'open', draft: false, base: 'main', head: 'source-control',
       },
@@ -1110,7 +1110,7 @@ describe('createWebSourceControlAPI', () => {
     await expect(createWebSourceControlAPI({ fetch: runtimeFetchMock }).changeRequestContext(
       { ...identity, directory: '/workspace', repositoryId: 'repo_one', accountId: 'github.com#7', bindingRevision: 4, primaryRemote: 'origin' },
       4,
-      { includeCIDetails: true, project: { owner: 'openchamber', name: 'openchamber' } },
+      { includeCIDetails: true, project: { owner: 'ohpichamber', name: 'ohpichamber' } },
     )).rejects.toThrow('invalid CI output');
   });
 
@@ -1276,7 +1276,7 @@ describe('createWebSourceControlAPI', () => {
       .mockResolvedValueOnce(Response.json({ connected: true, items: [{ id: 'octo', login: 'octo', avatarUrl: 'https://avatars/octo' }] }))
       .mockResolvedValueOnce(Response.json({ connected: false }))
       .mockResolvedValueOnce(Response.json({ connected: true, items: [{ id: 'octo', login: 'octo', avatarUrl: 'javascript:alert(1)' }] }));
-    const project = { owner: 'openchamber', repo: 'openchamber' };
+    const project = { owner: 'ohpichamber', repo: 'ohpichamber' };
 
     await api.changeRequestSetLabels({ ...mutationContext, labels: ['bug'] });
     await api.issueSetLabels({ ...mutationContext, labels: [] });
@@ -1299,7 +1299,7 @@ describe('createWebSourceControlAPI', () => {
     runtimeFetchMock
       .mockResolvedValueOnce(Response.json(mutationReceipt()))
       .mockResolvedValueOnce(Response.json({ connected: true, items: [{ id: 'octo', login: 'octo', avatarUrl: 'https://avatars/octo' }] }));
-    const project = { owner: 'openchamber', repo: 'openchamber' };
+    const project = { owner: 'ohpichamber', repo: 'ohpichamber' };
 
     await api.issueSetAssignees({ ...mutationContext, assignees: ['octo'] });
     await expect(api.referenceReviewers(readContext, project, 'assignee')).resolves.toEqual([{ id: 'octo', login: 'octo', avatarUrl: 'https://avatars/octo' }]);
@@ -1327,7 +1327,7 @@ describe('createWebSourceControlAPI', () => {
   });
 
   it('models create and existing mutation targets as distinct compile-time contracts', () => {
-    const project = { owner: 'openchamber', name: 'openchamber' };
+    const project = { owner: 'ohpichamber', name: 'ohpichamber' };
     const createTarget: SourceControlCreateMutationTarget = { project, head: 'feature', base: 'main' };
     const existingTarget: SourceControlExistingMutationTarget = { project, number: 5 };
     // @ts-expect-error create targets require a head

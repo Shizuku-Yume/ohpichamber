@@ -52,7 +52,7 @@ function Harness({ enabled }: { enabled?: boolean }) {
 }
 
 const requestSearch = () => act(async () => {
-  window.dispatchEvent(new CustomEvent('openchamber:sidebar-session-search'));
+  window.dispatchEvent(new CustomEvent('ohpichamber:sidebar-session-search'));
 });
 const field = (host: HTMLElement) => host.querySelector<HTMLInputElement>('[data-search-field]')!;
 const focusElsewhere = (host: HTMLElement) => act(async () => host.querySelector<HTMLButtonElement>('[data-elsewhere]')!.focus());

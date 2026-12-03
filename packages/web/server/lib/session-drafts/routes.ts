@@ -5,7 +5,7 @@ import type { Application } from '../shared/http-contracts.js';
 export interface SessionDraftDependencies {
   fsPromises: Pick<typeof import('node:fs/promises'), 'readFile' | 'mkdir' | 'writeFile' | 'rename' | 'unlink' | 'readdir' | 'rmdir'>;
   path: Pick<typeof import('node:path'), 'join' | 'resolve' | 'dirname'>;
-  openchamberDataDir: string;
+  ohpichamberDataDir: string;
   onChanged?: (updatedAt: number) => void;
   now?: () => number;
 }
@@ -100,13 +100,13 @@ export const registerSessionDraftRoutes = (app: Application, dependencies: Sessi
   const {
     fsPromises,
     path,
-    openchamberDataDir,
+    ohpichamberDataDir,
     onChanged = () => { },
     now = Date.now,
   } = dependencies;
 
-  const filePath = path.join(openchamberDataDir, FILE_NAME);
-  const attachmentRoot = path.join(openchamberDataDir, ATTACHMENT_DIRECTORY);
+  const filePath = path.join(ohpichamberDataDir, FILE_NAME);
+  const attachmentRoot = path.join(ohpichamberDataDir, ATTACHMENT_DIRECTORY);
   const draftFolder = (draftId: string) => {
     const folder = path.resolve(attachmentRoot, draftId);
     if (path.dirname(folder) !== path.resolve(attachmentRoot)) throw new Error('Invalid session draft id');

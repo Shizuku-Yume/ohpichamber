@@ -1,4 +1,4 @@
-import { modelRefInstanceKey } from '@openchamber/agent-contract';
+import { modelRefInstanceKey } from '@ohpichamber/agent-contract';
 import React from 'react';
 import {
  DndContext,
@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useModelPickerSectionsStore } from '@/stores/useModelPickerSectionsStore';
 import type { ModelMetadata } from '@/types';
-import type { ImageModel, Model, Provider } from '@openchamber/agent-contract';
+import type { ImageModel, Model, Provider } from '@ohpichamber/agent-contract';
 
 /**
  * The model fields the picker reads. Chat `Model` and `ImageModel` both carry
@@ -1001,7 +1001,7 @@ export const ModelPickerList = <TModel extends ModelPickerModel = Model>({
           <Icon name="draggable" className="size-3.5" />
          </button>
         ) : null}
-        {keyPrefix === 'leading' ? <Icon name="openchamber" className="h-3.5 w-3.5 flex-shrink-0" /> : null}
+        {keyPrefix === 'leading' ? <Icon name="ohpichamber" className="h-3.5 w-3.5 flex-shrink-0" /> : null}
         {showProviderLogo ? <ProviderLogo providerId={entry.providerId} className="h-3.5 w-3.5 flex-shrink-0" /> : null}
         <span id={`${rowId}-name`} className="font-medium truncate">{getModelDisplayName(entry.model)}</span>
         {/* Favorites and Recent show the provider as a logo only. */}

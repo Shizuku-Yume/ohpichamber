@@ -37,7 +37,7 @@ const useFollowedLabel = (): string => {
 const ContextWindowHeader: React.FC = () => {
   const { direction } = useI18n();
   const label = useFollowedLabel();
-  const macosMajor = globalThis.window?.__OPENCHAMBER_MACOS_MAJOR__ ?? 0;
+  const macosMajor = globalThis.window?.__OHPICHAMBER_MACOS_MAJOR__ ?? 0;
   const hasMacTrafficLights = Number.isFinite(macosMajor) && macosMajor > 0;
   const { usesFramelessChrome, side } = useDesktopWindowControlsLayout();
   const controlsAtStart = usesFramelessChrome && side === getInlineStartSide(direction);

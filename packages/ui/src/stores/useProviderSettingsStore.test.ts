@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
-import type { ModelCatalog, ProviderCatalog } from '@openchamber/agent-contract';
+import type { ModelCatalog, ProviderCatalog } from '@ohpichamber/agent-contract';
 import { subscribeToConfigChanges, type ConfigChangeEvent } from '@/lib/configSync';
 import { createProviderSettingsStore } from './useProviderSettingsStore';
 

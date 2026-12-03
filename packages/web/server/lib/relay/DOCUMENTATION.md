@@ -14,19 +14,19 @@ Traffic is modeled as three stacked layers. The relay understands only Layer 1; 
 
 1. **Relay routing (Layer 1)** — outbound WebSocket connections to the relay, connection brokering, and host authentication to the relay. The relay routes each client to the correct host and forwards frames verbatim.
 2. **End-to-end encryption (Layer 2)** — an authenticated encrypted channel established directly between client and host, keyed so the relay cannot participate. Built on standard WebCrypto primitives (ECDH key agreement + AEAD framing). The host's encryption public key is distributed to the client out-of-band via the pairing payload and is the client's trust anchor.
-3. **Tunnel multiplexing (Layer 3)** — because an OpenChamber client speaks many concurrent HTTP requests, an event stream (SSE), and WebSockets to one origin, the encrypted channel carries a small multiplexing protocol. It frames HTTP request/response (including streamed bodies) and WebSocket sub-streams so the whole app works over one encrypted connection.
+3. **Tunnel multiplexing (Layer 3)** — because an OhPiChamber client speaks many concurrent HTTP requests, an event stream (SSE), and WebSockets to one origin, the encrypted channel carries a small multiplexing protocol. It frames HTTP request/response (including streamed bodies) and WebSocket sub-streams so the whole app works over one encrypted connection.
 
 ## Entrypoints and structure
 
 Host side (`packages/web/server/lib/relay/`):
-- `service.ts` — relay config (enabled flag + URL), management routes (`GET /api/openchamber/relay/status`, `POST /api/openchamber/relay/{enable,disable,reset-identity}`), `isConfigured()`, `getPairingCandidate()`, and lifecycle wiring. Started only when enabled. A relay URL comes from `pinnedRelayUrl` (`relayUrl` in policy file or `OPENCHAMBER_RELAY_URL`; must be `ws://`/`wss://`) or `settings.privateRelay.relayUrl`. When `pinnedRelayUrl()` is set, it overrides the stored setting everywhere. Without a valid URL, `getStatus()` reports `relayUrl: null` and `state: 'disabled'`, `startIfEnabled()` / `reconcile()` dial nothing, `getPairingCandidate()` returns `null`, and `enable` rejects with 400. In enterprise mode (`../enterprise-mode.js`), the relay runs only with a pinned endpoint: `start()` refuses otherwise, `enable` returns 403, `getPairingCandidate()` returns `null`, and status sets `blockedByEnterprise: true`.
+- `service.ts` — relay config (enabled flag + URL), management routes (`GET /api/ohpichamber/relay/status`, `POST /api/ohpichamber/relay/{enable,disable,reset-identity}`), `isConfigured()`, `getPairingCandidate()`, and lifecycle wiring. Started only when enabled. A relay URL comes from `pinnedRelayUrl` (`relayUrl` in policy file or `OHPICHAMBER_RELAY_URL`; must be `ws://`/`wss://`) or `settings.privateRelay.relayUrl`. When `pinnedRelayUrl()` is set, it overrides the stored setting everywhere. Without a valid URL, `getStatus()` reports `relayUrl: null` and `state: 'disabled'`, `startIfEnabled()` / `reconcile()` dial nothing, `getPairingCandidate()` returns `null`, and `enable` rejects with 400. In enterprise mode (`../enterprise-mode.js`), the relay runs only with a pinned endpoint: `start()` refuses otherwise, `enable` returns 403, `getPairingCandidate()` returns `null`, and status sets `blockedByEnterprise: true`.
 - `identity.ts` — host signing keypair (shared with push relay; defines `serverId`) plus long-lived E2EE encryption keypair. Reused across restarts; rotated only by explicit `reset-identity`, which Settings offers when `identityConflict` is true (two `4001` evictions within 10 minutes). Resetting drops both keypairs via `key-store.ts`, bumps store `generation()` so both relay and push caches observe it, and restarts the host if running.
 - `signing-key.ts` — signing keypair and routing ID derivation, shared with notifications.
 - `key-store.ts` — stores both keypairs in `<data-dir>/relay-identity.json` (`0600`), never `settings.json` (migrating legacy keys out of `settings.json` once on first load). A key is minted only when neither file holds it; corrupt or unreadable files fail rather than minting a new identity.
 - `host-client.ts` — outbound control socket, per-client data sockets, reconnect/backoff, and E2EE responder handshake. `4001: Control replaced` waits 60 s before reconnecting (the relay also rate-limits >10 control reconnects/minute with HTTP 429). Control dials without an open within 15 s are terminated and redialed (Bun's `ws` ignores `handshakeTimeout`). Both dials honor `HTTPS_PROXY`/`HTTP_PROXY` and `NO_PROXY` (`*`, host/host:port, `.domain`, `*.domain`, IPv4 ranges; loopback is always direct). Data dials that fail to open within 5 s (doubling to 15 s) retry after 1 s (doubling to 8 s) while the client remains announced and the control socket is open; opened-then-closed data sockets are not retried. Control and data socket closes log at info level with code and lifetime (`[Relay] control socket closed`, `[Relay] data socket closed`). Control sockets also forward `{ type: 'share-state', shareId }` nudges to `onShareState` (`../share-pages/`).
-- `host-lock.ts` — cooperative host claim (`<data-dir>/relay-host.lock`, `{ pid, instance, host, refreshedAt }`) preventing concurrent hosts sharing a data dir from trading `4001` evictions. `service.ts` starts the host only when no live process holds the claim, otherwise entering `standby`, and a 30 s watcher refreshes held claims and takes over after a 2-minute grace window (`CLAIM_TAKEOVER_GRACE_MS`) when a claim lapses. Liveness requires `refreshedAt` under 90 s old and, on the same host, a live PID (`EPERM` counts as live). Explicit enable/pairing force-claims; `allowPassiveHost: false` (dev servers via `OPENCHAMBER_RELAY_HOST=off` or `OPENCHAMBER_ELECTRON_DEV`; overridden by `OPENCHAMBER_RELAY_HOST=on`) prevents passive startup/takeover.
-- `tunnel-host.ts` — decrypts tunnel frames, forwards allowlisted HTTP/SSE/WS over loopback, and streams responses back without following redirects or injecting credentials. Stamps `x-openchamber-relay-connection` and `provenance.ts` proof headers on forwarded requests/upgrades.
-- `provenance.ts` — per-process random `x-openchamber-relay-proof` secret. `consumeRelayProof` runs as the first `request` and `upgrade` listener (prepended after other prepended listeners), strips the header, and records verified requests in a `WeakSet` so `hasRelayProvenance(req)` distinguishes relay traffic without exposing the secret to downstream routes or proxies.
+- `host-lock.ts` — cooperative host claim (`<data-dir>/relay-host.lock`, `{ pid, instance, host, refreshedAt }`) preventing concurrent hosts sharing a data dir from trading `4001` evictions. `service.ts` starts the host only when no live process holds the claim, otherwise entering `standby`, and a 30 s watcher refreshes held claims and takes over after a 2-minute grace window (`CLAIM_TAKEOVER_GRACE_MS`) when a claim lapses. Liveness requires `refreshedAt` under 90 s old and, on the same host, a live PID (`EPERM` counts as live). Explicit enable/pairing force-claims; `allowPassiveHost: false` (dev servers via `OHPICHAMBER_RELAY_HOST=off` or `OHPICHAMBER_ELECTRON_DEV`; overridden by `OHPICHAMBER_RELAY_HOST=on`) prevents passive startup/takeover.
+- `tunnel-host.ts` — decrypts tunnel frames, forwards allowlisted HTTP/SSE/WS over loopback, and streams responses back without following redirects or injecting credentials. Stamps `x-ohpichamber-relay-connection` and `provenance.ts` proof headers on forwarded requests/upgrades.
+- `provenance.ts` — per-process random `x-ohpichamber-relay-proof` secret. `consumeRelayProof` runs as the first `request` and `upgrade` listener (prepended after other prepended listeners), strips the header, and records verified requests in a `WeakSet` so `hasRelayProvenance(req)` distinguishes relay traffic without exposing the secret to downstream routes or proxies.
 - `downstream-scheduler.ts` — end-client delivery credit and round-robin frame selection across response streams before encryption.
 - `e2ee.ts`, `tunnel-codec.ts` — host-side mirrors of shared crypto and framing.
 
@@ -41,7 +41,7 @@ Relay is not a separate link format: it is one transport candidate inside the un
 
 ## What travels the tunnel
 
-Everything a client normally sends to the single OpenChamber origin:
+Everything a client normally sends to the single OhPiChamber origin:
 - **HTTP** — REST endpoints and canonical agent calls under `/api/*`, plus `/auth/*` and `/health`.
 - **SSE** — long-lived streamed responses (the event stream and notifications). These are just HTTP responses whose body streams; the tunnel needs no special SSE handling.
 - **WebSocket** — the endpoints that use a real socket (the global event stream on platforms that support WS, terminal I/O, dictation, and desktop dev-server previews).
@@ -53,11 +53,11 @@ The host dispatcher restricts tunneled traffic to explicit path allowlists (one 
 Encrypted frames do not compress, so the tunnel compresses response bodies
 before encryption. The host's loopback `fetch` always asks for `identity`
 (it would decode a gzipped body anyway), and the tunnel client marks each
-request it can gunzip with `x-openchamber-tunnel-accept-encoding: gzip`
+request it can gunzip with `x-ohpichamber-tunnel-accept-encoding: gzip`
 (`TUNNEL_ACCEPT_ENCODING_HEADER` in `protocol.ts`; sent only where
 `DecompressionStream` exists). For such a request the host gzips whole-body
 text responses (JSON, text, XML, SVG) of 1 KB or more and marks them with
-`x-openchamber-tunnel-content-encoding: gzip`; the client strips the marker and
+`x-ohpichamber-tunnel-content-encoding: gzip`; the client strips the marker and
 decodes, so callers see an ordinary response. The host compresses through a
 Node `zlib` stream pipeline: `CompressionStream` in Node threw an uncaught
 "Controller is already closed" whenever a client aborted a compressed request. Event streams, binary types and
@@ -126,8 +126,8 @@ It does not replace a physical iOS/LTE check.
 ### Self-reported app diagnostics
 
 Host-control, host-data and client upgrades include optional `appId`,
-`appVersion` and `platform` query parameters. OpenChamber sends `openchamber`,
-the local package version, and the local runtime. Client platforms use `desktop`, `ios`, `android`, and `web`; hosts use `OPENCHAMBER_RUNTIME`, defaulting to `web` (`ssh-remote` for SSH hosts).
+`appVersion` and `platform` query parameters. OhPiChamber sends `ohpichamber`,
+the local package version, and the local runtime. Client platforms use `desktop`, `ios`, `android`, and `web`; hosts use `OHPICHAMBER_RUNTIME`, defaulting to `web` (`ssh-remote` for SSH hosts).
 These labels describe the connecting process, not its remote target.
 
 These fields are diagnostics only, outside the signed auth payload. Older
@@ -140,7 +140,7 @@ No credentials, device names or application contents are added to diagnostics.
 
 ### Access checks
 
-- The tunnel is **transport only**. The OpenChamber server still authenticates every tunneled request exactly as it authenticates a direct remote client. The relay path grants reachability, not authorization.
+- The tunnel is **transport only**. The OhPiChamber server still authenticates every tunneled request exactly as it authenticates a direct remote client. The relay path grants reachability, not authorization.
 - Clients carry their normal credential. HTTP and SSE requests authenticate with the client's bearer token (a header). **WebSocket upgrades cannot send headers**, so they authenticate with a short-lived URL-scoped token minted beforehand and passed as a query parameter (see the `relay-transport` skill when adding WebSocket features).
 - The host authenticates itself to the relay with a signed handshake using its long-lived signing key.
 - Enabling the relay is explicit opt-in and disabled by default; disabling it severs all relay reachability immediately.
@@ -244,7 +244,7 @@ A URL the browser loads itself (`<img src>`, `<video src>`, an iframe) never ent
 - Relay management routes sit behind the global UI auth gate; hosting runs in the web server, including Electron's embedded server.
 - Device and pending-pairing demand drives lifecycle reconciliation, and creating a relay pairing link supplies that demand without a separate toggle. Relay candidates have last-resort priority after direct LAN and tunnel candidates. Enterprise pinning keeps routing metadata and the access path inside the deployment even though traffic is encrypted on either endpoint.
 - A request body sink exists before body frames arrive and stops accepting bytes after completion or abort. `StreamEnd` half-closes the request body while the response continues. Synthetic HTTP responses include an explicit reason and `source: 'relay-tunnel-host'` so callers can distinguish a host-generated error from an upstream response.
-- Tunneled HTTP requests keep the remote client's headers, `X-Forwarded-For` included, and reach the server from loopback. The host stamps each request with the relay proof (`provenance.ts`), and the sign-in limit (`../security/client-address.ts`) keys every request with relay provenance to one shared relay budget, so forwarding headers from a relay client never pick a bucket. `x-openchamber-relay-connection` is not proof of relay provenance: a same-host reverse proxy can pass it through.
+- Tunneled HTTP requests keep the remote client's headers, `X-Forwarded-For` included, and reach the server from loopback. The host stamps each request with the relay proof (`provenance.ts`), and the sign-in limit (`../security/client-address.ts`) keys every request with relay provenance to one shared relay budget, so forwarding headers from a relay client never pick a bucket. `x-ohpichamber-relay-connection` is not proof of relay provenance: a same-host reverse proxy can pass it through.
 
 ## Decisions
 

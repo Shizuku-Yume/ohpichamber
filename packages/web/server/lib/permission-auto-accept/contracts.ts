@@ -22,9 +22,9 @@ export type PermissionDirectory = JsonValue | undefined;
 export type PermissionOutcome = 'ignored' | 'held' | 'replied' | 'failed';
 
 export type PermissionUiEvent =
-  | { type: 'openchamber:permission-auto-accept.updated'; properties: PermissionPolicySnapshot }
+  | { type: 'ohpichamber:permission-auto-accept.updated'; properties: PermissionPolicySnapshot }
   | {
-    type: 'openchamber:permission-auto-accept.left-for-user';
+    type: 'ohpichamber:permission-auto-accept.left-for-user';
     properties: { permissionId: JsonValue; sessionId: JsonValue | undefined; directory: JsonValue };
   };
 

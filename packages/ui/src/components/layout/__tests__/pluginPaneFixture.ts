@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { GUEST_BOOTSTRAP_API_VERSION, GUEST_BOOTSTRAP_CHANNEL, OPENCHAMBER_SDK_API_VERSION, OPENCHAMBER_SDK_CHANNEL, type GuestMessage, type HostMessage } from 'ohpichamber-sdk';
+import { GUEST_BOOTSTRAP_API_VERSION, GUEST_BOOTSTRAP_CHANNEL, OHPICHAMBER_SDK_API_VERSION, OHPICHAMBER_SDK_CHANNEL, type GuestMessage, type HostMessage } from 'ohpichamber-sdk';
 import { hostMessageSchema } from 'ohpichamber-sdk/schemas';
 
 export async function connectPluginPaneFixture(frame: HTMLIFrameElement) {
@@ -35,6 +35,6 @@ export async function connectPluginPaneFixture(frame: HTMLIFrameElement) {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
   };
-  await send({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'hello' });
+  await send({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'hello' });
   return { received, send, close: () => port.close() };
 }

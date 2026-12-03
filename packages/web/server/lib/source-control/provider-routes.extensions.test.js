@@ -11,7 +11,7 @@ import { githubDescriptor } from '../github/descriptor.js';
 
 const contribution = JSON.parse(fs.readFileSync(
   new URL('../../../../sdk/examples/source-control-provider/package.json', import.meta.url), 'utf8',
-)).openchamber.contributes.sourceControl;
+)).ohpichamber.contributes.sourceControl;
 const descriptor = buildExtensionDescriptor({ guestId: 'forge', contribution, guest: { name: 'Forge', version: '1.2.0' } });
 
 /** A registry with GitHub (never loaded) and extensions whose implementations answer auth status only. */

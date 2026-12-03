@@ -1,5 +1,5 @@
 import React from 'react';
-import type { NoticePart, Subagent } from '@openchamber/agent-contract';
+import type { NoticePart, Subagent } from '@ohpichamber/agent-contract';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';

@@ -1,6 +1,6 @@
 ---
 name: locale-ui-patterns
-description: Use when creating or modifying OpenChamber UI text, labels, buttons, placeholders, aria labels, empty states, toasts, dialogs, settings copy, navigation labels, or any user-facing strings.
+description: Use when creating or modifying OhPiChamber UI text, labels, buttons, placeholders, aria labels, empty states, toasts, dialogs, settings copy, navigation labels, or any user-facing strings.
 ---
 
 # Locale UI Patterns
@@ -46,14 +46,14 @@ Good:
 ```ts
 'settings.appearance.language.label': 'Language'
 'layout.mainTab.chat': 'Chat'
-'chat.input.placeholder': 'Ask OpenChamber...'
+'chat.input.placeholder': 'Ask OhPiChamber...'
 ```
 
 Bad:
 ```ts
 'Language': 'Language'
 'chatLabel': 'Chat'
-'askOpenChamberDotDotDot': 'Ask OpenChamber...'
+'askOhPiChamberDotDotDot': 'Ask OhPiChamber...'
 ```
 
 Avoid overly generic keys unless the text is truly global and context-independent. Prefer specific keys when button meaning can vary by surface.
@@ -108,7 +108,7 @@ Translate visible text, placeholders, tooltips, dialogs, toasts, empty/error/loa
 
 Keep these literal:
 
-- Product names: `OhPiChamber`, `OpenChamber`, `GitHub`
+- Product names: `OhPiChamber`, `OhPiChamber`, `GitHub`
 - Protocol/tool acronyms: `MCP`, `SSE`, `WebSocket`, `API`
 - Model/provider names
 - File paths, command names, environment variables

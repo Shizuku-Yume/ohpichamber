@@ -8,7 +8,7 @@ import { GuestHosts } from '@/components/layout/GuestHosts';
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
-import { OpenChamberLogo } from '@/components/ui/OpenChamberLogo';
+import { OhPiChamberLogo } from '@/components/ui/OhPiChamberLogo';
 import { AppStartupOverlay } from '@/components/ui/AppStartupOverlay';
 import { LegacyDataNotice } from '@/components/onboarding/LegacyDataNotice';
 import { ChatView } from '@/components/views/ChatView';
@@ -42,7 +42,7 @@ import type { ProjectRef } from '@/lib/projectContextApi';
 import { readTabletLayout, useOrientation, useTabletLayout } from '@/lib/device';
 import { useHardwareKeyboard } from '@/lib/hardwareKeyboard';
 import { useI18n } from '@/lib/i18n';
-import { isOpenchamberEventsReconnecting, markOpenchamberEventsUnreachable, retryOpenchamberEventsNow, subscribeOpenchamberEvents, subscribeOpenchamberEventsConnection } from '@/lib/openchamberEvents';
+import { isOhpichamberEventsReconnecting, markOhpichamberEventsUnreachable, retryOhpichamberEventsNow, subscribeOhpichamberEvents, subscribeOhpichamberEventsConnection } from '@/lib/ohpichamberEvents';
 import { getRuntimeApiBaseUrl, getRuntimeKey, subscribeRuntimeEndpointChanged, switchRuntimeEndpoint, MOBILE_DISCONNECTED_RUNTIME_KEY } from '@/lib/runtime-switch';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useAuthoritativeSessionCleanup } from '@/components/session/sidebar/list/useAuthoritativeSessionCleanup';
@@ -216,7 +216,7 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
     setWorkspaceOpen(true);
   }, []);
 
-  React.useEffect(() => subscribeOpenchamberEvents((event) => {
+  React.useEffect(() => subscribeOhpichamberEvents((event) => {
     if (event.type !== 'file-open-request') return;
     const directory = event.directory ?? useDirectoryStore.getState().currentDirectory;
     if (!directory) return;
@@ -278,10 +278,10 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
     setWorkspaceOpen(true);
   }), []);
 
-  const leftResize = useIpadSidebarResize('left', 'openchamber.ipad.leftSidebarWidth', IPAD_LEFT_SIDEBAR_WIDTH);
+  const leftResize = useIpadSidebarResize('left', 'ohpichamber.ipad.leftSidebarWidth', IPAD_LEFT_SIDEBAR_WIDTH);
   const rightResize = useIpadSidebarResize(
     'right',
-    'openchamber.ipad.rightSidebarWidth',
+    'ohpichamber.ipad.rightSidebarWidth',
     IPAD_RIGHT_SIDEBAR_WIDTH,
     IPAD_WORKSPACE_SIDEBAR_MAX_WIDTH,
   );
@@ -805,7 +805,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
   const autoConnectLabel = React.useMemo(() => getAutoConnectTargetLabel(), []);
   const [, bumpTransportSwitch] = React.useReducer((count: number) => count + 1, 0);
   const isNativeMobileApp = React.useMemo(() => isCapacitorMobileApp(), []);
-  const eventStreamReconnecting = React.useSyncExternalStore(subscribeOpenchamberEventsConnection, isOpenchamberEventsReconnecting, () => false);
+  const eventStreamReconnecting = React.useSyncExternalStore(subscribeOhpichamberEventsConnection, isOhpichamberEventsReconnecting, () => false);
   const lastNativeResumeSyncEventAtRef = React.useRef(0);
   const nativeResumeValidationSeqRef = React.useRef(0);
 
@@ -825,7 +825,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
     logMobileConnectEvent('resume:reprobe', {});
 
     const refreshInPlace = () => {
-      retryOpenchamberEventsNow();
+      retryOhpichamberEventsNow();
       void initializeApp();
       void refreshSourceControlProviders(apis.sourceControl);
       void refreshSourceControlAuth(apis.sourceControl, { force: true });
@@ -861,7 +861,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
         return;
       }
       if (outcome === 'unreachable') {
-        markOpenchamberEventsUnreachable();
+        markOhpichamberEventsUnreachable();
         void retryNativeResumeConnection({ reprobe: reprobeActiveConnection, isCurrent: isCurrentValidation, refreshInPlace, disconnect });
         return;
       }
@@ -873,7 +873,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
     const now = Date.now();
     if (now - lastNativeResumeSyncEventAtRef.current >= NATIVE_RESUME_SYNC_EVENT_THROTTLE_MS) {
       lastNativeResumeSyncEventAtRef.current = now;
-      window.dispatchEvent(new Event('openchamber:system-resume'));
+      window.dispatchEvent(new Event('ohpichamber:system-resume'));
     }
   }, [apis.sourceControl, apis.trackers, initializeApp, loadAgents, loadProviders, providersLoaded, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
 
@@ -1036,7 +1036,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
   React.useEffect(() => {
     if (!isNativeMobileApp) return;
     let cancelled = false;
-    const unsubscribe = subscribeOpenchamberEvents((event) => {
+    const unsubscribe = subscribeOhpichamberEvents((event) => {
       if (event.type !== 'event-stream-ready') return;
       const { isConnected, isInitialized, lastInitFailure } = useConfigStore.getState();
       if (isConnected && isInitialized) return;
@@ -1160,7 +1160,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
   React.useEffect(() => {
     if (!isConnected) return;
     let cancelled = false;
-    const unsubscribe = subscribeOpenchamberEvents((event) => {
+    const unsubscribe = subscribeOhpichamberEvents((event) => {
       if (event.type !== 'worktree-changed') return;
       void refreshWorktreeTopologyForChange(projects, event.directories, () => cancelled);
     });
@@ -1212,7 +1212,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
   if (!fontsReady) {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-[var(--splash-background,var(--surface-background))] text-foreground">
-        <OpenChamberLogo width={120} height={120} isAnimated variant="splash" />
+        <OhPiChamberLogo width={120} height={120} isAnimated variant="splash" />
       </main>
     );
   }
@@ -1224,7 +1224,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
       return (
         <main className="flex min-h-dvh items-center justify-center bg-[var(--splash-background,var(--surface-background))] px-6 text-center text-foreground">
           <div className="flex max-w-sm flex-col items-center gap-4">
-            <OpenChamberLogo width={120} height={120} isAnimated={!showConnectionRecovery} variant="splash" />
+            <OhPiChamberLogo width={120} height={120} isAnimated={!showConnectionRecovery} variant="splash" />
             {showConnectionRecovery ? (
               <>
                 <div className="space-y-2">
@@ -1252,7 +1252,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
     if (autoConnectPhase !== 'done') {
       return (
         <main className="relative flex min-h-dvh items-center justify-center bg-[var(--splash-background,var(--surface-background))] text-foreground">
-          <OpenChamberLogo width={120} height={120} isAnimated variant="splash" />
+          <OhPiChamberLogo width={120} height={120} isAnimated variant="splash" />
           {autoConnectLabel ? (
             <div className="absolute inset-x-0 top-[calc(50%+84px)] flex flex-col items-center gap-0.5 px-6 text-center">
               <p className="text-muted-foreground">{t('mobile.connect.splash.connectingTo')}</p>
@@ -1279,7 +1279,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
     if (!showConnectionRecovery) {
       return (
         <main className="flex min-h-dvh items-center justify-center bg-[var(--splash-background,var(--surface-background))] text-foreground">
-          <OpenChamberLogo width={120} height={120} isAnimated variant="splash" />
+          <OhPiChamberLogo width={120} height={120} isAnimated variant="splash" />
         </main>
       );
     }

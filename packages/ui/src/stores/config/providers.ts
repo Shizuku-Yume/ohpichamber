@@ -1,5 +1,5 @@
 import { type ProviderWithModelList, type ConfigSlice, type ConfigStore, type DirectoryScopedConfig } from "./types";
-import { type ProviderCatalog, type ModelCatalog, type Model, modelRefKey, parseModelSelector } from "@openchamber/agent-contract";
+import { type ProviderCatalog, type ModelCatalog, type Model, modelRefKey, parseModelSelector } from "@ohpichamber/agent-contract";
 import { captureConfigRuntimeContext, isConfigRuntimeContextCurrent } from "./runtime";
 import { useConfigStore } from "../useConfigStore";
 import { fromDirectoryKey, toDirectoryKey, resolveConfigDirectory } from "./directories";

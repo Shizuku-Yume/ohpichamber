@@ -35,7 +35,7 @@ const fixture = ({ settings = {}, overrides = {}, sessionLookup } = {}) => {
   return { runtime, sessionService, web, native, ui, desktop };
 };
 
-describe('plugin notifications on devices away from OpenChamber', () => {
+describe('plugin notifications on devices away from OhPiChamber', () => {
   it('pushes the text with the session to open, under a tag that hides the caller\'s', async () => {
     const f = fixture();
     f.sessionService.add('ses_1', 'Release check');
@@ -105,7 +105,7 @@ describe('plugin notifications on devices away from OpenChamber', () => {
   });
 
   it('keeps the text out of push in enterprise mode', async () => {
-    vi.stubEnv('OPENCHAMBER_ENTERPRISE_MODE', '1');
+    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', '1');
     const f = fixture();
     f.sessionService.add('ses_1', 'Release check');
     await f.runtime.pushPluginNotification({ title: 'Release is out', body: 'v2.0.0', sessionId: 'ses_1' });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CanonicalApiError, CanonicalClient, type SessionList } from '@/api/canonicalClient';
-import type { ModelCatalog } from '@openchamber/agent-contract';
+import type { ModelCatalog } from '@ohpichamber/agent-contract';
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { ChildStoreManager } from './child-store';
 import { notifyFirstCanonicalBootstrap, subscribeFirstServerConnect } from './first-server-connect';

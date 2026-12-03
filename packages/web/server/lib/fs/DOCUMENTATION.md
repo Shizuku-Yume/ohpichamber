@@ -212,7 +212,7 @@ process lifetime; misses retry on the next search.
 Both search and directory listing discard Git ignore-read `stderr` at spawn so
 diagnostics never fill an unread pipe and deadlock the child, and kill
 `check-ignore` / `ls-files` children after
-`OPENCHAMBER_GIT_CHECK_IGNORE_TIMEOUT_MS` (default `2500` ms, `0` disables),
+`OHPICHAMBER_GIT_CHECK_IGNORE_TIMEOUT_MS` (default `2500` ms, `0` disables),
 continuing with no ignored names (`git-process.test.js`).
 
 ## Composition contract with `feature-routes-runtime.ts`
@@ -405,8 +405,8 @@ redacted from errors.
   module, and Git transport/credential/clone-cleanup policy in the Git network
   service.
 - Workspace checks admit the active workspace, its worktrees, and **managed
-  roots**: the OpenChamber config root and `managedChatsRoot`
-  (`OPENCHAMBER_CHATS_DIR`, default `<config root>/chats`). When no project is
+  roots**: the OhPiChamber config root and `managedChatsRoot`
+  (`OHPICHAMBER_CHATS_DIR`, default `<config root>/chats`). When no project is
   resolved, only `managedChatsRoot` and `<config root>/chats` (and their
   canonical paths) are admitted, never falling back to the home directory.
 - `GET /api/fs/home` returns `{ home, chatsRoot, canonicalChatsRoot, canonicalLegacyChatsRoot }`,
@@ -437,7 +437,7 @@ redacted from errors.
   (`path.join(requestedPath, name)`).
 - `POST /api/fs/upload` accepts `application/octet-stream` with `path` and
   optional `overwrite=true`, streaming into a same-directory temp file capped at
-  100 MiB (`OPENCHAMBER_FS_UPLOAD_MAX_BYTES`), cleaning up temp files on failure
+  100 MiB (`OHPICHAMBER_FS_UPLOAD_MAX_BYTES`), cleaning up temp files on failure
   or overflow (`413`, `reason: 'too-large'`, `maxBytes`), resolving the parent
   before writing (`403`, `reason: 'outside-workspace'`), rejecting directories,
   and committing new files via a no-replace hard link (`409` if existing unless

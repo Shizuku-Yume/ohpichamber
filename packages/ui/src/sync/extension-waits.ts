@@ -25,7 +25,7 @@ export type ExtensionWait = z.infer<typeof waitSchema>;
 export const extensionWaitsSnapshotSchema = z.object({ revision: z.number(), waits: z.array(waitSchema) });
 
 export const extensionWaitsUpdatedEventSchema = z.object({
-  type: z.literal('openchamber:extension-waits.updated'),
+  type: z.literal('ohpichamber:extension-waits.updated'),
   properties: z.object({ revision: z.number(), sessionID: z.string().min(1), waits: z.array(waitSchema) }),
 });
 

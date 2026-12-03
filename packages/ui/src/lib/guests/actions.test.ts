@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { GUEST_ITEM_MESSAGE_TEXT_MAX, GUEST_ITEM_SESSION_MAX } from 'ohpichamber-sdk';
-import type { Message, Part } from '@openchamber/agent-contract';
+import type { Message, Part } from '@ohpichamber/agent-contract';
 
 import {
   buildGuestMessageItem,

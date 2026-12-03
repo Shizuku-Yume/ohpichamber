@@ -11,7 +11,7 @@ const HOST_PRODUCT_ICONS = new Set([
   'command-code',
   'cursor',
   'linear',
-  'openchamber',
+  'ohpichamber',
 ]);
 
 /** A Remixicon in the app's sprite that a guest may name; product marks are the host's own. */

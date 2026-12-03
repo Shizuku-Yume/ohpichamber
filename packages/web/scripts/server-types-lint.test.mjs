@@ -40,7 +40,7 @@ test('server TypeScript lint rejects unsafe syntax and undocumented suppression'
     expect(diagnostics.filter(({ code }) => code === 'typescript(no-explicit-any)')).toHaveLength(1);
     expect(diagnostics.filter(({ code }) => code === 'typescript(no-non-null-assertion)')).toHaveLength(1);
     expect(diagnostics.filter(({ code }) => code === 'typescript(ban-ts-comment)')).toHaveLength(2);
-    expect(diagnostics.filter(({ code }) => code === 'openchamber(server-js-specifiers)')).toHaveLength(4);
+    expect(diagnostics.filter(({ code }) => code === 'ohpichamber(server-js-specifiers)')).toHaveLength(4);
     fs.writeFileSync(file, `
       // @ts-expect-error: Deliberately checks the invalid boundary contract.
       export const expected: number = 'invalid';

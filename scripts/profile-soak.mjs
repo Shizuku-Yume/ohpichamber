@@ -44,7 +44,7 @@ Options:
                        (attribution; adds load)
   --exclude-pid <pid>  Leave this process and its children out (an agent
                        session working inside the app). Repeatable.
-  --app-pid <pid>      The app's main process (default: the running OpenChamber)
+  --app-pid <pid>      The app's main process (default: the running OhPiChamber)
   --output <dir>       Run directory (default: tmp/soak/<time>)
   --label <text>       Stored in the summary
   --help               Show this help
@@ -82,13 +82,13 @@ const parseArgs = (argv) => {
   return options
 }
 
-// `pgrep -x OpenChamber` misses the main process on macOS 27; its executable
+// `pgrep -x OhPiChamber` misses the main process on macOS 27; its executable
 // path is unambiguous.
 const findAppPid = () => new Promise((resolvePid, reject) => {
   execFile("ps", ["-axo", "pid=,command="], { maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => {
-    const line = String(stdout).split("\n").find((entry) => /^\s*\d+\s+\S*\/Contents\/MacOS\/OpenChamber(\s|$)/.test(entry))
+    const line = String(stdout).split("\n").find((entry) => /^\s*\d+\s+\S*\/Contents\/MacOS\/OhPiChamber(\s|$)/.test(entry))
     const pid = Number(line?.trim().split(/\s+/)[0])
-    if (error || !pid) reject(new Error("OpenChamber is not running; pass --app-pid"))
+    if (error || !pid) reject(new Error("OhPiChamber is not running; pass --app-pid"))
     else resolvePid(pid)
   })
 })
@@ -128,7 +128,7 @@ const main = async () => {
     ...extra,
   }, null, 2)}\n`)
   const processSampler = startProcessSampler({ outputDir, rootPid: appPid, excludePids: excluded })
-  const longLived = () => processSampler.tree().filter((row) => (row.depth <= 2 && row.command.includes("OpenChamber")) || /\bomp\b/.test(row.command) || row.command.includes("agent-service")).map((row) => row.pid)
+  const longLived = () => processSampler.tree().filter((row) => (row.depth <= 2 && row.command.includes("OhPiChamber")) || /\bomp\b/.test(row.command) || row.command.includes("agent-service")).map((row) => row.pid)
   await wait(1_000)
   const footprint = startFootprintSampler({ outputDir, pids: longLived })
   const nettop = [startNettop({ outputDir, kind: "loopback" }), startNettop({ outputDir, kind: "external" })]

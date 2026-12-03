@@ -1,4 +1,4 @@
-import type { Message, SessionRuntimeStatus, Subagent, ToolCallPart } from '@openchamber/agent-contract';
+import type { Message, SessionRuntimeStatus, Subagent, ToolCallPart } from '@ohpichamber/agent-contract';
 import type { I18nKey, I18nParams, Locale } from '@/lib/i18n';
 import { formatRetryCountdown } from '@/lib/retryCountdown';
 import { commandPreview, describeToolCall, isEditTool, isEvalTool, isReadTool, isShellTool, isWriteTool, PANEL_COMMAND_LENGTH, toolPresentation } from '@/lib/toolPresentation';

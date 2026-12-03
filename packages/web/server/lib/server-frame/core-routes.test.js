@@ -22,7 +22,7 @@ describe('core-routes', () => {
         shutdownOpts = opts;
       }),
       getHealthSnapshot: () => ({ status: 'ok' }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       tunnelAuthController: { classifyRequestScope: () => 'local' },
@@ -91,7 +91,7 @@ describe('core-routes', () => {
     const dependencies = {
       gracefulShutdown: vi.fn(async () => { }),
       getHealthSnapshot: () => ({ status: 'ok' }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       tunnelAuthController: {
@@ -118,7 +118,7 @@ describe('core-routes', () => {
     const dependencies = {
       gracefulShutdown: vi.fn(async () => { }),
       getHealthSnapshot: () => ({ status: 'ok' }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       tunnelAuthController: {
@@ -145,7 +145,7 @@ describe('core-routes', () => {
     const dependencies = {
       gracefulShutdown: vi.fn(async () => { }),
       getHealthSnapshot: () => ({ status: 'ok' }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       tunnelAuthController: {
@@ -735,7 +735,7 @@ describe('core-routes', () => {
   });
   describe('/api/system/dev-shutdown', () => {
     const devShutdownProcess = () => ({
-      env: { OPENCHAMBER_DEV_SHUTDOWN: 'true' },
+      env: { OHPICHAMBER_DEV_SHUTDOWN: 'true' },
       platform: process.platform,
       pid: process.pid,
       ppid: process.ppid,
@@ -759,7 +759,7 @@ describe('core-routes', () => {
         serverStartedAt: '2026-01-01T00:00:00.000Z',
         gracefulShutdown: vi.fn(async () => { }),
         getHealthSnapshot: () => ({ status: 'ok' }),
-        openchamberVersion: '1.0.0',
+        ohpichamberVersion: '1.0.0',
         runtimeName: 'test',
         express,
         ...overrides,
@@ -882,7 +882,7 @@ describe('core-routes', () => {
 
     it('still refuses every caller when the dev shutdown flag is unset', async () => {
       const { app, dependencies } = createDevShutdownApp();
-      dependencies.process.env.OPENCHAMBER_DEV_SHUTDOWN = '';
+      dependencies.process.env.OHPICHAMBER_DEV_SHUTDOWN = '';
 
       await postDevShutdown(app).expect(403, { ok: false, error: 'Dev shutdown is disabled' });
 
@@ -1214,7 +1214,7 @@ describe('client auth routes', () => {
       serverStartedAt: '2026-01-01T00:00:00.000Z',
       gracefulShutdown: vi.fn(async () => { }),
       getHealthSnapshot: () => ({ status: 'ok' }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       uiAuthController: signedIn,
@@ -1222,7 +1222,7 @@ describe('client auth routes', () => {
 
     const response = await request(app).get('/api/system/info');
     expect(response.status).toBe(200);
-    expect(response.body.openchamberVersion).toBe('1.0.0');
+    expect(response.body.ohpichamberVersion).toBe('1.0.0');
     expect(response.body.runtime).toBe('test');
     expect(response.body.pid).toBeTypeOf('number');
     expect(response.body.startedAt).toBeTypeOf('string');
@@ -1237,7 +1237,7 @@ describe('client auth routes', () => {
       serverStartedAt: '2026-01-01T00:00:00.000Z',
       gracefulShutdown: vi.fn(async () => { }),
       getHealthSnapshot: () => ({ status: 'ok' }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       getServerPort: () => 9988,
@@ -1257,7 +1257,7 @@ describe('client auth routes', () => {
       serverStartedAt: '2026-01-01T00:00:00.000Z',
       gracefulShutdown: vi.fn(async () => { }),
       getHealthSnapshot: () => ({ status: 'ok' }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       getOmpVersion: () => '19.1.0',
@@ -1276,7 +1276,7 @@ describe('client auth routes', () => {
       serverStartedAt: '2026-01-01T00:00:00.000Z',
       gracefulShutdown: vi.fn(async () => { }),
       getHealthSnapshot: () => ({ status: 'ok', agentService: { phase: 'ready', pid: 123, port: 4567, ompVersion: '19.1.0' } }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       uiAuthController: signedIn,
@@ -1294,7 +1294,7 @@ describe('client auth routes', () => {
       serverStartedAt: '2026-01-01T00:00:00.000Z',
       gracefulShutdown: vi.fn(async () => { }),
       getHealthSnapshot: () => ({ status: 'ok', agentService: { phase: 'starting', pid: null, port: null, ompVersion: null } }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       uiAuthController: signedIn,
@@ -1313,7 +1313,7 @@ describe('client auth routes', () => {
       serverStartedAt: '2026-01-01T00:00:00.000Z',
       gracefulShutdown: vi.fn(async () => { }),
       getHealthSnapshot: () => ({ status: 'ok' }),
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'test',
       express,
       getServerPort: () => 9988,
@@ -1341,10 +1341,10 @@ describe('client auth routes', () => {
       registerAuthAndAccessRoutes,
       registerTtsRoutes: vi.fn(),
       registerNotificationRoutes: vi.fn(),
-      registerOpenChamberRoutes: vi.fn(),
+      registerOhPiChamberRoutes: vi.fn(),
     }).setupBaseRoutes(app, {
       process,
-      openchamberVersion: '1.0.0',
+      ohpichamberVersion: '1.0.0',
       runtimeName: 'web',
       serverStartedAt: '2026-01-01T00:00:00.000Z',
       gracefulShutdown: vi.fn(async () => { }),
@@ -1401,7 +1401,7 @@ describe('client auth routes', () => {
       registerServerStatusRoutes(app, {
         express,
         process,
-        openchamberVersion: '1.2.3',
+        ohpichamberVersion: '1.2.3',
         runtimeName: 'web',
         serverStartedAt: '2026-01-01T00:00:00.000Z',
         getHealthSnapshot: () => ({
@@ -1437,11 +1437,11 @@ describe('client auth routes', () => {
       .set('X-Forwarded-Host', 'chamber.example.com')
       .expect(200);
     const forwardedHeader = await request(createApp()).get('/health').set('Forwarded', 'for=203.0.113.7').expect(200);
-    const relayed = await request(createApp()).get('/health').set('x-openchamber-relay-connection', 'conn-1').expect(200);
+    const relayed = await request(createApp()).get('/health').set('x-ohpichamber-relay-connection', 'conn-1').expect(200);
     for (const response of [lan, proxied, forwardedHeader, relayed]) {
       expect(response.body).toMatchObject({
         status: 'ok',
-        openchamberVersion: '1.2.3',
+        ohpichamberVersion: '1.2.3',
         runtime: 'web',
         serverId: 'srv-1',
       });

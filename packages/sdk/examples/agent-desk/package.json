@@ -1,12 +1,12 @@
 {
-  "name": "@openchamber/example-agent-desk",
+  "name": "@ohpichamber/example-agent-desk",
   "version": "1.1.0",
   "private": true,
   "type": "module",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
     "engines": {
-      "openchamber": ">=1.0.0"
+      "ohpichamber": ">=1.0.0"
     },
     "id": "agent-desk",
     "name": "Agent Desk",

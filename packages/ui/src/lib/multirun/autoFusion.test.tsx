@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { applyGlobalSessionStatusEvents, replaceGlobalSessionStatusById, setSessionParentResolver } from '@/sync/global-session-status';
 import { buildMultiRunIndex } from './runs';
 import { withMultiRunMembership } from './identity';

@@ -86,7 +86,7 @@ export const buildKnowledgeText = ({ notes, plans }: KnowledgeContentInput): str
 };
 
 const StoredKnowledgeMetadataSchema = z.object({
-  openchamber: z.object({
+  ohpichamber: z.object({
     knowledge_context_delivered: z.string().optional(),
     project_context_pins: z.object({
       notes: z.array(z.unknown()).optional(),
@@ -95,7 +95,7 @@ const StoredKnowledgeMetadataSchema = z.object({
   }).optional(),
 });
 
-const uniqueTrimmedStrings = (values: z.infer<typeof StoredKnowledgeMetadataSchema>['openchamber'] extends infer _ ? unknown[] | undefined : never): string[] => {
+const uniqueTrimmedStrings = (values: z.infer<typeof StoredKnowledgeMetadataSchema>['ohpichamber'] extends infer _ ? unknown[] | undefined : never): string[] => {
   if (!Array.isArray(values)) return [];
   const result: string[] = [];
   const seen = new Set<string>();
@@ -134,7 +134,7 @@ export const createSessionKnowledgeRuntime = (dependencies: SessionKnowledgeDepe
   const readPins = (session: KnowledgeSessionRecord | null | undefined): SessionPins => {
     const metadata = isRecord(session?.metadata) ? session.metadata : null;
     const parsed = StoredKnowledgeMetadataSchema.safeParse(metadata);
-    const pins = parsed.success ? parsed.data.openchamber?.project_context_pins : undefined;
+    const pins = parsed.success ? parsed.data.ohpichamber?.project_context_pins : undefined;
     return {
       notes: uniqueTrimmedStrings(pins?.notes),
       plans: uniqueTrimmedStrings(pins?.plans),
@@ -196,7 +196,7 @@ export const createSessionKnowledgeRuntime = (dependencies: SessionKnowledgeDepe
   const readDeliveredSignature = (session: KnowledgeSessionRecord | null | undefined): string => {
     const metadata = isRecord(session?.metadata) ? session.metadata : null;
     const parsed = StoredKnowledgeMetadataSchema.safeParse(metadata);
-    return parsed.success ? (parsed.data.openchamber?.knowledge_context_delivered ?? '') : '';
+    return parsed.success ? (parsed.data.ohpichamber?.knowledge_context_delivered ?? '') : '';
   };
 
   const resolvePending = async (
@@ -237,7 +237,7 @@ export const createSessionKnowledgeRuntime = (dependencies: SessionKnowledgeDepe
     else next.delete(id);
     const nextPins: SessionPins = { ...pins, [key]: [...next] };
     await persist(sessionId, directory, {
-      openchamber: {
+      ohpichamber: {
         [PINS_METADATA_KEY]: { notes: nextPins.notes, plans: nextPins.plans },
         [KNOWLEDGE_METADATA_KEY]: '',
       },
@@ -248,7 +248,7 @@ export const createSessionKnowledgeRuntime = (dependencies: SessionKnowledgeDepe
   const recordDelivered = async (sessionId: string, directory: string, signature: string): Promise<void> => {
     const { persist } = requireMetadataStore();
     await persist(sessionId, directory, {
-      openchamber: { [KNOWLEDGE_METADATA_KEY]: signature },
+      ohpichamber: { [KNOWLEDGE_METADATA_KEY]: signature },
     });
   };
 

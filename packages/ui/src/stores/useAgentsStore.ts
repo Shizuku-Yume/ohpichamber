@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import type { StoreApi, UseBoundStore } from "zustand";
 import { devtools, persist } from "zustand/middleware";
-import type { Agent, AgentCatalog, AgentMutationResult as NativeAgentMutationResult } from '@openchamber/agent-contract';
+import type { Agent, AgentCatalog, AgentMutationResult as NativeAgentMutationResult } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { emitConfigChange, scopeMatches, subscribeToConfigChanges } from "@/lib/configSync";

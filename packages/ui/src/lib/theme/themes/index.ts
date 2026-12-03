@@ -4,24 +4,24 @@ import { withPrColors } from './prColors';
 import { requireTheme } from '../definition';
 import flexokiLightRaw from './flexoki-light.json';
 import flexokiDarkRaw from './flexoki-dark.json';
-import openchamberLightRaw from './openchamber-light.json';
-import openchamberDarkRaw from './openchamber-dark.json';
+import ohpichamberLightRaw from './ohpichamber-light.json';
+import ohpichamberDarkRaw from './ohpichamber-dark.json';
 
 const flexokiLightTheme = withPrColors(requireTheme(flexokiLightRaw));
 const flexokiDarkTheme = withPrColors(requireTheme(flexokiDarkRaw));
-const openchamberLightTheme = withPrColors(requireTheme(openchamberLightRaw));
-const openchamberDarkTheme = withPrColors(requireTheme(openchamberDarkRaw));
+const ohpichamberLightTheme = withPrColors(requireTheme(ohpichamberLightRaw));
+const ohpichamberDarkTheme = withPrColors(requireTheme(ohpichamberDarkRaw));
 
-export const DEFAULT_LIGHT_THEME_ID = 'openchamber-light' as const;
-export const DEFAULT_DARK_THEME_ID = 'openchamber-dark' as const;
+export const DEFAULT_LIGHT_THEME_ID = 'ohpichamber-light' as const;
+export const DEFAULT_DARK_THEME_ID = 'ohpichamber-dark' as const;
 
 export const themes: Theme[] = [
-  openchamberLightTheme,
-  openchamberDarkTheme,
+  ohpichamberLightTheme,
+  ohpichamberDarkTheme,
   flexokiLightTheme,
   flexokiDarkTheme,
   ...presetThemes.filter(
-    (theme) => theme.metadata.id !== 'openchamber-light' && theme.metadata.id !== 'openchamber-dark',
+    (theme) => theme.metadata.id !== 'ohpichamber-light' && theme.metadata.id !== 'ohpichamber-dark',
   ),
 ];
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { parseModelSelector } from '@openchamber/agent-contract';
+import { parseModelSelector } from '@ohpichamber/agent-contract';
 import { isAutoModel } from '@/lib/routing/autoModel';
 import type { RoutingConfig } from '@/lib/routing/routingApi';
 

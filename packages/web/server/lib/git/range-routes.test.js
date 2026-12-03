@@ -9,7 +9,7 @@ import { registerGitRangeRoutes } from './range-routes.js';
 const tempDirs = [];
 
 const createTempDir = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-range-routes-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-range-routes-'));
   tempDirs.push(dir);
   return dir;
 };

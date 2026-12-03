@@ -98,7 +98,7 @@ jobs:
           console.log(mountButton);
           TS
           "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --lib ES2022,DOM panel.ts
-          ./node_modules/.bin/openchamber-guest-bundle panel.ts panel.js
+          ./node_modules/.bin/ohpichamber-guest-bundle panel.ts panel.js
           test -s panel.js
           node --check panel.js
 

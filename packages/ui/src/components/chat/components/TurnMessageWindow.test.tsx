@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { ToolCallPart } from '@openchamber/agent-contract';
+import type { ToolCallPart } from '@ohpichamber/agent-contract';
 import type { ChatMessageEntry } from '../lib/turns/types';
 import { ActivityRowSkipContext } from '../lib/turns/activityRows';
 import {

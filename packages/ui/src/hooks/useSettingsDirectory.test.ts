@@ -3,7 +3,7 @@ import type { ProjectEntry } from '@/lib/api/types';
 import { resolveSettingsDirectory } from './useSettingsDirectory';
 
 const project = (id: string, path: string): ProjectEntry => ({ id, path } as ProjectEntry);
-const chatsRoot = '/home/fixture/.openchamber/chats';
+const chatsRoot = '/home/fixture/.ohpichamber/chats';
 const projects = [
   project('a', '/workspace/alpha'),
   project('b', '/workspace/beta'),

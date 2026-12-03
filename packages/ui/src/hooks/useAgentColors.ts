@@ -1,4 +1,4 @@
-import type { Agent } from '@openchamber/agent-contract';
+import type { Agent } from '@ohpichamber/agent-contract';
 import type { Theme } from '@/types/theme';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { selectAgentsForDirectory, useAgentsStore } from '@/stores/useAgentsStore';

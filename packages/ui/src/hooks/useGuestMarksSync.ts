@@ -5,7 +5,7 @@ import { reloadGuestMarks, stopGuestMarksRetry } from '@/lib/guests/load-marks';
 import { mayGuestShowMarks, type GuestMarkPlace } from '@/lib/guests/marks';
 import { useGuestMarksStore } from '@/lib/guests/marks-store';
 import { useGuestsStore } from '@/lib/guests/store';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { normalizePath } from '@/lib/pathNormalization';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { listIntegrateCheckouts } from '@/lib/worktrees/integrateCheckouts';
@@ -65,7 +65,7 @@ export const useGuestMarksSync = (): void => {
       useSessionUIStore.subscribe((state, previous) => {
         if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) followPlaces();
       }),
-      subscribeOpenchamberEvents((event) => {
+      subscribeOhpichamberEvents((event) => {
         if (event.type !== 'guest-marks-changed' && event.type !== 'guests-changed' && event.type !== 'event-stream-ready') return;
         if (showing !== '') void reloadGuestMarks();
       }),

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { compareSessionRevision, isSessionDiscoveryFailed, mergeSessionDirectoryMetadata, registerWorkspaceDirectory, resetWorkspaceDirectories, resolveWorkspaceDirectory, resolveWorkspaceDisplayPath, splitGlobalSessionsByArchived } from './globalSessions';
 
 const session = (extra: Partial<Session> = {}): Session => ({

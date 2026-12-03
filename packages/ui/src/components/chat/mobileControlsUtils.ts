@@ -1,4 +1,4 @@
-import type { Agent } from '@openchamber/agent-contract';
+import type { Agent } from '@ohpichamber/agent-contract';
 import { getProviderModelDisplayName, type DisplayProvider } from '@/lib/modelDisplay';
 import type { I18nKey, I18nParams } from '@/lib/i18n';
 

@@ -11,16 +11,16 @@ const readArgValue = (name) => {
   return entry.slice(prefix.length);
 };
 
-const localOrigin = readArgValue('--openchamber-local-origin');
-const devUiOrigin = readArgValue('--openchamber-dev-ui-origin');
-const apiBaseUrl = readArgValue('--openchamber-api-base-url');
-const clientToken = readArgValue('--openchamber-client-token');
-const runtimeHeadersRaw = readArgValue('--openchamber-runtime-headers');
-const homeDirectory = readArgValue('--openchamber-home');
-const macosMajorRaw = readArgValue('--openchamber-macos-major');
+const localOrigin = readArgValue('--ohpichamber-local-origin');
+const devUiOrigin = readArgValue('--ohpichamber-dev-ui-origin');
+const apiBaseUrl = readArgValue('--ohpichamber-api-base-url');
+const clientToken = readArgValue('--ohpichamber-client-token');
+const runtimeHeadersRaw = readArgValue('--ohpichamber-runtime-headers');
+const homeDirectory = readArgValue('--ohpichamber-home');
+const macosMajorRaw = readArgValue('--ohpichamber-macos-major');
 const macosMajor = Number.parseInt(macosMajorRaw, 10);
-const trayEnabled = process.platform !== 'darwin' || readArgValue('--openchamber-tray-enabled') !== '0';
-const nativeFrame = readArgValue('--openchamber-native-frame') === '1';
+const trayEnabled = process.platform !== 'darwin' || readArgValue('--ohpichamber-tray-enabled') !== '0';
+const nativeFrame = readArgValue('--ohpichamber-native-frame') === '1';
 
 const currentOrigin = (() => {
   try {
@@ -30,61 +30,61 @@ const currentOrigin = (() => {
   }
 })();
 const isLocalPage = currentOrigin !== 'null'
-  && (currentOrigin === 'openchamber-ui://app'
+  && (currentOrigin === 'ohpichamber-ui://app'
     || (localOrigin && currentOrigin === localOrigin)
     || (devUiOrigin && currentOrigin === devUiOrigin));
 
 if (localOrigin) {
-  contextBridge.exposeInMainWorld('__OPENCHAMBER_LOCAL_ORIGIN__', localOrigin);
+  contextBridge.exposeInMainWorld('__OHPICHAMBER_LOCAL_ORIGIN__', localOrigin);
 }
 
 if (apiBaseUrl) {
-  contextBridge.exposeInMainWorld('__OPENCHAMBER_API_BASE_URL__', apiBaseUrl);
+  contextBridge.exposeInMainWorld('__OHPICHAMBER_API_BASE_URL__', apiBaseUrl);
 }
 
 if (clientToken && isLocalPage) {
-  contextBridge.exposeInMainWorld('__OPENCHAMBER_CLIENT_TOKEN__', clientToken);
+  contextBridge.exposeInMainWorld('__OHPICHAMBER_CLIENT_TOKEN__', clientToken);
 }
 
-if (currentOrigin === 'openchamber-ui://app') {
-  contextBridge.exposeInMainWorld('__OPENCHAMBER_READ_RUNTIME_CONFIG__', () => ipcRenderer.sendSync('openchamber:read-runtime-config'));
+if (currentOrigin === 'ohpichamber-ui://app') {
+  contextBridge.exposeInMainWorld('__OHPICHAMBER_READ_RUNTIME_CONFIG__', () => ipcRenderer.sendSync('ohpichamber:read-runtime-config'));
 }
 
-const relayHostId = readArgValue('--openchamber-relay-host-id');
+const relayHostId = readArgValue('--ohpichamber-relay-host-id');
 if (relayHostId && isLocalPage) {
-  contextBridge.exposeInMainWorld('__OPENCHAMBER_RELAY_HOST_ID__', relayHostId);
+  contextBridge.exposeInMainWorld('__OHPICHAMBER_RELAY_HOST_ID__', relayHostId);
 }
 
-if (readArgValue('--openchamber-explicit-runtime') === '1') {
-  contextBridge.exposeInMainWorld('__OPENCHAMBER_EXPLICIT_RUNTIME__', true);
+if (readArgValue('--ohpichamber-explicit-runtime') === '1') {
+  contextBridge.exposeInMainWorld('__OHPICHAMBER_EXPLICIT_RUNTIME__', true);
 }
 
 if (runtimeHeadersRaw && isLocalPage) {
   try {
     const runtimeHeaders = JSON.parse(runtimeHeadersRaw);
     if (runtimeHeaders && typeof runtimeHeaders === 'object' && Object.keys(runtimeHeaders).length > 0) {
-      contextBridge.exposeInMainWorld('__OPENCHAMBER_RUNTIME_HEADERS__', runtimeHeaders);
+      contextBridge.exposeInMainWorld('__OHPICHAMBER_RUNTIME_HEADERS__', runtimeHeaders);
     }
   } catch {
   }
 }
 
 if (isLocalPage && homeDirectory) {
-  contextBridge.exposeInMainWorld('__OPENCHAMBER_HOME__', homeDirectory);
+  contextBridge.exposeInMainWorld('__OHPICHAMBER_HOME__', homeDirectory);
 }
 
 if (Number.isFinite(macosMajor) && macosMajor > 0) {
-  contextBridge.exposeInMainWorld('__OPENCHAMBER_MACOS_MAJOR__', macosMajor);
+  contextBridge.exposeInMainWorld('__OHPICHAMBER_MACOS_MAJOR__', macosMajor);
 }
 
-contextBridge.exposeInMainWorld('__OPENCHAMBER_ELECTRON__', {
+contextBridge.exposeInMainWorld('__OHPICHAMBER_ELECTRON__', {
   runtime: 'electron',
   arch: process.arch,
   trayEnabled,
   nativeFrame,
 });
 
-contextBridge.exposeInMainWorld('__OPENCHAMBER_PLATFORM__', process.platform);
+contextBridge.exposeInMainWorld('__OHPICHAMBER_PLATFORM__', process.platform);
 
 const isStartupSplash = (() => {
   try {
@@ -93,8 +93,8 @@ const isStartupSplash = (() => {
     return false;
   }
 })();
-if (!isStartupSplash && ipcRenderer.sendSync('openchamber:take-safe-start') === true) {
-  contextBridge.exposeInMainWorld('__OPENCHAMBER_SAFE_START__', true);
+if (!isStartupSplash && ipcRenderer.sendSync('ohpichamber:take-safe-start') === true) {
+  contextBridge.exposeInMainWorld('__OHPICHAMBER_SAFE_START__', true);
 }
 
 
@@ -137,7 +137,7 @@ const dispatchNativeEvent = (event, detail) => {
   }
 };
 
-ipcRenderer.on('openchamber:emit', (_evt, payload) => {
+ipcRenderer.on('ohpichamber:emit', (_evt, payload) => {
   if (!payload || typeof payload !== 'object') {
     return;
   }
@@ -152,7 +152,7 @@ ipcRenderer.on('openchamber:emit', (_evt, payload) => {
 
 const relayDevTunnelPorts = new Map();
 let relayDevTunnelHandler = null;
-ipcRenderer.on('openchamber:relay-dev-tunnel-connect', (event, payload) => {
+ipcRenderer.on('ohpichamber:relay-dev-tunnel-connect', (event, payload) => {
   if (!isLocalPage || !payload || typeof payload.connectionId !== 'string' || !event.ports?.[0]) return;
   const port = event.ports[0];
   relayDevTunnelPorts.set(payload.connectionId, port);
@@ -168,20 +168,20 @@ ipcRenderer.on('openchamber:relay-dev-tunnel-connect', (event, payload) => {
 });
 
 const desktopBridge = {
-  invoke: (cmd, args) => ipcRenderer.invoke('openchamber:invoke', cmd, args || {}),
-  openDialog: (options) => ipcRenderer.invoke('openchamber:dialog:open', options || {}),
-  grantFileAccess: (filePath) => ipcRenderer.invoke('openchamber:file:grant-existing', filePath),
+  invoke: (cmd, args) => ipcRenderer.invoke('ohpichamber:invoke', cmd, args || {}),
+  openDialog: (options) => ipcRenderer.invoke('ohpichamber:dialog:open', options || {}),
+  grantFileAccess: (filePath) => ipcRenderer.invoke('ohpichamber:file:grant-existing', filePath),
   listen: async (event, handler) => addListener(event, handler),
   pathForFile: (file) => webUtils.getPathForFile(file),
 };
 
 if (isLocalPage) {
-  desktopBridge.openExternal = (url) => ipcRenderer.invoke('openchamber:invoke', 'desktop_open_external_url', { url });
-  desktopBridge.pickThemeFile = () => ipcRenderer.invoke('openchamber:invoke', 'desktop_pick_theme_file', {});
+  desktopBridge.openExternal = (url) => ipcRenderer.invoke('ohpichamber:invoke', 'desktop_open_external_url', { url });
+  desktopBridge.pickThemeFile = () => ipcRenderer.invoke('ohpichamber:invoke', 'desktop_pick_theme_file', {});
   if (process.platform === 'linux') {
     desktopBridge.clipboard = {
-      readSelection: () => ipcRenderer.invoke('openchamber:invoke', 'desktop_clipboard_read_selection', {}),
-      writeSelection: (text) => ipcRenderer.invoke('openchamber:invoke', 'desktop_clipboard_write_selection', { text }),
+      readSelection: () => ipcRenderer.invoke('ohpichamber:invoke', 'desktop_clipboard_read_selection', {}),
+      writeSelection: (text) => ipcRenderer.invoke('ohpichamber:invoke', 'desktop_clipboard_write_selection', { text }),
     };
   }
   desktopBridge.relayDevTunnelListen = (handler) => {
@@ -193,4 +193,4 @@ if (isLocalPage) {
   };
 }
 
-contextBridge.exposeInMainWorld('__OPENCHAMBER_DESKTOP__', desktopBridge);
+contextBridge.exposeInMainWorld('__OHPICHAMBER_DESKTOP__', desktopBridge);

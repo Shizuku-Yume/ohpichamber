@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 'bun:test';
-import type { Agent, AgentCatalog } from '@openchamber/agent-contract';
+import type { Agent, AgentCatalog } from '@ohpichamber/agent-contract';
 import { canonicalClient, type CanonicalClient } from '@/api/canonicalClient';
 import { useProjectsStore } from './useProjectsStore';
 import { invalidateAgentsLoadCache, selectAgentsForDirectory, useAgentsStore } from './useAgentsStore';

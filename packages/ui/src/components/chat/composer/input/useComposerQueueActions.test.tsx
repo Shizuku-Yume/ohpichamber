@@ -205,7 +205,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         takeResult = { status: 'taken', message: queuedMessage(), draft: takenDraft(queuedMessage()) };
         useInputStore.setState({ attachedFiles: [], attachmentDraftKey: null, attachmentDrafts: new Map() });
         useSessionGoalArmStore.setState({ armed: false, objectiveOverride: null, tokenBudgetOverride: null });
-        getDeferredSafeStorage().removeItem('openchamber.chatDrafts.v2');
+        getDeferredSafeStorage().removeItem('ohpichamber.chatDrafts.v2');
 
         spy(toast, 'info', (message: string | React.ReactNode) => { infoToasts.push(String(message)); return 0; });
         spy(toast, 'error', (message: string | React.ReactNode) => { errorToasts.push(String(message)); return 0; });

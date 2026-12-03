@@ -1,7 +1,7 @@
 import { asNonEmptyString } from '../shared/guards.js';
 import { randomUUID } from 'node:crypto';
-import { controlErrorFields } from '../openchamber-control/error.js';
-import type { ControlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
+import type { ControlErrorFields } from '../ohpichamber-control/error.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { Application, Request, Response } from '../shared/http-contracts.js';
 import type { createScheduledTasksRuntime } from './runtime.js';
@@ -10,14 +10,14 @@ import type { ScheduledTaskServiceDependencies } from './service.js';
 import type { createNotificationEmitterRuntime } from '../notifications/emitter-runtime.js';
 
 export interface ScheduledTaskEventClient extends Response {
-  openchamberBrowserCapable?: boolean;
-  openchamberConnectionId?: string;
+  ohpichamberBrowserCapable?: boolean;
+  ohpichamberConnectionId?: string;
 }
 
 export interface ScheduledTaskRouteDependencies extends ScheduledTaskServiceDependencies {
   projectConfigRuntime: ReturnType<typeof createProjectConfigRuntime>;
   scheduledTasksRuntime: ReturnType<typeof createScheduledTasksRuntime>;
-  getOpenChamberEventClients: () => Set<ScheduledTaskEventClient>;
+  getOhPiChamberEventClients: () => Set<ScheduledTaskEventClient>;
   writeSseEvent: ReturnType<typeof createNotificationEmitterRuntime>['writeSseEvent'];
   scheduledTaskService?: ReturnType<typeof createScheduledTaskService>;
 }
@@ -42,7 +42,7 @@ const parseTaskID = (req: Request) => asNonEmptyString(req?.params?.taskId);
 export const registerScheduledTaskRoutes = (app: Application, dependencies: ScheduledTaskRouteDependencies) => {
   const {
     scheduledTasksRuntime,
-    getOpenChamberEventClients,
+    getOhPiChamberEventClients,
     writeSseEvent,
     scheduledTaskService = createScheduledTaskService(dependencies),
   } = dependencies;
@@ -196,7 +196,7 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     }
   });
 
-  app.get('/api/openchamber/scheduled-tasks/status', async (_req, res) => {
+  app.get('/api/ohpichamber/scheduled-tasks/status', async (_req, res) => {
     try {
       return res.json(await scheduledTaskService.status());
     } catch (error) {
@@ -205,7 +205,7 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     }
   });
 
-  app.get('/api/openchamber/events', (req, res) => {
+  app.get('/api/ohpichamber/events', (req, res) => {
     const client: ScheduledTaskEventClient = res;
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -213,18 +213,18 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
-    client.openchamberBrowserCapable = req.query?.browser === '1';
-    client.openchamberConnectionId = randomUUID();
+    client.ohpichamberBrowserCapable = req.query?.browser === '1';
+    client.ohpichamberConnectionId = randomUUID();
 
-    const clients = getOpenChamberEventClients();
+    const clients = getOhPiChamberEventClients();
     clients.add(res);
 
     try {
       writeSseEvent(res, {
-        type: 'openchamber:event-stream-ready',
+        type: 'ohpichamber:event-stream-ready',
         properties: {
           connectedAt: Date.now(),
-          connectionId: client.openchamberConnectionId,
+          connectionId: client.ohpichamberConnectionId,
         },
       });
     } catch {
@@ -234,7 +234,7 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     const heartbeat = setInterval(() => {
       try {
         writeSseEvent(res, {
-          type: 'openchamber:heartbeat',
+          type: 'ohpichamber:heartbeat',
           properties: {
             timestamp: Date.now(),
           },

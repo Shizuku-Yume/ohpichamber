@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { verifyWindowsAgentLinks } from '../windows-agent-links.mjs';
+import { verifyWindowsAgentLinks } from '../../web/scripts/windows-agent-links.mjs';
 
 const electronRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -70,7 +70,7 @@ async function main() {
   if (tokenization.status !== 0) throw new Error(`Packaged Fastembed tokenizer probe failed: ${tokenization.error ?? tokenization.stderr}`);
   if (!process.versions.bun) await import('../../web/scripts/register-server-sources.mjs');
   const { createAgentServiceSupervisor } = await import('../../web/server/lib/host/agent-service-supervisor.js');
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-packaged-agent-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-packaged-agent-'));
   const supervisor = createAgentServiceSupervisor({ ...runtime, dataDir: directory, env: { OHPICHAMBER_BUN: runtime.bunPath } });
   try {
     await supervisor.start();

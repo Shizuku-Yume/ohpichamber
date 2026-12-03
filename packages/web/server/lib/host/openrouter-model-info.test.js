@@ -4,7 +4,7 @@ import request from 'supertest';
 import { registerOpenRouterModelInfoRoute } from './openrouter-model-info.js';
 import { registerCommonRequestMiddleware } from '../server-frame/core-routes.js';
 
-const ENDPOINT = '/api/openchamber/openrouter/model-info';
+const ENDPOINT = '/api/ohpichamber/openrouter/model-info';
 
 const listPayload = {
   data: [
@@ -74,7 +74,7 @@ const createApp = ({ fetchImpl, enterprise = false, now, ttlMs, timeoutMs } = {}
     timeoutMs,
     enterprisePolicyOptions: {
       platform: 'linux',
-      env: enterprise ? { OPENCHAMBER_ENTERPRISE_MODE: '1' } : {},
+      env: enterprise ? { OHPICHAMBER_ENTERPRISE_MODE: '1' } : {},
       readFile: () => {
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
       },

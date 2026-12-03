@@ -104,7 +104,7 @@ const appWith = () => {
     mergeChangeRequest: vi.fn(),
   };
   // GitHub's account resolves to an Octokit that must never be called: a replay is not a write.
-  const octokit = new Proxy({ openChamberHost: 'github.com' }, {
+  const octokit = new Proxy({ ohPiChamberHost: 'github.com' }, {
     get: (target, key) => {
       if (key in target) return target[key];
       throw new Error('a replay never calls GitHub');

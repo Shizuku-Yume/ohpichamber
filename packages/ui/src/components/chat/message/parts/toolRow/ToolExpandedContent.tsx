@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { useMobileAppActions } from '@/apps/mobileAppContext';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
@@ -31,9 +31,9 @@ import { Icon } from '@/components/icon/Icon';
 import { DiffViewToggle, type DiffViewMode } from '../../DiffViewToggle';
 import { EvalPresenter } from '../EvalPresenter';
 import { useDefaultDiffViewMode } from '../../useDefaultDiffViewMode';
-import { OpenChamberToolOutput } from '../OpenChamberToolOutput';
+import { OhPiChamberToolOutput } from '../OhPiChamberToolOutput';
 import { toToolView } from '../toolView';
-import { hasOpenChamberView, parseOpenChamberEnvelope } from '../openChamberToolEnvelope';
+import { hasOhPiChamberView, parseOhPiChamberEnvelope } from '../ohPiChamberToolEnvelope';
 import type { GuestToolRule } from '@/lib/guests/tool-presentation';
 import { capToolOutputText, coerceToText, renderWebSearchOutput } from '../../toolRenderers';
 import {
@@ -153,8 +153,8 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
     const outputString = rawOutput;
     const isStreamingShell = isShellTool(toolName) && Boolean(call && isActiveCallStatus(call.status));
 
-    const openChamberEnvelope = React.useMemo(
-        () => (part.type === 'tool_result' ? parseOpenChamberEnvelope(rawOutput) : null),
+    const ohPiChamberEnvelope = React.useMemo(
+        () => (part.type === 'tool_result' ? parseOhPiChamberEnvelope(rawOutput) : null),
         [part.type, rawOutput],
     );
 
@@ -482,7 +482,7 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
             return renderScrollableBlock(findOutput, { className: 'p-1', maxHeightClass: 'max-h-[50vh]' });
         }
 
-        if (openChamberEnvelope && !showRawToolAnswer && sessionId && call && part.type === 'tool_result' && hasOpenChamberView(openChamberEnvelope)) {
+        if (ohPiChamberEnvelope && !showRawToolAnswer && sessionId && call && part.type === 'tool_result' && hasOhPiChamberView(ohPiChamberEnvelope)) {
             const rawToggle = (
                 <Button
                     variant="ghost"
@@ -492,13 +492,13 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
                     onClick={(event) => { event.stopPropagation(); setShowRawToolAnswer(true); }}
                 >
                     <Icon name="code-box" className="size-3.5" />
-                    {t('chat.toolPart.openchamber.raw.show')}
+                    {t('chat.toolPart.ohpichamber.raw.show')}
                 </Button>
             );
             return renderScrollableBlock(
                 <div className="space-y-2">
-                    <OpenChamberToolOutput
-                        envelope={openChamberEnvelope}
+                    <OhPiChamberToolOutput
+                        envelope={ohPiChamberEnvelope}
                         part={toToolView(call, part, { sessionID: sessionId, messageID: part.partId })}
                         input={input}
                         directory={currentDirectory}
@@ -511,10 +511,10 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
             );
         }
 
-        if (openChamberEnvelope && !showRawToolAnswer && !openChamberEnvelope.ok && openChamberEnvelope.errorMessage) {
+        if (ohPiChamberEnvelope && !showRawToolAnswer && !ohPiChamberEnvelope.ok && ohPiChamberEnvelope.errorMessage) {
             return renderScrollableBlock(
                 <div className="typography-meta whitespace-pre-wrap break-words" style={{ color: 'var(--status-error)' }}>
-                    {openChamberEnvelope.errorMessage}
+                    {ohPiChamberEnvelope.errorMessage}
                 </div>,
                 { className: 'p-1' },
             );

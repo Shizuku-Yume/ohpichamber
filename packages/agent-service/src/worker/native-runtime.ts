@@ -12,7 +12,7 @@ import { cfgDisabledExtensions, cfgExtensions, cfgSkills } from '@oh-my-pi/pi-co
 import type { LoadSkillsOptions } from '@oh-my-pi/pi-coding-agent/extensibility/skills';
 import { NativeModels, type BoundProviderCredentialResolution, type NativeCatalogModel, type NativeModelsContext } from './catalog-models.ts';
 import { lookup } from '@oh-my-pi/pi-coding-agent/config/registry';
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { cfgMcpShared } from '@oh-my-pi/pi-coding-agent/mcp/settings';
 import { cfgToolsApprovalMode } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { pinForkApprovalModeDefault } from '@oh-my-pi/pi-coding-agent/ohpichamber/session-settings';

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test';
-import type { Session, Subagent } from '@openchamber/agent-contract';
+import type { Session, Subagent } from '@ohpichamber/agent-contract';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { ensureChatsRootDirectory } from '@/lib/chatDirectories';
@@ -231,17 +231,17 @@ describe('native global mutation reconciliation', () => {
   });
 
   test('uses commit-time state and fills only unlisted live gaps after failure', async () => {
-    const known = session('ses_known', { metadata: { openchamber: { work: { state: 'done' } } } });
+    const known = session('ses_known', { metadata: { ohpichamber: { work: { state: 'done' } } } });
     useGlobalSessionsStore.getState().applySnapshot([known], []);
     const loading = useGlobalSessionsStore.getState().loadSessions([
-      { ...known, metadata: { openchamber: { work: { state: 'open' } } } }, session('ses_live'),
+      { ...known, metadata: { ohpichamber: { work: { state: 'open' } } } }, session('ses_live'),
     ]);
     useGlobalSessionsStore.getState().upsertSession(session('ses_created'));
     request.reject(new Error('offline'));
     await loading;
     const state = useGlobalSessionsStore.getState();
     expect(ids(state.activeSessions)).toEqual(['ses_created', 'ses_known', 'ses_live']);
-    expect(state.entityById.get('ses_known')?.metadata?.openchamber?.work?.state).toBe('done');
+    expect(state.entityById.get('ses_known')?.metadata?.ohpichamber?.work?.state).toBe('done');
     expect(state.status).toBe('error');
   });
 

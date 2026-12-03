@@ -1,6 +1,6 @@
 import { readContextPart } from '@/lib/messages/contextParts';
 import { readBrowserAnnotationPrompt } from '@/lib/browser/annotationPrompt';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { isInvisibleText } from '@/lib/invisibleText';
 
 const isValidPart = (part: unknown): part is Part => {

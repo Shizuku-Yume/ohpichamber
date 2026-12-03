@@ -19,10 +19,10 @@ describe('Guest canonical generation scope', () => {
     const fetcher = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const request = new Request(input, init);
       expect(new URL(request.url).pathname).toBe('/api/guests/guest-a/generate');
-      expect(request.headers.has('x-openchamber-directory')).toBe(false);
+      expect(request.headers.has('x-ohpichamber-directory')).toBe(false);
       expect(request.headers.has('x-opencode-directory')).toBe(false);
-      expect(request.headers.get('x-openchamber-provider')).toBe('selected-provider');
-      expect(request.headers.get('x-openchamber-model')).toBe('selected-model');
+      expect(request.headers.get('x-ohpichamber-provider')).toBe('selected-provider');
+      expect(request.headers.get('x-ohpichamber-model')).toBe('selected-model');
       expect(await request.json()).toEqual({ workspaceId: 'workspace-guest', prompt: 'Summarize this' });
       return Response.json({ ok: true, result: { text: 'Summary' } });
     });

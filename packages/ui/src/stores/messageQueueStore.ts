@@ -11,7 +11,7 @@ import {
     type QueueOriginalDraft,
     type PromptAttachment,
     type PromptContext,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { createInputHistoryIdentity, createInputHistorySubmission, useInputHistoryStore } from './useInputHistoryStore';
 import { createDeferredSafeJSONStorage } from './utils/safeStorage';
 import type { AttachedFile } from './types/sessionTypes';
@@ -1138,7 +1138,7 @@ subscribeWorkspaceDirectories(() => {
 });
 
 export const messageQueueUpdatedEventSchema = z.object({
-    type: z.literal('openchamber:message-queue.updated'),
+    type: z.literal('ohpichamber:message-queue.updated'),
     properties: z.object({
         sessionId: z.string().optional(),
         queue: QueueStateSchema,

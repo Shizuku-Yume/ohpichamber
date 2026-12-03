@@ -22,8 +22,8 @@ import { sshCapability } from '@oh-my-pi/pi-coding-agent/capability/ssh';
 import type {
  CatalogWorkerIdentity, ExtensionDisabledReason, ExtensionInventory, ExtensionItem, ExtensionItemMetadata,
  ExtensionKind, ExtensionProviderEntry, ExtensionToggleRequest,
-} from '@openchamber/agent-contract';
-import { ExtensionInventorySchema } from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
+import { ExtensionInventorySchema } from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import type { NativeExtensionOperation, NativeExtensionResult } from '../catalogs/plugins.ts';
 

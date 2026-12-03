@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Message, SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { Message, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import {
     useSessionStatus,
     useScopedBlockingPermissions,

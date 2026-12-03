@@ -19,7 +19,7 @@ const tarball = (name, content) => {
 };
 
 beforeAll(() => {
-  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-tools-test-'));
+  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-tools-test-'));
 });
 
 afterAll(() => {
@@ -48,7 +48,7 @@ describe('createRegistryToolsSource', () => {
     expect(source.description).toBe('web 1.24.2');
     expect(source.files).toEqual([]);
     expect(JSON.parse(source.packageJson)).toEqual({
-      name: 'openchamber-space-tools',
+      name: 'ohpichamber-space-tools',
       private: true,
       dependencies: { 'ohpichamber': '1.24.2' },
     });
@@ -73,11 +73,11 @@ describe('createPackedToolsSource', () => {
       { name: 'ohpichamber-sdk.tgz', bytes: Buffer.from('sdk bytes') },
     ]);
     expect(JSON.parse(source.packageJson)).toEqual({
-      name: 'openchamber-space-tools',
+      name: 'ohpichamber-space-tools',
       private: true,
       dependencies: {
-        'ohpichamber': 'file:/tmp/openchamber-fill/ohpichamber.tgz',
-        'ohpichamber-sdk': 'file:/tmp/openchamber-fill/ohpichamber-sdk.tgz',
+        'ohpichamber': 'file:/tmp/ohpichamber-fill/ohpichamber.tgz',
+        'ohpichamber-sdk': 'file:/tmp/ohpichamber-fill/ohpichamber-sdk.tgz',
       },
       overrides: { 'ohpichamber-sdk': '$ohpichamber-sdk' },
     });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import type { Agent } from '@openchamber/agent-contract';
+import type { Agent } from '@ohpichamber/agent-contract';
 import { selectAgentsForDirectory, useAgentsStore } from '@/stores/useAgentsStore';
 import { useCatalogReadiness } from '@/hooks/useCatalogReadiness';
 import { useI18n } from '@/lib/i18n';

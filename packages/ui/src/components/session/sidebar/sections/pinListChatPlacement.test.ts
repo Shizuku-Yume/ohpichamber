@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach, spyOn } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { canonicalSession } from '@/components/session/sidebar/test-utils/canonicalSession';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
@@ -39,8 +39,8 @@ const chatSession = (pinList: string | null): Session => {
   const chat = canonicalSession('chat-1', CHAT_DIR, {
     title: 'Pinned plain chat',
     metadata: pinList === null
-      ? { isPinned: true, openchamber: { pinned: { at: 1000 } } }
-      : { isPinned: true, openchamber: { pinned: { at: 1000, list: pinList } } },
+      ? { isPinned: true, ohpichamber: { pinned: { at: 1000 } } }
+      : { isPinned: true, ohpichamber: { pinned: { at: 1000, list: pinList } } },
   });
   // The pinned store derives its ids from the global sessions store, the way
   // the live sidebar does once the canonical session list lands.

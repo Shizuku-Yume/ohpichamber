@@ -9,14 +9,14 @@ describe('voice keys store', () => {
   let previousDataDir;
 
   beforeEach(() => {
-    previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
+    previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-voice-keys-'));
-    process.env.OPENCHAMBER_DATA_DIR = dataDir;
+    process.env.OHPICHAMBER_DATA_DIR = dataDir;
   });
 
   afterEach(() => {
-    if (previousDataDir === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-    else process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
+    if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+    else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 

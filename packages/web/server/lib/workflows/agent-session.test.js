@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SessionCreateRequestSchema } from '@openchamber/agent-contract';
+import { SessionCreateRequestSchema } from '@ohpichamber/agent-contract';
 import { assertRootPromptAdmission } from '../message-queue/prompt-admission.js';
 import { WorkflowAgentStopped, createWorkflowAgentSessions } from './agent-session.js';
 const assistant = (messageId, turnId, text, extra = {}) => ({

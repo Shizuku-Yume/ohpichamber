@@ -1,8 +1,8 @@
 import { buildSessionMessageRecordsSnapshot } from './sync-context';
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
-import type { Message, Session } from "@openchamber/agent-contract"
+import type { Message, Session } from "@ohpichamber/agent-contract"
 import { canonicalClient, type CanonicalClient } from "@/api/canonicalClient"
-import { subscribeOpenchamberEvents } from "@/lib/openchamberEvents"
+import { subscribeOhpichamberEvents } from "@/lib/ohpichamberEvents"
 import { captureRuntimeInstance, getRuntimeKey } from "@/lib/runtime-switch"
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { useConfigStore } from "@/stores/useConfigStore"
@@ -319,7 +319,7 @@ export function useSessionRecordRefresh(
       if (visitKeyRef.current !== visitKey) return
       void refresh(sessionID, directory)
     }
-    const unsubscribeEvents = subscribeOpenchamberEvents((event) => {
+    const unsubscribeEvents = subscribeOhpichamberEvents((event) => {
       if (event.type !== "event-stream-ready") return
       if (!sawEventStreamReadyRef.current) {
         sawEventStreamReadyRef.current = true

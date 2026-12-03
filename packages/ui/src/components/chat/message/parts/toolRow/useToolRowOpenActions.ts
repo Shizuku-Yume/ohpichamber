@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { useMobileAppActions } from '@/apps/mobileAppContext';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import { useUIStore } from '@/stores/useUIStore';

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import type { Model, ModelCatalog } from '@openchamber/agent-contract';
+import type { Model, ModelCatalog } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { invalidateSettingsCache } from '@/lib/persistence';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';

@@ -55,7 +55,7 @@ const render = async (props: Partial<EditorProps> = {}) => {
 };
 
 beforeEach(() => {
-  window.addEventListener('openchamber:history-action', handleNativeHistoryMenu);
+  window.addEventListener('ohpichamber:history-action', handleNativeHistoryMenu);
   view = null;
   reconfigures = 0;
   container = document.createElement('div');
@@ -63,7 +63,7 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(async () => {
-  window.removeEventListener('openchamber:history-action', handleNativeHistoryMenu);
+  window.removeEventListener('ohpichamber:history-action', handleNativeHistoryMenu);
   await act(async () => root.unmount());
   document.body.replaceChildren();
 });
@@ -129,7 +129,7 @@ const nativeHistory = async (target: InstanceType<typeof EditorView>, inputType:
 };
 
 const menuHistory = async (action: unknown) => {
-  const event = new CustomEvent('openchamber:history-action', { detail: action, cancelable: true });
+  const event = new CustomEvent('ohpichamber:history-action', { detail: action, cancelable: true });
   let unhandled = true;
   await act(async () => { unhandled = window.dispatchEvent(event); });
   return !unhandled;
@@ -299,7 +299,7 @@ test('menu history claims focus ownership before dispatching the edit', async ()
   const file = view!;
   await act(async () => file.dispatch({ changes: { from: 0, insert: 'saved ' } }));
   file.focus();
-  const event = new CustomEvent('openchamber:history-action', { detail: 'undo', cancelable: true });
+  const event = new CustomEvent('ohpichamber:history-action', { detail: 'undo', cancelable: true });
   const dispatch = file.dispatch;
   let claimed = false;
   file.dispatch = () => { claimed = event.defaultPrevented; };

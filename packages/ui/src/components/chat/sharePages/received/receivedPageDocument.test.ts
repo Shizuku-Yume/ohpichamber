@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
 import { buildReceivedPageShell, lockDownReceivedDocument } from './receivedPageDocument';
 
@@ -55,7 +55,7 @@ const runShell = ({ activationApi = true } = {}) => {
   const send = (source: Party, data: JsonValue) => events.dispatchEvent(Object.assign(new Event('message'), { source, data }));
   // The app hands the page over; the frame then loads it.
   const show = (html = '<p>page</p>') => {
-    send(app, { source: 'openchamber-share-host', type: 'page', page: html });
+    send(app, { source: 'ohpichamber-share-host', type: 'page', page: html });
     frameEvents.dispatchEvent(new Event('load'));
   };
   return { toPage, toApp, page, app, activation, send, frame, show };
@@ -64,14 +64,14 @@ const runShell = ({ activationApi = true } = {}) => {
 const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('the shell between the app and a received page', () => {
-  const submit = { source: 'openchamber-share-document', type: 'submit', data: { pick: 'b' }, summary: 'B' };
-  const refusal = { source: 'openchamber-share-viewer', type: 'submit-result', ok: false, error: 'Answers are sent from a click' };
+  const submit = { source: 'ohpichamber-share-document', type: 'submit', data: { pick: 'b' }, summary: 'B' };
+  const refusal = { source: 'ohpichamber-share-viewer', type: 'submit-result', ok: false, error: 'Answers are sent from a click' };
 
   test('shows the first page the app hands over, and no later one', () => {
     const shell = runShell();
     shell.show();
-    shell.send(shell.app, { source: 'openchamber-share-host', type: 'page', page: '<p>swapped</p>' });
-    shell.send(shell.page, { source: 'openchamber-share-host', type: 'page', page: '<p>from the page</p>' });
+    shell.send(shell.app, { source: 'ohpichamber-share-host', type: 'page', page: '<p>swapped</p>' });
+    shell.send(shell.page, { source: 'ohpichamber-share-host', type: 'page', page: '<p>from the page</p>' });
     expect(shell.frame.srcdoc).toBe('<p>page</p>');
   });
 
@@ -107,14 +107,14 @@ describe('the shell between the app and a received page', () => {
     shell.show();
     await tick(250);
     shell.activation.isActive = true;
-    shell.send(shell.page, { source: 'openchamber-share-viewer', type: 'submit-result', ok: true });
-    shell.send(shell.page, { source: 'openchamber-share-document', type: 'other' });
+    shell.send(shell.page, { source: 'ohpichamber-share-viewer', type: 'submit-result', ok: true });
+    shell.send(shell.page, { source: 'ohpichamber-share-document', type: 'other' });
     shell.send(shell.page, 'text');
     expect(shell.toApp).toEqual([]);
-    shell.send(shell.app, { source: 'openchamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk', answer: { a: 1 }, extra: 1 });
-    shell.send(shell.app, { source: 'openchamber-share-document', type: 'submit', summary: 'x' });
-    shell.send(shell.app, { source: 'openchamber-share-viewer', type: 'surprise' });
-    shell.send({ postMessage: () => undefined }, { source: 'openchamber-share-viewer', type: 'submit-result', ok: true });
-    expect(shell.toPage).toEqual([{ source: 'openchamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk', answer: { a: 1 } }]);
+    shell.send(shell.app, { source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk', answer: { a: 1 }, extra: 1 });
+    shell.send(shell.app, { source: 'ohpichamber-share-document', type: 'submit', summary: 'x' });
+    shell.send(shell.app, { source: 'ohpichamber-share-viewer', type: 'surprise' });
+    shell.send({ postMessage: () => undefined }, { source: 'ohpichamber-share-viewer', type: 'submit-result', ok: true });
+    expect(shell.toPage).toEqual([{ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk', answer: { a: 1 } }]);
   });
 });

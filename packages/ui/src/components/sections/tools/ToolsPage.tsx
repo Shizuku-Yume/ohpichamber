@@ -9,7 +9,7 @@ import { useOmpPageSettings } from '@/components/sections/shared/useOmpPageSetti
 import { OmpRowControl } from '@/components/sections/shared/OmpRowControl';
 
 // OMP's own tools: the headless browser, code and inspection tools, and the
-// specialized/external capabilities. The OpenChamber host tools (sessions,
+// specialized/external capabilities. The OhPiChamber host tools (sessions,
 // schedules, the browser panel, terminal, render, image, secret, notify,
 // memory, knowledge, usage) live in Settings → General → OhPiChamber Tools.
 export const ToolsPage: React.FC = () => {

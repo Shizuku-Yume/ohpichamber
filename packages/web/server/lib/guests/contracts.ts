@@ -1,21 +1,21 @@
-import type { AttachMode, GuestCapability, OpenChamberManifest, PublicSocketBinding } from 'ohpichamber-sdk';
+import type { AttachMode, GuestCapability, OhPiChamberManifest, PublicSocketBinding } from 'ohpichamber-sdk';
 import type { EnterpriseBlockedCapability } from './enterprise.js';
 import type { GitOrigin } from './persist.js';
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
 
-export type GuestPackage = Partial<Omit<OpenChamberManifest['contributes'], 'panel' | 'background' | 'page' | 'attach' | 'statusSection'>> & {
+export type GuestPackage = Partial<Omit<OhPiChamberManifest['contributes'], 'panel' | 'background' | 'page' | 'attach' | 'statusSection'>> & {
   id: string;
   name: string;
   icon: string;
   packageRoot: string;
   entry?: string;
-  entryDock?: NonNullable<OpenChamberManifest['contributes']['panel']['dock']>;
+  entryDock?: NonNullable<OhPiChamberManifest['contributes']['panel']['dock']>;
   entrySize?: number;
   entryMobile?: true;
   backgroundEntry?: string;
   version?: string;
-  engines?: OpenChamberManifest['engines'];
+  engines?: OhPiChamberManifest['engines'];
   attach?: AttachMode;
   attachEntry?: string;
   pageEntry?: string;

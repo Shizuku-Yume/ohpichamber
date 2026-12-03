@@ -359,7 +359,7 @@ export async function startCloudflareQuickTunnel({ originUrl }: { originUrl: str
 
   console.log(`Using cloudflared: ${cfCheck.path} (${cfCheck.version})`);
 
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-cf-'));
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-cf-'));
 
   const child = spawnCloudflared(['tunnel', '--url', originUrl], { HOME: tempDir }, cfCheck.path);
 
@@ -461,7 +461,7 @@ export async function startCloudflareManagedRemoteTunnel({ token, hostname, toke
   let tempTokenFile: { dir: string; path: string } | null = null;
 
   if (!effectiveTokenFilePath) {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-cf-token-'));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-cf-token-'));
     effectiveTokenFilePath = path.join(tempDir, 'token');
     fs.writeFileSync(effectiveTokenFilePath, normalizedToken, { encoding: 'utf8', mode: 0o600 });
     tempTokenFile = { dir: tempDir, path: effectiveTokenFilePath };

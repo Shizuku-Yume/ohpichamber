@@ -4,7 +4,7 @@ import type { FrameScrollDirection } from '@/components/chat/lib/scroll/timeline
 import { PREVIEW_BRIDGE_CHANNEL } from '@/lib/browser/previewFrameHost';
 import { SANDBOX_STORAGE_SCRIPT } from '@/lib/browser/sandboxStorage';
 import type { ChatQuoteAnchor } from '@/lib/chatQuoteAnchor';
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { chartSeriesColors, KIT_SHARED_CSS, kitVariables } from '@/components/chat/lib/visualKit';
 import { getReadableThemeColors } from '@/lib/theme/readableColors';
 import type { Theme } from '@/types/theme';
@@ -13,7 +13,7 @@ import type { Theme } from '@/types/theme';
 export const HTML_RENDER_MIN_HEIGHT = 48;
 const HTML_RENDER_MAX_HEIGHT = 20_000;
 
-const MESSAGE_PREFIX = 'openchamber:html-render:';
+const MESSAGE_PREFIX = 'ohpichamber:html-render:';
 const THEME_MESSAGE = `${MESSAGE_PREFIX}theme`;
 const SIZE_MESSAGE = `${MESSAGE_PREFIX}size`;
 const OPEN_LINK_MESSAGE = `${MESSAGE_PREFIX}open-link`;
@@ -287,12 +287,12 @@ const ANSWER_SCRIPT = `(function(){if(window.parent===window)return;var S=JSON.p
     + `if(c&&!p.hasAttribute("data-oc-actions")&&((c.display.indexOf("flex")>=0&&c.flexDirection.indexOf("column")===0)||c.display.indexOf("grid")>=0)){var w=document.createElement("div"),bs=getComputedStyle(b);`
     + `w.setAttribute("data-oc-actions","");w.style.cssText="display:flex;align-items:center;flex-wrap:wrap";w.style.alignSelf=bs.alignSelf;w.style.justifySelf=bs.justifySelf;p.insertBefore(w,b);w.appendChild(b);}`
     + `b.insertAdjacentElement("afterend",D);}window.parent.postMessage({type:${JSON.stringify(DECLINE_PLACED_MESSAGE)},placed:true},"*");};`
-    + `var o=window.openchamber={answer:S.answer===null?undefined:S.answer,submit:function(data,summary){return new Promise(function(res,rej){`
+    + `var o=window.ohpichamber={answer:S.answer===null?undefined:S.answer,submit:function(data,summary){return new Promise(function(res,rej){`
     + `if(!S.waiting)return rej(new Error("This page is not waiting for an answer"));`
-    + `if(navigator.userActivation&&!navigator.userActivation.isActive)return rej(new Error("openchamber.submit works only from a click"));`
+    + `if(navigator.userActivation&&!navigator.userActivation.isActive)return rej(new Error("ohpichamber.submit works only from a click"));`
     + `if(typeof summary!=="string"||!summary.trim())return rej(new Error("summary is required: the choice in a few words"));`
     + `var id=++I,v=data===undefined?null:data;R[id]={res:res,rej:rej,data:v};if(D)D.disabled=true;`
-    + `try{window.parent.postMessage({jsonrpc:"2.0",id:id,method:"ui/message",params:{role:"user",content:[{type:"text",text:summary}],_meta:{"openchamber/data":v}}},"*");}catch(x){delete R[id];DP();rej(x);}});}};`
+    + `try{window.parent.postMessage({jsonrpc:"2.0",id:id,method:"ui/message",params:{role:"user",content:[{type:"text",text:summary}],_meta:{"ohpichamber/data":v}}},"*");}catch(x){delete R[id];DP();rej(x);}});}};`
     + `window.addEventListener("message",function(e){var d=e.data,r;if(e.source!==window.parent||!d)return;`
     + `if(d.type===${JSON.stringify(ANSWER_STATE_MESSAGE)}){S={waiting:d.waiting===true,answer:d.answer===undefined?null:d.answer};o.answer=S.answer===null?undefined:S.answer;DP();return;}`
     + `if(d.jsonrpc!=="2.0"||!R[d.id])return;r=R[d.id];delete R[d.id];`
@@ -451,7 +451,7 @@ const uiMessageSchema = z.object({
     params: z.object({
         role: z.literal('user'),
         content: z.array(z.object({ type: z.literal('text'), text: z.string() })).min(1),
-        _meta: z.object({ 'openchamber/data': z.json().optional() }).optional(),
+        _meta: z.object({ 'ohpichamber/data': z.json().optional() }).optional(),
     }),
 });
 
@@ -464,7 +464,7 @@ export function readHtmlRenderFrameMessage(event: Pick<MessageEvent, 'data'>): H
             id,
             submission: {
                 summary: params.content.map((block) => block.text).join('\n').trim(),
-                data: params._meta?.['openchamber/data'] ?? null,
+                data: params._meta?.['ohpichamber/data'] ?? null,
             },
         };
     }

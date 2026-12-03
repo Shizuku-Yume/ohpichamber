@@ -459,7 +459,7 @@ const main = async () => {
         const scenario = SCENARIOS[name]
         const args = scenarioCommand({ name, scenario, seed, options, paths, side, url: server.url, output, timing })
         console.log(`  ${new Date().toTimeString().slice(0, 8)} ${relative(options.output, output)}`)
-        const code = await log.time(timing ? `run ${name}` : `instrumented ${name}`, `${side} ${label}`, () => runLogged(process.execPath, args, { log: `${output}.log`, env: isolatedEnv({ OPENCHAMBER_DATA_DIR: join(paths.state, "oc-data") }) }))
+        const code = await log.time(timing ? `run ${name}` : `instrumented ${name}`, `${side} ${label}`, () => runLogged(process.execPath, args, { log: `${output}.log`, env: isolatedEnv({ OHPICHAMBER_DATA_DIR: join(paths.state, "oc-data") }) }))
         if (code !== 0 || !hasSummary(output)) {
           failures.push(relative(options.output, output))
           console.warn(`  FAILED ${relative(options.output, output)}; see ${output}.log`)

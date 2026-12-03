@@ -1,12 +1,12 @@
-import { modelRefInstanceKey } from '@openchamber/agent-contract';
+import { modelRefInstanceKey } from '@ohpichamber/agent-contract';
 import { create } from 'zustand';
-import type { PromptAttachment, Session, SessionMetadataState } from '@openchamber/agent-contract';
+import type { PromptAttachment, Session, SessionMetadataState } from '@ohpichamber/agent-contract';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { sendMessage } from '@/sync/session-actions';
 import { devtools } from 'zustand/middleware';
 import type { CreateMultiRunParams, CreateMultiRunResult } from '@/types/multirun';
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
-import { getWorktreeSetupWaitEnabled, saveWorktreeSetupCommands } from '@/lib/openchamberConfig';
+import { getWorktreeSetupWaitEnabled, saveWorktreeSetupCommands } from '@/lib/ohpichamberConfig';
 import type { ProjectRef } from '@/lib/worktrees/worktreeManager';
 import { createWorktreeWithDefaults, resolveRootTrackingRemote } from '@/lib/worktrees/worktreeCreate';
 import { waitForWorktreeBootstrap } from '@/lib/worktrees/worktreeBootstrap';
@@ -56,7 +56,7 @@ export const registerMultiRunSession = (session: Session, directory: string, met
   const ownedDirectory = resolveWorkspaceDirectory(session.workspaceId);
   if (ownedDirectory !== normalizedDirectory) throw new Error('Multi-run session directory changed');
   registerSessionDirectory(session.sessionId, normalizedDirectory);
-  useSessionUIStore.getState().markSessionAsOpenChamberCreated(session.sessionId);
+  useSessionUIStore.getState().markSessionAsOhPiChamberCreated(session.sessionId);
   const previous = useGlobalSessionsStore.getState().entityById.get(session.sessionId);
   const published = mergeHostSession(metadata
     ? { ...(previous ?? session), metadata: metadata.metadata, metadataRevision: metadata.revision }

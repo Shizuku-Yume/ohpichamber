@@ -29,7 +29,7 @@ Types multi-line text into the composer and reports, per new line, the style
 recalcs, elements restyled and recalc time, with the top invalidation reasons.
 
 Options:
-  --url <url>              OpenChamber URL (default: http://localhost:3000)
+  --url <url>              OhPiChamber URL (default: http://localhost:3000)
   --session <id>           Open this session (use a long one; default: whatever
                            the app restores)
   --lines <n>              Lines to type (default: 6)
@@ -59,7 +59,7 @@ Typing mode (instead of new lines):
                            the result describes a modified app)
   --inject-script <file>   Run a script before the page loads (ablation only)
 
-Needs a running OpenChamber server; see scripts/perf/DOCUMENTATION.md.`
+Needs a running OhPiChamber server; see scripts/perf/DOCUMENTATION.md.`
 
 const parseArgs = (argv) => {
   const options = { url: "http://localhost:3000", session: null, lines: 6, settle: 14, output: null, label: null, chrome: null, profileDir: null, headless: true, type: 0, interval: 80, prefill: 0, cpuThrottle: 1, cpuProfile: false, saveTrace: false, injectCss: null, injectScript: null }

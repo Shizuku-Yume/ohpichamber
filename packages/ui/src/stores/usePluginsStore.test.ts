@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, spyOn, test, type Mock } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { ExtensionInventory, PluginCatalogState, PluginMutationResult } from '@openchamber/agent-contract';
+import type { ExtensionInventory, PluginCatalogState, PluginMutationResult } from '@ohpichamber/agent-contract';
 import { CanonicalApiError, canonicalClient } from '@/api/canonicalClient';
 import type { CanonicalClient } from '@/api/canonicalClient';
 

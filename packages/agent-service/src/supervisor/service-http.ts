@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { StringDecoder } from 'node:string_decoder';
 import type { z } from 'zod';
-import { EntityIdSchema, type ProblemCode } from '@openchamber/agent-contract';
+import { EntityIdSchema, type ProblemCode } from '@ohpichamber/agent-contract';
 
 export class RequestError extends Error {
   constructor(readonly status: number, readonly code: ProblemCode, message: string) { super(message); }

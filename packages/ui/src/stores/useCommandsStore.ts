@@ -2,7 +2,7 @@ import { normalizePath } from '@/lib/pathNormalization';
 
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { CommandCatalogState, CommandEntry } from '@openchamber/agent-contract';
+import type { CommandCatalogState, CommandEntry } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';

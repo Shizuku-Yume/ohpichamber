@@ -6,7 +6,7 @@ const attachmentBasename = (value: string): string => {
 };
 import { ScrollableOverlay } from "@/components/ui/ScrollableOverlay";
 import React from 'react';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui';

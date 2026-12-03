@@ -12,10 +12,10 @@ test('file annotations use source offsets after CRLF and Unicode', async () => {
   ] });
   const annotated = await new Promise<HighlightResult>((resolve) => {
     plugin.highlight({ code, language: 'typescript', themes: plugin.getThemes() }, (result) => {
-      if (result.tokens.flat().some((token) => token.htmlAttrs?.['data-openchamber-file-path'])) resolve(result);
+      if (result.tokens.flat().some((token) => token.htmlAttrs?.['data-ohpichamber-file-path'])) resolve(result);
     });
   });
-  const linked = annotated.tokens.flat().filter((token) => token.htmlAttrs?.['data-openchamber-file-path']);
+  const linked = annotated.tokens.flat().filter((token) => token.htmlAttrs?.['data-ohpichamber-file-path']);
   expect(linked.map((token) => token.content).join('')).toBe('src/a.ts');
   expect(linked[0].offset).toBe(start);
   expect(annotated.tokens[0]).toBe(original?.tokens[0]);
@@ -39,11 +39,11 @@ test('annotated results are reused within one resolver and never leak into anoth
   const plugin = createMarkdownCodePlugin({ resolvePaths: async () => [{ start: 0, end: code.length, raw: code, path: '/project-a/src/a.ts' }] });
   const options = { code, language: 'typescript', themes: plugin.getThemes() };
   const annotated = await new Promise<HighlightResult>((resolve) => { plugin.highlight(options, resolve); });
-  expect(annotated.tokens.flat().some((token) => token.htmlAttrs?.['data-openchamber-file-path'] === '/project-a/src/a.ts')).toBe(true);
+  expect(annotated.tokens.flat().some((token) => token.htmlAttrs?.['data-ohpichamber-file-path'] === '/project-a/src/a.ts')).toBe(true);
   expect(plugin.highlight(options)).toBe(annotated);
   const other = createMarkdownCodePlugin({ resolvePaths: async () => [] });
   const plain = other.highlight(options);
-  expect(plain?.tokens.flat().some((token) => token.htmlAttrs?.['data-openchamber-file-path'])).toBe(false);
+  expect(plain?.tokens.flat().some((token) => token.htmlAttrs?.['data-ohpichamber-file-path'])).toBe(false);
 });
 
 test('path resolution coalesces pending calls and can recover after rejection', async () => {

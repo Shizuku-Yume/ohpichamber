@@ -73,8 +73,8 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({
         const response = await runtimeFetch('/api/system/info');
         if (response.ok) {
           const data = await response.json();
-          if (typeof data.openchamberVersion === 'string' && data.openchamberVersion.trim()) {
-            if (!cancelled) setVersion(data.openchamberVersion);
+          if (typeof data.ohpichamberVersion === 'string' && data.ohpichamberVersion.trim()) {
+            if (!cancelled) setVersion(data.ohpichamberVersion);
             return;
           }
         }
@@ -123,9 +123,9 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({
   }, [open, showDiagnostics]);
 
   // Render the row immediately so its height stays put while the version loads.
-  const renderVersionRow = (labelKey: 'aboutDialog.openChamberVersionLabel', value: string | null | undefined) => {
+  const renderVersionRow = (labelKey: 'aboutDialog.ohPiChamberVersionLabel', value: string | null | undefined) => {
     if (value !== undefined) {
-      return <p>{t(labelKey, { version: value ?? t('settings.openchamber.about.state.unknown') })}</p>;
+      return <p>{t(labelKey, { version: value ?? t('settings.ohpichamber.about.state.unknown') })}</p>;
     }
     const [before, after = ''] = t(labelKey, { version: VERSION_SLOT }).split(VERSION_SLOT);
     return (
@@ -146,7 +146,7 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">OhPiChamber</h2>
             <div className="space-y-0.5 typography-meta text-muted-foreground">
-              {renderVersionRow('aboutDialog.openChamberVersionLabel', version)}
+              {renderVersionRow('aboutDialog.ohPiChamberVersionLabel', version)}
             </div>
           </div>
 
@@ -199,11 +199,11 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
                 >
-                  <span>{t('settings.openchamber.about.credit')}</span>
+                  <span>{t('settings.ohpichamber.about.credit')}</span>
                   <Icon name="external-link" className="size-3.5" />
                 </a>
               </p>
-              <p>{t('settings.openchamber.about.creditLicense')}</p>
+              <p>{t('settings.ohpichamber.about.creditLicense')}</p>
             </div>
           </div>
         </div>

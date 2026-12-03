@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { EntityIdSchema } from '@openchamber/agent-contract';
+import { EntityIdSchema } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { SpaceError } from './errors.js';
 
@@ -44,7 +44,7 @@ export function createSpaceNativeArchiveSource({
   now = () => Date.now(),
 }: SpaceNativeArchiveSourceDependencies) {
   const request = async (spaceId: string, suffix: string, timeoutMs: number, accept: string): Promise<IncomingMessage> => {
-    const response = await requestInside(spaceId, { path: `/api/openchamber/space/archive/${suffix}`, headers: { accept }, timeoutMs });
+    const response = await requestInside(spaceId, { path: `/api/ohpichamber/space/archive/${suffix}`, headers: { accept }, timeoutMs });
     if (response.statusCode !== 200) {
       response.destroy();
       throw new SpaceError('chat_export_failed', `The space answered ${response.statusCode} for the native archive`);

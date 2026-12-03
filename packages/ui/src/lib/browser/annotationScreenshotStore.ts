@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 import { useInlineCommentDraftStore, type InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 
-const DATABASE = 'openchamber-annotation-screenshots';
+const DATABASE = 'ohpichamber-annotation-screenshots';
 const DATABASE_VERSION = 1;
 const STORE = 'screenshots';
 const ORPHAN_GRACE_MS = 60_000;

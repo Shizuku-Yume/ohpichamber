@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Subagent } from '@openchamber/agent-contract';
+import type { Subagent } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { useChatSessionSelection } from '../../../chatColumnSession';
 import { dispatchRowExpand } from '@/components/chat/lib/scroll/timelineScrollIntent';

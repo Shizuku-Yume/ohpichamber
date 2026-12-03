@@ -20,7 +20,7 @@ import {
   setLinearSessionCommentsEnabled,
 } from './auth.js';
 
-const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-linear-auth-'));
+const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-linear-auth-'));
 
 describe('Linear auth storage', () => {
   let dataDir;
@@ -31,26 +31,26 @@ describe('Linear auth storage', () => {
   let previousBroker;
 
   beforeEach(() => {
-    previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
-    previousPort = process.env.OPENCHAMBER_PORT;
-    previousClientId = process.env.OPENCHAMBER_LINEAR_CLIENT_ID;
-    previousRedirect = process.env.OPENCHAMBER_LINEAR_REDIRECT_URI;
-    previousBroker = process.env.OPENCHAMBER_LINEAR_BROKER_URL;
+    previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
+    previousPort = process.env.OHPICHAMBER_PORT;
+    previousClientId = process.env.OHPICHAMBER_LINEAR_CLIENT_ID;
+    previousRedirect = process.env.OHPICHAMBER_LINEAR_REDIRECT_URI;
+    previousBroker = process.env.OHPICHAMBER_LINEAR_BROKER_URL;
     dataDir = makeTempDir();
-    process.env.OPENCHAMBER_DATA_DIR = dataDir;
-    delete process.env.OPENCHAMBER_LINEAR_CLIENT_ID;
-    delete process.env.OPENCHAMBER_LINEAR_SCOPES;
-    delete process.env.OPENCHAMBER_LINEAR_REDIRECT_URI;
-    delete process.env.OPENCHAMBER_LINEAR_BROKER_URL;
-    delete process.env.OPENCHAMBER_PORT;
+    process.env.OHPICHAMBER_DATA_DIR = dataDir;
+    delete process.env.OHPICHAMBER_LINEAR_CLIENT_ID;
+    delete process.env.OHPICHAMBER_LINEAR_SCOPES;
+    delete process.env.OHPICHAMBER_LINEAR_REDIRECT_URI;
+    delete process.env.OHPICHAMBER_LINEAR_BROKER_URL;
+    delete process.env.OHPICHAMBER_PORT;
   });
 
   afterEach(() => {
-    restoreEnv('OPENCHAMBER_DATA_DIR', previousDataDir);
-    restoreEnv('OPENCHAMBER_PORT', previousPort);
-    restoreEnv('OPENCHAMBER_LINEAR_CLIENT_ID', previousClientId);
-    restoreEnv('OPENCHAMBER_LINEAR_REDIRECT_URI', previousRedirect);
-    restoreEnv('OPENCHAMBER_LINEAR_BROKER_URL', previousBroker);
+    restoreEnv('OHPICHAMBER_DATA_DIR', previousDataDir);
+    restoreEnv('OHPICHAMBER_PORT', previousPort);
+    restoreEnv('OHPICHAMBER_LINEAR_CLIENT_ID', previousClientId);
+    restoreEnv('OHPICHAMBER_LINEAR_REDIRECT_URI', previousRedirect);
+    restoreEnv('OHPICHAMBER_LINEAR_BROKER_URL', previousBroker);
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
@@ -78,7 +78,7 @@ describe('Linear auth storage', () => {
       expiresAt: Date.now() + 60_000,
       scope: 'read,write',
       user: { id: 'user-1', name: 'Ada', displayName: 'Ada Lovelace', email: 'ada@example.com', avatarUrl: 'https://example.com/a.png' },
-      organization: { id: 'org-1', name: 'OpenChamber', urlKey: 'openchamber' },
+      organization: { id: 'org-1', name: 'OhPiChamber', urlKey: 'ohpichamber' },
     });
 
     const stored = getLinearAuth();
@@ -95,12 +95,12 @@ describe('Linear auth storage', () => {
         email: 'ada@example.com',
         avatarUrl: 'https://example.com/a.png',
       },
-      organization: { id: 'org-1', name: 'OpenChamber', urlKey: 'openchamber' },
+      organization: { id: 'org-1', name: 'OhPiChamber', urlKey: 'ohpichamber' },
       scope: 'read,write',
       workspaces: [{
         id: 'org-1',
-        name: 'OpenChamber',
-        urlKey: 'openchamber',
+        name: 'OhPiChamber',
+        urlKey: 'ohpichamber',
         current: true,
         user: {
           id: 'user-1',
@@ -157,34 +157,34 @@ describe('Linear auth storage', () => {
 
   it('uses the baked-in client id unless env or settings override it', () => {
     expect(getLinearClientId()).toBe(DEFAULT_LINEAR_CLIENT_ID_VALUE);
-    process.env.OPENCHAMBER_LINEAR_CLIENT_ID = 'env-client';
+    process.env.OHPICHAMBER_LINEAR_CLIENT_ID = 'env-client';
     expect(getLinearClientId()).toBe('env-client');
   });
 
   it('has no broker, redirect or sign-in until one is configured', () => {
-    process.env.OPENCHAMBER_PORT = '3001';
+    process.env.OHPICHAMBER_PORT = '3001';
     expect(getLinearBrokerUrl()).toBe('');
     expect(getLinearRedirectUri()).toBe('');
     expect(isLinearSignInConfigured()).toBe(false);
   });
 
   it('reads the broker from the environment first, then settings.json', () => {
-    process.env.OPENCHAMBER_LINEAR_BROKER_URL = 'https://broker.example.test/v1/oauth/linear/';
+    process.env.OHPICHAMBER_LINEAR_BROKER_URL = 'https://broker.example.test/v1/oauth/linear/';
     expect(getLinearBrokerUrl()).toBe('https://broker.example.test/v1/oauth/linear');
     expect(getLinearRedirectUri()).toBe('https://broker.example.test/v1/oauth/linear/callback');
     expect(isLinearSignInConfigured()).toBe(true);
 
-    delete process.env.OPENCHAMBER_LINEAR_BROKER_URL;
+    delete process.env.OHPICHAMBER_LINEAR_BROKER_URL;
     fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify({ linearBrokerUrl: 'http://127.0.0.1:4100/linear' }), 'utf8');
     expect(getLinearBrokerUrl()).toBe('http://127.0.0.1:4100/linear');
     expect(getLinearRedirectUri()).toBe('http://127.0.0.1:4100/linear/callback');
   });
 
   it('keeps an explicit redirect URI and ignores the broker for it', () => {
-    process.env.OPENCHAMBER_LINEAR_REDIRECT_URI = 'http://localhost:3000/linear/oauth/callback';
+    process.env.OHPICHAMBER_LINEAR_REDIRECT_URI = 'http://localhost:3000/linear/oauth/callback';
     expect(getLinearRedirectUri()).toBe('http://localhost:3000/linear/oauth/callback');
     expect(isLinearSignInConfigured()).toBe(true);
-    process.env.OPENCHAMBER_LINEAR_BROKER_URL = 'https://broker.example.test/v1/oauth/linear';
+    process.env.OHPICHAMBER_LINEAR_BROKER_URL = 'https://broker.example.test/v1/oauth/linear';
     expect(getLinearRedirectUri()).toBe('http://localhost:3000/linear/oauth/callback');
   });
 
@@ -201,7 +201,7 @@ describe('Linear auth storage', () => {
       accessToken: 'legacy-access',
       refreshToken: 'legacy-refresh',
       user: { id: 'user-1', name: 'Ada' },
-      organization: { id: 'org-1', name: 'OpenChamber', urlKey: 'openchamber' },
+      organization: { id: 'org-1', name: 'OhPiChamber', urlKey: 'ohpichamber' },
     }), 'utf8');
 
     const stored = getLinearAuth();
@@ -256,7 +256,7 @@ describe('Linear auth storage', () => {
     setLinearAuth({
       accessToken: 'access-1',
       user: { id: 'user-1', name: 'Ada' },
-      organization: { id: 'org-1', name: 'OpenChamber', urlKey: 'openchamber' },
+      organization: { id: 'org-1', name: 'OhPiChamber', urlKey: 'ohpichamber' },
     });
     const file = JSON.parse(fs.readFileSync(getLinearAuthFilePath(), 'utf8'));
     file.workspaces[0].authorizedAt = 111;
@@ -265,7 +265,7 @@ describe('Linear auth storage', () => {
     setLinearAuth({
       accessToken: 'access-1',
       user: { id: 'user-1', name: 'Ada' },
-      organization: { id: 'org-1', name: 'OpenChamber', urlKey: 'openchamber' },
+      organization: { id: 'org-1', name: 'OhPiChamber', urlKey: 'ohpichamber' },
       workspaceId: 'org-1',
     }, { activate: false });
     expect(getLinearAuth().authorizedAt).toBe(111);

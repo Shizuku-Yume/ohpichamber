@@ -3,7 +3,7 @@ import {
   MCPReconnectRequestSchema, MCPCatalogReadSchema, MCPWorkerApplyOutcomeSchema,
   EntityIdSchema, CounterSchema, MCPOAuthRequestSchema, MCPOAuthResultSchema,
   MCPConnectionTestResultSchema, MCPSecretWriteRequestSchema, MCPSecretWriteResultSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 /** One tool of an enabled server, named through a real isolated handshake. */

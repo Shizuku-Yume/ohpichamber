@@ -1,5 +1,5 @@
 
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { ChatDraftIdentity } from '@/lib/chatDraftPersistence';
 
 export interface ForkSendSelection {

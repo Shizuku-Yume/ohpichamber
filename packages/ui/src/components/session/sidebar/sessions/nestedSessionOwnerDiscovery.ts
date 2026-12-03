@@ -1,6 +1,6 @@
 import { runBackgroundNetworkTask } from '@/lib/background-network';
 import { git, resolveGitPrimaryRoot } from '@/lib/gitApi';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { normalizePath } from '@/lib/pathNormalization';
 import { captureRuntimeInstance, subscribeRuntimeEndpointChanged, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import {
@@ -117,7 +117,7 @@ export const startNestedSessionOwnerDiscovery = () => {
   const stopTopology = useSessionUIStore.subscribe((state, previous) => {
     if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) void reconcile();
   });
-  const stopEvents = subscribeOpenchamberEvents((event) => {
+  const stopEvents = subscribeOhpichamberEvents((event) => {
     if (event.type === 'event-stream-ready') {
       discovery.invalidate(new Set(candidatesCache.map((candidate) => candidate.repository)), candidatesCache, projectsNow());
       void reconcile();

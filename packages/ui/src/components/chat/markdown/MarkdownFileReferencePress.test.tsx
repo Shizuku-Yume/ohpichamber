@@ -49,7 +49,7 @@ const reference = async () => {
   let code: HTMLElement | null = null;
   for (let turn = 0; turn < 50 && !code; turn += 1) {
     await act(async () => {});
-    code = host.querySelector<HTMLElement>('[data-openchamber-file-link="true"]');
+    code = host.querySelector<HTMLElement>('[data-ohpichamber-file-link="true"]');
   }
   if (!code) throw new Error('Missing confirmed file reference');
   return code;

@@ -1,7 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test"
-import type { CanonicalEvent, SessionSnapshot } from "@openchamber/agent-contract"
+import type { CanonicalEvent, SessionSnapshot } from "@ohpichamber/agent-contract"
 import type { CanonicalClient } from "@/api/canonicalClient"
-import { createEventPipeline } from "./event-pipeline"
+import { createEventPipeline, createLiveChildTranscriptSync } from "./event-pipeline"
 import type { SessionMessageTarget } from "./session-message-loader"
 
 const target: SessionMessageTarget = { directory: "/repo", sessionId: "session-1" }
@@ -247,6 +247,148 @@ describe("native canonical event pipeline", () => {
       dateSpy.mockRestore()
       timeoutSpy.mockRestore()
       clearSpy.mockRestore()
+    }
+  })
+})
+
+describe("live child transcript sync", () => {
+  const flushMicrotasks = async () => {
+    for (let round = 0; round < 5; round += 1) await Promise.resolve()
+  }
+
+  test("progress refreshes immediately first, then coalesces streaming-frequency updates", async () => {
+    let currentTime = 10_000
+    const dateSpy = spyOn(Date, "now").mockImplementation(() => currentTime)
+    const timers = new Map<number, { run: () => void; delay: number; at: number }>()
+    let nextTimer = 0
+    const timeoutSpy = spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, delay = 0) => {
+      const id = ++nextTimer
+      timers.set(id, { run, delay, at: currentTime + delay })
+      return id
+    }) as typeof setTimeout)
+    const clearSpy = spyOn(globalThis, "clearTimeout").mockImplementation(((id: number) => { timers.delete(id) }) as typeof clearTimeout)
+    const refreshed: number[] = []
+    const sync = createLiveChildTranscriptSync(() => {
+      refreshed.push(currentTime)
+      return Promise.resolve()
+    })
+    try {
+      sync.noteProgress("parent", "child")
+      expect(refreshed).toEqual([10_000])
+      // Streaming-frequency progress inside the interval coalesces: each event
+      // arrives after the previous instant read settled, so the throttle
+      // schedules exactly one timer instead of one refresh per event.
+      for (let step = 0; step < 20; step += 1) {
+        currentTime += 50
+        sync.noteProgress("parent", "child")
+        await flushMicrotasks()
+      }
+      expect(refreshed).toEqual([10_000])
+      expect(timers.size).toBe(1)
+      const scheduled = [...timers.values()][0]!
+      expect(scheduled.at).toBe(12_000)
+      // Fire the timer at its scheduled time: exactly one catch-up refresh.
+      currentTime = scheduled.at
+      timers.clear()
+      scheduled.run()
+      expect(refreshed).toEqual([10_000, 12_000])
+      await flushMicrotasks()
+      expect(refreshed).toEqual([10_000, 12_000])
+      sync.clear()
+    } finally {
+      sync.clear()
+      dateSpy.mockRestore()
+      timeoutSpy.mockRestore()
+      clearSpy.mockRestore()
+    }
+  })
+
+  test("an update arriving during an in-flight refresh runs once after it settles", async () => {
+    let currentTime = 10_000
+    const dateSpy = spyOn(Date, "now").mockImplementation(() => currentTime)
+    const timers = new Map<number, { run: () => void; delay: number; at: number }>()
+    let nextTimer = 0
+    const timeoutSpy = spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, delay = 0) => {
+      const id = ++nextTimer
+      timers.set(id, { run, delay, at: currentTime + delay })
+      return id
+    }) as typeof setTimeout)
+    const clearSpy = spyOn(globalThis, "clearTimeout").mockImplementation(((id: number) => { timers.delete(id) }) as typeof clearTimeout)
+    const gate = Promise.withResolvers<void>()
+    const calls: number[] = []
+    let first = true
+    const sync = createLiveChildTranscriptSync(() => {
+      calls.push(currentTime)
+      if (!first) return Promise.resolve()
+      first = false
+      return gate.promise
+    })
+    try {
+      sync.noteProgress("parent", "child")
+      // The in-flight read spans the whole throttle window while progress keeps
+      // arriving; none of it starts a second read.
+      for (let step = 0; step < 30; step += 1) {
+        currentTime += 100
+        sync.noteProgress("parent", "child")
+      }
+      expect(calls).toEqual([10_000])
+      expect(timers.size).toBe(0)
+      gate.resolve()
+      await flushMicrotasks()
+      // The read covered 3 s of progress, past the throttle interval since its
+      // own start: the trailing refresh fires immediately, exactly once.
+      expect(calls).toEqual([10_000, 13_000])
+      await flushMicrotasks()
+      expect(calls).toEqual([10_000, 13_000])
+    } finally {
+      sync.clear()
+      dateSpy.mockRestore()
+      timeoutSpy.mockRestore()
+      clearSpy.mockRestore()
+    }
+  })
+
+
+  test("lanes are independent per child and the parent's own id is never refreshed", async () => {
+    const calls: string[] = []
+    const sync = createLiveChildTranscriptSync((childSessionId) => {
+      calls.push(childSessionId)
+      return Promise.resolve()
+    })
+    try {
+      sync.noteProgress("parent", "child-a")
+      sync.noteProgress("parent", "child-b")
+      sync.noteProgress("parent", "parent")
+      sync.noteProgress("parent", "")
+      expect(calls).toEqual(["child-a", "child-b"])
+    } finally {
+      sync.clear()
+    }
+  })
+
+  test("a failed refresh neither throws nor blocks the next progress refresh", async () => {
+    let currentTime = 10_000
+    const dateSpy = spyOn(Date, "now").mockImplementation(() => currentTime)
+    let failures = 0
+    const calls: number[] = []
+    const sync = createLiveChildTranscriptSync(() => {
+      calls.push(failures)
+      failures += 1
+      return failures === 1 ? Promise.reject(new Error("history unavailable")) : Promise.resolve()
+    })
+    try {
+      sync.noteProgress("parent", "child")
+      await flushMicrotasks()
+      expect(calls).toEqual([0])
+      // Once the throttle window has passed, fresh progress re-reads even
+      // though the previous read failed.
+      currentTime += 2_100
+      sync.noteProgress("parent", "child")
+      await flushMicrotasks()
+      expect(calls).toEqual([0, 1])
+    } finally {
+      sync.clear()
+      dateSpy.mockRestore()
     }
   })
 })

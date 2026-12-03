@@ -151,7 +151,7 @@ const TodoInputCard: React.FC<{
                     {parsed.op ? <StatusBadge label={parsed.op} tone="info" /> : null}
                     {parsed.phase ? (
                         <span className="typography-meta font-medium text-foreground" dir="auto">
-                            {t('chat.toolPart.openchamber.field.phase')}: {parsed.phase}
+                            {t('chat.toolPart.ohpichamber.field.phase')}: {parsed.phase}
                         </span>
                     ) : null}
                 </div>

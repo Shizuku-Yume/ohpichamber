@@ -3,7 +3,7 @@ import { commandMatchesSearch, mergeCommandAutocompleteItems, rankCommandAutocom
 
 interface Item {
   name: string;
-  source: 'openchamber' | 'native';
+  source: 'ohpichamber' | 'native';
   description?: string;
   searchAliases?: string[];
   isBuiltIn?: boolean;
@@ -13,7 +13,7 @@ describe('mergeCommandAutocompleteItems', () => {
   test('built-ins win collisions with commands without losing search aliases', () => {
     const builtIn: Item = {
       name: 'summary',
-      source: 'openchamber',
+      source: 'ohpichamber',
       description: 'Summarize this session',
       isBuiltIn: true,
     };
@@ -48,7 +48,7 @@ describe('mergeCommandAutocompleteItems', () => {
   });
 
   test('keeps a case-distinct command when the built-in is disabled', () => {
-    const builtIn: Item = { name: 'init', source: 'openchamber', isBuiltIn: true };
+    const builtIn: Item = { name: 'init', source: 'ohpichamber', isBuiltIn: true };
     const command: Item = { name: 'Init', source: 'native', description: 'Custom init' };
     const merged = mergeCommandAutocompleteItems([builtIn], [command]);
 
@@ -57,7 +57,7 @@ describe('mergeCommandAutocompleteItems', () => {
   });
 
   test('keeps first-seen ordering and unrelated commands', () => {
-    const builtIns: Item[] = [{ name: 'undo', source: 'openchamber' }];
+    const builtIns: Item[] = [{ name: 'undo', source: 'ohpichamber' }];
     const commands: Item[] = [
       { name: 'test', source: 'native' },
       { name: 'deploy', source: 'native' },

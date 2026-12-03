@@ -6,7 +6,7 @@ import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manage
 import type { AgentSessionEvent } from '@oh-my-pi/pi-coding-agent/session/agent-session-events';
 import { SessionJournal } from '../projection/journal.ts';
 import { nativePrivateRootContext, rememberPrivateRoots, WorkerProjection } from './projection.ts';
-import type { Subagent } from '@openchamber/agent-contract';
+import type { Subagent } from '@ohpichamber/agent-contract';
 import type { ProjectionInput } from '../projection/protocol.ts';
 import { SubagentProjector, type SubagentEventObservation } from './subagent-projection.ts';
 
@@ -74,8 +74,8 @@ test('binds queued mention provenance to its native entry even when timestamps c
     const second = { role: 'user' as const, content: 'second', timestamp: 7 };
     const firstMention = { kind: 'session' as const, sessionId: 'first-session', title: 'First' };
     const secondMention = { kind: 'session' as const, sessionId: 'second-session', title: 'Second' };
-    projection.admitQueuedPrompt(first, [], [{ kind: 'context', text: 'first context', metadata: { openchamberContext: firstMention } }]);
-    projection.admitQueuedPrompt(second, [], [{ kind: 'context', text: 'second context', metadata: { openchamberContext: secondMention } }]);
+    projection.admitQueuedPrompt(first, [], [{ kind: 'context', text: 'first context', metadata: { ohpichamberContext: firstMention } }]);
+    projection.admitQueuedPrompt(second, [], [{ kind: 'context', text: 'second context', metadata: { ohpichamberContext: secondMention } }]);
     for (const message of [first, second]) {
       projection.consume({ type: 'message_start', message });
       projection.consume({ type: 'message_end', message });
@@ -108,7 +108,7 @@ test('prompt context entries become metadata-carrying user text parts that survi
     await manager.ensureOnDisk();
     const projection = new WorkerProjection(manager, 'session');
     projection.beginRun('run', 1, [], [
-      { kind: 'context', text: 'comment body', metadata: { openchamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', quote: 'const a = 1', text: 'explain' } } },
+      { kind: 'context', text: 'comment body', metadata: { ohpichamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', quote: 'const a = 1', text: 'explain' } } },
       { kind: 'instruction', text: 'not a chip' },
       { kind: 'synthetic', text: 'also not a chip' },
     ]);
@@ -125,7 +125,7 @@ test('prompt context entries become metadata-carrying user text parts that survi
     expect(contextPart).toMatchObject({
       type: 'text',
       partId: `${message.messageId}:context:0`,
-      metadata: { openchamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', quote: 'const a = 1', text: 'explain' } },
+      metadata: { ohpichamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', quote: 'const a = 1', text: 'explain' } },
     });
     expect(message.parts.filter(part => part.type === 'text')).toHaveLength(2);
     const file = manager.getSessionFile();
@@ -147,7 +147,7 @@ test('context metadata redacts private roots like any other projected text', asy
     await manager.ensureOnDisk();
     const projection = new WorkerProjection(manager, 'session', [{ root, label: 'workspace' }]);
     projection.beginRun('run', 1, [], [
-      { kind: 'context', text: 'body', metadata: { openchamberContext: { kind: 'file-quote', fileLabel: `${root}/src/app.ts`, quote: 'x', text: 'y' } } },
+      { kind: 'context', text: 'body', metadata: { ohpichamberContext: { kind: 'file-quote', fileLabel: `${root}/src/app.ts`, quote: 'x', text: 'y' } } },
     ]);
     const user = { role: 'user' as const, content: 'prompt', timestamp: 7 };
     projection.consume({ type: 'message_start', message: user });

@@ -68,7 +68,7 @@ touch node_modules/.bin/ohpichamber
   });
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-filler-test-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-filler-test-'));
     tools = path.join(root, 'tools');
     staging = path.join(root, 'staging');
     fs.mkdirSync(tools);

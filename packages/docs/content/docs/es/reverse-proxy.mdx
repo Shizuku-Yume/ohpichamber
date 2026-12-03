@@ -24,7 +24,7 @@ Usa esta página si ejecutas OhPiChamber detrás de Nginx, Nginx Proxy Manager, 
   - `/api/global/event/ws`
 - SSE sin búfer:
   - `/api/agent/v1/sessions/:sessionId/events`
-  - `/api/openchamber/events`
+  - `/api/ohpichamber/events`
   - `/api/notifications/stream`
 - Cuerpos de solicitud grandes para adjuntos y operaciones de archivos
 - Tiempos de espera de lectura prolongados para streams en vivo y sesiones de terminal
@@ -36,7 +36,7 @@ Usa esta página si ejecutas OhPiChamber detrás de Nginx, Nginx Proxy Manager, 
 - Desactiva gzip en el proxy si OhPiChamber ya comprime las respuestas.
 - Mantén la compresión activada en una sola capa.
 - Reenvía las cabeceras de proxy habituales como `Host`, `X-Forwarded-For` y `X-Forwarded-Proto`.
-- Si el proxy se ejecuta en otra máquina o en otro contenedor, añade su dirección a [`OPENCHAMBER_TRUSTED_PROXIES`](/es/environment/#openchamber_trusted_proxies). Si no, todos los que están detrás comparten un mismo límite de intentos de inicio de sesión fallidos.
+- Si el proxy se ejecuta en otra máquina o en otro contenedor, añade su dirección a [`OHPICHAMBER_TRUSTED_PROXIES`](/es/environment/#ohpichamber_trusted_proxies). Si no, todos los que están detrás comparten un mismo límite de intentos de inicio de sesión fallidos.
 - Aumenta los límites de tamaño del cuerpo si los usuarios suben archivos.
 
 ## Lista de comprobación rápida
@@ -88,7 +88,7 @@ server {
         proxy_send_timeout 3600s;
     }
 
-    location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+    location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Accept "text/event-stream";
         proxy_set_header Cache-Control "no-cache";
@@ -146,7 +146,7 @@ location ~ ^/api/(terminal/ws|dictation/ws|guests/[^/]+/surface/ws|dev-tunnel|ev
     proxy_connect_timeout 30s;
 }
 
-location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Accept "text/event-stream";
     proxy_set_header Cache-Control "no-cache";
@@ -184,7 +184,7 @@ Habilita también `Websockets Support` en Nginx Proxy Manager para este host.
 
 ### Las respuestas en streaming, las notificaciones o el estado en vivo se atascan o no se actualizan
 
-- una ruta SSE (`/api/agent/v1/sessions/:sessionId/events`, `/api/openchamber/events` o `/api/notifications/stream`) está en búfer o en caché
+- una ruta SSE (`/api/agent/v1/sessions/:sessionId/events`, `/api/ohpichamber/events` o `/api/notifications/stream`) está en búfer o en caché
 - falta `X-Accel-Buffering "no"`
 
 ### Las subidas de archivos fallan

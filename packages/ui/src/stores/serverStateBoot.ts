@@ -19,7 +19,7 @@
  * reset here without a hydrator: they have no value to read.
  */
 
-import { subscribeOpenchamberEvents, type PermissionPolicySyncEvent } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents, type PermissionPolicySyncEvent } from '@/lib/ohpichamberEvents';
 import { useSpacesStore } from '@/lib/spaces/spaces-store';
 import { useAdvisorStore } from './useAdvisorStore';
 import { useCleanseStore } from './useCleanseStore';
@@ -210,7 +210,7 @@ export const installServerStateBootEvents = (): (() => void) => {
   const unsubscribeSpaces = useSpacesStore.subscribe((state, previous) => {
     if (state.spaces !== previous.spaces) readSpaceModes(state.spaces.keys(), true);
   });
-  const unsubscribeEvents = subscribeOpenchamberEvents((event) => {
+  const unsubscribeEvents = subscribeOhpichamberEvents((event) => {
     if (event.type === 'event-stream-ready') {
       void bootServerStateStores();
       readSpaceModes(useSpacesStore.getState().spaces.keys());
@@ -231,6 +231,6 @@ export const installServerStateBootEvents = (): (() => void) => {
 
 /** A mode change announced by any window, applied through the same gate as a read. */
 const applyPermissionPolicy = (event: PermissionPolicySyncEvent): void => {
-  if (event.type !== 'openchamber:permission-auto-accept.updated') return;
+  if (event.type !== 'ohpichamber:permission-auto-accept.updated') return;
   usePermissionStore.getState().applySnapshot(policySnapshotFromWire(event.properties));
 };

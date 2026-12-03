@@ -1,4 +1,4 @@
-import type { Message, Turn } from '@openchamber/agent-contract';
+import type { Message, Turn } from '@ohpichamber/agent-contract';
 
 export interface LatestReply {
  messageId: string;

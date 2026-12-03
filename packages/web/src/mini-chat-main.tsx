@@ -1,19 +1,19 @@
 import { createConfiguredWebAPIs } from './runtimeConfig';
-import type { RuntimeAPIs } from '@openchamber/ui/lib/api/types';
-import '@openchamber/ui/index.css';
-import '@openchamber/ui/styles/fonts';
-import { importWithChunkRecovery } from '@openchamber/ui/lib/chunkLoadRecovery';
+import type { RuntimeAPIs } from '@ohpichamber/ui/lib/api/types';
+import '@ohpichamber/ui/index.css';
+import '@ohpichamber/ui/styles/fonts';
+import { importWithChunkRecovery } from '@ohpichamber/ui/lib/chunkLoadRecovery';
 
 declare global {
   interface Window {
-    __OPENCHAMBER_RUNTIME_APIS__?: RuntimeAPIs;
+    __OHPICHAMBER_RUNTIME_APIS__?: RuntimeAPIs;
   }
 }
 
-window.__OPENCHAMBER_RUNTIME_APIS__ = createConfiguredWebAPIs();
+window.__OHPICHAMBER_RUNTIME_APIS__ = createConfiguredWebAPIs();
 
 
-void importWithChunkRecovery(() => import('@openchamber/ui/apps/renderElectronMiniChatApp'))
+void importWithChunkRecovery(() => import('@ohpichamber/ui/apps/renderElectronMiniChatApp'))
   .then(({ renderElectronMiniChatApp }) => {
-    renderElectronMiniChatApp(window.__OPENCHAMBER_RUNTIME_APIS__ ?? createConfiguredWebAPIs());
+    renderElectronMiniChatApp(window.__OHPICHAMBER_RUNTIME_APIS__ ?? createConfiguredWebAPIs());
   });

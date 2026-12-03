@@ -353,7 +353,7 @@ export function createSpaceJourney({
   const setup = createSpaceSetup({
     exec: place.exec,
     records,
-    announce: (spaceId: string) => announce(spaceId, { type: 'openchamber:space-setup', properties: { spaceId, timestamp: now().getTime() } }),
+    announce: (spaceId: string) => announce(spaceId, { type: 'ohpichamber:space-setup', properties: { spaceId, timestamp: now().getTime() } }),
     logger,
     now,
   });
@@ -393,7 +393,7 @@ export function createSpaceJourney({
     entry.step = step;
     entry.state = step === 'failed' ? 'failed' : step === 'ready' ? 'running' : 'preparing';
     entry.failure = failure;
-    announce(entry.id, { type: 'openchamber:space-progress', properties: { spaceId: entry.id, step, failure, timestamp: now().getTime() } });
+    announce(entry.id, { type: 'ohpichamber:space-progress', properties: { spaceId: entry.id, step, failure, timestamp: now().getTime() } });
   };
 
   interface RemoveEverythingOutcome {

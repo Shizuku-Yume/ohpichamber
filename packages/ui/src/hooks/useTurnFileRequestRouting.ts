@@ -1,5 +1,5 @@
 import React from 'react';
-import type { TurnDiff } from '@openchamber/agent-contract';
+import type { TurnDiff } from '@ohpichamber/agent-contract';
 
 import { findRepoFile, toAbsoluteFilePath } from '@/lib/path-utils';
 

@@ -1,4 +1,4 @@
-import { CounterSchema, type CatalogWorkerIdentity as ContractCatalogWorkerIdentity } from '@openchamber/agent-contract';
+import { CounterSchema, type CatalogWorkerIdentity as ContractCatalogWorkerIdentity } from '@ohpichamber/agent-contract';
 
 export function aggregate(outcomes: Array<{ outcome: string }>): 'applied' | 'partial' | 'failed' | 'no-active-workers' {
   const applied = outcomes.some(item => item.outcome === 'applied');

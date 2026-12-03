@@ -1,7 +1,7 @@
 import { applySessionLiveWorkEvents, resetSessionLiveWork } from '@/sync/session-live-work';
 import { applyWaitingPageEvent, resetGlobalBlockingRequests } from '@/sync/global-blocking-requests';
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
@@ -61,16 +61,16 @@ const readB = () => {
 describe('extension workspace projection', () => {
   test('work membership uses canonical metadata and honors its frontend setting', () => {
     useUIStore.setState({ sessionWorkEnabled: true });
-    applyCanonicalMetadataEvent({ sessionId: bSession.sessionId, revision: '2', metadata: { openchamber: { work: { state: 'open', openedAt: 1, openedBy: 'user' } } } });
+    applyCanonicalMetadataEvent({ sessionId: bSession.sessionId, revision: '2', metadata: { ohpichamber: { work: { state: 'open', openedAt: 1, openedBy: 'user' } } } });
     expect(readB().sessions[0].inWork).toBe(true);
     useUIStore.setState({ sessionWorkEnabled: false });
     expect(readB().sessions[0].inWork).toBe(false);
     useUIStore.setState({ sessionWorkEnabled: true });
   });
   test('unread uses Host workbench marks rather than legacy transcript timestamps', () => {
-    applyCanonicalMetadataEvent({ sessionId: bSession.sessionId, revision: '2', metadata: { openchamber: { workbench: { lastIdleAt: 5 } } } });
+    applyCanonicalMetadataEvent({ sessionId: bSession.sessionId, revision: '2', metadata: { ohpichamber: { workbench: { lastIdleAt: 5 } } } });
     expect(readB().sessions[0].unread).toBe(true);
-    applyCanonicalMetadataEvent({ sessionId: bSession.sessionId, revision: '3', metadata: { openchamber: { workbench: { lastIdleAt: 5, viewedAt: 5 } } } });
+    applyCanonicalMetadataEvent({ sessionId: bSession.sessionId, revision: '3', metadata: { ohpichamber: { workbench: { lastIdleAt: 5, viewedAt: 5 } } } });
     expect(readB().sessions[0].unread).toBe(false);
   });
   test('paused and partially approved extensions cannot use retained grants', () => {
@@ -129,14 +129,14 @@ describe('extension workspace projection', () => {
     } finally { stop(); }
   });
   test('projects only the subscribing guest linked items with guest-visible ids and data', () => {
-    const linkedIssues: NonNullable<NonNullable<Session['metadata']>['openchamber']>['linked_issues'] = [
+    const linkedIssues: NonNullable<NonNullable<Session['metadata']>['ohpichamber']>['linked_issues'] = [
       buildLinkedGuestIssue({ providerId: 'board', identifier: 'ITEM-1', title: 'Mine', url: 'https://guest.example/1', data: { column: 'todo', labels: ['a'] }, linkedAt: 2 }),
       buildLinkedGuestIssue({ providerId: 'other', identifier: 'ITEM-2', title: 'Theirs', url: 'https://guest.example/2', data: { secret: true }, linkedAt: 3 }),
       buildLinkedIssue({ number: 7, title: 'Issue', url: 'https://github.com/acme/widgets/issues/7', kind: 'issue', linkedAt: 4 }),
       buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-1', title: 'Linear', url: 'https://linear.app/acme/ENG-1', linkedAt: 5 }),
       buildLinkedGuestIssue({ providerId: 'board', identifier: 'ITEM-3', title: 'No data', url: 'https://guest.example/3', linkedAt: 6 }),
     ];
-    const linkedSession = { ...bSession, title: 'b-session', metadata: {openchamber: { linked_issues: linkedIssues }} };
+    const linkedSession = { ...bSession, title: 'b-session', metadata: {ohpichamber: { linked_issues: linkedIssues }} };
     manager.ensureChild('/b-tree', { bootstrap: false }).setState({ session: [linkedSession] });
 
     const own = readB().sessions[0].items;
@@ -164,7 +164,7 @@ describe('extension workspace projection', () => {
   test('links show every thread on the session, whoever linked it, without another extension data', () => {
     const linkedSession = {
       ...bSession,
-      metadata: { title: 'b-session', openchamber: { linked_issues: [
+      metadata: { title: 'b-session', ohpichamber: { linked_issues: [
         buildLinkedGuestIssue({ providerId: 'other', identifier: 'X-1', title: 'Other card', url: 'https://other.example/X-1', data: { secret: true }, linkedAt: 4 }),
         buildLinkedGuestIssue({ providerId: 'board', identifier: 'B-2', title: 'Own card', url: 'https://board.example/B-2', data: { column: 'todo' }, linkedAt: 5 }),
         buildLinkedIssue({ number: 7, title: 'User issue', url: 'https://github.com/openchamber/openchamber/issues/7', kind: 'issue', linkedAt: 3 }),

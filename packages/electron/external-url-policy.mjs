@@ -3,7 +3,7 @@ const EXCLUDED_APP_SCHEMES = new Set([
   'javascript', 'data', 'vbscript', 'blob', 'filesystem', 'about',
   'chrome', 'chrome-extension', 'devtools', 'moz-extension', 'ms-browser-extension',
   'file', 'ws', 'wss', 'ftp', 'ftps', 'intent', 'ms-msdt', 'search-ms', 'shell',
-  'ohpichamber', 'openchamber', 'openchamber-ui', 'capacitor',
+  'ohpichamber', 'ohpichamber', 'ohpichamber-ui', 'capacitor',
 ]);
 
 const EXPLICIT_HIERARCHICAL_HTTP_RE = /^https?:\/\/[^/?#\\]/i;

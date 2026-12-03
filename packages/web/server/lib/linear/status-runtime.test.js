@@ -5,9 +5,9 @@ import path from 'path';
 import { setLinearAuth, clearLinearAuth, setLinearSessionCommentsEnabled } from './auth.js';
 import { createLinearSessionStatusRuntime } from './status-runtime.js';
 
-const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-linear-status-runtime-'));
+const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-linear-status-runtime-'));
 const jsonResponse = (payload, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
-const issueNode = { id: 'issue-uuid-1', identifier: 'ENG-12', title: 'Broken login', url: 'https://linear.app/openchamber/issue/ENG-12', state: { name: 'In Progress', type: 'started' }, assignee: null, team: { id: 'team-eng', key: 'ENG', name: 'Engineering' }, description: null, comments: { nodes: [] } };
+const issueNode = { id: 'issue-uuid-1', identifier: 'ENG-12', title: 'Broken login', url: 'https://linear.app/ohpichamber/issue/ENG-12', state: { name: 'In Progress', type: 'started' }, assignee: null, team: { id: 'team-eng', key: 'ENG', name: 'Engineering' }, description: null, comments: { nodes: [] } };
 const sessionStatus = (runtimeStatus, sequence = '1') => ({ type: 'session.status', sessionId: 'ses_1', epoch: 'epoch_1', sequence, timestamp: 3, runtimeStatus, activeRunId: runtimeStatus === 'idle' || runtimeStatus === 'unavailable' ? null : 'run_1' });
 const runFailed = { type: 'run.failed', sessionId: 'ses_1', epoch: 'epoch_1', sequence: '2', timestamp: 4, runId: 'run_1', finishedAt: 4, error: 'ProviderError' };
 
@@ -26,11 +26,11 @@ describe('Linear session status runtime', () => {
   let previousPort;
 
   beforeEach(() => {
-    previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
-    previousPort = process.env.OPENCHAMBER_PORT;
+    previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
+    previousPort = process.env.OHPICHAMBER_PORT;
     dataDir = makeTempDir();
-    process.env.OPENCHAMBER_DATA_DIR = dataDir;
-    process.env.OPENCHAMBER_PORT = '3001';
+    process.env.OHPICHAMBER_DATA_DIR = dataDir;
+    process.env.OHPICHAMBER_PORT = '3001';
     setLinearAuth({ accessToken: 'access-1', refreshToken: 'refresh-1', tokenType: 'Bearer', expiresAt: Date.now() + 86_400_000, scope: 'read,write,comments:create' });
     setLinearSessionCommentsEnabled(true);
   });
@@ -39,10 +39,10 @@ describe('Linear session status runtime', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     clearLinearAuth();
-    if (previousDataDir === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-    else process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
-    if (previousPort === undefined) delete process.env.OPENCHAMBER_PORT;
-    else process.env.OPENCHAMBER_PORT = previousPort;
+    if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+    else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
+    if (previousPort === undefined) delete process.env.OHPICHAMBER_PORT;
+    else process.env.OHPICHAMBER_PORT = previousPort;
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 

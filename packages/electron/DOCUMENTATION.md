@@ -45,7 +45,7 @@ Electron owns native windows, privileged IPC, desktop host credentials, browser-
 
 - Main enforces per-command local-sender gates; `COMMANDS_SAFE_FOR_REMOTE` exposes only permitted window/host-switching calls, keeping filesystem, process, dialog, clipboard selection, local runtime identity, and tunnel-listener commands local-only.
 - Main and preload agree on exact local and HMR origins; local home paths stay hidden from remote pages. Remote host switchers may read the local origin, while credentials and machine info remain gated.
-- Packaged runtime values go only to an app window's top frame via checked IPC; shared scheme responses carry no credentials, and relative runtime API requests on `openchamber-ui://` fail closed.
+- Packaged runtime values go only to an app window's top frame via checked IPC; shared scheme responses carry no credentials, and relative runtime API requests on `ohpichamber-ui://` fail closed.
 - Empty startup headers stay unexposed until resolved; boot outcomes stay writable via main-world init for later host navigation; safe-start state is read synchronously before layout scripts and is never consumed by the splash.
 - Persisted desktop identity deduplicates remote re-auth using the ordinary desktop client kind; only this machine's embedded server (including its LAN interfaces on its listening port) gets desktop-local privileges.
 - Host storage keeps both direct and relay transports; relay public keys are checked at storage time and one-time pairing grants are never persisted. Relay-capable windows bootstrap local UI and let the renderer pick transport.
@@ -87,7 +87,7 @@ Electron owns native windows, privileged IPC, desktop host credentials, browser-
 - The remote CLI registry is authoritative (errors are not empty results). Reuse checks password policy, version, and bind address via `/auth/session` (never public info); non-matching or non-CLI servers stay untouched. Network-published SSH servers require a password; bind changes check both directions, pinned ports must be free before replacement, and CLI daemons stop via CLI lifecycle ownership.
 - Default SSH startup opens its tunnel before probing, disconnecting on timeout so Local fallback does not show it connected. A reachable local tunnel proves liveness when no tracked forward exists; ControlMaster probing runs only when unreachable.
 - Diagnostics persist server console logs via `electron-log`, demote repeated browser-panel load failures within the warning window, and log startup origins only.
-- Renderer crash recovery tracks consecutive crashes within 2 minutes, triggers `__OPENCHAMBER_SAFE_START__` on the 3rd crash (clearing saved layout while keeping settings and active chat), and stops reloading on the 4th; 2 quiet minutes resets the count.
+- Renderer crash recovery tracks consecutive crashes within 2 minutes, triggers `__OHPICHAMBER_SAFE_START__` on the 3rd crash (clearing saved layout while keeping settings and active chat), and stops reloading on the 4th; 2 quiet minutes resets the count.
 - Packaged HTML bypasses HTTP cache; HMR clears HTTP cache on startup while V8 bytecode caching stays independent.
 - Unpackaged Dock branch badges outrank unread counts; the dev window tape ignores pointer input and reapplies on document readiness.
 

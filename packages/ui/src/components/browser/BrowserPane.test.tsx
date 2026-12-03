@@ -11,7 +11,7 @@ for (const ownerSessionId of [null, 'session-fixture']) {
   test(`renders popup permission for ${ownerSessionId === null ? 'user' : 'agent'} browser tabs`, async () => {
     const dom = new Window({ url: 'http://localhost/' });
     const globals = {
-      window: Object.assign(dom, { __OPENCHAMBER_ELECTRON__: { runtime: 'desktop' } }),
+      window: Object.assign(dom, { __OHPICHAMBER_ELECTRON__: { runtime: 'desktop' } }),
       document: dom.document,
       navigator: dom.navigator,
       localStorage: dom.localStorage,
@@ -119,7 +119,7 @@ test('mobile iframe preview returns to dev-server discovery with toolbar and And
 
     // The page navigated inside the frame: the WebView steps back there, the
     // app's guard stays on top, and the preview keeps the page.
-    expect(JSON.stringify(dom.history.state)).toContain('__openchamberPreviewFrame');
+    expect(JSON.stringify(dom.history.state)).toContain('__ohpichamberPreviewFrame');
     const realBack = dom.history.back.bind(dom.history);
     dom.history.back = () => {};
     await act(async () => clickButton('Back'));

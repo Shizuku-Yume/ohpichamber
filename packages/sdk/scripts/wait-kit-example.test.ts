@@ -9,7 +9,7 @@ import type { JsonValue } from '../src/contract';
 import { WAITS_CHECK_PATH, WAITS_START_PATH, WAIT_LABEL_MAX, type GuestWaitArgs, type GuestWaitCheckRequest, type GuestWaitStartRequest } from '../src/waits';
 import { waitCheckOutcomeSchema, waitCheckResultSchema, waitStartResultSchema } from '../src/waits-schemas';
 
-// Runs the checked-in service bundle the way OpenChamber does: a loopback
+// Runs the checked-in service bundle the way OhPiChamber does: a loopback
 // port and bearer, a start per wait, then checks with the state it handed back.
 
 const serviceEntry = fileURLToPath(new URL('../examples/wait-kit/service/main.js', import.meta.url));
@@ -37,7 +37,7 @@ beforeAll(async () => {
   siteUrl = `http://127.0.0.1:${Object(site.address()).port}/health`;
   servicePort = await freePort();
   service = spawn('node', [serviceEntry], {
-    env: { PATH: process.env.PATH, OPENCHAMBER_SERVICE_PORT: String(servicePort), OPENCHAMBER_SERVICE_TOKEN: serviceToken },
+    env: { PATH: process.env.PATH, OHPICHAMBER_SERVICE_PORT: String(servicePort), OHPICHAMBER_SERVICE_TOKEN: serviceToken },
     stdio: 'ignore',
   });
   for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -92,7 +92,7 @@ describe('wait kit example', () => {
     expect(await check('url-ready', { url: siteUrl }, { lastStatus: 503 })).toMatchObject({ fired: true, summary: `${siteUrl} answered HTTP 200.` });
   });
 
-  test('keeps a long URL\'s label within what OpenChamber takes', async () => {
+  test('keeps a long URL\'s label within what OhPiChamber takes', async () => {
     const long = `https://preview-${'a'.repeat(120)}.example.com/api/health/readiness/deep`;
     const started = await start('url-ready', { url: long });
     expect(started).toMatchObject({ ok: true });

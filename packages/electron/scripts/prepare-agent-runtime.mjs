@@ -130,7 +130,7 @@ export function prepareAgentRuntime({ bunPath = process.execPath, output = path.
   fs.mkdirSync(temporary, { recursive: true });
   try {
     const packages = stageDependencyClosure(path.join(workspaceRoot, 'packages', 'agent-service'), temporary, {
-      windowsArm64Tokenizer: process.env.OPENCHAMBER_WIN_ARM64_TOKENIZER,
+      windowsArm64Tokenizer: process.env.OHPICHAMBER_WIN_ARM64_TOKENIZER,
     });
     const cliSource = installedDependency('@oh-my-pi/pi-coding-agent', path.join(workspaceRoot, 'packages', 'agent-service'));
     if (!cliSource) throw new Error('Installed @oh-my-pi/pi-coding-agent is missing');

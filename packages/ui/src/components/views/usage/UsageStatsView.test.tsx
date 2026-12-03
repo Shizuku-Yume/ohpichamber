@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { UsageStats } from '@openchamber/agent-contract';
+import type { UsageStats } from '@ohpichamber/agent-contract';
 import { I18nProvider } from '@/lib/i18n';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { UsageStatsView } from './UsageStatsView';

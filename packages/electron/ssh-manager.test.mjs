@@ -68,7 +68,7 @@ describe('ElectronSshManager', () => {
   });
   for (const scenario of ['explicit XDG with spaces', 'unset XDG', 'missing XDG with home fallback']) {
     test.skipIf(process.platform === 'win32')(`executes remote discovery, install and launch with ${scenario}`, async () => {
-      const home = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber ssh paths-'));
+      const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber ssh paths-'));
       tempDirs.push(home);
       const xdg = path.join(home, 'cache directory');
       const cache = scenario === 'unset XDG' ? path.join(home, '.cache') : xdg;
@@ -86,7 +86,7 @@ if [ "$1" = "--version" ]; then printf '1.2.3\\n'; exit 0; fi
 printf '%s' "$PATH" > "$HOME/launch-path"
 printf '4321\\n'`);
       // An earlier candidate with a different version must not win discovery.
-      executable(path.join(home, '.openchamber', 'npm-global', 'bin', 'ohpichamber'), 'printf "0.9.0\\n"');
+      executable(path.join(home, '.ohpichamber', 'npm-global', 'bin', 'ohpichamber'), 'printf "0.9.0\\n"');
       const tools = path.join(home, 'tools');
       executable(path.join(tools, 'npm'), 'exit 88');
       const env = { HOME: home, PATH: `${tools}:/usr/bin:/bin` };
@@ -101,10 +101,10 @@ printf '4321\\n'`);
       manager.remoteServerRunning = async () => true;
       const parsed = { destination: 'user@example.test', args: [] };
 
-      await manager.installOpenChamberManaged(parsed, '/unused.sock', '1.2.3', 'auto');
+      await manager.installOhPiChamberManaged(parsed, '/unused.sock', '1.2.3', 'auto');
       expect(fs.readFileSync(path.join(home, 'install-args'), 'utf8')).toBe('add\n-g\nohpichamber@1.2.3\n');
       const result = await manager.ensureRemoteServer({
-        id: 'ssh-paths', auth: {}, remoteOpenchamber: { mode: 'managed', installMethod: 'auto' },
+        id: 'ssh-paths', auth: {}, remoteOhpichamber: { mode: 'managed', installMethod: 'auto' },
       }, parsed, '/unused.sock');
       expect(result.remoteBinPath).toBe(path.join(bin, 'ohpichamber'));
       expect(result.remotePort).toBe(4321);
@@ -147,7 +147,7 @@ printf '4321\\n'`);
   });
 
   test('creates a PowerShell-backed askpass helper on Windows', async () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-ssh-askpass-test-'));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-ssh-askpass-test-'));
     tempDirs.push(tempDir);
     const manager = new ElectronSshManager({
       settingsFilePath: path.join(tempDir, 'settings.json'),
@@ -161,11 +161,11 @@ printf '4321\\n'`);
     expect(path.basename(result.askpassPath)).toBe('askpass.cmd');
     expect(result.cleanupPaths.map((filePath) => path.basename(filePath))).toEqual(['askpass.cmd', 'askpass.ps1']);
     expect(await fsp.readFile(path.join(tempDir, 'askpass.cmd'), 'utf8')).toContain('WindowsPowerShell');
-    expect(await fsp.readFile(path.join(tempDir, 'askpass.ps1'), 'utf8')).toContain('OPENCHAMBER_SSH_ASKPASS_VALUE');
+    expect(await fsp.readFile(path.join(tempDir, 'askpass.ps1'), 'utf8')).toContain('OHPICHAMBER_SSH_ASKPASS_VALUE');
   });
 
   const runPosixAskpass = async (prompt, extraEnv = {}, extraBins = {}) => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-ssh-askpass-test-'));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-ssh-askpass-test-'));
     tempDirs.push(tempDir);
     const binDir = path.join(tempDir, 'bin');
     await fsp.mkdir(binDir);
@@ -193,13 +193,13 @@ printf '4321\\n'`);
   };
 
   test.skipIf(process.platform !== 'linux')('answers a password prompt with the stored SSH password', async () => {
-    const output = await runPosixAskpass("user@example.test's password: ", { OPENCHAMBER_SSH_ASKPASS_VALUE: 'secret-value' });
+    const output = await runPosixAskpass("user@example.test's password: ", { OHPICHAMBER_SSH_ASKPASS_VALUE: 'secret-value' });
     expect(output).toBe('secret-value\n');
   });
 
   test.skipIf(process.platform !== 'linux')('asks for a one-time code in a dialog on Linux instead of sending the stored password', async () => {
     for (const prompt of ['Verification code: ', 'One-time password (OATH) for `user\': ', 'Passcode or option (1-3): ']) {
-      const output = await runPosixAskpass(prompt, { OPENCHAMBER_SSH_ASKPASS_VALUE: 'secret-value', DISPLAY: ':0' });
+      const output = await runPosixAskpass(prompt, { OHPICHAMBER_SSH_ASKPASS_VALUE: 'secret-value', DISPLAY: ':0' });
       expect(output).not.toContain('secret-value');
       expect(output).toStartWith('zenity:');
       expect(output).toContain('--hide-text');
@@ -208,16 +208,16 @@ printf '4321\\n'`);
   });
 
   test.skipIf(process.platform !== 'linux')('prefers the user SSH_ASKPASS program on Linux', async () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-ssh-askpass-user-'));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-ssh-askpass-user-'));
     tempDirs.push(tempDir);
     const userAskpass = path.join(tempDir, 'user-askpass');
     await fsp.writeFile(userAskpass, '#!/bin/sh\nprintf "user:%s\\n" "$1"\n', { mode: 0o755 });
-    const output = await runPosixAskpass('Verification code: ', { OPENCHAMBER_SSH_ASKPASS_FALLBACK: userAskpass, DISPLAY: ':0' });
+    const output = await runPosixAskpass('Verification code: ', { OHPICHAMBER_SSH_ASKPASS_FALLBACK: userAskpass, DISPLAY: ':0' });
     expect(output).toBe('user:Verification code: \n');
   });
 
   test.skipIf(process.platform !== 'linux')('finds a user SSH_ASKPASS given by name on PATH', async () => {
-    const output = await runPosixAskpass('Verification code: ', { OPENCHAMBER_SSH_ASKPASS_FALLBACK: 'user-askpass', DISPLAY: ':0' }, {
+    const output = await runPosixAskpass('Verification code: ', { OHPICHAMBER_SSH_ASKPASS_FALLBACK: 'user-askpass', DISPLAY: ':0' }, {
       'user-askpass': '#!/bin/sh\nprintf "user:%s\\n" "$1"\n',
     });
     expect(output).toBe('user:Verification code: \n');
@@ -254,13 +254,13 @@ printf '4321\\n'`);
       const env = manager.authEnvironment(parsed);
       expect(env.DISPLAY).toBe(':1');
       expect(env.SSH_ASKPASS).toBe('/tmp/oc/askpass.sh');
-      expect(env.OPENCHAMBER_SSH_ASKPASS_FALLBACK).toBe('/usr/bin/ksshaskpass');
+      expect(env.OHPICHAMBER_SSH_ASKPASS_FALLBACK).toBe('/usr/bin/ksshaskpass');
 
       delete process.env.DISPLAY;
       delete process.env.SSH_ASKPASS;
       const bare = manager.authEnvironment(parsed);
       expect(bare.DISPLAY).toBe('1');
-      expect(bare.OPENCHAMBER_SSH_ASKPASS_FALLBACK).toBeUndefined();
+      expect(bare.OHPICHAMBER_SSH_ASKPASS_FALLBACK).toBeUndefined();
     } finally {
       for (const [key, value] of Object.entries(previous)) {
         if (value === undefined) delete process.env[key];
@@ -283,7 +283,7 @@ printf '4321\\n'`);
     });
     const parsed = { destination: 'user@example.test', args: [] };
     manager.sshAuth.set(parsed, {
-      askpassPath: 'C:\\OpenChamber\\askpass.cmd',
+      askpassPath: 'C:\\OhPiChamber\\askpass.cmd',
       sshPassword: 'secret-value',
       children: new Set(),
     });
@@ -302,8 +302,8 @@ printf '4321\\n'`);
       expect(call.args).toContain('ControlPath=none');
       expect(call.args).toContain('-N');
       expect(call.options.windowsHide).toBe(true);
-      expect(call.options.env.SSH_ASKPASS).toBe('C:\\OpenChamber\\askpass.cmd');
-      expect(call.options.env.OPENCHAMBER_SSH_ASKPASS_VALUE).toBe('secret-value');
+      expect(call.options.env.SSH_ASKPASS).toBe('C:\\OhPiChamber\\askpass.cmd');
+      expect(call.options.env.OHPICHAMBER_SSH_ASKPASS_VALUE).toBe('secret-value');
     }
     expect(calls[0].args).toContain('-L');
     expect(calls[1].args).toContain('-D');
@@ -374,7 +374,7 @@ printf '4321\\n'`);
     servers.splice(servers.indexOf(deadServer), 1);
     for (const [id, localPort] of [['ssh-live', livePort], ['ssh-dead', deadPort]]) {
       manager.sessions.set(id, {
-        instance: { id, remoteOpenchamber: { mode: 'external' } },
+        instance: { id, remoteOhpichamber: { mode: 'external' } },
         parsed: { destination: 'user@example.test', args: [] },
         controlPath: '/unused.sock',
         askpassCleanupPaths: [],
@@ -428,12 +428,12 @@ printf '4321\\n'`);
       };
     }
     manager.sshAuth.set(parsed, {
-      askpassPath: 'C:\\OpenChamber\\askpass.cmd',
+      askpassPath: 'C:\\OhPiChamber\\askpass.cmd',
       sshPassword: null,
       children: new Set(),
     });
     manager.sessions.set('ssh-1', {
-      instance: { remoteOpenchamber: { mode: 'external', keepRunning: true } },
+      instance: { remoteOhpichamber: { mode: 'external', keepRunning: true } },
       parsed,
       controlPath: 'C:\\Temp\\unused.sock',
       askpassCleanupPaths: [],
@@ -510,7 +510,7 @@ printf '4321\\n'`);
     expect(manager.isForwardedApiUrl(forwarded)).toBe(false);
   });
 
-  test('stores a client token for forwarded OpenChamber hosts when UI password is configured', async () => {
+  test('stores a client token for forwarded OhPiChamber hosts when UI password is configured', async () => {
     let loginPayload = null;
     const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && req.url === '/auth/session') {
@@ -522,7 +522,7 @@ printf '4321\\n'`);
       res.writeHead(404).end();
     });
     const localUrl = await listen(server);
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-ssh-manager-test-'));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-ssh-manager-test-'));
     tempDirs.push(tempDir);
     const settingsFilePath = path.join(tempDir, 'settings.json');
     const manager = new ElectronSshManager({
@@ -543,7 +543,7 @@ printf '4321\\n'`);
     expect(settings.desktopHosts).toEqual([{ id: 'ssh-1', label: 'SSH Host', url: localUrl, apiUrl: localUrl, clientToken: 'ssh-client-token' }]);
   });
   test('leaves a settings file it cannot read as it was', async () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-ssh-manager-test-'));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-ssh-manager-test-'));
     tempDirs.push(tempDir);
     const settingsFilePath = path.join(tempDir, 'settings.json');
     const unreadable = '{"projects":[{"id":"a","path":"/work/a"}],';
@@ -554,7 +554,7 @@ printf '4321\\n'`);
     expect(fs.readFileSync(settingsFilePath, 'utf8')).toBe(unreadable);
   }, 15_000);
   test.skipIf(process.platform === 'win32')('finds the newest nvm npm that the SSH login shell does not have on PATH', async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-ssh-nvm-'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-ssh-nvm-'));
     const executable = (file, script) => {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
@@ -575,7 +575,7 @@ printf '4321\\n'`);
       execFileSync('/bin/sh', ['-c', script], { env, encoding: 'utf8', timeout: 5000 });
 
     try {
-      await manager.installOpenChamberManaged({ destination: 'user@example.test', args: [] }, '/unused.sock', '1.2.3', 'auto');
+      await manager.installOhPiChamberManaged({ destination: 'user@example.test', args: [] }, '/unused.sock', '1.2.3', 'auto');
       expect(fs.readFileSync(path.join(home, 'npm-version'), 'utf8')).toBe('v24.18.0');
       expect(fs.readFileSync(path.join(home, 'npm-path'), 'utf8').split(':')[0])
         .toBe(path.join(home, '.nvm', 'versions', 'node', 'v24.18.0', 'bin'));
@@ -584,7 +584,7 @@ printf '4321\\n'`);
     }
   });
 
-  test('installs OpenChamber into a home-owned npm prefix instead of the root-owned global one', async () => {
+  test('installs OhPiChamber into a home-owned npm prefix instead of the root-owned global one', async () => {
     const commands = [];
     const manager = new ElectronSshManager({
       settingsFilePath: path.join(os.tmpdir(), 'unused-settings.json'),
@@ -597,36 +597,36 @@ printf '4321\\n'`);
       return '';
     };
 
-    await manager.installOpenChamberManaged({ destination: 'user@example.test', args: [] }, '/tmp/control.sock', '1.2.3', 'auto');
+    await manager.installOhPiChamberManaged({ destination: 'user@example.test', args: [] }, '/tmp/control.sock', '1.2.3', 'auto');
 
     expect(commands).toHaveLength(1);
-    expect(commands[0]).toContain('--prefix "$HOME/.openchamber/npm-global"');
-    expect(commands[0]).not.toMatch(/npm install -g @openchamber/);
+    expect(commands[0]).toContain('--prefix "$HOME/.ohpichamber/npm-global"');
+    expect(commands[0]).not.toMatch(/npm install -g @ohpichamber/);
   });
 
-  test('lists every remote OpenChamber binary with its reported version', async () => {
+  test('lists every remote OhPiChamber binary with its reported version', async () => {
     const manager = new ElectronSshManager({
       settingsFilePath: path.join(os.tmpdir(), 'unused-settings.json'),
       appVersion: '1.2.3',
       emit: () => undefined,
     });
     manager.runRemoteCommand = async () => [
-      '/home/pi/.openchamber/npm-global/bin/ohpichamber\t1.2.3',
+      '/home/pi/.ohpichamber/npm-global/bin/ohpichamber\t1.2.3',
       '/usr/bin/ohpichamber\t0.9.0',
       '/opt/preview/bin/ohpichamber\t1.2.4-beta.7',
       '',
     ].join('\n');
 
-    const candidates = await manager.remoteOpenChamberCandidates({ destination: 'user@example.test', args: [] }, '/tmp/control.sock');
+    const candidates = await manager.remoteOhPiChamberCandidates({ destination: 'user@example.test', args: [] }, '/tmp/control.sock');
 
     expect(candidates).toEqual([
-      { binPath: '/home/pi/.openchamber/npm-global/bin/ohpichamber', version: '1.2.3' },
+      { binPath: '/home/pi/.ohpichamber/npm-global/bin/ohpichamber', version: '1.2.3' },
       { binPath: '/usr/bin/ohpichamber', version: '0.9.0' },
       { binPath: '/opt/preview/bin/ohpichamber', version: '1.2.4-beta.7' },
     ]);
   });
 
-  test('starts the resolved OpenChamber binary rather than whatever PATH exposes', async () => {
+  test('starts the resolved OhPiChamber binary rather than whatever PATH exposes', async () => {
     let started = '';
     const manager = new ElectronSshManager({
       settingsFilePath: path.join(os.tmpdir(), 'unused-settings.json'),
@@ -638,17 +638,17 @@ printf '4321\\n'`);
       return '4321\n';
     };
 
-    const instance = { id: 'ssh-1', auth: {}, remoteOpenchamber: { mode: 'managed' } };
+    const instance = { id: 'ssh-1', auth: {}, remoteOhpichamber: { mode: 'managed' } };
     const port = await manager.startRemoteServerManaged(
       { destination: 'user@example.test', args: [] },
       '/tmp/control.sock',
       instance,
       4321,
-      '/home/pi/.openchamber/npm-global/bin/ohpichamber',
+      '/home/pi/.ohpichamber/npm-global/bin/ohpichamber',
     );
 
     expect(port).toBe(4321);
-    expect(started).toContain("'/home/pi/.openchamber/npm-global/bin/ohpichamber' serve");
+    expect(started).toContain("'/home/pi/.ohpichamber/npm-global/bin/ohpichamber' serve");
   });
 
   test('prefers a bun that only exists in the home directory over npm', async () => {
@@ -666,7 +666,7 @@ printf '4321\\n'`);
       return '';
     };
 
-    await manager.installOpenChamberManaged({ destination: 'user@example.test', args: [] }, '/tmp/control.sock', '1.2.3', 'auto');
+    await manager.installOhPiChamberManaged({ destination: 'user@example.test', args: [] }, '/tmp/control.sock', '1.2.3', 'auto');
 
     expect(commands).toEqual(["'/home/pi/.bun/bin/bun' add -g ohpichamber@1.2.3"]);
   });
@@ -707,7 +707,7 @@ printf '4321\\n'`);
     const exposed = {
       id: 'ssh-1',
       auth: {},
-      remoteOpenchamber: { mode: 'managed', bindHost: '0.0.0.0' },
+      remoteOhpichamber: { mode: 'managed', bindHost: '0.0.0.0' },
     };
 
     await expect(manager.startRemoteServerManaged(parsed, '/tmp/control.sock', exposed, 4321, '/bin/ohpichamber'))
@@ -715,7 +715,7 @@ printf '4321\\n'`);
 
     const secured = {
       ...exposed,
-      auth: { openchamberPassword: { enabled: true, value: 'remote-secret', store: 'settings' } },
+      auth: { ohpichamberPassword: { enabled: true, value: 'remote-secret', store: 'settings' } },
     };
     await manager.startRemoteServerManaged(parsed, '/tmp/control.sock', secured, 4321, '/bin/ohpichamber');
     expect(started).toContain('--hostname 0.0.0.0');
@@ -723,8 +723,8 @@ printf '4321\\n'`);
 
   describe('managed server reuse', () => {
     const parsed = { destination: 'user@example.test', args: [] };
-    const managed = (remoteOpenchamber = {}) => ({
-      id: 'ssh-reuse', auth: {}, remoteOpenchamber: { mode: 'managed', installMethod: 'auto', keepRunning: true, ...remoteOpenchamber },
+    const managed = (remoteOhpichamber = {}) => ({
+      id: 'ssh-reuse', auth: {}, remoteOhpichamber: { mode: 'managed', installMethod: 'auto', keepRunning: true, ...remoteOhpichamber },
     });
 
     // A remote host reduced to what the manager asks of it: the CLI registry,
@@ -736,7 +736,7 @@ printf '4321\\n'`);
         appVersion: '1.2.3',
         emit: () => undefined,
       });
-      manager.remoteOpenChamberCandidates = async () => [{ binPath: '/home/pi/.bun/bin/ohpichamber', version: '1.2.3' }];
+      manager.remoteOhPiChamberCandidates = async () => [{ binPath: '/home/pi/.bun/bin/ohpichamber', version: '1.2.3' }];
       manager.runRemoteCommand = async (_parsed, _controlPath, script) => {
         const probedPort = script.match(/127\.0\.0\.1:(\d+)\/api\/system\/info/);
         if (probedPort) {
@@ -748,7 +748,7 @@ printf '4321\\n'`);
           let authStatus = 0;
           if (offered) authStatus = !server.password ? 400 : offered[1] === server.password ? 200 : 401;
           if (offered && server.rateLimited) authStatus = 429;
-          return `INFO_STATUS=200\nAUTH_STATUS=${authStatus}\nHEALTH_STATUS=200\n${JSON.stringify({ openchamberVersion: server.version, runtime: 'web' })}`;
+          return `INFO_STATUS=200\nAUTH_STATUS=${authStatus}\nHEALTH_STATUS=200\n${JSON.stringify({ ohpichamberVersion: server.version, runtime: 'web' })}`;
         }
         if (script.endsWith(' status --json')) {
           if (host.statusFails) throw new Error('status unavailable');
@@ -769,7 +769,7 @@ printf '4321\\n'`);
         const servedPort = script.match(/ serve --hostname (\S+) --port (\d+)$/);
         if (servedPort) {
           host.started.push(Number(servedPort[2]));
-          const servedPassword = script.match(/OPENCHAMBER_UI_PASSWORD='([^']*)'/);
+          const servedPassword = script.match(/OHPICHAMBER_UI_PASSWORD='([^']*)'/);
           host.servers.push({ port: Number(servedPort[2]), version: '1.2.3', bindHost: servedPort[1], password: servedPassword?.[1] ?? host.environmentPassword });
           return `${servedPort[2]}\n`;
         }
@@ -814,7 +814,7 @@ printf '4321\\n'`);
       const { host, manager } = createRemoteHost([{ port: 30001, version: '1.2.3', bindHost: '127.0.0.1', password: 'remote-secret' }]);
       const exposed = {
         ...managed({ bindHost: '0.0.0.0' }),
-        auth: { openchamberPassword: { enabled: true, value: 'remote-secret', store: 'settings' } },
+        auth: { ohpichamberPassword: { enabled: true, value: 'remote-secret', store: 'settings' } },
       };
 
       await manager.ensureRemoteServer(exposed, parsed, '/unused.sock');
@@ -823,9 +823,9 @@ printf '4321\\n'`);
       expect(host.servers.map((entry) => entry.bindHost)).toEqual(['0.0.0.0']);
     });
 
-    const withPassword = (value, remoteOpenchamber) => ({
-      ...managed(remoteOpenchamber),
-      auth: { openchamberPassword: { enabled: true, value, store: 'settings' } },
+    const withPassword = (value, remoteOhpichamber) => ({
+      ...managed(remoteOhpichamber),
+      auth: { ohpichamberPassword: { enabled: true, value, store: 'settings' } },
     });
 
     test('neither reuses nor stops a server that rejects the instance password', async () => {

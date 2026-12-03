@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { Message } from "@openchamber/agent-contract"
+import type { Message } from "@ohpichamber/agent-contract"
 import { insertMessageChronologically, messagesBefore, messagesFrom, sortMessagesChronologically } from "./message-ordering"
 
 const message = (messageId: string, createdAt: number, role: Message['role'] = 'user', turnId = 'turn-a', parts: Message['parts'] = []): Message => ({

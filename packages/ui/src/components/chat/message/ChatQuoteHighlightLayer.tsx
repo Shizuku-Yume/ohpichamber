@@ -239,7 +239,7 @@ export const ChatQuoteHighlightLayer = React.memo(function ChatQuoteHighlightLay
             observer?.disconnect();
             if (frame !== null) window.cancelAnimationFrame(frame);
             frame = null;
-            for (const event of ['wheel', 'touchstart', 'pointerdown', 'openchamber:frame-scroll']) {
+            for (const event of ['wheel', 'touchstart', 'pointerdown', 'ohpichamber:frame-scroll']) {
                 scrollNode?.removeEventListener(event, cancel);
             }
             scrollNode?.removeEventListener('keydown', cancelOnKey);
@@ -249,7 +249,7 @@ export const ChatQuoteHighlightLayer = React.memo(function ChatQuoteHighlightLay
             if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) cancel();
         };
         cancelRevealRef.current = cancel;
-        for (const event of ['wheel', 'touchstart', 'pointerdown', 'openchamber:frame-scroll']) {
+        for (const event of ['wheel', 'touchstart', 'pointerdown', 'ohpichamber:frame-scroll']) {
             scrollNode?.addEventListener(event, cancel, { passive: true });
         }
         scrollNode?.addEventListener('keydown', cancelOnKey);

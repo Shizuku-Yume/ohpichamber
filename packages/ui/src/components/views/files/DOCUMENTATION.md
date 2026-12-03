@@ -28,7 +28,7 @@ Directory arrays keep reference identity when rendered fields and order match. `
 
 Where the runtime exposes `files.searchContents` (web and desktop; mobile keeps name search), the sidebar search icon toggles to content search (`useFileContentSearch`) with a regex `.*` toggle. It sends debounced queries with hidden/gitignore settings, aborts superseded requests (cancelling server ripgrep) and discards stale responses. Single-click opens a preview tab (`openContextFileAtLine` with `preview`); double-click pins it; cards drag into chat. Truncation ("Showing the first N matches"), server deadlines, invalid regex reasons, missing ripgrep and request failures render explicitly rather than as empty results.
 
-`FilesView` has no tab strip and skips loading a tree on desktop. Closing a file from the editor (`Cmd/Ctrl+W` via `openchamber:close-tab` in `lib/closeTabTarget.ts` or the unsaved prompt) routes through `onCloseFile` to `closeContextFile`. On mobile, opening a file replaces the tree in the same scroller (`memoryKey` per workspace root) and restores its scroll offset before repaint; loading, failed, stale or superseded lists do not overwrite the active list.
+`FilesView` has no tab strip and skips loading a tree on desktop. Closing a file from the editor (`Cmd/Ctrl+W` via `ohpichamber:close-tab` in `lib/closeTabTarget.ts` or the unsaved prompt) routes through `onCloseFile` to `closeContextFile`. On mobile, opening a file replaces the tree in the same scroller (`memoryKey` per workspace root) and restores its scroll offset before repaint; loading, failed, stale or superseded lists do not overwrite the active list.
 
 Context panels pass actual visibility (panel open, active tab, editor toggle) to each file surface:
 
@@ -108,7 +108,7 @@ On web and desktop, "Annotate page" (`useHtmlPreviewAnnotation`, `components/bro
 
 Markdown previews use `SimpleMarkdownRenderer allowRawHtml` (`chat/markdown/streamdownPlugins.ts`, `frontmatter="properties"` vs `"hide"` in skills). `useMarkdownLocalAssets` and `MarkdownMediaContext` resolve relative assets/links from the file's directory (`useUIStore.openContextFile` and `prefers-color-scheme` sources), loading images (and all `srcset` candidates, watching `<picture>` as a whole and deferring inactive `media` sources) within one scroller height (`useNearMedia`) and retaining/revoking object URLs until change or unmount. `windowed` (`chat/markdown/markdownWindow.ts`) mounts blocks near the viewport (whole-document rendering stays active for footnotes, find, wide selections, open disclosures/video, scroll restoration via `useFilePreviewScrollPosition`, and `MarkdownPreviewOutline` via `readPreviewHeadings` on `[data-markdown-content]`; the Outline button stays present in source mode, where it opens Editor Symbols).
 
-`file.open` broadcasts `openchamber:file-open-request`, handled by `ContextPanel` (`openContextFile`) and `MobileApp`. Phones auto-open the files drawer only for the active session, its subagents/`/btw` chats, or no session; other sessions show an "Open session" toast instead of overwriting `pendingFileFocusPath`.
+`file.open` broadcasts `ohpichamber:file-open-request`, handled by `ContextPanel` (`openContextFile`) and `MobileApp`. Phones auto-open the files drawer only for the active session, its subagents/`/btw` chats, or no session; other sessions show an "Open session" toast instead of overwriting `pendingFileFocusPath`.
 
 ## Editor aids
 

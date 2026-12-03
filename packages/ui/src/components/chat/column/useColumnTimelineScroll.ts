@@ -1,13 +1,13 @@
 import React from 'react';
 import { z } from 'zod';
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { useChatTimelineScroll, type LinkedMessageState } from '@/hooks/useChatTimelineScroll';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import type { MessageListHandle } from '../timeline/types';
 import type { TimelineRevealGate } from '../timelineRevealGate';
 
-const CHAT_FORCE_SCROLL_BOTTOM_EVENT = 'openchamber:chat-force-scroll-bottom';
+const CHAT_FORCE_SCROLL_BOTTOM_EVENT = 'ohpichamber:chat-force-scroll-bottom';
 const forceScrollDetailSchema = z.object({ sessionId: z.string().optional() });
 export const useColumnTimelineScroll = ({
     pinned,

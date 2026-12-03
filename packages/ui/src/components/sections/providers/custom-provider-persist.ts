@@ -10,7 +10,7 @@ import {
   type OmpProviderApi,
   type OmpThinkingConfig,
   type ProviderModelDiscoveryRequest,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import {
   isValidProviderID,
   legacyProtocolForApi,

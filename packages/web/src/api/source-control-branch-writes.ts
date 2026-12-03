@@ -1,11 +1,11 @@
 import { mutationBody, normalizeIdentity, parseEmptyMutationResult, parseMutationReceipt, post, type MutationReceiptDTO } from './source-control';
-import type { RebaseChangeRequestInput, SetChangeRequestBaseInput, UpdateChangeRequestBranchInput } from '@openchamber/ui/lib/source-control/branch-writes';
+import type { RebaseChangeRequestInput, SetChangeRequestBaseInput, UpdateChangeRequestBranchInput } from '@ohpichamber/ui/lib/source-control/branch-writes';
 import type {
   SourceControlEmptyMutationResult,
   SourceControlExistingMutationTarget,
   SourceControlMutationContext,
   SourceControlMutationReceipt,
-} from '@openchamber/ui/lib/source-control/types';
+} from '@ohpichamber/ui/lib/source-control/types';
 
 type BranchWriteFields = { base: string } | { expectedHeadSha: string };
 

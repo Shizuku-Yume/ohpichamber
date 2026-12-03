@@ -11,11 +11,11 @@ const selectedText = (doc: string, pos: number) => {
 
 describe('wordRangeAt', () => {
     test('selects the English word inside a mixed Chinese sentence', () => {
-        expect(selectedText('检查openchamber的配置', 4)).toBe('openchamber');
+        expect(selectedText('检查ohpichamber的配置', 4)).toBe('ohpichamber');
     });
 
     test('selects the whole Chinese run, not the adjacent Latin word', () => {
-        expect(selectedText('检查openchamber的配置', 0)).toBe('检查');
+        expect(selectedText('检查ohpichamber的配置', 0)).toBe('检查');
     });
 
     test('selects a Chinese run surrounded by Latin on both sides', () => {
@@ -23,7 +23,7 @@ describe('wordRangeAt', () => {
     });
 
     test('selects the trailing Chinese run up to the Latin boundary', () => {
-        expect(selectedText('检查openchamber的配置', 14)).toBe('的配置');
+        expect(selectedText('检查ohpichamber的配置', 14)).toBe('的配置');
     });
 
     test('keeps digits and underscores with the Latin word', () => {

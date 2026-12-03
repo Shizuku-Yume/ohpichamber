@@ -3,10 +3,10 @@ import type { JsonValue } from './contracts.js';
 const subtle = globalThis.crypto.subtle;
 const encoder = new TextEncoder();
 
-export const DOCUMENT_AAD = 'openchamber-share-v1 document';
-export const ANSWER_AAD = 'openchamber-share-v1 answer';
-const AUTH_INFO = 'openchamber-share-v1 auth';
-const ENC_INFO = 'openchamber-share-v1 enc';
+export const DOCUMENT_AAD = 'ohpichamber-share-v1 document';
+export const ANSWER_AAD = 'ohpichamber-share-v1 answer';
+const AUTH_INFO = 'ohpichamber-share-v1 auth';
+const ENC_INFO = 'ohpichamber-share-v1 enc';
 const BLOB_VERSION = 1;
 const IV_LENGTH = 12;
 const LINK_KEY_LENGTH = 32;

@@ -1,7 +1,7 @@
 
 /** Native canonical streaming lifecycle tracking. */
 import { create } from 'zustand';
-import type { Message, SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { Message, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import type { State } from './types';
 import { countSyncPerformance } from './performance-diagnostics';
 

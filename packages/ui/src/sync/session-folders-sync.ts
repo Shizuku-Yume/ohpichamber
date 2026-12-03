@@ -1,4 +1,4 @@
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { handleSessionFoldersChanged, handleSessionFoldersStreamReady } from '@/stores/useSessionFoldersStore';
 
@@ -10,7 +10,7 @@ type SessionFoldersSyncHandlers = {
 };
 
 type SessionFoldersSyncDeps = SessionFoldersSyncHandlers & {
-  subscribeEvents?: (listener: Parameters<typeof subscribeOpenchamberEvents>[0]) => () => void;
+  subscribeEvents?: (listener: Parameters<typeof subscribeOhpichamberEvents>[0]) => () => void;
 };
 
 const storeHandlers: SessionFoldersSyncHandlers = {
@@ -20,7 +20,7 @@ const storeHandlers: SessionFoldersSyncHandlers = {
 
 export const subscribeSessionFoldersSync = (runtimeKey: string, deps: SessionFoldersSyncDeps = storeHandlers): (() => void) => {
   const handlers: SessionFoldersSyncHandlers = deps;
-  const subscribeEvents = deps.subscribeEvents ?? subscribeOpenchamberEvents;
+  const subscribeEvents = deps.subscribeEvents ?? subscribeOhpichamberEvents;
   const unsubscribe = subscribeEvents((event) => {
     if (runtimeKey !== getRuntimeKey()) return;
     if (event.type === 'session-folders-changed') handlers.onFoldersChanged(event.updatedAt);
@@ -36,7 +36,7 @@ export const subscribeSessionFoldersSync = (runtimeKey: string, deps: SessionFol
     handlers.onStreamReady();
   };
   document.addEventListener('visibilitychange', onReturn);
-  const windowSignals = ['focus', 'pageshow', 'online', 'openchamber:system-resume'];
+  const windowSignals = ['focus', 'pageshow', 'online', 'ohpichamber:system-resume'];
   for (const signal of windowSignals) window.addEventListener(signal, onReturn);
 
   return () => {

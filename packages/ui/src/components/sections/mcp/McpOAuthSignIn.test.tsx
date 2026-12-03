@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test';
-import { MCP_OAUTH_LOOPBACK_REDIRECT_URI } from '@openchamber/agent-contract';
-import type { MCPOAuthRequest, MCPOAuthResult } from '@openchamber/agent-contract';
+import { MCP_OAUTH_LOOPBACK_REDIRECT_URI } from '@ohpichamber/agent-contract';
+import type { MCPOAuthRequest, MCPOAuthResult } from '@ohpichamber/agent-contract';
 import { Window } from 'happy-dom';
 import type { Root } from 'react-dom/client';
 
@@ -358,8 +358,8 @@ test('an enterprise-mode refusal reads as policy, in the user’s language', asy
 });
 
 test('a remote runtime hands the Host its own callback instead of a loopback URI', async () => {
-  const windowWithRuntime = window as typeof window & { __OPENCHAMBER_API_BASE_URL__?: string };
-  windowWithRuntime.__OPENCHAMBER_API_BASE_URL__ = 'https://chamber.example.test';
+  const windowWithRuntime = window as typeof window & { __OHPICHAMBER_API_BASE_URL__?: string };
+  windowWithRuntime.__OHPICHAMBER_API_BASE_URL__ = 'https://chamber.example.test';
   try {
     await render();
     await click('Authorize');
@@ -368,7 +368,7 @@ test('a remote runtime hands the Host its own callback instead of a loopback URI
       oauth: { redirectUri: 'https://chamber.example.test/api/agent/v1/mcp/oauth/callback' },
     });
   } finally {
-    delete windowWithRuntime.__OPENCHAMBER_API_BASE_URL__;
+    delete windowWithRuntime.__OHPICHAMBER_API_BASE_URL__;
   }
 });
 

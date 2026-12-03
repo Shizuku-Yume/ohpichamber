@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { Session, SessionSnapshot } from '@openchamber/agent-contract';
+import type { Session, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { generateSessionTitle } from '@/lib/sessionTitle';
 import { getRuntimeKey } from '@/lib/runtime-switch';

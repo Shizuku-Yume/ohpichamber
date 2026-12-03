@@ -1,6 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import type { Application } from '../shared/http-contracts.js';
 import type { KnowledgePinKind, SessionKnowledgeRuntime } from './runtime.js';
 import type { KnowledgeSummary, SessionPins } from './contracts.js';

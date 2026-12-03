@@ -1,4 +1,4 @@
-import type { HostNotification } from "@/lib/openchamberEvents"
+import type { HostNotification } from "@/lib/ohpichamberEvents"
 import { toast } from "@/components/ui"
 import { getRuntimeKey } from "@/lib/runtime-switch"
 import { getRegisteredRuntimeAPIs } from "@/contexts/runtimeAPIRegistry"

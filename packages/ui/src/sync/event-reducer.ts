@@ -1,5 +1,5 @@
 
-import type { AdvisorNote, CanonicalEvent, Message, Part, QueueState, Run, Session, SessionMetadataState, SessionSnapshot } from "@openchamber/agent-contract"
+import type { AdvisorNote, CanonicalEvent, Message, Part, QueueState, Run, Session, SessionMetadataState, SessionSnapshot } from "@ohpichamber/agent-contract"
 import type { AdvisorState, CleanseProgressState, State } from "./types"
 import { omitKeys } from "@/lib/omitKeys"
 

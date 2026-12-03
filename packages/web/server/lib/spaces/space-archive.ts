@@ -4,7 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import { SpaceError } from './errors.js';
-import { EntityIdSchema as chatIdSchema } from '@openchamber/agent-contract';
+import { EntityIdSchema as chatIdSchema } from '@ohpichamber/agent-contract';
 import type { NextFunction, Request, Response } from '../shared/http-contracts.js';
 
 export const ARCHIVE_MAX_CHATS = 1000;
@@ -26,7 +26,7 @@ const CHAT_ROUTES = [
   /^\/api\/session\/([^/]+)(\/.*)?$/i,
   /^\/api\/agent\/v1\/sessions\/([^/]+)(\/.*)?$/i,
   /^\/api\/experimental\/session\/([^/]+)\/.+$/i,
-  /^\/api\/openchamber\/sessions\/([^/]+)\/.+$/i,
+  /^\/api\/ohpichamber\/sessions\/([^/]+)\/.+$/i,
   /^\/api\/message-queue\/sessions\/([^/]+)(\/.*)?$/i,
   /^\/api\/goals\/objective\/([^/]+)$/i,
 ];

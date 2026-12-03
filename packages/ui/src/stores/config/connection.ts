@@ -149,7 +149,7 @@ export const createConfigConnection: ConfigSlice<"probeConnection" | "checkConne
                 const debug = streamDebugEnabled();
                 if (debug) console.log("Starting app initialization...");
 
-                // OpenChamber preferences do not depend on OpenCode health
+                // OhPiChamber preferences do not depend on OpenCode health
                 // or project discovery. Publish a known choice immediately.
                 void get().loadSessionDefaults();
                 const isConnected = await get().checkConnection();

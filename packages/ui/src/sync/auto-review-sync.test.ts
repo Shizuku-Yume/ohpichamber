@@ -3,8 +3,8 @@ import { getRuntimeKey } from '@/lib/runtime-switch';
 import { selectAutoReviewRun, useAutoReviewStore, type AutoReviewRun } from '@/stores/useAutoReviewStore';
 
 let emit: (event: unknown) => void = () => { };
-mock.module('@/lib/openchamberEvents', () => ({
-  subscribeOpenchamberEvents: (listener: (event: unknown) => void) => {
+mock.module('@/lib/ohpichamberEvents', () => ({
+  subscribeOhpichamberEvents: (listener: (event: unknown) => void) => {
     emit = listener;
     return () => { emit = () => { }; };
   },
@@ -38,12 +38,12 @@ describe('subscribeAutoReviewSync', () => {
     useAutoReviewStore.getState().resetForRuntimeSwitch();
   });
 
-  test('applies openchamber:auto-review.updated event to useAutoReviewStore', () => {
+  test('applies ohpichamber:auto-review.updated event to useAutoReviewStore', () => {
     unsubscribe = subscribeAutoReviewSync(runtimeKey);
 
     const testRun = run('ses_test', { status: 'running', step: 'review' });
     emit({
-      type: 'openchamber:auto-review.updated',
+      type: 'ohpichamber:auto-review.updated',
       properties: {
         revision: 1,
         originalSessionID: 'ses_test',
@@ -60,7 +60,7 @@ describe('subscribeAutoReviewSync', () => {
     });
 
     emit({
-      type: 'openchamber:auto-review.updated',
+      type: 'ohpichamber:auto-review.updated',
       properties: {
         revision: 2,
         originalSessionID: 'ses_test',
@@ -76,7 +76,7 @@ describe('subscribeAutoReviewSync', () => {
 
     const testRun = run('ses_diff');
     emit({
-      type: 'openchamber:auto-review.updated',
+      type: 'ohpichamber:auto-review.updated',
       properties: {
         revision: 1,
         originalSessionID: 'ses_diff',
@@ -94,7 +94,7 @@ describe('subscribeAutoReviewSync', () => {
 
     const testRun = run('ses_unsub');
     emit({
-      type: 'openchamber:auto-review.updated',
+      type: 'ohpichamber:auto-review.updated',
       properties: {
         revision: 1,
         originalSessionID: 'ses_unsub',

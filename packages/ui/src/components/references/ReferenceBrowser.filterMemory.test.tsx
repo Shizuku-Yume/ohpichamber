@@ -39,7 +39,7 @@ globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: Request
   return new Promise<Response>(() => {});
 }, globalThis.fetch);
 
-const STORAGE_KEY = 'openchamber.repositoryFilters.v1';
+const STORAGE_KEY = 'ohpichamber.repositoryFilters.v1';
 const DEFAULT_FILTER: RepositoryReferenceFilter = { state: 'open', people: 'any', labels: [] };
 
 let root: Root;

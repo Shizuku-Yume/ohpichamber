@@ -11,7 +11,7 @@ import type {
   PermissionPolicySnapshot,
 } from './contracts.js';
 export type { PermissionApprovalInput, PermissionEvaluationResult } from './contracts.js';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 import type { Application } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -77,7 +77,6 @@ export interface PermissionAutoAcceptRoutesRuntime {
 
 export interface PermissionAutoAcceptRuntime extends PermissionAutoAcceptRoutesRuntime {
   snapshot: () => PermissionPolicySnapshot;
-  applyDefaultMode: (sessionId: string) => Promise<void>;
   observeSession: (session: ObservedPermissionSession | null | undefined) => void;
   resolveSessionMode: (sessionId: string, directory?: PermissionDirectory) => Promise<PermissionMode>;
   isSessionAutoAccepting: (sessionId: string, directory?: PermissionDirectory) => Promise<boolean>;
@@ -146,7 +145,7 @@ export function createPermissionAutoAcceptRuntime({
       policy = next;
       loaded = true;
       broadcastGlobalUiEvent?.({
-        type: 'openchamber:permission-auto-accept.updated',
+        type: 'ohpichamber:permission-auto-accept.updated',
         properties: snapshot(),
       });
       return snapshot();
@@ -175,29 +174,6 @@ export function createPermissionAutoAcceptRuntime({
     return result;
   };
 
-  const applyDefaultMode = async (sessionId: string): Promise<void> => {
-    await load();
-    if (!sessionId || Object.hasOwn(policy.sessions, sessionId)) return;
-    if (lineage.get(sessionId) !== null) {
-      let parent: string | null | undefined;
-      try { parent = await resolveSessionParent(sessionId); } catch { return; }
-      if (isString(parent) && parent && parent !== sessionId) {
-        lineage.set(sessionId, parent);
-        return;
-      }
-      if (parent !== null) return;
-      lineage.set(sessionId, null);
-    }
-    const settings = await readSettingsFromDiskMigrated().catch(() => null);
-    const mode = settings?.[DEFAULT_MODE_SETTINGS_KEY];
-    if (!isPermissionMode(mode) || mode === 'ask') return;
-    await persistUpdate((current) => (Object.hasOwn(current.sessions, sessionId) ? current : {
-      ...current,
-      sessions: { ...current.sessions, [sessionId]: mode },
-      revision: current.revision + 1,
-    }));
-  };
-
   const observeSession = (session: ObservedPermissionSession | null | undefined): void => {
     if (!session || !session.sessionId) return;
     const parent = isString(session.parentSessionId) && session.parentSessionId && session.parentSessionId !== session.sessionId
@@ -214,31 +190,40 @@ export function createPermissionAutoAcceptRuntime({
     }
   };
 
+  const readDefaultMode = async (): Promise<PermissionMode> => {
+    const mode = (await readSettingsFromDiskMigrated())?.[DEFAULT_MODE_SETTINGS_KEY];
+    return isPermissionMode(mode) ? mode : 'ask';
+  };
+
+  /**
+   * The nearest explicit mode in the session's lineage. A confirmed root with
+   * none follows the current `permissionDefaultMode`, so changing the default
+   * reaches every session nobody set by hand. An unknown parent, a lineage
+   * cycle or an unreadable policy fails closed to `ask`.
+   */
   const resolveSessionMode = async (sessionId: string, directory?: PermissionDirectory): Promise<PermissionMode> => {
     try {
       await load();
       await writePromise.catch(() => undefined);
       const seen = new Set<string>();
-      let current: string | null = sessionId;
-      const currentDirectory = directory;
+      let current = sessionId;
       while (current && !seen.has(current)) {
-        if (Object.hasOwn(policy.sessions, current)) {
-          const explicit = policy.sessions[current];
-          if (explicit !== undefined) return explicit;
-        }
+        const explicit = Object.hasOwn(policy.sessions, current) ? policy.sessions[current] : undefined;
+        if (explicit !== undefined) return explicit;
         seen.add(current);
         let parent: string | null | undefined = lineage.get(current);
         if (parent === undefined) {
-          parent = await resolveSessionParent(current, currentDirectory);
-          if (isString(parent) && !parent) parent = undefined;
-          if (isString(parent) && parent === current) parent = undefined;
+          parent = await resolveSessionParent(current, directory);
+          if (isString(parent) && (!parent || parent === current)) parent = undefined;
           if (parent === null) lineage.set(current, null);
           else if (isString(parent)) {
             lineage.delete(current);
             lineage.set(current, parent);
           }
         }
-        current = parent ?? null;
+        if (parent === null) return await readDefaultMode();
+        if (parent === undefined) return 'ask';
+        current = parent;
       }
       return 'ask';
     } catch {
@@ -284,7 +269,7 @@ export function createPermissionAutoAcceptRuntime({
         if (oldest !== undefined) heldBroadcasts.delete(oldest);
       }
       broadcastGlobalUiEvent?.({
-        type: 'openchamber:permission-auto-accept.left-for-user',
+        type: 'ohpichamber:permission-auto-accept.left-for-user',
         properties: { permissionId, sessionId, directory: directory ?? null },
       });
     }
@@ -305,7 +290,6 @@ export function createPermissionAutoAcceptRuntime({
     snapshot,
     load,
     setSessionPolicy,
-    applyDefaultMode,
     observeSession,
     resolveSessionMode,
     isSessionAutoAccepting,

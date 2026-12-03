@@ -20,8 +20,8 @@ mock.module('@/lib/runtime-fetch', () => ({
     return { ok: true, status: 200 };
   }),
 }));
-mock.module('@/lib/openchamberEvents', () => ({
-  subscribeOpenchamberEvents: (handler: Listener) => {
+mock.module('@/lib/ohpichamberEvents', () => ({
+  subscribeOhpichamberEvents: (handler: Listener) => {
     listener = handler;
     return () => { listener = null; };
   },
@@ -63,7 +63,7 @@ const emit = (
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** An Electron renderer's window: the only host that can drive a page. */
-const desktopWindow = () => Object.assign(new EventTarget(), { __OPENCHAMBER_ELECTRON__: {} });
+const desktopWindow = () => Object.assign(new EventTarget(), { __OHPICHAMBER_ELECTRON__: {} });
 
 /** A mounted tab that records the actions it ran. */
 const tab = (

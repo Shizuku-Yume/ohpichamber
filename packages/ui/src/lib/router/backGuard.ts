@@ -1,6 +1,6 @@
 import type { AppRouteState } from './serializeRoute';
 
-const BACK_GUARD_KEY = '__openchamberBackGuard';
+const BACK_GUARD_KEY = '__ohpichamberBackGuard';
 
 type BackGuardState = { [BACK_GUARD_KEY]?: boolean };
 
@@ -13,7 +13,7 @@ export function pushBackGuard(): void {
   window.history.pushState({ [BACK_GUARD_KEY]: true }, '');
 }
 
-const PREVIEW_FRAME_KEY = '__openchamberPreviewFrame';
+const PREVIEW_FRAME_KEY = '__ohpichamberPreviewFrame';
 
 type PreviewFrameState = { [PREVIEW_FRAME_KEY]?: string };
 

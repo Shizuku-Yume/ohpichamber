@@ -1,10 +1,10 @@
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { hostReviewOfferAt, hostTurnEndedAt } from './sessionSourceClock';
 
-export type SessionWork = NonNullable<NonNullable<SessionMetadata['openchamber']>['work']>;
+export type SessionWork = NonNullable<NonNullable<SessionMetadata['ohpichamber']>['work']>;
 
 export function getSessionWork(session: Session | null | undefined): SessionWork | null {
-  return session?.metadata?.openchamber?.work ?? null;
+  return session?.metadata?.ohpichamber?.work ?? null;
 }
 
 /** Membership in the sidebar's "In work" block. */
@@ -34,14 +34,14 @@ function isHintCurrent(session: Session | null | undefined, writtenAt: number | 
 }
 
 export function withSessionWorkState(metadata: SessionMetadata, state: SessionWork['state'], now: number): SessionMetadata {
-  const namespace = metadata.openchamber ?? {};
+  const namespace = metadata.ohpichamber ?? {};
   const current = namespace.work ?? null;
   if (current?.state === state) return metadata;
   if (state === 'open') {
-    return { ...metadata, openchamber: { ...namespace, work: { state: 'open', openedAt: now, openedBy: 'user' } } };
+    return { ...metadata, ohpichamber: { ...namespace, work: { state: 'open', openedAt: now, openedBy: 'user' } } };
   }
   const work: SessionWork = { state: 'done', doneAt: now };
   if (current?.openedAt !== undefined) work.openedAt = current.openedAt;
   if (current?.openedBy !== undefined) work.openedBy = current.openedBy;
-  return { ...metadata, openchamber: { ...namespace, work } };
+  return { ...metadata, ohpichamber: { ...namespace, work } };
 }

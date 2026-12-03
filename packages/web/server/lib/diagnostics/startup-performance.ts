@@ -39,7 +39,7 @@ const nonNegativeInteger = (value: number | undefined) =>
   Number.isInteger(value) && value !== undefined && value >= 0 ? value : undefined;
 
 const isStartupPerformanceEnabled = () => (
-  ENABLED_VALUES.has(String(process.env.OPENCHAMBER_STARTUP_PERF ?? '').toLowerCase())
+  ENABLED_VALUES.has(String(process.env.OHPICHAMBER_STARTUP_PERF ?? '').toLowerCase())
 );
 
 export const recordStartupPerformance = (phase: string, details: StartupPerformanceDetails = {}) => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import type { Session, SessionSnapshot } from "@openchamber/agent-contract"
+import type { Session, SessionSnapshot } from "@ohpichamber/agent-contract"
 import { getRuntimeKey } from "@/lib/runtime-switch"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { ChildStoreManager } from "./child-store"

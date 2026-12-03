@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import * as runtime from '@/lib/runtime-switch';
 import * as multiRunStore from '@/stores/useMultiRunStore';
@@ -21,7 +21,7 @@ function fixture() {
   const sessions = ['a', 'b'].map((sessionId): Session => {
     const session: Session = { sessionId, rootSessionId: sessionId, projectId: 'project', workspaceId: 'workspace', displayPath: '.',
       createdAt: 1, updatedAt: 1, epoch: 'epoch', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
-      title: 'lane', metadata: {notes: 'preserve', openchamber: { goal: { status: 'active' } }}, metadataRevision: '1', archiveRevision: '0' };
+      title: 'lane', metadata: {notes: 'preserve', ohpichamber: { goal: { status: 'active' } }}, metadataRevision: '1', archiveRevision: '0' };
     session.metadata = withMultiRunMembership(session, { version: 1, sessionID: sessionId, group, groupSlug: 'run', role: 'run', providerID: 'provider', modelID: 'model', runGroup: 'g1', index: 2 });
     return session;
   });
@@ -41,22 +41,22 @@ describe('canonical multi-run metadata actions', () => {
     const api = fixture();
     const writes = spyOn(canonicalClient, 'patchSessionMetadata').mockImplementation(async (sessionId, patch) => {
       const original = api.sessionById.get(sessionId)!;
-      const metadata: SessionMetadata = { ...original.metadata, openchamber: { ...original.metadata?.openchamber, multirun: patch.changes.openchamber?.multirun ?? undefined } };
+      const metadata: SessionMetadata = { ...original.metadata, ohpichamber: { ...original.metadata?.ohpichamber, multirun: patch.changes.ohpichamber?.multirun ?? undefined } };
       return { sessionId, metadata, revision: '2' };
     });
     spies.push(writes);
     expect(await renameRun(api.run, 'Renamed', api.sessionById)).toEqual([]);
     for (const [sessionId, patch] of writes.mock.calls) {
-      expect(patch).toEqual({ changes: { openchamber: { multirun: { ...getMultiRunMembership(api.sessionById.get(sessionId)!), title: 'Renamed' } } } });
+      expect(patch).toEqual({ changes: { ohpichamber: { multirun: { ...getMultiRunMembership(api.sessionById.get(sessionId)!), title: 'Renamed' } } } });
     }
     expect(api.published).toHaveLength(2);
-    expect(api.published[0].metadata).toMatchObject({ notes: 'preserve', openchamber: { goal: { status: 'active' } } });
+    expect(api.published[0].metadata).toMatchObject({ notes: 'preserve', ohpichamber: { goal: { status: 'active' } } });
   });
   test('rename isolates one failed member without rewriting its sibling identity', async () => {
     const api = fixture();
     spies.push(spyOn(canonicalClient, 'patchSessionMetadata').mockImplementation(async (sessionId, patch) => {
       if (sessionId === 'a') throw new Error('Write failed');
-      return { sessionId, metadata: { openchamber: { multirun: patch.changes.openchamber?.multirun ?? undefined } }, revision: '2' };
+      return { sessionId, metadata: { ohpichamber: { multirun: patch.changes.ohpichamber?.multirun ?? undefined } }, revision: '2' };
     }));
     expect(await renameRun(api.run, 'Renamed', api.sessionById)).toEqual(['a']);
     expect(api.published.map((session) => session.sessionId)).toEqual(['b']);
@@ -69,7 +69,7 @@ describe('canonical multi-run metadata actions', () => {
     const rename = spyOn(canonicalClient, 'renameSession').mockResolvedValue({ ...api.sessions[0], title: 'Run', metadata: {notes: 'preserve'}, metadataRevision: '2' });
     spies.push(rename);
     await detachFromRun(api.sessions[0], 'Run');
-    expect(write.mock.calls[0]).toEqual(['a', { changes: { openchamber: { multirun: null } } }]);
+    expect(write.mock.calls[0]).toEqual(['a', { changes: { ohpichamber: { multirun: null } } }]);
     expect(rename.mock.calls[0]).toEqual(['a', 'workspace', 'Run']);
     expect(api.published[0].metadata).toEqual({ notes: 'preserve' });
     expect(api.published[0].title).toBe('Run');

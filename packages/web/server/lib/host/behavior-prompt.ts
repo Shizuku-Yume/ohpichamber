@@ -50,8 +50,8 @@ export const createBehaviorPromptSource = ({
   fsModule = fs,
   pathModule = path,
   settingsFilePath = path.join(
-    process.env.OPENCHAMBER_DATA_DIR
-      ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+    process.env.OHPICHAMBER_DATA_DIR
+      ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
       : path.join(os.homedir(), '.config', 'ohpichamber'),
     'settings.json',
   ),

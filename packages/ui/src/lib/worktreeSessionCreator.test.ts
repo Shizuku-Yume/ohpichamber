@@ -80,7 +80,7 @@ mock.module('@/lib/git/branchNameGenerator', () => ({
   generateBranchName: () => 'generated-branch',
 }));
 
-mock.module('@/lib/openchamberConfig', () => ({
+mock.module('@/lib/ohpichamberConfig', () => ({
   getWorktreeSetupWaitEnabled: async () => false,
 }));
 

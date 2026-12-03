@@ -32,16 +32,16 @@ export function requireSpaceProjectPath(spaceId: string, value: string | null | 
   return text;
 }
 
-export const spaceHistoryPath = (spaceId: string): string => `${spaceWorkPath(spaceId)}/.openchamber-history.git`;
+export const spaceHistoryPath = (spaceId: string): string => `${spaceWorkPath(spaceId)}/.ohpichamber-history.git`;
 
-export const TOOLS_MOUNT_PATH = '/opt/openchamber-tools';
+export const TOOLS_MOUNT_PATH = '/opt/ohpichamber-tools';
 export const TOOLS_BIN_PATH = `${TOOLS_MOUNT_PATH}/node_modules/.bin`;
 export const TOOLS_MARKER_PATH = `${TOOLS_MOUNT_PATH}/.filled`;
 
 export const SPACE_SERVER_HOST = '127.0.0.1';
 export const SPACE_SERVER_PORT = 27600;
 
-export const SPACE_TOKEN_DIRECTORY = `${SPACE_HOME}/.openchamber-space`;
+export const SPACE_TOKEN_DIRECTORY = `${SPACE_HOME}/.ohpichamber-space`;
 export const SPACE_TOKEN_PATH = `${SPACE_TOKEN_DIRECTORY}/token`;
 export const SPACE_IDLE_STOP_PATH = `${SPACE_TOKEN_DIRECTORY}/idle-stop.json`;
 export const SPACE_IDLE_EXIT_CODE = 75;
@@ -56,7 +56,7 @@ const GATEKEEPER_CORRIDOR_URL = `http://${GATEKEEPER_ALIAS}:${GATEKEEPER_CORRIDO
 export const spaceWindowUrl = (grantId: string): string =>
   `http://${GATEKEEPER_ALIAS}:${GATEKEEPER_WINDOW_PORT}/model/${grantId}`;
 
-export const GATEKEEPER_PROGRAM_DIRECTORY = '/tmp/openchamber-gatekeeper';
+export const GATEKEEPER_PROGRAM_DIRECTORY = '/tmp/ohpichamber-gatekeeper';
 export const GATEKEEPER_PROGRAM_PATH = `${GATEKEEPER_PROGRAM_DIRECTORY}/gatekeeper.cjs`;
 export const GATEKEEPER_BIND_PATH = `${GATEKEEPER_PROGRAM_DIRECTORY}/bind`;
 
@@ -84,14 +84,14 @@ export const SPACE_ENVIRONMENT: Readonly<Record<string, string>> = Object.freeze
   NO_PROXY: `${GATEKEEPER_ALIAS},localhost,127.0.0.1`,
   no_proxy: `${GATEKEEPER_ALIAS},localhost,127.0.0.1`,
   NODE_USE_ENV_PROXY: '1',
-  OPENCHAMBER_RELAY_HOST: 'off',
-  OPENCHAMBER_SPACE_IDLE_STOP_FILE: SPACE_IDLE_STOP_PATH,
+  OHPICHAMBER_RELAY_HOST: 'off',
+  OHPICHAMBER_SPACE_IDLE_STOP_FILE: SPACE_IDLE_STOP_PATH,
 });
 
 const SERVER_SCRIPT = [
   `while [ ! -s ${SPACE_TOKEN_PATH} ]; do ${IMAGE_SLEEP} 0.2; done;`,
-  `OPENCHAMBER_UI_PASSWORD="$(${IMAGE_CAT} ${SPACE_TOKEN_PATH})";`,
-  'export OPENCHAMBER_UI_PASSWORD;',
+  `OHPICHAMBER_UI_PASSWORD="$(${IMAGE_CAT} ${SPACE_TOKEN_PATH})";`,
+  'export OHPICHAMBER_UI_PASSWORD;',
   `exec ohpichamber serve --foreground --api-only --host ${SPACE_SERVER_HOST} --port ${SPACE_SERVER_PORT}`,
 ].join(' ');
 

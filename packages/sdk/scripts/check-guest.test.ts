@@ -12,7 +12,7 @@ afterAll(() => Promise.all(made.map((path) => rm(path, { recursive: true, force:
 const packageWith = async (contributes: JsonValue, files: Record<string, string>): Promise<string> => {
   const root = await mkdtemp(join(tmpdir(), 'guest-check-'));
   made.push(root);
-  await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0', openchamber: { apiVersion: 1, contributes } }));
+  await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0', ohpichamber: { apiVersion: 1, contributes } }));
   for (const [path, text] of Object.entries(files)) {
     await mkdir(join(root, path, '..'), { recursive: true });
     await writeFile(join(root, path), text);
@@ -28,7 +28,7 @@ const check = (root: string) => {
 const panel = { id: 'x', name: 'X', icon: 'window', entry: 'panel/index.html' };
 const page = '<script src="./main.js"></script>';
 
-describe('openchamber-guest-check', () => {
+describe('ohpichamber-guest-check', () => {
   test('passes a built package', async () => {
     expect(check(await packageWith({ panel }, { 'panel/index.html': page, 'panel/main.js': '' })).code).toBe(0);
   });

@@ -2,7 +2,7 @@ import { memoizeSessionListProjection } from '@/stores/sessionListProjection';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { readMultiRunIdentity } from './runs';
 import React from 'react';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useAllLiveSessions } from '@/sync/sync-context';
 import { buildMultiRunIndex, readMultiRunIdentityWith, type MultiRunIndex, type MultiRunSummary } from './runs';

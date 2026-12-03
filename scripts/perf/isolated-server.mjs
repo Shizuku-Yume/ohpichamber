@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * An OpenChamber server for perf captures that shares nothing with the user's
- * own app: its own HOME, its own OPENCHAMBER_DATA_DIR, its own agent directory
+ * An OhPiChamber server for perf captures that shares nothing with the user's
+ * own app: its own HOME, its own OHPICHAMBER_DATA_DIR, its own agent directory
  * (`PI_CONFIG_DIR`) holding the fixture provider and default role, an
- * environment rebuilt from scratch so no OPENCHAMBER_* / PI_* / OMP_* variable
+ * environment rebuilt from scratch so no OHPICHAMBER_* / PI_* / OMP_* variable
  * from the desktop app leaks in, no UI password, and the fixture provider
  * registered as the default model.
  *
@@ -30,11 +30,11 @@ import { AGENT_READ_FILES, agentReadFileContent, fixtureProviderConfig } from ".
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..")
 const FIXTURE_SCRIPT = join(REPO_ROOT, "scripts/perf/fixture-provider.mjs")
-const MAC_BUNDLED_OMP = "/Applications/OpenChamber.app/Contents/Resources/omp/omp"
+const MAC_BUNDLED_OMP = "/Applications/OhPiChamber.app/Contents/Resources/omp/omp"
 
 const HELP = `Usage: bun run profile:serve -- [options]
 
-Starts the fixture provider and an isolated OpenChamber server on a build, and
+Starts the fixture provider and an isolated OhPiChamber server on a build, and
 keeps them running until Ctrl-C, which stops both. Point the profile:*
 commands at the printed URL with --dir <root>/project.
 
@@ -50,7 +50,7 @@ Options:
   --fixture-port <port>    Fixture provider port (default: 4798); reused when
                            something already listens there
   --omp-binary <path>      Agent CLI (default: $OMP_BINARY, else the one
-                           bundled in /Applications/OpenChamber.app on macOS,
+                           bundled in /Applications/OhPiChamber.app on macOS,
                            else the server's own resolution)
   --help                   Show this help`
 
@@ -67,7 +67,7 @@ const portInUse = (port) => new Promise((resolvePort) => {
 export const isolatedEnv = (overrides = {}) => {
   const env = {}
   for (const [key, value] of Object.entries(process.env)) {
-    if (/^(OPENCHAMBER_|PI_|OMP_|ELECTRON_)/.test(key)) continue
+    if (/^(OHPICHAMBER_|PI_|OMP_|ELECTRON_)/.test(key)) continue
     env[key] = value
   }
   return { ...env, ...overrides }
@@ -233,14 +233,14 @@ export const startIsolatedServer = async ({ repo, dist, state, project, port, fi
     SHELL: process.env.SHELL ?? "/bin/sh",
     TMPDIR: process.env.TMPDIR ?? "/tmp",
     LANG: process.env.LANG ?? "en_US.UTF-8",
-    OPENCHAMBER_DATA_DIR: join(state, "oc-data"),
-    OPENCHAMBER_DIST_DIR: dist,
+    OHPICHAMBER_DATA_DIR: join(state, "oc-data"),
+    OHPICHAMBER_DIST_DIR: dist,
     PI_CONFIG_DIR: agentDirectory(state),
   }
   if (ompBinary) env.OMP_BINARY = ompBinary
   // Attribution runs need the server's own Node flags (e.g. --cpu-prof); pass
   // them through explicitly since the isolated environment is built from scratch.
-  if (process.env.OPENCHAMBER_PERF_NODE_OPTIONS) env.NODE_OPTIONS = process.env.OPENCHAMBER_PERF_NODE_OPTIONS
+  if (process.env.OHPICHAMBER_PERF_NODE_OPTIONS) env.NODE_OPTIONS = process.env.OHPICHAMBER_PERF_NODE_OPTIONS
   const child = spawn(process.execPath, [join(repo, "packages/web/bin/cli.js"), "serve", "--port", String(port), "--foreground"], {
     cwd: project,
     env,

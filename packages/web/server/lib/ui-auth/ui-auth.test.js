@@ -6,8 +6,8 @@ import path from 'node:path';
 import { createRemoteClientAuthRuntime } from '../client-auth/remote-clients.js';
 import { consumeRelayProof, relayProofHeaders } from '../relay/provenance.js';
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-ui-auth-test-'));
-process.env.OPENCHAMBER_DATA_DIR = dataDir;
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-ui-auth-test-'));
+process.env.OHPICHAMBER_DATA_DIR = dataDir;
 
 afterAll(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });
@@ -315,8 +315,8 @@ describe('ui auth client credential seam', () => {
 
     const grantRawReq = {
       method: 'GET',
-      path: '/api/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw',
-      url: `/api/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw?oc_url_token=${encodeURIComponent(urlToken)}`,
+      path: '/api/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw',
+      url: `/api/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw?oc_url_token=${encodeURIComponent(urlToken)}`,
       headers: {},
     };
     const grantRawRes = createResponse();
@@ -328,8 +328,8 @@ describe('ui auth client credential seam', () => {
 
     const spaceGrantRawReq = {
       method: 'GET',
-      path: '/api/spaces/0123456789ab/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw',
-      url: `/api/spaces/0123456789ab/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw?oc_url_token=${encodeURIComponent(urlToken)}`,
+      path: '/api/spaces/0123456789ab/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw',
+      url: `/api/spaces/0123456789ab/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw?oc_url_token=${encodeURIComponent(urlToken)}`,
       headers: {},
     };
     const spaceGrantRawRes = createResponse();
@@ -340,9 +340,9 @@ describe('ui auth client credential seam', () => {
     expect(spaceGrantRawCalled).toBe(true);
 
     for (const denied of [
-      { method: 'POST', path: '/api/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw', url: `/api/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw?oc_url_token=${encodeURIComponent(urlToken)}`, headers: {} },
-      { method: 'GET', path: '/api/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw/extra', url: `/api/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw/extra?oc_url_token=${encodeURIComponent(urlToken)}`, headers: {} },
-      { method: 'GET', path: '/api/spaces/not-a-space/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw', url: `/api/spaces/not-a-space/openchamber/sessions/session-1/markdown-image-grants/grant-1/raw?oc_url_token=${encodeURIComponent(urlToken)}`, headers: {} },
+      { method: 'POST', path: '/api/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw', url: `/api/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw?oc_url_token=${encodeURIComponent(urlToken)}`, headers: {} },
+      { method: 'GET', path: '/api/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw/extra', url: `/api/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw/extra?oc_url_token=${encodeURIComponent(urlToken)}`, headers: {} },
+      { method: 'GET', path: '/api/spaces/not-a-space/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw', url: `/api/spaces/not-a-space/ohpichamber/sessions/session-1/markdown-image-grants/grant-1/raw?oc_url_token=${encodeURIComponent(urlToken)}`, headers: {} },
     ]) {
       const deniedRes = createResponse();
       let deniedCalled = false;
@@ -760,7 +760,7 @@ describe('ui auth forwarded peer rate limit', () => {
     const statuses = [];
     for (let index = 0; index < 11; index += 1) {
       statuses.push(await attempt({
-        'x-openchamber-relay-connection': `connection-${index}`,
+        'x-ohpichamber-relay-connection': `connection-${index}`,
         'x-forwarded-for': `203.0.113.${index + 1}`,
         ...relayProofHeaders(),
       }));
@@ -770,13 +770,13 @@ describe('ui auth forwarded peer rate limit', () => {
     expect(statuses[10]).toBe(429);
     expect(await attempt({})).toBe(401);
     expect(await attempt({
-      'x-openchamber-relay-connection': 'connection-0',
+      'x-ohpichamber-relay-connection': 'connection-0',
       'x-forwarded-for': '203.0.113.250',
     })).toBe(401);
   });
 
   it('keeps separate budgets for clients behind a configured LAN proxy', async () => {
-    process.env.OPENCHAMBER_TRUSTED_PROXIES = '10.0.0.0/24, fd00::5';
+    process.env.OHPICHAMBER_TRUSTED_PROXIES = '10.0.0.0/24, fd00::5';
     try {
       const createUiAuth = await loadCreateUiAuth();
       const auth = createUiAuth({ password: 'secret' });
@@ -804,7 +804,7 @@ describe('ui auth forwarded peer rate limit', () => {
       }
       expect(await attempt('10.0.1.7', '203.0.113.99')).toBe(429);
     } finally {
-      delete process.env.OPENCHAMBER_TRUSTED_PROXIES;
+      delete process.env.OHPICHAMBER_TRUSTED_PROXIES;
     }
   });
 

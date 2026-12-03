@@ -27,8 +27,8 @@ import {
   type HostAuthorizationScope,
   type HostSkillSourceOperation,
   type HostSkillSourceResult,
-} from '@openchamber/agent-service/private-protocol';
-import { AgentServiceReadySchema } from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-service/private-protocol';
+import { AgentServiceReadySchema } from '@ohpichamber/agent-contract';
 import { evaluateHostPermission, resolveHostPermissionMode } from '../permission-auto-accept/host-channel.js';
 import { isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -155,7 +155,7 @@ const SECRET_HEADER = 'X-Internal-Secret';
 const DIAGNOSTIC_MAX_MESSAGE = 2_048;
 const DIAGNOSTIC_MAX_CHUNK = 8_192;
 const DIAGNOSTIC_MAX_PER_SECOND = 20;
-const DIAGNOSTICS_LEVEL_ENV = 'OPENCHAMBER_AGENT_DIAGNOSTICS_LEVEL';
+const DIAGNOSTICS_LEVEL_ENV = 'OHPICHAMBER_AGENT_DIAGNOSTICS_LEVEL';
 const DiagnosticLevelSchema = z.enum(['off', 'error', 'warn', 'info']);
 const DiagnosticMessageSchema = z.object({
   type: z.literal('agent-service.diagnostic'),
@@ -208,7 +208,7 @@ const SERVICE_ENV_KEYS: readonly string[] = [
   'OMP_PROFILE', 'PI_PROFILE', 'PI_CONFIG_DIR', 'PI_CODING_AGENT_DIR',
   'BUN_BE_BUN',
   'BUN_INSTALL', 'BUN_INSTALL_BIN',
-  'OPENCHAMBER_AGENT_DIAGNOSTICS_LEVEL',
+  'OHPICHAMBER_AGENT_DIAGNOSTICS_LEVEL',
 ];
 const SERVICE_ENV_KEY_SET = new Set(SERVICE_ENV_KEYS);
 
@@ -293,7 +293,7 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     restartMaxDelayMs = 15_000,
     restartMaxAttempts = 3,
     restartStabilityMs = 60_000,
-    diagnosticsLevel = process.env.OPENCHAMBER_AGENT_DIAGNOSTICS_LEVEL ?? 'error',
+    diagnosticsLevel = process.env.OHPICHAMBER_AGENT_DIAGNOSTICS_LEVEL ?? 'error',
     maxDiagnostics = 100,
     logDiagnostic = null,
     approvalPolicyStore = null,

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { UsageAccountsSchema, UsageStatsSchema, UsageToolsResponseSchema, type UsageQuery } from '@openchamber/agent-contract';
+import { UsageAccountsSchema, UsageStatsSchema, UsageToolsResponseSchema, type UsageQuery } from '@ohpichamber/agent-contract';
 import type { FileEntry, SessionEntry, SessionMessageEntry } from '@oh-my-pi/pi-coding-agent/session/session-entries';
 import { discoverAuthStorage } from '@oh-my-pi/pi-coding-agent/sdk';
 import { getStatsDbPath, setAgentDir } from '@oh-my-pi/pi-utils';

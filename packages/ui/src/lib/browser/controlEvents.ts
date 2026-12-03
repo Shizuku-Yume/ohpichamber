@@ -22,11 +22,11 @@ type BrowserControlEvent =
   | ({ type: 'browser-control-preferred' } & z.infer<typeof browserControlPreferredSchema>);
 
 export const parseBrowserControlEvent = (envelope: { type: string; properties: unknown }): BrowserControlEvent | null => {
-  if (envelope.type === 'openchamber:browser-control-request') {
+  if (envelope.type === 'ohpichamber:browser-control-request') {
     const parsed = browserControlRequestSchema.safeParse(envelope.properties);
     return parsed.success ? { type: 'browser-control-request', ...parsed.data } : null;
   }
-  if (envelope.type === 'openchamber:browser-control-preferred') {
+  if (envelope.type === 'ohpichamber:browser-control-preferred') {
     const parsed = browserControlPreferredSchema.safeParse(envelope.properties);
     return parsed.success ? { type: 'browser-control-preferred', ...parsed.data } : null;
   }

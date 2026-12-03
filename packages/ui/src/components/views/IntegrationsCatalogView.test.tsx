@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import type { MCPOAuthResult, MCPServerConfig } from '@openchamber/agent-contract';
+import type { MCPOAuthResult, MCPServerConfig } from '@ohpichamber/agent-contract';
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Element as HappyElement, HTMLElement, Window } from 'happy-dom';
@@ -407,7 +407,7 @@ test('no OpenCode-only plugin entries are offered', async () => {
   const body = browser.document.body;
   expect(body.textContent?.includes('Langfuse')).toBe(false);
   expect(body.textContent?.includes('Search Providers')).toBe(false);
-  // OpenChamber's own extensions stay.
+  // OhPiChamber's own extensions stay.
   expect(body.textContent?.includes('Excalidraw')).toBe(true);
 });
 
@@ -671,7 +671,7 @@ test('a refused first save writes no credentials and reports that refusal', asyn
     // for a credential to belong to.
     createMcp: async () => {
       saves.push('create');
-      return { ok: false as const, error: 'The proposed MCP server is disabled or is not managed by OpenChamber' };
+      return { ok: false as const, error: 'The proposed MCP server is disabled or is not managed by OhPiChamber' };
     },
     updateMcp: async () => {
       saves.push('update');

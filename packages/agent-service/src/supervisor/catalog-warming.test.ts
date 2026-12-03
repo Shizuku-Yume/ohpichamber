@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CacheWarmingPartialWriteDetailsSchema, CacheWarmingStateSchema, type CacheWarmingState } from '@openchamber/agent-contract';
+import { CacheWarmingPartialWriteDetailsSchema, CacheWarmingStateSchema, type CacheWarmingState } from '@ohpichamber/agent-contract';
 import type { WorkerInfo, WorkerOperation, WorkerOperationResult } from '../protocol.ts';
 import { NativeCacheWarming } from '../worker/catalog-warming.ts';
 import { WorkspaceCatalogs } from './workspaces.ts';

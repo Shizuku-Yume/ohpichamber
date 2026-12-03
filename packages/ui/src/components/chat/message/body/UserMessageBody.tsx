@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { sessionMentionChipsOf } from '../parts/sessionMentionChips';
 import UserTextPart from '../parts/UserTextPart';
 import { MessageFilesDisplay } from '../../FileAttachment';

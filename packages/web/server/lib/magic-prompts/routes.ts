@@ -13,7 +13,7 @@ type RouteApp = Pick<Router, 'get' | 'put' | 'delete'>;
 
 type RouteDependencies = Omit<MagicPromptOwnerDependencies, 'realpath' | 'listProjects'> & ProjectMagicPromptDependencies & {
   fsPromises: Pick<typeof fsPromises, 'mkdir' | 'readFile' | 'rename' | 'rm' | 'writeFile' | 'realpath'>;
-  openchamberDataDir: string;
+  ohpichamberDataDir: string;
   readSettingsFromDisk: () => Promise<{ projects?: JsonValue } | null>;
   sanitizeProjects: (input: JsonValue | undefined) => MagicPromptProject[] | undefined;
 };
@@ -37,7 +37,7 @@ export const registerMagicPromptRoutes = (app: RouteApp, dependencies: RouteDepe
   const {
     fsPromises,
     path,
-    openchamberDataDir,
+    ohpichamberDataDir,
     projectConfigRuntime,
     readSettingsFromDisk,
     sanitizeProjects,
@@ -48,7 +48,7 @@ export const registerMagicPromptRoutes = (app: RouteApp, dependencies: RouteDepe
   const listProjects = async () => sanitizeProjects((await readSettingsFromDisk())?.projects) || [];
   const service = createMagicPromptService({
     path,
-    runtime: createMagicPromptRuntime({ fsPromises, path, filePath: path.join(openchamberDataDir, 'magic-prompts.json') }),
+    runtime: createMagicPromptRuntime({ fsPromises, path, filePath: path.join(ohpichamberDataDir, 'magic-prompts.json') }),
     projectRuntime: createProjectMagicPromptRuntime({ projectConfigRuntime }),
     listProjects,
     ownerOfDirectory: createMagicPromptOwnerResolver({ path, realpath: (value) => fsPromises.realpath(value), listProjects, resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel }),

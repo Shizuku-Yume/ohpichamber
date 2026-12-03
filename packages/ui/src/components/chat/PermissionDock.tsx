@@ -2,7 +2,7 @@ import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import React from 'react';
 import { AnimatePresence } from 'motion/react';
-import type { ApprovalRequest } from '@openchamber/agent-contract';
+import type { ApprovalRequest } from '@ohpichamber/agent-contract';
 import { ComposerFloatingPanel } from './composer/ui/ComposerFloatingPanel';
 import { Icon } from '@/components/icon/Icon';
 import { cn } from '@/lib/utils';

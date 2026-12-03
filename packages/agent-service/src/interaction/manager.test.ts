@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'bun:test';
-import { ApprovalRequestSchema, QuestionRequestSchema } from '@openchamber/agent-contract';
-import type { ApprovalReply, QuestionReply } from '@openchamber/agent-contract';
+import { ApprovalRequestSchema, QuestionRequestSchema } from '@ohpichamber/agent-contract';
+import type { ApprovalReply, QuestionReply } from '@ohpichamber/agent-contract';
 import type { ProjectionInput } from '../projection/protocol.ts';
 import type { WorkerInteraction, WorkerOperation } from '../protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';

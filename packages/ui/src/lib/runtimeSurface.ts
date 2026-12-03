@@ -46,7 +46,7 @@ const isPhoneViewport = (): boolean => {
 const detectHostedSurface = (): HostedSurface => {
   if (typeof window === 'undefined') return 'desktop';
 
-  const explicitSurface = window.__OPENCHAMBER_SURFACE__;
+  const explicitSurface = window.__OHPICHAMBER_SURFACE__;
   if (explicitSurface === 'mobile' || explicitSurface === 'desktop') {
     return explicitSurface;
   }
@@ -65,7 +65,7 @@ const detectHostedSurface = (): HostedSurface => {
 export const resolveHostedSurface = (): HostedSurface => {
   const surface = detectHostedSurface();
   if (typeof window !== 'undefined') {
-    window.__OPENCHAMBER_SURFACE__ = surface;
+    window.__OHPICHAMBER_SURFACE__ = surface;
   }
   return surface;
 };
@@ -82,10 +82,10 @@ export const watchHostedSurfaceViewport = (): (() => void) => {
     if (timeout) clearTimeout(timeout);
     timeout = setTimeout(() => {
       timeout = null;
-      const stamped = window.__OPENCHAMBER_SURFACE__;
+      const stamped = window.__OHPICHAMBER_SURFACE__;
       const desired: HostedSurface = isPhoneViewport() ? 'mobile' : 'desktop';
       if (stamped && stamped !== desired) {
-        window.__OPENCHAMBER_SURFACE__ = undefined;
+        window.__OHPICHAMBER_SURFACE__ = undefined;
         window.location.reload();
       }
     }, SURFACE_SWITCH_DEBOUNCE_MS);

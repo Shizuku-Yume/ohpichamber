@@ -10,18 +10,18 @@ import type { TrackerDescriptor } from './types';
 import { acmeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
 
-const STORAGE_KEY = 'openchamber.trackerProviders.v1';
+const STORAGE_KEY = 'ohpichamber.trackerProviders.v1';
 const store = new Map<string, string>();
 const fakeStorage = {
   getItem: (key: string) => store.get(key) ?? null,
   setItem: (key: string, value: string) => { store.set(key, value); },
 };
 const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
-const fakeWindow: { localStorage: typeof fakeStorage; __OPENCHAMBER_API_BASE_URL__?: string } = { localStorage: fakeStorage };
+const fakeWindow: { localStorage: typeof fakeStorage; __OHPICHAMBER_API_BASE_URL__?: string } = { localStorage: fakeStorage };
 
 /** Connects to a runtime the way the app does before any switch: through the injected API base URL. */
 const connectTo = (name: string): string => {
-  fakeWindow.__OPENCHAMBER_API_BASE_URL__ = `https://${name}.example`;
+  fakeWindow.__OHPICHAMBER_API_BASE_URL__ = `https://${name}.example`;
   return getRuntimeKey();
 };
 
@@ -47,7 +47,7 @@ const ids = (list: readonly TrackerDescriptor[]) => list.map((descriptor) => des
 
 beforeEach(() => {
   store.clear();
-  delete fakeWindow.__OPENCHAMBER_API_BASE_URL__;
+  delete fakeWindow.__OHPICHAMBER_API_BASE_URL__;
   Object.defineProperty(globalThis, 'window', { value: fakeWindow, configurable: true });
 });
 afterEach(() => {

@@ -41,14 +41,14 @@ describe('public tunnel password requirement', () => {
       status(code) { status = code; return this; },
       json(payload) { body = payload; return this; },
     };
-    await routes.get('POST /api/openchamber/tunnel/start')({ body: {} }, response);
+    await routes.get('POST /api/ohpichamber/tunnel/start')({ body: {} }, response);
     expect(status).toBe(403);
     expect(body.code).toBe('ui_password_required');
     expect(getStarts()).toBe(0);
   });
 
   it('refuses every tunnel in enterprise mode, password or not', async () => {
-    process.env.OPENCHAMBER_ENTERPRISE_MODE = '1';
+    process.env.OHPICHAMBER_ENTERPRISE_MODE = '1';
     try {
       const { runtime, getStarts } = createRuntime(true);
       await expect(runtime.startTunnelWithNormalizedRequest({ provider: 'cloudflare', mode: 'quick' }))
@@ -61,7 +61,7 @@ describe('public tunnel password requirement', () => {
       });
       let status = 200;
       let body;
-      await routes.get('POST /api/openchamber/tunnel/start')({ body: {} }, {
+      await routes.get('POST /api/ohpichamber/tunnel/start')({ body: {} }, {
         status(code) { status = code; return this; },
         json(payload) { body = payload; return this; },
       });
@@ -69,7 +69,7 @@ describe('public tunnel password requirement', () => {
       expect(body.code).toBe('enterprise_mode');
       expect(getStarts()).toBe(0);
     } finally {
-      delete process.env.OPENCHAMBER_ENTERPRISE_MODE;
+      delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
     }
   });
 
@@ -111,7 +111,7 @@ describe('tunnel doctor required fields', () => {
       put: (path, handler) => routes.set(`PUT ${path}`, handler),
     });
     let result;
-    await routes.get('GET /api/openchamber/tunnel/doctor')(
+    await routes.get('GET /api/ohpichamber/tunnel/doctor')(
       { query: { provider: 'cloudflare' }, body: {} },
       { json: (body) => { result = body; } },
     );
@@ -156,7 +156,7 @@ describe('tunnel status managed token presence', () => {
     });
     let status = 200;
     let body;
-    await routes.get('GET /api/openchamber/tunnel/status')({}, {
+    await routes.get('GET /api/ohpichamber/tunnel/status')({}, {
       status(code) { status = code; return this; },
       json(payload) { body = payload; return this; },
     });

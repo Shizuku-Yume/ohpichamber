@@ -1,4 +1,4 @@
-import type { Message, Part } from '@openchamber/agent-contract';
+import type { Message, Part } from '@ohpichamber/agent-contract';
 
 /** Canonical message plus a display-only session retry notice. */
 export type ChatMessageEntry = Message & {

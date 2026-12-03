@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { isReviewSession } from '@/lib/sessionReviewMetadata';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 import { markOverviewSessionsDone } from '@/components/overview/overviewActions';
@@ -48,7 +48,7 @@ export const collectWorkSessions = (nodes: readonly SessionNode[]): Session[] =>
 };
 
 /** A session that grew out of another one (a review, a fork, a promoted `/btw`), not the work itself. */
-const isOffshoot = (session: Session): boolean => isReviewSession(session) || Boolean(session.metadata?.openchamber?.originalSessionID);
+const isOffshoot = (session: Session): boolean => isReviewSession(session) || Boolean(session.metadata?.ohpichamber?.originalSessionID);
 
 export const pickWorkSessionToOpen = (nodes: readonly SessionNode[]): Session | null => (
   nodes.find((node) => !isOffshoot(node.session))?.session ?? nodes[0]?.session ?? null

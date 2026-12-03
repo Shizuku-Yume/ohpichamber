@@ -12,7 +12,7 @@ import { parseGuestCatalogJson } from './parse';
 import { ACTION_TIMEOUT_MS, runGuestAction, useGuestActionHostStore } from './run-action';
 import { useGuestsStore } from './store';
 import { runGuestSessionAction } from './session-action';
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 
 const item: GuestMessageItem = { kind: 'message', action: 'count', sessionId: 's1', sessionTitle: 'Session', directory: '/repo', messageId: 'm1', role: 'assistant', text: 'Hello' };
 const entry: GuestActionEntry = {
@@ -199,7 +199,7 @@ describe('guest action execution', () => {
       let finish: (records: Message[]) => void = () => {};
       const history = new Promise<Message[]>((resolve) => { finish = resolve; });
       const stale = runGuestSessionAction({ ...input, loadRecords: () => history });
-      dom.dispatchEvent(new dom.CustomEvent('openchamber:runtime-endpoint-changed'));
+      dom.dispatchEvent(new dom.CustomEvent('ohpichamber:runtime-endpoint-changed'));
       finish([]);
       await stale;
       expect(useGuestActionHostStore.getState().requests).toEqual([]);

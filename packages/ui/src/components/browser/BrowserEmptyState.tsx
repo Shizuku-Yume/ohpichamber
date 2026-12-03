@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/icon/Icon';
-import { OpenChamberLogo } from '@/components/ui/OpenChamberLogo';
+import { OhPiChamberLogo } from '@/components/ui/OhPiChamberLogo';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -114,7 +114,7 @@ export const BrowserEmptyState: React.FC<{
 
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 overflow-hidden bg-background p-6 text-center">
-      <OpenChamberLogo width={110} height={110} className="shrink-0 opacity-20" />
+      <OhPiChamberLogo width={110} height={110} className="shrink-0 opacity-20" />
       <div className="flex shrink-0 flex-col gap-1">
         <span className="typography-ui-header text-foreground">{t('contextPanel.browser.empty')}</span>
         <span className="typography-micro text-muted-foreground">{t('contextPanel.browser.emptyHint')}</span>

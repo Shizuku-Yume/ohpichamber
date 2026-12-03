@@ -1,4 +1,4 @@
-import { modelRefKey } from '@openchamber/agent-contract';
+import { modelRefKey } from '@ohpichamber/agent-contract';
 import type * as nodeOs from 'node:os';
 import type * as nodePath from 'node:path';
 import { z } from 'zod';

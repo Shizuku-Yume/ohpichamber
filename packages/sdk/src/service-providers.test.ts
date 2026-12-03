@@ -7,7 +7,7 @@ import {
   NOTIFICATIONS_OUTBOUND_PATH,
   NOTIFICATIONS_PROVIDER_METHODS,
   NotificationsOutboundError,
-  OPENCHAMBER_HOST_CALLBACK_URL,
+  OHPICHAMBER_HOST_CALLBACK_URL,
   createNotificationsOutbound,
   isNotificationsProviderMethod,
   notificationsProviderTimeoutMs,
@@ -133,8 +133,8 @@ describe('source-control provider contract', () => {
       },
     });
     try {
-      expect(() => createSourceControlForge({ env: {} })).toThrow(OPENCHAMBER_HOST_CALLBACK_URL);
-      const forge = createSourceControlForge({ env: { [OPENCHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${server.port}/` } });
+      expect(() => createSourceControlForge({ env: {} })).toThrow(OHPICHAMBER_HOST_CALLBACK_URL);
+      const forge = createSourceControlForge({ env: { [OHPICHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${server.port}/` } });
       const answer = await forge.request('h-1', { method: 'GET', path: '/api/v1/user', query: { limit: '1' } });
       expect(answer).toEqual({ status: 401, headers: { 'content-type': 'application/json' }, body: '{"message":"token is invalid"}' });
       expect(seen[0]).toEqual({
@@ -148,7 +148,7 @@ describe('source-control provider contract', () => {
     } finally {
       server.stop(true);
     }
-    const down = createSourceControlForge({ env: { [OPENCHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${server.port}` } });
+    const down = createSourceControlForge({ env: { [OHPICHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${server.port}` } });
     expect(await down.request('h', { method: 'GET', path: '/' }).catch((error: SourceControlForgeError) => error.code)).toBe('HOST_UNAVAILABLE');
   });
 
@@ -255,7 +255,7 @@ describe('source-control provider contract', () => {
     const context = { issueComments: [{ id: '1', body: 'Still here' }] };
     const { changeRequestContext } = schemas.data;
     expect(changeRequestContext.parse({ ...context, reviews: [review] })).toEqual({ ...context, reviews: [review] });
-    // Fields OpenChamber does not read still pass, including extra ones in an entry.
+    // Fields OhPiChamber does not read still pass, including extra ones in an entry.
     const extra = { ...review, id: '302', extra: 1 };
     expect(changeRequestContext.parse({ ...context, reviews: [extra], voteLabels: [] })).toEqual({ ...context, reviews: [extra], voteLabels: [] });
 
@@ -361,7 +361,7 @@ describe('source-control provider contract', () => {
 
 describe('notifications provider contract', () => {
   const session = { instance: 'https://slack.com', handle: 'h-1', account: { id: 'U123', login: 'mona' } };
-  const notification = { kind: 'ready', title: 'Done', body: 'The parser passes.', tag: 'ready-ses_1', at: 1, sessionId: 'ses_1', sessionName: 'Fix', directory: '/repo', url: 'https://openchamber.example/s/ses_1' };
+  const notification = { kind: 'ready', title: 'Done', body: 'The parser passes.', tag: 'ready-ses_1', at: 1, sessionId: 'ses_1', sessionName: 'Fix', directory: '/repo', url: 'https://ohpichamber.example/s/ses_1' };
   const call = <T,>(patch?: T) => JSON.stringify({
     v: 1, requestId: 'req-1', method: 'notify', provider: 'ext-slack-bridge', session, input: { notification }, ...patch,
   });
@@ -406,8 +406,8 @@ describe('notifications provider contract', () => {
       },
     });
     try {
-      expect(() => createNotificationsOutbound({ env: {} })).toThrow(OPENCHAMBER_HOST_CALLBACK_URL);
-      const outbound = createNotificationsOutbound({ env: { [OPENCHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${server.port}` } });
+      expect(() => createNotificationsOutbound({ env: {} })).toThrow(OHPICHAMBER_HOST_CALLBACK_URL);
+      const outbound = createNotificationsOutbound({ env: { [OHPICHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${server.port}` } });
       const answer = await outbound.request('h-1', { method: 'POST', path: '/api/chat.postMessage', headers: { 'content-type': 'application/json' }, body: '{}' });
       expect(answer).toEqual({ status: 200, headers: { 'content-type': 'application/json' }, body: '{"ok":true}' });
       expect(seen[0]).toEqual({ url: NOTIFICATIONS_OUTBOUND_PATH, authorization: 'Bearer h-1' });
@@ -484,8 +484,8 @@ describe('tracker provider contract', () => {
       },
     });
     try {
-      expect(() => createTrackerOutbound({ env: {} })).toThrow(OPENCHAMBER_HOST_CALLBACK_URL);
-      const outbound = createTrackerOutbound({ env: { [OPENCHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${server.port}` } });
+      expect(() => createTrackerOutbound({ env: {} })).toThrow(OHPICHAMBER_HOST_CALLBACK_URL);
+      const outbound = createTrackerOutbound({ env: { [OHPICHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${server.port}` } });
       const answer = await outbound.request('h-1', { method: 'GET', path: '/api/issues', query: { query: 'PROJ-1' } });
       expect(answer).toEqual({ status: 200, headers: { 'content-type': 'application/json' }, body: '{"issues":[]}' });
       expect(seen[0]).toEqual({ url: TRACKER_OUTBOUND_PATH, authorization: 'Bearer h-1' });

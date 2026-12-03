@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:tes
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Message, Part, ToolStatus } from '@openchamber/agent-contract';
+import type { Message, Part, ToolStatus } from '@ohpichamber/agent-contract';
 import type { StoreApi } from 'zustand';
 
 import { ChatColumnSessionContext } from '@/components/chat/chatColumnSession';

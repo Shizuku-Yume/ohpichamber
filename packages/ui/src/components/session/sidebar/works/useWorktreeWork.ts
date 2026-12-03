@@ -21,7 +21,7 @@ import type { SessionGroup } from '../types';
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { SpaceMark } from '@/lib/spaces/spaces-store';
 import type { ProjectEntry } from '@/lib/api/types';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { formatProjectLabel, isPathWithinProject, normalizePath } from '../utils';
 import type { CollapsedActivityState } from '../sessions/collapsedActivityState';
 import { collectWorkSessions, finishSpaceWork, finishWorktreeWork, isWorkInWork, pickWorkSessionToOpen, trackWork, type FinishWorktreeWorkOutcome } from './workActions';
@@ -241,7 +241,7 @@ export function useWorktreeWork({ group, projectId, collapsed, onNavigate }: Arg
     for (const id of workSessionIds) {
       const record = records.get(id);
       if (!canSessionBeUnread(record)) continue;
-      const idleAt = record.metadata?.openchamber?.workbench?.lastIdleAt;
+      const idleAt = record.metadata?.ohpichamber?.workbench?.lastIdleAt;
       const rank: [number, number] = idleAt !== undefined ? [1, idleAt] : [0, record.updatedAt];
       if (rank[0] > targetRank[0] || (rank[0] === targetRank[0] && rank[1] > targetRank[1])) {
         target = id;

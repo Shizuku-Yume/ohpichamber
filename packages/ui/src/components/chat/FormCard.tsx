@@ -1,5 +1,5 @@
 import React from 'react';
-import type { QuestionRequest } from '@openchamber/agent-contract';
+import type { QuestionRequest } from '@ohpichamber/agent-contract';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { QuestionFormPanel } from './FormDock';
 import { PlanReviewCard } from './PlanReviewCard';

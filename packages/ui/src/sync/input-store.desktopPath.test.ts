@@ -38,10 +38,10 @@ Object.defineProperty(globalThis, 'window', {
   value: {
     addEventListener: () => {},
     removeEventListener: () => {},
-    __OPENCHAMBER_ELECTRON__: { runtime: 'electron' },
-    __OPENCHAMBER_LOCAL_ORIGIN__: origin,
-    __OPENCHAMBER_API_BASE_URL__: origin,
-    __OPENCHAMBER_DESKTOP__: {
+    __OHPICHAMBER_ELECTRON__: { runtime: 'electron' },
+    __OHPICHAMBER_LOCAL_ORIGIN__: origin,
+    __OHPICHAMBER_API_BASE_URL__: origin,
+    __OHPICHAMBER_DESKTOP__: {
       invoke: async () => null,
       // Stands in for Electron's `webUtils.getPathForFile`.
       pathForFile: (file: File) => `/Users/me/Documents/${file.name}`,

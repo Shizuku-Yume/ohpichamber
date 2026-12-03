@@ -2,7 +2,7 @@ import { TunnelCliError, EXIT_CODE } from './cli-errors.js';
 import { requestJson } from './cli-http.js';
 import { shellQuote } from './cli-shell.js';
 import { asNonEmptyString } from '../../server/lib/shared/object-guards.js';
-import type { ControlInput } from '../../server/lib/openchamber-control/contracts.js';
+import type { ControlInput } from '../../server/lib/ohpichamber-control/contracts.js';
 import type { JsonRequestOptions } from './cli-http.js';
 
 const DEFAULT_WAIT_TIMEOUT_SECONDS = 600;
@@ -29,7 +29,7 @@ export const requestControlAction = async (port: number, action: string, input: 
     body: JSON.stringify({ action, input }),
   };
   if (timeoutMs) requestOptions.timeoutMs = timeoutMs;
-  const { response, body } = await requestJson(port, '/api/openchamber/control', requestOptions);
+  const { response, body } = await requestJson(port, '/api/ohpichamber/control', requestOptions);
   if (response?.ok) return body;
   const isPartial = body?.partial === true;
   const partialSessionId = isPartial ? asNonEmptyString(body?.sessionId) : null;

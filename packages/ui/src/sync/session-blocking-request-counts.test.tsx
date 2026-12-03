@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { ApprovalRequest, QuestionRequest } from '@openchamber/agent-contract'
+import type { ApprovalRequest, QuestionRequest } from '@ohpichamber/agent-contract'
 import type { StoreApi } from 'zustand'
 import { nativeApproval, nativeClient, nativeQuestion } from './session-message-loader-test-fixtures'
 import { SyncProvider, useDirectoryStore, useSessionBlockingRequestCounts } from './sync-context'

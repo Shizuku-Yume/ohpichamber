@@ -103,7 +103,7 @@ describe('web notifications API', () => {
     installEmptyNavigator();
     const captured: CapturedNotification[] = [];
     installNotificationMock(() => undefined, captured);
-    const { listenForNotificationNavigation } = await import('@openchamber/ui/lib/router/notificationNavigation');
+    const { listenForNotificationNavigation } = await import('@ohpichamber/ui/lib/router/notificationNavigation');
     const accept = vi.fn(() => true);
     const cleanup = listenForNotificationNavigation(accept);
     try {
@@ -367,7 +367,7 @@ describe('web notifications API', () => {
     // SAFETY: `installWindowMock` installed `globalThis.window` for this test,
     // so the asserted shape describes this own mock; the bridge reads only its
     // `invoke`.
-    (globalThis.window as { __OPENCHAMBER_DESKTOP__?: unknown }).__OPENCHAMBER_DESKTOP__ = { invoke };
+    (globalThis.window as { __OHPICHAMBER_DESKTOP__?: unknown }).__OHPICHAMBER_DESKTOP__ = { invoke };
 
     const { createWebNotificationsAPI } = await import('./notifications');
     const api = createWebNotificationsAPI();
@@ -392,7 +392,7 @@ describe('web notifications API', () => {
     installEmptyNavigator();
     const browserNotification = vi.fn();
     installNotificationMock(browserNotification);
-    Object.assign(window, { __OPENCHAMBER_DESKTOP__: { invoke: vi.fn(async () => result) } });
+    Object.assign(window, { __OHPICHAMBER_DESKTOP__: { invoke: vi.fn(async () => result) } });
     const { createWebNotificationsAPI } = await import('./notifications');
     await expect(createWebNotificationsAPI().notifyAgentCompletion({ title: 'Test' })).resolves.toBe(false);
     expect(browserNotification).not.toHaveBeenCalled();
@@ -402,7 +402,7 @@ describe('web notifications API', () => {
     installWindowMock();
     const browserNotification = vi.fn();
     installNotificationMock(browserNotification);
-    Object.assign(window, { __OPENCHAMBER_DESKTOP__: { invoke: async () => { throw new Error('Native failure'); } } });
+    Object.assign(window, { __OHPICHAMBER_DESKTOP__: { invoke: async () => { throw new Error('Native failure'); } } });
     const { createWebNotificationsAPI } = await import('./notifications');
     await expect(createWebNotificationsAPI().notifyAgentCompletion()).resolves.toBe(false);
     expect(browserNotification).not.toHaveBeenCalled();

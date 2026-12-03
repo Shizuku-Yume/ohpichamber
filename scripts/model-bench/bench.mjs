@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Model bench: replays a real OpenChamber commit as a task for a model.
+// Model bench: replays a real OhPiChamber commit as a task for a model.
 //
 //   node scripts/model-bench/bench.mjs validate <task|all>
 //   node scripts/model-bench/bench.mjs run <task|all> <provider/model[#variant]>... [--parallel N] [--keep]
@@ -9,7 +9,7 @@
 // work there, then drops in the commit's own tests and runs them. Every
 // task × model pair goes into one queue that runs N at a time. Results go to
 // ~/.config/ohpichamber/model-bench/results.jsonl; each run's patch, event log
-// and test output stay in ~/.cache/openchamber-model-bench/results/<run>/, and
+// and test output stay in ~/.cache/ohpichamber-model-bench/results/<run>/, and
 // the copy itself is deleted unless --keep is given.
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -23,7 +23,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../..');
 const tasks = JSON.parse(readFileSync(path.join(here, 'tasks.json'), 'utf8'));
 const benchHome = path.join(os.homedir(), '.config/ohpichamber/model-bench');
-const cacheRoot = path.join(os.homedir(), '.cache/openchamber-model-bench');
+const cacheRoot = path.join(os.homedir(), '.cache/ohpichamber-model-bench');
 
 // Generous on purpose: slow models still finish hard tasks, and `minutes` in
 // each record answers "within a ten-minute session" separately. --timeout N
@@ -136,7 +136,7 @@ const validate = async (task) => {
 };
 
 // The model must see only the copy. The calling shell may run inside the
-// OpenChamber desktop app, whose env (OPENCODE_CONFIG, OPENCHAMBER_*) loads
+// OhPiChamber desktop app, whose env (OPENCODE_CONFIG, OHPICHAMBER_*) loads
 // its plugins, memory and agent tools, and the user's global AGENTS.md names
 // the real checkout's path: with them a model walked into the real repository
 // and found the shipped fix. A private config home without either keeps
@@ -149,7 +149,7 @@ const isolatedEnv = (dir) => {
     modelRoles: { default: 'build' },
   }), { mode: 0o600 });
   const env = Object.fromEntries(Object.entries(process.env)
-    .filter(([key]) => !/^(OPENCHAMBER|PI_|OMP_)/.test(key)));
+    .filter(([key]) => !/^(OHPICHAMBER|PI_|OMP_)/.test(key)));
   return { ...env, PI_CODING_AGENT_DIR: agentDir, PI_CONFIG_DIR: agentDir, PWD: dir };
 };
 
@@ -166,7 +166,7 @@ const touchesRealRepo = (line) => {
 };
 // The shell can still reach GitHub (`gh api`, `curl`). A run that asks the
 // public repository for its own future is stopped and marked leaked.
-const REMOTE_REPO = /github\.com\/[\w.-]+\/openchamber|githubusercontent\.com\/[\w.-]+\/openchamber|repos\/[\w.-]+\/openchamber|gh (api|pr|search|repo|browse)\b/i;
+const REMOTE_REPO = /github\.com\/[\w.-]+\/ohpichamber|githubusercontent\.com\/[\w.-]+\/ohpichamber|repos\/[\w.-]+\/ohpichamber|gh (api|pr|search|repo|browse)\b/i;
 const leaksRemote = (line) => {
   let ev;
   try { ev = JSON.parse(line); } catch { return false; }

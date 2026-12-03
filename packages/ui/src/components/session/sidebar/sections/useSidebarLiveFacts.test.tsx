@@ -1,8 +1,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import type { CanonicalEvent } from '@openchamber/agent-contract';
-import type { Session } from '@openchamber/agent-contract';
+import type { CanonicalEvent } from '@ohpichamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
@@ -35,7 +35,7 @@ const finished = (sessionId: string, parentSessionId?: string): Session => {
     activeRunId: null,
     mode: { kind: 'main' },
     title: sessionId,
-    metadata: { openchamber: { workbench: { lastIdleAt: 2 } } },
+    metadata: { ohpichamber: { workbench: { lastIdleAt: 2 } } },
     metadataRevision: '1',
     archiveRevision: '0',
   };

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 const permissionModeSchema = z.enum(["ask", "safety", "auto"]);
 
@@ -81,16 +81,3 @@ export const resolvePermissionMode = (input: {
 
   return null;
 };
-
-/**
- * The mode to act on when the policy has no entry for this session's lineage:
- * the nearest explicit mode, otherwise the instance's configured default. Ask
- * remains the answer only when the policy itself was read and said nothing.
- */
-export const resolvePermissionModeOrDefault = (input: {
-  modes: PermissionModeMap;
-  sessions: readonly Session[];
-  sessionById?: ReadonlyMap<string, Session>;
-  sessionId: string;
-  defaultMode: PermissionMode;
-}): PermissionMode => resolvePermissionMode(input) ?? input.defaultMode;

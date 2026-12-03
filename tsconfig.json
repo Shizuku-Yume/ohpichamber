@@ -13,7 +13,7 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "paths": {
-      "@openchamber/ui/*": ["./packages/ui/src/*"],
+      "@ohpichamber/ui/*": ["./packages/ui/src/*"],
       "ohpichamber/*": ["./packages/web/src/*"]
     }
   }

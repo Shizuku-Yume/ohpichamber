@@ -15,7 +15,7 @@ OhPiChamber には iPhone と Android のネイティブアプリがあり、セ
 
 ### iOS
 
-モバイル向けリリースワークフローの成果物 `openchamber-ios-<version>-<build>`（**Release** のドライランでは `candidate-ios-unsigned`）に未署名の `App.ipa` が含まれます。iOS の実機では動作確認を行っていません。
+モバイル向けリリースワークフローの成果物 `ohpichamber-ios-<version>-<build>`（**Release** のドライランでは `candidate-ios-unsigned`）に未署名の `App.ipa` が含まれます。iOS の実機では動作確認を行っていません。
 
 1. GitHub にサインインし、アプリをビルドしたリポジトリの **Actions** を開きます。該当する **Mobile Release**（またはそれを呼び出した **Release**）の実行を開き、**Artifacts** から iOS の成果物をダウンロードします。IPA は GitHub Releases にはありません。ダウンロードした ZIP から `App.ipa` を取り出します。**Release** のドライランでも未署名の IPA がビルドされ、**Artifacts** に `candidate-ios-unsigned` としてアップロードされます。
 2. iPhone または iPad に [AltStore Classic](https://faq.altstore.io/#altstore-classic) を、コンピューターに AltServer をセットアップします。端末から求められた場合はデベロッパモードを有効にします。

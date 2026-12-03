@@ -17,8 +17,8 @@ import {
   readInstanceOptions,
   hasInstanceFields,
   removeInstanceFile,
-  getOpenchamberProcessState,
-  hasOpenchamberRuntimeInfo,
+  getOhpichamberProcessState,
+  hasOhpichamberRuntimeInfo,
 } from './cli-process.js';
 import { DEFAULT_TUNNEL_PROVIDER_CAPABILITIES } from './cli-tunnel-capabilities.js';
 
@@ -26,7 +26,7 @@ type SystemInfo = NonNullable<Awaited<ReturnType<typeof fetchSystemInfoFromPort>
 type LifecycleOptions = Pick<Partial<CliOptions>, 'port' | 'explicitPort'> & { host?: JsonValue | undefined };
 type DiscoveryOptions = ProcessStateOptions & Pick<LifecycleOptions, 'host'> & {
   fetchImpl?: typeof fetch;
-  getOpenchamberProcessState?: (pid: number) => ReturnType<typeof getOpenchamberProcessState>;
+  getOhpichamberProcessState?: (pid: number) => ReturnType<typeof getOhpichamberProcessState>;
 };
 type PortDiscoveryOptions = DiscoveryOptions & { runningInstances?: LifecycleInstance[] };
 type ProbeHost = { host: string | undefined; requiresPidMatch: boolean };
@@ -49,12 +49,12 @@ function isFiniteNumber(value: unknown): value is number {
 }
 
 function createLivePortInstance(port: number, info: SystemInfo | null, host: JsonValue | undefined): LifecycleInstance | null {
-  if (!hasOpenchamberRuntimeInfo(info)) return null;
+  if (!hasOhpichamberRuntimeInfo(info)) return null;
   return {
     port,
     pid: isFiniteNumber(info.pid) ? info.pid : null,
-    pidFilePath: path.join(getRunDir(), `openchamber-${port}.pid`),
-    instanceFilePath: path.join(getRunDir(), `openchamber-${port}.json`),
+    pidFilePath: path.join(getRunDir(), `ohpichamber-${port}.pid`),
+    instanceFilePath: path.join(getRunDir(), `ohpichamber-${port}.json`),
     mtime: 0,
     startedAt: 0,
     launchMode: 'daemon',
@@ -108,7 +108,7 @@ function getSystemInfoProbeHosts(...hosts: (JsonValue | undefined)[]) {
 async function fetchSystemInfoFromPortCandidates(port: number, fetchImpl: typeof fetch, hosts: ProbeHost[], expectedPid: number) {
   for (const { host, requiresPidMatch } of hosts) {
     const info = await fetchSystemInfoFromPort(port, fetchImpl, host);
-    if (hasOpenchamberRuntimeInfo(info)) {
+    if (hasOhpichamberRuntimeInfo(info)) {
       if (requiresPidMatch && info.pid !== expectedPid) {
         continue;
       }
@@ -195,24 +195,24 @@ async function discoverRunningInstances(options: DiscoveryOptions = {}): Promise
   const instances: LifecycleInstance[] = [];
   const runDir = getRunDir();
   const fetchImpl = isDiscoveryCallback(options.fetchImpl) ? options.fetchImpl : globalThis.fetch;
-  const getProcessState = isDiscoveryCallback(options.getOpenchamberProcessState)
-    ? options.getOpenchamberProcessState
-    : (pid: number) => getOpenchamberProcessState(pid, options);
+  const getProcessState = isDiscoveryCallback(options.getOhpichamberProcessState)
+    ? options.getOhpichamberProcessState
+    : (pid: number) => getOhpichamberProcessState(pid, options);
   try {
     const files = fs.readdirSync(runDir);
-    const pidFiles = files.filter((file) => file.startsWith('openchamber-') && file.endsWith('.pid'));
+    const pidFiles = files.filter((file) => file.startsWith('ohpichamber-') && file.endsWith('.pid'));
     for (const file of pidFiles) {
-      const port = parseInt(file.replace('openchamber-', '').replace('.pid', ''), 10);
+      const port = parseInt(file.replace('ohpichamber-', '').replace('.pid', ''), 10);
       if (!Number.isFinite(port) || port <= 0) continue;
       const pidFilePath = path.join(runDir, file);
       const pid = readPidFile(pidFilePath);
       if (!pid) {
         removePidFile(pidFilePath);
-        removeInstanceFile(path.join(runDir, `openchamber-${port}.json`));
+        removeInstanceFile(path.join(runDir, `ohpichamber-${port}.json`));
         continue;
       }
 
-      const instanceFilePath = path.join(runDir, `openchamber-${port}.json`);
+      const instanceFilePath = path.join(runDir, `ohpichamber-${port}.json`);
       const storedInput = readInstanceOptions(instanceFilePath);
       const storedOptions = hasInstanceFields(storedInput) ? storedInput : null;
       const processState = getProcessState(pid);
@@ -230,7 +230,7 @@ async function discoverRunningInstances(options: DiscoveryOptions = {}): Promise
       );
       const reportedPid = liveInfo?.pid;
       const livePid = isFiniteNumber(reportedPid) ? reportedPid : null;
-      if (!hasOpenchamberRuntimeInfo(liveInfo)) {
+      if (!hasOhpichamberRuntimeInfo(liveInfo)) {
         if (processState === 'mismatched') {
           removePidFile(pidFilePath);
           removeInstanceFile(instanceFilePath);
@@ -278,7 +278,7 @@ async function discoverRunningInstances(options: DiscoveryOptions = {}): Promise
   return instances;
 }
 
-async function discoverOpenChamberInstanceOnPort(port: number | undefined, options: PortDiscoveryOptions = {}) {
+async function discoverOhPiChamberInstanceOnPort(port: number | undefined, options: PortDiscoveryOptions = {}) {
   if (!isFiniteNumber(port) || port <= 0) return null;
   const runningInstances = Array.isArray(options.runningInstances)
     ? options.runningInstances
@@ -304,7 +304,7 @@ async function discoverLifecycleInstances(options: LifecycleOptions = {}, deps: 
   }
   const found = runningInstances.find((entry) => entry.port === options.port);
   if (found) return [found];
-  const liveInstance = await discoverOpenChamberInstanceOnPort(options.port, {
+  const liveInstance = await discoverOhPiChamberInstanceOnPort(options.port, {
     ...deps,
     host: options.host,
     runningInstances,
@@ -322,7 +322,7 @@ async function discoverUnconfirmedRegistryInstanceOnPort(port: number | undefine
   const instanceFilePath = await getInstanceFilePath(port);
   const storedInput = readInstanceOptions(instanceFilePath);
   const storedOptions = hasInstanceFields(storedInput) ? storedInput : null;
-  const processState = getOpenchamberProcessState(pid);
+  const processState = getOhpichamberProcessState(pid);
   if (processState === 'dead') {
     removePidFile(pidFilePath);
     removeInstanceFile(instanceFilePath);
@@ -449,7 +449,7 @@ async function resolveTunnelProviders(options: Pick<Partial<CliOptions>, 'port'>
 export {
   resolveDoctorPortStatuses,
   discoverRunningInstances,
-  discoverOpenChamberInstanceOnPort,
+  discoverOhPiChamberInstanceOnPort,
   discoverLifecycleInstances,
   discoverUnconfirmedRegistryInstanceOnPort,
   getLatestInstance,

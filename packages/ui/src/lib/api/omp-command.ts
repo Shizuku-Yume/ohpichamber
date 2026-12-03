@@ -34,10 +34,10 @@ const requestOmpCommand = async (path: string, init?: RequestInit): Promise<OmpC
 };
 
 export const fetchOmpCommandState = (): Promise<OmpCommandState> =>
-  requestOmpCommand('/api/openchamber/omp-command/state', { method: 'GET' });
+  requestOmpCommand('/api/ohpichamber/omp-command/state', { method: 'GET' });
 
 export const installOmpCommand = (): Promise<OmpCommandState> =>
-  requestOmpCommand('/api/openchamber/omp-command/install', { method: 'POST' });
+  requestOmpCommand('/api/ohpichamber/omp-command/install', { method: 'POST' });
 
 export const removeOmpCommand = (): Promise<OmpCommandState> =>
-  requestOmpCommand('/api/openchamber/omp-command/remove', { method: 'POST' });
+  requestOmpCommand('/api/ohpichamber/omp-command/remove', { method: 'POST' });

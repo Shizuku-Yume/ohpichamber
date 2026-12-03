@@ -16,7 +16,7 @@ const runtimeCtx: SettingsSearchAvailabilityContext = {
 const getNewSettingPages = () => getPages(runtimeCtx);
 const acknowledgeNewSettingPage = (page: Parameters<typeof acknowledgePage>[0]) => acknowledgePage(page, runtimeCtx);
 
-const STORAGE_KEY = 'openchamber.settings.newBadgeSeen.v1';
+const STORAGE_KEY = 'ohpichamber.settings.newBadgeSeen.v1';
 
 const previousLocalStorage = globalThis.localStorage;
 

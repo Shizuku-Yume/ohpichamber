@@ -38,12 +38,12 @@ export const isOpaqueOriginRequest = (req: Pick<SecurityRequest, 'headers'> | nu
   return String(value ?? '').trim() === 'null';
 };
 
-export const allowsLocalDevOrigins = (env: NodeJS.ProcessEnv) => env.OPENCHAMBER_ELECTRON_DEV === '1' || env.OPENCHAMBER_ALLOW_DEV_ORIGINS === '1';
+export const allowsLocalDevOrigins = (env: NodeJS.ProcessEnv) => env.OHPICHAMBER_ELECTRON_DEV === '1' || env.OHPICHAMBER_ALLOW_DEV_ORIGINS === '1';
 export const isLocalDevClientOrigin = (origin: string) => /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
 
 export const createClientCorsMiddleware = (allowLocalDevOrigins: boolean): RequestHandler => {
   const packagedClientOrigins = new Set([
-    'openchamber-ui://app',
+    'ohpichamber-ui://app',
     'capacitor://localhost',
     'http://localhost',
     'https://localhost',
@@ -54,7 +54,7 @@ export const createClientCorsMiddleware = (allowLocalDevOrigins: boolean): Reque
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,Accept,X-Requested-With,Cache-Control,Last-Event-ID,X-OpenChamber-Directory,X-OpenChamber-Directory-Encoding,Ngrok-Skip-Browser-Warning,X-OpenChamber-Surface,X-OpenChamber-Provider,X-OpenChamber-Model,Idempotency-Key');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,Accept,X-Requested-With,Cache-Control,Last-Event-ID,X-OhPiChamber-Directory,X-OhPiChamber-Directory-Encoding,Ngrok-Skip-Browser-Warning,X-OhPiChamber-Surface,X-OhPiChamber-Provider,X-OhPiChamber-Model,Idempotency-Key');
       res.setHeader('Access-Control-Expose-Headers', 'x-next-cursor');
       res.setHeader('Vary', 'Origin');
       if (req.method === 'OPTIONS') {
@@ -66,7 +66,7 @@ export const createClientCorsMiddleware = (allowLocalDevOrigins: boolean): Reque
   };
 };
 
-const PACKAGED_FRAME_ANCESTORS = ['openchamber-ui://app', 'capacitor://localhost', 'https://localhost'];
+const PACKAGED_FRAME_ANCESTORS = ['ohpichamber-ui://app', 'capacitor://localhost', 'https://localhost'];
 const FRAME_ANCESTOR_SOURCE = /^(?:\*|https?:\/\/[a-z0-9.-]+(?::(?:\d{1,5}|\*))?)$/i;
 
 export const buildFrameAncestorsPolicy = ({ allowLocalDevOrigins = false, extra = '' }: FrameAncestorsOptions = {}) => {
@@ -88,7 +88,7 @@ export const isPasswordlessSocketOriginAllowed = async (req: SecurityRequest, is
 export const createRequestSecurityRuntime = (deps: RequestSecurityDependencies) => {
   const { readSettingsFromDiskMigrated, allowLocalDevOrigins = false } = deps;
   const packagedClientOrigins = new Set([
-    'openchamber-ui://app',
+    'ohpichamber-ui://app',
     'capacitor://localhost',
     'https://localhost',
   ]);

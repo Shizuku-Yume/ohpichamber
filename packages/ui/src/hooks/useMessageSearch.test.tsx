@@ -15,7 +15,7 @@ for (const [name, value] of Object.entries({ window: browser, document: browser.
 let requests: Pending[] = [];
 const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
-  if (url.pathname !== '/api/openchamber/message-search') return Promise.resolve(Response.json({}));
+  if (url.pathname !== '/api/ohpichamber/message-search') return Promise.resolve(Response.json({}));
   return new Promise<Response>((resolve, reject) => requests.push({ url, signal: init?.signal, resolve, reject }));
 });
 const { createRoot } = await import('react-dom/client');

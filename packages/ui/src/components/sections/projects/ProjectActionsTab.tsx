@@ -8,7 +8,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { SettingsCardPill, type SettingsCardAction } from '@/components/sections/shared/SettingsCards';
 import { cn } from '@/lib/utils';
 import { SettingsSection } from '@/components/sections/shared/SettingsSection';
-import type { ProjectSetup } from '@/lib/openchamberConfig';
+import type { ProjectSetup } from '@/lib/ohpichamberConfig';
 import { useI18n } from '@/lib/i18n';
 import { ProjectActionEditorDialog, type ProjectActionEditorTarget } from './ProjectActionEditorDialog';
 import { ProjectScopeChip, ProjectSetupUnavailable } from './ProjectSettingsBits';

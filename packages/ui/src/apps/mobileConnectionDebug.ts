@@ -11,7 +11,7 @@ type MobileConnectDebugEntry = {
 };
 
 const MAX_ENTRIES = 300;
-const LEGACY_STORAGE_KEY = 'openchamber.mobile.connectLog.v1';
+const LEGACY_STORAGE_KEY = 'ohpichamber.mobile.connectLog.v1';
 
 const entries: MobileConnectDebugEntry[] = [];
 

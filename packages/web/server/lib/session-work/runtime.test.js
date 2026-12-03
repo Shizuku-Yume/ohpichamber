@@ -59,14 +59,14 @@ describe('session-work canonical consumer', () => {
     const writes = [];
     const runtime = makeRuntime({
       pending: false, now: () => 10,
-      readMetadata: async () => ({ openchamber: { work: { state: 'open' } } }),
+      readMetadata: async () => ({ ohpichamber: { work: { state: 'open' } } }),
       activityProbe: {
         fetchRunningBackgroundJobs: async () => jobs,
         fetchActiveSessionStatuses: async () => children === null ? null : [],
         hasWorkingChildren: async () => children,
       },
       ask: async () => ({ answers: { wrap_up: { noul: 1 }, recap: { noul: 1 } } }),
-      updateMetadata: async (_id, decide) => { writes.push(decide({ openchamber: { work: { state: 'open' } } })); return { changed: true }; },
+      updateMetadata: async (_id, decide) => { writes.push(decide({ ohpichamber: { work: { state: 'open' } } })); return { changed: true }; },
     });
     const gate = await runtime.evaluateTurnEnd({ sessionId: scope.sessionId, assist: { recap: true, suggestion: true } });
     expect(writes.length > 0).toBe(suggestsDone);
@@ -113,14 +113,14 @@ describe('session-work canonical consumer', () => {
     const runtime = makeRuntime({
       getSettings: () => ({ enabled: true, autoOpen: true, pinnedInWork: true, reviewOffer: false }),
       isWorktreePinned: async () => true,
-      readMetadata: async () => ({ openchamber: { pinned: { at: 1 } } }),
+      readMetadata: async () => ({ ohpichamber: { pinned: { at: 1 } } }),
       ask: async () => { asks += 1; return { answers: { change: { noul: 1 } } }; },
-      updateMetadata: async (_id, decide) => { writes.push(decide({ openchamber: { pinned: { at: 1 } } })); return { changed: true }; },
+      updateMetadata: async (_id, decide) => { writes.push(decide({ ohpichamber: { pinned: { at: 1 } } })); return { changed: true }; },
     });
     runtime.processCanonicalEvent(userEvent(), scope);
     await runtime.flush();
     expect(asks).toBe(1);
-    expect(writes).toEqual([{ openchamber: { work: { state: 'open', openedAt: expect.any(Number), openedBy: 'jev', doneAt: null, suggestDoneAt: null } } }]);
+    expect(writes).toEqual([{ ohpichamber: { work: { state: 'open', openedAt: expect.any(Number), openedBy: 'jev', doneAt: null, suggestDoneAt: null } } }]);
     runtime.stop();
   });
   it('opens work only from a canonical user message and a workspace-scoped positive classifier answer', async () => {

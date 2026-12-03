@@ -1,6 +1,6 @@
 export interface BrowserEventClient {
-  readonly openchamberConnectionId?: string;
-  readonly openchamberBrowserCapable?: boolean;
+  readonly ohpichamberConnectionId?: string;
+  readonly ohpichamberBrowserCapable?: boolean;
 }
 
 export const createPreferredBrowserClient = ({ getClients, broadcast }: {
@@ -11,7 +11,7 @@ export const createPreferredBrowserClient = ({ getClients, broadcast }: {
 
   const isCapableConnection = (connectionId: string): boolean => {
     for (const client of getClients()) {
-      if (client.openchamberConnectionId === connectionId) return client.openchamberBrowserCapable === true;
+      if (client.ohpichamberConnectionId === connectionId) return client.ohpichamberBrowserCapable === true;
     }
     return false;
   };

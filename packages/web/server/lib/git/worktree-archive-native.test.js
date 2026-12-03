@@ -9,7 +9,7 @@ import request from 'supertest';
 import { expect, it } from 'vitest';
 import { createAgentServiceSupervisor } from '../host/agent-service-supervisor.js';
 import { createHostSessionState } from '../host/session-state.js';
-import { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 import { registerGitRoutes } from './routes.js';
 
 it('archives and restores real native sessions through the registered Host Git routes', async () => {
@@ -62,7 +62,7 @@ it('archives and restores real native sessions through the registered Host Git r
       }
       return response;
     } };
-    const sessions = createOpenChamberSessionService({ service: transport, agentScopeStore: store,
+    const sessions = createOhPiChamberSessionService({ service: transport, agentScopeStore: store,
       resolveWorkspaceDirectory: async (directory) => scopes.get(directory) ?? (await store.ensureWorkspace({ hostProjectId: 'host-project', projectDirectory: project, workspaceDirectory: directory, agentDirectory, name: 'Project' })),
       resolveWorkspaceScope: async (id) => {
         const found = [...scopes.values()].find((scope) => scope.workspaceId === id) ?? (await store.getWorkspace(id));

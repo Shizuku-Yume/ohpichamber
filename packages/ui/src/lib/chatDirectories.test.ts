@@ -28,7 +28,7 @@ describe('server-owned chat directories', () => {
   });
 
   test('names no root until the server does, then tells subscribers', async () => {
-    // The home's legacy folder is not a stand-in: with OPENCHAMBER_DATA_DIR it
+    // The home's legacy folder is not a stand-in: with OHPICHAMBER_DATA_DIR it
     // does not exist, and opening it showed "Could not initialize workspace."
     expect(getChatsRoot()).toBeNull();
     let notified = 0;

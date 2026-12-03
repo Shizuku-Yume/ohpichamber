@@ -3,7 +3,7 @@ import React from 'react';
 import { takePendingDesktopExtensionInstalls } from '@/lib/desktop';
 import { requestGuestInstall } from '@/lib/guests/install-request';
 
-const LINK_EVENT = 'openchamber:install-extension';
+const LINK_EVENT = 'ohpichamber:install-extension';
 
 const requestFromLink = (url: string): void => requestGuestInstall({ source: url, confirmed: false });
 

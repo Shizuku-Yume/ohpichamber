@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
-import type { ProviderConfigurationRead } from '@openchamber/agent-contract';
+import type { ProviderConfigurationRead } from '@ohpichamber/agent-contract';
 import type { ModelRow } from './custom-provider-model-rows';
 
 const dom = new Window({ url: 'http://localhost' });

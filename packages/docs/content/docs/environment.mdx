@@ -20,23 +20,23 @@ Everything below is read by OhPiChamber itself at startup.
 
 ## OhPiChamber server
 
-### `OPENCHAMBER_HOST`
+### `OHPICHAMBER_HOST`
 
 Bind address for the OhPiChamber web server. Use `0.0.0.0` to allow access from other machines.
 
-### `OPENCHAMBER_LAN_URL`
+### `OHPICHAMBER_LAN_URL`
 
 The address other devices on your network use to reach OhPiChamber, such as `http://192.168.1.20:3000`. Pairing links and QR codes offer it instead of the address OhPiChamber detects itself. Set it when that guess is wrong, for example in Docker, where OhPiChamber only sees the container's internal address.
 
-### `OPENCHAMBER_UI_PASSWORD`
+### `OHPICHAMBER_UI_PASSWORD`
 
 Password for the browser UI. Use this when binding outside localhost, using tunnels, or running behind a reverse proxy.
 
-### `OPENCHAMBER_UI_SESSION_TTL_HOURS`
+### `OHPICHAMBER_UI_SESSION_TTL_HOURS`
 
 How long a browser sign-in lasts, in hours, when "trust this device" is off. The default is `12`.
 
-### `OPENCHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
+### `OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
 
 How long a sign-in lasts, in days, on a device you chose to trust. The default is `7`.
 
@@ -44,37 +44,37 @@ How long a sign-in lasts, in days, on a device you chose to trust. The default i
 
 Legacy environment variable name for overriding the secret used to sign Host UI session tokens. This configures Host session signing rather than the agent runtime. Keep this secret private. When set, global sign-out is unavailable because OhPiChamber cannot rotate the signing secret.
 
-### `OPENCHAMBER_API_ONLY`
+### `OHPICHAMBER_API_ONLY`
 
 Starts OhPiChamber in headless mode when set to `true` or `1`. API routes stay available for desktop and mobile clients, but the browser UI is not served.
 
-### `OPENCHAMBER_FRAME_ANCESTORS`
+### `OHPICHAMBER_FRAME_ANCESTORS`
 
 Origins allowed to show OhPiChamber inside a frame on their own page, separated by spaces, for example `https://dash.example.com`. `*` allows any site. By default only OhPiChamber itself and its desktop and mobile apps may frame it, which keeps other sites from overlaying its buttons.
 
-### `OPENCHAMBER_TRUSTED_PROXIES`
+### `OHPICHAMBER_TRUSTED_PROXIES`
 
 Addresses of reverse proxies that run on another machine or in another container, separated by commas, such as `192.168.1.10` or `172.18.0.0/16`. OhPiChamber limits failed sign-in attempts per client and reads the client's address from `X-Forwarded-For` only when the request comes from this machine or from an address listed here. A proxy that isn't listed counts as one client, so one person's failed attempts can keep everyone behind it from signing in for a while.
 
-### `OPENCHAMBER_DATA_DIR`
+### `OHPICHAMBER_DATA_DIR`
 
 Overrides the OhPiChamber data directory. The default is `~/.config/ohpichamber`.
 
 Everything OhPiChamber stores lives under this directory: settings, auth, project configs, themes, plans, and speech models. When starting with a custom data directory, missing `projects`, `themes`, and `speech-models` folders are copied once from `~/.config/ohpichamber`; existing folders in the custom directory are never overwritten or merged, and the originals stay in place.
 
-### `OPENCHAMBER_CHATS_DIR`
+### `OHPICHAMBER_CHATS_DIR`
 
 Moves the managed chat directories that OhPiChamber creates for chats without a project. The default is `~/.config/ohpichamber/chats`. Existing chats are not moved.
 
-### `OPENCHAMBER_COMPRESS_API`
+### `OHPICHAMBER_COMPRESS_API`
 
 Controls API response compression. Use `true` or `1` to force it on, `false` or `0` to force it off.
 
-### `OPENCHAMBER_SKIP_API_COMPRESSION`
+### `OHPICHAMBER_SKIP_API_COMPRESSION`
 
-Disables API response compression when set to `true` or `1`. This takes precedence over `OPENCHAMBER_COMPRESS_API`.
+Disables API response compression when set to `true` or `1`. This takes precedence over `OHPICHAMBER_COMPRESS_API`.
 
-### `OPENCHAMBER_VERBOSE_REQUEST_LOGS`
+### `OHPICHAMBER_VERBOSE_REQUEST_LOGS`
 
 Enables verbose HTTP request logs when set to `true` or `1`.
 
@@ -86,19 +86,19 @@ Sends OhPiChamber's own outgoing requests, such as usage limits and skill catalo
 
 ## Terminal and Git
 
-### `OPENCHAMBER_TERMINAL_SHELL`
+### `OHPICHAMBER_TERMINAL_SHELL`
 
 Shell executable used for OhPiChamber terminal sessions.
 
-### `OPENCHAMBER_GIT_BINARY`
+### `OHPICHAMBER_GIT_BINARY`
 
 Git executable used by OhPiChamber Git features.
 
 ### `GIT_BINARY`
 
-Alternative Git executable override. Prefer `OPENCHAMBER_GIT_BINARY` for OhPiChamber-specific configuration.
+Alternative Git executable override. Prefer `OHPICHAMBER_GIT_BINARY` for OhPiChamber-specific configuration.
 
-### `OPENCHAMBER_GIT_READ_CACHE_TTL_MS`
+### `OHPICHAMBER_GIT_READ_CACHE_TTL_MS`
 
 Time-to-live, in milliseconds, for cached Git-backed file reads. Set `0` to disable this cache while debugging.
 
@@ -108,7 +108,7 @@ Time-to-live, in milliseconds, for cached Git-backed file reads. Set `0` to disa
 
 API key OhPiChamber voice features use when they call OpenAI itself. It is never sent to a custom OpenAI-compatible server: give that server its own key in Settings.
 
-### `OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
+### `OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
 
 Allows remote OpenAI-compatible base URLs for voice features when set to `true` or `1`.
 

@@ -12,13 +12,13 @@ const response = (status, payload) => ({
 
 describe('packaged local auth applicability', () => {
   it('bootstraps only the packaged shell served for this machine\'s Host', () => {
-    const local = { uiUrl: 'openchamber-ui://app/index.html', packagedUi: true, isLocalRuntime: true };
+    const local = { uiUrl: 'ohpichamber-ui://app/index.html', packagedUi: true, isLocalRuntime: true };
     assert.equal(shouldBootstrapPackagedLocalAuth(local), true);
-    assert.equal(shouldBootstrapPackagedLocalAuth({ ...local, uiUrl: 'openchamber-ui://app/mini-chat.html?mode=draft' }), true);
+    assert.equal(shouldBootstrapPackagedLocalAuth({ ...local, uiUrl: 'ohpichamber-ui://app/mini-chat.html?mode=draft' }), true);
   });
 
   it('excludes remote hosts, remote pages, and non-packaged surfaces', () => {
-    const local = { uiUrl: 'openchamber-ui://app/index.html', packagedUi: true, isLocalRuntime: true };
+    const local = { uiUrl: 'ohpichamber-ui://app/index.html', packagedUi: true, isLocalRuntime: true };
     assert.equal(shouldBootstrapPackagedLocalAuth({ ...local, isLocalRuntime: false }), false);
     assert.equal(shouldBootstrapPackagedLocalAuth({ ...local, packagedUi: false }), false);
     assert.equal(shouldBootstrapPackagedLocalAuth({ ...local, uiUrl: 'https://remote.example/index.html' }), false);
@@ -32,7 +32,7 @@ describe('packaged local desktop authentication', () => {
     const requests = [];
     const persisted = [];
     const result = await ensureDesktopLocalClientToken({
-      apiBaseUrl: 'http://127.0.0.1:57123/openchamber?ignored=1',
+      apiBaseUrl: 'http://127.0.0.1:57123/ohpichamber?ignored=1',
       fetchImpl: async (url, init) => {
         requests.push({ url: url.toString(), init });
         return response(201, { token });
@@ -42,7 +42,7 @@ describe('packaged local desktop authentication', () => {
 
     assert.deepEqual(result, { status: 'created', token });
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].url, 'http://127.0.0.1:57123/openchamber/api/client-auth/clients');
+    assert.equal(requests[0].url, 'http://127.0.0.1:57123/ohpichamber/api/client-auth/clients');
     assert.equal(requests[0].init.method, 'POST');
     assert.equal(requests[0].init.credentials, 'omit');
     assert.equal(requests[0].init.redirect, 'error');

@@ -30,8 +30,8 @@ const flush = async () => {
 test('a second file change while the first read is outstanding applies only the newer selection', async () => {
   const dom = new Window({ url: 'http://settings-file.test' });
   Object.assign(dom, {
-    __OPENCHAMBER_API_BASE_URL__: 'http://settings-file.test',
-    __OPENCHAMBER_LOCAL_ORIGIN__: 'http://settings-file.test',
+    __OHPICHAMBER_API_BASE_URL__: 'http://settings-file.test',
+    __OHPICHAMBER_LOCAL_ORIGIN__: 'http://settings-file.test',
   });
   let releaseFirstRead: (() => void) | undefined;
   const reads: string[] = [];
@@ -64,7 +64,7 @@ test('a second file change while the first read is outstanding applies only the 
   const listener = (event: Event) => {
     if (event instanceof CustomEvent) synced.push(event.detail);
   };
-  window.addEventListener('openchamber:settings-synced', listener);
+  window.addEventListener('ohpichamber:settings-synced', listener);
 
   const { createRoot } = await import('react-dom/client');
   const container = document.createElement('div');
@@ -79,7 +79,7 @@ test('a second file change while the first read is outstanding applies only the 
     if (!stream) throw new Error('The hook did not open the control stream');
     stream.onmessage?.({
       data: JSON.stringify({
-        type: 'openchamber:settings-changed', properties: { source: 'preferences', changedKeys: ['themeId'] },
+        type: 'ohpichamber:settings-changed', properties: { source: 'preferences', changedKeys: ['themeId'] },
       })
     });
   };
@@ -108,7 +108,7 @@ test('a second file change while the first read is outstanding applies only the 
     expect(synced[0]?.adoptTheme).toBe(true);
     expect(synced[0]?.bootstrap).toBe(false);
   } finally {
-    window.removeEventListener('openchamber:settings-synced', listener);
+    window.removeEventListener('ohpichamber:settings-synced', listener);
     await act(async () => root.unmount());
     for (const [name, descriptor] of originals) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

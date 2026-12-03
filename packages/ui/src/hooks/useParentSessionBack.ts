@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 export function useParentSessionBack(
   parentSession: Pick<Session, 'sessionId' | 'displayPath'> | null | undefined,

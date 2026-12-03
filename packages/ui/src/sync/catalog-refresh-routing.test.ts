@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { CanonicalEvent, CatalogUpdate, SessionSnapshot } from "@openchamber/agent-contract"
+import type { CanonicalEvent, CatalogUpdate, SessionSnapshot } from "@ohpichamber/agent-contract"
 import { applyDirectoryEvent, installSessionSnapshot } from "./event-reducer"
 import { INITIAL_STATE, type State } from "./types"
 

@@ -52,7 +52,7 @@ const createMockResponse = () => {
 const dataDirs = [];
 
 const makeDataDir = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-folders-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-folders-'));
   dataDirs.push(dir);
   return dir;
 };
@@ -77,7 +77,7 @@ const registerStore = (dataDir, options = {}) => {
     post(routePath, handler) { routes.set(`POST ${routePath}`, handler); },
     patch(routePath, handler) { routes.set(`PATCH ${routePath}`, handler); },
   };
-  const store = createSessionFoldersStore({ openchamberDataDir: dataDir, ...options });
+  const store = createSessionFoldersStore({ ohpichamberDataDir: dataDir, ...options });
   registerSessionFoldersRoutes(app, { sessionFoldersStore: store });
   const post = async (body) => {
     const response = createMockResponse();

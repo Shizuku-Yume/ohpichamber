@@ -8,10 +8,10 @@ export const KNOWLEDGE_TOOL_DESCRIPTION = "The project's Notes, Todos and Plans,
   + 'A new plan the user asks to save goes through knowledge.save with kind plan, in Plan mode too: the Project knowledge panel does not show session-local local:// plan files. Write a plan in local:// only for Plan mode proposals or when the user asks for a file. '
   + 'knowledge.show opens a plan for the user. knowledge.delete requires kind and id.';
 
-const PLAN_SAVE_NOTE_TYPE = 'openchamber-plan-save-note';
+const PLAN_SAVE_NOTE_TYPE = 'ohpichamber-plan-save-note';
 
 const PLAN_SAVE_NOTE = `<system-update>
-In Plan mode, a plan the user asks to save goes to Project knowledge: call openchamber_knowledge with action "knowledge.save" and kind "plan", which Plan mode allows. Write a plan to local:// only when submitting via propose or when the user asks for a file; local:// files do not appear in Project knowledge.
+In Plan mode, a plan the user asks to save goes to Project knowledge: call ohpichamber_knowledge with action "knowledge.save" and kind "plan", which Plan mode allows. Write a plan to local:// only when submitting via propose or when the user asks for a file; local:// files do not appear in Project knowledge.
 </system-update>`;
 
 type ContextMessage = ContextEvent['messages'][number];

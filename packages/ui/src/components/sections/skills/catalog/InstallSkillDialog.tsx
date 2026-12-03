@@ -1,5 +1,5 @@
 import React from 'react';
-import type { SkillRepositoryInstallRequest } from '@openchamber/agent-contract';
+import type { SkillRepositoryInstallRequest } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import {
   Dialog,

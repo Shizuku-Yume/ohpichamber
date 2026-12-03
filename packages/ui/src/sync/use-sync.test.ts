@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import type { QuestionRequest, SessionSnapshot } from "@openchamber/agent-contract"
+import type { QuestionRequest, SessionSnapshot } from "@ohpichamber/agent-contract"
 import { ChildStoreManager } from "./child-store"
 import { SessionMessageLoader } from "./session-message-loader"
 import { deferred, nativeClient, nativeHistory, nativeMessage, nativeQuestion, nativeSnapshot } from "./session-message-loader-test-fixtures"

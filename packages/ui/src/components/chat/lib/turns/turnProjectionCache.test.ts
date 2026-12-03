@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Message, Part } from '@openchamber/agent-contract';
+import type { Message, Part } from '@ohpichamber/agent-contract';
 import { buildProjectionCacheKey } from './turnProjectionCache';
 import type { ChatMessageEntry } from './types';
 

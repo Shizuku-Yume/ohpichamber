@@ -1,4 +1,4 @@
-import type { ApprovalRequest, QuestionRequest, Session } from '@openchamber/agent-contract';
+import type { ApprovalRequest, QuestionRequest, Session } from '@ohpichamber/agent-contract';
 
 type BlockingRequest = ApprovalRequest | QuestionRequest;
 const requestId = (request: BlockingRequest): string => 'approvalId' in request ? request.approvalId : request.questionId;

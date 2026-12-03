@@ -162,7 +162,7 @@ export function resolveRemovedFlagPath(ctx: OmpCommandContext): string {
 }
 
 export function resolveManagerRoot(ctx: OmpCommandContext): string {
-  const dataDir = envValue(ctx.env, 'OPENCHAMBER_DATA_DIR');
+  const dataDir = envValue(ctx.env, 'OHPICHAMBER_DATA_DIR');
   const parent = dataDir ? path.resolve(dataDir) : path.join(ctx.homeDir, '.config', 'ohpichamber');
   return path.join(parent, RUNTIME_COPY_DIR_NAME);
 }

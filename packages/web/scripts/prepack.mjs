@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { prepareWebAgentRuntime, resolveBunExecutable } from './prepare-agent-runtime.mjs';
+import { writeAgentRuntimeIndex, resolveBunExecutable } from './prepare-agent-runtime.mjs';
 import { stageChangelog } from './stage-changelog.mjs';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,9 +36,10 @@ export function runPrepack() {
   // no network source for its notes.
   stageChangelog({ root: webRoot, repoRoot: workspaceRoot });
 
-  // 4. Stage agent runtime unless running lightweight unit-test pack checks under Vitest
+  // 4. Write the per-platform runtime index (the runtime itself is downloaded on
+  // first start) unless running lightweight unit-test pack checks under Vitest
   if (process.env.VITEST !== 'true') {
-    prepareWebAgentRuntime({ bunPath });
+    writeAgentRuntimeIndex({ bunPath });
   }
 
   // 5. Backup package.json once (idempotent if prepack is invoked nested)
@@ -54,16 +55,10 @@ export function runPrepack() {
   // 6. Transform package.json for clean standalone distribution
   const manifest = JSON.parse(originalContent);
   if (manifest.dependencies) {
-    delete manifest.dependencies['@openchamber/agent-contract'];
-    delete manifest.dependencies['@openchamber/agent-service'];
+    delete manifest.dependencies['@ohpichamber/agent-contract'];
+    delete manifest.dependencies['@ohpichamber/agent-service'];
     delete manifest.dependencies['ohpichamber-sdk'];
   }
-  const files = new Set(manifest.files || []);
-  files.add('resources/agent-runtime');
-  files.add('resources/changelog');
-  files.add('resources/standalone-sdk');
-  files.add('scripts/standalone-loader.mjs');
-  manifest.files = Array.from(files);
 
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   console.log('[web] prepared standalone manifest for packing (stripped workspace:* dependencies)');

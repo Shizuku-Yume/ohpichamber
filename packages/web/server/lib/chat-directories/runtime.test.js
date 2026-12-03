@@ -27,11 +27,11 @@ const exists = async (directory) => fs.lstat(directory).then(() => true, (error)
   throw error;
 });
 const fixture = async () => {
-  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-chat-cleanup-')));
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-chat-cleanup-')));
   temporaryRoots.push(root);
   const chats = path.join(root, 'chats');
   const directory = path.join(chats, '2026-11-10', `session-${randomUUID()}`);
-  const screenshot = path.join(directory, '.openchamber', 'screenshots', 'page.png');
+  const screenshot = path.join(directory, '.ohpichamber', 'screenshots', 'page.png');
   await fs.mkdir(path.dirname(screenshot), { recursive: true });
   await fs.writeFile(screenshot, 'screenshot bytes');
   return { root, chats, directory, screenshot };
@@ -513,7 +513,7 @@ describe('managed chat directory cleanup', () => {
           // The old owner lost its authority while holding the folder, and the
           // new owner's files took the name, so the original stays aside.
           const [kept] = await quarantined(chats);
-          expect(await fs.readFile(path.join(chats, kept, path.basename(directory), '.openchamber', 'screenshots', 'page.png'), 'utf8'))
+          expect(await fs.readFile(path.join(chats, kept, path.basename(directory), '.ohpichamber', 'screenshots', 'page.png'), 'utf8'))
             .toBe('screenshot bytes');
         }
       } finally {
@@ -642,7 +642,7 @@ describe('managed chat directory cleanup', () => {
         expect(kept).toEqual([]);
       } else {
         expect(await fs.readFile(screenshot, 'utf8')).toBe('replacement bytes');
-        expect(await fs.readFile(path.join(chats, kept[0], path.basename(directory), '.openchamber', 'screenshots', 'page.png'), 'utf8'))
+        expect(await fs.readFile(path.join(chats, kept[0], path.basename(directory), '.ohpichamber', 'screenshots', 'page.png'), 'utf8'))
           .toBe('screenshot bytes');
       }
     });

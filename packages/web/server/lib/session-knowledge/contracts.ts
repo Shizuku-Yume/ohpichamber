@@ -60,14 +60,14 @@ export interface KnowledgeInput {
 }
 
 export interface KnowledgeEntries {
-  'openchamber.pinned': string;
-  'openchamber.memory': string;
-  'openchamber.guidance': string;
-  'openchamber.checkout'?: string;
-  'openchamber.response-style'?: string;
-  'openchamber.extensions'?: string;
-  'openchamber.lead'?: string;
-  'openchamber.lead-brief'?: string;
+  'ohpichamber.pinned': string;
+  'ohpichamber.memory': string;
+  'ohpichamber.guidance': string;
+  'ohpichamber.checkout'?: string;
+  'ohpichamber.response-style'?: string;
+  'ohpichamber.extensions'?: string;
+  'ohpichamber.lead'?: string;
+  'ohpichamber.lead-brief'?: string;
 }
 
 export interface KnowledgeSummary {
@@ -113,14 +113,14 @@ export interface SessionKnowledgeDependencies {
   readExtensionInstructions?: (directory: string) => Promise<string | null>;
   readLeadBrief?: ((sessionId: string) => Promise<string | null>) | null;
   readSessionMetadata?: ((sessionId: string) => Promise<JsonValue | null | undefined>) | null;
-  persistSessionMetadata?: ((sessionId: string, directory: string, patch: { openchamber: JsonObject }) => Promise<JsonValue | void>) | null;
+  persistSessionMetadata?: ((sessionId: string, directory: string, patch: { ohpichamber: JsonObject }) => Promise<JsonValue | void>) | null;
 }
 
 export interface SessionMetadata {
-  openchamber?: unknown;
+  ohpichamber?: unknown;
 }
 
-export interface OpenChamberMetadata {
+export interface OhPiChamberMetadata {
   project_context_pins?: unknown;
 }
 

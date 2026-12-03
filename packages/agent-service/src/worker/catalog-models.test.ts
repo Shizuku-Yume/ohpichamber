@@ -817,7 +817,7 @@ test('explicit empty headers replace old native provider headers and remain empt
     expect(reopened.headerNames).toEqual([]);
     const persisted = YAML.parse(await readFile(fixture.writer.modelsPath, 'utf8'));
     expect(persisted.providers[configuration.providerId].headers).toBeUndefined();
-    expect(persisted.openchamber.providerHeaders[configuration.providerId]).toEqual({});
+    expect(persisted.ohpichamber.providerHeaders[configuration.providerId]).toEqual({});
   } finally { await fixture.close(); }
 });
 

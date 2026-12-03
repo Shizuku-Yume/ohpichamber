@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { Session, Subagent } from '@openchamber/agent-contract';
-import { SubagentSchema } from '@openchamber/agent-contract';
+import type { Session, Subagent } from '@ohpichamber/agent-contract';
+import { SubagentSchema } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { isSessionDiscoveryFailed, registerWorkspaceDirectory, resetWorkspaceDirectories, resolveWorkspaceDirectory, resolveWorkspaceDisplayPath, splitGlobalSessionsByArchived, subscribeWorkspaceDirectories } from '@/stores/globalSessions';
 import { normalizePath } from '@/lib/pathNormalization';
@@ -712,7 +712,7 @@ const buildReviewTransferMap = (sessions: Session[]): GlobalSessionsState['revie
   const next: GlobalSessionsState['reviewTransferBySessionId'] = new Map();
   const activeIds = new Set(sessions.map((session) => session.sessionId));
   for (const session of sessions) {
-    const metadata = session.metadata?.openchamber;
+    const metadata = session.metadata?.ohpichamber;
     const target = metadata?.kind === 'review' ? metadata.originalSessionID : metadata?.reviewSessionID;
     if (!target || !activeIds.has(target)) continue;
     next.set(session.sessionId, metadata?.kind === 'review' ? 'review-to-original' : 'original-to-review');

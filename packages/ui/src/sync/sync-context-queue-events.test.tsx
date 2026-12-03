@@ -105,7 +105,7 @@ describe('SyncProvider message queue synchronization', () => {
     await act(async () => {
       source.onmessage?.({
         data: JSON.stringify({
-          type: 'openchamber:message-queue.updated',
+          type: 'ohpichamber:message-queue.updated',
           properties: {
             sessionId: 'ses-delivered',
             queue: {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ModelRefLike } from '@openchamber/agent-contract';
+import type { ModelRefLike } from '@ohpichamber/agent-contract';
 import { asNonEmptyString } from '../../server/lib/shared/object-guards.js';
 import { TunnelCliError, EXIT_CODE } from './cli-errors.js';
 import { resolveTargetPort } from './cli-api-target.js';
@@ -88,7 +88,7 @@ async function modelsCommand(options: Partial<CliOptions> = {}, action = 'show')
     printJson(result);
     return;
   }
-  const { formatModelRef } = await import('@openchamber/agent-contract');
+  const { formatModelRef } = await import('@ohpichamber/agent-contract');
   process.stdout.write(formatModelsOutput({
     defaultModel: result.defaultModel,
     defaultAgent: result.defaultAgent,

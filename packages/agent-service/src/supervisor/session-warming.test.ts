@@ -14,7 +14,7 @@ import {
   type CacheWarmingMode,
   type CacheWarmingState,
   type JsonValue,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { WorkerBootstrap, WorkerInfo, WorkerOperation, WorkerOperationResult } from '../protocol.ts';
 import { SessionRegistry } from '../sessions/registry.ts';
 import { AgentService } from './service.ts';

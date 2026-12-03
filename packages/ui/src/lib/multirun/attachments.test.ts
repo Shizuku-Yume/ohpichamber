@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import type { PromptAttachment } from '@openchamber/agent-contract';
+import type { PromptAttachment } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { admitLaneAttachments } from './attachments';
 

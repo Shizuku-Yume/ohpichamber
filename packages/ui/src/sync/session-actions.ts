@@ -44,8 +44,8 @@ import { cancelSessionTitleGeneration } from "./session-title-generation"
 import { recordSessionActionFailure } from "./session-action-failures"
 import { withoutSourceOwnedLinks } from "@/lib/sessionForkInheritance"
 import { canonicalClient, CanonicalApiError } from "@/api/canonicalClient"
-import { SessionMetadataSchema, SessionMetadataPatchSchema, PromptRequestSchema } from "@openchamber/agent-contract"
-import type { Session as CanonicalSession, Message as CanonicalMessage, SessionSnapshot, SessionBranchResult, SessionMetadataState, PromptRequest, ApprovalRequest as PermissionRequest, QuestionRequest as FormRequest, ApprovalReply, QuestionReply, JsonValue, JsonObject as Metadata, SessionMetadata, SessionCreateRequest, Run, Workspace, SteerAck, FollowUpAck } from "@openchamber/agent-contract"
+import { SessionMetadataSchema, SessionMetadataPatchSchema, PromptRequestSchema } from "@ohpichamber/agent-contract"
+import type { Session as CanonicalSession, Message as CanonicalMessage, SessionSnapshot, SessionBranchResult, SessionMetadataState, PromptRequest, ApprovalRequest as PermissionRequest, QuestionRequest as FormRequest, ApprovalReply, QuestionReply, JsonValue, JsonObject as Metadata, SessionMetadata, SessionCreateRequest, Run, Workspace, SteerAck, FollowUpAck } from "@ohpichamber/agent-contract"
 import { installHostSession, installRuntimeRun, installSessionMetadata, installSessionSnapshot, type RunControlBaseline } from "./event-reducer"
 import { clearSteerWait, registerSteerWait, steerWaitsForSession } from "./steer-wait-store"
 import { registerWorkspaceDirectory, resolveWorkspaceDirectory } from "@/stores/globalSessions"
@@ -1045,7 +1045,7 @@ export async function createSession(
   publishCanonicalSession(session, effectiveDirectory)
   getImperativeSessionMessageLoader()?.initializeCreatedSession({ directory: effectiveDirectory, sessionId: session.sessionId })
   if (navigation === "open") useSessionUIStore.getState().setCurrentSession(session.sessionId, effectiveDirectory, selectionTransition)
-  useSessionUIStore.getState().markSessionAsOpenChamberCreated(session.sessionId)
+  useSessionUIStore.getState().markSessionAsOhPiChamberCreated(session.sessionId)
   return session
  } catch (error) {
   if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) return null
@@ -1257,8 +1257,8 @@ async function cleanupReviewMetadataBeforeDelete(
   }
  }
 
- if (metadata?.openchamber?.kind === "review") {
-  const originalSessionID = metadata.openchamber.originalSessionID
+ if (metadata?.ohpichamber?.kind === "review") {
+  const originalSessionID = metadata.ohpichamber.originalSessionID
   if (originalSessionID) await unlinkParent(originalSessionID, (current) => withoutReviewSessionLink(current, sessionId))
   return
  }
@@ -1636,7 +1636,7 @@ export async function archiveSessions(
  * path instead of the server batch.
  */
 function hasLinkedSessionCleanup(session: CanonicalSession): boolean {
- const links = session.metadata?.openchamber
+ const links = session.metadata?.ohpichamber
  return links?.kind === "review"
 }
 
@@ -2547,7 +2547,7 @@ export class NothingToForkError extends Error {
 
 /**
  * The session's folder no longer exists, and metadata write is refused.
- * Archive is OpenChamber's own record and still works, so the UI offers it.
+ * Archive is OhPiChamber's own record and still works, so the UI offers it.
  */
 export class SessionDirectoryMissingError extends Error {
  constructor(sessionId: string) {

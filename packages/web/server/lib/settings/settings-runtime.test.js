@@ -397,8 +397,8 @@ describe('settings runtime', () => {
     const { runtime, cleanup } = await createRuntime();
     try {
       await expect(runtime.readSettingsFromDiskMigrated()).resolves.toMatchObject({
-        lightThemeId: 'openchamber-light',
-        darkThemeId: 'openchamber-dark',
+        lightThemeId: 'ohpichamber-light',
+        darkThemeId: 'ohpichamber-dark',
       });
     } finally {
       await cleanup();
@@ -822,7 +822,7 @@ describe('settings runtime: preferences.json split', () => {
   it('seeds preferences.json from the profile keys of an existing settings.json and leaves that file intact', async () => {
     const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime();
     try {
-      const legacy = { projects: [], fontSize: 110, themeId: 'openchamber-dark', desktopLanAccessEnabled: true };
+      const legacy = { projects: [], fontSize: 110, themeId: 'ohpichamber-dark', desktopLanAccessEnabled: true };
       await fsPromises.writeFile(settingsFilePath, JSON.stringify(legacy));
 
       const merged = await runtime.readSettingsFromDisk();

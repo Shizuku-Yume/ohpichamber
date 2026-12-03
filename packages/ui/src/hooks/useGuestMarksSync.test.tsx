@@ -15,7 +15,7 @@ class EventSourceFixture {
   constructor(readonly url: string) { EventSourceFixture.instances.push(this); }
   close() { this.readyState = EventSourceFixture.CLOSED; }
   emit(type: string, properties: { guestId?: string; target?: { sessionId: string } } = {}) {
-    const scoped = type === 'openchamber:guest-marks-changed' && Object.keys(properties).length === 0
+    const scoped = type === 'ohpichamber:guest-marks-changed' && Object.keys(properties).length === 0
       ? { guestId: 'ci', target: { sessionId: 'ses_1' } }
       : properties;
     this.onmessage?.({ data: JSON.stringify({ type, properties: scoped }) });
@@ -80,8 +80,8 @@ test('reads marks for eligible guests and reconnects without relying on an unpro
 
     // No extension shows marks: the server is not asked, whatever it announces.
     await catalog([guest('plain', { marks: undefined, capabilities: { requested: [], granted: [] } }), guest('paused', { enabled: false })]);
-    await act(async () => source.emit('openchamber:guest-marks-changed'));
-    await act(async () => source.emit('openchamber:event-stream-ready'));
+    await act(async () => source.emit('ohpichamber:guest-marks-changed'));
+    await act(async () => source.emit('ohpichamber:event-stream-ready'));
     expect(reads).toBe(0);
 
     // The first extension that may show marks starts the reads.
@@ -95,22 +95,22 @@ test('reads marks for eligible guests and reconnects without relying on an unpro
 
     // Dedicated marks announcements refresh only the marks list, not the catalog.
     served = [mark('Checks failed')];
-    await act(async () => source.emit('openchamber:guest-marks-changed'));
+    await act(async () => source.emit('ohpichamber:guest-marks-changed'));
     expect(reads).toBe(2);
     expect(shown()).toEqual(['Checks failed']);
 
     // Catalog changes and reconnects refresh marks through the other Host events.
-    await act(async () => source.emit('openchamber:guests-changed'));
+    await act(async () => source.emit('ohpichamber:guests-changed'));
     expect(reads).toBe(3);
     served = [mark('Checks passed')];
-    await act(async () => source.emit('openchamber:event-stream-ready'));
+    await act(async () => source.emit('ohpichamber:event-stream-ready'));
     expect(reads).toBe(4);
     expect(shown()).toEqual(['Checks passed']);
 
     // Paused: its mark is gone with the catalog change, and the server is left alone again.
     await catalog([guest('ci', { enabled: false })]);
     expect(shown()).toEqual([]);
-    await act(async () => source.emit('openchamber:guest-marks-changed'));
+    await act(async () => source.emit('ohpichamber:guest-marks-changed'));
     expect(reads).toBe(4);
   } finally {
     await act(async () => root.unmount());

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { RuntimeUrlQuery, RuntimeUrlResolver } from '@openchamber/ui/lib/runtime-url';
+import type { RuntimeUrlQuery, RuntimeUrlResolver } from '@ohpichamber/ui/lib/runtime-url';
 
 const runtimeFetchMock = vi.fn();
 
@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-vi.mock('@openchamber/ui/lib/runtime-fetch', () => ({
+vi.mock('@ohpichamber/ui/lib/runtime-fetch', () => ({
   runtimeFetch: runtimeFetchMock,
 }));
 
@@ -273,7 +273,7 @@ describe('createWebFilesAPI', () => {
     for (const [path, options] of runtimeFetchMock.mock.calls) {
       expect(path).toMatch(/^\/api\/fs\//);
       const headers = (options as { headers?: Record<string, string> } | undefined)?.headers;
-      expect(headers?.['x-openchamber-directory']).toBeUndefined();
+      expect(headers?.['x-ohpichamber-directory']).toBeUndefined();
       expect(headers?.['x-opencode-directory']).toBeUndefined();
     }
   });

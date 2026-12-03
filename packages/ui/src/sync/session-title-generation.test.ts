@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { deferred } from './session-message-loader-test-fixtures';
 import { cancelSessionTitleGeneration, generateAndSaveSessionTitle, runSessionTitleGeneration, type NativeTitleContext } from './session-title-generation';

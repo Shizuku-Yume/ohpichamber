@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { parseModelSelector } from '@openchamber/agent-contract';
+import { parseModelSelector } from '@ohpichamber/agent-contract';
 import { asNonEmptyString } from '../shared/guards.js';
 import { parseMdFile, writeMdFile, getAncestors, findWorktreeRoot } from '../host/shared.js';
 import type { ParsedMarkdownFile } from '../host/shared.js';

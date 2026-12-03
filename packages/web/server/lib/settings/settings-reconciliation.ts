@@ -16,12 +16,14 @@ import {
 export const createRuntimeSettingsApplier = ({
   onMessageSearchEnabledChanged,
   onMessageSearchReasoningChanged,
+  onPermissionDefaultModeChanged,
 }: Required<Pick<SettingsRuntimeDependencies,
-  'onMessageSearchEnabledChanged' | 'onMessageSearchReasoningChanged'
+  'onMessageSearchEnabledChanged' | 'onMessageSearchReasoningChanged' | 'onPermissionDefaultModeChanged'
 >>) => async (previous: SettingsDocument, next: SettingsDocument, changedKeys: string[]) => {
   void previous;
   if (changedKeys.includes('messageSearchEnabled')) onMessageSearchEnabledChanged(isMessageSearchEnabled(next));
   if (changedKeys.includes('messageSearchReasoningEnabled')) onMessageSearchReasoningChanged(next.messageSearchReasoningEnabled === true);
+  if (changedKeys.includes('permissionDefaultMode')) onPermissionDefaultModeChanged();
 };
 
 const SNAPSHOT_ATTEMPTS = 3;

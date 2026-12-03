@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, mkdir, writeFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { replaceFileAtomically } from '@oh-my-pi/pi-coding-agent/utils/atomic-file';
-import { ProviderAccountsSchema, ProviderAccountSelectionSchema, ProviderAccountMutationRequestSchema, type ProviderAccounts, type ProviderAccountSelection, type ProviderAccountMutationRequest } from '@openchamber/agent-contract';
+import { ProviderAccountsSchema, ProviderAccountSelectionSchema, ProviderAccountMutationRequestSchema, type ProviderAccounts, type ProviderAccountSelection, type ProviderAccountMutationRequest } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { resolveConfigValue } from '@oh-my-pi/pi-coding-agent/config/resolve-config-value';
 import type { AuthStorage } from '@oh-my-pi/pi-coding-agent/session/auth-storage';
@@ -11,7 +11,7 @@ import {
   ProviderCredentialWriteRequestSchema, ProviderCredentialDeleteRequestSchema,
   type ProviderCredentialWriteRequest, type ProviderCredentialDeleteRequest,
   type ProviderCredentialMutationResult,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import type { PrivateCredentialResolveRequest, PrivateCredentialResolveResult,
   PrivateCredentialHandoffRequest, PrivateCredentialHandoffResult } from '../catalogs/protocol.ts';
 import { PrivateCredentialResolveRequestSchema, PrivateCredentialHandoffRequestSchema,

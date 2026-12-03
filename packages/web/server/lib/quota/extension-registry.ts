@@ -24,7 +24,7 @@ export interface ExtensionQuotaProviderSummary {
 }
 
 export interface QuotaProvidersChangedEvent {
-  type: 'openchamber:quota-providers-changed';
+  type: 'ohpichamber:quota-providers-changed';
   properties: z.infer<typeof quotaProvidersChangedPropertiesSchema>;
 }
 
@@ -59,7 +59,7 @@ export const quotaProvidersChangedPropertiesSchema = z.object({
 export const buildQuotaProvidersChangedEventForProvider = (providerId: string): QuotaProvidersChangedEvent | null => {
   const parsed = quotaProvidersChangedPropertiesSchema.safeParse({ providerId });
   if (!parsed.success) return null;
-  return { type: 'openchamber:quota-providers-changed', properties: parsed.data };
+  return { type: 'ohpichamber:quota-providers-changed', properties: parsed.data };
 };
 
 export const buildQuotaProvidersChangedEvent = (guestId: string): QuotaProvidersChangedEvent | null => {
@@ -67,5 +67,5 @@ export const buildQuotaProvidersChangedEvent = (guestId: string): QuotaProviders
   if (!providerId) return null;
   const parsed = quotaProvidersChangedPropertiesSchema.safeParse({ providerId });
   if (!parsed.success) return null;
-  return { type: 'openchamber:quota-providers-changed', properties: parsed.data };
+  return { type: 'ohpichamber:quota-providers-changed', properties: parsed.data };
 };

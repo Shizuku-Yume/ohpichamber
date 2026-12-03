@@ -3,11 +3,11 @@ export const isNativeWindowVisible = (window) => Boolean(
 );
 
 export const attachWindowEvents = (window, emit, platform = process.platform) => {
-  const reportVisibility = () => emit(window, 'openchamber:window-visibility', isNativeWindowVisible(window));
+  const reportVisibility = () => emit(window, 'ohpichamber:window-visibility', isNativeWindowVisible(window));
   for (const event of ['show', 'hide', 'minimize', 'restore']) window.on(event, reportVisibility);
 
   if (platform === 'darwin') {
-    const reportLayoutChange = () => emit(window, 'openchamber:window-resized');
+    const reportLayoutChange = () => emit(window, 'ohpichamber:window-resized');
     for (const event of ['resize', 'enter-full-screen', 'leave-full-screen']) {
       window.on(event, reportLayoutChange);
     }

@@ -15,7 +15,7 @@ Bir uzantının bir şey ekleyebildiği tüm yerler [Uzantı geliştirme](/tr/sd
 
 Üç dosyalı bir klasör:
 
-- `openchamber` bloğu (manifest) içeren `package.json`
+- `ohpichamber` bloğu (manifest) içeren `package.json`
 - `panel/index.html`, OhPiChamber'ın gösterdiği sayfa
 - `panel/main.js`, tek bir klasik dosya olarak derlenmiş betiğiniz (sayfa sandbox'lı bir iframe içinde yüklendiği için ES modülü değil, IIFE)
 
@@ -23,7 +23,7 @@ OhPiChamber kodunuzu asla derlemez. Derlenmiş `.js` dosyasını yayınlayın. S
 
 ```bash
 npm install ohpichamber-sdk
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
+bunx ohpichamber-guest-bundle panel/main.ts panel/main.js
 ```
 
 Paketleme komutu Bun üzerinde çalışır. Bun yoksa esbuild'i ya da başka bir paketleyiciyi `--format=iife --platform=browser` ile kullanın.
@@ -48,9 +48,9 @@ Yerel bir `.zip` dosyası ya da bir git deposuna veya zip dosyasına giden https
 {
   "name": "@acme/hello",
   "version": "1.0.0",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
-    "engines": { "openchamber": ">=1.0.0" },
+    "engines": { "ohpichamber": ">=1.0.0" },
     "id": "acme-hello",
     "name": "Hello",
     "icon": "window",
@@ -80,7 +80,7 @@ Yerel bir `.zip` dosyası ya da bir git deposuna veya zip dosyasına giden https
 
 SDK 3, SDK 2'nin üst pencere taşımasını özel ve sürümlenmiş bir `MessagePort` önyüklemesiyle değiştirir. Hâlâ legacy v1 `hello` gönderen bir panel bağlanamaz: OhPiChamber panelinde sürüm uyuşmazlığı gösterir ve ona ne port ne de ana makine durumu verir. Bir v1 önyükleme duyurusu hiçbir şey verilmeden atılır. Paneli `ohpichamber-sdk` 3 ile yeniden derleyin. Şema değişmediği için `apiVersion` `1` olarak kalır.
 
-`engines.openchamber` isteğe bağlıdır. Eklentinizin çalıştığı en eski OhPiChamber sürümünü `1.0.0` veya `>=1.0.0` biçiminde yazın. Daha eski sürümler sonradan hata vermek yerine kurulumu reddeder.
+`engines.ohpichamber` isteğe bağlıdır. Eklentinizin çalıştığı en eski OhPiChamber sürümünü `1.0.0` veya `>=1.0.0` biçiminde yazın. Daha eski sürümler sonradan hata vermek yerine kurulumu reddeder.
 
 `id`, `name` ve `icon` eklentiyi adlandırır. `id` kebab-case olmalı ve kurulu eklentiler arasında benzersiz olmalıdır. `icon` bir Remixicon adı (`RiWindowLine` için `window`) ya da klasörünüzdeki bir SVG dosyasıdır, örneğin `icon.svg`. `contributes.panel` eklentinin şeritteki panelidir: `entry` değeri klasörünüzdeki HTML dosyasıdır. Şeritte paneli olmayan bir eklenti `panel` alanını atlar. Eski paketler `id`, `name` ve `icon` alanlarını `panel` içinde tutar ve bu çalışmaya devam eder.
 
@@ -368,7 +368,7 @@ Değeri çıktıda bulunmayan bir kısım atlanır. Adını verdiğiniz hiçbir 
 
 Bağlantı yalnızca bir `https` adresini açar. `"{output.url}"`, adresi çıktıdan olduğu gibi alır. Adresi değerlerin çevresine kendiniz de yazabilirsiniz, örneğin `"https://tracker.example.com/browse/{output.key}"`. O zaman her değer yüzde kodlamasından geçer, bu yüzden yazdığınız ana makineyi veya yolu değiştiremez. Entegrasyon `settings` alanları olan bir eklenti (yukarıdaki Hesaplar ve ağ bölümüne bakın) gizli olmayan bir ayarı da okuyabilir: `"https://{settings.site}/browse/{output.key}"`. Burada kullanıcı `acme.atlassian.net` gibi bir ana makine adını `site` olarak kaydetmiştir. Tam bir adres, bir port veya bir yol içeren bir ayar bağlantı vermez; eksik bir değer de vermez.
 
-`card`, fork'un ilk sürümü olan OhPiChamber 1.0.0'dan beri var; kullanırken `engines.openchamber` `>=1.0.0` bildirin. Bu özellikten eski bir upstream sunucusu eklentiyi geçersiz sayıp reddeder ve `engines.openchamber` bunu değiştirmez.
+`card`, fork'un ilk sürümü olan OhPiChamber 1.0.0'dan beri var; kullanırken `engines.ohpichamber` `>=1.0.0` bildirin. Bu özellikten eski bir upstream sunucusu eklentiyi geçersiz sayıp reddeder ve `engines.ohpichamber` bunu değiştirmez.
 
 ## Sağlayıcınızın logosu
 

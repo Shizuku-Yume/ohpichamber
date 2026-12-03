@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import type { I18nKey } from '@/lib/i18n';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -42,9 +42,9 @@ const session = (sessionId: string): Session => {
 const t = (key: I18nKey) => key;
 
 /** Metadata the server can write beyond the contract's named fields. */
-const metadataWith = (openchamber: Record<string, unknown>): Session['metadata'] => (
+const metadataWith = (ohpichamber: Record<string, unknown>): Session['metadata'] => (
   // SAFETY: the fixture stands in for a server record the sidebar parses itself.
-  { openchamber } as unknown as Session['metadata']
+  { ohpichamber } as unknown as Session['metadata']
 );
 
 /** The subtree walks read the session identity, its parent link and archive state. */
@@ -207,7 +207,7 @@ describe('collectParentIdDescendantIds', () => {
     const fork = node(linked('fork', null), [node(linked('fork-subagent', 'fork'))]);
     const review: SessionNode = {
       ...node(linked('review', null)),
-      session: { ...linked('review', null), metadata: { openchamber: { kind: 'review', originalSessionID: 'root' } }, metadataRevision: '1' },
+      session: { ...linked('review', null), metadata: { ohpichamber: { kind: 'review', originalSessionID: 'root' } }, metadataRevision: '1' },
     };
     const promoted: SessionNode = {
       ...node(linked('promoted', null)),

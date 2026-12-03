@@ -1,6 +1,6 @@
 
 import { create } from 'zustand';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { isSessionPinned } from '@/lib/sessionPins';
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
 import { countSyncPerformance } from './performance-diagnostics';
@@ -148,5 +148,5 @@ const finiteTime = (value: unknown): number => (
 );
 
 export const getSessionActivityTime = (session: Session): number => (
-  finiteTime(session.metadata?.openchamber?.workbench?.lastIdleAt) || finiteTime(session.updatedAt) || finiteTime(session.createdAt)
+  finiteTime(session.metadata?.ohpichamber?.workbench?.lastIdleAt) || finiteTime(session.updatedAt) || finiteTime(session.createdAt)
 );

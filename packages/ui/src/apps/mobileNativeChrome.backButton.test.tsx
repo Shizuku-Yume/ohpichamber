@@ -28,7 +28,7 @@ for (const [folder, names] of [
  ['integrations', ['IntegrationsPage']],
  ['routing', ['RoutingPage']],
  ['extensions', ['ExtensionsPage']],
- ['openchamber', ['OhPiChamberPage', 'AboutSettings']],
+ ['ohpichamber', ['OhPiChamberPage', 'AboutSettings']],
 ] as const) {
  for (const name of names) {
   mock.module(`@/components/sections/${folder}/${name}`, () => ({ [name]: () => null }));
@@ -78,7 +78,7 @@ test('Android Back does not navigate a chat covered by the run overview', () => 
   expect(handleAndroidParentBack(false, null)).toBe(false);
 });
 
-type EntryState = { route?: AppRouteState; __openchamberBackGuard?: boolean } | null;
+type EntryState = { route?: AppRouteState; __ohpichamberBackGuard?: boolean } | null;
 type Entry = { state: EntryState; url: string };
 
 /** Browser session history: a push drops the forward entries, traversal is async. */
@@ -426,7 +426,7 @@ describe('useMobileWebBackButton', () => {
  });
 
  test('a reload on the guard takes the spent guard off the stack', async () => {
-  history.pushState({ __openchamberBackGuard: true }, '');
+  history.pushState({ __ohpichamberBackGuard: true }, '');
   await mountShell();
   expect(history.index).toBe(1);
   await press('back');

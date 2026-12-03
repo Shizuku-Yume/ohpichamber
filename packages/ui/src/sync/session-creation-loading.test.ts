@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
-import type { Session, SessionCreateAck } from "@openchamber/agent-contract"
+import type { Session, SessionCreateAck } from "@ohpichamber/agent-contract"
 import { canonicalClient, CanonicalApiError } from "@/api/canonicalClient"
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/lib/runtime-switch"
 import { resetWorkspaceDirectories } from "@/stores/globalSessions"

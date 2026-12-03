@@ -77,5 +77,5 @@ export type GuestMarksChangedProperties = z.infer<typeof guestMarksChangedProper
 export const buildGuestMarksChangedEvent = (guestId: string, target: MarkInput['target']): { type: string; properties: GuestMarksChangedProperties } | null => {
   const parsed = guestMarksChangedPropertiesSchema.safeParse({ guestId, target });
   if (!parsed.success) return null;
-  return { type: 'openchamber:guest-marks-changed', properties: parsed.data };
+  return { type: 'ohpichamber:guest-marks-changed', properties: parsed.data };
 };

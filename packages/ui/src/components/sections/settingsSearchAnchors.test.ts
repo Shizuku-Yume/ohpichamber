@@ -2,9 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parsePlacement } from '@openchamber/agent-contract';
+import { parsePlacement } from '@ohpichamber/agent-contract';
 import { SETTINGS_SEARCH_ITEMS, shortcutSearchItemId, type SettingsSearchItem } from '@/lib/settings/search';
-import { ompLayoutSettingIds } from '@/components/sections/openchamber/ompSettingsLayout';
+import { ompLayoutSettingIds } from '@/components/sections/ohpichamber/ompSettingsLayout';
 import { getCustomizableShortcutActions } from '@/lib/shortcuts';
 import type { SettingsPageSlug } from '@/lib/settings/metadata';
 
@@ -107,10 +107,10 @@ function collectAnchors(): Anchor[] {
 }
 /**
  * The Settings page slug that renders each file. `sections/<dir>` maps
- * one-to-one except `openchamber/*`, whose components are split across the
- * OpenChamber sub-pages by `OpenChamberPage` and `SettingsView`.
+ * one-to-one except `ohpichamber/*`, whose components are split across the
+ * OhPiChamber sub-pages by `OhPiChamberPage` and `SettingsView`.
  */
-const OPENCHAMBER_FILE_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
+const OHPICHAMBER_FILE_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
   'ChatSettings.tsx': 'chat',
   'MessageSearchSettings.tsx': 'chat',
   'TranscriptCorrectionRow.tsx': 'chat',
@@ -134,8 +134,8 @@ const OPENCHAMBER_FILE_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
   'DesktopQuakeModeSettings.tsx': 'general',
   'EnvironmentVariablesSettings.tsx': 'general',
   'MobileAppSettings.tsx': 'general',
-  'OpenChamberToolsSettings.tsx': 'general',
-  'OpenChamberVisualSettings.tsx': 'appearance',
+  'OhPiChamberToolsSettings.tsx': 'general',
+  'OhPiChamberVisualSettings.tsx': 'appearance',
   'ThemeAppearancePicker.tsx': 'appearance',
   'ThemeImportButton.tsx': 'appearance',
   'GitSettings.tsx': 'git',
@@ -176,7 +176,7 @@ const SECTION_DIR_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
 function pageForFile(file: string): SettingsPageSlug | null {
   const parts = file.split('/');
   if (parts[0] !== 'sections') return null;
-  if (parts[1] === 'openchamber') return OPENCHAMBER_FILE_PAGE.get(parts[parts.length - 1]) ?? null;
+  if (parts[1] === 'ohpichamber') return OHPICHAMBER_FILE_PAGE.get(parts[parts.length - 1]) ?? null;
   if (parts[1] === 'shared') return null; // shared primitives anchor via call-site literals
   if (parts[1] === 'skills' && parts[2] === 'catalog') return 'skills.catalog';
   return SECTION_DIR_PAGE.get(parts[1]) ?? null;

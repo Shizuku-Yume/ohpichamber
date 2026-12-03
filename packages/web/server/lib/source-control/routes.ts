@@ -76,8 +76,8 @@ const bodyDirectory = (body: Request['body']) => {
   return hasDirectory(body) ? body.directory : undefined;
 };
 
-const defaultConfigRoot = () => process.env.OPENCHAMBER_DATA_DIR
-  ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+const defaultConfigRoot = () => process.env.OHPICHAMBER_DATA_DIR
+  ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
   : path.join(os.homedir(), '.config', 'ohpichamber');
 
 const resolveDirectoryQuery = (value: QueryValue | undefined): QueryValue | undefined => {

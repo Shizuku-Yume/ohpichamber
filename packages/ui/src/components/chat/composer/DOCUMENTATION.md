@@ -291,11 +291,11 @@ and size-limit errors keep the comment open with a toast.
 the iOS gesture, swapping the normal composer for `MobileCommentComposer` (keyed
 by generation, with normal draft preserved underneath, normal sends inert, and
 a dedicated `ComposerDictation` so only one dictation engine listens to
-`openchamber:dictation-toggle`). `ComposerEditor` uses `dataChatInput="comment"`
+`ohpichamber:dictation-toggle`). `ComposerEditor` uses `dataChatInput="comment"`
 so `[data-chat-input="true"]` continues identifying the prompt editor.
 
 `usePendingDraftDictation` handles the native Dictate app-icon shortcut via
-`input-store.pendingDraftDictation`, firing `openchamber:dictation-toggle` with
+`input-store.pendingDraftDictation`, firing `ohpichamber:dictation-toggle` with
 `startOnly` only once the unpinned composer renders the target draft.
 
 ## Testing

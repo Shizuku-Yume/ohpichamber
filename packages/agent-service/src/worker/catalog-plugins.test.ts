@@ -6,7 +6,7 @@ import { __resetDirsFromEnvForTests, getPluginsDir, getPluginsLockfile, getProje
 import { PluginManager } from '@oh-my-pi/pi-coding-agent/extensibility/plugins/manager';
 import { getEnabledPlugins, getPluginSettings } from '@oh-my-pi/pi-coding-agent/extensibility/plugins/loader';
 import { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';
-import { MarketplaceErrorDetailsSchema } from '@openchamber/agent-contract';
+import { MarketplaceErrorDetailsSchema } from '@ohpichamber/agent-contract';
 import { operationErrorDetail, WorkerReplySchema } from '../protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import { NativePlugins } from './catalog-plugins.ts';
@@ -26,7 +26,7 @@ const isPathWithin = (parent: string, target: string): boolean => {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 };
 
-const fixtureHome = process.env.OPENCHAMBER_PLUGIN_FIXTURE_HOME;
+const fixtureHome = process.env.OHPICHAMBER_PLUGIN_FIXTURE_HOME;
 if (fixtureHome === undefined) {
   test('native plugin fixtures rerun with an isolated HOME', async () => {
     const realHome = homedir();
@@ -38,8 +38,8 @@ if (fixtureHome === undefined) {
       const environment = {
         ...process.env,
         HOME: home, USERPROFILE: home,
-        OPENCHAMBER_PLUGIN_FIXTURE_HOME: home,
-        OPENCHAMBER_PLUGIN_REAL_HOME: realHome,
+        OHPICHAMBER_PLUGIN_FIXTURE_HOME: home,
+        OHPICHAMBER_PLUGIN_REAL_HOME: realHome,
       };
       for (const key of ['PI_CONFIG_DIR', 'OMP_PROFILE', 'PI_PROFILE', 'PI_CODING_AGENT_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME']) delete environment[key];
       const child = Bun.spawn([process.execPath, 'test', import.meta.path], { env: environment, stdout: 'pipe', stderr: 'pipe' });
@@ -52,9 +52,9 @@ if (fixtureHome === undefined) {
   const resolvedFixtureHome = resolve(fixtureHome);
   const resolvedHome = resolve(homedir());
   const resolvedTmp = resolve(tmpdir());
-  const realHome = process.env.OPENCHAMBER_PLUGIN_REAL_HOME;
+  const realHome = process.env.OHPICHAMBER_PLUGIN_REAL_HOME;
   if (resolvedHome !== resolvedFixtureHome) {
-    throw new Error(`Native plugin test isolation violation: homedir() "${resolvedHome}" !== OPENCHAMBER_PLUGIN_FIXTURE_HOME "${resolvedFixtureHome}"`);
+    throw new Error(`Native plugin test isolation violation: homedir() "${resolvedHome}" !== OHPICHAMBER_PLUGIN_FIXTURE_HOME "${resolvedFixtureHome}"`);
   }
   if ((realHome && resolvedHome === resolve(realHome)) || !isPathWithin(resolvedTmp, resolvedHome)) {
     throw new Error(`Native plugin test isolation violation: refusing to run against non-temp HOME "${resolvedHome}"`);
@@ -84,7 +84,7 @@ async function fixture(configDir = '.omp') {
   const environment: Record<(typeof keys)[number], string | undefined> = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   const home = homedir();
   if (!fixtureHome || resolve(home) !== resolve(fixtureHome)) {
-    throw new Error(`Native plugin fixture violation: homedir() "${home}" must match isolated OPENCHAMBER_PLUGIN_FIXTURE_HOME "${fixtureHome ?? ''}"`);
+    throw new Error(`Native plugin fixture violation: homedir() "${home}" must match isolated OHPICHAMBER_PLUGIN_FIXTURE_HOME "${fixtureHome ?? ''}"`);
   }
   const root = await mkdtemp(join(tmpdir(), 'native-plugins-'));
   const cwd = join(root, 'workspace');

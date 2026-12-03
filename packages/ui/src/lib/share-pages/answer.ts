@@ -10,14 +10,14 @@ export type ShareAnswer = {
 };
 
 const metadataSchema = z.object({
-  source: z.literal('openchamber-share-answer'),
+  source: z.literal('ohpichamber-share-answer'),
   callId: z.string().min(1),
   recipientId: z.string().min(1),
   label: z.string(),
   title: z.string().catch(''),
 });
 
-const ENVELOPE = /^\s*<openchamber-share-answer\b[^>]*>\n?([\s\S]*?)\n?<\/openchamber-share-answer>\s*$/;
+const ENVELOPE = /^\s*<ohpichamber-share-answer\b[^>]*>\n?([\s\S]*?)\n?<\/ohpichamber-share-answer>\s*$/;
 const SUMMARY_LINE = /^Summary: (.*)$/m;
 const DATA_LINE = /^Data: (.*)$/m;
 

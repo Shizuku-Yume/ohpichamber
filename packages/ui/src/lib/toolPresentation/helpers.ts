@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 import { formatMessage, useI18nStore, type I18nKey, type I18nParams } from '@/lib/i18n/store';

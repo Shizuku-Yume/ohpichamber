@@ -88,7 +88,7 @@ describe('top-level projects in bindings', () => {
 
 describe('top-level projects in mutation records', () => {
   const makeStore = async () => {
-    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-project-path-'));
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-project-path-'));
     directories.push(directory);
     return createMutationStore({ filePath: path.join(directory, 'source-control-mutations.json') });
   };

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import * as C from '@openchamber/agent-contract';
+import * as C from '@ohpichamber/agent-contract';
 import { runtimeFetch } from '../lib/runtime-fetch';
 import type {
   AgentCatalog, AgentCreateRequest, AgentDeleteRequest, AgentMutationResult, AgentUpdateRequest,
@@ -14,7 +14,7 @@ import type {
   WorkspaceList, ProjectList, QueueAppendRequest, QueueDeleteRequest, QueueReorderRequest, QueueState, QueueTakeRequest, QueueTakeResult, Subagent,
   OmpSettingsState, OmpSettingsUpdateRequest,
   ImageModel, ImageGenerateRequest, ImageGenerateResult,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 
 export class CanonicalApiError extends Error {
   readonly problem: C.ProblemDetails;
@@ -337,10 +337,10 @@ export class CanonicalClient {
     return request(`/api/agent/v1/sessions/${id(sessionId)}`, scoped(C.SessionDeleteAckSchema, result => result.sessionId === sessionId), { method: 'DELETE' });
   }
   archiveSessions(sessionIds: string[], archivedAt?: number | null): Promise<ArchiveAck> {
-    return request('/api/openchamber/sessions/archive', scoped(z.strictObject({ archived: z.array(z.strictObject({ id: C.EntityIdSchema, archivedAt: z.number() })), failedIds: z.array(C.EntityIdSchema) }), result => [...result.archived.map(session => session.id), ...result.failedIds].every(sessionId => sessionIds.includes(sessionId))), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: sessionIds, archivedAt: archivedAt ?? Date.now() }) });
+    return request('/api/ohpichamber/sessions/archive', scoped(z.strictObject({ archived: z.array(z.strictObject({ id: C.EntityIdSchema, archivedAt: z.number() })), failedIds: z.array(C.EntityIdSchema) }), result => [...result.archived.map(session => session.id), ...result.failedIds].every(sessionId => sessionIds.includes(sessionId))), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: sessionIds, archivedAt: archivedAt ?? Date.now() }) });
   }
   unarchiveSessions(sessionIds: string[]): Promise<ArchiveAck> {
-    return request('/api/openchamber/sessions/unarchive', scoped(z.strictObject({ restored: z.array(z.strictObject({ id: C.EntityIdSchema, archivedAt: z.nullable(z.number()) })), failedIds: z.array(C.EntityIdSchema) }), result => [...result.restored.map(session => session.id), ...result.failedIds].every(sessionId => sessionIds.includes(sessionId))), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: sessionIds }) });
+    return request('/api/ohpichamber/sessions/unarchive', scoped(z.strictObject({ restored: z.array(z.strictObject({ id: C.EntityIdSchema, archivedAt: z.nullable(z.number()) })), failedIds: z.array(C.EntityIdSchema) }), result => [...result.restored.map(session => session.id), ...result.failedIds].every(sessionId => sessionIds.includes(sessionId))), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: sessionIds }) });
   }
   forkSession(scope: CanonicalSessionScope, input: { messageId?: string; mode: 'selected' | 'full' }, commandId?: string): Promise<SessionCreateAck> {
     const { sessionId, workspaceId, projectId } = scope;
@@ -560,7 +560,7 @@ export class CanonicalClient {
    */
   openRouterModelInfo(modelIds: string[], signal?: AbortSignal): Promise<OpenRouterModelInfoResult> {
     const body = OpenRouterModelInfoRequestSchema.parse({ modelIds });
-    return request('/api/openchamber/openrouter/model-info', OpenRouterModelInfoResultSchema, {
+    return request('/api/ohpichamber/openrouter/model-info', OpenRouterModelInfoResultSchema, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
     });
   }

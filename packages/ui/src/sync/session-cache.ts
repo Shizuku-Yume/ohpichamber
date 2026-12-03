@@ -1,4 +1,4 @@
-import type { ApprovalRequest, Message, QuestionRequest, SessionRuntimeStatus } from "@openchamber/agent-contract"
+import type { ApprovalRequest, Message, QuestionRequest, SessionRuntimeStatus } from "@ohpichamber/agent-contract"
 
 type SessionCache = {
   session_status: Record<string, SessionRuntimeStatus | undefined>

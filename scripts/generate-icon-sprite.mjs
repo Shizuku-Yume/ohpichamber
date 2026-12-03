@@ -22,10 +22,10 @@ const outPath = resolve(repoRoot, "packages/ui/src/components/icon/sprite.ts")
 
 const customIconData = new Map([
   ...openInAppGlyphs,
-  // The OpenChamber glyph from scripts/brand, scaled from its 32 grid to 24.
+  // The OhPiChamber glyph from scripts/brand, scaled from its 32 grid to 24.
   // Its brand stroke turns hairline at row size next to Remixicon's 2px
   // lines, so the sprite draws it heavier.
-  ["openchamber", `<g transform="scale(0.75)">${glyphInner({ stroke: 2.1 })}</g>`],
+  ["ohpichamber", `<g transform="scale(0.75)">${glyphInner({ stroke: 2.1 })}</g>`],
   // Worktree: Remixicon has none. Its folder with the bottom-right corner cut
   // away for an emblem, as `folder-shared` does, holding a three-node branch
   // in 2px lines like `git-branch`.

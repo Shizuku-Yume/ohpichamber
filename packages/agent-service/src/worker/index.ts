@@ -1,6 +1,6 @@
 import { operationErrorDetail, WorkerCommandSchema } from '../protocol.ts';
 import type { CompletionWorkerBootstrap, UsageWorkerBootstrap, WorkerBootstrapMessage, WorkerReply } from '../protocol.ts';
-import { ProblemCodeSchema } from '@openchamber/agent-contract';
+import { ProblemCodeSchema } from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 import { WorkerSession } from './session.ts';
 import { StatelessWorker } from './stateless.ts';
@@ -44,7 +44,7 @@ function send(reply: WorkerReply): void {
 function stop(exitCode: number): Promise<void> {
   if (shutdown) return shutdown;
   stopping = true;
-  try { process.stderr.write(`${JSON.stringify({ type: 'openchamber.diagnostic', level: 'info', code: 'WORKER_STOPPING', detail: `exitCode=${exitCode}` })}\n`); } catch { /* diagnostics never affect lifecycle */ }
+  try { process.stderr.write(`${JSON.stringify({ type: 'ohpichamber.diagnostic', level: 'info', code: 'WORKER_STOPPING', detail: `exitCode=${exitCode}` })}\n`); } catch { /* diagnostics never affect lifecycle */ }
   hostActions?.close();
   shutdown = (async () => {
     const deadline = setTimeout(() => process.exit(1), 5_000);

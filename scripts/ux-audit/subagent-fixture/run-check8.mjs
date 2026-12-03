@@ -12,7 +12,7 @@ function parseArgs(argv) {
   const options = {
     tmpDir: process.env.UXFIX_CHECK8_DIR || '/tmp/uxfix-04-check8',
     providerPort: Number(process.env.MOCK_PROVIDER_PORT || 18477),
-    webPort: Number(process.env.OPENCHAMBER_PORT || 18478),
+    webPort: Number(process.env.OHPICHAMBER_PORT || 18478),
     holdMs: Number(process.env.MOCK_PROVIDER_HOLD_MS || 150),
     keepAlive: false,
   };
@@ -59,7 +59,7 @@ async function waitForServer(baseUrl, getServerLog, timeoutMs = 45_000) {
     }
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error(`Timed out waiting for OpenChamber server at ${baseUrl} (last /health: ${lastHealth})\nServer log:\n${getServerLog()}`);
+  throw new Error(`Timed out waiting for OhPiChamber server at ${baseUrl} (last /health: ${lastHealth})\nServer log:\n${getServerLog()}`);
 }
 
 async function prepareFixtureTree(tmpDir, providerPort) {
@@ -120,7 +120,7 @@ async function main() {
   const isolatedEnv = {
     ...process.env,
     HOME: homeDir,
-    OPENCHAMBER_DATA_DIR: dataDir,
+    OHPICHAMBER_DATA_DIR: dataDir,
     PI_CODING_AGENT_DIR: agentDir,
   };
 
@@ -161,13 +161,13 @@ async function main() {
     const baseUrl = `http://127.0.0.1:${options.webPort}`;
     await waitForServer(baseUrl, () => serverLog);
 
-    const registerRes = await fetch(`${baseUrl}/api/openchamber/directory`, {
+    const registerRes = await fetch(`${baseUrl}/api/ohpichamber/directory`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: projectDir }),
     });
     if (!registerRes.ok) {
-      throw new Error(`POST /api/openchamber/directory failed: ${registerRes.status} ${await registerRes.text()}`);
+      throw new Error(`POST /api/ohpichamber/directory failed: ${registerRes.status} ${await registerRes.text()}`);
     }
 
     const createResult = await runCmd(

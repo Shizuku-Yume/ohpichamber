@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { getNormalizedParentDirectory, normalizePath } from '@/lib/pathNormalization';
 import { listIntegrateCheckouts } from '@/lib/worktrees/integrateCheckouts';
 import type { SpaceMark } from '@/lib/spaces/spaces-store';

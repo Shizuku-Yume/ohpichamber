@@ -9,7 +9,7 @@ import type {
   ProviderConfigurationRead,
   ProviderOAuthMethods as Methods,
   ProviderMutationResult,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { createProviderSettingsStore } from '@/stores/useProviderSettingsStore';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';

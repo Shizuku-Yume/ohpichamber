@@ -104,9 +104,9 @@ export const readSessionTtlMs = (raw: string | undefined, unitMs: number, fallba
   return Number.isFinite(value) && value > 0 ? Math.round(value * unitMs) : fallbackMs;
 };
 
-const SESSION_TTL_MS = readSessionTtlMs(process.env.OPENCHAMBER_UI_SESSION_TTL_HOURS, HOUR_MS, 12 * HOUR_MS);
+const SESSION_TTL_MS = readSessionTtlMs(process.env.OHPICHAMBER_UI_SESSION_TTL_HOURS, HOUR_MS, 12 * HOUR_MS);
 const TRUSTED_DEVICE_SESSION_TTL_MS = readSessionTtlMs(
-  process.env.OPENCHAMBER_UI_TRUSTED_SESSION_TTL_DAYS,
+  process.env.OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS,
   24 * HOUR_MS,
   7 * 24 * HOUR_MS,
 );
@@ -114,10 +114,10 @@ const URL_AUTH_TOKEN_TTL_MS = 60 * 1000;
 const URL_AUTH_TOKEN_PREFIX = 'oc_url_';
 
 const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
-const RATE_LIMIT_MAX_ATTEMPTS = Number(process.env.OPENCHAMBER_RATE_LIMIT_MAX_ATTEMPTS) || 10;
+const RATE_LIMIT_MAX_ATTEMPTS = Number(process.env.OHPICHAMBER_RATE_LIMIT_MAX_ATTEMPTS) || 10;
 const RATE_LIMIT_LOCKOUT_MS = 15 * 60 * 1000;
 const RATE_LIMIT_CLEANUP_MS = 60 * 60 * 1000;
-const RATE_LIMIT_NO_IP_MAX_ATTEMPTS = Number(process.env.OPENCHAMBER_RATE_LIMIT_NO_IP_MAX_ATTEMPTS) || 3;
+const RATE_LIMIT_NO_IP_MAX_ATTEMPTS = Number(process.env.OHPICHAMBER_RATE_LIMIT_NO_IP_MAX_ATTEMPTS) || 3;
 
 const loginRateLimiter = new Map<string, RateLimitRecord>();
 let rateLimitCleanupTimer: ReturnType<typeof setInterval> | null = null;
@@ -379,14 +379,14 @@ const isGuestScopedAssetPath = (pathname: string, guestId: string) => {
 
 const SPACE_RAW_FILE_PATH = /^\/api\/spaces\/[0-9a-f]{12}\/fs\/raw$/;
 const SPACE_WS_PATH = /^\/api\/spaces\/[0-9a-f]{12}\/(?:terminal\/ws|dev-tunnel|event\/ws|global\/event\/ws)$/;
-const MARKDOWN_IMAGE_GRANT_PATH = /^\/api\/openchamber\/sessions\/[^/]+\/markdown-image-grants\/[^/]+\/raw$/;
-const SPACE_MARKDOWN_IMAGE_GRANT_PATH = /^\/api\/spaces\/[0-9a-f]{12}\/openchamber\/sessions\/[^/]+\/markdown-image-grants\/[^/]+\/raw$/;
+const MARKDOWN_IMAGE_GRANT_PATH = /^\/api\/ohpichamber\/sessions\/[^/]+\/markdown-image-grants\/[^/]+\/raw$/;
+const SPACE_MARKDOWN_IMAGE_GRANT_PATH = /^\/api\/spaces\/[0-9a-f]{12}\/ohpichamber\/sessions\/[^/]+\/markdown-image-grants\/[^/]+\/raw$/;
 
 const isUrlAuthReadableHttpPath = (pathname: string) => {
   return pathname === '/api/event'
     || pathname === '/api/global/event'
-    || pathname === '/api/openchamber/events'
-    || pathname === '/api/openchamber/realtime-proxy/sse'
+    || pathname === '/api/ohpichamber/events'
+    || pathname === '/api/ohpichamber/realtime-proxy/sse'
     || pathname === '/api/notifications/stream'
     || pathname === '/api/fs/raw'
     || sourceControlProviderDescriptors.list().some((provider) => provider.capabilities.uploads && pathname.startsWith(`/api/source-control/${provider.id}/uploads/`))
@@ -402,7 +402,7 @@ const isUrlAuthReadableHttpPath = (pathname: string) => {
 const isUrlAuthWebSocketPath = (pathname: string) => {
   return pathname === '/api/event/ws'
     || pathname === '/api/global/event/ws'
-    || pathname === '/api/openchamber/realtime-proxy/ws'
+    || pathname === '/api/ohpichamber/realtime-proxy/ws'
     || pathname === '/api/terminal/ws'
     || pathname === '/api/dictation/ws'
     || pathname === '/api/dev-tunnel'
@@ -460,10 +460,10 @@ const normalizePassword = (candidate: UiAuthOptions['password']) => {
 
 const isTrustedDeviceRequest = (value: AuthInput['trustDevice']) => value === true;
 
-const OPENCHAMBER_DATA_DIR = process.env.OPENCHAMBER_DATA_DIR
-  ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+const OHPICHAMBER_DATA_DIR = process.env.OHPICHAMBER_DATA_DIR
+  ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
   : path.join(os.homedir(), '.config', 'ohpichamber');
-const JWT_SECRET_FILE = path.join(OPENCHAMBER_DATA_DIR, 'jwt-secret');
+const JWT_SECRET_FILE = path.join(OHPICHAMBER_DATA_DIR, 'jwt-secret');
 
 function getOrCreateJwtSecret() {
   const envSecret = process.env.OPENCODE_JWT_SECRET;
@@ -481,7 +481,7 @@ function getOrCreateJwtSecret() {
 
   const secret = crypto.randomBytes(32).toString('hex');
   try {
-    fs.mkdirSync(OPENCHAMBER_DATA_DIR, { recursive: true });
+    fs.mkdirSync(OHPICHAMBER_DATA_DIR, { recursive: true });
     fs.writeFileSync(JWT_SECRET_FILE, secret, { mode: 0o600 });
     console.log('[JWT] Generated and persisted the Host session signing secret');
   } catch {
@@ -498,7 +498,7 @@ function persistJwtSecret(secret: string) {
     throw error;
   }
 
-  fs.mkdirSync(OPENCHAMBER_DATA_DIR, { recursive: true });
+  fs.mkdirSync(OHPICHAMBER_DATA_DIR, { recursive: true });
   fs.writeFileSync(JWT_SECRET_FILE, secret, { mode: 0o600 });
   return new TextEncoder().encode(secret);
 }

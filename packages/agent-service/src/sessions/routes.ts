@@ -11,7 +11,7 @@ import {
  type SubagentTranscriptResponse,
  type SubagentTreeCostResponse,
  type SessionToolsCatalog,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { WorkerOperationError } from '../supervisor/workers.ts';
 import type { SessionRegistry } from './registry.ts';
 

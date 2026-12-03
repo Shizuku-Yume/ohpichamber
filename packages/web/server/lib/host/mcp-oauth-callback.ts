@@ -1,4 +1,4 @@
-import * as C from '@openchamber/agent-contract';
+import * as C from '@ohpichamber/agent-contract';
 import { isString } from '../shared/guards.js';
 import type { Query } from '../shared/http-contracts.js';
 

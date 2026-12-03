@@ -1,4 +1,4 @@
-import type { JsonValue, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { JsonValue, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import type { ToolPopupContent } from '../../types';
 

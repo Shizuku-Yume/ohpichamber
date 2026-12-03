@@ -197,7 +197,7 @@ describe('dictation runtime', () => {
         socket.write(`HTTP/1.1 ${status} ${message}\r\n\r\n`);
         socket.destroy();
       },
-      modelsDir: path.join(os.tmpdir(), 'openchamber-dictation-runtime-test'),
+      modelsDir: path.join(os.tmpdir(), 'ohpichamber-dictation-runtime-test'),
       service: fakeService,
     });
   });

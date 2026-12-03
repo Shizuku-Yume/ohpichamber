@@ -1,6 +1,6 @@
 
 import * as gitHttp from './gitApiHttp';
-import type { CompletionResult } from '@openchamber/agent-contract';
+import type { CompletionResult } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { mapWithConcurrency } from './concurrency';
 import { SmallModelCompletionError, requestSmallModel, type SmallModelRequest } from './smallModelRequest';

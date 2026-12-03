@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { Window } from 'happy-dom';
 import type { Root } from 'react-dom/client';
 import type { StoreApi } from 'zustand';
-import type { Session, AdvisorYieldedEvent } from '@openchamber/agent-contract';
+import type { Session, AdvisorYieldedEvent } from '@ohpichamber/agent-contract';
 import type { RuntimeAPIs } from '@/lib/api/types';
 import type { DirectoryStore } from '@/sync/child-store';
 

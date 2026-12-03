@@ -17,17 +17,17 @@
 		8E7A4F1A2C4B4C749E0A1001 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8E7A4F192C4B4C749E0A1001 /* AppIcon.icon */; };
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
 		D0A2000000000000000000B1 /* WidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A1 /* WidgetShared.swift */; };
-		D0A2000000000000000000B2 /* OpenChamberWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A2 /* OpenChamberWidgets.swift */; };
-		D0A2000000000000000000B3 /* OpenChamberControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A3 /* OpenChamberControl.swift */; };
+		D0A2000000000000000000B2 /* OhPiChamberWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A2 /* OhPiChamberWidgets.swift */; };
+		D0A2000000000000000000B3 /* OhPiChamberControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A3 /* OhPiChamberControl.swift */; };
 		D0A2000000000000000000B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A4 /* Assets.xcassets */; };
-		D0A2000000000000000000B5 /* OpenChamberWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A7 /* OpenChamberWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		D0A2000000000000000000B6 /* OpenChamberControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A3 /* OpenChamberControl.swift */; };
+		D0A2000000000000000000B5 /* OhPiChamberWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A7 /* OhPiChamberWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D0A2000000000000000000B6 /* OhPiChamberControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000A3 /* OhPiChamberControl.swift */; };
 		D0B2000000000000000000B1 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B1000000000000000000A1 /* NotificationService.swift */; };
 		D0B2000000000000000000B2 /* PushClearing.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B1000000000000000000A4 /* PushClearing.swift */; };
 		D0B2000000000000000000B3 /* PushClearing.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B1000000000000000000A4 /* PushClearing.swift */; };
-		D0B2000000000000000000B5 /* OpenChamberNotificationService.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = D0B1000000000000000000A7 /* OpenChamberNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D0B2000000000000000000B5 /* OhPiChamberNotificationService.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = D0B1000000000000000000A7 /* OhPiChamberNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D0C2000000000000000000B1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D0C1000000000000000000A1 /* PrivacyInfo.xcprivacy */; };
-		D0E2000000000000000000B1 /* OpenChamberAppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E1000000000000000000A1 /* OpenChamberAppShortcuts.swift */; };
+		D0E2000000000000000000B1 /* OhPiChamberAppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E1000000000000000000A1 /* OhPiChamberAppShortcuts.swift */; };
 		D0E2000000000000000000B2 /* ShortcutRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E1000000000000000000A2 /* ShortcutRequests.swift */; };
 		D0F2000000000000000000B1 /* RuntimeWebSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0F1000000000000000000A1 /* RuntimeWebSocket.swift */; };
 		D0F2000000000000000000B2 /* RuntimeWebSocketTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0F1000000000000000000A2 /* RuntimeWebSocketTask.swift */; };
@@ -49,14 +49,14 @@
 			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = D0A4000000000000000000D1;
-			remoteInfo = OpenChamberWidget;
+			remoteInfo = OhPiChamberWidget;
 		};
 		D0B4000000000000000000D3 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = D0B4000000000000000000D1;
-			remoteInfo = OpenChamberNotificationService;
+			remoteInfo = OhPiChamberNotificationService;
 		};
 		E0A4000000000000000000D3 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -74,8 +74,8 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				D0A2000000000000000000B5 /* OpenChamberWidget.appex in Embed App Extensions */,
-				D0B2000000000000000000B5 /* OpenChamberNotificationService.appex in Embed App Extensions */,
+				D0A2000000000000000000B5 /* OhPiChamberWidget.appex in Embed App Extensions */,
+				D0B2000000000000000000B5 /* OhPiChamberNotificationService.appex in Embed App Extensions */,
 				E0A2000000000000000000B5 /* OhPiChamberShare.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
@@ -97,19 +97,19 @@
 		AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
 		D0A1000000000000000000A1 /* WidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetShared.swift; sourceTree = "<group>"; };
-		D0A1000000000000000000A2 /* OpenChamberWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenChamberWidgets.swift; sourceTree = "<group>"; };
-		D0A1000000000000000000A3 /* OpenChamberControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenChamberControl.swift; sourceTree = "<group>"; };
+		D0A1000000000000000000A2 /* OhPiChamberWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OhPiChamberWidgets.swift; sourceTree = "<group>"; };
+		D0A1000000000000000000A3 /* OhPiChamberControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OhPiChamberControl.swift; sourceTree = "<group>"; };
 		D0A1000000000000000000A4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D0A1000000000000000000A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		D0A1000000000000000000A6 /* OpenChamberWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OpenChamberWidget.entitlements; sourceTree = "<group>"; };
-		D0A1000000000000000000A7 /* OpenChamberWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OpenChamberWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0A1000000000000000000A6 /* OhPiChamberWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OhPiChamberWidget.entitlements; sourceTree = "<group>"; };
+		D0A1000000000000000000A7 /* OhPiChamberWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OhPiChamberWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D0B1000000000000000000A1 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		D0B1000000000000000000A4 /* PushClearing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushClearing.swift; sourceTree = "<group>"; };
 		D0B1000000000000000000A2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		D0B1000000000000000000A3 /* OpenChamberNotificationService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OpenChamberNotificationService.entitlements; sourceTree = "<group>"; };
-		D0B1000000000000000000A7 /* OpenChamberNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OpenChamberNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0B1000000000000000000A3 /* OhPiChamberNotificationService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OhPiChamberNotificationService.entitlements; sourceTree = "<group>"; };
+		D0B1000000000000000000A7 /* OhPiChamberNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OhPiChamberNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D0C1000000000000000000A1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		D0E1000000000000000000A1 /* OpenChamberAppShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenChamberAppShortcuts.swift; sourceTree = "<group>"; };
+		D0E1000000000000000000A1 /* OhPiChamberAppShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OhPiChamberAppShortcuts.swift; sourceTree = "<group>"; };
 		D0E1000000000000000000A2 /* ShortcutRequests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRequests.swift; sourceTree = "<group>"; };
 		D0F1000000000000000000A1 /* RuntimeWebSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeWebSocket.swift; sourceTree = "<group>"; };
 		D0F1000000000000000000A2 /* RuntimeWebSocketTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeWebSocketTask.swift; sourceTree = "<group>"; };
@@ -186,8 +186,8 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
-				D0A6000000000000000000F1 /* OpenChamberWidget */,
-				D0B6000000000000000000F1 /* OpenChamberNotificationService */,
+				D0A6000000000000000000F1 /* OhPiChamberWidget */,
+				D0B6000000000000000000F1 /* OhPiChamberNotificationService */,
 				E0A6000000000000000000F1 /* OhPiChamberShare */,
 				504EC3051FED79650016851F /* Products */,
 				7F8756D8B27F46E3366F6CEA /* Pods */,
@@ -199,8 +199,8 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
-				D0A1000000000000000000A7 /* OpenChamberWidget.appex */,
-				D0B1000000000000000000A7 /* OpenChamberNotificationService.appex */,
+				D0A1000000000000000000A7 /* OhPiChamberWidget.appex */,
+				D0B1000000000000000000A7 /* OhPiChamberNotificationService.appex */,
 				E0A1000000000000000000A7 /* OhPiChamberShare.appex */,
 			);
 			name = Products;
@@ -211,7 +211,7 @@
 			children = (
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
-				D0E1000000000000000000A1 /* OpenChamberAppShortcuts.swift */,
+				D0E1000000000000000000A1 /* OhPiChamberAppShortcuts.swift */,
 				D0E1000000000000000000A2 /* ShortcutRequests.swift */,
 				D0F1000000000000000000A1 /* RuntimeWebSocket.swift */,
 				D0F1000000000000000000A2 /* RuntimeWebSocketTask.swift */,
@@ -241,28 +241,28 @@
 			name = Pods;
 			sourceTree = "<group>";
 		};
-		D0A6000000000000000000F1 /* OpenChamberWidget */ = {
+		D0A6000000000000000000F1 /* OhPiChamberWidget */ = {
 			isa = PBXGroup;
 			children = (
 				D0A1000000000000000000A1 /* WidgetShared.swift */,
-				D0A1000000000000000000A2 /* OpenChamberWidgets.swift */,
-				D0A1000000000000000000A3 /* OpenChamberControl.swift */,
+				D0A1000000000000000000A2 /* OhPiChamberWidgets.swift */,
+				D0A1000000000000000000A3 /* OhPiChamberControl.swift */,
 				D0A1000000000000000000A4 /* Assets.xcassets */,
 				D0A1000000000000000000A5 /* Info.plist */,
-				D0A1000000000000000000A6 /* OpenChamberWidget.entitlements */,
+				D0A1000000000000000000A6 /* OhPiChamberWidget.entitlements */,
 			);
-			path = OpenChamberWidget;
+			path = OhPiChamberWidget;
 			sourceTree = "<group>";
 		};
-		D0B6000000000000000000F1 /* OpenChamberNotificationService */ = {
+		D0B6000000000000000000F1 /* OhPiChamberNotificationService */ = {
 			isa = PBXGroup;
 			children = (
 				D0B1000000000000000000A1 /* NotificationService.swift */,
 				D0B1000000000000000000A4 /* PushClearing.swift */,
 				D0B1000000000000000000A2 /* Info.plist */,
-				D0B1000000000000000000A3 /* OpenChamberNotificationService.entitlements */,
+				D0B1000000000000000000A3 /* OhPiChamberNotificationService.entitlements */,
 			);
-			path = OpenChamberNotificationService;
+			path = OhPiChamberNotificationService;
 			sourceTree = "<group>";
 		};
 		E0A6000000000000000000F1 /* OhPiChamberShare */ = {
@@ -303,9 +303,9 @@
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
 		};
-		D0A4000000000000000000D1 /* OpenChamberWidget */ = {
+		D0A4000000000000000000D1 /* OhPiChamberWidget */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = D0A5000000000000000000E1 /* Build configuration list for PBXNativeTarget "OpenChamberWidget" */;
+			buildConfigurationList = D0A5000000000000000000E1 /* Build configuration list for PBXNativeTarget "OhPiChamberWidget" */;
 			buildPhases = (
 				D0A3000000000000000000C1 /* Sources */,
 				D0A3000000000000000000C2 /* Frameworks */,
@@ -315,14 +315,14 @@
 			);
 			dependencies = (
 			);
-			name = OpenChamberWidget;
-			productName = OpenChamberWidget;
-			productReference = D0A1000000000000000000A7 /* OpenChamberWidget.appex */;
+			name = OhPiChamberWidget;
+			productName = OhPiChamberWidget;
+			productReference = D0A1000000000000000000A7 /* OhPiChamberWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		D0B4000000000000000000D1 /* OpenChamberNotificationService */ = {
+		D0B4000000000000000000D1 /* OhPiChamberNotificationService */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = D0B5000000000000000000E1 /* Build configuration list for PBXNativeTarget "OpenChamberNotificationService" */;
+			buildConfigurationList = D0B5000000000000000000E1 /* Build configuration list for PBXNativeTarget "OhPiChamberNotificationService" */;
 			buildPhases = (
 				D0B3000000000000000000C1 /* Sources */,
 				D0B3000000000000000000C2 /* Frameworks */,
@@ -331,9 +331,9 @@
 			);
 			dependencies = (
 			);
-			name = OpenChamberNotificationService;
-			productName = OpenChamberNotificationService;
-			productReference = D0B1000000000000000000A7 /* OpenChamberNotificationService.appex */;
+			name = OhPiChamberNotificationService;
+			productName = OhPiChamberNotificationService;
+			productReference = D0B1000000000000000000A7 /* OhPiChamberNotificationService.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 		E0A4000000000000000000D1 /* OhPiChamberShare */ = {
@@ -411,8 +411,8 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
-				D0A4000000000000000000D1 /* OpenChamberWidget */,
-				D0B4000000000000000000D1 /* OpenChamberNotificationService */,
+				D0A4000000000000000000D1 /* OhPiChamberWidget */,
+				D0B4000000000000000000D1 /* OhPiChamberNotificationService */,
 				E0A4000000000000000000D1 /* OhPiChamberShare */,
 			);
 		};
@@ -487,8 +487,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
-				D0A2000000000000000000B6 /* OpenChamberControl.swift in Sources */,
-				D0E2000000000000000000B1 /* OpenChamberAppShortcuts.swift in Sources */,
+				D0A2000000000000000000B6 /* OhPiChamberControl.swift in Sources */,
+				D0E2000000000000000000B1 /* OhPiChamberAppShortcuts.swift in Sources */,
 				D0E2000000000000000000B2 /* ShortcutRequests.swift in Sources */,
 				D0F2000000000000000000B1 /* RuntimeWebSocket.swift in Sources */,
 				D0F2000000000000000000B2 /* RuntimeWebSocketTask.swift in Sources */,
@@ -506,8 +506,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				D0A2000000000000000000B1 /* WidgetShared.swift in Sources */,
-				D0A2000000000000000000B2 /* OpenChamberWidgets.swift in Sources */,
-				D0A2000000000000000000B3 /* OpenChamberControl.swift in Sources */,
+				D0A2000000000000000000B2 /* OhPiChamberWidgets.swift in Sources */,
+				D0A2000000000000000000B3 /* OhPiChamberControl.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -535,12 +535,12 @@
 /* Begin PBXTargetDependency section */
 		D0A4000000000000000000D2 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = D0A4000000000000000000D1 /* OpenChamberWidget */;
+			target = D0A4000000000000000000D1 /* OhPiChamberWidget */;
 			targetProxy = D0A4000000000000000000D3 /* PBXContainerItemProxy */;
 		};
 		D0B4000000000000000000D2 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = D0B4000000000000000000D1 /* OpenChamberNotificationService */;
+			target = D0B4000000000000000000D1 /* OhPiChamberNotificationService */;
 			targetProxy = D0B4000000000000000000D3 /* PBXContainerItemProxy */;
 		};
 		E0A4000000000000000000D2 /* PBXTargetDependency */ = {
@@ -768,12 +768,12 @@
 		D0A5000000000000000000E2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = OpenChamberWidget/OpenChamberWidget.entitlements;
+				CODE_SIGN_ENTITLEMENTS = OhPiChamberWidget/OhPiChamberWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5J7WJGPA2Q;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = OpenChamberWidget/Info.plist;
+				INFOPLIST_FILE = OhPiChamberWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -781,7 +781,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.ohpichamber.app.OpenChamberWidget;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.ohpichamber.app.OhPiChamberWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -793,12 +793,12 @@
 		D0A5000000000000000000E3 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = OpenChamberWidget/OpenChamberWidget.entitlements;
+				CODE_SIGN_ENTITLEMENTS = OhPiChamberWidget/OhPiChamberWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5J7WJGPA2Q;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = OpenChamberWidget/Info.plist;
+				INFOPLIST_FILE = OhPiChamberWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -806,7 +806,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.ohpichamber.app.OpenChamberWidget;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.ohpichamber.app.OhPiChamberWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -817,12 +817,12 @@
 		D0B5000000000000000000E2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = OpenChamberNotificationService/OpenChamberNotificationService.entitlements;
+				CODE_SIGN_ENTITLEMENTS = OhPiChamberNotificationService/OhPiChamberNotificationService.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5J7WJGPA2Q;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = OpenChamberNotificationService/Info.plist;
+				INFOPLIST_FILE = OhPiChamberNotificationService/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.5;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -830,7 +830,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.ohpichamber.app.OpenChamberNotificationService;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.ohpichamber.app.OhPiChamberNotificationService;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -842,12 +842,12 @@
 		D0B5000000000000000000E3 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = OpenChamberNotificationService/OpenChamberNotificationService.entitlements;
+				CODE_SIGN_ENTITLEMENTS = OhPiChamberNotificationService/OhPiChamberNotificationService.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5J7WJGPA2Q;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = OpenChamberNotificationService/Info.plist;
+				INFOPLIST_FILE = OhPiChamberNotificationService/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.5;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -855,7 +855,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.ohpichamber.app.OpenChamberNotificationService;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.ohpichamber.app.OhPiChamberNotificationService;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -935,7 +935,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		D0A5000000000000000000E1 /* Build configuration list for PBXNativeTarget "OpenChamberWidget" */ = {
+		D0A5000000000000000000E1 /* Build configuration list for PBXNativeTarget "OhPiChamberWidget" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				D0A5000000000000000000E2 /* Debug */,
@@ -944,7 +944,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		D0B5000000000000000000E1 /* Build configuration list for PBXNativeTarget "OpenChamberNotificationService" */ = {
+		D0B5000000000000000000E1 /* Build configuration list for PBXNativeTarget "OhPiChamberNotificationService" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				D0B5000000000000000000E2 /* Debug */,

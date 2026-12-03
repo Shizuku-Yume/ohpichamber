@@ -84,8 +84,8 @@ export const pinnedRelayUrl = () => {
   return raw && isValidRelayUrl(raw) ? raw.trim() : null;
 };
 
-const RELAY_BLOCKED_ERROR = 'In enterprise mode the relay runs on your own endpoint: set relayUrl in the policy file or OPENCHAMBER_RELAY_URL to a self-hosted relay.';
-const RELAY_UNCONFIGURED_ERROR = 'No relay URL is configured. Set OPENCHAMBER_RELAY_URL, relayUrl in the policy file, or privateRelay.relayUrl in settings.json.';
+const RELAY_BLOCKED_ERROR = 'In enterprise mode the relay runs on your own endpoint: set relayUrl in the policy file or OHPICHAMBER_RELAY_URL to a self-hosted relay.';
+const RELAY_UNCONFIGURED_ERROR = 'No relay URL is configured. Set OHPICHAMBER_RELAY_URL, relayUrl in the policy file, or privateRelay.relayUrl in settings.json.';
 export const relayBlockedByEnterprise = () => isEnterpriseMode() && pinnedRelayUrl() === null;
 
 export const createRelayService = ({
@@ -377,7 +377,7 @@ export const createRelayService = ({
   const registerRoutes = (app: Application, server: Pick<Server, 'prependListener'>) => {
     server.prependListener('request', consumeRelayProof);
     server.prependListener('upgrade', consumeRelayProof);
-    app.get('/api/openchamber/relay/status', async (_req, res) => {
+    app.get('/api/ohpichamber/relay/status', async (_req, res) => {
       try {
         res.json(await getStatus());
       } catch (error) {
@@ -385,7 +385,7 @@ export const createRelayService = ({
       }
     });
 
-    app.post('/api/openchamber/relay/enable', express.json({ limit: '16kb' }), async (req, res) => {
+    app.post('/api/ohpichamber/relay/enable', express.json({ limit: '16kb' }), async (req, res) => {
       if (relayBlockedByEnterprise()) {
         return res.status(403).json({ error: RELAY_BLOCKED_ERROR, code: 'enterprise_mode' });
       }
@@ -413,7 +413,7 @@ export const createRelayService = ({
       }
     });
 
-    app.post('/api/openchamber/relay/reset-identity', async (_req, res) => {
+    app.post('/api/ohpichamber/relay/reset-identity', async (_req, res) => {
       try {
         await resetIdentity();
         res.json(await getStatus());
@@ -422,7 +422,7 @@ export const createRelayService = ({
       }
     });
 
-    app.post('/api/openchamber/relay/disable', async (_req, res) => {
+    app.post('/api/ohpichamber/relay/disable', async (_req, res) => {
       try {
         const current = await readConfig();
         await writeConfig({ enabled: false, relayUrl: current.relayUrl });

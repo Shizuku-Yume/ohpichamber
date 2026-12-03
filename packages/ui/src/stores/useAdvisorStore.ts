@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AdvisorNote, AdvisorYieldedEvent } from '@openchamber/agent-contract';
+import type { AdvisorNote, AdvisorYieldedEvent } from '@ohpichamber/agent-contract';
 import { compareCounters, mergeAdvisorNotes } from '@/sync/event-reducer';
 
 interface AdvisorState {

@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { ApprovalRequestSchema, CounterSchema, DisplayPathSchema, EntityIdSchema, JsonValueSchema, RuntimeSessionSchema } from '@openchamber/agent-contract';
+import { ApprovalRequestSchema, CounterSchema, DisplayPathSchema, EntityIdSchema, JsonValueSchema, RuntimeSessionSchema } from '@ohpichamber/agent-contract';
 import { WorkerBootstrapSchema } from '../protocol.ts';
 export { WorkerBootstrapSchema } from '../protocol.ts';
 
@@ -9,7 +9,7 @@ import { HostActionRequestSchema, HostActionResultSchema, type HostActionRequest
 export { HostActionResultSchema } from '../host-action-protocol.ts';
 export type { HostActionRequest, HostActionResult } from '../host-action-protocol.ts';
 export const hostActionTimeoutMs = (request: HostActionRequest): number | undefined =>
-  request.toolName === 'openchamber_secret' && request.action === 'secret.run' ? undefined : 120_000;
+  request.toolName === 'ohpichamber_secret' && request.action === 'secret.run' ? undefined : 120_000;
 export const CapturedHostBootstrapScopeSchema = z.strictObject({
   rootSessionId: EntityIdSchema, projectId: EntityIdSchema, workspaceId: EntityIdSchema,
   cwd: PrivatePathSchema, agentDirectory: PrivatePathSchema, agentDirectoryId: EntityIdSchema.optional(),

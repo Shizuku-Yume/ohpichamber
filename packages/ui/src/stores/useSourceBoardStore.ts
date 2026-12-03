@@ -5,7 +5,7 @@ import type { RepositoryReferenceKind } from '@/lib/api/types';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { createDeferredSafeJSONStorage } from './utils/safeStorage';
 
-const SOURCE_BOARD_STORAGE_KEY = 'openchamber.source-board';
+const SOURCE_BOARD_STORAGE_KEY = 'ohpichamber.source-board';
 
 export type SourceBoardTab = 'repository' | `tracker:${string}`;
 

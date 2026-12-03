@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { getToolFileChanges, getPrimaryToolPath } from './toolDiffUtils';
 import { describeToolCall } from '@/lib/toolPresentation';
 

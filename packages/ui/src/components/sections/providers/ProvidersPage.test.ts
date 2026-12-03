@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Provider, ProviderAccounts, ProviderOAuthMethods } from '@openchamber/agent-contract';
+import type { Provider, ProviderAccounts, ProviderOAuthMethods } from '@ohpichamber/agent-contract';
 import {
   getProviderCardStatus,
   getProviderEnvironment,

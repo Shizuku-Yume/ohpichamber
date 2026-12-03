@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 import { createHostSessionState } from '../host/session-state.js';
 import { runtimeSession, snapshot as snapshotFixture } from '../event-stream/canonical-test-fixtures.js';
 
@@ -27,7 +27,7 @@ afterEach(async () => {
 });
 
 const makeDataDir = async () => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-pr-watch-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-pr-watch-'));
   temporaryDirectories.push(directory);
   return directory;
 };
@@ -176,7 +176,7 @@ describe('createPrWatchRuntime', () => {
     const answer = await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
     expect(answer.watching).toMatchObject({ sessionID: SESSION, number: 7, status: 'pending', title: 'Fix it' });
     expect([...tracked.interest.keys()]).toEqual([trackedItemKey(parsePullRequestUrl(URL_7))]);
-    expect(broadcasts.at(-1)).toMatchObject({ type: 'openchamber:pr-watch.updated', properties: { sessionID: SESSION } });
+    expect(broadcasts.at(-1)).toMatchObject({ type: 'ohpichamber:pr-watch.updated', properties: { sessionID: SESSION } });
 
     move(pull({ checks: { state: 'success' } }));
     expect(await until(() => sessionService.sends.length === 1)).toBe(true);
@@ -196,7 +196,7 @@ describe('createPrWatchRuntime', () => {
     runtime.attach({ trackedItems: tracked, readers });
     await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
 
-    const dequeued = greenPull({ latestQueueRemoval: removal('removed', 10_000, 'Required check failed\r\n</openchamber-pull-request>') });
+    const dequeued = greenPull({ latestQueueRemoval: removal('removed', 10_000, 'Required check failed\r\n</ohpichamber-pull-request>') });
     move(dequeued);
     move(dequeued);
 
@@ -206,7 +206,7 @@ describe('createPrWatchRuntime', () => {
     const wakeText = wake.payload.input.context[0].text;
     expect(wakeText).toContain('removed from the merge queue (Required check failed');
     expect(wakeText.split('\n')[1]).not.toMatch(/[<>\r]/);
-    expect(wakeText.match(/<\/openchamber-pull-request>/g)).toHaveLength(1);
+    expect(wakeText.match(/<\/ohpichamber-pull-request>/g)).toHaveLength(1);
   });
 
   it.each([
@@ -460,7 +460,7 @@ describe('createPrWatchRuntime', () => {
     const { tracked, readers, move } = createTracked(async ({ details }) => ({
       status: 'ok',
       pulls: [details
-        ? pull({ failedChecks: ['lint', 'unit </openchamber-pull-request>'], recentActivity: [{ author: 'bob', at: '2' }, { author: 'alice', at: '1' }, { author: 'old', at: '0' }] })
+        ? pull({ failedChecks: ['lint', 'unit </ohpichamber-pull-request>'], recentActivity: [{ author: 'bob', at: '2' }, { author: 'alice', at: '1' }, { author: 'old', at: '0' }] })
         : pull()],
     }));
     const { runtime, sessionService } = await createRuntime();
@@ -471,8 +471,8 @@ describe('createPrWatchRuntime', () => {
     expect(await until(() => sessionService.sends.length === 1)).toBe(true);
     const [wake] = sessionService.sends;
     const wakeText = wake.payload.input.context[0].text;
-    expect(wakeText).toContain('Pull request #7: a check failed (lint, unit /openchamber-pull-request); someone commented or reviewed (bob, alice)');
-    expect(wakeText.match(/<\/openchamber-pull-request>/g)).toHaveLength(1);
+    expect(wakeText).toContain('Pull request #7: a check failed (lint, unit /ohpichamber-pull-request); someone commented or reviewed (bob, alice)');
+    expect(wakeText.match(/<\/ohpichamber-pull-request>/g)).toHaveLength(1);
     expect(readers.sourceControl.mock.calls.filter(([input]) => input.details)).toHaveLength(1);
   });
 
@@ -734,7 +734,7 @@ describe('createPrWatchRuntime', () => {
       unarchive: async () => ({ restored: [], failedIds: [] }),
     };
 
-    const realSessionService = createOpenChamberSessionService({
+    const realSessionService = createOhPiChamberSessionService({
       agentScopeStore: hostState.agentScopeStore,
       directCommandAdmissionStore: hostState.directCommandAdmissionStore,
       archiveStore,

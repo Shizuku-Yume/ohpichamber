@@ -8,8 +8,8 @@ import {
 } from './updater-feed.mjs';
 
 const overrideEnvironment = {
-  OPENCHAMBER_E2E: '1',
-  OPENCHAMBER_UPDATER_E2E_URL: 'http://127.0.0.1:49152/updates/',
+  OHPICHAMBER_E2E: '1',
+  OHPICHAMBER_UPDATER_E2E_URL: 'http://127.0.0.1:49152/updates/',
 };
 
 test('production updater feed is the fork releases repository', () => {
@@ -26,9 +26,9 @@ test('every build reads the production feed unless all E2E gates hold', () => {
   const cases = [
     {},
     { environment: overrideEnvironment },
-    { environment: { OPENCHAMBER_E2E: '1' }, testBuild: true },
+    { environment: { OHPICHAMBER_E2E: '1' }, testBuild: true },
     {
-      environment: { OPENCHAMBER_UPDATER_E2E_URL: overrideEnvironment.OPENCHAMBER_UPDATER_E2E_URL },
+      environment: { OHPICHAMBER_UPDATER_E2E_URL: overrideEnvironment.OHPICHAMBER_UPDATER_E2E_URL },
       testBuild: true,
     },
     { environment: overrideEnvironment, testBuild: false },
@@ -68,7 +68,7 @@ test('uses a generic feed only when every test-only gate is valid', () => {
 test('invalid URLs fall back to the production feed even with both test gates', () => {
   for (const url of ['https://example.com/feed', 'http://localhost/feed', '']) {
     assert.equal(resolveUpdaterFeed({
-      environment: { ...overrideEnvironment, OPENCHAMBER_UPDATER_E2E_URL: url },
+      environment: { ...overrideEnvironment, OHPICHAMBER_UPDATER_E2E_URL: url },
       testBuild: true,
     }), PRODUCTION_UPDATER_FEED);
   }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Serializable } from 'node:child_process';
 import { z } from 'zod';
-import { CounterSchema, EntityIdSchema } from '@openchamber/agent-contract';
+import { CounterSchema, EntityIdSchema } from '@ohpichamber/agent-contract';
 import { HostPermissionModeReplySchema, HostPermissionVerdictSchema, type HostPermissionEvaluateRequest, type HostPermissionModeLoadRequest } from '../supervisor/host-protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import type { ApprovalPolicyCommit, ApprovalPolicyLoad } from './manager.ts';

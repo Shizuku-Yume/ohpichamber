@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { isVSCodeRuntime } from '@/lib/desktop';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { fetchReceivedPage, fetchReceivedPagesConfig, type ReceivedPage } from '@/lib/received-pages/api';
 import { isSharingTurnedOff, SharePageRequestError } from '@/lib/share-pages/api';
@@ -54,7 +54,7 @@ export function useReceivedPage(receivedId: string | null) {
     if (!receivedId || isVSCodeRuntime()) return;
     void reload();
     let connected = false;
-    return subscribeOpenchamberEvents((event) => {
+    return subscribeOhpichamberEvents((event) => {
       if (event.type === 'event-stream-ready') {
         if (connected) void reload();
         connected = true;

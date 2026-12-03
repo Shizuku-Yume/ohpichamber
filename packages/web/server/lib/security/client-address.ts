@@ -26,7 +26,7 @@ let trustedProxySource: string | null = null;
 let trustedProxies = new net.BlockList();
 
 const configuredProxies = () => {
-  const source = process.env.OPENCHAMBER_TRUSTED_PROXIES ?? '';
+  const source = process.env.OHPICHAMBER_TRUSTED_PROXIES ?? '';
   if (source === trustedProxySource) return trustedProxies;
   const list = new net.BlockList();
   for (const entry of source.split(',')) {

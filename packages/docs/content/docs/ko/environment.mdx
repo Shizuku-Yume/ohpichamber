@@ -20,23 +20,23 @@ OhPiChamber는 시작할 때 이 변수들을 읽습니다. 시작 서비스는 
 
 ## OhPiChamber 서버
 
-### `OPENCHAMBER_HOST`
+### `OHPICHAMBER_HOST`
 
 OhPiChamber 웹 서버가 바인딩할 주소입니다. 다른 컴퓨터에서 접속해야 하면 `0.0.0.0`을 사용하세요.
 
-### `OPENCHAMBER_LAN_URL`
+### `OHPICHAMBER_LAN_URL`
 
 네트워크의 다른 기기가 OhPiChamber에 접속할 주소입니다(예: `http://192.168.1.20:3000`). 페어링 링크와 QR 코드는 OhPiChamber가 직접 감지한 주소 대신 이 주소를 사용합니다. 감지가 틀릴 때 설정하세요. 예를 들어 Docker에서는 OhPiChamber가 컨테이너 내부 주소만 볼 수 있습니다.
 
-### `OPENCHAMBER_UI_PASSWORD`
+### `OHPICHAMBER_UI_PASSWORD`
 
 브라우저 UI 비밀번호입니다. localhost 밖으로 바인딩하거나 터널, 리버스 프록시를 사용할 때 설정하세요.
 
-### `OPENCHAMBER_UI_SESSION_TTL_HOURS`
+### `OHPICHAMBER_UI_SESSION_TTL_HOURS`
 
 "이 기기 신뢰"가 꺼져 있을 때 브라우저 로그인이 유지되는 시간(시간 단위)입니다. 기본값은 `12`입니다.
 
-### `OPENCHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
+### `OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
 
 신뢰하기로 한 기기에서 로그인이 유지되는 기간(일 단위)입니다. 기본값은 `7`입니다.
 
@@ -44,37 +44,37 @@ OhPiChamber 웹 서버가 바인딩할 주소입니다. 다른 컴퓨터에서 �
 
 Host UI 세션 토큰 서명에 사용하는 시크릿을 바꾸는 레거시 환경 변수 이름입니다. 에이전트 런타임이 아니라 Host 세션 서명을 설정합니다. 이 시크릿은 비공개로 유지하세요. 설정하면 OhPiChamber가 서명 시크릿을 순환할 수 없어 전역 로그아웃을 사용할 수 없습니다.
 
-### `OPENCHAMBER_API_ONLY`
+### `OHPICHAMBER_API_ONLY`
 
 `true` 또는 `1`이면 OhPiChamber를 headless 모드로 시작합니다. 데스크톱과 모바일 클라이언트용 API route는 계속 사용할 수 있지만 브라우저 UI는 제공하지 않습니다.
 
-### `OPENCHAMBER_FRAME_ANCESTORS`
+### `OHPICHAMBER_FRAME_ANCESTORS`
 
 자신의 페이지 안 프레임에 OhPiChamber를 표시할 수 있는 origin을 공백으로 구분해 지정합니다. 예: `https://dash.example.com`. `*`는 모든 사이트를 허용합니다. 기본값에서는 OhPiChamber 자신과 데스크톱·모바일 앱만 임베드할 수 있어, 다른 사이트가 버튼 위에 덮어씌울 수 없습니다.
 
-### `OPENCHAMBER_TRUSTED_PROXIES`
+### `OHPICHAMBER_TRUSTED_PROXIES`
 
 다른 컴퓨터나 다른 컨테이너에서 실행되는 리버스 프록시의 주소를 쉼표로 구분해 지정합니다(예: `192.168.1.10`, `172.18.0.0/16`). OhPiChamber는 실패한 로그인 시도를 클라이언트별로 제한하며, 요청이 이 컴퓨터나 여기에 적은 주소에서 올 때만 `X-Forwarded-For`에서 클라이언트 주소를 읽습니다. 목록에 없는 프록시는 클라이언트 하나로 계산되므로, 한 사람의 실패한 시도 때문에 그 뒤의 모든 사람이 한동안 로그인하지 못할 수 있습니다.
 
-### `OPENCHAMBER_DATA_DIR`
+### `OHPICHAMBER_DATA_DIR`
 
 OhPiChamber 데이터 디렉터리를 바꿉니다. 기본값은 `~/.config/ohpichamber`입니다.
 
 OhPiChamber가 저장하는 모든 것은 이 디렉터리 아래에 있습니다: 설정, 인증, 프로젝트 구성, 테마, 계획, 음성 모델. 사용자 지정 데이터 디렉터리로 시작할 때 누락된 `projects`, `themes`, `speech-models` 폴더는 `~/.config/ohpichamber`에서 한 번 복사됩니다. 사용자 지정 디렉터리에 이미 있는 폴더는 덮어쓰거나 병합하지 않으며 원본은 그대로 유지됩니다.
 
-### `OPENCHAMBER_CHATS_DIR`
+### `OHPICHAMBER_CHATS_DIR`
 
 프로젝트가 없는 채팅을 위해 OhPiChamber가 만드는 관리 대상 채팅 디렉터리의 위치를 변경합니다. 기본값은 `~/.config/ohpichamber/chats`입니다. 기존 채팅은 이동되지 않습니다.
 
-### `OPENCHAMBER_COMPRESS_API`
+### `OHPICHAMBER_COMPRESS_API`
 
 API 응답 압축을 제어합니다. `true` 또는 `1`은 켜고, `false` 또는 `0`은 끕니다.
 
-### `OPENCHAMBER_SKIP_API_COMPRESSION`
+### `OHPICHAMBER_SKIP_API_COMPRESSION`
 
-`true` 또는 `1`이면 API 응답 압축을 끕니다. `OPENCHAMBER_COMPRESS_API`보다 우선합니다.
+`true` 또는 `1`이면 API 응답 압축을 끕니다. `OHPICHAMBER_COMPRESS_API`보다 우선합니다.
 
-### `OPENCHAMBER_VERBOSE_REQUEST_LOGS`
+### `OHPICHAMBER_VERBOSE_REQUEST_LOGS`
 
 `true` 또는 `1`이면 자세한 HTTP request logs를 켭니다.
 
@@ -86,19 +86,19 @@ API 응답 압축을 제어합니다. `true` 또는 `1`은 켜고, `false` 또�
 
 ## Terminal 및 Git
 
-### `OPENCHAMBER_TERMINAL_SHELL`
+### `OHPICHAMBER_TERMINAL_SHELL`
 
 OhPiChamber terminal sessions에서 사용할 shell executable입니다.
 
-### `OPENCHAMBER_GIT_BINARY`
+### `OHPICHAMBER_GIT_BINARY`
 
 OhPiChamber Git 기능에서 사용할 Git executable입니다.
 
 ### `GIT_BINARY`
 
-Git executable의 대체 override입니다. OhPiChamber 전용 설정에는 `OPENCHAMBER_GIT_BINARY`를 권장합니다.
+Git executable의 대체 override입니다. OhPiChamber 전용 설정에는 `OHPICHAMBER_GIT_BINARY`를 권장합니다.
 
-### `OPENCHAMBER_GIT_READ_CACHE_TTL_MS`
+### `OHPICHAMBER_GIT_READ_CACHE_TTL_MS`
 
 Git-backed file reads cache의 TTL이며 단위는 밀리초입니다. 디버깅 중 cache를 끄려면 `0`으로 설정하세요.
 
@@ -108,7 +108,7 @@ Git-backed file reads cache의 TTL이며 단위는 밀리초입니다. 디버깅
 
 OhPiChamber 음성 기능이 OpenAI 자체를 호출할 때 사용하는 API key입니다. 사용자 지정 OpenAI 호환 서버로는 전송되지 않으니, 그 서버에는 설정에서 별도의 키를 지정하세요.
 
-### `OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
+### `OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
 
 `true` 또는 `1`이면 음성 기능에서 원격 OpenAI-compatible base URLs를 허용합니다.
 

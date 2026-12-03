@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, jest, test } from "bun:test"
 import { CanonicalApiError } from "@/api/canonicalClient"
-import type { HistoryPage, SessionSnapshot } from "@openchamber/agent-contract"
+import type { HistoryPage, SessionSnapshot } from "@ohpichamber/agent-contract"
 import { ChildStoreManager } from "./child-store"
 import { SessionMessageLoader, type LoaderConfiguration } from "./session-message-loader"
 import { deferred, nativeApproval, nativeClient, nativeHistory, nativeHostSession, nativeMessage, nativeQuestion, nativeSnapshot } from "./session-message-loader-test-fixtures"
@@ -125,11 +125,15 @@ describe("canonical session snapshot loading", () => {
     const ready = nativeSnapshot()
     let calls = 0
     const snapshots: SessionSnapshot[] = []
-    const { loader } = setup({ client: nativeClient({ getSnapshot: async () => {
-      calls += 1
-      if (calls === 1) return pending.promise
-      return calls === 2 ? cold : ready
-    } }), onSnapshot: (_target, snapshot) => snapshots.push(snapshot) })
+    const { loader } = setup({
+      client: nativeClient({
+        getSnapshot: async () => {
+          calls += 1
+          if (calls === 1) return pending.promise
+          return calls === 2 ? cold : ready
+        }
+      }), onSnapshot: (_target, snapshot) => snapshots.push(snapshot)
+    })
     const initial = loader.ensure(target)
     const recovery = loader.refresh(target, undefined, { recovered: true, requireAvailable: true })
     pending.resolve(cold)
@@ -152,17 +156,19 @@ describe("canonical session snapshot loading", () => {
     const publications: string[][] = []
     store.subscribe(state => { publications.push(state.message[target.sessionId]?.map(message => message.messageId) ?? []) })
     let callbacks = 0
-    loader.configure({ client: nativeClient({ getSnapshot: async () => recovered }), runtimeKey: "runtime-a", onSnapshot: (reportedTarget, snapshot) => {
-      callbacks += 1
-      expect(reportedTarget).toEqual(target)
-      expect(snapshot).toBe(recovered)
-      expect(snapshot.cursor).toBe("epoch-recovered:10000000000000000")
-      expect(store.getState().snapshot[target.sessionId]?.session.epoch).toBe("epoch-recovered")
-      expect(store.getState().sessionCursor[target.sessionId]).toBe(snapshot.cursor)
-      expect(store.getState().message[target.sessionId]).toEqual(recovered.messages)
-      expect(store.getState().permission[target.sessionId]).toEqual(recovered.approvals)
-      expect(store.getState().form[target.sessionId]).toEqual(recovered.questions)
-    } })
+    loader.configure({
+      client: nativeClient({ getSnapshot: async () => recovered }), runtimeKey: "runtime-a", onSnapshot: (reportedTarget, snapshot) => {
+        callbacks += 1
+        expect(reportedTarget).toEqual(target)
+        expect(snapshot).toBe(recovered)
+        expect(snapshot.cursor).toBe("epoch-recovered:10000000000000000")
+        expect(store.getState().snapshot[target.sessionId]?.session.epoch).toBe("epoch-recovered")
+        expect(store.getState().sessionCursor[target.sessionId]).toBe(snapshot.cursor)
+        expect(store.getState().message[target.sessionId]).toEqual(recovered.messages)
+        expect(store.getState().permission[target.sessionId]).toEqual(recovered.approvals)
+        expect(store.getState().form[target.sessionId]).toEqual(recovered.questions)
+      }
+    })
     await loader.refresh(target)
     expect(callbacks).toBe(1)
     expect(publications.every(ids => !ids.includes("old-message"))).toBe(true)
@@ -387,10 +393,14 @@ describe("native history coverage", () => {
     const older = nativeMessage(target.sessionId, "old", 1)
     const requests: Array<{ cursor?: string; leafTurnId?: string; limit?: number } | undefined> = []
     const reportedCursors: string[] = []
-    const { loader, store } = setup({ client: nativeClient({ getSnapshot: async () => snapshot, getHistory: async (_id, options) => {
-      requests.push(options)
-      return options?.cursor ? nativeHistory([older], null, snapshot) : nativeHistory([...snapshot.messages].reverse(), "opaque-history-page", snapshot)
-    } }), onSnapshot: (_target, committed) => reportedCursors.push(committed.cursor) })
+    const { loader, store } = setup({
+      client: nativeClient({
+        getSnapshot: async () => snapshot, getHistory: async (_id, options) => {
+          requests.push(options)
+          return options?.cursor ? nativeHistory([older], null, snapshot) : nativeHistory([...snapshot.messages].reverse(), "opaque-history-page", snapshot)
+        }
+      }), onSnapshot: (_target, committed) => reportedCursors.push(committed.cursor)
+    })
     await loader.ensure(target)
     expect(loader.getSnapshot(target).cursor).toBe("opaque-history-page")
     // The first request is the newest turn window; older records follow its cursor.
@@ -410,11 +420,15 @@ describe("native history coverage", () => {
   test("history failure preserves visible history and cursor and never reports complete", async () => {
     const snapshot = historyWindow()
     let calls = 0
-    const { loader, store } = setup({ client: nativeClient({ getSnapshot: async () => snapshot, getHistory: async () => {
-      calls += 1
-      if (calls > 1) throw new Error("history failed")
-      return nativeHistory(snapshot.messages, "history-older", snapshot)
-    } }) })
+    const { loader, store } = setup({
+      client: nativeClient({
+        getSnapshot: async () => snapshot, getHistory: async () => {
+          calls += 1
+          if (calls > 1) throw new Error("history failed")
+          return nativeHistory(snapshot.messages, "history-older", snapshot)
+        }
+      })
+    })
     await loader.ensure(target)
     const messages = store.getState().message[target.sessionId]
     await loader.loadOlder(target)
@@ -428,12 +442,16 @@ describe("native history coverage", () => {
     for (const mismatch of ["branchId", "branchVersion"] as const) {
       const snapshot = historyWindow()
       let calls = 0
-      const { loader, store } = setup({ client: nativeClient({ getSnapshot: async () => snapshot, getHistory: async () => {
-        calls += 1
-        const page = nativeHistory(calls === 1 ? snapshot.messages : [nativeMessage(target.sessionId, "wrong-branch", 0)], "history-next", snapshot)
-        if (calls > 1) page.branch = { ...page.branch, [mismatch]: mismatch === "branchId" ? "branch-b" : "2" }
-        return page
-      } }) })
+      const { loader, store } = setup({
+        client: nativeClient({
+          getSnapshot: async () => snapshot, getHistory: async () => {
+            calls += 1
+            const page = nativeHistory(calls === 1 ? snapshot.messages : [nativeMessage(target.sessionId, "wrong-branch", 0)], "history-next", snapshot)
+            if (calls > 1) page.branch = { ...page.branch, [mismatch]: mismatch === "branchId" ? "branch-b" : "2" }
+            return page
+          }
+        })
+      })
       await loader.ensure(target)
       const before = store.getState()
       await loader.loadOlder(target)
@@ -506,10 +524,14 @@ describe("native history coverage", () => {
   test("loadComplete walks history to real terminal coverage", async () => {
     const snapshot = historyWindow()
     const cursors: Array<string | undefined> = []
-    const { loader } = setup({ client: nativeClient({ getSnapshot: async () => snapshot, getHistory: async (_id, options) => {
-      cursors.push(options?.cursor)
-      return options?.cursor ? nativeHistory([nativeMessage(target.sessionId, "oldest", 0)], null, snapshot) : nativeHistory(snapshot.messages, "older", snapshot)
-    } }) })
+    const { loader } = setup({
+      client: nativeClient({
+        getSnapshot: async () => snapshot, getHistory: async (_id, options) => {
+          cursors.push(options?.cursor)
+          return options?.cursor ? nativeHistory([nativeMessage(target.sessionId, "oldest", 0)], null, snapshot) : nativeHistory(snapshot.messages, "older", snapshot)
+        }
+      })
+    })
     await loader.loadComplete(target)
     expect(cursors).toEqual([undefined, "older"])
     expect(loader.getSnapshot(target).complete).toBe(true)
@@ -660,15 +682,17 @@ describe("native selection recovery cache boundary", () => {
     selected.window.hasEarlier = true
     let current = previous
     const cursors: Array<string | undefined> = []
-    const { loader, store } = setup({ client: nativeClient({
-      getSnapshot: async () => current,
-      getHistory: async (_id, options) => {
-        cursors.push(options?.cursor)
-        return options?.cursor
-          ? nativeHistory([older], null, selected)
-          : nativeHistory(current.messages, current === previous ? "previous-branch-cursor" : "selected-branch-cursor", current)
-      },
-    }) })
+    const { loader, store } = setup({
+      client: nativeClient({
+        getSnapshot: async () => current,
+        getHistory: async (_id, options) => {
+          cursors.push(options?.cursor)
+          return options?.cursor
+            ? nativeHistory([older], null, selected)
+            : nativeHistory(current.messages, current === previous ? "previous-branch-cursor" : "selected-branch-cursor", current)
+        },
+      })
+    })
     await loader.ensure(target)
     expect(loader.getSnapshot(target).cursor).toBe("previous-branch-cursor")
     loader.invalidateSession(target, [kept])
@@ -722,14 +746,16 @@ describe("history-only canonical child sessions", () => {
     let forbiddenCalls = 0
     const forbidden = async () => { forbiddenCalls += 1; throw new Error("Child snapshot/metadata/queue is unavailable") }
     let snapshotCallbacks = 0
-    const { loader, store } = setup({ onSnapshot: () => { snapshotCallbacks += 1 }, client: nativeClient({
-      getSnapshot: forbidden, getSessionMetadata: forbidden, getQueue: forbidden,
-      getHistory: async (sessionId, options) => {
-        expect(sessionId).toBe(childTarget.sessionId)
-        calls.push(options?.cursor)
-        return nativeHistory(options?.cursor ? [older] : [recent], options?.cursor ? null : "older-page", nativeSnapshot(childTarget.sessionId))
-      },
-    }) })
+    const { loader, store } = setup({
+      onSnapshot: () => { snapshotCallbacks += 1 }, client: nativeClient({
+        getSnapshot: forbidden, getSessionMetadata: forbidden, getQueue: forbidden,
+        getHistory: async (sessionId, options) => {
+          expect(sessionId).toBe(childTarget.sessionId)
+          calls.push(options?.cursor)
+          return nativeHistory(options?.cursor ? [older] : [recent], options?.cursor ? null : "older-page", nativeSnapshot(childTarget.sessionId))
+        },
+      })
+    })
     await loader.ensure(childTarget)
     expect(store.getState().session.find(row => row.sessionId === childTarget.sessionId)).toEqual(child)
     expect(store.getState().message[childTarget.sessionId]).toEqual([recent])
@@ -770,16 +796,70 @@ describe("history-only canonical child sessions", () => {
   test("older child history rejects another branch and preserves the visible page", async () => {
     seedChild()
     const recent = nativeMessage(childTarget.sessionId, "recent", 2)
-    const { loader, store } = setup({ client: nativeClient({ getHistory: async (_sessionId, options) => {
-      const page = nativeHistory([recent], options?.cursor ? null : "older-page", nativeSnapshot(childTarget.sessionId))
-      if (options?.cursor) page.branch = { ...page.branch, branchVersion: "2" }
-      return page
-    } }) })
+    const { loader, store } = setup({
+      client: nativeClient({
+        getHistory: async (_sessionId, options) => {
+          const page = nativeHistory([recent], options?.cursor ? null : "older-page", nativeSnapshot(childTarget.sessionId))
+          if (options?.cursor) page.branch = { ...page.branch, branchVersion: "2" }
+          return page
+        }
+      })
+    })
     await loader.ensure(childTarget)
     const previous = store.getState().message[childTarget.sessionId]
     await loader.loadOlder(childTarget)
     expect(loader.getSnapshot(childTarget).status).toBe("error")
     expect(store.getState().message[childTarget.sessionId]).toBe(previous)
+  })
+
+  test("a refresh re-reads the running child's tail, updates in-place content, and keeps paged history", async () => {
+    seedChild()
+    const older = nativeMessage(childTarget.sessionId, "older", 1)
+    const running = nativeMessage(childTarget.sessionId, "running", 2, "assistant")
+    const grown = nativeMessage(childTarget.sessionId, "grown", 3, "assistant")
+    // The running message gains a completed part between reads, exactly what a
+    // live stream would have patched in for a root session.
+    const runningUpdated = { ...running, parts: [...running.parts, { type: "text" as const, partId: "part-running-late", content: "late" }] }
+    let phase: "initial" | "grown" = "initial"
+    const { loader, store } = setup({
+      client: nativeClient({
+        getHistory: async (_sessionId, options) => {
+          if (options?.cursor) return nativeHistory([older], null, nativeSnapshot(childTarget.sessionId))
+          return nativeHistory(phase === "initial" ? [running] : [runningUpdated, grown], phase === "initial" ? "forward-page" : null, nativeSnapshot(childTarget.sessionId))
+        },
+      })
+    })
+    await loader.ensure(childTarget)
+    expect(store.getState().message[childTarget.sessionId]).toEqual([running])
+    expect(loader.getSnapshot(childTarget)).toMatchObject({ complete: false, cursor: "forward-page" })
+    // Paging forward retains the older page in the visible transcript.
+    await loader.loadOlder(childTarget)
+    expect(store.getState().message[childTarget.sessionId]?.map(message => message.messageId)).toEqual(["older", "running"])
+    // The refresh re-reads the first page only: the paged-forward older message
+    // stays visible, the running message picks up its late part, and the new
+    // tail message joins in order.
+    phase = "grown"
+    await loader.refresh(childTarget)
+    const messages = store.getState().message[childTarget.sessionId] ?? []
+    expect(messages.map(message => message.messageId)).toEqual(["older", "running", "grown"])
+    expect(messages.find(message => message.messageId === "running")?.parts).toEqual(runningUpdated.parts)
+    // The first page now covers the transcript, so pagination settles complete.
+    expect(loader.getSnapshot(childTarget)).toMatchObject({ status: "ready", complete: true })
+  })
+
+  test("an unchanged refresh preserves the message array identity", async () => {
+    seedChild()
+    const recent = nativeMessage(childTarget.sessionId, "recent", 2)
+    const { loader, store } = setup({
+      client: nativeClient({
+        getHistory: async () => nativeHistory([recent], null, nativeSnapshot(childTarget.sessionId)),
+      })
+    })
+    await loader.ensure(childTarget)
+    const before = store.getState().message[childTarget.sessionId]
+    await loader.refresh(childTarget)
+    expect(store.getState().message[childTarget.sessionId]).toBe(before)
+    expect(store.getState().message[childTarget.sessionId]?.[0]).toBe(before?.[0])
   })
 })
 

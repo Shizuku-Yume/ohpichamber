@@ -36,7 +36,7 @@ const setEnv = (key, value) => {
 const writeProfiles = (key) => fs.writeFile(profilesPath, JSON.stringify({ profiles: key ? [{ id: 'work', name: 'Work', userName: 'Fixture', userEmail: 'fixture@example.com', sshKey: key }] : [] }));
 const publishVersion = async (version) => {
   await fs.writeFile(path.join(repo, 'package.json'), JSON.stringify({ name: 'fixture', version,
-    openchamber: { apiVersion: 1, contributes: { panel: { id: 'ssh-fixture', name: 'Fixture', icon: 'window', entry: 'panel/index.html' } } } }));
+    ohpichamber: { apiVersion: 1, contributes: { panel: { id: 'ssh-fixture', name: 'Fixture', icon: 'window', entry: 'panel/index.html' } } } }));
   git('add', '.');
   git('commit', '-m', `fixture ${version}`);
 };
@@ -57,7 +57,7 @@ if (!process.env.GUEST_SSH_TEST_HOME) {
     const env = { ...process.env };
     for (const key of Object.keys(env)) if (key.startsWith('GIT_')) delete env[key];
     // The child's data lives under its isolated HOME, not the runner's test dir.
-    delete env.OPENCHAMBER_DATA_DIR;
+    delete env.OHPICHAMBER_DATA_DIR;
     Object.assign(env, {
       HOME: home,
       USERPROFILE: home,

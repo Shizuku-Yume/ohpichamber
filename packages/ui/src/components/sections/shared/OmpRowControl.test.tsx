@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import type { OmpSetting, OmpSettingValue } from '@openchamber/agent-contract';
+import type { OmpSetting, OmpSettingValue } from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 

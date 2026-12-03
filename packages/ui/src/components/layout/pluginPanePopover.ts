@@ -3,8 +3,8 @@ import {
   GUEST_POPOVER_HEIGHT_MAX,
   GUEST_POPOVER_HEIGHT_MIN,
   HostRequestError,
-  OPENCHAMBER_SDK_API_VERSION,
-  OPENCHAMBER_SDK_CHANNEL,
+  OHPICHAMBER_SDK_API_VERSION,
+  OHPICHAMBER_SDK_CHANNEL,
   type GuestPopoverClosedEvent,
   type GuestPopoverContext,
   type GuestPopoverRequest,
@@ -81,8 +81,8 @@ export const usePluginPanePopover = ({ iframeRef, postToGuest, popover, popoverH
     setActivePopover(null);
     if (reason === 'escape') iframeRef.current?.focus();
     postToGuest({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'popover-closed',
       payload: { id: active.request.id, reason },
     });

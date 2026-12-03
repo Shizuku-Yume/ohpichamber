@@ -44,7 +44,7 @@ test('dry runs skip publishing and pass only Android signing secrets to mobile',
     /^\$\{\{ !inputs\.dry_run (?:&&|\}\})/.test(condition) && !condition.includes('||');
   for (const [name, job] of Object.entries(workflow.jobs)) {
     for (const step of job.steps ?? []) {
-      if (step.uses?.startsWith('softprops/action-gh-release@') || /\b(?:bun|npm) publish\b/.test(step.run ?? '')) {
+      if (step.uses?.startsWith('softprops/action-gh-release@') || /\b(?:(?:bun|npm) publish|gh release (?:create|upload|edit))\b/.test(step.run ?? '')) {
         assert.ok(requiresRelease(job.if) || requiresRelease(step.if), `${name}: ${step.name}`);
       }
     }
@@ -126,10 +126,10 @@ test('Windows release packaging stages the agent runtime and ripgrep on native r
   const stage = index('Prepare bundled Agent Runtime');
   const tokenizer = index('Build Windows ARM64 tokenizer binding');
   assert.ok(download >= 0 && download < stage);
-  assert.match(windows.steps[download].run, /Get-FileHash[\s\S]+OPENCHAMBER_RIPGREP/);
+  assert.match(windows.steps[download].run, /Get-FileHash[\s\S]+OHPICHAMBER_RIPGREP/);
   assert.ok(index('Install dependencies') < tokenizer && tokenizer < stage);
   assert.equal(windows.steps[tokenizer].if, "matrix.arch == 'arm64'");
-  assert.match(windows.steps[tokenizer].run, /Get-FileHash[\s\S]+cargo build --locked[\s\S]+OPENCHAMBER_WIN_ARM64_TOKENIZER/);
+  assert.match(windows.steps[tokenizer].run, /Get-FileHash[\s\S]+cargo build --locked[\s\S]+OHPICHAMBER_WIN_ARM64_TOKENIZER/);
 });
 
 test('Windows dry runs verify the extracted ZIP without creating junctions in the archive source', () => {
@@ -156,7 +156,7 @@ test('Linux and macOS release packaging provision checksum-verified ripgrep befo
     const download = job.steps.findIndex((step) => step.name === 'Download target ripgrep');
     const build = job.steps.findIndex((step) => step.name === buildStep);
     assert.ok(download >= 0 && download < build, platform);
-    assert.match(job.steps[download].run, /shasum -a 256 -c[\s\S]+OPENCHAMBER_RIPGREP/, platform);
+    assert.match(job.steps[download].run, /shasum -a 256 -c[\s\S]+OHPICHAMBER_RIPGREP/, platform);
   }
 });
 
@@ -180,12 +180,12 @@ test('an invalid packaging ripgrep override never falls back to PATH', { skip: p
   fs.copyFileSync(new URL('../packages/electron/scripts/prepare-ripgrep.mjs', import.meta.url), script);
   fs.writeFileSync(path.join(fixture, 'rg'), '#!/bin/sh\nprintf "ripgrep 99.0.0\\n"\n', { mode: 0o755 });
   const result = spawnSync(process.execPath, [script], {
-    env: { ...process.env, PATH: fixture, OPENCHAMBER_RIPGREP: path.join(fixture, 'bad-rg') },
+    env: { ...process.env, PATH: fixture, OHPICHAMBER_RIPGREP: path.join(fixture, 'bad-rg') },
     encoding: 'utf8',
   });
   assert.ifError(result.error);
   assert.equal(result.status, 1, result.stdout);
-  assert.match(result.stderr, /OPENCHAMBER_RIPGREP is not a runnable ripgrep executable/);
+  assert.match(result.stderr, /OHPICHAMBER_RIPGREP is not a runnable ripgrep executable/);
 });
 
 test('workflows use GitHub-hosted runners and guard npm publishing on NPM_TOKEN', () => {
@@ -203,4 +203,39 @@ test('workflows use GitHub-hosted runners and guard npm publishing on NPM_TOKEN'
   }
   const webPublish = publishNpm.steps.find((candidate) => candidate.name === 'Publish to npm');
   assert.match(webPublish?.run ?? '', /^npm publish \.\/ohpichamber-\*\.tgz --access public$/);
+});
+
+test('every desktop build archives and install-checks its runtime before npm packs the six-archive index', () => {
+  const builds = {
+    'build-desktop-electron-macos': 'Build Electron app',
+    'build-desktop-electron-windows': 'Archive and install-check Agent runtime',
+    'build-desktop-electron-linux': 'Build and package Linux AppImage',
+  };
+  for (const [jobName, archiveStep] of Object.entries(builds)) {
+    const { steps } = workflow.jobs[jobName];
+    const index = (name) => steps.findIndex((step) => step.name === name);
+    const archive = index(archiveStep);
+    const lastVerify = steps.findLastIndex((step) => /verify:agent-runtime/.test(step.run ?? ''));
+    assert.ok(archive >= lastVerify, `${jobName}: archives after the payload is verified`);
+    assert.match(steps[archive].run, /archive-agent-runtime\.mjs [^\n]+ dist\/agent-runtime-archive /, jobName);
+    if (jobName !== 'build-desktop-electron-windows') {
+      const lines = steps[archive].run.split('\n');
+      const archiveLine = lines.findIndex((line) => line.includes('archive-agent-runtime.mjs'));
+      assert.ok(archiveLine > lines.findLastIndex((line) => line.includes('verify:agent-runtime')), jobName);
+    }
+    const release = steps[index('Upload Agent runtime archive to release')];
+    assert.ok(index('Upload Agent runtime archive to release') > archive, jobName);
+    assert.equal(release.if, '${{ !inputs.dry_run }}', jobName);
+    assert.match(release.run, /gh release upload "v\$VERSION" packages\/electron\/dist\/agent-runtime-archive\/\*\.tar\.gz/, jobName);
+    const artifact = steps[index('Upload Agent runtime archive for npm')];
+    assert.equal(artifact.if, undefined, `${jobName}: dry runs also hand the archive to publish-npm`);
+    assert.equal(artifact.with.name, 'agent-runtime-${{ matrix.target }}', jobName);
+  }
+  const publishNpm = workflow.jobs['publish-npm'];
+  assert.deepEqual(publishNpm.needs, ['create-release', ...Object.keys(builds)]);
+  const pack = publishNpm.steps.find((step) => step.name === 'Pack standalone web tarball');
+  const download = publishNpm.steps.find((step) => step.name === 'Download Agent runtime archives');
+  assert.equal(download.with.pattern, 'agent-runtime-*');
+  assert.equal(download.with['merge-multiple'], true);
+  assert.equal(pack.env.OHPICHAMBER_AGENT_RUNTIME_ARCHIVES, download.with.path);
 });

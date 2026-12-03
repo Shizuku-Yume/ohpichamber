@@ -18,7 +18,7 @@ import {
   type EnvironmentUpdate,
   type ProjectEnvironment,
 } from '@/lib/environmentApi';
-import type { ProjectRef } from '@/lib/openchamberConfig';
+import type { ProjectRef } from '@/lib/ohpichamberConfig';
 import { reportSettingsSaveState } from '@/lib/persistence';
 import { useI18n, type I18nKey } from '@/lib/i18n';
 import { problemMessage } from '@/lib/problemMessage';

@@ -9,7 +9,7 @@ Delivers the final result of a session dispatched with `returnResult` back into 
 - `runtime.ts`: `createDispatchResultsRuntime`, pending entry store, delivery loop, `readDispatchOutcome`, `buildDispatchResultMessage`, `createMessageId`, and `escapeAttribute`. `../workflows` reuses `readDispatchOutcome`, `createMessageId`, and `escapeAttribute`; `../auto-review` reuses `readDispatchOutcome(..., { withText: true })`.
 - `runtime.test.js`: unit tests for delivery, active subagents, archived/deleted parents, deleted dispatched sessions, grouping, retries, restart recovery, and corrupt-file recovery.
 
-Wired in `server/index.js` after the message queue, passed to `openchamber-control` as `dispatchResults`, and stopped in `host/shutdown-runtime.js`.
+Wired in `server/index.js` after the message queue, passed to `ohpichamber-control` as `dispatchResults`, and stopped in `host/shutdown-runtime.js`.
 
 ## Entry and persistence
 
@@ -30,10 +30,10 @@ Wired in `server/index.js` after the message queue, passed to `openchamber-contr
 
 ## Delivery and grouping
 
-- `buildDispatchResultMessage` wraps the body in `<openchamber-session sessionID="…" state="…" title="…">…</openchamber-session>`, cutting text at `50,000` chars with a `session.messages` pointer, and surfacing error/stopped states even when no assistant text exists.
+- `buildDispatchResultMessage` wraps the body in `<ohpichamber-session sessionID="…" state="…" title="…">…</ohpichamber-session>`, cutting text at `50,000` chars with a `session.messages` pointer, and surfacing error/stopped states even when no assistant text exists.
 - Ready entries in a tick for the same `parentSessionId` that do not yet have a `messageId` share one minted `msg_<uuid>` ID (`createMessageId()`) and deliver once, preventing duplicate receipts when multiple prompts steer into one active run. Entries that already persisted a `messageId` from an earlier attempt stay isolated so retries keep the same idempotency key.
 - `messageId` is persisted before calling `sessionService.send(parentSessionId, { input: { text: '', attachments: [], context: [{ kind: 'synthetic', text }] }, options: { providerId, modelId, ... } }, entry.messageId)` (resolved from the parent's latest assistant message in `history(..., 'limit=20')`; `503` if unavailable).
 - Archived parents (`isSessionArchived(parentSessionId) === true`) and `404` responses drop the entry without waking the parent; `session.deleted` for `parentSessionId` clears its entries immediately.
-- **Message metadata:** `metadata: { source: 'openchamber-session', sessionID, state, title? }` with `state` one of `completed`, `error`, `cancelled`; the UI renders it as a compact "Session finished: <title>" row.
+- **Message metadata:** `metadata: { source: 'ohpichamber-session', sessionID, state, title? }` with `state` one of `completed`, `error`, `cancelled`; the UI renders it as a compact "Session finished: <title>" row.
 
 - **Grouping rationale:** An entry whose `messageId` persisted earlier is never grouped with newer entries, because that ID may already have landed with a run whose response was lost — grouping a newer run under it would produce a `409` and drop the newer result.

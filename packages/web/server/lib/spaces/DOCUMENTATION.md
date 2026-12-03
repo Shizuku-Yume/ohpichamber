@@ -10,7 +10,7 @@ Creating, listing, stopping, starting, repairing, and removing isolated spaces o
 
 - `release.ts`: `ISOLATED_SPACES_RELEASED`, `isSpacesReleased`, `requireSpacesReleased`, `spacesHostEnabled`. Server-owned release gate checked by `host.ts`, `manager.ts`, `journey.ts`, and `routes.ts`.
 - `manager.ts`: `createSpaceManager({ registry, now, requireReleased })`. Enforces the release gate before calling the place, generates the space id, builds the spec with the default 4 GiB memory limit, calls `place.create` then `place.verify`, and discards unverified spaces. Keeps no state file or cache; every query reads from the place.
-- `layout.ts`: fixed paths, user (`1000:1000`), HOME (`/home/space`), work path (`/spaces/<id>`), project path (`/spaces/<id>/<name>`), history side repository (`/spaces/<id>/.openchamber-history.git`), tools path (`/opt/openchamber-tools`), server port (`27600`), token and idle-stop paths, image binary paths, container commands, and environments.
+- `layout.ts`: fixed paths, user (`1000:1000`), HOME (`/home/space`), work path (`/spaces/<id>`), project path (`/spaces/<id>/<name>`), history side repository (`/spaces/<id>/.ohpichamber-history.git`), tools path (`/opt/ohpichamber-tools`), server port (`27600`), token and idle-stop paths, image binary paths, container commands, and environments.
 - `space-server.ts`: `createSpaceServerChannel({ exec, wait, now })`. Manages the inside token (`createSpaceToken`, `readToken`), sends HTTP requests over `exec` + `curl`, and polls `/health` until `status: 'ok'`.
 - `gatekeeper-channel.ts`: `createGatekeeperChannel({ exec, wait, now })`. Writes the bind file and `GATEKEEPER_PROGRAM`, waits for control `/health`, pushes network mode/allowlist and grants, and reads `/policy` and `/journal`.
 - `gatekeeper-program.cjs`: self-contained CommonJS program on Node's standard library run inside the gatekeeper container and imported directly by unit tests.
@@ -26,7 +26,7 @@ Creating, listing, stopping, starting, repairing, and removing isolated spaces o
 - `websocket.ts`: `createSpaceWebSocketForwarder({ dispatcher, connect, uiAuthController, isRequestOriginAllowed, logger, maxSocketsPerSpace })`. Upgrades and pipes the four forwarded WebSocket paths. See "Sockets".
 - `host.ts`: `createSpacesHost(...)`. Wires the owner id, Docker place, place registry, manager, dispatcher, WebSocket forwarder, gatekeeper channel, code in/out, space records, native archive source, and journey hooks for `server/index.js`.
 - `journey.ts`: `createSpaceJourney(...)`. Background create with progress events, listing with damage and grant status, start/stop/repair, remove with ref/chat cleanup, switch stop-all, setup runs, idle stop updates, grants, journal reads, and apply preview/apply.
-- `routes.ts`: `registerSpaceRoutes(...)` under `/api/openchamber/spaces` and `createSwitchController(...)` for live `GET`/`PUT /api/openchamber/spaces/switch`.
+- `routes.ts`: `registerSpaceRoutes(...)` under `/api/ohpichamber/spaces` and `createSwitchController(...)` for live `GET`/`PUT /api/ohpichamber/spaces/switch`.
 - `space-archive.ts` and `space-native-archive.ts`: export deleted-space chats as bounded uncompressed tar bundles into the Host archive catalog and enforce read-only access on archived sessions.
 - `space-records.ts`: `createSpaceRecords({ dataDir, logger })`. Persists non-secret space metadata (network choice, repository, `spacePath`, base commit, history state, grant descriptors, setup state) under `spaces/records/<id>.json`.
 - `space-setup.ts`: `createSpaceSetup({ exec, records, announce, logger, now })`. Runs project setup commands inside a running space and sanitizes retained failure output.
@@ -37,7 +37,7 @@ Creating, listing, stopping, starting, repairing, and removing isolated spaces o
 - `places/docker-disk.ts`: `readDisk` and `cleanUpDisk` for the Places settings page.
 - `places/docker-engine.ts`: Docker CLI runner, inspect, label queries, and resource removal helpers.
 - `hardening.ts`: `docker create`/`network create`/one-shot argv builders and pure `docker inspect` checkers.
-- `labels.ts`: label keys (`openchamber.space*`), resource names, space id and tools key generators/parsers.
+- `labels.ts`: label keys (`ohpichamber.space*`), resource names, space id and tools key generators/parsers.
 - `run-command.ts`: process spawning (`runCommand`) and duplex stdio streaming (`openCommandStream`). No other file spawns subprocesses.
 - `errors.ts`: `SpaceError` with stable `code` and structured `details`.
 - Test support (never imported by product code): `places/contract-suite.ts`, `places/escape-suite.ts`, `places/memory-place.ts`, `places/fake-docker.ts`, `places/docker-live-support.js`, and `code-in-bait.ts`.
@@ -66,22 +66,22 @@ Docker labels are the single source of truth for space existence. Every space co
 
 | Label | Value |
 |---|---|
-| `openchamber.space` | `true` |
-| `openchamber.space.id` | 12 lowercase hex characters from `crypto.randomBytes` |
-| `openchamber.space.role` | `space`, `gatekeeper`, `setup`, `network`, `outer-network`, or `volume` |
-| `openchamber.space.owner` | Installation id from `<dataDir>/spaces/owner`, isolating multiple installations sharing one Docker daemon |
-| `openchamber.space.project` | First 16 hex characters of the SHA-256 of the project directory |
-| `openchamber.space.name` | Display name |
-| `openchamber.space.created` | ISO timestamp |
+| `ohpichamber.space` | `true` |
+| `ohpichamber.space.id` | 12 lowercase hex characters from `crypto.randomBytes` |
+| `ohpichamber.space.role` | `space`, `gatekeeper`, `setup`, `network`, `outer-network`, or `volume` |
+| `ohpichamber.space.owner` | Installation id from `<dataDir>/spaces/owner`, isolating multiple installations sharing one Docker daemon |
+| `ohpichamber.space.project` | First 16 hex characters of the SHA-256 of the project directory |
+| `ohpichamber.space.name` | Display name |
+| `ohpichamber.space.created` | ISO timestamp |
 
-Resource names follow `openchamber-space-<id>-<role>[-<suffix>]`.
+Resource names follow `ohpichamber-space-<id>-<role>[-<suffix>]`.
 
 Tools resources belong to an owner rather than a space, carrying the marker, owner, role (`tools`, `tools-fill`, or `tools-check`), created timestamp, and:
 
 | Label | Value |
 |---|---|
-| `openchamber.space.tools.key` | 16-hex-character content key |
-| `openchamber.space.tools.description` | Human label, e.g. `web 1.0.0` or `development build` |
+| `ohpichamber.space.tools.key` | 16-hex-character content key |
+| `ohpichamber.space.tools.description` | Human label, e.g. `web 1.0.0` or `development build` |
 
 `parseSpaceLabels` returns `null` for tools resources; `parseToolsLabels` parses them.
 
@@ -109,16 +109,16 @@ Docker place label rules:
 | `--log-driver local --log-opt max-size=10m --log-opt max-file=1 --log-opt compress=false` | Caps container logs on the host (`local` rejects `max-file=1` with compression enabled) |
 | `--network <space network>` | Attaches only to the space's inner network (shared solely with its gatekeeper) |
 | `--mount type=volume` (x2) | Work volume at `/spaces/<id>` and home volume at `/home/space` (`type=volume` never falls back to a bind mount) |
-| `--mount type=volume,...,readonly` | Shared tools volume at `/opt/openchamber-tools`, read-only so one space cannot alter tools for another |
-| `--env` (x11) | Sets `SPACE_ENVIRONMENT` variables only; never `OPENCHAMBER_UI_PASSWORD`, provider keys, or grant secrets |
+| `--mount type=volume,...,readonly` | Shared tools volume at `/opt/ohpichamber-tools`, read-only so one space cannot alter tools for another |
+| `--env` (x11) | Sets `SPACE_ENVIRONMENT` variables only; never `OHPICHAMBER_UI_PASSWORD`, provider keys, or grant secrets |
 
 The inner network uses `--driver bridge --internal --ipv6=false --opt com.docker.network.bridge.gateway_mode_ipv4=isolated` (requires Docker Engine 28+). Plain `--internal` still permits TCP connections from a space to the bridge gateway on the host; `isolated` removes the host gateway IP from the bridge. `findHardeningViolations` checks both the option and the absence of a gateway IP, failing closed during `create`; `check()` reports `hostIsolation: false` when the engine version is below 28.
 
-Forbidden items checked by `findHardeningViolations`: bind mounts, `--volumes-from`, Docker socket mounts, `--privileged`, extra security options, shared namespaces (`pid`, `uts`, `userns`, `ipc`, `cgroupns` modes other than `''` or `'private'`), sysctls, non-`runc` runtimes, devices, published ports, extra tmpfs mounts, `OPENCHAMBER_UI_PASSWORD`, and any environment variable outside `SPACE_ENVIRONMENT` and the base image's own `PATH`, `NODE_VERSION`, and `YARN_VERSION`. The allowlist checks variable names, not values; the escape suite searches process environments and files for credential patterns.
+Forbidden items checked by `findHardeningViolations`: bind mounts, `--volumes-from`, Docker socket mounts, `--privileged`, extra security options, shared namespaces (`pid`, `uts`, `userns`, `ipc`, `cgroupns` modes other than `''` or `'private'`), sysctls, non-`runc` runtimes, devices, published ports, extra tmpfs mounts, `OHPICHAMBER_UI_PASSWORD`, and any environment variable outside `SPACE_ENVIRONMENT` and the base image's own `PATH`, `NODE_VERSION`, and `YARN_VERSION`. The allowlist checks variable names, not values; the escape suite searches process environments and files for credential patterns.
 
-Every mount must be a volume prefixed with this space's id, except `/opt/openchamber-tools`, which must satisfy:
-- Exactly one mount at `/opt/openchamber-tools` (`tools_mount`).
-- Named `openchamber-tools-<owner>-<key>` (`tools_mount`).
+Every mount must be a volume prefixed with this space's id, except `/opt/ohpichamber-tools`, which must satisfy:
+- Exactly one mount at `/opt/ohpichamber-tools` (`tools_mount`).
+- Named `ohpichamber-tools-<owner>-<key>` (`tools_mount`).
 - `RW === false` (`tools_read_only`).
 - Inspected volume carries marker, owner, `tools` role, and matching key (`tools_labels`).
 
@@ -130,7 +130,7 @@ Known limit: named volumes on Docker's default driver have no disk quota; a spac
 
 ## Tools volume
 
-Spaces share one read-only tools volume per `(owner, toolsContentKey)` at `/opt/openchamber-tools`, structured as an npm project (`package.json`, `node_modules/`, `node_modules/.bin/`) rather than a global install so `overrides` forces local `ohpichamber-sdk` tarballs in development builds.
+Spaces share one read-only tools volume per `(owner, toolsContentKey)` at `/opt/ohpichamber-tools`, structured as an npm project (`package.json`, `node_modules/`, `node_modules/.bin/`) rather than a global install so `overrides` forces local `ohpichamber-sdk` tarballs in development builds.
 
 ### Sources and the key
 
@@ -138,16 +138,16 @@ Spaces share one read-only tools volume per `(owner, toolsContentKey)` at `/opt/
 - `createRegistryToolsSource({ webVersion, revision })`: installs the exact `ohpichamber` version read by `readHostToolVersions()` from `packages/web/package.json`. Ranges and URLs are rejected.
 - `createPackedToolsSource({ webTarballPath, sdkTarballPath, revision })`: hashes local tarballs once and configures `file:` dependencies with `"overrides": { "ohpichamber-sdk": "$ohpichamber-sdk" }`.
 
-`toolsContentKey(source, image)` hashes `{ source: source.canonical, image, filler: sha256(FILLER_PROGRAM) }` and takes the first 16 hex characters. Because Docker volume labels are immutable after creation, completion is recorded by writing the key to `/opt/openchamber-tools/.filled`. Filled volumes are immutable; any content change produces a new key and volume.
+`toolsContentKey(source, image)` hashes `{ source: source.canonical, image, filler: sha256(FILLER_PROGRAM) }` and takes the first 16 hex characters. Because Docker volume labels are immutable after creation, completion is recorded by writing the key to `/opt/ohpichamber-tools/.filled`. Filled volumes are immutable; any content change produces a new key and volume.
 
 Known limit: only top-level packages are pinned; no lockfile travels with the source, so fills of the same key can pull different transitive versions.
 
 ### ensure
 
 `create` and `start` call `ensure()` in `places/docker-tools.ts`:
-1. Inspect `openchamber-tools-<owner>-<key>`. If present without matching marker, owner, `tools` role, and key labels, reject with `tools_volume_not_ours`.
+1. Inspect `ohpichamber-tools-<owner>-<key>`. If present without matching marker, owner, `tools` role, and key labels, reject with `tools_volume_not_ours`.
 2. Remove leftover `tools-fill` and `tools-check` one-shot containers for this key.
-3. If the volume exists, run the `tools-check` one-shot (read-only mount, space user, `--network none`, `/bin/sh -c '[ -f "$1" ] || exit 42; /bin/cat "$1"' sh /opt/openchamber-tools/.filled`). Exit 42 indicates an interrupted fill (remove volume and refill). Exit 0 with the matching key means ready. Exit 0 with anything else removes and refills, or rejects with `tools_marker_mismatch` if a container mounts it. Other exit codes reject without deleting the volume so daemon errors cannot destroy valid volumes.
+3. If the volume exists, run the `tools-check` one-shot (read-only mount, space user, `--network none`, `/bin/sh -c '[ -f "$1" ] || exit 42; /bin/cat "$1"' sh /opt/ohpichamber-tools/.filled`). Exit 42 indicates an interrupted fill (remove volume and refill). Exit 0 with the matching key means ready. Exit 0 with anything else removes and refills, or rejects with `tools_marker_mismatch` if a container mounts it. Other exit codes reject without deleting the volume so daemon errors cannot destroy valid volumes.
 4. If absent, create the labeled volume, run the filler, and verify the marker as the space user.
 5. Prune older tools volumes for the same owner (ignoring `in_use` failures).
 
@@ -167,7 +167,7 @@ Known limit: two host processes sharing an owner are uncoordinated; step 2 of on
 | `--memory 2g --memory-swap 2g` | Accounts for the 1 GiB tmpfs |
 | `--env HOME=/tmp` | Keeps npm logs writable under `--read-only` |
 
-Command: `/usr/local/bin/node -e <FILLER_PROGRAM> /opt/openchamber-tools /tmp/openchamber-fill`. Stdin carries one JSON header line (`{ key, files: [{ name, bytes }] }`) followed by raw file bytes (plain filenames only). The program writes `package.json` to `/opt/openchamber-tools`, other files to `/tmp/openchamber-fill`, runs `npm install --ignore-scripts --no-audit --no-fund --cache /tmp/openchamber-fill/npm-cache`, verifies `node_modules/.bin/ohpichamber` and `node_modules/ohpichamber/package.json` exist, runs `/bin/sync`, writes `.filled.new`, `fsync`s file and directory, renames to `.filled`, and `fsync`s the directory again. Unresolved dependencies fail without writing `.filled`. Fill timeout is 30 minutes with a 16 MB output cap.
+Command: `/usr/local/bin/node -e <FILLER_PROGRAM> /opt/ohpichamber-tools /tmp/ohpichamber-fill`. Stdin carries one JSON header line (`{ key, files: [{ name, bytes }] }`) followed by raw file bytes (plain filenames only). The program writes `package.json` to `/opt/ohpichamber-tools`, other files to `/tmp/ohpichamber-fill`, runs `npm install --ignore-scripts --no-audit --no-fund --cache /tmp/ohpichamber-fill/npm-cache`, verifies `node_modules/.bin/ohpichamber` and `node_modules/ohpichamber/package.json` exist, runs `/bin/sync`, writes `.filled.new`, `fsync`s file and directory, renames to `.filled`, and `fsync`s the directory again. Unresolved dependencies fail without writing `.filled`. Fill timeout is 30 minutes with a 16 MB output cap.
 
 ### Fill rollback
 
@@ -182,7 +182,7 @@ Known limit: if the process dies between `docker create` and rollback, or the fa
 Space container command (`layout.ts`):
 
 ```sh
-while [ ! -s /home/space/.openchamber-space/token ]; do /bin/sleep 0.2; done; OPENCHAMBER_UI_PASSWORD="$(/bin/cat /home/space/.openchamber-space/token)"; export OPENCHAMBER_UI_PASSWORD; exec ohpichamber serve --foreground --api-only --host 127.0.0.1 --port 27600
+while [ ! -s /home/space/.ohpichamber-space/token ]; do /bin/sleep 0.2; done; OHPICHAMBER_UI_PASSWORD="$(/bin/cat /home/space/.ohpichamber-space/token)"; export OHPICHAMBER_UI_PASSWORD; exec ohpichamber serve --foreground --api-only --host 127.0.0.1 --port 27600
 ```
 
 `--foreground` keeps the server as child of `--init` for clean signal shutdown; binding to `127.0.0.1:27600` avoids exposing any listener on the space network and avoids common dev-server ports.
@@ -190,16 +190,16 @@ while [ ! -s /home/space/.openchamber-space/token ]; do /bin/sleep 0.2; done; OP
 | Environment variable | Purpose |
 |---|---|
 | `HOME=/home/space` | Writable home volume |
-| `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/openchamber-tools/node_modules/.bin` | Places base image binaries before tools binaries so transitive bins cannot shadow `node` or `sh` |
+| `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/ohpichamber-tools/node_modules/.bin` | Places base image binaries before tools binaries so transitive bins cannot shadow `node` or `sh` |
 | `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy` | All `http://gatekeeper:3128` (lowercase required by `curl` for HTTP proxy; uppercase required by Node) |
 | `NO_PROXY`, `no_proxy` | `gatekeeper,localhost,127.0.0.1` so window traffic and loopback bypass the corridor |
 | `NODE_USE_ENV_PROXY=1` | Enables `HTTP_PROXY`/`HTTPS_PROXY` in Node `fetch` |
-| `OPENCHAMBER_RELAY_HOST=off` | Prevents passive relay hosting inside a space (`server/index.js`) |
-| `OPENCHAMBER_SPACE_IDLE_STOP_FILE=/home/space/.openchamber-space/idle-stop.json` | Enables `startIdleStop` inside space servers only |
+| `OHPICHAMBER_RELAY_HOST=off` | Prevents passive relay hosting inside a space (`server/index.js`) |
+| `OHPICHAMBER_SPACE_IDLE_STOP_FILE=/home/space/.ohpichamber-space/idle-stop.json` | Enables `startIdleStop` inside space servers only |
 
 ### Token
 
-`create` generates 32 random bytes (`createSpaceToken`) and writes them over `exec` stdin via a temp file + `mv` into `/home/space/.openchamber-space/token` (directory `0700`, file `0600`). The token never appears in host arguments, container environment, labels, or `docker inspect`.
+`create` generates 32 random bytes (`createSpaceToken`) and writes them over `exec` stdin via a temp file + `mv` into `/home/space/.ohpichamber-space/token` (directory `0700`, file `0600`). The token never appears in host arguments, container environment, labels, or `docker inspect`.
 
 The host keeps no persisted copy: `readToken` reads it over `exec` on first request and caches it in memory, re-reading only if the inside server rejects a login/session. Token rotation happens only during `POST /<id>/restart`. Because the agent runs as `1000:1000`, it can read the token file and process environment; the token protects the server from external callers, not from the agent inside.
 
@@ -240,10 +240,10 @@ Because the gatekeeper is created first on the inner network, Docker assigns it 
 
 ### The program
 
-`gatekeeper-program.cjs` is loaded from disk by `gatekeeper-channel.ts` and delivered over `exec` stdin (through a temp file rename) alongside `/tmp/openchamber-gatekeeper/bind`, which holds the gatekeeper's inspected inner-network IP address. The container waits for the script and executes:
+`gatekeeper-program.cjs` is loaded from disk by `gatekeeper-channel.ts` and delivered over `exec` stdin (through a temp file rename) alongside `/tmp/ohpichamber-gatekeeper/bind`, which holds the gatekeeper's inspected inner-network IP address. The container waits for the script and executes:
 
 ```sh
-while [ ! -s /tmp/openchamber-gatekeeper/gatekeeper.cjs ]; do /bin/sleep 0.2; done; exec /usr/local/bin/node /tmp/openchamber-gatekeeper/gatekeeper.cjs /tmp/openchamber-gatekeeper/bind 3128 8080 9099 300000 128 64 8
+while [ ! -s /tmp/ohpichamber-gatekeeper/gatekeeper.cjs ]; do /bin/sleep 0.2; done; exec /usr/local/bin/node /tmp/ohpichamber-gatekeeper/gatekeeper.cjs /tmp/ohpichamber-gatekeeper/bind 3128 8080 9099 300000 128 64 8
 ```
 
 If the bind file is missing, empty, invalid, or a wildcard address (`0.0.0.0`, `::`), the program exits with code 2. Arguments pass bind path/host, corridor port (`3128`), window port (`8080`), control port (`9099`), window idle deadline (`300000` ms), corridor connection cap (`128`), window connection cap (`64`), and control connection cap (`8`).
@@ -322,7 +322,7 @@ Window decisions: `allow`, `failed:<code>`, `deny:no-grant`, `deny:path-walks-ou
 
 `isolatedSpacesEnabled` in `settings.json` defaults to `false`. `server/index.js` reads it at startup and builds `SpacesHost` only when `requireSpacesReleased` passes and the setting is `true` (logging and ignoring a saved `true` while the release gate is closed). Middleware, WebSocket `upgrade`, body-parser skip (`skipsBodyParsing`), and directory-gate (`refuseDirectory`) slots stay mounted and pass through when no host is active, so while off the feature spawns nothing, writes nothing, and lets `/api/spaces/` fall through.
 
-`GET` and `PUT /api/openchamber/spaces/switch` in `routes.ts` manage the switch live (the only spaces route active while off), serialized one turn at a time:
+`GET` and `PUT /api/ohpichamber/spaces/switch` in `routes.ts` manage the switch live (the only spaces route active while off), serialized one turn at a time:
 - While `isReleased()` is `false`, `GET` returns `{ enabled: false, spaces: [] }` and `PUT { enabled: true }` rejects with `isolated_spaces_unreleased` (409) before persisting or building a host.
 - `GET` returns `{ enabled, spaces }` (with `spaces: null` and `failure` if the place is unreachable).
 - `PUT { enabled: false }` rejects if a creation is `preparing` (`space_preparing`), blocks new creates/starts (`isolated_spaces_off`), stops running spaces one by one (reporting `stopped`, `stillRunning`, or `unknown` if listing failed), persists `false` (restoring state if persist fails), and closes the host.
@@ -349,7 +349,7 @@ The dispatcher does not parse request bodies, so the prefixed guard checks query
 
 ### Route rules
 
-- `HOST_ONLY_ROUTES` (403 `host_only_route`, whole-segment match): `/api/provider`, `/api/providers`, `/api/integration`, `/api/credential`, `/api/auth`, `/api/config/settings`, `/api/config/themes`, `/api/themes`, `/api/github`, `/api/linear`, `/api/voice`, `/api/tts`, `/api/dictation`, `/api/guests`, `/api/projects`, `/api/client-auth`, `/api/system`, `/api/push`, `/api/notifications`, `/api/openchamber/tunnel`.
+- `HOST_ONLY_ROUTES` (403 `host_only_route`, whole-segment match): `/api/provider`, `/api/providers`, `/api/integration`, `/api/credential`, `/api/auth`, `/api/config/settings`, `/api/config/themes`, `/api/themes`, `/api/github`, `/api/linear`, `/api/voice`, `/api/tts`, `/api/dictation`, `/api/guests`, `/api/projects`, `/api/client-auth`, `/api/system`, `/api/push`, `/api/notifications`, `/api/ohpichamber/tunnel`.
 - `REFUSED_ACROSS_BOUNDARY_ROUTES` (403 `refused_across_boundary`): `/api/git/worktrees`, `/api/git/project-worktrees`, `/api/git/worktree-type`, `/api/git/integrate`, `/api/fs/preview`, `/api/fs/serve`, `/api/preview/proxy`, and `/api/session/<id>/move`.
 - Unknown space ids return 404 `space_not_found`; stopped/moving spaces return 503 with the place error code; token/login failures return 502; transport errors return 502 `space_unreachable`.
 
@@ -367,7 +367,7 @@ Prefixed socket paths are registered in `ALLOWED_WS_PATHS` (`relay/tunnel-host.j
 
 ### Sessions and events
 
-Per-space session list merging and space event stream forwarding are absent until the OMP space runtime is built; only `openchamber:space-progress` and `openchamber:space-setup` events are injected into the host's global hub.
+Per-space session list merging and space event stream forwarding are absent until the OMP space runtime is built; only `ohpichamber:space-progress` and `ohpichamber:space-setup` events are injected into the host's global hub.
 
 ### Known limits
 
@@ -385,7 +385,7 @@ Per-space session list merging and space event stream forwarding are absent unti
 
 ### Routes
 
-All routes live under `/api/openchamber/spaces` on `core-routes.js`'s JSON allowlist. When the switch is off, every route except `/switch` and `/archives` returns 404 `isolated_spaces_off` (`/archives` stays reachable while off).
+All routes live under `/api/ohpichamber/spaces` on `core-routes.js`'s JSON allowlist. When the switch is off, every route except `/switch` and `/archives` returns 404 `isolated_spaces_off` (`/archives` stays reachable while off).
 
 | Route | Behavior |
 |---|---|
@@ -413,7 +413,7 @@ Errors serialize as `{ code, message, details }` with no stack trace: 400 valida
 
 ### Create
 
-`POST /` validates `projectDirectory` (`project_not_registered`), `name` (`invalid_space_name`), `start` (`invalid_snapshot_mode`), `network` (`invalid_network`), and `setupCommands` (`invalid_setup_commands`), then returns 202 immediately and runs in the background, emitting `openchamber:space-progress` (`{ spaceId, step, failure, timestamp }`) on the global hub through `checking_place`, `creating`, `setting_network`, `bringing_code`, and `ready`. An allowlist request on a place with `hostIsolation: false` fails with `place_cannot_restrict_network`.
+`POST /` validates `projectDirectory` (`project_not_registered`), `name` (`invalid_space_name`), `start` (`invalid_snapshot_mode`), `network` (`invalid_network`), and `setupCommands` (`invalid_setup_commands`), then returns 202 immediately and runs in the background, emitting `ohpichamber:space-progress` (`{ spaceId, step, failure, timestamp }`) on the global hub through `checking_place`, `creating`, `setting_network`, `bringing_code`, and `ready`. An allowlist request on a place with `hostIsolation: false` fails with `place_cannot_restrict_network`.
 
 Failures after `creating` clean up containers, refs, and the record, leaving the entry in memory with `state: 'failed'` and `failure: { code, message, details, cleanup }` until dismissed via `DELETE /<id>` (which retries any leftover cleanup). While `preparing`, start/stop/remove/apply reject with `space_preparing`; failed entries reject them with `space_creation_failed`. History transfers in the background after `ready` (retried on `start` if `pending` or `failed`). Per-space operations (`start`, `stop`, `restart`, `remove`, `journal`, `apply`) serialize on an in-process per-space lock (`space_busy`).
 
@@ -434,7 +434,7 @@ Built on `GET` and `POST /<id>/apply`: defaults to branch mode named after the s
 ### Chat archive
 
 Deleted-space chats are exported from the space's OMP Agent Service into the Host archive catalog under an opaque `archive_<spaceId>` workspace identity, never trusting source paths or workspace IDs:
-- **Transfer**: fetches a parent-first manifest (max 1,000 roots via `ARCHIVE_MAX_CHATS`), exports each root as an uncompressed ustar bundle via `/api/openchamber/space/archive/sessions/<id>` (256 MiB / 5 min per session, 30 min total save timeout), preflighting member names, sizes, links, duplicates, destinations, and SHA-256 hashes. Compression and direct extraction are disabled. Non-native non-image attachments are rejected explicitly.
+- **Transfer**: fetches a parent-first manifest (max 1,000 roots via `ARCHIVE_MAX_CHATS`), exports each root as an uncompressed ustar bundle via `/api/ohpichamber/space/archive/sessions/<id>` (256 MiB / 5 min per session, 30 min total save timeout), preflighting member names, sizes, links, duplicates, destinations, and SHA-256 hashes. Compression and direct extraction are disabled. Non-native non-image attachments are rejected explicitly.
 - **Atomicity**: writes to Host-owned archive storage before service import. By default, incomplete exports/imports roll back newly imported service references and retain the space (`409 chats_not_saved`); `?unsavedChats=delete` retains successful imports, reports failures, and deletes the space. Rollback/deletion never deletes shared global blobs.
 - **Cold ownership**: imported sessions remain readable and deletable without starting a worker; mutations (reopen, run, branch, fork, relocate) return canonical `SESSION_READ_ONLY` (409). OMP remains the sole transcript writer.
 
@@ -455,8 +455,8 @@ Settings "Isolated spaces" page displays the switch, idle stop, places (Docker v
 ### Idle stop
 
 `idle-stop.ts` governs both host persistence and in-space monitoring:
-- **Inside**: `startIdleStop` checks every minute when `OPENCHAMBER_SPACE_IDLE_STOP_FILE` is set. Activity is tracked from session status (`busy`/`retry`), treating sessions waiting on pending permissions or forms as idle. When idle time reaches `hours`, the server exits with `SPACE_IDLE_EXIT_CODE` (`75`), stopping the container while preserving volumes.
-- **Host setting**: `isolatedSpacesIdleStop` (`{ enabled, hours }`, integer `1`–`168`, default `{ enabled: true, hours: 4 }`) is written serialized over `exec` to `/home/space/.openchamber-space/idle-stop.json` on create, start, restart, and setting updates. The server reads it only if it is a regular file <= 1 KiB that parses validly.
+- **Inside**: `startIdleStop` checks every minute when `OHPICHAMBER_SPACE_IDLE_STOP_FILE` is set. Activity is tracked from session status (`busy`/`retry`), treating sessions waiting on pending permissions or forms as idle. When idle time reaches `hours`, the server exits with `SPACE_IDLE_EXIT_CODE` (`75`), stopping the container while preserving volumes.
+- **Host setting**: `isolatedSpacesIdleStop` (`{ enabled, hours }`, integer `1`–`168`, default `{ enabled: true, hours: 4 }`) is written serialized over `exec` to `/home/space/.ohpichamber-space/idle-stop.json` on create, start, restart, and setting updates. The server reads it only if it is a regular file <= 1 KiB that parses validly.
 - **Host detection & gatekeeper**: `list` reports `stoppedIdle` for exited containers with exit code 75, and `journey` stops any running gatekeeper left beside an exited space (as does switch-off), serializing behind active space actions.
 - **Not a boundary**: an agent can edit the file, hold a session busy, or exit with 75; this saves memory rather than restricting behavior.
 - **UI**: a dropped stream on a running space triggers a space-list refresh so idle-stopped spaces show as stopped; composer submits on stopped spaces hold locally and prompt Start instead of hitting the 503 dispatcher error.
@@ -464,10 +464,10 @@ Settings "Isolated spaces" page displays the switch, idle stop, places (Docker v
 ### Setup commands
 
 `space-setup.ts` runs project worktree setup commands inside spaces:
-- Accepts up to `100` commands of `4,000` characters (`invalid_setup_commands`, blank lines stripped), reusing the host's `.openchamber/project.json` trust prompt on the client.
+- Accepts up to `100` commands of `4,000` characters (`invalid_setup_commands`, blank lines stripped), reusing the host's `.ohpichamber/project.json` trust prompt on the client.
 - Runs queued in the background right after `ready` on creation (client holds the initial prompt only when the project's "wait for setup commands" option is enabled) and on demand via `POST /<id>/setup` (`space_setup_running` if busy).
 - Executes each command via `timeout -k 10 3600 /bin/sh -c 'cd -- "$1" || exit 1; exec /bin/bash -c "$2" 2>&1'` with `$ROOT_PROJECT_PATH` and `$ROOT_WORKTREE_PATH` substituted to the space project path, stopping at the first non-zero exit. Host waits 61 minutes with `killTree`; exit code 124 marks `timedOut` only when 3600 seconds elapsed.
-- Emits `openchamber:space-setup` per step and persists `running`, `done`, or `failed` (with `index`, `command`, `exitCode`, `timedOut`, `startedAt`, `finishedAt`, and tail output). An active record with no in-memory run is reported as `interrupted`.
+- Emits `ohpichamber:space-setup` per step and persists `running`, `done`, or `failed` (with `index`, `command`, `exitCode`, `timedOut`, `startedAt`, `finishedAt`, and tail output). An active record with no in-memory run is reported as `interrupted`.
 - Output sanitization reads up to a 256 KiB tail (`keepTail`), resolves `\r` overwrites per line, strips ANSI/OSC/control/bidi characters, and stores at most 200 lines / 32 KiB.
 - Commands run under the space's gatekeeper rules; the failure dialog lists domains blocked in the gatekeeper journal during `[startedAt, finishedAt]` with an Allow button.
 
@@ -488,7 +488,7 @@ Journey known limits:
 ### Preview
 
 Space dev servers are discovered via `/api/spaces/<id>/dev-servers` (`/proc/net/tcp` excluding the server port) and tunnelled over `/api/spaces/<id>/dev-tunnel` through the desktop app only (disabled with greyed rows in web/mobile):
-- Desktop opens previews on `openchamber-preview.localhost:<port>` keyed by space id + directory + tab, isolated in an in-memory partition `openchamber-space-preview:<id>` with preload and Node integration disabled.
+- Desktop opens previews on `ohpichamber-preview.localhost:<port>` keyed by space id + directory + tab, isolated in an in-memory partition `ohpichamber-space-preview:<id>` with preload and Node integration disabled.
 - `packages/electron`'s `space-preview.mjs` forces the space partition through a blackhole proxy that drops all connections except active tunnel ports, explicitly stripping Chromium's implicit bypass via `<-loopback>` (a PAC script is insufficient because Chromium bypasses loopback/`*.localhost` under PAC). Views attach only after proxy rules apply, closed tunnels remove their ports immediately, and shell favicon fetching is skipped for space partitions.
 - "Open in browser" and `/api/system/probe-url` stay disabled for space previews; loopback navigation inside a space preview tunnels back into the same space.
 
@@ -502,12 +502,12 @@ Project code enters a space as Git objects pushed over `ext::` using `execArgv` 
 
 | Function | Behavior |
 |---|---|
-| `takeSnapshot({ repository, spaceId, mode })` | Creates staged and working-tree snapshot commits on the host and writes `refs/openchamber/spaces/<id>/start`. `mode` is `'uncommitted'` or `'clean'`. |
+| `takeSnapshot({ repository, spaceId, mode })` | Creates staged and working-tree snapshot commits on the host and writes `refs/ohpichamber/spaces/<id>/start`. `mode` is `'uncommitted'` or `'clean'`. |
 | `listTravellingFiles(repository)` | Returns `{ files, notTravelling, totalBytes }` for untracked travelling files and excluded nested repositories (`notTravelling`). |
 | `readTransferLimits(repository)` | Reports submodule paths and Git LFS usage for pre-create warnings. |
 | `bringCodeIn({ repository, spaceId, mode, timeoutMs, innerMarginSeconds })` | Snapshots, pushes base and start commits, unfolds inside, and returns `{ spacePath, projectPath, base, staged, start, branch, objectFormat, identityCopied }`. |
 | `sendHistory({ repository, spaceId, spacePath, base, timeoutMs, innerMarginSeconds })` | Pushes full commit history behind `base` into the space's side bare repository and unshallows it in the background. |
-| `removeSpaceRefs({ repository, spaceId })` | Atomically deletes all refs under `refs/openchamber/spaces/<id>/`. |
+| `removeSpaceRefs({ repository, spaceId })` | Atomically deletes all refs under `refs/ohpichamber/spaces/<id>/`. |
 
 Caller requirements:
 - Pass `spacePath` and `base` from `bringCodeIn` into `sendHistory` in the background; calls with identical arguments share an in-progress run per process, while differing arguments reject with `history_in_progress`. Two separate host processes are uncoordinated.
@@ -538,10 +538,10 @@ GIT_INDEX_FILE=<temp>/index git add --all --pathspec-from-file=- --pathspec-file
 GIT_INDEX_FILE=<temp>/index git write-tree
 git commit-tree --no-gpg-sign <staged tree> -p HEAD
 git commit-tree --no-gpg-sign <working tree> -p <staged>
-git update-ref refs/openchamber/spaces/<id>/start <start> <zero id>
+git update-ref refs/ohpichamber/spaces/<id>/start <start> <zero id>
 ```
 
-- Snapshot commits use `OhPiChamber <spaces@openchamber.invalid>` (`SNAPSHOT_IDENTITY` in `code-transfer.ts`) so missing user identity does not block creation. The start ref is created against the zero object id, so it never moves a ref that appeared concurrently, and it pins the snapshot chain through garbage collection as the base of the code-out patch.
+- Snapshot commits use `OhPiChamber <spaces@ohpichamber.invalid>` (`SNAPSHOT_IDENTITY` in `code-transfer.ts`) so missing user identity does not block creation. The start ref is created against the zero object id, so it never moves a ref that appeared concurrently, and it pins the snapshot chain through garbage collection as the base of the code-out patch.
 - `core.splitIndex=false` prevents `git add` on a split-index copy from writing `sharedindex.*` files into the host `.git`.
 - Untracked nested Git repositories are excluded via `:(exclude,literal)<path>` on stdin (avoiding shell/length limits and gitlink drift) and listed in `notTravelling`.
 - For subfolder projects, the entire repository travels; `project_folder_does_not_travel` refuses if the subfolder is empty or ignored in the snapshot. `listTravellingFiles` reports disk sizes prior to `core.autocrlf`/clean-filter normalization.
@@ -551,14 +551,14 @@ git update-ref refs/openchamber/spaces/<id>/start <start> <zero id>
 1. Call `place.execArgv(spaceId)` up front to fail fast on stopped/missing spaces.
 2. Run init script inside: fail with exit 3 (`space_path_in_use`) if `spacePath` exists; otherwise `git init --object-format=<fmt> --initial-branch=<branch>` and set `receive.shallowUpdate=true`.
 3. Create a temporary bare sender (`--template=`) on the host with `objects/info/alternates` pointing to the repository's common object store and `shallow` pinning `base` (copies no objects).
-4. Push `base` to `refs/openchamber/base`, then push `staged` and `start` to `refs/openchamber/start-index` and `refs/openchamber/start` (`git -c protocol.ext.allow=always -c push.pushOption= push --quiet --no-verify --no-signed --no-follow-tags --no-recurse-submodules <extUrl> <refspecs>`).
-5. Unfold inside: copy single-line `user.name`/`user.email` if present, then `checkout -B <branch> refs/openchamber/start`, `reset --soft refs/openchamber/base`, and `read-tree refs/openchamber/start-index` (or `--detach` when host HEAD is detached).
+4. Push `base` to `refs/ohpichamber/base`, then push `staged` and `start` to `refs/ohpichamber/start-index` and `refs/ohpichamber/start` (`git -c protocol.ext.allow=always -c push.pushOption= push --quiet --no-verify --no-signed --no-follow-tags --no-recurse-submodules <extUrl> <refspecs>`).
+5. Unfold inside: copy single-line `user.name`/`user.email` if present, then `checkout -B <branch> refs/ohpichamber/start`, `reset --soft refs/ohpichamber/base`, and `read-tree refs/ohpichamber/start-index` (or `--detach` when host HEAD is detached).
 
 `buildExtUrl` builds `ext::<argv>` with space escaped as `% ` and `%` as `%%`, rejecting empty args or control characters (`invalid_ext_argument`). `timeoutMs` (`1,000`–`86,400,000`, default 10 min for code-in pushes and 30 min for history) applies to host pushes; inside `timeout -s KILL` wraps receivers with `timeoutMs + innerMarginSeconds` (`1`–`3,600`, default `5` s). Inside init/unfold/shallow scripts have a fixed 5-minute limit. Temporary directories retry removal and attach `details.temporaryDirectoryLeft` without masking the primary error; failed transfers delete the host `start` ref (`details.refNotRemoved` if that fails).
 
 ### History
 
-`sendHistory` short-circuits with `{ status: 'host_shallow' }` if the host repository is shallow, or `{ status: 'already_complete' }` if the space repository is already unshallowed (the answer comes from inside and only decides whether to send, so a lying space costs itself its history and nothing else). Otherwise it `rm -rf`s and reinitializes the side bare repository `/spaces/<id>/.openchamber-history.git` (dot-prefixed, which no project folder name can be), pushes full history behind `base` without a `shallow` file, and runs `timeout -s KILL <inner> git fetch --quiet --unshallow --no-tags <side> +refs/openchamber/base:refs/openchamber/base` inside. The fetch script removes the side repository whatever the fetch did; a failed step removes it again in the host `catch` before rethrowing. It changes no working tree, index, or HEAD inside, and commit ids stay the same. Concurrent in-process calls for one space share the run under way, because the side repository is one per space.
+`sendHistory` short-circuits with `{ status: 'host_shallow' }` if the host repository is shallow, or `{ status: 'already_complete' }` if the space repository is already unshallowed (the answer comes from inside and only decides whether to send, so a lying space costs itself its history and nothing else). Otherwise it `rm -rf`s and reinitializes the side bare repository `/spaces/<id>/.ohpichamber-history.git` (dot-prefixed, which no project folder name can be), pushes full history behind `base` without a `shallow` file, and runs `timeout -s KILL <inner> git fetch --quiet --unshallow --no-tags <side> +refs/ohpichamber/base:refs/ohpichamber/base` inside. The fetch script removes the side repository whatever the fetch did; a failed step removes it again in the host `catch` before rethrowing. It changes no working tree, index, or HEAD inside, and commit ids stay the same. Concurrent in-process calls for one space share the run under way, because the side repository is one per space.
 
 ### A space that does not cooperate
 
@@ -574,7 +574,7 @@ Pushes, code-out fetches, setup runs, and filter-invoking code-out git calls run
 
 ### What code in does to the user's repository
 
-Writes only new loose objects from `git add -A` (running clean filters such as Git LFS) into `.git/objects` and creates `refs/openchamber/spaces/<id>/start` (deleted by `removeSpaceRefs`). Nothing else in `.git` or the working tree is modified.
+Writes only new loose objects from `git add -A` (running clean filters such as Git LFS) into `.git/objects` and creates `refs/ohpichamber/spaces/<id>/start` (deleted by `removeSpaceRefs`). Nothing else in `.git` or the working tree is modified.
 
 ### Known limits
 
@@ -588,13 +588,13 @@ Writes only new loose objects from `git add -A` (running clean filters such as G
 
 ## Code out
 
-Space work returns as Git objects fetched over `ext::` into a quarantine repository and promoted to `refs/openchamber/spaces/<id>/result` before applying as a branch or working-tree patch. All data from a space is untrusted.
+Space work returns as Git objects fetched over `ext::` into a quarantine repository and promoted to `refs/ohpichamber/spaces/<id>/result` before applying as a branch or working-tree patch. All data from a space is untrusted.
 
 `createCodeOut({ git, place, temporaryDirectory, removeDirectory, platform, readBackTimeoutMs, files })` in `code-out.ts` exposes:
 
 | Function | Behavior |
 |---|---|
-| `bringCodeOut({ repository, spaceId, spacePath, timeoutMs, innerMarginSeconds, maxTransferBytes, maxChangedBytes, maxChangedEntries })` | Snapshots inside, fetches into quarantine, validates caps and objects, promotes to `refs/openchamber/spaces/<id>/result`, and returns `{ result, changedPaths, changedBytes, nestedRepositories, unmerged }` (lists capped at 100 paths). |
+| `bringCodeOut({ repository, spaceId, spacePath, timeoutMs, innerMarginSeconds, maxTransferBytes, maxChangedBytes, maxChangedEntries })` | Snapshots inside, fetches into quarantine, validates caps and objects, promotes to `refs/ohpichamber/spaces/<id>/result`, and returns `{ result, changedPaths, changedBytes, nestedRepositories, unmerged }` (lists capped at 100 paths). |
 | `applyAsBranch({ repository, spaceId, branch })` | Creates `refs/heads/<branch>` at `result` without checking it out or touching working tree/applied refs. |
 | `describeApplyState({ repository, spaceId })` | Reads `{ changesRoute, result, lastApplied, newPaths, newPathsOverLimit, newPathsUndecided, interruptedApply }` without modifying the repo. Takes turns with `applyAsChanges`. Reads nothing back when closed; never poll. |
 | `applyAsChanges({ repository, spaceId, maxChangedBytes, maxChangedEntries })` | Applies delta since last apply (or since start when none or when all prior applies were thrown away) to the working tree. Closes the changes route permanently on refusal. Resolves `{ status: 'applied', appliedPaths, remembered, nestedRepositories, conflicted }` or `{ status: 'nothing_to_apply' }`. |
@@ -613,24 +613,24 @@ Error codes:
 
 ### The snapshot inside
 
-Runs inside with `IMAGE_ONLY_PATH`, `timeout -s KILL` (5 min + margin), stdout redirected to `/dev/null`, and fd 3 closed for all git/hook commands (`3>&-`). Copies the space index (`core.splitIndex=false`), runs `git add --all`, and creates a tree; if different from `HEAD^{tree}`, commits on top of `HEAD` as `OhPiChamber <spaces@openchamber.invalid>` with `openchamber: uncommitted changes from the space` and updates `refs/openchamber/result`. Only the final commands write `<commitId>\n` and up to 256 KiB of `git ls-files --unmerged -z` (captured before `add --all`) to fd 3. Even though a container process could write to its shell's `/proc/$PPID/fd/10` (`dash` fd 3 duplicate), the host only uses the commit id to select which object to fetch and treats reported paths as untrusted display strings. Working tree, index, and branch inside remain untouched. Unborn HEAD inside fails as `inside_command_failed`.
+Runs inside with `IMAGE_ONLY_PATH`, `timeout -s KILL` (5 min + margin), stdout redirected to `/dev/null`, and fd 3 closed for all git/hook commands (`3>&-`). Copies the space index (`core.splitIndex=false`), runs `git add --all`, and creates a tree; if different from `HEAD^{tree}`, commits on top of `HEAD` as `OhPiChamber <spaces@ohpichamber.invalid>` with `ohpichamber: uncommitted changes from the space` and updates `refs/ohpichamber/result`. Only the final commands write `<commitId>\n` and up to 256 KiB of `git ls-files --unmerged -z` (captured before `add --all`) to fd 3. Even though a container process could write to its shell's `/proc/$PPID/fd/10` (`dash` fd 3 duplicate), the host only uses the commit id to select which object to fetch and treats reported paths as untrusted display strings. Working tree, index, and branch inside remain untouched. Unborn HEAD inside fails as `inside_command_failed`.
 
 ### The quarantine
 
-Creates a temporary bare repository (`--template=`) with `objects/info/alternates` pointing at the user repository's objects and fetches `+refs/openchamber/result:refs/openchamber/result` with:
+Creates a temporary bare repository (`--template=`) with `objects/info/alternates` pointing at the user repository's objects and fetches `+refs/ohpichamber/result:refs/ohpichamber/result` with:
 
 ```sh
 git -c protocol.ext.allow=always -c fetch.fsckObjects=true -c transfer.fsckObjects=true \
     -c fetch.prune=false -c fetch.writeCommitGraph=false -c fetch.unpackLimit=1 -c transfer.unpackLimit=1 \
     fetch --quiet --no-tags --no-recurse-submodules --no-write-fetch-head --no-auto-gc --refmap= --update-shallow \
     ext::<execArgv> /usr/bin/timeout -s KILL <seconds> /usr/bin/git upload-pack <spacePath> \
-    +refs/openchamber/result:refs/openchamber/result
+    +refs/ohpichamber/result:refs/ohpichamber/result
 ```
 
 - `--update-shallow` permits fetching from spaces whose history transfer has not completed.
 - `fetch.fsckObjects` and `transfer.fsckObjects` reject malformed objects and hostile tree names (`.git`, `.GIT`, `git~1`, `.git `, `.git.`, `..`, `a/../../x`, `.git/hooks/x`).
 - `unpackLimit=1` keeps incoming objects in a growing pack for transfer size polling.
-- `--no-tags`, `--refmap=`, and explicit refspec block extra refs/tags; after fetch, quarantine checks `refs/openchamber/result` exists (`result_ref_missing`) and is a commit (`result_not_a_commit`). Quarantines are always deleted on exit.
+- `--no-tags`, `--refmap=`, and explicit refspec block extra refs/tags; after fetch, quarantine checks `refs/ohpichamber/result` exists (`result_ref_missing`) and is a commit (`result_not_a_commit`). Quarantines are always deleted on exit.
 
 ### Caps and the deadline
 
@@ -641,7 +641,7 @@ git -c protocol.ext.allow=always -c fetch.fsckObjects=true -c transfer.fsckObjec
 
 ### The promote
 
-Fetches `+refs/openchamber/result:refs/openchamber/spaces/<id>/result` from quarantine into the host repository without `ext`, `unpackLimit`, or `--update-shallow`. A forged `shallow` file inside a space causes git to refuse updating non-shallow host refs; `bringCodeOut` verifies the ref exists and matches the quarantine commit (`result_ref_missing`).
+Fetches `+refs/ohpichamber/result:refs/ohpichamber/spaces/<id>/result` from quarantine into the host repository without `ext`, `unpackLimit`, or `--update-shallow`. A forged `shallow` file inside a space causes git to refuse updating non-shallow host refs; `bringCodeOut` verifies the ref exists and matches the quarantine commit (`result_ref_missing`).
 
 ### Apply
 
@@ -656,12 +656,12 @@ git -c apply.whitespace=nowarn -c apply.ignoreWhitespace=no apply --binary --whi
 
 Never passes `--3way`, `--index`, or `--unsafe-paths`. Plumbing ignores `diff.noprefix`, `diff.relative`, colors, and mnemonic prefixes.
 
-- **Incremental applies & throw-away detection**: successful applies atomically update `refs/openchamber/spaces/<id>/applied`, `applied-from`, and `applied-head` (when HEAD has a commit). For each path of a prior apply, `whatBecameOf` classifies it as:
+- **Incremental applies & throw-away detection**: successful applies atomically update `refs/ohpichamber/spaces/<id>/applied`, `applied-from`, and `applied-head` (when HEAD has a commit). For each path of a prior apply, `whatBecameOf` classifies it as:
   - **kept**: working tree matches the applied blob;
   - **edited**: working tree matches neither side, or matches the pre-apply side while a commit reachable from `HEAD` and not `applied-head` (queried once via `git --literal-pathspecs log --format= --name-only -z --no-renames --no-show-signature <HEAD> ^<applied-head> --` with no path filter) touched it;
   - **thrown away**: working tree matches the pre-apply side and no commit since touched it.
 - **`decideBase` order**:
-  1. If `refs/openchamber/spaces/<id>/changes-closed` exists, reject immediately with `changes_route_closed`.
+  1. If `refs/ohpichamber/spaces/<id>/changes-closed` exists, reject immediately with `changes_route_closed`.
   2. If every path of every prior apply was thrown away (early-exiting check), patch from `start`.
   3. If every path of the last apply was thrown away, patch from `applied-from`.
   4. If some paths of the last apply were thrown away and others were kept/edited, reject with `changes_do_not_apply` (naming `thrownAway` and `stillThere` counts/paths and noting uncommitted files that would block branch merge/checkout) and close the route.
@@ -674,9 +674,9 @@ Never passes `--3way`, `--index`, or `--unsafe-paths`. Plumbing ignores `diff.no
 
 ### What code out does to the user's repository
 
-- `bringCodeOut` writes only new objects and `refs/openchamber/spaces/<id>/result` (no `FETCH_HEAD`, `shallow`, tags, commit-graph, gc, hooks, or fsmonitor).
+- `bringCodeOut` writes only new objects and `refs/ohpichamber/spaces/<id>/result` (no `FETCH_HEAD`, `shallow`, tags, commit-graph, gc, hooks, or fsmonitor).
 - `applyAsBranch` creates only the branch ref and its reflog.
-- Refused `applyAsChanges` writes only `refs/openchamber/spaces/<id>/changes-closed`.
+- Refused `applyAsChanges` writes only `refs/ohpichamber/spaces/<id>/changes-closed`.
 - Applied `applyAsChanges` updates only working tree files and `applied`/`applied-from`/`applied-head` (removing `applying*`); index, `HEAD`, and other refs stay untouched.
 
 ### Known limits
@@ -689,7 +689,7 @@ Never passes `--3way`, `--index`, or `--unsafe-paths`. Plumbing ignores `diff.no
 - **Manual edits vs throw-aways**: partial manual reverts or colleague commits pulled onto thrown-away files count as kept/edited, blocking incremental re-apply (`changes_do_not_apply`); uncommitted pre-space edits in the start snapshot also prevent `git restore` from matching pre-apply bytes cleanly. Amending a commit to drop a file removes its commit history and counts as thrown away; commits dropped by a merge still count as user edits. Merging an applied branch and then applying as changes conflicts and closes the route.
 - **Turkish dotless `ı` / `I`**: folded together by `nameNotAllowedHere` even on APFS volumes that keep them distinct (route stays open; branch holds it).
 - **Read-back bounds**: every path of the last apply is read on repeat apply/`describeApplyState`; exceeding `readBackTimeoutMs` closes the route with `changes_undecided`. Invisible changes (gitlinks, exec-bit with `core.filemode=false`, byte-identical filter blobs) count as kept.
-- **Partial writes & crashed temp dirs**: `git apply` is file-by-file (`changes_partly_applied` can leave partial changes). Killed hosts leave `openchamber-code-out-*` temp directories (`bringCodeOut` quarantines or small patch files); `git hash-object` and `git log` exit when their stdout pipe closes unless blocked in an infinite filter.
+- **Partial writes & crashed temp dirs**: `git apply` is file-by-file (`changes_partly_applied` can leave partial changes). Killed hosts leave `ohpichamber-code-out-*` temp directories (`bringCodeOut` quarantines or small patch files); `git hash-object` and `git log` exit when their stdout pipe closes unless blocked in an infinite filter.
 - **Memory before rejection**: `git fetch` inflates single objects in memory inside quarantine before size caps run; transfer caps stop inside senders only at their inner timeout.
 - **Concurrency & unverified shapes**: `bringCodeOut` and cross-process applies are uncoordinated; unverified with partial clones, sparse checkouts, >1 GB repos, or slow links.
 
@@ -697,7 +697,7 @@ Never passes `--3way`, `--index`, or `--unsafe-paths`. Plumbing ignores `diff.no
 
 `start` on a stopped space whose tools mount differs from the current tools key recreates the space container on the current tools volume (running spaces are never interrupted or auto-upgraded):
 1. Rebuild spec from the old container's labels and inspected memory limit.
-2. `docker rename` the old container to `openchamber-space-<id>-space-old`.
+2. `docker rename` the old container to `ohpichamber-space-<id>-space-old`.
 3. Create, verify, start, and await readiness of the new container on the current tools volume.
 4. Remove the old container and prune unused tools volumes.
 
@@ -747,13 +747,13 @@ It must be a multi-arch index (`application/vnd.oci.image.index.v1+json` coverin
 
 ```sh
 bun run --cwd packages/web test -- server/lib/spaces
-OPENCHAMBER_TEST_DOCKER=1 bun run --cwd packages/web test -- server/lib/spaces
-OPENCHAMBER_TEST_DOCKER_PACKED=1 bun run --cwd packages/web test -- server/lib/spaces/places/packed
+OHPICHAMBER_TEST_DOCKER=1 bun run --cwd packages/web test -- server/lib/spaces
+OHPICHAMBER_TEST_DOCKER_PACKED=1 bun run --cwd packages/web test -- server/lib/spaces/places/packed
 ```
 
 - **Default unit suite**: runs all non-Docker tests using `memory-place.ts`, `fake-docker.ts`, real host git (`code-in.test.js`, `code-out.test.js` against `code-in-bait.ts` local folder stand-ins; transfer tests skipped on `win32` where fixed scripts require POSIX `sh`), Express/`createUiAuth` sockets (`dispatcher.test.js`, `command-stream.test.js`, `websocket.test.js`), `gatekeeper-program.test.js` (rule unit checks + low-cap spawned socket saturation tests using `allowHalfOpen`), `journey.test.js`, `routes.test.js`, `release.test.js` (proving `ISOLATED_SPACES_RELEASED = false` across every entry point), `run-command.test.js` (process-tree kill, `keepAtExit`, `AbortSignal`, Windows `taskkill /T`), `space-archive.test.js`, `space-setup.test.js`, `idle-stop.test.js`, `space-records.test.js`, `tools.test.js`, `tools-filler.test.js` (skipped on `win32`), `tools-pack.test.js`, `hardening.test.js`, `host-git.test.js`, `labels.test.js`, `layout.test.js`, `manager.test.js`, `host.test.js`, `space-server.test.js`, and `gatekeeper-channel.test.js`.
-- **Live Docker suite** (`OPENCHAMBER_TEST_DOCKER=1`): runs `places/contract.docker.live.test.js`, `places/escape.docker.live.test.js`, `places/server.docker.live.test.js`, `places/code-in.docker.live.test.js`, `places/code-out.docker.live.test.js`, `places/dispatcher.docker.live.test.js`, `places/sessions.docker.live.test.js`, and `places/grants.docker.live.test.js`. Each live file creates an isolated random owner id, pays one tools fill (~1.6 GB first-run image pull), removes all spaces/helpers/tools volumes in `afterAll`, and asserts zero leftovers. Over `DOCKER_HOST=ssh://`, hanging tests scale host timeout and inner margin from measured `docker exec` round trips.
-- **Packed build live test** (`OPENCHAMBER_TEST_DOCKER_PACKED=1`): runs `places/packed.docker.live.test.js`, compiling `sdk` and packing local `web` and `sdk` tarballs (requires workspace dependencies installed).
+- **Live Docker suite** (`OHPICHAMBER_TEST_DOCKER=1`): runs `places/contract.docker.live.test.js`, `places/escape.docker.live.test.js`, `places/server.docker.live.test.js`, `places/code-in.docker.live.test.js`, `places/code-out.docker.live.test.js`, `places/dispatcher.docker.live.test.js`, `places/sessions.docker.live.test.js`, and `places/grants.docker.live.test.js`. Each live file creates an isolated random owner id, pays one tools fill (~1.6 GB first-run image pull), removes all spaces/helpers/tools volumes in `afterAll`, and asserts zero leftovers. Over `DOCKER_HOST=ssh://`, hanging tests scale host timeout and inner margin from measured `docker exec` round trips.
+- **Packed build live test** (`OHPICHAMBER_TEST_DOCKER_PACKED=1`): runs `places/packed.docker.live.test.js`, compiling `sdk` and packing local `web` and `sdk` tarballs (requires workspace dependencies installed).
 
 Escape-suite positive-control invariants (`places/escape-suite.ts`, `places/docker-live-support.js`):
 - External network attempts first verify an unrestricted bridge container can reach `example.com:443` (failing as inconclusive offline).
@@ -767,7 +767,7 @@ Escape-suite positive-control invariants (`places/escape-suite.ts`, `places/dock
 Manual leftover check:
 
 ```sh
-docker ps -a --filter label=openchamber.space
-docker network ls --filter label=openchamber.space
-docker volume ls --filter label=openchamber.space
+docker ps -a --filter label=ohpichamber.space
+docker network ls --filter label=ohpichamber.space
+docker volume ls --filter label=ohpichamber.space
 ```

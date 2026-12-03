@@ -1,5 +1,5 @@
 import { guestNavigationEffects } from '@/lib/guests/navigation';
-import { formatModelRef } from '@openchamber/agent-contract';
+import { formatModelRef } from '@ohpichamber/agent-contract';
 import { openGuestSurface } from '@/lib/guests/open-surface';
 import React from 'react';
 import {
@@ -7,8 +7,8 @@ import {
  GUEST_BOOTSTRAP_CHANNEL,
  HostRequestError,
  EMPTY_GUEST_CONNECTION,
- OPENCHAMBER_SDK_API_VERSION,
- OPENCHAMBER_SDK_CHANNEL,
+ OHPICHAMBER_SDK_API_VERSION,
+ OHPICHAMBER_SDK_CHANNEL,
  GUEST_REQUEST_TIMEOUT_MS,
  guestFileScope,
  type AttachIssueRequest,
@@ -32,7 +32,7 @@ import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import {
  answerGuestMessage,
  buildConnectionMessage,
@@ -101,7 +101,7 @@ import { useSelectionStore } from '@/sync/selection-store';
 import { useChatSessionSelection } from '@/components/chat/chatColumnSession';
 import { useChildStoreManager, useSessionSelector, useSessionStatus, useSessionMessagesSelector } from '@/sync/sync-context';
 import { normalizePath } from '@/lib/pathNormalization';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { GuestPopover } from './GuestPopover';
 import { GuestPopoverSheet } from './GuestPopoverSheet';
 import { createPluginPanePopoverHandlers, usePluginPanePopover } from './pluginPanePopover';
@@ -440,13 +440,13 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
 
  React.useEffect(() => {
   if (!guestEnabled) return undefined;
-  return subscribeOpenchamberEvents((event) => {
+  return subscribeOhpichamberEvents((event) => {
    // SAFETY: checks discriminator for extended server service event
    const candidate = event as { type: string; guestId?: string; topic?: string; data?: JsonValue };
    if (candidate.type !== 'guest-service-event' || candidate.guestId !== guestId) return;
    postToGuest({
-    channel: OPENCHAMBER_SDK_CHANNEL,
-    v: OPENCHAMBER_SDK_API_VERSION,
+    channel: OHPICHAMBER_SDK_CHANNEL,
+    v: OHPICHAMBER_SDK_API_VERSION,
     type: 'service-event',
     payload: { topic: candidate.topic ?? '', data: candidate.data ?? null },
    });
@@ -591,7 +591,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
    isActive: () => ownsFrame() && surface === 'status',
    getContext: () => directoryRef.current || null,
    onChange: (binding) => onStatusControlsRef.current?.(binding),
-   post: (payload) => postToGuest({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'status-control-event', payload }),
+   post: (payload) => postToGuest({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'status-control-event', payload }),
   });
   statusControlsRef.current = statusControls;
   const clearSubscriptions = () => { for (const unsubscribe of subscriptions.values()) unsubscribe(); subscriptions.clear(); };
@@ -647,7 +647,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
     clearSubscriptions();
     stopMicrophone();
     if ('id' in message) messagePort.postMessage({
-     channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION,
+     channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION,
      type: 'result', id: message.id, ok: false, error: 'Extension is unavailable.', code: 'DISABLED'
     });
     return;
@@ -707,7 +707,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
      if (subscriptions.size >= 32) throw new HostRequestError('HOST_REJECTED', 'At most 32 workspace subscriptions per frame.');
      subscriptions.set(subscriptionId, observeGuestWorkspace(query, guestIdRef.current, (snapshot) => {
       if (ownsFrame() && guestMay(guestRef.current, 'sessions')) postToGuest({
-       channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION,
+       channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION,
        type: 'workspace', payload: { subscriptionId, snapshot }
       });
      }));
@@ -720,7 +720,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
      if (subscriptions.size >= 32) throw new HostRequestError('HOST_REJECTED', 'At most 32 subscriptions per frame.');
      subscriptions.set(subscriptionId, observeGuestShells(scope, (snapshot) => {
       if (ownsFrame() && guestMay(guestRef.current, 'shells')) postToGuest({
-       channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION,
+       channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION,
        type: 'shells', payload: { subscriptionId, snapshot }
       });
      }));

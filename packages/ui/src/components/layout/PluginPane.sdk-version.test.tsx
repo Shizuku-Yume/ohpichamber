@@ -68,7 +68,7 @@ test('an old window-protocol hello shows an explicit version mismatch and grants
     const guestPost = spyOn(guestWindow, 'postMessage');
     const nonHello = new dom.MessageEvent('message', {
       source: guestWindow,
-      data: { channel: 'openchamber.sdk', v: 1, type: 'list-projects', id: 'legacy-1' },
+      data: { channel: 'ohpichamber.sdk', v: 1, type: 'list-projects', id: 'legacy-1' },
     });
     dom.dispatchEvent(nonHello);
     await act(async () => {
@@ -84,7 +84,7 @@ test('an old window-protocol hello shows an explicit version mismatch and grants
     foreignChannel.port1.start();
     const foreignHello = new dom.MessageEvent('message', {
       source: foreignWindow,
-      data: { channel: 'openchamber.sdk', v: 1, type: 'hello' },
+      data: { channel: 'ohpichamber.sdk', v: 1, type: 'hello' },
     });
     Object.defineProperty(foreignHello, 'ports', { value: [foreignChannel.port1] });
     dom.dispatchEvent(foreignHello);
@@ -109,7 +109,7 @@ test('an old window-protocol hello shows an explicit version mismatch and grants
     await act(async () => {
       const legacyHello = new dom.MessageEvent('message', {
         source: guestWindow,
-        data: { channel: 'openchamber.sdk', v: 1, type: 'hello' },
+        data: { channel: 'ohpichamber.sdk', v: 1, type: 'hello' },
       });
       Object.defineProperty(legacyHello, 'ports', { value: [legacyChannel.port1] });
       dom.dispatchEvent(legacyHello);

@@ -21,8 +21,8 @@ export const voiceKeysPatchSchema = patchSchema;
 
 export type VoiceKeysPatch = z.input<typeof voiceKeysPatchSchema>;
 
-const resolveDataDir = (): string => (process.env.OPENCHAMBER_DATA_DIR
-  ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+const resolveDataDir = (): string => (process.env.OHPICHAMBER_DATA_DIR
+  ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
   : path.join(os.homedir(), '.config', 'ohpichamber'));
 
 const voiceKeysPath = (): string => path.join(resolveDataDir(), 'voice-keys.json');

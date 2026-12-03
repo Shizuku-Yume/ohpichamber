@@ -1,7 +1,7 @@
 import React from 'react';
 import { useSessionTurnActivity } from '@/sync/global-session-status';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 import {
   DropdownMenu,

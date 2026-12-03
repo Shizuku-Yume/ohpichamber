@@ -4,7 +4,7 @@ import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { MobileSheetRow, MobileSheetSection } from '@/components/ui/MobileSheetList';
-import { OpenChamberLogo } from '@/components/ui/OpenChamberLogo';
+import { OhPiChamberLogo } from '@/components/ui/OhPiChamberLogo';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { useWaitingBlink } from '@/hooks/useDurationTicker';
 import { useI18n } from '@/lib/i18n';
@@ -271,7 +271,7 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
 
   const logo = (size: number) => (
     <span {...debugLongPress} className="inline-flex select-none" style={{ touchAction: 'manipulation' }}>
-      <OpenChamberLogo width={size} height={size} />
+      <OhPiChamberLogo width={size} height={size} />
     </span>
   );
 

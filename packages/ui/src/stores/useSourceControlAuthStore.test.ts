@@ -372,8 +372,8 @@ describe('source-control auth store', () => {
     browser.document.write('<!doctype html><html><body></body></html>');
     // Keep the real App's recovery screen mounted without loading editor workers.
     Object.assign(browser, {
-      __OPENCHAMBER_ELECTRON__: { runtime: 'electron' },
-      __OPENCHAMBER_DESKTOP_BOOT_OUTCOME__: { target: 'remote', status: 'missing', hostId: 'removed-host' },
+      __OHPICHAMBER_ELECTRON__: { runtime: 'electron' },
+      __OHPICHAMBER_DESKTOP_BOOT_OUTCOME__: { target: 'remote', status: 'missing', hostId: 'removed-host' },
     });
     const globals = {
       window: browser, document: browser.document, navigator: browser.navigator,

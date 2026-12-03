@@ -1,7 +1,7 @@
 import {
   parsePlacement,
   type OmpSettingPlacement,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { orderedSettings } from '@oh-my-pi/pi-coding-agent/config/all-settings';
 import { cfgAdvisorEnabled } from '@oh-my-pi/pi-coding-agent/advisor/settings';
 import { cfgComposerPredictions } from '@oh-my-pi/pi-coding-agent/modes/settings';
@@ -11,10 +11,10 @@ import type { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';
 
 /**
  * Where each OMP setting belongs across GUI surfaces:
- * - `page:section`: concept-owned placement on an existing OpenChamber page and section.
+ * - `page:section`: concept-owned placement on an existing OhPiChamber page and section.
  * - `engine`: long-tail settings rendered on the OMP Settings page.
  * - `tui-only`: terminal presentation or terminal interaction.
- * - `owned-by <settingsItem>`: an existing OpenChamber control already owns and writes the concept.
+ * - `owned-by <settingsItem>`: an existing OhPiChamber control already owns and writes the concept.
  * - `boundary`: crosses the enterprise boundary (endpoint, key, relay, share, listener or telemetry). Configured in config.yml only; never rendered or written by a GUI route.
  *
  * Every TUI-visible setting from OMP's `orderedSettings()` is placed here.
@@ -531,7 +531,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'debug.enabled': 'tools:available',
   'launch.enabled': 'tools:available',
   'speechgen.enabled': 'tools:available',
-  // The image generation switch is the OpenChamber Tools image row on General,
+  // The image generation switch is the OhPiChamber Tools image row on General,
   // not an OMP tools row: the fork gives image generation one owner, beside the
   // image model role it uses.
   'generate_image.enabled': 'general:tools',

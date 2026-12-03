@@ -16,7 +16,7 @@ test('native visibility follows show, hide and minimize independently of focus',
   const reported = [];
   attachWindowEvents(window, (target, event, detail) => {
     assert.equal(target, window);
-    assert.equal(event, 'openchamber:window-visibility');
+    assert.equal(event, 'ohpichamber:window-visibility');
     reported.push(detail);
   });
   assert.equal(isNativeWindowVisible(window), true);
@@ -47,8 +47,8 @@ test('fullscreen transitions notify the renderer even without a resize event', (
   window.emit('leave-full-screen');
 
   assert.deepEqual(reported, [
-    'openchamber:window-resized',
-    'openchamber:window-resized',
+    'ohpichamber:window-resized',
+    'ohpichamber:window-resized',
   ]);
 });
 
@@ -59,7 +59,7 @@ test('macOS resizes still notify the renderer to refresh titlebar geometry', () 
 
   window.emit('resize');
 
-  assert.deepEqual(reported, ['openchamber:window-resized']);
+  assert.deepEqual(reported, ['ohpichamber:window-resized']);
 });
 
 test('fullscreen layout refreshes remain macOS-only', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolResultPart } from '@ohpichamber/agent-contract';
 
 import { renderTerminalOutput } from './toolOutput';
 import { nativeToolResultContent, parseDiffToUnified, tryParseJsonOutput } from '../toolRenderers';

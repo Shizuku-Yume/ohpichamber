@@ -30,7 +30,7 @@ interface AccountOptions {
   onUnauthorized?: (identity: SourceControlIdentity, persisted: boolean) => void | Promise<void>;
 }
 
-type IdentifiedOctokit = Octokit & { openChamberCacheIdentity?: string; openChamberHost?: string };
+type IdentifiedOctokit = Octokit & { ohPiChamberCacheIdentity?: string; ohPiChamberHost?: string };
 interface ConditionalHeaders {
   [name: string]: string;
 }
@@ -112,17 +112,17 @@ export function createOctokit(token: AuthJson, accountId = '', host = ''): Ident
     if (hasProperty(error, 'status') && error.status === 401) forgetGhCliToken(normalizedHost, token);
     throw error;
   });
-  Object.defineProperty(octokit, 'openChamberCacheIdentity', {
+  Object.defineProperty(octokit, 'ohPiChamberCacheIdentity', {
     value: cacheIdentity,
   });
-  Object.defineProperty(octokit, 'openChamberHost', {
+  Object.defineProperty(octokit, 'ohPiChamberHost', {
     value: normalizedHost || 'github.com',
   });
   return octokit;
 }
 
 export function getOctokitCacheIdentity(octokit: IdentifiedOctokit | null | undefined) {
-  return octokit?.openChamberCacheIdentity || '';
+  return octokit?.ohPiChamberCacheIdentity || '';
 }
 
 export function selectTokenForHost(host: string | null | undefined, { ghToken, storedToken, ghCliActive }: {

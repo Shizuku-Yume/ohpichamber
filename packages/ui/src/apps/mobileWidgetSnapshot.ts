@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 import type { ProjectEntry } from '@/lib/api/types';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -89,7 +89,7 @@ export const buildMobileWidgetSnapshot = (): MobileWidgetSnapshot => {
  };
 };
 
-const SNAPSHOT_GLOBAL_KEY = '__OPENCHAMBER_WIDGET_SNAPSHOT__';
+const SNAPSHOT_GLOBAL_KEY = '__OHPICHAMBER_WIDGET_SNAPSHOT__';
 
 export const installMobileWidgetSnapshotBridge = (): void => {
  if (typeof window === 'undefined') {

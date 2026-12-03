@@ -36,7 +36,7 @@ type ReviewPosition = ReturnType<typeof reviewCommentPosition>;
 type Discussion = { id: string; closed: boolean; labels: { id: string; name: string }[]; title: string | undefined; body: string | undefined };
 interface GitHubMutationOptions {
   descriptor: ProviderDescriptor;
-  octokitOf(session: ProviderSession): Octokit & { openChamberHost?: string };
+  octokitOf(session: ProviderSession): Octokit & { ohPiChamberHost?: string };
   resolveRepo: GitHubResourceOptions['resolveRepo'];
   resolveNetwork: GitHubResourceOptions['resolveNetwork'];
   invalidatePulls(owner: string, repo: string, octokit: Octokit): Promise<void>;
@@ -337,7 +337,7 @@ export function createGitHubMutations({ descriptor, octokitOf, resolveRepo, reso
         && isPlainObject(repo) && isPlainObject(owner)
         && isProviderString(login) && Boolean(login.trim())
         && isProviderString(name) && Boolean(name.trim())
-        && matchesGitHubRepositoryUrl(fieldAt(repo, 'html_url'), login, name, octokit?.openChamberHost || '');
+        && matchesGitHubRepositoryUrl(fieldAt(repo, 'html_url'), login, name, octokit?.ohPiChamberHost || '');
     };
     if (!valid(value)) throw invalidProviderPayload(message);
     return value;

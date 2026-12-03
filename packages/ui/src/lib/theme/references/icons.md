@@ -46,7 +46,7 @@ A Git host or other provider mark (the `icon.path` in a server provider descript
 - readable at 16px: simplify detail when it blurs (Gerrit's mark keeps one -/+ pair instead of two);
 - when the logo's license requires attribution, credit it in a comment beside the path (Forgejo: CC BY-SA 4.0, by Caesar Schinas).
 
-Gitea's teacup is OpenChamber's own drawing, not Gitea's logo; replacing it is an open product question.
+Gitea's teacup is OhPiChamber's own drawing, not Gitea's logo; replacing it is an open product question.
 
 ## Key Files
 

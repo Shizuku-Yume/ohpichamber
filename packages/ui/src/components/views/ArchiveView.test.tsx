@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 const browser = new Window({ url: 'http://localhost' });
 let messageSearchRequests: URL[] = [];
@@ -12,18 +12,18 @@ let expandedResponse: ((url: URL) => Response | Promise<Response>) | null = null
 let spaceArchives: Array<{ spaceId: string; name: string; workspaceId: string }> = [];
 const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
   const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
-  if (url.pathname === '/api/openchamber/message-search/sessions') {
+  if (url.pathname === '/api/ohpichamber/message-search/sessions') {
     messageSearchRequests.push(url);
     const response = messageSearchResponse ? await messageSearchResponse(url) : contentPage([]);
     return response instanceof Response ? response : Response.json(response);
   }
-  if (url.pathname === '/api/openchamber/message-search') {
+  if (url.pathname === '/api/ohpichamber/message-search') {
     expandedRequests.push(url);
     return expandedResponse ? expandedResponse(url) : Response.json({ status: 'ok', hits: [], next: null, index: searchIndex });
   }
   if (url.pathname === '/api/config/settings') return Response.json({ projects: useProjectsStore.getState().projects });
   if (url.pathname.endsWith('/fs/home')) return Response.json({ home: '/home/test' });
-  if (url.pathname === '/api/openchamber/spaces/archives') return Response.json({ archives: spaceArchives });
+  if (url.pathname === '/api/ohpichamber/spaces/archives') return Response.json({ archives: spaceArchives });
   if (url.pathname.endsWith('/archives')) return Response.json({ archives: [] });
   return Response.json({ data: [], cursor: {} });
 });
@@ -535,7 +535,7 @@ test('an archived chat in the chats root shows no project or folder, only its da
   await renderSearch();
   await act(async () => useGlobalSessionsStore.getState().applySnapshot(
     [],
-    [inDirectory({ ...session('ses_chat', 'Chat result'), projectId: 'openchamber:chats' }, '/home/test/.config/ohpichamber/chats/ses_chat')],
+    [inDirectory({ ...session('ses_chat', 'Chat result'), projectId: 'ohpichamber:chats' }, '/home/test/.config/ohpichamber/chats/ses_chat')],
     'ready',
   ));
   await typeSearch('chat result');

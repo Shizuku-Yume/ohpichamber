@@ -70,7 +70,7 @@ describe('connected-server managed SSH inventory', () => {
     expect(imported.body.selectedCredential.capability.status).toBe('ready');
     expect(JSON.stringify(imported.body)).not.toContain(passphrase);
     const saved = (await store.read()).keys[0];
-    expect(entries).toEqual([{ id: saved.passphraseCredentialId, integrationID: 'openchamber-git-ssh',
+    expect(entries).toEqual([{ id: saved.passphraseCredentialId, integrationID: 'ohpichamber-git-ssh',
       label: 'Git SSH key', value: { type: 'key', key: passphrase }, activate: false }]);
     expect(await fs.readFile(saved.privateKeyPath)).toEqual(await fs.readFile(record.privateKeyPath));
     expect(await fs.readFile(filePath, 'utf8')).not.toContain(passphrase);
@@ -92,7 +92,7 @@ describe('connected-server managed SSH inventory', () => {
         if (windows) {
           keygen = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'OpenSSH', 'ssh-keygen.exe');
           expect(resolved.key.askpassEnv.SSH_ASKPASS).toContain('-WindowStyle Hidden');
-          expect(resolved.key.askpassEnv.OPENCHAMBER_GIT_SSH_EXECUTABLE).toBe(path.join(path.dirname(keygen), 'ssh.exe'));
+          expect(resolved.key.askpassEnv.OHPICHAMBER_GIT_SSH_EXECUTABLE).toBe(path.join(path.dirname(keygen), 'ssh.exe'));
         }
         const publicKey = await run(keygen, ['-y', '-f', resolved.key.privateKeyPath], {
           env: { ...process.env, ...resolved.key.askpassEnv },

@@ -30,7 +30,7 @@ import { switchRuntimeEndpoint } from './runtime-switch';
 import { createProjectIdFromPath } from './projectId';
 
 type TestWindow = {
-  __OPENCHAMBER_HOME__?: string;
+  __OHPICHAMBER_HOME__?: string;
   localStorage?: Storage;
   addEventListener: (type: string, listener: EventListenerOrEventListenerObject) => void;
   removeEventListener: (type: string, listener: EventListenerOrEventListenerObject) => void;
@@ -160,7 +160,7 @@ afterAll(() => {
   if (createdWindow) {
     delete (globalThis as { window?: unknown }).window;
   } else if (typeof window !== 'undefined') {
-    delete getWindow().__OPENCHAMBER_HOME__;
+    delete getWindow().__OHPICHAMBER_HOME__;
   }
   if (createdLocalStorage) {
     delete (globalThis as { localStorage?: unknown }).localStorage;
@@ -169,21 +169,21 @@ afterAll(() => {
 
 describe('applyPersistedHomeDirectoryToWindow', () => {
   beforeEach(() => {
-    delete getWindow().__OPENCHAMBER_HOME__;
+    delete getWindow().__OHPICHAMBER_HOME__;
   });
 
   test('does not overwrite an injected desktop home directory', () => {
-    getWindow().__OPENCHAMBER_HOME__ = '/Users/example';
+    getWindow().__OHPICHAMBER_HOME__ = '/Users/example';
 
     applyPersistedHomeDirectoryToWindow('/Users/example/projects/app');
 
-    expect(getWindow().__OPENCHAMBER_HOME__).toBe('/Users/example');
+    expect(getWindow().__OHPICHAMBER_HOME__).toBe('/Users/example');
   });
 
   test('uses persisted home when no runtime home was injected', () => {
     applyPersistedHomeDirectoryToWindow('/Users/example/projects/app');
 
-    expect(getWindow().__OPENCHAMBER_HOME__).toBe('/Users/example/projects/app');
+    expect(getWindow().__OHPICHAMBER_HOME__).toBe('/Users/example/projects/app');
   });
 });
 
@@ -310,10 +310,10 @@ describe('updateDesktopSettings', () => {
     const dom = new Window({ url: 'http://localhost' });
     const states: string[] = [];
     const synced: SettingsSyncedDetail[] = [];
-    dom.addEventListener('openchamber:settings-save-state', (event) => {
+    dom.addEventListener('ohpichamber:settings-save-state', (event) => {
       if (event instanceof dom.CustomEvent) states.push(event.detail as string);
     });
-    dom.addEventListener('openchamber:settings-synced', (event) => {
+    dom.addEventListener('ohpichamber:settings-synced', (event) => {
       if (event instanceof dom.CustomEvent) synced.push(event.detail as SettingsSyncedDetail);
     });
     Object.defineProperty(globalThis, 'window', { value: dom });
@@ -747,7 +747,7 @@ describe('updateDesktopSettings', () => {
     const handleSettingsSynced = (event: Event) => {
       syncedSettings.push((event as CustomEvent<{ settings: SettingsPayload }>).detail.settings);
     };
-    getWindow().addEventListener('openchamber:settings-synced', handleSettingsSynced);
+    getWindow().addEventListener('ohpichamber:settings-synced', handleSettingsSynced);
 
     try {
       const firstUpdate = updateDesktopSettings({ activeProjectId: 'project-a' });
@@ -761,7 +761,7 @@ describe('updateDesktopSettings', () => {
 
       await secondUpdate;
     } finally {
-      getWindow().removeEventListener('openchamber:settings-synced', handleSettingsSynced);
+      getWindow().removeEventListener('ohpichamber:settings-synced', handleSettingsSynced);
     }
   });
 
@@ -773,7 +773,7 @@ describe('updateDesktopSettings', () => {
     const handleSettingsSynced = (event: Event) => {
       syncedSettings.push((event as CustomEvent<{ settings: SettingsPayload }>).detail.settings);
     };
-    getWindow().addEventListener('openchamber:settings-synced', handleSettingsSynced);
+    getWindow().addEventListener('ohpichamber:settings-synced', handleSettingsSynced);
 
     try {
       const sync = syncDesktopSettings();
@@ -793,7 +793,7 @@ describe('updateDesktopSettings', () => {
 
       await update;
     } finally {
-      getWindow().removeEventListener('openchamber:settings-synced', handleSettingsSynced);
+      getWindow().removeEventListener('ohpichamber:settings-synced', handleSettingsSynced);
     }
   });
 
@@ -823,7 +823,7 @@ describe('updateDesktopSettings', () => {
     const synced: SettingsSyncedDetail[] = [];
     // SAFETY: persistence emits SettingsSyncedDetail on this subscribed event channel.
     const listener = (event: Event) => synced.push((event as CustomEvent<SettingsSyncedDetail>).detail);
-    testWindow.addEventListener('openchamber:settings-synced', listener);
+    testWindow.addEventListener('ohpichamber:settings-synced', listener);
     const originalPersist = Object.getOwnPropertyDescriptor(useSessionDisplayStore, 'persist');
     let hydrated = false;
     const persist = {
@@ -866,7 +866,7 @@ describe('updateDesktopSettings', () => {
       if (originalPersist) Object.defineProperty(useSessionDisplayStore, 'persist', originalPersist);
       else Reflect.deleteProperty(useSessionDisplayStore, 'persist');
       finishes.forEach((finish) => finish());
-      testWindow.removeEventListener('openchamber:settings-synced', listener);
+      testWindow.removeEventListener('ohpichamber:settings-synced', listener);
     }
   });
 
@@ -886,7 +886,7 @@ describe('updateDesktopSettings', () => {
         settings: { themeId: 'new', lastDirectory: '/fresh-workspace' }, source: 'web',
       });
     });
-    testWindow.addEventListener('openchamber:settings-synced', listener);
+    testWindow.addEventListener('ohpichamber:settings-synced', listener);
     try {
       const bootstrapSync = syncDesktopSettings();
       invalidateSettingsCache();
@@ -897,7 +897,7 @@ describe('updateDesktopSettings', () => {
       expect(synced.find((detail) => detail.bootstrap)?.settings.lastDirectory).toBe('/fresh-workspace');
       expect(calls).toBe(2);
     } finally {
-      testWindow.removeEventListener('openchamber:settings-synced', listener);
+      testWindow.removeEventListener('ohpichamber:settings-synced', listener);
     }
   });
 
@@ -909,7 +909,7 @@ describe('updateDesktopSettings', () => {
     const handleSettingsSynced = (event: Event) => {
       syncedSettings.push((event as CustomEvent<{ settings: SettingsPayload }>).detail.settings);
     };
-    getWindow().addEventListener('openchamber:settings-synced', handleSettingsSynced);
+    getWindow().addEventListener('ohpichamber:settings-synced', handleSettingsSynced);
 
     try {
       const sync = syncDesktopSettings();
@@ -928,7 +928,7 @@ describe('updateDesktopSettings', () => {
 
       expect(syncedSettings.at(-1)?.activeProjectId).toBe('project-b');
     } finally {
-      getWindow().removeEventListener('openchamber:settings-synced', handleSettingsSynced);
+      getWindow().removeEventListener('ohpichamber:settings-synced', handleSettingsSynced);
     }
   });
 
@@ -940,7 +940,7 @@ describe('updateDesktopSettings', () => {
     const handleSettingsSynced = (event: Event) => {
       syncedSettings.push((event as CustomEvent<{ settings: SettingsPayload }>).detail.settings);
     };
-    getWindow().addEventListener('openchamber:settings-synced', handleSettingsSynced);
+    getWindow().addEventListener('ohpichamber:settings-synced', handleSettingsSynced);
 
     try {
       const sync = syncDesktopSettings();
@@ -965,7 +965,7 @@ describe('updateDesktopSettings', () => {
 
       await Promise.all(updates);
     } finally {
-      getWindow().removeEventListener('openchamber:settings-synced', handleSettingsSynced);
+      getWindow().removeEventListener('ohpichamber:settings-synced', handleSettingsSynced);
     }
   });
 
@@ -1501,11 +1501,11 @@ describe('updateDesktopSettings', () => {
       const detail = (event as CustomEvent<SettingsSyncedDetail>).detail;
       if (detail) synced.push(detail);
     };
-    window.addEventListener('openchamber:settings-synced', listener);
+    window.addEventListener('ohpichamber:settings-synced', listener);
     try {
       await syncDesktopSettings();
     } finally {
-      window.removeEventListener('openchamber:settings-synced', listener);
+      window.removeEventListener('ohpichamber:settings-synced', listener);
     }
 
     expect(synced.length).toBeGreaterThan(0);
@@ -1533,11 +1533,11 @@ describe('updateDesktopSettings', () => {
       const detail = (event as CustomEvent<SettingsSyncedDetail>).detail;
       if (detail) synced.push(detail);
     };
-    window.addEventListener('openchamber:settings-synced', listener);
+    window.addEventListener('ohpichamber:settings-synced', listener);
     try {
       await updateDesktopSettings({ themeVariant: 'dark' });
     } finally {
-      window.removeEventListener('openchamber:settings-synced', listener);
+      window.removeEventListener('ohpichamber:settings-synced', listener);
     }
 
     expect(synced.length).toBeGreaterThan(0);
@@ -1562,11 +1562,11 @@ describe('updateDesktopSettings', () => {
       const detail = (event as CustomEvent<SettingsSyncedDetail>).detail;
       if (detail) synced.push(detail);
     };
-    window.addEventListener('openchamber:settings-synced', listener);
+    window.addEventListener('ohpichamber:settings-synced', listener);
     try {
       await syncDesktopSettings({ adoptTheme: false });
     } finally {
-      window.removeEventListener('openchamber:settings-synced', listener);
+      window.removeEventListener('ohpichamber:settings-synced', listener);
     }
 
     const broadcastSync = synced.find((detail) => detail.bootstrap && !detail.adoptTheme);

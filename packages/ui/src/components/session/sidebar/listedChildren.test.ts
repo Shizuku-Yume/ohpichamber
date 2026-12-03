@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import type { SessionNode } from './types';
 import { listedChildren } from './listedChildren';
 
@@ -41,7 +41,7 @@ describe('listedChildren', () => {
     const subagent = child(session('sub', { parentSessionId: 'parent' }));
     const review = child(session('review', {
       parentSessionId: 'parent',
-      metadata: { openchamber: { kind: 'review', originalSessionID: 'parent' } },
+      metadata: { ohpichamber: { kind: 'review', originalSessionID: 'parent' } },
     }));
     const parent = node('parent', [subagent, review]);
 
@@ -52,7 +52,7 @@ describe('listedChildren', () => {
     // Workflow-agent metadata predates the strict session schema, whose `kind` literal
     // admits only 'review'; the production parser reads it leniently. The fixture
     // round-trips the record through JSON the way the server's wire format delivers it.
-    const workflowAgentMetadata: SessionMetadata = JSON.parse('{"openchamber":{"kind":"workflow-agent"}}');
+    const workflowAgentMetadata: SessionMetadata = JSON.parse('{"ohpichamber":{"kind":"workflow-agent"}}');
     const workflowAgent = child(session('workflow', { metadata: workflowAgentMetadata }));
     const parent = node('parent', [workflowAgent]);
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Part, ReasoningPart, TextPart, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { Part, ReasoningPart, TextPart, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { projectTurnRecords } from './projectTurnRecords';
 import { estimateTimelineRowSize, type RowSizeMetrics } from './rowSizeEstimate';
 import { buildTimelineRows, type TimelineRow } from './timelineRows';

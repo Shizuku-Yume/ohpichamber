@@ -1,4 +1,4 @@
-import type { PromptAttachment } from '@openchamber/agent-contract';
+import type { PromptAttachment } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import type { AttachedFile } from '@/stores/types/sessionTypes';

@@ -3,7 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { AttachmentSchema, PromptAttachmentSchema, type Attachment, type PromptAttachment } from '@openchamber/agent-contract';
+import { AttachmentSchema, PromptAttachmentSchema, type Attachment, type PromptAttachment } from '@ohpichamber/agent-contract';
 import { createMetadataLifecycle, MetadataCorruptError, MetadataReadError, MetadataWriteError, withTransaction } from './metadata-sqlite.js';
 
 const id = (): string => `att_${crypto.randomBytes(18).toString('base64url')}`;

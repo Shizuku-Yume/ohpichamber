@@ -3,7 +3,7 @@ import type { TerminalAPI } from './api/types';
 import { normalizeTerminalDirectory } from './pathNormalization';
 import { groupTerminalSessionsByDirectory, reconcileTerminalSessionAuthority } from './projectActionTerminal';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from './runtime-switch';
-import { subscribeOpenchamberEvents } from './openchamberEvents';
+import { subscribeOhpichamberEvents } from './ohpichamberEvents';
 
 type AuthorityResult = NonNullable<Awaited<ReturnType<typeof reconcileTerminalSessionAuthority>>>;
 type RevisionCapture = (directory: string) => ReadonlyMap<string, number>;
@@ -80,7 +80,7 @@ export const observeTerminalSessions = (
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', refresh);
     const stopRuntimeListener = subscribeRuntimeEndpointChanged(runtimeChanged);
-    const stopEvents = subscribeOpenchamberEvents(event => {
+    const stopEvents = subscribeOhpichamberEvents(event => {
       if (event.type === 'terminal-sessions-changed' || event.type === 'event-stream-ready') refresh();
     });
     observation = {

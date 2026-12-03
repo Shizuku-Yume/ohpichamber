@@ -28,7 +28,7 @@ const mutationSchema = z.object({ revision: z.number(), run: runSchema.nullable(
 const errorBodySchema = z.object({ error: z.string() });
 
 export const autoReviewUpdatedEventSchema = z.object({
-  type: z.literal('openchamber:auto-review.updated'),
+  type: z.literal('ohpichamber:auto-review.updated'),
   properties: z.object({
     revision: z.number(),
     originalSessionID: z.string().min(1),

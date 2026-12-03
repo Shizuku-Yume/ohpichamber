@@ -153,9 +153,9 @@ describe('resolveGitHubRepoFromDirectory', () => {
   });
 
   test('accepts a host the user stored a per-host PAT for', async () => {
-    const previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
+    const previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-gh-store-'));
-    process.env.OPENCHAMBER_DATA_DIR = dataDir;
+    process.env.OHPICHAMBER_DATA_DIR = dataDir;
     const { setGitHubAuthForHost, removeGitHubAuthAccountForHost } = await import('../auth.js');
     const stored = await setGitHubAuthForHost('stored.example.com', { accessToken: 'gho_stored', user: { id: 21, login: 'stored-user' }, source: 'pat' });
     try {
@@ -165,8 +165,8 @@ describe('resolveGitHubRepoFromDirectory', () => {
       expect(result.repo).toEqual(expect.objectContaining({ owner: 'acme', repo: 'app', host: 'stored.example.com' }));
     } finally {
       await removeGitHubAuthAccountForHost('stored.example.com', stored.accountId);
-      if (previousDataDir === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-      else process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
+      if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+      else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
       fs.rmSync(dataDir, { recursive: true, force: true });
     }
   });

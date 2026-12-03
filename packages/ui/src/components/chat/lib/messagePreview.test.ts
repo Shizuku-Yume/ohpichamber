@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { appendTerminalContexts } from '@/lib/messages/terminalContext';
 import { getFullText, getMessagePreview, getPromptPreviewText } from './messagePreview';
 

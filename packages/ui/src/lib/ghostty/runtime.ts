@@ -203,7 +203,7 @@ export class GhosttyRuntime {
   private async installWritePtyTrampoline(): Promise<void> {
     const result = await WebAssembly.instantiate(WRITE_PTY_TRAMPOLINE, {
       env: {
-        openchamber_write_pty: (_terminal: number, userdata: number, pointer: number, length: number) => {
+        ohpichamber_write_pty: (_terminal: number, userdata: number, pointer: number, length: number) => {
           const writer = this.ptyWriters.get(userdata);
           if (!writer || length === 0) return;
           writer(textDecoder.decode(new Uint8Array(this.memory.buffer, pointer, length)));

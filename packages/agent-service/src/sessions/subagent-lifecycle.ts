@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { SubagentSchema } from '@openchamber/agent-contract';
-import type { Subagent } from '@openchamber/agent-contract';
+import { SubagentSchema } from '@ohpichamber/agent-contract';
+import type { Subagent } from '@ohpichamber/agent-contract';
 import type { SessionJournal } from '../projection/journal.ts';
 import type { SessionReferences } from './references.ts';
 import type { Entry } from './registry.ts';

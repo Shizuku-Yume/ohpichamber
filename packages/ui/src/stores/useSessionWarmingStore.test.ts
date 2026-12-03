@@ -5,7 +5,7 @@ import type {
   SessionCacheWarmingApplyResult,
   SessionCacheWarmingState,
   SessionCacheWarmingUpdateRequest,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { CanonicalApiError } from '@/api/canonicalClient';
 import { createSessionWarmingStore, isSessionKeptWarm } from './useSessionWarmingStore';
 

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Subagent } from '@openchamber/agent-contract';
+import type { Subagent } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 

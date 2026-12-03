@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ProblemDetails } from '@openchamber/agent-contract';
+import type { ProblemDetails } from '@ohpichamber/agent-contract';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';

@@ -113,7 +113,7 @@ describe('message wire schemas', () => {
   });
 
   test('round-trips optional text-part metadata and rejects non-object values', () => {
-    const metadata = { openchamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', quote: 'const a = 1', text: 'explain' } };
+    const metadata = { ohpichamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', quote: 'const a = 1', text: 'explain' } };
     const part = { ...textPart, metadata };
     expect(PartSchema.parse(JSON.parse(JSON.stringify(part)))).toEqual(part);
     expect(TextPartSchema.parse(part).metadata).toEqual(metadata);

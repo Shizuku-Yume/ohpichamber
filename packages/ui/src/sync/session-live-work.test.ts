@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'bun:test';
-import type { CanonicalEvent } from '@openchamber/agent-contract';
+import type { CanonicalEvent } from '@ohpichamber/agent-contract';
 import { applySessionLiveWorkEvents, applySessionLiveWorkSnapshot, currentLiveTool, resetSessionLiveWork, seedSessionContextFromHost, sessionContextRevision, SESSION_LIVE_WORK_MAX, useSessionLiveWorkStore } from './session-live-work';
 import { nativeMessage, nativeSnapshot } from './session-message-loader-test-fixtures';
 

@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { z } from 'zod';
-import type { JsonValue, WebSearchConfigState } from '@openchamber/agent-contract';
+import type { JsonValue, WebSearchConfigState } from '@ohpichamber/agent-contract';
 import type { WorkerBootstrap, WorkerInfo, WorkerOperation, WorkerOperationResult } from '../protocol.ts';
 import { WorkerRegistry, WorkerOperationError, type RegisteredWorkerInfo, type StatelessWorkerInput } from './workers.ts';
 import { WorkspaceCatalogs } from './workspaces.ts';

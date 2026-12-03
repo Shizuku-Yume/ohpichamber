@@ -5,7 +5,7 @@ mock.module('../chat/markdown/markdown-shiki.worker.ts?worker&url', () => ({ def
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { WebSearchProviderEntry } from '@openchamber/agent-contract';
+import type { WebSearchProviderEntry } from '@ohpichamber/agent-contract';
 import type { RuntimeAPIs } from '@/lib/api/types';
 import { useUIStore } from '@/stores/useUIStore';
 import { useWebSearchStore, getWebSearchScopeKey, type WebSearchSnapshot } from '@/stores/useWebSearchStore';

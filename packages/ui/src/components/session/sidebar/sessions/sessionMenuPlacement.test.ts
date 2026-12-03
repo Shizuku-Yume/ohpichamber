@@ -1,14 +1,14 @@
 import { canonicalSession } from '@/components/session/sidebar/test-utils/canonicalSession';
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { collectNestedWorkInWork, resolveSessionMenuPlacement } from './sessionMenuPlacement';
 
 const session = (id: string, directory: string, extra: Partial<Session> = {}): Session => canonicalSession(id, directory, extra);
 
-const inWork: NonNullable<Session['metadata']> = { openchamber: { work: { state: 'open' } } };
+const inWork: NonNullable<Session['metadata']> = { ohpichamber: { work: { state: 'open' } } };
 const review = (originalSessionID: string, work = false): NonNullable<Session['metadata']> => ({
-  openchamber: { kind: 'review', originalSessionID, ...(work ? { work: { state: 'open' } } : {}) },
+  ohpichamber: { kind: 'review', originalSessionID, ...(work ? { work: { state: 'open' } } : {}) },
 });
 
 const worktree = { path: '/repo-wt', projectDirectory: '/repo', branch: 'feature' } as WorktreeMetadata;
@@ -26,7 +26,7 @@ const placementOf = (target: Session, sessions: Session[] = [target]) => resolve
 
 const RUN_ID = '0b6c2a52-6f5e-4c1b-9d55-3a7f0d1c9e01';
 const runLane = (id: string, directory: string): Session => session(id, directory, {
-  metadata: { openchamber: { multirun: {
+  metadata: { ohpichamber: { multirun: {
     version: 1, sessionID: id, group: { kind: 'id', id: RUN_ID }, groupSlug: 'run',
     providerID: 'opencode', modelID: 'big-pickle', role: 'run',
   } } },

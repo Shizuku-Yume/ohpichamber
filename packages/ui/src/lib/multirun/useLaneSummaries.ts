@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { createLaneCache, loadLaneDiffStat, loadLaneLastTurn, type LaneDiffStat, type LaneLastTurn } from './laneData';
 

@@ -1,4 +1,4 @@
-import { AskRequestSchema, PlanReviewSchema, PlanReviewResponseSchema, type AskQuestion as CanonicalAskQuestion, type PlanReview, type PlanReviewResponse, type QuestionRequest } from '@openchamber/agent-contract';
+import { AskRequestSchema, PlanReviewSchema, PlanReviewResponseSchema, type AskQuestion as CanonicalAskQuestion, type PlanReview, type PlanReviewResponse, type QuestionRequest } from '@ohpichamber/agent-contract';
 
 /**
  * Native `omp.ask` questions, shaped exactly like the request boundary:

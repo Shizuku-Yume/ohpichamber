@@ -1,5 +1,5 @@
 import React from 'react';
-import type { SessionMode } from '@openchamber/agent-contract';
+import type { SessionMode } from '@ohpichamber/agent-contract';
 import { useSession } from '@/sync/sync-context';
 import { useConfigStore } from '@/stores/useConfigStore';
 

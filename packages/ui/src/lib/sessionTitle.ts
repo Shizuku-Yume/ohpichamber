@@ -1,4 +1,4 @@
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import type { NativeTitleTurn } from '@/sync/session-title-context';
 import { z } from 'zod';
 import { excerptMarkdown } from './messages/messageMarkdown';

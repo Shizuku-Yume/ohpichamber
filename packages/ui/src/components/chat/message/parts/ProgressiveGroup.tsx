@@ -1,5 +1,5 @@
 import { isReadTool, parseNativeReadPath, toolInputPath } from '@/lib/toolHelpers';
-import type { ToolCallPart } from '@openchamber/agent-contract';
+import type { ToolCallPart } from '@ohpichamber/agent-contract';
 import React from 'react';
 import { useMobileAppActions } from '@/apps/mobileAppContext';
 import { cn } from '@/lib/utils';

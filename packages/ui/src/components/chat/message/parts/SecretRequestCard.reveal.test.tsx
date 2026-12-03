@@ -36,7 +36,7 @@ test('freeform secret requests are refused without a credential input', async ()
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
-  const part = toToolView({ type: 'tool_call', partId: 'part-1', toolCallId: 'call-1', toolName: 'openchamber_secret', input: {}, status: 'running' }, undefined, { sessionID: 'ses-1', messageID: 'msg-1' });
+  const part = toToolView({ type: 'tool_call', partId: 'part-1', toolCallId: 'call-1', toolName: 'ohpichamber_secret', input: {}, status: 'running' }, undefined, { sessionID: 'ses-1', messageID: 'msg-1' });
   const request: RequestedSecret = { label: 'API key', reason: 'Needed for the test run', placeholder: undefined };
   try {
     await act(async () => root.render(<SecretRequestCard part={part} request={request} />));

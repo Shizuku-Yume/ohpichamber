@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ProviderAccounts as Accounts, ProviderAccountSelection, ProviderAccountMutationRequest } from '@openchamber/agent-contract';
+import type { ProviderAccounts as Accounts, ProviderAccountSelection, ProviderAccountMutationRequest } from '@ohpichamber/agent-contract';
 import { SETTINGS_ICON_BUTTON_CLASS, SETTINGS_WIDTH_SHORT_TEXT_CLASS, SettingsChipGroup, SettingsFieldRow } from '@/components/sections/shared/SettingsSection';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

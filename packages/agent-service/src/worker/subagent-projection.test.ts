@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Subagent } from '@openchamber/agent-contract';
+import type { Subagent } from '@ohpichamber/agent-contract';
 import type { SubagentLifecyclePayload } from '@oh-my-pi/pi-coding-agent/task';
 import type { ProjectionInput } from '../projection/protocol.ts';
 import { SubagentProjector, type SubagentEventObservation } from './subagent-projection.ts';

@@ -131,7 +131,7 @@ test('Knip keeps package exports and real findings identical beneath .local', ()
       put(root, 'main.js', "import { used } from './util.js'; console.log(used);\n");
       put(root, 'util.js', 'export const used = 1;\n');
       put(root, 'packages/web/package.json', JSON.stringify({ name: '@fixture/web', type: 'module', exports: {
-        './server/*': { 'openchamber-source': './server/*', default: './build/server/*' },
+        './server/*': { 'ohpichamber-source': './server/*', default: './build/server/*' },
       } }));
       put(root, 'packages/web/main.js', "import { api } from './server/public.js'; console.log(api);\n");
       put(root, 'packages/web/server/public.js', 'export const api = 1;\nexport const publicApi = 2;\n');

@@ -11,9 +11,9 @@ describe('clearing session notifications', () => {
   const desktopWindow = (platform: string) => {
     const calls: Array<{ command: string; args: { sessionId?: string } }> = [];
     globalThis.window = Object.assign(Object.create(null), {
-      __OPENCHAMBER_ELECTRON__: { runtime: 'electron' },
-      __OPENCHAMBER_PLATFORM__: platform,
-      __OPENCHAMBER_DESKTOP__: {
+      __OHPICHAMBER_ELECTRON__: { runtime: 'electron' },
+      __OHPICHAMBER_PLATFORM__: platform,
+      __OHPICHAMBER_DESKTOP__: {
         invoke: async (command: string, args: { sessionId?: string }) => {
           calls.push({ command, args });
           return null;
@@ -43,7 +43,7 @@ describe('desktop selection clipboard', () => {
 
   test('is absent where the preload exposes no native clipboard', () => {
     globalThis.window = Object.assign(Object.create(null), {
-      __OPENCHAMBER_DESKTOP__: { invoke: async () => null },
+      __OHPICHAMBER_DESKTOP__: { invoke: async () => null },
     });
     expect(createDesktopClipboardAPI()).toBeUndefined();
   });
@@ -51,7 +51,7 @@ describe('desktop selection clipboard', () => {
   test('forwards the local Linux clipboard bridge', async () => {
     const calls: Array<{ command: string; text: string }> = [];
     globalThis.window = Object.assign(Object.create(null), {
-      __OPENCHAMBER_DESKTOP__: {
+      __OHPICHAMBER_DESKTOP__: {
         clipboard: {
           readSelection: async () => 'primary text',
           writeSelection: async (text: string) => { calls.push({ command: 'selection', text }); return true; },
@@ -85,10 +85,10 @@ describe('desktop local origin', () => {
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
       value: {
-        location: { origin: 'openchamber-ui://app' },
-        __OPENCHAMBER_ELECTRON__: options.electron ? { runtime: 'electron' } : undefined,
-        __OPENCHAMBER_LOCAL_ORIGIN__: options.localOrigin,
-        __OPENCHAMBER_API_BASE_URL__: options.apiBaseUrl,
+        location: { origin: 'ohpichamber-ui://app' },
+        __OHPICHAMBER_ELECTRON__: options.electron ? { runtime: 'electron' } : undefined,
+        __OHPICHAMBER_LOCAL_ORIGIN__: options.localOrigin,
+        __OHPICHAMBER_API_BASE_URL__: options.apiBaseUrl,
       },
     });
   };
@@ -127,11 +127,11 @@ describe('pending desktop session links', () => {
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
       value: {
-        location: { origin: 'openchamber-ui://app' },
-        __OPENCHAMBER_ELECTRON__: { runtime: 'electron' },
-        __OPENCHAMBER_LOCAL_ORIGIN__: 'http://127.0.0.1:51761',
-        __OPENCHAMBER_API_BASE_URL__: 'http://127.0.0.1:51761',
-        __OPENCHAMBER_DESKTOP__: { invoke: async () => pending },
+        location: { origin: 'ohpichamber-ui://app' },
+        __OHPICHAMBER_ELECTRON__: { runtime: 'electron' },
+        __OHPICHAMBER_LOCAL_ORIGIN__: 'http://127.0.0.1:51761',
+        __OHPICHAMBER_API_BASE_URL__: 'http://127.0.0.1:51761',
+        __OHPICHAMBER_DESKTOP__: { invoke: async () => pending },
       },
     });
   };
@@ -165,11 +165,11 @@ describe('opening a session in its owning host window', () => {
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
       value: {
-        location: { origin: 'openchamber-ui://app' },
-        __OPENCHAMBER_ELECTRON__: { runtime: 'electron' },
-        __OPENCHAMBER_LOCAL_ORIGIN__: 'http://127.0.0.1:51761',
-        __OPENCHAMBER_API_BASE_URL__: 'http://127.0.0.1:51761',
-        __OPENCHAMBER_DESKTOP__: {
+        location: { origin: 'ohpichamber-ui://app' },
+        __OHPICHAMBER_ELECTRON__: { runtime: 'electron' },
+        __OHPICHAMBER_LOCAL_ORIGIN__: 'http://127.0.0.1:51761',
+        __OHPICHAMBER_API_BASE_URL__: 'http://127.0.0.1:51761',
+        __OHPICHAMBER_DESKTOP__: {
           invoke: async (command: string, args: Record<string, string>) => {
             calls.push({ command, args });
             return { opened: true };

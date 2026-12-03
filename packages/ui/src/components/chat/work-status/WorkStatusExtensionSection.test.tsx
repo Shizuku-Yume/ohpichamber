@@ -2,7 +2,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import { GUEST_BOOTSTRAP_API_VERSION, GUEST_BOOTSTRAP_CHANNEL, OPENCHAMBER_SDK_API_VERSION } from 'ohpichamber-sdk';
+import { GUEST_BOOTSTRAP_API_VERSION, GUEST_BOOTSTRAP_CHANNEL, OHPICHAMBER_SDK_API_VERSION } from 'ohpichamber-sdk';
 import { hostMessageSchema } from 'ohpichamber-sdk/schemas';
 import type { GuestMessage, HostMessage } from 'ohpichamber-sdk';
 
@@ -163,7 +163,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
       iframeBootstraps.get(frame)?.();
       await tick();
     });
-    send({ channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'hello' });
+    send({ channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'hello' });
     await act(async () => { await tick(); });
     expect(messages.find((message) => message.type === 'ready')).toMatchObject({
       payload: {
@@ -188,7 +188,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
     });
     await act(async () => {
       send({
-        channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'unfocused-request',
+        channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'unfocused-request',
         payload: { id: 'unfocused', anchor: { x: 12, y: 12, width: 24, height: 20 }, width: 240, height: 120, focus: true, data: null },
       });
       await tick();
@@ -197,7 +197,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
     expect(messages.find((message) => message.type === 'result' && message.id === 'unfocused-request')).toMatchObject({ ok: false });
     await act(async () => {
       send({
-        channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'open-preview',
+        channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'open-preview',
         payload: { id: 'preview-1', anchor: { x: 12, y: 12, width: 24, height: 20 }, width: 240, height: 120, data: { sha: 'abc123' } },
       });
       await tick();
@@ -225,7 +225,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
       port.postMessage(message);
     };
     await act(async () => {
-      sendChild({ channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'hello' });
+      sendChild({ channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'hello' });
       await tick();
     });
     expect(childMessages.find((message) => message.type === 'ready')).toMatchObject({
@@ -233,7 +233,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
     });
 
     await act(async () => {
-      sendChild({ channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'service-request', id: 'pending-child-service', payload: { method: 'GET', path: '/commit' } });
+      sendChild({ channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'service-request', id: 'pending-child-service', payload: { method: 'GET', path: '/commit' } });
       await tick();
       await Promise.resolve();
     });
@@ -243,13 +243,13 @@ test('a status frame keeps subscriptions and storage alive while project changes
     // address either the owner or child listener.
     await act(async () => {
       sendChild({
-        channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'nested-preview',
+        channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'nested-preview',
         payload: { id: 'nested-1', anchor: { x: 1, y: 1, width: 10, height: 10 }, width: 200, height: 80, data: {} },
       });
       await tick();
       window.dispatchEvent(new MessageEvent('message', {
         source: window,
-        data: { channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'popover-close', id: 'forged-close', payload: { id: 'preview-1' } },
+        data: { channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'popover-close', id: 'forged-close', payload: { id: 'preview-1' } },
       }));
       await tick();
     });
@@ -257,7 +257,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
     expect(childMessages.find((message) => message.type === 'result' && message.id === 'nested-preview')).toMatchObject({ ok: false });
 
     // The popover's own resize affects only its wrapper, not the status frame.
-    await act(async () => { sendChild({ channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'resize', id: 'child-height', payload: { height: 180 } }); await tick(); });
+    await act(async () => { sendChild({ channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'resize', id: 'child-height', payload: { height: 180 } }); await tick(); });
     expect(popover.style.height).toBe('182px');
     expect(box.style.height).toBe('140px');
     activeThemeContext = { ...themeContext, currentTheme: getDefaultTheme(true) };
@@ -274,13 +274,13 @@ test('a status frame keeps subscriptions and storage alive while project changes
 
     // `host.close()` from the child is a real guest request, not a wrapper
     // callback. It must retire this child only.
-    await act(async () => { sendChild({ channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'close', id: 'close-preview' }); await tick(); });
+    await act(async () => { sendChild({ channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'close', id: 'close-preview' }); await tick(); });
     expect(document.querySelector('[data-guest-popover-overlay]')).toBeNull();
     expect(container.querySelector('iframe')).toBe(frame);
 
 
     await act(async () => {
-      send({ channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'workspace-subscribe', id: 'subscribe-1', payload: { subscriptionId: 'projects', query: { kind: 'projects' } } });
+      send({ channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'workspace-subscribe', id: 'subscribe-1', payload: { subscriptionId: 'projects', query: { kind: 'projects' } } });
       await tick();
     });
     expect(projectSnapshots().at(-1)?.projects.map((project) => project.id)).toEqual(['visible']);
@@ -294,7 +294,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
     expect(projectSnapshots().at(-1)?.projects.map((project) => project.id)).toEqual(['visible', 'before']);
 
     const controls: GuestMessage = {
-      channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'status-controls', id: 'controls-1',
+      channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'status-controls', id: 'controls-1',
       payload: { controls: [{ kind: 'button', id: 'refresh', label: 'Refresh' }] },
     };
     await act(async () => { send(controls); await tick(); });
@@ -303,7 +303,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
     await act(async () => {
       frame.focus();
       send({
-        channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'open-focused-preview',
+        channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'open-focused-preview',
         payload: { id: 'preview-2', anchor: { x: 12, y: 12, width: 24, height: 20 }, width: 240, height: 120, focus: true, data: { sha: 'def456' } },
       });
       await tick();
@@ -315,7 +315,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
     expect(document.activeElement).toBe(focusedChild);
 
     await act(async () => {
-      send({ channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'storage', id: 'storage-1', payload: { op: 'keys' } });
+      send({ channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'storage', id: 'storage-1', payload: { op: 'keys' } });
       await tick();
     });
     expect(messages.some((message) => message.type === 'result' && message.id === 'storage-1')).toBe(false);
@@ -331,7 +331,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
     await act(async () => {
       window.dispatchEvent(new MessageEvent('message', {
         source: focusedChildSource,
-        data: { channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'compose', id: 'stale-compose', payload: { text: 'stale child mutation' } },
+        data: { channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'compose', id: 'stale-compose', payload: { text: 'stale child mutation' } },
       }));
       await Promise.resolve();
     });
@@ -360,13 +360,13 @@ test('a status frame keeps subscriptions and storage alive while project changes
     await act(async () => { send({ ...controls, id: 'controls-2' }); await tick(); });
     expect(container.querySelector('[data-work-status-control="refresh"]')).not.toBeNull();
 
-    await act(async () => { send({ channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'resize', id: 'h-1', payload: { height: 96 } }); await tick(); });
+    await act(async () => { send({ channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'resize', id: 'h-1', payload: { height: 96 } }); await tick(); });
     expect(box.style.height).toBe('96px');
     const privatePort = iframePorts.get(frame);
     if (!privatePort) throw new Error('Owner guest port is missing');
-    await act(async () => { privatePort.postMessage({ channel: 'openchamber.sdk', v: 1, type: 'resize', id: 'h-mid', payload: { height: 400 } }); await tick(); });
+    await act(async () => { privatePort.postMessage({ channel: 'ohpichamber.sdk', v: 1, type: 'resize', id: 'h-mid', payload: { height: 400 } }); await tick(); });
     expect(box.style.height).toBe('96px');
-    await act(async () => { send({ channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'resize', id: 'h-2', payload: { height: 2000 } }); await tick(); });
+    await act(async () => { send({ channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'resize', id: 'h-2', payload: { height: 2000 } }); await tick(); });
     expect(box.style.height).toBe('480px');
     expect(messages.some((message) => message.type === 'result' && message.id === 'h-2' && message.ok)).toBe(true);
     // Status-only: the catalog has no panel entry, and that must not tear the section down.
@@ -425,7 +425,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
         const ownerPort = iframePorts.get(owner);
         if (!ownerPort) throw new Error('Owner guest port is missing');
         ownerPort.postMessage({
-          channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'open-revocable',
+          channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'popover-open', id: 'open-revocable',
           payload: { id: 'revocable', anchor: { x: 1, y: 1, width: 20, height: 20 }, width: 240, height: 120, data: null },
         });
         await tick();
@@ -437,7 +437,7 @@ test('a status frame keeps subscriptions and storage alive while project changes
       await act(async () => {
         useGuestsStore.getState().replaceCatalog([revoked], runtimeKey);
         window.dispatchEvent(new MessageEvent('message', { source: retiredSource, data: {
-          channel: 'openchamber.sdk', v: OPENCHAMBER_SDK_API_VERSION, type: 'compose', id: 'revoked-compose', payload: { text: 'revoked child mutation' },
+          channel: 'ohpichamber.sdk', v: OHPICHAMBER_SDK_API_VERSION, type: 'compose', id: 'revoked-compose', payload: { text: 'revoked child mutation' },
         } }));
       });
       expect(useInputStore.getState().pendingInputText).toBeNull();

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Message, Session, Subagent } from '@openchamber/agent-contract';
+import type { Message, Session, Subagent } from '@ohpichamber/agent-contract';
 import { buildChildrenIndex, computeSubtreeCost, formatCost, sumMessagesCost, type SessionCostTree } from './subagentCost';
 
 function makeSession(sessionId: string, parentSessionId?: string): Session {

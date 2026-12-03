@@ -1,4 +1,4 @@
-import { MCPServerConfigSchema, MCPTransportSchema, type MCPServerConfig } from '@openchamber/agent-contract';
+import { MCPServerConfigSchema, MCPTransportSchema, type MCPServerConfig } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 export const normalizeEnvKey = (value: string): string => value.toUpperCase().replace(/[^A-Z0-9_]/g, '_');

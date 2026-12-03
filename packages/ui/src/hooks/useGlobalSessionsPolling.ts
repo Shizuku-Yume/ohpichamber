@@ -36,7 +36,7 @@ const NEVER_GAP: SubscribeStreamGap = () => () => undefined;
 const desktopWindowVisibility = (): PollingVisibility => {
   let hidden = false;
   const listeners = new Set<() => void>();
-  window.addEventListener('openchamber:window-visibility', (event) => {
+  window.addEventListener('ohpichamber:window-visibility', (event) => {
     if (!(event instanceof CustomEvent) || (event.detail !== true && event.detail !== false)) return;
     const wasHidden = hidden;
     hidden = !event.detail;

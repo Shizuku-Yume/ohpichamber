@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { ToolCallPart, ToolResultPart, TextPart } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart, TextPart } from '@ohpichamber/agent-contract';
 import AssistantTextPart from './AssistantTextPart';
 import { PageAskStatus } from './PageAskStatus';
 import { generatedImagePaths, isSettledAsk, proposedWorkflowRunId, renderedPage, requestedSecret, requestedSecretRun } from './pageRenderView';

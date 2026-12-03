@@ -1,6 +1,6 @@
 {
   "name": "ohpichamber-sdk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Contract for OhPiChamber guests: manifest parse and iframe host bridge.",
   "private": false,
   "license": "MIT",
@@ -28,8 +28,8 @@
     }
   },
   "bin": {
-    "openchamber-guest-bundle": "./scripts/bundle-guest.ts",
-    "openchamber-guest-check": "./scripts/check-guest.ts"
+    "ohpichamber-guest-bundle": "./scripts/bundle-guest.ts",
+    "ohpichamber-guest-check": "./scripts/check-guest.ts"
   },
   "publishConfig": {
     "access": "public"

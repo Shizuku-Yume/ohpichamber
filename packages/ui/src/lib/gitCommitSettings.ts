@@ -81,10 +81,10 @@ export const useCommitSettings = (): {
    if (!detail?.settings) return;
    setSettings(readCommitSettings(detail.settings));
   };
-  window.addEventListener('openchamber:settings-synced', handleSynced);
+  window.addEventListener('ohpichamber:settings-synced', handleSynced);
   return () => {
    active = false;
-   window.removeEventListener('openchamber:settings-synced', handleSynced);
+   window.removeEventListener('ohpichamber:settings-synced', handleSynced);
   };
  }, []);
 

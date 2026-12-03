@@ -76,7 +76,7 @@ const titleCaseToken = (token: string): string => {
   return token[0].toUpperCase() + token.slice(1).toLowerCase();
 };
 
-import { MAX_THINKING_SUFFIX_OPTIONS, splitThinkingSuffix } from '@openchamber/agent-contract';
+import { MAX_THINKING_SUFFIX_OPTIONS, splitThinkingSuffix } from '@ohpichamber/agent-contract';
 
 const stripProviderPrefix = (value: string): string => {
   const withoutAliasMarker = value.startsWith('~') ? value.slice(1) : value;

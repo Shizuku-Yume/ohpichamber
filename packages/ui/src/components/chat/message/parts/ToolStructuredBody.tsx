@@ -1,5 +1,5 @@
 import React from 'react';
-import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import { useI18n } from '@/lib/i18n';
 import type { ToolPopupContent } from '../types';
 import { StructuredToolCard } from './StructuredToolCards';

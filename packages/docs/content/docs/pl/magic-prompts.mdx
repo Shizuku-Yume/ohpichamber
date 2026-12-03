@@ -27,7 +27,7 @@ Prompt może też mieć nadpisanie dla jednego projektu. OhPiChamber używa nadp
 
 Aby je dodać, wybierz projekt w selektorze na górze paska bocznego, a potem **Projekt** w sekcji **Zakres**. Kliknij **Save** pod każdym blokiem, który zmieniasz. Przyciski resetu zmieniają tylko otwarty zakres. W **Projekt** przyciski **Usuń nadpisanie projektu** i **Usuń wszystkie nadpisania projektu** przywracają twoje nadpisanie globalne albo tekst wbudowany. Zapisanie tekstu wbudowanego w **Globalne** usuwa twoje nadpisanie globalne. W **Projekt** ten tekst zostaje zapisany, więc projekt zachowuje tekst wbudowany, nawet gdy twoje nadpisanie globalne mówi coś innego.
 
-Nadpisania projektu zapisują się w kluczu `magicPrompts` pliku `.openchamber/project.json` w checkoucie projektu. To ten sam plik co [konfiguracja w repozytorium](/pl/repository-config/). Zrób jego commit, żeby udostępnić prompty zespołowi. Nadpisania globalne zostają w `magic-prompts.json` w folderze danych serwera.
+Nadpisania projektu zapisują się w kluczu `magicPrompts` pliku `.ohpichamber/project.json` w checkoucie projektu. To ten sam plik co [konfiguracja w repozytorium](/pl/repository-config/). Zrób jego commit, żeby udostępnić prompty zespołowi. Nadpisania globalne zostają w `magic-prompts.json` w folderze danych serwera.
 
 Worktree używa promptów projektu ze swojego głównego checkoutu, chyba że dodałeś worktree jako osobny projekt. Czat bez projektu, folder, który nie należy do żadnego projektu, i praca w izolowanej przestrzeni używają tylko promptów globalnych.  Plik globalny to zawsze `~/.config/ohpichamber/magic-prompts.json`.
 

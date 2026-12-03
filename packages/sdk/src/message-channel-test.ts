@@ -72,7 +72,7 @@ export const createMessageChannelFrame = (): MessageChannelFrame => {
       };
       frame.parent.attachPort(connection.parentPort);
       activeConnection = connection;
-      const event = new CustomEvent('openchamber:guest-bootstrap', { detail: connection.guestPort });
+      const event = new CustomEvent('ohpichamber:guest-bootstrap', { detail: connection.guestPort });
       Object.defineProperty(event, 'source', { value: connectionSource });
       target.dispatchEvent(event);
       return connection;

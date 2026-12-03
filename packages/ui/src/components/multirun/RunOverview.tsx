@@ -8,7 +8,7 @@ import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { normalizePath } from '@/lib/pathNormalization';
-import type { Model, Session } from '@openchamber/agent-contract';
+import type { Model, Session } from '@ohpichamber/agent-contract';
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';

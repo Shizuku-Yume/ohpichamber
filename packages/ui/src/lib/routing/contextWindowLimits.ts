@@ -1,4 +1,4 @@
-import { modelRefKey, parseModelString, type Message, type ModelSelection } from '@openchamber/agent-contract';
+import { modelRefKey, parseModelString, type Message, type ModelSelection } from '@ohpichamber/agent-contract';
 
 export type ContextWindowLimits = {
   context: number;

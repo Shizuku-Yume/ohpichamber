@@ -8,7 +8,7 @@ const entrySchema = z.object({ names: z.array(z.string()), touchedAt: z.number()
 const storedSchema = z.record(z.string(), z.unknown());
 type Entry = z.infer<typeof entrySchema>;
 
-const STORAGE_KEY = 'openchamber.chatDraftAttachmentNames.v1';
+const STORAGE_KEY = 'ohpichamber.chatDraftAttachmentNames.v1';
 const MAX_DRAFTS = 50;
 const storage = getDeferredSafeStorage();
 

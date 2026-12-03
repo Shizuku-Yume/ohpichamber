@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const STORAGE_KEY = 'openchamber.columnWidths.v1';
+const STORAGE_KEY = 'ohpichamber.columnWidths.v1';
 const MAX_TABLES = 300;
 
 export type ColumnWidths = Readonly<Record<number, number>>;

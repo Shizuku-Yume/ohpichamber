@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Subagent } from '@openchamber/agent-contract';
+import type { Subagent } from '@ohpichamber/agent-contract';
 import { useSubagentsStore } from '@/stores/useSubagentsStore';
 
 const EMPTY_SUBAGENTS: Subagent[] = [];

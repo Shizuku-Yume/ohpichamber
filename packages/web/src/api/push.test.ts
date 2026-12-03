@@ -44,16 +44,16 @@ describe('web push delivery privacy', () => {
 
 describe('web push: the server\'s native push status', () => {
   it('reports a configured relay as available', async () => {
-    answerNativeStatus({ available: true, reason: null, relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL' });
+    answerNativeStatus({ available: true, reason: null, relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL' });
     await expect(createWebPushAPI().nativeStatus()).resolves.toEqual({ available: true });
   });
 
   it('reports the relay setting that turns remote push on', async () => {
-    answerNativeStatus({ available: false, reason: 'relay-url-missing', relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL' });
+    answerNativeStatus({ available: false, reason: 'relay-url-missing', relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL' });
     await expect(createWebPushAPI().nativeStatus()).resolves.toEqual({
       available: false,
       reason: 'relay-url-missing',
-      relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL',
+      relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL',
     });
   });
 
@@ -61,24 +61,24 @@ describe('web push: the server\'s native push status', () => {
     answerNativeStatus({
       available: false,
       reason: 'direct-config-missing',
-      relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL',
-      disabledSetting: 'OPENCHAMBER_PUSH_RELAY_DISABLED',
+      relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL',
+      disabledSetting: 'OHPICHAMBER_PUSH_RELAY_DISABLED',
     });
     await expect(createWebPushAPI().nativeStatus()).resolves.toEqual({
       available: false,
       reason: 'direct-config-missing',
-      relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL',
-      disabledSetting: 'OPENCHAMBER_PUSH_RELAY_DISABLED',
+      relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL',
+      disabledSetting: 'OHPICHAMBER_PUSH_RELAY_DISABLED',
     });
   });
 
   it('still says remote push is unavailable when it does not know the reason', async () => {
-    answerNativeStatus({ available: false, reason: 'something-new', relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL' });
+    answerNativeStatus({ available: false, reason: 'something-new', relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL' });
     // Never null: an unavailable server must not look like "nothing to say".
     await expect(createWebPushAPI().nativeStatus()).resolves.toEqual({
       available: false,
       reason: 'relay-url-missing',
-      relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL',
+      relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL',
     });
   });
 

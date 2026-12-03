@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { PartSchema } from '@openchamber/agent-contract';
+import { PartSchema } from '@ohpichamber/agent-contract';
 import { readContextPart } from '@/lib/messages/contextParts';
 
 
@@ -7,7 +7,7 @@ describe('a sent message context chip parsed through the canonical contract', ()
     test('a file-quote metadata part survives the strict canonical parse as a readable context part', () => {
         const part = PartSchema.parse(JSON.parse(JSON.stringify({
             type: 'text', partId: 'prompt:context:0', content: 'context body',
-            metadata: { openchamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', startLine: 40, endLine: 42, quote: 'const a = 1', text: 'explain this' } },
+            metadata: { ohpichamberContext: { kind: 'file-quote', fileLabel: 'src/app.ts', startLine: 40, endLine: 42, quote: 'const a = 1', text: 'explain this' } },
         })));
         expect(readContextPart(part)).toMatchObject({ kind: 'file-quote', fileLabel: 'src/app.ts', startLine: 40, endLine: 42, quote: 'const a = 1', text: 'explain this' });
     });
@@ -17,7 +17,7 @@ describe('a sent message context chip parsed through the canonical contract', ()
         const part = PartSchema.parse(JSON.parse(JSON.stringify({
             type: 'text', partId: 'prompt:context:0', content: 'comment body',
             metadata: {
-                openchamberContext: {
+                ohpichamberContext: {
                     kind: 'code-comment', source: 'diff', fileLabel: 'src/app.ts', startLine: 40, endLine: 40,
                     language: 'typescript', code: 'export const value40 = 4000;', text: 'This rename deserves a second look.', origin,
                 },

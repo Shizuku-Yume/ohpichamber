@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { buildSessionRetentionCandidates, currentRetentionAbsences, isSessionKeptByUser, recordRetentionRun, resetRetentionClock, runSessionRetentionCleanup, useSessionRetentionRunStore } from './session-retention';
 import { getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { getPinnedSessionKey } from '@/stores/useSessionPinnedStore';
@@ -13,7 +13,7 @@ import * as actions from './session-actions';
 
 const day = 86_400_000;
 const now = Date.now();
-const CLOCK_KEY = 'openchamber.sessionRetention.clock';
+const CLOCK_KEY = 'ohpichamber.sessionRetention.clock';
 const storedClock = () => JSON.parse(getSafeStorage().getItem(CLOCK_KEY) ?? 'null');
 const session = (sessionId: string, patch: Partial<Session> = {}): Session => ({
   sessionId, projectId: 'project', workspaceId: 'workspace', displayPath: 'repo', rootSessionId: sessionId,
@@ -36,7 +36,7 @@ describe('native retention eligibility', () => {
   });
   test('keeps pinned and open-work sessions when a directory resolver is supplied', () => {
     const pinned = session('pinned');
-    const inWork = session('in-work', { metadata: { openchamber: { work: { state: 'open' } } }, metadataRevision: '1' });
+    const inWork = session('in-work', { metadata: { ohpichamber: { work: { state: 'open' } } }, metadataRevision: '1' });
     const old = session('old');
     const pinnedIds = new Set([getPinnedSessionKey(getRuntimeKey(), 'repo', 'pinned')!]);
     const isKept = (entry: Session) => isSessionKeptByUser(entry, pinnedIds, 'repo');

@@ -110,7 +110,7 @@ describe('useComposerFileIntake with office documents', () => {
         gate = null;
         modelInput = undefined;
         writes = [];
-        writeResult = (files) => files.map(({ filename }) => ({ filename, path: `/oc-tmp/openchamber/abc/${filename}` }));
+        writeResult = (files) => files.map(({ filename }) => ({ filename, path: `/oc-tmp/ohpichamber/abc/${filename}` }));
         useInputStore.setState({ attachmentDraftKey: 'draft-a', attachedFiles: [] });
         spies.push(
             spyOn(toast, 'loading').mockImplementation(() => 'saving'),
@@ -195,10 +195,10 @@ describe('useComposerFileIntake with office documents', () => {
 
     test('a converted document never takes the name of a saved one, so removing its chip cannot leave it cited', async () => {
         useUIStore.getState().setDocumentAttachBehavior('convert');
-        draft = '[report.docx](/oc-tmp/openchamber/abc/report.docx) ';
+        draft = '[report.docx](/oc-tmp/ohpichamber/abc/report.docx) ';
         await act(async () => { await intake?.attachFilesWithCitation([docx('report.docx')]); });
         expect(attached).toEqual(['report-2.docx']);
-        expect(attachmentsCitedIn('[report.docx](/oc-tmp/openchamber/abc/report.docx) ', [{ filename: 'report-2.docx' }])).toEqual([]);
+        expect(attachmentsCitedIn('[report.docx](/oc-tmp/ohpichamber/abc/report.docx) ', [{ filename: 'report-2.docx' }])).toEqual([]);
     });
 
     test('Convert keeps the documents on the attachment path', async () => {

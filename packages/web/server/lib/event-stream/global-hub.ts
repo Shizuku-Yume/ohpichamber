@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { CanonicalEventSchema, CursorSchema, EntityIdSchema, SessionSnapshotSchema, StreamInvalidatedSchema } from '@openchamber/agent-contract';
-import type { CanonicalEvent, SessionSnapshot } from '@openchamber/agent-contract';
+import { CanonicalEventSchema, CursorSchema, EntityIdSchema, SessionSnapshotSchema, StreamInvalidatedSchema } from '@ohpichamber/agent-contract';
+import type { CanonicalEvent, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { isString } from '../shared/object-guards.js';
 import type { JsonValue } from './contracts.js';
 import { translateWireEvent } from './translate-v2.js';

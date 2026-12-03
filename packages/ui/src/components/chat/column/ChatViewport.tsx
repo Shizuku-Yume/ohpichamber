@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { LiveCompactionDivider, SessionRecapNote } from '@/components/chat/SessionRecapSpacer';
 import { CleanseTimelineBoard } from '@/components/chat/CleanseStatusBoard';
 import { AdvisorTimelineCard } from '@/components/chat/AdvisorMessage';

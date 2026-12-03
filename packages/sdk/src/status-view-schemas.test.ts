@@ -6,7 +6,7 @@ import type { GuestStatusView } from './status-view.ts';
 const view: GuestStatusView = {
   rows: [
     {
-      kind: 'line', id: 'app', label: 'OpenChamber', value: '1.6 GB · 115%',
+      kind: 'line', id: 'app', label: 'OhPiChamber', value: '1.6 GB · 115%',
       content: { kind: 'chart', values: [1, 2, 3], tone: 'accent', unit: 'bytes', step: 2 },
     },
     { kind: 'line', id: 'cpu', label: 'CPU', content: { kind: 'bar', value: 25, tone: 'info' }, value: '25%' },

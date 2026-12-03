@@ -13,12 +13,12 @@ import { createRequestSecurityRuntime } from '../security/request-security.js';
 import { registerCommonRequestMiddleware } from '../server-frame/core-routes.js';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'canonical-settings-auth-'));
-const originalDataDirectory = process.env.OPENCHAMBER_DATA_DIR;
-process.env.OPENCHAMBER_DATA_DIR = root;
+const originalDataDirectory = process.env.OHPICHAMBER_DATA_DIR;
+process.env.OHPICHAMBER_DATA_DIR = root;
 const { createUiAuth } = await import('../ui-auth/ui-auth.js');
 afterAll(async () => {
-  if (originalDataDirectory === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-  else process.env.OPENCHAMBER_DATA_DIR = originalDataDirectory;
+  if (originalDataDirectory === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+  else process.env.OHPICHAMBER_DATA_DIR = originalDataDirectory;
   await rm(root, { recursive: true, force: true });
 });
 

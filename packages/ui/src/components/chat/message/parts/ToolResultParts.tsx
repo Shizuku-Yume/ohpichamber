@@ -84,7 +84,7 @@ export const SessionLinkRow: React.FC<{ sessionId: string; directory: string | u
                 if (directory) openSession(sessionId, directory);
             }}
         >
-            <LinkRowContent icon={child ? 'robot-2' : 'chat-3'} primary={title ?? t('chat.toolPart.openchamber.session.untitled')} secondary={secondary} />
+            <LinkRowContent icon={child ? 'robot-2' : 'chat-3'} primary={title ?? t('chat.toolPart.ohpichamber.session.untitled')} secondary={secondary} />
         </button>
     );
 };
@@ -100,11 +100,11 @@ export const ListRow: React.FC<{ primary: React.ReactNode; secondary?: React.Rea
 
 export const List: React.FC<{ children: React.ReactNode; count: number; more?: number }> = ({ children, count, more }) => {
     const { t } = useI18n();
-    if (count === 0) return <div className="typography-meta text-muted-foreground">{t('chat.toolPart.openchamber.list.empty')}</div>;
+    if (count === 0) return <div className="typography-meta text-muted-foreground">{t('chat.toolPart.ohpichamber.list.empty')}</div>;
     return (
         <div className="min-w-0 space-y-1">
             <ul className="min-w-0 space-y-0.5">{children}</ul>
-            {more && more > 0 ? <div className="typography-meta text-muted-foreground">{t('chat.toolPart.openchamber.list.more', { count: more })}</div> : null}
+            {more && more > 0 ? <div className="typography-meta text-muted-foreground">{t('chat.toolPart.ohpichamber.list.more', { count: more })}</div> : null}
         </div>
     );
 };

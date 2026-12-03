@@ -58,9 +58,9 @@ const isVcsInitPath = (pathname: string) => {
 const requestDirectory = (query: URLSearchParams, headers: RequestHeaders | undefined) => {
   const fromQuery = query.get('location[directory]');
   if (fromQuery) return fromQuery;
-  const primary = [headers?.['x-openchamber-directory']].flat().find(Boolean);
+  const primary = [headers?.['x-ohpichamber-directory']].flat().find(Boolean);
   if (primary) {
-    const unwrapped = headers?.['x-openchamber-directory-encoding'] === 'uri' ? decodeOnce(String(primary)) : String(primary);
+    const unwrapped = headers?.['x-ohpichamber-directory-encoding'] === 'uri' ? decodeOnce(String(primary)) : String(primary);
     return decodeOnce(unwrapped);
   }
   const fallback = [headers?.['x-opencode-directory']].flat().find(Boolean);

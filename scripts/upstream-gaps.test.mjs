@@ -322,7 +322,7 @@ test('mounted canonical router prefixes match callers with native filesystem pat
     ['host/attachment-routes.js', '/:id', '/api/agent/v1/attachments/attachment'],
     ['host/skill-file-routes.js', '/skills/file', '/api/agent/v1/skills/file'],
     ['host/skill-catalog-routes.js', '/skills/catalog', '/api/agent/v1/skills/catalog'],
-    ['openchamber-sessions/routes.js', '/:id/snapshot', '/api/agent/v1/sessions/session/snapshot'],
+    ['ohpichamber-sessions/routes.js', '/:id/snapshot', '/api/agent/v1/sessions/session/snapshot'],
     ['message-queue/runtime.js', '/sessions/:id/queue', '/api/agent/v1/sessions/session/queue'],
   ];
   for (const [index, [file, route, caller]] of routes.entries()) {

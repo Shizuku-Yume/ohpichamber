@@ -12,7 +12,7 @@ Deploy the broker before testing the flow.
 
 ## Flow
 
-When `OPENCHAMBER_LINEAR_BROKER_URL` or `settings.json` `linearBrokerUrl` names a broker:
+When `OHPICHAMBER_LINEAR_BROKER_URL` or `settings.json` `linearBrokerUrl` names a broker:
 
 1. The server generates OAuth `state`, a PKCE verifier, and a separate claim secret.
 2. The broker stores hashes of `state` and the claim secret for 10 minutes.
@@ -23,7 +23,7 @@ When `OPENCHAMBER_LINEAR_BROKER_URL` or `settings.json` `linearBrokerUrl` names 
 
 The broker never receives the PKCE verifier, access token, or refresh token. Private Relay is not involved; the server needs outbound HTTPS only.
 
-Without a broker URL or explicit redirect URI, `POST /api/linear/auth/start` returns `400` (`code: 'LINEAR_BROKER_NOT_CONFIGURED'`), and `GET /api/linear/auth/status` returns `signIn: { reason: 'broker-url-missing', setting: 'OPENCHAMBER_LINEAR_BROKER_URL', settingsKey: 'linearBrokerUrl' }`. Connected workspaces and non-OAuth paths keep working.
+Without a broker URL or explicit redirect URI, `POST /api/linear/auth/start` returns `400` (`code: 'LINEAR_BROKER_NOT_CONFIGURED'`), and `GET /api/linear/auth/status` returns `signIn: { reason: 'broker-url-missing', setting: 'OHPICHAMBER_LINEAR_BROKER_URL', settingsKey: 'linearBrokerUrl' }`. Connected workspaces and non-OAuth paths keep working.
 
 ## Broker contract
 
@@ -34,8 +34,8 @@ Without a broker URL or explicit redirect URI, `POST /api/linear/auth/start` ret
 
 ## Configuration
 
-- `OPENCHAMBER_LINEAR_BROKER_URL` or `settings.json` `linearBrokerUrl`: selects the broker (no default).
-- `OPENCHAMBER_LINEAR_REDIRECT_URI` or `settings.json` `linearRedirectUri`: bypasses the broker and uses the direct callback flow for a custom Linear OAuth application.
+- `OHPICHAMBER_LINEAR_BROKER_URL` or `settings.json` `linearBrokerUrl`: selects the broker (no default).
+- `OHPICHAMBER_LINEAR_REDIRECT_URI` or `settings.json` `linearRedirectUri`: bypasses the broker and uses the direct callback flow for a custom Linear OAuth application.
 
 ## Owning files
 

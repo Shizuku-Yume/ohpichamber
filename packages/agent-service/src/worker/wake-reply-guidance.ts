@@ -1,7 +1,7 @@
 import type { ExtensionFactory } from '@oh-my-pi/pi-coding-agent/sdk';
 import type { ContextEvent } from '@oh-my-pi/pi-coding-agent/extensibility/extensions/types';
 
-export const WAKE_REPLY_NOTE_TYPE = 'openchamber-wake-reply-note';
+export const WAKE_REPLY_NOTE_TYPE = 'ohpichamber-wake-reply-note';
 
 export const WAKE_REPLY_NOTE = `<system-update>
 A wait wake continues the conversation in place: your reply to it joins the turn the user is already reading instead of opening one of its own, and the wake itself is never shown. So the reply you end such a turn with repeats what still waits on the user: an unanswered question, a decision, a step only they can take.
@@ -15,7 +15,7 @@ const userText = (content: UserContextMessage['content']): string => {
   return content.filter((block) => block.type === 'text').map((block) => block.text).join('\n');
 };
 
-const WAKE_TAG = /<openchamber-(wait|pull-request|session|workflow|page-answer|share-answer)[\s>]/;
+const WAKE_TAG = /<ohpichamber-(wait|pull-request|session|workflow|page-answer|share-answer)[\s>]/;
 
 const isWakeUserMessage = (message: ContextMessage): message is UserContextMessage =>
   message.role === 'user' && WAKE_TAG.test(userText(message.content));

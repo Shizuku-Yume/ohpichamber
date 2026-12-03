@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Model, Provider } from '@openchamber/agent-contract';
+import type { Model, Provider } from '@ohpichamber/agent-contract';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
 import { SettingsProjectSelector } from '@/components/sections/shared/SettingsProjectSelector';
 import { ProviderLogo } from '@/components/ui/ProviderLogo';
@@ -46,7 +46,7 @@ const EnterpriseProvidersNotice: React.FC = () => {
 };
 
 /**
- * Classification providers answer OpenChamber's own Jev decisions (safety
+ * Classification providers answer OhPiChamber's own Jev decisions (safety
  * net, Auto), not the native model catalog, so they get one card of their own
  * that opens a dedicated page.
  */

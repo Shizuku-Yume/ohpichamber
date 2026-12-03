@@ -1,5 +1,5 @@
 // The dispatcher in front of a real space on a real Docker daemon. Runs only with
-// OPENCHAMBER_TEST_DOCKER=1. The host of `host.js` is mounted the way `server/index.js` mounts
+// OHPICHAMBER_TEST_DOCKER=1. The host of `host.js` is mounted the way `server/index.js` mounts
 // it: the dispatcher and the socket forwarder in front of an Express app.
 //
 // The merged session list, the per-space event connection and the in-space session route were
@@ -56,7 +56,7 @@ describe.skipIf(!LIVE_DOCKER_ENABLED)('dispatcher over a real space: docker (liv
     ({ place, dispose } = createLiveDockerPlace());
     await place.create(spec);
     await shell(`mkdir -p ${repo} && cd ${repo} && git init -q . && git -c user.email=space@example.invalid -c user.name=Space commit -q --allow-empty -m init`);
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-sessions-live-'));
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-sessions-live-'));
     // The production gate is closed; the transport below is what the OMP runtime keeps.
     host = createSpacesHost({ dataDir, place, requireReleased: () => {}, logger: { warn: () => {} } });
 

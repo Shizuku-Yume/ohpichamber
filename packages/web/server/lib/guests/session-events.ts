@@ -11,9 +11,9 @@ import {
   requestedGuestCapabilities,
 } from 'ohpichamber-sdk';
 import { sessionEventResultSchema } from 'ohpichamber-sdk/schemas';
-import { SessionSnapshotSchema } from '@openchamber/agent-contract';
+import { SessionSnapshotSchema } from '@ohpichamber/agent-contract';
 
-import type { CanonicalEvent, SessionSnapshot } from '@openchamber/agent-contract';
+import type { CanonicalEvent, SessionSnapshot } from '@ohpichamber/agent-contract';
 import type {
   GuestSessionEventContent,
   GuestSessionEventRequest,
@@ -24,8 +24,8 @@ import type {
 import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { GuestRecord } from './contracts.js';
 import type { proxyGuestServiceRequest } from './service.js';
-import type { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
-import type { SessionMetadata } from '../openchamber-sessions/session-metadata-store.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import type { SessionMetadata } from '../ohpichamber-sessions/session-metadata-store.js';
 
 /**
  * Session events for extension services (`contributes.sessionEvents`): the
@@ -164,7 +164,7 @@ export interface SessionEventsOptions {
   listGuests: () => Promise<GuestRecord[]>;
   proxyServiceRequest: (request: ProxyRequest) => ReturnType<typeof proxyGuestServiceRequest>;
   persistPath: string;
-  sessionService: Pick<ReturnType<typeof createOpenChamberSessionService>, 'open' | 'list'>;
+  sessionService: Pick<ReturnType<typeof createOhPiChamberSessionService>, 'open' | 'list'>;
   fetchLastAssistantMessageText: (sessionId: string, messageId: string | undefined, maxLength: number) => Promise<string>;
   readSessionMetadata?: ((sessionId: string) => SessionMetadata | null | undefined | Promise<SessionMetadata | null | undefined>) | null;
   isPermissionAutoAnswered?: (sessionId: string, permissionId: string, directory: string | null) => Promise<boolean> | boolean;
@@ -220,9 +220,9 @@ const boundSet = <T>(set: Set<T>, max = SESSION_EVENT_RETAINED_MAX) => {
 
 /** The stored link entries, identifiers and the link only; an entry without them is left out. */
 const linkedItemsOf = (metadata: SessionMetadata | null | undefined): GuestSessionLinkedItem[] => {
-  const openchamber = metadata?.openchamber;
-  if (!openchamber || typeof openchamber !== 'object') return [];
-  const linked = (openchamber as Record<string, unknown>).linked_issues;
+  const ohpichamber = metadata?.ohpichamber;
+  if (!ohpichamber || typeof ohpichamber !== 'object') return [];
+  const linked = (ohpichamber as Record<string, unknown>).linked_issues;
   if (!Array.isArray(linked)) return [];
   const items: GuestSessionLinkedItem[] = [];
   for (const entry of linked) {
@@ -316,7 +316,7 @@ const errorFields = (cause: unknown): { code: string | undefined; message: strin
  * @param deps `listGuests` is the catalog listing (cached by the server);
  * `sessionService` is the canonical session reader used for the turn-end
  * probes (running subagents, active goal) and for the session's title and
- * parent; `readSessionMetadata` is OpenChamber's own session metadata
+ * parent; `readSessionMetadata` is OhPiChamber's own session metadata
  * (linked items); `isPermissionAutoAnswered` is the permission-auto-accept
  * runtime's predicate; `isInAutoReview` the auto-review runtime's.
  */
@@ -1523,7 +1523,7 @@ export const createExtensionSessionEvents = ({
     }
   };
 
-  /** Host-side session creation, wired where the Host publishes `openchamber:session-created`. */
+  /** Host-side session creation, wired where the Host publishes `ohpichamber:session-created`. */
   const sessionCreated = ({ sessionId, directory, parentId }: { sessionId: string; directory?: string | null; parentId?: string | null }) => {
     if (stopped || !isText(sessionId) || createdSessions.has(sessionId)) return;
     bound(createdSessions);
@@ -1574,7 +1574,7 @@ export const createExtensionSessionEvents = ({
     });
   };
 
-  /** Host-side page wait, wired where the render tool starts waiting (`openchamber:page-waiting`). */
+  /** Host-side page wait, wired where the render tool starts waiting (`ohpichamber:page-waiting`). */
   const pageWaiting = ({ sessionId, page, directory }: { sessionId: string; page: { id: string; title?: string }; directory?: string | null }) => {
     if (stopped || !isText(sessionId) || !isText(page?.id)) return;
     addAsk(sessionId, `page:${page.id}`);
@@ -1596,7 +1596,7 @@ export const createExtensionSessionEvents = ({
     });
   };
 
-  /** Host-side page settle, wired where the render tool stops waiting (`openchamber:page-settled`). */
+  /** Host-side page settle, wired where the render tool stops waiting (`ohpichamber:page-settled`). */
   const pageSettled = ({ sessionId, pageId }: { sessionId: string; pageId: string }) => {
     if (!isText(sessionId) || !isText(pageId)) return;
     removeAsk(sessionId, `page:${pageId}`);

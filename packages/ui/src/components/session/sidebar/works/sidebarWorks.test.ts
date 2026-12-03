@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import type { SessionGroup, SessionNode } from '../types';
 import type { ProjectSection } from '../projects/sessionProjectRender';
@@ -74,7 +74,7 @@ describe('sidebar works', () => {
   });
 
   describe('in work outside every added project', () => {
-    const inWork: Partial<Session> = { metadata: { openchamber: { work: { state: 'open' } } } };
+    const inWork: Partial<Session> = { metadata: { ohpichamber: { work: { state: 'open' } } } };
     const outside: Partial<Session> = { workspaceId: 'workspace-outside' };
     // `promoted` has no parentID but nests under `outside-root` by lineage (a
     // promoted /btw or a review), so its work is its root's.
@@ -228,9 +228,9 @@ describe('sidebar works', () => {
   });
 
   test('a click opens the latest session that is not a review or fork, else the latest, else nothing', () => {
-    const review = node('review', [], { metadata: { openchamber: { kind: 'review', originalSessionID: 'x' } } });
-    const reviewMetadata = { metadata: { openchamber: { kind: 'review' as const, originalSessionID: 'x' } } };
-    const fork = node('fork', [], { metadata: { openchamber: { ...reviewMetadata.metadata.openchamber, originalSessionID: 'x' } } });
+    const review = node('review', [], { metadata: { ohpichamber: { kind: 'review', originalSessionID: 'x' } } });
+    const reviewMetadata = { metadata: { ohpichamber: { kind: 'review' as const, originalSessionID: 'x' } } };
+    const fork = node('fork', [], { metadata: { ohpichamber: { ...reviewMetadata.metadata.ohpichamber, originalSessionID: 'x' } } });
     expect(pickWorkSessionToOpen([review, fork, node('work')])?.sessionId).toBe('work');
     expect(pickWorkSessionToOpen([review, fork])?.sessionId).toBe('review');
     expect(pickWorkSessionToOpen([])).toBeNull();

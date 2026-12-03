@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, jest, test } from "bun:test"
-import type { HistoryPage, Message, QuestionRequest, SessionSnapshot } from "@openchamber/agent-contract"
+import type { HistoryPage, Message, QuestionRequest, SessionSnapshot } from "@ohpichamber/agent-contract"
 import { ChildStoreManager } from "./child-store"
 import { SessionMessageLoader, type SessionMessageTarget } from "./session-message-loader"
 import { nativeClient, nativeHistory, nativeMessage, nativeSnapshot, nativeTurn } from "./session-message-loader-test-fixtures"
@@ -42,7 +42,7 @@ function snapshotFor(sessionId: string, messages: Message[]): SessionSnapshot {
 function setup(surface: "desktop" | "mobile" = "desktop", recordsFor = transcript, idleTtlMs = COUNT_ONLY_TTL_MS) {
   jest.useFakeTimers()
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
-  Object.defineProperty(globalThis, "window", { configurable: true, value: { __OPENCHAMBER_SURFACE__: surface } })
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { __OHPICHAMBER_SURFACE__: surface } })
   cleanups.push(() => {
     if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow)
     else Reflect.deleteProperty(globalThis, "window")

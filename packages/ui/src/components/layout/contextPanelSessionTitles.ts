@@ -1,5 +1,5 @@
 
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 /** What a directory child store holds for the tab titles: canonical sessions. */
 type SessionSlice = { session: readonly Session[] };

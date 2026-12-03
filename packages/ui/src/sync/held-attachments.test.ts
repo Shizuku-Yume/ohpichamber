@@ -32,7 +32,7 @@ describe("Host attachment preparation at Send", () => {
   expect(write).toHaveBeenCalledWith("/workspace", [{ filename: "report.pdf", bytes: new TextEncoder().encode("bytes") }])
   expect(prepared.id).toBe(file.id)
   expect(prepared.mimeType).toBe("text/plain")
-  expect(prepared.dataUrl.startsWith("data:text/plain;x-openchamber=path-note;base64,")).toBe(true)
+  expect(prepared.dataUrl.startsWith("data:text/plain;x-ohpichamber=path-note;base64,")).toBe(true)
   expect(await prepared.file.text()).toContain("/workspace/.ohpichamber/attachments/id/report.pdf")
   expect(prepared.size).toBe(prepared.file.size)
   expect(prepared.saveOnSend).toBeUndefined()

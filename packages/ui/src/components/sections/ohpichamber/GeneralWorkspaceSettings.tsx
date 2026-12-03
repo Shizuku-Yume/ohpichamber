@@ -1,0 +1,438 @@
+import React from 'react';
+import { OMP_POWER_CONDITIONS } from '@ohpichamber/agent-contract';
+
+import { NumberInput } from '@/components/ui/number-input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  SettingsSection,
+  SettingsFieldRow,
+  SettingsStackedField,
+  SettingsCheckboxRow,
+  SettingsChipGroup,
+  SETTINGS_WIDTH_NUMBER_CLASS,
+  SETTINGS_NUMBER_STEPPER_ROW_CLASS,
+  SETTINGS_NUMBER_UNIT_CLASS,
+  SETTINGS_SPACE_CHECKBOX_CLASS,
+  SETTINGS_SPACE_ROW_CLASS,
+  SETTINGS_WIDTH_SELECT_CLASS,
+} from '@/components/sections/shared/SettingsSection';
+import { LIVE_BROWSER_TABS_MAX, LIVE_BROWSER_TABS_MIN } from '@/lib/browser/liveTabs';
+import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
+import type { TerminalShellOption } from '@/lib/api/types';
+import { parseVimMappings } from '@/lib/codemirror/vimMappings';
+import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+import { useDeviceInfo } from '@/lib/device';
+import { setDirectoryShowHidden, useDirectoryShowHidden } from '@/lib/directoryShowHidden';
+import { useI18n } from '@/lib/i18n';
+import { OmpRowControl } from '@/components/sections/shared/OmpRowControl';
+import { useOmpPageSettings } from '@/components/sections/shared/useOmpPageSettings';
+import { updateDesktopSettings } from '@/lib/persistence';
+import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
+import { formatShortcutForDisplay } from '@/lib/shortcuts';
+import { isTerminalShell } from '@/lib/terminalShell';
+import { useConfigStore } from '@/stores/useConfigStore';
+import { useUIStore } from '@/stores/useUIStore';
+import { MobileWorkspaceTabsSettings } from './MobileWorkspaceTabsSettings';
+
+
+const FilesAndEditorSection: React.FC = () => {
+  const { t } = useI18n();
+  const { isMobile } = useDeviceInfo();
+  const isVSCode = isVSCodeRuntime();
+  const fileEditorKeymap = useUIStore((state) => state.fileEditorKeymap);
+  const setFileEditorKeymap = useUIStore((state) => state.setFileEditorKeymap);
+  const fileEditorVimMappings = useUIStore((state) => state.fileEditorVimMappings);
+  const setFileEditorVimMappings = useUIStore((state) => state.setFileEditorVimMappings);
+  const fileTreeSide = useUIStore((state) => state.fileTreeSide);
+  const setFileTreeSide = useUIStore((state) => state.setFileTreeSide);
+  const autoSaveEnabled = useUIStore((state) => state.autoSaveEnabled);
+  const setAutoSaveEnabled = useUIStore((state) => state.setAutoSaveEnabled);
+  const confirmFileTreeMove = useUIStore((state) => state.confirmFileTreeMove);
+  const setConfirmFileTreeMove = useUIStore((state) => state.setConfirmFileTreeMove);
+  const directoryShowHidden = useDirectoryShowHidden();
+  const fileViewerPreview = useConfigStore((state) => state.settingsDefaultFileViewerPreview);
+  const setFileViewerPreview = useConfigStore((state) => state.setSettingsDefaultFileViewerPreview);
+  const invalidVimMappingLines = React.useMemo(
+    () => parseVimMappings(fileEditorVimMappings).invalidLines,
+    [fileEditorVimMappings],
+  );
+
+  const handleFileViewerPreviewChange = React.useCallback((enabled: boolean) => {
+    setFileViewerPreview(enabled);
+    void updateDesktopSettings({ defaultFileViewerPreview: enabled });
+    window.dispatchEvent(new CustomEvent('ohpichamber:file-viewer-preview-mode-changed', { detail: { enabled } }));
+  }, [setFileViewerPreview]);
+
+  const showTreeControls = !isVSCode && !isMobile;
+
+  return (
+    <SettingsSection title={t('settings.layout.general.files.title')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
+      <div>
+        <SettingsFieldRow
+          label={t('settings.ohpichamber.visual.field.fileEditorKeymap')}
+          settingsItem="appearance.file-editor-keymap"
+        >
+          <SettingsChipGroup
+            value={fileEditorKeymap}
+            onChange={setFileEditorKeymap}
+            aria-label={t('settings.ohpichamber.visual.field.fileEditorKeymap')}
+            options={[
+              { value: 'default', label: t('settings.ohpichamber.visual.option.fileEditorKeymap.default') },
+              { value: 'vim', label: t('settings.ohpichamber.visual.option.fileEditorKeymap.vim') },
+            ]}
+          />
+        </SettingsFieldRow>
+        {fileEditorKeymap === 'vim' ? (
+          <SettingsStackedField
+            label={t('settings.ohpichamber.visual.field.fileEditorVimMappings')}
+            info={t('settings.ohpichamber.visual.field.fileEditorVimMappingsInfo')}
+            description={invalidVimMappingLines.length > 0
+              ? t('settings.ohpichamber.visual.field.fileEditorVimMappingsInvalid', { lines: invalidVimMappingLines.join(', ') })
+              : undefined}
+            descriptionPlacement="after"
+            settingsItem="appearance.file-editor-vim-mappings"
+          >
+            <Textarea
+              dir="ltr"
+              value={fileEditorVimMappings}
+              onChange={(event) => setFileEditorVimMappings(event.target.value)}
+              placeholder="inoremap jk <Esc>"
+              aria-label={t('settings.ohpichamber.visual.field.fileEditorVimMappings')}
+              rows={4}
+              spellCheck={false}
+              className="w-full font-mono typography-meta"
+            />
+          </SettingsStackedField>
+        ) : null}
+        {showTreeControls ? (
+          <SettingsFieldRow
+            label={t('settings.ohpichamber.visual.field.fileTreeSide')}
+            settingsItem="appearance.file-tree-side"
+          >
+            <SettingsChipGroup
+              value={fileTreeSide}
+              onChange={setFileTreeSide}
+              aria-label={t('settings.ohpichamber.visual.field.fileTreeSide')}
+              options={[
+                { value: 'left', label: t('settings.ohpichamber.visual.option.fileTreeSide.left') },
+                { value: 'right', label: t('settings.ohpichamber.visual.option.fileTreeSide.right') },
+              ]}
+            />
+          </SettingsFieldRow>
+        ) : null}
+      </div>
+
+      <div className={SETTINGS_SPACE_CHECKBOX_CLASS}>
+        <SettingsCheckboxRow
+          checked={autoSaveEnabled}
+          onChange={setAutoSaveEnabled}
+          label={t('settings.ohpichamber.visual.field.autoSaveEnabled')}
+          ariaLabel={t('settings.ohpichamber.visual.field.autoSaveEnabledAria')}
+          info={t('settings.ohpichamber.visual.field.autoSaveEnabledInfo')}
+          settingsItem="appearance.auto-save-enabled"
+        />
+        {showTreeControls ? (
+          <SettingsCheckboxRow
+            checked={confirmFileTreeMove}
+            onChange={setConfirmFileTreeMove}
+            label={t('settings.ohpichamber.visual.field.confirmFileTreeMove')}
+            ariaLabel={t('settings.ohpichamber.visual.field.confirmFileTreeMove')}
+            settingsItem="appearance.confirm-file-tree-move"
+          />
+        ) : null}
+        {!isVSCode ? (
+          <SettingsCheckboxRow
+            checked={directoryShowHidden}
+            onChange={setDirectoryShowHidden}
+            label={t('settings.ohpichamber.visual.field.showDotfiles')}
+            ariaLabel={t('settings.ohpichamber.visual.field.showDotfilesAria')}
+            settingsItem="chat.dotfiles"
+          />
+        ) : null}
+        <SettingsCheckboxRow
+          checked={fileViewerPreview}
+          onChange={handleFileViewerPreviewChange}
+          label={t('settings.ohpichamber.defaults.field.openFilesPreview')}
+          ariaLabel={t('settings.ohpichamber.defaults.field.openFilesPreviewAria')}
+          settingsItem="general.file-viewer-preview"
+        />
+      </div>
+    </SettingsSection>
+  );
+};
+
+const TerminalSection: React.FC = () => {
+  const { t } = useI18n();
+  const { isMobile } = useDeviceInfo();
+  const { terminal } = useRuntimeAPIs();
+  const terminalShell = useUIStore((state) => state.terminalShell);
+  const setTerminalShell = useUIStore((state) => state.setTerminalShell);
+  const terminalLoginShells = useUIStore((state) => state.terminalLoginShells);
+  const setTerminalLoginShells = useUIStore((state) => state.setTerminalLoginShells);
+  const showTerminalQuickKeysOnDesktop = useUIStore((state) => state.showTerminalQuickKeysOnDesktop);
+  const setShowTerminalQuickKeysOnDesktop = useUIStore((state) => state.setShowTerminalQuickKeysOnDesktop);
+  const terminalCloseOnExit = useUIStore((state) => state.terminalCloseOnExit);
+  const setTerminalCloseOnExit = useUIStore((state) => state.setTerminalCloseOnExit);
+  const terminalOpenOnProjectAction = useUIStore((state) => state.terminalOpenOnProjectAction);
+  const setTerminalOpenOnProjectAction = useUIStore((state) => state.setTerminalOpenOnProjectAction);
+  const [availableTerminalShells, setAvailableTerminalShells] = React.useState<TerminalShellOption[]>([]);
+  const [terminalShellRuntimeEpoch, setTerminalShellRuntimeEpoch] = React.useState(0);
+
+  React.useEffect(() => subscribeRuntimeEndpointChanged(() => {
+    setAvailableTerminalShells([]);
+    setTerminalShellRuntimeEpoch((epoch) => epoch + 1);
+  }), []);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!terminal.listShells) return;
+    void terminal.listShells()
+      .then((shells) => {
+        if (!cancelled) setAvailableTerminalShells(shells);
+      })
+      .catch(() => {
+        if (!cancelled) setAvailableTerminalShells([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [terminal, terminalShellRuntimeEpoch]);
+
+  const terminalShellOptions = React.useMemo(() => {
+    const explicitShells = availableTerminalShells.filter((shell) => shell.id !== 'auto');
+    if (terminalShell === 'auto' || explicitShells.some((shell) => shell.id === terminalShell)) {
+      return explicitShells;
+    }
+    return [{ id: terminalShell, name: terminalShell, supportsLogin: false }, ...explicitShells];
+  }, [availableTerminalShells, terminalShell]);
+  const terminalShellSupportsLogin = availableTerminalShells.find((shell) => shell.id === terminalShell)?.supportsLogin === true;
+  const terminalLoginShellEnabled = terminalLoginShells.includes(terminalShell);
+  const setTerminalLoginShellEnabled = (enabled: boolean) => {
+    setTerminalLoginShells(enabled
+      ? [...terminalLoginShells.filter((shell) => shell !== terminalShell), terminalShell]
+      : terminalLoginShells.filter((shell) => shell !== terminalShell));
+  };
+
+  return (
+    <SettingsSection title={t('settings.layout.general.terminal.title')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
+      <SettingsFieldRow
+        label={t('settings.ohpichamber.visual.field.terminalShell')}
+        info={t('settings.ohpichamber.visual.field.terminalShellHint')}
+        settingsItem="appearance.terminal-shell"
+      >
+        <Select value={terminalShell} onValueChange={(value) => { if (isTerminalShell(value)) setTerminalShell(value); }}>
+          <SelectTrigger aria-label={t('settings.ohpichamber.visual.field.terminalShellAria')} className={SETTINGS_WIDTH_SELECT_CLASS}>
+            <SelectValue>
+              {terminalShell === 'auto'
+                ? t('settings.ohpichamber.visual.option.terminalShell.auto')
+                : terminalShellOptions.find((shell) => shell.id === terminalShell)?.name ?? terminalShell}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto">{t('settings.ohpichamber.visual.option.terminalShell.auto')}</SelectItem>
+            {terminalShellOptions.map((shell) => (
+              <SelectItem key={shell.id} value={shell.id}>{shell.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsFieldRow>
+      <div className={SETTINGS_SPACE_CHECKBOX_CLASS}>
+        {terminalShellSupportsLogin ? (
+          <SettingsCheckboxRow
+            checked={terminalLoginShellEnabled}
+            onChange={setTerminalLoginShellEnabled}
+            label={t('settings.ohpichamber.visual.field.terminalLoginShell')}
+            ariaLabel={t('settings.ohpichamber.visual.field.terminalLoginShell')}
+            settingsItem="appearance.terminal-login-shell"
+          />
+        ) : null}
+        <SettingsCheckboxRow
+          checked={terminalCloseOnExit}
+          onChange={setTerminalCloseOnExit}
+          label={t('settings.ohpichamber.visual.field.terminalCloseOnExit')}
+          ariaLabel={t('settings.ohpichamber.visual.field.terminalCloseOnExit')}
+          info={t('settings.ohpichamber.visual.field.terminalCloseOnExitInfo')}
+          settingsItem="appearance.terminal-close-on-exit"
+        />
+        {!isMobile ? (
+          <SettingsCheckboxRow
+            checked={terminalOpenOnProjectAction}
+            onChange={setTerminalOpenOnProjectAction}
+            label={t('settings.ohpichamber.visual.field.terminalOpenOnProjectAction')}
+            ariaLabel={t('settings.ohpichamber.visual.field.terminalOpenOnProjectAction')}
+            info={t('settings.ohpichamber.visual.field.terminalOpenOnProjectActionInfo')}
+            settingsItem="appearance.terminal-open-on-project-action"
+          />
+        ) : null}
+        {!isMobile ? (
+          <SettingsCheckboxRow
+            checked={showTerminalQuickKeysOnDesktop}
+            onChange={setShowTerminalQuickKeysOnDesktop}
+            label={t('settings.ohpichamber.visual.field.terminalQuickKeys')}
+            ariaLabel={t('settings.ohpichamber.visual.field.terminalQuickKeysAria')}
+            settingsItem="appearance.terminal-quick-keys"
+            info={t('settings.ohpichamber.visual.field.terminalQuickKeysTooltip', {
+              control: formatShortcutForDisplay('ctrl'),
+              alt: formatShortcutForDisplay('alt'),
+            })}
+          />
+        ) : null}
+      </div>
+    </SettingsSection>
+  );
+};
+
+const PanelsAndLinksSection: React.FC = () => {
+  const { t } = useI18n();
+  const { isMobile } = useDeviceInfo();
+  const sessionTabsEnabled = useUIStore((state) => state.sessionTabsEnabled);
+  const setSessionTabsEnabled = useUIStore((state) => state.setSessionTabsEnabled);
+  const sessionTabsPerWorkspace = useUIStore((state) => state.sessionTabsPerWorkspace);
+  const setSessionTabsPerWorkspace = useUIStore((state) => state.setSessionTabsPerWorkspace);
+  const layoutAnimations = useUIStore((state) => state.layoutAnimations);
+  const setLayoutAnimations = useUIStore((state) => state.setLayoutAnimations);
+  const openLinksInBrowserPanel = useUIStore((state) => state.openLinksInBrowserPanel);
+  const setOpenLinksInBrowserPanel = useUIStore((state) => state.setOpenLinksInBrowserPanel);
+  const liveBrowserTabLimit = useUIStore((state) => state.liveBrowserTabLimit);
+  const setLiveBrowserTabLimit = useUIStore((state) => state.setLiveBrowserTabLimit);
+  const openTrackerLinksOnBoard = useUIStore((state) => state.openTrackerLinksOnBoard);
+  const setOpenTrackerLinksOnBoard = useUIStore((state) => state.setOpenTrackerLinksOnBoard);
+  const alwaysShowScrollbars = useUIStore((state) => state.alwaysShowScrollbars === true);
+  const setAlwaysShowScrollbars = useUIStore((state) => state.setAlwaysShowScrollbars);
+
+  return (
+    <SettingsSection title={t('settings.layout.general.panels.title')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
+      {!isMobile ? (
+        <SettingsCheckboxRow
+          checked={sessionTabsEnabled}
+          onChange={setSessionTabsEnabled}
+          label={t('settings.ohpichamber.visual.field.sessionTabs')}
+          ariaLabel={t('settings.ohpichamber.visual.field.sessionTabsAria')}
+          info={t('settings.ohpichamber.visual.field.sessionTabsInfo')}
+          settingsItem="appearance.session-tabs"
+        />
+      ) : null}
+      {!isMobile && sessionTabsEnabled ? (
+        <div className="ps-6">
+          <SettingsCheckboxRow
+            checked={sessionTabsPerWorkspace}
+            onChange={setSessionTabsPerWorkspace}
+            label={t('settings.ohpichamber.visual.field.sessionTabsPerWorkspace')}
+            ariaLabel={t('settings.ohpichamber.visual.field.sessionTabsPerWorkspaceAria')}
+            info={t('settings.ohpichamber.visual.field.sessionTabsPerWorkspaceInfo')}
+          />
+        </div>
+      ) : null}
+      {!isMobile ? (
+        <SettingsCheckboxRow
+          checked={layoutAnimations}
+          onChange={setLayoutAnimations}
+          label={t('settings.ohpichamber.visual.field.layoutAnimations')}
+          ariaLabel={t('settings.ohpichamber.visual.field.layoutAnimationsAria')}
+          info={t('settings.ohpichamber.visual.field.layoutAnimationsInfo')}
+          settingsItem="appearance.layout-animations"
+        />
+      ) : null}
+      {isDesktopShell() && !isMobile ? (
+        <SettingsCheckboxRow
+          checked={openLinksInBrowserPanel}
+          onChange={setOpenLinksInBrowserPanel}
+          label={t('settings.ohpichamber.visual.field.openLinksInBrowserPanel')}
+          ariaLabel={t('settings.ohpichamber.visual.field.openLinksInBrowserPanel')}
+          info={t('settings.ohpichamber.visual.field.openLinksInBrowserPanelInfo')}
+          settingsItem="appearance.open-links-in-browser-panel"
+        />
+      ) : null}
+      <SettingsCheckboxRow
+        checked={alwaysShowScrollbars}
+        onChange={setAlwaysShowScrollbars}
+        label={t('settings.ohpichamber.visual.field.alwaysShowScrollbars')}
+        info={t('settings.ohpichamber.visual.field.alwaysShowScrollbarsHint')}
+        settingsItem="appearance.scrollbars"
+      />
+      <SettingsCheckboxRow
+        checked={openTrackerLinksOnBoard}
+        onChange={setOpenTrackerLinksOnBoard}
+        label={t('settings.ohpichamber.visual.field.openTrackerLinksOnBoard')}
+        ariaLabel={t('settings.ohpichamber.visual.field.openTrackerLinksOnBoard')}
+        info={t('settings.ohpichamber.visual.field.openTrackerLinksOnBoardInfo')}
+        settingsItem="appearance.open-tracker-links-on-board"
+      />
+      {isDesktopShell() && !isMobile ? (
+        <SettingsFieldRow
+          label={t('settings.ohpichamber.visual.field.liveBrowserTabs')}
+          info={t('settings.ohpichamber.visual.field.liveBrowserTabsInfo')}
+          settingsItem="appearance.live-browser-tabs"
+        >
+          <div className={SETTINGS_NUMBER_STEPPER_ROW_CLASS}>
+            <NumberInput
+              value={liveBrowserTabLimit}
+              onValueChange={setLiveBrowserTabLimit}
+              min={LIVE_BROWSER_TABS_MIN}
+              max={LIVE_BROWSER_TABS_MAX}
+              step={1}
+              className={SETTINGS_WIDTH_NUMBER_CLASS}
+              deferExternalValueWhileFocused
+              aria-label={t('settings.ohpichamber.visual.field.liveBrowserTabs')}
+            />
+            <span className={SETTINGS_NUMBER_UNIT_CLASS}>
+              {t('settings.ohpichamber.visual.field.liveBrowserTabsUnit')}
+            </span>
+          </div>
+        </SettingsFieldRow>
+      ) : null}
+    </SettingsSection>
+  );
+};
+
+export const GeneralInterfaceSettings: React.FC = () => {
+  const { isMobile } = useDeviceInfo();
+  if (isVSCodeRuntime()) return null;
+  return (
+    <>
+      <PanelsAndLinksSection />
+      {isMobile ? <MobileWorkspaceTabsSettings /> : null}
+    </>
+  );
+};
+
+export const GeneralPowerSettings: React.FC = () => {
+  const { t } = useI18n();
+  const { form, getSectionSettings, updateSetting, saving } = useOmpPageSettings('general');
+  const rows = getSectionSettings('power');
+  if (rows.length === 0) return null;
+  return (
+    <SettingsSection title={t('settings.omp.group.power')} contentClassName={SETTINGS_SPACE_ROW_CLASS}>
+      {rows.map((setting) => (
+        <React.Fragment key={setting.id}>
+          <OmpRowControl
+            setting={setting}
+            value={form[setting.id] ?? setting.value}
+            disabled={saving || setting.conditionActive === false}
+            onChange={(value) => void updateSetting(setting, value)}
+          />
+          {setting.conditionActive === false ? (
+            <p className="typography-meta text-muted-foreground">
+              {t(setting.condition === OMP_POWER_CONDITIONS.usesSharedConfig
+                ? 'settings.omp.sharedConfig.overridden' : 'settings.omp.power.unavailable')}
+            </p>
+          ) : null}
+        </React.Fragment>
+      ))}
+    </SettingsSection>
+  );
+};
+
+export const GeneralFilesAndTerminalSettings: React.FC = () => (
+  <>
+    <FilesAndEditorSection />
+    {isVSCodeRuntime() ? null : <TerminalSection />}
+  </>
+);

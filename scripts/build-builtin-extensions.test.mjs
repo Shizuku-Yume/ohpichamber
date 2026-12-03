@@ -37,12 +37,12 @@ describe('built-in extension build', () => {
     const panel = path.join(sourceRoot, 'fixture/panel');
     await fs.mkdir(panel, { recursive: true });
     await fs.writeFile(path.join(sourceRoot, 'registry.json'), JSON.stringify({ version: 1, extensions: [{
-      id: 'openchamber-builtin-fixture', directory: 'fixture', files: ['panel/index.html'],
+      id: 'ohpichamber-builtin-fixture', directory: 'fixture', files: ['panel/index.html'],
       build: [{ entry: 'panel/main.ts', out: 'panel/main.js', target: 'browser' }],
     }] }));
     await fs.writeFile(path.join(sourceRoot, 'fixture/package.json'), JSON.stringify({
-      name: 'builtin-fixture', version: '0.0.1', openchamber: { apiVersion: 1, contributes: {
-        panel: { id: 'openchamber-builtin-fixture', name: 'Fixture', icon: 'apps', entry: 'panel/index.html' },
+      name: 'builtin-fixture', version: '0.0.1', ohpichamber: { apiVersion: 1, contributes: {
+        panel: { id: 'ohpichamber-builtin-fixture', name: 'Fixture', icon: 'apps', entry: 'panel/index.html' },
         capabilities: ['sessions', 'files'],
       } },
     }));
@@ -57,7 +57,7 @@ describe('built-in extension build', () => {
     const manifest = JSON.parse(await fs.readFile(path.join(demo, 'package.json'), 'utf8'));
     const app = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'));
     expect(manifest.version).toBe(app.version);
-    expect(manifest.openchamber.contributes.capabilities).toEqual(['sessions', 'files']);
+    expect(manifest.ohpichamber.contributes.capabilities).toEqual(['sessions', 'files']);
     expect((await fs.stat(path.join(demo, 'panel/main.js'))).size).toBeGreaterThan(0);
     expect((await fs.readdir(path.join(demo, 'panel'))).sort()).toEqual(['index.html', 'main.js']);
     expect(Object.keys(result.extensions[0]).sort()).toEqual(['directory', 'id']);
@@ -87,9 +87,9 @@ describe('built-in extension build', () => {
     await fs.mkdir(outDir);
     await fs.writeFile(path.join(outDir, 'previous'), 'keep');
     await fs.writeFile(path.join(sourceRoot, 'registry.json'), JSON.stringify({ version: 1, extensions: [{
-      id: 'openchamber-builtin-broken', directory: 'broken', files: [], build: [],
+      id: 'ohpichamber-builtin-broken', directory: 'broken', files: [], build: [],
     }] }));
-    await fs.writeFile(path.join(sourceRoot, 'broken/package.json'), JSON.stringify({ name: 'broken', openchamber: {} }));
+    await fs.writeFile(path.join(sourceRoot, 'broken/package.json'), JSON.stringify({ name: 'broken', ohpichamber: {} }));
     await expect(buildBuiltInExtensions({ sourceRoot, outDir })).rejects.toThrow();
     expect(await fs.readFile(path.join(outDir, 'previous'), 'utf8')).toBe('keep');
     expect((await fs.readdir(root)).some((name) => name.startsWith('.builtin-build-'))).toBe(false);
@@ -99,7 +99,7 @@ describe('built-in extension build', () => {
     const root = await temporary();
     const sourceRoot = path.join(root, 'source');
     await fs.mkdir(sourceRoot);
-    const entry = { id: 'openchamber-builtin-fixture', directory: 'fixture', files: [], build: [] };
+    const entry = { id: 'ohpichamber-builtin-fixture', directory: 'fixture', files: [], build: [] };
     await fs.writeFile(path.join(sourceRoot, 'registry.json'), JSON.stringify({ version: 1, extensions: [entry, entry] }));
     await expect(buildBuiltInExtensions({ sourceRoot, outDir: path.join(root, 'out') })).rejects.toThrow();
     await fs.writeFile(path.join(sourceRoot, 'registry.json'), JSON.stringify({ version: 1, extensions: [{ ...entry, files: ['../secret'] }] }));

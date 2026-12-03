@@ -1,4 +1,4 @@
-import type { Part, Session } from '@openchamber/agent-contract';
+import type { Part, Session } from '@ohpichamber/agent-contract';
 import { isFileChangeTool, isShellTool } from '@/lib/toolHelpers';
 import { notifyGitStatusInvalidated } from '@/lib/gitStatusInvalidation';
 import type { WorktreeMetadata } from '@/types/worktree';

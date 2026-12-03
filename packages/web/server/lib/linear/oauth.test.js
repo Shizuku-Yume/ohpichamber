@@ -11,7 +11,7 @@ import {
   clearPendingAuthorizationsForTests,
 } from './oauth.js';
 
-const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-linear-oauth-'));
+const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-linear-oauth-'));
 
 describe('Linear OAuth PKCE', () => {
   let dataDir;
@@ -24,26 +24,26 @@ describe('Linear OAuth PKCE', () => {
   const BROKER_URL = 'https://broker.example.test/v1/oauth/linear';
 
   beforeEach(() => {
-    previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
-    previousPort = process.env.OPENCHAMBER_PORT;
-    previousRedirect = process.env.OPENCHAMBER_LINEAR_REDIRECT_URI;
-    previousBroker = process.env.OPENCHAMBER_LINEAR_BROKER_URL;
+    previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
+    previousPort = process.env.OHPICHAMBER_PORT;
+    previousRedirect = process.env.OHPICHAMBER_LINEAR_REDIRECT_URI;
+    previousBroker = process.env.OHPICHAMBER_LINEAR_BROKER_URL;
     dataDir = makeTempDir();
-    process.env.OPENCHAMBER_DATA_DIR = dataDir;
-    process.env.OPENCHAMBER_PORT = '3001';
-    delete process.env.OPENCHAMBER_LINEAR_CLIENT_ID;
-    delete process.env.OPENCHAMBER_LINEAR_BROKER_URL;
-    process.env.OPENCHAMBER_LINEAR_REDIRECT_URI = 'http://127.0.0.1:3001/linear/oauth/callback';
+    process.env.OHPICHAMBER_DATA_DIR = dataDir;
+    process.env.OHPICHAMBER_PORT = '3001';
+    delete process.env.OHPICHAMBER_LINEAR_CLIENT_ID;
+    delete process.env.OHPICHAMBER_LINEAR_BROKER_URL;
+    process.env.OHPICHAMBER_LINEAR_REDIRECT_URI = 'http://127.0.0.1:3001/linear/oauth/callback';
     clearPendingAuthorizationsForTests();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     clearPendingAuthorizationsForTests();
-    restoreEnv('OPENCHAMBER_DATA_DIR', previousDataDir);
-    restoreEnv('OPENCHAMBER_PORT', previousPort);
-    restoreEnv('OPENCHAMBER_LINEAR_REDIRECT_URI', previousRedirect);
-    restoreEnv('OPENCHAMBER_LINEAR_BROKER_URL', previousBroker);
+    restoreEnv('OHPICHAMBER_DATA_DIR', previousDataDir);
+    restoreEnv('OHPICHAMBER_PORT', previousPort);
+    restoreEnv('OHPICHAMBER_LINEAR_REDIRECT_URI', previousRedirect);
+    restoreEnv('OHPICHAMBER_LINEAR_BROKER_URL', previousBroker);
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
@@ -120,14 +120,14 @@ describe('Linear OAuth PKCE', () => {
   });
 
   it('refuses to start when no broker or explicit redirect is configured', async () => {
-    delete process.env.OPENCHAMBER_LINEAR_REDIRECT_URI;
-    delete process.env.OPENCHAMBER_LINEAR_BROKER_URL;
+    delete process.env.OHPICHAMBER_LINEAR_REDIRECT_URI;
+    delete process.env.OHPICHAMBER_LINEAR_BROKER_URL;
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(startAuthorization({ origin: 'desktop' })).rejects.toMatchObject({
       code: 'LINEAR_BROKER_NOT_CONFIGURED',
-      message: expect.stringContaining('OPENCHAMBER_LINEAR_BROKER_URL'),
+      message: expect.stringContaining('OHPICHAMBER_LINEAR_BROKER_URL'),
     });
     // Nothing dialed out, and no pending verifier was left behind.
     expect(fetchMock).not.toHaveBeenCalled();
@@ -135,8 +135,8 @@ describe('Linear OAuth PKCE', () => {
   });
 
   it('claims a broker callback and exchanges it locally with PKCE', async () => {
-    delete process.env.OPENCHAMBER_LINEAR_REDIRECT_URI;
-    process.env.OPENCHAMBER_LINEAR_BROKER_URL = BROKER_URL;
+    delete process.env.OHPICHAMBER_LINEAR_REDIRECT_URI;
+    process.env.OHPICHAMBER_LINEAR_BROKER_URL = BROKER_URL;
     const brokerAndTokenFetch = vi.fn(async (url, init) => {
       const target = String(url);
       if (target.endsWith('/start')) {

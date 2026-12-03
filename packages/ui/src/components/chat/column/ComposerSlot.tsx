@@ -1,5 +1,5 @@
 import React from 'react';
-import type { SessionRuntimeStatus } from '@openchamber/agent-contract';
+import type { SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import { cn, formatDirectoryName } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
 import { isOperatorChildSession } from '@/lib/sessionOperatorChild';

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fsPromises from 'node:fs/promises';
 import { z } from 'zod';
-import type { CanonicalEvent } from '@openchamber/agent-contract';
+import type { CanonicalEvent } from '@ohpichamber/agent-contract';
 
 import { createMessageSearchIndexer } from './indexer.js';
 import type { IndexerSessionScope, IndexerSessionService, IndexerStatus, MessageSearchIndexer } from './indexer.js';
@@ -10,7 +10,7 @@ import type { SqliteOpener } from './sqlite.js';
 import { buildSnippet, countMatches, openMessageSearchStore, toMatchExpression, toSearchTerms } from './store.js';
 import type { ArchiveSnapshot, MessageSearchStore, SessionSearchTotals } from './store.js';
 import type { MessageCursor, SearchOptions, SessionCursor, SessionSearchOptions } from './contracts.js';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 
 const INDEX_FILE = 'message-search.sqlite';

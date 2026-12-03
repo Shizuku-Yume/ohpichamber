@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 
 const browser = new Window({ url: 'http://localhost/' });
 for (const [name, value] of Object.entries({

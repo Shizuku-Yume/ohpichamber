@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { ROOT_SELECTION_AGENT, useSelectionStore } from '@/sync/selection-store';
 import { useSession } from '@/sync/sync-context';
 

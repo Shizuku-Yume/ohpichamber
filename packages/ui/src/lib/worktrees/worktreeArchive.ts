@@ -2,7 +2,7 @@ import React from 'react';
 import { create } from 'zustand';
 import { GitWorktreeRequestError, type GitWorktreeArchive } from '@/lib/api/types';
 import { canArchiveWorktrees, git } from '@/lib/gitApi';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { normalizePath } from '@/lib/pathNormalization';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { resolveWorktreeSetupCommandsOrCancel } from '@/lib/sharedTrustConfirmation';
@@ -225,7 +225,7 @@ export async function deleteArchivedWorktree(input: {
 // Worktrees restored here, for the merged-PR cleanup: restoring one whose PR
 // is merged is the user taking it back, and the cleanup would otherwise
 // archive it again on its next pass.
-const RESTORED_STORAGE_KEY = 'openchamber.mergedWorktreeCleanup.restored';
+const RESTORED_STORAGE_KEY = 'ohpichamber.mergedWorktreeCleanup.restored';
 const RESTORED_LIMIT = 100;
 const restoredSchema = z.array(z.string()).catch([]);
 

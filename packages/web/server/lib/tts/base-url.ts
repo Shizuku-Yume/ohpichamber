@@ -74,13 +74,13 @@ const normalizeOpenAIBaseURL = (
     return { value: normalized, official: true };
   }
 
-  const isDesktop = (process.env.OPENCHAMBER_RUNTIME || '').trim().toLowerCase() === 'desktop';
-  const envFlagRaw = process.env.OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS;
+  const isDesktop = (process.env.OHPICHAMBER_RUNTIME || '').trim().toLowerCase() === 'desktop';
+  const envFlagRaw = process.env.OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS;
   const hasExplicitFlag = envFlagRaw !== undefined && envFlagRaw.trim().length > 0;
   const allowRemote = hasExplicitFlag ? isEnvFlagEnabled(envFlagRaw) : isDesktop;
   if (!allowRemote && !isAllowedLocalHost(parsed.hostname)) {
     return {
-      error: 'Remote custom server URLs are disabled. Set OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS=true to allow this host.',
+      error: 'Remote custom server URLs are disabled. Set OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS=true to allow this host.',
     };
   }
 

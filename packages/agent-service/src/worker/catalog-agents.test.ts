@@ -300,7 +300,7 @@ test('a profile YAML carrying permissionPresetId is loaded by catalog and worker
   const legacyProfileContent = `---
 name: legacy-preset
 description: Profile with legacy permissionPresetId
-openchamber:
+ohpichamber:
   agentId: legacy-preset
   name: Legacy Preset
   description: Profile with legacy permissionPresetId

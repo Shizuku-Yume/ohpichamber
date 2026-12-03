@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { OmpSetting, OmpSettingsState, OmpSettingValue } from '@openchamber/agent-contract';
+import type { OmpSetting, OmpSettingsState, OmpSettingValue } from '@ohpichamber/agent-contract';
 
 const browser = new Window({ url: 'http://localhost/' });
 Object.assign(globalThis, {
@@ -29,7 +29,7 @@ const { useOmpPageSettings } = await import('./useOmpPageSettings');
 // The runtime URL resolver turns /api routes absolute when an API base is injected;
 // without it Bun's fetch rejects relative URLs before the stub below can see them.
 // SAFETY: Window gains an optional injected API-base field the resolver reads at call time.
-(window as typeof window & { __OPENCHAMBER_API_BASE_URL__?: string }).__OPENCHAMBER_API_BASE_URL__ = 'http://localhost';
+(window as typeof window & { __OHPICHAMBER_API_BASE_URL__?: string }).__OHPICHAMBER_API_BASE_URL__ = 'http://localhost';
 
 const WORKSPACE = { workspaceId: 'ws1', projectId: 'project_1', name: 'repo' };
 

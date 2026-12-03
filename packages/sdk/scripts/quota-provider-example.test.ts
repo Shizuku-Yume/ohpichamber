@@ -8,7 +8,7 @@ import { startUsageServer, type UsageServer } from '../examples/quota-provider/u
 import { quotaProviderSchemasV1 as schemas } from '../src/service-provider-schemas';
 import { QUOTA_PROVIDER_PATH, type QuotaProviderCredential } from '../src/service-providers';
 
-// Runs the checked-in service bundle the way OpenChamber does: a loopback port
+// Runs the checked-in service bundle the way OhPiChamber does: a loopback port
 // and bearer, one `usage.read` per refresh carrying the credential OpenCode
 // holds for the listed provider, and the example's fake usage API behind it.
 
@@ -38,7 +38,7 @@ afterAll(async () => {
 });
 
 let requests = 0;
-/** One `usage.read` as OpenChamber posts it, with the credentials it picked for the listed providers. */
+/** One `usage.read` as OhPiChamber posts it, with the credentials it picked for the listed providers. */
 const read = async (credentials: Record<string, QuotaProviderCredential>) => {
   const response = await fetch(`http://127.0.0.1:${servicePort}${QUOTA_PROVIDER_PATH}`, {
     method: 'POST',

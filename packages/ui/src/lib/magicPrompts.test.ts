@@ -57,12 +57,12 @@ describe('loadMagicPrompts', () => {
     expect(prompts.render('plan.improve.visible', { plan_title: 'X' })).toContain('X');
     expect(calls).toHaveLength(1);
     expect([...calls[0].url.searchParams.entries()]).toEqual([['sessionDirectory', '/spaces/space-1/repo']]);
-    expect(calls[0].headers.has('x-openchamber-directory')).toBe(false);
+    expect(calls[0].headers.has('x-ohpichamber-directory')).toBe(false);
     expect(calls[0].headers.has('x-opencode-directory')).toBe(false);
   });
 
   test('a failed or malformed read rejects instead of giving built-in text', async () => {
-    respond = () => json({ error: 'Magic prompts in /work/repo/.openchamber/project.json cannot be read', code: 'project_prompts_invalid' }, 409);
+    respond = () => json({ error: 'Magic prompts in /work/repo/.ohpichamber/project.json cannot be read', code: 'project_prompts_invalid' }, 409);
     await expect(loadMagicPrompts('/work/repo')).rejects.toThrow('cannot be read');
 
     respond = () => json({ version: 1, overrides: { 'plan.todo.visible': 5 } });

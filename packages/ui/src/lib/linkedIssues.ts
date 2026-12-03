@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { isJsonValue, type JsonValue } from 'ohpichamber-sdk';
 import { getSessionMetadata, type SessionMetadataRecord } from './sessionReviewMetadata';
 import type { RepositoryUrlMatcher } from './source-control/repositoryUrlMatcher';
@@ -284,9 +284,9 @@ export const toStoredLinkedIssue = (entry: LinkedIssue): StoredLinkedIssue => {
 };
 
 export const getLinkedIssues = (session: Session | null | undefined): LinkedIssue[] => {
-  const openchamber = getSessionMetadata(session).openchamber;
-  if (!isRecord(openchamber) || !Array.isArray(openchamber.linked_issues)) return [];
-  return linkedIssueListSchema.parse(openchamber.linked_issues);
+  const ohpichamber = getSessionMetadata(session).ohpichamber;
+  if (!isRecord(ohpichamber) || !Array.isArray(ohpichamber.linked_issues)) return [];
+  return linkedIssueListSchema.parse(ohpichamber.linked_issues);
 };
 
 export type RepositoryThreadRef = {
@@ -443,17 +443,17 @@ export const withLinkedIssue = (
   issue: LinkedIssue,
   linked: boolean,
 ): SessionMetadataRecord => {
-  const openchamber = isRecord(metadata.openchamber) ? metadata.openchamber : {};
-  const current = Array.isArray(openchamber.linked_issues)
-    ? linkedIssueListSchema.parse(openchamber.linked_issues)
+  const ohpichamber = isRecord(metadata.ohpichamber) ? metadata.ohpichamber : {};
+  const current = Array.isArray(ohpichamber.linked_issues)
+    ? linkedIssueListSchema.parse(ohpichamber.linked_issues)
     : [];
   const withoutIssue = current.filter((entry) => !isSameLinkedEntry(entry, issue));
   const next = linked ? [...withoutIssue, issue] : withoutIssue;
 
   return {
     ...metadata,
-    openchamber: {
-      ...openchamber,
+    ohpichamber: {
+      ...ohpichamber,
       linked_issues: next.map(toStoredLinkedIssue),
     },
   };

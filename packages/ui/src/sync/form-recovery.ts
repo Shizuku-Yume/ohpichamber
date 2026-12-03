@@ -1,7 +1,7 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { normalizePath } from '@/lib/pathNormalization';
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
-import type { Message, Part } from "@openchamber/agent-contract"
+import type { Message, Part } from "@ohpichamber/agent-contract"
 import { isQuestionTool } from "@/lib/toolPresentation"
 
 const RECOVERY_DELAYS_MS = [0, 500, 1500] as const

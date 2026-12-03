@@ -161,7 +161,7 @@ describe('turn-finished', () => {
       sessions: { ses_1: snap('ses_1', { title: 'Fix the parser' }) },
       metadata: {
         ses_1: {
-          openchamber: {
+          ohpichamber: {
             linked_issues: [
               { id: 'linear:OPE-367', kind: 'linear', provider: 'linear', identifier: 'OPE-367', title: 'Secret title', url: 'https://linear.app/x/OPE-367', linkedAt: 1 },
               { id: 'acme/tea#12', kind: 'pull', number: 12, title: 'T', url: 'https://github.com/acme/tea/pull/12' },

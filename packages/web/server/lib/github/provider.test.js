@@ -82,7 +82,7 @@ describe('GitHub accounts behind a session', () => {
 
   it('refuses an account whose credential lives on another host', async () => {
     const provider = providerWith({
-      octokitForAccount: async () => boundAccount({ openChamberHost: 'github.com' }),
+      octokitForAccount: async () => boundAccount({ ohPiChamberHost: 'github.com' }),
     });
     await expect(provider.auth.resolveAccount({ instance: 'ghe.example.com', accountId: 'github-com-account' }))
       .rejects.toMatchObject({ status: 401, sourceControlAccountUnavailable: true });
@@ -158,12 +158,12 @@ describe('GitHub live summaries', () => {
     const fetchPrSummaries = vi.fn(async () => ({ summaries: [{ number: 7 }], issueSummaries: [] }));
     const octokitFor = vi.fn(async () => ({ host: 'github.acme.com' }));
     const octokitForAccount = vi.fn(async (accountId) => (accountId === 'github.acme.com#pat:7'
-      ? boundAccount({ account: 'pat-user', openChamberHost: 'github.acme.com' }, 'github.acme.com#7')
+      ? boundAccount({ account: 'pat-user', ohPiChamberHost: 'github.acme.com' }, 'github.acme.com#7')
       : null));
     await expect(liveSummaries(providerWith({ fetchPrSummaries, octokitFor, octokitForAccount }), { instance: 'github.acme.com', accountId: 'github.acme.com#pat:7' }))
       .resolves.toEqual({ summaries: [{ number: 7 }], issueSummaries: [] });
     expect(fetchPrSummaries).toHaveBeenLastCalledWith({
-      octokit: { account: 'pat-user', openChamberHost: 'github.acme.com' }, refs: [], issueRefs: [], discussionRefs: [], details: false,
+      octokit: { account: 'pat-user', ohPiChamberHost: 'github.acme.com' }, refs: [], issueRefs: [], discussionRefs: [], details: false,
     });
     expect(octokitFor).not.toHaveBeenCalled();
   });

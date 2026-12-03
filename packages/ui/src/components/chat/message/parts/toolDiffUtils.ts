@@ -1,4 +1,4 @@
-import type { ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { isAstEditTool, isEditTool, isReadTool, isWriteTool, parseEditInputPaths, parseNativeReadPath, toolBaseName } from '@/lib/toolHelpers';
 import { z } from 'zod';
 

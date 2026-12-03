@@ -16,8 +16,8 @@ import {
   type MCPOAuthPendingFlow, type MCPOAuthPublicConfiguration, type MCPOAuthRequest,
   type MCPOAuthResult, type MCPReconnectRequest, type MCPServerConfig,
   type MCPServerScope, type MCPTool, type MCPWorkerApplyOutcome,
-} from '@openchamber/agent-contract';
-import type { MCPConnectionTestResult } from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
+import type { MCPConnectionTestResult } from '@ohpichamber/agent-contract';
 import { parseCallbackInput } from '@oh-my-pi/pi-ai/oauth/callback-server';
 import type { AgentSession } from '@oh-my-pi/pi-coding-agent';
 import { readMCPConfigFile, writeMCPConfigFile } from '@oh-my-pi/pi-coding-agent/mcp/config-writer';
@@ -49,7 +49,7 @@ export { NativeMcpError } from './mcp-errors.ts';
 
 type OAuthController = ConstructorParameters<typeof MCPOAuthFlow>[1];
 type NativeTools = MCPLoadResult['tools'];
-type ManagedFile = MCPConfigFile & { openchamber: MCPConfigurationState };
+type ManagedFile = MCPConfigFile & { ohpichamber: MCPConfigurationState };
 type RemoteServerConfig = MCPServerConfig & { transport: Exclude<MCPServerConfig['transport'], { type: 'stdio' }> };
 
 interface OAuthFlowEntry {
@@ -80,14 +80,14 @@ const ManagedFileSchema = z.strictObject({
   $schema: z.string().optional(),
   mcpServers: z.record(z.string(), DefinitionSchema),
   disabledServers: z.array(z.string()),
-  openchamber: MCPConfigurationStateSchema,
+  ohpichamber: MCPConfigurationStateSchema,
 });
 
 function managedFile(configuration: MCPConfigurationState): ManagedFile {
   return {
     mcpServers: Object.fromEntries(configuration.config.servers.map(server => [server.serverId, definition(server)])),
     disabledServers: configuration.config.servers.filter(server => !server.enabled).map(server => server.serverId),
-    openchamber: configuration,
+    ohpichamber: configuration,
   };
 }
 
@@ -144,7 +144,7 @@ async function managedProjectServerIds(configPath: string, workspaceId: string):
     throw new NativeMcpError('CATALOG_CONFLICT', 'Hand-written or unmanaged MCP configuration cannot be mutated in place.', false);
   }
   const managed = ManagedFileSchema.safeParse(raw);
-  if (!managed.success || managed.data.openchamber.workspaceId !== workspaceId) {
+  if (!managed.success || managed.data.ohpichamber.workspaceId !== workspaceId) {
     throw new NativeMcpError('CATALOG_CONFLICT', 'Hand-written or unmanaged MCP configuration cannot be mutated in place.', false);
   }
   return new Set(Object.keys(managed.data.mcpServers));
@@ -232,13 +232,13 @@ async function readNativeMcpConfiguration(
   try {
     const raw = await readMCPConfigFile(configPath);
     const managedResult = ManagedFileSchema.safeParse(raw);
-    if (managedResult.success && managedResult.data.openchamber.workspaceId === workspaceId) {
+    if (managedResult.success && managedResult.data.ohpichamber.workspaceId === workspaceId) {
       const file = managedResult.data;
-      const expected = managedFile(file.openchamber);
+      const expected = managedFile(file.ohpichamber);
       if (JSON.stringify(file.mcpServers) === JSON.stringify(expected.mcpServers)
         && JSON.stringify(file.disabledServers) === JSON.stringify(expected.disabledServers)) {
-        projectServers = file.openchamber.config.servers.map(s => ({ ...s, scope: 'project' as const }));
-        persistedRevision = file.openchamber.persistedRevision;
+        projectServers = file.ohpichamber.config.servers.map(s => ({ ...s, scope: 'project' as const }));
+        persistedRevision = file.ohpichamber.persistedRevision;
       } else {
         projectServers = projectUnmanagedMcpConfiguration(raw, workspaceId, 'project', false).config.servers;
       }
@@ -1110,7 +1110,7 @@ export class WorkerMcp extends MCPManager {
   async #credentialProvider(server: RemoteServerConfig): Promise<string> {
     return server.transport.credentialRef
       ? await this.deps.resolveCredentialRef(server.transport.credentialRef, server.scope)
-      : `openchamber-mcp-oauth-${createHash('sha256').update(JSON.stringify([this.worker.workspaceId, server.serverId, server.transport.url])).digest('hex')}`;
+      : `ohpichamber-mcp-oauth-${createHash('sha256').update(JSON.stringify([this.worker.workspaceId, server.serverId, server.transport.url])).digest('hex')}`;
   }
   async #isAuthenticated(server: RemoteServerConfig): Promise<boolean> {
     const provider = await this.#credentialProvider(server);

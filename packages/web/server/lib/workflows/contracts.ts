@@ -103,8 +103,8 @@ export interface WorkflowRuntimeOptions {
   store: WorkflowRunStore;
   agentSessions: WorkflowAgentSessions;
   postSynthetic: (sessionId: string, body: SyntheticReport) => Promise<void>;
-  broadcast?: (event: { type: 'openchamber:workflow-run'; properties: { run: ReturnType<typeof summarizeRun> } }
-    | { type: 'openchamber:workflow-run-removed'; properties: { runId: string; parentSessionId: string } }) => void;
+  broadcast?: (event: { type: 'ohpichamber:workflow-run'; properties: { run: ReturnType<typeof summarizeRun> } }
+    | { type: 'ohpichamber:workflow-run-removed'; properties: { runId: string; parentSessionId: string } }) => void;
   isEnabled?: () => Promise<boolean>;
   startsWithoutApproval?: () => Promise<boolean>;
   fsPromises: Pick<typeof fs, 'readFile' | 'access' | 'mkdir' | 'writeFile' | 'readdir'>;

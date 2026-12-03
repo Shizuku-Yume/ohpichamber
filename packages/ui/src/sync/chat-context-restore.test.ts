@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test"
-import type { Part } from "@openchamber/agent-contract"
+import type { Part } from "@ohpichamber/agent-contract"
 import { useInlineCommentDraftStore } from "@/stores/useInlineCommentDraftStore"
 import { useLinkedReferenceDrafts } from "@/components/chat/composer/linkedReferenceDrafts"
 import { useInputStore } from "./input-store"
@@ -13,7 +13,7 @@ const identity = { runtimeKey: "test", directory, sessionId }
 const commentPart: Part = {
     type: "text", partId: "msg:context:0", content: "comment model text",
     metadata: {
-        openchamberContext: {
+        ohpichamberContext: {
             kind: "code-comment", source: "diff", fileLabel: "src/app.ts", startLine: 40, endLine: 40,
             language: "typescript", code: "export const value40 = 4000;", text: "Worth a second look.",
             origin: { kind: "branch", baseRef: "refs/heads/main", headRef: "feature", directory },
@@ -40,7 +40,7 @@ test("a code-comment metadata part restores as a diff draft with its origin", ()
 test("restoring the same chips twice never duplicates drafts or synthetic parts", () => {
     const syntheticPart: Part = {
         type: "text", partId: "msg:context:1", content: "model-only context",
-        metadata: { openchamberContext: { kind: "unknown-future-kind" } },
+        metadata: { ohpichamberContext: { kind: "unknown-future-kind" } },
     }
     const chips = chipsFromMessageParts([commentPart, syntheticPart])
     expect(chips.synthetic).toHaveLength(1)
@@ -54,7 +54,7 @@ test("restoring the same chips twice never duplicates drafts or synthetic parts"
 test("restored synthetic context lands in both the main and the session-scoped composer slots", () => {
     const syntheticPart: Part = {
         type: "text", partId: "msg:context:2", content: "model-only context",
-        metadata: { openchamberContext: { kind: "unknown-future-kind" } },
+        metadata: { ohpichamberContext: { kind: "unknown-future-kind" } },
     }
     const chips = chipsFromMessageParts([syntheticPart])
     expect(chips.synthetic).toHaveLength(1)

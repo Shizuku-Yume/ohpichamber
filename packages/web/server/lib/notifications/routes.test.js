@@ -85,7 +85,7 @@ describe('notification routes /api/push/apns-token', () => {
       const validKey = crypto.randomBytes(32).toString('base64');
       const res = await originalFetch(`${base}/api/push/apns-token`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'user-agent': 'OpenChamber/1.0 (iOS)' },
+        headers: { 'content-type': 'application/json', 'user-agent': 'OhPiChamber/1.0 (iOS)' },
         body: JSON.stringify({
           token: 'deviceToken123',
           platform: 'ios',
@@ -178,7 +178,7 @@ describe('notification routes /api/push/apns-token', () => {
 
     const fetchMock = vi.fn(async () => jsonResponse({ ok: true, results: [] }));
     globalThis.fetch = fetchMock;
-    vi.stubEnv('OPENCHAMBER_PUSH_RELAY_URL', 'https://relay.test/v1/push/send');
+    vi.stubEnv('OHPICHAMBER_PUSH_RELAY_URL', 'https://relay.test/v1/push/send');
 
     await apnsRuntime.sendApnsToAllUiSessions({
       title: 'Agent completed task',
@@ -281,7 +281,7 @@ describe('notification routes /api/push/native-status', () => {
       expect(await res.json()).toEqual({
         available: false,
         reason: 'relay-url-missing',
-        relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL',
+        relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL',
       });
     } finally {
       server.close();
@@ -289,12 +289,12 @@ describe('notification routes /api/push/native-status', () => {
   });
 
   it('reports remote push available once a relay URL is configured', async () => {
-    vi.stubEnv('OPENCHAMBER_PUSH_RELAY_URL', 'https://relay.test/v1/push/send');
+    vi.stubEnv('OHPICHAMBER_PUSH_RELAY_URL', 'https://relay.test/v1/push/send');
     const { server, base } = await startApp(createRuntime());
     try {
       const res = await originalFetch(`${base}/api/push/native-status`);
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ available: true, reason: null, relaySetting: 'OPENCHAMBER_PUSH_RELAY_URL' });
+      expect(await res.json()).toEqual({ available: true, reason: null, relaySetting: 'OHPICHAMBER_PUSH_RELAY_URL' });
     } finally {
       server.close();
     }

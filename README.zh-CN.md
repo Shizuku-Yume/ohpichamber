@@ -70,14 +70,14 @@ curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scrip
 ohpichamber --ui-password your-strong-password
 ```
 
-也可以直接使用 `bun add -g ohpichamber` 或 `npm install -g ohpichamber` 安装 CLI。启动后打开终端输出的地址（默认 `http://localhost:3000`）并输入界面密码登录。常用参数与子命令包括 `--port`、`--lan`、`tunnel`、`startup enable` 与 `connect-url --qr`。
+也可以直接使用 `bun add -g ohpichamber` 或 `npm install -g ohpichamber` 安装 CLI。首次启动会从 GitHub Release 下载当前平台的 Agent 运行时（约 250 MB）；无法访问 GitHub 的机器可以先下载 Release 里的 `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz`，再用 `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` 指向它。启动后打开终端输出的地址（默认 `http://localhost:3000`）并输入界面密码登录。常用参数与子命令包括 `--port`、`--lan`、`tunnel`、`startup enable` 与 `connect-url --qr`。
 
 当机器的 `PATH` 中没有其他 `omp` 二进制文件时，OhPiChamber 会提供一个内置 `omp` 命令（Linux 与 macOS 下为 `~/.local/bin/omp`，Windows 下为 `omp.cmd`，Docker 镜像中为 `/usr/local/bin/omp`），与应用共用 `~/.omp/agent` 目录；若用户之后自行安装了 `omp`，该命令会自动让位。
 
 ### Docker
 
 ```bash
-export OPENCHAMBER_UI_PASSWORD=your-strong-password
+export OHPICHAMBER_UI_PASSWORD=your-strong-password
 mkdir -p data/ohpichamber data/omp data/ssh workspaces
 sudo chown -R 1000:1000 data/ohpichamber data/omp data/ssh workspaces
 docker compose up -d --build

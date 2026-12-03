@@ -1,4 +1,4 @@
-import type { OmpModelApi, OmpProviderApi } from '@openchamber/agent-contract';
+import type { OmpModelApi, OmpProviderApi } from '@ohpichamber/agent-contract';
 
 const PROVIDER_API_LABELS = {
   'openai-completions': 'OpenAI Chat Completions',

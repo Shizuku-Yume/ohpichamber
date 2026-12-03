@@ -69,7 +69,7 @@ export interface TerminalRuntimeOptions extends Pick<TerminalShellResolverOption
   terminalTerminationGraceMs?: number;
   shutdownProcesses?: typeof shutdownTerminalProcesses;
   environmentRuntime?: Pick<ReturnType<typeof createEnvironmentRuntime>, 'applyToDirectory'> | null;
-  broadcastUiEvent?: ((event: { type: 'openchamber:terminal-sessions-changed'; properties: object }) => void) | undefined;
+  broadcastUiEvent?: ((event: { type: 'ohpichamber:terminal-sessions-changed'; properties: object }) => void) | undefined;
   logger?: { warn?: typeof console.warn };
 }
 
@@ -419,7 +419,7 @@ export function createTerminalRuntime({
   logger = console,
 }: TerminalRuntimeOptions) {
   const sessions = new Map<string, TerminalSession>();
-  const announceSessionsChanged = () => broadcastUiEvent({ type: 'openchamber:terminal-sessions-changed', properties: {} });
+  const announceSessionsChanged = () => broadcastUiEvent({ type: 'ohpichamber:terminal-sessions-changed', properties: {} });
   const pendingSessionCreates = new Map<string, PendingCreate>();
   const pendingSessionRestarts = new Map<string, Promise<void>>();
   const connections = new Set<Connection>();

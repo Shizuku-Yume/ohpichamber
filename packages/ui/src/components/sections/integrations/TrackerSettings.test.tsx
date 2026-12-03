@@ -173,20 +173,20 @@ describe('TrackerSettings', () => {
   test('shows the broker setting instead of a Connect button when the server cannot sign in', async () => {
     status = {
       connected: false,
-      signIn: { reason: 'broker-url-missing', setting: 'OPENCHAMBER_LINEAR_BROKER_URL', settingsKey: 'linearBrokerUrl' },
+      signIn: { reason: 'broker-url-missing', setting: 'OHPICHAMBER_LINEAR_BROKER_URL', settingsKey: 'linearBrokerUrl' },
     };
     await mount(linearLikeTrackerDescriptor());
 
     expect(buttonLabels()).not.toContain('Connect');
     expect(container.textContent).toContain('OAuth broker');
-    expect(container.textContent).toContain('OPENCHAMBER_LINEAR_BROKER_URL');
+    expect(container.textContent).toContain('OHPICHAMBER_LINEAR_BROKER_URL');
     expect(container.textContent).toContain('linearBrokerUrl');
   });
 
   test('keeps a stored workspace usable when the server cannot start a new sign-in', async () => {
     status = {
       ...connectedStatus,
-      signIn: { reason: 'broker-url-missing', setting: 'OPENCHAMBER_LINEAR_BROKER_URL', settingsKey: 'linearBrokerUrl' },
+      signIn: { reason: 'broker-url-missing', setting: 'OHPICHAMBER_LINEAR_BROKER_URL', settingsKey: 'linearBrokerUrl' },
     };
     await mount(linearLikeTrackerDescriptor());
 

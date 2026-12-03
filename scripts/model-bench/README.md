@@ -23,13 +23,13 @@ Options: `--timeout <minutes>` per run (default 30), `--keep` keeps each run's c
 - A watchdog stops a run at the time limit or after 6 minutes without any event, and kills every process it started. A tool call that names the real checkout stops the whole bench; one that reaches this repository on GitHub stops the run and marks it `leaked`.
 - After the run: the commit's own tests are dropped in and run, and the copy and its agent session are deleted.
 
-Results: one line per run in `~/.config/ohpichamber/model-bench/results.jsonl` (time, steps, tokens, tests, stop reason); artifacts in `~/.cache/openchamber-model-bench/results/<run>/` (`model.patch`, `reference.patch`, `events.jsonl`, `tests.txt`, `answer.txt` for reviews).
+Results: one line per run in `~/.config/ohpichamber/model-bench/results.jsonl` (time, steps, tokens, tests, stop reason); artifacts in `~/.cache/ohpichamber-model-bench/results/<run>/` (`model.patch`, `reference.patch`, `events.jsonl`, `tests.txt`, `answer.txt` for reviews).
 
 ## Grading
 
 Reference tests alone are a weak signal: three tasks (`testsAdvisory` in `tasks.json`) have tests bound to the shipped mechanism, so an equally good fix fails them. Every run is graded by judges with `judge.md` (code) and `judge-review.md` (reviews).
 
-1. Anonymize: copy each run's artifacts to `~/.cache/openchamber-model-bench/judge/rNNN/` in random order, with model names stripped from `tests.txt`, and append `rNNN <run-dir>` lines to `judge-map.txt` there. Judges never see the map.
+1. Anonymize: copy each run's artifacts to `~/.cache/ohpichamber-model-bench/judge/rNNN/` in random order, with model names stripped from `tests.txt`, and append `rNNN <run-dir>` lines to `judge-map.txt` there. Judges never see the map.
 2. Grade with a workflow: one agent per run, reading `judge.md` or `judge-review.md` and the run folder, answering through a schema. Use at least two judges on different models, because a judge rates its own model's work slightly higher.
 3. `node scripts/model-bench/report.mjs <workflow-run-id>` joins one judge's grades with the models; `node scripts/model-bench/cross-judge.mjs sol=<run>[:key] opus=<run>[:key] ...` compares judges on the runs they share and leaves out leaked runs.
 

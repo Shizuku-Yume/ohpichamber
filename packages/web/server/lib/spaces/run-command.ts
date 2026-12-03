@@ -137,7 +137,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
     };
     if (keepAtExit) {
       try {
-        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-stderr-'));
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-stderr-'));
         errorFile = { folder, fd: fs.openSync(path.join(folder, 'stderr'), 'w+') };
       } catch (error) {
         const detail = errorDetailSchema.safeParse(error).data;

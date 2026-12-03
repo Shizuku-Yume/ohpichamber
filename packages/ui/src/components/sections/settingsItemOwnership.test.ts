@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parsePlacement } from '@openchamber/agent-contract';
+import { parsePlacement } from '@ohpichamber/agent-contract';
 
 /**
  * One settings item id, one owning page.
@@ -160,6 +160,6 @@ describe('settings item ownership', () => {
       .filter((claim) => claim.id === 'omp.modelRoles.' || claim.id === 'omp.modelRoles' || claim.id.startsWith('omp.modelRoles.'))
       .map((claim) => claim.file));
     expect([...modelRolesFiles]).toEqual(['sections/model-roles/ModelRolesPage.tsx']);
-    expect(claims.some((claim) => claim.file === 'sections/openchamber/DefaultsSettings.tsx' && claim.id.startsWith('omp.modelRoles'))).toBe(false);
+    expect(claims.some((claim) => claim.file === 'sections/ohpichamber/DefaultsSettings.tsx' && claim.id.startsWith('omp.modelRoles'))).toBe(false);
   });
 });

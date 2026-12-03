@@ -93,7 +93,7 @@ describe('dev-server discovery on Linux', () => {
     });
   });
 
-  test('still drops OpenChamber listeners and ignored ports that /proc reports', async () => {
+  test('still drops OhPiChamber listeners and ignored ports that /proc reports', async () => {
     const result = await discover({
       lsofOutput: [`p${process.pid}`, 'cnode', 'n127.0.0.1:4100'].join('\n'),
       procTables: {

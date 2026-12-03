@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import type { WorktreeMetadata } from '@/types/worktree';
@@ -252,7 +252,7 @@ describe('sidebar project sections keep references across unrelated updates', ()
   test('a foreign child arriving after a newer review invalidates only affected project trees', async () => {
     const review: Session = {
       ...session('review', resolveGlobalSessionDirectory(a1) ?? '/a/.wt/one'),
-      metadata: { openchamber: { kind: 'review', originalSessionID: 'a1' } },
+      metadata: { ohpichamber: { kind: 'review', originalSessionID: 'a1' } },
       metadataRevision: '1',
     };
     const owners = ownersFor({ ...defaultScopes, review: resolveGlobalSessionDirectory(a1) ?? '/a/.wt/one' });

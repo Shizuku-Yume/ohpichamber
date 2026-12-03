@@ -1,4 +1,4 @@
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 
 export type ContextObligatoryMessage = {
   id: string;
@@ -10,7 +10,7 @@ export type ContextObligatoryMessage = {
 export const getContextObligatoryMessages = (
   session: Session | null | undefined,
 ): ContextObligatoryMessage[] => {
-  const messages = session?.metadata?.openchamber?.context_obligatory_messages ?? [];
+  const messages = session?.metadata?.ohpichamber?.context_obligatory_messages ?? [];
   return [...messages].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
 };
 
@@ -19,9 +19,9 @@ export const withContextObligatoryMessage = (
   message: ContextObligatoryMessage,
   pinned: boolean,
 ): SessionMetadata => {
-  const openchamber = metadata.openchamber ?? {};
-  const current = openchamber.context_obligatory_messages ?? [];
+  const ohpichamber = metadata.ohpichamber ?? {};
+  const current = ohpichamber.context_obligatory_messages ?? [];
   const withoutMessage = current.filter((value) => value.id !== message.id);
   const nextMessages = pinned ? [...withoutMessage, message] : withoutMessage;
-  return { ...metadata, openchamber: { ...openchamber, context_obligatory_messages: nextMessages } };
+  return { ...metadata, ohpichamber: { ...ohpichamber, context_obligatory_messages: nextMessages } };
 };

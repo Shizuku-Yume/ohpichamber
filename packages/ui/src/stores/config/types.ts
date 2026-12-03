@@ -1,4 +1,4 @@
-import { type ImageModel, type Model, type Provider, type ProviderAuthState, type OmpSettingsState } from "@openchamber/agent-contract";
+import { type ImageModel, type Model, type Provider, type ProviderAuthState, type OmpSettingsState } from "@ohpichamber/agent-contract";
 import { type ModelMetadata } from "@/types";
 import { type VoiceApiKeyState, type VoiceApiKeyKind } from "@/lib/voiceKeysApi";
 import { type UseBoundStore, type StoreApi } from "zustand";
@@ -258,7 +258,7 @@ export interface ConfigStore {
         projectDefaultModel?: string;
         projectDefaultVariant?: string;
     }) => void;
-    /** Replaces an `openchamber/auto` selection this server cannot honour with the default model. */
+    /** Replaces an `ohpichamber/auto` selection this server cannot honour with the default model. */
     dropStaleAutoSelection: () => void;
     setSelectedProvider: (providerId: string) => void;
     setChatsDefaultModel: (model: string | undefined) => void;

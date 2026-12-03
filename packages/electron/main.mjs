@@ -213,7 +213,7 @@ const ELECTRON_STARTUP_PERF_PHASES = new Set([
 ]);
 const ELECTRON_STARTUP_DOCUMENT_CLASSES = new Set(['splash', 'application']);
 const logElectronStartupEvent = ({ phase, at, totalDurationMs, durationMs, documentClass }) => {
-  const enabled = STARTUP_PERF_ENABLED_VALUES.has(String(process.env.OPENCHAMBER_STARTUP_PERF ?? '').toLowerCase());
+  const enabled = STARTUP_PERF_ENABLED_VALUES.has(String(process.env.OHPICHAMBER_STARTUP_PERF ?? '').toLowerCase());
   if (!enabled || !ELECTRON_STARTUP_PERF_PHASES.has(phase)) return;
   const event = { phase, at, totalDurationMs };
   if (Number.isFinite(durationMs) && durationMs >= 0) event.durationMs = durationMs;
@@ -277,13 +277,13 @@ const readAppMetadata = () => {
     try {
       const raw = fs.readFileSync(candidate, 'utf8');
       const parsed = JSON.parse(raw);
-      if (parsed?.name === '@openchamber/electron' && typeof parsed.version === 'string') {
+      if (parsed?.name === '@ohpichamber/electron' && typeof parsed.version === 'string') {
         return { name: parsed.name, version: parsed.version };
       }
     } catch {
     }
   }
-  return { name: '@openchamber/electron', version: app.getVersion() };
+  return { name: '@ohpichamber/electron', version: app.getVersion() };
 };
 
 const APP_METADATA = readAppMetadata();
@@ -482,7 +482,7 @@ const flushRendererStorage = async () => {
   const pages = BrowserWindow.getAllWindows()
     .filter((window) => !window.isDestroyed())
     .map((window) => window.webContents
-      .executeJavaScript("window.dispatchEvent(new Event('openchamber:flush-persisted-state'))", true)
+      .executeJavaScript("window.dispatchEvent(new Event('ohpichamber:flush-persisted-state'))", true)
       .catch(() => undefined));
   // The browser panel's logins: session cookies get an expiry so they outlive
   // the quit (browser-panel-cookies.mjs), and Chromium writes cookies to disk
@@ -557,7 +557,7 @@ const isLinuxPackageInstall = () => process.platform === 'linux'
 // app.relaunch() would rerun the relative `./entry.mjs` from the home directory
 // this process chdirs to. Under that script a relaunch exits with the code it
 // passes in, and the script starts Electron again.
-const devRelaunchExitCode = Number(process.env.OPENCHAMBER_ELECTRON_DEV_RELAUNCH_EXIT_CODE) || null;
+const devRelaunchExitCode = Number(process.env.OHPICHAMBER_ELECTRON_DEV_RELAUNCH_EXIT_CODE) || null;
 
 /** Arranges the next launch and returns the exit code to quit with. */
 const relaunchApp = () => {
@@ -664,8 +664,8 @@ const refreshQuitRiskFlags = async () => {
   const base = typeof state.sidecarUrl === 'string' ? state.sidecarUrl.trim().replace(/\/$/, '') : '';
   if (!base) return;
 
-  const scheduledUrl = `${base}/api/openchamber/scheduled-tasks/status`;
-  const tunnelUrl = `${base}/api/openchamber/tunnel/status`;
+  const scheduledUrl = `${base}/api/ohpichamber/scheduled-tasks/status`;
+  const tunnelUrl = `${base}/api/ohpichamber/tunnel/status`;
 
   const fetchJson = async (url) => {
     try {
@@ -741,7 +741,7 @@ const writeSettingsRoot = async (root) => writeJsonFile(settingsFilePath(), root
 
 // Stable per-install identifier for this desktop, persisted in settings. Used as
 // the client dedupe key on remote hosts so re-authenticating (e.g. after a login
-// session expires) reuses the same "OpenChamber Desktop" record instead of
+// session expires) reuses the same "OhPiChamber Desktop" record instead of
 // piling up a new one each time. Different desktops get different ids.
 // Display-only device metadata shown in a server's device list ("macOS",
 // app version). Never used for auth decisions.
@@ -1039,13 +1039,13 @@ const initialStartup = Promise.withResolvers();
 const injectRuntimeConfigIntoHtml = (html) => injectRuntimeConfig(html, { pending: runtimeConfigGate.isHeld() });
 
 /**
- * The browser panel's own session, kept separate from OpenChamber's.
+ * The browser panel's own session, kept separate from OhPiChamber's.
  *
  * Every page the user opens in the panel shares this partition, which is what
  * lets a dev-server login persist between sessions without touching the app's
  * own storage.
  */
-const BROWSER_PANEL_PARTITION = 'persist:openchamber-browser';
+const BROWSER_PANEL_PARTITION = 'persist:ohpichamber-browser';
 
 /**
  * Denies device and location access to pages shown in the browser panel.
@@ -1267,7 +1267,7 @@ const registerPackagedUiProtocol = () => {
       // forwarding credentials to the wrong host.
       return Response.json(
         { error: { code: 'runtime_unavailable' } },
-        { status: 503, headers: { 'x-openchamber-error': 'runtime-unavailable' } },
+        { status: 503, headers: { 'x-ohpichamber-error': 'runtime-unavailable' } },
       );
     }
 
@@ -1454,7 +1454,7 @@ const maybeShowNativeNotification = (rawInput) => {
       // cross-instance clicks to the owning instance's window.
       const openSessionPayload = { sessionId, directory };
       if (runtimeKey) openSessionPayload.runtimeKey = runtimeKey;
-      emitToPrimaryWindow('openchamber:open-session', openSessionPayload);
+      emitToPrimaryWindow('ohpichamber:open-session', openSessionPayload);
     }
     release();
   });
@@ -1507,7 +1507,7 @@ const inheritUserShellEnv = async () => {
 
 const shouldSkipLocalServer = async () => {
   await inheritUserShellEnv();
-  return process.env.OPENCHAMBER_SKIP_LOCAL_SERVER === '1';
+  return process.env.OHPICHAMBER_SKIP_LOCAL_SERVER === '1';
 };
 
 const spawnLocalServer = async () => {
@@ -1550,29 +1550,29 @@ const spawnLocalServer = async () => {
     chosenPort = await pickUnusedPort(bindHost);
   }
 
-  // The server module reads ENV_DESKTOP_NOTIFY / OPENCHAMBER_DIST_DIR /
-  // OPENCHAMBER_RUNTIME at import time (top-level const), so these must be
+  // The server module reads ENV_DESKTOP_NOTIFY / OHPICHAMBER_DIST_DIR /
+  // OHPICHAMBER_RUNTIME at import time (top-level const), so these must be
   // set before the first import. After this point, the same env is used by
   // both the Electron main and the server running inside it.
   // They are recorded as injected, so a shell opened from this app (the
   // integrated terminal, an agent) can tell them from the user's own exports.
   if (!lanAccessBlockedByEnterprise && !lanAccessBlockedByMissingPassword) {
-    delete process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
+    delete process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
   }
   if (!desktopUiPassword) {
-    delete process.env.OPENCHAMBER_UI_PASSWORD;
+    delete process.env.OHPICHAMBER_UI_PASSWORD;
   }
   assignInjectedEnv(process.env, {
-    OPENCHAMBER_HOST: bindHost,
-    OPENCHAMBER_DESKTOP_LAN_ACCESS_ACTIVE: effectiveLanAccessEnabled ? 'true' : 'false',
-    OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON: lanAccessBlockedByEnterprise
+    OHPICHAMBER_HOST: bindHost,
+    OHPICHAMBER_DESKTOP_LAN_ACCESS_ACTIVE: effectiveLanAccessEnabled ? 'true' : 'false',
+    OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON: lanAccessBlockedByEnterprise
       ? 'enterprise-mode'
       : lanAccessBlockedByMissingPassword ? 'missing-password' : undefined,
-    OPENCHAMBER_DIST_DIR: resolveWebDistDir(),
-    OPENCHAMBER_RUNTIME: 'desktop',
-    OPENCHAMBER_DESKTOP_NOTIFY: 'true',
-    OPENCHAMBER_UI_PASSWORD: desktopUiPassword || undefined,
-    OPENCHAMBER_SKIP_API_COMPRESSION: process.env.OPENCHAMBER_SKIP_API_COMPRESSION || 'true',
+    OHPICHAMBER_DIST_DIR: resolveWebDistDir(),
+    OHPICHAMBER_RUNTIME: 'desktop',
+    OHPICHAMBER_DESKTOP_NOTIFY: 'true',
+    OHPICHAMBER_UI_PASSWORD: desktopUiPassword || undefined,
+    OHPICHAMBER_SKIP_API_COMPRESSION: process.env.OHPICHAMBER_SKIP_API_COMPRESSION || 'true',
     NO_PROXY: process.env.NO_PROXY || 'localhost,127.0.0.1',
     no_proxy: process.env.no_proxy || 'localhost,127.0.0.1',
   });
@@ -1652,7 +1652,7 @@ const buildInitScript = (localOrigin, bootOutcome, apiBaseUrl = '', clientToken 
   const sshForwardedApiUrl = JSON.stringify(sshManager.isForwardedApiUrl(apiBaseUrl) ? apiBaseUrl : '');
   return [
     '(function(){',
-    `try{var __oc_local=${local};var __oc_api=${apiBase};var __oc_headers=${headers};var __oc_packaged=${packagedOrigin};var __oc_origin=window.location&&window.location.origin||'';var __oc_is_packaged=__oc_origin===__oc_packaged;var __oc_is_local=__oc_local&&__oc_origin===new URL(__oc_local).origin;window.__OPENCHAMBER_MACOS_MAJOR__=${macVersion};window.__OPENCHAMBER_LOCAL_ORIGIN__=__oc_local;window.__OPENCHAMBER_API_BASE_URL__=__oc_api;window.__OPENCHAMBER_SSH_FORWARD_API_URL__=${sshForwardedApiUrl};if(__oc_is_local||__oc_is_packaged){window.__OPENCHAMBER_HOME__=${home};window.__OPENCHAMBER_RUNTIME_HEADERS__=__oc_headers;}if((__oc_is_local||__oc_is_packaged)&&${token}){window.__OPENCHAMBER_CLIENT_TOKEN__=${token};}var __oc_bo=${outcome};if(__oc_bo){window.__OPENCHAMBER_DESKTOP_BOOT_OUTCOME__=__oc_bo;}}catch(_e){}`,
+    `try{var __oc_local=${local};var __oc_api=${apiBase};var __oc_headers=${headers};var __oc_packaged=${packagedOrigin};var __oc_origin=window.location&&window.location.origin||'';var __oc_is_packaged=__oc_origin===__oc_packaged;var __oc_is_local=__oc_local&&__oc_origin===new URL(__oc_local).origin;window.__OHPICHAMBER_MACOS_MAJOR__=${macVersion};window.__OHPICHAMBER_LOCAL_ORIGIN__=__oc_local;window.__OHPICHAMBER_API_BASE_URL__=__oc_api;window.__OHPICHAMBER_SSH_FORWARD_API_URL__=${sshForwardedApiUrl};if(__oc_is_local||__oc_is_packaged){window.__OHPICHAMBER_HOME__=${home};window.__OHPICHAMBER_RUNTIME_HEADERS__=__oc_headers;}if((__oc_is_local||__oc_is_packaged)&&${token}){window.__OHPICHAMBER_CLIENT_TOKEN__=${token};}var __oc_bo=${outcome};if(__oc_bo){window.__OHPICHAMBER_DESKTOP_BOOT_OUTCOME__=__oc_bo;}}catch(_e){}`,
     '}())',
   ].join('');
 };
@@ -1778,7 +1778,7 @@ const loginRemoteAndIssueClientToken = async ({ url, password, trustDevice, requ
     ? { clientKind: LOCAL_DESKTOP_CLIENT_KIND, dedupeKey: LOCAL_DESKTOP_CLIENT_DEDUPE_KEY, ...desktopDeviceMetadata() }
     : { clientKind: REMOTE_DESKTOP_CLIENT_KIND, dedupeKey: `desktop:${await getOrCreateDesktopInstallId()}`, ...desktopDeviceMetadata() };
 
-  // Keep a sub-path prefix (https://host/openchamber); new URL('/auth/session', base) would drop it.
+  // Keep a sub-path prefix (https://host/ohpichamber); new URL('/auth/session', base) would drop it.
   const loginUrl = new URL(baseUrl);
   loginUrl.pathname = `${loginUrl.pathname.replace(/\/+$/, '')}/auth/session`;
   loginUrl.search = '';
@@ -1836,7 +1836,7 @@ const loginRemoteAndIssueClientToken = async ({ url, password, trustDevice, requ
 
 const emitToWindow = (browserWindow, event, detail) => {
   if (!browserWindow || browserWindow.isDestroyed()) return;
-  browserWindow.webContents.send('openchamber:emit', { event, detail });
+  browserWindow.webContents.send('ohpichamber:emit', { event, detail });
 };
 
 const emitToAllWindows = (event, detail) => {
@@ -1968,7 +1968,7 @@ const pendingHostActions = [];
 
 const queueHostAction = (action) => {
   pendingHostActions.push(action);
-  emitToWindow(state.mainWindow, 'openchamber:host-actions-ready');
+  emitToWindow(state.mainWindow, 'ohpichamber:host-actions-ready');
 };
 
 const switchToHostById = async (rawId) => {
@@ -2079,7 +2079,7 @@ const dispatchDeepLink = (link) => {
       showWindow(target);
       target.focus();
     }
-    emitToAllWindows('openchamber:deep-link-focus', { reason: link.value || null });
+    emitToAllWindows('ohpichamber:deep-link-focus', { reason: link.value || null });
     return;
   }
 
@@ -2089,7 +2089,7 @@ const dispatchDeepLink = (link) => {
     // another host then opens in that host's window, which comes up on top,
     // as for a notification click.
     focusForegroundWindow();
-    emitToPrimaryWindow('openchamber:open-session', sessionDeepLinkTarget(link));
+    emitToPrimaryWindow('ohpichamber:open-session', sessionDeepLinkTarget(link));
     return;
   }
   if (link.type === 'extensions') {
@@ -2099,7 +2099,7 @@ const dispatchDeepLink = (link) => {
       return;
     }
     focusForegroundWindow();
-    emitToPrimaryWindow('openchamber:install-extension', { url });
+    emitToPrimaryWindow('ohpichamber:install-extension', { url });
     return;
   }
   if (link.type === 'host' && link.value) {
@@ -2172,7 +2172,7 @@ const closeTabOrWindow = () => {
   const target = BrowserWindow.getFocusedWindow();
   if (!target || target.isDestroyed()) return;
   if (closeTabTargets.has(target.webContents)) {
-    dispatchDomEventToWindow(target, 'openchamber:close-tab');
+    dispatchDomEventToWindow(target, 'ohpichamber:close-tab');
     return;
   }
   target.close();
@@ -2199,12 +2199,12 @@ const getMenuTargetWindow = () => {
 const dispatchMenuAction = (action) => {
   const target = getMenuTargetWindow();
   if (action === 'zoom-in' || action === 'zoom-out' || action === 'zoom-reset') {
-    dispatchDomEventToWindow(target, 'openchamber:zoom', action);
+    dispatchDomEventToWindow(target, 'ohpichamber:zoom', action);
     return;
   }
   // Preload already fans IPC events into both its listeners and the DOM.
   // Deliver menu actions through one path so a shortcut runs only once.
-  dispatchDomEventToWindow(target, 'openchamber:menu-action', action);
+  dispatchDomEventToWindow(target, 'ohpichamber:menu-action', action);
 };
 
 const dispatchAddSelectionToChat = () => dispatchMenuAction('add-selection-to-chat');
@@ -2217,7 +2217,7 @@ const handleCopyAction = createCopyMenuAction({
   getAppWindows: () => BrowserWindow.getAllWindows().filter(
     (window) => !window.isDestroyed() && !isBrowserPanelPopup(window),
   ),
-  dispatchAppCopy: (window) => dispatchDomEventToWindow(window, 'openchamber:menu-action', 'copy'),
+  dispatchAppCopy: (window) => dispatchDomEventToWindow(window, 'ohpichamber:menu-action', 'copy'),
 });
 
 const handleHistoryAction = createHistoryMenuAction({
@@ -2232,7 +2232,7 @@ const handleHistoryAction = createHistoryMenuAction({
 // resolves the active directory/project and opens the window.
 const dispatchOpenMiniChat = (browserWindow) => {
   const target = browserWindow && !browserWindow.isDestroyed() ? browserWindow : getMenuTargetWindow();
-  if (target) emitToWindow(target, 'openchamber:open-mini-chat');
+  if (target) emitToWindow(target, 'ohpichamber:open-mini-chat');
 };
 
 // Mini Chat global shortcut. The combo is stored in settings.json under
@@ -2372,7 +2372,7 @@ const showQuakeWindow = (browserWindow, heightFraction) => {
     })();
   }
   try {
-    // macOS: a hotkey pressed from another app leaves OpenChamber in the
+    // macOS: a hotkey pressed from another app leaves OhPiChamber in the
     // background, where show/focus alone do not bring it forward.
     if (process.platform === 'darwin') app.focus({ steal: true });
     if (browserWindow.isMinimized()) browserWindow.restore();
@@ -2482,7 +2482,7 @@ const applyDesktopQuakeModeShortcut = () => {
 
 const dispatchCheckForUpdates = () => {
   // Preload dispatches this IPC notification as a DOM event.
-  emitToAllWindows('openchamber:check-for-updates');
+  emitToAllWindows('ohpichamber:check-for-updates');
 };
 
 const reloadMenuTargetWindow = () => {
@@ -2611,11 +2611,11 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
     debounceWindowStatePersist(browserWindow, false);
   });
   browserWindow.on('maximize', () => {
-    emitToWindow(browserWindow, 'openchamber:window-maximized-changed', { maximized: true });
+    emitToWindow(browserWindow, 'ohpichamber:window-maximized-changed', { maximized: true });
     debounceWindowStatePersist(browserWindow, false);
   });
   browserWindow.on('unmaximize', () => {
-    emitToWindow(browserWindow, 'openchamber:window-maximized-changed', { maximized: false });
+    emitToWindow(browserWindow, 'ohpichamber:window-maximized-changed', { maximized: false });
     debounceWindowStatePersist(browserWindow, false);
   });
   browserWindow.on('move', () => {
@@ -2686,7 +2686,7 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
     findConfiguredHostForUrl,
     sessionRouteFromUrl,
     openHostWindow,
-    onOpenSession: (route) => emitToWindow(browserWindow, 'openchamber:open-session', route),
+    onOpenSession: (route) => emitToWindow(browserWindow, 'ohpichamber:open-session', route),
     openExternal: (target) => shell.openExternal(target),
     log,
   });
@@ -3046,7 +3046,7 @@ const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = 
       await navigateWindow(existing, withSessionRoute(existing.__ocHostWindowBaseUrl, route), { allowAbort: true });
       return;
     }
-    emitToWindow(existing, 'openchamber:open-session', route);
+    emitToWindow(existing, 'ohpichamber:open-session', route);
     return;
   }
 
@@ -3373,21 +3373,21 @@ const showSplashConnecting = (hostLabel) => {
 // environment and no remote or SSH default instance. Those keep the splash
 // until resolved, because it reports the connection attempt.
 const isPlainLocalBoot = () => {
-  if (normalizeHostUrl(process.env.OPENCHAMBER_SERVER_URL || '')) return false;
+  if (normalizeHostUrl(process.env.OHPICHAMBER_SERVER_URL || '')) return false;
   const { defaultHostId } = readDesktopHostsConfig();
   return !defaultHostId || defaultHostId === LOCAL_HOST_ID;
 };
 
 const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
-  const hmrApiPort = process.env.OPENCHAMBER_HMR_API_PORT || '3901';
-  const hmrUiPort = process.env.OPENCHAMBER_HMR_UI_PORT || '5173';
+  const hmrApiPort = process.env.OHPICHAMBER_HMR_API_PORT || '3901';
+  const hmrUiPort = process.env.OHPICHAMBER_HMR_UI_PORT || '5173';
   const hmrApiUrl = `http://127.0.0.1:${hmrApiPort}`;
   const hmrUiUrl = `http://127.0.0.1:${hmrUiPort}`;
   const usePackagedUi = shouldUsePackagedUi();
   const skipLocalServer = await shouldSkipLocalServer();
   for (const line of describeStartupEnvironmentOverrides({
     skipLocalServer,
-    serverUrl: process.env.OPENCHAMBER_SERVER_URL,
+    serverUrl: process.env.OHPICHAMBER_SERVER_URL,
   })) {
     log.warn(`[startup] ${line}`);
   }
@@ -3432,7 +3432,7 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
   let requestHeaders = {};
   let remoteProbe = null;
 
-  const envTarget = normalizeHostUrl(process.env.OPENCHAMBER_SERVER_URL || '');
+  const envTarget = normalizeHostUrl(process.env.OHPICHAMBER_SERVER_URL || '');
   let config = readDesktopHostsConfig();
   // A default SSH instance is reachable only through its tunnel: open it
   // before the probe, and boot Local when it cannot be opened.
@@ -3510,7 +3510,7 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
   }
   if (!initialUrl) {
     throw new Error(
-      'OPENCHAMBER_SKIP_LOCAL_SERVER=1 requires bundled UI, a running desktop HMR UI, or a reachable remote instance.',
+      'OHPICHAMBER_SKIP_LOCAL_SERVER=1 requires bundled UI, a running desktop HMR UI, or a reachable remote instance.',
     );
   }
 
@@ -3526,8 +3526,8 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
   return { initialUrl, localOrigin, localUiUrl, bootOutcome, apiBaseUrl, clientToken, requestHeaders };
 };
 
-const UPDATER_E2E_BUILD = typeof __OPENCHAMBER_UPDATER_E2E_BUILD__ !== 'undefined'
-  && __OPENCHAMBER_UPDATER_E2E_BUILD__ === true;
+const UPDATER_E2E_BUILD = typeof __OHPICHAMBER_UPDATER_E2E_BUILD__ !== 'undefined'
+  && __OHPICHAMBER_UPDATER_E2E_BUILD__ === true;
 
 /**
  * Points the updater at the fork's GitHub Releases feed. Called before every
@@ -3613,7 +3613,7 @@ const setupAutoUpdater = () => {
     const total = Number(progress.total || 0);
     const transferred = Number(progress.transferred || 0);
     setTaskbarProgress(total > 0 ? Math.max(0, Math.min(1, transferred / total)) : 0.01);
-    emitToAllWindows('openchamber:update-progress', mapUpdaterProgressEvent({
+    emitToAllWindows('ohpichamber:update-progress', mapUpdaterProgressEvent({
       event: 'Progress',
       data: {
         chunkLength: Math.max(0, Math.round(progress.bytesPerSecond || 0)),
@@ -3630,7 +3630,7 @@ const setupAutoUpdater = () => {
     if (state.pendingUpdate?.downloaded && state.pendingUpdate.version === info?.version) {
       const release = { version: state.pendingUpdate.version, channel: 'stable' };
       void idleUpdateController.noteRelease(release);
-      emitToAllWindows('openchamber:update-downloaded', release);
+      emitToAllWindows('ohpichamber:update-downloaded', release);
     }
   });
 
@@ -3827,7 +3827,7 @@ const isAppBundleInstalled = async (appName) => Boolean(await resolveAppBundlePa
 const iconToDataUrl = async (iconPath, appName) => {
   if (!iconPath || !(await pathExists(iconPath))) return null;
   const safeName = String(appName || 'app').replace(/[^a-z0-9]/gi, '_');
-  const tempPath = path.join(os.tmpdir(), `openchamber-icon-${safeName}-${Date.now()}.png`);
+  const tempPath = path.join(os.tmpdir(), `ohpichamber-icon-${safeName}-${Date.now()}.png`);
   try {
     await execFileAsync('sips', ['-s', 'format', 'png', '-Z', '32', iconPath, '--out', tempPath], { stdio: 'ignore' });
   } catch {
@@ -4346,7 +4346,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     }
 
     // Dev-server tunnels: bind a loopback port here and pipe it to a dev server
-    // on the remote OpenChamber host, so the browser panel loads a real origin
+    // on the remote OhPiChamber host, so the browser panel loads a real origin
     // instead of a rewritten page. Deliberately absent from
     // COMMANDS_SAFE_FOR_REMOTE — a remote page must never open local listeners.
     // A space's dev server comes through the same tunnel, under the space's
@@ -4379,7 +4379,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       const client = await getDevTunnelClient();
       const result = await client.open({ baseUrl, port, headers, spaceId });
       if (spaceId) await openSpacePreviewPort(spaceId, result.localPort);
-      return { localPort: result.localPort, reused: result.reused, url: `http://openchamber-preview.localhost:${result.localPort}/` };
+      return { localPort: result.localPort, reused: result.reused, url: `http://ohpichamber-preview.localhost:${result.localPort}/` };
     }
 
     case 'desktop_dev_tunnel_close': {
@@ -4409,7 +4409,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     /**
      * Forces prefers-color-scheme for one previewed page.
      *
-     * nativeTheme.themeSource is app-wide and would drag OpenChamber's own
+     * nativeTheme.themeSource is app-wide and would drag OhPiChamber's own
      * appearance along with it, so this goes through the page's own emulation
      * instead. The debugger session has to stay attached: emulation is part of
      * that session and resets the moment it detaches.
@@ -4474,7 +4474,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
      * Done here, in the panel's own session, rather than by the renderer: the
      * icon often sits behind the same login as the page, and letting the app's
      * own origin request it would both fail on those and quietly send traffic
-     * to third-party hosts from OpenChamber itself. The bytes come back as a
+     * to third-party hosts from OhPiChamber itself. The bytes come back as a
      * data URL so nothing else has to fetch anything.
      */
     case 'desktop_browser_fetch_favicon': {
@@ -4514,7 +4514,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     }
 
     // Scoped to the browser panel's own partition, so clearing it can never
-    // touch OpenChamber's session or any other window's storage.
+    // touch OhPiChamber's session or any other window's storage.
     case 'desktop_browser_clear_data': {
       // Exact names only: the panel's own partition, or a space's, whose shape
       // is checked whole. A prefix would also accept a partition that merely
@@ -4928,7 +4928,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
         const apps = await buildPlatformInstalledApps(Array.isArray(args.apps) ? args.apps : []);
         await fsp.mkdir(path.dirname(cachePath), { recursive: true });
         await fsp.writeFile(cachePath, JSON.stringify({ version: INSTALLED_APPS_CACHE_VERSION, updatedAt: now, apps }, null, 2));
-        emitToAllWindows('openchamber:installed-apps-updated', apps);
+        emitToAllWindows('ohpichamber:installed-apps-updated', apps);
       };
       if (process.platform !== 'darwin' && process.platform !== 'win32' && process.platform !== 'linux') {
         return { apps: [], hasCache: false, isCacheStale: false, supported: false };
@@ -4956,7 +4956,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       const nextConfigInput = args.input || args.config || {};
       await writeDesktopHostsConfig(nextConfigInput);
       const updatedConfig = readDesktopHostsConfig();
-      const envTarget = normalizeHostUrl(process.env.OPENCHAMBER_SERVER_URL || '');
+      const envTarget = normalizeHostUrl(process.env.OHPICHAMBER_SERVER_URL || '');
       if (Object.prototype.hasOwnProperty.call(nextConfigInput, 'localClientToken') && isLocalRuntimeUrl(state.apiBaseUrl || state.sidecarUrl || state.localOrigin || '')) {
         state.clientToken = readDesktopLocalClientToken();
       }
@@ -5086,7 +5086,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       }
       state.pendingUpdate.manual = true;
       setTaskbarProgress(0.01);
-      emitToAllWindows('openchamber:update-progress', mapUpdaterProgressEvent({
+      emitToAllWindows('ohpichamber:update-progress', mapUpdaterProgressEvent({
         event: 'Started',
         data: {
           contentLength: null,
@@ -5094,7 +5094,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       }));
       try {
         await downloadPendingDesktopUpdate({ autoUpdater, state });
-        emitToAllWindows('openchamber:update-progress', mapUpdaterProgressEvent({
+        emitToAllWindows('ohpichamber:update-progress', mapUpdaterProgressEvent({
           event: 'Finished',
           data: {},
         }));
@@ -5320,9 +5320,9 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       showWindow(state.mainWindow);
       state.mainWindow.focus();
       if (sessionId) {
-        emitToWindow(state.mainWindow, 'openchamber:open-session', { sessionId, directory });
+        emitToWindow(state.mainWindow, 'ohpichamber:open-session', { sessionId, directory });
       } else if (mode === 'draft') {
-        emitToWindow(state.mainWindow, 'openchamber:open-draft-session', { directory, projectId });
+        emitToWindow(state.mainWindow, 'ohpichamber:open-draft-session', { directory, projectId });
       }
       return { focused: true };
     }
@@ -5717,8 +5717,8 @@ const openBrowserPanelTab = (contents, { url, background, referrer }) => {
     loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
     return;
   }
-  host.send('openchamber:emit', {
-    event: 'openchamber:browser-panel-open-tab',
+  host.send('ohpichamber:emit', {
+    event: 'ohpichamber:browser-panel-open-tab',
     detail: { webContentsId: contents.id, url, background, referrer },
   });
 };
@@ -5829,7 +5829,7 @@ const isLocalSender = (webContents) => {
     if (url.protocol === `${UI_PROTOCOL}:` && url.hostname === 'app') return true;
     // Electron dev renders from Vite while the local API is served on a
     // separate port. This exact loopback HMR origin is trusted only in dev.
-    if (isDev && url.origin === `http://127.0.0.1:${process.env.OPENCHAMBER_HMR_UI_PORT || '5173'}`) return true;
+    if (isDev && url.origin === `http://127.0.0.1:${process.env.OHPICHAMBER_HMR_UI_PORT || '5173'}`) return true;
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
     if (state.localOrigin) {
       try {
@@ -5851,7 +5851,7 @@ const isLocalSender = (webContents) => {
   }
 };
 
-ipcMain.handle('openchamber:invoke', async (event, command, args) => {
+ipcMain.handle('ohpichamber:invoke', async (event, command, args) => {
   if (!isLocalSender(event.sender) && !isRemoteSafeCommand(command)) {
     log.warn(`[ipc] rejected ${command} from non-local origin: ${event.sender?.getURL?.() || '(unknown)'}`);
     throw new Error('IPC not available for this origin');
@@ -5864,12 +5864,12 @@ ipcMain.handle('openchamber:invoke', async (event, command, args) => {
 
 // Sync, because preload must know before the page's scripts restore their
 // layout. The answer is about the asking page only, so any origin may ask.
-ipcMain.on('openchamber:take-safe-start', (event) => {
+ipcMain.on('ohpichamber:take-safe-start', (event) => {
   event.returnValue = takeSafeStart(event.sender);
 });
 
 // Sync, because the document's own scripts read these values as they run.
-ipcMain.on('openchamber:read-runtime-config', (event) => {
+ipcMain.on('ohpichamber:read-runtime-config', (event) => {
   event.returnValue = isRuntimeConfigFrame(event.senderFrame)
     ? {
       localOrigin: state.localOrigin || state.sidecarUrl || '',
@@ -5882,7 +5882,7 @@ ipcMain.on('openchamber:read-runtime-config', (event) => {
     : null;
 });
 
-ipcMain.handle('openchamber:dialog:open', async (event, options) => {
+ipcMain.handle('ohpichamber:dialog:open', async (event, options) => {
   // Native file dialogs expose absolute local paths; never grant to remote.
   if (!isLocalSender(event.sender)) {
     log.warn(`[ipc] rejected dialog:open from non-local origin: ${event.sender?.getURL?.() || '(unknown)'}`);
@@ -5931,7 +5931,7 @@ ipcMain.handle('openchamber:dialog:open', async (event, options) => {
   return result.filePaths[0] || null;
 });
 
-ipcMain.handle('openchamber:file:grant-existing', async (event, filePath) => {
+ipcMain.handle('ohpichamber:file:grant-existing', async (event, filePath) => {
   if (!isLocalSender(event.sender)) {
     log.warn(`[ipc] rejected file:grant-existing from non-local origin: ${event.sender?.getURL?.() || '(unknown)'}`);
     throw new Error('IPC not available for this origin');
@@ -6065,7 +6065,7 @@ const focusMainWindowWithSession = async (sessionId, directory) => {
     showWindow(state.mainWindow);
     state.mainWindow.focus();
     if (sessionId) {
-      emitToWindow(state.mainWindow, 'openchamber:open-session', { sessionId, directory: directory || '' });
+      emitToWindow(state.mainWindow, 'ohpichamber:open-session', { sessionId, directory: directory || '' });
     }
     return;
   }
@@ -6078,7 +6078,7 @@ const dispatchTrayAction = async (action) => {
 
   if (action.type === 'menu-opened') {
     const target = state.mainWindow;
-    if (target && !target.isDestroyed()) emitToWindow(target, 'openchamber:tray-action', action);
+    if (target && !target.isDestroyed()) emitToWindow(target, 'ohpichamber:tray-action', action);
     return;
   }
 
@@ -6116,7 +6116,7 @@ const dispatchTrayAction = async (action) => {
     const target = (state.mainWindow && !state.mainWindow.isDestroyed())
       ? state.mainWindow
       : await revealMainWindow();
-    emitToWindow(target, 'openchamber:tray-action', action);
+    emitToWindow(target, 'ohpichamber:tray-action', action);
     return;
   }
 
@@ -6138,7 +6138,7 @@ const dispatchTrayAction = async (action) => {
       if (surface.isMinimized()) surface.restore();
       showWindow(surface);
       surface.focus();
-      emitToWindow(surface, 'openchamber:open-session', {
+      emitToWindow(surface, 'ohpichamber:open-session', {
         sessionId: action.sessionId,
         directory: action.directory || '',
       });
@@ -6152,7 +6152,7 @@ const dispatchTrayAction = async (action) => {
   if (!target || target.isDestroyed()) return;
 
   if (action.type === 'new-session') {
-    emitToWindow(target, 'openchamber:open-draft-session', { directory: '', projectId: '' });
+    emitToWindow(target, 'ohpichamber:open-draft-session', { directory: '', projectId: '' });
   }
   // show-main-window: revealing the window above is the whole action.
 };
@@ -6384,7 +6384,7 @@ app.whenReady().then(async () => {
     void idleUpdateController.noteSuspend();
   });
   powerMonitor.on('resume', () => {
-    emitToAllWindows('openchamber:system-resume', { timestamp: Date.now() });
+    emitToAllWindows('ohpichamber:system-resume', { timestamp: Date.now() });
     void idleUpdateController.noteResume();
   });
 }).catch((error) => {

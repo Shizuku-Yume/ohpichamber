@@ -72,8 +72,8 @@ describe('prepareUserMarkdownContent', () => {
             skillNames: new Set(['skill-name']),
         });
 
-        expect(content).toContain('[@agent](#openchamber-agent:build-agent)');
-        expect(content).toContain('[/skill-name](#openchamber-skill:skill-name)');
+        expect(content).toContain('[@agent](#ohpichamber-agent:build-agent)');
+        expect(content).toContain('[/skill-name](#ohpichamber-skill:skill-name)');
         expect(content).toContain('hello  \n[/skill-name]');
     });
 
@@ -84,7 +84,7 @@ describe('prepareUserMarkdownContent', () => {
             attachments: [{ filename: 'OhPiChamber_2026@2x.png', iconId: 'png' }],
         });
 
-        expect(content).toContain('[OhPiChamber\\_2026@2x.png](#openchamber-attachment:png:OhPiChamber_2026%402x.png)');
+        expect(content).toContain('[OhPiChamber\\_2026@2x.png](#ohpichamber-attachment:png:OhPiChamber_2026%402x.png)');
         expect(content).toContain('[notes]');
         expect(content).toContain('[docs](https://example.com)');
     });

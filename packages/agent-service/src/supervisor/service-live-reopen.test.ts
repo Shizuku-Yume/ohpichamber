@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import { z } from 'zod';
-import { MCPCatalogReadSchema, RuntimeSessionSchema } from '@openchamber/agent-contract';
+import { MCPCatalogReadSchema, RuntimeSessionSchema } from '@ohpichamber/agent-contract';
 import type { HostSkillSourceResult } from './file-resources-host-protocol.ts';
 import { HostSessionBootstrapSchema } from './host-protocol.ts';
 

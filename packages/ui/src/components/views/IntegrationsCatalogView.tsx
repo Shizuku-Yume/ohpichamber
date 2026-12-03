@@ -39,7 +39,7 @@ import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { brandIconFor } from '@/lib/integrations-catalog/brand-icons';
 import { vendorLogoFor } from '@/lib/integrations-catalog/vendor-logos';
-import type { MCPServerConfig } from '@openchamber/agent-contract';
+import type { MCPServerConfig } from '@ohpichamber/agent-contract';
 import { problemMessage } from '@/lib/problemMessage';
 import {
   CATALOG_CATEGORY_ORDER,
@@ -112,7 +112,7 @@ const requiresNoteKey = {
 
 const CATEGORY_LABEL_KEY = {
   product: 'integrationsCatalog.category.product',
-  openchamber: 'integrationsCatalog.category.openchamber',
+  ohpichamber: 'integrationsCatalog.category.ohpichamber',
   code: 'integrationsCatalog.category.code',
   design: 'integrationsCatalog.category.design',
   cloud: 'integrationsCatalog.category.cloud',

@@ -3,10 +3,10 @@ import { CounterSchema, EntityIdSchema, JsonValueSchema } from './primitives.ts'
 
 /**
  * Where a setting belongs:
- * - `page`: an OpenChamber page that owns the concept, mapped to `page` and `section`.
+ * - `page`: an OhPiChamber page that owns the concept, mapped to `page` and `section`.
  * - `engine`: the OMP settings page (the long tail of internal settings).
  * - `tui-only`: terminal presentation or terminal interaction.
- * - `owned-by`: an existing OpenChamber control already owns and writes the concept,
+ * - `owned-by`: an existing OhPiChamber control already owns and writes the concept,
  *   named by `owner` (that control's settings-item id).
  * - `config-only`: a `record`/`array` value no GUI control can edit (no choices to
  *   render). It is edited in `config.yml` and listed with the OMP page's other

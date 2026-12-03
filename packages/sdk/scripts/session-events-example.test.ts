@@ -10,7 +10,7 @@ import { startExampleService } from './fixtures/example-service';
 import { sessionEventResultSchema } from '../src/service-provider-schemas';
 import { SESSION_EVENTS_PATH, type GuestSessionEventRequest } from '../src/session-events';
 
-// Runs the checked-in service bundle the way OpenChamber does: a loopback
+// Runs the checked-in service bundle the way OhPiChamber does: a loopback
 // port and bearer, then one POST per event, and reads the journal it keeps.
 
 const serviceEntry = fileURLToPath(new URL('../examples/session-events-log/service/main.js', import.meta.url));

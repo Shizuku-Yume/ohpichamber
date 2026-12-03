@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 
 const NOW = Date.now();
 const HOUR = 60 * 60 * 1000;
@@ -14,9 +14,9 @@ const session = (sessionId: string, title: string, time: { created?: number; upd
   metadataRevision: metadata ? '1' : '0', archiveRevision: '0',
 });
 
-const inWork = (extra: Record<string, unknown> = {}): SessionMetadata => ({ openchamber: { work: { state: 'open', openedAt: 1 }, ...extra } });
+const inWork = (extra: Record<string, unknown> = {}): SessionMetadata => ({ ohpichamber: { work: { state: 'open', openedAt: 1 }, ...extra } });
 const unread = (metadata: SessionMetadata): SessionMetadata => ({
-  ...metadata, openchamber: { ...metadata.openchamber, workbench: { lastIdleAt: NOW } },
+  ...metadata, ohpichamber: { ...metadata.ohpichamber, workbench: { lastIdleAt: NOW } },
 });
 
 let cleanup: (() => void) | null = null;

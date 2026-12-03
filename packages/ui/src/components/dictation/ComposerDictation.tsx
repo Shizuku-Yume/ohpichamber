@@ -199,7 +199,7 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
   if (!shown) return;
   const marker = composerMarkerRef.current;
   const onToggle = (event: Event) => {
-   // SAFETY: openchamber:dictation-toggle event detail carries optional composer target form and startOnly flag
+   // SAFETY: ohpichamber:dictation-toggle event detail carries optional composer target form and startOnly flag
    const detail = (event as CustomEvent<{ composer?: HTMLFormElement; startOnly?: boolean }>).detail;
    const requestedForm = detail?.composer;
    if (requestedForm && (!marker || !requestedForm.contains(marker))) return;
@@ -215,8 +215,8 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
     confirmWith(dictationAutoSend ? 'send' : 'insert');
    }
   };
-  window.addEventListener('openchamber:dictation-toggle', onToggle);
-  return () => window.removeEventListener('openchamber:dictation-toggle', onToggle);
+  window.addEventListener('ohpichamber:dictation-toggle', onToggle);
+  return () => window.removeEventListener('ohpichamber:dictation-toggle', onToggle);
  }, [shown, startRecording, confirmWith, dictationAutoSend]);
 
  React.useEffect(() => {

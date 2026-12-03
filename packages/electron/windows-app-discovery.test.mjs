@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createWindowsAppDiscovery } from './windows-app-discovery.mjs';
 
-const TEST_ENV = { ProgramFiles: '/nonexistent-openchamber-test-program-files', SystemRoot: '/nonexistent-openchamber-test-windows' };
+const TEST_ENV = { ProgramFiles: '/nonexistent-ohpichamber-test-program-files', SystemRoot: '/nonexistent-ohpichamber-test-windows' };
 
 const ON_PATH = new Map([
   ['code.exe', 'C:\\Tools\\VS Code\\Code.exe'],

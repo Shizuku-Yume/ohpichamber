@@ -1,5 +1,5 @@
-import { CacheWarmingModeSchema, CapturedSendOptionsSchema, CounterSchema, EntityIdSchema, EpochSchema, FollowUpAckSchema, HistoryPageRequestSchema, HistoryPageSchema, JsonObjectSchema, JsonValueSchema, MCPConfigurationStateSchema, ProblemCodeSchema, PromptRequestSchema, RunSchema, SessionBranchRequestSchema, SessionBranchResultSchema, SessionBranchStateSchema, SessionModeSchema, SessionToolsCatalogSchema, SkillSourceRevisionsSchema, SteerAckSchema, TimestampSchema, type JsonValue } from '@openchamber/agent-contract';
-import { GoalControlRequestSchema } from '@openchamber/agent-contract';
+import { CacheWarmingModeSchema, CapturedSendOptionsSchema, CounterSchema, EntityIdSchema, EpochSchema, FollowUpAckSchema, HistoryPageRequestSchema, HistoryPageSchema, JsonObjectSchema, JsonValueSchema, MCPConfigurationStateSchema, ProblemCodeSchema, PromptRequestSchema, RunSchema, SessionBranchRequestSchema, SessionBranchResultSchema, SessionBranchStateSchema, SessionModeSchema, SessionToolsCatalogSchema, SkillSourceRevisionsSchema, SteerAckSchema, TimestampSchema, type JsonValue } from '@ohpichamber/agent-contract';
+import { GoalControlRequestSchema } from '@ohpichamber/agent-contract';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { ProjectionInputSchema, ProjectionSeedSchema } from './projection/protocol.ts';
@@ -7,8 +7,8 @@ import { CatalogOperationSchema, CatalogResultSchema } from './catalogs/protocol
 import { McpOperationSchema, McpResultSchema } from './worker/mcp/protocol.ts';
 import { ShellOperationSchema, ShellResultSchema } from './shell/protocol.ts';
 import { CompletionOperationSchema, CompletionResultSchema } from './completion/protocol.ts';
-import { UsageAccountsSchema, UsageQuerySchema, UsageStatsSchema, UsageToolsResponseSchema } from '@openchamber/agent-contract';
-import { SubagentSchema, SubagentTranscriptResponseSchema, SubagentTreeCostResponseSchema, TurnDiffSchema } from '@openchamber/agent-contract';
+import { UsageAccountsSchema, UsageQuerySchema, UsageStatsSchema, UsageToolsResponseSchema } from '@ohpichamber/agent-contract';
+import { SubagentSchema, SubagentTranscriptResponseSchema, SubagentTreeCostResponseSchema, TurnDiffSchema } from '@ohpichamber/agent-contract';
 import { HostActionRequestSchema, HostActionResultSchema } from './host-action-protocol.ts';
 import { WebSearchOperationSchema, WebSearchResultSchema } from './worker/websearch/protocol.ts';
 

@@ -16,7 +16,7 @@ test('prefers APPIMAGE path for Linux autostart Exec', () => {
   assert.equal(
     resolveLinuxLaunchExecutable({
       env: { APPIMAGE: '/home/user/OhPiChamber.AppImage' },
-      execPath: '/tmp/.mount_OpenChXXXX/openchamber',
+      execPath: '/tmp/.mount_OpenChXXXX/ohpichamber',
     }),
     '/home/user/OhPiChamber.AppImage',
   );

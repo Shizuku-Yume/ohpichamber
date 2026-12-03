@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Part, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { Part, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import { isReadTool, normalizeToolName, parseNativeReadPath, toolInputPath } from '@/lib/toolHelpers';
 import { isInvisibleText } from '@/lib/invisibleText';
 import type { StreamPhase, ToolPopupContent } from '../types';

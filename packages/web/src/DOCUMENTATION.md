@@ -2,7 +2,7 @@
 
 ## Ownership
 
-`packages/web/src` owns the browser entrypoints (`main.tsx`, `mini-chat-main.tsx`, `mobile-main.tsx`), the runtime bootstrap in `runtimeConfig.ts`, and the push service worker `sw.ts`. The React app, stores, and views live in `@openchamber/ui`; this module only configures the runtime and hands it over.
+`packages/web/src` owns the browser entrypoints (`main.tsx`, `mini-chat-main.tsx`, `mobile-main.tsx`), the runtime bootstrap in `runtimeConfig.ts`, and the push service worker `sw.ts`. The React app, stores, and views live in `@ohpichamber/ui`; this module only configures the runtime and hands it over.
 
 ## Invariants
 
@@ -23,7 +23,7 @@ The Workbox injection point must stay so `vite-plugin-pwa` can build, but the wo
 
 ### Why the runtime is configured before mounting the UI
 
-`createConfiguredWebAPIs` configures `configureRuntimeUrlResolver`, initializes the active runtime endpoint, installs bearer/extra headers and the fetch bridge, and starts `restoreDesktopRelayRuntime` before `main.tsx` mounts `@openchamber/ui`.
+`createConfiguredWebAPIs` configures `configureRuntimeUrlResolver`, initializes the active runtime endpoint, installs bearer/extra headers and the fetch bridge, and starts `restoreDesktopRelayRuntime` before `main.tsx` mounts `@ohpichamber/ui`.
 
 ### Why a relay-host window forces the restore past the already-active check
 

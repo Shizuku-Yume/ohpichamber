@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parseBrowserControlEvent } from './controlEvents';
 
-const requestEnvelope = (properties: Record<string, unknown>) => ({ type: 'openchamber:browser-control-request', properties });
+const requestEnvelope = (properties: Record<string, unknown>) => ({ type: 'ohpichamber:browser-control-request', properties });
 
 describe('reading browser control events off the stream', () => {
   test('a request from a server that predates the preferred window names no window', () => {
@@ -42,8 +42,8 @@ describe('reading browser control events off the stream', () => {
   });
 
   test('reads which window became the preferred one', () => {
-    expect(parseBrowserControlEvent({ type: 'openchamber:browser-control-preferred', properties: { connectionId: 'desktop' } }))
+    expect(parseBrowserControlEvent({ type: 'ohpichamber:browser-control-preferred', properties: { connectionId: 'desktop' } }))
       .toEqual({ type: 'browser-control-preferred', connectionId: 'desktop' });
-    expect(parseBrowserControlEvent({ type: 'openchamber:browser-control-preferred', properties: {} })).toBeNull();
+    expect(parseBrowserControlEvent({ type: 'ohpichamber:browser-control-preferred', properties: {} })).toBeNull();
   });
 });

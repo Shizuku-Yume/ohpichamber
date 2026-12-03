@@ -27,7 +27,7 @@ const CREDENTIAL_ALLOWLIST: Record<string, true> = {
   'settings.providers.page.quotaCredentials.exeDevTokenInstructions': true,
   'settings.providers.page.quotaCredentials.refreshToken': true,
   'settings.providers.page.quotaCredentials.tokenPlaceholder': true,
-  'settings.openchamber.tools.field.agentSecretToolSummary': true,
+  'settings.ohpichamber.tools.field.agentSecretToolSummary': true,
   'settings.remoteInstances.direct.sidebarDescription': true,
   'settings.remoteInstances.direct.addDialog.description': true,
   'settings.remoteInstances.direct.field.tokenPlaceholder': true,
@@ -85,7 +85,7 @@ const FORBIDDEN_TOKEN_TERMS = /[词詞符]元/;
 function isCredentialKey(key: string): boolean {
   return (
     Boolean(CREDENTIAL_ALLOWLIST[key]) ||
-    key.startsWith('settings.openchamber.tunnel.') ||
+    key.startsWith('settings.ohpichamber.tunnel.') ||
     key.startsWith('settings.remoteInstances.') ||
     key.startsWith('settings.sourceControl.') ||
     key.startsWith('settings.gitlab.') ||

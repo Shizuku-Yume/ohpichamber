@@ -7,7 +7,7 @@ import type { RequestHandler } from '../shared/http-contracts.js';
 
 import { DIRECTORY_UNREACHABLE, directoryReachability, directoryUnreachableError } from './index.js';
 
-const PROJECT_DISK_ROUTES = /^\/(?:git|fs|config|terminal|walkthrough|environment|behavior|source-control|projects|openchamber\/(?:sessions|workflows))(?:\/|$)/;
+const PROJECT_DISK_ROUTES = /^\/(?:git|fs|config|terminal|walkthrough|environment|behavior|source-control|projects|ohpichamber\/(?:sessions|workflows))(?:\/|$)/;
 const ANSWERS_ITSELF = /^\/(?:git\/(?:projects|status\/batch|project-worktrees|network-operations|identities|global-identity)|fs\/(?:home|directory-stats?|exec\/[^/]+)|config\/(?:settings|themes)|sessions\/status)(?:\/|$)/;
 
 const NAMES_ITS_OWN_FOLDER = /^\/fs\/mkdir\/?$/;
@@ -38,7 +38,7 @@ export const directoryGate: RequestHandler = async (req, res, next) => {
     const named = target
       ? fields
       : [
-        ...headerDirectory(req.get('x-openchamber-directory')).map(expandHome),
+        ...headerDirectory(req.get('x-ohpichamber-directory')).map(expandHome),
         ...headerDirectory(req.get('x-opencode-directory')).map(expandHome),
         ...fields,
       ];

@@ -130,7 +130,7 @@ export function createSpaceSetup({
     const hourPassed = (): boolean => now().getTime() - began >= COMMAND_TIME_LIMIT_SECONDS * 1000;
     const argv = [
       IMAGE_TIMEOUT, '-k', String(COMMAND_KILL_AFTER_SECONDS), String(COMMAND_TIME_LIMIT_SECONDS),
-      IMAGE_SH, '-c', RUN_SCRIPT, 'openchamber-setup', projectPath, substituteProjectPath(command, projectPath),
+      IMAGE_SH, '-c', RUN_SCRIPT, 'ohpichamber-setup', projectPath, substituteProjectPath(command, projectPath),
     ];
     try {
       const result = await exec(spaceId, argv, { timeoutMs: HOST_WAIT_MS, maxOutputBytes: OUTPUT_WINDOW_BYTES, keepTail: true, killTree: true });

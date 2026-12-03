@@ -36,7 +36,7 @@ import { MAGIC_KEYWORDS, type MagicKeywordContext } from '@oh-my-pi/pi-coding-ag
 import { containsMagicKeyword } from '@oh-my-pi/pi-coding-agent/session/magic-keywords';
 import { parseTurnBudget } from '@oh-my-pi/pi-coding-agent/modes/turn-budget';
 import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-coding-agent/thinking/levels';
-import { SessionBranchRequestSchema, type AdvisorNote, type Agent, type CapturedSendOptions, type LoopState, type Run, type RunOrigin, type SessionBranchRequest, type Subagent } from '@openchamber/agent-contract';
+import { SessionBranchRequestSchema, type AdvisorNote, type Agent, type CapturedSendOptions, type LoopState, type Run, type RunOrigin, type SessionBranchRequest, type Subagent } from '@ohpichamber/agent-contract';
 import { parseLoopArgs } from '@oh-my-pi/pi-coding-agent/modes/loop-limit';
 import { evaluateLoopCondition, describeLoopCondition } from '@oh-my-pi/pi-coding-agent/modes/loop-condition';
 type LoopConditionConfig = { command: string; until: boolean };
@@ -48,7 +48,7 @@ import { registerPersistedSubagents, sessionFileBelongsToRoot } from '@oh-my-pi/
 import { agentTranscriptSource } from '@oh-my-pi/pi-coding-agent/modes/agent-hub-runtime';
 import { MAIN_AGENT_ID, type AgentRef } from '@oh-my-pi/pi-coding-agent/registry/agent-registry';
 import { SessionObserverRegistry } from '@oh-my-pi/pi-coding-agent/task/session-observer-registry';
-import type { SubagentTranscriptEntry, SubagentTranscriptResponse, TurnDiff } from '@openchamber/agent-contract';
+import type { SubagentTranscriptEntry, SubagentTranscriptResponse, TurnDiff } from '@ohpichamber/agent-contract';
 import { settleUsageSession } from './usage.ts';
 import type { WorkerBootstrapMessage, WorkerInteraction, WorkerOperation, WorkerOperationResult } from '../protocol.ts';
 import type { ProjectionInput, ProjectionSeed } from '../projection/protocol.ts';
@@ -92,7 +92,7 @@ import { readPlanFile } from '@oh-my-pi/pi-coding-agent/plan-mode/plan-files';
 import { prompt as nativePrompt } from '@oh-my-pi/pi-utils';
 import planApprovedPrompt from '@oh-my-pi/pi-coding-agent/prompts/system/plan-mode-approved' with { type: 'text' };
 import planCompactPrompt from '@oh-my-pi/pi-coding-agent/prompts/system/plan-mode-compact-instructions' with { type: 'text' };
-import { PlanReferenceSchema, PlanReviewSchema, type PlanReviewResponse } from '@openchamber/agent-contract';
+import { PlanReferenceSchema, PlanReviewSchema, type PlanReviewResponse } from '@ohpichamber/agent-contract';
 
 const WEB_SEARCH_SETTINGS_ALLOWLIST: ReadonlySet<string> = new Set(WEB_SEARCH_SETTINGS_KEYS);
 
@@ -779,7 +779,7 @@ export class WorkerSession {
     this.failed = true;
     try {
       const detail = cause instanceof Error ? cause.name : 'unknown';
-      process.stderr.write(`${JSON.stringify({ type: 'openchamber.diagnostic', level: 'error', code: 'WORKER_SESSION_FAILED', detail })}\n`);
+      process.stderr.write(`${JSON.stringify({ type: 'ohpichamber.diagnostic', level: 'error', code: 'WORKER_SESSION_FAILED', detail })}\n`);
     } catch { /* diagnostics never affect lifecycle */ }
     try { this.emit(this.projection.failRun('Session projection failed', Date.now())); }
     finally { this.onFatal(); }

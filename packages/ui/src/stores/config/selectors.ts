@@ -4,7 +4,7 @@ import { useUIStore } from "@/stores/useUIStore";
 import { useRoutingStore, selectAutoReady } from "@/stores/useRoutingStore";
 import { type ConfigStore, type ProviderWithModelList, type ProviderModel, type ConfigSlice } from "./types";
 import { toConfigDirectoryKey } from "./directories";
-import { type Model } from "@openchamber/agent-contract";
+import { type Model } from "@ohpichamber/agent-contract";
 import { buildModelMetadataKey, deriveModelMetadata } from "./metadata";
 
 export const isStaleAutoSelection = (providerId?: string | null, modelId?: string | null): boolean => {

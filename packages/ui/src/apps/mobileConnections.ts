@@ -18,11 +18,11 @@ import { KEYCHAIN_ACCESS_WHEN_UNLOCKED, MOBILE_SECURE_STORAGE_PREFIX, deleteSecu
 import { fetchThroughRelayOnce, fetchThroughRelayWithRetry } from './mobileRelayFetch';
 import { mobileHeadersForUrl, mobileRequestHeadersSchema, type MobileRequestHeaders } from './mobileRequestHeaders';
 
-const MOBILE_CONNECTIONS_STORAGE_KEY = 'openchamber.mobile.connections.v1';
-export const MOBILE_CONNECTIONS_CHANGED_EVENT = 'openchamber:mobile-connections-changed';
+const MOBILE_CONNECTIONS_STORAGE_KEY = 'ohpichamber.mobile.connections.v1';
+export const MOBILE_CONNECTIONS_CHANGED_EVENT = 'ohpichamber:mobile-connections-changed';
 
 const notifyConnectionsChanged = (): void => void window.dispatchEvent(new Event(MOBILE_CONNECTIONS_CHANGED_EVENT));
-const MOBILE_DEVICE_ID_STORAGE_KEY = 'openchamber.mobile.deviceId';
+const MOBILE_DEVICE_ID_STORAGE_KEY = 'ohpichamber.mobile.deviceId';
 const mobileHeadersKeySchema = z.string().startsWith(`${MOBILE_SECURE_STORAGE_PREFIX}headers.`);
 
 const pushServerIdSchema = z.string().trim().min(1);
@@ -741,7 +741,7 @@ type ProbeResult =
 
 const RELAY_RACE_HEADSTART_MS = 1_500;
 
-const MOBILE_LAST_TRANSPORT_STORAGE_KEY = 'openchamber.mobile.lastTransport.v1';
+const MOBILE_LAST_TRANSPORT_STORAGE_KEY = 'ohpichamber.mobile.lastTransport.v1';
 
 const lastTransportSchema = z.enum(['direct', 'relay']);
 

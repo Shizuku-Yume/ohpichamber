@@ -375,7 +375,7 @@ describe('DiffWorkerProvider & useWorkerPool', () => {
 
     await act(async () => {
       root.render(
-        <ThemeSystemContext.Provider value={createThemeContextValue('openchamber-dark')}>
+        <ThemeSystemContext.Provider value={createThemeContextValue('ohpichamber-dark')}>
           <DiffWorkerProvider>
             <Probe />
           </DiffWorkerProvider>
@@ -417,7 +417,7 @@ describe('DiffWorkerProvider & useWorkerPool', () => {
 
     await act(async () => {
       root.render(
-        <ThemeSystemContext.Provider value={createThemeContextValue('openchamber-dark')}>
+        <ThemeSystemContext.Provider value={createThemeContextValue('ohpichamber-dark')}>
           <DiffWorkerProvider>
             <Probe />
           </DiffWorkerProvider>

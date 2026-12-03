@@ -14,7 +14,7 @@ const shQuote = (value) => value.replaceAll("'", "'\\''");
 export function renderDockerOmpLauncher(ompVersion) {
   const template = fs.readFileSync(TEMPLATE_PATH, 'utf8');
   const rendered = template
-    .replaceAll('__RUNTIME_ID__', 'openchamber-docker-image')
+    .replaceAll('__RUNTIME_ID__', 'ohpichamber-docker-image')
     .replaceAll('__RUNTIME_VERSION__', ompVersion)
     .replaceAll('__TEMPLATE_GENERATION__', TEMPLATE_GENERATION)
     .replaceAll('__BUN_PATH__', shQuote(DOCKER_BUN_PATH))

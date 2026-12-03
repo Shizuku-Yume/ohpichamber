@@ -89,7 +89,7 @@ const settle = async () => {
 };
 
 test('a command tapped while the keyboard still composes the typed word replaces it', async () => {
-  localStorage.removeItem('openchamber.chatDrafts.v2');
+  localStorage.removeItem('ohpichamber.chatDrafts.v2');
   useDirectoryStore.setState({ currentDirectory: DIRECTORY });
   useSessionUIStore.setState({ currentSessionId: null, currentSessionDirectory: null });
   useSessionUIStore.getState().openNewSessionDraft({ directoryOverride: DIRECTORY });

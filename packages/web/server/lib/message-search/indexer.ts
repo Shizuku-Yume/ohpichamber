@@ -10,7 +10,7 @@ import {
   type ProblemCode,
   type Session,
   type SessionSnapshot,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { parseCanonicalEvent } from '../event-stream/validated-event.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { MessageSearchStore, StagedMessageRow } from './store.js';

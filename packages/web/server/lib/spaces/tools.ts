@@ -6,7 +6,7 @@ import { SpaceError } from './errors.js';
 import { FILLER_PROGRAM } from './tools-filler.js';
 import type { ToolsFileEntry } from './tools-filler.js';
 
-export const TOOLS_STAGING_PATH = '/tmp/openchamber-fill';
+export const TOOLS_STAGING_PATH = '/tmp/ohpichamber-fill';
 
 const WEB_TARBALL_NAME = 'ohpichamber.tgz';
 const SDK_TARBALL_NAME = 'ohpichamber-sdk.tgz';
@@ -71,7 +71,7 @@ const sha256 = (bytes: string | Buffer): string => crypto.createHash('sha256').u
 const packageJsonText = (fields: {
   dependencies: Record<string, string>;
   overrides?: Record<string, string>;
-}): string => JSON.stringify({ name: 'openchamber-space-tools', private: true, ...fields });
+}): string => JSON.stringify({ name: 'ohpichamber-space-tools', private: true, ...fields });
 
 const madeHere = new WeakSet<ToolsSource>();
 

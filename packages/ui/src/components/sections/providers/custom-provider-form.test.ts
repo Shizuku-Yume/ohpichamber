@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { Model, ModelCatalogInfo, ProviderConfigurationRead } from '@openchamber/agent-contract';
-import { OMP_MODEL_APIS, OMP_PROVIDER_APIS } from '@openchamber/agent-contract';
+import type { Model, ModelCatalogInfo, ProviderConfigurationRead } from '@ohpichamber/agent-contract';
+import { OMP_MODEL_APIS, OMP_PROVIDER_APIS } from '@ohpichamber/agent-contract';
 import { apiDisplayLabel, modelApiDisplayLabel } from './provider-api-labels';
 import {
   applyModelCatalogInfo,

@@ -116,7 +116,7 @@ describe('extension channel notification boundary', () => {
 
   it('strips content for ready, error, question, permission and every settle kind in enterprise mode', async () => {
     setup();
-    vi.stubEnv('OPENCHAMBER_ENTERPRISE_MODE', 'true');
+    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', 'true');
     const h = await harness();
     for (const kind of Object.keys(genericTitles)) await h.trigger(kind);
     expect(h.delivered.map(({ kind }) => kind)).toEqual(Object.keys(genericTitles));
@@ -130,7 +130,7 @@ describe('extension channel notification boundary', () => {
 
   it('keeps content outside enterprise mode', async () => {
     setup();
-    vi.stubEnv('OPENCHAMBER_ENTERPRISE_MODE', 'false');
+    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', 'false');
     const h = await harness();
     for (const kind of Object.keys(genericTitles)) await h.trigger(kind);
     expect(h.delivered).toHaveLength(8);

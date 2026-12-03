@@ -10,7 +10,7 @@
  * the application under test.
  *
  * OpenCode still does all of its real work. It receives provider chunks, turns
- * them into parts and deltas, and emits its usual event stream, so OpenChamber
+ * them into parts and deltas, and emits its usual event stream, so OhPiChamber
  * sees exactly what it would see from a hosted model that happened to be this
  * fast.
  *
@@ -472,7 +472,7 @@ const startFixtureProvider = (port, { verifyControl = false } = {}) => new Promi
       const id = Symbol()
       const messages = Array.isArray(body.messages) ? body.messages : []
       activeRequests.set(id, {
-        session: String(request.headers["x-openchamber-fixture-session-id"] ?? ""),
+        session: String(request.headers["x-ohpichamber-fixture-session-id"] ?? ""),
         prompt: fixtureMessageText(messages.findLast((message) => message?.role === "user")?.content),
       })
       response.once("close", () => activeRequests.delete(id))

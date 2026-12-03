@@ -19,7 +19,7 @@ const installed = async () => {
   roots.push(root);
   const packageRoot = path.join(root, 'package');
   await fs.mkdir(packageRoot);
-  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'secret-test', version: '1.0.0', openchamber: {
+  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'secret-test', version: '1.0.0', ohpichamber: {
     apiVersion: 1,
     contributes: {
       panel: { id: 'secret-test', name: 'Secret Test', icon: 'apps', entry: 'index.html' },
@@ -34,7 +34,7 @@ const installed = async () => {
   await fs.writeFile(path.join(packageRoot, 'index.html'), '<script src="main.js"></script>');
   await fs.writeFile(path.join(packageRoot, 'main.js'), 'void 0;');
   const app = express();
-  registerGuestRoutes(app, { openchamberDataDir: root, resolveGitBinaryForSpawn: () => 'git' });
+  registerGuestRoutes(app, { ohpichamberDataDir: root, resolveGitBinaryForSpawn: () => 'git' });
   await request(app).post('/api/guests').send({ path: packageRoot }).expect(201);
   return { app, stored: async () => (await getGuestAuth('secret-test', guestAuthPersistPath(root)))?.settings };
 };

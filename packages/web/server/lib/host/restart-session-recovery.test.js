@@ -23,8 +23,8 @@ describe('canonical Agent Service restart activity recovery', () => {
       expect(runtime.interruptBusySessionsAfterRestart()).toEqual({ sessionIds: ['session'] });
       expect(runtime.getSessionState('session')).toMatchObject({ status: 'unavailable', activeRunId: null, metadata: { reason: 'agent-service-restart' } });
       expect(runtime.getActiveSessionCount()).toBe(0);
-      expect(events.filter((record) => record.type === 'openchamber:session-interrupted')).toEqual([
-        { type: 'openchamber:session-interrupted', properties: { sessionId: 'session', reason: 'agent-service-restart' } },
+      expect(events.filter((record) => record.type === 'ohpichamber:session-interrupted')).toEqual([
+        { type: 'ohpichamber:session-interrupted', properties: { sessionId: 'session', reason: 'agent-service-restart' } },
       ]);
       expect(events.some((record) => record.type === 'session.error')).toBe(false);
       const count = events.length;

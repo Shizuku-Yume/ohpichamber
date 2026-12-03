@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Message, Turn } from '@openchamber/agent-contract';
+import type { Message, Turn } from '@ohpichamber/agent-contract';
 
 import { findLatestCompletedReply, turnMessageIds } from './latestReply';
 

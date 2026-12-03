@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import * as git from '@/lib/gitApi';
 import * as runtime from '@/lib/runtime-switch';
 import * as worktreeCreate from '@/lib/worktrees/worktreeCreate';
 import * as worktreeBootstrap from '@/lib/worktrees/worktreeBootstrap';
 import * as worktreeStatus from '@/lib/worktrees/worktreeStatus';
-import * as config from '@/lib/openchamberConfig';
+import * as config from '@/lib/ohpichamberConfig';
 import * as sessionActions from '@/sync/session-actions';
 import { useProjectsStore } from './useProjectsStore';
 import { useGlobalSessionsStore } from './useGlobalSessionsStore';
@@ -84,7 +84,7 @@ function fixture(input: { rejectFirst?: boolean; isolate?: boolean; wait?: boole
   spies.push(spyOn(canonicalClient, 'patchSessionMetadata').mockImplementation(async (sessionId, patch) => {
     if (input.rejectFirst && sessionId === 'lane_1') throw new Error('Membership failed');
     const previous = metadata.get(sessionId);
-    const updated: SessionMetadata = { ...previous, openchamber: { ...previous?.openchamber, multirun: patch.changes.openchamber?.multirun ?? undefined } };
+    const updated: SessionMetadata = { ...previous, ohpichamber: { ...previous?.ohpichamber, multirun: patch.changes.ohpichamber?.multirun ?? undefined } };
     metadata.set(sessionId, updated);
     return { sessionId, metadata: updated, revision: '2' };
   }));

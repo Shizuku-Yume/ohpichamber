@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SessionCreateRequestSchema } from '@openchamber/agent-contract';
+import { SessionCreateRequestSchema } from '@ohpichamber/agent-contract';
 import { WorkflowAgentStopped, createWorkflowAgentSessions } from './agent-session.js';
 import { assertRootPromptAdmission } from '../message-queue/prompt-admission.js';
 import { createWorkflowRuntime } from './runtime.js';
@@ -40,7 +40,7 @@ const waitFor = async (check, timeoutMs = 20_000) => {
 
 // Whether the runtime broadcast a run whose summary matches; the broadcast is
 // sent after the save it describes, so a match is already durable.
-const announced = (events, match) => events.some((event) => event.type === 'openchamber:workflow-run' && match(event.properties.run));
+const announced = (events, match) => events.some((event) => event.type === 'ohpichamber:workflow-run' && match(event.properties.run));
 
 /**
  * Agent sessions without OpenCode: `answer(prompt, attempt)` decides each
@@ -95,7 +95,7 @@ const fakeAgentSessions = ({ answer = (prompt) => `done: ${prompt}`, hang = [], 
 
 const setup = async (agentSessions, options = {}) => {
   const { storeFs = fs, ...runtimeOptions } = options;
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-workflows-'));
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-workflows-'));
   directories.push(dataDir);
   const store = createWorkflowRunStore({ fsPromises: storeFs, path, dataDir });
   const events = [];
@@ -565,9 +565,9 @@ describe('workflow runtime', () => {
     expect(status.agents.map((agent) => [agent.label, agent.phase, agent.state])).toEqual([['check a', 'Work', 'completed'], ['check b', 'Work', 'completed']]);
     const [report] = agents.reports;
     expect(report.sessionId).toBe('ses_parent');
-    expect(report.body).toMatchObject({ resume: true, delivery: 'steer', metadata: { source: 'openchamber-workflow', runId: proposed.runId, state: 'completed' } });
+    expect(report.body).toMatchObject({ resume: true, delivery: 'steer', metadata: { source: 'ohpichamber-workflow', runId: proposed.runId, state: 'completed' } });
     expect(report.body.text).toContain('done: check a');
-    expect(events.some((event) => event.type === 'openchamber:workflow-run' && event.properties.run.state === 'completed')).toBe(true);
+    expect(events.some((event) => event.type === 'ohpichamber:workflow-run' && event.properties.run.state === 'completed')).toBe(true);
     expect(await act('workflow.result', { runId: proposed.runId, agent: status.agents[1].sessionId })).toMatchObject({ agent: { result: 'done: check b' } });
     // The panel's numbers and its detail reads.
     expect(status.agents[0]).toMatchObject({ model: 'openai/gpt-6-luna', usage: { cost: 0.01, input: 100 } });
@@ -637,8 +637,8 @@ describe('workflow runtime', () => {
     await runtime.approve({ runId });
     const status = await finished(runId);
     expect(agents.started[0]).toContain('workflow.answer');
-    expect(agents.allowed[0]).toEqual(['openchamber_workflow_answer']);
-    expect(agents.followUps).toEqual(['No accepted answer yet: the answer is not JSON. Hand it over with the openchamber tool\'s workflow.answer action, or end your turn with only the JSON value.']);
+    expect(agents.allowed[0]).toEqual(['ohpichamber_workflow_answer']);
+    expect(agents.followUps).toEqual(['No accepted answer yet: the answer is not JSON. Hand it over with the ohpichamber tool\'s workflow.answer action, or end your turn with only the JSON value.']);
     expect(await act('workflow.result', { runId })).toMatchObject({ result: { files: ['a.ts'] } });
     expect(status.state).toBe('completed');
   });
@@ -715,7 +715,7 @@ describe('workflow runtime', () => {
     await finished(runId);
     await expect(runtime.remove({ runId })).resolves.toEqual({ runId, removed: true });
     expect(await store.get(runId)).toBeNull();
-    expect(events.at(-1)).toEqual({ type: 'openchamber:workflow-run-removed', properties: { runId, parentSessionId: 'ses_parent' } });
+    expect(events.at(-1)).toEqual({ type: 'ohpichamber:workflow-run-removed', properties: { runId, parentSessionId: 'ses_parent' } });
     expect((await runtime.list({ sessionId: 'ses_parent' })).map((run) => run.id)).toEqual([waiting.runId]);
   });
 
@@ -954,7 +954,7 @@ describe('workflow runtime', () => {
     const agents = fakeAgentSessions();
     const { act, dataDir } = await setup(agents);
     const saved = await act('workflow.save', { script: script("return agent('x')") });
-    expect(saved.path).toBe(path.join(dataDir, '.openchamber', 'workflows', 'test-flow.js'));
+    expect(saved.path).toBe(path.join(dataDir, '.ohpichamber', 'workflows', 'test-flow.js'));
     await expect(act('workflow.save', { script: script("return agent('x')") })).rejects.toThrow(/exists/);
     expect(await act('workflow.list')).toMatchObject({ workflows: [{ name: 'test-flow', description: 'A test' }] });
     expect(await act('workflow.run', { name: 'test-flow' })).toMatchObject({ state: 'awaiting-approval', name: 'test-flow' });
@@ -998,7 +998,7 @@ describe('workflow runtime', () => {
     await waitFor(() => announced(first.events, (run) => run.agents.some((agent) => agent.state === 'running' && agent.sessionId)));
     await first.store.flush();
 
-    // A second OpenChamber over the same data directory, while the first still runs it.
+    // A second OhPiChamber over the same data directory, while the first still runs it.
     const store = createWorkflowRunStore({ fsPromises: fs, path, dataDir: first.dataDir });
     expect((await store.get(runId)).ownerStartedAt).toEqual(expect.stringMatching(/^(linux|darwin|win32):.+/));
     const second = createWorkflowRuntime({ store, agentSessions: agents, postSynthetic: async () => {}, fsPromises: fs, path, sleep: async () => {}, pid: process.pid + 1 });
@@ -1106,7 +1106,7 @@ describe('workflow runtime', () => {
       unloadWorker: async () => {},
     };
 
-    const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-workflows-'));
+    const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-workflows-'));
     directories.push(dataDir);
     const store = createWorkflowRunStore({ fsPromises: fs, path, dataDir });
     const reports = [];
@@ -1164,7 +1164,7 @@ describe('workflow runtime', () => {
     expect(reports).toHaveLength(1);
     expect(reports[0].sessionId).toBe('ses_parent');
     expect(reports[0].body.metadata).toMatchObject({
-      source: 'openchamber-workflow',
+      source: 'ohpichamber-workflow',
       runId: proposed.runId,
       state: 'completed',
     });

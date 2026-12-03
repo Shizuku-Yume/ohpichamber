@@ -8,7 +8,7 @@ import type { SpaceArchive } from './space-archive.js';
 import type { Application, Request, Response } from '../shared/http-contracts.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 
-export const SPACES_ROUTE = '/api/openchamber/spaces';
+export const SPACES_ROUTE = '/api/ohpichamber/spaces';
 
 const STATUS_BY_CODE = new Map<string, number>([
   ['space_not_found', 404],

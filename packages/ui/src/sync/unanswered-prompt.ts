@@ -1,4 +1,4 @@
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 
 const assistantAnswers = (message: Message): boolean =>
     message.parts.some((part) =>

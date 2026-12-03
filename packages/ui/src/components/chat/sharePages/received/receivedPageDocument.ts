@@ -1,11 +1,11 @@
-import type { JsonValue } from '@openchamber/agent-contract';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
 
 const DOCUMENT_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 
 const SHELL_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'none'; child-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'";
 
-export const SHARE_HOST_SOURCE = 'openchamber-share-host';
+export const SHARE_HOST_SOURCE = 'ohpichamber-share-host';
 
 export const SHARE_ANSWER_ELEMENT_ID = 'oc-share-answer';
 
@@ -28,7 +28,7 @@ export function lockDownReceivedDocument(html: string, answer: JsonValue | null)
   return `<!doctype html>${parsed.documentElement.outerHTML}`;
 }
 
-const SHELL_SCRIPT = '(function(){var f=document.querySelector("iframe"),shown=false,ready=false,armed=false,poll=null,held=[],DS="openchamber-share-document",VS="openchamber-share-viewer",HS=__HOST__;'
+const SHELL_SCRIPT = '(function(){var f=document.querySelector("iframe"),shown=false,ready=false,armed=false,poll=null,held=[],DS="ohpichamber-share-document",VS="ohpichamber-share-viewer",HS=__HOST__;'
   + 'function object(d){return d!==null&&typeof d==="object";}'
   + 'var known=!!navigator.userActivation;function active(){return known&&navigator.userActivation.isActive;}'
   + 'function arm(){armed=false;clearInterval(poll);if(!known)return;poll=setInterval(function(){if(!active()){armed=true;clearInterval(poll);}},200);}'

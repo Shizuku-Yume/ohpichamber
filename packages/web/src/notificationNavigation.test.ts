@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { listenForNotificationNavigation, navigateFromNotification } from '@openchamber/ui/lib/router/notificationNavigation';
+import { listenForNotificationNavigation, navigateFromNotification } from '@ohpichamber/ui/lib/router/notificationNavigation';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -43,7 +43,7 @@ function setup() {
       serviceWorker.dispatchEvent(new MessageEvent('message', {
         origin,
         data: {
-          type: 'openchamber:notification-navigation',
+          type: 'ohpichamber:notification-navigation',
           url: 'https://app.example/?session=session-1',
           expiresAt: Date.now() + 1500,
           ...overrides,
@@ -89,7 +89,7 @@ test.each([true, false])('acknowledges router acceptance as %s', async (accepted
     serviceWorker.dispatchEvent(new MessageEvent('message', {
       origin: 'https://app.example',
       data: {
-        type: 'openchamber:notification-navigation',
+        type: 'ohpichamber:notification-navigation',
         url: 'https://app.example/?session=session-1',
         expiresAt: Date.now() + 1500,
       },

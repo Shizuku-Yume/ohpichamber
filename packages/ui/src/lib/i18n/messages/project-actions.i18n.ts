@@ -1,7 +1,7 @@
 /** The project actions dialog, its shortcut and its command palette entries. Merged into each locale's main dictionary. */
 export const projectActionsI18n = {
   en: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'Open project actions',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'Open project actions',
     'helpDialog.item.openProjectActions': 'Run or stop a project action',
     'projectActions.header.allActions': 'All actions',
     'projectActions.dialog.title': 'Project actions',
@@ -18,7 +18,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'Started by the agent',
   },
   de: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'Projektaktionen öffnen',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'Projektaktionen öffnen',
     'helpDialog.item.openProjectActions': 'Projektaktion ausführen oder stoppen',
     'projectActions.header.allActions': 'Alle Aktionen',
     'projectActions.dialog.title': 'Projektaktionen',
@@ -35,7 +35,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'Vom Agenten gestartet',
   },
   fr: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'Ouvrir les actions du projet',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'Ouvrir les actions du projet',
     'helpDialog.item.openProjectActions': 'Lancer ou arrêter une action du projet',
     'projectActions.header.allActions': 'Toutes les actions',
     'projectActions.dialog.title': 'Actions du projet',
@@ -52,7 +52,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'Lancée par l\'agent',
   },
   nl: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'Projectacties openen',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'Projectacties openen',
     'helpDialog.item.openProjectActions': 'Een projectactie starten of stoppen',
     'projectActions.header.allActions': 'Alle acties',
     'projectActions.dialog.title': 'Projectacties',
@@ -69,7 +69,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'Gestart door de agent',
   },
   es: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'Abrir acciones del proyecto',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'Abrir acciones del proyecto',
     'helpDialog.item.openProjectActions': 'Ejecutar o detener una acción del proyecto',
     'projectActions.header.allActions': 'Todas las acciones',
     'projectActions.dialog.title': 'Acciones del proyecto',
@@ -86,7 +86,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'Iniciada por el agente',
   },
   ja: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'プロジェクトアクションを開く',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'プロジェクトアクションを開く',
     'helpDialog.item.openProjectActions': 'プロジェクトアクションを実行または停止',
     'projectActions.header.allActions': 'すべてのアクション',
     'projectActions.dialog.title': 'プロジェクトアクション',
@@ -103,7 +103,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'エージェントが起動',
   },
   'pt-BR': {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'Abrir ações do projeto',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'Abrir ações do projeto',
     'helpDialog.item.openProjectActions': 'Executar ou parar uma ação do projeto',
     'projectActions.header.allActions': 'Todas as ações',
     'projectActions.dialog.title': 'Ações do projeto',
@@ -120,7 +120,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'Iniciada pelo agente',
   },
   uk: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'Відкрити дії проєкту',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'Відкрити дії проєкту',
     'helpDialog.item.openProjectActions': 'Запустити або зупинити дію проєкту',
     'projectActions.header.allActions': 'Усі дії',
     'projectActions.dialog.title': 'Дії проєкту',
@@ -137,7 +137,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'Запустив агент',
   },
   ko: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': '프로젝트 작업 열기',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': '프로젝트 작업 열기',
     'helpDialog.item.openProjectActions': '프로젝트 작업 실행 또는 중지',
     'projectActions.header.allActions': '모든 작업',
     'projectActions.dialog.title': '프로젝트 작업',
@@ -154,7 +154,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': '에이전트가 시작함',
   },
   pl: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'Otwórz akcje projektu',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'Otwórz akcje projektu',
     'helpDialog.item.openProjectActions': 'Uruchom lub zatrzymaj akcję projektu',
     'projectActions.header.allActions': 'Wszystkie akcje',
     'projectActions.dialog.title': 'Akcje projektu',
@@ -171,7 +171,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'Uruchomione przez agenta',
   },
   'zh-CN': {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': '打开项目操作',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': '打开项目操作',
     'helpDialog.item.openProjectActions': '运行或停止项目操作',
     'projectActions.header.allActions': '所有操作',
     'projectActions.dialog.title': '项目操作',
@@ -188,7 +188,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': '由智能体启动',
   },
   'zh-TW': {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': '開啟專案操作',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': '開啟專案操作',
     'helpDialog.item.openProjectActions': '執行或停止專案操作',
     'projectActions.header.allActions': '所有操作',
     'projectActions.dialog.title': '專案操作',
@@ -205,7 +205,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': '由代理啟動',
   },
   tr: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'Proje eylemlerini aç',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'Proje eylemlerini aç',
     'helpDialog.item.openProjectActions': 'Bir proje eylemini çalıştır veya durdur',
     'projectActions.header.allActions': 'Tüm eylemler',
     'projectActions.dialog.title': 'Proje eylemleri',
@@ -222,7 +222,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'Ajan başlattı',
   },
   ar: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'فتح إجراءات المشروع',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'فتح إجراءات المشروع',
     'helpDialog.item.openProjectActions': 'تشغيل إجراء من إجراءات المشروع أو إيقافه',
     'projectActions.header.allActions': 'كل الإجراءات',
     'projectActions.dialog.title': 'إجراءات المشروع',
@@ -239,7 +239,7 @@ export const projectActionsI18n = {
     'projectActions.run.startedByAgent': 'بدأها الوكيل',
   },
   he: {
-    'settings.openchamber.keyboardShortcuts.action.open_project_actions.label': 'פתיחת פעולות הפרויקט',
+    'settings.ohpichamber.keyboardShortcuts.action.open_project_actions.label': 'פתיחת פעולות הפרויקט',
     'helpDialog.item.openProjectActions': 'הרצה או עצירה של פעולת פרויקט',
     'projectActions.header.allActions': 'כל הפעולות',
     'projectActions.dialog.title': 'פעולות הפרויקט',

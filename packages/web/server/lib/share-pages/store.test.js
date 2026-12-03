@@ -24,7 +24,7 @@ const group = (index, recipientOverrides) => ({
 
 describe('share page store retention', () => {
   it('keeps at most 100 groups, dropping the oldest finished ones with their page copies and never one in play', async () => {
-    const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-share-store-'));
+    const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-share-store-'));
     directories.push(dataDir);
     const store = createSharePageStore({ fsPromises: fs, path, dataDir });
     // The two oldest are still in play: one open, one answered but not delivered yet.

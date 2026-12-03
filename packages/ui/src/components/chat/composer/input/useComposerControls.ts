@@ -60,13 +60,13 @@ export function useComposerControls({
     const { isPromptHistorySearchOpen } = draftHistory;
 
     const toggleDictation = React.useCallback(() => {
-        window.dispatchEvent(new CustomEvent('openchamber:dictation-toggle', {
+        window.dispatchEvent(new CustomEvent('ohpichamber:dictation-toggle', {
             detail: { composer: composerFormRef.current },
         }));
     }, [composerFormRef]);
 
     const startDictation = React.useCallback(() => {
-        window.dispatchEvent(new CustomEvent('openchamber:dictation-toggle', {
+        window.dispatchEvent(new CustomEvent('ohpichamber:dictation-toggle', {
             detail: { composer: composerFormRef.current, startOnly: true },
         }));
     }, [composerFormRef]);

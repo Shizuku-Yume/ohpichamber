@@ -85,7 +85,7 @@ Before editing, you **MUST**:
 - `packages/sdk`: Guest panel contract (`connectHost`, manifest parse, iframe envelope); import from here rather than copying types into `packages/ui`.
 - `packages/extensions`: app-owned SDK extensions and build registry (not a Bun workspace; see its `DOCUMENTATION.md`).
 
-UI uses `canonicalClient` through the Host Gateway `/api/agent/v1` and keeps host-owned capabilities on `RuntimeAPIs`, `runtimeFetch`, and shared browser/realtime helpers (`packages/sdk` stays the Guest contract). Electron embeds the Node.js Host Gateway in-process while the Bun Agent Service and SDK workers run as separate processes; dev loads loopback/HMR UI and packaged builds load `openchamber-ui://` with the loopback host as API entrypoint. Mobile connects to a host and runs no local Agent Service or Guest services. Shared contracts must define intentional behavior for every retained surface.
+UI uses `canonicalClient` through the Host Gateway `/api/agent/v1` and keeps host-owned capabilities on `RuntimeAPIs`, `runtimeFetch`, and shared browser/realtime helpers (`packages/sdk` stays the Guest contract). Electron embeds the Node.js Host Gateway in-process while the Bun Agent Service and SDK workers run as separate processes; dev loads loopback/HMR UI and packaged builds load `ohpichamber-ui://` with the loopback host as API entrypoint. Mobile connects to a host and runs no local Agent Service or Guest services. Shared contracts must define intentional behavior for every retained surface.
 
 ## Always-On Constraints
 
@@ -145,7 +145,7 @@ Skills live under `.agents/skills/*/SKILL.md`. Load every matching skill and its
 
 | Trigger | Required skill |
 |---|---|
-| Source/dependency changes, exports or package contracts, build/generated assets, or module ownership | `openchamber-change-discipline` |
+| Source/dependency changes, exports or package contracts, build/generated assets, or module ownership | `ohpichamber-change-discipline` |
 | CLI commands, prompts, terminal output, non-TTY, `--quiet`, or `--json` behavior | `clack-cli-patterns` |
 | Shared UI data access, Canonical Client, server routes, `RuntimeAPIs`, runtime auth/URLs, bridges, or runtime switching | `ui-api-decoupling` |
 | Electron main/preload, IPC, native UI, updater, deep links, SSH/tunnels, packaging, or child processes | `desktop-shell` |
@@ -165,7 +165,7 @@ Keep each cross-cutting rule with one canonical owner; companion skills add only
 
 | Concern | Canonical skill |
 |---|---|
-| Change scope, abstraction discipline, and validation risk | `openchamber-change-discipline` |
+| Change scope, abstraction discipline, and validation risk | `ohpichamber-change-discipline` |
 | State authority, reconciliation, optimistic state, and lifecycle correctness | `sync-state-invariants` |
 | Isolated-space trust boundaries and evidence | `isolated-space-boundary` |
 | Measurement, hot-path cost, caching performance, and optimization evidence | `performance-engineering` |

@@ -37,10 +37,10 @@ const { mapChangedFile, splitUnifiedDiff }: DiffApi = await import(diffPath);
 const reviewDraftsPath = `./review-drafts${'.js'}`;
 const { createReviewDrafts }: ReviewDraftsApi = await import(reviewDraftsPath);
 
-const port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-const serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
+const port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+const serviceToken = process.env.OHPICHAMBER_SERVICE_TOKEN ?? '';
 if (!port || !serviceToken) {
-  console.error('OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required');
+  console.error('OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required');
   process.exit(1);
 }
 const forge = createSourceControlForge({ env: process.env });

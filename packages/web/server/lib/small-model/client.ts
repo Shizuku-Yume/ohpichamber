@@ -7,7 +7,7 @@ import {
   type CompletionResult,
   type Model,
   type ModelRoleValues,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
 export interface SmallModelAgentService {

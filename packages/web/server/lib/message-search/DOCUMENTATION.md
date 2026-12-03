@@ -38,9 +38,9 @@ The grouped endpoint filters lifecycle, directory, and role before grouping, pic
 
 ## HTTP
 
-- `GET /api/openchamber/message-search` — query params: `q` (required terms ≥ 3 chars), `session`, repeatable `directory`, `role` (`user | assistant | reasoning`), `lifecycle` (`active | archived | all`), `reasoning=0`, `order` (`desc | asc`), `before` (`<createdAt>:<id>`), `limit` (`1..200`, default `20`). Returns `{ status: 'ok', hits, next, index, errors, archiveError }` (each hit includes `matchCount`) or `{ status: 'query-too-short', hits: [] }`, or `503` when off/unsupported.
-- `GET /api/openchamber/message-search/sessions` — grouped by session. Params: `q` (required), `directory`, `role`, `reasoning`, `lifecycle`, `before` (`<createdAt>:<sessionId>`), `exclude` (max 200), `limit` (`1..100`, default `20`). Returns `{ status, hits, next, totals, index, errors, archiveError }`.
-- `GET /api/openchamber/message-search/status` — returns `{ state: 'unsupported' | 'off' | 'on' | 'failed', sizeBytes, index }`.
-- `DELETE /api/openchamber/message-search/index` — deletes `<dataDir>/message-search.sqlite*` and returns the resulting status (restarting immediately when search is enabled).
+- `GET /api/ohpichamber/message-search` — query params: `q` (required terms ≥ 3 chars), `session`, repeatable `directory`, `role` (`user | assistant | reasoning`), `lifecycle` (`active | archived | all`), `reasoning=0`, `order` (`desc | asc`), `before` (`<createdAt>:<id>`), `limit` (`1..200`, default `20`). Returns `{ status: 'ok', hits, next, index, errors, archiveError }` (each hit includes `matchCount`) or `{ status: 'query-too-short', hits: [] }`, or `503` when off/unsupported.
+- `GET /api/ohpichamber/message-search/sessions` — grouped by session. Params: `q` (required), `directory`, `role`, `reasoning`, `lifecycle`, `before` (`<createdAt>:<sessionId>`), `exclude` (max 200), `limit` (`1..100`, default `20`). Returns `{ status, hits, next, totals, index, errors, archiveError }`.
+- `GET /api/ohpichamber/message-search/status` — returns `{ state: 'unsupported' | 'off' | 'on' | 'failed', sizeBytes, index }`.
+- `DELETE /api/ohpichamber/message-search/index` — deletes `<dataDir>/message-search.sqlite*` and returns the resulting status (restarting immediately when search is enabled).
 
 Repeated query keys arrive as arrays and are normalized across all parameters.

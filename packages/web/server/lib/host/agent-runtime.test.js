@@ -115,7 +115,7 @@ describe('agent-runtime resolution and supervisor creation', () => {
       expect(fs.lstatSync(sdkLink).isSymbolicLink()).toBe(true);
       expect(fs.readlinkSync(sdkLink)).toBe(path.relative(path.join(fixtureDir, 'node_modules'), sdkDir));
       expect(fs.existsSync(path.join(sdkLink, 'dist', 'index.js'))).toBe(true);
-      expect(fs.existsSync(path.join(fixtureDir, 'node_modules', '@openchamber', 'sdk'))).toBe(false);
+      expect(fs.existsSync(path.join(fixtureDir, 'node_modules', '@ohpichamber', 'sdk'))).toBe(false);
     } finally {
       fs.rmSync(fixtureDir, { recursive: true, force: true });
     }
@@ -174,7 +174,7 @@ describe('agent-runtime resolution and supervisor creation', () => {
         entrypoint: '/custom/service/index.js',
         resolveHostTools: async () => ({
           web: false,
-          openchamber: false,
+          ohpichamber: false,
           notify: true,
         }),
       });
@@ -198,7 +198,7 @@ describe('agent-runtime resolution and supervisor creation', () => {
       expect(registeredBody).not.toBeNull();
       expect(registeredBody.hostTools).toEqual({
         web: false,
-        openchamber: false,
+        ohpichamber: false,
         notify: true,
       });
       expect(registeredBody.projectId).toBe(fakeScope.projectId);
@@ -233,7 +233,7 @@ describe('agent-runtime resolution and supervisor creation', () => {
         enterprisePolicyOptions,
         bunPath: '/custom/bin/bun',
         entrypoint: '/custom/service/index.js',
-        resolveHostTools: async () => ({ web: false, openchamber: false, notify: false }),
+        resolveHostTools: async () => ({ web: false, ohpichamber: false, notify: false }),
       });
       const wireCapture = (runtime) => {
         runtime.service.request = async (requestPath, options) => {
@@ -251,7 +251,7 @@ describe('agent-runtime resolution and supervisor creation', () => {
         };
       };
 
-      const enterprise = buildRuntime({ env: { OPENCHAMBER_ENTERPRISE_MODE: '1' } });
+      const enterprise = buildRuntime({ env: { OHPICHAMBER_ENTERPRISE_MODE: '1' } });
       wireCapture(enterprise);
       await enterprise.resolveWorkspaceScope(fakeScope.workspaceId);
       expect(bodies).toHaveLength(1);
@@ -285,7 +285,7 @@ describe('agent-runtime resolution and supervisor creation', () => {
         enterprisePolicyOptions: {},
         bunPath: '/custom/bin/bun',
         entrypoint: '/custom/service/index.js',
-        resolveHostTools: async () => ({ web: false, openchamber: false, notify: false }),
+        resolveHostTools: async () => ({ web: false, ohpichamber: false, notify: false }),
       });
       const requests = [];
       runtime.service.request = async (requestPath) => { requests.push(requestPath); return new Response('{}', { status: 404 }); };

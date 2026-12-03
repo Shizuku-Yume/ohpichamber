@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 
-import type { Part, ToolCallPart } from '@openchamber/agent-contract';
+import type { Part, ToolCallPart } from '@ohpichamber/agent-contract';
 import { filterVisibleParts, isEmptyTextPart } from '../../message/partUtils';
 
 

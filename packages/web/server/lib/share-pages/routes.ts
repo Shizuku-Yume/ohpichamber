@@ -1,6 +1,6 @@
 import express from 'express';
 
-import { asControlError } from '../openchamber-control/error.js';
+import { asControlError } from '../ohpichamber-control/error.js';
 import type { Application, Request, RequestHandler } from '../shared/http-contracts.js';
 import type { createReceivedPagesRuntime } from './received-runtime.js';
 import type { createSharePagesRuntime } from './runtime.js';
@@ -20,7 +20,7 @@ interface PageErrorBody {
 
 const isPageBody = (value: unknown): value is PageBody => value !== null && typeof value === 'object';
 
-const BASE = '/api/openchamber/sessions/:sessionId/share-pages/:callId';
+const BASE = '/api/ohpichamber/sessions/:sessionId/share-pages/:callId';
 
 const handle = <Result>(fallback: string, work: (req: Request) => Promise<Result>): RequestHandler => async (req, res) => {
   try {
@@ -33,7 +33,7 @@ const handle = <Result>(fallback: string, work: (req: Request) => Promise<Result
   }
 };
 
-const RECEIVED = '/api/openchamber/received-pages';
+const RECEIVED = '/api/ohpichamber/received-pages';
 
 export const registerReceivedPageRoutes = (app: Application, runtime: ReturnType<typeof createReceivedPagesRuntime>) => {
   app.get(`${RECEIVED}/config`, handle('Could not read the shared pages settings', () => runtime.config()));

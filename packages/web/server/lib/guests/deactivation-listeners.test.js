@@ -19,13 +19,13 @@ const installed = async (listeners) => {
   roots.push(root);
   const packageRoot = path.join(root, 'package');
   await fs.mkdir(packageRoot);
-  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'deactivation-test', version: '1.0.0', openchamber: {
+  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'deactivation-test', version: '1.0.0', ohpichamber: {
     apiVersion: 1, contributes: { panel: { id: 'deactivation-test', name: 'Deactivation Test', icon: 'apps' }, background: { entry: 'index.html' } },
   } }));
   await fs.writeFile(path.join(packageRoot, 'index.html'), '<script src="main.js"></script>');
   await fs.writeFile(path.join(packageRoot, 'main.js'), 'void 0;');
   const app = express();
-  registerGuestRoutes(app, { openchamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', resolveWorkspaceScope: async () => null, ...listeners });
+  registerGuestRoutes(app, { ohpichamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', resolveWorkspaceScope: async () => null, ...listeners });
   await request(app).post('/api/guests').send({ path: packageRoot }).expect(201);
   return app;
 };

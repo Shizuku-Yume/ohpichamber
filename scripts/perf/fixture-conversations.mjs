@@ -487,7 +487,7 @@ export const OPERATOR_WORKTREE_PROMPT = "Start a worker of your own in a new wor
 export const OPERATOR_TAKEOVER_PROMPT = "Start a worker of your own in a new worktree that I may take over."
 export const OPERATOR_PHONE_PROMPT = "Start a worker of your own in a new worktree that I may take over on my phone."
 const operatorWorktreeCode = (title, worktree) => [
-  `return await tools.openchamber({ action: 'session.create', parameters: { title: '${title}', prompt: 'Fix it.', model: 'perf/think-30s', ownWork: true, worktree: '${worktree}' } })`,
+  `return await tools.ohpichamber({ action: 'session.create', parameters: { title: '${title}', prompt: 'Fix it.', model: 'perf/think-30s', ownWork: true, worktree: '${worktree}' } })`,
 ].join("\n")
 
 const operatorWorktreeTurn = (id, prompt, title, worktree) => ({
@@ -565,7 +565,7 @@ const VERIFY_TURNS = [
   prompt: "Run the workflow we agreed on over the API files.",
   steps: [{
     text: "Starting the workflow we agreed on.",
-    calls: [{ name: "openchamber_workflow", arguments: { action: "workflow.run", parameters: { script: VERIFY_WORKFLOW_SCRIPT } } }],
+    calls: [{ name: "ohpichamber_workflow", arguments: { action: "workflow.run", parameters: { script: VERIFY_WORKFLOW_SCRIPT } } }],
   }],
   answer: "The workflow card is in the chat; its report comes back here when the run ends.\n",
 }, {
@@ -575,7 +575,7 @@ const VERIFY_TURNS = [
     text: "Starting a worker for it.",
     calls: [{
       name: "execute",
-      arguments: { code: "return await tools.openchamber({ action: 'session.create', parameters: { title: 'Parser worker', prompt: 'Fix the parser.', model: 'perf/think-30s', ownWork: true } })" },
+      arguments: { code: "return await tools.ohpichamber({ action: 'session.create', parameters: { title: 'Parser worker', prompt: 'Fix the parser.', model: 'perf/think-30s', ownWork: true } })" },
     }],
   }],
   answer: "The worker is running; its answer comes back here when it finishes.\n",
@@ -678,9 +678,9 @@ const VERIFY_TURNS = [
     answer: "The report is long.\n",
   },
   {
-    id: "tools_openchamber_failure",
+    id: "tools_ohpichamber_failure",
     prompt: "Delete the verify note that does not exist.",
-    steps: [{ text: "Deleting it.", calls: [{ name: "execute", arguments: { code: "return await tools.openchamber_knowledge({ action: 'knowledge.delete', parameters: { kind: 'note', id: 'verify-missing-note' } })" } }] }],
+    steps: [{ text: "Deleting it.", calls: [{ name: "execute", arguments: { code: "return await tools.ohpichamber_knowledge({ action: 'knowledge.delete', parameters: { kind: 'note', id: 'verify-missing-note' } })" } }] }],
     answer: "There was no such note.\n",
   },
   {
@@ -712,9 +712,9 @@ const VERIFY_TURNS = [
     answer: "Those are the worktrees.\n",
   },
   {
-    id: "tools_openchamber_call",
+    id: "tools_ohpichamber_call",
     prompt: "Save the verify note to the project knowledge.",
-    steps: [{ text: "Saving it.", calls: [{ name: "execute", arguments: { code: "return await tools.openchamber_knowledge({ action: 'knowledge.save', parameters: { kind: 'note', body: 'The verify runner answers from a fixture model.' } })" } }] }],
+    steps: [{ text: "Saving it.", calls: [{ name: "execute", arguments: { code: "return await tools.ohpichamber_knowledge({ action: 'knowledge.save', parameters: { kind: 'note', body: 'The verify runner answers from a fixture model.' } })" } }] }],
     answer: "Saved.\n",
   },
   // A fetch waits on the user's permission (the verify stand asks before
@@ -744,8 +744,8 @@ const VERIFY_TURNS = [
     steps: [{
       text: "Showing the page.",
       calls: [{
-        name: "openchamber_render",
-        arguments: { action: "render.page", parameters: { title: "Release day", awaitAnswer: true, html: "<p>Which day should the release go out?</p><button class=\"oc-button\" onclick=\"openchamber.submit({ day: 'friday' }, 'Friday')\">Friday</button>" } },
+        name: "ohpichamber_render",
+        arguments: { action: "render.page", parameters: { title: "Release day", awaitAnswer: true, html: "<p>Which day should the release go out?</p><button class=\"oc-button\" onclick=\"ohpichamber.submit({ day: 'friday' }, 'Friday')\">Friday</button>" } },
       }],
     }],
     answer: "Releasing on the day you picked.\n",

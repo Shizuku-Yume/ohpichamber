@@ -1,7 +1,7 @@
 
 import type { ChatQuoteAnchor } from '@/lib/chatQuoteAnchor';
 
-const FRAME_SELECTION_EVENT = 'openchamber:frame-selection';
+const FRAME_SELECTION_EVENT = 'ohpichamber:frame-selection';
 
 export interface FrameRect {
     top: number;

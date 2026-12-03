@@ -24,7 +24,7 @@ on the source-control side (`lib/source-control/`).
 
 - The registry (`registry.ts`) mirrors the source-control provider registry: the
   server's descriptors (`TrackerAPI.providers()`), remembered per runtime in
-  `localStorage` (`openchamber.trackerProviders.v1`, at most 16 runtimes,
+  `localStorage` (`ohpichamber.trackerProviders.v1`, at most 16 runtimes,
   validated on read) for first paint, refreshed by `refreshTrackers` next to
   source-control auth, and reset by `runtimeEndpointReset.ts`. A failed refresh
   keeps the held list (`stale`) and is `error` only with nothing to show, which
@@ -65,7 +65,7 @@ on the source-control side (`lib/source-control/`).
 - The server's tracker list changes while the app runs: an extension that
   serves a tracker is approved, paused, removed, or connects its first server
   (which fixes its link patterns). The server announces each with
-  `openchamber:tracker-providers-changed` on the event stream, and
+  `ohpichamber:tracker-providers-changed` on the event stream, and
   `useTrackerProviderSync` (mounted once per surface through
   `useHostInvalidationSync` in `App` and `MobileApp`) answers it, and the
   stream's reconnect, with `refreshTrackers`, so the registry and every
@@ -201,6 +201,6 @@ generic `{provider}` keys.
 
 ### Why desktop session links use the local HTTP origin
 
-The packaged desktop UI uses `openchamber-ui://`, which a browser opening a
+The packaged desktop UI uses `ohpichamber-ui://`, which a browser opening a
 tracker comment cannot load. Session posts supply the local server's HTTP
 origin, and the server posts only when that origin is reachable publicly.

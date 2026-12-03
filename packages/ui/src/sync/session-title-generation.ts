@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { normalizePath } from '@/lib/pathNormalization';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { NativeTitleTurn } from './session-title-context';
 
 type TitleTarget = { runtimeKey: string; directory: string; sessionId: string };

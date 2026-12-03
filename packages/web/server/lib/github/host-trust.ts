@@ -9,8 +9,8 @@ import { z } from 'zod';
 import { createSourceControlAuthStore } from '../source-control/auth-storage.js';
 import { ghConfigDir } from './gh-config.js';
 
-const dataDir = () => process.env.OPENCHAMBER_DATA_DIR
-  ? resolve(process.env.OPENCHAMBER_DATA_DIR)
+const dataDir = () => process.env.OHPICHAMBER_DATA_DIR
+  ? resolve(process.env.OHPICHAMBER_DATA_DIR)
   : join(homedir(), '.config', 'ohpichamber');
 
 const normalizeHost = (value: string | null | undefined) => String(value ?? '').trim().toLowerCase();

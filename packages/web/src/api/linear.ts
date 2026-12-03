@@ -28,8 +28,8 @@ import type {
   LinearWorkflowState,
   LinearUserSummary,
   LinearWorkspaceSummary,
-} from '@openchamber/ui/lib/api/types';
-import { runtimeFetch } from '@openchamber/ui/lib/runtime-fetch';
+} from '@ohpichamber/ui/lib/api/types';
+import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
 
 
 type LinearJson = {

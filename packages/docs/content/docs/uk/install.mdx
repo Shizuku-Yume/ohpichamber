@@ -18,7 +18,7 @@ description: Встановіть OhPiChamber для десктопа, вебу 
 | Платформа | Файл або образ |
 | --- | --- |
 | Linux x64 (настільний застосунок) | `OhPiChamber-<version>-linux-x86_64.AppImage` |
-| Linux x64 (автономний вебсервер) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) |
+| Linux x64 (автономний вебсервер) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) з `ohpichamber-agent-runtime-<version>-linux-x64.tar.gz` |
 | Windows | Інсталятор: `OhPiChamber-<version>-win-<arch>.exe`; теки для тестування портативної версії: `win-unpacked/` (x64), `win-arm64-unpacked/` (arm64) |
 | Android | `OhPiChamber-<version>-<build>-android.apk` |
 | Docker `linux/amd64` | Локальний образ, зібраний Docker Compose (`Dockerfile`) |
@@ -57,7 +57,7 @@ bun run --cwd packages/electron package --win --dir
 
 ## Веб + PWA
 
-Для роботи сервера OhPiChamber необхідно задовольнити попередні вимоги: Node.js 24.14+ для шлюзу хоста, Bun 1.3.14+ у PATH для служби агентів та git.
+Для роботи OhPiChamber потрібні Node.js 24.14+ для шлюзу хоста та git. CLI має власні Bun і OMP.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
@@ -65,6 +65,12 @@ ohpichamber --ui-password be-creative-here
 ```
 
 Відкрийте URL, який вивів CLI (зазвичай `http://localhost:3000`). Введіть свій пароль UI на екрані входу, щоб увійти. Після входу ви побачите список сесій OhPiChamber. Щоб він був під рукою, скористайтеся опцією «Install» в адресному рядку браузера й додайте його як застосунок.
+
+### Перший запуск завантажує середовище виконання агента
+
+Пакет npm не містить середовища виконання агента (Bun, OMP та їхніх нативних бібліотек), оскільки реєстр npm не приймає пакети такого розміру. Під час першого запуску сервера через `ohpichamber` CLI завантажує середовище виконання для вашої платформи з відповідного випуску на GitHub (близько 250 MB), перевіряє його за контрольною сумою, що постачається в пакеті, і зберігає в `~/.config/ohpichamber/agent-runtime/` (або в каталозі `OHPICHAMBER_DATA_DIR`). Надалі запуски використовують цю копію й не потребують мережі. Після оновлення наступний запуск завантажить середовище виконання нової версії та видалить старі копії, залишаючи одну попередню версію для сервера, який ще працює.
+
+Якщо завантаження не вдасться, CLI зупиниться й покаже URL, до якого звертався. На машині без доступу до GitHub завантажте `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz` із випуску вручну та перед запуском CLI вкажіть у змінній `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` шлях до цього файлу або URL `http(s)` на власному дзеркалі. Перевірка контрольної суми все одно виконується.
 
 ## Термінальна команда `omp`
 
@@ -78,7 +84,7 @@ ohpichamber --ui-password be-creative-here
 
 ## Docker
 
-На хості Docker з Linux x64 виконайте такі команди з локальної копії репозиторію. Спочатку задайте надійний пароль у змінній `OPENCHAMBER_UI_PASSWORD` і експортуйте її.
+На хості Docker з Linux x64 виконайте такі команди з локальної копії репозиторію. Спочатку задайте надійний пароль у змінній `OHPICHAMBER_UI_PASSWORD` і експортуйте її.
 
 Якщо Docker працює з правами root, перед запуском Compose створіть каталоги для монтування й передайте їх у власність користувачу контейнера (`1000:1000`):
 

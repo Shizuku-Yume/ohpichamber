@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { EntityIdSchema } from '@openchamber/agent-contract';
+import { EntityIdSchema } from '@ohpichamber/agent-contract';
 import type { StreamSocket } from './contracts.js';
 import type { GlobalMessageStreamHub } from './global-hub.js';
 import { sendMessageStreamWsFrame, sendSerializedMessageStreamWsFrame } from './protocol.js';

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getProviderDefinition, getOAuthProvider, getOAuthProviders, type OAuthCredentials, type OAuthController } from '@oh-my-pi/pi-ai';
 import type { AuthStorage } from '@oh-my-pi/pi-coding-agent/session/auth-storage';
-import { ProviderOAuthMethodsSchema, ProviderOAuthRequestSchema, ProviderOAuthResultSchema, type ProviderOAuthMethods, type ProviderOAuthRequest, type ProviderOAuthResult } from '@openchamber/agent-contract';
+import { ProviderOAuthMethodsSchema, ProviderOAuthRequestSchema, ProviderOAuthResultSchema, type ProviderOAuthMethods, type ProviderOAuthRequest, type ProviderOAuthResult } from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 
 const OAuthCredentialsSchema: z.ZodType<OAuthCredentials> = z.object({

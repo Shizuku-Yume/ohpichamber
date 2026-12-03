@@ -1,4 +1,4 @@
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import type { I18nKey, I18nParams } from '@/lib/i18n';
 import { extractTerminalContexts } from '@/lib/messages/terminalContext';
 

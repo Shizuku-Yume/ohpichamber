@@ -11,7 +11,7 @@ import { useConfigStore } from '@/stores/useConfigStore';
 import { useUsageStatsStore } from '@/components/views/usage/usageStatsStore';
 import { updateDesktopSettings } from '@/lib/persistence';
 import { useI18n } from '@/lib/i18n';
-import type { UsageProvider } from '@openchamber/agent-contract';
+import type { UsageProvider } from '@ohpichamber/agent-contract';
 import { SETTINGS_SECTION_TITLE_CLASS, SETTINGS_SELECT_TRIGGER_CLASS } from '@/components/sections/shared/SettingsSection';
 import { buildUsageProviderRows } from './usageProviderRows';
 

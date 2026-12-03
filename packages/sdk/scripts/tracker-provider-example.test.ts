@@ -7,7 +7,7 @@ import { startExampleService } from './fixtures/example-service';
 import { startTrackerServer, type TrackerServer } from '../examples/tracker-provider/tracker-server';
 import { trackerProviderSchemasV1 as schemas } from '../src/service-provider-schemas';
 import {
-  OPENCHAMBER_HOST_CALLBACK_URL,
+  OHPICHAMBER_HOST_CALLBACK_URL,
   SOURCE_CONTROL_OUTBOUND_METHODS,
   TRACKER_OUTBOUND_PATH,
   TRACKER_PROVIDER_PATH,
@@ -17,8 +17,8 @@ import {
   type TrackerProviderMethod,
 } from '../src/service-providers';
 
-// Runs the checked-in service bundle the way OpenChamber does: a loopback
-// port and bearer, a callback listener that plays OpenChamber's outbound proxy
+// Runs the checked-in service bundle the way OhPiChamber does: a loopback
+// port and bearer, a callback listener that plays OhPiChamber's outbound proxy
 // (handle → server origin, token and allowed methods), and the example's fake
 // tracker behind it.
 
@@ -61,7 +61,7 @@ beforeAll(async () => {
     entry: serviceEntry,
     token: serviceToken,
     env: {
-      [OPENCHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${callback.port}`,
+      [OHPICHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${callback.port}`,
     },
   }));
 });
@@ -78,10 +78,10 @@ type CallOptions<M extends TrackerProviderMethod> = {
   token: string | null;
   account?: { id: string; login: string | null } | null;
   input?: TrackerProviderInputs[M];
-  /** What the handle may send; OpenChamber's rule unless a test overrides it. */
+  /** What the handle may send; OhPiChamber's rule unless a test overrides it. */
   methods?: readonly string[];
 };
-/** One forwarded call with a fresh handle, the way OpenChamber mints one per call. */
+/** One forwarded call with a fresh handle, the way OhPiChamber mints one per call. */
 const call = async <M extends TrackerProviderMethod>(method: M, { token, account = null, input, methods }: CallOptions<M>) => {
   const handle = randomBytes(16).toString('base64url');
   handles.set(handle, { origin: tracker.origin, token, methods: methods ?? (isTrackerProviderWriteMethod(method) ? SOURCE_CONTROL_OUTBOUND_METHODS : READ_ONLY) });
@@ -98,7 +98,7 @@ const call = async <M extends TrackerProviderMethod>(method: M, { token, account
   }
 };
 
-/** A call as the connected account that must succeed; its `data` parsed the way OpenChamber parses it. */
+/** A call as the connected account that must succeed; its `data` parsed the way OhPiChamber parses it. */
 const read = async <M extends TrackerProviderMethod>(method: M, input: TrackerProviderInputs[M]) => {
   const result = await call(method, { token: 'demo', account: ACCOUNT, input });
   if (!result.ok) throw new Error(`${method} failed: ${result.error.message}`);
@@ -177,7 +177,7 @@ describe('tracker provider example', () => {
   });
 
   test('posts a session comment on an item, and none on an identifier the server does not know', async () => {
-    const body = 'OpenChamber session started: http://127.0.0.1:3000/?session=ses_1';
+    const body = 'OhPiChamber session started: http://127.0.0.1:3000/?session=ses_1';
     const { comment } = await read('comments.create', { identifier: 'TEA-2', body });
     expect(comment).toEqual({ id: expect.stringMatching(/^c-\d+$/) });
     expect(tracker.state.items.find((candidate) => candidate.key === 'TEA-2')?.comments).toEqual([

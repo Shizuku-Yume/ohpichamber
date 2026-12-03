@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { IncomingMessage } from 'node:http';
-import { ShellSnapshotSchema, type RunningShell, type ShellSnapshot } from '@openchamber/agent-contract';
+import { ShellSnapshotSchema, type RunningShell, type ShellSnapshot } from '@ohpichamber/agent-contract';
 import type { WorkerOperationResult } from '../protocol.ts';
 import { ShellCoordinator, type ShellWorkerPort } from './shell.ts';
 import type { RegisteredWorkerInfo } from './workers.ts';

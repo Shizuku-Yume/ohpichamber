@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { OpenChamberControlError } from '../openchamber-control/error.js';
+import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import { SERVICE_MARKS_MAX, SERVICE_MARK_RATE_MAX } from 'ohpichamber-sdk';
 
 import { enterpriseBlockedCapabilities } from './enterprise.js';
@@ -76,7 +76,7 @@ describe('service host calls', () => {
 
   test('tells the service why a call was refused', async () => {
     const { call, control } = harness();
-    control.execute.mockRejectedValueOnce(new OpenChamberControlError('This folder is not trusted', 403));
+    control.execute.mockRejectedValueOnce(new OhPiChamberControlError('This folder is not trusted', 403));
     expect(await call('sessions.start', { prompt: 'go' })).toMatchObject({ status: 403, body: { error: { message: 'This folder is not trusted' } } });
   });
 
@@ -237,7 +237,7 @@ describe('acting for the user', () => {
 
   test('an answer to a request that already settled says so', async () => {
     const { call, control } = harness(answering());
-    control.answerPermission.mockRejectedValueOnce(new OpenChamberControlError('This request is no longer waiting for an answer', 404));
+    control.answerPermission.mockRejectedValueOnce(new OhPiChamberControlError('This request is no longer waiting for an answer', 404));
     expect(await call('sessions.answerPermission', { sessionId: 'ses_1', requestId: 'per_1', decision: 'allow' }))
       .toMatchObject({ status: 404, body: { error: { message: 'This request is no longer waiting for an answer' } } });
   });

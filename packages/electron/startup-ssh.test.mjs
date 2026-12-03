@@ -45,7 +45,7 @@ test('native windows retain a failed SSH startup fallback without changing serve
     for (const scenario of ['fallback', 'remote', 'environment']) {
       const result = spawnSync(process.execPath, [
         '--import', new URL('../web/scripts/register-server-sources.mjs', import.meta.url).href,
-        '--conditions=openchamber-source', '--input-type=module',
+        '--conditions=ohpichamber-source', '--input-type=module',
         '--eval', `await (${runNativeWindowScenario.toString()})(${JSON.stringify({ bundled, scenario, mainUrl: new URL('./main.mjs', import.meta.url).href, edgeUrl: new URL('./test-support/native-electron.mjs', import.meta.url).href })})`,
       ], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
       assert.equal(result.status, 0, `${scenario}, bundled=${bundled}\n${result.stdout}\n${result.stderr}`);
@@ -63,18 +63,18 @@ async function runNativeWindowScenario({ bundled, scenario, mainUrl, edgeUrl }) 
   process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
   const host = { id: 'ssh-1', label: 'SSH', url: 'http://127.0.0.1:43001/', clientToken: 'fixture-ssh', requestHeaders: { 'X-Fixture-Ssh': 'remote' } };
   const settings = { desktopDefaultHostId: scenario === 'environment' ? 'local' : host.id, desktopHosts: [host], desktopSshInstances: scenario === 'fallback' ? [{ id: host.id }] : [], desktopLocalClientToken: 'fixture-local' };
-  process.env.OPENCHAMBER_DATA_DIR = dir;
+  process.env.OHPICHAMBER_DATA_DIR = dir;
   process.resourcesPath = dir;
-  process.env.OPENCHAMBER_ELECTRON_DEV = '1';
-  process.env.OPENCHAMBER_ELECTRON_USE_BUNDLED_UI = '0';
-  process.env.OPENCHAMBER_HMR_API_PORT = '3901';
-  process.env.OPENCHAMBER_HMR_UI_PORT = '5173';
+  process.env.OHPICHAMBER_ELECTRON_DEV = '1';
+  process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI = '0';
+  process.env.OHPICHAMBER_HMR_API_PORT = '3901';
+  process.env.OHPICHAMBER_HMR_UI_PORT = '5173';
   process.env.SHELL = '/bin/false';
-  process.env.OPENCHAMBER_SKIP_LOCAL_SERVER = scenario === 'environment' ? '1' : '0';
-  process.env.OPENCHAMBER_SERVER_URL = scenario === 'environment' ? 'https://remote.example.test/chamber' : '';
+  process.env.OHPICHAMBER_SKIP_LOCAL_SERVER = scenario === 'environment' ? '1' : '0';
+  process.env.OHPICHAMBER_SERVER_URL = scenario === 'environment' ? 'https://remote.example.test/chamber' : '';
   writeFileSync(`${dir}/settings.json`, JSON.stringify(settings));
   const ready = Promise.withResolvers();
-  const fetch = async () => new Response(JSON.stringify({ capabilities: ['api.runtime-url.v1'], openchamberVersion: '2.7.2' }), { headers: { 'content-type': 'application/json' } });
+  const fetch = async () => new Response(JSON.stringify({ capabilities: ['api.runtime-url.v1'], ohpichamberVersion: '2.7.2' }), { headers: { 'content-type': 'application/json' } });
   const { app, windows, handlers } = installNativeElectron({
     directory: dir, fetch, app: { whenReady: () => ready.promise },
   });
@@ -84,9 +84,9 @@ async function runNativeWindowScenario({ bundled, scenario, mainUrl, edgeUrl }) 
       return [arg.slice(0, separator), arg.slice(separator + 1)];
     }));
     return {
-      apiBaseUrl: args.get('--openchamber-api-base-url'),
-      clientToken: args.get('--openchamber-client-token'),
-      requestHeaders: JSON.parse(args.get('--openchamber-runtime-headers')),
+      apiBaseUrl: args.get('--ohpichamber-api-base-url'),
+      clientToken: args.get('--ohpichamber-client-token'),
+      requestHeaders: JSON.parse(args.get('--ohpichamber-runtime-headers')),
     };
   };
   const reopen = async () => {
@@ -98,7 +98,7 @@ async function runNativeWindowScenario({ bundled, scenario, mainUrl, edgeUrl }) 
   };
   const newWindow = async (window) => {
     const count = windows.length;
-    await handlers.get('openchamber:invoke')({ sender: window.webContents }, 'desktop_new_window');
+    await handlers.get('ohpichamber:invoke')({ sender: window.webContents }, 'desktop_new_window');
     assert.equal(windows.length, count + 1);
     return windows.at(-1);
   };
@@ -108,7 +108,7 @@ async function runNativeWindowScenario({ bundled, scenario, mainUrl, edgeUrl }) 
     // Activation joins startup, then a second activation opens a fresh window.
     await Promise.all(app.listeners('activate').map((listener) => listener()));
     assert.ok(windows[0]?.url);
-    process.env.OPENCHAMBER_ELECTRON_USE_BUNDLED_UI = bundled ? '1' : '0';
+    process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI = bundled ? '1' : '0';
     const reopened = await reopen();
     const expected = scenario === 'fallback'
       ? { apiBaseUrl: 'http://127.0.0.1:3901', clientToken: 'fixture-local', requestHeaders: {} }
@@ -117,7 +117,7 @@ async function runNativeWindowScenario({ bundled, scenario, mainUrl, edgeUrl }) 
         : { apiBaseUrl: 'https://remote.example.test/chamber', clientToken: '', requestHeaders: {} };
     assert.deepEqual(runtimeOf(reopened), expected);
     if (scenario !== 'environment' || bundled) {
-      assert.equal(reopened.url, bundled ? 'openchamber-ui://app/index.html' : expected.apiBaseUrl);
+      assert.equal(reopened.url, bundled ? 'ohpichamber-ui://app/index.html' : expected.apiBaseUrl);
     }
     if (scenario !== 'environment') {
       const additional = await newWindow(reopened);
@@ -133,7 +133,7 @@ async function runNativeWindowScenario({ bundled, scenario, mainUrl, edgeUrl }) 
       const remote = await reopen();
       const remoteRuntime = { apiBaseUrl: otherHost.url, clientToken: otherHost.clientToken, requestHeaders: otherHost.requestHeaders };
       assert.deepEqual(runtimeOf(remote), remoteRuntime);
-      assert.equal(remote.url, bundled ? 'openchamber-ui://app/index.html' : otherHost.url);
+      assert.equal(remote.url, bundled ? 'ohpichamber-ui://app/index.html' : otherHost.url);
       const additional = await newWindow(remote);
       assert.deepEqual(runtimeOf(additional), remoteRuntime);
       assert.equal(additional.url, remote.url);

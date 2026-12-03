@@ -1,7 +1,7 @@
 import { parseMetadata } from '@/lib/metadataParse';
 import { DEFAULT_PIN_LIST } from '@/lib/sidebarSections';
 import { z } from 'zod';
-import type { Session, SessionMetadata as Metadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata as Metadata } from '@ohpichamber/agent-contract';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { normalizePath } from '@/lib/pathNormalization';
 
@@ -43,19 +43,19 @@ const directPinSchema = z.object({ isPinned: z.boolean().optional() });
 export const isSessionPinnedInMetadata = (session: Session | null | undefined): boolean => (
  directPinSchema.safeParse(session).data?.isPinned === true
  || Boolean(session?.metadata?.isPinned)
- || Boolean(session?.metadata?.openchamber?.pinned)
+ || Boolean(session?.metadata?.ohpichamber?.pinned)
 );
 
 export function withSessionPinned(metadata: Metadata, pinned: boolean, now: number, list: string | null = null): Metadata {
- const currentPin = metadata.openchamber?.pinned;
+ const currentPin = metadata.ohpichamber?.pinned;
  const isPinned = Boolean(metadata.isPinned || currentPin);
  if (!pinned) {
   if (!isPinned) return metadata;
-  const nextOc = { ...(metadata.openchamber ?? {}) };
+  const nextOc = { ...(metadata.ohpichamber ?? {}) };
   delete nextOc.pinned;
   const next: Metadata = {
    ...metadata,
-   openchamber: nextOc,
+   ohpichamber: nextOc,
   };
   delete next.isPinned;
   return next;
@@ -66,17 +66,17 @@ export function withSessionPinned(metadata: Metadata, pinned: boolean, now: numb
  return {
   ...metadata,
   isPinned: true,
-  openchamber: {
-   ...(metadata.openchamber ?? {}),
+  ohpichamber: {
+   ...(metadata.ohpichamber ?? {}),
    pinned: nextList ? { at, list: nextList } : { at },
   },
  };
 }
 
-const pinnedSchema = z.object({ openchamber: z.object({ pinned: z.object({ at: z.number(), list: z.string().min(1).optional() }) }) });
+const pinnedSchema = z.object({ ohpichamber: z.object({ pinned: z.object({ at: z.number(), list: z.string().min(1).optional() }) }) });
 
 export const getSessionPinList = (session: Session | null | undefined): string | null => {
  const parsed = parseMetadata(pinnedSchema, session?.metadata);
  if (!parsed.success) return null;
- return parsed.data.openchamber.pinned.list ?? DEFAULT_PIN_LIST;
+ return parsed.data.ohpichamber.pinned.list ?? DEFAULT_PIN_LIST;
 };

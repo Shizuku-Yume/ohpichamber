@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus, SteerAck } from '@openchamber/agent-contract';
+import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus, SteerAck } from '@ohpichamber/agent-contract';
 import { escapeAttribute } from '../dispatch-results/runtime.js';
 import { retainSessions } from '../canonical-session-state.js';
 import { isTrackedItemInput, parseTrackedItem, threadInstance, trackedItemKey } from '../tracked-items/items.js';
 import type { ServerTrackedItemState, TrackedItem, TrackedItemReaders, TrackedThread } from '../tracked-items/contracts.js';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -102,7 +102,7 @@ export interface PrWatchSnapshot {
 }
 
 export interface PrWatchUpdatedEvent {
-  type: 'openchamber:pr-watch.updated';
+  type: 'ohpichamber:pr-watch.updated';
   properties: {
     revision: number;
     sessionID: string;
@@ -288,7 +288,7 @@ const buildWakeMessage = (watch: PrWatchRecord, wake: PrWatchWake): string => {
   const next = finished
     ? 'There is nothing more to wait for.'
     : 'You are no longer watching it. Read what changed and act on it; call pr.watch again when you need to wait for it once more.';
-  return `<openchamber-pull-request url="${escapeAttribute(watch.url)}" number="${number}">\nPull request #${number}: ${changes.join('; ')}.\n${next}\n</openchamber-pull-request>`;
+  return `<ohpichamber-pull-request url="${escapeAttribute(watch.url)}" number="${number}">\nPull request #${number}: ${changes.join('; ')}.\n${next}\n</ohpichamber-pull-request>`;
 };
 
 const statusOf = (watch: PrWatchRecord): PrWatchStatus => {
@@ -399,7 +399,7 @@ export function createPrWatchRuntime({
     revision += 1;
     const watch = watches.get(sessionID) ?? null;
     broadcastUiEvent?.({
-      type: 'openchamber:pr-watch.updated',
+      type: 'ohpichamber:pr-watch.updated',
       properties: { revision, sessionID, watch: watch ? toPublicWatch(watch) : null },
     });
     return persist();

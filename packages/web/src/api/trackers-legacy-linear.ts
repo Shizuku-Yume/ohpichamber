@@ -11,7 +11,7 @@ import type {
   TrackerPerson,
   TrackerPriority,
   TrackerProviderId,
-} from '@openchamber/ui/lib/api/types';
+} from '@ohpichamber/ui/lib/api/types';
 import {
   disconnected,
   preferencesSchema,
@@ -20,7 +20,7 @@ import {
   type TrackerFetch,
   type TrackerRequest,
 } from './trackers-schemas';
-import { linearStateCategory } from '@openchamber/ui/lib/trackers/legacyLinear';
+import { linearStateCategory } from '@ohpichamber/ui/lib/trackers/legacyLinear';
 
 export const BUILT_IN_LINEAR_TRACKER: TrackerDescriptor = {
   id: 'linear',

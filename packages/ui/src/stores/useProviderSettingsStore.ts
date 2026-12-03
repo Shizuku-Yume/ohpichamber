@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import type { ModelCatalog, ProviderCatalog } from '@openchamber/agent-contract';
+import type { ModelCatalog, ProviderCatalog } from '@ohpichamber/agent-contract';
 import { canonicalClient, type CanonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { emitConfigChange } from '@/lib/configSync';

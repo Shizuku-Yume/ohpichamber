@@ -33,10 +33,10 @@ describe('buildRuntimeFetchUrl', () => {
       configureRuntimeUrlResolver({ apiBaseUrl: 'https://api.example' });
       Object.defineProperty(globalThis, 'window', {
         configurable: true,
-        value: { location: { origin: 'openchamber-ui://app', href: 'openchamber-ui://app/index.html' } },
+        value: { location: { origin: 'ohpichamber-ui://app', href: 'ohpichamber-ui://app/index.html' } },
       });
 
-      expect(buildRuntimeFetchUrl('openchamber-ui://app/api/config/settings')).toBe('https://api.example/api/config/settings');
+      expect(buildRuntimeFetchUrl('ohpichamber-ui://app/api/config/settings')).toBe('https://api.example/api/config/settings');
       expect(buildRuntimeFetchUrl('https://external.example/api/config/settings')).toBe('https://external.example/api/config/settings');
     } finally {
       setRuntimeUrlResolver(previous);
@@ -51,7 +51,7 @@ describe('addRuntimeProxyHeaders', () => {
   test('bypasses the ngrok browser interstitial for official ngrok hosts', () => {
     const headers = addRuntimeProxyHeaders('https://demo.ngrok-free.app/health', new Headers());
 
-    expect(headers.get('ngrok-skip-browser-warning')).toBe('openchamber');
+    expect(headers.get('ngrok-skip-browser-warning')).toBe('ohpichamber');
   });
 
   test('does not add proxy headers to non-ngrok or lookalike hosts', () => {
@@ -73,7 +73,7 @@ describe('runtimeFetch transport contract', () => {
 
       await runtimeFetch('/health');
 
-      expect(capturedHeaders.get('ngrok-skip-browser-warning')).toBe('openchamber');
+      expect(capturedHeaders.get('ngrok-skip-browser-warning')).toBe('ohpichamber');
     } finally {
       setRuntimeUrlResolver(previous);
       globalThis.fetch = originalFetch;
@@ -301,15 +301,15 @@ describe('runtimeFetch read coalescing', () => {
     try {
       configureRuntimeUrlResolver({ apiBaseUrl: 'https://api.example' });
       globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
-        const directory = new Headers(init?.headers).get('x-openchamber-directory') ?? '';
+        const directory = new Headers(init?.headers).get('x-ohpichamber-directory') ?? '';
         seen.push(directory);
         await new Promise((r) => setTimeout(r, 20));
         return new Response(JSON.stringify({ directory }), { status: 200, headers: { 'content-type': 'application/json' } });
       }) as typeof fetch;
 
       const [a, b] = await Promise.all([
-        runtimeFetch('/api/config', { headers: { 'x-openchamber-directory': encodeURIComponent('/repo/a') } }),
-        runtimeFetch('/api/config', { headers: { 'x-openchamber-directory': encodeURIComponent('/repo/b') } }),
+        runtimeFetch('/api/config', { headers: { 'x-ohpichamber-directory': encodeURIComponent('/repo/a') } }),
+        runtimeFetch('/api/config', { headers: { 'x-ohpichamber-directory': encodeURIComponent('/repo/b') } }),
       ]);
 
       expect(seen).toHaveLength(2);
@@ -406,17 +406,17 @@ describe('runtimeFetch header sanitization', () => {
 
   test('sanitizeHeadersForBrowser leaves Latin-1 directory hints unchanged', () => {
     const path = 'C:\\work\\foo%20bar';
-    const result = sanitizeHeadersForBrowser({ 'x-openchamber-directory': path });
+    const result = sanitizeHeadersForBrowser({ 'x-ohpichamber-directory': path });
     expect(result).toBeFalsy();
   });
 
   test('sanitizeHeadersForBrowser encodes non-Latin-1 directory hints with marker', () => {
     const path = 'D:\\文件夹';
-    const result = sanitizeHeadersForBrowser({ 'x-openchamber-directory': path });
+    const result = sanitizeHeadersForBrowser({ 'x-ohpichamber-directory': path });
     expect(result).toBeTruthy();
     const encoded = Object.fromEntries(result!);
-    expect(encoded['x-openchamber-directory']).toBe(encodeURIComponent(path));
-    expect(encoded['x-openchamber-directory-encoding']).toBe('uri');
+    expect(encoded['x-ohpichamber-directory']).toBe(encodeURIComponent(path));
+    expect(encoded['x-ohpichamber-directory-encoding']).toBe('uri');
   });
 
   test('sanitizeHeadersForBrowser returns undefined for empty/undefined input', () => {
@@ -455,15 +455,15 @@ describe('runtimeFetch header sanitization', () => {
       }) as typeof fetch;
 
       await runtimeFetch('/api/config/providers', {
-        headers: { 'x-openchamber-directory': 'D:\\文件夹' },
+        headers: { 'x-ohpichamber-directory': 'D:\\文件夹' },
       });
 
       expect(calls).toHaveLength(1);
-      const encoded = calls[0].headers.get('x-openchamber-directory');
+      const encoded = calls[0].headers.get('x-ohpichamber-directory');
       expect(encoded).not.toBe('D:\\文件夹');
       // decodeURIComponent round-trips back to original
       expect(decodeURIComponent(encoded!)).toBe('D:\\文件夹');
-      expect(calls[0].headers.get('x-openchamber-directory-encoding')).toBe('uri');
+      expect(calls[0].headers.get('x-ohpichamber-directory-encoding')).toBe('uri');
     } finally {
       setRuntimeUrlResolver(previous);
       Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
@@ -485,8 +485,8 @@ describe('runtimeFetch addresses isolated spaces', () => {
       lastHeaders = request.headers;
       seen = {
         url: target instanceof Request ? target.url : target.toString(),
-        directory: request.headers.get('x-openchamber-directory'),
-        encoding: request.headers.get('x-openchamber-directory-encoding'),
+        directory: request.headers.get('x-ohpichamber-directory'),
+        encoding: request.headers.get('x-ohpichamber-directory-encoding'),
       };
       return new Response('{}', { status: 200 });
     }) as typeof fetch;
@@ -501,7 +501,7 @@ describe('runtimeFetch addresses isolated spaces', () => {
   test('leaves the path of a request that names a space directory as it is: the server reads the directory', async () => {
     const query = `/api/git/status?directory=${encodeURIComponent(REPO)}`;
     expect(await capture(query)).toEqual({ url: query, directory: null, encoding: null });
-    expect((await capture('/api/fs/list', { headers: { 'x-openchamber-directory': REPO } })).url).toBe('/api/fs/list');
+    expect((await capture('/api/fs/list', { headers: { 'x-ohpichamber-directory': REPO } })).url).toBe('/api/fs/list');
     expect((await capture('/api/fs/raw', { query: { path: '/x', directory: REPO } })).url)
       .toBe(`/api/fs/raw?path=%2Fx&directory=${encodeURIComponent(REPO)}`);
   });
@@ -514,11 +514,11 @@ describe('runtimeFetch addresses isolated spaces', () => {
     // A caller's own headers stay beside it, in any shape.
     await capture('/api/terminal/create', { method: 'POST', headers: [['Content-Type', 'application/json']], body: '{}', directory: REPO });
     expect(lastHeaders.get('content-type')).toBe('application/json');
-    expect(lastHeaders.get('x-openchamber-directory')).toBe(encodeURIComponent(REPO));
+    expect(lastHeaders.get('x-ohpichamber-directory')).toBe(encodeURIComponent(REPO));
   });
 
   test('leaves a directory header the caller set itself, so a request naming two directories reaches the server as it is', async () => {
-    expect(await capture('/api/fs/list', { headers: { 'x-openchamber-directory': '/home/me/repo' }, directory: REPO }))
+    expect(await capture('/api/fs/list', { headers: { 'x-ohpichamber-directory': '/home/me/repo' }, directory: REPO }))
       .toEqual({ url: '/api/fs/list', directory: '/home/me/repo', encoding: null });
     const originalWindow = globalThis.window;
     Object.defineProperty(globalThis, 'window', {
@@ -527,7 +527,7 @@ describe('runtimeFetch addresses isolated spaces', () => {
     });
     try {
       // Caller builds a Request on the page's own origin, with its header URI-encoded.
-      const sdk = new Request('http://localhost:3000/api/session', { headers: { 'x-openchamber-directory': encodeURIComponent(REPO) } });
+      const sdk = new Request('http://localhost:3000/api/session', { headers: { 'x-ohpichamber-directory': encodeURIComponent(REPO) } });
       expect(await capture(sdk, { directory: `/spaces/${SPACE}/other` }))
         .toEqual({ url: 'http://localhost:3000/api/session', directory: encodeURIComponent(REPO), encoding: null });
     } finally {

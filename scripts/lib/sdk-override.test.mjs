@@ -20,7 +20,7 @@ const write = (directory, manifest) => writeFileSync(path.join(directory, 'packa
 test('writes a forward-slash file: override for a Windows path into an empty manifest', () => {
   withDirectory((directory) => {
     write(directory, {});
-    pointSdkAtArchive(directory, 'C:\\Users\\dev\\openchamber\\openchamber-sdk-1.24.2.tgz');
+    pointSdkAtArchive(directory, 'C:\\Users\\dev\\ohpichamber\\ohpichamber-sdk-1.24.2.tgz');
     assert.deepEqual(read(directory), {
       overrides: { 'ohpichamber-sdk': 'file:C:/Users/dev/openchamber/openchamber-sdk-1.24.2.tgz' },
     });
@@ -30,20 +30,20 @@ test('writes a forward-slash file: override for a Windows path into an empty man
 test('creates the manifest when the directory has none', () => {
   withDirectory((directory) => {
     const nested = path.join(directory, 'global');
-    pointSdkAtArchive(nested, '/repo/openchamber-sdk-1.24.2.tgz');
-    assert.equal(read(nested).overrides['ohpichamber-sdk'], 'file:/repo/openchamber-sdk-1.24.2.tgz');
+    pointSdkAtArchive(nested, '/repo/ohpichamber-sdk-1.24.2.tgz');
+    assert.equal(read(nested).overrides['ohpichamber-sdk'], 'file:/repo/ohpichamber-sdk-1.24.2.tgz');
   });
 });
 
 test('restoring removes only its own override and keeps dependencies added meanwhile', () => {
   withDirectory((directory) => {
     write(directory, { dependencies: { other: '1.0.0' }, overrides: { other: '1.0.1' } });
-    const restore = pointSdkAtArchive(directory, '/repo/openchamber-sdk-1.24.2.tgz');
+    const restore = pointSdkAtArchive(directory, '/repo/ohpichamber-sdk-1.24.2.tgz');
     // What `bun add -g` does to the manifest between the two calls.
-    write(directory, { ...read(directory), dependencies: { other: '1.0.0', 'ohpichamber': '/repo/openchamber-web-1.24.2.tgz' } });
+    write(directory, { ...read(directory), dependencies: { other: '1.0.0', 'ohpichamber': '/repo/ohpichamber-web-1.24.2.tgz' } });
     restore();
     assert.deepEqual(read(directory), {
-      dependencies: { other: '1.0.0', 'ohpichamber': '/repo/openchamber-web-1.24.2.tgz' },
+      dependencies: { other: '1.0.0', 'ohpichamber': '/repo/ohpichamber-web-1.24.2.tgz' },
       overrides: { other: '1.0.1' },
     });
   });

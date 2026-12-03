@@ -9,7 +9,7 @@ describe('useNativePushRegistration push key contract', () => {
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
       value: {
-        __OPENCHAMBER_PUSH_KEY__: undefined,
+        __OHPICHAMBER_PUSH_KEY__: undefined,
         Capacitor: {
           getPlatform: () => 'ios',
         },
@@ -53,16 +53,16 @@ describe('useNativePushRegistration push key contract', () => {
   });
 
   describe('getPushKey acquisition', () => {
-    test('obtains valid key injected on iOS window.__OPENCHAMBER_PUSH_KEY__', async () => {
+    test('obtains valid key injected on iOS window.__OHPICHAMBER_PUSH_KEY__', async () => {
       const iosKey = 'b3BlbmNoYW1iZXItcHVzaC1zZWFsLWtleS0zMi1ieXRlcw=='.slice(0, 43) + '=';
-      window.__OPENCHAMBER_PUSH_KEY__ = iosKey;
+      window.__OHPICHAMBER_PUSH_KEY__ = iosKey;
 
       const result = await getPushKey();
       expect(result).toBe(iosKey);
     });
 
     test('ignores invalid key injected on iOS window and falls back safely', async () => {
-      window.__OPENCHAMBER_PUSH_KEY__ = 'invalid-short-key';
+      window.__OHPICHAMBER_PUSH_KEY__ = 'invalid-short-key';
 
       // Plugin rejection or missing on iOS defaults to undefined
       const result = await getPushKey();
@@ -70,7 +70,7 @@ describe('useNativePushRegistration push key contract', () => {
     });
 
     test('returns undefined when neither iOS injection nor Android plugin provides a key', async () => {
-      window.__OPENCHAMBER_PUSH_KEY__ = undefined;
+      window.__OHPICHAMBER_PUSH_KEY__ = undefined;
 
       const result = await getPushKey();
       expect(result).toBeUndefined();

@@ -38,7 +38,7 @@ export const configurePackageBuild = ({
     || (env.APPLE_API_KEY && env.APPLE_API_KEY_ID && env.APPLE_API_ISSUER),
   );
 
-  if (env.OPENCHAMBER_REQUIRE_WINDOWS_SIGNING === '1') {
+  if (env.OHPICHAMBER_REQUIRE_WINDOWS_SIGNING === '1') {
     if (!hasWindowsSigning) {
       throw new Error(
         '[electron] Windows release signing is required, but signing material is missing. '
@@ -110,7 +110,7 @@ const run = () => {
 
   const { env, builderArgs, isWindows, isMac, hasWindowsSigning, hasMacSigning, hasAppleNotarization } = configured;
 
-  if (env.OPENCHAMBER_REQUIRE_WINDOWS_SIGNING === '1' || hasWindowsSigning) {
+  if (env.OHPICHAMBER_REQUIRE_WINDOWS_SIGNING === '1' || hasWindowsSigning) {
     console.log('[electron] Windows release signing enabled; packaging a signed installer.');
   } else if (isWindows) {
     console.log('[electron] Windows code signing disabled; building unsigned installer.');

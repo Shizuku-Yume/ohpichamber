@@ -15,7 +15,7 @@ The mark is upstream's open shell with OMP's π on its left face, the bar folded
 
 This fork ships a single release channel, so there is no second icon set: `packages/electron/resources/icons` is the only one.
 
-The macOS menu bar animation lives in `packages/electron/tray.mjs`; this module only draws its frames. `OpenChamberLogo.tsx` renders the in-app logo from the generated `openChamberLogoArt.ts` and owns its loading animation; the π stays still while the tiers light.
+The macOS menu bar animation lives in `packages/electron/tray.mjs`; this module only draws its frames. `OhPiChamberLogo.tsx` renders the in-app logo from the generated `ohPiChamberLogoArt.ts` and owns its loading animation; the π stays still while the tiers light.
 
 ## The π
 
@@ -36,8 +36,8 @@ Per drawing the π follows that drawing's paint:
 
 ## Invariants
 
-- Every logo file in the repository comes out of `generate.mjs`. A change to the mark is a change to `geometry.mjs` (and, for the pixel-art sizes, `raster.mjs`) and a run of `bun run brand:generate`, never an edit of an output. One exception: the iOS widgets draw the in-app logo in SwiftUI (`CubeLogoView` in `packages/mobile/ios/App/OpenChamberWidget/WidgetShared.swift`), by hand from the same numbers. A change to the in-app logo updates it in the same change; `--check` does not cover it.
-- The two HTML documents that show before React (the web `index.html` and the Electron splash in `early-startup.mjs`) and `OpenChamberLogo.tsx` draw the same in-app logo. The HTML documents carry it between `<!-- brand:flat-logo:start -->` and `<!-- brand:flat-logo:end -->`; the generator rewrites only that region.
+- Every logo file in the repository comes out of `generate.mjs`. A change to the mark is a change to `geometry.mjs` (and, for the pixel-art sizes, `raster.mjs`) and a run of `bun run brand:generate`, never an edit of an output. One exception: the iOS widgets draw the in-app logo in SwiftUI (`CubeLogoView` in `packages/mobile/ios/App/OhPiChamberWidget/WidgetShared.swift`), by hand from the same numbers. A change to the in-app logo updates it in the same change; `--check` does not cover it.
+- The two HTML documents that show before React (the web `index.html` and the Electron splash in `early-startup.mjs`) and `OhPiChamberLogo.tsx` draw the same in-app logo. The HTML documents carry it between `<!-- brand:flat-logo:start -->` and `<!-- brand:flat-logo:end -->`; the generator rewrites only that region.
 - The in-app logo is drawn in `currentColor` (or the splash stroke colour), never a fixed colour, so it follows every theme.
 - Text outputs are checked by `generate.test.mjs`; image bytes are not, because they depend on the libvips build.
 - The committed Android launcher layers, Android notification icon, iOS Control Center symbol and mobile `assets/icon-*.png` are brand outputs; `packages/mobile/ios/App/App/Assets.xcassets` (app icon, splash) belongs to the Capacitor shell and the app icon there is a placeholder, because the iOS target builds its icon from the Icon Composer document.

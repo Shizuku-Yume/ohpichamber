@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatModelRef, parseModelSelector, type Model } from '@openchamber/agent-contract';
+import { formatModelRef, parseModelSelector, type Model } from '@ohpichamber/agent-contract';
 import { ModelSelector } from '@/components/sections/agents/ModelSelector';
 import {
   SettingsFieldRow,

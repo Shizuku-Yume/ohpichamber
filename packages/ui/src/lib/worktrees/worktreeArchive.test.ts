@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { GitWorktreeRequestError, type GitWorktreeArchive } from '@/lib/api/types';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -230,7 +230,7 @@ describe('archiveWorktreeWork teardown', () => {
 
 describe('restoreArchivedWorktree reconciliation', () => {
   const archive: GitWorktreeArchive = {
-    id: 'a1', ref: 'refs/openchamber/archives/a1', commit: 'snapshot', head: 'head',
+    id: 'a1', ref: 'refs/ohpichamber/archives/a1', commit: 'snapshot', head: 'head',
     path: '/repo-feature', branch: 'feature', title: 'Feature', archivedAt: 1234,
     sessionIds: ['ses_1'], branchExists: true, sessionBinding: { status: 'bound' },
   };
@@ -298,11 +298,11 @@ describe('restoreArchivedWorktree reconciliation', () => {
   });
 
   test('a restore completed on an old runtime does not refresh the new runtime', async () => {
-    const runtimeWindow = window as typeof window & { __OPENCHAMBER_API_BASE_URL__?: string };
-    const previousUrl = runtimeWindow.__OPENCHAMBER_API_BASE_URL__;
+    const runtimeWindow = window as typeof window & { __OHPICHAMBER_API_BASE_URL__?: string };
+    const previousUrl = runtimeWindow.__OHPICHAMBER_API_BASE_URL__;
     const runtimeKey = getRuntimeKey();
     runRestore = async () => {
-      runtimeWindow.__OPENCHAMBER_API_BASE_URL__ = 'http://instance-b.test';
+      runtimeWindow.__OHPICHAMBER_API_BASE_URL__ = 'http://instance-b.test';
       expect(getRuntimeKey()).not.toBe(runtimeKey);
       return { id: 'a1', conflicts: false };
     };
@@ -310,7 +310,7 @@ describe('restoreArchivedWorktree reconciliation', () => {
       await restoreArchivedWorktree({ project, archive: { ...archive, sessionIds: [] } });
       expect(discoverSessions).not.toHaveBeenCalled();
     } finally {
-      runtimeWindow.__OPENCHAMBER_API_BASE_URL__ = previousUrl;
+      runtimeWindow.__OHPICHAMBER_API_BASE_URL__ = previousUrl;
     }
   });
 });

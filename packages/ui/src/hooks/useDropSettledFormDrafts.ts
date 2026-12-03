@@ -1,5 +1,5 @@
 import React from 'react';
-import type { QuestionRequest } from '@openchamber/agent-contract';
+import type { QuestionRequest } from '@ohpichamber/agent-contract';
 import { dropFormDraftsForRequest } from '@/components/chat/formDrafts';
 
 type QuestionIdentity = Pick<QuestionRequest, 'questionId' | 'sessionId'>;

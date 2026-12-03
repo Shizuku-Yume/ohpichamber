@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
-import type { ApprovalRequest, PromptRequest, Run, Session, SessionDeleteAck, SessionSnapshot, Message, Turn } from "@openchamber/agent-contract"
-import { CanonicalEventSchema, SessionMetadataSchema } from "@openchamber/agent-contract"
+import type { ApprovalRequest, PromptRequest, Run, Session, SessionDeleteAck, SessionSnapshot, Message, Turn } from "@ohpichamber/agent-contract"
+import { CanonicalEventSchema, SessionMetadataSchema } from "@ohpichamber/agent-contract"
 import { z } from "zod"
 import { CanonicalApiError, canonicalClient } from "@/api/canonicalClient"
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/lib/runtime-switch"
@@ -340,7 +340,7 @@ describe("native session deletion", () => {
   })
 
   test("deletion skips the metadata read when a held record already answers the review question", async () => {
-    seed([session("session-a", { metadata: { openchamber: { pinned: { at: 1 } } }, metadataRevision: "2" })])
+    seed([session("session-a", { metadata: { ohpichamber: { pinned: { at: 1 } } }, metadataRevision: "2" })])
     const metadataRead = spyOn(canonicalClient, "getSessionMetadata")
     spyOn(canonicalClient, "deleteSession").mockResolvedValue({ sessionId: "session-a", deletedSessionIds: ["session-a"] })
     expect(await deleteSession("session-a")).toBe(true)
@@ -349,8 +349,8 @@ describe("native session deletion", () => {
 
   test("deletion unlinks the parent review reference from a held review record without a metadata read", async () => {
     seed([
-      session("original", { metadata: { openchamber: { reviewSessionID: "review" } }, metadataRevision: "2" }),
-      session("review", { metadata: { openchamber: { kind: "review", originalSessionID: "original" } }, metadataRevision: "2" }),
+      session("original", { metadata: { ohpichamber: { reviewSessionID: "review" } }, metadataRevision: "2" }),
+      session("review", { metadata: { ohpichamber: { kind: "review", originalSessionID: "original" } }, metadataRevision: "2" }),
     ])
     const metadataRead = spyOn(canonicalClient, "getSessionMetadata")
     spyOn(canonicalClient, "deleteSession").mockResolvedValue({ sessionId: "review", deletedSessionIds: ["review"] })
@@ -1045,24 +1045,24 @@ describe("native metadata publication", () => {
   })
 
   test("native metadata patches preserve siblings and encode removals as merge-patch null", async () => {
-    const original = session("session-a", { title: "Before", metadata: { notes: "remove", openchamber: { work: { state: "open" }, linked_issues: [] } } })
+    const original = session("session-a", { title: "Before", metadata: { notes: "remove", ohpichamber: { work: { state: "open" }, linked_issues: [] } } })
     const store = seed([original])
     spyOn(canonicalClient, "getSessionMetadata").mockResolvedValue({ sessionId: "session-a", revision: "1", metadata: original.metadata })
-    const write = spyOn(canonicalClient, "patchSessionMetadata").mockResolvedValue({ sessionId: "session-a", revision: "2", metadata: { openchamber: { work: { state: "done" }, linked_issues: [] } } })
+    const write = spyOn(canonicalClient, "patchSessionMetadata").mockResolvedValue({ sessionId: "session-a", revision: "2", metadata: { ohpichamber: { work: { state: "done" }, linked_issues: [] } } })
     await patchSessionMetadata("session-a", directory, metadata => {
       const next = SessionMetadataSchema.parse(metadata)
       delete next.notes
-      return { ...next, openchamber: { ...next.openchamber, work: { state: "done" } } }
+      return { ...next, ohpichamber: { ...next.ohpichamber, work: { state: "done" } } }
     })
-    expect(write).toHaveBeenCalledWith("session-a", { expectedRevision: "1", changes: { notes: null, openchamber: { work: { state: "done" } } } })
+    expect(write).toHaveBeenCalledWith("session-a", { expectedRevision: "1", changes: { notes: null, ohpichamber: { work: { state: "done" } } } })
     expect(store.getState().session[0].title).toBe("Before")
   })
 
   test("work state writes use the native metadata contract", async () => {
     seed()
-    const write = spyOn(canonicalClient, "patchSessionMetadata").mockResolvedValue({ sessionId: "session-a", revision: "2", metadata: { openchamber: { work: { state: "open" } } } })
+    const write = spyOn(canonicalClient, "patchSessionMetadata").mockResolvedValue({ sessionId: "session-a", revision: "2", metadata: { ohpichamber: { work: { state: "open" } } } })
     await setSessionWorkState("session-a", directory, "open")
-    expect(write).toHaveBeenCalledWith("session-a", { expectedRevision: "0", changes: { openchamber: { work: { state: "open", openedAt: expect.any(Number), openedBy: "user" } } } })
+    expect(write).toHaveBeenCalledWith("session-a", { expectedRevision: "0", changes: { ohpichamber: { work: { state: "open", openedAt: expect.any(Number), openedBy: "user" } } } })
   })
 
   test("metadata conflicts re-read the Host and preserve a concurrent edit", async () => {
@@ -1853,7 +1853,7 @@ describe("linking items through the server", () => {
     providerId: "linear",
     identifier: "ENG-1",
     title: "Spec",
-    url: "https://linear.app/openchamber/issue/ENG-1",
+    url: "https://linear.app/ohpichamber/issue/ENG-1",
     kind: "guest",
     thread: "issue",
     linkedAt: 2,
@@ -1863,7 +1863,7 @@ describe("linking items through the server", () => {
     const store = seed()
     // The metadata is what the server answered, not a list the client computed
     // from its own read.
-    const metadata = { openchamber: { linked_issues: [issue, guestEntry] } }
+    const metadata = { ohpichamber: { linked_issues: [issue, guestEntry] } }
     const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ metadata }))
 
     const updated = await setLinkedIssue("session-a", directory, guestEntry, true)
@@ -1878,7 +1878,7 @@ describe("linking items through the server", () => {
 
   test("adds every item of a batch in one request", async () => {
     seed()
-    const metadata = { openchamber: { linked_issues: [issue, guestEntry] } }
+    const metadata = { ohpichamber: { linked_issues: [issue, guestEntry] } }
     const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ metadata }))
 
     await addLinkedIssues("session-a", directory, [issue, guestEntry])
@@ -1893,7 +1893,7 @@ describe("linking items through the server", () => {
     const linear: LinkedIssue = { id: "linear:ENG-3", kind: "tracker", provider: "linear", identifier: "ENG-3", title: "Spec", url: "https://linear.app/x/issue/ENG-3", linkedAt: 3 }
     const tracker: LinkedIssue = { id: "jira:OPS-4", kind: "tracker", provider: "jira", identifier: "OPS-4", title: "Outage", url: "https://jira.example/browse/OPS-4", linkedAt: 4 }
     const storedLinear = { ...linear, kind: "linear" }
-    const metadata = { openchamber: { linked_issues: [issue, storedLinear, tracker] } }
+    const metadata = { ohpichamber: { linked_issues: [issue, storedLinear, tracker] } }
     const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ metadata }))
 
     const updated = await addLinkedIssues("session-a", directory, [issue, linear, tracker])

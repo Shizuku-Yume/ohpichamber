@@ -12,7 +12,7 @@ const listMock = mock(async () => ({ data: [] }));
 const isAncestorMock = mock(async () => false);
 
 const octokitFor = (token, accountId) => ({
-  openChamberCacheIdentity: getOctokitCacheIdentity(createOctokit(token, accountId)),
+  ohPiChamberCacheIdentity: getOctokitCacheIdentity(createOctokit(token, accountId)),
   rest: { pulls: { list: listMock } },
 });
 
@@ -354,7 +354,7 @@ describe('resolveGitHubPrStatus for a contributor fork checkout', () => {
     head: { ref: 'fix/thing', label: 'contrib:fix/thing', user: { login: 'contrib' }, repo: { owner: { login: 'contrib' }, name: 'app' } },
   };
   const octokit = () => ({
-    openChamberCacheIdentity: getOctokitCacheIdentity(createOctokit('fork-token', 'fork-account')),
+    ohPiChamberCacheIdentity: getOctokitCacheIdentity(createOctokit('fork-token', 'fork-account')),
     rest: {
       repos: {
         get: async ({ owner, repo }) => ({
@@ -422,7 +422,7 @@ describe('resolveGitHubPrStatus when GitHub refuses the repository', () => {
     response: { status, data: { message } },
   });
   const octokit = (token, get) => ({
-    openChamberCacheIdentity: getOctokitCacheIdentity(createOctokit(token, `${token}-account`)),
+    ohPiChamberCacheIdentity: getOctokitCacheIdentity(createOctokit(token, `${token}-account`)),
     rest: { repos: { get }, pulls: { list: async () => ({ data: [] }) } },
   });
 
@@ -527,7 +527,7 @@ const createForkNetworkOctokit = ({ suffix, historicalPr, forkHistoricalPr = nul
   const parent = { owner: `upstream-${suffix}`, repo: `app-${suffix}` };
   const contributor = { owner: `contributor-${suffix}`, repo: `app-${suffix}` };
   const octokit = {
-    openChamberCacheIdentity: getOctokitCacheIdentity(createOctokit(`token-${suffix}`, `account-${suffix}`)),
+    ohPiChamberCacheIdentity: getOctokitCacheIdentity(createOctokit(`token-${suffix}`, `account-${suffix}`)),
     rest: {
       repos: {
         get: async ({ owner, repo }) => {

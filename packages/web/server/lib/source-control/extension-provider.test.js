@@ -13,7 +13,7 @@ import { createAccountEvents } from './provider-registry.js';
 const manifest = JSON.parse(fs.readFileSync(
   new URL('../../../../sdk/examples/source-control-provider/package.json', import.meta.url), 'utf8',
 ));
-const contribution = manifest.openchamber.contributes.sourceControl;
+const contribution = manifest.ohpichamber.contributes.sourceControl;
 const guest = {
   id: 'forge', name: 'Forge', version: '1.0.0', packageRoot: '/pkg', service: { entry: 'service/main.js', provides: ['source-control'] },
   sourceControl: contribution, capabilityGrants: ['service'],

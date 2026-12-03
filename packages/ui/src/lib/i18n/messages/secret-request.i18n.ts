@@ -1,4 +1,4 @@
-/** The card an agent asks for a secret on (`openchamber_secret`) — merged into each locale's main dictionary. */
+/** The card an agent asks for a secret on (`ohpichamber_secret`) — merged into each locale's main dictionary. */
 export const secretRequestI18n = {
   en: {
     'chat.secretRequest.refused': 'Secrets cannot be saved to files. Ask the agent to use secret.run instead.',

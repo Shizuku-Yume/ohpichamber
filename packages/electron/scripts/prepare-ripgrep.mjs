@@ -11,14 +11,14 @@ const outputDir = path.join(electronRoot, 'resources', 'ripgrep');
  * Find in files runs ripgrep, and a packaged desktop build looks for it first
  * in `Resources/ripgrep` (`packages/web/server/lib/fs/ripgrep.js`). This fork
  * does not depend on `@vscode/ripgrep`, so the binary is taken from ripgrep
- * already installed on the build host: `OPENCHAMBER_RIPGREP` when set, or
+ * already installed on the build host: `OHPICHAMBER_RIPGREP` when set, or
  * `rg` on `PATH` otherwise.
  *
  * The staged binary is verified to be ripgrep before it ships, and a missing
  * one fails the build instead of leaving `Resources/ripgrep` empty for the
  * packaged-content check to catch later. A cross-built desktop app needs the
  * target architecture's binary, which a host install cannot provide: a build
- * for another architecture must set `OPENCHAMBER_RIPGREP` to that binary.
+ * for another architecture must set `OHPICHAMBER_RIPGREP` to that binary.
  */
 const binaryName = process.platform === 'win32' ? 'rg.exe' : 'rg';
 
@@ -60,14 +60,14 @@ const findSystemRipgrep = () => {
 };
 
 const main = () => {
- const configured = process.env.OPENCHAMBER_RIPGREP?.trim();
+ const configured = process.env.OHPICHAMBER_RIPGREP?.trim();
  const source = configured ? path.resolve(configured) : findSystemRipgrep();
  if (configured && (!isExecutableFile(source) || !readRipgrepVersion(source))) {
-  throw new Error(`OPENCHAMBER_RIPGREP is not a runnable ripgrep executable: ${source}`);
+  throw new Error(`OHPICHAMBER_RIPGREP is not a runnable ripgrep executable: ${source}`);
  }
  if (!source) {
   throw new Error(
-   `No ripgrep executable found for packaging. Install ripgrep, or set OPENCHAMBER_RIPGREP to a ${binaryName} built for the target architecture.`,
+   `No ripgrep executable found for packaging. Install ripgrep, or set OHPICHAMBER_RIPGREP to a ${binaryName} built for the target architecture.`,
   );
  }
  fs.mkdirSync(outputDir, { recursive: true });

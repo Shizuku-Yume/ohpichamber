@@ -5,10 +5,10 @@ import {
   QueueDeleteRequestSchema, QueueReorderRequestSchema, QueueStateSchema, QueueTakeRequestSchema, QueueTakeResultSchema,
   type ProblemCode, type ProblemDetails, type QueueAppendRequest, type QueueDeleteRequest,
   type QueueOriginalDraft, type QueueReorderRequest, type QueueState, type QueueTakeRequest, type QueueTakeResult,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { createCanonicalQueueRuntime } from './canonical-runtime.js';
 import { createPromptQueueStore, PromptQueueError } from './sqlite-store.js';
-import { controlErrorFields } from '../openchamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 import type { Application, Response, Router } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';

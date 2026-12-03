@@ -86,22 +86,22 @@ describe('removeStaleCatalogFolders', () => {
   it('removes catalog clones older than an hour and keeps everything else', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-sweep-test-'));
     const now = Date.now();
-    makeFolder('openchamber-skills-scan-old1', 90, now);
-    makeFolder('openchamber-skills-install-old2', 61, now);
-    makeFolder('openchamber-vscode-skills-scan-old3', 200, now);
-    makeFolder('openchamber-vscode-skills-install-old4', 120, now);
-    makeFolder('openchamber-vscode-skills-scan-fresh', 50, now);
-    makeFolder('openchamber-vscode-bridge-config-old', 60, now);
+    makeFolder('ohpichamber-skills-scan-old1', 90, now);
+    makeFolder('ohpichamber-skills-install-old2', 61, now);
+    makeFolder('ohpichamber-vscode-skills-scan-old3', 200, now);
+    makeFolder('ohpichamber-vscode-skills-install-old4', 120, now);
+    makeFolder('ohpichamber-vscode-skills-scan-fresh', 50, now);
+    makeFolder('ohpichamber-vscode-bridge-config-old', 60, now);
     makeFolder('someone-elses-folder', 60, now);
-    fs.writeFileSync(path.join(tmpDir, 'openchamber-skills-scan-file'), 'x');
-    fs.utimesSync(path.join(tmpDir, 'openchamber-skills-scan-file'), minutesAgo(now, 60), minutesAgo(now, 60));
+    fs.writeFileSync(path.join(tmpDir, 'ohpichamber-skills-scan-file'), 'x');
+    fs.utimesSync(path.join(tmpDir, 'ohpichamber-skills-scan-file'), minutesAgo(now, 60), minutesAgo(now, 60));
 
     await removeStaleCatalogFolders({ tmpDir, now });
 
     expect(fs.readdirSync(tmpDir).sort()).toEqual([
-      'openchamber-skills-scan-file',
-      'openchamber-vscode-bridge-config-old',
-      'openchamber-vscode-skills-scan-fresh',
+      'ohpichamber-skills-scan-file',
+      'ohpichamber-vscode-bridge-config-old',
+      'ohpichamber-vscode-skills-scan-fresh',
       'someone-elses-folder',
     ]);
   });
@@ -110,30 +110,30 @@ describe('removeStaleCatalogFolders', () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-sweep-test-'));
     const now = Date.now();
     const target = makeFolder('kept-target', 60, now);
-    fs.symlinkSync(target, path.join(tmpDir, 'openchamber-skills-scan-link'), 'dir');
+    fs.symlinkSync(target, path.join(tmpDir, 'ohpichamber-skills-scan-link'), 'dir');
 
     await removeStaleCatalogFolders({ tmpDir, now: now + 120 * 60_000 });
 
     expect(fs.existsSync(path.join(target, '.git', 'HEAD'))).toBe(true);
-    expect(fs.lstatSync(path.join(tmpDir, 'openchamber-skills-scan-link')).isSymbolicLink()).toBe(true);
+    expect(fs.lstatSync(path.join(tmpDir, 'ohpichamber-skills-scan-link')).isSymbolicLink()).toBe(true);
   });
 
   it('leaves folders another user owns', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-sweep-test-'));
     const now = Date.now();
-    makeFolder('openchamber-skills-scan-theirs', 90, now);
+    makeFolder('ohpichamber-skills-scan-theirs', 90, now);
     const ownUid = fs.lstatSync(tmpDir).uid;
 
     await removeStaleCatalogFolders({ tmpDir, now, uid: ownUid + 1 });
 
-    expect(fs.readdirSync(tmpDir)).toEqual(['openchamber-skills-scan-theirs']);
+    expect(fs.readdirSync(tmpDir)).toEqual(['ohpichamber-skills-scan-theirs']);
   });
 
   it('keeps going past a folder that is still held', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-sweep-test-'));
     const now = Date.now();
-    const held = makeFolder('openchamber-vscode-skills-scan-held', 90, now);
-    makeFolder('openchamber-vscode-skills-scan-free', 90, now);
+    const held = makeFolder('ohpichamber-vscode-skills-scan-held', 90, now);
+    makeFolder('ohpichamber-vscode-skills-scan-free', 90, now);
     const rm = async (dir, options) => {
       if (dir === held) throw busy();
       await fs.promises.rm(dir, options);
@@ -141,6 +141,6 @@ describe('removeStaleCatalogFolders', () => {
 
     await removeStaleCatalogFolders({ tmpDir, now, rm });
 
-    expect(fs.readdirSync(tmpDir)).toEqual(['openchamber-vscode-skills-scan-held']);
+    expect(fs.readdirSync(tmpDir)).toEqual(['ohpichamber-vscode-skills-scan-held']);
   });
 });

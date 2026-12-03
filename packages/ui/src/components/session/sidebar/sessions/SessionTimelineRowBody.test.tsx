@@ -37,7 +37,7 @@ const project = { id: 'project-a', icon: null, color: null, iconImage: null, ico
 const renderRow = (compact: boolean, withProject = false, overrides: Partial<React.ComponentProps<typeof SessionTimelineRowBody>> = {}) => root.render(<SessionTimelineRowBody
   compact={compact}
   project={withProject ? project : null}
-  projectLabel={withProject ? 'openchamber' : null}
+  projectLabel={withProject ? 'ohpichamber' : null}
   title={title}
   titleClassName=""
   branchLabel={null}
@@ -152,20 +152,20 @@ test('a zone row prints its project name once there are several projects, and th
   const records = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `project-${index}`, path: `/work/p${index}` }));
   const setProjects = (count: number) => act(async () => useProjectsStore.setState({ projects: records(count) }));
   const secondLine = () => document.querySelector('div.h-4');
-  const named = { ...project, label: 'openchamber-website' };
+  const named = { ...project, label: 'ohpichamber-website' };
   try {
     // One project: its icon alone, which speaks the name.
     await setProjects(1);
     await act(async () => renderRow(false, true, { project: named, branchLabel: 'main' }));
     expect(secondLine()?.textContent).toBe('main');
-    expect(secondLine()?.querySelector('[aria-label="openchamber"]')).not.toBeNull();
+    expect(secondLine()?.querySelector('[aria-label="ohpichamber"]')).not.toBeNull();
 
     // Several: the name, a dot, the branch; the icon no longer repeats the name.
     await setProjects(2);
     await act(async () => renderRow(false, true, { project: named, branchLabel: 'main' }));
-    expect(secondLine()?.textContent).toBe('openchamber-website·main');
-    expect(secondLine()?.querySelector('[aria-label="openchamber"]')).toBeNull();
-    const name = Array.from(secondLine()?.querySelectorAll('span') ?? []).find((node) => node.textContent === 'openchamber-website');
+    expect(secondLine()?.textContent).toBe('ohpichamber-website·main');
+    expect(secondLine()?.querySelector('[aria-label="ohpichamber"]')).toBeNull();
+    const name = Array.from(secondLine()?.querySelectorAll('span') ?? []).find((node) => node.textContent === 'ohpichamber-website');
     expect(name?.className).toContain('shrink-[999]');
     expect(name?.className).toContain('min-w-16');
 
@@ -176,9 +176,9 @@ test('a zone row prints its project name once there are several projects, and th
 
     // No dot with nothing after the name, or before what brings its own icon.
     await act(async () => renderRow(false, true, { project: named }));
-    expect(secondLine()?.textContent).toBe('openchamber-website');
+    expect(secondLine()?.textContent).toBe('ohpichamber-website');
     await act(async () => renderRow(false, true, { project: named, branchLabel: 'Fix login', spaceMark: 'Space' }));
-    expect(secondLine()?.textContent).toBe('openchamber-websiteFix login');
+    expect(secondLine()?.textContent).toBe('ohpichamber-websiteFix login');
 
     // Under its project header a row names no project.
     await act(async () => renderRow(false, false, { branchLabel: 'main' }));

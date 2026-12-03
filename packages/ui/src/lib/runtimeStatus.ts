@@ -125,7 +125,7 @@ export const buildRuntimeStatusReport = async (): Promise<string> => {
 
   lines.push('');
   lines.push('Log files:');
-  if (origin.startsWith('openchamber-ui://')) {
+  if (origin.startsWith('ohpichamber-ui://')) {
     const isWindows = /Windows NT/.test(platform);
     const isMacDesktop = /Mac OS X|Macintosh/.test(platform);
     lines.push(`- OhPiChamber desktop: ${isWindows

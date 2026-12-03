@@ -41,7 +41,7 @@ const WEB_PUBLIC = at('packages/web/public');
 const ANDROID_RES = at('packages/mobile/android/app/src/main/res');
 const MOBILE_ASSETS = at('packages/mobile/assets');
 const SPRITE = at('packages/ui/src/components/icon/sprite.ts');
-const SYMBOL_SVG = at('packages/mobile/ios/App/OpenChamberWidget/Assets.xcassets/OCLogoSymbol.symbolset/oclogo-symbol.svg');
+const SYMBOL_SVG = at('packages/mobile/ios/App/OhPiChamberWidget/Assets.xcassets/OCLogoSymbol.symbolset/oclogo-symbol.svg');
 
 // ---------------------------------------------------------------------------
 // Turning a source into one square PNG.
@@ -105,8 +105,8 @@ const androidVectorSvg = (path) => {
 /** The custom glyph the icon sprite carries, on the sprite's 24 grid. */
 const spriteGlyphSvg = () => {
   const source = readFileSync(SPRITE, 'utf8');
-  const entry = /"openchamber": `([^`]*)`/.exec(source);
-  if (!entry) throw new Error(`No "openchamber" glyph in ${relative(repoRoot, SPRITE)}`);
+  const entry = /"ohpichamber": `([^`]*)`/.exec(source);
+  if (!entry) throw new Error(`No "ohpichamber" glyph in ${relative(repoRoot, SPRITE)}`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">${entry[1]}</svg>`;
 };
 
@@ -199,7 +199,7 @@ for (const frameSize of [16, 20, 24, 32]) {
 }
 
 add('iOS Control Center symbol (Regular)', { render: (size, nearest) => renderSvg(symbolSvg(), size, nearest), mono: true, note: 'cut from the SwiftDraw sheet' });
-add('Icon sprite glyph ("openchamber")', { render: (size, nearest) => renderSvg(spriteGlyphSvg(), size, nearest), mono: true });
+add('Icon sprite glyph ("ohpichamber")', { render: (size, nearest) => renderSvg(spriteGlyphSvg(), size, nearest), mono: true });
 
 const appIconAssets = join(ELECTRON_ICONS, 'AppIcon.icon/Assets');
 // The document's own order: the tiers are a separate group above the shell group.

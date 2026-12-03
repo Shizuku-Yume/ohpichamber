@@ -1,4 +1,4 @@
-import { OpenChamberControlError } from '../openchamber-control/error.js';
+import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import { SERVICE_EVENT_DATA_MAX, SERVICE_EVENT_RATE_MAX, SERVICE_HOST_PATH, SERVICE_MARKS_MAX, SERVICE_MARK_RATE_MAX, isGuestApproved, requestedGuestCapabilities } from 'ohpichamber-sdk';
 import { serviceHostCallSchema } from 'ohpichamber-sdk/schemas';
 
@@ -8,7 +8,7 @@ import type { GuestCapability } from 'ohpichamber-sdk';
 import type { z } from 'zod';
 import type { GuestRecord } from './contracts.js';
 import type { HostCallbackRoute } from './host-callback.js';
-import type { SessionControlExecute, SessionReadAction, TextMessage } from '../openchamber-control/contracts.js';
+import type { SessionControlExecute, SessionReadAction, TextMessage } from '../ohpichamber-control/contracts.js';
 import type { createGuestInstructions } from './instructions.js';
 import type { createGuestMarks } from './marks.js';
 import { hasErrorMessage } from './input-guards.js';
@@ -54,7 +54,7 @@ const controlFailure = (cause: unknown) => {
 
 const readSession = async <Action extends SessionReadAction>(control: ServiceHostControl, action: Action, input: SessionQuery) => {
   const directory = await control.resolveSessionDirectory(input.sessionId);
-  if (!directory) throw new OpenChamberControlError('Session not found', 404);
+  if (!directory) throw new OhPiChamberControlError('Session not found', 404);
   return control.execute(action, input, directory);
 };
 

@@ -2,7 +2,7 @@ import React from 'react';
 
 import { DiffCount } from '@/components/ui/diff-count';
 import { useI18n, type I18nKey } from '@/lib/i18n';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { isFileChangeTool, isShellTool, toolInputPaths } from '@/lib/toolHelpers';
 import { toolPresentation } from '@/lib/toolPresentation';
 import { countActivityGroup, type ActivityGroupCounts } from '../lib/turns/activityGroups';

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { createSessionLineage } from './sessionLineage';
 
 const linked = (sessionId: string, parentSessionId?: string | null, archivedAt?: number): Session => ({

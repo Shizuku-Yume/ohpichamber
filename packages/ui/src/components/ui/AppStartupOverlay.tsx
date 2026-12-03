@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useI18n } from '@/lib/i18n';
-import { OpenChamberLogo } from './OpenChamberLogo';
+import { OhPiChamberLogo } from './OhPiChamberLogo';
 
 const SLOW_START_HINT_DELAY_MS = 10_000;
 
@@ -32,7 +32,7 @@ export const AppStartupOverlay: React.FC<{ ready: boolean; animated?: boolean }>
       }}
       style={{ pointerEvents: ready ? 'none' : 'auto' }}
     >
-      <OpenChamberLogo width={120} height={120} isAnimated={animated} variant="splash" />
+      <OhPiChamberLogo width={120} height={120} isAnimated={animated} variant="splash" />
       {slow ? (
         <p role="status" className="absolute inset-x-0 top-[calc(50%+84px)] px-6 text-center text-muted-foreground">
           {t('startup.overlay.slow')}

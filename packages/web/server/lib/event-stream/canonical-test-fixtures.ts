@@ -1,4 +1,4 @@
-import type { HistoryPage, Message, RuntimeSession, SessionSnapshot, Turn } from '@openchamber/agent-contract';
+import type { HistoryPage, Message, RuntimeSession, SessionSnapshot, Turn } from '@ohpichamber/agent-contract';
 import type { JsonValue } from '../shared/json-values.js';
 
 export interface FixtureScope {

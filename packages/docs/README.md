@@ -25,4 +25,4 @@ This checks that:
 
 ## Packaging
 
-Documentation source lives in `packages/docs/` and is not deployed to a separate website repository. `.github/workflows/docs-source.yml` runs `bun run docs:validate` and packages `openchamber-docs-source-<sha>.tar.gz` as a workflow artifact (and release asset on release or manual dispatch with `release_tag`). See [DEPLOYMENT.md](./DEPLOYMENT.md).
+Documentation source lives in `packages/docs/` and is not deployed to a separate website repository. `.github/workflows/docs-source.yml` runs `bun run docs:validate` and packages `ohpichamber-docs-source-<sha>.tar.gz` as a workflow artifact (and release asset on release or manual dispatch with `release_tag`). See [DEPLOYMENT.md](./DEPLOYMENT.md).

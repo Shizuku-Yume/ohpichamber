@@ -36,7 +36,7 @@ PRs in `useGitHubPrStatusStore`, and linked items in `useTrackedItemsStore`
 ## Invariants
 
 - The page exists only while the server reports `overviewFeatureAvailable`
-  (`OPENCHAMBER_OVERVIEW_ENABLED`, `packages/web/server/lib/overview/feature-flag.ts`).
+  (`OHPICHAMBER_OVERVIEW_ENABLED`, `packages/web/server/lib/overview/feature-flag.ts`).
   Without it there is no UI entry and `setOverviewOpen` does not open it.
 - Rows represent top-level sessions. A subagent's running state and blocking
   requests roll up to its top-level session; `/btw` side questions have no row.

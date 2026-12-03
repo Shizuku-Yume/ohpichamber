@@ -1,7 +1,7 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
 import { useI18n } from '@/lib/i18n';
-import type { JsonObject, JsonValue } from '@openchamber/agent-contract';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import { isLearnTool, isRecallTool, isReflectTool, isRetainTool } from '@/lib/toolPresentation';
 interface MemoryItem {
     content: string;

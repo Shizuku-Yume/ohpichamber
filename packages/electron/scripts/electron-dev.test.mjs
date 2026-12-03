@@ -87,8 +87,8 @@ test('relaunch keeps the same HMR server and ports; final exit stops it', async 
   children[1].child.emit('exit', 75, null);
   assert.equal(children.length, 3);
   assert.deepEqual(stopped, []);
-  assert.equal(children[2].options.env.OPENCHAMBER_HMR_UI_PORT, '5173');
-  assert.equal(children[2].options.env.OPENCHAMBER_HMR_API_PORT, '3901');
+  assert.equal(children[2].options.env.OHPICHAMBER_HMR_UI_PORT, '5173');
+  assert.equal(children[2].options.env.OHPICHAMBER_HMR_API_PORT, '3901');
   children[2].child.emit('exit', 0, null);
   await new Promise(setImmediate);
   assert.deepEqual(stopped, [children[2].child, children[0].child]);

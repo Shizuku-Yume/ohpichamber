@@ -11,7 +11,7 @@ import { loadStoredPushToken, nativePushHasTarget, syncPushTokenToSavedConnectio
 
 const getApnsEnvironment = (): 'sandbox' | 'production' | undefined => {
   if (globalThis.window === undefined) return undefined;
-  const env = window.__OPENCHAMBER_APNS_ENV__;
+  const env = window.__OHPICHAMBER_APNS_ENV__;
   if (env === 'development') return 'sandbox';
   if (env === 'production') return 'production';
   return undefined;
@@ -29,8 +29,8 @@ export const PUSH_KEY_PATTERN = /^[A-Za-z0-9+/]{43}=$/;
 declare global {
   interface Window {
     Capacitor?: { getPlatform?: () => string };
-    __OPENCHAMBER_APNS_ENV__?: string;
-    __OPENCHAMBER_PUSH_KEY__?: string;
+    __OHPICHAMBER_APNS_ENV__?: string;
+    __OHPICHAMBER_PUSH_KEY__?: string;
   }
 }
 
@@ -41,7 +41,7 @@ interface PushKeyPlugin {
 const PushKey = registerPlugin<PushKeyPlugin>('PushKey');
 
 export const getPushKey = async (): Promise<string | undefined> => {
-  const injected = window.__OPENCHAMBER_PUSH_KEY__;
+  const injected = window.__OHPICHAMBER_PUSH_KEY__;
   if (injected && PUSH_KEY_PATTERN.test(injected)) return injected;
   const key = await PushKey.get().then((result) => result.key).catch(() => undefined);
   return key && PUSH_KEY_PATTERN.test(key) ? key : undefined;

@@ -83,26 +83,26 @@ export type BrowserPaneProps = {
 };
 
 const isChromiumHost = (): boolean => (
-  typeof window !== 'undefined' && Boolean(window.__OPENCHAMBER_ELECTRON__)
+  typeof window !== 'undefined' && Boolean(window.__OHPICHAMBER_ELECTRON__)
 );
 
 // external: https://www.electronjs.org/docs/latest/api/web-contents#contentssetzoomlevellevel Chromium maps zoom level to factor as 1.2 ^ level.
 const ZOOM_STEP = 0.5;
 const ZOOM_MIN = -3;
 const ZOOM_MAX = 4;
-const BROWSER_PARTITION = 'persist:openchamber-browser';
+const BROWSER_PARTITION = 'persist:ohpichamber-browser';
 const addressMarkOf = (directory: string, address: string, label: string): { icon: 'instance'; label: string } | undefined => (
   spaceIdOfDirectory(directory) !== null && isLoopbackUrl(address) ? { icon: 'instance', label } : undefined
 );
 
-const AGENT_BROWSER_PARTITION = 'persist:openchamber-browser-agent';
+const AGENT_BROWSER_PARTITION = 'persist:ohpichamber-browser-agent';
 
 const browserPartitionOf = (directory: string, agentProfile = false): string => {
   const spaceId = spaceIdOfDirectory(directory);
-  if (spaceId) return `openchamber-space-preview:${spaceId}`;
+  if (spaceId) return `ohpichamber-space-preview:${spaceId}`;
   return agentProfile ? AGENT_BROWSER_PARTITION : BROWSER_PARTITION;
 };
-const BROWSER_OPEN_TAB_EVENT = 'openchamber:browser-panel-open-tab';
+const BROWSER_OPEN_TAB_EVENT = 'ohpichamber:browser-panel-open-tab';
 const CONSOLE_PROBLEM_LIMIT = 20;
 const VIEW_READY_TIMEOUT_MS = 15_000;
 const PAGE_QUIET_MS = 500;
@@ -859,8 +859,8 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
       else if (action === 'zoom-out') applyZoom(zoomLevelRef.current - ZOOM_STEP);
       else if (action === 'zoom-reset') applyZoom(0);
     };
-    window.addEventListener('openchamber:zoom', handleZoom);
-    return () => window.removeEventListener('openchamber:zoom', handleZoom);
+    window.addEventListener('ohpichamber:zoom', handleZoom);
+    return () => window.removeEventListener('ohpichamber:zoom', handleZoom);
   }, [applyZoom]);
 
   const clearBrowsingData = React.useCallback((what: 'cookies' | 'cache') => {

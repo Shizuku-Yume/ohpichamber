@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import type { CompletionRequest, CompletionResult, JsonObject, Model } from '@openchamber/agent-contract';
+import type { CompletionRequest, CompletionResult, JsonObject, Model } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { invalidateSettingsCache } from './persistence';
 import { getRuntimeKey, switchRuntimeEndpoint } from './runtime-switch';

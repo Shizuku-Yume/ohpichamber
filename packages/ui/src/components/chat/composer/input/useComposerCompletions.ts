@@ -10,7 +10,7 @@ import type { useComposerAutocompleteState } from './useComposerAutocompleteStat
 import type { ComposerSendHandlers } from './composerSendHandlers';
 import type { GuestMention } from '@/lib/guests/mentions';
 import type { CommandInfo } from '../../CommandAutocomplete';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { captureRuntimeInstance } from '@/lib/runtime-switch';
 import { resolveGuestMention } from '@/lib/guests/mentions';
 import { withoutSnippetToken } from '@/lib/snippetNames';

@@ -88,9 +88,9 @@ export function useFilePreviewModes({ canvasState, diagram, draft, fileDocument,
     }
   }, [canEdit, setTextViewMode, textViewMode]);
 
-  const MD_VIEWER_MODE_KEY = 'openchamber:files:md-viewer-mode';
-  const HTML_VIEWER_MODE_KEY = 'openchamber:files:html-viewer-mode';
-  const JSON_VIEWER_MODE_KEY = 'openchamber:files:json-viewer-mode';
+  const MD_VIEWER_MODE_KEY = 'ohpichamber:files:md-viewer-mode';
+  const HTML_VIEWER_MODE_KEY = 'ohpichamber:files:html-viewer-mode';
+  const JSON_VIEWER_MODE_KEY = 'ohpichamber:files:json-viewer-mode';
 
   React.useEffect(() => {
     const selectedPath = selectedFile?.path;
@@ -436,9 +436,9 @@ export function useFilePreviewModes({ canvasState, diagram, draft, fileDocument,
       applyDefaultFileViewerMode(enabled);
     };
 
-    window.addEventListener('openchamber:file-viewer-preview-mode-changed', handleFileViewerModeChanged);
+    window.addEventListener('ohpichamber:file-viewer-preview-mode-changed', handleFileViewerModeChanged);
     return () => {
-      window.removeEventListener('openchamber:file-viewer-preview-mode-changed', handleFileViewerModeChanged);
+      window.removeEventListener('ohpichamber:file-viewer-preview-mode-changed', handleFileViewerModeChanged);
     };
   }, [canvasViewModeByPathRef, drawioViewModeByPathRef, htmlViewModeByPathRef, mdViewModeByPathRef, openPaths, setCanvasViewMode, setDrawioViewMode, setHtmlViewMode, setJsonViewMode, setMdViewMode, setTextViewMode, textViewModeByPathRef]);
   return {

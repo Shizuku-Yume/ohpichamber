@@ -1,5 +1,5 @@
 import { formatToolInput } from '@/lib/toolHelpers';
-import type { JsonValue, ToolCallPart } from '@openchamber/agent-contract';
+import type { JsonValue, ToolCallPart } from '@ohpichamber/agent-contract';
 import { coerceToText, nativeToolResultContent, unwrapTextBlocks } from '@/lib/toolResultContent';
 
 import type { I18nKey, I18nParams } from '@/lib/i18n';

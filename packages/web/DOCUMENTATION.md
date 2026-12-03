@@ -10,7 +10,7 @@ This package owns the browser build, Vite plugins, development launchers and web
   `tsconfig.server-check.json`. Paired handwritten `.d.ts` files and
   unconverted `.js` modules (outside `JAVASCRIPT_ENTRIES` in
   `scripts/check-server-types.mjs`) are rejected.
-- `lint:server` enforces TypeScript, anti-slop, and OpenChamber rules on all
+- `lint:server` enforces TypeScript, anti-slop, and OhPiChamber rules on all
   server/CLI `.ts` modules via `check-server-types.mjs --lint`.
 - `build:server` emits JavaScript, declarations and inline-source maps into
   `build/{server,bin}`. The UI build owns `dist` and cannot erase server output.
@@ -53,7 +53,7 @@ This package owns the browser build, Vite plugins, development launchers and web
 - Test workers leave capacity for loopback handshakes and Git subprocesses. Git operations need a timeout above Vitest's default because subprocess round trips vary with machine load.
 - UI fixtures that import Vite assets execute through Vitest because Bun's raw TypeScript loader cannot load those assets.
 - Tests use isolated configuration and loopback binds. Inherited enterprise policy, pinned endpoints, and `OPENCODE_DISABLE_*` skill-discovery switches cleared in `vitest.config.ts` cannot determine a test's result; cases that need those settings provide them explicitly.
-- The development launcher removes names recorded in `OPENCHAMBER_INJECTED_ENV`, including inline replacements, so an app-owned password, desktop runtime or asset path cannot leak into the dev instance. Removing that record from the launch environment preserves inherited values. With the inherited bind removed, the server defaults to loopback; the Vite UI has a separate allowed loopback origin.
+- The development launcher removes names recorded in `OHPICHAMBER_INJECTED_ENV`, including inline replacements, so an app-owned password, desktop runtime or asset path cannot leak into the dev instance. Removing that record from the launch environment preserves inherited values. With the inherited bind removed, the server defaults to loopback; the Vite UI has a separate allowed loopback origin.
 
 ## Decisions
 

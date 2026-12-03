@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import type { ModelRefLike } from '@openchamber/agent-contract';
+import type { ModelRefLike } from '@ohpichamber/agent-contract';
 import { asNonEmptyString, isBoolean } from '../../server/lib/shared/object-guards.js';
-import type { ControlInput, PublicSessionStatus, TextMessage } from '../../server/lib/openchamber-control/contracts.js';
+import type { ControlInput, PublicSessionStatus, TextMessage } from '../../server/lib/ohpichamber-control/contracts.js';
 import { TunnelCliError, EXIT_CODE } from './cli-errors.js';
 import { resolveTargetPort } from './cli-api-target.js';
 import { parseGoalTokenBudget } from './cli-goal.js';
@@ -313,7 +313,7 @@ async function sessionCommand(options: SessionCommandOptions = {}, action: strin
       process.stdout.write('No sessions found.\n');
       return;
     }
-    const { formatModelRef } = await import('@openchamber/agent-contract');
+    const { formatModelRef } = await import('@ohpichamber/agent-contract');
     const formattedLines = sessions.map((session) => formatSessionLine({
       id: session.id,
       title: session.title,

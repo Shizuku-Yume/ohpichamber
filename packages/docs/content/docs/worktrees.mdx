@@ -64,7 +64,7 @@ On the Archive page, archived worktrees sit under their project. **Restore** bri
 
 The **Archive** page lists archived worktrees under their respective projects:
 
-- **Restore:** Brings the archived worktree back into a caller-created checkout (`openchamber/worktree-...`). The Host restores uncommitted files from the snapshot ref, reapplies project setup commands, and relocates active sessions into the new checkout location.
+- **Restore:** Brings the archived worktree back into a caller-created checkout (`ohpichamber/worktree-...`). The Host restores uncommitted files from the snapshot ref, reapplies project setup commands, and relocates active sessions into the new checkout location.
 - **Session state preservation:** Host-verified active sessions reopen in the restored worktree after changes land. Sessions that were already archived prior to worktree archival remain archived in the archive list. Files ignored by Git (like `node_modules` or `.env`) are recreated by project setup commands.
 - **Confirmed new-checkout recovery:** The recovery flow automatically ensures the new checkout directory is admitted into the Host workspace scope before reopening sessions.
 

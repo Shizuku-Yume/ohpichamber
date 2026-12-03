@@ -8,7 +8,7 @@
 4. Support hosted-mobile and Capacitor mobile requirements as applicable to the surface.
 5. Register APIs through app entrypoints and consume via `RuntimeAPIProvider` hooks.
 
-React components use `useRuntimeAPIs()` or `useRuntimeAPI()`. Non-React modules use `getRegisteredRuntimeAPIs()` only when hooks are impossible. Do not introduce direct reads of `window.__OPENCHAMBER_RUNTIME_APIS__` in feature code.
+React components use `useRuntimeAPIs()` or `useRuntimeAPI()`. Non-React modules use `getRegisteredRuntimeAPIs()` only when hooks are impossible. Do not introduce direct reads of `window.__OHPICHAMBER_RUNTIME_APIS__` in feature code.
 
 
 ## Electron Boundary

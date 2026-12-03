@@ -110,7 +110,7 @@ import { useGitPublishChooser } from './git/useGitPublishChooser';
 import { PublishDialog } from './git/PublishDialog';
 import { ContributorDestinationDialog } from './git/ContributorDestinationDialog';
 import { useContributorDestinationChooser } from './git/contributorDestination';
-import { RepositoryConfigurationDialog } from '@/components/sections/openchamber/SourceControlBindingSettings';
+import { RepositoryConfigurationDialog } from '@/components/sections/ohpichamber/SourceControlBindingSettings';
 import { applyIdentityToRepository, identityApplicability, type IdentityApplicability } from '@/lib/source-control/applyIdentity';
 import { repositoryRemoteTraits, identityDisplayName, withRepositorySshHostNames } from '@/lib/source-control/identity';
 import { activeAuthor, offeredAuthors } from './git/gitAuthors';
@@ -815,7 +815,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
  // Conflict state persistence key
  const conflictStorageKey = React.useMemo(() => {
   if (!currentSessionId) return null;
-  return `openchamber.conflict:${currentSessionId}`;
+  return `ohpichamber.conflict:${currentSessionId}`;
  }, [currentSessionId]);
 
  // Save conflict state to localStorage

@@ -20,7 +20,7 @@ Ships compiled JS with `.d.ts` declarations; package version matches the target 
 bun run --cwd packages/sdk build
 bun run --cwd packages/sdk type-check
 bun run --cwd packages/sdk test
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
+bunx ohpichamber-guest-bundle panel/main.ts panel/main.js
 ```
 
 ## Preview builds
@@ -33,11 +33,11 @@ Maintainers publish previews via the **Publish SDK preview** GitHub Actions `wor
 
 Ship a folder containing:
 
-- `package.json` with an `openchamber` manifest block
+- `package.json` with an `ohpichamber` manifest block
 - `panel/index.html` (panel markup)
 - `panel/main.js` (single classic IIFE bundle; sandboxed iframes cannot load ES modules)
 
-OhPiChamber never compiles TypeScript or source files. Bundle scripts with `bunx openchamber-guest-bundle panel/main.ts panel/main.js` (or `esbuild --format=iife --platform=browser`).
+OhPiChamber never compiles TypeScript or source files. Bundle scripts with `bunx ohpichamber-guest-bundle panel/main.ts panel/main.js` (or `esbuild --format=iife --platform=browser`).
 
 Install from Settings → Extensions → Add. Folder installs run in place (edit, rebuild, reload); `.zip` or `https` git/zip URLs copy built files into OhPiChamber's data folder. Git installs pin branches/tags via `#<ref>` (`https://…/panel.git#v1`) and update when `version` increases. See [sdk.mdx](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx) and [./examples](./examples) (16 examples).
 
@@ -49,9 +49,9 @@ Git installs also accept SSH URLs (`git@github.com:…`, `ssh://…`). The finge
 {
   "name": "@acme/hello",
   "version": "1.0.0",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
-    "engines": { "openchamber": ">=1.0.0" },
+    "engines": { "ohpichamber": ">=1.0.0" },
     "id": "acme-hello",
     "name": "Hello",
     "icon": "window",
@@ -81,7 +81,7 @@ Git installs also accept SSH URLs (`git@github.com:…`, `ssh://…`). The finge
 ```
 
 - `version`: required semver shown on the Settings → Extensions card.
-- `apiVersion`: `1` (other values refused). `engines.openchamber`: optional `1.0.0` or `>=1.0.0`; older hosts refuse install.
+- `apiVersion`: `1` (other values refused). `engines.ohpichamber`: optional `1.0.0` or `>=1.0.0`; older hosts refuse install.
 - `panel`: `id` (unique kebab-case), `icon` (Remixicon kebab name, e.g. `RiWindowLine` → `window`, or package SVG), `entry` (panel HTML; omit to hide the rail icon). Extensions without `panel.entry` can declare `background.entry`, `tools` (`examples/tools-only`), `providerLogos`, self-hosted surfaces (`statusSection`, `fileEditors`, `blocks`, `page`), or standalone `service` features (`provides`, `surface`, `keepRunning`, `schedule`, `sessionEvents`, `waits`, `mentions`).
 - `background`: `{ entry: "background/index.html" }` supplies compiled HTML run on demand in a hidden sandboxed frame for background `actions` and `commands`. Coexists with `panel`.
 - `attach`: optional (`"dialog"`, `true`/`"panel"`, or `{ mode, entry }`). Opens from the composer `+` menu (`ctx.surface` identifies the surface); clicking an attached chip reopens with `ctx.item` (vs `null` from `+`).

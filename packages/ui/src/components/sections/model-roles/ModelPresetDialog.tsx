@@ -1,5 +1,5 @@
 import React from 'react';
-import type { JsonObject, Model } from '@openchamber/agent-contract';
+import type { JsonObject, Model } from '@ohpichamber/agent-contract';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

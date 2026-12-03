@@ -15,7 +15,7 @@ OhPiChamber 提供 iPhone 和 Android 原生应用，让你可以在手机上查
 
 ### iOS
 
-移动端发布工作流会在 `openchamber-ios-<version>-<build>`（在 **Release** 试运行中为 `candidate-ios-unsigned`）构建产物中提供未签名的 `App.ipa`。该应用未在 iOS 真机上验证运行。
+移动端发布工作流会在 `ohpichamber-ios-<version>-<build>`（在 **Release** 试运行中为 `candidate-ios-unsigned`）构建产物中提供未签名的 `App.ipa`。该应用未在 iOS 真机上验证运行。
 
 1. 登录 GitHub，打开构建该应用的仓库中的 **Actions** 选项卡。打开对应的 **Mobile Release** 运行记录（或调用它的 **Release** 运行记录），在 **Artifacts** 区域下载 iOS 构建产物。IPA 不在 GitHub Releases 的发布附件中。从下载的 ZIP 文件中解压出 `App.ipa`。**Release** 的试运行同样会构建未签名的 IPA，并在 **Artifacts** 中以 `candidate-ios-unsigned` 上传。
 2. 在 iPhone 或 iPad 上设置 [AltStore Classic](https://faq.altstore.io/#altstore-classic)，在电脑上设置 AltServer。如果设备提示开启开发者模式，请按提示开启。

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { CONTEXT_METADATA_KEY, type ContextPartPayload } from '@/lib/messages/contextParts';
-import type { PromptContext } from '@openchamber/agent-contract';
+import type { PromptContext } from '@ohpichamber/agent-contract';
 import { githubLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { createRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { linearLikeTrackerDescriptor } from '@/lib/trackers/descriptor.fixture';
@@ -22,16 +22,16 @@ const ISSUE_URL = 'https://github.com/openchamber/openchamber/issues/6308';
 const displayParts = [
     contextPart('prt_issue', { kind: 'repository-issue', provider: 'github', number: 6308, title: 'Let a project pick its model', url: ISSUE_URL }),
     contextPart('prt_pr', { kind: 'change-request', provider: 'github', number: 12, title: 'Fix login', url: 'https://github.com/openchamber/openchamber/pull/12' }),
-    contextPart('prt_linear', { kind: 'tracker-item', provider: 'linear', identifier: 'OPE-282', title: 'Some title', url: 'https://linear.app/openchamber/issue/OPE-282/some-title' }),
+    contextPart('prt_linear', { kind: 'tracker-item', provider: 'linear', identifier: 'OPE-282', title: 'Some title', url: 'https://linear.app/ohpichamber/issue/OPE-282/some-title' }),
 ];
 
 describe('referenceLinkChipsOf', () => {
     test('a link in the text that names a linked item draws as its chip, whatever page of the item it opens', () => {
-        const text = `about ${ISSUE_URL}? and https://linear.app/openchamber/issue/ope-282 too, https://github.com/openchamber/openchamber/pull/12/files.`;
+        const text = `about ${ISSUE_URL}? and https://linear.app/ohpichamber/issue/ope-282 too, https://github.com/openchamber/openchamber/pull/12/files.`;
         const chips = referenceLinkChipsOf([text], displayParts, urls, trackers);
         expect([...chips.keys()]).toEqual([
             ISSUE_URL,
-            'https://linear.app/openchamber/issue/ope-282',
+            'https://linear.app/ohpichamber/issue/ope-282',
             'https://github.com/openchamber/openchamber/pull/12/files',
         ]);
         expect(chips.get(ISSUE_URL)).toMatchObject({ chip: { label: '#6308 Let a project pick its model', icon: 'record-circle' }, url: ISSUE_URL });

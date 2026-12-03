@@ -35,7 +35,7 @@ const setup = () => {
   directories.push(dataDir);
   const onChanged = vi.fn();
   const { app, call } = createApp();
-  registerSessionDraftRoutes(app, { fsPromises, path, openchamberDataDir: dataDir, onChanged, now: () => 1000 });
+  registerSessionDraftRoutes(app, { fsPromises, path, ohpichamberDataDir: dataDir, onChanged, now: () => 1000 });
   return { dataDir, onChanged, call };
 };
 

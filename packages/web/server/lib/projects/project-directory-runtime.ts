@@ -41,9 +41,9 @@ const safeDecodeMarkedURIComponent = (value: string | string[], encoding: string
 
 const readDirectoryHeader = (req: ProjectDirectoryRequest): string | string[] | null => {
   if (!req.get) return null;
-  const primary = req.get('x-openchamber-directory');
+  const primary = req.get('x-ohpichamber-directory');
   if (primary) {
-    return safeDecodeMarkedURIComponent(primary, req.get('x-openchamber-directory-encoding'));
+    return safeDecodeMarkedURIComponent(primary, req.get('x-ohpichamber-directory-encoding'));
   }
   const fallback = req.get('x-opencode-directory');
   if (fallback) {

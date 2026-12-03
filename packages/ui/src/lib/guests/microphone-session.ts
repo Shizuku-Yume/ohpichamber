@@ -1,7 +1,7 @@
 import {
   HostRequestError,
-  OPENCHAMBER_SDK_API_VERSION,
-  OPENCHAMBER_SDK_CHANNEL,
+  OHPICHAMBER_SDK_API_VERSION,
+  OHPICHAMBER_SDK_CHANNEL,
   type GuestMicrophoneEndReason,
 } from 'ohpichamber-sdk';
 
@@ -23,8 +23,8 @@ type MicrophoneSessionDeps = {
   currentPort: () => MessagePort | null;
   guestId: () => string;
   postToGuest: (message: {
-    channel: typeof OPENCHAMBER_SDK_CHANNEL;
-    v: typeof OPENCHAMBER_SDK_API_VERSION;
+    channel: typeof OHPICHAMBER_SDK_CHANNEL;
+    v: typeof OHPICHAMBER_SDK_API_VERSION;
     type: 'microphone-ended';
     payload: { reason: GuestMicrophoneEndReason };
   }) => void;
@@ -64,7 +64,7 @@ export const createGuestMicrophoneSession = (deps: MicrophoneSessionDeps) => {
     const end = (reason: GuestMicrophoneEndReason) => {
       stop();
       if (deps.currentPort() === ownerPort) deps.postToGuest({
-        channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION,
+        channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION,
         type: 'microphone-ended', payload: { reason },
       });
     };
@@ -76,7 +76,7 @@ export const createGuestMicrophoneSession = (deps: MicrophoneSessionDeps) => {
           if (ownTicket !== ticket) return;
           if (!mayHear()) { end('revoked'); return; }
           if (deps.currentPort() === ownerPort) ownerPort.postMessage({
-            channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION,
+            channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION,
             type: 'microphone-audio', payload: { samples },
           });
         },

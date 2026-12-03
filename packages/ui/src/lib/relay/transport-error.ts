@@ -1,4 +1,4 @@
-const AMBIGUOUS_TRANSPORT_FLAG = '__openchamberAmbiguousTransport';
+const AMBIGUOUS_TRANSPORT_FLAG = '__ohpichamberAmbiguousTransport';
 const definiteRejections = new WeakSet<Error>();
 
 export const isDefiniteTransportFailure = (error: Error): boolean => definiteRejections.has(error);

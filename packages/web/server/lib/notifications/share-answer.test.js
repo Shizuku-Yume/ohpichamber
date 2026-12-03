@@ -101,7 +101,7 @@ describe('shared page answer notifications', () => {
   });
 
   it('keeps the name and the page title off outside channels in enterprise mode', async () => {
-    vi.stubEnv('OPENCHAMBER_ENTERPRISE_MODE', '1');
+    vi.stubEnv('OHPICHAMBER_ENTERPRISE_MODE', '1');
     const h = harness();
     h.runtime.notifyShareAnswer(answer('Yulia'));
     await settle();

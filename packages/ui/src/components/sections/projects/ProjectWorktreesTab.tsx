@@ -13,7 +13,7 @@ import {
   SETTINGS_SPACE_CHECKBOX_CLASS,
 } from '@/components/sections/shared/SettingsSection';
 import { checkIsGitRepository } from '@/lib/gitApi';
-import { saveWorktreeSetupWaitEnabled, updateProjectSetup, type ProjectRef, type ProjectSetup } from '@/lib/openchamberConfig';
+import { saveWorktreeSetupWaitEnabled, updateProjectSetup, type ProjectRef, type ProjectSetup } from '@/lib/ohpichamberConfig';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { ProjectScopeChip, ProjectSetupUnavailable } from './ProjectSettingsBits';
@@ -64,13 +64,13 @@ const CommandInput: React.FC<{
 const COMMAND_TEXT = {
   setup: {
     aria: 'settings.projects.worktrees.commandAria',
-    placeholder: 'settings.openchamber.worktrees.setup.commandPlaceholder',
-    saveFailed: 'settings.openchamber.worktrees.setup.toast.saveFailed',
+    placeholder: 'settings.ohpichamber.worktrees.setup.commandPlaceholder',
+    saveFailed: 'settings.ohpichamber.worktrees.setup.toast.saveFailed',
   },
   teardown: {
     aria: 'settings.projects.worktrees.teardownCommandAria',
-    placeholder: 'settings.openchamber.worktrees.teardown.commandPlaceholder',
-    saveFailed: 'settings.openchamber.worktrees.teardown.toast.saveFailed',
+    placeholder: 'settings.ohpichamber.worktrees.teardown.commandPlaceholder',
+    saveFailed: 'settings.ohpichamber.worktrees.teardown.toast.saveFailed',
   },
 } as const;
 
@@ -123,7 +123,7 @@ const SetupCommands: React.FC<{ projectRef: ProjectRef; setup: ProjectSetup; set
                       </DropdownMenuItem>
                     ) : null}
                     <DropdownMenuItem variant="destructive" onClick={() => void removeSetupCommand(setup, write, entry).then(settle)}>
-                      {entry.source === 'shared' ? t('settings.projects.worktrees.removeForEveryone') : t('settings.openchamber.worktrees.setup.removeCommandAria')}
+                      {entry.source === 'shared' ? t('settings.projects.worktrees.removeForEveryone') : t('settings.ohpichamber.worktrees.setup.removeCommandAria')}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -139,7 +139,7 @@ const SetupCommands: React.FC<{ projectRef: ProjectRef; setup: ProjectSetup; set
             value=""
             autoFocus
             placeholder={t(text.placeholder)}
-            ariaLabel={t('settings.openchamber.worktrees.setup.addCommand')}
+            ariaLabel={t('settings.ohpichamber.worktrees.setup.addCommand')}
             onCommit={(command) => {
               setAdding(false);
               if (command.trim()) void addSetupCommand(setup, write, kind, command).then(settle);
@@ -149,7 +149,7 @@ const SetupCommands: React.FC<{ projectRef: ProjectRef; setup: ProjectSetup; set
       ) : (
         <Button type="button" variant="ghost" size="xs" className="!font-normal" onClick={() => setAdding(true)}>
           <Icon name="add" className="h-3.5 w-3.5" />
-          {t('settings.openchamber.worktrees.setup.addCommand')}
+          {t('settings.ohpichamber.worktrees.setup.addCommand')}
         </Button>
       )}
 
@@ -170,7 +170,7 @@ const SetupCommands: React.FC<{ projectRef: ProjectRef; setup: ProjectSetup; set
               setWait(next);
               void saveWorktreeSetupWaitEnabled(projectRef, next).then(settle);
             }}
-            label={t('settings.openchamber.worktrees.setup.waitForCommands')}
+            label={t('settings.ohpichamber.worktrees.setup.waitForCommands')}
           />
         </div>
       ) : null}
@@ -186,18 +186,18 @@ const CreateCommand: React.FC<{ projectRef: ProjectRef; setup: ProjectSetup; set
       <div className="flex max-w-[40rem] items-center gap-2">
         <CommandInput
           value={value}
-          placeholder={t('settings.openchamber.worktrees.create.commandPlaceholder')}
-          ariaLabel={t('settings.openchamber.worktrees.create.commandAria')}
+          placeholder={t('settings.ohpichamber.worktrees.create.commandPlaceholder')}
+          ariaLabel={t('settings.ohpichamber.worktrees.create.commandAria')}
           onCommit={(command) => void updateProjectSetup(projectRef, { createWorktreeCommand: command.trim() }).then(async (ok) => {
-            if (!ok) toast.error(t('settings.openchamber.worktrees.create.toast.saveFailed'));
+            if (!ok) toast.error(t('settings.ohpichamber.worktrees.create.toast.saveFailed'));
             await setupState.reload();
           })}
         />
         <ProjectScopeChip source="personal" />
       </div>
       <div className="space-y-0.5">
-        <p className="typography-meta font-medium text-foreground">{t('settings.openchamber.worktrees.create.emptyUsesGit')}</p>
-        <p className={SETTINGS_HELPER_CLASS}>{t('settings.openchamber.worktrees.create.syntax')}</p>
+        <p className="typography-meta font-medium text-foreground">{t('settings.ohpichamber.worktrees.create.emptyUsesGit')}</p>
+        <p className={SETTINGS_HELPER_CLASS}>{t('settings.ohpichamber.worktrees.create.syntax')}</p>
       </div>
     </div>
   );
@@ -226,8 +226,8 @@ export const ProjectWorktreesTab: React.FC<{
 
   if (isGitRepo === false) {
     return (
-      <SettingsSection title={t('settings.openchamber.worktrees.setup.title')} settingsItem="projects.worktree">
-        <p className={SETTINGS_HELPER_CLASS}>{t('settings.openchamber.worktrees.state.gitOnly')}</p>
+      <SettingsSection title={t('settings.ohpichamber.worktrees.setup.title')} settingsItem="projects.worktree">
+        <p className={SETTINGS_HELPER_CLASS}>{t('settings.ohpichamber.worktrees.state.gitOnly')}</p>
       </SettingsSection>
     );
   }
@@ -236,24 +236,24 @@ export const ProjectWorktreesTab: React.FC<{
     <>
       {setupState.load.state === 'ready' ? (
         <SettingsSection
-          title={t('settings.openchamber.worktrees.create.title')}
+          title={t('settings.ohpichamber.worktrees.create.title')}
           settingsItem="projects.worktree.create"
-          info={t('settings.openchamber.worktrees.create.info')}
+          info={t('settings.ohpichamber.worktrees.create.info')}
         >
           <CreateCommand projectRef={projectRef} setup={setupState.load.setup} setupState={setupState} />
         </SettingsSection>
       ) : null}
 
       <SettingsSection
-        title={t('settings.openchamber.worktrees.setup.title')}
+        title={t('settings.ohpichamber.worktrees.setup.title')}
         settingsItem="projects.worktree"
         titleAccessory={(
           <SettingsInfoHint>
-            {t('settings.openchamber.worktrees.setup.tooltipPrefix')}
+            {t('settings.ohpichamber.worktrees.setup.tooltipPrefix')}
             {' '}
             <code className="rounded bg-sidebar-accent/50 px-1 font-mono text-xs">$ROOT_PROJECT_PATH</code>
             {' '}
-            {t('settings.openchamber.worktrees.setup.tooltipSuffix')}
+            {t('settings.ohpichamber.worktrees.setup.tooltipSuffix')}
           </SettingsInfoHint>
         )}
       >
@@ -264,15 +264,15 @@ export const ProjectWorktreesTab: React.FC<{
 
       {setupState.load.state === 'ready' ? (
         <SettingsSection
-          title={t('settings.openchamber.worktrees.teardown.title')}
+          title={t('settings.ohpichamber.worktrees.teardown.title')}
           settingsItem="projects.worktree.teardown"
           titleAccessory={(
             <SettingsInfoHint>
-              {t('settings.openchamber.worktrees.teardown.tooltipPrefix')}
+              {t('settings.ohpichamber.worktrees.teardown.tooltipPrefix')}
               {' '}
               <code className="rounded bg-sidebar-accent/50 px-1 font-mono text-xs">$ROOT_PROJECT_PATH</code>
               {' '}
-              {t('settings.openchamber.worktrees.teardown.tooltipSuffix')}
+              {t('settings.ohpichamber.worktrees.teardown.tooltipSuffix')}
             </SettingsInfoHint>
           )}
         >

@@ -1,5 +1,5 @@
 import type { ExternalToast } from 'sonner';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { takeSessionActionFailure } from '@/sync/session-action-failures';

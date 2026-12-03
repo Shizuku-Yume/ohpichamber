@@ -1,4 +1,4 @@
-import type { UsageStats, UsageTokens } from '@openchamber/agent-contract';
+import type { UsageStats, UsageTokens } from '@ohpichamber/agent-contract';
 
 export type UsageRange = '1d' | '7d' | '30d' | '90d' | 'all';
 

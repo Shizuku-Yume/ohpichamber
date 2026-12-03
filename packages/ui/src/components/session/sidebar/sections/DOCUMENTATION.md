@@ -67,7 +67,7 @@ lists; row rendering and projection stay in `../sessionSidebarRowModel.ts` and
   `foldersMap` with no extra fetch. Deleting a folder removes it from every section filter
   (`removeFolderFromSections`) and drops sections left with an empty `folders` filter.
 - `scheduled` is a work `kinds` option for works whose top-level session has
-  `openchamber.kind === 'scheduled'` (cleared on fork).
+  `ohpichamber.kind === 'scheduled'` (cleared on fork).
 - The `text` filter ("Title or branch") holds up to `SIDEBAR_SECTION_PHRASES_MAX` (12)
   phrases, matching any phrase via `SIDEBAR_SEARCH` word-prefix matching against top-level
   session titles, worktree name, and branch (not subagent titles, so helper runs do not
@@ -93,15 +93,15 @@ lists; row rendering and projection stay in `../sessionSidebarRowModel.ts` and
   transient runtime keys preserve it.
 - Live state (`running`, `needs-answer`, `unread`, `failed`) is subscribed only while a
   visible custom section filters on it and the sidebar is visible (`useSidebarLiveFacts`).
-  Unread (`isSessionUnread`, from `metadata.openchamber.workbench`) and failed
+  Unread (`isSessionUnread`, from `metadata.ohpichamber.workbench`) and failed
   (`runtimeStatus === 'unavailable'`) come from session records; running (`collectOpenTurnSessionIds`)
   and waiting requests come from live stores.
 - Plan filtering (`links: ['plan']`) loads project context once per targeted project
   (or all projects when `projectIds` is empty) via the background gate and refreshes on
   `project-context-changed` without polling (`useSidebarPlanSessions`).
-- Pin list assignment lives with the pin: `openchamber.pinned.list` in session metadata
+- Pin list assignment lives with the pin: `ohpichamber.pinned.list` in session metadata
   (retaining `pinned.at` across list moves via `withSessionPinned`) and `<at> <list>` in
-  `branch.<name>.openchamberPinned` for worktrees. The built-in Pinned section shows
+  `branch.<name>.ohpichamberPinned` for worktrees. The built-in Pinned section shows
   pins in the default list (`DEFAULT_PIN_LIST`) and project pins without a list
   (`pinList === null`). Deleting a pin list strips it from section filters and drops
   sections left with empty `pins`; pins in that list stay pinned in their projects.

@@ -59,7 +59,7 @@ test('new native session exposes authored extension tools without losing Host-ow
       async () => { throw new Error('No Host action expected'); }, () => { });
     const tools = worker.session.getAllToolInfos().map(tool => tool.name);
     expect(tools).toContain('native_local_proof');
-    expect(tools).toContain('openchamber');
+    expect(tools).toContain('ohpichamber');
     expect(tools).toContain('bash');
     const sessionFile = worker.sessionFile;
     await worker.close();

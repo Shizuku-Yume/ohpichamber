@@ -50,8 +50,8 @@ mock.module('@/stores/useGlobalSessionsStore', () => ({
   refreshGlobalSessions: () => { state.globalRefreshes += 1; },
   refreshGlobalSessionsForDirectories: (directories: string[]) => { state.directoryRefreshes.push(directories); },
 }));
-mock.module('@/lib/openchamberEvents', () => ({
-  subscribeOpenchamberEvents: (listener: (event: Event) => void) => {
+mock.module('@/lib/ohpichamberEvents', () => ({
+  subscribeOhpichamberEvents: (listener: (event: Event) => void) => {
     state.subscriptions += 1;
     state.listener = listener;
     return () => {

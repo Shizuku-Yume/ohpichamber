@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 
 export const sessionHasSidebarRow = (

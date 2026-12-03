@@ -1,6 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
-import { ProblemDetailsSchema } from '@openchamber/agent-contract';
+import { ProblemDetailsSchema } from '@ohpichamber/agent-contract';
 import { isEnterpriseMode, type EnterprisePolicyOptions } from '../enterprise-mode.js';
 import { isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -354,7 +354,7 @@ export const registerOpenRouterModelInfoRoute = (
   };
 
   app.post(
-    '/api/openchamber/openrouter/model-info',
+    '/api/ohpichamber/openrouter/model-info',
     refuseInEnterpriseMode,
     jsonBody,
     async (req, res) => {

@@ -4,7 +4,7 @@ import type {
   CacheWarmingMode,
   SessionCacheWarmingApplyResult,
   SessionCacheWarmingState,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { CanonicalApiError, canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 

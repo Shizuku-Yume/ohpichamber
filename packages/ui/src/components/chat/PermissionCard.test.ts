@@ -7,7 +7,7 @@ import { I18nProvider } from '@/lib/i18n';
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
 import { getDefaultTheme } from '@/lib/theme/themes';
 import { PermissionRequestContent } from './PermissionCard';
-import { ApprovalRequestSchema, type ApprovalRequest } from '@openchamber/agent-contract';
+import { ApprovalRequestSchema, type ApprovalRequest } from '@ohpichamber/agent-contract';
 import { getApprovalPolicyTitle, getApprovalPresentation, isToolScopePolicy } from './permissionPresentation';
 
 const approval = (patch: Partial<ApprovalRequest>): ApprovalRequest => ApprovalRequestSchema.parse({

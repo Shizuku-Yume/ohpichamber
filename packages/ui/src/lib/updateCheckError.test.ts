@@ -5,7 +5,7 @@ import { getUpdateCheckErrorMessage } from './updateCheckError';
 const t = (key: Parameters<typeof formatMessage>[1], params?: Parameters<typeof formatMessage>[2]) =>
   formatMessage(useI18nStore.getState().dictionary, key, params);
 
-const ipc = (cause: string) => new Error(`Error invoking remote method 'openchamber:invoke': Error: Unable to check for updates (${cause})`);
+const ipc = (cause: string) => new Error(`Error invoking remote method 'ohpichamber:invoke': Error: Unable to check for updates (${cause})`);
 
 describe('getUpdateCheckErrorMessage', () => {
   test('a server error from GitHub says so instead of blaming the network', () => {
@@ -24,7 +24,7 @@ describe('getUpdateCheckErrorMessage', () => {
   });
 
   test('other errors keep their text without the IPC prefix', () => {
-    expect(getUpdateCheckErrorMessage(new Error("Error invoking remote method 'openchamber:invoke': Error: Desktop update only works on Local instance")))
+    expect(getUpdateCheckErrorMessage(new Error("Error invoking remote method 'ohpichamber:invoke': Error: Desktop update only works on Local instance")))
       .toBe('Desktop update only works on Local instance');
   });
 });

@@ -5,7 +5,7 @@ import {
   type JsonObject,
   type JsonValue,
   type OmpSettingsChange,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { parseRolesRecord } from '@/components/sections/shared/modelRoleSelectors';
 
 const PRESET_NAME_PATTERN = /^[a-zA-Z][\w-]*$/;

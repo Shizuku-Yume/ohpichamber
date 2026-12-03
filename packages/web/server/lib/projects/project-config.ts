@@ -1030,7 +1030,7 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
   const checkedSharedProjectPath = async (projectPath: string, createParent = false) => {
     const root = await fsPromises.realpath(projectPath);
     if (!(await fsPromises.stat(root)).isDirectory()) throw new Error('project checkout not found');
-    const parent = path.join(root, '.openchamber');
+    const parent = path.join(root, '.ohpichamber');
     const file = path.join(parent, 'project.json');
     const inspect = async (entry: string, directory: boolean) => {
       let info;

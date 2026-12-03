@@ -1,12 +1,12 @@
-import type { RuntimeAPIs } from '@openchamber/ui/lib/api/types';
-import { createDesktopClipboardAPI, createDesktopThemeFileAPI } from '@openchamber/ui/lib/desktop';
+import type { RuntimeAPIs } from '@ohpichamber/ui/lib/api/types';
+import { createDesktopClipboardAPI, createDesktopThemeFileAPI } from '@ohpichamber/ui/lib/desktop';
 import {
   createRuntimeUrlResolver,
   getRuntimeUrlResolver,
   setRuntimeUrlResolver,
   type RuntimeUrlResolver,
-} from '@openchamber/ui/lib/runtime-url';
-import { useDirectoryStore } from '@openchamber/ui/stores/useDirectoryStore';
+} from '@ohpichamber/ui/lib/runtime-url';
+import { useDirectoryStore } from '@ohpichamber/ui/stores/useDirectoryStore';
 import { createWebTerminalAPI } from './terminal';
 import { createWebGitAPI } from './git';
 import { createWebFilesAPI } from './files';

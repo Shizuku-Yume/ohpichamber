@@ -27,7 +27,7 @@ const createApp = ({ listeners = 1 } = {}) => {
   });
 
   const preferredClient = createPreferredBrowserClient({
-    getClients: () => [{ openchamberConnectionId: 'desktop', openchamberBrowserCapable: true }],
+    getClients: () => [{ ohpichamberConnectionId: 'desktop', ohpichamberBrowserCapable: true }],
     broadcast: () => {},
   });
 

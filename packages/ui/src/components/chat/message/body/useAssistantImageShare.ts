@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { useOptionalThemeSystem } from '@/contexts/useThemeSystem';

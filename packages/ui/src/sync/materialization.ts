@@ -1,7 +1,7 @@
 
 
 
-import type { Message, Part, ToolCallPart } from "@openchamber/agent-contract"
+import type { Message, Part, ToolCallPart } from "@ohpichamber/agent-contract"
 import { mergeMessages } from "./optimistic"
 import { sortMessagesChronologically } from "./message-ordering"
 

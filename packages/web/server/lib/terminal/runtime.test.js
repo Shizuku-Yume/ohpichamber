@@ -462,7 +462,7 @@ describe('terminal runtime', () => {
 
   it('strips AppImage ARGV0 from PTY child environments', async () => {
     const previousArgv0 = process.env.ARGV0;
-    process.env.ARGV0 = '/path/to/OpenChamber/OpenChamber-1.17.2-linux-x86_64.AppImage';
+    process.env.ARGV0 = '/path/to/OhPiChamber/OhPiChamber-1.17.2-linux-x86_64.AppImage';
     const harness = createHarness();
     try {
       const response = createResponse();
@@ -501,8 +501,8 @@ describe('terminal runtime', () => {
   });
 
   it('lists available shells and uses the selected shell for create and restart', async () => {
-    const previousShell = process.env.OPENCHAMBER_TERMINAL_SHELL;
-    process.env.OPENCHAMBER_TERMINAL_SHELL = '/bin/zsh';
+    const previousShell = process.env.OHPICHAMBER_TERMINAL_SHELL;
+    process.env.OHPICHAMBER_TERMINAL_SHELL = '/bin/zsh';
     const executables = new Set(['/bin/zsh', '/bin/bash', '/bin/sh']);
     const harness = createHarness({
       fs: {
@@ -546,8 +546,8 @@ describe('terminal runtime', () => {
         expect(harness.processes[1].args).toEqual(['-l']);
       }
     } finally {
-      if (previousShell === undefined) delete process.env.OPENCHAMBER_TERMINAL_SHELL;
-      else process.env.OPENCHAMBER_TERMINAL_SHELL = previousShell;
+      if (previousShell === undefined) delete process.env.OHPICHAMBER_TERMINAL_SHELL;
+      else process.env.OHPICHAMBER_TERMINAL_SHELL = previousShell;
       await harness.runtime.shutdown();
     }
   });
@@ -743,7 +743,7 @@ describe('terminal runtime', () => {
     const harness = createHarness({ broadcastUiEvent });
     try {
       await harness.routes.post.get('/api/terminal/create')({ body: { sessionId: 'term-1', cwd: '/repo' } }, createResponse());
-      expect(broadcastUiEvent.mock.calls).toEqual([[{ type: 'openchamber:terminal-sessions-changed', properties: {} }]]);
+      expect(broadcastUiEvent.mock.calls).toEqual([[{ type: 'ohpichamber:terminal-sessions-changed', properties: {} }]]);
       harness.processes[0].emitData('last output');
       expect(broadcastUiEvent).toHaveBeenCalledTimes(1);
       harness.processes[0].emitExit(7, 0);

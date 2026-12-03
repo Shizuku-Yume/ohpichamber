@@ -40,19 +40,19 @@ if [ -f "${SSH_PUBLIC_KEY_PATH}" ]; then
 fi
 
 # Handle UI password environment variables. UI_PASSWORD is kept as a legacy
-# alias; OPENCHAMBER_UI_PASSWORD is the canonical runtime variable.
-if [ -z "${OPENCHAMBER_UI_PASSWORD:-}" ] && [ -n "${UI_PASSWORD:-}" ]; then
-  OPENCHAMBER_UI_PASSWORD="$UI_PASSWORD"
-  export OPENCHAMBER_UI_PASSWORD
+# alias; OHPICHAMBER_UI_PASSWORD is the canonical runtime variable.
+if [ -z "${OHPICHAMBER_UI_PASSWORD:-}" ] && [ -n "${UI_PASSWORD:-}" ]; then
+  OHPICHAMBER_UI_PASSWORD="$UI_PASSWORD"
+  export OHPICHAMBER_UI_PASSWORD
 fi
 
-if [ -n "${OPENCHAMBER_UI_PASSWORD:-}" ]; then
+if [ -n "${OHPICHAMBER_UI_PASSWORD:-}" ]; then
   echo "[entrypoint] UI password set, enabling authentication"
 fi
 
 # Docker containers need to listen on all interfaces for port mapping to work.
-OPENCHAMBER_HOST="${OPENCHAMBER_HOST:-0.0.0.0}"
-export OPENCHAMBER_HOST
+OHPICHAMBER_HOST="${OHPICHAMBER_HOST:-0.0.0.0}"
+export OHPICHAMBER_HOST
 
 echo "[entrypoint] starting..."
 
@@ -61,8 +61,8 @@ if [ "$#" -gt 0 ]; then
 fi
 
 set -- bun packages/web/bin/cli.js
-if [ -n "${OPENCHAMBER_UI_PASSWORD:-}" ]; then
-  set -- "$@" --ui-password "$OPENCHAMBER_UI_PASSWORD"
+if [ -n "${OHPICHAMBER_UI_PASSWORD:-}" ]; then
+  set -- "$@" --ui-password "$OHPICHAMBER_UI_PASSWORD"
 fi
 "$@"
 

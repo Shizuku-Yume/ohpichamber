@@ -15,9 +15,9 @@ import { useCommandsStore } from '@/stores/useCommandsStore';
 import { createMcpDraft, useMcpConfigStore } from '@/stores/useMcpConfigStore';
 import { useSnippetsStore } from '@/stores/useSnippetsStore';
 import { projectSettingsTabForSearchTarget, useProjectSettingsTabStore } from '@/components/sections/projects/projectSettingsTabs';
-import { chatSettingsTabForSearchTarget, useChatSettingsTabStore } from '@/components/sections/openchamber/chatSettingsTabs';
-import { ompSettingsTabForSearchTarget, useOmpSettingsTabStore } from '@/components/sections/openchamber/ompSettingsLayout';
-import { themeVariantForSearchTarget, useThemeVariantTabStore } from '@/components/sections/openchamber/themeVariantTab';
+import { chatSettingsTabForSearchTarget, useChatSettingsTabStore } from '@/components/sections/ohpichamber/chatSettingsTabs';
+import { ompSettingsTabForSearchTarget, useOmpSettingsTabStore } from '@/components/sections/ohpichamber/ompSettingsLayout';
+import { themeVariantForSearchTarget, useThemeVariantTabStore } from '@/components/sections/ohpichamber/themeVariantTab';
 import { useSkillsStore } from '@/stores/useSkillsStore';
 import { useSkillsCatalogStore } from '@/stores/useSkillsCatalogStore';
 import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip';
@@ -31,7 +31,7 @@ import { WebSearchPage } from '@/components/sections/websearch/WebSearchPage';
 import { ToolsPage } from '@/components/sections/tools/ToolsPage';
 import { MemoryPage } from '@/components/sections/memory/MemoryPage';
 import { ModelRolesPage } from '@/components/sections/model-roles/ModelRolesPage';
-import { OmpSettingsPage } from '@/components/sections/openchamber/OmpSettingsPage';
+import { OmpSettingsPage } from '@/components/sections/ohpichamber/OmpSettingsPage';
 import { BehaviorPage } from '@/components/sections/behavior/BehaviorPage';
 import { CommandsSidebar } from '@/components/sections/commands/CommandsSidebar';
 import { CommandsPage } from '@/components/sections/commands/CommandsPage';
@@ -54,9 +54,9 @@ import { GitPage } from '@/components/sections/git-identities/GitPage';
 import { IntegrationsPage } from '@/components/sections/integrations/IntegrationsPage';
 import { RoutingPage } from '@/components/sections/routing/RoutingPage';
 import { ExtensionsPage } from '@/components/sections/extensions/ExtensionsPage';
-import type { OpenChamberSection } from '@/components/sections/openchamber/types';
-import { OpenChamberPage } from '@/components/sections/openchamber/OpenChamberPage';
-import { AboutSettings } from '@/components/sections/openchamber/AboutSettings';
+import type { OhPiChamberSection } from '@/components/sections/ohpichamber/types';
+import { OhPiChamberPage } from '@/components/sections/ohpichamber/OhPiChamberPage';
+import { AboutSettings } from '@/components/sections/ohpichamber/AboutSettings';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
 import { SettingsScrollbarTopClearanceContext } from '@/components/sections/shared/settingsScrollbarClearance';
 import {
@@ -85,7 +85,7 @@ import { MOBILE_HEADER_BUTTON_CLASS, MOBILE_HEADER_CLASS, MOBILE_HEADER_TITLE_CL
 
 const SETTINGS_SPLIT_SIDEBAR_WIDTH = 280;
 const SETTINGS_CLOSE_BUTTON_CLEARANCE = 32;
-const SETTINGS_DETAIL_HISTORY_KEY = '__openchamberSettingsDetail';
+const SETTINGS_DETAIL_HISTORY_KEY = '__ohpichamberSettingsDetail';
 const openSettingsTabFor = (itemId: string): void => {
   const chatTab = chatSettingsTabForSearchTarget(itemId);
   if (chatTab) useChatSettingsTabStore.getState().setTab(chatTab);
@@ -233,13 +233,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
     return isDesktopShell() && isDesktopLocalOriginActive();
   }, []);
   const isMac = React.useMemo(() => {
-    return isDesktopShell() && window.__OPENCHAMBER_PLATFORM__ === 'darwin';
+    return isDesktopShell() && window.__OHPICHAMBER_PLATFORM__ === 'darwin';
   }, []);
   const isWindows = React.useMemo(() => {
-    return isDesktopShell() && window.__OPENCHAMBER_PLATFORM__ === 'win32';
+    return isDesktopShell() && window.__OHPICHAMBER_PLATFORM__ === 'win32';
   }, []);
   const isLinux = React.useMemo(() => {
-    return isDesktopShell() && window.__OPENCHAMBER_PLATFORM__ === 'linux';
+    return isDesktopShell() && window.__OHPICHAMBER_PLATFORM__ === 'linux';
   }, []);
 
 
@@ -348,7 +348,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
     ? `settings-nav:${getRuntimeKey()}${navSearch ? `:search:${navSearch}` : ''}`
     : null;
 
-  const openChamberSectionBySlug: Partial<Record<SettingsPageSlug, OpenChamberSection>> = React.useMemo(() => ({
+  const ohPiChamberSectionBySlug: Partial<Record<SettingsPageSlug, OhPiChamberSection>> = React.useMemo(() => ({
     general: 'general',
     appearance: 'visual',
     chat: 'chat',
@@ -495,7 +495,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
     setSettingsSearchQuery('');
     if (result.id === 'plugins.create') {
       window.setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('openchamber:settings-open-plugin-add'));
+        window.dispatchEvent(new CustomEvent('ohpichamber:settings-open-plugin-add'));
       }, 50);
     }
   }, [isMobile, openPage, prepareSettingsSearchTarget]);
@@ -687,14 +687,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
       case 'notifications':
       case 'voice':
       case 'tunnel': {
-        const section = openChamberSectionBySlug[slug] ?? 'visual';
-        return <OpenChamberPage section={section} />;
+        const section = ohPiChamberSectionBySlug[slug] ?? 'visual';
+        return <OhPiChamberPage section={section} />;
       }
       case 'home':
       default:
         return null;
     }
-  }, [openChamberSectionBySlug, renderUnavailable, runtimeCtx, t]);
+  }, [ohPiChamberSectionBySlug, renderUnavailable, runtimeCtx, t]);
 
   React.useEffect(() => {
     if (!isMobile) {

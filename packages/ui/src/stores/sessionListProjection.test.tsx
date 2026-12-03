@@ -3,7 +3,7 @@ import { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import { useShallow } from 'zustand/react/shallow';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { withMultiRunMembership } from '@/lib/multirun/identity';
 import { selectArchivedSessions, selectActiveArchiveSessions, selectArchiveParentTitles } from '@/components/views/archive/sessionSelectors';
 import { selectHasChats } from '@/apps/mobileSessionFields';

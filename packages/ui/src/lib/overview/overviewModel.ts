@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { getCurrentSessionAssist } from '@/lib/sessionAssistMetadata';
 import { isDoneSuggested, isSessionInWork } from '@/lib/sessionWorkMetadata';
 import type { PrVisualSummary } from '@/stores/useGitHubPrStatusStore';
@@ -37,7 +37,7 @@ export type OverviewSessionRow =
   | { section: 'done'; session: Session; signal: OverviewDoneSignal }
   | { section: 'working'; session: Session; signal: OverviewDoneSignal | null; veto: OverviewVeto | null; stalled: boolean };
 
-const sessionKind = (session: Session): string | null => session.metadata?.openchamber?.kind ?? null;
+const sessionKind = (session: Session): string | null => session.metadata?.ohpichamber?.kind ?? null;
 
 const blockedReason = (prs: readonly PrVisualSummary[]): { reason: 'checks' | 'conflict'; pr: PrVisualSummary } | null => {
  const blocked = prs.find((pr) => pr.visualState === 'blocked');
@@ -46,7 +46,7 @@ const blockedReason = (prs: readonly PrVisualSummary[]): { reason: 'checks' | 'c
 };
 
 export const isOverviewFollowed = (session: Session, context: { workEnabled: boolean; now: number }): boolean => (
- // oxlint-disable-next-line openchamber/no-cross-source-time-compare -- a two-week display window, where clock skew in seconds cannot change the answer and no Host-sourced clock spans the whole list
+ // oxlint-disable-next-line ohpichamber/no-cross-source-time-compare -- a two-week display window, where clock skew in seconds cannot change the answer and no Host-sourced clock spans the whole list
  context.workEnabled ? isSessionInWork(session) : context.now - session.updatedAt < OVERVIEW_UNTRACKED_WINDOW_MS
 );
 
@@ -91,7 +91,7 @@ export function classifyOverviewSession(
  const signal = doneSignalOf(facts);
  const veto = vetoOf(facts);
  if (signal && !veto) return { section: 'done', session, signal };
- // oxlint-disable-next-line openchamber/no-cross-source-time-compare -- a three-day "nothing happened" label; seconds of skew are immaterial
+ // oxlint-disable-next-line ohpichamber/no-cross-source-time-compare -- a three-day "nothing happened" label; seconds of skew are immaterial
  return { section: 'working', session, signal, veto, stalled: context.now - session.updatedAt >= OVERVIEW_STALLED_AFTER_MS };
 }
 

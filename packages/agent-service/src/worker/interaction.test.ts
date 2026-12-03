@@ -4,7 +4,7 @@ import type {
   ToolApprovalRequestedEvent,
   ToolCallEvent,
 } from '@oh-my-pi/pi-coding-agent/sdk';
-import type { JsonObject, PlanReviewResponse } from '@openchamber/agent-contract';
+import type { JsonObject, PlanReviewResponse } from '@ohpichamber/agent-contract';
 import { WorkerInteraction } from './interaction.ts';
 import type { WorkerInteraction as WorkerInteractionMessage } from '../protocol.ts';
 import { APPROVAL_SUMMARY_MAX_CHARS } from '../interaction/approval-summary.ts';

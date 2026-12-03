@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { EntityIdSchema, type MCPSecretWriteResult } from '@openchamber/agent-contract';
+import { EntityIdSchema, type MCPSecretWriteResult } from '@ohpichamber/agent-contract';
 import { withFileLock } from '@oh-my-pi/pi-utils/file-lock';
 import { readMCPConfigFile, writeMCPConfigFile } from '@oh-my-pi/pi-coding-agent/mcp/config-writer';
 import type { AuthCredentialEntry, AuthStorage } from '@oh-my-pi/pi-coding-agent/session/auth-storage';
@@ -11,14 +11,14 @@ const McpReferencePattern = /^mcp_[0-9a-f-]{36}$/;
 
 export class NativeMcpCredentials {
   private readonly prefix: string;
-  private readonly userPrefix = 'openchamber-mcp-user-';
+  private readonly userPrefix = 'ohpichamber-mcp-user-';
   private migration: Promise<void> | undefined;
   constructor(
     private readonly storage: AuthStorage,
     private readonly workspaceId: string,
     private readonly userConfigPath?: string,
   ) {
-    this.prefix = `openchamber-mcp-${createHash('sha256').update(workspaceId).digest('hex')}-`;
+    this.prefix = `ohpichamber-mcp-${createHash('sha256').update(workspaceId).digest('hex')}-`;
   }
 
   private projectProvider(reference: string): string {
@@ -72,7 +72,7 @@ export class NativeMcpCredentials {
     const suffix = `-${reference}`;
     await this.storage.credentials.reload();
     for (const stored of this.storage.credentials.list()) {
-      if (!stored.provider.startsWith('openchamber-mcp-') || stored.provider.startsWith(this.userPrefix) || !stored.provider.endsWith(suffix)) continue;
+      if (!stored.provider.startsWith('ohpichamber-mcp-') || stored.provider.startsWith(this.userPrefix) || !stored.provider.endsWith(suffix)) continue;
       if (this.storage.credentials.get(stored.provider)) return stored.provider;
     }
     return undefined;
@@ -111,10 +111,10 @@ export class NativeMcpCredentials {
       }
       const parsed = UserCredentialFileMigrationSchema.safeParse(raw);
       if (!parsed.success) throw new ProjectionError(503, 'MCP_CONFIG_READ_FAILED', 'User MCP configuration is absent, invalid or unreadable.');
-      const openchamber = parsed.data.openchamber;
-      const prior = new Set(openchamber?.migratedCredentials ?? []);
+      const ohpichamber = parsed.data.ohpichamber;
+      const prior = new Set(ohpichamber?.migratedCredentials ?? []);
       const owned = new Set(prior);
-      for (const reference of collectUserFileReferences(openchamber?.credentials ?? {})) {
+      for (const reference of collectUserFileReferences(ohpichamber?.credentials ?? {})) {
         if (owned.has(reference)) continue;
         await this.moveUserCredential(reference);
         await this.storage.credentials.reload();
@@ -123,13 +123,13 @@ export class NativeMcpCredentials {
       const next = [...owned].sort();
       const before = [...prior].sort();
       if (next.length === before.length && next.every((reference, index) => reference === before[index])) return;
-      const rewritten: UserMigrationFile = { ...raw, openchamber: { ...openchamber, migratedCredentials: next } };
+      const rewritten: UserMigrationFile = { ...raw, ohpichamber: { ...ohpichamber, migratedCredentials: next } };
       await writeMCPConfigFile(userConfigPath, rewritten);
     });
   }
 }
 
-type UserMigrationFile = MCPConfigFile & { openchamber?: NonNullable<UserCredentialMigrationFile['openchamber']> };
+type UserMigrationFile = MCPConfigFile & { ohpichamber?: NonNullable<UserCredentialMigrationFile['ohpichamber']> };
 
 const CredentialReferenceMappingSchema = z.strictObject({
   credentialRef: EntityIdSchema.optional(),
@@ -138,14 +138,14 @@ const CredentialReferenceMappingSchema = z.strictObject({
 });
 
 const UserCredentialFileMigrationSchema = z.looseObject({
-  openchamber: z.looseObject({
+  ohpichamber: z.looseObject({
     credentials: z.record(z.string().min(1), CredentialReferenceMappingSchema).optional(),
     migratedCredentials: z.array(EntityIdSchema).optional(),
   }).optional(),
 });
 type UserCredentialMigrationFile = z.infer<typeof UserCredentialFileMigrationSchema>;
 
-function collectUserFileReferences(credentials: NonNullable<NonNullable<UserCredentialMigrationFile['openchamber']>['credentials']>): string[] {
+function collectUserFileReferences(credentials: NonNullable<NonNullable<UserCredentialMigrationFile['ohpichamber']>['credentials']>): string[] {
   const references: string[] = [];
   for (const mapping of Object.values(credentials)) {
     if (mapping.credentialRef) references.push(mapping.credentialRef);

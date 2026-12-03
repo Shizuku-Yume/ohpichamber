@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { PromptAttachmentSchema, type PromptAttachment } from '@openchamber/agent-contract';
+import { PromptAttachmentSchema, type PromptAttachment } from '@ohpichamber/agent-contract';
 import { MetadataReadError } from './metadata-sqlite.js';
 import type { AttachmentStore } from './attachment-store.js';
 

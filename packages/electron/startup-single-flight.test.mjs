@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { installNativeElectron } from './test-support/native-electron.mjs';
 
-const scenario = process.env.OPENCHAMBER_STARTUP_TEST;
+const scenario = process.env.OHPICHAMBER_STARTUP_TEST;
 
 if (!scenario) {
   for (const [name, mode] of [
@@ -19,11 +19,11 @@ if (!scenario) {
       const directory = mkdtempSync(path.join(os.tmpdir(), 'oc-startup-'));
       try {
         const result = spawnSync(process.execPath, [
-          '--conditions=openchamber-source',
+          '--conditions=ohpichamber-source',
           '--import', new URL('../web/scripts/register-server-sources.mjs', import.meta.url).href,
           fileURLToPath(import.meta.url),
         ], {
-          env: { ...process.env, OPENCHAMBER_STARTUP_TEST: mode, OPENCHAMBER_DATA_DIR: directory },
+          env: { ...process.env, OHPICHAMBER_STARTUP_TEST: mode, OHPICHAMBER_DATA_DIR: directory },
           encoding: 'utf8',
           timeout: 15_000,
           killSignal: 'SIGKILL',
@@ -37,21 +37,21 @@ if (!scenario) {
   }
 } else {
   // Each launch has its own module singletons, environment and settings directory.
-  const directory = process.env.OPENCHAMBER_DATA_DIR;
+  const directory = process.env.OHPICHAMBER_DATA_DIR;
   process.on('unhandledRejection', (error) => {
     console.error(error);
     process.exit(1);
   });
   try {
     process.resourcesPath = directory;
-    process.env.OPENCHAMBER_SKIP_LOCAL_SERVER = scenario === 'serverless' ? '1' : '0';
-    process.env.OPENCHAMBER_SERVER_URL = scenario === 'serverless' ? 'https://remote.example.test' : '';
-    process.env.OPENCHAMBER_ELECTRON_DEV = '1';
-    process.env.OPENCHAMBER_ELECTRON_USE_BUNDLED_UI = '0';
-    process.env.OPENCHAMBER_HMR_API_PORT = '3901';
-    process.env.OPENCHAMBER_HMR_UI_PORT = '5173';
+    process.env.OHPICHAMBER_SKIP_LOCAL_SERVER = scenario === 'serverless' ? '1' : '0';
+    process.env.OHPICHAMBER_SERVER_URL = scenario === 'serverless' ? 'https://remote.example.test' : '';
+    process.env.OHPICHAMBER_ELECTRON_DEV = '1';
+    process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI = '0';
+    process.env.OHPICHAMBER_HMR_API_PORT = '3901';
+    process.env.OHPICHAMBER_HMR_UI_PORT = '5173';
     process.env.SHELL = '/bin/nu';
-    delete process.env.OPENCHAMBER_ELECTRON_USE_PACKAGED_UI;
+    delete process.env.OHPICHAMBER_ELECTRON_USE_PACKAGED_UI;
     if (scenario !== 'foreground') process.argv.push('--background');
     writeFileSync(path.join(directory, 'settings.json'), JSON.stringify({
       desktopMiniChatGlobalShortcut: '',
@@ -77,7 +77,7 @@ if (!scenario) {
       getAppPath: () => fileURLToPath(new URL('.', import.meta.url)),
       getPath: () => directory,
       getVersion: () => '2.7.2',
-      getName: () => 'OpenChamber',
+      getName: () => 'OhPiChamber',
       isDefaultProtocolClient: () => true,
       exit: (code) => { throw new Error(`Unexpected app exit: ${code}`); },
     };
@@ -90,7 +90,7 @@ if (!scenario) {
       if (String(url).endsWith('/api/version')) {
         return Response.json({
           status: 'ok',
-          openchamberVersion: '2.7.2',
+          ohpichamberVersion: '2.7.2',
           compatibility: { apiVersion: 1, minClientApiVersion: 1, capabilities: ['api.runtime-url.v1'] },
         });
       }

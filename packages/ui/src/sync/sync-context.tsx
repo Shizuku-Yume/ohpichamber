@@ -3,7 +3,7 @@ import { applySessionLiveWorkEvents, applySessionLiveWorkSnapshot } from "./sess
 /* eslint-disable react-refresh/only-export-components -- SyncProvider, its contexts, hooks, and runtime helpers are one contract module. */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react"
 import { useStore, type StoreApi } from "zustand"
-import type { ApprovalRequest, CanonicalEvent, Part, QuestionRequest, Run, Session, SessionCompacting, SessionRuntimeStatus, SessionSnapshot, TodoPhase } from "@openchamber/agent-contract"
+import type { ApprovalRequest, CanonicalEvent, Part, QuestionRequest, Run, Session, SessionCompacting, SessionRuntimeStatus, SessionSnapshot, TodoPhase } from "@ohpichamber/agent-contract"
 import { canonicalClient, type CanonicalClient } from "@/api/canonicalClient"
 import { getRuntimeKey, subscribeRuntimeEndpointChanged, subscribeRuntimeEndpointWillChange } from "@/lib/runtime-switch"
 import { normalizePath } from "@/lib/pathNormalization"
@@ -23,7 +23,7 @@ import { useSessionRecapStore } from "@/stores/useSessionRecapStore"
 import { useSessionSuggestionStore } from "@/stores/useSessionSuggestionStore"
 import { useCleanseStore } from "@/stores/useCleanseStore"
 import { useAdvisorStore } from "@/stores/useAdvisorStore"
-import { createEventPipeline, type EventPipeline } from "./event-pipeline"
+import { createEventPipeline, createLiveChildTranscriptSync, type EventPipeline, type LiveChildTranscriptSync } from "./event-pipeline"
 import { subscribeSessionFoldersSync } from "./session-folders-sync";
 import { subscribeSessionDraftsSync } from "./session-drafts-sync";
 import { subscribeMessageQueueSync } from "./message-queue-sync";
@@ -39,7 +39,7 @@ import { subscribeAutoReviewSync } from "./auto-review-sync";
 import { getImperativeSessionMessageLoader, setImperativeSessionMessageLoader, type SessionMessageLoadState, type SessionMessageTarget } from "./session-message-loader"
 import { createSyncStores, takePrefetchedSyncStores } from './sync-stores'
 export { prefetchSessionBeforeMount } from './sync-stores'
-import { setSyncRefs, syncSubagentUpdate } from "./sync-refs"
+import { getSyncSessionDirectory, setSyncRefs, syncSubagentUpdate } from "./sync-refs"
 import { noteLiveSessionCostChange } from "./session-cost-alerts"
 import { readSessionCostSettings } from "@/stores/useSessionCostSettingsStore"
 import { setActionRefs, setOptimisticRefs, restoreQueuedSteers, settleSteerWaitsForRunEnd } from "./session-actions"
@@ -98,7 +98,7 @@ export function setExternallyViewedSession(directory: string, sessionId: string,
 }
 
 /** Sequence-gated directory batch: only accepted events reach global projections. */
-export function handleEvents(target: SessionMessageTarget, events: readonly CanonicalEvent[], childStores: ChildStoreManager): boolean {
+export function handleEvents(target: SessionMessageTarget, events: readonly CanonicalEvent[], childStores: ChildStoreManager, liveChildTranscripts?: LiveChildTranscriptSync): boolean {
   const store = childStores.getChild(target.directory)
   if (!store) return false
   const original = store.getState()
@@ -129,6 +129,13 @@ export function handleEvents(target: SessionMessageTarget, events: readonly Cano
     if (event.type === "btw.delta" || event.type === "btw.completed") continue
     if (event.type === "subagent.updated") {
       syncSubagentUpdate(target.sessionId, event.subagent);
+      // A child has no event stream of its own; its opened transcript re-reads
+      // history on every progress report, coalesced per child. Terminal updates
+      // notify too: the final steps after the last running read would
+      // otherwise never reach the opened page.
+      if (liveChildTranscripts && event.subagent.childSessionId) {
+        liveChildTranscripts.noteProgress(target.sessionId, event.subagent.childSessionId)
+      }
       sawSubagentUpdate = true
       continue;
     }
@@ -435,11 +442,22 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     disposalRef.current = undefined
     messageLoader.activate()
     messageLoader.configure(stores.configuration)
+    // A child session's transcript has no stream; while its parent reports it
+    // running, its opened transcript re-reads history through this coalescer.
+    // Children nobody opened have no transcript to keep fresh, so their lane
+    // is skipped instead of re-reading history nobody observes.
+    const liveChildTranscripts = createLiveChildTranscriptSync((childSessionId) => {
+      const directory = getSyncSessionDirectory(childSessionId)
+      if (!directory || !isCurrent()) return Promise.resolve()
+      const target = { directory, sessionId: childSessionId }
+      if (!messageLoader.coversHistory(target)) return Promise.resolve()
+      return messageLoader.refresh(target).catch(() => undefined)
+    })
     const pipeline = createEventPipeline({
       client, isCurrent,
       onEvents(target, events) {
         const previous = childStores.getChild(target.directory)?.getState().sessionDeletedRevision
-        const contiguous = handleEvents(target, events, childStores)
+        const contiguous = handleEvents(target, events, childStores, liveChildTranscripts)
         const deleted = childStores.getChild(target.directory)?.getState().sessionDeletedRevision
         for (const event of events) {
           if (event.type !== "session.deleted") continue
@@ -544,7 +562,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     let slotRequestActive = true
     const usesSlotLock = typeof navigator !== "undefined" && Boolean(navigator.locks)
     if (usesSlotLock) {
-      void navigator.locks.request(`openchamber:offscreen-session-stream:${props.runtimeKey}`, () => new Promise<void>((release) => {
+      void navigator.locks.request(`ohpichamber:offscreen-session-stream:${props.runtimeKey}`, () => new Promise<void>((release) => {
         releaseOffscreenSlot = release
         if (!slotRequestActive) { release(); return }
         offscreenSlotRef.current = true
@@ -608,7 +626,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
       }
     }
     // Session mutations are event-driven: creates arrive through
-    // `openchamber:session-created`, archive/delete/rename through the canonical
+    // `ohpichamber:session-created`, archive/delete/rename through the canonical
     // stream, and both reset paths re-list on stream restart. This timer is only
     // the recovery backstop for mutations no event covers yet — sessions created
     // or deleted outside the Host (OMP CLI) and cold renames — so it runs on a
@@ -649,16 +667,17 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     window.addEventListener("online", resume)
     window.addEventListener("offline", offline)
     window.addEventListener("pageshow", pageshow)
-    window.addEventListener("openchamber:system-resume", resume)
+    window.addEventListener("ohpichamber:system-resume", resume)
     document.addEventListener("visibilitychange", visible)
     return () => {
       currentRef.current = false
+      liveChildTranscripts.clear()
       stopBeforeSwitch(); resumeAfterSwitch(); stopAuthRecovery(); stopConnectionRecovery(); unconfigure(); pipeline.cleanup(); clearInterval(discoveryTimer); unsubscribeFolderEvents(); unsubscribeDraftEvents(); unsubscribeMessageQueueEvents(); unsubscribeMetadataEvents(); unsubscribeSessionAdmission(); nestedSessionOwnerDiscovery.dispose(); unsubscribeControlStream(); unsubscribePrWatchEvents(); unsubscribeAutoReviewEvents();
       unsubscribeExtensionWaitEvents()
       window.removeEventListener("online", resume)
       window.removeEventListener("offline", offline)
       window.removeEventListener("pageshow", pageshow)
-      window.removeEventListener("openchamber:system-resume", resume)
+      window.removeEventListener("ohpichamber:system-resume", resume)
       document.removeEventListener("visibilitychange", visible)
       if (pipelineRef.current === pipeline) pipelineRef.current = null
       if (onViewedSessionChange === viewedSessionChange) onViewedSessionChange = null

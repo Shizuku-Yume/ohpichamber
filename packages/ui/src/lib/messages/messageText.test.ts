@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { Part, TextPart } from '@openchamber/agent-contract';
+import type { Part, TextPart } from '@ohpichamber/agent-contract';
 import { assistantTextSegments, flattenAssistantTextParts, flattenUserTextParts } from './messageText';
 
 const textPart = (partId: string, content: string): TextPart => ({ type: 'text', partId, content });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { JsonValue, Session } from '@openchamber/agent-contract';
+import type { JsonValue, Session } from '@ohpichamber/agent-contract';
 import type { SessionMetadataRecord } from './sessionReviewMetadata';
 import { buildLinkedDiscussion, buildLinkedGuestIssue, buildLinkedIssue, buildLinkedIssueId, buildLinkedTrackerItem, getDistinctLinkedIssues, toStoredLinkedIssue, getLinkedIssues, getLinkedSidebarChanges, getLinkedSidebarIssues, getRepositoryThreadRef, withLinkedIssue, type LinkedIssue } from './linkedIssues';
 import { acmeDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from './source-control/providers/descriptor.fixture';
@@ -26,7 +26,7 @@ const sessionWith = (linked: JsonValue | undefined): Session => Object.assign(
     createdAt: 1, updatedAt: 1, epoch: 'e', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' as const },
     metadata: {}, metadataRevision: '1', archiveRevision: '0',
   } satisfies Session,
-  { metadata: { openchamber: { linked_issues: linked } } },
+  { metadata: { ohpichamber: { linked_issues: linked } } },
 );
 
 describe('buildLinkedIssueId', () => {
@@ -80,16 +80,16 @@ describe('buildLinkedIssue', () => {
     const gitlab = buildLinkedIssue({ url: 'https://gitlab.com/team/repo/-/issues/12', number: 12, title: 'B', kind: 'issue', linkedAt: 2 });
     const selfManaged = buildLinkedIssue({ url: 'https://git.example.com/team/repo/-/issues/12', number: 12, title: 'C', kind: 'issue', linkedAt: 3 });
     const metadata = [github, gitlab, selfManaged].reduce<SessionMetadataRecord>((current, issue) => withLinkedIssue(current, issue, true), {});
-    // SAFETY: withLinkedIssue always writes openchamber.linked_issues as a LinkedIssue array.
-    expect((metadata.openchamber as { linked_issues: LinkedIssue[] }).linked_issues.map((entry) => entry.title)).toEqual(['A', 'B', 'C']);
+    // SAFETY: withLinkedIssue always writes ohpichamber.linked_issues as a LinkedIssue array.
+    expect((metadata.ohpichamber as { linked_issues: LinkedIssue[] }).linked_issues.map((entry) => entry.title)).toEqual(['A', 'B', 'C']);
   });
 
   test('re-linking a GitLab thread stored before ids carried the host replaces it', () => {
     const legacy = { ...buildLinkedIssue({ url: 'https://gitlab.com/team/repo/-/issues/12', number: 12, title: 'Old', kind: 'issue', linkedAt: 1 }), id: 'team/repo#12' };
     const fresh = buildLinkedIssue({ url: 'https://gitlab.com/team/repo/-/issues/12', number: 12, title: 'New', kind: 'issue', linkedAt: 2 });
-    const metadata = withLinkedIssue({ openchamber: { linked_issues: [legacy] } }, fresh, true);
-    // SAFETY: withLinkedIssue always writes openchamber.linked_issues as a LinkedIssue array.
-    expect((metadata.openchamber as { linked_issues: LinkedIssue[] }).linked_issues.map((entry) => entry.title)).toEqual(['New']);
+    const metadata = withLinkedIssue({ ohpichamber: { linked_issues: [legacy] } }, fresh, true);
+    // SAFETY: withLinkedIssue always writes ohpichamber.linked_issues as a LinkedIssue array.
+    expect((metadata.ohpichamber as { linked_issues: LinkedIssue[] }).linked_issues.map((entry) => entry.title)).toEqual(['New']);
   });
 
   test('keeps GitLab merge requests distinct from issues with the same number', () => {
@@ -145,7 +145,7 @@ describe('buildLinkedTrackerItem', () => {
       provider: 'linear',
       identifier: 'ENG-12',
       title: 'Broken login',
-      url: 'https://linear.app/openchamber/issue/ENG-12',
+      url: 'https://linear.app/ohpichamber/issue/ENG-12',
       author: { login: 'Ada', avatarUrl: 'https://avatars/1' },
       linkedAt: 5,
     });
@@ -155,7 +155,7 @@ describe('buildLinkedTrackerItem', () => {
       provider: 'linear',
       identifier: 'ENG-12',
       title: 'Broken login',
-      url: 'https://linear.app/openchamber/issue/ENG-12',
+      url: 'https://linear.app/ohpichamber/issue/ENG-12',
       author: 'Ada',
       authorAvatarUrl: 'https://avatars/1',
       linkedAt: 5,
@@ -167,7 +167,7 @@ describe('toStoredLinkedIssue', () => {
   // Clients from before trackers read only `kind: 'linear'` and rewrite the
   // list without entries they cannot read; a Linear link stays one they keep.
   test('stores a Linear link as `linear` with its provider, another tracker as `tracker`, and reads both back', () => {
-    const linear = buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-12', title: 'Broken login', url: 'https://linear.app/openchamber/issue/ENG-12', linkedAt: 5 });
+    const linear = buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-12', title: 'Broken login', url: 'https://linear.app/ohpichamber/issue/ENG-12', linkedAt: 5 });
     const acme = buildLinkedTrackerItem({ provider: 'acme-tickets', identifier: 'OPS-7', title: 'Pager', url: 'https://acme.example/OPS-7', linkedAt: 6 });
     expect(toStoredLinkedIssue(linear)).toEqual({ ...linear, kind: 'linear', provider: 'linear' });
     expect(toStoredLinkedIssue(acme)).toEqual(acme);
@@ -269,14 +269,14 @@ describe('getLinkedIssues', () => {
       provider: 'linear',
       identifier: 'ENG-12',
       title: 'Broken login',
-      url: 'https://linear.app/openchamber/issue/ENG-12',
+      url: 'https://linear.app/ohpichamber/issue/ENG-12',
       linkedAt: 2,
     });
     expect(getLinkedIssues(sessionWith([github, linear]))).toEqual([github, linear]);
   });
 
   test('reads a Linear entry stored before trackers had their own kind as a Linear tracker item', () => {
-    const stored = { id: 'linear:ENG-12', identifier: 'ENG-12', title: 'Broken login', url: 'https://linear.app/openchamber/issue/ENG-12', kind: 'linear', linkedAt: 2 };
+    const stored = { id: 'linear:ENG-12', identifier: 'ENG-12', title: 'Broken login', url: 'https://linear.app/ohpichamber/issue/ENG-12', kind: 'linear', linkedAt: 2 };
     expect(getLinkedIssues(sessionWith([stored]))).toEqual([{ ...stored, kind: 'tracker', provider: 'linear' }]);
     // A tracker entry whose tracker id is malformed is dropped.
     expect(getLinkedIssues(sessionWith([{ ...stored, kind: 'tracker', provider: 'Not An Id' }]))).toEqual([]);
@@ -287,20 +287,20 @@ describe('getLinkedIssues', () => {
   });
 });
 
-// The `openchamber` slot is a typed fixture, not external input: these tests
+// The `ohpichamber` slot is a typed fixture, not external input: these tests
 // just built it with withLinkedIssue, so `linked_issues` follows the LinkedIssue
 // schema the parser re-checks on read.
-const storedIssues = (metadata: SessionMetadataRecord) => metadata.openchamber?.linked_issues ?? [];
+const storedIssues = (metadata: SessionMetadataRecord) => metadata.ohpichamber?.linked_issues ?? [];
 
 describe('withLinkedIssue', () => {
   test('adds a link and preserves unrelated metadata', () => {
     const next = withLinkedIssue(
-      { notes: 'keep', openchamber: { kind: 'review' } },
+      { notes: 'keep', ohpichamber: { kind: 'review' } },
       issue(),
       true,
     );
     expect(next.notes).toBe('keep');
-    expect(next.openchamber?.kind).toBe('review');
+    expect(next.ohpichamber?.kind).toBe('review');
     expect(storedIssues(next)).toEqual([issue()]);
   });
 

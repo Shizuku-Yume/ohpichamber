@@ -9,14 +9,14 @@ Memory and session-linking are not part of prompt knowledge: `buildKnowledgeText
 Knowledge resolution runs in the Host rather than the UI so non-UI prompt paths (scheduled tasks and dispatched sessions) receive pinned context, and delivery signatures live with session metadata across tab closes and compactions. The UI reads `/api/session-knowledge/summary` and writes pins via `POST /api/session-knowledge/pin`.
 ## The contract
 
-`session.metadata.openchamber.project_context_pins` owns the note and plan ids
+`session.metadata.ohpichamber.project_context_pins` owns the note and plan ids
 attached to that session. Pins never come from project-wide note or plan state.
 A new-session draft passes its pins into this metadata when its first message
 creates the session.
 
 Directories beneath the managed `~/.config/ohpichamber/chats` root resolve to that root before project context is read. Every ordinary chat therefore shares one Chats knowledge owner instead of creating an unreachable context store for each dated session directory.
 
-`session.metadata.openchamber.knowledge_context_delivered` holds the signature
+`session.metadata.ohpichamber.knowledge_context_delivered` holds the signature
 of what the session is carrying. It lives with the session, so it survives the
 tab closing and is visible to every sender, including the ones with no tab.
 

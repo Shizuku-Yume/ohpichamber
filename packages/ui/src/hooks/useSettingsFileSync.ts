@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { subscribeOpenchamberEvents } from '../lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '../lib/ohpichamberEvents';
 import { invalidateSettingsCache, syncDesktopSettings } from '../lib/persistence';
 
 export const useSettingsFileSync = () => {
@@ -21,7 +21,7 @@ export const useSettingsFileSync = () => {
         running = false;
       }
     };
-    const unsubscribe = subscribeOpenchamberEvents((event) => {
+    const unsubscribe = subscribeOhpichamberEvents((event) => {
       if (event.type === 'settings-files-changed' || event.type === 'event-stream-ready') void refresh();
     });
     return () => {

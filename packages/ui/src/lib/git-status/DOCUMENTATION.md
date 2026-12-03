@@ -13,7 +13,7 @@ through `runtimeFetch`, including relay.
   space routing context and status mode. Batches contain at most 200 reads.
 - At most two status requests are active per client. A single read uses the GET route;
   multiple reads use POST `/api/git/status/batch` with an NDJSON response.
-- A server without the batch route (an older OpenChamber reached by a newer
+- A server without the batch route (an older OhPiChamber reached by a newer
   desktop or Capacitor client) answers 404, 405 or an HTML page. Its reads go
   back to the queue and are sent as single GETs through the same two slots, and
   that runtime and space context skip the batch route from then on. Any other

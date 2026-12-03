@@ -33,6 +33,6 @@ export const useConfigStore: ConfigStoreWithPersist = create<ConfigStore>()(devt
 
 subscribeConfigStoreChanges();
 
-export { invalidateOpenChamberDefaultsCache } from './config/defaults';
+export { invalidateOhPiChamberDefaultsCache } from './config/defaults';
 export { isStaleAutoSelection, selectConfiguredModelPair, selectProvidersForDirectory, selectModelsForDirectory, selectKnownCatalogModel, selectCatalogLoadedForDirectory } from './config/selectors';
 export { type InitFailure } from './config/types';

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { JsonValueSchema, type JsonObject, type JsonValue, type PromptRequest } from '@openchamber/agent-contract';
+import { JsonValueSchema, type JsonObject, type JsonValue, type PromptRequest } from '@ohpichamber/agent-contract';
 import { Settings, resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import { cfgToolsApprovalMode } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { redactUrlForLog } from '@oh-my-pi/pi-coding-agent/utils/redact-url';

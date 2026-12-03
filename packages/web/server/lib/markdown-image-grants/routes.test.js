@@ -25,7 +25,7 @@ const fixture = async ({ sources = ['image.png'], markdown } = {}) => {
     path, crypto, approvedTempRoot, sessionService, resolveSessionScope: async () => currentScope, now: () => at });
   return { app, root, directory, approvedTempRoot, sessionService, fullReads: () => fullReads,
     setText(value) { text = value; }, setScope(value) { currentScope = value; }, expire() { at += 600001; },
-    prepare: (input = sources, extra = {}) => request(app).post('/api/openchamber/sessions/session/markdown-image-grants').send({ messageId: 'assistant', sources: input, ...extra }) };
+    prepare: (input = sources, extra = {}) => request(app).post('/api/ohpichamber/sessions/session/markdown-image-grants').send({ messageId: 'assistant', sources: input, ...extra }) };
 };
 
 describe('canonical markdown image grants', () => {

@@ -1,4 +1,4 @@
-import type { SourceControlReferenceLink } from '@openchamber/ui/lib/api/types';
+import type { SourceControlReferenceLink } from '@ohpichamber/ui/lib/api/types';
 import { z } from 'zod';
 
 type BoundaryScalar = string | number | boolean | null | undefined;

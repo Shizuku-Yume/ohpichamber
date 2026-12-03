@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { OMP_PROVIDER_APIS, type OmpProviderApi } from '@openchamber/agent-contract';
+import { OMP_PROVIDER_APIS, type OmpProviderApi } from '@ohpichamber/agent-contract';
 import { apiDisplayLabel } from './provider-api-labels';
 import { createHeaderRow, type HeaderRow, type TriState } from './custom-provider-model-rows';
 import type { HeaderFieldErrors } from './custom-provider-form';

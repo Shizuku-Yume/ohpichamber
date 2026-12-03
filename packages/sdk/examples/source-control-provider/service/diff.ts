@@ -23,7 +23,7 @@ export const mapChangedFile = (raw: GiteaChangedFile): MappedFile => {
 /**
  * A unified diff split per file, keyed by the file's new path (its old path
  * for a deletion), each part keeping its own `diff --git` header: the same
- * split OpenChamber's built-in Gitea host makes.
+ * split OhPiChamber's built-in Gitea host makes.
  */
 export const splitUnifiedDiff = (diff: string): Map<string, string> => {
   const parts = new Map<string, string>();

@@ -32,7 +32,7 @@ import {
   type SkillSourceRevisions,
   type SkillsCatalogState,
   type SkillsWorkerApplyOutcome,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 
 export type WorkerSkillsContext = {
   worker: CatalogWorkerIdentity;

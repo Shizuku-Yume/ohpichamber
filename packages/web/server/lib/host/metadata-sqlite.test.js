@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openHostMetadataDatabase, ensureHostMetadataSchema, MetadataSchemaTooNewError, CURRENT_HOST_METADATA_VERSION } from './metadata-sqlite.js';
 
 const roots = [];
-const makeRoot = () => { const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-metadata-')); roots.push(root); return root; };
+const makeRoot = () => { const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-metadata-')); roots.push(root); return root; };
 afterEach(() => { while (roots.length) fs.rmSync(roots.pop(), { recursive: true, force: true }); });
 const mode = (file) => fs.statSync(file).mode & 0o777;
 

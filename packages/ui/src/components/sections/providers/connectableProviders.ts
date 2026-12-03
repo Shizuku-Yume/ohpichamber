@@ -1,4 +1,4 @@
-import type { Provider } from '@openchamber/agent-contract';
+import type { Provider } from '@ohpichamber/agent-contract';
 import type { I18nKey } from '@/lib/i18n';
 import { getProviderEnvironment } from './providerAuth';
 

@@ -51,39 +51,39 @@ test('quota cards follow Host catalog invalidations and reconnects without losin
     await act(async () => root.render(<Probe />));
     expect(reads).toBe(0);
     const source = EventSourceFixture.instances[0];
-    await act(async () => source.emit('openchamber:terminal-sessions-changed'));
+    await act(async () => source.emit('ohpichamber:terminal-sessions-changed'));
     expect(reads).toBe(0);
     // A scoped extension usage-provider announcement refreshes the extension
     // providers and the provider's own card.
-    await act(async () => source.emit('openchamber:quota-providers-changed', { providerId: 'ext-ci' }));
+    await act(async () => source.emit('ohpichamber:quota-providers-changed', { providerId: 'ext-ci' }));
     expect(reads).toBe(1);
     expect(ids()).toEqual(['ext-ci']);
     expect(refreshProvider).toHaveBeenCalledTimes(1);
     expect(refreshProvider).toHaveBeenLastCalledWith('ext-ci');
     // The same envelope without its scope is malformed and ignored.
-    await act(async () => source.emit('openchamber:quota-providers-changed'));
+    await act(async () => source.emit('ohpichamber:quota-providers-changed'));
     expect(reads).toBe(1);
-    await act(async () => source.emit('openchamber:guests-changed'));
+    await act(async () => source.emit('ohpichamber:guests-changed'));
     expect(reads).toBe(2);
     fail = true;
-    await act(async () => source.emit('openchamber:guests-changed'));
+    await act(async () => source.emit('ohpichamber:guests-changed'));
     expect(reads).toBe(3);
     expect(ids()).toEqual(['ext-ci']);
     expect(warn).toHaveBeenCalled();
     fail = false;
     empty = true;
-    await act(async () => source.emit('openchamber:event-stream-ready'));
+    await act(async () => source.emit('ohpichamber:event-stream-ready'));
     expect(reads).toBe(4);
     expect(ids()).toEqual([]);
     expect(refresh).toHaveBeenCalledTimes(1);
     // A scoped built-in provider announcement refreshes only that provider's
     // card; the extension list is not read again.
-    await act(async () => source.emit('openchamber:quota-providers-changed', { providerId: 'claude' }));
+    await act(async () => source.emit('ohpichamber:quota-providers-changed', { providerId: 'claude' }));
     expect(refreshProvider).toHaveBeenCalledTimes(2);
     expect(refreshProvider).toHaveBeenLastCalledWith('claude');
     expect(reads).toBe(4);
     await act(async () => root.unmount());
-    source.emit('openchamber:guests-changed');
+    source.emit('ohpichamber:guests-changed');
     expect(reads).toBe(4);
   } finally {
     await act(async () => root.unmount());
@@ -149,14 +149,14 @@ test('a scoped built-in provider announcement refetches that provider through th
     const baselineListReads = providerListReads;
     const baselineReads = quotaReads.length;
 
-    await act(async () => source.emit('openchamber:quota-providers-changed', { providerId: 'claude' }));
+    await act(async () => source.emit('ohpichamber:quota-providers-changed', { providerId: 'claude' }));
     await act(async () => { });
     await act(async () => { });
     expect(quotaReads.length).toBeGreaterThan(baselineReads);
 
     // An unknown provider id announces nothing the store can act on: no fetch.
     const beforeUnknown = quotaReads.length;
-    await act(async () => source.emit('openchamber:quota-providers-changed', { providerId: 'teapot' }));
+    await act(async () => source.emit('ohpichamber:quota-providers-changed', { providerId: 'teapot' }));
     await act(async () => { });
     await act(async () => { });
     expect(quotaReads.length).toBe(beforeUnknown);
@@ -221,7 +221,7 @@ test('a narrowed dropdown subset does not drop a built-in provider announcement'
     const source = EventSourceFixture.instances[0];
     const claudeBefore = quotaReads.filter((id) => id === 'claude').length;
 
-    await act(async () => source.emit('openchamber:quota-providers-changed', { providerId: 'claude' }));
+    await act(async () => source.emit('ohpichamber:quota-providers-changed', { providerId: 'claude' }));
     await act(async () => { });
     await act(async () => { });
     expect(quotaReads.filter((id) => id === 'claude').length).toBeGreaterThan(claudeBefore);

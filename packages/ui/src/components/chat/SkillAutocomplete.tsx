@@ -29,7 +29,7 @@ interface SkillAutocompleteProps {
 }
 
 const skillRowScope = (skill: SkillInfo): AutocompleteScope => {
-  if (skill.name === "openchamber-extensions") return "openchamber";
+  if (skill.name === "ohpichamber-extensions") return "ohpichamber";
   return skill.scope === "workspace" ? "project" : "user";
 };
 

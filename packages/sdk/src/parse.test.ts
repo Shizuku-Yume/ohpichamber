@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
-import { OPENCHAMBER_SDK_MANIFEST_API_VERSIONS } from './api-version.ts';
-import { GUEST_PROVIDER_LOGOS_MAX, GUEST_TONES, GUEST_TOOL_CARD_FIELDS_MAX, GUEST_TOOL_CARD_TONES_MAX, GUEST_TOOL_CARD_TONE_KEY_MAX, GUEST_TOOL_TEMPLATE_MAX, guestToolLinkSettingIds, clampStatusSectionHeight, hasGuestPage, requestedGuestCapabilities, toPublicNotifications, toPublicQuota, toPublicSessionEvents, toPublicSourceControl, resolveAttachEntry, resolvePageEntry, resolvePageMobile, resolveStatusSectionEntry, resolveStatusSectionSource, resolveAttachMode, resolveIntegrationApi, toPublicIntegration, type OpenChamberContributes, isOpenCodeProviderId, isTrackerUrlTemplate, toPublicTracker } from './manifest.ts';
+import { OHPICHAMBER_SDK_MANIFEST_API_VERSIONS } from './api-version.ts';
+import { GUEST_PROVIDER_LOGOS_MAX, GUEST_TONES, GUEST_TOOL_CARD_FIELDS_MAX, GUEST_TOOL_CARD_TONES_MAX, GUEST_TOOL_CARD_TONE_KEY_MAX, GUEST_TOOL_TEMPLATE_MAX, guestToolLinkSettingIds, clampStatusSectionHeight, hasGuestPage, requestedGuestCapabilities, toPublicNotifications, toPublicQuota, toPublicSessionEvents, toPublicSourceControl, resolveAttachEntry, resolvePageEntry, resolvePageMobile, resolveStatusSectionEntry, resolveStatusSectionSource, resolveAttachMode, resolveIntegrationApi, toPublicIntegration, type OhPiChamberContributes, isOpenCodeProviderId, isTrackerUrlTemplate, toPublicTracker } from './manifest.ts';
 import type { JsonValue } from './contract.ts';
 import type { LinksContribution } from './manifest.ts';
 import { parseManifest, parseManifestJson } from './parse.ts';
 import { WAIT_CHECK_INTERVAL_DEFAULT, toPublicWaits } from './waits.ts';
 
 const validBlock = {
-  apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0],
+  apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0],
   contributes: {
     panel: {
       id: 'acme-hello',
@@ -81,9 +81,9 @@ describe('parseManifest', () => {
     expect(parseManifest({ ...validBlock, contributes: { ...validBlock.contributes, statusSection: { entry: 'status/index.html', defaultExpanded: 'no' } } })).toMatchObject({ ok: false, code: 'invalid-status-section' });
   });
 
-  test('reads package.json openchamber', () => {
+  test('reads package.json ohpichamber', () => {
     const result = parseManifest({
-      openchamber: validBlock,
+      ohpichamber: validBlock,
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -96,7 +96,7 @@ describe('parseManifest', () => {
     const result = parseManifestJson(JSON.stringify({
       name: '@acme/hello-panel',
       version: '1.2.3',
-      openchamber: validBlock,
+      ohpichamber: validBlock,
     }));
     expect(result).toMatchObject({
       ok: true,
@@ -109,7 +109,7 @@ describe('parseManifest', () => {
     const result = parseManifestJson(JSON.stringify({
       name: '@acme/hello-panel',
       version: 'latest',
-      openchamber: validBlock,
+      ohpichamber: validBlock,
     }));
     expect(result).toMatchObject({ ok: false, code: 'invalid-version' });
   });
@@ -118,7 +118,7 @@ describe('parseManifest', () => {
     const result = parseManifestJson(JSON.stringify({
       name: '@acme/hello-panel',
       extra: true,
-      openchamber: {
+      ohpichamber: {
         apiVersion: 1,
         extra: true,
         contributes: {
@@ -152,10 +152,10 @@ describe('parseManifest', () => {
     expect(parseManifestJson('"nope"')).toMatchObject({ ok: false, code: 'not-object' });
   });
 
-  test('rejects a missing or non-object openchamber key', () => {
-    const missing = parseManifestJson('{"name":"@acme/hello-panel","openchamber":null}');
+  test('rejects a missing or non-object ohpichamber key', () => {
+    const missing = parseManifestJson('{"name":"@acme/hello-panel","ohpichamber":null}');
     expect(missing.ok).toBe(false);
-    if (!missing.ok) expect(missing.code).toBe('missing-openchamber');
+    if (!missing.ok) expect(missing.code).toBe('missing-ohpichamber');
   });
 
   test('rejects an unknown apiVersion', () => {
@@ -331,21 +331,21 @@ describe('parseManifest', () => {
     expect(result).toMatchObject({ ok: false, code: 'unsupported-api-version' });
   });
 
-  test('keeps engines.openchamber', () => {
+  test('keeps engines.ohpichamber', () => {
     const result = parseManifest({
       ...validBlock,
-      engines: { openchamber: '>=1.22.0' },
+      engines: { ohpichamber: '>=1.22.0' },
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.manifest.engines).toEqual({ openchamber: '>=1.22.0' });
+      expect(result.manifest.engines).toEqual({ ohpichamber: '>=1.22.0' });
     }
   });
 
-  test('rejects a junk engines.openchamber range', () => {
+  test('rejects a junk engines.ohpichamber range', () => {
     const result = parseManifest({
       ...validBlock,
-      engines: { openchamber: '^1.22.0' },
+      engines: { ohpichamber: '^1.22.0' },
     });
     expect(result).toMatchObject({ ok: false, code: 'invalid-engines' });
   });
@@ -706,9 +706,9 @@ describe('parseManifest', () => {
 
   test('reads a token integration', () => {
     const result = parseManifestJson(JSON.stringify({
-      name: '@openchamber/clickup',
-      openchamber: {
-        apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0],
+      name: '@ohpichamber/clickup',
+      ohpichamber: {
+        apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0],
         contributes: {
           panel: { id: 'clickup', name: 'ClickUp', icon: 'window', entry: 'panel/index.html' },
           integration: {
@@ -733,9 +733,9 @@ describe('parseManifest', () => {
 
   test('reads a host Linear integration', () => {
     const result = parseManifestJson(JSON.stringify({
-      name: '@openchamber/linear',
-      openchamber: {
-        apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0],
+      name: '@ohpichamber/linear',
+      ohpichamber: {
+        apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0],
         contributes: {
           panel: { id: 'linear-issues', name: 'Linear', icon: 'window', entry: 'panel/index.html' },
           integration: {
@@ -757,9 +757,9 @@ describe('parseManifest', () => {
 
   test('reads an OAuth integration', () => {
     const result = parseManifestJson(JSON.stringify({
-      name: '@openchamber/gitlab',
-      openchamber: {
-        apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0],
+      name: '@ohpichamber/gitlab',
+      ohpichamber: {
+        apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0],
         contributes: {
           panel: { id: 'gitlab', name: 'GitLab', icon: 'window', entry: 'panel/index.html' },
           integration: {
@@ -797,7 +797,7 @@ describe('an extension without a panel', () => {
 
   test('names itself beside contributes, in both document forms', () => {
     const bare = parseManifestJson(JSON.stringify(block));
-    const wrapped = parseManifestJson(JSON.stringify({ name: 'pkg', version: '1.0.0', openchamber: block }));
+    const wrapped = parseManifestJson(JSON.stringify({ name: 'pkg', version: '1.0.0', ohpichamber: block }));
     for (const parsed of [bare, wrapped]) {
       expect(parsed).toMatchObject({ ok: true, manifest: { contributes: { panel: { id: 'desk', name: 'Desk', icon: 'robot-2' } } } });
     }
@@ -821,7 +821,7 @@ describe('an extension without a panel', () => {
 
 describe('contributes.actions and contributes.commands', () => {
   test('display belongs to a selection action', () => {
-    const contributes = (action: JsonValue) => parseManifestJson(JSON.stringify({ name: 'x', version: '1.0.0', openchamber: { apiVersion: 1, contributes: { panel: { id: 'x', name: 'X', icon: 'window', entry: 'index.html' }, actions: [action] } } }));
+    const contributes = (action: JsonValue) => parseManifestJson(JSON.stringify({ name: 'x', version: '1.0.0', ohpichamber: { apiVersion: 1, contributes: { panel: { id: 'x', name: 'X', icon: 'window', entry: 'index.html' }, actions: [action] } } }));
     expect(contributes({ id: 'a', label: 'A', where: 'selection', display: 'icon' }).ok).toBe(true);
     expect(contributes({ id: 'a', label: 'A', where: 'file', display: 'icon' }).ok).toBe(false);
   });
@@ -1145,7 +1145,7 @@ describe('contributes.tools card', () => {
 
 describe('page-less extensions', () => {
   const pageless = { id: 'tools-only', name: 'Tools Only', icon: 'tools' };
-  const withContributes = (extra: Partial<Omit<OpenChamberContributes, 'panel'>>) => parseManifest({
+  const withContributes = (extra: Partial<Omit<OhPiChamberContributes, 'panel'>>) => parseManifest({
     apiVersion: 1,
     contributes: { panel: pageless, ...extra },
   });
@@ -1200,7 +1200,7 @@ describe('page-less extensions', () => {
   });
 
   test('background-only packages reject visible surfaces and actions that would open a panel', () => {
-    const visible: Partial<Omit<OpenChamberContributes, 'panel'>>[] = [
+    const visible: Partial<Omit<OhPiChamberContributes, 'panel'>>[] = [
       { page: true }, { attach: true }, { attach: 'dialog' },
       { actions: [{ id: 'inspect', label: 'Inspect', where: 'message' }] },
       { actions: [{ id: 'inspect', label: 'Inspect', where: 'session', mode: 'open' }] },
@@ -1253,7 +1253,7 @@ describe('page-less extensions', () => {
   });
 
   test('refuses every page-only contribution without entry as invalid-panel', () => {
-    const cases: Partial<Omit<OpenChamberContributes, 'panel'>>[] = [
+    const cases: Partial<Omit<OhPiChamberContributes, 'panel'>>[] = [
       { attach: true },
       { attach: 'panel' },
       { attach: 'dialog' },
@@ -1751,7 +1751,7 @@ describe('contributes.sourceControl', () => {
 describe('contributes.sessionEvents', () => {
   const pageless = { id: 'acme-events', name: 'Events', icon: 'window' };
   const service = { entry: 'service/main.js', runtime: 'host' };
-  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
+  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
 
   test('a service-only package may subscribe to events and asks for transcript only with content', () => {
     const result = parse({ panel: pageless, service, sessionEvents: { events: ['turn-finished', 'question-asked'] } });
@@ -1790,7 +1790,7 @@ describe('contributes.waits', () => {
   const pageless = { id: 'wait-kit', name: 'Wait Kit', icon: 'timer' };
   const service = { entry: 'service/main.js', runtime: 'host' };
   const timer = { id: 'timer', title: 'Timer', description: 'Wakes the session after some seconds', params: { seconds: { type: 'number', required: true } }, interval: 10_000 };
-  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
+  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
 
   test('a service-only package may declare waits and asks for wake', () => {
     const result = parse({ panel: pageless, service, waits: [timer, { id: 'url-ready', title: 'URL ready', description: 'Wakes when a URL answers' }] });
@@ -1832,7 +1832,7 @@ describe('contributes.notifications', () => {
     instances: { kind: 'fixed', origin: 'https://slack.com' },
     token: { header: 'authorization', scheme: 'bearer', scopes: ['chat:write'], createPath: '/apps' },
   };
-  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
+  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
 
   test('the role and the contribution come together and name a channel OhPiChamber can draw without the service', () => {
     const result = parse({ panel: pageless, service: role, notifications: channel });
@@ -1879,7 +1879,7 @@ describe('contributes.tracker', () => {
     identifier: 'key-number',
     urls: { item: ['/issue/{id}', '/{segments+}/issue/{id}', '/agiles/{segment}/current?issue={id}'] },
   };
-  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
+  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
 
   test('the role and the contribution come together and name a tracker OhPiChamber can list without the service', () => {
     const result = parse({ panel: pageless, service: role, tracker });
@@ -1964,7 +1964,7 @@ describe('contributes.quota', () => {
   const pageless = { id: 'teapot-usage', name: 'Teapot Usage', icon: 'cup' };
   const role = { entry: 'service/main.js', runtime: 'host', provides: ['quota'] };
   const quota = { providers: ['openrouter', 'deepinfra'] };
-  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
+  const parse = <T,>(contributes: T) => parseManifestJson(JSON.stringify({ apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
 
   test('the role and the contribution come together and name the providers whose credentials the service receives', () => {
     const result = parse({ panel: pageless, service: role, quota });
@@ -1996,7 +1996,7 @@ describe('contributes.quota', () => {
 describe('services that act on their own', () => {
   const pageless = { id: 'desk', name: 'Desk', icon: 'robot-2' };
   const service = { entry: 'service/main.js', runtime: 'host' };
-  const parse = (contributes: JsonValue) => parseManifestJson(JSON.stringify({ apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
+  const parse = (contributes: JsonValue) => parseManifestJson(JSON.stringify({ apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0], contributes }));
 
   test('keepRunning and a schedule need no frame', () => {
     expect(parse({ panel: pageless, service: { ...service, keepRunning: true } }).ok).toBe(true);
@@ -2015,7 +2015,7 @@ describe('services that act on their own', () => {
   });
 
   test('each one asks for its own capability, and content asks for transcript', () => {
-    const declared: OpenChamberContributes['service'] = { entry: 'service/main.js', runtime: 'host' };
+    const declared: OhPiChamberContributes['service'] = { entry: 'service/main.js', runtime: 'host' };
     expect(requestedGuestCapabilities({ service: declared, sessionControl: {} })).toEqual(['service', 'sessionControl']);
     expect(requestedGuestCapabilities({ service: declared, sessionControl: { content: true }, instructions: true, skills: 'skills' }))
       .toEqual(['service', 'transcript', 'sessionControl', 'instructions', 'skills']);
@@ -2066,7 +2066,7 @@ describe('services that act on their own', () => {
 describe('contributes.blocks', () => {
   const block = { name: 'JiraIssue', description: 'A Jira ticket', args: ['key'], entry: 'blocks/issue.html' };
   const parse = (blocks: JsonValue[]) => parseManifestJson(JSON.stringify({
-    apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0],
+    apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0],
     contributes: { panel: { id: 'desk', name: 'Desk', icon: 'robot-2' }, blocks },
   }));
 
@@ -2094,7 +2094,7 @@ describe('contributes.links', () => {
   const panel = { id: 'tasks', name: 'Tasks', icon: 'task', entry: 'panel/index.html' };
   const urls: NonNullable<LinksContribution['urls']> = { origin: 'https://tasks.example.com', identifier: 'key-number', item: ['/tasks/{id}'] };
   const parse = (links: JsonValue, withPanel: JsonValue = panel) => parseManifestJson(JSON.stringify({
-    apiVersion: OPENCHAMBER_SDK_MANIFEST_API_VERSIONS[0],
+    apiVersion: OHPICHAMBER_SDK_MANIFEST_API_VERSIONS[0],
     contributes: { panel: withPanel, links },
   }));
 
@@ -2149,7 +2149,7 @@ describe('contributes.links', () => {
 });
 
 describe('phone opt-in', () => {
-  const onPhone = (contributes: Partial<OpenChamberContributes>) => parseManifest({
+  const onPhone = (contributes: Partial<OhPiChamberContributes>) => parseManifest({
     apiVersion: 1,
     contributes: { panel: { id: 'kit', name: 'Kit', icon: 'box' }, ...contributes },
   });

@@ -57,7 +57,7 @@ import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { toastContextFileOpenFailure, validateContextFileOpen } from '@/lib/contextFileOpenGuard';
 import { toast } from '@/components/ui';
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { isSessionDirectoryAdmitted } from '@/sync/session-admission-rule';
 import { createWorktreeSession } from '@/lib/worktreeSessionCreator';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
@@ -451,7 +451,7 @@ export const CommandPalette: React.FC = () => {
       icon: <Icon name="bug" className="me-2 h-4 w-4" />,
       searchText: t('commandPalette.item.toggleMemoryDebug'),
       onSelect: run(() => {
-        window.dispatchEvent(new CustomEvent('openchamber:memory-debug-toggle'));
+        window.dispatchEvent(new CustomEvent('ohpichamber:memory-debug-toggle'));
       }),
     });
     if (projectActions?.available) {

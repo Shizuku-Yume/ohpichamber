@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { CanonicalClient } from '@/api/canonicalClient';
 import { Window } from 'happy-dom';
 import { connectPluginPaneFixture } from './__tests__/pluginPaneFixture';
-import { HostRequestError, OPENCHAMBER_SDK_API_VERSION, OPENCHAMBER_SDK_CHANNEL } from 'ohpichamber-sdk';
+import { HostRequestError, OHPICHAMBER_SDK_API_VERSION, OHPICHAMBER_SDK_CHANNEL } from 'ohpichamber-sdk';
 
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
 import { getDefaultTheme } from '@/lib/theme/themes';
@@ -82,7 +82,7 @@ test('a guest stops canonical shell jobs by identity and receives missing-job an
   const stop = spyOn(canonicalClient, 'stopShell').mockResolvedValue(job);
   try {
     const panel = await openPanel();
-    const sendStop = (id: string, shellId: string) => panel.send({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'shell-stop', id, payload: { shellId } });
+    const sendStop = (id: string, shellId: string) => panel.send({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'shell-stop', id, payload: { shellId } });
     await sendStop('stop-1', job.jobId);
     expect(panel.received.find((message) => message.type === 'result' && message.id === 'stop-1')).toMatchObject({ ok: true, payload: { stopped: true } });
     expect(stop.mock.calls[0]?.slice(0, 2)).toEqual([job.sessionId, { job: { sessionId: job.sessionId, jobId: job.jobId, epoch: job.epoch, workerGeneration: job.workerGeneration } }]);

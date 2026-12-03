@@ -1,4 +1,4 @@
-import { OPENCHAMBER_SDK_CHANNEL } from 'ohpichamber-sdk';
+import { OHPICHAMBER_SDK_CHANNEL } from 'ohpichamber-sdk';
 
 /**
  * Wire version of the pre-M3 Guest SDK. It posted `hello` and every call to
@@ -13,7 +13,7 @@ const LEGACY_GUEST_SDK_WIRE_VERSION = 1;
 export const isLegacyGuestSdkMessage = (data: unknown): boolean => {
   if (Object(data) !== data || Array.isArray(data)) return false;
   const wire = data as Record<string, unknown>;
-  return wire.channel === OPENCHAMBER_SDK_CHANNEL
+  return wire.channel === OHPICHAMBER_SDK_CHANNEL
     && wire.v === LEGACY_GUEST_SDK_WIRE_VERSION
     && wire.type === 'hello';
 };

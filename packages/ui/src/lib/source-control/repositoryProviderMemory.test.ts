@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe('repository provider memory', () => {
   test('keeps a project\'s host per runtime, across a reload, and ignores corrupt storage', async () => {
-    store.set('openchamber.repositoryProvider.v1', '{not json');
+    store.set('ohpichamber.repositoryProvider.v1', '{not json');
     const first = await import(`./repositoryProviderMemory?first=${Date.now()}`);
     expect(first.rememberedRepositoryProvider('runtime-a', '/projects/app')).toBeNull();
 
@@ -37,7 +37,7 @@ describe('repository provider memory', () => {
 
   test('keeps any served provider id, old and new, and drops only a malformed entry', async () => {
     const key = (path: string) => `runtime-a\u0000${path}`;
-    store.set('openchamber.repositoryProvider.v1', JSON.stringify([
+    store.set('ohpichamber.repositoryProvider.v1', JSON.stringify([
       [key('/projects/old'), 'github'],
       [key('/projects/bad'), 'Bad Id'],
       [key('/projects/new'), 'acme'],

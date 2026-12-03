@@ -8,7 +8,7 @@ import {
   type ConfiguredThinkingLevel,
   type Model,
   type ModelSelection,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { toast } from 'sonner';
 import { canonicalClient } from '@/api/canonicalClient';
 import { formatMessage, useI18nStore } from '@/lib/i18n';

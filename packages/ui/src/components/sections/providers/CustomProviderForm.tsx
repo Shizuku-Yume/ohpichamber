@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ModelCatalogInfo, ProviderConfigurationRead, ProviderModelDiscoveryResult } from '@openchamber/agent-contract';
+import type { ModelCatalogInfo, ProviderConfigurationRead, ProviderModelDiscoveryResult } from '@ohpichamber/agent-contract';
 import {
   SettingsFieldRow,
   SettingsSection,

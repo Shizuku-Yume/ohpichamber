@@ -5,7 +5,7 @@ import { createExtensionProviders } from './extension-providers.js';
 
 const contribution = JSON.parse(fs.readFileSync(
   new URL('../../../../sdk/examples/source-control-provider/package.json', import.meta.url), 'utf8',
-)).openchamber.contributes.sourceControl;
+)).ohpichamber.contributes.sourceControl;
 
 const guest = (overrides = {}) => ({
   id: 'forge', name: 'Forge', version: '1.0.0', packageRoot: '/pkg/forge', enabled: true,

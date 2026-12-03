@@ -18,7 +18,7 @@ scratch project's files. The isolation rules in `scripts/perf/DOCUMENTATION.md`
 
 - Two runs of the same build on the same day produce the same pixels, apart
   from rasterization noise in blurred backdrops (a few pixels off by one level).
-- Nothing touches the user's `~/.config/ohpichamber`, `~/.config/openchamber`, or git
+- Nothing touches the user's `~/.config/ohpichamber`, `~/.config/ohpichamber`, or git
   config; ports are picked free on every run.
 - Every process the run starts (fixture, server and its child processes, Chrome) is
   stopped on exit, failure and Ctrl-C included.
@@ -68,7 +68,7 @@ session, and the later shots in the same browser context must see it empty.
 
 ### Why the seed turns Thinking rows on
 
-A new OpenChamber profile starts with thinking rows off, so no shot showed one
+A new OhPiChamber profile starts with thinking rows off, so no shot showed one
 and the transcript's quietest row went unreviewed. The scratch settings turn
 them on, and the main session's fix turn scripts two steps that think before
 they call tools (`reasoning` on a step in `fixture-conversations.mjs`, sent

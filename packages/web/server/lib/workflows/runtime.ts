@@ -3,8 +3,8 @@ import { z } from 'zod';
 
 import { asNonEmptyString, isString } from '../shared/guards.js';
 import { escapeAttribute } from '../dispatch-results/runtime.js';
-import { WORKFLOW_ANSWER_TOOL } from '../openchamber-control/actions.js';
-import { OpenChamberControlError } from '../openchamber-control/error.js';
+import { WORKFLOW_ANSWER_TOOL } from '../ohpichamber-control/actions.js';
+import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import { WorkflowAgentStopped } from './agent-session.js';
 import {
   hasErrorCode,
@@ -46,8 +46,8 @@ const STORED_PROMPT_LIMIT = 20_000;
 const BROADCAST_THROTTLE_MS = 250;
 const DELIVERY_ATTEMPTS = 4;
 const DELIVERY_BASE_DELAY_MS = 2_000;
-const SAVED_DIRECTORY = ['.openchamber', 'workflows'];
-const WORKFLOW_RESULT_SOURCE = 'openchamber-workflow';
+const SAVED_DIRECTORY = ['.ohpichamber', 'workflows'];
+const WORKFLOW_RESULT_SOURCE = 'ohpichamber-workflow';
 
 const stoppedErrorSchema = z.object({ stopped: z.boolean().optional() });
 
@@ -79,7 +79,7 @@ const readAgentOptions = (raw: WorkflowAgentCall['options']): AgentOptions => {
 
 const schemaInstruction = (schema: WorkflowSchema): string => [
   '',
-  `Your answer is a JSON value matching the JSON Schema below. Hand it over with the openchamber tool, action workflow.answer: pass the value itself as answer, as a JSON object, not as text${schema.type === 'object' ? '' : ' (this schema is not an object, so pass { "value": <your value> })'}. It checks the value at once and says what to fix; call it again until it is accepted, then end your turn. If you do not have that tool, end your turn with only the JSON value and no text around it.`,
+  `Your answer is a JSON value matching the JSON Schema below. Hand it over with the ohpichamber tool, action workflow.answer: pass the value itself as answer, as a JSON object, not as text${schema.type === 'object' ? '' : ' (this schema is not an object, so pass { "value": <your value> })'}. It checks the value at once and says what to fix; call it again until it is accepted, then end your turn. If you do not have that tool, end your turn with only the JSON value and no text around it.`,
   '```json',
   JSON.stringify(schema, null, 2),
   '```',
@@ -200,7 +200,7 @@ const reportText = (run: WorkflowRun): string => {
     lines.push('', 'The user declined to run this workflow. Continue from what they say next.');
   }
   lines.push('', `Each agent's full answer: workflow.result with runId ${run.id} and agent set to its key or session id.`);
-  return `<openchamber-workflow ${attributes}>\n${lines.join('\n')}\n</openchamber-workflow>`;
+  return `<ohpichamber-workflow ${attributes}>\n${lines.join('\n')}\n</ohpichamber-workflow>`;
 };
 
 const isPidAlive = (pid: number): boolean => {
@@ -302,7 +302,7 @@ export const createWorkflowRuntime = ({
   const announce = (run: WorkflowRun, { immediate = false }: { immediate?: boolean } = {}) => {
     const send = () => {
       broadcastTimers.delete(run.id);
-      broadcast({ type: 'openchamber:workflow-run', properties: { run: summarizeRun(run) } });
+      broadcast({ type: 'ohpichamber:workflow-run', properties: { run: summarizeRun(run) } });
     };
     if (immediate) {
       clearTimeout(broadcastTimers.get(run.id));
@@ -322,7 +322,7 @@ export const createWorkflowRuntime = ({
     try {
       await store.save(run);
     } catch {
-      throw new OpenChamberControlError('Could not save workflow run', 500);
+      throw new OhPiChamberControlError('Could not save workflow run', 500);
     }
     if (removedRuns.has(run.id)) return;
     announce(run, options);
@@ -345,16 +345,16 @@ export const createWorkflowRuntime = ({
   };
 
   const assertEnabled = async () => {
-    if (!await isEnabled()) throw new OpenChamberControlError('Workflows are turned off in OhPiChamber settings', 403);
+    if (!await isEnabled()) throw new OhPiChamberControlError('Workflows are turned off in OhPiChamber settings', 403);
   };
 
   const requireRun = async (runId: WorkflowInput['runId'], parentSessionId?: string | null): Promise<WorkflowRun> => {
     const id = asNonEmptyString(runId);
-    if (!id || !isWorkflowRunId(id)) throw new OpenChamberControlError('runId is required: the id workflow.run answered', 400);
+    if (!id || !isWorkflowRunId(id)) throw new OhPiChamberControlError('runId is required: the id workflow.run answered', 400);
     const run = await store.get(id);
-    if (!run) throw new OpenChamberControlError(`No workflow run ${id}`, 404);
+    if (!run) throw new OhPiChamberControlError(`No workflow run ${id}`, 404);
     if (parentSessionId && run.parentSessionId !== parentSessionId) {
-      throw new OpenChamberControlError(`Workflow run ${id} belongs to another session`, 403);
+      throw new OhPiChamberControlError(`Workflow run ${id} belongs to another session`, 403);
     }
     return run;
   };
@@ -364,18 +364,18 @@ export const createWorkflowRuntime = ({
   const readScript = async (input: WorkflowInput, directory?: string | null): Promise<string> => {
     const name = asNonEmptyString(input.name);
     const script = asNonEmptyString(input.script);
-    if (script && name) throw new OpenChamberControlError('Provide script or name, not both', 400);
+    if (script && name) throw new OhPiChamberControlError('Provide script or name, not both', 400);
     if (script) return script;
-    if (!name) throw new OpenChamberControlError('script is required, or name of a saved workflow', 400);
+    if (!name) throw new OhPiChamberControlError('script is required, or name of a saved workflow', 400);
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) {
-      throw new OpenChamberControlError('name is a saved workflow name such as audit-routes', 400);
+      throw new OhPiChamberControlError('name is a saved workflow name such as audit-routes', 400);
     }
-    if (!directory) throw new OpenChamberControlError('A saved workflow needs the session directory', 400);
+    if (!directory) throw new OhPiChamberControlError('A saved workflow needs the session directory', 400);
     try {
       return await fsPromises.readFile(savedPath(directory, name), 'utf8');
     } catch (error) {
       if (hasErrorCode(error) && error.code === 'ENOENT') {
-        throw new OpenChamberControlError(`No saved workflow ${name} in ${path.join(...SAVED_DIRECTORY)}`, 404);
+        throw new OhPiChamberControlError(`No saved workflow ${name} in ${path.join(...SAVED_DIRECTORY)}`, 404);
       }
       throw error;
     }
@@ -385,7 +385,7 @@ export const createWorkflowRuntime = ({
     try {
       return parseWorkflowScript(script);
     } catch (error) {
-      if (error instanceof WorkflowScriptError) throw new OpenChamberControlError(error.message, 400);
+      if (error instanceof WorkflowScriptError) throw new OhPiChamberControlError(error.message, 400);
       throw error;
     }
   };
@@ -397,13 +397,13 @@ export const createWorkflowRuntime = ({
       try {
         value = JSON.parse(String(raw));
       } catch {
-        throw new OpenChamberControlError('args must be an object; it arrived as a string that is not JSON', 400);
+        throw new OhPiChamberControlError('args must be an object; it arrived as a string that is not JSON', 400);
       }
     }
     const serialized = JSON.stringify(value);
-    if (serialized === undefined) throw new OpenChamberControlError('args must be JSON', 400);
+    if (serialized === undefined) throw new OhPiChamberControlError('args must be JSON', 400);
     if (serialized.length > MAX_ARGS_LENGTH) {
-      throw new OpenChamberControlError(`args is ${serialized.length} characters as JSON; the limit is ${MAX_ARGS_LENGTH}`, 400);
+      throw new OhPiChamberControlError(`args is ${serialized.length} characters as JSON; the limit is ${MAX_ARGS_LENGTH}`, 400);
     }
     return JSON.parse(serialized);
   };
@@ -561,7 +561,7 @@ export const createWorkflowRuntime = ({
         current = await agentSessions.followUp({
           directory: run.directory,
           sessionId,
-          text: `No accepted answer yet: ${mismatch}. Hand it over with the openchamber tool's workflow.answer action, or end your turn with only the JSON value.`,
+          text: `No accepted answer yet: ${mismatch}. Hand it over with the ohpichamber tool's workflow.answer action, or end your turn with only the JSON value.`,
           signal,
         });
       }
@@ -607,14 +607,14 @@ export const createWorkflowRuntime = ({
   const answer = (input: WorkflowInput, { sessionId }: { sessionId: string }) => {
     const slot = answerSlots.get(sessionId);
     if (!slot) {
-      throw new OpenChamberControlError('workflow.answer is only for a workflow agent whose prompt asks for a schema answer', 403);
+      throw new OhPiChamberControlError('workflow.answer is only for a workflow agent whose prompt asks for a schema answer', 403);
     }
-    if (input.answer === undefined) throw new OpenChamberControlError('answer is required: your answer as a JSON object', 400);
+    if (input.answer === undefined) throw new OhPiChamberControlError('answer is required: your answer as a JSON object', 400);
     const candidates = submittedAnswerCandidates(input.answer, slot.schema);
     const value = candidates.find((candidate) => !validateJsonSchema(slot.schema, candidate));
     if (value === undefined) {
       const mismatch = validateJsonSchema(slot.schema, candidates[0]);
-      throw new OpenChamberControlError(`The answer does not match the schema: ${mismatch}. Fix it and call workflow.answer again.`, 400);
+      throw new OhPiChamberControlError(`The answer does not match the schema: ${mismatch}. Fix it and call workflow.answer again.`, 400);
     }
     Object.assign(slot, { submitted: true, value });
     return { accepted: true, note: 'Accepted as your answer. End your turn now; nothing else you write is read.' };
@@ -733,10 +733,10 @@ export const createWorkflowRuntime = ({
 
   const propose = async (input: WorkflowInput, { sessionId, directory, scriptDirectory = directory }: WorkflowScope, { approved = false } = {}) => {
     await assertEnabled();
-    if (!sessionId) throw new OpenChamberControlError('workflow.run needs the calling session', 400);
-    if (!directory) throw new OpenChamberControlError('workflow.run needs the session directory', 400);
+    if (!sessionId) throw new OhPiChamberControlError('workflow.run needs the calling session', 400);
+    if (!directory) throw new OhPiChamberControlError('workflow.run needs the session directory', 400);
     if ([...active.values()].some((execution) => execution.sessions.has(sessionId))) {
-      throw new OpenChamberControlError('An agent of a workflow cannot start another workflow; do your piece of the work and answer', 403);
+      throw new OhPiChamberControlError('An agent of a workflow cannot start another workflow; do your piece of the work and answer', 403);
     }
     const script = await readScript(input, scriptDirectory);
     const parsed = parse(script);
@@ -759,7 +759,7 @@ export const createWorkflowRuntime = ({
       logs: [],
     };
     if (approved) {
-      log(run, 'Started without approval: OpenChamber settings let agents start workflow runs', false);
+      log(run, 'Started without approval: OhPiChamber settings let agents start workflow runs', false);
       await startInBackground(run);
     } else {
       await persist(run, { immediate: true });
@@ -770,7 +770,7 @@ export const createWorkflowRuntime = ({
       name: run.name,
       phases: run.phases,
       note: approved
-        ? 'The run started without waiting for approval: the user allows that in OpenChamber settings. They see it in the chat and can stop it. The report arrives here as a message when the run ends. Do not poll or wait for it: end your turn or carry on with other work.'
+        ? 'The run started without waiting for approval: the user allows that in OhPiChamber settings. They see it in the chat and can stop it. The report arrives here as a message when the run ends. Do not poll or wait for it: end your turn or carry on with other work.'
         : 'The user sees the plan in the chat and approves or declines it. The report arrives here as a message when the run ends, or a note if they decline. Do not poll or wait for it: end your turn or carry on with other work.',
     };
   };
@@ -778,14 +778,14 @@ export const createWorkflowRuntime = ({
   const approve = async ({ runId }: RunInput): Promise<{ runId: string; state: 'running' }> => {
     await assertEnabled();
     const run = await requireRun(runId);
-    if (run.state !== 'awaiting-approval') throw new OpenChamberControlError(`The run is ${run.state}, not waiting for approval`, 409);
+    if (run.state !== 'awaiting-approval') throw new OhPiChamberControlError(`The run is ${run.state}, not waiting for approval`, 409);
     await startInBackground(run);
     return { runId: run.id, state: 'running' };
   };
 
   const decline = async ({ runId }: RunInput): Promise<{ runId: string; state: WorkflowRun['state'] }> => {
     const run = await requireRun(runId);
-    if (run.state !== 'awaiting-approval') throw new OpenChamberControlError(`The run is ${run.state}, not waiting for approval`, 409);
+    if (run.state !== 'awaiting-approval') throw new OhPiChamberControlError(`The run is ${run.state}, not waiting for approval`, 409);
     await withRollback(run, () => settleRun(run, 'declined', { resume: false }));
     await deliverReport(run);
     return { runId: run.id, state: run.state };
@@ -796,7 +796,7 @@ export const createWorkflowRuntime = ({
     const execution = active.get(run.id);
     if (!execution) {
       if (run.state === 'awaiting-approval') return decline({ runId: run.id });
-      throw new OpenChamberControlError(`The run is ${run.state}, not running`, 409);
+      throw new OhPiChamberControlError(`The run is ${run.state}, not running`, 409);
     }
     execution.stopReason ??= sessionId ? 'The agent stopped the workflow.' : 'The user stopped the workflow.';
     execution.sandbox?.terminate();
@@ -806,9 +806,9 @@ export const createWorkflowRuntime = ({
   const resume = async ({ runId }: RunInput, { sessionId }: WorkflowScope = {}): Promise<{ runId: string; state: 'running'; reused: number }> => {
     await assertEnabled();
     const run = await requireRun(runId, sessionId);
-    if (active.has(run.id) || run.state === 'running') throw new OpenChamberControlError('The run is already running', 409);
+    if (active.has(run.id) || run.state === 'running') throw new OhPiChamberControlError('The run is already running', 409);
     if (run.state !== 'failed' && run.state !== 'stopped') {
-      throw new OpenChamberControlError(`The run is ${run.state}; only a failed or stopped run resumes. Propose a new one with workflow.run`, 409);
+      throw new OhPiChamberControlError(`The run is ${run.state}; only a failed or stopped run resumes. Propose a new one with workflow.run`, 409);
     }
     const reused = run.agents.filter((agent) => agent.state === 'completed').length;
     await startInBackground(run);
@@ -820,7 +820,7 @@ export const createWorkflowRuntime = ({
   const remove = async ({ runId }: RunInput): Promise<{ runId: string; removed: true }> => {
     const run = await requireRun(runId);
     if (run.state === 'running' || run.state === 'awaiting-approval') {
-      throw new OpenChamberControlError('Stop or decline the run before deleting it', 409);
+      throw new OhPiChamberControlError('Stop or decline the run before deleting it', 409);
     }
     removedRuns.add(run.id);
     const report = run.report;
@@ -834,7 +834,7 @@ export const createWorkflowRuntime = ({
     }
     clearTimeout(broadcastTimers.get(run.id));
     broadcastTimers.delete(run.id);
-    broadcast({ type: 'openchamber:workflow-run-removed', properties: { runId: run.id, parentSessionId: run.parentSessionId } });
+    broadcast({ type: 'ohpichamber:workflow-run-removed', properties: { runId: run.id, parentSessionId: run.parentSessionId } });
     return { runId: run.id, removed: true };
   };
 
@@ -846,7 +846,7 @@ export const createWorkflowRuntime = ({
   const agentDetail = async ({ runId, key }: RunInput & { key: string }) => {
     const run = await requireRun(runId);
     const record = run.agents.find((candidate) => candidate.key === key);
-    if (!record) throw new OpenChamberControlError(`No agent ${key} in run ${run.id}`, 404);
+    if (!record) throw new OhPiChamberControlError(`No agent ${key} in run ${run.id}`, 404);
     return { key: record.key, prompt: record.prompt, schema: record.schema, result: record.result, error: record.error };
   };
 
@@ -857,7 +857,7 @@ export const createWorkflowRuntime = ({
       return { runId: run.id, state: run.state, result: run.result, error: run.error };
     }
     const record = run.agents.find((candidate) => candidate.key === wanted || candidate.sessionId === wanted);
-    if (!record) throw new OpenChamberControlError(`No agent ${wanted} in run ${run.id}; workflow.status lists their keys and session ids`, 404);
+    if (!record) throw new OhPiChamberControlError(`No agent ${wanted} in run ${run.id}; workflow.status lists their keys and session ids`, 404);
     return {
       runId: run.id,
       agent: { key: record.key, label: record.label, phase: record.phase, state: record.state, sessionId: record.sessionId, prompt: record.prompt, result: record.result, error: record.error },
@@ -877,8 +877,8 @@ export const createWorkflowRuntime = ({
 
   const startSaved = async ({ directory, scriptDirectory, sessionId, name, args }: WorkflowStartSavedInput) => {
     await assertEnabled();
-    if (!directory) throw new OpenChamberControlError('directory is required', 400);
-    if (!asNonEmptyString(name)) throw new OpenChamberControlError('name is required: a saved workflow', 400);
+    if (!directory) throw new OhPiChamberControlError('directory is required', 400);
+    if (!asNonEmptyString(name)) throw new OhPiChamberControlError('name is required: a saved workflow', 400);
     const owner = asNonEmptyString(sessionId) ?? await agentSessions.createSession({ directory, title: name });
     const proposed = await propose({ name, args }, { sessionId: owner, directory, scriptDirectory: scriptDirectory ?? directory });
     await approve({ runId: proposed.runId });
@@ -887,14 +887,14 @@ export const createWorkflowRuntime = ({
 
   const save = async (input: WorkflowInput, { directory }: WorkflowScope) => {
     await assertEnabled();
-    if (!directory) throw new OpenChamberControlError('workflow.save needs the session directory', 400);
+    if (!directory) throw new OhPiChamberControlError('workflow.save needs the session directory', 400);
     const script = asNonEmptyString(input.script);
-    if (!script) throw new OpenChamberControlError('script is required', 400);
+    if (!script) throw new OhPiChamberControlError('script is required', 400);
     const parsed = parse(script);
     const target = savedPath(directory, parsed.meta.name);
     const exists = await fsPromises.access(target).then(() => true, () => false);
     if (exists && input.overwrite !== true) {
-      throw new OpenChamberControlError(`${path.relative(directory, target)} exists; pass overwrite: true to replace it`, 409);
+      throw new OhPiChamberControlError(`${path.relative(directory, target)} exists; pass overwrite: true to replace it`, 409);
     }
     await fsPromises.mkdir(path.dirname(target), { recursive: true });
     await fsPromises.writeFile(target, script.endsWith('\n') ? script : `${script}\n`, 'utf8');
@@ -973,7 +973,7 @@ export const createWorkflowRuntime = ({
   };
 
   const executeAction = async (action: string, input: WorkflowInput, { sessionId, directory }: WorkflowScope) => {
-    if (!sessionId) throw new OpenChamberControlError('Workflow actions need the calling session', 400);
+    if (!sessionId) throw new OhPiChamberControlError('Workflow actions need the calling session', 400);
     const scope = { sessionId, directory };
     switch (action) {
       case 'workflow.check': return check(input, scope);
@@ -988,7 +988,7 @@ export const createWorkflowRuntime = ({
         await assertEnabled();
         return { ...(await listSaved(scope)), runs: (await list(scope)).map(({ id, name, state, createdAt }) => ({ runId: id, name, state, createdAt })) };
       }
-      default: throw new OpenChamberControlError(`Unsupported workflow action: ${action}`, 400);
+      default: throw new OhPiChamberControlError(`Unsupported workflow action: ${action}`, 400);
     }
   };
 

@@ -4,7 +4,7 @@ import { formatSessionActivityDuration } from '@/components/session/sessionActiv
 import { useDurationTickerNow } from '@/hooks/useDurationTicker';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { Session, SessionSnapshot, Subagent } from '@openchamber/agent-contract';
+import type { Session, SessionSnapshot, Subagent } from '@ohpichamber/agent-contract';
 import { resolveUsageTone } from '@/lib/quota';
 import { formatRetryCountdown, toRetryTargetTimestamp } from '@/lib/retryCountdown';
 import { findAnsweringModelKey, findSessionModelKey, limitsForAnsweringModel } from '@/lib/routing/contextWindowLimits';

@@ -7,7 +7,7 @@ description: Guarde ações do projeto, comandos de configuração de worktree, 
 
 Ações do projeto, comandos de configuração de worktree e iniciadores de rascunho ficam por padrão nas suas próprias configurações do OhPiChamber. Ninguém mais os vê. Se você quer que quem clonar o repositório tenha a mesma ação de servidor de desenvolvimento e o mesmo `bun install` em cada worktree novo, mova esses itens para o repositório.
 
-O OhPiChamber os guarda em `.openchamber/project.json` na raiz do repositório. O arquivo só aparece quando você move o primeiro item para lá e some quando você tira o último. Faça commit dele como de qualquer outro arquivo.
+O OhPiChamber os guarda em `.ohpichamber/project.json` na raiz do repositório. O arquivo só aparece quando você move o primeiro item para lá e some quando você tira o último. Faça commit dele como de qualquer outro arquivo.
 
 ## O que vai para onde
 
@@ -72,7 +72,7 @@ Só `version` é obrigatório. Todas as outras chaves são opcionais, e o OhPiCh
 
 `draftStarters` fixa comandos e skills na tela de nova sessão. Cada entrada é `{ "type": "command" | "skill", "name": "..." }`, fazendo referência a um comando ou skill dos catálogos do espaço de trabalho ou de agentes (como `.omp/commands/` ou `.omp/skills/`) ou a iniciadores integrados. A configuração de projeto armazena apenas essas referências, e não as definições dos comandos ou skills em si.
 
-`plansDir` é onde ficam os planos do repositório. Omita para usar `.openchamber/plans`. Veja abaixo.
+`plansDir` é onde ficam os planos do repositório. Omita para usar `.ohpichamber/plans`. Veja abaixo.
 
 Você pode escrever esse arquivo à mão. Uma chave com formato errado invalida o arquivo inteiro, e a página Projects diz o motivo em vez de ignorar em silêncio.
 
@@ -94,7 +94,7 @@ Mover um comando seu para o repositório conta como confiar nele, já que você 
 
 ## Planos no repositório
 
-Os planos da aba Planos também podem ficar no repositório, como arquivos Markdown. A pasta padrão é `.openchamber/plans`. Defina **Plans folder** nas configurações do projeto para usar outra pasta dentro do repositório, por exemplo `docs/plans` se a equipe já guarda planos ali. Uma pasta própria substitui a padrão por completo: o OhPiChamber lê e grava só nessa pasta, então mova você mesmo os arquivos existentes ao trocar.
+Os planos da aba Planos também podem ficar no repositório, como arquivos Markdown. A pasta padrão é `.ohpichamber/plans`. Defina **Plans folder** nas configurações do projeto para usar outra pasta dentro do repositório, por exemplo `docs/plans` se a equipe já guarda planos ali. Uma pasta própria substitui a padrão por completo: o OhPiChamber lê e grava só nessa pasta, então mova você mesmo os arquivos existentes ao trocar.
 
 Todo arquivo `.md` dessa pasta aparece na aba Planos, inclusive os escritos por outras ferramentas. Editar um deles no OhPiChamber salva o arquivo como você digitou. Um plano que você move para o repositório mantém a identidade, então as sessões que o tinham anexado continuam encontrando.
 

@@ -24,7 +24,7 @@ import { runtimeFetch } from '@/lib/runtime-fetch';
 import { themeSchema, themeListSchema, type ThemeDefinition } from '@/lib/theme/definition';
 import { ThemeImportError } from '@/lib/theme/importErrors';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import {
   adoptThemePreferencesForRuntime,
   resolveThemePreferencesForRuntime,
@@ -160,8 +160,8 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
       });
     };
 
-    window.addEventListener('openchamber:theme-hmr', handleThemeHmr);
-    return () => window.removeEventListener('openchamber:theme-hmr', handleThemeHmr);
+    window.addEventListener('ohpichamber:theme-hmr', handleThemeHmr);
+    return () => window.removeEventListener('ohpichamber:theme-hmr', handleThemeHmr);
   }, []);
 
   const getThemeByIdFromAvailable = useCallback(
@@ -236,7 +236,7 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
     void reloadCustomThemes();
   }, [reloadCustomThemes]);
 
-  useEffect(() => subscribeOpenchamberEvents((event) => {
+  useEffect(() => subscribeOhpichamberEvents((event) => {
     if (event.type === 'themes-changed' || event.type === 'event-stream-ready') void reloadCustomThemes();
   }), [reloadCustomThemes]);
 
@@ -464,8 +464,8 @@ export function ThemeSystemProvider({ children, defaultThemeId }: ThemeSystemPro
       }
     };
 
-    window.addEventListener('openchamber:settings-synced', handleSettingsSynced);
-    return () => window.removeEventListener('openchamber:settings-synced', handleSettingsSynced);
+    window.addEventListener('ohpichamber:settings-synced', handleSettingsSynced);
+    return () => window.removeEventListener('ohpichamber:settings-synced', handleSettingsSynced);
   }, [applySyncedTheme, reloadCustomThemes]);
 
   const setTheme = useCallback(

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { Message } from '@openchamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
 import { SessionJournal } from '../projection/journal.ts';

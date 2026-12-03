@@ -1,5 +1,5 @@
 import { normalizeParts } from '../message/partUtils';
-import type { Part, ToolResultPart } from '@openchamber/agent-contract';
+import type { Part, ToolResultPart } from '@ohpichamber/agent-contract';
 import type { ChatMessageEntry } from './turns/types';
 
 const normalizeMessageParts = (message: ChatMessageEntry): ChatMessageEntry => {

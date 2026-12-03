@@ -3,7 +3,7 @@ import { memoizeSessionListProjection } from '@/stores/sessionListProjection';
 import { isChatDirectoryPath } from '@/lib/chatDirectories';
 import { getChatsRoot } from '@/lib/chatDirectories';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 
 import { normalizePath } from './mobilePaths';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';

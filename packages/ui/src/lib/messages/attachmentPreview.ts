@@ -6,16 +6,16 @@ import type { ToolPopupContent } from '@/components/chat/message/types';
 
 const TEXT_LIKE_MIME_PREFIXES = ['text/', 'application/json'];
 const DIRECTORY_MIME = 'application/x-directory';
-const REPOSITORY_ISSUE_LINK_MIME = 'application/vnd.openchamber.repository-issue-link';
+const REPOSITORY_ISSUE_LINK_MIME = 'application/vnd.ohpichamber.repository-issue-link';
 const LEGACY_REPOSITORY_ISSUE_LINK_MIMES: ReadonlyMap<string, string> = new Map([
     ['application/vnd.github.issue-link', 'github'],
-    ['application/vnd.openchamber.gitlab-issue-link', 'gitlab'],
+    ['application/vnd.ohpichamber.gitlab-issue-link', 'gitlab'],
 ]);
 const CHANGE_REQUEST_LINK_MIME = 'application/vnd.github.pull-request-link';
-const TRACKER_ITEM_LINK_MIME = 'application/vnd.openchamber.tracker-item-link';
-const LEGACY_LINEAR_ISSUE_LINK_MIME = 'application/vnd.openchamber.linear-issue-link';
-const GUEST_ISSUE_LINK_MIME = 'application/vnd.openchamber.guest-issue-link';
-const GUEST_PR_LINK_MIME = 'application/vnd.openchamber.guest-pr-link';
+const TRACKER_ITEM_LINK_MIME = 'application/vnd.ohpichamber.tracker-item-link';
+const LEGACY_LINEAR_ISSUE_LINK_MIME = 'application/vnd.ohpichamber.linear-issue-link';
+const GUEST_ISSUE_LINK_MIME = 'application/vnd.ohpichamber.guest-issue-link';
+const GUEST_PR_LINK_MIME = 'application/vnd.ohpichamber.guest-pr-link';
 
 type IssueLinkKind = 'repository-issue' | 'change-request' | 'tracker-item' | 'guest-issue' | 'guest-pr';
 

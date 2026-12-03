@@ -185,8 +185,8 @@ describe('connecting an account', () => {
 
 describe('delivery', () => {
   test('rechecks enterprise mode after a notification waits behind another call', async () => {
-    const previousMode = process.env.OPENCHAMBER_ENTERPRISE_MODE;
-    process.env.OPENCHAMBER_ENTERPRISE_MODE = 'false';
+    const previousMode = process.env.OHPICHAMBER_ENTERPRISE_MODE;
+    process.env.OHPICHAMBER_ENTERPRISE_MODE = 'false';
     const h = await harness();
     const started = deferred();
     const gate = deferred();
@@ -206,7 +206,7 @@ describe('delivery', () => {
         goal_blocked: 'Goal blocked', goal_budget: 'Goal reached its token budget',
       };
       const waiting = Object.keys(titles).map((kind) => h.channels.deliver({ notification: { ...notification, kind }, requireHidden: false }));
-      process.env.OPENCHAMBER_ENTERPRISE_MODE = 'true';
+      process.env.OHPICHAMBER_ENTERPRISE_MODE = 'true';
       gate.resolve();
       await Promise.all([first, ...waiting]);
       expect(h.calls[0].request.input.notification).toEqual(notification);
@@ -217,8 +217,8 @@ describe('delivery', () => {
     } finally {
       gate.resolve();
       await h.cleanup();
-      if (previousMode === undefined) delete process.env.OPENCHAMBER_ENTERPRISE_MODE;
-      else process.env.OPENCHAMBER_ENTERPRISE_MODE = previousMode;
+      if (previousMode === undefined) delete process.env.OHPICHAMBER_ENTERPRISE_MODE;
+      else process.env.OHPICHAMBER_ENTERPRISE_MODE = previousMode;
     }
   });
 

@@ -77,7 +77,7 @@ describe('web package paths', () => {
   });
 
   it('keeps Node path errors for malformed entry fields in its named manifest', () => {
-    for (const fields of [{ main: 42 }, { bin: { openchamber: false } }, { bin: null }]) {
+    for (const fields of [{ main: 42 }, { bin: { ohpichamber: false } }, { bin: null }]) {
       const root = temporaryDirectory();
       writePackage(root, { ...webManifest, ...fields });
       expect(() => getWebPackagePaths(pathToFileURL(path.join(root, 'entry.js')))).toThrow(TypeError);
@@ -86,7 +86,7 @@ describe('web package paths', () => {
 
   it('recognizes only the checkout that owns this package at packages/web', () => {
     const checkout = temporaryDirectory();
-    writePackage(checkout, { name: 'openchamber-monorepo', version: '1.2.3' });
+    writePackage(checkout, { name: 'ohpichamber-monorepo', version: '1.2.3' });
     const webRoot = path.join(checkout, 'packages/web');
     writePackage(webRoot, webManifest);
     expect(findWebCheckoutRoot(webRoot)).toBe(checkout);

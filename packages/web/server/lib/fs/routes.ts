@@ -105,7 +105,7 @@ export interface FsRouteDependencies {
   buildAugmentedPath: () => string;
   resolveGitBinaryForSpawn: () => string;
   resolveRipgrepBinary?: () => Promise<string | null>;
-  openchamberUserConfigRoot: string;
+  ohpichamberUserConfigRoot: string;
   managedChatsRoot?: string;
   cloneRepository?: ReturnType<typeof createNetworkOperations>['cloneRepository'];
   environmentRuntime?: EnvironmentRuntime | null;
@@ -258,19 +258,19 @@ export const mintOutsideFileGrant = async (targetPath: string, {
 };
 
 const createCommandTimeoutMs = () => {
-  const raw = Number(process.env.OPENCHAMBER_FS_EXEC_TIMEOUT_MS);
+  const raw = Number(process.env.OHPICHAMBER_FS_EXEC_TIMEOUT_MS);
   if (Number.isFinite(raw) && raw > 0) return raw;
   return 5 * 60 * 1000;
 };
 
 const createGitReadCacheTtlMs = () => {
-  const raw = Number(process.env.OPENCHAMBER_GIT_READ_CACHE_TTL_MS);
+  const raw = Number(process.env.OHPICHAMBER_GIT_READ_CACHE_TTL_MS);
   if (Number.isFinite(raw) && raw >= 0) return raw;
   return 30 * 1000;
 };
 
 const createUploadMaxBytes = () => {
-  const raw = Number(process.env.OPENCHAMBER_FS_UPLOAD_MAX_BYTES);
+  const raw = Number(process.env.OHPICHAMBER_FS_UPLOAD_MAX_BYTES);
   if (Number.isFinite(raw) && raw > 0) return Math.floor(raw);
   return 100 * 1024 * 1024;
 };
@@ -633,7 +633,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     buildAugmentedPath,
     resolveGitBinaryForSpawn,
     resolveRipgrepBinary = async () => null,
-    openchamberUserConfigRoot,
+    ohpichamberUserConfigRoot,
     managedChatsRoot,
     cloneRepository,
     environmentRuntime = null,
@@ -642,11 +642,11 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
 
   const chatsRoot = managedChatsRoot && managedChatsRoot.trim()
     ? path.resolve(managedChatsRoot.trim())
-    : path.join(openchamberUserConfigRoot, 'chats');
+    : path.join(ohpichamberUserConfigRoot, 'chats');
 
-  const managedRoots = [path.resolve(openchamberUserConfigRoot), chatsRoot];
+  const managedRoots = [path.resolve(ohpichamberUserConfigRoot), chatsRoot];
 
-  const chatsRoots = [...new Set([chatsRoot, path.join(openchamberUserConfigRoot, 'chats')])];
+  const chatsRoots = [...new Set([chatsRoot, path.join(ohpichamberUserConfigRoot, 'chats')])];
 
   const previewGrants = createPreviewGrants({ crypto });
 
@@ -985,7 +985,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
 
   app.get('/api/fs/directory-stat', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const paths = new URL(String(req.url), 'http://openchamber.local').searchParams.getAll('path');
+    const paths = new URL(String(req.url), 'http://ohpichamber.local').searchParams.getAll('path');
     const directoryPath = paths.length === 1 ? paths[0]?.trim() : '';
     if (!directoryPath) {
       return res.status(400).json({ error: 'Path is required' });

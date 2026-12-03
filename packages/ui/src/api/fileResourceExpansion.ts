@@ -1,4 +1,4 @@
-import type { FileResourceExpandResult } from '@openchamber/agent-contract';
+import type { FileResourceExpandResult } from '@ohpichamber/agent-contract';
 import { canonicalClient } from './canonicalClient';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 

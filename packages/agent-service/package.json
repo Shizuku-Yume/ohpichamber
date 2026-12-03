@@ -1,5 +1,5 @@
 {
-  "name": "@openchamber/agent-service",
+  "name": "@ohpichamber/agent-service",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -28,7 +28,7 @@
     "@oh-my-pi/pi-utils": "file:../../vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-utils-19.2.1.tgz",
     "@oh-my-pi/pi-wire": "file:../../vendor/omp/b55cd1bb/tarballs/oh-my-pi-pi-wire-19.2.1.tgz",
     "@oh-my-pi/snapcompact": "file:../../vendor/omp/b55cd1bb/tarballs/oh-my-pi-snapcompact-19.2.1.tgz",
-    "@openchamber/agent-contract": "workspace:*",
+    "@ohpichamber/agent-contract": "workspace:*",
     "fastembed": "3.0.0",
     "onnxruntime-node": "1.23.2",
     "zod": "^4.3.6"

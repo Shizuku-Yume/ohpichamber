@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { Turn } from '@openchamber/agent-contract';
+import type { Turn } from '@ohpichamber/agent-contract';
 
 import type { LatestReply } from '@/lib/messages/latestReply';
 import { useAutoReadAloud, type AutoReadAloudOptions } from './useAutoReadAloud';

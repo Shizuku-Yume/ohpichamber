@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Message, Session } from '@openchamber/agent-contract';
+import type { Message, Session } from '@ohpichamber/agent-contract';
 import type { State } from '@/sync/types';
 import { selectRunningSubagentRuns, withRunningSubagentRuns } from './runningSubagentRuns';
 const PARENT = 'ses_parent';

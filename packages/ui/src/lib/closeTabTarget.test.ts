@@ -13,7 +13,7 @@ const element = (parent: Element = document.body, zone?: string): HTMLElement =>
   return child;
 };
 const closeTab = (): void => {
-  window.dispatchEvent(new Event('openchamber:close-tab'));
+  window.dispatchEvent(new Event('ohpichamber:close-tab'));
 };
 
 describe('close tab target', () => {
@@ -80,7 +80,7 @@ describe('close tab target', () => {
   test('tells the desktop shell when a target is registered and when it is gone', async () => {
     const calls: Array<[string, { active: boolean } | undefined]> = [];
     Object.assign(dom, {
-      __OPENCHAMBER_DESKTOP__: {
+      __OHPICHAMBER_DESKTOP__: {
         invoke: async (command: string, args?: { active: boolean }) => {
           calls.push([command, args]);
           return null;
@@ -92,7 +92,7 @@ describe('close tab target', () => {
     await Promise.resolve();
     release();
     await Promise.resolve();
-    Reflect.deleteProperty(dom, '__OPENCHAMBER_DESKTOP__');
+    Reflect.deleteProperty(dom, '__OHPICHAMBER_DESKTOP__');
 
     expect(calls).toEqual([
       ['desktop_set_close_tab_target', { active: true }],

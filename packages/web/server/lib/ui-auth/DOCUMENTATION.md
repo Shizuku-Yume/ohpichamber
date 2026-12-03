@@ -1,7 +1,7 @@
 # UI Auth Module Documentation
 
 ## Purpose
-This module owns OpenChamber UI authentication for browser access, including password session auth, WebAuthn passkeys, and trusted-device session handling.
+This module owns OhPiChamber UI authentication for browser access, including password session auth, WebAuthn passkeys, and trusted-device session handling.
 
 Trusted-device access has one durable credential model: a remote client bearer token stored by `packages/web/server/lib/client-auth/remote-clients.js`. Password, passkey, and Pairing v2 are issuance methods for that credential, not separate credential systems. Issued client tokens are returned once, stored server-side only as hashes, and are later authenticated via `Authorization: Bearer oc_client_...`.
 
@@ -19,14 +19,14 @@ Pairing v2 is implemented by `packages/web/server/lib/client-auth/pairing.js`. I
 - Password and passkey sign-in share one attempt budget per client
   (`../security/client-address.ts`). `X-Forwarded-For` names the client only
   through a chain of trusted proxies: a loopback peer (a reverse proxy or tunnel
-  on this machine) or an address listed in `OPENCHAMBER_TRUSTED_PROXIES`. Every
+  on this machine) or an address listed in `OHPICHAMBER_TRUSTED_PROXIES`. Every
   other peer, link-local and private ones included, is keyed on its own socket
   address, because Express's broader `trust proxy` would let any LAN host choose
   a new bucket for each attempt. A proxy on another host or container that is not
   listed shares one budget among all its clients. Requests the relay host
   dispatches carry the remote client's headers, so they share one relay budget,
   chosen by the relay proof the dispatcher adds (`relay/provenance.ts`, checked with `hasRelayProvenance`); the
-  `x-openchamber-relay-connection` header alone does not select it. Only rejected
+  `x-ohpichamber-relay-connection` header alone does not select it. Only rejected
   passkey assertions spend that budget; failures after accepted authentication do
   not.
 - Explicit bearer authentication decides session status on its own. Falling
@@ -82,7 +82,7 @@ HTTP headers (`Host`, `x-forwarded-host`), query values, request bodies, persist
 A guest iframe can read its own URL token. Its `guest:<id>` scope therefore accepts only GET requests beneath that guest's package path, and rejects WebSocket upgrades and every other guest or system path. An absent scope remains null; an invalid scope remains undefined.
 
 ## Public exports (`ui-auth.ts`)
-- `readSessionTtlMs(raw, unitMs, fallbackMs)`: parses a positive session lifetime from an environment value, else the fallback. Defaults come from `OPENCHAMBER_UI_SESSION_TTL_HOURS` (12) and `OPENCHAMBER_UI_TRUSTED_SESSION_TTL_DAYS` (7, used when the user ticks "trust this device").
+- `readSessionTtlMs(raw, unitMs, fallbackMs)`: parses a positive session lifetime from an environment value, else the fallback. Defaults come from `OHPICHAMBER_UI_SESSION_TTL_HOURS` (12) and `OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS` (7, used when the user ticks "trust this device").
 - `createUiAuth({ password, cookieName, sessionTtlMs, trustedSessionTtlMs, readSettingsFromDiskMigrated, clientAuthController, requireClientAuth })`: creates UI auth controller with methods:
   - `enabled`
   - `requireAuth(req, res, next)`

@@ -14,13 +14,13 @@ import { afterAll, describe, expect, test } from 'bun:test';
 // (fake) `gh` binary on PATH: a recorded invocation is proof the trust gate
 // let the host through, and the absence of one proves it did not.
 const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-octokit-trust-'));
-process.env.OPENCHAMBER_DATA_DIR = tmpDataDir;
+process.env.OHPICHAMBER_DATA_DIR = tmpDataDir;
 
 // Auth settings (gh CLI active/disabled) come from a data dir resolved at
 // module load; pin it to a per-run directory so the trust-gate tests below are
 // deterministic (github.com passes the gate only while gh CLI is active).
-process.env.OPENCHAMBER_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-octokit-data-'));
-fs.writeFileSync(path.join(process.env.OPENCHAMBER_DATA_DIR, 'settings.json'), JSON.stringify({ ghCliActive: true }));
+process.env.OHPICHAMBER_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-octokit-data-'));
+fs.writeFileSync(path.join(process.env.OHPICHAMBER_DATA_DIR, 'settings.json'), JSON.stringify({ ghCliActive: true }));
 
 const ghBin = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-octokit-gh-'));
 const ghInvoked = path.join(ghBin, 'invoked-hosts.txt');
@@ -248,7 +248,7 @@ describe('getOctokitOrNull host trust', () => {
   test('resolves a trusted enterprise host only after the instance is activated, and github.com#cli: keeps the Settings switch', async () => {
     const ghConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-gh-hosts-'));
     fs.writeFileSync(path.join(ghConfigDir, 'hosts.yml'), 'github.example.com:\n  user: ghe-user\n  oauth_token: gho_ghe\n');
-    const settingsFile = path.join(process.env.OPENCHAMBER_DATA_DIR, 'settings.json');
+    const settingsFile = path.join(process.env.OHPICHAMBER_DATA_DIR, 'settings.json');
     fs.writeFileSync(settingsFile, JSON.stringify({ ghCliActive: false }));
     const previousConfigDir = process.env.GH_CONFIG_DIR;
     process.env.GH_CONFIG_DIR = ghConfigDir;
@@ -285,7 +285,7 @@ describe('getGitHubCliCredential git transport', () => {
   test('resolves a trusted enterprise host #cli: account only after the instance is activated', async () => {
     const ghConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-gh-hosts-'));
     fs.writeFileSync(path.join(ghConfigDir, 'hosts.yml'), 'github.example.com:\n  user: ghe-user\n  oauth_token: gho_ghe\n');
-    const settingsFile = path.join(process.env.OPENCHAMBER_DATA_DIR, 'settings.json');
+    const settingsFile = path.join(process.env.OHPICHAMBER_DATA_DIR, 'settings.json');
     fs.writeFileSync(settingsFile, JSON.stringify({ ghCliActive: false }));
     const previousConfigDir = process.env.GH_CONFIG_DIR;
     process.env.GH_CONFIG_DIR = ghConfigDir;

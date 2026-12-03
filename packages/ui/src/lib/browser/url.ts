@@ -1,4 +1,4 @@
-export const DEV_TUNNEL_HOSTNAME = 'openchamber-preview.localhost';
+export const DEV_TUNNEL_HOSTNAME = 'ohpichamber-preview.localhost';
 
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]', DEV_TUNNEL_HOSTNAME]);
 

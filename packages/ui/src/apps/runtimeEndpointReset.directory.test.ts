@@ -39,13 +39,13 @@ const installWindow = (): void => {
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
     value: {
-      __OPENCHAMBER_HOME__: LOCAL_HOME,
-      __OPENCHAMBER_LOCAL_ORIGIN__: LOCAL,
-      __OPENCHAMBER_API_BASE_URL__: LOCAL,
+      __OHPICHAMBER_HOME__: LOCAL_HOME,
+      __OHPICHAMBER_LOCAL_ORIGIN__: LOCAL,
+      __OHPICHAMBER_API_BASE_URL__: LOCAL,
       localStorage,
       // The packaged desktop page: not an http origin, so the API base comes
       // from the injected globals above.
-      location: new URL('openchamber-ui://app/index.html'),
+      location: new URL('ohpichamber-ui://app/index.html'),
       matchMedia: () => ({ matches: false }),
       addEventListener: events.addEventListener.bind(events),
       removeEventListener: events.removeEventListener.bind(events),
@@ -63,7 +63,7 @@ const stubFetch = (): void => {
   const respond = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    const header = request.headers.get('x-openchamber-directory') ?? request.headers.get('x-opencode-directory');
+    const header = request.headers.get('x-ohpichamber-directory') ?? request.headers.get('x-opencode-directory');
     seen.push({ origin: url.origin, path: url.pathname, directory: header ? decodeURIComponent(header) : url.searchParams.get('directory') });
     if (url.pathname === '/api/fs/home') {
       return Response.json(url.origin === REMOTE

@@ -1,4 +1,4 @@
-import type { Message } from "@openchamber/agent-contract"
+import type { Message } from "@ohpichamber/agent-contract"
 import { sortMessagesChronologically } from "./message-ordering"
 
 export type OptimisticItem = { message: Message }

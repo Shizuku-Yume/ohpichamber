@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { CanonicalEvent, JsonValue, SessionSnapshot } from '@openchamber/agent-contract';
+import type { CanonicalEvent, JsonValue, SessionSnapshot } from '@ohpichamber/agent-contract';
 
 
 type LiveTool = {

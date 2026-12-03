@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Message, Part, StepSummaryPart } from '@openchamber/agent-contract';
+import type { Message, Part, StepSummaryPart } from '@ohpichamber/agent-contract';
 import { useSessionUIStore, getRememberedSessionDirectory } from '@/sync/session-ui-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
@@ -27,7 +27,7 @@ import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 const DebugLocationSchema = z.object({ directory: z.string().optional(), worktree: z.string().optional() });
 const DebugHostHealthSchema = z.object({
   status: z.string(),
-  openchamberVersion: z.string().optional(),
+  ohpichamberVersion: z.string().optional(),
   runtime: z.string().optional(),
   agentService: z.object({ phase: z.string(), pid: z.number().nullable(), port: z.number().nullable() }).optional(),
 });
@@ -86,7 +86,7 @@ type AppStatusReport = {
   localStorage: Record<string, unknown>;
   host: Record<string, unknown>;
   agentService: Record<string, unknown>;
-  openchamber: Record<string, unknown>;
+  ohpichamber: Record<string, unknown>;
   recentSendFailures: SendFailureRecord[];
   recentSessionErrors: SessionErrorRecord[];
   currentSessionDirectoryResolution: SessionDirectoryReport | null;
@@ -291,7 +291,7 @@ export const debugUtils = {
     })();
 
     const runtimeApis = getRegisteredRuntimeAPIs();
-    const isDesktopRuntime = typeof window !== 'undefined' && Boolean((window as { __OPENCHAMBER_ELECTRON__?: unknown }).__OPENCHAMBER_ELECTRON__);
+    const isDesktopRuntime = typeof window !== 'undefined' && Boolean((window as { __OHPICHAMBER_ELECTRON__?: unknown }).__OHPICHAMBER_ELECTRON__);
 
     const safeJson = async (resp: Response) => {
       try {
@@ -345,7 +345,7 @@ export const debugUtils = {
         status: resp.status,
         ok: resp.ok,
         hostStatus: health?.status ?? null,
-        version: health?.openchamberVersion ?? null,
+        version: health?.ohpichamberVersion ?? null,
         runtime: health?.runtime ?? null,
         agentService: health?.agentService ?? null,
       };
@@ -425,7 +425,7 @@ export const debugUtils = {
         health: hostHealth,
       },
       agentService: agentServiceReadiness,
-      openchamber: {
+      ohpichamber: {
         settingsInfo,
       },
       recentSendFailures: getRecentSendFailures(),

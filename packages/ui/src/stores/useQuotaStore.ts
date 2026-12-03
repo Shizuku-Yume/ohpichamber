@@ -539,11 +539,11 @@ export const useQuotaAutoRefresh = (visible = true, allProviders = false) => {
         revision += 1;
         reportNativeVisibility(event.detail);
       };
-      window.addEventListener('openchamber:window-visibility', onVisibility);
+      window.addEventListener('ohpichamber:window-visibility', onVisibility);
       void getDesktopWindowVisibility().then(value => {
         if (!disposed && revision === 0) reportNativeVisibility(value === true);
       }).catch(() => undefined);
-      removeListener = () => window.removeEventListener('openchamber:window-visibility', onVisibility);
+      removeListener = () => window.removeEventListener('ohpichamber:window-visibility', onVisibility);
     } else if (isCapacitorApp()) {
       void import('@capacitor/app').then(async ({ App }) => {
         if (disposed) return;

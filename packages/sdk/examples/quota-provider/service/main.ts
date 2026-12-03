@@ -10,10 +10,10 @@ import {
   type QuotaProviderWindow,
 } from 'ohpichamber-sdk';
 
-const port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-const serviceToken = process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
+const port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+const serviceToken = process.env.OHPICHAMBER_SERVICE_TOKEN ?? '';
 if (!port || !serviceToken) {
-  console.error('OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required');
+  console.error('OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required');
   process.exit(1);
 }
 const USAGE_API = (process.env.TEAPOT_USAGE_URL ?? 'http://127.0.0.1:4569').replace(/\/+$/, '');

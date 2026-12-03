@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatModelRef, parseModelSelector } from '@openchamber/agent-contract';
+import { formatModelRef, parseModelSelector } from '@ohpichamber/agent-contract';
 import { useI18n } from '@/lib/i18n';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
 import { useSettingsModels } from '@/hooks/useSettingsModels';

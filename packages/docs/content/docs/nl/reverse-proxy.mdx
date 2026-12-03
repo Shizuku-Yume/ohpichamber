@@ -24,7 +24,7 @@ Gebruik deze pagina als u OhPiChamber achter Nginx, Nginx Proxy Manager, Caddy, 
   - `/api/global/event/ws`
 - SSE zonder buffering:
   - `/api/agent/v1/sessions/:sessionId/events`
-  - `/api/openchamber/events`
+  - `/api/ohpichamber/events`
   - `/api/notifications/stream`
 - Grote verzoekinhoud voor bijlagen en bestandsbewerkingen
 - Lange leestime-outs voor livestreams en terminalsessies
@@ -36,7 +36,7 @@ Gebruik deze pagina als u OhPiChamber achter Nginx, Nginx Proxy Manager, Caddy, 
 - Schakel gzip op de proxy uit als OhPiChamber antwoorden al comprimeert.
 - Houd compressie slechts op één laag actief.
 - Stuur gebruikelijke proxyheaders door, zoals `Host`, `X-Forwarded-For` en `X-Forwarded-Proto`.
-- Draait de proxy op een andere machine of in een andere container, zet dan zijn adres in [`OPENCHAMBER_TRUSTED_PROXIES`](/nl/environment/#openchamber_trusted_proxies). Anders delen alle gebruikers erachter één limiet voor mislukte aanmeldpogingen.
+- Draait de proxy op een andere machine of in een andere container, zet dan zijn adres in [`OHPICHAMBER_TRUSTED_PROXIES`](/nl/environment/#ohpichamber_trusted_proxies). Anders delen alle gebruikers erachter één limiet voor mislukte aanmeldpogingen.
 - Verhoog de limiet voor verzoekgrootte als gebruikers bestanden uploaden.
 
 ## Korte controlelijst
@@ -88,7 +88,7 @@ server {
         proxy_send_timeout 3600s;
     }
 
-    location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+    location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Accept "text/event-stream";
         proxy_set_header Cache-Control "no-cache";
@@ -148,7 +148,7 @@ location ~ ^/api/(terminal/ws|dictation/ws|guests/[^/]+/surface/ws|dev-tunnel|ev
     proxy_connect_timeout 30s;
 }
 
-location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Accept "text/event-stream";
     proxy_set_header Cache-Control "no-cache";
@@ -187,7 +187,7 @@ Schakel voor deze host in Nginx Proxy Manager ook `Websockets Support` in.
 
 ### Streamingantwoorden, meldingen of livestatus blijven hangen of worden niet bijgewerkt
 
-- een SSE-route (`/api/agent/v1/sessions/:sessionId/events`, `/api/openchamber/events` of `/api/notifications/stream`) wordt gebufferd of gecachet
+- een SSE-route (`/api/agent/v1/sessions/:sessionId/events`, `/api/ohpichamber/events` of `/api/notifications/stream`) wordt gebufferd of gecachet
 - `X-Accel-Buffering "no"` ontbreekt
 
 ### Bestandsuploads mislukken

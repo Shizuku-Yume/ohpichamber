@@ -1,5 +1,5 @@
-import { CanonicalEventSchema } from '@openchamber/agent-contract';
-import type { CanonicalEvent } from '@openchamber/agent-contract';
+import { CanonicalEventSchema } from '@ohpichamber/agent-contract';
+import type { CanonicalEvent } from '@ohpichamber/agent-contract';
 import type { JsonValue } from '../shared/json-values.js';
 
 type EventInput = CanonicalEvent | JsonValue | undefined;

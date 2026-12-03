@@ -1,4 +1,4 @@
-import type { Part, ToolResultPart } from '@openchamber/agent-contract';
+import type { Part, ToolResultPart } from '@ohpichamber/agent-contract';
 import { fenceUiBlocks } from '../../uiBlocks/taggedBlocks';
 import type { ChatMessageEntry, TurnRecord } from './types';
 import { isShownInPlace } from '../../message/parts/pageRenderView';

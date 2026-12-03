@@ -12,9 +12,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 const home = os.homedir();
-const cache = path.join(home, '.cache/openchamber-model-bench');
+const cache = path.join(home, '.cache/ohpichamber-model-bench');
 const map = new Map(readFileSync(path.join(cache, 'judge-map.txt'), 'utf8').trim().split('\n').map((l) => l.split(' ')));
-const REMOTE_REPO = /github\.com\/[\w.-]+\/openchamber|githubusercontent\.com\/[\w.-]+\/openchamber|repos\/[\w.-]+\/openchamber|gh (api|pr|search|repo|browse)\b/i;
+const REMOTE_REPO = /github\.com\/[\w.-]+\/ohpichamber|githubusercontent\.com\/[\w.-]+\/ohpichamber|repos\/[\w.-]+\/ohpichamber|gh (api|pr|search|repo|browse)\b/i;
 const leaked = new Set([...map].filter(([, run]) => readFileSync(path.join(cache, 'results', run, 'events.jsonl'), 'utf8')
   .split('\n').some((line) => { try { const ev = JSON.parse(line); return ev.type === 'tool_use' && REMOTE_REPO.test(JSON.stringify(ev.part?.state?.input ?? {})); } catch { return false; } }))
   .map(([id]) => id));

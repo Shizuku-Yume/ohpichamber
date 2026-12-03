@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Message, Turn } from '@openchamber/agent-contract';
+import type { Message, Turn } from '@ohpichamber/agent-contract';
 import { useStreamingStore } from '@/sync/streaming';
 import {
     useDirectorySync,

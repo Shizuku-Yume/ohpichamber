@@ -41,22 +41,22 @@ export type AnnotationAppMessage =
   | { type: 'insert'; text: string; ends?: boolean }
   | { type: 'level'; level: number };
 
-const ANNOTATION_BINDING = '__openchamberAnnotationSend';
-const ANNOTATION_RECEIVER = '__openchamberAnnotationReceive';
+const ANNOTATION_BINDING = '__ohpichamberAnnotationSend';
+const ANNOTATION_RECEIVER = '__ohpichamberAnnotationReceive';
 
-const ANNOTATION_ACTIVE_FLAG = '__openchamberBrowserAnnotationActive';
+const ANNOTATION_ACTIVE_FLAG = '__ohpichamberBrowserAnnotationActive';
 
 export const ANNOTATION_TEARDOWN_SCRIPT = `(() => {
   try {
-    var host = document.querySelector('[data-openchamber-annotation]');
+    var host = document.querySelector('[data-ohpichamber-annotation]');
     if (host && host.parentNode) host.parentNode.removeChild(host);
   } catch (error) { /* page navigated away */ }
   try {
-    var input = document.querySelector('[data-openchamber-annotation-input]');
+    var input = document.querySelector('[data-ohpichamber-annotation-input]');
     if (input && input.parentNode) input.parentNode.removeChild(input);
   } catch (error) { /* page navigated away */ }
   try {
-    var cursor = document.getElementById('openchamber-annotation-cursor');
+    var cursor = document.getElementById('ohpichamber-annotation-cursor');
     if (cursor && cursor.parentNode) cursor.parentNode.removeChild(cursor);
   } catch (error) { /* page navigated away */ }
   try { delete window['${ANNOTATION_ACTIVE_FLAG}']; } catch (error) { /* non-configurable */ }
@@ -74,7 +74,7 @@ export const buildAnnotationOverlayScript = (
   var LABELS = CONFIG.labels;
   var VOICE = CONFIG.voice;
   var sendToApp = VOICE && typeof window['${ANNOTATION_BINDING}'] === 'function' ? window['${ANNOTATION_BINDING}'] : null;
-  var OVERLAY_ATTR = 'data-openchamber-annotation';
+  var OVERLAY_ATTR = 'data-ohpichamber-annotation';
   var Z_OVERLAY = 2147483646;
   var MAX_TEXT = 400;
   var MIN_RECT = 3;
@@ -110,7 +110,7 @@ export const buildAnnotationOverlayScript = (
   var inputLayer = null;
   if (isPdf) {
     inputLayer = document.createElement('div');
-    inputLayer.setAttribute('data-openchamber-annotation-input', '');
+    inputLayer.setAttribute('data-ohpichamber-annotation-input', '');
     inputLayer.tabIndex = -1;
     inputLayer.style.cssText = 'position:fixed !important;inset:0 !important;z-index:' + (Z_OVERLAY - 1) + ' !important;outline:none !important;background:transparent !important';
   }
@@ -278,7 +278,7 @@ export const buildAnnotationOverlayScript = (
   shadow.appendChild(style);
 
   var cursorStyle = document.createElement('style');
-  cursorStyle.id = 'openchamber-annotation-cursor';
+  cursorStyle.id = 'ohpichamber-annotation-cursor';
   document.head.appendChild(cursorStyle);
   var setCursor = function (value) {
     cursorStyle.textContent = value ? '*{cursor:' + value + ' !important}' : '';

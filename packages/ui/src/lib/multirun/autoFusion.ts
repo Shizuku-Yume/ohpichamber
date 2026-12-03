@@ -1,5 +1,5 @@
 import React from 'react';
-import type { RunStatus, Session } from '@openchamber/agent-contract';
+import type { RunStatus, Session } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { subscribeSessionStatusTransitions, useGlobalSessionStatusStore } from '@/sync/global-session-status';

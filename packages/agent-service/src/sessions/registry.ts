@@ -6,8 +6,8 @@ import { isEmptySession, listSessionsReadOnly } from '@oh-my-pi/pi-coding-agent/
 import type { SessionInfo } from '@oh-my-pi/pi-coding-agent/session/session-listing';
 import { FileSessionStorage } from '@oh-my-pi/pi-coding-agent/session/session-storage';
 import { z } from 'zod';
-import { ApprovalReplySchema, QuestionReplySchema, RuntimeSessionSchema, SessionBranchRequestSchema, SubagentSchema } from '@openchamber/agent-contract';
-import type { ApprovalReply, HistoryPageRequest, ProblemCode, PromptReceipt, PromptReceiptOperation, QuestionReply, Run, RuntimeSession, SessionBranchRequest, SessionRecapEntry, SessionSnapshot, SessionToolsCatalog, Subagent, SubagentTranscriptResponse, SubagentTreeCostResponse, UsageQueryResult } from '@openchamber/agent-contract';
+import { ApprovalReplySchema, QuestionReplySchema, RuntimeSessionSchema, SessionBranchRequestSchema, SubagentSchema } from '@ohpichamber/agent-contract';
+import type { ApprovalReply, HistoryPageRequest, ProblemCode, PromptReceipt, PromptReceiptOperation, QuestionReply, Run, RuntimeSession, SessionBranchRequest, SessionRecapEntry, SessionSnapshot, SessionToolsCatalog, Subagent, SubagentTranscriptResponse, SubagentTreeCostResponse, UsageQueryResult } from '@ohpichamber/agent-contract';
 import { listSessionRecaps } from '@oh-my-pi/pi-coding-agent/session/session-index';
 import { WorkerBootstrapSchema } from '../protocol.ts';
 import type { UsageSessionReference, WorkerBootstrap, WorkerInteraction, WorkerOperation } from '../protocol.ts';
@@ -1730,8 +1730,8 @@ export class SessionRegistry {
 
   questions(sessionId: string) { this.get(sessionId); return this.interactions.questions(sessionId); }
 
-  /** The Host says this session's mode changed; pending execution approvals are reconsidered. */
-  reconsiderPermissions(sessionId: string): void {
+  /** The Host says a mode changed (one session's, or the default with no `sessionId`); pending execution approvals are reconsidered. */
+  reconsiderPermissions(sessionId?: string): void {
     this.interactions.reconsiderPending(sessionId);
   }
 

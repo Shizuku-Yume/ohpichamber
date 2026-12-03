@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { ApprovalRequest, QuestionRequest } from '@openchamber/agent-contract';
+import type { ApprovalRequest, QuestionRequest } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { FormCard } from '@/components/chat/FormCard';
 import { PermissionCard } from '@/components/chat/PermissionCard';

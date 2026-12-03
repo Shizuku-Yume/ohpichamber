@@ -1,9 +1,9 @@
-import type { NotificationPayload, NotificationsAPI } from '@openchamber/ui/lib/api/types';
-import { navigateFromNotification } from '@openchamber/ui/lib/router/notificationNavigation';
+import type { NotificationPayload, NotificationsAPI } from '@ohpichamber/ui/lib/api/types';
+import { navigateFromNotification } from '@ohpichamber/ui/lib/router/notificationNavigation';
 
 const SW_READY_TIMEOUT_MS = 1500;
 const NOTIFICATION_DEDUPE_TTL_MS = 5000;
-const NOTIFICATION_DEDUPE_STORAGE_PREFIX = 'openchamber-notification-claim:';
+const NOTIFICATION_DEDUPE_STORAGE_PREFIX = 'ohpichamber-notification-claim:';
 
 const notificationClaims = new Map<string, number>();
 
@@ -250,7 +250,7 @@ const notifyWithDesktop = async (payload?: NotificationPayload): Promise<boolean
     return null;
   }
 
-  const desktop = (window as unknown as { __OPENCHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OPENCHAMBER_DESKTOP__;
+  const desktop = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
   if (!desktop?.invoke) {
     return null;
   }
@@ -282,7 +282,7 @@ export const createWebNotificationsAPI = (): NotificationsAPI => ({
   },
   canNotify: () => {
     if (typeof window !== 'undefined') {
-      const desktop = (window as unknown as { __OPENCHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OPENCHAMBER_DESKTOP__;
+      const desktop = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
       if (desktop?.invoke) {
         return true;
       }

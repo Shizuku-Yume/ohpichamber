@@ -67,9 +67,9 @@ GitHub sits behind the shared source-control route shell (`../source-control/pro
 
 ## Auth storage and config
 
-- `github.com` OAuth accounts live in `~/.config/ohpichamber/github-auth.json` (or `$OPENCHAMBER_DATA_DIR/github-auth.json`, path resolved at module load; file mode `0o600`, atomic writes). Version 3 adds `cliLogin` only when a login is pinned; v1/v2 flat files migrate into `github.com` on first write.
-- Enterprise PATs and per-host `gh` settings (`activeCredentialId`, `credentials`, `cliDisabled`, `cliActive`, `cliLogin`) live in `source-control-auth.json` (resolving `OPENCHAMBER_DATA_DIR` at call time and sharing `source-control-auth.json.lock`). `github.com`'s `ghCliActive`, `ghCliDisabled`, and `ghCliLogin` live in `settings.json` (also module-load path).
-- Resolution order: client ID (`OPENCHAMBER_GITHUB_CLIENT_ID` → `settings.json` → default); scopes (`OPENCHAMBER_GITHUB_SCOPES` → `settings.json` → default).
+- `github.com` OAuth accounts live in `~/.config/ohpichamber/github-auth.json` (or `$OHPICHAMBER_DATA_DIR/github-auth.json`, path resolved at module load; file mode `0o600`, atomic writes). Version 3 adds `cliLogin` only when a login is pinned; v1/v2 flat files migrate into `github.com` on first write.
+- Enterprise PATs and per-host `gh` settings (`activeCredentialId`, `credentials`, `cliDisabled`, `cliActive`, `cliLogin`) live in `source-control-auth.json` (resolving `OHPICHAMBER_DATA_DIR` at call time and sharing `source-control-auth.json.lock`). `github.com`'s `ghCliActive`, `ghCliDisabled`, and `ghCliLogin` live in `settings.json` (also module-load path).
+- Resolution order: client ID (`OHPICHAMBER_GITHUB_CLIENT_ID` → `settings.json` → default); scopes (`OHPICHAMBER_GITHUB_SCOPES` → `settings.json` → default).
 - New credentials use opaque `occred:v1:github:<uuid>:r1` IDs with separate `providerUserId` (`<host>#<userId>`). Legacy migrated entries keep their provider-user ID as credential ID for `ocgit:v1` transport compatibility; explicit transport saves write `ocgit:v2` with credential revision.
 - Provider `401` responses invalidate only the acting account; network errors and `403` leave account validity unchanged.
 
@@ -134,7 +134,7 @@ The client store is `useGitHubPrStatusStore` (provider-neutral despite the trans
 
 - Entries key by runtime, provider instance, account, repository, binding revision, directory, branch, and primary remote; requests deduplicate by that signature so sidebar and Git view share one read.
 - Nothing polls: a watched branch reads on watch start, retries after 2 s and 5 s while no PR is known, and re-reads when an agent turn finishes in its directory or when the window regains focus with an answer older than 60 s. Non-forced refreshes (failures included) keep a 90 s TTL; forced user actions bypass it.
-- The status cache persists in `localStorage` as `openchamber.source-control-status` for 12 hours, accepted on hydration only when every authority dimension matches the embedded identity (the older `openchamber.github-pr-status` key is read as fallback). Open PRs are followed server-side as tracked items, so their state and checks arrive pushed.
+- The status cache persists in `localStorage` as `ohpichamber.source-control-status` for 12 hours, accepted on hydration only when every authority dimension matches the embedded identity (the older `ohpichamber.github-pr-status` key is read as fallback). Open PRs are followed server-side as tracked items, so their state and checks arrive pushed.
 - Sidebar rows are not watched individually; the tracked set is the visible worktree branches (at most 50 directories) read through `refreshTargets` under each binding's read context.
 
 ## Merge follows and auto-merge
@@ -172,7 +172,7 @@ List/search errors propagate so comparison pickers offer retry instead of claimi
 - `packages/ui/src/components/session/sidebar/SessionGroupSection.tsx`: renders compact PR badges, numbers, titles, checks summary, and links.
 - `packages/ui/src/components/views/git/PullRequestSection.tsx`: full PR workflow.
 - `packages/ui/src/components/ui/MemoryDebugPanel.tsx`: request counters.
-- Session rows show worktree branch PRs plus `openchamber.linked_issues` PRs deduplicated and ordered by urgency (`blocked`, `open`, `draft`, `merged`, `closed`). Links come from composer attachments, PR worktrees, chat links, Git-view PR creation, and `session.link` (`../openchamber-sessions/session-link.ts` / `session-linked-issues.ts`, queued server-side to prevent concurrent overwrites). Linked items share live-summary polling (`../tracked-items/DOCUMENTATION.md`; merged PRs stop polling, closed PRs keep polling).
+- Session rows show worktree branch PRs plus `ohpichamber.linked_issues` PRs deduplicated and ordered by urgency (`blocked`, `open`, `draft`, `merged`, `closed`). Links come from composer attachments, PR worktrees, chat links, Git-view PR creation, and `session.link` (`../ohpichamber-sessions/session-link.ts` / `session-linked-issues.ts`, queued server-side to prevent concurrent overwrites). Linked items share live-summary polling (`../tracked-items/DOCUMENTATION.md`; merged PRs stop polling, closed PRs keep polling).
 - Visual health (`blocked` orange) triggers only on failing checks (`"Checks failing"`) or merge conflicts (`mergeable: false`, `dirty` → `"Merge conflicts"`), independent of merge permissions. Running checks keep the open color (`"Checks running"`); `blocked` merge state from missing reviews also keeps the open color.
 
 ## How PR resolution works

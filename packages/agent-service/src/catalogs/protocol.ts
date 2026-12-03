@@ -16,7 +16,7 @@ import {
   ProviderConfigurationReadSchema, EntityIdSchema,
   CacheWarmingModeSchema, CacheWarmingStateSchema, CacheWarmingUpdateRequestSchema,
   OmpSettingsStateSchema, OmpSettingsUpdateRequestSchema, JsonValueSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import {
   PrivateCredentialResolveRequestSchema, PrivateCredentialResolveResultSchema,
   PrivateCredentialHandoffRequestSchema, PrivateCredentialHandoffResultSchema

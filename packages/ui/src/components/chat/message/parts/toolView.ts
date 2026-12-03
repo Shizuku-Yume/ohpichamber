@@ -1,4 +1,4 @@
-import type { JsonValue, ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { JsonValue, ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 
 /**
  * The view of a tool call that the chat's page, secret and image cards draw.
@@ -57,7 +57,7 @@ const toolResultText = (result: ToolResultPart | undefined): string => {
 
 /**
  * The metadata a canonical result carries: the result's own structured output
- * when it is an object, so a card reading `metadata.openchamber` sees the
+ * when it is an object, so a card reading `metadata.ohpichamber` sees the
  * envelope the agent tool returned.
  */
 const resultMetadata = (result: ToolResultPart | undefined): Record<string, JsonValue> => {

@@ -4,7 +4,7 @@ const DOCUMENT_ORIGIN = 'https://extension.invalid';
 const MAX_FILES = 500;
 const MAX_BYTES = 40 * 1024 * 1024;
 const MAX_DOCUMENT_CHARS = 64 * 1024 * 1024;
-const GUEST_BOOTSTRAP_ATTRIBUTE = 'data-openchamber-guest-bootstrap';
+const GUEST_BOOTSTRAP_ATTRIBUTE = 'data-ohpichamber-guest-bootstrap';
 
 type LoadAsset = (path: string) => Promise<Response>;
 

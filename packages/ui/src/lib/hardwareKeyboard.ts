@@ -6,13 +6,13 @@ const KEYBOARD_EVENT_GRACE_MS = 600;
 
 declare global {
   interface Window {
-    __OPENCHAMBER_HARDWARE_KEYBOARD__?: boolean;
+    __OHPICHAMBER_HARDWARE_KEYBOARD__?: boolean;
   }
 }
 
 const initialNativeAnswer = typeof window !== 'undefined'
-  && typeof window.__OPENCHAMBER_HARDWARE_KEYBOARD__ === 'boolean'
-  ? window.__OPENCHAMBER_HARDWARE_KEYBOARD__
+  && typeof window.__OHPICHAMBER_HARDWARE_KEYBOARD__ === 'boolean'
+  ? window.__OHPICHAMBER_HARDWARE_KEYBOARD__
   : null;
 
 let hardwareKeyboardAttached = initialNativeAnswer === true;
@@ -49,8 +49,8 @@ export const startHardwareKeyboardBridge = (): (() => void) => {
     setHardwareKeyboardAttached(value);
   };
 
-  if (typeof window.__OPENCHAMBER_HARDWARE_KEYBOARD__ === 'boolean') {
-    adopt(window.__OPENCHAMBER_HARDWARE_KEYBOARD__);
+  if (typeof window.__OHPICHAMBER_HARDWARE_KEYBOARD__ === 'boolean') {
+    adopt(window.__OHPICHAMBER_HARDWARE_KEYBOARD__);
   }
 
   if (bridgeStarted) return () => {};

@@ -74,7 +74,7 @@ const HOSTED_GITLAB_CLIENT_ID = 'b5db9852a2368e2fd232a9945d94123fb61cf4af67e7eca
 export const defaultGitLabClientId = (origin: string) => (origin === HOSTED_GITLAB_ORIGIN ? HOSTED_GITLAB_CLIENT_ID : '');
 
 export async function resolveGitLabClientId(origin: string, readSettings?: (() => Promise<{ gitlabClientId?: unknown } | null>) | undefined) {
-  const envValue = isString(process.env.OPENCHAMBER_GITLAB_CLIENT_ID) ? process.env.OPENCHAMBER_GITLAB_CLIENT_ID.trim() : '';
+  const envValue = isString(process.env.OHPICHAMBER_GITLAB_CLIENT_ID) ? process.env.OHPICHAMBER_GITLAB_CLIENT_ID.trim() : '';
   if (envValue) return envValue;
   const settings = await readSettings?.();
   const stored = isString(settings?.gitlabClientId) ? settings.gitlabClientId.trim() : '';

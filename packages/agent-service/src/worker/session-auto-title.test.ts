@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { JsonValueSchema, type PromptRequest, type ProjectionInput } from '@openchamber/agent-contract';
+import { JsonValueSchema, type PromptRequest, type ProjectionInput } from '@ohpichamber/agent-contract';
 import { resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import { __resetDirsFromEnvForTests } from '@oh-my-pi/pi-utils';
 import { WorkerSession } from './session.ts';

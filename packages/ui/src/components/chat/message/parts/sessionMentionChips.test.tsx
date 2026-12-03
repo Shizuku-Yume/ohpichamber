@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { PartSchema } from '@openchamber/agent-contract';
+import { PartSchema } from '@ohpichamber/agent-contract';
 import { I18nProvider } from '@/lib/i18n';
 import { MarkdownContent } from '../../MarkdownRendererImpl';
 import { prepareUserMarkdownContent } from './userTextPartContent';

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Model, Provider } from '@openchamber/agent-contract';
+import type { Model, Provider } from '@ohpichamber/agent-contract';
 import { getNextFavoriteModel, resolveModelRefs } from './modelRefs';
 
 const model = (providerId: string, modelId: string): Model => ({

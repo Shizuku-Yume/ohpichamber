@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { CanonicalEvent, ShellJob, ShellSnapshot } from '@openchamber/agent-contract';
+import type { CanonicalEvent, ShellJob, ShellSnapshot } from '@ohpichamber/agent-contract';
 import { ENDED_SHELLS_MAX, applyBackgroundShellEvents, backgroundShellRevision, backgroundShellsOfSessions, refreshBackgroundShells, replaceDirectoryShells, resetBackgroundShells, sessionsInTree, useBackgroundShellsStore, waitForShellSettle } from './background-shells';
 import { deferred } from './session-message-loader-test-fixtures';
 const running = (jobId: string, sessionId = 'session_1', background = true): Extract<ShellJob, { status: 'running' }> => ({ jobId, sessionId, epoch: 'epoch_1', workerGeneration: 'worker_1', workspaceId: 'workspace_1', projectId: 'project_1', command: `run ${jobId}`, background, startedAt: 1000, outputCursor: '0', status: 'running' });

@@ -12,7 +12,7 @@ import { readReferences } from '../examples/source-control-provider/service/refe
 import { readReviews } from '../examples/source-control-provider/service/reviewer-states';
 import { sourceControlProviderSchemasV1 as schemas } from '../src/service-provider-schemas';
 import {
-  OPENCHAMBER_HOST_CALLBACK_URL,
+  OHPICHAMBER_HOST_CALLBACK_URL,
   SOURCE_CONTROL_OUTBOUND_PATH,
   SOURCE_CONTROL_OUTBOUND_RESPONSE_HEADERS,
   SOURCE_CONTROL_PROVIDER_PATH,
@@ -21,8 +21,8 @@ import {
   type SourceControlProviderMethod,
 } from '../src/service-providers';
 
-// Runs the checked-in service bundle the way OpenChamber does: a loopback
-// port and bearer, a callback listener that plays OpenChamber's outbound
+// Runs the checked-in service bundle the way OhPiChamber does: a loopback
+// port and bearer, a callback listener that plays OhPiChamber's outbound
 // proxy (handle → instance origin and token), and a fake forge behind it.
 
 const serviceEntry = fileURLToPath(new URL('../examples/source-control-provider/service/main.js', import.meta.url));
@@ -73,7 +73,7 @@ beforeAll(async () => {
     entry: serviceEntry,
     token: serviceToken,
     env: {
-      [OPENCHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${callback.port}`,
+      [OHPICHAMBER_HOST_CALLBACK_URL]: `http://127.0.0.1:${callback.port}`,
     },
   }));
 });
@@ -85,7 +85,7 @@ afterAll(async () => {
   if (repository) await rm(repository, { recursive: true, force: true });
 });
 
-/** One call as OpenChamber makes it: a fresh handle, revoked when the call ends. */
+/** One call as OhPiChamber makes it: a fresh handle, revoked when the call ends. */
 const call = async (
   method: SourceControlProviderMethod,
   input: SourceControlJsonObject,
@@ -110,7 +110,7 @@ const call = async (
   }
 };
 
-/** The data of a successful call, checked with the schema OpenChamber applies to that method. */
+/** The data of a successful call, checked with the schema OhPiChamber applies to that method. */
 const data = async (method: SourceControlProviderMethod, input: SourceControlJsonObject, options?: { token?: string | null; user?: boolean }) => {
   const result = await call(method, input, options);
   if (!result.ok) throw new Error(`${method}: ${result.error.message}`);
@@ -141,7 +141,7 @@ describe('source-control provider example', () => {
     expect(refused).toMatchObject({ ok: false, error: { status: 401 } });
   });
 
-  test('reads resolve the repository from the bound remote and answer as OpenChamber DTOs', async () => {
+  test('reads resolve the repository from the bound remote and answer as OhPiChamber DTOs', async () => {
     const status = await data('changeRequestStatus', { ...read(), branch: 'feature', force: false });
     expect(field(status, 'changeRequest', 'number')).toBe(2);
     expect(field(status, 'identity')).toEqual({ provider: PROVIDER, instance: forge.origin });

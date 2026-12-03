@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
-import type { Model } from '@openchamber/agent-contract';
+import type { Model } from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import { plugin } from 'bun';
@@ -34,7 +34,7 @@ plugin({
 const { act } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
-const { formatModelRef } = await import('@openchamber/agent-contract');
+const { formatModelRef } = await import('@ohpichamber/agent-contract');
 const { ModelRoleEditor } = await import('./ModelRoleEditor');
 
 const model: Model = {

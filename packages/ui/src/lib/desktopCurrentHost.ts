@@ -12,7 +12,7 @@ export const LOCAL_HOST_ID = 'local';
 
 export const getLocalDesktopOrigin = (): string => {
   if (typeof window === 'undefined') return '';
-  return window.__OPENCHAMBER_LOCAL_ORIGIN__?.trim() || '';
+  return window.__OHPICHAMBER_LOCAL_ORIGIN__?.trim() || '';
 };
 
 export const withLocalDesktopHost = (hosts: DesktopHost[], localOrigin: string | null | undefined): DesktopHost[] => (
@@ -69,7 +69,7 @@ export const resolveCurrentDesktopHost = (hosts: DesktopHost[]): ResolvedDesktop
     return { id: match.id, label: match.label, url: normalizeHostUrl(match.url) || match.url };
   }
 
-  const packagedPage = currentHref.startsWith('openchamber-ui://');
+  const packagedPage = currentHref.startsWith('ohpichamber-ui://');
   if (packagedPage && localOrigin && !runtimeApiBaseUrl) {
     return { id: LOCAL_HOST_ID, label: 'Local', url: normalizedLocal };
   }

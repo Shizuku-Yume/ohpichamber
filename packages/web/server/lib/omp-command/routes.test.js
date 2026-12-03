@@ -27,7 +27,7 @@ const makeRuntime = (root) => {
   fs.writeFileSync(cliEntry, '// fake omp cli\n');
   // Stable like the npm package / image install tree: the launcher may
   // reference these paths without a user-data copy.
-  return { bunPath, cliEntry, version: RUNTIME_VERSION, id: 'openchamber-test-runtime', stable: true };
+  return { bunPath, cliEntry, version: RUNTIME_VERSION, id: 'ohpichamber-test-runtime', stable: true };
 };
 
 describe('omp-command routes', () => {
@@ -207,7 +207,7 @@ describe('omp-command route failure surfaces', () => {
       delete runtime.stable;
       return {
         platform: process.platform,
-        env: { PATH: pathBin, HOME: homeDir, OPENCHAMBER_DATA_DIR: path.join(root, 'data') },
+        env: { PATH: pathBin, HOME: homeDir, OHPICHAMBER_DATA_DIR: path.join(root, 'data') },
         homeDir,
         runtime,
       };

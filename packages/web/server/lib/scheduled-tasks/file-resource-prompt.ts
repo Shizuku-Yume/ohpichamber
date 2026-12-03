@@ -2,9 +2,9 @@ import { z } from 'zod';
 import {
   EntityIdSchema, FileResourcePromptInputResultSchema, FileResourceExpandTextRequestSchema,
   ProblemDetailsSchema, PromptRequestSchema,
-} from '@openchamber/agent-contract';
-import type { PromptRequest } from '@openchamber/agent-contract';
-import { OpenChamberControlError } from '../openchamber-control/error.js';
+} from '@ohpichamber/agent-contract';
+import type { PromptRequest } from '@ohpichamber/agent-contract';
+import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import type { JsonValue } from '../shared/json-values.js';
 
 export interface ScheduledPromptScope {
@@ -35,14 +35,14 @@ export const createScheduledPromptExpander = ({
     const prompt = PromptRequestSchema.parse(input);
     if (!prompt.input.text.startsWith('/')) return prompt;
     if (!(service?.request instanceof Function) || !(resolveWorkspaceScope instanceof Function)) {
-      throw new OpenChamberControlError('Native scheduled prompt expansion is unavailable', 503);
+      throw new OhPiChamberControlError('Native scheduled prompt expansion is unavailable', 503);
     }
     const workspaceId = EntityIdSchema.parse(scope?.workspaceId);
     const workspace = await resolveWorkspaceScope(workspaceId);
     if (!workspace || workspace.workspaceId !== workspaceId || workspace.projectId !== scope.projectId
       || workspace.cwd !== scope.cwd || workspace.hostProjectId !== scope.hostProjectId
       || workspace.agentDirectoryId !== scope.agentDirectoryId || workspace.agentDirectory !== scope.agentDirectory) {
-      throw new OpenChamberControlError('Scheduled prompt workspace is not authorized', 403);
+      throw new OhPiChamberControlError('Scheduled prompt workspace is not authorized', 403);
     }
     const response = await service.request(`/api/agent/v1/workspaces/${encodeURIComponent(workspaceId)}/commands/expand-text`, {
       method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -51,8 +51,8 @@ export const createScheduledPromptExpander = ({
     const payload = z.json().parse(await response.json());
     if (!response.ok) {
       const problem = ProblemDetailsSchema.safeParse(payload);
-      if (!problem.success) throw new OpenChamberControlError('Native scheduled prompt expansion failed', 503);
-      throw new OpenChamberControlError(problem.data.detail, response.status, { code: problem.data.code });
+      if (!problem.success) throw new OhPiChamberControlError('Native scheduled prompt expansion failed', 503);
+      throw new OhPiChamberControlError(problem.data.detail, response.status, { code: problem.data.code });
     }
     const expansion = FileResourcePromptInputResultSchema.parse(payload);
     const options = { ...prompt.options };

@@ -52,11 +52,11 @@ export function hasInstanceFields(value: JsonValue | undefined): value is JsonVa
 }
 
 async function getPidFilePath(port: number | string): Promise<string> {
-  return path.join(getRunDir(), `openchamber-${port}.pid`);
+  return path.join(getRunDir(), `ohpichamber-${port}.pid`);
 }
 
 async function getInstanceFilePath(port: number | string): Promise<string> {
-  return path.join(getRunDir(), `openchamber-${port}.json`);
+  return path.join(getRunDir(), `ohpichamber-${port}.json`);
 }
 
 function readPidFile(pidFilePath: string): number | null {
@@ -169,19 +169,19 @@ function readProcessCmdline(pid: number): string | null {
   return null;
 }
 
-function isOpenchamberCmdline(cmdline: string | null | undefined): boolean {
+function isOhpichamberCmdline(cmdline: string | null | undefined): boolean {
   if (!isString(cmdline) || cmdline.length === 0) {
     return false;
   }
   return cmdline.toLowerCase().includes('ohpichamber');
 }
 
-function isOpenchamberProcessRunning(pid: number): boolean {
-  const state = getOpenchamberProcessState(pid);
+function isOhpichamberProcessRunning(pid: number): boolean {
+  const state = getOhpichamberProcessState(pid);
   return state === 'matched' || state === 'unknown';
 }
 
-function getOpenchamberProcessState(
+function getOhpichamberProcessState(
   pid: number,
   options: ProcessStateOptions = {},
 ): 'dead' | 'unknown' | 'matched' | 'mismatched' {
@@ -195,10 +195,10 @@ function getOpenchamberProcessState(
   if (cmdline === null) {
     return 'unknown';
   }
-  return isOpenchamberCmdline(cmdline) ? 'matched' : 'mismatched';
+  return isOhpichamberCmdline(cmdline) ? 'matched' : 'mismatched';
 }
 
-function hasOpenchamberRuntimeInfo(info: unknown): info is { runtime: string } {
+function hasOhpichamberRuntimeInfo(info: unknown): info is { runtime: string } {
   return info !== null && typeof info === 'object' && 'runtime' in info
     && isString(info.runtime) && info.runtime.length > 0;
 }
@@ -320,10 +320,10 @@ export {
   writeInstanceOptions,
   removeInstanceFile,
   isProcessRunning,
-  isOpenchamberCmdline,
-  isOpenchamberProcessRunning,
-  getOpenchamberProcessState,
-  hasOpenchamberRuntimeInfo,
+  isOhpichamberCmdline,
+  isOhpichamberProcessRunning,
+  getOhpichamberProcessState,
+  hasOhpichamberRuntimeInfo,
   terminateProcessTree,
   stopInstanceProcess,
 };

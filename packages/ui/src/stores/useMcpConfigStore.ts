@@ -1,7 +1,7 @@
 
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { MCPApplyResultSchema, MCPServerConfigSchema, type MCPApplyResult, type MCPConfigurationState, type MCPServerConfig } from '@openchamber/agent-contract';
+import { MCPApplyResultSchema, MCPServerConfigSchema, type MCPApplyResult, type MCPConfigurationState, type MCPServerConfig } from '@ohpichamber/agent-contract';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { problemMessage } from '@/lib/problemMessage';
 import { notifyMcpCredentialReentry, describeMcpCredentialReentryRefusal } from '@/lib/mcpCredentialReentryNotice';

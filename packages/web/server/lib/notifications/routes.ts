@@ -53,8 +53,8 @@ const pushUnsubscribeBodySchema = z.object({
 
 export const NOTIFICATION_SSE_HEARTBEAT_INTERVAL_MS = 20_000;
 
-const NATIVE_PUSH_RELAY_SETTING = 'OPENCHAMBER_PUSH_RELAY_URL';
-const NATIVE_PUSH_RELAY_DISABLED_SETTING = 'OPENCHAMBER_PUSH_RELAY_DISABLED';
+const NATIVE_PUSH_RELAY_SETTING = 'OHPICHAMBER_PUSH_RELAY_URL';
+const NATIVE_PUSH_RELAY_DISABLED_SETTING = 'OHPICHAMBER_PUSH_RELAY_DISABLED';
 
 export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post' | 'delete'>, dependencies: NotificationRouteDependencies) => {
   const {
@@ -344,7 +344,7 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
 
     try {
       writeSseEvent(res, {
-        type: 'openchamber:notification-stream-ready',
+        type: 'ohpichamber:notification-stream-ready',
         properties: { uiToken },
       });
       flushSse();

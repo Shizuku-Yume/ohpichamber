@@ -58,7 +58,7 @@ export const buildOmpCommandContext = ({
 const DESKTOP_UPDATE_MESSAGE = 'This omp is provided by the OhPiChamber desktop app. Update the app to update OMP.';
 
 const resolveVersionsRootFor = (env, homeDir) => {
-  const override = env.OPENCHAMBER_DATA_DIR;
+  const override = env.OHPICHAMBER_DATA_DIR;
   const dataDir = override && String(override).trim()
     ? path.resolve(String(override).trim())
     : path.join(homeDir, '.config', 'ohpichamber');

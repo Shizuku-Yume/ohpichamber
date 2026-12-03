@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CanonicalEvent } from '@openchamber/agent-contract';
+import type { CanonicalEvent } from '@ohpichamber/agent-contract';
 import { safeParseCanonicalEvent } from './event-stream/validated-event.js';
 import type { JsonValue } from './shared/json-values.js';
 
@@ -8,7 +8,7 @@ const DEFAULT_LIMIT = 5000;
 export const OPERATOR_CHILD_KIND = 'operator-child';
 
 const operatorChildSchema = z.object({
-  metadata: z.object({ openchamber: z.object({ kind: z.literal(OPERATOR_CHILD_KIND), parentID: z.string().min(1) }) }),
+  metadata: z.object({ ohpichamber: z.object({ kind: z.literal(OPERATOR_CHILD_KIND), parentID: z.string().min(1) }) }),
 });
 
 export interface OperatorChildRecord {

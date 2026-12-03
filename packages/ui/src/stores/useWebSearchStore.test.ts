@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { WebSearchConfigState, WebSearchMutationResult, Workspace } from '@openchamber/agent-contract';
+import type { WebSearchConfigState, WebSearchMutationResult, Workspace } from '@ohpichamber/agent-contract';
 import { createWebSearchStore } from './useWebSearchStore';
 
 const initial: WebSearchConfigState = {

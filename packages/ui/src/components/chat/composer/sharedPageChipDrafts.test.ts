@@ -5,7 +5,7 @@ import { getSafeStorage } from '@/stores/utils/safeStorage';
 
 import { parseSharedPageChips, readStoredSharedPageChips, serializeSharedPageChips, storeSharedPageChips } from './sharedPageChipDrafts';
 
-const STORAGE_KEY = 'openchamber.sharedPageChips.v1';
+const STORAGE_KEY = 'ohpichamber.sharedPageChips.v1';
 
 const page = (overrides: Partial<Extract<ComposerReference, { kind: 'shared-page' }>> = {}): ComposerReference => ({
   kind: 'shared-page',
@@ -14,7 +14,7 @@ const page = (overrides: Partial<Extract<ComposerReference, { kind: 'shared-page
   host: 'share.openchamber.dev',
   title: 'Pick a schema',
   opened: true,
-  contextText: '<openchamber-shared-page>secret page body</openchamber-shared-page>',
+  contextText: '<ohpichamber-shared-page>secret page body</ohpichamber-shared-page>',
   ...overrides,
 });
 

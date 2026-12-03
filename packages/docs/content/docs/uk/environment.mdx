@@ -20,23 +20,23 @@ OhPiChamber читає ці змінні під час запуску. Для st
 
 ## Сервер OhPiChamber
 
-### `OPENCHAMBER_HOST`
+### `OHPICHAMBER_HOST`
 
 Адреса, на якій слухає web-сервер OhPiChamber. Використовуйте `0.0.0.0`, щоб відкрити доступ з інших машин.
 
-### `OPENCHAMBER_LAN_URL`
+### `OHPICHAMBER_LAN_URL`
 
 Адреса, за якою інші пристрої у вашій мережі дістаються до OhPiChamber, наприклад `http://192.168.1.20:3000`. Посилання і QR-коди для підключення пропонують її замість адреси, яку OhPiChamber визначає сам. Задайте її, коли це визначення хибне, наприклад у Docker, де OhPiChamber бачить лише внутрішню адресу контейнера.
 
-### `OPENCHAMBER_UI_PASSWORD`
+### `OHPICHAMBER_UI_PASSWORD`
 
 Пароль для browser UI. Використовуйте його для доступу не лише з localhost, тунелів або reverse proxy.
 
-### `OPENCHAMBER_UI_SESSION_TTL_HOURS`
+### `OHPICHAMBER_UI_SESSION_TTL_HOURS`
 
 Скільки годин діє вхід у браузері, якщо «довіряти цьому пристрою» вимкнено. За замовчуванням `12`.
 
-### `OPENCHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
+### `OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS`
 
 Скільки днів діє вхід на пристрої, якому ви довіряєте. За замовчуванням `7`.
 
@@ -44,37 +44,37 @@ OhPiChamber читає ці змінні під час запуску. Для st
 
 Застаріла назва змінної середовища, що перевизначає секрет для підписання токенів сесій Host UI. Налаштовує підписання сесій Host, а не середовище виконання агента. Тримайте цей секрет у таємниці. Коли задано, глобальний вихід недоступний, оскільки OhPiChamber не може ротувати секрет підписування.
 
-### `OPENCHAMBER_API_ONLY`
+### `OHPICHAMBER_API_ONLY`
 
 Запускає OhPiChamber у headless mode, якщо встановлено `true` або `1`. API routes залишаються доступними для desktop і mobile clients, але browser UI не віддається.
 
-### `OPENCHAMBER_FRAME_ANCESTORS`
+### `OHPICHAMBER_FRAME_ANCESTORS`
 
 Origins, яким дозволено показувати OhPiChamber у фреймі на своїй сторінці, через пробіл, наприклад `https://dash.example.com`. `*` дозволяє будь-який сайт. Типово вбудовувати його можуть лише сам OhPiChamber і його desktop- та mobile-застосунки, тож інші сайти не можуть перекрити його кнопки.
 
-### `OPENCHAMBER_TRUSTED_PROXIES`
+### `OHPICHAMBER_TRUSTED_PROXIES`
 
 Адреси зворотних проксі, що працюють на іншій машині чи в іншому контейнері, через кому, наприклад `192.168.1.10` або `172.18.0.0/16`. OhPiChamber обмежує невдалі спроби входу для кожного клієнта і читає адресу клієнта з `X-Forwarded-For` лише тоді, коли запит приходить із цієї машини або з адреси з цього списку. Проксі, якого немає в списку, вважається одним клієнтом, тож невдалі спроби однієї людини можуть на якийсь час не пустити всіх, хто за ним.
 
-### `OPENCHAMBER_DATA_DIR`
+### `OHPICHAMBER_DATA_DIR`
 
 Перевизначає директорію даних OhPiChamber. Типово це `~/.config/ohpichamber`.
 
 Усе, що зберігає OhPiChamber, лежить під цією директорією: налаштування, автентифікація, конфігурації проєктів, теми, плани й мовні моделі. Під час запуску з власною директорією даних відсутні теки `projects`, `themes` і `speech-models` одноразово копіюються з `~/.config/ohpichamber`; наявні теки у власній директорії ніколи не перезаписуються й не зливаються, а оригінали лишаються на місці.
 
-### `OPENCHAMBER_CHATS_DIR`
+### `OHPICHAMBER_CHATS_DIR`
 
 Переносить директорії керованих чатів, які OhPiChamber створює для чатів без проєкту. Типово це `~/.config/ohpichamber/chats`. Наявні чати не переносяться.
 
-### `OPENCHAMBER_COMPRESS_API`
+### `OHPICHAMBER_COMPRESS_API`
 
 Керує стисненням API-відповідей. `true` або `1` вмикає, `false` або `0` вимикає.
 
-### `OPENCHAMBER_SKIP_API_COMPRESSION`
+### `OHPICHAMBER_SKIP_API_COMPRESSION`
 
-Вимикає стиснення API-відповідей, якщо встановлено `true` або `1`. Має пріоритет над `OPENCHAMBER_COMPRESS_API`.
+Вимикає стиснення API-відповідей, якщо встановлено `true` або `1`. Має пріоритет над `OHPICHAMBER_COMPRESS_API`.
 
-### `OPENCHAMBER_VERBOSE_REQUEST_LOGS`
+### `OHPICHAMBER_VERBOSE_REQUEST_LOGS`
 
 Вмикає детальні HTTP request logs, якщо встановлено `true` або `1`.
 
@@ -86,19 +86,19 @@ Origins, яким дозволено показувати OhPiChamber у фре�
 
 ## Terminal і Git
 
-### `OPENCHAMBER_TERMINAL_SHELL`
+### `OHPICHAMBER_TERMINAL_SHELL`
 
 Shell executable для terminal sessions в OhPiChamber.
 
-### `OPENCHAMBER_GIT_BINARY`
+### `OHPICHAMBER_GIT_BINARY`
 
 Git executable для Git-функцій OhPiChamber.
 
 ### `GIT_BINARY`
 
-Альтернативний override для Git executable. Для OhPiChamber-specific налаштувань краще використовуйте `OPENCHAMBER_GIT_BINARY`.
+Альтернативний override для Git executable. Для OhPiChamber-specific налаштувань краще використовуйте `OHPICHAMBER_GIT_BINARY`.
 
-### `OPENCHAMBER_GIT_READ_CACHE_TTL_MS`
+### `OHPICHAMBER_GIT_READ_CACHE_TTL_MS`
 
 TTL у мілісекундах для cached Git-backed file reads. Встановіть `0`, щоб вимкнути cache під час debugging.
 
@@ -108,7 +108,7 @@ TTL у мілісекундах для cached Git-backed file reads. Встан�
 
 API key, яким голосові функції OhPiChamber користуються, коли звертаються до самого OpenAI. На власний OpenAI-сумісний сервер він ніколи не надсилається: дай цьому серверу окремий ключ у Налаштуваннях.
 
-### `OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
+### `OHPICHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS`
 
 Дозволяє remote OpenAI-compatible base URLs для voice-функцій, якщо встановлено `true` або `1`.
 

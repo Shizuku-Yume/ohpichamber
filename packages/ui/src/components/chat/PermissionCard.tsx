@@ -2,7 +2,7 @@ import { usePermissionResponse, type PermissionResponse } from './usePermissionR
 import { useIsRequestFromSubagent } from './requestSource';
 import React from 'react';
 import { z } from 'zod';
-import type { ApprovalRequest } from '@openchamber/agent-contract';
+import type { ApprovalRequest } from '@ohpichamber/agent-contract';
 import { Icon } from '@/components/icon/Icon';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { HighlightedCode } from '@/components/code/HighlightedCode';

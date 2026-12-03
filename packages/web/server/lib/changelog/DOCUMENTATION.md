@@ -2,7 +2,7 @@
 
 ## Ownership
 
-Reads the bundled release-note index (`resources/changelog/index.json` or repo `changelog/index.json`) for the update dialog (`fetchUpdateNotes` / `renderUpdateNotes`) and Settings About (`fetchReleaseNotes`, served at `GET /api/openchamber/release-notes`). Release generation belongs to `scripts/changelog`.
+Reads the bundled release-note index (`resources/changelog/index.json` or repo `changelog/index.json`) for the update dialog (`fetchUpdateNotes` / `renderUpdateNotes`) and Settings About (`fetchReleaseNotes`, served at `GET /api/ohpichamber/release-notes`). Release generation belongs to `scripts/changelog`.
 
 ## Behavior and invariants
 

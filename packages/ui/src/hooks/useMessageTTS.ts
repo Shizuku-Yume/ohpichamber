@@ -7,7 +7,7 @@ import { useLocalTTS } from './useLocalTTS';
 import { browserVoiceService } from '@/lib/voice/browserVoiceService';
 import { ensureLineTerminalPunctuation, sanitizeForTTS } from '@/lib/voice/summarize';
 import { completionText, requestSmallModel, type SmallModelRequest } from '@/lib/smallModelRequest';
-import type { ModelSelection } from '@openchamber/agent-contract';
+import type { ModelSelection } from '@ohpichamber/agent-contract';
 import {
  finishReading,
  isCurrentReading,

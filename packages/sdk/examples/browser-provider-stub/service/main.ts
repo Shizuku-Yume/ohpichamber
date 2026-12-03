@@ -27,10 +27,10 @@ import {
   type SurfaceInputEvent,
 } from 'ohpichamber-sdk';
 
-const port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
-const token = process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
+const port = Number(process.env.OHPICHAMBER_SERVICE_PORT);
+const token = process.env.OHPICHAMBER_SERVICE_TOKEN ?? '';
 if (!port || !token) {
-  console.error('OPENCHAMBER_SERVICE_PORT and OPENCHAMBER_SERVICE_TOKEN are required');
+  console.error('OHPICHAMBER_SERVICE_PORT and OHPICHAMBER_SERVICE_TOKEN are required');
   process.exit(1);
 }
 

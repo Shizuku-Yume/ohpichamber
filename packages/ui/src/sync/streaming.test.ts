@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { Message, SessionSnapshot } from '@openchamber/agent-contract';
+import type { Message, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { INITIAL_STATE, type State } from './types';
 import { updateChangedStreamingSessions, updateStreamingState, useStreamingStore } from './streaming';
 const message = (messageId: string, role: 'user' | 'assistant'): Message => ({ messageId, sessionId: 'session_1', turnId: 'turn_1', role, createdAt: 1, parts: [] });

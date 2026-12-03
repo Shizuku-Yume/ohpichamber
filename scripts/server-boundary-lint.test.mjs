@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const plugin = fileURLToPath(new URL('../tools/oxlint/anti-slop/index.ts', import.meta.url));
 
 test('server dictionary guards retain unknown fields without allowing unparsed helper contracts', async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), 'openchamber-boundary-lint-'));
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'ohpichamber-boundary-lint-'));
   try {
     const configPath = path.join(directory, 'lint.json');
     const sourcePath = path.join(directory, 'boundary.ts');

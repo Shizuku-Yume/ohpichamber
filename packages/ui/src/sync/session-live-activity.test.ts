@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import type { Session } from "@openchamber/agent-contract"
+import type { Session } from "@ohpichamber/agent-contract"
 import { ChildStoreManager } from "./child-store"
 import { getSessionLiveActivity, setActionRefs } from "./session-actions"
 import { setSyncRefs } from "./sync-refs"

@@ -200,7 +200,7 @@ const errorRemedy = (detail?: string): ErrorRemedy => {
   if (text.includes('neither bun nor npm')) return 'noRuntime';
   if (text.includes('opencode cli is not installed')) return 'noOpencode';
   if (text.includes('requires a ui password')) return 'uiPassword';
-  if (text.includes('preferred remote openchamber port')) return 'externalPort';
+  if (text.includes('preferred remote ohpichamber port')) return 'externalPort';
   return null;
 };
 
@@ -418,11 +418,11 @@ const normalizeForSave = (instance: DesktopSshInstance): DesktopSshInstance => {
           ? Math.max(1, Math.min(65535, Math.round(instance.localForward.preferredLocalPort)))
           : undefined,
     },
-    remoteOpenchamber: {
-      ...instance.remoteOpenchamber,
+    remoteOhpichamber: {
+      ...instance.remoteOhpichamber,
       preferredPort:
-        typeof instance.remoteOpenchamber.preferredPort === 'number'
-          ? Math.max(1, Math.min(65535, Math.round(instance.remoteOpenchamber.preferredPort)))
+        typeof instance.remoteOhpichamber.preferredPort === 'number'
+          ? Math.max(1, Math.min(65535, Math.round(instance.remoteOhpichamber.preferredPort)))
           : undefined,
     },
     portForwards: forwards,
@@ -520,7 +520,7 @@ export const RemoteInstancesPage: React.FC = () => {
       return t('settings.remoteInstances.clientAuth.addDevice.transport.lanHint');
     }
     if (lanBlockedByEnterprise) {
-      return t('settings.openchamber.desktopNetwork.field.enterpriseBlocked');
+      return t('settings.ohpichamber.desktopNetwork.field.enterpriseBlocked');
     }
     return (
       <>
@@ -1122,16 +1122,16 @@ export const RemoteInstancesPage: React.FC = () => {
       return;
     }
 
-    if (normalized.remoteOpenchamber.mode === 'external' && !normalized.remoteOpenchamber.preferredPort) {
+    if (normalized.remoteOhpichamber.mode === 'external' && !normalized.remoteOhpichamber.preferredPort) {
       toast.error(t('settings.remoteInstances.page.validation.externalPortRequired'));
       setAdvancedOpen(true);
       return;
     }
 
     if (
-      normalized.remoteOpenchamber.mode === 'managed' &&
-      normalized.remoteOpenchamber.bindHost === '0.0.0.0' &&
-      !normalized.auth.openchamberPassword?.value?.trim()
+      normalized.remoteOhpichamber.mode === 'managed' &&
+      normalized.remoteOhpichamber.bindHost === '0.0.0.0' &&
+      !normalized.auth.ohpichamberPassword?.value?.trim()
     ) {
       toast.error(t('settings.remoteInstances.page.validation.remoteLanNeedsPassword'));
       setAdvancedOpen(true);
@@ -1160,15 +1160,15 @@ export const RemoteInstancesPage: React.FC = () => {
     }
 
     if (
-      normalized.auth.openchamberPassword?.enabled &&
-      normalized.auth.openchamberPassword.value?.trim() &&
-      normalized.auth.openchamberPassword.store !== 'settings'
+      normalized.auth.ohpichamberPassword?.enabled &&
+      normalized.auth.ohpichamberPassword.value?.trim() &&
+      normalized.auth.ohpichamberPassword.store !== 'settings'
     ) {
       const store = await confirmSsh('settings.remoteInstances.page.confirm.storeUiPasswordPlaintext');
       if (store === null) return;
-      normalized.auth.openchamberPassword.store = store ? 'settings' : 'never';
+      normalized.auth.ohpichamberPassword.store = store ? 'settings' : 'never';
       if (!store) {
-        normalized.auth.openchamberPassword.value = undefined;
+        normalized.auth.ohpichamberPassword.value = undefined;
       }
     }
 
@@ -1424,7 +1424,7 @@ export const RemoteInstancesPage: React.FC = () => {
       return;
     }
 
-    if (!canDisconnect && draft.remoteOpenchamber.mode === 'external' && !draft.remoteOpenchamber.preferredPort) {
+    if (!canDisconnect && draft.remoteOhpichamber.mode === 'external' && !draft.remoteOhpichamber.preferredPort) {
       toast.error(t('settings.remoteInstances.page.validation.externalPortRequired'));
       setAdvancedOpen(true);
       return;
@@ -1432,9 +1432,9 @@ export const RemoteInstancesPage: React.FC = () => {
 
     if (
       !canDisconnect &&
-      draft.remoteOpenchamber.mode === 'managed' &&
-      draft.remoteOpenchamber.bindHost === '0.0.0.0' &&
-      !draft.auth.openchamberPassword?.value?.trim()
+      draft.remoteOhpichamber.mode === 'managed' &&
+      draft.remoteOhpichamber.bindHost === '0.0.0.0' &&
+      !draft.auth.ohpichamberPassword?.value?.trim()
     ) {
       toast.error(t('settings.remoteInstances.page.validation.remoteLanNeedsPassword'));
       setAdvancedOpen(true);
@@ -2086,9 +2086,9 @@ export const RemoteInstancesPage: React.FC = () => {
     );
   }
 
-  const isManagedMode = draft.remoteOpenchamber.mode === 'managed';
-  const remoteLanExposed = isManagedMode && draft.remoteOpenchamber.bindHost === '0.0.0.0';
-  const uiPasswordMissing = remoteLanExposed && !draft.auth.openchamberPassword?.value?.trim();
+  const isManagedMode = draft.remoteOhpichamber.mode === 'managed';
+  const remoteLanExposed = isManagedMode && draft.remoteOhpichamber.bindHost === '0.0.0.0';
+  const uiPasswordMissing = remoteLanExposed && !draft.auth.ohpichamberPassword?.value?.trim();
   const instanceTitle = draft.nickname?.trim() || draft.sshParsed?.destination || draft.id;
 
   return (
@@ -2238,12 +2238,12 @@ export const RemoteInstancesPage: React.FC = () => {
             info={t('settings.remoteInstances.page.field.modeHint')}
           >
             <Select
-              value={draft.remoteOpenchamber.mode}
+              value={draft.remoteOhpichamber.mode}
               onValueChange={(value) =>
                 updateDraft((current) => ({
                   ...current,
-                  remoteOpenchamber: {
-                    ...current.remoteOpenchamber,
+                  remoteOhpichamber: {
+                    ...current.remoteOhpichamber,
                     mode: value === 'external' ? 'external' : 'managed',
                   },
                 }))
@@ -2251,7 +2251,7 @@ export const RemoteInstancesPage: React.FC = () => {
             >
               <SelectTrigger className={SETTINGS_WIDTH_SELECT_CLASS}>
                 <SelectValue>
-                  {draft.remoteOpenchamber.mode === 'external'
+                  {draft.remoteOhpichamber.mode === 'external'
                     ? t('settings.remoteInstances.page.field.modeExternal')
                     : t('settings.remoteInstances.page.field.modeManaged')}
                 </SelectValue>
@@ -2304,12 +2304,12 @@ export const RemoteInstancesPage: React.FC = () => {
                     max={65535}
                     step={1}
                     className={cn(SETTINGS_WIDTH_NUMBER_CLASS, 'tabular-nums')}
-                    value={draft.remoteOpenchamber.preferredPort}
+                    value={draft.remoteOhpichamber.preferredPort}
                     onValueChange={(next) => {
                       updateDraft((current) => ({
                         ...current,
-                        remoteOpenchamber: {
-                          ...current.remoteOpenchamber,
+                        remoteOhpichamber: {
+                          ...current.remoteOhpichamber,
                           preferredPort: Number.isFinite(next) && next > 0 ? next : undefined,
                         },
                       }));
@@ -2317,8 +2317,8 @@ export const RemoteInstancesPage: React.FC = () => {
                     onClear={() => {
                       updateDraft((current) => ({
                         ...current,
-                        remoteOpenchamber: {
-                          ...current.remoteOpenchamber,
+                        remoteOhpichamber: {
+                          ...current.remoteOhpichamber,
                           preferredPort: undefined,
                         },
                       }));
@@ -2334,12 +2334,12 @@ export const RemoteInstancesPage: React.FC = () => {
                   info={t('settings.remoteInstances.page.field.installMethodHint')}
                 >
                   <Select
-                    value={draft.remoteOpenchamber.installMethod}
+                    value={draft.remoteOhpichamber.installMethod}
                     onValueChange={(value) =>
                       updateDraft((current) => ({
                         ...current,
-                        remoteOpenchamber: {
-                          ...current.remoteOpenchamber,
+                        remoteOhpichamber: {
+                          ...current.remoteOhpichamber,
                           installMethod: value === 'npm' || value === 'bun' ? value : 'auto',
                         },
                       }))
@@ -2347,9 +2347,9 @@ export const RemoteInstancesPage: React.FC = () => {
                   >
                     <SelectTrigger className={SETTINGS_WIDTH_SELECT_CLASS}>
                       <SelectValue>
-                        {draft.remoteOpenchamber.installMethod === 'auto'
+                        {draft.remoteOhpichamber.installMethod === 'auto'
                           ? t('settings.remoteInstances.page.field.installMethodAuto')
-                          : draft.remoteOpenchamber.installMethod}
+                          : draft.remoteOhpichamber.installMethod}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -2372,8 +2372,8 @@ export const RemoteInstancesPage: React.FC = () => {
                       onCheckedChange={(checked) =>
                         updateDraft((current) => ({
                           ...current,
-                          remoteOpenchamber: {
-                            ...current.remoteOpenchamber,
+                          remoteOhpichamber: {
+                            ...current.remoteOhpichamber,
                             bindHost: checked ? '0.0.0.0' : '127.0.0.1',
                           },
                         }))
@@ -2395,12 +2395,12 @@ export const RemoteInstancesPage: React.FC = () => {
                   info={t('settings.remoteInstances.page.field.keepServerRunningHint')}
                 >
                   <Switch
-                    checked={draft.remoteOpenchamber.keepRunning}
+                    checked={draft.remoteOhpichamber.keepRunning}
                     onCheckedChange={(checked) =>
                       updateDraft((current) => ({
                         ...current,
-                        remoteOpenchamber: {
-                          ...current.remoteOpenchamber,
+                        remoteOhpichamber: {
+                          ...current.remoteOhpichamber,
                           keepRunning: checked,
                         },
                       }))
@@ -2508,7 +2508,7 @@ export const RemoteInstancesPage: React.FC = () => {
               <div className="flex flex-col gap-1 pt-1">
                 <p className="typography-micro text-muted-foreground">{t('settings.remoteInstances.page.tunnelPreview.caption')}</p>
                 <p dir="ltr" className="typography-micro font-mono text-foreground/80 break-all">
-                  {`${draft.localForward.bindHost}:${draft.localForward.preferredLocalPort || 'auto'} → ${draft.sshParsed?.destination || draft.nickname || 'remote'}:${draft.remoteOpenchamber.preferredPort || 'auto'}`}
+                  {`${draft.localForward.bindHost}:${draft.localForward.preferredLocalPort || 'auto'} → ${draft.sshParsed?.destination || draft.nickname || 'remote'}:${draft.remoteOhpichamber.preferredPort || 'auto'}`}
                 </p>
               </div>
             </SettingsSection>
@@ -2558,16 +2558,16 @@ export const RemoteInstancesPage: React.FC = () => {
                     type="password"
                     ref={uiPasswordRef}
                     aria-invalid={uiPasswordMissing}
-                    value={draft.auth.openchamberPassword?.value || ''}
+                    value={draft.auth.ohpichamberPassword?.value || ''}
                     onChange={(event) =>
                       updateDraft((current) => ({
                         ...current,
                         auth: {
                           ...current.auth,
-                          openchamberPassword: {
+                          ohpichamberPassword: {
                             enabled: event.target.value.trim().length > 0,
                             value: event.target.value,
-                            store: current.auth.openchamberPassword?.store || 'never',
+                            store: current.auth.ohpichamberPassword?.store || 'never',
                           },
                         },
                       }))

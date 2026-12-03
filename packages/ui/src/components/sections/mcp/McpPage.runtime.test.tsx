@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import type { MCPServerConfig, Workspace } from '@openchamber/agent-contract';
+import type { MCPServerConfig, Workspace } from '@ohpichamber/agent-contract';
 import { Window } from 'happy-dom';
 import type { Root } from 'react-dom/client';
 

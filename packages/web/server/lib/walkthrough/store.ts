@@ -37,8 +37,8 @@ const hasStoredChapters = (value: ModelJson | undefined): value is ModelJson & {
 const isStoredPointer = (value: ModelJson): value is ModelJsonObject & { cacheKey: string } => isStoreObject(value) && isStoreString(value.cacheKey);
 const hasRepositoryRoot = (value: ModelJson): value is ModelJson & { repoRoot: string } => Boolean(value) && typeof Object(value).repoRoot === 'string';
 
-const DATA_DIR = process.env.OPENCHAMBER_DATA_DIR
-  ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
+const DATA_DIR = process.env.OHPICHAMBER_DATA_DIR
+  ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
   : path.join(os.homedir(), '.config', 'ohpichamber');
 
 const WALKTHROUGH_DIR = path.join(DATA_DIR, 'walkthroughs');

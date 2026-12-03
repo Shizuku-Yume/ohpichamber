@@ -16,7 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { stripModuleSyntax, usesName } from './source.mjs';
+import { stripModuleSyntax, toForkNames, usesName } from './source.mjs';
 
 const args = process.argv.slice(2);
 function getFlag(name, fallback) {
@@ -34,11 +34,11 @@ const REPO_ROOT = process.cwd();
 
 function gitShow(ref, filePath) {
   try {
-    return execFileSync('git', ['show', `${ref}:${filePath}`], {
+    return toForkNames(execFileSync('git', ['show', `${ref}:${filePath}`], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    }));
   } catch {
     return null;
   }
@@ -253,7 +253,7 @@ for (const [side, ref] of [['upstream', UPSTREAM_REF], ['premerge', PREMERGE_REF
     if (side !== 'premerge') throw error;
     files = [];
   }
-  for (const file of files) callsBySide[side].push(...extractCalls(gitShow(ref, file), file));
+  for (const file of files) callsBySide[side].push(...extractCalls(gitShow(ref, file), toForkNames(file)));
 }
 for (const dir of ['packages/web/server', 'packages/web/bin']) {
   for (const file of walkJsFiles(path.join(REPO_ROOT, dir))) {

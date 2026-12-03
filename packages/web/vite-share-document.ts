@@ -34,7 +34,7 @@ export function shareDocumentShim(resolvedId: string, uiSource: string, windows 
 
 function shimPlugin(uiSource: string): Plugin {
   return {
-    name: 'openchamber-share-document-shims',
+    name: 'ohpichamber-share-document-shims',
     enforce: 'pre',
     async resolveId(source, importer, options) {
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
@@ -67,7 +67,7 @@ async function buildShareDocument({ uiSource, aliases, react }: Options): Promis
       lib: {
         entry: path.join(uiSource, SHARE_DOCUMENT_ENTRY),
         formats: ['iife'],
-        name: 'OpenChamberShareDocument',
+        name: 'OhPiChamberShareDocument',
         fileName: () => SHARE_DOCUMENT_FILE,
       },
       rollupOptions: { output: { inlineDynamicImports: true } },
@@ -94,7 +94,7 @@ export function shareDocumentPlugin(options: Options): Plugin {
     return cached;
   };
   return {
-    name: 'openchamber-share-document',
+    name: 'ohpichamber-share-document',
     async generateBundle() {
       this.emitFile({ type: 'asset', fileName: SHARE_DOCUMENT_FILE, source: await buildShareDocument(options) });
     },

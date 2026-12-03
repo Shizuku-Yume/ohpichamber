@@ -16,15 +16,15 @@ const SHARE_PAGE_CSS = 'html{background:var(--background);overflow-y:auto!import
 
 const SHARE_ANSWER_SCRIPT = `(function(){if(window.parent===window)return;var W=null,P=null,D=false,A=null,E=document.getElementById(${JSON.stringify(SHARE_ANSWER_ELEMENT_ID)}),DS=${JSON.stringify(SHARE_DOCUMENT_SOURCE)},VS=${JSON.stringify(SHARE_VIEWER_SOURCE)};`
     + `if(E){try{A=JSON.parse(E.textContent);D=A!==null;}catch(x){}}`
-    + `window.openchamber={answer:A,submit:function(data,summary){return new Promise(function(res,rej){var v;`
+    + `window.ohpichamber={answer:A,submit:function(data,summary){return new Promise(function(res,rej){var v;`
     + `if(D)return rej(new Error("The answer was already sent"));if(W===false)return rej(new Error("This page does not take an answer"));`
     + `if(P)return rej(new Error("An answer is already on its way"));`
-    + `if(navigator.userActivation&&!navigator.userActivation.isActive)return rej(new Error("openchamber.submit works only from a click"));`
+    + `if(navigator.userActivation&&!navigator.userActivation.isActive)return rej(new Error("ohpichamber.submit works only from a click"));`
     + `if(typeof summary!=="string"||!summary.trim())return rej(new Error("summary is required: the choice in a few words"));`
     + `try{v=JSON.parse(JSON.stringify(data===undefined?null:data));}catch(x){return rej(x);}`
     + `P={res:res,rej:rej};window.parent.postMessage({source:DS,type:"submit",data:v,summary:summary.trim()},"*");});}};`
     + `window.addEventListener("message",function(e){var d=e.data,p;if(e.source!==window.parent||!d||d.source!==VS)return;`
-    + `if(d.type==="init"){W=d.wantsAnswer===true;if(d.answer!==undefined&&d.answer!==null){window.openchamber.answer=d.answer;D=true;}return;}`
+    + `if(d.type==="init"){W=d.wantsAnswer===true;if(d.answer!==undefined&&d.answer!==null){window.ohpichamber.answer=d.answer;D=true;}return;}`
     + `if(d.type==="submit-result"&&P){p=P;P=null;if(d.ok===true){D=true;p.res();}else p.rej(new Error(typeof d.error==="string"&&d.error?d.error:"The answer was not sent"));}});`
     + `document.addEventListener("click",function(e){var t=e.target,a=t&&t.closest?t.closest("a[href]"):null;if(a&&(a.getAttribute("href")||"").charAt(0)!=="#")e.preventDefault();},true);})();`;
 

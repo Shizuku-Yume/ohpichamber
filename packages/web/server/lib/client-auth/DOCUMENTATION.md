@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns trusted-device persistence: remote client bearer tokens (`remote-clients.json`) and Pairing v2 sessions (`client-pairing-sessions.json`). Issuance/redemption routes and password/passkey auth belong to `../ui-auth/DOCUMENTATION.md`; the relay dispatcher (`x-openchamber-relay-connection` and `x-openchamber-relay-proof`) belongs to `../relay/`.
+Owns trusted-device persistence: remote client bearer tokens (`remote-clients.json`) and Pairing v2 sessions (`client-pairing-sessions.json`). Issuance/redemption routes and password/passkey auth belong to `../ui-auth/DOCUMENTATION.md`; the relay dispatcher (`x-ohpichamber-relay-connection` and `x-ohpichamber-relay-proof`) belongs to `../relay/`.
 
 `remote-clients.js` mints, lists, revokes, and authenticates `oc_client_...` bearer tokens. `pairing.js` manages one-time pairing sessions redeemed for those tokens. Both stores hash secrets, normalize on every read/write, and serialize mutations per runtime via `withStoreMutation`.
 
@@ -13,7 +13,7 @@ Owns trusted-device persistence: remote client bearer tokens (`remote-clients.js
 - All read-modify-write operations run inside `withStoreMutation` to prevent lost updates or resurrected revocations.
 - Pairing sessions redeem only when unused, uncancelled, unexpired, matching an allowed `clientKind`, and matching the secret; any failure returns the uniform `Invalid or expired pairing session` error.
 - Unset pairing labels stay `null` on disk (capped at 80 chars when set; `publicSession` substitutes `'Pair new device'` only on read) so redemption falls back to the device's self-reported name instead of persisting the placeholder.
-- Relay classification requires `x-openchamber-relay-proof` (`hasRelayProvenance` in `../relay/provenance.js`), a per-process secret stamped only by the in-process relay dispatcher and stripped from external headers before handlers run. `x-openchamber-relay-connection`, client IP, and loopback peers are never trusted for transport classification.
+- Relay classification requires `x-ohpichamber-relay-proof` (`hasRelayProvenance` in `../relay/provenance.js`), a per-process secret stamped only by the in-process relay dispatcher and stripped from external headers before handlers run. `x-ohpichamber-relay-connection`, client IP, and loopback peers are never trusted for transport classification.
 - `usesRelay` is sticky once true (healed on any relay-authenticated request, since a later LAN request does not mean relay is unused). `lastTransport` tracks the latest request transport (`direct` or `relay`). `lastUsedAt` writes are throttled to 60s, while transport changes persist immediately so relay demand and UI status stay current.
 - Relay demand (`hasActiveRelayClients` / pairing check) counts active clients with `usesRelay === true` or `lastTransport === 'relay'`, plus redeemable pairing sessions with `usesRelay === true`.
 - `localOnly` is set to `true` only when every candidate in the pairing link is a plain `http://` LAN/loopback URL (no relay, no `https://` tunnel). Absent fields default to `false`. A relay request clears `localOnly` and sets `usesRelay`. `../notifications/client-push-access.js` skips push for `localOnly` clients, and `/api/client-auth/connection/candidates` omits relay candidates for them. Devices paired before the flag existed keep their push registrations until re-paired; `createClient` returns replaced record IDs so the redeem route can drop their push registrations.

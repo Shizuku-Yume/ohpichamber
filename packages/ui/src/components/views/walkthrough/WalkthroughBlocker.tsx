@@ -1,4 +1,4 @@
-import { formatModelRef, modelRefKey } from '@openchamber/agent-contract';
+import { formatModelRef, modelRefKey } from '@ohpichamber/agent-contract';
 import { useCallback, useState } from 'react';
 import { z } from 'zod';
 import { Icon } from '@/components/icon/Icon';

@@ -12,7 +12,7 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { refreshGlobalSessions, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { PROJECT_ICON_MAP, ProjectIconImage, resolveProjectColor } from '@/lib/projectMeta';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { cn, formatDirectoryName } from '@/lib/utils';
@@ -263,7 +263,7 @@ export function ScheduledTasksView({ layout, onLeave }: {
 
  React.useEffect(() => {
   let timeoutID: ReturnType<typeof setTimeout> | null = null;
-  const unsubscribe = subscribeOpenchamberEvents((event) => {
+  const unsubscribe = subscribeOhpichamberEvents((event) => {
    if (event.type !== 'scheduled-task-ran') {
     return;
    }

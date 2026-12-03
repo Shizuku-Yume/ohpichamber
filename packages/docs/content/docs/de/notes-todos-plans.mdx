@@ -35,7 +35,7 @@ Ein Agent kann eine Notiz oder ein Todo mit einem Plan verknüpfen und ein Todo 
 
 ## Notizen und Todos im Repository
 
-Notizen und Todos werden in den eigenen Daten von OhPiChamber auf diesem Gerät gespeichert. Um sie über Git zu synchronisieren, öffne **Settings → Projects**, wähle das Projekt und schalte im Tab „General“ **Notizen und Aufgaben im Repository speichern** ein. Danach landen sie in `.openchamber/notes-todos.json`; committe die Datei wie jede andere. Die Option gilt nur für dieses Gerät, schalte sie also auf jedem Gerät ein, das die Datei nutzen soll.
+Notizen und Todos werden in den eigenen Daten von OhPiChamber auf diesem Gerät gespeichert. Um sie über Git zu synchronisieren, öffne **Settings → Projects**, wähle das Projekt und schalte im Tab „General“ **Notizen und Aufgaben im Repository speichern** ein. Danach landen sie in `.ohpichamber/notes-todos.json`; committe die Datei wie jede andere. Die Option gilt nur für dieses Gerät, schalte sie also auf jedem Gerät ein, das die Datei nutzen soll.
 
 Beim Einschalten werden deine Notizen und Todos in die Datei verschoben, hinter die Einträge, die schon darin stehen. Beim Ausschalten werden die Einträge der Datei zurück auf dieses Gerät kopiert, und die Datei bleibt im Repository. Pläne gehören nicht in die Datei; um einen Plan zu teilen, verschiebe ihn in den Ordner für Pläne im Repository. Hat die Datei einen Git-Konflikt, kann das Panel Notizen und Todos erst wieder laden oder speichern, wenn du die Datei reparierst.
 

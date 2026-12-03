@@ -1,5 +1,5 @@
 import React from 'react';
-import type { OmpSettingValue } from '@openchamber/agent-contract';
+import type { OmpSettingValue } from '@ohpichamber/agent-contract';
 import { useI18n, type I18nKey } from '@/lib/i18n';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SettingsFieldRow, SETTINGS_WIDTH_SELECT_CLASS } from '@/components/sections/shared/SettingsSection';

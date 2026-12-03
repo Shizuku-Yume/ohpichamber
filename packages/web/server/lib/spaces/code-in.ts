@@ -40,9 +40,9 @@ const HISTORY_TIMEOUT_MS = 30 * 60_000;
 const PUSH_MAX_OUTPUT_BYTES = 1024 * 1024;
 const INSIDE_TIMEOUT_MS = 5 * 60_000;
 
-const INSIDE_BASE = 'refs/openchamber/base';
-const INSIDE_START_INDEX = 'refs/openchamber/start-index';
-const INSIDE_START = 'refs/openchamber/start';
+const INSIDE_BASE = 'refs/ohpichamber/base';
+const INSIDE_START_INDEX = 'refs/ohpichamber/start-index';
+const INSIDE_START = 'refs/ohpichamber/start';
 
 const PATH_IN_USE_EXIT_CODE = 3;
 
@@ -362,8 +362,8 @@ export function createCodeIn({
     const stagedTree = line(await g.output(top, [...unsplit, 'write-tree'], options));
     await g.output(top, [...unsplit, 'add', '--all', '--pathspec-from-file=-', '--pathspec-file-nul'], { ...options, stdin: `${pathspecs.join('\0')}\0` });
     const workTree = line(await g.output(top, [...unsplit, 'write-tree'], options));
-    const staged = await commitTree(g, top, stagedTree, base, 'openchamber: staged snapshot');
-    const start = await commitTree(g, top, workTree, staged, 'openchamber: working tree snapshot');
+    const staged = await commitTree(g, top, stagedTree, base, 'ohpichamber: staged snapshot');
+    const start = await commitTree(g, top, workTree, staged, 'ohpichamber: working tree snapshot');
     return { staged, start };
   };
 

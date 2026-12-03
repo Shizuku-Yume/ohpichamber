@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TodoStatusSchema, type TodoItem, type TodoPhase } from '@openchamber/agent-contract';
+import { TodoStatusSchema, type TodoItem, type TodoPhase } from '@ohpichamber/agent-contract';
 
 export type { TodoItem, TodoPhase };
 

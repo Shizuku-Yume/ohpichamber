@@ -106,10 +106,10 @@ interface ShareMetadata {
 
 type ShareHeaders = {
   'content-type': string;
-  'x-openchamber-ts': string;
-  'x-openchamber-sig': string;
-  'x-openchamber-pk': string;
-  'x-openchamber-share'?: string;
+  'x-ohpichamber-ts': string;
+  'x-ohpichamber-sig': string;
+  'x-ohpichamber-pk': string;
+  'x-ohpichamber-share'?: string;
 };
 
 export type ShareState = z.infer<typeof shareStateSchema>;
@@ -122,11 +122,11 @@ export const createShareRelayClient = ({ getSigner, fetchImpl = (...args) => fet
     const signature = signer.sign(`${ts}.share.${signer.serverId}.POST.${url.pathname}.${signer.bodyHash(body)}.${meta}`);
     const headers: ShareHeaders = {
       'content-type': meta ? 'application/octet-stream' : 'application/json',
-      'x-openchamber-ts': String(ts),
-      'x-openchamber-sig': signature,
-      'x-openchamber-pk': signer.pk,
+      'x-ohpichamber-ts': String(ts),
+      'x-ohpichamber-sig': signature,
+      'x-ohpichamber-pk': signer.pk,
     };
-    if (meta) headers['x-openchamber-share'] = meta;
+    if (meta) headers['x-ohpichamber-share'] = meta;
     const response = await fetchImpl(url, { method: 'POST', headers, body, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) {
       const detail = (await response.text().catch(() => '')).slice(0, 200);

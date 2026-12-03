@@ -39,10 +39,10 @@ describe('client push access', () => {
   const stored = async (file, field) => JSON.parse(await fs.readFile(path.join(dir, file), 'utf8'))[field];
 
   beforeEach(async () => {
-    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-client-push-access-'));
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-client-push-access-'));
     relayedTokens = [];
     webPushed = [];
-    process.env.OPENCHAMBER_PUSH_RELAY_URL = RELAY_URL;
+    process.env.OHPICHAMBER_PUSH_RELAY_URL = RELAY_URL;
     vi.stubGlobal('fetch', vi.fn(async (url, init) => {
       if (String(url) === RELAY_URL) relayedTokens.push(...JSON.parse(init.body).tokens);
       return new Response(JSON.stringify({ results: [] }), { status: 200 });
@@ -88,7 +88,7 @@ describe('client push access', () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals();
-    delete process.env.OPENCHAMBER_PUSH_RELAY_URL;
+    delete process.env.OHPICHAMBER_PUSH_RELAY_URL;
     await fs.rm(dir, { recursive: true, force: true });
   });
 
@@ -168,7 +168,7 @@ describe('client push access', () => {
     expect(await access.isLocalOnlyRequest({ headers: { authorization: `Bearer ${created.token}` } }, 'cookie-session')).toBe(true);
     expect(await notify()).toEqual({ phones: ['phone-anywhere'], browsers: [] });
 
-    const relayed = { headers: { 'x-openchamber-relay-connection': '1', ...relayProofHeaders() } };
+    const relayed = { headers: { 'x-ohpichamber-relay-connection': '1', ...relayProofHeaders() } };
     consumeRelayProof(relayed);
     await clients.authenticateBearerToken(created.token, relayed);
 

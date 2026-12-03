@@ -1,8 +1,8 @@
 
 export const RUNTIME_CONFIG_SCRIPT_PATHNAME = '/__runtime-config.js';
-const PACKAGED_UI_ORIGIN = 'openchamber-ui://app';
+const PACKAGED_UI_ORIGIN = 'ohpichamber-ui://app';
 
-export const RUNTIME_CONFIG_SCRIPT = '(function(){var read=window.__OPENCHAMBER_READ_RUNTIME_CONFIG__;var c=read&&read();if(!c)return;if(window.__OPENCHAMBER_LOCAL_ORIGIN__===undefined){window.__OPENCHAMBER_LOCAL_ORIGIN__=c.localOrigin;}if(window.__OPENCHAMBER_API_BASE_URL__===undefined){window.__OPENCHAMBER_API_BASE_URL__=c.apiBaseUrl;}if(window.__OPENCHAMBER_CLIENT_TOKEN__===undefined&&c.clientToken){window.__OPENCHAMBER_CLIENT_TOKEN__=c.clientToken;}if(window.__OPENCHAMBER_RUNTIME_HEADERS__===undefined&&c.requestHeaders&&Object.keys(c.requestHeaders).length>0){window.__OPENCHAMBER_RUNTIME_HEADERS__=c.requestHeaders;}}())';
+export const RUNTIME_CONFIG_SCRIPT = '(function(){var read=window.__OHPICHAMBER_READ_RUNTIME_CONFIG__;var c=read&&read();if(!c)return;if(window.__OHPICHAMBER_LOCAL_ORIGIN__===undefined){window.__OHPICHAMBER_LOCAL_ORIGIN__=c.localOrigin;}if(window.__OHPICHAMBER_API_BASE_URL__===undefined){window.__OHPICHAMBER_API_BASE_URL__=c.apiBaseUrl;}if(window.__OHPICHAMBER_CLIENT_TOKEN__===undefined&&c.clientToken){window.__OHPICHAMBER_CLIENT_TOKEN__=c.clientToken;}if(window.__OHPICHAMBER_RUNTIME_HEADERS__===undefined&&c.requestHeaders&&Object.keys(c.requestHeaders).length>0){window.__OHPICHAMBER_RUNTIME_HEADERS__=c.requestHeaders;}}())';
 
 export const injectRuntimeConfig = (html, { pending }) => {
   if (pending) {

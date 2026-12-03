@@ -1,6 +1,6 @@
 import { WorktreeKeepStoppedError, moveSessionsThenRemoveWorktree } from '@/lib/worktrees/worktreeRemovalFlow';
 import type { WorktreeKeepStop } from '@/lib/worktrees/worktreeRemovalFlow';
-import type { Session, SessionMoveToWorktreeResult } from '@openchamber/agent-contract';
+import type { Session, SessionMoveToWorktreeResult } from '@ohpichamber/agent-contract';
 import type { I18nKey } from '@/lib/i18n';
 import { toast } from '@/components/ui';
 import { checkIsGitRepository, getGitStatus } from '@/lib/gitApi';

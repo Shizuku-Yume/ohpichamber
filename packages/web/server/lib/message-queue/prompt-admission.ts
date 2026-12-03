@@ -1,4 +1,4 @@
-import { PromptRequestSchema, type PromptRequest } from '@openchamber/agent-contract';
+import { PromptRequestSchema, type PromptRequest } from '@ohpichamber/agent-contract';
 import type { JsonValue } from '../shared/json-values.js';
 import { PromptQueueError } from './sqlite-store.js';
 

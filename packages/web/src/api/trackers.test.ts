@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { RuntimeFetchOptions } from '@openchamber/ui/lib/runtime-fetch';
-import { switchRuntimeEndpoint } from '@openchamber/ui/lib/runtime-switch';
-import { linearLikeTrackerDescriptor } from '@openchamber/ui/lib/trackers/descriptor.fixture';
+import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
+import { switchRuntimeEndpoint } from '@ohpichamber/ui/lib/runtime-switch';
+import { linearLikeTrackerDescriptor } from '@ohpichamber/ui/lib/trackers/descriptor.fixture';
 import { BUILT_IN_LINEAR_TRACKER, createWebTrackerAPI } from './trackers';
 
 const fetchMock = vi.fn(async (_input: string, _init?: RuntimeFetchOptions): Promise<Response> => Response.json({}));
@@ -20,7 +20,7 @@ const neutralItem = {
   id: 'uuid-12',
   identifier: 'ENG-12',
   title: 'Broken login',
-  url: 'https://linear.app/openchamber/issue/ENG-12',
+  url: 'https://linear.app/ohpichamber/issue/ENG-12',
   state: { id: 's-started', name: 'In Progress', category: 'in-progress' },
   priority: 'urgent',
   assignee: { name: 'Ada', avatarUrl: null },
@@ -253,8 +253,8 @@ describe('web trackers: a server from before /api/tracker', () => {
         return Response.json({
           connected: true,
           user: { id: 'u', name: 'Ada', displayName: 'ada', email: 'ada@example.com', avatarUrl: null },
-          organization: { id: 'org-1', name: 'OpenChamber', urlKey: 'oc' },
-          workspaces: [{ id: 'org-1', name: 'OpenChamber', urlKey: 'oc', current: true, user: null, authorizedAt: 5 }],
+          organization: { id: 'org-1', name: 'OhPiChamber', urlKey: 'oc' },
+          workspaces: [{ id: 'org-1', name: 'OhPiChamber', urlKey: 'oc', current: true, user: null, authorizedAt: 5 }],
         });
       }
       return Response.json({
@@ -263,7 +263,7 @@ describe('web trackers: a server from before /api/tracker', () => {
           id: 'uuid-12',
           identifier: 'ENG-12',
           title: 'Broken login',
-          url: 'https://linear.app/openchamber/issue/ENG-12',
+          url: 'https://linear.app/ohpichamber/issue/ENG-12',
           state: { id: 's-started', name: 'In Progress', type: 'started' },
           assignee: { name: 'Ada', displayName: 'ada', avatarUrl: null },
           team: { id: 'team-eng', key: 'ENG', name: 'Engineering' },
@@ -281,8 +281,8 @@ describe('web trackers: a server from before /api/tracker', () => {
 
     await expect(api.authStatus('linear')).resolves.toEqual({
       connected: true,
-      account: { id: 'org-1', name: 'OpenChamber', current: true, user: null, authorizedAt: 5 },
-      accounts: [{ id: 'org-1', name: 'OpenChamber', current: true, user: null, authorizedAt: 5 }],
+      account: { id: 'org-1', name: 'OhPiChamber', current: true, user: null, authorizedAt: 5 },
+      accounts: [{ id: 'org-1', name: 'OhPiChamber', current: true, user: null, authorizedAt: 5 }],
     });
 
     const listed = await api.list('linear', { state: 'in-progress', people: 'me', containerId: 'team-eng' });
@@ -294,7 +294,7 @@ describe('web trackers: a server from before /api/tracker', () => {
         id: 'uuid-12',
         identifier: 'ENG-12',
         title: 'Broken login',
-        url: 'https://linear.app/openchamber/issue/ENG-12',
+        url: 'https://linear.app/ohpichamber/issue/ENG-12',
         state: { id: 's-started', name: 'In Progress', category: 'in-progress' },
         priority: 'urgent',
         assignee: { name: 'Ada', avatarUrl: null },

@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { haveSameSidebarHierarchy, haveSameSidebarStructure } from './sidebarStructureKey';
 
 const session = (overrides: Partial<Session> = {}): Session => ({
   sessionId: 'ses_a', projectId: 'project', workspaceId: 'workspace', displayPath: '/repo', rootSessionId: 'ses_a', createdAt: 1, updatedAt: 2, epoch: 'epoch', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }, title: 'Parser fix', metadataRevision: '1', archiveRevision: '0',
-  metadata: { openchamber: { work: { state: 'open', openedAt: 1, openedBy: 'jev' } } }, ...overrides,
+  metadata: { ohpichamber: { work: { state: 'open', openedAt: 1, openedBy: 'jev' } } }, ...overrides,
 });
 
 const same = (before: Session, after: Session, withActivityTime = false) => (
@@ -15,16 +15,16 @@ const same = (before: Session, after: Session, withActivityTime = false) => (
 describe('haveSameSidebarStructure', () => {
   test('a finished turn changes only what a row shows', () => {
     const before = session();
-    const after = session({ updatedAt: 9, headSequence: '90', epoch: 'other', activeRunId: 'run', runtimeStatus: 'running', metadataRevision: '2', metadata: { openchamber: { work: { state: 'open', openedAt: 1, openedBy: 'jev' }, turn: { endedAt: 9, durationMs: 8 } } } });
+    const after = session({ updatedAt: 9, headSequence: '90', epoch: 'other', activeRunId: 'run', runtimeStatus: 'running', metadataRevision: '2', metadata: { ohpichamber: { work: { state: 'open', openedAt: 1, openedBy: 'jev' }, turn: { endedAt: 9, durationMs: 8 } } } });
     expect(same(before, after)).toBe(true);
 
     const bare = session({ metadata: null });
-    expect(same(bare, session({ metadata: { openchamber: { turn: { endedAt: 9, durationMs: 8 } } } }))).toBe(true);
-    expect(same(session({ metadata: { openchamber: {} } }), session({ metadata: { openchamber: { turn: { endedAt: 9, durationMs: 8 } } } }))).toBe(true);
+    expect(same(bare, session({ metadata: { ohpichamber: { turn: { endedAt: 9, durationMs: 8 } } } }))).toBe(true);
+    expect(same(session({ metadata: { ohpichamber: {} } }), session({ metadata: { ohpichamber: { turn: { endedAt: 9, durationMs: 8 } } } }))).toBe(true);
     const work = { state: 'open' as const, openedAt: 1 };
     expect(same(
-      session({ metadata: { openchamber: { work }, notes: 'keep' } }),
-      session({ metadata: { openchamber: { work, turn: { endedAt: 9, durationMs: 8 } }, notes: 'keep' } }),
+      session({ metadata: { ohpichamber: { work }, notes: 'keep' } }),
+      session({ metadata: { ohpichamber: { work, turn: { endedAt: 9, durationMs: 8 } }, notes: 'keep' } }),
     )).toBe(true);
   });
 
@@ -34,8 +34,8 @@ describe('haveSameSidebarStructure', () => {
     expect(same(before, session({ parentSessionId: 'ses_parent' }))).toBe(false);
     expect(same(before, session({ displayPath: '/repo/worktree' }))).toBe(false);
     expect(same(before, session({ archivedAt: 3 }))).toBe(false);
-    expect(same(before, session({ metadata: { openchamber: { work: { state: 'done', doneAt: 3 } } } }))).toBe(false);
-    expect(same(before, session({ metadata: { openchamber: { work: { state: 'open' }, pinned: { at: 3 } } } }))).toBe(false);
+    expect(same(before, session({ metadata: { ohpichamber: { work: { state: 'done', doneAt: 3 } } } }))).toBe(false);
+    expect(same(before, session({ metadata: { ohpichamber: { work: { state: 'open' }, pinned: { at: 3 } } } }))).toBe(false);
     expect(haveSameSidebarStructure([before], [before, session({ sessionId: 'ses_b' })], false)).toBe(false);
     expect(haveSameSidebarStructure([before, session({ sessionId: 'ses_b' })], [session({ sessionId: 'ses_b' }), before], false)).toBe(false);
   });
@@ -48,10 +48,10 @@ describe('haveSameSidebarStructure', () => {
   });
 
   test('a turn ending after a done suggestion takes the suggestion back', () => {
-    const suggested = { openchamber: { work: { state: 'open' as const, suggestDoneAt: 5 } } };
-    const before = session({ updatedAt: 4, metadata: { openchamber: { ...suggested.openchamber, turn: { endedAt: 4, durationMs: 0 } } } });
-    expect(same(before, session({ updatedAt: 4, metadata: { openchamber: { ...suggested.openchamber, turn: { endedAt: 4, durationMs: 0 } } } }))).toBe(true);
-    expect(same(before, session({ updatedAt: 9, metadata: { openchamber: { ...suggested.openchamber, turn: { endedAt: 9, durationMs: 0 } } } }))).toBe(false);
+    const suggested = { ohpichamber: { work: { state: 'open' as const, suggestDoneAt: 5 } } };
+    const before = session({ updatedAt: 4, metadata: { ohpichamber: { ...suggested.ohpichamber, turn: { endedAt: 4, durationMs: 0 } } } });
+    expect(same(before, session({ updatedAt: 4, metadata: { ohpichamber: { ...suggested.ohpichamber, turn: { endedAt: 4, durationMs: 0 } } } }))).toBe(true);
+    expect(same(before, session({ updatedAt: 9, metadata: { ohpichamber: { ...suggested.ohpichamber, turn: { endedAt: 9, durationMs: 0 } } } }))).toBe(false);
   });
 });
 

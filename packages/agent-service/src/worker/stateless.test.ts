@@ -93,9 +93,9 @@ test('the stateless workspace catalog reports runtime tool metadata and real tie
     catalogRevision: '0',
     mcpConfigPath: join(cwd, '.omp', 'mcp.json'),
     hostTools: {
-      openchamber: true,
+      ohpichamber: true,
       web: true,
-      openchamber_workflow: true,
+      ohpichamber_workflow: true,
       notify: false,
     },
   };
@@ -123,17 +123,17 @@ test('the stateless workspace catalog reports runtime tool metadata and real tie
     expect(astEdit?.description.length).toBeGreaterThan(0);
 
     // 3. Host tools are included and have tier 'exec'
-    const openchamber = tools.find((t) => t.name === 'openchamber');
-    expect(openchamber).toBeDefined();
-    expect(openchamber?.tier).toBe('exec');
-    expect(openchamber?.availability).toBe(true);
-    expect(openchamber?.description.length).toBeGreaterThan(0);
+    const ohpichamber = tools.find((t) => t.name === 'ohpichamber');
+    expect(ohpichamber).toBeDefined();
+    expect(ohpichamber?.tier).toBe('exec');
+    expect(ohpichamber?.availability).toBe(true);
+    expect(ohpichamber?.description.length).toBeGreaterThan(0);
 
     const web = tools.find((t) => t.name === 'web');
     expect(web).toBeDefined();
     expect(web?.tier).toBe('exec');
     expect(web?.availability).toBe(true);
-    const workflow = tools.find((t) => t.name === 'openchamber_workflow');
+    const workflow = tools.find((t) => t.name === 'ohpichamber_workflow');
     expect(workflow).toBeDefined();
     expect(workflow?.tier).toBe('exec');
     expect(workflow?.availability).toBe(true);

@@ -18,7 +18,7 @@ Opublikowane pliki pobierzesz z [GitHub Releases](https://github.com/Shizuku-Yum
 | Platforma | Plik lub obraz |
 | --- | --- |
 | Linux x64 (aplikacja komputerowa) | `OhPiChamber-<version>-linux-x86_64.AppImage` |
-| Linux x64 (samodzielny serwer WWW) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) |
+| Linux x64 (samodzielny serwer WWW) | `ohpichamber-<version>.tgz` (npm: `ohpichamber`) z `ohpichamber-agent-runtime-<version>-linux-x64.tar.gz` |
 | Windows | Instalator: `OhPiChamber-<version>-win-<arch>.exe`; katalogi do testowania wersji przenośnej: `win-unpacked/` (x64), `win-arm64-unpacked/` (arm64) |
 | Android | `OhPiChamber-<version>-<build>-android.apk` |
 | Docker `linux/amd64` | Lokalny obraz budowany przez Docker Compose (`Dockerfile`) |
@@ -57,7 +57,7 @@ Niepodpisany plik `App.ipa` powstaje w procesie kompilacji aplikacji mobilnej. N
 
 ## Przeglądarka + PWA
 
-Uruchomienie serwera OhPiChamber wymaga spełnienia wymagań wstępnych: Node.js 24.14+ dla bramy hosta, Bun 1.3.14+ w zmiennej PATH dla usługi agentów oraz git.
+Uruchomienie OhPiChamber wymaga Node.js 24.14+ dla bramy hosta oraz git. CLI dostarcza własne Bun i OMP.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
@@ -65,6 +65,12 @@ ohpichamber --ui-password be-creative-here
 ```
 
 Otwórz adres URL wypisany przez CLI (zwykle `http://localhost:3000`). Wprowadź hasło UI na ekranie logowania, aby się zalogować. Po zalogowaniu pojawi się lista sesji OhPiChamber. Aby mieć ją zawsze pod ręką, użyj opcji „Zainstaluj” w pasku adresu przeglądarki, aby dodać ją jako aplikację.
+
+### Pierwsze uruchomienie pobiera środowisko uruchomieniowe agenta
+
+Pakiet npm nie zawiera środowiska uruchomieniowego agenta (Bun, OMP i ich bibliotek natywnych), ponieważ rejestr npm nie przyjmuje tak dużych pakietów. Gdy `ohpichamber` po raz pierwszy uruchamia serwer, pobiera środowisko uruchomieniowe dla twojej platformy z pasującego wydania w GitHubie (około 250 MB), sprawdza je względem sumy kontrolnej dołączonej do pakietu i zapisuje w `~/.config/ohpichamber/agent-runtime/` (lub w katalogu `OHPICHAMBER_DATA_DIR`). Kolejne uruchomienia korzystają z tej kopii i nie wymagają sieci. Po aktualizacji następne uruchomienie pobiera środowisko uruchomieniowe nowej wersji i usuwa starsze kopie, zachowując jedną poprzednią wersję dla serwera, który nadal działa.
+
+Jeśli pobieranie się nie powiedzie, CLI zatrzymuje się i podaje, jakiego adresu URL próbowało użyć. Na maszynie bez dostępu do GitHuba pobierz samodzielnie `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz` z wydania i przed uruchomieniem CLI ustaw zmienną `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` na ścieżkę do tego pliku albo na adres URL `http(s)` na własnym serwerze lustrzanym. Weryfikacja sumy kontrolnej nadal obowiązuje.
 
 ## Polecenie terminala `omp`
 
@@ -78,7 +84,7 @@ Zainstaluj [APK dla Androida lub IPA dla iOS](/pl/mobile/), a potem sparuj aplik
 
 ## Docker
 
-Na hoście Docker z systemem Linux x64 uruchom te polecenia z lokalnej kopii repozytorium. Najpierw ustaw silne hasło w zmiennej `OPENCHAMBER_UI_PASSWORD` i wyeksportuj ją.
+Na hoście Docker z systemem Linux x64 uruchom te polecenia z lokalnej kopii repozytorium. Najpierw ustaw silne hasło w zmiennej `OHPICHAMBER_UI_PASSWORD` i wyeksportuj ją.
 
 Jeśli Docker działa z uprawnieniami administratora, przed uruchomieniem Compose utwórz katalogi do zamontowania i przypisz je użytkownikowi kontenera (`1000:1000`):
 

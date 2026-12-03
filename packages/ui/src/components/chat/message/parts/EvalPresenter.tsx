@@ -1,4 +1,4 @@
-import type { ToolCallPart, ToolResultPart } from '@openchamber/agent-contract';
+import type { ToolCallPart, ToolResultPart } from '@ohpichamber/agent-contract';
 import type { ToolPopupContent } from '../types';
 import React from 'react';
 

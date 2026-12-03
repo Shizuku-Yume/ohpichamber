@@ -103,13 +103,13 @@ describe('tunnel-host HTTP body forwarding', () => {
       method: 'GET',
       path: '/api/health',
       query: '',
-      headers: { [RELAY_PROOF_HEADER]: 'client-guess', 'x-openchamber-relay-connection': 'other' },
+      headers: { [RELAY_PROOF_HEADER]: 'client-guess', 'x-ohpichamber-relay-connection': 'other' },
     })));
 
     await waitForFrame(TunnelFrameType.StreamEnd);
     const forwarded = { headers: loopback.requests[0].headers };
     expect(forwarded.headers[RELAY_PROOF_HEADER]).not.toBe('client-guess');
-    expect(forwarded.headers['x-openchamber-relay-connection']).toBe('conn-test');
+    expect(forwarded.headers['x-ohpichamber-relay-connection']).toBe('conn-test');
     consumeRelayProof(forwarded);
     expect(hasRelayProvenance(forwarded)).toBe(true);
     expect(forwarded.headers[RELAY_PROOF_HEADER]).toBeUndefined();
@@ -307,11 +307,11 @@ describe('tunnel-host response compression', () => {
     return { head, body, acceptEncoding: loopback.acceptEncodings[0] };
   };
 
-  const accepting = { 'X-OpenChamber-Tunnel-Accept-Encoding': 'gzip' };
+  const accepting = { 'X-OhPiChamber-Tunnel-Accept-Encoding': 'gzip' };
 
   test('gzips a JSON body for a client that accepts it', async () => {
     const { head, body, acceptEncoding } = await fetchThroughHost('/api/session/s/message', accepting);
-    expect(head.headers['x-openchamber-tunnel-content-encoding']).toBe('gzip');
+    expect(head.headers['x-ohpichamber-tunnel-content-encoding']).toBe('gzip');
     expect(body.length).toBeLessThan(LARGE_JSON.length / 4);
     expect(gunzipSync(body).toString('utf8')).toBe(LARGE_JSON);
     // Compressed once, here: the loopback server is not asked to gzip, and the
@@ -321,7 +321,7 @@ describe('tunnel-host response compression', () => {
 
   test('sends plain bodies to a client that does not ask', async () => {
     const { head, body, acceptEncoding } = await fetchThroughHost('/api/session/s/message', {});
-    expect(head.headers['x-openchamber-tunnel-content-encoding']).toBeUndefined();
+    expect(head.headers['x-ohpichamber-tunnel-content-encoding']).toBeUndefined();
     expect(body.toString('utf8')).toBe(LARGE_JSON);
     expect(acceptEncoding).toBe('identity');
   });
@@ -329,7 +329,7 @@ describe('tunnel-host response compression', () => {
   test('never compresses event streams, small bodies or binary types', async () => {
     for (const path of ['/api/event', '/api/small', '/api/binary']) {
       const { head } = await fetchThroughHost(path, accepting);
-      expect(head.headers['x-openchamber-tunnel-content-encoding']).toBeUndefined();
+      expect(head.headers['x-ohpichamber-tunnel-content-encoding']).toBeUndefined();
     }
   });
 });
@@ -365,7 +365,7 @@ describe('tunnel-host sign-in budget provenance', () => {
     host.close();
 
     await fetch(`http://127.0.0.1:${port}/auth/session`, {
-      headers: { 'x-forwarded-for': '203.0.113.8', 'x-openchamber-relay-connection': 'conn-test' },
+      headers: { 'x-forwarded-for': '203.0.113.8', 'x-ohpichamber-relay-connection': 'conn-test' },
     });
     await new Promise((resolve) => server.close(resolve));
 

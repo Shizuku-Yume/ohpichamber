@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { CanonicalEvent, ShellJob, ShellJobIdentity, ShellSnapshot } from '@openchamber/agent-contract';
+import type { CanonicalEvent, ShellJob, ShellJobIdentity, ShellSnapshot } from '@ohpichamber/agent-contract';
 import { normalizePath } from '@/lib/pathNormalization';
 import { compareCounters } from './event-reducer';
 import { subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';

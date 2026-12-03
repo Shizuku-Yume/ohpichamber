@@ -1,4 +1,4 @@
-import { modelRefInstanceKey } from '@openchamber/agent-contract';
+import { modelRefInstanceKey } from '@ohpichamber/agent-contract';
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';

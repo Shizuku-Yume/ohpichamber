@@ -44,9 +44,10 @@ import { createLifecycleCommands } from './lib/commands-lifecycle.js';
 import { createServeCommand } from './lib/commands-serve.js';
 import { createTunnelCommand, isValidTunnelDoctorResponse, shouldDisplayTunnelQr } from './lib/commands-tunnel.js';
 import { ensureOmpCommandForCli } from './lib/cli-omp-command.js';
+import { installAgentRuntimeForCli } from './lib/cli-agent-runtime.js';
 import {
   discoverRunningInstances,
-  discoverOpenChamberInstanceOnPort,
+  discoverOhPiChamberInstanceOnPort,
   discoverLifecycleInstances,
   discoverUnconfirmedRegistryInstanceOnPort,
   resolveTunnelProviders,
@@ -59,9 +60,9 @@ import {
   getPidFilePath,
   getInstanceFilePath,
   isProcessRunning,
-  isOpenchamberCmdline,
-  isOpenchamberProcessRunning,
-  getOpenchamberProcessState,
+  isOhpichamberCmdline,
+  isOhpichamberProcessRunning,
+  getOhpichamberProcessState,
 } from './lib/cli-process.js';
 import {
   intro as clackIntro, outro as clackOutro, cancel as clackCancel,
@@ -69,6 +70,7 @@ import {
   isQuietMode,
   printJson,
   logStatus,
+  type OutputOptions,
 } from './cli-output.js';
 import { applyConnectAttemptTimeout } from '../server/lib/network-defaults.js';
 import { resolveWebAgentRuntime, registerStandaloneLoader } from '../scripts/standalone-loader.mjs';
@@ -87,10 +89,11 @@ function isPackageManifest(value: JsonValue): value is JsonObject {
 const PACKAGE_JSON: JsonValue = JSON.parse(fs.readFileSync(webPackagePaths.packageJson, 'utf8'));
 const PACKAGE_VERSION = isPackageManifest(PACKAGE_JSON) ? PACKAGE_JSON.version : undefined;
 
-const bundledAgentRuntime = resolveWebAgentRuntime(webPackagePaths.root);
-if (bundledAgentRuntime) {
-  process.env.OHPICHAMBER_BUN ??= bundledAgentRuntime.bunPath;
-  process.env.OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT ??= bundledAgentRuntime.entrypoint;
+let bundledAgentRuntime = resolveWebAgentRuntime(webPackagePaths.root);
+
+function adoptAgentRuntime(runtime: NonNullable<typeof bundledAgentRuntime>) {
+  process.env.OHPICHAMBER_BUN ??= runtime.bunPath;
+  process.env.OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT ??= runtime.entrypoint;
   registerStandaloneLoader();
   const loaderPath = path.join(webPackagePaths.root, 'scripts', 'standalone-loader.mjs');
   if (fs.existsSync(loaderPath)) {
@@ -101,6 +104,19 @@ if (bundledAgentRuntime) {
         : importFlag;
     }
   }
+}
+
+if (bundledAgentRuntime) adoptAgentRuntime(bundledAgentRuntime);
+
+async function ensureAgentRuntime(options: OutputOptions) {
+  if (bundledAgentRuntime) return;
+  await installAgentRuntimeForCli(options, { packageRoot: webPackagePaths.root, setCancelCleanup });
+  // Also when a concurrent start installed it: this process still has to adopt it.
+  bundledAgentRuntime = resolveWebAgentRuntime(webPackagePaths.root);
+  if (!bundledAgentRuntime) return;
+  adoptAgentRuntime(bundledAgentRuntime);
+  // The launcher install at startup found no runtime to point at.
+  await ensureOmpCommandForCli(options);
 }
 
 let onCancelCleanup: (() => Promise<void>) | null = null;
@@ -133,6 +149,7 @@ function boldText(text: string) {
   return `${ANSI.bold}${text}${ANSI.unbold}`;
 }
 
+// Read at each use: a first start installs the runtime after this module loads.
 function getBunBinary() {
   if (isString(process.env.BUN_BINARY) && process.env.BUN_BINARY.trim().length > 0) {
     return process.env.BUN_BINARY.trim();
@@ -147,11 +164,9 @@ function getBunBinary() {
   return 'bun';
 }
 
-const BUN_BIN = getBunBinary();
-
 function getInstalledBunVersion() {
   try {
-    const result = spawnSync(BUN_BIN, ['--version'], {
+    const result = spawnSync(getBunBinary(), ['--version'], {
       stdio: ['ignore', 'pipe', 'ignore'],
       encoding: 'utf8',
       env: process.env,
@@ -165,7 +180,8 @@ function getInstalledBunVersion() {
 
 // external: #6322 Bun before the PTY fix cannot back a terminal, so the server runs on Node there.
 function getServerRuntimeBinary() {
-  if (bunVersionRunsBunPty(getInstalledBunVersion())) return BUN_BIN;
+  const bunBinary = getBunBinary();
+  if (bunVersionRunsBunPty(getInstalledBunVersion())) return bunBinary;
   const bun = globalThis.Bun;
   if (bun === undefined || bunVersionRunsBunPty(bun.version)) return process.execPath;
   return searchPathFor('node') ?? process.execPath;
@@ -174,6 +190,7 @@ function getServerRuntimeBinary() {
 const serveCommand = createServeCommand({
   serverPath: fileURLToPath(new URL('../server/index.js', import.meta.url)),
   getServerRuntimeBinary,
+  ensureAgentRuntime,
   setForegroundServerActive(value: boolean) { foregroundServerActive = value; },
   setForegroundShutdown(handler: ((signal?: string) => Promise<void>) | null) { foregroundShutdown = handler; },
 });
@@ -433,14 +450,14 @@ export {
   getPidFilePath,
   getInstanceFilePath,
   isProcessRunning,
-  isOpenchamberProcessRunning,
-  isOpenchamberCmdline,
-  getOpenchamberProcessState,
+  isOhpichamberProcessRunning,
+  isOhpichamberCmdline,
+  getOhpichamberProcessState,
   resolveTunnelProviders,
   fetchTunnelProvidersFromPort,
   fetchSystemInfoFromPort,
   discoverRunningInstances,
-  discoverOpenChamberInstanceOnPort,
+  discoverOhPiChamberInstanceOnPort,
   discoverLifecycleInstances,
   discoverUnconfirmedRegistryInstanceOnPort,
   ensureTunnelProfilesMigrated,

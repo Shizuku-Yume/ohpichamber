@@ -1,6 +1,6 @@
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { parseModelString, type Session, type Subagent } from '@openchamber/agent-contract';
+import { parseModelString, type Session, type Subagent } from '@ohpichamber/agent-contract';
 
 import type { ContextPanelMode } from '@/lib/surfaces/modes';
 import type { IconName } from '@/components/icon/icons';

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { prepareUserMessageResume } from './user-message-resume';
 
 const session = (archivedAt?: number, parentSessionId?: string): Session => ({

@@ -1,7 +1,7 @@
 import type { IconName } from '@/components/icon/icons';
 import type { I18nKey } from '@/lib/i18n';
 
-export type CatalogCategory = 'product' | 'openchamber' | 'code' | 'design' | 'cloud' | 'data' | 'quality' | 'ai' | 'other';
+export type CatalogCategory = 'product' | 'ohpichamber' | 'code' | 'design' | 'cloud' | 'data' | 'quality' | 'ai' | 'other';
 
 export type CatalogEntryStatus = 'stable' | 'beta';
 
@@ -2449,7 +2449,7 @@ export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
     verified: true,
     descriptionKey: 'integrationsCatalog.entry.excalidraw.description',
     detailsKey: 'integrationsCatalog.entry.excalidraw.details',
-    categories: ['openchamber'],
+    categories: ['ohpichamber'],
     icon: 'pencil-ruler-2',
     homepage: 'https://github.com/openchamber/openchamber-excalidraw',
     status: 'stable',
@@ -2462,7 +2462,7 @@ export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
     verified: true,
     descriptionKey: 'integrationsCatalog.entry.resource-monitor.description',
     detailsKey: 'integrationsCatalog.entry.resource-monitor.details',
-    categories: ['openchamber'],
+    categories: ['ohpichamber'],
     icon: 'pulse',
     homepage: 'https://github.com/openchamber/openchamber-resource-monitor',
     status: 'stable',
@@ -2472,7 +2472,7 @@ export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
 
 export const CATALOG_FEATURED_IDS: readonly string[] = ['linear', 'github', 'atlassian', 'figma', 'supabase', 'cloudflare'];
 
-export const CATALOG_CATEGORY_ORDER: readonly CatalogCategory[] = ['product', 'openchamber', 'code', 'design', 'cloud', 'data', 'quality', 'ai', 'other'];
+export const CATALOG_CATEGORY_ORDER: readonly CatalogCategory[] = ['product', 'ohpichamber', 'code', 'design', 'cloud', 'data', 'quality', 'ai', 'other'];
 
 export const getCatalogEntry = (id: string): CatalogEntry | undefined =>
   CATALOG_ENTRIES.find((entry) => entry.id === id);

@@ -69,7 +69,7 @@ describe('Agent Service diagnostics', () => {
     expect(entries[0].message).not.toContain('sk-live12345678');
     expect(entries[0].message).toContain('[REDACTED]');
     expect(logged).toHaveLength(1);
-    expect(spawnOptions.env.OPENCHAMBER_AGENT_DIAGNOSTICS_LEVEL).toBe('warn');
+    expect(spawnOptions.env.OHPICHAMBER_AGENT_DIAGNOSTICS_LEVEL).toBe('warn');
 
     child.stderr.write('x'.repeat(20_000));
     await new Promise(resolve => setTimeout(resolve, 20));

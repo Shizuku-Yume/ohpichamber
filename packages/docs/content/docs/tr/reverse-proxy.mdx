@@ -24,7 +24,7 @@ OhPiChamber'ı Nginx, Nginx Proxy Manager, Caddy, Cloudflare ya da başka bir re
   - `/api/global/event/ws`
 - Buffering olmadan SSE:
   - `/api/agent/v1/sessions/:sessionId/events`
-  - `/api/openchamber/events`
+  - `/api/ohpichamber/events`
   - `/api/notifications/stream`
 - Ek dosyalar ve dosya işlemleri için büyük istek gövdeleri
 - Canlı akışlar ve terminal oturumları için uzun süreli okuma zaman aşımı
@@ -36,7 +36,7 @@ OhPiChamber'ı Nginx, Nginx Proxy Manager, Caddy, Cloudflare ya da başka bir re
 - OhPiChamber yanıtları zaten sıkıştırıyorsa proxy'de gzip'i kapatın.
 - Sıkıştırmayı yalnızca bir katmanda açık bırakın.
 - `Host`, `X-Forwarded-For` ve `X-Forwarded-Proto` gibi normal proxy başlıklarını iletin.
-- Proxy başka bir makinede veya başka bir konteynerde çalışıyorsa adresini [`OPENCHAMBER_TRUSTED_PROXIES`](/tr/environment/#openchamber_trusted_proxies) değişkenine ekleyin. Aksi halde arkasındaki herkes başarısız giriş denemeleri için tek bir sınırı paylaşır.
+- Proxy başka bir makinede veya başka bir konteynerde çalışıyorsa adresini [`OHPICHAMBER_TRUSTED_PROXIES`](/tr/environment/#ohpichamber_trusted_proxies) değişkenine ekleyin. Aksi halde arkasındaki herkes başarısız giriş denemeleri için tek bir sınırı paylaşır.
 - Kullanıcılar dosya yüklüyorsa body boyutu sınırlarını artırın.
 
 ## Hızlı kontrol listesi
@@ -88,7 +88,7 @@ server {
         proxy_send_timeout 3600s;
     }
 
-    location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+    location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Accept "text/event-stream";
         proxy_set_header Cache-Control "no-cache";
@@ -148,7 +148,7 @@ location ~ ^/api/(terminal/ws|dictation/ws|guests/[^/]+/surface/ws|dev-tunnel|ev
     proxy_connect_timeout 30s;
 }
 
-location ~ ^/api/(agent/v1/sessions/[^/]+/events|openchamber/events|notifications/stream)$ {
+location ~ ^/api/(agent/v1/sessions/[^/]+/events|ohpichamber/events|notifications/stream)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Accept "text/event-stream";
     proxy_set_header Cache-Control "no-cache";
@@ -187,7 +187,7 @@ Bu host için Nginx Proxy Manager'da `Websockets Support` özelliğini de etkinl
 
 ### Akış yanıtları, bildirimler ya da canlı durum takılıyor ya da güncellenmiyor
 
-- bir SSE rotası (`/api/agent/v1/sessions/:sessionId/events`, `/api/openchamber/events` ya da `/api/notifications/stream`) buffer'lanıyor ya da önbelleğe alınıyordur
+- bir SSE rotası (`/api/agent/v1/sessions/:sessionId/events`, `/api/ohpichamber/events` ya da `/api/notifications/stream`) buffer'lanıyor ya da önbelleğe alınıyordur
 - `X-Accel-Buffering "no"` eksiktir
 
 ### Dosya yüklemeleri başarısız oluyor

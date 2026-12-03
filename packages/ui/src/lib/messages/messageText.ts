@@ -1,4 +1,4 @@
-import type { Part, TextPart } from '@openchamber/agent-contract';
+import type { Part, TextPart } from '@ohpichamber/agent-contract';
 
 export const assistantTextSegments = (parts: Part[]): string[] => parts
     .filter((part): part is TextPart => part.type === 'text')

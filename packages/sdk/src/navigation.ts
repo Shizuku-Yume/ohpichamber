@@ -1,4 +1,4 @@
-import { OPENCHAMBER_SDK_API_VERSION, OPENCHAMBER_SDK_CHANNEL } from './api-version.ts';
+import { OHPICHAMBER_SDK_API_VERSION, OHPICHAMBER_SDK_CHANNEL } from './api-version.ts';
 import type { GuestOpenCommitMessage, GuestOpenWalkthroughMessage } from './contract.ts';
 
 export type OpenCommitRequest = {
@@ -26,11 +26,11 @@ export const guestNavigationCalls = (
   refuse: (message: string) => Promise<never>,
 ): GuestNavigationClient => ({
   openCommit: (sha) => (isGuestCommitSha(sha)
-    ? request({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'open-commit', id: nextId(), payload: { sha } })
+    ? request({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'open-commit', id: nextId(), payload: { sha } })
     : refuse('Commit id must be 7 to 64 hex characters.')),
   openWalkthrough: ({ base }) => {
     const trimmed = base.trim();
     if (!trimmed || trimmed.length > GUEST_WALKTHROUGH_BASE_MAX) return refuse(`Base must contain 1 to ${GUEST_WALKTHROUGH_BASE_MAX} characters.`);
-    return request({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'open-walkthrough', id: nextId(), payload: { base: trimmed } });
+    return request({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'open-walkthrough', id: nextId(), payload: { base: trimmed } });
   },
 });

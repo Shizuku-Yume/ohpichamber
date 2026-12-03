@@ -15,7 +15,7 @@ Todos los lugares donde una extensión puede añadir algo se listan en un mapa e
 
 Una carpeta con tres archivos:
 
-- `package.json` con un bloque `openchamber` (el manifiesto)
+- `package.json` con un bloque `ohpichamber` (el manifiesto)
 - `panel/index.html`, la página que muestra OhPiChamber
 - `panel/main.js`, tu script, compilado en un único archivo clásico (un IIFE, no un módulo ES, porque la página se carga en un iframe aislado)
 
@@ -23,7 +23,7 @@ OhPiChamber nunca compila tu código. Distribuye el archivo `.js` ya compilado. 
 
 ```bash
 npm install ohpichamber-sdk
-bunx openchamber-guest-bundle panel/main.ts panel/main.js
+bunx ohpichamber-guest-bundle panel/main.ts panel/main.js
 ```
 
 El comando de empaquetado se ejecuta con Bun. Si no tienes Bun, usa esbuild o cualquier otro bundler con `--format=iife --platform=browser`.
@@ -48,9 +48,9 @@ También puedes añadir un `.zip` local o un enlace https a un repositorio de gi
 {
   "name": "@acme/hello",
   "version": "1.0.0",
-  "openchamber": {
+  "ohpichamber": {
     "apiVersion": 1,
-    "engines": { "openchamber": ">=1.0.0" },
+    "engines": { "ohpichamber": ">=1.0.0" },
     "id": "acme-hello",
     "name": "Hello",
     "icon": "window",
@@ -80,7 +80,7 @@ También puedes añadir un `.zip` local o un enlace https a un repositorio de gi
 
 SDK 3 sustituye el transporte por ventana principal de SDK 2 por un arranque `MessagePort` privado y versionado. Un panel que aún envía el `hello` de ventana heredado v1 no puede conectarse: OhPiChamber muestra un mensaje de versión incompatible en su panel y no le concede puerto ni estado del host. Un anuncio de arranque v1 se descarta sin conceder nada. Vuelve a compilar el panel con `ohpichamber-sdk` 3. `apiVersion` sigue siendo `1` porque el esquema del manifiesto no cambió.
 
-`engines.openchamber` es opcional. Indica la versión más antigua de OhPiChamber con la que funciona tu extensión, como `1.0.0` o `>=1.0.0`. Las versiones anteriores se niegan a instalarla en vez de fallar más tarde.
+`engines.ohpichamber` es opcional. Indica la versión más antigua de OhPiChamber con la que funciona tu extensión, como `1.0.0` o `>=1.0.0`. Las versiones anteriores se niegan a instalarla en vez de fallar más tarde.
 
 `id`, `name` e `icon` identifican la extensión. `id` va en kebab-case y debe ser único entre las extensiones instaladas. `icon` es un nombre de Remixicon (`RiWindowLine` se convierte en `window`) o un archivo SVG dentro de tu carpeta, como `icon.svg`. `contributes.panel` es el panel de la extensión en la barra lateral: su `entry` es el archivo HTML dentro de tu carpeta. Una extensión sin panel en la barra lateral omite `panel`. Los paquetes antiguos mantienen `id`, `name` e `icon` dentro de `panel`, y eso sigue funcionando.
 
@@ -368,7 +368,7 @@ Una parte cuyo valor no está en la salida se omite. Si no hay nada de lo que no
 
 El enlace solo abre una dirección `https`. `"{output.url}"` toma la dirección de la salida tal cual. También puedes escribir tú la dirección alrededor de los valores, como `"https://tracker.example.com/browse/{output.key}"`. A cada valor se le aplica entonces la codificación porcentual, así que no puede cambiar el host ni la ruta que escribiste. Una extensión con `settings` de integración (ver Cuentas y red más arriba) también puede leer un ajuste que no sea secreto: `"https://{settings.site}/browse/{output.key}"`, donde el usuario guardó un nombre de host, por ejemplo `acme.atlassian.net`, como `site`. Un ajuste que contiene una dirección completa, un puerto o una ruta no da ningún enlace, y tampoco un valor que falta.
 
-`card` existe desde OhPiChamber 1.0.0, la primera versión del fork; declara `engines.openchamber` `>=1.0.0` cuando la uses. Un host ascendente anterior a la capacidad rechaza la extensión como no válida, y `engines.openchamber` no cambia eso.
+`card` existe desde OhPiChamber 1.0.0, la primera versión del fork; declara `engines.ohpichamber` `>=1.0.0` cuando la uses. Un host ascendente anterior a la capacidad rechaza la extensión como no válida, y `engines.ohpichamber` no cambia eso.
 
 ## El logo de tu proveedor
 

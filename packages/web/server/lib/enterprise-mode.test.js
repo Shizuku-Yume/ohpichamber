@@ -25,7 +25,7 @@ const machine = (files, { platform = 'linux', env = {} } = {}) => ({
   },
 });
 
-const LINUX_POLICY = '/etc/openchamber/policy.json';
+const LINUX_POLICY = '/etc/ohpichamber/policy.json';
 
 describe('enterprise policy', () => {
   afterEach(() => {
@@ -66,7 +66,7 @@ describe('enterprise policy', () => {
   });
 
   it('turns on from the environment variable alone', () => {
-    const options = machine({}, { env: { OPENCHAMBER_ENTERPRISE_MODE: 'true' } });
+    const options = machine({}, { env: { OHPICHAMBER_ENTERPRISE_MODE: 'true' } });
     expect(isEnterpriseMode(options)).toBe(true);
     expect(readEnterprisePolicy(options).source).toBe('environment');
   });
@@ -104,7 +104,7 @@ describe('enterprise policy', () => {
     });
 
     it('is never taken from the environment', () => {
-      expect(readEnterprisePolicy(machine({}, { env: { OPENCHAMBER_ENTERPRISE_MODE: '1', OPENCHAMBER_HIDE_BUILTIN_SKILL_CATALOGS: '1' } })).hideBuiltinSkillCatalogs)
+      expect(readEnterprisePolicy(machine({}, { env: { OHPICHAMBER_ENTERPRISE_MODE: '1', OHPICHAMBER_HIDE_BUILTIN_SKILL_CATALOGS: '1' } })).hideBuiltinSkillCatalogs)
         .toBe(false);
     });
 
@@ -118,12 +118,12 @@ describe('enterprise policy', () => {
     expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"enterpriseMode": true}' })).allowScriptWaits).toBe(false);
     expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"enterpriseMode": true, "allowScriptWaits": true}' })).allowScriptWaits).toBe(true);
     // The environment cannot widen what the file pins.
-    expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"enterpriseMode": true}' }, { env: { OPENCHAMBER_ALLOW_SCRIPT_WAITS: '1' } })).allowScriptWaits).toBe(false);
+    expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"enterpriseMode": true}' }, { env: { OHPICHAMBER_ALLOW_SCRIPT_WAITS: '1' } })).allowScriptWaits).toBe(false);
     // Without a file, the environment decides both the mode and the pin.
-    expect(readEnterprisePolicy(machine({}, { env: { OPENCHAMBER_ENTERPRISE_MODE: '1' } })).allowScriptWaits).toBe(false);
-    expect(readEnterprisePolicy(machine({}, { env: { OPENCHAMBER_ENTERPRISE_MODE: '1', OPENCHAMBER_ALLOW_SCRIPT_WAITS: '1' } })).allowScriptWaits).toBe(true);
+    expect(readEnterprisePolicy(machine({}, { env: { OHPICHAMBER_ENTERPRISE_MODE: '1' } })).allowScriptWaits).toBe(false);
+    expect(readEnterprisePolicy(machine({}, { env: { OHPICHAMBER_ENTERPRISE_MODE: '1', OHPICHAMBER_ALLOW_SCRIPT_WAITS: '1' } })).allowScriptWaits).toBe(true);
     // Outside enterprise mode the flag still reads through, and the consumer ignores it.
-    expect(readEnterprisePolicy(machine({}, { env: { OPENCHAMBER_ALLOW_SCRIPT_WAITS: '1' } })).allowScriptWaits).toBe(true);
+    expect(readEnterprisePolicy(machine({}, { env: { OHPICHAMBER_ALLOW_SCRIPT_WAITS: '1' } })).allowScriptWaits).toBe(true);
     // A broken file fails closed.
     expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{nope' })).allowScriptWaits).toBe(false);
   });
@@ -132,9 +132,9 @@ describe('enterprise policy', () => {
     const policy = readEnterprisePolicy(machine(
       { [LINUX_POLICY]: '{"enterpriseMode": true}' },
       { env: {
-        OPENCHAMBER_RELAY_URL: 'wss://my-relay.test/ws',
-        OPENCHAMBER_JEV_URL: 'https://my-endpoint.test',
-        OPENCHAMBER_ALLOW_NETWORK_ACCESS: '1',
+        OHPICHAMBER_RELAY_URL: 'wss://my-relay.test/ws',
+        OHPICHAMBER_JEV_URL: 'https://my-endpoint.test',
+        OHPICHAMBER_ALLOW_NETWORK_ACCESS: '1',
       } },
     ));
     expect(policy.relayUrl).toBeNull();
@@ -144,20 +144,20 @@ describe('enterprise policy', () => {
 
   it('takes the pins and network allowance from the environment when the environment turns it on', () => {
     const policy = readEnterprisePolicy(machine({}, { env: {
-      OPENCHAMBER_ENTERPRISE_MODE: '1',
-      OPENCHAMBER_RELAY_URL: 'wss://relay.acme.test/ws',
-      OPENCHAMBER_ALLOW_NETWORK_ACCESS: 'true',
+      OHPICHAMBER_ENTERPRISE_MODE: '1',
+      OHPICHAMBER_RELAY_URL: 'wss://relay.acme.test/ws',
+      OHPICHAMBER_ALLOW_NETWORK_ACCESS: 'true',
     } }));
     expect(policy.relayUrl).toBe('wss://relay.acme.test/ws');
     expect(policy.allowNetworkAccess).toBe(true);
   });
 
   it('takes allowed extension repositories from the file, or from the environment only when the file does not govern', () => {
-    const env = { OPENCHAMBER_ALLOWED_EXTENSIONS: 'https://github.com/me/ext, https://github.com/me/other' };
+    const env = { OHPICHAMBER_ALLOWED_EXTENSIONS: 'https://github.com/me/ext, https://github.com/me/other' };
     expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"enterpriseMode": true}' }, { env })).allowedExtensions).toEqual([]);
     expect(readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"enterpriseMode": true, "allowedExtensions": ["https://github.com/acme/ext"]}' }, { env })).allowedExtensions)
       .toEqual(['https://github.com/acme/ext']);
-    expect(readEnterprisePolicy(machine({}, { env: { ...env, OPENCHAMBER_ENTERPRISE_MODE: '1' } })).allowedExtensions)
+    expect(readEnterprisePolicy(machine({}, { env: { ...env, OHPICHAMBER_ENTERPRISE_MODE: '1' } })).allowedExtensions)
       .toEqual(['https://github.com/me/ext', 'https://github.com/me/other']);
   });
 
@@ -165,8 +165,8 @@ describe('enterprise policy', () => {
     it('is blocked in enterprise mode unless allowed', () => {
       expect(isNetworkAccessBlocked(machine({ [LINUX_POLICY]: '{"enterpriseMode": true}' }))).toBe(true);
       expect(isNetworkAccessBlocked(machine({ [LINUX_POLICY]: '{"enterpriseMode": true, "allowNetworkAccess": true}' }))).toBe(false);
-      expect(isNetworkAccessBlocked(machine({}, { env: { OPENCHAMBER_ENTERPRISE_MODE: '1' } }))).toBe(true);
-      expect(isNetworkAccessBlocked(machine({}, { env: { OPENCHAMBER_ENTERPRISE_MODE: '1', OPENCHAMBER_ALLOW_NETWORK_ACCESS: '1' } }))).toBe(false);
+      expect(isNetworkAccessBlocked(machine({}, { env: { OHPICHAMBER_ENTERPRISE_MODE: '1' } }))).toBe(true);
+      expect(isNetworkAccessBlocked(machine({}, { env: { OHPICHAMBER_ENTERPRISE_MODE: '1', OHPICHAMBER_ALLOW_NETWORK_ACCESS: '1' } }))).toBe(false);
     });
 
     it('is never blocked outside enterprise mode', () => {
@@ -181,7 +181,7 @@ describe('enterprise policy', () => {
   it('cannot be turned off by the environment once the file turns it on', () => {
     const options = machine(
       { [LINUX_POLICY]: '{"enterpriseMode": true}' },
-      { env: { OPENCHAMBER_ENTERPRISE_MODE: '0' } },
+      { env: { OHPICHAMBER_ENTERPRISE_MODE: '0' } },
     );
     expect(isEnterpriseMode(options)).toBe(true);
   });
@@ -189,16 +189,16 @@ describe('enterprise policy', () => {
   it('lets the environment turn it on when the file leaves it off', () => {
     const options = machine(
       { [LINUX_POLICY]: '{"enterpriseMode": false}' },
-      { env: { OPENCHAMBER_ENTERPRISE_MODE: '1' } },
+      { env: { OHPICHAMBER_ENTERPRISE_MODE: '1' } },
     );
     expect(readEnterprisePolicy(options).source).toBe('environment');
   });
 
   it('prefers values from the file over their environment variables, and fills the gaps from the environment', () => {
     const env = {
-      OPENCHAMBER_RELAY_URL: 'wss://env-relay.test/ws',
-      OPENCHAMBER_JEV_URL: 'https://env-jev.test',
-      OPENCHAMBER_JEV_MODEL: 'env-model',
+      OHPICHAMBER_RELAY_URL: 'wss://env-relay.test/ws',
+      OHPICHAMBER_JEV_URL: 'https://env-jev.test',
+      OHPICHAMBER_JEV_MODEL: 'env-model',
     };
     const fileRelayOnly = readEnterprisePolicy(machine({ [LINUX_POLICY]: '{"relayUrl": "wss://file-relay.test/ws"}' }, { env }));
     expect(fileRelayOnly.relayUrl).toBe('wss://file-relay.test/ws');
@@ -218,7 +218,7 @@ describe('enterprise policy', () => {
   ])('keeps enterprise mode on and pins nothing when the file is %s', (_label, content) => {
     const policy = readEnterprisePolicy(machine(
       { [LINUX_POLICY]: content },
-      { env: { OPENCHAMBER_RELAY_URL: 'wss://env-relay.test/ws', OPENCHAMBER_JEV_URL: 'https://env-jev.test' } },
+      { env: { OHPICHAMBER_RELAY_URL: 'wss://env-relay.test/ws', OHPICHAMBER_JEV_URL: 'https://env-jev.test' } },
     ));
     expect(policy.enterpriseMode).toBe(true);
     expect(policy.source).toBe('policy-file');

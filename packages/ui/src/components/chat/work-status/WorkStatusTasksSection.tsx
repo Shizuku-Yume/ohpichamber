@@ -2,7 +2,7 @@ import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
 import { useI18n } from '@/lib/i18n';
-import type { TodoItem } from '@openchamber/agent-contract';
+import type { TodoItem } from '@ohpichamber/agent-contract';
 import { useSessionTodos } from '@/sync/sync-context';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { TODO_STATUS_ICON } from '../todoStatus';

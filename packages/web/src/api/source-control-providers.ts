@@ -1,12 +1,12 @@
 
 import { z } from 'zod';
-import type { SourceControlIdentity } from '@openchamber/ui/lib/api/types';
-import type { RuntimeFetchOptions } from '@openchamber/ui/lib/runtime-fetch';
+import type { SourceControlIdentity } from '@ohpichamber/ui/lib/api/types';
+import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import {
   sourceControlProviderListSchema,
   type PublishedSourceControlProviderDescriptor,
   type SourceControlProviderDescriptor,
-} from '@openchamber/ui/lib/source-control/providers/descriptor';
+} from '@ohpichamber/ui/lib/source-control/providers/descriptor';
 
 type ProvidersFetch = (input: string, init?: RuntimeFetchOptions) => Promise<Response>;
 

@@ -36,7 +36,7 @@ describe('project-config runtime', () => {
       context = createProjectContextRuntime({ fsPromises, path, projectsDirPath: tempRoot, resolveNotesTodosFile: runtime.resolveNotesTodosFile });
       const first = await context.createTodo(id, { text: 'Keep this task' });
       await runtime.updateProjectSetup(id, { notesTodosInRepository: true });
-      const file = path.join(repo, '.openchamber', 'notes-todos.json');
+      const file = path.join(repo, '.ohpichamber', 'notes-todos.json');
       expect(await runtime.resolveNotesTodosFile(id)).toBe(file);
       expect(JSON.parse(await readFile(file, 'utf8')).todos).toEqual([first.todo]);
       await context.createTodo(id, { text: 'Written to the repository' });
@@ -63,7 +63,7 @@ describe('project-config runtime', () => {
       expect((await context.readContext(id)).todos).toEqual([]);
       await runtime.updateProjectSetup(id, { notesTodosInRepository: false });
       await context.createTodo(id, { text: 'Must survive' });
-      await writeFile(path.join(repo, '.openchamber'), 'not a directory');
+      await writeFile(path.join(repo, '.ohpichamber'), 'not a directory');
       await expect(runtime.updateProjectSetup(id, { notesTodosInRepository: true })).rejects.toThrow();
       expect(await runtime.resolveNotesTodosFile(id)).toBe(null);
       expect((await context.readContext(id)).todos.map((todo) => todo.text)).toEqual(['Must survive']);
@@ -94,7 +94,7 @@ describe('project-config runtime', () => {
     });
     const record = {
       projectDirectory: tempRoot, worktreeDirectory: path.join(tempRoot, 'run'), directoryIdentity: '1:2',
-      sessionID: 'ses_cancelled', branch: 'openchamber/run', startedAt: 1, ownerPID: process.pid, phase: 'waiting',
+      sessionID: 'ses_cancelled', branch: 'ohpichamber/run', startedAt: 1, ownerPID: process.pid, phase: 'waiting',
     };
     const remove = vi.fn(async () => { if (stage === 'clear') await holdLock(); });
     try {
@@ -122,14 +122,14 @@ describe('project-config runtime', () => {
     const file = path.join(tempRoot, 'project-test.json');
     const base = {
       projectDirectory: path.join(tempRoot, 'repo'), worktreeDirectory: path.join(tempRoot, 'run-1'),
-      directoryIdentity: '1:2', sessionID: 'ses_run_1', branch: 'openchamber/run-1',
+      directoryIdentity: '1:2', sessionID: 'ses_run_1', branch: 'ohpichamber/run-1',
       startedAt: 1, ownerPID: process.pid, phase: 'waiting',
     };
     try {
       await writeFile(file, JSON.stringify({ version: 1, scheduledTasks: [], custom: { keep: true } }));
       await runtime.saveScheduledWorktreeCleanup('project-test', base);
       await runtime.saveScheduledWorktreeCleanup('project-test', {
-        ...base, worktreeDirectory: path.join(tempRoot, 'run-2'), sessionID: 'ses_run_2', branch: 'openchamber/run-2',
+        ...base, worktreeDirectory: path.join(tempRoot, 'run-2'), sessionID: 'ses_run_2', branch: 'ohpichamber/run-2',
       });
       expect(await reopened.listScheduledWorktreeCleanups()).toHaveLength(2);
       const entered = Promise.withResolvers();
@@ -159,7 +159,7 @@ describe('project-config runtime', () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const record = {
       projectDirectory: tempRoot, worktreeDirectory: path.join(tempRoot, 'run'), directoryIdentity: '1:2',
-      sessionID: 'ses_valid', branch: 'openchamber/run', startedAt: 1, ownerPID: process.pid, phase: 'waiting',
+      sessionID: 'ses_valid', branch: 'ohpichamber/run', startedAt: 1, ownerPID: process.pid, phase: 'waiting',
     };
     try {
       await writeFile(path.join(tempRoot, 'project-test.json'), JSON.stringify({
@@ -177,7 +177,7 @@ describe('project-config runtime', () => {
     const fsPromises = await import('fs/promises');
     const record = {
       projectDirectory: tempRoot, worktreeDirectory: path.join(tempRoot, 'run'), directoryIdentity: '1:2',
-      sessionID: 'ses_1', branch: 'openchamber/run', startedAt: 1, ownerPID: process.pid, phase: 'waiting',
+      sessionID: 'ses_1', branch: 'ohpichamber/run', startedAt: 1, ownerPID: process.pid, phase: 'waiting',
     };
     try {
       await runtime.saveScheduledWorktreeCleanup('project-test', record);

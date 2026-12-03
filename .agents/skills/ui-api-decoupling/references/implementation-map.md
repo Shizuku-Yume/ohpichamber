@@ -14,7 +14,7 @@
 
 - `packages/web/src/runtimeConfig.ts`: initializes runtime URL/auth and web APIs.
 - `packages/web/src/api/index.ts`: composes web `RuntimeAPIs`.
-- `packages/web/server/lib/server-frame/core-routes.ts`: installs OpenChamber route families.
+- `packages/web/server/lib/server-frame/core-routes.ts`: installs OhPiChamber route families.
 - `packages/web/server/lib/server-frame/feature-routes-runtime.ts`: explicit feature route registration.
 - `packages/web/server/lib/host/settings-routes.ts`: Host-owned `GET`/`PUT /api/config/settings` registration, composed from `packages/web/server/runtime.ts` before feature routes.
 - `packages/web/server/lib/host/canonical-routes.ts`: Host `/api/agent/v1` gateway routes.

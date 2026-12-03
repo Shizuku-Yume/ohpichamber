@@ -2,7 +2,7 @@ import { describe, expect, spyOn, test } from "bun:test"
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { canonicalClient, type CanonicalClient } from "@/api/canonicalClient"
-import type { CanonicalEvent, Message, Session, SessionSnapshot, ShellSnapshot, Workspace } from '@openchamber/agent-contract'
+import type { CanonicalEvent, Message, Session, SessionSnapshot, ShellSnapshot, Workspace } from '@ohpichamber/agent-contract'
 import { SyncProvider, useChildStoreManager, useSyncDirectory, useSyncRuntime, handleEvents, setActiveSession } from "./sync-context"
 import { useGlobalSessionStatusStore, applyGlobalSessionStatusEvents } from "./global-session-status"
 import { installSessionSnapshot } from "./event-reducer"

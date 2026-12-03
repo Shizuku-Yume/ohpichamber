@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { useMessageSelectionStore } from '@/stores/useMessageSelectionStore';
 import type { ChatMessageEntry } from '../lib/turns/types';
 import { listSelectableUnits } from './selectableUnits';

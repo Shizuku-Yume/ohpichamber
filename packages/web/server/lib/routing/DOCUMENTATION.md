@@ -3,18 +3,18 @@
 ## Purpose
 
 Jev model routing, the permission safety net, and the classification provider
-that answers both. With the `openchamber/auto` model selected, the server asks
+that answers both. With the `ohpichamber/auto` model selected, the server asks
 [Jev](https://docs.typesafe.ai) (TypeSafe's System One decision model) which
 task category a message belongs to and sends it with that category's model,
 thinking variant and agent. In a session whose permission mode is `safety`
 (`../permission-auto-accept/DOCUMENTATION.md`), the same kind of call decides
 whether a permission is accepted or stays on screen for the user.
 
-Routing runs in the OpenChamber server with no env gate.
+Routing runs in the OhPiChamber server with no env gate.
 
 ## Files
 
-- `defaults.ts` — the Auto sentinel (`openchamber/auto`), Jev endpoints and models, built-in categories (`trivial`, `research`, `implement`, `hard`), `ROUTING_INSTRUCTIONS`, `SAFETY_INSTRUCTIONS`, and history excerpt limits (`3` turns, `600` user chars, `300+300` answer chars).
+- `defaults.ts` — the Auto sentinel (`ohpichamber/auto`), Jev endpoints and models, built-in categories (`trivial`, `research`, `implement`, `hard`), `ROUTING_INSTRUCTIONS`, `SAFETY_INSTRUCTIONS`, and history excerpt limits (`3` turns, `600` user chars, `300+300` answer chars).
 - `classifier.ts` — classification provider resolution (`resolveClassifier`, `classifierEndpoint`, `legacyClassifier`, `parseCustomEndpointUrl`, `readPinnedCustomEndpoint`).
 - `store.ts` — persists `routing.json` (only overrides from built-ins), `routing-auth.json` (TypeSafe key, mode `0600`), `classification.json` (provider pick), `classifier-endpoint.json` (custom endpoint, mode `0600`), and `classifier-gemini-key.json` (Gemini key, mode `0600`) in the data directory. Missing files read as defaults; unreadable pick/endpoint/key files read as absent; malformed `routing.json` throws.
 - `jev.ts` — request builders, answer parsing, and timeout-bounded HTTP calls (`4,000 ms`) to `classifierEndpoint`.
@@ -32,7 +32,7 @@ Routing runs in the OpenChamber server with no env gate.
   clients use the same Host policy and transport.
 
 - The Auto sentinel is a Host choice, never an OMP model. A native send passes
-  `{ providerId: 'openchamber', modelId: 'auto' }` to `resolveAutoSelection`.
+  `{ providerId: 'ohpichamber', modelId: 'auto' }` to `resolveAutoSelection`.
   The returned `{ model: { providerId, modelId, variant? }, agent, decision }`
   is captured by Host prompt delivery before execution. A non-Auto request
   returns null without consulting the service or classifier. There is no
@@ -48,7 +48,7 @@ Routing runs in the OpenChamber server with no env gate.
 - The routing question sends `ROUTING_INSTRUCTIONS` as one string (matching Test), because self-hosted System One servers may reject instruction arrays with 400.
 - The safety net accepts only on a verdict from Jev. With no usable
   classification provider it holds quietly (the session behaves like `ask`);
-  when Jev fails it holds, broadcasts `openchamber:routing.safety-skipped` with
+  when Jev fails it holds, broadcasts `ohpichamber:routing.safety-skipped` with
   the error, and does not remember the failure, so reconnect reconciliation asks
   again. It runs whether or not Auto routing is enabled: the routing config's
   `safetyNet.enabled` is no longer read except once, by
@@ -103,13 +103,13 @@ Classification providers:
   selects `custom` unless `key` is `null`; an omitted or empty `key` keeps the
   existing key, while `null` removes it without changing the pick.
   An administrator can pin the endpoint (`readPinnedCustomEndpoint`): `jev` in
-  the machine policy file, else `OPENCHAMBER_JEV_URL`, `OPENCHAMBER_JEV_MODEL`
-  defaulting to `jev-latest`, optional `OPENCHAMBER_JEV_API_KEY` (source rules
+  the machine policy file, else `OHPICHAMBER_JEV_URL`, `OHPICHAMBER_JEV_MODEL`
+  defaulting to `jev-latest`, optional `OHPICHAMBER_JEV_API_KEY` (source rules
   in `../enterprise-mode.js`). The pin
   replaces the saved endpoint, `customEndpoint.pinned` tells the page to show
   it read-only, and `setCustomEndpoint` / `clearCustomEndpoint` answer 409.
 
-In enterprise mode (policy file or `OPENCHAMBER_ENTERPRISE_MODE`, `../enterprise-mode.js`)
+In enterprise mode (policy file or `OHPICHAMBER_ENTERPRISE_MODE`, `../enterprise-mode.js`)
 `resolveAccess` treats the pick as `off` whatever is stored (the stored pick is
 kept for when the mode is lifted), `setClassifierSource` refuses anything but
 `off` and `setToken` and `setCustomEndpoint` refuse every write with 403, and `describe` reports
@@ -124,10 +124,10 @@ Native availability comes from `GET /api/agent/v1/workspaces/:workspaceId/provid
 
 ## Events
 
-Broadcast on the OpenChamber control stream: `openchamber:routing.updated`
-(availability, including `jevAvailable`), `openchamber:routing.decision` (per
-send), `openchamber:routing.permission-held`,
-`openchamber:routing.safety-skipped`. Showing the held request itself is not
+Broadcast on the OhPiChamber control stream: `ohpichamber:routing.updated`
+(availability, including `jevAvailable`), `ohpichamber:routing.decision` (per
+send), `ohpichamber:routing.permission-held`,
+`ohpichamber:routing.safety-skipped`. Showing the held request itself is not
 routing's job: the permission auto-accept runtime reports every request it
 left for the user (`../permission-auto-accept/DOCUMENTATION.md`).
 

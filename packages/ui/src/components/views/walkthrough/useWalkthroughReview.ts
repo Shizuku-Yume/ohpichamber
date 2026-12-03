@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatModelRef, modelRefKey, parseModelString } from '@openchamber/agent-contract';
+import { formatModelRef, modelRefKey, parseModelString } from '@ohpichamber/agent-contract';
 import { type Locale, useI18n } from '@/lib/i18n';
 import { buildWalkthroughView } from '@/lib/walkthrough/model';
 import type { WalkthroughTarget } from '@/lib/walkthrough/types';

@@ -16,22 +16,22 @@ describe('attachment citation links', () => {
         const link = { filename: 'notes:v2.txt', iconId: 'txt', openable: true };
         const href = buildAttachmentHref(link);
 
-        expect(href.startsWith('#openchamber-attachment-open:')).toBe(true);
+        expect(href.startsWith('#ohpichamber-attachment-open:')).toBe(true);
         expect(parseAttachmentHref(href)).toEqual(link);
         expect(parseAttachmentHref(buildAttachmentHref({ ...link, openable: false }))?.openable).toBeUndefined();
     });
 
     test('rejects other links and malformed attachment links', () => {
-        expect(parseAttachmentHref('#openchamber-skill:review')).toBeNull();
-        expect(parseAttachmentHref('#openchamber-attachment:png')).toBeNull();
-        expect(parseAttachmentHref('#openchamber-attachment:png:%E0%A4%A')).toBeNull();
+        expect(parseAttachmentHref('#ohpichamber-skill:review')).toBeNull();
+        expect(parseAttachmentHref('#ohpichamber-attachment:png')).toBeNull();
+        expect(parseAttachmentHref('#ohpichamber-attachment:png:%E0%A4%A')).toBeNull();
     });
 });
 
 describe('agent mention links', () => {
     test('round-trip internal agent hrefs without building external opencode.ai URLs', () => {
         const href = buildAgentHref('build agent');
-        expect(href).toBe('#openchamber-agent:build%20agent');
+        expect(href).toBe('#ohpichamber-agent:build%20agent');
         expect(parseAgentHref(href)).toBe('build agent');
         expect('buildAgentMentionUrl' in inlineMessageLinks).toBe(false);
     });

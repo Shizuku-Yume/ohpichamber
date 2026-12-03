@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 import { useUIStore } from '@/stores/useUIStore';
 import type { ChatMessageEntry, Turn } from '../lib/turns/types';
 import TurnItem from './TurnItem';

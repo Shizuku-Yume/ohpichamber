@@ -1,4 +1,4 @@
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import type { SessionNode } from '../types';
 import type { SidebarSessionLocation } from './sessionLocation';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';

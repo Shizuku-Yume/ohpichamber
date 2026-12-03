@@ -1,4 +1,4 @@
-import type { FileResourceExpandResult } from '@openchamber/agent-contract';
+import type { FileResourceExpandResult } from '@ohpichamber/agent-contract';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import type { useI18n } from '@/lib/i18n';
 import type { useComposerSessionScope } from './useComposerSessionScope';

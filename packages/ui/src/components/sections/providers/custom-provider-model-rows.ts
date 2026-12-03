@@ -14,7 +14,7 @@ import {
   type OmpThinkingEffort,
   type OmpThinkingMode,
   type ProviderModelDiscoveryResult,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 
 export type TriState = 'default' | 'true' | 'false';
 

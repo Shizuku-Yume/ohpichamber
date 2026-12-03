@@ -42,7 +42,7 @@ const restoreGlobals = () => {
   Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
 };
 
-const STORAGE_KEY = 'openchamber.mobile.connections.v1';
+const STORAGE_KEY = 'ohpichamber.mobile.connections.v1';
 
 // Every request these tests spy on carries an absolute URL. Compare its origin,
 // not a string prefix: https://protected.example.attacker.test shares the prefix.
@@ -105,7 +105,7 @@ describe('mobile HTTP headers', () => {
       const saved = await upsertMobileConnection({ label: 'Protected', candidates: [{ kind: 'direct', url }], clientToken: 'client-token', requestHeaders: config });
       expect(await loadMobileConnectionHeaders(saved[0].id)).toEqual(config);
       expect(await autoConnectLastInstance({ fast: false })).toEqual({ status: 'connected' });
-      expect(Object.values(JSON.parse(window.localStorage.getItem('openchamber.mobile.lastTransport.v1') ?? '{}'))).toEqual(['direct']);
+      expect(Object.values(JSON.parse(window.localStorage.getItem('ohpichamber.mobile.lastTransport.v1') ?? '{}'))).toEqual(['direct']);
       expect(await reprobeActiveConnection({ fast: false })).toBe('unchanged');
       expect((await runtimeFetch('/api/config/settings')).ok).toBe(true);
       const session = requests.find((request) => request.url === `${url}/auth/session`);
@@ -737,7 +737,7 @@ describe('relay probe while the runtime is on the relay', () => {
         { id: 'relay-device', label: 'Relay', lastUsedAt: 1, candidates: [{ kind: 'direct', url: 'https://lan.example' }, { kind: 'relay', relay: liveRelay }] },
       ]));
       if (lastTransport) {
-        window.localStorage.setItem('openchamber.mobile.lastTransport.v1', JSON.stringify({ [`relay:${liveRelay.serverId}@${liveRelay.relayUrl}`]: lastTransport }));
+        window.localStorage.setItem('ohpichamber.mobile.lastTransport.v1', JSON.stringify({ [`relay:${liveRelay.serverId}@${liveRelay.relayUrl}`]: lastTransport }));
       }
       // A LAN address away from home: the request hangs until its timeout.
       Object.defineProperty(globalThis, 'fetch', { configurable: true, value: () => new Promise(() => undefined) });

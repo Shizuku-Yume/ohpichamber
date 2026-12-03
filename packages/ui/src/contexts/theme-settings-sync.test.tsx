@@ -21,8 +21,8 @@ async function withProvider(
 ) {
   const dom = new Window({ url: 'http://theme.test', settings: { device: { prefersColorScheme } } });
   Object.assign(dom, {
-    __OPENCHAMBER_API_BASE_URL__: 'http://theme.test',
-    __OPENCHAMBER_LOCAL_ORIGIN__: 'http://theme.test',
+    __OHPICHAMBER_API_BASE_URL__: 'http://theme.test',
+    __OHPICHAMBER_LOCAL_ORIGIN__: 'http://theme.test',
   });
   const originals = new Map<string, PropertyDescriptor | undefined>();
   const settingsWrites: string[] = [];
@@ -99,7 +99,7 @@ test('incoming System mode waits for the OS-variant palette without writing sett
     if (!dark) throw new Error('No dark theme is available for the fixture');
     const arriving = { ...dark, metadata: { ...dark.metadata, id: 'pending-system-dark' } };
     settingsWrites.length = 0;
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:settings-synced', {
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:settings-synced', {
       detail: {
         bootstrap: false, adoptTheme: true, settings: {
           useSystemTheme: true, lightThemeId: current().lightThemeId, darkThemeId: arriving.metadata.id,
@@ -110,11 +110,11 @@ test('incoming System mode waits for the OS-variant palette without writing sett
     expect(current().currentTheme.metadata.id).toBe(before.metadata.id);
     expect(document.documentElement.classList.contains('light')).toBe(true);
     // A save echo neither applies nor cancels the pending adoption.
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:settings-synced', {
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:settings-synced', {
       detail: { bootstrap: false, adoptTheme: false, settings: { themeId: before.metadata.id, useSystemTheme: false } },
     })));
     expect(current().themeMode).toBe('light');
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:theme-hmr', { detail: arriving })));
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:theme-hmr', { detail: arriving })));
     expect(current().themeMode).toBe('system');
     expect(current().currentTheme.metadata.id).toBe(arriving.metadata.id);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
@@ -128,7 +128,7 @@ test('pending System adoption checks the current OS variant when palettes arrive
     await act(async () => current().setThemeMode('light'));
     const light = current().currentTheme;
     const arriving = { ...light, metadata: { ...light.metadata, id: 'pending-system-light' } };
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:settings-synced', {
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:settings-synced', {
       detail: {
         bootstrap: false, adoptTheme: true, settings: {
           useSystemTheme: true, lightThemeId: arriving.metadata.id, darkThemeId: 'pending-system-dark',
@@ -137,7 +137,7 @@ test('pending System adoption checks the current OS variant when palettes arrive
     })));
     expect(current().themeMode).toBe('light');
     dom.happyDOM.settings.device.prefersColorScheme = 'light';
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:theme-hmr', { detail: arriving })));
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:theme-hmr', { detail: arriving })));
     expect(current().themeMode).toBe('system');
     expect(current().currentTheme.metadata.id).toBe(arriving.metadata.id);
   });
@@ -148,8 +148,8 @@ test('an explicit custom theme uses its actual metadata despite a stale saved va
     const dark = current().availableThemes.find((theme) => theme.metadata.variant === 'dark');
     if (!dark) throw new Error('No dark theme is available for the fixture');
     const selected = { ...dark, metadata: { ...dark.metadata, id: 'selected-custom-dark' } };
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:theme-hmr', { detail: selected })));
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:settings-synced', {
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:theme-hmr', { detail: selected })));
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:settings-synced', {
       detail: {
         bootstrap: false, adoptTheme: true, settings: {
           useSystemTheme: false, themeId: selected.metadata.id, themeVariant: 'light',
@@ -170,7 +170,7 @@ test('an external selection of a not-yet-loaded custom theme applies once its pa
     if (!dark) throw new Error('No dark theme is available for the fixture');
     const custom = { ...dark, metadata: { ...dark.metadata, id: 'externally-selected-custom-dark' } };
     // The file edit points at a custom theme whose JSON is not loaded yet.
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:settings-synced', {
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:settings-synced', {
       detail: {
         bootstrap: false, adoptTheme: true, settings: {
           useSystemTheme: false, themeId: custom.metadata.id, themeVariant: 'dark',
@@ -180,7 +180,7 @@ test('an external selection of a not-yet-loaded custom theme applies once its pa
     expect(current().currentTheme.metadata.id).toBe(before.metadata.id);
     // The reload supplies the palette (as the /api/config/themes answer or a
     // theme event would) and the pending adoption applies it.
-    await act(async () => window.dispatchEvent(new CustomEvent('openchamber:theme-hmr', { detail: custom })));
+    await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:theme-hmr', { detail: custom })));
     expect(current().themeMode).toBe('dark');
     expect(current().currentTheme.metadata.id).toBe(custom.metadata.id);
     await advanceTimers();
@@ -194,7 +194,7 @@ for (const cancellation of ['local', 'runtime', 'storage', 'newer file change'] 
       const dark = current().availableThemes.find((theme) => theme.metadata.variant === 'dark');
       if (!dark) throw new Error('No dark theme is available for the fixture');
       const arriving = { ...dark, metadata: { ...dark.metadata, id: 'cancelled-pending-dark' } };
-      await act(async () => window.dispatchEvent(new CustomEvent('openchamber:settings-synced', {
+      await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:settings-synced', {
         detail: {
           bootstrap: false, adoptTheme: true, settings: {
             useSystemTheme: false, themeId: arriving.metadata.id, themeVariant: 'dark',
@@ -216,7 +216,7 @@ for (const cancellation of ['local', 'runtime', 'storage', 'newer file change'] 
       });
       const before = current().currentTheme.metadata.id;
       const mode = current().themeMode;
-      await act(async () => window.dispatchEvent(new CustomEvent('openchamber:theme-hmr', { detail: arriving })));
+      await act(async () => window.dispatchEvent(new CustomEvent('ohpichamber:theme-hmr', { detail: arriving })));
       expect(current().themeMode).toBe(mode);
       expect(current().currentTheme.metadata.id).toBe(before);
     });

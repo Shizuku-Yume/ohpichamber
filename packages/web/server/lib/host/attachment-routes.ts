@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
-import { ProblemDetailsSchema, type ProblemCode } from '@openchamber/agent-contract';
+import { ProblemDetailsSchema, type ProblemCode } from '@ohpichamber/agent-contract';
 import type { ErrorRequestHandler, ExpressFactory, Request, Response, Router } from '../shared/http-contracts.js';
 import type { AttachmentScope, AttachmentStore } from './attachment-store.js';
 

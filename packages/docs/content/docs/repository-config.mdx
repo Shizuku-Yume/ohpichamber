@@ -7,7 +7,7 @@ description: Keep project actions, worktree setup commands, starters, and plans 
 
 Project actions, worktree setup commands, and draft starters live in your own OhPiChamber settings by default. Nobody else sees them. If you want a teammate who clones the repository to get the same dev server action and the same `bun install` on every new worktree, move those items into the repository.
 
-OhPiChamber stores them in `.openchamber/project.json` at the repository root. The file appears only when you move the first item there, and it goes away again when you move the last one out. Commit it like any other file.
+OhPiChamber stores them in `.ohpichamber/project.json` at the repository root. The file appears only when you move the first item there, and it goes away again when you move the last one out. Commit it like any other file.
 
 ## What goes where
 
@@ -72,7 +72,7 @@ Only `version` is required. Every other key is optional, and OhPiChamber writes 
 
 `draftStarters` pins commands and skills to the new session screen. Each entry is `{ "type": "command" | "skill", "name": "..." }`, referencing a command or skill from the workspace or agent catalogs (such as `.omp/commands/` or `.omp/skills/`) or built-in starters. The project config stores these references, not the command or skill definitions themselves.
 
-`plansDir` is where repository plans live. Leave it out to use `.openchamber/plans`. See below.
+`plansDir` is where repository plans live. Leave it out to use `.ohpichamber/plans`. See below.
 
 You can write this file by hand. A key with the wrong shape makes the whole file invalid, and the Projects page tells you why instead of silently ignoring it.
 
@@ -94,7 +94,7 @@ Moving your own command into the repository counts as trusting it, since you hav
 
 ## Plans in the repository
 
-Plans on the Plans tab can also live in the repository, as Markdown files. The folder is `.openchamber/plans` by default. Set **Plans folder** in the project's settings to use another folder inside the repository, for example `docs/plans` if your team already keeps plans there. A custom folder replaces the default completely: OhPiChamber reads and writes only that folder, so move existing files yourself when you change it.
+Plans on the Plans tab can also live in the repository, as Markdown files. The folder is `.ohpichamber/plans` by default. Set **Plans folder** in the project's settings to use another folder inside the repository, for example `docs/plans` if your team already keeps plans there. A custom folder replaces the default completely: OhPiChamber reads and writes only that folder, so move existing files yourself when you change it.
 
 Every `.md` file in that folder shows on the Plans tab, including files written by other tools. Editing one in OhPiChamber saves the file as you typed it. A plan you move into the repository keeps its identity, so sessions that had it attached still find it.
 

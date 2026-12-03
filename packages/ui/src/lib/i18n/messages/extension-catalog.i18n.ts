@@ -1,4 +1,4 @@
-/** Integrations page: OpenChamber extensions offered for install — merged into each locale's settings dictionary. */
+/** Integrations page: OhPiChamber extensions offered for install — merged into each locale's settings dictionary. */
 export const extensionCatalogI18n = {
   en: {
     'settings.integrations.extensionCatalog.title': 'OhPiChamber extensions',

@@ -1,7 +1,7 @@
 import React from 'react';
 import { create } from 'zustand';
 
-import type { UsageStats, UsageToolsResponse } from '@openchamber/agent-contract';
+import type { UsageStats, UsageToolsResponse } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 

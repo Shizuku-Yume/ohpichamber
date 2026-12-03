@@ -29,7 +29,7 @@ const withPlanView = async (run: (fixture: PlanFixture) => Promise<void>, option
   }
   const previousFetch = globalThis.fetch;
   const stored = { raw: options.raw ?? '# Plan A\n\nOriginal' };
-  if (options.viewMode) dom.localStorage.setItem('openchamber:plan:md-viewer-mode', JSON.stringify(options.viewMode));
+  if (options.viewMode) dom.localStorage.setItem('ohpichamber:plan:md-viewer-mode', JSON.stringify(options.viewMode));
   const link = { id: 'A', file: 'A.md', title: 'Plan A', createdAt: 1, pinned: false };
   const writes: string[] = [];
   globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => {

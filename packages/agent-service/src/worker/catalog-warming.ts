@@ -5,7 +5,7 @@ import { cfgProvidersCacheWarming } from '@oh-my-pi/pi-coding-agent/session/sett
 import {
   CacheWarmingModeSchema, CacheWarmingStateSchema, PositiveCounterSchema,
   type CacheWarmingMode, type CacheWarmingState,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
 
 export type NativeCacheWarmingContext = {

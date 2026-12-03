@@ -14,11 +14,11 @@ const fakeStorage = {
 const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
 
 const connectTo = (name: string): string => {
-    fakeWindow.__OPENCHAMBER_API_BASE_URL__ = `https://${name}.example`;
+    fakeWindow.__OHPICHAMBER_API_BASE_URL__ = `https://${name}.example`;
     return getRuntimeKey();
 };
 
-type FakeWindow = { localStorage: typeof fakeStorage; __OPENCHAMBER_API_BASE_URL__?: string };
+type FakeWindow = { localStorage: typeof fakeStorage; __OHPICHAMBER_API_BASE_URL__?: string };
 const fakeWindow: FakeWindow = { localStorage: fakeStorage };
 
 const installWindow = () => {

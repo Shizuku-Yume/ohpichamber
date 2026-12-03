@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import type { CanonicalEvent, Message, Session, SessionSnapshot, Subagent } from '@openchamber/agent-contract';
+import type { CanonicalEvent, Message, Session, SessionSnapshot, Subagent } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';

@@ -3,7 +3,7 @@ import { NativeProviderOAuth } from './provider-oauth.ts';
 import {
   CounterSchema, PositiveCounterSchema,
   type CompletionRequest, type ModelSelection,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import {
   CatalogOperationSchema, CatalogResultSchema, type CatalogOperation, type CatalogResult,
 } from '../catalogs/protocol.ts';

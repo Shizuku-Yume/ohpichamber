@@ -3,7 +3,7 @@ import { directoryEnvironment } from './test-support/directoryEnvironment';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 
 const HOME = '/home/user';
-const CHATS_ROOT = '/srv/openchamber/chats';
+const CHATS_ROOT = '/srv/ohpichamber/chats';
 const environment = directoryEnvironment();
 const storage = environment.storage;
 const settingsUpdates = () => environment.settingsWrites.map((write) => write.changes);

@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { z } from 'zod';
-import { OmpSettingsStateSchema, type JsonValue } from '@openchamber/agent-contract';
+import { OmpSettingsStateSchema, type JsonValue } from '@ohpichamber/agent-contract';
 import { Settings, resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import type { WorkerOperationResult } from '../protocol.ts';
 import { NativeSettings } from '../worker/catalog-settings.ts';

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test"
-import type { Message, PromptRequest, Run, SessionSnapshot } from "@openchamber/agent-contract"
-import { CanonicalEventSchema } from "@openchamber/agent-contract"
+import type { Message, PromptRequest, Run, SessionSnapshot } from "@ohpichamber/agent-contract"
+import { CanonicalEventSchema } from "@ohpichamber/agent-contract"
 import { canonicalClient } from "@/api/canonicalClient"
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/lib/runtime-switch"
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from "@/stores/globalSessions"

@@ -2,7 +2,7 @@
 const subtle = globalThis.crypto.subtle;
 
 export const RELAY_PROTOCOL_VERSION = 1;
-const RELAY_HKDF_INFO = 'openchamber-relay-v1';
+const RELAY_HKDF_INFO = 'ohpichamber-relay-v1';
 
 const ENCRYPTED_FRAME_VERSION = 1;
 const ENCRYPTED_FRAME_IV_BYTES = 12;

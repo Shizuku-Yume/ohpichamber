@@ -43,7 +43,7 @@ export const registerCloseTabTarget = (
   priority = 0,
 ): (() => void) => {
   if (!listening) {
-    window.addEventListener('openchamber:close-tab', handleCloseTab);
+    window.addEventListener('ohpichamber:close-tab', handleCloseTab);
     window.addEventListener('pointerdown', handleUse, true);
     window.addEventListener('focus', handleUse, true);
     listening = true;

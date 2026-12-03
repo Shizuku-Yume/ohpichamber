@@ -31,15 +31,15 @@ export const isLoopbackBindHost = (host: string) => {
 export const isNetworkExposedBindHost = (host: string) => !isLoopbackBindHost(host);
 
 export const isUnsafeUnauthenticatedLanAllowed = (env: NodeJS.ProcessEnv | null = process.env) =>
-  env?.OPENCHAMBER_ALLOW_UNAUTHENTICATED_LAN === 'true';
+  env?.OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN === 'true';
 
 export const getUnauthenticatedLanErrorMessage = (host: string) =>
   `OhPiChamber refuses to bind to ${host || 'a network-exposed host'} without UI authentication. `
-  + 'Set --ui-password or OPENCHAMBER_UI_PASSWORD before exposing it over LAN, '
-  + 'or set OPENCHAMBER_ALLOW_UNAUTHENTICATED_LAN=true to accept the risk.';
+  + 'Set --ui-password or OHPICHAMBER_UI_PASSWORD before exposing it over LAN, '
+  + 'or set OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN=true to accept the risk.';
 
 export const readAdvertisedLanUrl = (env: NodeJS.ProcessEnv | null = process.env, logger: Pick<Console, 'warn'> = console) => {
-  const raw = String(env?.OPENCHAMBER_LAN_URL ?? '').trim();
+  const raw = String(env?.OHPICHAMBER_LAN_URL ?? '').trim();
   if (!raw) return null;
   let url;
   try {
@@ -48,7 +48,7 @@ export const readAdvertisedLanUrl = (env: NodeJS.ProcessEnv | null = process.env
     url = null;
   }
   if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:') || url.pathname !== '/' || url.search || url.hash) {
-    logger.warn(`[config] Ignoring OPENCHAMBER_LAN_URL=${JSON.stringify(raw)}: expected an origin such as http://192.168.1.20:3000`);
+    logger.warn(`[config] Ignoring OHPICHAMBER_LAN_URL=${JSON.stringify(raw)}: expected an origin such as http://192.168.1.20:3000`);
     return null;
   }
   return url.origin;

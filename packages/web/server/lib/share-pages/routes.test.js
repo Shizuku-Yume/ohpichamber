@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 const createApp = async ({ available = true } = {}) => {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openchamber-share-routes-'));
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-share-routes-'));
   directories.push(dataDir);
   let counter = 0;
   const relay = {
@@ -45,7 +45,7 @@ const createApp = async ({ available = true } = {}) => {
   return { app, relay, disable: () => { enabled = false; } };
 };
 
-const BASE = '/api/openchamber/sessions/ses_1/share-pages/call_1';
+const BASE = '/api/ohpichamber/sessions/ses_1/share-pages/call_1';
 
 describe('share page routes', () => {
   it('serve the group, take the document, withdraw a link and give the preview, as the card expects', async () => {
@@ -70,7 +70,7 @@ describe('share page routes', () => {
 
   it('answer 404 for an unknown call and 403 enterprise_mode when sharing is unavailable', async () => {
     const { app, disable, relay } = await createApp();
-    await request(app).get('/api/openchamber/sessions/ses_1/share-pages/other').expect(404);
+    await request(app).get('/api/ohpichamber/sessions/ses_1/share-pages/other').expect(404);
     disable();
     const refused = await request(app).post(`${BASE}/document`).send({ html: '<p>Pick</p>' }).expect(403);
     expect(refused.body.code).toBe('enterprise_mode');
@@ -95,7 +95,7 @@ describe('received page request fields', () => {
     const open = vi.fn(async () => ({ accepted: true }));
     const app = express();
     registerReceivedPageRoutes(app, { register, open });
-    const received = '/api/openchamber/received-pages';
+    const received = '/api/ohpichamber/received-pages';
 
     await request(app).post(received).expect(200);
     await request(app).post(received).send([]).expect(200);

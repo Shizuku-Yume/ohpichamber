@@ -14,8 +14,8 @@ const page: ReceivedPageItem = {
 };
 
 mock.module('@/lib/received-pages/api', () => ({ fetchReceivedPages: () => (reads.shift() ?? (async () => []))() }));
-mock.module('@/lib/openchamberEvents', () => ({
-  subscribeOpenchamberEvents: (listener: (event: FeedEvent) => void) => {
+mock.module('@/lib/ohpichamberEvents', () => ({
+  subscribeOhpichamberEvents: (listener: (event: FeedEvent) => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },

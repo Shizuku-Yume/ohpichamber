@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Model, Provider } from '@openchamber/agent-contract';
+import type { Model, Provider } from '@ohpichamber/agent-contract';
 
 const browser = new Window({ url: 'http://localhost' });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -127,7 +127,7 @@ describe('MobileEffortButton', () => {
   });
 
   test('hides for Auto routing', async () => {
-    useConfigStore.setState({ currentProviderId: 'openchamber', currentModelId: 'auto' });
+    useConfigStore.setState({ currentProviderId: 'ohpichamber', currentModelId: 'auto' });
     await act(async () => {
       root!.render(<I18nProvider><MobileEffortButton onCycleThinking={() => { }} onOpenThinking={() => { }} /></I18nProvider>);
     });

@@ -51,13 +51,13 @@ function recordingApp() {
 }
 
 describe('GitHub source-control route aliases', () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-github-aliases-'));
-  const previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-github-aliases-'));
+  const previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
 
-  beforeAll(() => { process.env.OPENCHAMBER_DATA_DIR = dataDir; });
+  beforeAll(() => { process.env.OHPICHAMBER_DATA_DIR = dataDir; });
   afterAll(() => {
-    if (previousDataDir === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-    else process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
+    if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+    else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 

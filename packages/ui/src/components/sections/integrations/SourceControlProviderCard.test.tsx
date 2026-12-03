@@ -15,7 +15,7 @@ import type { SourceControlProviderDescriptor } from '@/lib/source-control/provi
 import { acmeDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
 import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
-import { normalizeInstanceInput } from '@/components/sections/openchamber/sourceControlProviderSettings';
+import { normalizeInstanceInput } from '@/components/sections/ohpichamber/sourceControlProviderSettings';
 
 const unexpected = (): never => { throw new Error('Unexpected runtime API access'); };
 
@@ -225,7 +225,7 @@ describe('SourceControlProviderCard', () => {
       globals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
       Object.defineProperty(globalThis, key, { configurable: true, value });
     }
-    Object.defineProperty(window, '__OPENCHAMBER_API_BASE_URL__', { configurable: true, value: 'https://runtime-a.example' });
+    Object.defineProperty(window, '__OHPICHAMBER_API_BASE_URL__', { configurable: true, value: 'https://runtime-a.example' });
     savedInstances.clear();
     savedTokens.length = 0;
     savedSshUrls.length = 0;
@@ -314,7 +314,7 @@ describe('SourceControlProviderCard', () => {
   const passwordInput = () => container.querySelector<HTMLInputElement>('input[type="password"]');
 
   test('a login-only card shows the service hint or user, with no token or account-switch controls', async () => {
-    const hint = 'Run forge auth login on the OpenChamber server';
+    const hint = 'Run forge auth login on the OhPiChamber server';
     const descriptor = acmeDescriptor({
       instances: { ...acme.instances, defaultInstance: 'https://forge.example.com', multiple: false },
       auth: { methods: ['cli'], cliTransport: false, login: { kind: 'service', hint } },
@@ -560,11 +560,11 @@ describe('SourceControlProviderCard', () => {
       await click('Use glab CLI');
 
       await act(async () => {
-        window.dispatchEvent(new Event('openchamber:runtime-endpoint-will-change'));
-        Object.defineProperty(window, '__OPENCHAMBER_API_BASE_URL__', { configurable: true, value: 'https://runtime-b.example' });
+        window.dispatchEvent(new Event('ohpichamber:runtime-endpoint-will-change'));
+        Object.defineProperty(window, '__OHPICHAMBER_API_BASE_URL__', { configurable: true, value: 'https://runtime-b.example' });
         useSourceControlAuthStore.getState().resetForRuntimeSwitch();
-        window.dispatchEvent(new Event('openchamber:runtime-endpoint-will-change'));
-        Object.defineProperty(window, '__OPENCHAMBER_API_BASE_URL__', { configurable: true, value: 'https://runtime-a.example' });
+        window.dispatchEvent(new Event('ohpichamber:runtime-endpoint-will-change'));
+        Object.defineProperty(window, '__OHPICHAMBER_API_BASE_URL__', { configurable: true, value: 'https://runtime-a.example' });
         finishActivation();
       });
 

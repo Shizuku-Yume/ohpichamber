@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import type { CapturedSendOptions, Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { CapturedSendOptions, Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { createMultiRunSession } from './createSession';
 import { getMultiRunIdentity, type MultiRunIdentity } from './identity';
@@ -29,11 +29,11 @@ function fixture(options: { fail?: boolean; omitMarker?: boolean; switchAfterCre
     calls.push('create');
     expect(input.options).toEqual(selection);
     expect(input.workspaceId).toBe('workspace');
-    const initialMultirun = input.metadata?.openchamber?.multirun;
+    const initialMultirun = input.metadata?.ohpichamber?.multirun;
     const multirun = options.serverDeletesSessionID && initialMultirun
       ? { ...initialMultirun, sessionID: undefined }
       : initialMultirun;
-    metadata = { ...input.metadata, openchamber: { ...input.metadata?.openchamber, multirun, goal: { status: 'active' } } };
+    metadata = { ...input.metadata, ohpichamber: { ...input.metadata?.ohpichamber, multirun, goal: { status: 'active' } } };
     const created = { ...session, metadata };
     expect(getMultiRunIdentity(created)).toBeNull();
     if (options.switchAfterCreate) current = false;
@@ -43,7 +43,7 @@ function fixture(options: { fail?: boolean; omitMarker?: boolean; switchAfterCre
     calls.push('metadata'); expect(id).toBe('new');
     if (options.fail) throw new Error('Write failed');
     metadata = options.omitMarker ? {} : {
-      ...metadata, openchamber: { ...metadata.openchamber, multirun: patch.changes.openchamber?.multirun ?? undefined },
+      ...metadata, ohpichamber: { ...metadata.ohpichamber, multirun: patch.changes.ohpichamber?.multirun ?? undefined },
     };
     return { sessionId: id, metadata, revision: '2' };
   }));
@@ -58,7 +58,7 @@ describe('canonical multi-run creation', () => {
     const api = fixture();
     const result = await createMultiRunSession({ title: 'title', directory: '/repo', identity: { ...identity, role }, selection }, api.assertCurrent);
     expect(getMultiRunIdentity(result)).toMatchObject({ role, modelID: 'vendor/model' });
-    expect(result.metadata?.openchamber?.goal?.status).toBe('active');
+    expect(result.metadata?.ohpichamber?.goal?.status).toBe('active');
     expect(result.metadataRevision).toBe('2');
     expect(getMultiRunIdentity({ ...result, sessionId: 'fork' })).toBeNull();
     expect(api.calls).toEqual(['resolve', 'create', 'metadata']);
@@ -67,7 +67,7 @@ describe('canonical multi-run creation', () => {
     const api = fixture({ serverDeletesSessionID: true });
     const result = await createMultiRunSession({ title: 'title', directory: '/repo', identity, selection }, api.assertCurrent);
     expect(getMultiRunIdentity(result)).toMatchObject({ role: 'run', modelID: 'vendor/model' });
-    expect(result.metadata?.openchamber?.multirun?.sessionID).toBe('new');
+    expect(result.metadata?.ohpichamber?.multirun?.sessionID).toBe('new');
     expect(result.metadataRevision).toBe('2');
     expect(api.calls).toEqual(['resolve', 'create', 'metadata']);
   });

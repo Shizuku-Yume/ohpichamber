@@ -60,7 +60,7 @@ async function createPageFitFixture() {
     configFile: false, root: fixture, logLevel: 'error',
     cacheDir: path.join(fixture, '.vite'),
     css: { postcss: repo },
-    resolve: { alias: { '@': path.join(repo, 'packages/ui/src'), '@openchamber/sdk': path.join(repo, 'packages/sdk/src/index.ts') } },
+    resolve: { alias: { '@': path.join(repo, 'packages/ui/src'), '@ohpichamber/sdk': path.join(repo, 'packages/sdk/src/index.ts') } },
     optimizeDeps: { noDiscovery: true, include: ['zod'] },
     server: { host: '127.0.0.1', port: 0, fs: { allow: [repo, fixture] } },
   });
@@ -114,12 +114,12 @@ async function assertPageFits(client, url) {
 
 let chrome;
 try {
-  chrome = resolveChrome(process.env.OPENCHAMBER_TEST_CHROME);
+  chrome = resolveChrome(process.env.OHPICHAMBER_TEST_CHROME);
 } catch (error) {
-  if (process.env.OPENCHAMBER_TEST_CHROME) throw error;
+  if (process.env.OHPICHAMBER_TEST_CHROME) throw error;
 }
 test('bordered pictures and a bare embedded frame stay inside the frame; a wide page still scrolls', {
-  skip: !chrome && 'Set OPENCHAMBER_TEST_CHROME to run the browser regression', timeout: 120_000,
+  skip: !chrome && 'Set OHPICHAMBER_TEST_CHROME to run the browser regression', timeout: 120_000,
 }, async () => {
   const fixture = await createPageFitFixture();
   let browser;

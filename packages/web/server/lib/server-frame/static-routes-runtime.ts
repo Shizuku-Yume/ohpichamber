@@ -32,7 +32,7 @@ export const createStaticRoutesRuntime = (dependencies: StaticRoutesDependencies
   } = dependencies;
 
   const resolveDistPath = () => {
-    const env = isString(process.env.OPENCHAMBER_DIST_DIR) ? process.env.OPENCHAMBER_DIST_DIR.trim() : '';
+    const env = isString(process.env.OHPICHAMBER_DIST_DIR) ? process.env.OHPICHAMBER_DIST_DIR.trim() : '';
     if (env) {
       return path.resolve(env);
     }

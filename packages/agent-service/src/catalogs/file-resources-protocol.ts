@@ -6,7 +6,7 @@ import {
   CommandCatalogStateSchema, PromptTemplateCatalogStateSchema, FileResourceExpandResultSchema,
   FileResourceSkillCatalogSchema, FileResourceSkillExpandRequestSchema, FileResourcePromptInputResultSchema,
   BehaviorFileCatalogSchema, BehaviorFileWriteSchema, BehaviorFileDeleteSchema,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 
 export const FileResourceOperationSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('input.expand'), request: FileResourceExpandTextRequestSchema }),

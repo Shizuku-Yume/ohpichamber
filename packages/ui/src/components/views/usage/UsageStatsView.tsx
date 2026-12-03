@@ -1,4 +1,4 @@
-import { formatModelRef } from '@openchamber/agent-contract';
+import { formatModelRef } from '@ohpichamber/agent-contract';
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
@@ -10,7 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getCurrentIntlLocale, useI18n } from '@/lib/i18n';
 import type { I18nKey } from '@/lib/i18n';
-import type { UsageAccounts, UsageModel, UsageProvider, UsageStats } from '@openchamber/agent-contract';
+import type { UsageAccounts, UsageModel, UsageProvider, UsageStats } from '@ohpichamber/agent-contract';
 import { formatDateTimeForPreference, formatTimeForPreference } from '@/lib/timeFormat';
 import { cn } from '@/lib/utils';
 import { useConfigStore } from '@/stores/useConfigStore';

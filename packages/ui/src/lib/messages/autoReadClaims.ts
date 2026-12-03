@@ -1,5 +1,5 @@
 const CLAIMS_KEY = 'autoReadAloudClaims';
-const LOCK_NAME = 'openchamber-auto-read-aloud';
+const LOCK_NAME = 'ohpichamber-auto-read-aloud';
 const MAX_CLAIMS = 50;
 
 const takeClaim = (storage: Storage, messageId: string): boolean => {

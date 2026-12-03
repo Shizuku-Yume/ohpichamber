@@ -122,7 +122,7 @@ export async function scanSkillsRepository({
   const remoteGitOptions = { identity, credentialResolver };
 
   void removeStaleCatalogFolders();
-  const tempBase = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'openchamber-skills-scan-'));
+  const tempBase = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-skills-scan-'));
 
   try {
     const cloned = await cloneRepo({ cloneUrl, identity, credentialResolver, tempDir: tempBase, ref: parsed.ref });

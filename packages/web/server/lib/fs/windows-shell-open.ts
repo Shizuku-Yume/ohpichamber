@@ -1,6 +1,6 @@
 import type { spawn as nodeSpawn } from 'node:child_process';
 
-const TARGET_ENV = 'OPENCHAMBER_SHELL_OPEN_TARGET';
+const TARGET_ENV = 'OHPICHAMBER_SHELL_OPEN_TARGET';
 
 const runPowerShellOnTarget = (spawn: typeof nodeSpawn, command: string, target: string) => new Promise<void>((resolve, reject) => {
   const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {

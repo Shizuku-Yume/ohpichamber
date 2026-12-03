@@ -11,7 +11,7 @@
 - A batch isolates its items. `getGitDiffs` returns one entry per path and `referencesAcross` reports a folder it could not read in `repositories`; one failed item never removes or blocks the others.
 - List payloads stay small: a reference list body is cut at 20 000 characters and its detail carries the whole body, a preview detail carries the newest 50 comments, a cross-repository search reads up to 100 repositories, and list statuses cover up to 30 change requests.
 - A display URL is redacted. `GitRemote.fetchUrl` and `pushUrl`, and every `GitNetworkRedactedEndpoint`, never contain HTTP userinfo, query data or fragments, so no transport credential reaches the UI.
-- A private ref carries the data needed to restore the work it names: `refs/openchamber/runs/<group>/<session>` and `refs/openchamber/archive/<id>`.
+- A private ref carries the data needed to restore the work it names: `refs/ohpichamber/runs/<group>/<session>` and `refs/ohpichamber/archive/<id>`.
 - `GitStatus.aheadBase` is set only when the branch has no upstream and `ahead` counts commits missing from that base ref and from every remote branch. Absent or null means no such count was made, so `ahead: 0` alone never proves nothing is lost.
 - In `GitStatus.diffStats`, a file edited in both scopes appears in both maps, and the two maps are never summed into one another.
 - A `revision` in a working-tree range listing changes exactly when that file's patch can change. It is a cache key, not a content hash.

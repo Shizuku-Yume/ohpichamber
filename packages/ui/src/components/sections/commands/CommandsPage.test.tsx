@@ -1,11 +1,11 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
-import type { CommandEntry } from '@openchamber/agent-contract';
+import type { CommandEntry } from '@ohpichamber/agent-contract';
 import { plugin } from 'bun';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Window } from 'happy-dom';
-import type { OmpSettingsState } from '@openchamber/agent-contract';
+import type { OmpSettingsState } from '@ohpichamber/agent-contract';
 
 const browser = new Window({ url: 'http://localhost/' });
 Object.assign(globalThis, {

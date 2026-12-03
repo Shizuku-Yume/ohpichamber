@@ -17,7 +17,7 @@ import { isUserAction } from '../environment/refresh-scope.js';
 import { normalizeGitOutputPath } from './output-path.js';
 import { resolveSshAuthSock } from './ssh-auth-sock.js';
 import { createHostSessionState } from '../host/session-state.js';
-import { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 
 import {
  abortRebase,
@@ -116,7 +116,7 @@ const tempDirs = [];
 
 /** Create a temp dir and register it for afterEach cleanup. */
 const createTempDir = () => {
- const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-git-service-'));
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-git-service-'));
  tempDirs.push(dir);
  return dir;
 };
@@ -166,7 +166,7 @@ const createRepositoryWithRemote = ({ remoteName = 'origin', defaultBranch = 're
 };
 
 const canRunGit = () => {
- const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-git-check-'));
+ const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-git-check-'));
  try {
   execFileSync('git', ['--version'], { cwd, stdio: 'ignore' });
   return true;
@@ -192,7 +192,7 @@ afterEach(() => {
 // Registered outside tempDirs on purpose: afterEach would delete a registered
 // dir after the first test.
 const emptyGlobalGitConfig = path.join(
- fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-git-service-config-')),
+ fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-git-service-config-')),
  'git-config',
 );
 fs.writeFileSync(emptyGlobalGitConfig, '');
@@ -241,7 +241,7 @@ describe('initializeRepository', () => {
  });
 
  it('rejects missing directories before invoking Git', async () => {
-  await expect(initializeRepository(path.join(os.tmpdir(), 'missing-openchamber-git-init'))).rejects.toThrow();
+  await expect(initializeRepository(path.join(os.tmpdir(), 'missing-ohpichamber-git-init'))).rejects.toThrow();
  });
 });
 
@@ -355,7 +355,7 @@ describe('git index path validation', () => {
 });
 
 describe.runIf(canRunGit())('configureRepositoryTransport', () => {
- const helper = "!'/data/bin/git-credential-openchamber'";
+ const helper = "!'/data/bin/git-credential-ohpichamber'";
  const helpers = (repo) => {
   try { return execFileSync('git', ['config', '--local', '--get-all', 'credential.helper'], { cwd: repo, encoding: 'utf8' }).replace(/\n$/, '').split('\n'); }
   catch { return []; }
@@ -403,7 +403,7 @@ describe.runIf(canRunGit())('configureRepositoryTransport', () => {
  it('writes and removes the managed SSH command without touching one the person wrote', async () => {
   const repo = createTempDir();
   runGit(repo, ['init', '-b', 'main']);
-  const managed = "OPENCHAMBER_GIT_SSH_KEY='/data/keys/one' '/usr/bin/bun' '/srv/ssh-wrapper.js'";
+  const managed = "OHPICHAMBER_GIT_SSH_KEY='/data/keys/one' '/usr/bin/bun' '/srv/ssh-wrapper.js'";
   await configureRepositoryTransport(repo, { sshCommand: managed });
   expect(sshCommand(repo)).toBe(managed);
   await configureRepositoryTransport(repo, { sshCommand: null });
@@ -1742,9 +1742,9 @@ describe('worktree root resolution', () => {
 
  it('creates and queries a managed worktree using native filesystem paths', async () => {
   if (!canRunGit()) return;
-  const previousDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const parent = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = path.join(parent, 'data space');
+  process.env.OHPICHAMBER_DATA_DIR = path.join(parent, 'data space');
   try {
    const repo = path.join(parent, 'repo space');
    fs.mkdirSync(repo);
@@ -1776,8 +1776,8 @@ describe('worktree root resolution', () => {
    expect(fs.existsSync(created.path)).toBe(false);
    expect(await getWorktrees(repo)).toHaveLength(1);
   } finally {
-   if (previousDataHome === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-   else process.env.OPENCHAMBER_DATA_DIR = previousDataHome;
+   if (previousDataHome === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+   else process.env.OHPICHAMBER_DATA_DIR = previousDataHome;
   }
  });
 
@@ -1791,7 +1791,7 @@ describe('worktree root resolution', () => {
   runGit(repo, ['config', 'user.name', 'Test User']);
   runGit(repo, ['commit', '--allow-empty', '-m', 'Initial commit']);
   fs.writeFileSync(script, "require('node:child_process').execFileSync('git', ['worktree', 'add', process.env.WORKTREE_PATH, process.env.WORKTREE_BRANCH], { stdio: 'inherit' });\n");
-  vi.stubEnv('OPENCHAMBER_DATA_DIR', dataHome);
+  vi.stubEnv('OHPICHAMBER_DATA_DIR', dataHome);
   try {
    const created = await createWorktree(repo, {
     mode: 'new', branchName: 'feature/custom-create', worktreeName: 'custom-create',
@@ -1808,9 +1808,9 @@ describe('worktree root resolution', () => {
 
  it('creates and removes a managed worktree from a bare repository project directory', async () => {
   if (!canRunGit()) return;
-  const previousDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const parent = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = path.join(parent, 'data');
+  process.env.OHPICHAMBER_DATA_DIR = path.join(parent, 'data');
   try {
    const source = path.join(parent, 'source');
    fs.mkdirSync(source);
@@ -1843,8 +1843,8 @@ describe('worktree root resolution', () => {
    expect(fs.existsSync(created.path)).toBe(false);
    expect(await getWorktrees(bareRoot)).toHaveLength(0);
   } finally {
-   if (previousDataHome === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-   else process.env.OPENCHAMBER_DATA_DIR = previousDataHome;
+   if (previousDataHome === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+   else process.env.OHPICHAMBER_DATA_DIR = previousDataHome;
   }
  });
 
@@ -2049,8 +2049,8 @@ describe('getWorktrees', () => {
   runGit(repo, ['config', 'user.email', 'test@example.com']);
   runGit(repo, ['config', 'user.name', 'Test User']);
   runGit(repo, ['commit', '--allow-empty', '-m', 'init']);
-  const previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
-  process.env.OPENCHAMBER_DATA_DIR = createTempDir();
+  const previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = createTempDir();
   const events = [];
   const unsubscribe = subscribeWorktreeTopologyChanges((event) => events.push(event));
   try {
@@ -2070,8 +2070,8 @@ describe('getWorktrees', () => {
    }
   } finally {
    unsubscribe();
-   if (previousDataDir === undefined) delete process.env.OPENCHAMBER_DATA_DIR;
-   else process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
+   if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
+   else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
   }
  }, 20_000);
 
@@ -2109,8 +2109,8 @@ describe('getWorktrees', () => {
  it('publishes worktrees this server creates and removes', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
-  process.env.OPENCHAMBER_DATA_DIR = createTempDir();
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = createTempDir();
   const events = [];
   const unsubscribe = subscribeWorktreeTopologyChanges((event) => events.push(event));
   try {
@@ -2124,7 +2124,7 @@ describe('getWorktrees', () => {
    const created = await createWorktree(repo, {
     mode: 'new',
     worktreeName: 'published',
-    branchName: 'openchamber/published',
+    branchName: 'ohpichamber/published',
    });
    expect(events).toHaveLength(1);
    expect(events[0].directories).toContain(repo);
@@ -2138,9 +2138,9 @@ describe('getWorktrees', () => {
   } finally {
    unsubscribe();
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -2213,12 +2213,12 @@ describe('createWorktree', () => {
  it('reports directory, Git, and setup bootstrap phases while preserving legacy status', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
   const setupMarker = path.join(dataHome, 'setup-started');
   const setupRelease = path.join(dataHome, 'setup-release');
   const setupScript = path.join(dataHome, 'setup-phase.cjs');
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   fs.writeFileSync(
    setupScript,
@@ -2265,9 +2265,9 @@ describe('createWorktree', () => {
   } finally {
    if (!fs.existsSync(setupRelease)) fs.writeFileSync(setupRelease, 'release');
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -2575,9 +2575,9 @@ describe('createWorktree', () => {
  it('does not run the post-checkout hook while populating a created worktree', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const repo = createTempDir();
@@ -2596,7 +2596,7 @@ describe('createWorktree', () => {
    const created = await createWorktree(repo, {
     mode: 'new',
     worktreeName: 'hook-test',
-    branchName: 'openchamber/hook-test',
+    branchName: 'ohpichamber/hook-test',
     returnAfterDirectoryCreated: true,
    });
 
@@ -2607,9 +2607,9 @@ describe('createWorktree', () => {
    expect(fs.existsSync(hookLog)).toBe(false);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -2617,9 +2617,9 @@ describe('createWorktree', () => {
  it('skips a non-executable post-checkout hook', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const repo = createTempDir();
@@ -2640,7 +2640,7 @@ describe('createWorktree', () => {
    const created = await createWorktree(repo, {
     mode: 'new',
     worktreeName: 'hook-skip-test',
-    branchName: 'openchamber/hook-skip-test',
+    branchName: 'ohpichamber/hook-skip-test',
     returnAfterDirectoryCreated: true,
    });
 
@@ -2651,9 +2651,9 @@ describe('createWorktree', () => {
    expect(fs.existsSync(hookLog)).toBe(false);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -2661,9 +2661,9 @@ describe('createWorktree', () => {
  it('does not execute a failing post-checkout hook during bootstrap', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const repo = createTempDir();
@@ -2683,7 +2683,7 @@ describe('createWorktree', () => {
    const created = await createWorktree(repo, {
     mode: 'new',
     worktreeName: 'hook-fail-test',
-    branchName: 'openchamber/hook-fail-test',
+    branchName: 'ohpichamber/hook-fail-test',
     returnAfterDirectoryCreated: true,
    });
 
@@ -2694,9 +2694,9 @@ describe('createWorktree', () => {
    expect(fs.existsSync(hookLog)).toBe(false);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -2704,7 +2704,7 @@ describe('createWorktree', () => {
  it('waits for active bootstrap work before removing through a checkout alias', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
   const setupStarted = path.join(dataHome, 'remove-race-started');
   const setupRelease = path.join(dataHome, 'remove-race-release');
@@ -2720,7 +2720,7 @@ describe('createWorktree', () => {
     return true;
    }),
   };
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   fs.writeFileSync(
    setupScript,
@@ -2777,9 +2777,9 @@ describe('createWorktree', () => {
   } finally {
    if (!fs.existsSync(setupRelease)) fs.writeFileSync(setupRelease, 'release');
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -2787,10 +2787,10 @@ describe('createWorktree', () => {
  it('stops a setup command that never exits, and what it started, for a removal that cancels setup', async () => {
   if (!canRunGit() || process.platform === 'win32') return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
   const heartbeat = path.join(dataHome, 'heartbeat');
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const repo = createTempDir();
@@ -2827,9 +2827,9 @@ describe('createWorktree', () => {
    expect(fs.existsSync(created.path)).toBe(false);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -2889,9 +2889,9 @@ describe('createWorktree', () => {
  it('preflights fast create branch-in-use failures before creating the candidate directory', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const repo = createTempDir();
@@ -2924,9 +2924,9 @@ describe('createWorktree', () => {
    expect(fs.existsSync(candidateDirectory)).toBe(false);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -2934,37 +2934,37 @@ describe('createWorktree', () => {
  it('does not auto-track the remote start ref when creating a new branch from it', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const { repository } = createRepositoryWithRemote({ defaultBranch: 'main' });
 
    const created = await createWorktree(repository, {
     mode: 'new',
-    branchName: 'openchamber/feature',
+    branchName: 'ohpichamber/feature',
     worktreeName: 'feature-wt',
     startRef: 'remotes/origin/main',
     setUpstream: true,
     upstreamRemote: 'origin',
-    upstreamBranch: 'openchamber/feature',
+    upstreamBranch: 'ohpichamber/feature',
    });
 
-   expect(created.branch).toBe('openchamber/feature');
+   expect(created.branch).toBe('ohpichamber/feature');
 
    await expect.poll(
     () => getWorktreeBootstrapStatus(created.path).then((status) => status.status === 'ready' || status.status === 'failed'),
     { timeout: 20_000 }
    ).toBe(true);
 
-   expect(readBranchConfig(created.path, 'openchamber/feature', 'remote')).toBe('');
-   expect(readBranchConfig(created.path, 'openchamber/feature', 'merge')).toBe('');
+   expect(readBranchConfig(created.path, 'ohpichamber/feature', 'remote')).toBe('');
+   expect(readBranchConfig(created.path, 'ohpichamber/feature', 'merge')).toBe('');
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  }, 30_000);
@@ -2972,31 +2972,31 @@ describe('createWorktree', () => {
  it('falls back to the remote start ref for upstream tracking when no explicit keys are given', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const { repository } = createRepositoryWithRemote({ defaultBranch: 'main' });
 
    const created = await createWorktree(repository, {
     mode: 'new',
-    branchName: 'openchamber/fallback-wt',
+    branchName: 'ohpichamber/fallback-wt',
     worktreeName: 'fallback-wt',
     startRef: 'remotes/origin/main',
     setUpstream: true,
    });
 
    await expect.poll(
-    () => readBranchConfig(created.path, 'openchamber/fallback-wt', 'merge'),
+    () => readBranchConfig(created.path, 'ohpichamber/fallback-wt', 'merge'),
     { timeout: 20_000 }
    ).toBe('refs/heads/main');
-   expect(readBranchConfig(created.path, 'openchamber/fallback-wt', 'remote')).toBe('origin');
+   expect(readBranchConfig(created.path, 'ohpichamber/fallback-wt', 'remote')).toBe('origin');
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  }, 30_000);
@@ -3004,46 +3004,46 @@ describe('createWorktree', () => {
  it('falls back to the tracked local branch when the source fetch fails', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const { repository } = createRepositoryWithRemote({ defaultBranch: 'main' });
    runGit(repository, ['branch', '--set-upstream-to=origin/main', 'next']);
-   runGit(repository, ['remote', 'set-url', 'origin', '/nonexistent/openchamber-unreachable.git']);
+   runGit(repository, ['remote', 'set-url', 'origin', '/nonexistent/ohpichamber-unreachable.git']);
 
    const created = await createWorktree(repository, {
     mode: 'new',
-    branchName: 'openchamber/stale-ref-wt',
+    branchName: 'ohpichamber/stale-ref-wt',
     worktreeName: 'stale-ref-wt',
     startRef: 'remotes/origin/main',
    });
 
-   expect(created.branch).toBe('openchamber/stale-ref-wt');
+   expect(created.branch).toBe('ohpichamber/stale-ref-wt');
    expect(created.sourceFetchFailed).toBe(true);
    const expectedHead = runGit(repository, ['rev-parse', 'next']).trim();
    expect(runGit(created.path, ['rev-parse', 'HEAD']).trim()).toBe(expectedHead);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  }, 30_000);
 
  describe('from a local base branch', () => {
   const withDataHome = async (run) => {
-   const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
-   process.env.OPENCHAMBER_DATA_DIR = createTempDir();
+   const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
+   process.env.OHPICHAMBER_DATA_DIR = createTempDir();
    try {
     await run();
    } finally {
     if (previousXdgDataHome === undefined) {
-     delete process.env.OPENCHAMBER_DATA_DIR;
+     delete process.env.OHPICHAMBER_DATA_DIR;
     } else {
-     process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+     process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
     }
    }
   };
@@ -3072,7 +3072,7 @@ describe('createWorktree', () => {
 
     const created = await createWorktree(repository, {
      mode: 'new',
-     branchName: 'openchamber/fresh-base',
+     branchName: 'ohpichamber/fresh-base',
      worktreeName: 'fresh-base',
      startRef: 'main',
     });
@@ -3096,7 +3096,7 @@ describe('createWorktree', () => {
 
     const created = await createWorktree(repository, {
      mode: 'new',
-     branchName: 'openchamber/local-base',
+     branchName: 'ohpichamber/local-base',
      worktreeName: 'local-base',
      startRef: 'main',
     });
@@ -3109,12 +3109,12 @@ describe('createWorktree', () => {
    if (!canRunGit()) return;
    await withDataHome(async () => {
     const { repository } = createRepositoryBehindItsRemote();
-    runGit(repository, ['remote', 'set-url', 'origin', '/nonexistent/openchamber-unreachable.git']);
+    runGit(repository, ['remote', 'set-url', 'origin', '/nonexistent/ohpichamber-unreachable.git']);
     const localMain = runGit(repository, ['rev-parse', 'main']).trim();
 
     const created = await createWorktree(repository, {
      mode: 'new',
-     branchName: 'openchamber/offline-base',
+     branchName: 'ohpichamber/offline-base',
      worktreeName: 'offline-base',
      startRef: 'main',
     });
@@ -3128,26 +3128,26 @@ describe('createWorktree', () => {
  it('rejects creation from a remote start ref that was never fetched and cannot be fetched', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const { repository } = createRepositoryWithRemote({ defaultBranch: 'main' });
    runGit(repository, ['update-ref', '-d', 'refs/remotes/origin/main']);
-   runGit(repository, ['remote', 'set-url', 'origin', '/nonexistent/openchamber-unreachable.git']);
+   runGit(repository, ['remote', 'set-url', 'origin', '/nonexistent/ohpichamber-unreachable.git']);
 
    await expect(createWorktree(repository, {
     mode: 'new',
-    branchName: 'openchamber/never-fetched-wt',
+    branchName: 'ohpichamber/never-fetched-wt',
     worktreeName: 'never-fetched-wt',
     startRef: 'remotes/origin/main',
    })).rejects.toThrow(/does not appear to be a git repository|Could not read from remote repository/i);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  }, 30_000);
@@ -3170,9 +3170,9 @@ describe('createWorktree with a personal worktreeDirectory', () => {
  };
 
  const withWorktreeConfig = (test) => async () => {
-  const previousDataDir = process.env.OPENCHAMBER_DATA_DIR;
+  const previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
   const projectConfigRuntime = createProjectConfigRuntime({
    fsPromises: fs.promises,
    path,
@@ -3184,9 +3184,9 @@ describe('createWorktree with a personal worktreeDirectory', () => {
   } finally {
    configureProjectWorktreeDirectory(null);
    if (previousDataDir === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousDataDir;
+    process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
    }
   }
  };
@@ -3202,10 +3202,10 @@ describe('createWorktree with a personal worktreeDirectory', () => {
   vi.stubEnv('HOME', aliasRoot);
   vi.stubEnv('USERPROFILE', aliasRoot);
   vi.stubEnv('XDG_CONFIG_HOME', path.join(realRoot, '.config'));
-  vi.stubEnv('OPENCHAMBER_DATA_DIR', undefined);
+  vi.stubEnv('OHPICHAMBER_DATA_DIR', undefined);
   try {
    const input = {
-    mode: 'new', worktreeName: 'canonical-tree', branchName: 'openchamber/canonical-tree',
+    mode: 'new', worktreeName: 'canonical-tree', branchName: 'ohpichamber/canonical-tree',
     returnAfterDirectoryCreated: true,
    };
    const preview = await previewWorktreeCreate(repo, input);
@@ -3237,7 +3237,7 @@ describe('createWorktree with a personal worktreeDirectory', () => {
 
   const created = await createWorktree(repo, {
    mode: 'new',
-   branchName: 'openchamber/configured-tree',
+   branchName: 'ohpichamber/configured-tree',
    worktreeName: 'configured-tree',
   });
   expect(fs.realpathSync(created.path)).toBe(fs.realpathSync(path.join(repo, '.worktrees', 'configured-tree')));
@@ -3267,7 +3267,7 @@ describe('createWorktree with a personal worktreeDirectory', () => {
 
   const created = await createWorktree(repo, {
    mode: 'new',
-   branchName: 'openchamber/absolute-tree',
+   branchName: 'ohpichamber/absolute-tree',
    worktreeName: 'absolute-tree',
   });
   expect(fs.realpathSync(created.path)).toBe(fs.realpathSync(path.join(target, 'absolute-tree')));
@@ -3281,7 +3281,7 @@ describe('createWorktree with a personal worktreeDirectory', () => {
 
   const created = await createWorktree(repo, {
    mode: 'new',
-   branchName: 'openchamber/fallback-tree',
+   branchName: 'ohpichamber/fallback-tree',
    worktreeName: 'fallback-tree',
   });
 
@@ -3352,16 +3352,16 @@ describe('createWorktree with a personal worktreeDirectory', () => {
 
 describe('createWorktree from a forked GitHub PR', () => {
  const withDataHome = async (test) => {
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
   try {
    await test(dataHome);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  };
@@ -3825,9 +3825,9 @@ describe('contributor checkout trust inspection', () => {
  });
 
  it('inspects only explicit checkout actions, never OpenCode project storage', async () => {
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
   try {
    const { repository } = createRepositoryWithRemote();
    const sourceSha = runGit(repository, ['rev-parse', 'HEAD']).trim();
@@ -3846,9 +3846,9 @@ describe('contributor checkout trust inspection', () => {
    expect(inspection.actions).toEqual([{ kind: 'setup-command', command: 'touch explicit-setup-ran' }]);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -3862,16 +3862,16 @@ describe('git remote arguments with option-like names', () => {
  const OPTION_LIKE_REMOTE = '--mirror';
 
  const withDataHome = async (test) => {
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
   try {
    await test(dataHome);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  };
@@ -3891,13 +3891,13 @@ describe('git remote arguments with option-like names', () => {
 
    const created = await createWorktree(repository, {
     mode: 'new',
-    branchName: 'openchamber/option-like-remote',
+    branchName: 'ohpichamber/option-like-remote',
     worktreeName: 'option-like-remote',
     ensureRemoteName: OPTION_LIKE_REMOTE,
     ensureRemoteUrl: remote,
    });
 
-   expect(created.branch).toBe('openchamber/option-like-remote');
+   expect(created.branch).toBe('ohpichamber/option-like-remote');
    expect(runGit(repository, ['remote', 'get-url', '--', OPTION_LIKE_REMOTE]).trim()).toBe(remote);
   });
  }, 30_000);
@@ -3953,12 +3953,12 @@ describe('git remote arguments with option-like names', () => {
 
    const created = await createWorktree(repository, {
     mode: 'new',
-    branchName: 'openchamber/option-like-start-ref',
+    branchName: 'ohpichamber/option-like-start-ref',
     worktreeName: 'option-like-start-ref',
     startRef: `remotes/${OPTION_LIKE_REMOTE}/feature/option-like`,
    });
 
-   expect(created.branch).toBe('openchamber/option-like-start-ref');
+   expect(created.branch).toBe('ohpichamber/option-like-start-ref');
    expect(runGit(created.path, ['rev-parse', 'HEAD']).trim()).toBe(sha);
    await expect.poll(
     () => getWorktreeBootstrapStatus(created.path).then((status) => status.status === 'ready' || status.status === 'failed'),
@@ -4172,8 +4172,8 @@ describe('removeWorktree', () => {
   const rename = fs.promises.rename.bind(fs.promises);
   let injected = false;
   const renameSpy = vi.spyOn(fs.promises, 'rename').mockImplementation(async (source, destination) => {
-   const changesGitEntry = (source === fixture.gitEntry && destination.startsWith(`${fixture.gitEntry}.openchamber-`))
-    || (destination === fixture.gitEntry && source.startsWith(`${fixture.gitEntry}.openchamber-`));
+   const changesGitEntry = (source === fixture.gitEntry && destination.startsWith(`${fixture.gitEntry}.ohpichamber-`))
+    || (destination === fixture.gitEntry && source.startsWith(`${fixture.gitEntry}.ohpichamber-`));
    if (!injected && changesGitEntry && fs.lstatSync(fixture.gitEntry).isSymbolicLink()) {
     injected = true;
     execFileSync(process.execPath, ['-e', `
@@ -4235,7 +4235,7 @@ describe('removeWorktree', () => {
    expect(injected).toBe(true);
    if (kind === 'file') expect(fs.readFileSync(fixture.gitEntry, 'utf8')).toBe(concurrentContents);
    else expect(fs.readlinkSync(fixture.gitEntry)).toBe(concurrentContents);
-   const claims = fs.readdirSync(fixture.worktree).filter(name => name.startsWith('.git.openchamber-'));
+   const claims = fs.readdirSync(fixture.worktree).filter(name => name.startsWith('.git.ohpichamber-'));
    expect(claims).toHaveLength(1);
    const claim = path.join(fixture.worktree, claims[0]);
    expect(fs.readlinkSync(claim)).toBe(originalTarget);
@@ -4286,7 +4286,7 @@ describe('removeWorktree', () => {
     deleteLocalBranch: true,
    })).rejects.toBe(installationError);
    expect(fs.lstatSync(fixture.gitEntry, { throwIfNoEntry: false })).toBeUndefined();
-   const claims = fs.readdirSync(fixture.worktree).filter(name => name.startsWith('.git.openchamber-'));
+   const claims = fs.readdirSync(fixture.worktree).filter(name => name.startsWith('.git.ohpichamber-'));
    expect(claims).toHaveLength(1);
    const claim = path.join(fixture.worktree, claims[0]);
    expect(fs.readlinkSync(claim)).toBe(originalTarget);
@@ -4929,9 +4929,9 @@ describe('removeWorktree', () => {
  it('forgets unmanaged orphan worktree entries without deleting files', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
   const dataHome = createTempDir();
-  process.env.OPENCHAMBER_DATA_DIR = dataHome;
+  process.env.OHPICHAMBER_DATA_DIR = dataHome;
 
   try {
    const repo = createTempDir();
@@ -4953,9 +4953,9 @@ describe('removeWorktree', () => {
    expect(fs.existsSync(secretPath)).toBe(true);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -5154,7 +5154,7 @@ describe('removeWorktree', () => {
     }
     vi.stubEnv('HOME', home);
     vi.stubEnv('XDG_CONFIG_HOME', path.join(home, 'config'));
-    vi.stubEnv('OPENCHAMBER_DATA_DIR', path.join(home, 'data'));
+    vi.stubEnv('OHPICHAMBER_DATA_DIR', path.join(home, 'data'));
     vi.stubEnv('XDG_CACHE_HOME', path.join(home, 'cache'));
     vi.stubEnv('GIT_CONFIG_GLOBAL', os.devNull);
     vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
@@ -5271,7 +5271,7 @@ describe('snapshotWorktree', () => {
   fs.writeFileSync(path.join(repo, 'secret.env'), 'TOKEN=1\n');
   const statusBefore = runGit(repo, ['status', '--porcelain']);
 
-  const ref = 'refs/openchamber/runs/group-1/ses_abc';
+  const ref = 'refs/ohpichamber/runs/group-1/ses_abc';
   const result = await snapshotWorktree(repo, { ref });
 
   expect(result).toMatchObject({ ref, head });
@@ -5290,7 +5290,7 @@ describe('snapshotWorktree', () => {
   if (!canRunGit()) return;
   const repo = createSnapshotRepo();
   await expect(snapshotWorktree(repo, { ref: 'refs/heads/main' })).rejects.toThrow('Invalid snapshot ref');
-  await expect(snapshotWorktree(repo, { ref: 'refs/openchamber/runs/../heads' })).rejects.toThrow('Invalid snapshot ref');
+  await expect(snapshotWorktree(repo, { ref: 'refs/ohpichamber/runs/../heads' })).rejects.toThrow('Invalid snapshot ref');
  });
 
 });
@@ -5320,7 +5320,7 @@ describe('worktree archives', () => {
    return scopes.get(key);
   };
   await register(repo);
-  const service = createOpenChamberSessionService({
+  const service = createOhPiChamberSessionService({
    service: { getState: () => ({ phase: 'ready' }), request: async () => { throw new Error('Unexpected native session operation'); } }, agentScopeStore: owner.agentScopeStore,
    resolveWorkspaceDirectory: async (cwd) => { try { return scopes.get(pathKey(fs.realpathSync(cwd))) ?? null; } catch { return scopes.get(pathKey(cwd)) ?? null; } },
    resolveWorkspaceScope: (id) => owner.agentScopeStore.getWorkspace(id),
@@ -5419,7 +5419,7 @@ describe('worktree archives', () => {
   const fingerprint = { head: 'h', tree: 't', index: 'i', unmerged: 'u', status: 's', conflicts: false };
   const malformed = JSON.stringify({ ...fingerprint, conflicts: 'not-a-boolean' });
   const binding = {
-   archiveRef: 'refs/openchamber-archive/a1', snapshotCommit: 'deadbeef', phase: 'finalizing', revision: 3,
+   archiveRef: 'refs/ohpichamber-archive/a1', snapshotCommit: 'deadbeef', phase: 'finalizing', revision: 3,
    sessions: [], expectedFingerprint: malformed, restoreCasCompleted: 1,
   };
   const owner = { key: { hostProjectId: 'host', archiveId: 'a1' }, claimId: 'claim', binding };
@@ -5888,8 +5888,8 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
  it('warns about a failed instance disposal and still removes the worktree', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
-  process.env.OPENCHAMBER_DATA_DIR = createTempDir();
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = createTempDir();
 
   try {
    const repo = createTempDir();
@@ -5926,9 +5926,9 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
    }
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -5936,8 +5936,8 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
  it('never disposes the primary workspace', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
-  process.env.OPENCHAMBER_DATA_DIR = createTempDir();
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = createTempDir();
 
   try {
    const repo = createTempDir();
@@ -5954,9 +5954,9 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
    expect(disposeInstance).not.toHaveBeenCalled();
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -6003,8 +6003,8 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
  it('releases the worktree instance again before retrying a busy removal', async () => {
   if (!canRunGit() || process.platform === 'win32' || process.getuid?.() === 0) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
-  process.env.OPENCHAMBER_DATA_DIR = createTempDir();
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = createTempDir();
   const platform = Object.getOwnPropertyDescriptor(process, 'platform');
 
   try {
@@ -6039,9 +6039,9 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
   } finally {
    Object.defineProperty(process, 'platform', platform);
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -6049,8 +6049,8 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
  it('holds requests for the worktree folders from the release until the removal settles', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
-  process.env.OPENCHAMBER_DATA_DIR = createTempDir();
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = createTempDir();
 
   try {
    const repo = createTempDir();
@@ -6084,9 +6084,9 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
    await expect(waitForWorktreeRemoval(created.path)).resolves.toBeUndefined();
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -6094,8 +6094,8 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
  it('disposes the registered worktree instance before git removes the directory', async () => {
   if (!canRunGit()) return;
 
-  const previousXdgDataHome = process.env.OPENCHAMBER_DATA_DIR;
-  process.env.OPENCHAMBER_DATA_DIR = createTempDir();
+  const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = createTempDir();
 
   try {
    const repo = createTempDir();
@@ -6129,9 +6129,9 @@ describe.runIf(canRunGit())('continuing a conflicted rebase or merge', () => {
    expect(fs.existsSync(created.path)).toBe(false);
   } finally {
    if (previousXdgDataHome === undefined) {
-    delete process.env.OPENCHAMBER_DATA_DIR;
+    delete process.env.OHPICHAMBER_DATA_DIR;
    } else {
-    process.env.OPENCHAMBER_DATA_DIR = previousXdgDataHome;
+    process.env.OHPICHAMBER_DATA_DIR = previousXdgDataHome;
    }
   }
  });
@@ -7767,7 +7767,7 @@ describe('git environment through simple-git', () => {
    GIT_EDITOR: 'vim',
    PAGER: 'less',
    GIT_PAGER: 'less',
-   GIT_SSH_COMMAND: 'ssh -i /tmp/openchamber-test-key -o IdentitiesOnly=yes',
+   GIT_SSH_COMMAND: 'ssh -i /tmp/ohpichamber-test-key -o IdentitiesOnly=yes',
    GIT_ASKPASS: '/usr/bin/true',
    SSH_ASKPASS: '/usr/bin/true',
    GIT_SSH: '/usr/bin/ssh',
@@ -7780,9 +7780,9 @@ describe('git environment through simple-git', () => {
    GIT_CONFIG_GLOBAL: os.devNull,
    GIT_CONFIG_SYSTEM: os.devNull,
    GIT_CONFIG_COUNT: '1',
-   GIT_CONFIG_KEY_0: 'openchamber.test',
+   GIT_CONFIG_KEY_0: 'ohpichamber.test',
    GIT_CONFIG_VALUE_0: 'from-server',
-   GIT_CONFIG_PARAMETERS: "'openchamber.parameter'='from-server'",
+   GIT_CONFIG_PARAMETERS: "'ohpichamber.parameter'='from-server'",
    GIT_INHERITED_FLAG: 'from-server',
   };
   // Git itself hands hooks GIT_EDITOR=: when a commit message needs no editor.
@@ -8011,7 +8011,7 @@ describe('worktree task titles', () => {
 
 describe.runIf(canRunGit())('getRangeFileVersions', () => {
  it('reads a binary file at the merge base and at the head, untouched', async () => {
-  const repository = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-range-versions-'));
+  const repository = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-range-versions-'));
   const run = (...args) => execFileSync('git', args, { cwd: repository });
   run('init', '-q', '-b', 'main');
   run('config', 'user.email', 't@t');
@@ -8031,7 +8031,7 @@ describe.runIf(canRunGit())('getRangeFileVersions', () => {
  });
 
  it('finds a renamed file under its old name on the base side', async () => {
-  const repository = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-range-rename-'));
+  const repository = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-range-rename-'));
   const run = (...args) => execFileSync('git', args, { cwd: repository });
   run('init', '-q', '-b', 'main');
   run('config', 'user.email', 't@t');
@@ -8057,7 +8057,7 @@ describe.runIf(canRunGit())('getRangeFileVersions', () => {
  });
 
  it('reads a rename inside a subfolder, past a file of the old name at the root', async () => {
-  const repository = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-range-subfolder-')));
+  const repository = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-range-subfolder-')));
   const run = (...args) => execFileSync('git', args, { cwd: repository });
   run('init', '-q', '-b', 'main');
   run('config', 'user.email', 't@t');

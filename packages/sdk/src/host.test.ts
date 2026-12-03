@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { OPENCHAMBER_SDK_API_VERSION, OPENCHAMBER_SDK_CHANNEL } from './api-version.ts';
+import { OHPICHAMBER_SDK_API_VERSION, OHPICHAMBER_SDK_CHANNEL } from './api-version.ts';
 import { connectHost as createHost, HostRequestError, type HostClient, type HostClientOptions, type HostFrame } from './host.ts';
 import {
   GUEST_ATTACH_TITLE_MAX,
@@ -30,8 +30,8 @@ const connectHost = (options: HostClientOptions): HostClient => {
 const pointerEvent = (type: 'pointerover' | 'pointerout'): Event => Object.assign(new Event(type), { pointerType: 'mouse', relatedTarget: null });
 
 const ready: HostMessage = {
-  channel: OPENCHAMBER_SDK_CHANNEL,
-  v: OPENCHAMBER_SDK_API_VERSION,
+  channel: OHPICHAMBER_SDK_CHANNEL,
+  v: OHPICHAMBER_SDK_API_VERSION,
   type: 'ready',
   payload: {
     theme: {
@@ -97,7 +97,7 @@ describe('connectHost', () => {
     expect(frame.posted.map((message) => message.type)).toEqual(['hello', 'request']);
     const request = frame.posted.find((message) => message.type === 'request');
     if (!request || request.type !== 'request') throw new Error('Expected queued request');
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: request.id, ok: true, payload: { status: 204, body: '' } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: request.id, ok: true, payload: { status: 204, body: '' } });
     await expect(pending).resolves.toEqual({ status: 204, body: '' });
     host.dispose();
   });
@@ -134,9 +134,9 @@ describe('connectHost', () => {
     const host = connectHost({ target: frame, acceptSource: () => true });
     const events: string[] = [];
     host.onPopoverClosed((event) => events.push(`${event.id}:${event.reason}`));
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'popover-closed', payload: { id: 'preview-1', reason: 'escape' } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'popover-closed', payload: { id: 'preview-1', reason: 'escape' } });
     host.dispose();
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'popover-closed', payload: { id: 'preview-1', reason: 'closed' } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'popover-closed', payload: { id: 'preview-1', reason: 'closed' } });
     expect(events).toEqual(['preview-1:escape']);
   });
   test('toast options are sent as data and resolve on display acknowledgement', async () => {
@@ -147,7 +147,7 @@ describe('connectHost', () => {
     const request = frame.posted.at(-1);
     if (!request || request.type !== 'toast') throw new Error('Expected toast');
     expect(request.payload).toEqual({ kind: 'success', message: 'Result', copy: { text: '  original\n' }, dismiss: true, persistent: true });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: request.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: request.id, ok: true });
     await pending;
     host.dispose();
   });
@@ -174,14 +174,14 @@ describe('connectHost', () => {
     const legacyRequest = frame.posted.at(-1);
     if (!legacyRequest || legacyRequest.type !== 'storage') throw new Error('Expected storage request');
     expect(legacyRequest.payload).toEqual({ op: 'get', key: 'saved' });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: legacyRequest.id, ok: true, payload: { storage: true, op: 'get', found: false } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: legacyRequest.id, ok: true, payload: { storage: true, op: 'get', found: false } });
     await expect(legacy).resolves.toBeUndefined();
     const explicitInstance = host.storage.keys({ scope: 'instance' });
     await frame.flush();
     const instanceRequest = frame.posted.at(-1);
     if (!instanceRequest || instanceRequest.type !== 'storage') throw new Error('Expected storage request');
     expect(instanceRequest.payload).toEqual({ op: 'keys' });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: instanceRequest.id, ok: true, payload: { storage: true, op: 'keys', keys: [] } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: instanceRequest.id, ok: true, payload: { storage: true, op: 'keys', keys: [] } });
     await expect(explicitInstance).resolves.toEqual([]);
     await expect(host.storage.get('saved', { scope: 'device' })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
     expect(frame.posted.filter((message) => message.type === 'storage')).toHaveLength(2);
@@ -200,7 +200,7 @@ describe('connectHost', () => {
     const request = frame.posted.at(-1);
     if (!request || request.type !== 'storage') throw new Error('Expected storage request');
     expect(request.payload).toEqual({ op: 'set', key: 'saved', value: { enabled: true }, scope: 'device' });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: request.id, ok: true, payload: { storage: true, op: 'set' } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: request.id, ok: true, payload: { storage: true, op: 'set' } });
     await pending;
     host.dispose();
   });
@@ -220,11 +220,11 @@ describe('connectHost', () => {
     const request = frame.posted.at(-1);
     if (!request || request.type !== 'status-controls') throw new Error('Expected status controls request');
     expect(request.payload).toEqual({ controls: [{ kind: 'button', id: 'refresh', label: 'Refresh' }] });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: request.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: request.id, ok: true });
     await pending;
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'status-control-event', payload: { id: 'refresh' } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'status-control-event', payload: { id: 'refresh' } });
     remove();
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'status-control-event', payload: { id: 'refresh' } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'status-control-event', payload: { id: 'refresh' } });
     expect(events).toEqual(['refresh']);
     host.dispose();
   });
@@ -251,7 +251,7 @@ describe('connectHost', () => {
   });
 
   const action: HostMessage = {
-    channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'action', id: 'action-1',
+    channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'action', id: 'action-1',
     payload: { kind: 'message', action: 'count', sessionId: 's1', sessionTitle: 'Session', directory: '/repo', messageId: 'm1', role: 'assistant', text: 'Hello' },
   };
 
@@ -267,9 +267,9 @@ describe('connectHost', () => {
     const toast = frame.posted.find((message) => message.type === 'toast');
     if (!toast || toast.type !== 'toast') throw new Error('Expected toast');
     expect(frame.posted.some((message) => message.type === 'action-result')).toBe(false);
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: toast.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: toast.id, ok: true });
     await frame.flush();
-    expect(frame.posted.at(-1)).toEqual({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'action-result', id: 'action-1', payload: { ok: true } });
+    expect(frame.posted.at(-1)).toEqual({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'action-result', id: 'action-1', payload: { ok: true } });
     host.dispose();
   });
 
@@ -314,9 +314,9 @@ describe('connectHost', () => {
     await guest.flush();
     const call = guest.posted.at(-1);
     if (call?.type !== 'workspace-subscribe') throw new Error('Expected subscription');
-    await guest.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'workspace',
+    await guest.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'workspace',
       payload: { subscriptionId: call.payload.subscriptionId, snapshot: { kind: 'projects', state: 'loading', projects: [] } } });
-    await guest.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: call.id, ok: true });
+    await guest.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: call.id, ok: true });
     const stop = await subscription;
     expect(seen).toEqual(['loading']);
     stop();
@@ -329,7 +329,7 @@ describe('connectHost', () => {
     await guest.flush();
     const next = guest.posted.at(-1);
     if (next?.type !== 'workspace-subscribe') throw new Error('Expected subscription');
-    await guest.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: next.id, ok: false, code: 'NOT_GRANTED', error: 'Not allowed' });
+    await guest.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: next.id, ok: false, code: 'NOT_GRANTED', error: 'Not allowed' });
     await refusedResult;
     host.dispose();
     await expect(host.listProjects()).rejects.toMatchObject({ code: 'HOST_UNAVAILABLE' });
@@ -353,8 +353,8 @@ describe('connectHost', () => {
     const accepted = frame.connect(parentSource);
     await frame.flush();
     expect(frame.posted.at(-1)).toMatchObject({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'hello',
     });
     const seen: string[] = [];
@@ -382,7 +382,7 @@ describe('connectHost', () => {
 
     const accepted = frame.connect(allowedSource);
     await frame.flush();
-    expect(frame.posted.at(-1)).toMatchObject({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'hello' });
+    expect(frame.posted.at(-1)).toMatchObject({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'hello' });
     const seen: string[] = [];
     host.onReady((context) => seen.push(context.directory ?? ''));
     await frame.receiveOn(accepted, ready);
@@ -396,7 +396,7 @@ describe('connectHost', () => {
     const host = connectHost({ target: guest, acceptSource: () => true });
     expect(guest.windowPosted).toHaveLength(0);
     await guest.flush();
-    expect(guest.posted.at(0)).toMatchObject({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'hello' });
+    expect(guest.posted.at(0)).toMatchObject({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'hello' });
     const seen: string[] = [];
     host.onReady((context) => {
       seen.push(context.directory ?? '');
@@ -446,8 +446,8 @@ describe('connectHost', () => {
       seen.push(session?.title ?? null);
     });
     await guest.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'session',
       payload: { session: { id: 'ses-2', title: 'Later' } },
     });
@@ -466,7 +466,7 @@ describe('connectHost', () => {
     const updated = { ...initial, context: null, tokens: { ...usage, output: 40 } };
     guest.dispatchWindow(new MessageEvent('message', { data: { ...ready, type: 'session', payload: { session: updated } } }));
     expect(seen).toEqual([initial]);
-    await guest.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'session', payload: { session: updated } });
+    await guest.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'session', payload: { session: updated } });
     expect(seen).toEqual([initial, updated]);
     const replayed: Array<SessionSnapshot | null> = [];
     host.onSession((session) => { replayed.push(session); });
@@ -487,8 +487,8 @@ describe('connectHost', () => {
     expect(seen).toEqual(['DEMO-1']);
 
     await guest.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'item',
       payload: { item: null },
     });
@@ -521,14 +521,14 @@ describe('connectHost', () => {
     const host = connectHost({ target: guest, acceptSource: () => true });
     await guest.receive(ready);
     await guest.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'directory',
       payload: { directory: '/other' },
     });
     await guest.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'session',
       payload: { session: { id: 'ses-9', title: 'Later' } },
     });
@@ -558,8 +558,8 @@ describe('connectHost', () => {
     expect(seen).toEqual(['ses-1:completed']);
 
     await guest.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'session-lifecycle',
       payload: { sessionId: 'ses-1', phase: 'started' },
     });
@@ -594,8 +594,8 @@ describe('connectHost', () => {
     }
 
     await guest.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'result',
       id: request.id,
       ok: true,
@@ -633,8 +633,8 @@ describe('connectHost', () => {
       throw new Error('expected clipboard-write and compose');
     }
 
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: writeRequest.id, ok: true });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: composeRequest.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: writeRequest.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: composeRequest.id, ok: true });
     await Promise.all([write, compose]);
     host.dispose();
   });
@@ -656,8 +656,8 @@ describe('connectHost', () => {
       throw new Error('expected attach and close');
     }
 
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: attachRequest.id, ok: true });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: closeRequest.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: attachRequest.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: closeRequest.id, ok: true });
     await Promise.all([attach, close]);
     host.dispose();
   });
@@ -678,7 +678,7 @@ describe('connectHost', () => {
       throw new Error('expected attach');
     }
     expect(attachRequest.payload.title).toHaveLength(GUEST_ATTACH_TITLE_MAX);
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: attachRequest.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: attachRequest.id, ok: true });
     await attach;
     host.dispose();
   });
@@ -705,7 +705,7 @@ describe('connectHost', () => {
       author: 'ada',
       branches: { head: 'feature', base: 'main' },
     });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: attachRequest.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: attachRequest.id, ok: true });
     await attach;
     host.dispose();
   });
@@ -728,8 +728,8 @@ describe('connectHost', () => {
     }
     expect(posted.payload.worktree).toBe(true);
     await frame.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'result',
       id: posted.id,
       ok: true,
@@ -757,14 +757,14 @@ describe('connectHost', () => {
     }
     expect(promptRequest.payload).toEqual({ text: 'Fix the login', send: true });
     await frame.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'result',
       id: promptRequest.id,
       ok: true,
       payload: { sent: 'sent' },
     });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: linkRequest.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: linkRequest.id, ok: true });
     expect(await prompt).toEqual({ sent: 'sent' });
     await link;
     host.dispose();
@@ -783,8 +783,8 @@ describe('connectHost', () => {
       throw new Error('expected prompt');
     }
     await frame.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'result',
       id: posted.id,
       ok: false,
@@ -830,8 +830,8 @@ describe('connectHost', () => {
       throw new Error('expected request');
     }
     await frame.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'result',
       id: posted.id,
       ok: true,
@@ -853,7 +853,7 @@ describe('connectHost', () => {
       if (posted?.type !== type || !('id' in posted)) {
         throw new Error(`expected ${type}`);
       }
-      await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: posted.id, ok: true, payload });
+      await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: posted.id, ok: true, payload });
       return posted;
     };
     const read = host.readFile('README.md');
@@ -890,7 +890,7 @@ describe('connectHost', () => {
       if (posted?.type !== 'generate') {
         throw new Error('expected generate');
       }
-      await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: posted.id, ok: true, payload });
+      await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: posted.id, ok: true, payload });
       return posted;
     };
     const generated = host.generate({ prompt: '  Summarize this  ', system: 'Be brief', maxOutputTokens: 99_999 });
@@ -943,8 +943,8 @@ describe('connectHost', () => {
       throw new Error('expected request');
     }
     await frame.receive({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'result',
       id: posted.id,
       ok: false,
@@ -969,8 +969,8 @@ describe('connectHost', () => {
 
 describe('connectHost resolve and badge', () => {
   const resolveMessage = (id: string, command: string, args: string): HostMessage => ({
-    channel: OPENCHAMBER_SDK_CHANNEL,
-    v: OPENCHAMBER_SDK_API_VERSION,
+    channel: OHPICHAMBER_SDK_CHANNEL,
+    v: OHPICHAMBER_SDK_API_VERSION,
     type: 'resolve',
     id,
     payload: { command, args },
@@ -1095,14 +1095,14 @@ describe('connectHost resolve and badge', () => {
     const call = frame.posted.at(-1);
     if (call?.type !== 'shells-subscribe') throw new Error('Expected subscription');
     expect(call.payload.scope).toEqual({ kind: 'session', sessionId: 'ses_1' });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'shells', payload: { subscriptionId: call.payload.subscriptionId, snapshot: { kind: 'shells', scope: { kind: 'session', sessionId: 'ses_1' }, shells: [], ended: [] } } });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: call.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'shells', payload: { subscriptionId: call.payload.subscriptionId, snapshot: { kind: 'shells', scope: { kind: 'session', sessionId: 'ses_1' }, shells: [], ended: [] } } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: call.id, ok: true });
     const stop = await subscription;
     expect(seen).toEqual(['session']);
     stop();
     await frame.flush();
     expect(frame.posted.at(-1)?.type).toBe('shells-unsubscribe');
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'shells', payload: { subscriptionId: call.payload.subscriptionId, snapshot: { kind: 'shells', scope: { kind: 'session', sessionId: 'ses_1' }, shells: [], ended: [] } } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'shells', payload: { subscriptionId: call.payload.subscriptionId, snapshot: { kind: 'shells', scope: { kind: 'session', sessionId: 'ses_1' }, shells: [], ended: [] } } });
     expect(seen).toEqual(['session']);
 
     const outputPromise = host.readShellOutput('sh_1', { cursor: 10, tailBytes: 1024 });
@@ -1110,14 +1110,14 @@ describe('connectHost resolve and badge', () => {
     const outputCall = frame.posted.at(-1);
     if (outputCall?.type !== 'shell-output') throw new Error('Expected output call');
     expect(outputCall.payload).toEqual({ shellId: 'sh_1', cursor: 10, tailBytes: 1024 });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: outputCall.id, ok: true, payload: { output: 'tick', cursor: 14, skipped: false } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: outputCall.id, ok: true, payload: { output: 'tick', cursor: 14, skipped: false } });
     await expect(outputPromise).resolves.toEqual({ output: 'tick', cursor: 14, skipped: false });
 
     const stopPromise = host.stopShell('sh_1');
     await frame.flush();
     const stopCall = frame.posted.at(-1);
     if (stopCall?.type !== 'shell-stop') throw new Error('Expected stop call');
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: stopCall.id, ok: true, payload: { stopped: true } });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: stopCall.id, ok: true, payload: { stopped: true } });
     await expect(stopPromise).resolves.toEqual({ stopped: true });
 
     await expect(host.readShellOutput('')).rejects.toMatchObject({ code: 'HOST_REJECTED' });
@@ -1132,14 +1132,14 @@ describe('connectHost resolve and badge', () => {
     const globalCall = frame.posted.at(-1);
     if (globalCall?.type !== 'shells-subscribe') throw new Error('Expected subscription');
     expect(globalCall.payload.scope).toEqual({ kind: 'global' });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: globalCall.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: globalCall.id, ok: true });
     await globalSubscription;
     const projectSubscription = host.onRunningShells({ kind: 'project', projectId: 'p1' }, () => {});
     await frame.flush();
     const projectCall = frame.posted.at(-1);
     if (projectCall?.type !== 'shells-subscribe') throw new Error('Expected subscription');
     expect(projectCall.payload.scope).toEqual({ kind: 'project', projectId: 'p1' });
-    await frame.receive({ channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'result', id: projectCall.id, ok: true });
+    await frame.receive({ channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'result', id: projectCall.id, ok: true });
     await projectSubscription;
     await expect(host.onRunningShells({ kind: 'project', projectId: '' }, () => {})).rejects.toMatchObject({ code: 'HOST_REJECTED' });
     await expect(host.onRunningShells({ kind: 'session', sessionId: ' ' }, () => {})).rejects.toMatchObject({ code: 'HOST_REJECTED' });
@@ -1164,7 +1164,7 @@ describe('late generate results', () => {
   const failed = { request: { prompt: 'Again' }, ok: false as const, code: 'MODEL_FAILED' as const, error: 'The Small Model could not complete this request.' };
   const supporting: HostMessage = { ...ready, payload: { ...ready.payload, features: { lateGenerateResults: true } } };
   const lateMessage = (payload: typeof late | typeof failed): HostMessage => ({
-    channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION, type: 'generate-late', payload,
+    channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION, type: 'generate-late', payload,
   });
   const listens = (frame: MessageChannelFrame) => frame.posted.filter((message) => message.type === 'generate-late-listen').length;
 
@@ -1244,7 +1244,7 @@ describe('openMicrophone', () => {
     const parent = guest;
     const host = connectHost({ target: guest, acceptSource: () => true });
     await guest.receive(microphoneReady);
-    const envelope = { channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION } as const;
+    const envelope = { channel: OHPICHAMBER_SDK_CHANNEL, v: OHPICHAMBER_SDK_API_VERSION } as const;
     const deliver = (data: HostMessage) => guest.receive(data);
     const answer = (id: string, outcome: { ok: true } | { ok: false; error: string; code: 'DENIED' }) => deliver(
       outcome.ok ? { ...envelope, type: 'result', id, ok: true, payload: { opened: true } } : { ...envelope, type: 'result', id, ...outcome },

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { SourceControlReadContext } from '@openchamber/ui/lib/api/types';
-import type { RuntimeFetchOptions } from '@openchamber/ui/lib/runtime-fetch';
+import type { SourceControlReadContext } from '@ohpichamber/ui/lib/api/types';
+import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import { createWebSourceControlAPI } from './source-control';
-import { sourceControlProviderListSchema } from '@openchamber/ui/lib/source-control/providers/descriptor';
+import { sourceControlProviderListSchema } from '@ohpichamber/ui/lib/source-control/providers/descriptor';
 import { BUILT_IN_SOURCE_CONTROL_PROVIDERS } from './source-control-providers';
 
 // The fallback is the published shape; the UI reads it through its schema.

@@ -2,8 +2,8 @@ import path from 'node:path';
 import { stat } from 'node:fs/promises';
 import { DateTime } from 'luxon';
 import { z } from 'zod';
-import { CapturedSendOptionsSchema, PromptRequestSchema, SessionCreateAckSchema } from '@openchamber/agent-contract';
-import type { CapturedSendOptions, PromptRequest, SessionControlAck, SessionCreateAck, SessionSnapshot, Run } from '@openchamber/agent-contract';
+import { CapturedSendOptionsSchema, PromptRequestSchema, SessionCreateAckSchema } from '@ohpichamber/agent-contract';
+import type { CapturedSendOptions, PromptRequest, SessionControlAck, SessionCreateAck, SessionSnapshot, Run } from '@ohpichamber/agent-contract';
 import type { JsonValue } from '../shared/json-values.js';
 import type {
   DiscoveredLoop,

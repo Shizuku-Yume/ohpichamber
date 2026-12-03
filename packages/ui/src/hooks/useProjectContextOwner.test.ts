@@ -4,7 +4,7 @@ import { CHAT_DRAFT_PROJECT_ID } from '@/lib/chatDirectories';
 import { resolveProjectContextOwner } from './useProjectContextOwner';
 
 const projects = [
-  { id: 'openchamber', path: '/workspace/openchamber', label: 'OpenChamber' },
+  { id: 'ohpichamber', path: '/workspace/ohpichamber', label: 'OhPiChamber' },
 ];
 
 describe('resolveProjectContextOwner', () => {
@@ -13,7 +13,7 @@ describe('resolveProjectContextOwner', () => {
       projects,
       worktreesByProject: new Map(),
       directory: '/Users/test/.config/ohpichamber/chats/2026-08-27/session-a',
-      activeProjectId: 'openchamber',
+      activeProjectId: 'ohpichamber',
       chatDraftOpen: false,
       chatDraftTarget: 'project',
       chatsRoot: '/Users/test/.config/ohpichamber/chats',
@@ -29,21 +29,21 @@ describe('resolveProjectContextOwner', () => {
     const owner = resolveProjectContextOwner({
       projects,
       worktreesByProject: new Map([
-        ['/workspace/openchamber', [{
-          path: '/workspace/openchamber-feature',
-          projectDirectory: '/workspace/openchamber',
+        ['/workspace/ohpichamber', [{
+          path: '/workspace/ohpichamber-feature',
+          projectDirectory: '/workspace/ohpichamber',
           branch: 'feature',
           label: 'feature',
         }]],
       ]),
-      directory: '/workspace/openchamber-feature',
+      directory: '/workspace/ohpichamber-feature',
       activeProjectId: null,
       chatDraftOpen: false,
       chatDraftTarget: 'project',
       chatsRoot: '/Users/test/.config/ohpichamber/chats',
     });
 
-    expect(owner).toEqual({ id: 'openchamber', path: '/workspace/openchamber' });
+    expect(owner).toEqual({ id: 'ohpichamber', path: '/workspace/ohpichamber' });
   });
 
   test('returns null for a recognized directory that owns nothing, instead of borrowing the active project', () => {
@@ -51,7 +51,7 @@ describe('resolveProjectContextOwner', () => {
       projects,
       worktreesByProject: new Map(),
       directory: '/some/other/project',
-      activeProjectId: 'openchamber',
+      activeProjectId: 'ohpichamber',
       chatDraftOpen: false,
       chatDraftTarget: 'project',
       chatsRoot: '/Users/test/.config/ohpichamber/chats',
@@ -65,13 +65,13 @@ describe('resolveProjectContextOwner', () => {
       projects,
       worktreesByProject: new Map(),
       directory: null,
-      activeProjectId: 'openchamber',
+      activeProjectId: 'ohpichamber',
       chatDraftOpen: false,
       chatDraftTarget: 'project',
       chatsRoot: '/Users/test/.config/ohpichamber/chats',
     });
 
-    expect(owner).toEqual({ id: 'openchamber', path: '/workspace/openchamber' });
+    expect(owner).toEqual({ id: 'ohpichamber', path: '/workspace/ohpichamber' });
   });
 
   test('never falls back to the first project when the active project is unknown', () => {
@@ -96,13 +96,13 @@ describe('resolvePlanRequestOwner', () => {
     const { resolvePlanRequestOwner } = await import('./useProjectContextOwner');
     const other = { id: 'other', path: '/workspace/other', label: 'Other' };
     useProjectsStore.setState({ projects: [...projects, other] });
-    const openchamberId = resolveProjectContextId(projects[0]);
+    const ohpichamberId = resolveProjectContextId(projects[0]);
 
-    expect(resolvePlanRequestOwner('/workspace/openchamber/packages/ui', openchamberId))
-      .toEqual({ id: 'openchamber', path: '/workspace/openchamber' });
+    expect(resolvePlanRequestOwner('/workspace/ohpichamber/packages/ui', ohpichamberId))
+      .toEqual({ id: 'ohpichamber', path: '/workspace/ohpichamber' });
     // The agent named another project than the one its session works in.
-    expect(resolvePlanRequestOwner('/workspace/openchamber', resolveProjectContextId(other)))
+    expect(resolvePlanRequestOwner('/workspace/ohpichamber', resolveProjectContextId(other)))
       .toEqual({ id: 'other', path: '/workspace/other' });
-    expect(resolvePlanRequestOwner('/workspace/openchamber', 'path_unknown')).toBeNull();
+    expect(resolvePlanRequestOwner('/workspace/ohpichamber', 'path_unknown')).toBeNull();
   });
 });

@@ -251,7 +251,7 @@ async function fetchTunnelProvidersFromPort(port: number, fetchImpl = globalThis
     return null;
   }
   try {
-    const response = await fetchImpl(buildLocalUrl(port, '/api/openchamber/tunnel/providers'));
+    const response = await fetchImpl(buildLocalUrl(port, '/api/ohpichamber/tunnel/providers'));
     if (!response.ok) return null;
     const body = await response.json().catch(() => null);
     if (!body) return null;

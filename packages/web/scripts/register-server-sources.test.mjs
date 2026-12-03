@@ -8,7 +8,7 @@ import { expect, test } from 'vitest';
 test('Node source consumers resolve converted server modules through unchanged package imports', () => {
   const result = spawnSync(process.execPath, [
     '--import', new URL('./register-server-sources.mjs', import.meta.url).href,
-    '--conditions=openchamber-source', '--input-type=module', '-e', `
+    '--conditions=ohpichamber-source', '--input-type=module', '-e', `
       const { collectSshBufferDiagnostics } = await import('ohpichamber/server/lib/diagnostics/local-files.js');
       console.log(JSON.stringify(collectSshBufferDiagnostics({
         entries: [{ lines: ['[1781000000000] [INFO] Starting SSH connection'] }],

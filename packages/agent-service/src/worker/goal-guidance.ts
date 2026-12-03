@@ -1,7 +1,7 @@
 import type { ExtensionFactory } from '@oh-my-pi/pi-coding-agent/sdk';
 import type { ContextEvent } from '@oh-my-pi/pi-coding-agent/extensibility/extensions/types';
 
-export const GOAL_MISSION_NOTE_TYPE = 'openchamber-goal-mission-note';
+export const GOAL_MISSION_NOTE_TYPE = 'ohpichamber-goal-mission-note';
 
 export const GOAL_MISSION_NOTE = `<system-update>
 Goal mode runs autonomously: the user is away and is not reading progress updates. When a step is finished, start the next one in the same run. Decide open questions yourself with the most sensible default, note the choice, and go on. When one part needs the user, finish every other part first. Autonomy covers the objective's own work; leave out irreversible or outward-facing actions it does not ask for.

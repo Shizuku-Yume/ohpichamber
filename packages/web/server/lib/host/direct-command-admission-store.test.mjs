@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from './session-state.js';
-import { createOpenChamberSessionService } from '../openchamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 
 const options = {
   providerId: 'provider',
@@ -13,7 +13,7 @@ const options = {
   variant: 'variant',
   reasoningEffort: 'high',
 };
-const sharedRepoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-command-scope-'));
+const sharedRepoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-command-scope-'));
 const sharedAgentDir = path.join(sharedRepoDir, '.agents');
 fs.mkdirSync(sharedAgentDir, { recursive: true });
 const scopeFor = (sessionId) => ({
@@ -44,7 +44,7 @@ const steerAck = (sessionId, runId) => ({ sessionId, runId, acceptedAt: 101, mes
 const followUpAck = (sessionId, followUpId) => ({ sessionId, followUpId, acceptedAt: 102 });
 
 const fixtures = new Set();
-const makeHarness = async ({ dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-command-admission-')), nativeHandler } = {}) => {
+const makeHarness = async ({ dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-command-admission-')), nativeHandler } = {}) => {
   const state = createHostSessionState({ dataDir });
   await state.initialize();
   await state.agentScopeStore.ensureWorkspace({
@@ -64,7 +64,7 @@ const makeHarness = async ({ dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'op
     if (pathname.endsWith('/steer')) return steerAck('session-a', 'run-steered');
     return followUpAck('session-a', 'follow-up-1');
   });
-  const service = createOpenChamberSessionService({
+  const service = createOhPiChamberSessionService({
     agentScopeStore: state.agentScopeStore,
     service: {
       request: async (pathname, init = {}) => {

@@ -123,12 +123,12 @@ async function assertQuotePopoverBounds(client, url) {
 
 let chrome;
 try {
-  chrome = resolveChrome(process.env.OPENCHAMBER_TEST_CHROME);
+  chrome = resolveChrome(process.env.OHPICHAMBER_TEST_CHROME);
 } catch (error) {
-  if (process.env.OPENCHAMBER_TEST_CHROME) throw error;
+  if (process.env.OHPICHAMBER_TEST_CHROME) throw error;
 }
 test('saved quote comments stay on screen through repeated editing', {
-  skip: !chrome && 'Set OPENCHAMBER_TEST_CHROME to run the browser regression', timeout: 120_000,
+  skip: !chrome && 'Set OHPICHAMBER_TEST_CHROME to run the browser regression', timeout: 120_000,
 }, async () => {
   const fixture = await createQuotePopoverFixture();
   let browser;

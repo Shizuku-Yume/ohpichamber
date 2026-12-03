@@ -2,9 +2,9 @@
 
 ## Ownership
 
-Owns an agent waiting on its pull request (GitHub, GitHub Enterprise, or GitLab merge request). The agent calls the `openchamber` tool's `pr.watch` and continues or ends its turn — the call only subscribes; this module tracks the pull request even with no client window open and wakes the session with one synthetic message when an actionable change occurs.
+Owns an agent waiting on its pull request (GitHub, GitHub Enterprise, or GitLab merge request). The agent calls the `ohpichamber` tool's `pr.watch` and continues or ends its turn — the call only subscribes; this module tracks the pull request even with no client window open and wakes the session with one synthetic message when an actionable change occurs.
 
-Wiring: created in `server/runtime.ts`, passed to `openchamber-control/service.ts` as `prWatch` (`pr.watch` and `pr.unwatch`), attached to `tracked-items` (`setServerInterest` / `subscribe`), routes registered in `server-frame/feature-routes-runtime.ts`, and stopped by `server-frame/shutdown-runtime.ts`.
+Wiring: created in `server/runtime.ts`, passed to `ohpichamber-control/service.ts` as `prWatch` (`pr.watch` and `pr.unwatch`), attached to `tracked-items` (`setServerInterest` / `subscribe`), routes registered in `server-frame/feature-routes-runtime.ts`, and stopped by `server-frame/shutdown-runtime.ts`.
 
 ## Invariants
 
@@ -41,7 +41,7 @@ Once triggered, the watch ends (`pr.watch` must be called again for further wait
 
 Per-session wake delivery serializes (`delivering` / `deferred`), coalescing idle-event bursts over `QUIET_MS` (500 ms); a wake surfacing while delivery is in flight is deferred and runs when the current attempt finishes. `wake.commandKey` is minted and persisted before the first send attempt so a restart cannot double-send; `404` on `send` (or non-`RUN_NOT_FOUND` `404` on `steer`) drops the watch, other failures retry with exponential backoff (`2 s` doubling to `60 s`) and drop the watch after 8 failures (`MAX_DELIVERY_FAILURES`). When neither `send` nor `steer` can carry the wake (`RUN_ACTIVE` with no steer transport), the command key is cleared and delivery retries every `BUSY_RECHECK_MS` (5 s).
 
-The wake payload is a `synthetic` context (`<openchamber-pull-request url number>` envelope naming every event, including the merge-queue removal reason) sent through `sessionService`, recorded as a hidden synthetic user message so only the resulting agent turn appears in chat. For `checks-failed` and `activity`, a single `details: true` read populates up to 8 sanitized failed check names or newest commenter/reviewer logins, newest first (`<`, `>`, and newlines stripped); a failed details read delivers the wake without names. `session.deleted` drops the session's watch.
+The wake payload is a `synthetic` context (`<ohpichamber-pull-request url number>` envelope naming every event, including the merge-queue removal reason) sent through `sessionService`, recorded as a hidden synthetic user message so only the resulting agent turn appears in chat. For `checks-failed` and `activity`, a single `details: true` read populates up to 8 sanitized failed check names or newest commenter/reviewer logins, newest first (`<`, `>`, and newlines stripped); a failed details read delivers the wake without names. `session.deleted` drops the session's watch.
 
 ## Routes and events
 
@@ -50,7 +50,7 @@ The wake payload is a `synthetic` context (`<openchamber-pull-request url number
 | `GET /api/pr-watch` | `{ revision, watches[] }`: `sessionID`, `directory`, `url`, `number`, `title`, `status` (`unknown`, `pending`, `passed`, `failed`, `open`, `waking`), `startedAt` |
 | `DELETE /api/pr-watch/sessions/:sessionID` | Stops the session's watch without waking the session |
 
-Mutations broadcast `openchamber:pr-watch.updated` `{ revision, sessionID, watch: PublicPrWatch | null }` on the control stream. The UI projection lives in `packages/ui/src/sync/pr-watch.ts`.
+Mutations broadcast `ohpichamber:pr-watch.updated` `{ revision, sessionID, watch: PublicPrWatch | null }` on the control stream. The UI projection lives in `packages/ui/src/sync/pr-watch.ts`.
 
 ## Runtime parity
 

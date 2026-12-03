@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { keepsPinnedOutOfWork } from '@/lib/pinnedInWork';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { isSessionPinned } from '@/lib/sessionPins';

@@ -91,7 +91,7 @@ const PENDING_AUTHORIZATION_TTL_MS = 10 * 60_000;
 
 const LINEAR_BROKER_NOT_CONFIGURED = 'LINEAR_BROKER_NOT_CONFIGURED';
 const LINEAR_BROKER_NOT_CONFIGURED_MESSAGE =
-  'Linear sign-in needs an OAuth broker. Set OPENCHAMBER_LINEAR_BROKER_URL, or settings.json linearBrokerUrl.';
+  'Linear sign-in needs an OAuth broker. Set OHPICHAMBER_LINEAR_BROKER_URL, or settings.json linearBrokerUrl.';
 
 const pendingByState = new Map<string, PendingAuthorization>();
 const brokerPollsByState = new Map<string, Promise<LinearAuthorization | null>>();
@@ -224,7 +224,7 @@ export async function startAuthorization({ origin }: { origin?: string } = {}) {
   const clientId = getLinearClientId();
   if (!clientId) {
     throw new LinearOAuthError(
-      'Linear OAuth client not configured. Set OPENCHAMBER_LINEAR_CLIENT_ID.',
+      'Linear OAuth client not configured. Set OHPICHAMBER_LINEAR_CLIENT_ID.',
       'LINEAR_CLIENT_ID_MISSING',
     );
   }

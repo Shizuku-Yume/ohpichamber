@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 const packageFiles = [
-  { name: 'package.json', data: JSON.stringify({ name: 'folders-test', version: '1.0.0', openchamber: {
+  { name: 'package.json', data: JSON.stringify({ name: 'folders-test', version: '1.0.0', ohpichamber: {
     apiVersion: 1,
     contributes: { panel: { id: 'folders-test', name: 'Folders Test', icon: 'apps', entry: 'index.html' } },
   } }) },
@@ -33,7 +33,7 @@ const fixture = async () => {
   await Promise.all(packageFiles.map((file) => fs.writeFile(path.join(packageRoot, file.name), file.data)));
   const app = express();
   const onGuestsChanged = vi.fn();
-  registerGuestRoutes(app, { openchamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', onGuestsChanged });
+  registerGuestRoutes(app, { ohpichamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', onGuestsChanged });
   const row = async () => (await request(app).get('/api/guests').expect(200)).body.guests.find((guest) => guest.id === 'folders-test');
   return { app, root, packageRoot, onGuestsChanged, row };
 };

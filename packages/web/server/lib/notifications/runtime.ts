@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { SessionSchema, SessionSnapshotSchema } from '@openchamber/agent-contract';
-import type { CanonicalEvent, SessionSnapshot } from '@openchamber/agent-contract';
+import { SessionSchema, SessionSnapshotSchema } from '@ohpichamber/agent-contract';
+import type { CanonicalEvent, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { isEnterpriseMode } from '../enterprise-mode.js';
 import { parseCanonicalEvent } from '../event-stream/validated-event.js';
 import { redactGitText } from '../git/redaction.js';

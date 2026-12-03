@@ -7,7 +7,7 @@ const original = { window: globalThis.window, navigator: globalThis.navigator };
 const page = ({ onLine, origin, api, ssh, capacitor }: { onLine: boolean; origin: string; api?: string; ssh?: string; capacitor?: boolean }) => {
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { onLine } });
   Object.defineProperty(globalThis, 'window', { configurable: true, value: {
-    location: new URL(origin), __OPENCHAMBER_API_BASE_URL__: api, __OPENCHAMBER_SSH_FORWARD_API_URL__: ssh,
+    location: new URL(origin), __OHPICHAMBER_API_BASE_URL__: api, __OHPICHAMBER_SSH_FORWARD_API_URL__: ssh,
     Capacitor: capacitor ? { isNativePlatform: () => true } : undefined,
   } });
 };

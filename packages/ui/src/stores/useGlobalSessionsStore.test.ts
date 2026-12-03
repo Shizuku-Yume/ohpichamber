@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { Session, Subagent } from '@openchamber/agent-contract';
+import type { Session, Subagent } from '@ohpichamber/agent-contract';
 import { registerWorkspaceDirectory } from './globalSessions';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from './useGlobalSessionsStore';
 

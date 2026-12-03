@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { PROMPT_RECEIPT_RETENTION_MS, SessionReferenceError, SessionReferences } from './references.ts';
-import type { PromptReceipt } from '@openchamber/agent-contract';
+import type { PromptReceipt } from '@ohpichamber/agent-contract';
 
 const reference = (file: string) => ({ rootSessionId: 'sess_1', projectId: 'proj_1', workspaceId: 'ws_1', cwd: '/tmp/project', agentDirectory: '/tmp/project/.agent', sessionFile: file, displayPath: 'src/main.ts', createdAt: 1, updatedAt: 2 });
 

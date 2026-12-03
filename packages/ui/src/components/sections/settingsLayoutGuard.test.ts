@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ExtensionInventory } from '@openchamber/agent-contract';
+import type { ExtensionInventory } from '@ohpichamber/agent-contract';
 import { filterPluginCapabilities } from '@/components/sections/plugins/pluginCapabilities';
 
 /**
@@ -135,15 +135,15 @@ const NEUTRAL_WIDTH_TOKENS = new Set([
  */
 const RAW_FORM_EXEMPTIONS = new Map(Object.entries({
   // Hidden pickers / sliders with no shared primitive.
-  'openchamber/ThemeImportButton.tsx': {
+  'ohpichamber/ThemeImportButton.tsx': {
     tags: ['input'], inputTypes: ['file'],
     reason: 'hidden <input type="file"> theme file picker; no shared primitive exists',
   },
-  'openchamber/TunnelSettings.tsx': {
+  'ohpichamber/TunnelSettings.tsx': {
     tags: ['button', 'input'], inputTypes: ['file'],
     reason: 'managed-local <input type="file"> config picker and inline text-link toggles; no shared primitive',
   },
-  'openchamber/VoiceSettings.tsx': {
+  'ohpichamber/VoiceSettings.tsx': {
     tags: ['input'], inputTypes: ['range'],
     reason: '<input type="range"> sliders for speech rate/pitch/volume; the shared kit has no slider',
   },
@@ -263,11 +263,11 @@ const RAW_FORM_EXEMPTIONS = new Map(Object.entries({
     tags: ['button'],
     reason: 'inline access-note acknowledge link, not a form field',
   },
-  'openchamber/InstanceServiceUrls.tsx': {
+  'ohpichamber/InstanceServiceUrls.tsx': {
     tags: ['button'],
     reason: 'service-URL external-link chips, not form fields',
   },
-  'openchamber/WorktreeSectionContent.tsx': {
+  'ohpichamber/WorktreeSectionContent.tsx': {
     tags: ['button'],
     reason: 'worktree list-row action toggles, not form fields',
   },
@@ -384,7 +384,7 @@ const LABEL_EXEMPTIONS: ReadonlyArray<{ file: RegExp; reason: string }> = [
     reason: 'shared row primitive receives an already-translated label from the caller',
   },
   {
-    file: /(^|\/)openchamber\/(?:ModelCompactionSettings|InstanceServiceUrls)\.tsx$/,
+    file: /(^|\/)ohpichamber\/(?:ModelCompactionSettings|InstanceServiceUrls)\.tsx$/,
     reason: 'label resolves a t() call assigned to a named variable just above the row',
   },
   {
@@ -412,7 +412,7 @@ const LABEL_EXEMPTIONS: ReadonlyArray<{ file: RegExp; reason: string }> = [
     reason: 'feature flags are plugin-declared capability names, not translatable copy',
   },
   {
-    file: /(^|\/)openchamber\/PasskeySettings\.tsx$/,
+    file: /(^|\/)ohpichamber\/PasskeySettings\.tsx$/,
     reason: 'label renders user-supplied passkey.label entity data or inline rename Input',
   },
   {
@@ -1529,11 +1529,11 @@ describe('settings UX regression guards', () => {
 
   test('OmpResetCreditSettings disclosures start collapsed and UsagePage no longer renders reset rules', () => {
     const scanned = new Map(scanSections().map((entry) => [entry.file, entry.source]));
-    const resetsSource = scanned.get('openchamber/OmpResetCreditSettings.tsx');
+    const resetsSource = scanned.get('ohpichamber/OmpResetCreditSettings.tsx');
     const usageSource = scanned.get('usage/UsagePage.tsx');
     const providerSource = scanned.get('providers/CustomProviderForm.tsx');
     const advancedSource = scanned.get('providers/CustomProviderAdvancedSection.tsx');
-    expect(resetsSource, 'openchamber/OmpResetCreditSettings.tsx must be scanned').toBeDefined();
+    expect(resetsSource, 'ohpichamber/OmpResetCreditSettings.tsx must be scanned').toBeDefined();
     expect(usageSource, 'usage/UsagePage.tsx must be scanned').toBeDefined();
     expect(providerSource, 'providers/CustomProviderForm.tsx must be scanned').toBeDefined();
     expect(advancedSource, 'providers/CustomProviderAdvancedSection.tsx must be scanned').toBeDefined();
@@ -1804,13 +1804,13 @@ describe('settings layout guard', () => {
     expect(rawSelect.map((violation) => violation.rule)).toEqual(['W', 'W', 'W']);
 
     const cappedTabs = scanSource(
-      'openchamber/OmpSettingsPage.tsx',
+      'ohpichamber/OmpSettingsPage.tsx',
       '<SortableTabsStrip className="h-8 max-w-[28rem]" />',
     );
     expect(cappedTabs.map((violation) => violation.rule)).toEqual(['W']);
 
     const intrinsicTabs = scanSource(
-      'openchamber/OmpSettingsPage.tsx',
+      'ohpichamber/OmpSettingsPage.tsx',
       '<SortableTabsStrip className="flex-none max-w-full" />',
     );
     expect(intrinsicTabs).toEqual([]);
@@ -1908,11 +1908,11 @@ describe('settings layout guard', () => {
   test('sanctioned form widgets and lifecycle toasts pass rule F and M', () => {
     // A hidden file picker and a range slider have no shared primitive.
     expect(
-      scanSource('openchamber/ThemeImportButton.tsx', '<input type="file" className="hidden" />')
+      scanSource('ohpichamber/ThemeImportButton.tsx', '<input type="file" className="hidden" />')
         .filter((violation) => violation.rule === 'F'),
     ).toEqual([]);
     expect(
-      scanSource('openchamber/VoiceSettings.tsx', '<input type="range" />')
+      scanSource('ohpichamber/VoiceSettings.tsx', '<input type="range" />')
         .filter((violation) => violation.rule === 'F'),
     ).toEqual([]);
     // A lifecycle toast in a documented file does not count as save chrome.

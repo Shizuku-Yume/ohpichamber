@@ -1,4 +1,4 @@
-import type { ExtensionInventory, ExtensionKind } from '@openchamber/agent-contract';
+import type { ExtensionInventory, ExtensionKind } from '@ohpichamber/agent-contract';
 
 const BUNDLED_PROVIDER_ID = 'builtin-defaults';
 const OPENSSH_PROVIDER_ID = 'openssh-config';

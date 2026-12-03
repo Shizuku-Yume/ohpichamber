@@ -1,4 +1,4 @@
-import type { Message, Session } from '@openchamber/agent-contract';
+import type { Message, Session } from '@ohpichamber/agent-contract';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { loadMagicPrompts, type MagicPromptSnapshot } from '@/lib/magicPrompts';
 import {
@@ -274,7 +274,7 @@ const sendPlainMessage = async (
 
 const requestChatForceScrollBottom = (sessionId: string): void => {
   if (globalThis.window === undefined) return;
-  globalThis.window.dispatchEvent(new CustomEvent('openchamber:chat-force-scroll-bottom', {
+  globalThis.window.dispatchEvent(new CustomEvent('ohpichamber:chat-force-scroll-bottom', {
     detail: { sessionId },
   }));
 };

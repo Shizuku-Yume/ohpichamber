@@ -36,7 +36,7 @@ test('toasts an answer to a shared page from the control stream, and nothing els
   const unsubscribe = subscribeControlStreamSync(getRuntimeKey());
   try {
     const source = EventSourceFixture.instances.at(-1);
-    const emit = (properties: { kind: string; title: string; tag: string; sessionId?: string; directory?: string; toastOnly?: boolean }) => source?.onmessage?.({ data: JSON.stringify({ type: 'openchamber:notification', properties }) });
+    const emit = (properties: { kind: string; title: string; tag: string; sessionId?: string; directory?: string; toastOnly?: boolean }) => source?.onmessage?.({ data: JSON.stringify({ type: 'ohpichamber:notification', properties }) });
     emit({ kind: 'share-answer', title: 'Yulia answered “Schema”', tag: 'share-ses_1', sessionId: 'ses_1', directory: '/repo', toastOnly: true });
     emit({ kind: 'ready', title: 'Done', tag: 'ready-ses_1' });
     expect(toasts).toEqual(['Yulia answered “Schema”|share-ses_1']);

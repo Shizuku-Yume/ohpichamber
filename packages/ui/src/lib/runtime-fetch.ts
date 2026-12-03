@@ -39,7 +39,7 @@ const isNgrokHost = (hostname: string): boolean =>
 export const addRuntimeProxyHeaders = (url: string, headers: Headers): Headers => {
   try {
     if (isNgrokHost(new URL(url).hostname) && !headers.has('ngrok-skip-browser-warning')) {
-      headers.set('ngrok-skip-browser-warning', 'openchamber');
+      headers.set('ngrok-skip-browser-warning', 'ohpichamber');
     }
   } catch {
     // Relative and non-HTTP runtime paths do not need proxy-specific headers.
@@ -61,10 +61,10 @@ const appendRuntimeQuery = (url: URL, query?: RuntimeUrlQuery): void => {
 
 const hasDirectoryHeader = (headers: HeadersInit | undefined): boolean => {
   if (!headers) return false;
-  if (headers instanceof Headers) return headers.has('x-openchamber-directory');
+  if (headers instanceof Headers) return headers.has('x-ohpichamber-directory');
   const entries: Iterable<[string, string]> = Array.isArray(headers) ? headers : Object.entries(headers);
   for (const [key] of entries) {
-    if (key.toLowerCase() === 'x-openchamber-directory') return true;
+    if (key.toLowerCase() === 'x-ohpichamber-directory') return true;
   }
   return false;
 };
@@ -72,7 +72,7 @@ const hasDirectoryHeader = (headers: HeadersInit | undefined): boolean => {
 const withSpaceDirectory = (input: string | URL | Request, init: RequestInit, directory: string | null | undefined): RequestInit => {
   const spaceHeaders = spaceDirectoryHeaders(directory);
   if (spaceHeaders === null || hasDirectoryHeader(init.headers)) return init;
-  if (input instanceof Request && input.headers.has('x-openchamber-directory')) return init;
+  if (input instanceof Request && input.headers.has('x-ohpichamber-directory')) return init;
   const own: [string, string][] = !init.headers ? []
     : init.headers instanceof Headers ? Array.from(init.headers.entries())
       : Array.isArray(init.headers) ? (init.headers as [string, string][])
@@ -184,13 +184,13 @@ export const sanitizeHeadersForBrowser = (init?: HeadersInit): [string, string][
     if (shouldEncodeHeaderValue(key, value)) {
       entries.push([key, encodeURIComponent(value)]);
       dirty = true;
-      if (key.toLowerCase() === 'x-openchamber-directory') encodedDirectoryHint = true;
+      if (key.toLowerCase() === 'x-ohpichamber-directory') encodedDirectoryHint = true;
     } else {
       entries.push([key, value]);
     }
   }
   if (encodedDirectoryHint) {
-    entries.push(['x-openchamber-directory-encoding', 'uri']);
+    entries.push(['x-ohpichamber-directory-encoding', 'uri']);
   }
   return dirty ? entries : undefined;
 };
@@ -262,14 +262,14 @@ const resolveRuntimeFetchInput = (input: string | URL | Request, query?: Runtime
 const COALESCE_READ_PATH = /\/api\/(config|path|app\/agents|agent|project|command)(\b|\/|\?|$)/;
 const READ_COALESCE = new Map<string, Promise<Response>>();
 
-// Scope config reads by x-openchamber-directory, so coalescing includes that header.
+// Scope config reads by x-ohpichamber-directory, so coalescing includes that header.
 const coalesceReadKey = (method: string, url: string, hasSignal: boolean, headers: Headers): string | null => {
   if (hasSignal) return null;
   if (method !== 'GET') return null;
   if (url.includes('/event')) return null;
   if (url.includes('/api/config/settings')) return null;
   if (!COALESCE_READ_PATH.test(url)) return null;
-  return `GET ${url}\u0000${headers.get('x-openchamber-directory') ?? ''}`;
+  return `GET ${url}\u0000${headers.get('x-ohpichamber-directory') ?? ''}`;
 };
 
 type RuntimeRequestObserver = (request: { method: string; url: string; status: number | null; durationMs: number }) => void;

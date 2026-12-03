@@ -1,4 +1,4 @@
-import type { Message, Session, Subagent } from '@openchamber/agent-contract';
+import type { Message, Session, Subagent } from '@ohpichamber/agent-contract';
 
 const trimZeros = (value: string): string =>
 (value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import type { PrVisualSummary } from '@/stores/useGitHubPrStatusStore';
 import type { WorktreeMetadata } from '@/types/worktree';
 import {
@@ -26,14 +26,14 @@ const session = (sessionId: string, time: { created?: number; updated?: number }
   ...extra,
 });
 
-const inWork = (extra: Record<string, unknown> = {}): SessionMetadata => ({ openchamber: { work: { state: 'open', openedAt: 1 }, ...extra } });
+const inWork = (extra: Record<string, unknown> = {}): SessionMetadata => ({ ohpichamber: { work: { state: 'open', openedAt: 1 }, ...extra } });
 
 const facts = (value: Session, extra: Partial<OverviewSessionFacts> = {}): OverviewSessionFacts => ({
   session: value, activity: null, blocking: null, prs: [], prsPending: false, issues: [], worktreeDirty: null, ...extra,
 });
 
 const unread = (metadata: SessionMetadata | null = null): SessionMetadata => ({
-  ...(metadata ?? {}), openchamber: { ...(metadata?.openchamber ?? {}), workbench: { lastIdleAt: NOW } },
+  ...(metadata ?? {}), ohpichamber: { ...(metadata?.ohpichamber ?? {}), workbench: { lastIdleAt: NOW } },
 });
 const pr = (prState: string, visualState: string, mergeableState: string | null = null, checksState: string | null = null): PrVisualSummary => ({
   provider: 'github', number: 1, visualState, prState, draft: false, title: null, url: null, base: null, head: null,
@@ -77,10 +77,10 @@ describe('classifyOverviewSession', () => {
   });
 
   test('a failed run waits on the user; a successful one does not', () => {
-    const review = { metadata: unread({ openchamber: { kind: 'review' as const } }) };
+    const review = { metadata: unread({ ohpichamber: { kind: 'review' as const } }) };
     expect(classifyOverviewSession(facts(session('a', {}, { ...review, runtimeStatus: 'unavailable' })), on))
       .toMatchObject({ section: 'waiting', reason: 'error' });
-    expect(classifyOverviewSession(facts(session('a', {}, { metadata: { openchamber: { kind: 'review' as const } }, runtimeStatus: 'idle' })), on)).toBeNull();
+    expect(classifyOverviewSession(facts(session('a', {}, { metadata: { ohpichamber: { kind: 'review' as const } }, runtimeStatus: 'idle' })), on)).toBeNull();
   });
 
   test('a PR with a conflict or failed checks waits on the user', () => {

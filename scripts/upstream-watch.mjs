@@ -29,9 +29,9 @@
 //
 // Environment overrides exist so the test can exercise this script without a
 // live network; the real run needs none of them:
-//   UPSTREAM_WATCH_OPENCHAMBER_URL   upstream remote (default the baseline repository)
+//   UPSTREAM_WATCH_OHPICHAMBER_URL   upstream remote (default the baseline repository)
 //   UPSTREAM_WATCH_NPM_URL           registry document URL (default registry.npmjs.org)
-//   UPSTREAM_WATCH_CACHE_DIR         partial-clone cache (default <tmpdir>/openchamber-upstream-watch)
+//   UPSTREAM_WATCH_CACHE_DIR         partial-clone cache (default <tmpdir>/ohpichamber-upstream-watch)
 //   UPSTREAM_WATCH_GIT_TIMEOUT_MS    per-git-operation timeout (default 180000; github.com is slow from some networks)
 //   UPSTREAM_WATCH_NPM_TIMEOUT_MS    npm document timeout (default 30000)
 //   UPSTREAM_WATCH_RANGE_TIMEOUT_MS  offline range-computation timeout (default 30000)
@@ -257,7 +257,7 @@ const cloneMirror = ({ url, mirror, timeout }) => {
   }
 };
 
-// The body of the OpenChamber read, run once against a mirror that is known to
+// The body of the OhPiChamber read, run once against a mirror that is known to
 // exist. Any failure here — fetch, ls-remote, or a release range — throws, so
 // the caller decides whether a rebuild is warranted rather than reporting a
 // partial list as success.
@@ -283,7 +283,7 @@ const readReleasesFromMirror = ({ url, mirror, forkPointSha, gitTimeout, rangeTi
   });
 };
 
-export const fetchOpenChamberReleases = ({
+export const fetchOhPiChamberReleases = ({
   url,
   cacheDir,
   forkPointSha,
@@ -291,7 +291,7 @@ export const fetchOpenChamberReleases = ({
   rangeTimeout = DEFAULT_RANGE_TIMEOUT_MS,
 }) => {
   const root = path.join(cacheDir, mirrorKey(url));
-  const mirror = path.join(root, 'openchamber-partial.git');
+  const mirror = path.join(root, 'ohpichamber-partial.git');
   const lock = acquireLock(root, { staleAfterMs: gitTimeout });
   try {
     if (!existsSync(path.join(mirror, 'HEAD'))) {
@@ -380,7 +380,7 @@ export const readForkPoint = (baselineText) => {
   return { revision: upstream.revision, repository: upstream.repository, version: upstream.metadataVersion };
 };
 
-export const renderOpenChamber = ({ releases, ported, forkVersion }) => {
+export const renderOhPiChamber = ({ releases, ported, forkVersion }) => {
   const lines = [];
   lines.push(`OpenChamber releases after v${forkVersion} (fork point):`);
   if (releases.length === 0) {
@@ -458,21 +458,21 @@ export const run = async ({
   if (!baselinePath) throw new Error('Upstream baseline not found (.workflow/upstream-baseline.json or scripts/upstream-baseline.json)');
   const baseline = readForkPoint(readFileSync(baselinePath, 'utf8'));
   const pinned = readPinnedOmpVersion(readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const upstreamUrl = read('UPSTREAM_WATCH_OPENCHAMBER_URL') || baseline.repository;
+  const upstreamUrl = read('UPSTREAM_WATCH_OHPICHAMBER_URL') || baseline.repository;
   const npmUrl = read('UPSTREAM_WATCH_NPM_URL')
     || 'https://registry.npmjs.org/@oh-my-pi%2fpi-coding-agent';
-  const cacheDir = read('UPSTREAM_WATCH_CACHE_DIR') || path.join(tmpdir(), 'openchamber-upstream-watch');
+  const cacheDir = read('UPSTREAM_WATCH_CACHE_DIR') || path.join(tmpdir(), 'ohpichamber-upstream-watch');
 
   const failures = [];
   const ported = readPortedCommits({ root, timeout: rangeTimeout });
 
   // The two sources are independent; a slow github.com must not hold the npm
   // answer hostage, and a failed source must not erase the other's report.
-  const openchamberPromise = (async () => {
+  const ohpichamberPromise = (async () => {
     try {
       return {
         ok: true,
-        releases: fetchOpenChamberReleases({
+        releases: fetchOhPiChamberReleases({
           url: upstreamUrl, cacheDir, forkPointSha: baseline.revision, gitTimeout, rangeTimeout,
         }),
       };
@@ -488,13 +488,13 @@ export const run = async ({
     }
   })();
 
-  const [openchamber, npm] = await Promise.all([openchamberPromise, npmPromise]);
+  const [ohpichamber, npm] = await Promise.all([ohpichamberPromise, npmPromise]);
 
-  if (openchamber.ok) {
-    for (const line of renderOpenChamber({ releases: openchamber.releases, ported, forkVersion: baseline.version })) stdout(line);
+  if (ohpichamber.ok) {
+    for (const line of renderOhPiChamber({ releases: ohpichamber.releases, ported, forkVersion: baseline.version })) stdout(line);
   } else {
     failures.push(`OpenChamber releases (${upstreamUrl})`);
-    stderr(`upstream-watch: could not read OpenChamber releases from ${upstreamUrl}: ${describeError(openchamber.error)}`);
+    stderr(`upstream-watch: could not read OpenChamber releases from ${upstreamUrl}: ${describeError(ohpichamber.error)}`);
   }
 
   stdout('');

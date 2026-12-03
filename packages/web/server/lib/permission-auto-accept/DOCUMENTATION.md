@@ -26,10 +26,9 @@ Boolean entries (`true`/`false`) convert on first read (`true` becomes `safety` 
 
 ## Inheritance and defaults
 
-- New top-level sessions enroll once at creation in `permissionDefaultMode` (default `ask`); an explicit mode set by the creating flow wins.
-- Forks (carrying source session `parentSessionId`) and subagents inherit their nearest explicit ancestor mode through `parentSessionId` lineage and never enroll in `permissionDefaultMode`. A fork or session with no explicit ancestor resolves to `ask`.
-- An explicit policy on a session overrides inherited modes.
-- A failed lineage lookup returns unknown lineage without writing or caching a root, so a transient failure cannot block inheritance.
+- A session's mode is the nearest explicit mode in its `parentSessionId` lineage (its own first; forks and subagents inherit their ancestor's).
+- A lineage with no explicit mode that reaches a confirmed root follows the current `permissionDefaultMode` (default `ask`), read on every resolution and never written into the policy. Changing the default therefore applies at once to every session nobody set by hand; `onPermissionDefaultModeChanged` (settings runtime) posts `POST /internal/permission-mode/reconsider` so approvals already waiting are answered again.
+- An unknown parent (failed or missing lineage lookup), a lineage cycle, or an unreadable policy resolves to `ask` without caching a root, so a transient failure cannot block inheritance or grant a mode.
 
 ## Supervisor seam (`host-channel.ts`)
 
@@ -38,12 +37,12 @@ Because the supervisor is constructed before this runtime, `host-channel.ts` reg
 ## Routes and events
 
 - `GET /api/permission-auto-accept` returns `{ sessions, modes, revision }`, where `modes` holds the typed modes and `sessions` provides the boolean compatibility map (`isAutoAnsweringMode`).
-- `PUT /api/permission-auto-accept/sessions/:sessionId` takes `{ mode, directory? }` (or `{ enabled }` for boolean compatibility), persists the write, broadcasts `openchamber:permission-auto-accept.updated`, and pushes the mode to the Agent Service (`POST /internal/sessions/:sessionId/permission-mode`) so waiting approvals are reconsidered. Invalid modes return `400`.
+- `PUT /api/permission-auto-accept/sessions/:sessionId` takes `{ mode, directory? }` (or `{ enabled }` for boolean compatibility), persists the write, broadcasts `ohpichamber:permission-auto-accept.updated`, and pushes the mode to the Agent Service (`POST /internal/sessions/:sessionId/permission-mode`) so waiting approvals are reconsidered. Invalid modes return `400`.
 
 Events published:
 
-- `openchamber:permission-auto-accept.updated` — `{ sessions, modes, revision }`.
-- `openchamber:permission-auto-accept.left-for-user` — `{ permissionId, sessionId, directory }`, emitted once per held safety request so the UI can explain why an approval card appeared.
+- `ohpichamber:permission-auto-accept.updated` — `{ sessions, modes, revision }`.
+- `ohpichamber:permission-auto-accept.left-for-user` — `{ permissionId, sessionId, directory }`, emitted once per held safety request so the UI can explain why an approval card appeared.
 
 These routes use normal authenticated runtime auth and must never be added to browser URL-token allowlists.
 
@@ -55,4 +54,4 @@ Permission mode answers prompts; `tools.approvalMode` (OMP worker setting, defau
 
 ## Tests
 
-`runtime.test.js` covers restart persistence, legacy boolean conversion, default-mode enrollment, explicit overrides, ancestor inheritance, and notification outcomes.
+`runtime.test.js` covers restart persistence, legacy boolean conversion, the live default for sessions without an explicit mode, explicit overrides, ancestor inheritance, and notification outcomes.

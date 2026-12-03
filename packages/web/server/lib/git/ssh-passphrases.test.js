@@ -5,7 +5,7 @@ describe('Host SSH passphrase storage', () => {
   it('does not expose missing or malformed key values', async () => {
     for (const value of [{ type: 'key' }, { type: 'key', key: 42 }, { type: 'oauth', key: 'not-an-ssh-key' }]) {
       const store = createSshPassphraseStore({
-        list: async () => [{ id: 'ssh_one', integrationID: 'openchamber-git-ssh', value }],
+        list: async () => [{ id: 'ssh_one', integrationID: 'ohpichamber-git-ssh', value }],
         create: async () => {}, remove: async () => {},
       });
       expect(await store.read('ssh_one')).toBeNull();
@@ -21,7 +21,7 @@ describe('Host SSH passphrase storage', () => {
     });
     await store.create('ssh_one', 'fixture-passphrase');
     expect(entries).toEqual([{
-      id: 'ssh_one', integrationID: 'openchamber-git-ssh', label: 'Git SSH key',
+      id: 'ssh_one', integrationID: 'ohpichamber-git-ssh', label: 'Git SSH key',
       value: { type: 'key', key: 'fixture-passphrase' }, activate: false,
     }]);
     expect(await store.read('ssh_one')).toBe('fixture-passphrase');
@@ -30,8 +30,8 @@ describe('Host SSH passphrase storage', () => {
   it('reads and removes exact SSH credentials independently of provider accounts', async () => {
     const entries = [
       { id: 'provider', integrationID: 'openai', value: { type: 'key', key: 'provider-secret' } },
-      { id: 'ssh_one', integrationID: 'openchamber-git-ssh', value: { type: 'key', key: 'first' } },
-      { id: 'ssh_two', integrationID: 'openchamber-git-ssh', value: { type: 'key', key: 'second' } },
+      { id: 'ssh_one', integrationID: 'ohpichamber-git-ssh', value: { type: 'key', key: 'first' } },
+      { id: 'ssh_two', integrationID: 'ohpichamber-git-ssh', value: { type: 'key', key: 'second' } },
     ];
     const store = createSshPassphraseStore({ list: async () => entries,
       remove: async (id) => { entries.splice(entries.findIndex((entry) => entry.id === id), 1); } });
@@ -53,7 +53,7 @@ describe('Host SSH passphrase storage', () => {
     const empty = createSshPassphraseStore({ list: async () => [] });
     expect(await empty.read('missing')).toBeNull();
     const missingPassphrase = createSshPassphraseStore({ list: async () => [{
-      id: 'missing', integrationID: 'openchamber-git-ssh', value: { type: 'key' },
+      id: 'missing', integrationID: 'ohpichamber-git-ssh', value: { type: 'key' },
     }] });
     expect(await missingPassphrase.read('missing')).toBeNull();
   });

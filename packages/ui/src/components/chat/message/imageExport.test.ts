@@ -230,7 +230,7 @@ describe('turn image export', () => {
             expect(block?.querySelector('pre code span[style*="color"]')).not.toBeNull();
             expect(block?.querySelector('input')?.disabled).toBe(true);
             expect(block?.querySelector('button')?.disabled).toBe(true);
-            expect(block?.querySelector('img, video, source, [data-openchamber-file-ref]')).toBeNull();
+            expect(block?.querySelector('img, video, source, [data-ohpichamber-file-ref]')).toBeNull();
             expect(source.textContent).toContain('Before the block.');
             expect(source.textContent).toContain('After the block.');
             expect(document.querySelector('[data-markdown-content]')).toBeNull();

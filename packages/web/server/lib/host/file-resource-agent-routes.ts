@@ -1,4 +1,4 @@
-import * as C from '@openchamber/agent-contract';
+import * as C from '@ohpichamber/agent-contract';
 import type { ZodType } from 'zod';
 
 export interface FileResourceAgentRoute {

@@ -3,7 +3,7 @@ import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { archiveRun, renameRun } from '@/lib/multirun/runActions';
 import type { MultiRunSummary } from '@/lib/multirun/runs';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { leaveFinishedSessions } from '@/lib/sessionTabs';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';

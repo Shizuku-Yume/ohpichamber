@@ -1,14 +1,14 @@
 const CORE_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 /** `3.0.0` or `>=3.0.0`. Ranges beyond a floor are not accepted. */
-export const OPENCHAMBER_ENGINE_PATTERN = /^(>=)?\d+\.\d+\.\d+$/;
+export const OHPICHAMBER_ENGINE_PATTERN = /^(>=)?\d+\.\d+\.\d+$/;
 
-type OpenChamberVersionParts = {
+type OhPiChamberVersionParts = {
   major: number;
   minor: number;
   patch: number;
 };
 
-export const parseOpenChamberVersion = (value: string): OpenChamberVersionParts | null => {
+export const parseOhPiChamberVersion = (value: string): OhPiChamberVersionParts | null => {
   const core = String(value || '').trim().replace(/^v/i, '').split(/[-+]/)[0] ?? '';
   const match = CORE_VERSION.exec(core);
   if (!match) {
@@ -21,9 +21,9 @@ export const parseOpenChamberVersion = (value: string): OpenChamberVersionParts 
   };
 };
 
-export const compareOpenChamberVersions = (left: string, right: string): number => {
-  const a = parseOpenChamberVersion(left);
-  const b = parseOpenChamberVersion(right);
+export const compareOhPiChamberVersions = (left: string, right: string): number => {
+  const a = parseOhPiChamberVersion(left);
+  const b = parseOhPiChamberVersion(right);
   if (!a || !b) {
     return 0;
   }
@@ -33,29 +33,29 @@ export const compareOpenChamberVersions = (left: string, right: string): number 
 };
 
 /** Normalize `>=3.0.0` / `3.0.0` to the floor version string. */
-export const openChamberEngineMinimum = (engine: string): string | null => {
+export const ohPiChamberEngineMinimum = (engine: string): string | null => {
   const trimmed = engine.trim();
-  if (!OPENCHAMBER_ENGINE_PATTERN.test(trimmed)) {
+  if (!OHPICHAMBER_ENGINE_PATTERN.test(trimmed)) {
     return null;
   }
   const floor = trimmed.startsWith('>=') ? trimmed.slice(2) : trimmed;
-  return parseOpenChamberVersion(floor) ? floor : null;
+  return parseOhPiChamberVersion(floor) ? floor : null;
 };
 
 /**
- * True when this OpenChamber build is new enough for the guest's `engines.openchamber`.
+ * True when this OhPiChamber build is new enough for the guest's `engines.ohpichamber`.
  * Unknown host versions fail closed when an engine is declared.
  */
-export const hostMeetsOpenChamberEngine = (
+export const hostMeetsOhPiChamberEngine = (
   hostVersion: string,
   engine: string,
 ): boolean => {
-  const minimum = openChamberEngineMinimum(engine);
+  const minimum = ohPiChamberEngineMinimum(engine);
   if (!minimum) {
     return false;
   }
-  if (!parseOpenChamberVersion(hostVersion)) {
+  if (!parseOhPiChamberVersion(hostVersion)) {
     return false;
   }
-  return compareOpenChamberVersions(hostVersion, minimum) >= 0;
+  return compareOhPiChamberVersions(hostVersion, minimum) >= 0;
 };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Session, SessionMetadata } from '@openchamber/agent-contract';
+import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { getContextObligatoryMessages, withContextObligatoryMessage } from './contextObligatoryMessages';
 
 const sessionWith = (metadata: SessionMetadata): Session => ({
@@ -10,7 +10,7 @@ const sessionWith = (metadata: SessionMetadata): Session => ({
 
 describe('context obligatory metadata', () => {
   test('sorts pinned messages chronologically with deterministic ID ties', () => {
-    const session = sessionWith({ openchamber: { context_obligatory_messages: [
+    const session = sessionWith({ ohpichamber: { context_obligatory_messages: [
       { id: 'message_b', createdAt: 2, role: 'assistant' }, { id: 'message_a', createdAt: 2, role: 'user' }, { id: 'message_c', createdAt: 1, role: 'user' },
     ] } });
     expect(getContextObligatoryMessages(session).map((message) => message.id)).toEqual(['message_c', 'message_a', 'message_b']);
@@ -19,7 +19,7 @@ describe('context obligatory metadata', () => {
   test('pins and unpins one message without disturbing other metadata', () => {
     const message = { id: 'message_1', createdAt: 1, role: 'user' as const };
     const metadata = withContextObligatoryMessage({ notes: 'Keep' }, message, true);
-    expect(metadata).toEqual({ notes: 'Keep', openchamber: { context_obligatory_messages: [message] } });
-    expect(withContextObligatoryMessage(metadata, message, false)).toEqual({ notes: 'Keep', openchamber: { context_obligatory_messages: [] } });
+    expect(metadata).toEqual({ notes: 'Keep', ohpichamber: { context_obligatory_messages: [message] } });
+    expect(withContextObligatoryMessage(metadata, message, false)).toEqual({ notes: 'Keep', ohpichamber: { context_obligatory_messages: [] } });
   });
 });

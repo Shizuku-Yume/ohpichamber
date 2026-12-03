@@ -6,7 +6,7 @@ import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatch
 import { repositoryThread, workItem } from '@/lib/trackedItems/fromLinks';
 import { useFreshestSourceControlVisualSummaryForBranch } from '@/stores/useGitHubPrStatusStore';
 import { useTrackedIssueStates, useTrackedWorkItemStates } from '@/stores/useTrackedItemsStore';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { getPrStatusLabel } from '../prStatusLabel';
 import { buildSessionIssueItems } from '../sessions/sessionPrSummaries';
 import type { SidebarRefLink } from '../sessions/SidebarRefLinks';

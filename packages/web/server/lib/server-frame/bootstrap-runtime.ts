@@ -2,7 +2,7 @@ import type { registerNotificationRoutes as RegisterNotificationRoutes, Notifica
 import type { NotificationEmitRouteDependencies } from '../notifications/emit-route.js';
 import { directoryGate } from '../directory-reachability/gate.js';
 import { registerNotificationEmitRoutes } from '../notifications/emit-route.js';
-import type { registerOpenChamberRoutes as RegisterOpenChamberRoutes } from '../self-update/openchamber-routes.js';
+import type { registerOhPiChamberRoutes as RegisterOhPiChamberRoutes } from '../self-update/ohpichamber-routes.js';
 import type { registerTtsRoutes as RegisterTtsRoutes, TtsRoutesDependencies } from '../tts/routes.js';
 import type { createUiAuth as CreateUiAuth, UiAuthOptions } from '../ui-auth/ui-auth.js';
 import type { createTunnelAuth } from '../tunnels/tunnel-auth.js';
@@ -27,7 +27,7 @@ export interface BootstrapDependencies {
   registerAuthAndAccessRoutes: typeof RegisterAuthAndAccessRoutes;
   registerTtsRoutes: typeof RegisterTtsRoutes;
   registerNotificationRoutes: typeof RegisterNotificationRoutes;
-  registerOpenChamberRoutes: typeof RegisterOpenChamberRoutes;
+  registerOhPiChamberRoutes: typeof RegisterOhPiChamberRoutes;
   express: ExpressFactory;
 }
 
@@ -71,14 +71,14 @@ export const createBootstrapRuntime = (dependencies: BootstrapDependencies) => {
     registerAuthAndAccessRoutes,
     registerTtsRoutes,
     registerNotificationRoutes,
-    registerOpenChamberRoutes,
+    registerOhPiChamberRoutes,
     express,
   } = dependencies;
 
   const setupBaseRoutes = (app: Application, options: SetupBaseRoutesOptions) => {
     const {
       process,
-      openchamberVersion,
+      ohpichamberVersion,
       runtimeName,
       serverStartedAt,
       gracefulShutdown,
@@ -142,7 +142,7 @@ export const createBootstrapRuntime = (dependencies: BootstrapDependencies) => {
     registerServerStatusRoutes(app, {
       express,
       process,
-      openchamberVersion,
+      ohpichamberVersion,
       runtimeName,
       serverStartedAt,
       gracefulShutdown,
@@ -223,7 +223,7 @@ export const createBootstrapRuntime = (dependencies: BootstrapDependencies) => {
       setAutoAcceptSession,
     });
 
-    registerOpenChamberRoutes(app, {
+    registerOhPiChamberRoutes(app, {
       modelsDevApiUrl,
       modelsMetadataCacheTtl,
     });

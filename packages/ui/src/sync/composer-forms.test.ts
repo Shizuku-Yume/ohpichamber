@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { QuestionRequest, Session } from "@openchamber/agent-contract"
+import type { QuestionRequest, Session } from "@ohpichamber/agent-contract"
 
 import { collectComposerForms } from "./sync-context"
 

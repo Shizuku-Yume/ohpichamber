@@ -11,7 +11,7 @@ import {
   type PluginLifecycleState,
   type PluginScope,
   type PluginUpdateCheckEntry,
-} from '@openchamber/agent-contract';
+} from '@ohpichamber/agent-contract';
 import { CanonicalApiError } from '@/api/canonicalClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -541,8 +541,8 @@ const NativePluginsPage: React.FC<{ directory: string | null }> = ({ directory }
   React.useEffect(() => { void usePluginsStore.getState().loadPlugins({ directory }); }, [directory]);
   React.useEffect(() => {
     const add = () => setAddOpen(true);
-    window.addEventListener('openchamber:settings-open-plugin-add', add);
-    return () => window.removeEventListener('openchamber:settings-open-plugin-add', add);
+    window.addEventListener('ohpichamber:settings-open-plugin-add', add);
+    return () => window.removeEventListener('ohpichamber:settings-open-plugin-add', add);
   }, []);
 
   const run = async (perform: () => Promise<void | PluginMutationResult>) => {
@@ -793,7 +793,7 @@ const NativePluginsPage: React.FC<{ directory: string | null }> = ({ directory }
                 {plugin.target.kind === 'package' ? plugin.target.name : `${plugin.target.name} · ${plugin.target.marketplace}`}
               </span>
             </SettingsFieldRow>
-            <SettingsFieldRow label={t('settings.openchamber.about.field.version')}>
+            <SettingsFieldRow label={t('settings.ohpichamber.about.field.version')}>
               <span className="typography-meta text-foreground">{plugin.version || '—'}</span>
             </SettingsFieldRow>
             <SettingsFieldRow label={t('settings.plugins.page.field.scope')}>

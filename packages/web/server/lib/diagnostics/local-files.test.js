@@ -88,7 +88,7 @@ describe('local file diagnostics', () => {
       await fs.writeFile(path.join(folder, 'main.log'), `${lines.join('\n')}\n`);
       const result = await collectLocalFileDiagnostics({
         electronLogPath: path.join(folder, 'main.log'), home,
-        env: { OPENCHAMBER_DATA_DIR: path.join(home, 'data') }, journal: createServerDiagnosticJournal(),
+        env: { OHPICHAMBER_DATA_DIR: path.join(home, 'data') }, journal: createServerDiagnosticJournal(),
       });
       expect(result.events).toEqual([
         { at: start, source: 'desktop', action: 'error: http request failed', detail: 'method=GET route=/other http=404 count=3 spanMs=4000' },
@@ -118,7 +118,7 @@ describe('local file diagnostics', () => {
       ].join('\n'));
       const result = await collectLocalFileDiagnostics({
         electronLogPath: path.join(folder, 'main.log'), home,
-        env: { OPENCHAMBER_DATA_DIR: path.join(home, 'data') }, journal: createServerDiagnosticJournal(),
+        env: { OHPICHAMBER_DATA_DIR: path.join(home, 'data') }, journal: createServerDiagnosticJournal(),
       });
       const detail = 'route=/api/event function=createUpstreamSseReader stage=upstream_connect_or_read message="fetch failed"';
       expect(result.events).toEqual([
@@ -138,17 +138,17 @@ describe('local file diagnostics', () => {
     try {
       const folder = path.join(home, 'data', 'logs');
       await fs.mkdir(folder, { recursive: true });
-      await fs.writeFile(path.join(folder, 'openchamber-3000.log'), '2026-09-28T10:00:00Z [info] token=secret-123\n');
+      await fs.writeFile(path.join(folder, 'ohpichamber-3000.log'), '2026-09-28T10:00:00Z [info] token=secret-123\n');
       const result = await collectLocalFileDiagnostics({
-        home, env: { OPENCHAMBER_DATA_DIR: path.join(home, 'data') }, webPort: 3000,
+        home, env: { OHPICHAMBER_DATA_DIR: path.join(home, 'data') }, webPort: 3000,
         journal: createServerDiagnosticJournal(),
       });
       expect(result.events).toEqual([]);
       expect(result.coverage.find(({ source }) => source === 'web')).toEqual({ source: 'web', status: 'filtered', omitted: 0, filtered: 1 });
       expect(JSON.stringify(result)).not.toContain('secret-123');
-      await fs.writeFile(path.join(folder, 'openchamber-3000.log'), '');
+      await fs.writeFile(path.join(folder, 'ohpichamber-3000.log'), '');
       const empty = await collectLocalFileDiagnostics({
-        home, env: { OPENCHAMBER_DATA_DIR: path.join(home, 'data') }, webPort: 3000,
+        home, env: { OHPICHAMBER_DATA_DIR: path.join(home, 'data') }, webPort: 3000,
         journal: createServerDiagnosticJournal(),
       });
       expect(empty.coverage.find(({ source }) => source === 'web')?.status).toBe('empty');
@@ -165,8 +165,8 @@ describe('local file diagnostics', () => {
       journal.record('managed launch', { attempt: 1 });
       const folder = path.join(home, 'data', 'logs');
       await fs.mkdir(folder, { recursive: true });
-      await fs.writeFile(path.join(folder, 'openchamber-3000.log'), '2026-09-28T10:00:01Z [lifecycle] health check failed\n');
-      const result = await collectLocalFileDiagnostics({ home, env: { OPENCHAMBER_DATA_DIR: path.join(home, 'data') }, webPort: 3000, journal });
+      await fs.writeFile(path.join(folder, 'ohpichamber-3000.log'), '2026-09-28T10:00:01Z [lifecycle] health check failed\n');
+      const result = await collectLocalFileDiagnostics({ home, env: { OHPICHAMBER_DATA_DIR: path.join(home, 'data') }, webPort: 3000, journal });
       expect(result.events.map(({ source, action }) => [source, action])).toEqual([
         ['server journal', 'managed launch'],
         ['lifecycle', 'info: health check failed'],

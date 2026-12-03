@@ -10,12 +10,12 @@ import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-re
 const LOCAL_HOST_ID = 'local';
 const DEFAULT_CONNECTION_TIMEOUT_SEC = 60;
 const DEFAULT_LOCAL_BIND_HOST = '127.0.0.1';
-const REMOTE_USER_PREFIX = '$HOME/.openchamber/npm-global';
+const REMOTE_USER_PREFIX = '$HOME/.ohpichamber/npm-global';
 const REMOTE_BUN_CANDIDATE = '"${BUN_INSTALL:-$HOME/.bun}/bin/bun"';
 const REMOTE_NVM_BIN = '${NVM_DIR:-$HOME/.nvm}/versions/node/v$(ls -1 "${NVM_DIR:-$HOME/.nvm}/versions/node" 2>/dev/null | sed "s/^v//" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)/bin';
-const REMOTE_PATH_PREFIX = `\${BUN_INSTALL:-$HOME/.bun}/bin:\${XDG_CACHE_HOME:-$HOME/.cache}/.bun/bin:$HOME/.local/bin:$HOME/.openchamber/npm-global/bin:${REMOTE_NVM_BIN}`;
+const REMOTE_PATH_PREFIX = `\${BUN_INSTALL:-$HOME/.bun}/bin:\${XDG_CACHE_HOME:-$HOME/.cache}/.bun/bin:$HOME/.local/bin:$HOME/.ohpichamber/npm-global/bin:${REMOTE_NVM_BIN}`;
 const REMOTE_BIN_CANDIDATES = [
-  '"$HOME/.openchamber/npm-global/bin/ohpichamber"',
+  '"$HOME/.ohpichamber/npm-global/bin/ohpichamber"',
   '"${BUN_INSTALL:-$HOME/.bun}/bin/ohpichamber"',
   '"${XDG_CACHE_HOME:-$HOME/.cache}/.bun/bin/ohpichamber"',
 ];
@@ -27,7 +27,7 @@ const MAX_LOG_LINES_PER_INSTANCE = 1200;
 const MONITOR_INITIAL_POLL_MS = 2000;
 const MONITOR_STEADY_POLL_MS = 10000;
 const MONITOR_STABILIZE_TICKS = 5;
-const SSH_STATUS_EVENT = 'openchamber:ssh-instance-status';
+const SSH_STATUS_EVENT = 'ohpichamber:ssh-instance-status';
 const MAX_PROCESS_ERROR_CHARS = 2000;
 const MAX_PROCESS_ERROR_CAPTURE_CHARS = MAX_PROCESS_ERROR_CHARS * 2;
 const childProcessDiagnostics = new WeakMap();
@@ -252,9 +252,9 @@ is_one_time_prompt() {
   return 1
 }
 
-if [[ -n "$OPENCHAMBER_SSH_ASKPASS_VALUE" ]]; then
+if [[ -n "$OHPICHAMBER_SSH_ASKPASS_VALUE" ]]; then
   if [[ "$PROMPT_LOWER" == *"passphrase"* ]] || { [[ "$PROMPT_LOWER" == *"password"* ]] && ! is_one_time_prompt; }; then
-    printf '%s\\n' "$OPENCHAMBER_SSH_ASKPASS_VALUE"
+    printf '%s\\n' "$OHPICHAMBER_SSH_ASKPASS_VALUE"
     exit 0
   fi
 fi
@@ -302,8 +302,8 @@ has_graphical_session() {
 
 # OpenSSH looks a bare SSH_ASKPASS name up on PATH, so this does too.
 USER_ASKPASS=""
-if [[ -n "$OPENCHAMBER_SSH_ASKPASS_FALLBACK" ]]; then
-  USER_ASKPASS="$(type -P -- "$OPENCHAMBER_SSH_ASKPASS_FALLBACK" 2>/dev/null)"
+if [[ -n "$OHPICHAMBER_SSH_ASKPASS_FALLBACK" ]]; then
+  USER_ASKPASS="$(type -P -- "$OHPICHAMBER_SSH_ASKPASS_FALLBACK" 2>/dev/null)"
 fi
 if [[ -n "$USER_ASKPASS" ]]; then
   exec "$USER_ASKPASS" "$PROMPT"
@@ -335,7 +335,7 @@ const writeAskpassScript = async (scriptPath) => {
   await fsp.chmod(scriptPath, 0o700);
 };
 
-const windowsAskpassScriptContent = () => `$value = [Environment]::GetEnvironmentVariable('OPENCHAMBER_SSH_ASKPASS_VALUE')
+const windowsAskpassScriptContent = () => `$value = [Environment]::GetEnvironmentVariable('OHPICHAMBER_SSH_ASKPASS_VALUE')
 if ($null -ne $value) {
   [Console]::Out.WriteLine($value)
 }
@@ -474,9 +474,9 @@ export class ElectronSshManager {
       SSH_ASKPASS_REQUIRE: 'force',
       SSH_ASKPASS: auth.askpassPath,
       DISPLAY: process.env.DISPLAY || '1',
-      ...(auth.sshPassword ? { OPENCHAMBER_SSH_ASKPASS_VALUE: auth.sshPassword.trim() } : {}),
+      ...(auth.sshPassword ? { OHPICHAMBER_SSH_ASKPASS_VALUE: auth.sshPassword.trim() } : {}),
     };
-    if (userAskpass && userAskpass !== auth.askpassPath) env.OPENCHAMBER_SSH_ASKPASS_FALLBACK = userAskpass;
+    if (userAskpass && userAskpass !== auth.askpassPath) env.OHPICHAMBER_SSH_ASKPASS_FALLBACK = userAskpass;
     return env;
   }
 
@@ -896,15 +896,15 @@ export class ElectronSshManager {
       connectionTimeoutSec: Number.isFinite(instance?.connectionTimeoutSec) && Number(instance.connectionTimeoutSec) > 0
         ? Number(instance.connectionTimeoutSec)
         : DEFAULT_CONNECTION_TIMEOUT_SEC,
-      remoteOpenchamber: {
-        mode: instance?.remoteOpenchamber?.mode === 'external' ? 'external' : 'managed',
-        keepRunning: instance?.remoteOpenchamber?.keepRunning !== false,
-        ...(Number.isFinite(instance?.remoteOpenchamber?.preferredPort) ? { preferredPort: Number(instance.remoteOpenchamber.preferredPort) } : {}),
-        installMethod: ['auto', 'npm', 'bun'].includes(instance?.remoteOpenchamber?.installMethod)
-          ? instance.remoteOpenchamber.installMethod
+      remoteOhpichamber: {
+        mode: instance?.remoteOhpichamber?.mode === 'external' ? 'external' : 'managed',
+        keepRunning: instance?.remoteOhpichamber?.keepRunning !== false,
+        ...(Number.isFinite(instance?.remoteOhpichamber?.preferredPort) ? { preferredPort: Number(instance.remoteOhpichamber.preferredPort) } : {}),
+        installMethod: ['auto', 'npm', 'bun'].includes(instance?.remoteOhpichamber?.installMethod)
+          ? instance.remoteOhpichamber.installMethod
           : 'auto',
-        bindHost: instance?.remoteOpenchamber?.bindHost === '0.0.0.0' ? '0.0.0.0' : '127.0.0.1',
-        uploadBundleOverSsh: Boolean(instance?.remoteOpenchamber?.uploadBundleOverSsh),
+        bindHost: instance?.remoteOhpichamber?.bindHost === '0.0.0.0' ? '0.0.0.0' : '127.0.0.1',
+        uploadBundleOverSsh: Boolean(instance?.remoteOhpichamber?.uploadBundleOverSsh),
       },
       localForward: {
         bindHost: sanitizeBindHost(instance?.localForward?.bindHost),
@@ -912,7 +912,7 @@ export class ElectronSshManager {
       },
       auth: {
         ...(this.sanitizeStoredSecret(instance?.auth?.sshPassword) ? { sshPassword: this.sanitizeStoredSecret(instance.auth.sshPassword) } : {}),
-        ...(this.sanitizeStoredSecret(instance?.auth?.openchamberPassword) ? { openchamberPassword: this.sanitizeStoredSecret(instance.auth.openchamberPassword) } : {}),
+        ...(this.sanitizeStoredSecret(instance?.auth?.ohpichamberPassword) ? { ohpichamberPassword: this.sanitizeStoredSecret(instance.auth.ohpichamberPassword) } : {}),
       },
       portForwards,
     };
@@ -939,8 +939,8 @@ export class ElectronSshManager {
     await writeJsonRoot(this.settingsFilePath, root);
   }
 
-  async issueClientToken(localUrl, openchamberPassword) {
-    const password = typeof openchamberPassword === 'string' ? openchamberPassword.trim() : '';
+  async issueClientToken(localUrl, ohpichamberPassword) {
+    const password = typeof ohpichamberPassword === 'string' ? ohpichamberPassword.trim() : '';
     if (!password) return '';
 
     const loginResponse = await fetch(new URL('/auth/session', `${localUrl}/`).toString(), {
@@ -1082,8 +1082,8 @@ export class ElectronSshManager {
     throw new Error('SSH ControlMaster connection timed out');
   }
 
-  configuredOpenChamberPassword(instance) {
-    const secret = instance?.auth?.openchamberPassword;
+  configuredOhPiChamberPassword(instance) {
+    const secret = instance?.auth?.ohpichamberPassword;
     return secret?.enabled && typeof secret.value === 'string' && secret.value.trim() ? secret.value.trim() : null;
   }
 
@@ -1106,7 +1106,7 @@ export class ElectronSshManager {
     }
   }
 
-  async remoteOpenChamberCandidates(parsed, controlPath) {
+  async remoteOhPiChamberCandidates(parsed, controlPath) {
     const script = [
       `for candidate in ${REMOTE_BIN_CANDIDATES.join(' ')} "$(command -v ohpichamber 2>/dev/null)"; do`,
       '  [ -n "$candidate" ] || continue;',
@@ -1134,7 +1134,7 @@ export class ElectronSshManager {
     return candidates;
   }
 
-  async installOpenChamberManaged(parsed, controlPath, version, preferred) {
+  async installOhPiChamberManaged(parsed, controlPath, version, preferred) {
     const bunPath = await this.resolveRemoteTool(parsed, controlPath, 'bun', [
       REMOTE_BUN_CANDIDATE,
       '"${XDG_CACHE_HOME:-$HOME/.cache}/.bun/bin/bun"',
@@ -1174,17 +1174,17 @@ export class ElectronSshManager {
     throw lastError || new Error('Failed to install OhPiChamber on remote host');
   }
 
-  async probeRemoteSystemInfo(parsed, controlPath, port, openchamberPassword) {
-    return (await this.probeRemoteServer(parsed, controlPath, port, openchamberPassword)).info;
+  async probeRemoteSystemInfo(parsed, controlPath, port, ohpichamberPassword) {
+    return (await this.probeRemoteServer(parsed, controlPath, port, ohpichamberPassword)).info;
   }
 
-  async probeRemoteServer(parsed, controlPath, port, openchamberPassword, { environmentPassword = false } = {}) {
+  async probeRemoteServer(parsed, controlPath, port, ohpichamberPassword, { environmentPassword = false } = {}) {
     const authRequest = `curl -sS --max-time 3 -o /dev/null --write-out '%{http_code}' -c "$COOKIE_FILE"`;
     let authCommand = null;
-    if (openchamberPassword) {
-      authCommand = `${authRequest} -H 'content-type: application/json' --data ${shellQuote(JSON.stringify({ password: openchamberPassword }))} http://127.0.0.1:${port}/auth/session`;
+    if (ohpichamberPassword) {
+      authCommand = `${authRequest} -H 'content-type: application/json' --data ${shellQuote(JSON.stringify({ password: ohpichamberPassword }))} http://127.0.0.1:${port}/auth/session`;
     } else if (environmentPassword) {
-      authCommand = `[ -n "$OPENCHAMBER_UI_PASSWORD" ] && printf '%s' "$OPENCHAMBER_UI_PASSWORD" | ${authRequest} --data-urlencode password@- http://127.0.0.1:${port}/auth/session`;
+      authCommand = `[ -n "$OHPICHAMBER_UI_PASSWORD" ] && printf '%s' "$OHPICHAMBER_UI_PASSWORD" | ${authRequest} --data-urlencode password@- http://127.0.0.1:${port}/auth/session`;
     }
     const authEnabled = authCommand ? '1' : '0';
     const script = `AUTH_STATUS=0; INFO_STATUS=0; HEALTH_STATUS=0; BODY_FILE="$(mktemp)"; COOKIE_FILE="$(mktemp)"; cleanup(){ rm -f "$BODY_FILE" "$COOKIE_FILE"; }; trap cleanup EXIT; if command -v curl >/dev/null 2>&1; then if [ "${authEnabled}" = "1" ]; then AUTH_STATUS="$(${authCommand || 'true'} || true)"; if [ "$AUTH_STATUS" = "200" ]; then INFO_STATUS="$(curl -sS --max-time 3 -b "$COOKIE_FILE" -o "$BODY_FILE" --write-out '%{http_code}' http://127.0.0.1:${port}/api/system/info || true)"; else INFO_STATUS="$(curl -sS --max-time 3 -o "$BODY_FILE" --write-out '%{http_code}' http://127.0.0.1:${port}/api/system/info || true)"; fi; else INFO_STATUS="$(curl -sS --max-time 3 -o "$BODY_FILE" --write-out '%{http_code}' http://127.0.0.1:${port}/api/system/info || true)"; fi; HEALTH_STATUS="$(curl -sS --max-time 3 -o /dev/null --write-out '%{http_code}' http://127.0.0.1:${port}/health || true)"; elif command -v wget >/dev/null 2>&1; then wget -qO "$BODY_FILE" http://127.0.0.1:${port}/api/system/info >/dev/null 2>&1; if [ $? -eq 0 ]; then INFO_STATUS=200; fi; wget -qO- http://127.0.0.1:${port}/health >/dev/null 2>&1; if [ $? -eq 0 ]; then HEALTH_STATUS=200; fi; else exit 127; fi; printf 'INFO_STATUS=%s\\nAUTH_STATUS=%s\\nHEALTH_STATUS=%s\\n' "$INFO_STATUS" "$AUTH_STATUS" "$HEALTH_STATUS"; cat "$BODY_FILE" 2>/dev/null || true`;
@@ -1198,7 +1198,7 @@ export class ElectronSshManager {
 
     if (isLivenessHttpStatus(infoStatus)) {
       if (isAuthHttpStatus(infoStatus)) {
-        if (openchamberPassword && authStatus !== 200) {
+        if (ohpichamberPassword && authStatus !== 200) {
           throw new Error(`Remote OhPiChamber requires UI authentication and configured password was rejected (auth status ${authStatus})`);
         }
         if (isLivenessHttpStatus(healthStatus)) return { info: {}, passwordAccepted, authStatus };
@@ -1217,9 +1217,9 @@ export class ElectronSshManager {
     }
   }
 
-  async remoteServerRunning(parsed, controlPath, port, openchamberPassword) {
+  async remoteServerRunning(parsed, controlPath, port, ohpichamberPassword) {
     try {
-      await this.probeRemoteSystemInfo(parsed, controlPath, port, openchamberPassword);
+      await this.probeRemoteSystemInfo(parsed, controlPath, port, ohpichamberPassword);
       return true;
     } catch {
       return false;
@@ -1227,15 +1227,15 @@ export class ElectronSshManager {
   }
 
   async startRemoteServerManaged(parsed, controlPath, instance, desiredPort, binPath) {
-    const secret = this.configuredOpenChamberPassword(instance);
-    const remoteBindHost = instance.remoteOpenchamber?.bindHost === '0.0.0.0' ? '0.0.0.0' : '127.0.0.1';
+    const secret = this.configuredOhPiChamberPassword(instance);
+    const remoteBindHost = instance.remoteOhpichamber?.bindHost === '0.0.0.0' ? '0.0.0.0' : '127.0.0.1';
     if (remoteBindHost === '0.0.0.0' && !secret) {
       throw new Error('Exposing the remote server to its network requires a UI password');
     }
 
-    let envPrefix = `PATH="${REMOTE_PATH_PREFIX}:$PATH" OPENCHAMBER_RUNTIME=ssh-remote`;
+    let envPrefix = `PATH="${REMOTE_PATH_PREFIX}:$PATH" OHPICHAMBER_RUNTIME=ssh-remote`;
     if (secret) {
-      envPrefix += ` OPENCHAMBER_UI_PASSWORD=${shellQuote(secret)}`;
+      envPrefix += ` OHPICHAMBER_UI_PASSWORD=${shellQuote(secret)}`;
     }
     const output = await this.runRemoteCommand(parsed, controlPath, `${envPrefix} ${shellQuote(binPath)} serve --hostname ${remoteBindHost} --port ${desiredPort}`);
     const port = output.split(/\s+/).map((token) => Number.parseInt(token, 10)).find((value) => Number.isFinite(value));
@@ -1319,9 +1319,9 @@ export class ElectronSshManager {
   // `daemon` marks a server the remote CLI started in the background, the only
   // kind this manager may stop.
   async adoptRunningRemoteServer(instance, parsed, controlPath, binPath) {
-    const password = this.configuredOpenChamberPassword(instance);
-    const preferredPort = instance.remoteOpenchamber.preferredPort || null;
-    const wantsNetwork = instance.remoteOpenchamber.bindHost === '0.0.0.0';
+    const password = this.configuredOhPiChamberPassword(instance);
+    const preferredPort = instance.remoteOhpichamber.preferredPort || null;
+    const wantsNetwork = instance.remoteOhpichamber.bindHost === '0.0.0.0';
 
     let servers = [];
     try {
@@ -1349,7 +1349,7 @@ export class ElectronSshManager {
       }
       const { info } = probe;
       const adopted = { port: server.port, daemon: server.launchMode === 'daemon' };
-      const runningVersion = parseVersionToken(info.openchamberVersion || '');
+      const runningVersion = parseVersionToken(info.ohpichamberVersion || '');
       const otherVersion = Boolean(runningVersion) && runningVersion !== this.appVersion;
       const bindFits = !server.bindHost || (wantsNetwork ? server.bindHost === '0.0.0.0' : ['127.0.0.1', '::1', 'localhost'].includes(server.bindHost));
       if (!otherVersion && bindFits) {
@@ -1371,18 +1371,18 @@ export class ElectronSshManager {
   }
 
   async ensureRemoteServer(instance, parsed, controlPath) {
-    if (instance.remoteOpenchamber.mode === 'external') {
-      if (!instance.remoteOpenchamber.preferredPort) {
+    if (instance.remoteOhpichamber.mode === 'external') {
+      if (!instance.remoteOhpichamber.preferredPort) {
         throw new Error('External mode requires a preferred remote OhPiChamber port');
       }
-      const port = instance.remoteOpenchamber.preferredPort;
+      const port = instance.remoteOhpichamber.preferredPort;
       this.setStatus(instance.id, 'server_detecting', 'Probing external OhPiChamber server', null, null, port, false, 0, false);
-      await this.probeRemoteSystemInfo(parsed, controlPath, port, this.configuredOpenChamberPassword(instance));
+      await this.probeRemoteSystemInfo(parsed, controlPath, port, this.configuredOhPiChamberPassword(instance));
       return { remotePort: port, startedByUs: false, ownsRemoteServer: false, remoteBinPath: null };
     }
 
     this.setStatus(instance.id, 'remote_probe', 'Checking remote OhPiChamber installation');
-    const installed = await this.remoteOpenChamberCandidates(parsed, controlPath);
+    const installed = await this.remoteOhPiChamberCandidates(parsed, controlPath);
     let binary = installed.find((candidate) => candidate.version === this.appVersion) || null;
 
     if (!binary) {
@@ -1392,9 +1392,9 @@ export class ElectronSshManager {
       } else {
         this.setStatus(instance.id, 'installing', 'Installing OhPiChamber on remote host');
       }
-      await this.installOpenChamberManaged(parsed, controlPath, this.appVersion, instance.remoteOpenchamber.installMethod);
+      await this.installOhPiChamberManaged(parsed, controlPath, this.appVersion, instance.remoteOhpichamber.installMethod);
 
-      const afterInstall = await this.remoteOpenChamberCandidates(parsed, controlPath);
+      const afterInstall = await this.remoteOhPiChamberCandidates(parsed, controlPath);
       binary = afterInstall.find((candidate) => candidate.version === this.appVersion) || afterInstall[0] || existing;
       if (!binary) {
         throw new Error('OhPiChamber was installed on the remote host but no ohpichamber binary could be found');
@@ -1407,11 +1407,11 @@ export class ElectronSshManager {
     let startedByUs = false;
     if (!remotePort) {
       this.setStatus(instance.id, 'server_starting', 'Starting managed OhPiChamber server');
-      const desiredPort = instance.remoteOpenchamber.preferredPort || randomPortCandidate(instance.id);
+      const desiredPort = instance.remoteOhpichamber.preferredPort || randomPortCandidate(instance.id);
       remotePort = await this.startRemoteServerManaged(parsed, controlPath, instance, desiredPort, binary.binPath);
       startedByUs = true;
     }
-    if (!(await this.remoteServerRunning(parsed, controlPath, remotePort, this.configuredOpenChamberPassword(instance)))) {
+    if (!(await this.remoteServerRunning(parsed, controlPath, remotePort, this.configuredOhPiChamberPassword(instance)))) {
       throw new Error('Managed OhPiChamber server failed to become reachable');
     }
     return { remotePort, startedByUs, ownsRemoteServer: startedByUs || adopted?.daemon === true, remoteBinPath: binary.binPath };
@@ -1428,7 +1428,7 @@ export class ElectronSshManager {
     this.sessions.delete(id);
 
     if (session) {
-      if (session.ownsRemoteServer && session.remotePort && session.instance.remoteOpenchamber.mode === 'managed' && !session.instance.remoteOpenchamber.keepRunning) {
+      if (session.ownsRemoteServer && session.remotePort && session.instance.remoteOhpichamber.mode === 'managed' && !session.instance.remoteOhpichamber.keepRunning) {
         await this.stopRemoteServerBestEffort(session.parsed, session.controlPath, session.remotePort, session.remoteBinPath);
       }
       await this.stopControlMasterBestEffort(session.parsed, session.controlPath);
@@ -1552,7 +1552,7 @@ export class ElectronSshManager {
 
     const localUrl = `http://127.0.0.1:${localPort}`;
     const label = instance.nickname?.trim() || parsed.destination || id;
-    const clientToken = await this.issueClientToken(localUrl, this.configuredOpenChamberPassword(instance));
+    const clientToken = await this.issueClientToken(localUrl, this.configuredOhPiChamberPassword(instance));
     await this.updateHostRuntime(id, label, localUrl, clientToken);
     if (instance.localForward?.preferredLocalPort !== localPort) {
       await this.persistLocalPort(id, localPort);

@@ -8,7 +8,7 @@ import { SyncProvider } from '@/sync/sync-context';
 import { useUIStore } from '@/stores/useUIStore';
 
 import UserTextPart from './UserTextPart';
-import type { Part } from '@openchamber/agent-contract';
+import type { Part } from '@ohpichamber/agent-contract';
 // Plain rendering keeps the lazy markdown module (and its shiki worker asset import) out of the test graph; the expand affordance is mode-independent.
 useUIStore.setState({ userMessageRenderingMode: 'plain' });
 

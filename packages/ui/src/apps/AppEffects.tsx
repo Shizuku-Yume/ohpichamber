@@ -13,7 +13,7 @@ import { setExternallyViewedSession } from '@/sync/sync-context';
 import { useSync } from '@/sync/use-sync';
 import { useSessionWarmingSync } from '@/sync/session-warming-sync';
 
-const MINI_CHAT_PRESENCE_CHANNEL = 'openchamber:mini-chat-presence';
+const MINI_CHAT_PRESENCE_CHANNEL = 'ohpichamber:mini-chat-presence';
 
 type MiniChatPresenceMessage = {
   type?: string;

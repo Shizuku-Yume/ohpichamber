@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const WEB_PACKAGE = 'node_modules/ohpichamber';
 
-// Packaged builds serve the UI from Resources/web-dist (OPENCHAMBER_DIST_DIR),
+// Packaged builds serve the UI from Resources/web-dist (OHPICHAMBER_DIST_DIR),
 // so the web package's own build output is dead weight inside the archive.
 const FORBIDDEN_DIRECTORIES = [`${WEB_PACKAGE}/dist`, `${WEB_PACKAGE}/resources/agent-runtime`];
 
@@ -38,9 +38,14 @@ const REQUIRED_FILES = [
   `${WEB_PACKAGE}/build/server/lib/host/agent-service-supervisor.js`,
   `${WEB_PACKAGE}/build/server/lib/host/agent-runtime.js`,
   `${WEB_PACKAGE}/build/scripts/standalone-loader.mjs`,
+  `${WEB_PACKAGE}/build/scripts/agent-runtime-install.mjs`,
+  `${WEB_PACKAGE}/build/scripts/windows-agent-links.mjs`,
   // Loaded by server/lib/host/agent-runtime.js when the Host starts the Agent
-  // Service; a packaged app without it fails every launch.
+  // Service; a packaged app without it fails every launch. The loader imports
+  // the other two, and agent-runtime.mjs imports the junction helper.
   `${WEB_PACKAGE}/scripts/standalone-loader.mjs`,
+  `${WEB_PACKAGE}/scripts/agent-runtime-install.mjs`,
+  `${WEB_PACKAGE}/scripts/windows-agent-links.mjs`,
   `${WEB_PACKAGE}/resources/standalone-sdk/dist/index.js`,
   `${WEB_PACKAGE}/resources/changelog/index.json`,
 ];

@@ -10,7 +10,7 @@ import { workItem } from '@/lib/trackedItems/fromLinks';
 import { useTrackedItems } from '@/lib/trackedItems/interest';
 import React from 'react';
 import { mapWithConcurrency } from '@/lib/concurrency';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import {
   buildOverviewSessionSections,
   classifyOverviewWorktree,

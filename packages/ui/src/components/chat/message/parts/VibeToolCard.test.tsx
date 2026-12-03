@@ -2,7 +2,7 @@ import { act } from 'react';
 import { describe, expect, test } from 'bun:test';
 import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { JsonValue, Subagent } from '@openchamber/agent-contract';
+import type { JsonValue, Subagent } from '@ohpichamber/agent-contract';
 
 import { I18nProvider } from '@/lib/i18n';
 import { useUIStore } from '@/stores/useUIStore';

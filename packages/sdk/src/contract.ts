@@ -1,5 +1,5 @@
 
-import { OPENCHAMBER_SDK_API_VERSION, OPENCHAMBER_SDK_CHANNEL } from './api-version.ts';
+import { OHPICHAMBER_SDK_API_VERSION, OHPICHAMBER_SDK_CHANNEL } from './api-version.ts';
 import type { FileEditorChange, FileEditorDocument, FileSnapshotRequest, FileSnapshotResultPayload } from './file-editor.ts';
 import type { GuestMicrophoneEndReason, MicrophoneOpenRequest, MicrophoneOpenResult } from './microphone.ts';
 import type { OpenCommitRequest, OpenWalkthroughRequest } from './navigation.ts';
@@ -546,8 +546,8 @@ export const isGuestRequestPath = (value: string): boolean => {
 
 
 type Envelope = {
-  channel: typeof OPENCHAMBER_SDK_CHANNEL;
-  v: typeof OPENCHAMBER_SDK_API_VERSION;
+  channel: typeof OHPICHAMBER_SDK_CHANNEL;
+  v: typeof OHPICHAMBER_SDK_API_VERSION;
 };
 
 export type HostReadyMessage = Envelope & { type: 'ready'; payload: HostReadyContext };
@@ -765,8 +765,8 @@ const readResultMessage = (wire: WireRecord): HostResultMessage | null => {
   if (!isNonEmptyString(wire.id)) return null;
   if (wire.ok === true) {
     const message: HostResultMessage = {
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'result',
       id: wire.id,
       ok: true,
@@ -781,8 +781,8 @@ const readResultMessage = (wire: WireRecord): HostResultMessage | null => {
   }
   if (wire.ok === false && isNonEmptyString(wire.error)) {
     return {
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: OHPICHAMBER_SDK_CHANNEL,
+      v: OHPICHAMBER_SDK_API_VERSION,
       type: 'result',
       id: wire.id,
       ok: false,
@@ -795,7 +795,7 @@ const readResultMessage = (wire: WireRecord): HostResultMessage | null => {
 
 export const readHostMessage = (data: MessageEvent['data']): HostMessage | null => {
   const wire = asWireRecord(data);
-  if (!wire || wire.channel !== OPENCHAMBER_SDK_CHANNEL || wire.v !== OPENCHAMBER_SDK_API_VERSION) return null;
+  if (!wire || wire.channel !== OHPICHAMBER_SDK_CHANNEL || wire.v !== OHPICHAMBER_SDK_API_VERSION) return null;
   if (wire.type === 'result') return readResultMessage(wire);
   if (!HOST_PUSH_TYPES.has(String(wire.type)) || Object(wire.payload) !== wire.payload) return null;
   // SAFETY: envelope and discriminant verified above and the sender is the

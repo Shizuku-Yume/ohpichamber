@@ -58,7 +58,7 @@ Touch viewports (`handleTouchPointer: false`) own scroll/long-press gestures via
 ## Updating libghostty-vt
 
 1. Put the new upstream commit hash in `vendor/VERSION`.
-2. Run `bun run --cwd packages/ui build:ghostty-wasm` (downloads Zig 0.15.2 into `~/.cache/openchamber-ghostty`, builds `wasm32-freestanding`, updates `vendor/ghostty-vt.wasm`, prints trampoline bytes if Zig changed; on macOS 27 with Xcode 26+ SDKs, shims `xcrun`/patched SDK for `libSystem.tbd`).
+2. Run `bun run --cwd packages/ui build:ghostty-wasm` (downloads Zig 0.15.2 into `~/.cache/ohpichamber-ghostty`, builds `wasm32-freestanding`, updates `vendor/ghostty-vt.wasm`, prints trampoline bytes if Zig changed; on macOS 27 with Xcode 26+ SDKs, shims `xcrun`/patched SDK for `libSystem.tbd`).
 3. Reconcile ABI offsets/ids in `core.ts` (`RENDER_DATA`, `ROW_DATA`, `CELL_DATA`, `SELECTION_FORMAT_OPTIONS_SIZE`, `setTheme`, `ghostty_terminal_get`) and `keyCodes.ts`.
 4. `runtime.test.ts` fails if build metadata disagrees with `VERSION`.
 

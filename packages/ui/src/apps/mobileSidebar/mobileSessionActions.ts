@@ -3,7 +3,7 @@ import { getDescendantIds } from '@/components/session/sidebar/list/sessionColle
 import { collectSessionSubtreeIds, runSessionSubtreeAction, type SessionSubtreeAction } from '@/components/session/sidebar/sessions/sessionSubtreeActions';
 import { toastSessionWorkFailure } from '@/components/session/sidebar/sessions/sessionWorkFailure';
 import type { I18nKey, I18nParams } from '@/lib/i18n';
-import type { Session } from '@openchamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { toggleSessionPin } from '@/sync/session-pins';

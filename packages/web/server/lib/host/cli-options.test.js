@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseServeCliOptions } from '../server-frame/cli-options.js';
 
 describe('parseServeCliOptions UI password environment', () => {
-  it('uses the OpenChamber environment variable', () => {
-    const options = parseServeCliOptions({ env: { OPENCHAMBER_UI_PASSWORD: 'current-secret' } });
+  it('uses the OhPiChamber environment variable', () => {
+    const options = parseServeCliOptions({ env: { OHPICHAMBER_UI_PASSWORD: 'current-secret' } });
 
     expect(options.uiPassword).toBe('current-secret');
   });

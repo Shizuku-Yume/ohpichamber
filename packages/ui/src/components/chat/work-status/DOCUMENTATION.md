@@ -152,7 +152,7 @@ Sections read from warm stores without an aggregated panel endpoint:
 | Subagents | `useSubagentRows` (`useSubagentsStore.byParent` + child `Session`s) | Cost prefers `treeCost`/`cost`, else `perChildCost` |
 | Subagent blockers | Directory `permission` / `question` maps | Covers child buckets and parent-attributed stamps |
 | Usage | `useUsageProviderGroups` over `useQuotaStore` | Compact values in rows; full values and reset times in tooltips |
-| Linked threads | `lib/linkedIssues.ts` over session metadata | Snapshot (`openchamber.linked_issues`); live status via `useTrackedItems` |
+| Linked threads | `lib/linkedIssues.ts` over session metadata | Snapshot (`ohpichamber.linked_issues`); live status via `useTrackedItems` |
 | Turn stats | `telemetry.ts` over `useSessionMessageRecords` | Computed only while expanded and idle |
 | Goal | `useSessionGoal` | Respects Settings toggle |
 | MCP | `useMcpStore` | Connects/disconnects via `useMcpStore` actions |

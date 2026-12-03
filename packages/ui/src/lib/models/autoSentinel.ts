@@ -31,9 +31,3 @@ export const dropRetiredAutoSelections = <K, V extends { providerId?: string | n
   }
   return dropped ? next : map;
 };
-
-// A single persisted selection value: the sentinel becomes null (no selection),
-// anything else passes through.
-export const dropRetiredAutoSelection = <V extends { providerId?: string | null; modelId?: string | null }>(
-  value: V | null | undefined,
-): V | null => (value && isRetiredAutoSelector(value) ? null : value ?? null);

@@ -1,5 +1,5 @@
 import { modelRefKey } from '@ohpichamber/agent-contract';
-import { dropRetiredAutoSelections, dropRetiredAutoSelection, isRetiredAutoSelection } from "@/lib/models/autoSentinel";
+import { dropRetiredAutoSelections, isRetiredAutoSelection } from "@/lib/models/autoSentinel";
 /**
  * Selection Store — per-session model, agent, and variant selections.
  * Extracted from session-ui-store for subscription isolation.

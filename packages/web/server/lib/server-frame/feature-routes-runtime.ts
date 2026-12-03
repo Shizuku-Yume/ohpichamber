@@ -20,7 +20,6 @@ import { registerSessionKnowledgeRoutes } from '../session-knowledge/routes.js';
 import { registerBehaviorRoutes } from '../host/behavior-routes.js';
 import { registerMessageSearchRoutes } from '../message-search/routes.js';
 import { registerMessageQueueRoutes } from '../message-queue/runtime.js';
-import { registerRoutingRoutes } from '../routing/routes.js';
 import { registerPermissionAutoAcceptRoutes } from '../permission-auto-accept/runtime.js';
 import { registerSettingsUtilityRoutes } from './core-routes.js';
 import { createThemeFolderWatch } from '../appearance/theme-watch.js';
@@ -173,7 +172,6 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   writeSseEvent: Parameters<typeof registerScheduledTaskRoutes>[1]['writeSseEvent'];
   worktreeBootstrapStore: ReturnType<typeof createWorktreeBootstrapStore>;
   messageQueueRuntime: Parameters<typeof registerMessageQueueRoutes>[1];
-  routingRuntime: Parameters<typeof registerRoutingRoutes>[1];
   permissionAutoAcceptRuntime: Parameters<typeof registerPermissionAutoAcceptRoutes>[1];
   globalEventHub: ReturnType<typeof createGlobalMessageStreamHub>;
   resolveWorkspaceScope: NonNullable<Parameters<typeof registerGuestRoutes>[1]['resolveWorkspaceScope']>
@@ -342,7 +340,6 @@ export const createFeatureRoutesRuntime = () => {
       writeSseEvent,
       worktreeBootstrapStore,
       messageQueueRuntime,
-      routingRuntime,
       permissionAutoAcceptRuntime,
       globalEventHub,
       resolveWorkspaceScope,
@@ -387,7 +384,6 @@ export const createFeatureRoutesRuntime = () => {
       : null;
 
     registerMessageQueueRoutes(app, messageQueueRuntime, { resolveSessionScope: resolveHostSessionScope, listQueueScopes });
-    registerRoutingRoutes(app, routingRuntime);
     registerPermissionAutoAcceptRoutes(app, permissionAutoAcceptRuntime);
 
 

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { JsonObjectSchema, PromptRequestSchema, type PromptContext, type PromptRequest } from '@ohpichamber/agent-contract';
-import { routingRequestTextOf, type RoutingRuntime } from '../routing/runtime.js';
 import type { SessionKnowledgeRuntime } from '../session-knowledge/runtime.js';
 import type { JsonValue } from '../shared/json-values.js';
 
@@ -31,7 +30,6 @@ export interface PromptDeliverySessionRuntimePort {
 
 export interface HostPromptDeliveryDependencies {
   resolveSessionScope: (sessionId: string) => Promise<HostSessionScope | null>;
-  routingRuntime: Pick<RoutingRuntime, 'resolveAutoSelection'>;
   sessionKnowledgeRuntime: Pick<SessionKnowledgeRuntime, 'resolvePendingForSession' | 'recordDelivered'>;
   scheduledTasksRuntime?: PromptDeliveryScheduledTasksPort | undefined;
   sessionRuntime: PromptDeliverySessionRuntimePort;
@@ -67,14 +65,12 @@ const validScope = (scope: HostSessionScope | null | undefined, sessionId: strin
 
 export function createHostPromptDeliveryRuntime({
   resolveSessionScope,
-  routingRuntime,
   sessionKnowledgeRuntime,
   scheduledTasksRuntime,
   sessionRuntime,
   behaviorPromptSource,
 }: HostPromptDeliveryDependencies): HostPromptDeliveryRuntime {
   if (!resolveSessionScope) throw new TypeError('prompt delivery requires resolveSessionScope');
-  if (!routingRuntime?.resolveAutoSelection) throw new TypeError('prompt delivery requires routing runtime');
   if (!sessionKnowledgeRuntime?.resolvePendingForSession) throw new TypeError('prompt delivery requires session knowledge runtime');
   if (!sessionRuntime?.markUserMessageSent) throw new TypeError('prompt delivery requires session runtime activity');
   const accepted = new Map<string, Promise<PromptAcceptanceResult>>();
@@ -100,21 +96,6 @@ export function createHostPromptDeliveryRuntime({
     const fresh = await requireScope(scope);
     const parsed = PromptRequestSchema.parse(request);
     const options = parsed.options;
-    const routing = await routingRuntime.resolveAutoSelection({
-      sessionId: fresh.sessionId,
-      directory: fresh.cwd,
-      workspaceId: fresh.workspaceId,
-      model: options.modelId && options.providerId ? { providerId: options.providerId, modelId: options.modelId } : null,
-      agent: null,
-      requestText: routingRequestTextOf(parsed.input),
-    });
-    if (routing) {
-      options.providerId = routing.model.providerId;
-      options.modelId = routing.model.modelId;
-      options.agentId = null;
-      options.reasoningEffort = routing.model.reasoningEffort ?? null;
-      options.variant = null;
-    }
     const knowledge = await sessionKnowledgeRuntime.resolvePendingForSession(fresh.sessionId, fresh.cwd);
     const context: PromptContext[] = [...(parsed.input.context ?? [])];
     const scheduledEntry = context.find(

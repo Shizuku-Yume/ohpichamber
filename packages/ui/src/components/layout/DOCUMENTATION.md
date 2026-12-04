@@ -95,6 +95,13 @@ listings across sidebar toggles.
   the newest duplicate session, and keep stored fallbacks for unloaded
   directories. Closed zones and non-chat zones do not subscribe to session
   titles.
+- Viewed marking for pinned chat panes is owned by `viewedChatTicker.ts`: one
+  window-level ticker fans out to every registered pane and exists only while
+  the window is focused and visible, refreshing the 15-second externally-viewed
+  stream lease; focus, blur, and visibilitychange evaluate every registration
+  at once. A blurred or hidden window keeps no polling interval at all, and
+  duplicate registrations of one session release the lease only when the last
+  pane closes.
 - Browser tabs prefer current page identity over stored opening label and key
   views by directory and tab ID. Restored tabs sleep until shown or woken;
   agent tabs expire on idle while user tabs share a cross-project LRU limit.

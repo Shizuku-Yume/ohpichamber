@@ -1,0 +1,173 @@
+import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 'bun:test';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { Window } from 'happy-dom';
+import type { Session } from '@ohpichamber/agent-contract';
+import { useTraySync } from './useTraySync';
+import { ChildStoreManager } from '@/sync/child-store';
+import { setSyncRefs } from '@/sync/sync-refs';
+import { initializeRuntimeEndpoint } from '@/lib/runtime-switch';
+import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
+import { useUIStore } from '@/stores/useUIStore';
+
+// The tray mirrors live child-store state into the desktop shell. A session
+// going busy in a directory store must reach the tray because the store said
+// so, not because a five-second rebind happened to fire: the interval is gone,
+// and the flush has to arrive when the debounce the change scheduled elapses.
+
+const session = (sessionId: string): Session => ({
+  sessionId, rootSessionId: sessionId, projectId: 'project', workspaceId: 'workspace', displayPath: '/project',
+  createdAt: 1, updatedAt: 1, epoch: 'epoch', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
+  metadata: null, metadataRevision: '0', archiveRevision: '0',
+});
+
+type TrayUpdatePayload = { sessions: { id: string; status: string }[] };
+
+const Harness = () => {
+  useTraySync();
+  return null;
+};
+
+describe('tray flush follows child store changes without a rebind interval', () => {
+  let dom: Window;
+  let root: Root;
+  let childStores: ChildStoreManager;
+  let intervalCount: number;
+  let fetchSpy: Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>;
+  const updates: TrayUpdatePayload[] = [];
+  const pendingTimeouts = new Map<number, () => void>();
+  let nextTimeoutId = 0;
+
+  const invoke = async (command: string, args?: TrayUpdatePayload) => {
+    if (command === 'desktop_tray_update' && args) updates.push(args);
+    return null;
+  };
+  const listen = async () => () => undefined;
+  const intervals = () => { intervalCount += 1; return 1; };
+  const timeouts = (callback: () => void) => {
+    nextTimeoutId += 1;
+    pendingTimeouts.set(nextTimeoutId, callback);
+    return nextTimeoutId;
+  };
+  const clearTimeouts = (id: number) => {
+    pendingTimeouts.delete(id);
+  };
+
+  const fireTimeouts = async () => {
+    await act(async () => {
+      const pending = [...pendingTimeouts.values()];
+      pendingTimeouts.clear();
+      for (const callback of pending) callback();
+      await Promise.resolve();
+    });
+  };
+
+  beforeEach(() => {
+    dom = new Window({ url: 'http://localhost/' });
+    Object.assign(dom, {
+      __OHPICHAMBER_PLATFORM__: 'darwin',
+      __OHPICHAMBER_ELECTRON__: { runtime: 'electron', trayEnabled: true },
+      __OHPICHAMBER_DESKTOP__: { invoke, listen },
+      setInterval: intervals,
+      setTimeout: timeouts,
+      clearTimeout: clearTimeouts,
+    });
+    Object.assign(globalThis, {
+      window: dom, document: dom.document, navigator: dom.navigator,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    });
+    initializeRuntimeEndpoint({ apiBaseUrl: 'http://localhost:3000', runtimeKey: 'local' });
+    fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('unexpected request', { status: 500 }));
+    childStores = new ChildStoreManager();
+    setSyncRefs(childStores, '/project');
+    useGlobalSessionsStore.setState({ activeSessions: [], entityById: new Map() });
+    useUIStore.setState({ dockBadgeEnabled: false, notifyOnSubtasks: false });
+    updates.length = 0;
+    pendingTimeouts.clear();
+    nextTimeoutId = 0;
+    intervalCount = 0;
+    root = createRoot(document.createElement('div'));
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    childStores.disposeAll();
+    fetchSpy.mockRestore();
+    await dom.happyDOM.close();
+  });
+
+  test('a child store session status change flushes the tray without any interval', async () => {
+    const rootSession = session('root');
+    useGlobalSessionsStore.setState({
+      activeSessions: [rootSession],
+      entityById: new Map([[rootSession.sessionId, rootSession]]),
+    });
+    const store = childStores.ensureChild('/project', { bootstrap: false });
+    store.setState({ session: [rootSession], session_status: { root: 'idle' } });
+
+    await act(async () => root.render(<Harness />));
+    expect(intervalCount).toBe(0);
+    const rendered = updates.length;
+    expect(rendered).toBeGreaterThan(0);
+    expect(updates[updates.length - 1]?.sessions.find((row) => row.id === 'root')?.status).toBe('idle');
+
+    // The relevant change: the session starts a run. The tray must mirror it
+    // through the flush the subscription scheduled, driven by the store alone.
+    await act(async () => {
+      store.setState({ session_status: { root: 'running' } });
+    });
+    await fireTimeouts();
+
+    expect(updates.length).toBeGreaterThan(rendered);
+    expect(updates[updates.length - 1]?.sessions.find((row) => row.id === 'root')?.status).toBe('busy');
+    expect(intervalCount).toBe(0);
+  });
+
+  test('a child store registered after the tray mounted flushes without any interval', async () => {
+    await act(async () => root.render(<Harness />));
+    expect(intervalCount).toBe(0);
+    const rendered = updates.length;
+
+    // The directory store appears only once the sync layer discovers the
+    // project. The registry signal, not a rebind poll, is what binds it.
+    const rootSession = session('late');
+    useGlobalSessionsStore.setState({
+      activeSessions: [rootSession],
+      entityById: new Map([[rootSession.sessionId, rootSession]]),
+    });
+    await act(async () => {
+      childStores.ensureChild('/project', { bootstrap: false }).setState({
+        session: [rootSession],
+        session_status: { late: 'running' },
+      });
+    });
+    await fireTimeouts();
+
+    expect(updates.length).toBeGreaterThan(rendered);
+    expect(updates[updates.length - 1]?.sessions.find((row) => row.id === 'late')?.status).toBe('busy');
+    expect(intervalCount).toBe(0);
+  });
+
+  test('an unrelated child store field change does not flush the tray', async () => {
+    const rootSession = session('root');
+    useGlobalSessionsStore.setState({
+      activeSessions: [rootSession],
+      entityById: new Map([[rootSession.sessionId, rootSession]]),
+    });
+    const store = childStores.ensureChild('/project', { bootstrap: false });
+    store.setState({ session: [rootSession], session_status: { root: 'idle' } });
+
+    await act(async () => root.render(<Harness />));
+    await fireTimeouts();
+    const rendered = updates.length;
+
+    // Streaming message traffic is the high-frequency write the old broad
+    // subscription mirrored into tray work; none of it reaches the snapshot.
+    await act(async () => {
+      store.setState({ message: { root: [] } });
+    });
+    await fireTimeouts();
+
+    expect(updates.length).toBe(rendered);
+  });
+});

@@ -1265,7 +1265,7 @@ export async function getBranchBase(
 }
 
 export async function getGitFileDiff(directory: string, options: GetGitFileDiffOptions): Promise<GitFileDiffResponse> {
-  const { path, staged, previousPath } = options;
+  const { path, staged, previousPath, signal } = options;
   if (!path) {
     throw new Error('path is required to fetch git file diff');
   }
@@ -1275,7 +1275,8 @@ export async function getGitFileDiff(directory: string, options: GetGitFileDiffO
       path,
       staged: staged ? 'true' : undefined,
       previousPath: previousPath || undefined,
-    })
+    }),
+    signal ? { signal } : undefined,
   );
 
   if (!response.ok) {

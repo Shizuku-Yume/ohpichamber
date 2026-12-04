@@ -229,25 +229,20 @@ export function useRouter(): void {
 
  // Subscribe to UI store changes (view, settings)
  React.useEffect(() => {
-  let prevSettingsOpen: boolean = useUIStore.getState().isSettingsDialogOpen;
-  let prevSettingsPath: string = useUIStore.getState().settingsPage;
+  const unsubscribe = useUIStore.subscribe(
+   (state) => ({ open: state.isSettingsDialogOpen, page: state.settingsPage }),
+   () => {
+    // Skip if we're currently applying a route
+    if (isApplyingRouteRef.current) {
+     return;
+    }
 
-  const unsubscribe = useUIStore.subscribe((state) => {
-   // Skip if we're currently applying a route
-   if (isApplyingRouteRef.current) {
-    return;
-   }
-
-   const settingsOpenChanged = state.isSettingsDialogOpen !== prevSettingsOpen;
-   const settingsPathChanged = state.settingsPage !== prevSettingsPath;
-
-   prevSettingsOpen = state.isSettingsDialogOpen;
-   prevSettingsPath = state.settingsPage;
-
-   if (settingsOpenChanged || settingsPathChanged) {
     syncURLFromState();
-   }
-  });
+   },
+   {
+    equalityFn: (left, right) => left.open === right.open && left.page === right.page,
+   },
+  );
 
   return unsubscribe;
  }, [syncURLFromState]);

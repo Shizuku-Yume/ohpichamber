@@ -379,6 +379,7 @@ export interface GetGitFileDiffOptions {
   path: string;
   staged?: boolean;
   previousPath?: string;
+  signal?: AbortSignal;
 }
 
 export interface GitBranchDetails {

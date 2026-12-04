@@ -23,7 +23,7 @@ Wired in `server/index.js` after `../pr-watch`, passed to `ohpichamber-control` 
 
 - `state` is opaque JSON echoed to `/waits/check`; `failingSince` survives restarts so the `6`-hour window spans restarts. Timers carry `guestId: null` and fire on startup if due while offline.
 - Corrupt files move aside; unreadable waits drop individually; failed reads hold writes off until load succeeds.
-- Starts, removals, and `wake.messageID` updates take effect only after persisting: failed writes roll back memory state, re-bump `revision` (clock-seeded on load so clients drop stale snapshots), broadcast `ohpichamber:extension-waits.updated`, and reschedule checks/wakes on removal failures. Fired/ended state updates whose write fails remain in memory and catch up on the next write.
+- Starts, removals, and `wake.messageID` updates take effect only after persisting: failed writes roll back memory state, re-bump `revision` (clock-seeded on load so clients drop stale snapshots), broadcast `ohpichamber:extension-waits.updated`, and reschedule checks/wakes on removal failures. Fired/ended state updates whose write fails remain in memory and catch up on the next write; every such failure is logged through `warn` at the tail that applied it (check pass, reconcile, or session-deleted drop) so a memory/disk divergence is never silent.
 - Capped at `200` waits total and `20` per session (`409` when full, never evicted). Pending `wait.start` calls reserve capacity slots across the `/waits/start` call. Timers, failure counts, and in-flight sets are memory-only.
 
 ## Routes and events

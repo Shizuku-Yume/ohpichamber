@@ -45,7 +45,7 @@ const deviceStorage: Storage = {
 type ServerRequest = { method: string; body: unknown };
 const requests: ServerRequest[] = [];
 // What the fake Host answers; a function sees the request.
-let respond: (request: ServerRequest) => Response = () => json(diskResponseBody);
+let respond: (request: ServerRequest) => Response | Promise<Response> = () => json(diskResponseBody);
 const json = (body: ServerAnswer, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 // The store's real transport seam: the fake Host stands in for runtimeFetch.
@@ -61,7 +61,7 @@ const runtime: SessionFoldersRuntime = {
   connected: () => connected,
 };
 
-const { store: useSessionFoldersStore, handleSessionFoldersChanged, handleSessionFoldersStreamReady } = createSessionFoldersStore(runtime);
+const { store: useSessionFoldersStore, handleSessionFoldersChanged, handleSessionFoldersStreamReady, hydrateFromServer: hydrateSessionFoldersFromServer } = createSessionFoldersStore(runtime);
 
 const activateRuntime = (key: string) => {
   runtimeKey = key;
@@ -270,6 +270,43 @@ describe('useSessionFoldersStore folder assignments', () => {
     expect(requests.map((request) => request.method)).toEqual(['PATCH']);
     expect(names()).toEqual(['Local']);
     expect(storage.has('oc.sessions.foldersShared.v2:runtime-a')).toBe(false);
+  }));
+
+  test('a failed first read reports an error instead of an empty answer', withWindow(async () => {
+    // beforeEach left hydration running offline; the failure answer replaces it here.
+    respond = () => json({ error: 'down' }, 503);
+
+    await expect(hydrateSessionFoldersFromServer()).rejects.toThrow('Session folders could not be read from the server');
+    expect(useSessionFoldersStore.getState().serverPhase).toBe('error');
+    expect(useSessionFoldersStore.getState().foldersMap).toEqual({});
+    expect(requests.map((request) => request.method)).toEqual(['GET']);
+  }));
+
+  test('a caller joining an in-flight first read observes the same failure', withWindow(async () => {
+    let releaseRead: (response: Response) => void = () => undefined;
+    const readGate = new Promise<Response>((resolve) => { releaseRead = resolve; });
+    let reads = 0;
+    respond = () => {
+      reads += 1;
+      return readGate;
+    };
+
+    const first = hydrateSessionFoldersFromServer();
+    const joined = hydrateSessionFoldersFromServer();
+    releaseRead(json({ error: 'down' }, 503));
+
+    await expect(first).rejects.toThrow('Session folders could not be read from the server');
+    await expect(joined).rejects.toThrow('Session folders could not be read from the server');
+    expect(reads).toBe(1);
+    expect(useSessionFoldersStore.getState().serverPhase).toBe('error');
+  }));
+
+  test('a successful first read resolves hydration ready with no error', withWindow(async () => {
+    respond = () => json({ exists: true, foldersMap: { '/repo': [folder('a', 'A')] }, updatedAt: 10 });
+
+    await expect(hydrateSessionFoldersFromServer()).resolves.toBeUndefined();
+    expect(useSessionFoldersStore.getState().serverPhase).toBe('ready');
+    expect(names()).toEqual(['A']);
   }));
 
   test('sends each change to the server and keeps it until the server stored it', withWindow(async () => {

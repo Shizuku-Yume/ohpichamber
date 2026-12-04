@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { killLiveTrees as killLiveTreesShared, killProcessTree as killTreeProcess, type KillTreeTarget } from './kill-process-tree.js';
 import type { ChildProcess, ChildProcessByStdio } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,22 +35,6 @@ const errorDetailSchema = z.object({
   message: z.string().optional(),
 });
 
-const isValidPid = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value > 1;
-
-export interface KillTreeTarget {
-  pid?: number | string | null | undefined;
-  kill?: ((signal?: NodeJS.Signals | number) => boolean) | undefined;
-}
-
-export interface KillLiveTreesOptions {
-  children?: Iterable<KillTreeTarget> | undefined;
-  platform?: NodeJS.Platform | undefined;
-  kill?: ((pid: number, signal: NodeJS.Signals | number) => boolean | void) | undefined;
-  spawnSyncProcess?: typeof spawnSync | undefined;
-  systemRoot?: string | undefined;
-}
-
 export interface RunCommandOptions {
   timeoutMs?: number | undefined;
   maxOutputBytes?: number | undefined;
@@ -75,14 +60,6 @@ export type RunCommandFn = (
   options?: RunCommandOptions,
 ) => Promise<RunCommandResult>;
 
-export interface KillProcessTreeOptions {
-  platform?: NodeJS.Platform | undefined;
-  kill?: ((pid: number, signal: NodeJS.Signals | number) => boolean | void) | undefined;
-  spawnProcess?: typeof spawn | undefined;
-  systemRoot?: string | undefined;
-  waitMs?: number | undefined;
-}
-
 const liveTrees = new Set<KillTreeTarget>();
 let exitHandlerInstalled = false;
 
@@ -90,26 +67,15 @@ export const liveTreeCount = (): number => liveTrees.size;
 
 export function killLiveTrees({
   children = liveTrees,
-  platform = process.platform,
-  kill = (pid, signal) => process.kill(pid, signal),
-  spawnSyncProcess = spawnSync,
-  systemRoot = process.env.SystemRoot,
-}: KillLiveTreesOptions = {}): void {
-  for (const child of children) {
-    const pid = child?.pid;
-    if (!isValidPid(pid)) continue;
-    try {
-      if (platform === 'win32') {
-        if (systemRoot) {
-          spawnSyncProcess(path.win32.join(systemRoot, 'System32', 'taskkill.exe'), ['/T', '/F', '/PID', String(pid)], {
-            shell: false, windowsHide: true, stdio: 'ignore', timeout: KILL_WAIT_MS,
-          });
-        }
-      } else {
-        kill(-pid, 'SIGKILL');
-      }
-    } catch { continue; }
-  }
+  ...options
+}: {
+  children?: Iterable<KillTreeTarget> | undefined;
+  platform?: NodeJS.Platform | undefined;
+  kill?: ((pid: number, signal: NodeJS.Signals | number) => boolean | void) | undefined;
+  spawnSyncProcess?: typeof spawnSync | undefined;
+  systemRoot?: string | undefined;
+} = {}): void {
+  killLiveTreesShared({ children, ...options });
   if (children === liveTrees) liveTrees.clear();
 }
 
@@ -208,7 +174,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
         reject(error);
         return;
       }
-      void killProcessTree(child, { waitMs: killWaitMs }).then(waitForClose).then(() => reject(error));
+      void killTreeProcess(child, { waitMs: killWaitMs }).then(waitForClose).then(() => reject(error));
     };
 
     const timer = setTimeout(() => {
@@ -306,56 +272,6 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
     child.stdin?.on('error', () => { });
     child.stdin?.end(stdin);
   });
-}
-
-export async function killProcessTree(
-  child: KillTreeTarget | null | undefined,
-  {
-    platform = process.platform,
-    kill = (pid, signal) => process.kill(pid, signal),
-    spawnProcess = spawn,
-    systemRoot = process.env.SystemRoot,
-    waitMs = KILL_WAIT_MS,
-  }: KillProcessTreeOptions = {},
-): Promise<boolean> {
-  const pid = child?.pid;
-  if (!isValidPid(pid)) {
-    return false;
-  }
-  const killChildOnly = (): void => {
-    try {
-      child?.kill?.('SIGKILL');
-    } catch { return; }
-  };
-  if (platform === 'win32') {
-    if (!systemRoot) {
-      killChildOnly();
-      return true;
-    }
-    await new Promise<void>((resolveKill) => {
-      const bound = setTimeout(resolveKill, waitMs);
-      const done = (): void => { clearTimeout(bound); resolveKill(); };
-      try {
-        const killer = spawnProcess(path.win32.join(systemRoot, 'System32', 'taskkill.exe'), ['/T', '/F', '/PID', String(pid)], {
-          shell: false,
-          windowsHide: true,
-          stdio: 'ignore',
-        });
-        killer.once('error', () => { killChildOnly(); done(); });
-        killer.once('exit', done);
-      } catch {
-        killChildOnly();
-        done();
-      }
-    });
-    return true;
-  }
-  try {
-    kill(-pid, 'SIGKILL');
-  } catch {
-    killChildOnly();
-  }
-  return true;
 }
 
 export class CommandStream extends Duplex {

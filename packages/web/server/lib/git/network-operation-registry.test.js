@@ -328,4 +328,59 @@ describe('Git network operation registry', () => {
     });
     await expect(registry.get('git_durable')).resolves.toMatchObject({ state: 'outcome-unknown' });
   });
+
+  it('logs when an expired plan cannot be recorded as cancelled and leaves no hidden failure', async () => {
+    let timestamp = 0;
+    const logger = { warn: vi.fn() };
+    const store = {
+      recover: vi.fn(async () => []),
+      read: vi.fn(async () => null),
+      claim: vi.fn(async (snapshot) => snapshot),
+      update: vi.fn(async () => { throw new Error('disk unavailable'); }),
+    };
+    const registry = createNetworkOperationRegistry({ store, logger, plannedRetentionMs: 10, now: () => timestamp });
+    await registry.register({
+      internalPlan: { operationId: 'git_stale', target: { operation: 'fetch' } },
+      publicPlan: {
+        operationId: 'git_stale',
+        runtimeIdentity: { id: 'server_one', platform: 'web' },
+        transport: { mode: 'anonymous', verification: { status: 'anonymous' } },
+        target: { operation: 'fetch' },
+      },
+    });
+    timestamp = 10;
+    await registry.get('git_stale');
+    await vi.waitFor(() => expect(logger.warn).toHaveBeenCalled());
+    expect(String(logger.warn.mock.calls[0][0])).toContain('git_stale');
+    await expect(registry.get('git_stale')).resolves.toMatchObject({
+      state: 'outcome-unknown',
+      error: { code: 'OUTCOME_UNKNOWN' },
+    });
+  });
+
+  it('logs when the outcome-unknown durability record itself fails to persist', async () => {
+    const logger = { warn: vi.fn() };
+    const store = {
+      recover: vi.fn(async () => []),
+      read: vi.fn(async () => null),
+      claim: vi.fn(async (snapshot) => snapshot),
+      update: vi.fn(async () => { throw new Error('disk unavailable'); }),
+    };
+    const registry = createNetworkOperationRegistry({ store, logger });
+    await registry.register({
+      internalPlan: { operationId: 'git_durable', target: { operation: 'fetch' } },
+      publicPlan: {
+        operationId: 'git_durable',
+        runtimeIdentity: { id: 'server_one', platform: 'web' },
+        transport: { mode: 'anonymous', verification: { status: 'anonymous' } },
+        target: { operation: 'fetch' },
+      },
+    });
+
+    const result = await registry.start('git_durable', async () => ({ state: 'succeeded' }));
+
+    expect(result).toMatchObject({ state: 'outcome-unknown', error: { code: 'OUTCOME_UNKNOWN' } });
+    expect(logger.warn).toHaveBeenCalled();
+    expect(String(logger.warn.mock.calls.map((call) => call[0]).join('\n'))).toContain('git_durable');
+  });
 });

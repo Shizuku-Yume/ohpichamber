@@ -147,6 +147,18 @@ export const CacheInvalidationNoticePartSchema = z.strictObject({
     reprocessedTokens: z.number().int().positive(),
   }),
 });
+export const LoopFailedNoticePartSchema = z.strictObject({
+  type: z.literal('notice'),
+  partId: EntityIdSchema,
+  noticeType: z.literal('loop_failed'),
+  level: z.enum(['info', 'warning', 'error']),
+  title: z.string().optional(),
+  message: z.string().optional(),
+  details: z.strictObject({
+    iteration: z.number().int().positive(),
+    error: z.string(),
+  }),
+});
 export const CompactionNoticePartSchema = z.strictObject({
   type: z.literal('notice'),
   partId: EntityIdSchema,
@@ -194,6 +206,7 @@ export const NoticePartSchema = z.discriminatedUnion('noticeType', [
   RetryFallbackNoticePartSchema,
   ServedModelMismatchNoticePartSchema,
   CacheInvalidationNoticePartSchema,
+  LoopFailedNoticePartSchema,
   CompactionNoticePartSchema,
   AsyncJobResultNoticePartSchema,
 ]);

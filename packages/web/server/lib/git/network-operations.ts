@@ -3,6 +3,7 @@ import { isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { killProcessTree } from '../shared/kill-process-tree.js';
 import { constants as fsConstants } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
@@ -353,36 +354,14 @@ const configResetValue = (key: string) => {
 const terminateProcessTree = (child: ChildProcess, { platform, spawnImpl, escalationMs }: {
   platform: NodeJS.Platform; spawnImpl: typeof spawn; escalationMs: number;
 }) => {
-  if (!child || child.exitCode !== null || child.signalCode) return;
-  try {
-    if (platform === 'win32' && Number.isInteger(child.pid)) {
-      const killer = spawnImpl('taskkill', ['/pid', String(child.pid), '/t'], {
-        shell: false, windowsHide: true, stdio: 'ignore',
-      });
-      killer.unref?.();
-    } else if (Number.isInteger(child.pid)) {
-      try { process.kill(-occupied(child.pid), 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch { void 0; } }
-    } else {
-      try { child.kill('SIGTERM'); } catch { void 0; }
-    }
-  } catch { void 0; }
-  const timer = setTimeout(() => {
-    if (child.exitCode !== null || child.signalCode) return;
-    try {
-      if (platform === 'win32' && Number.isInteger(child.pid)) {
-        const killer = spawnImpl('taskkill', ['/pid', String(child.pid), '/t', '/f'], {
-          shell: false, windowsHide: true, stdio: 'ignore',
-        });
-        killer.unref?.();
-      } else if (Number.isInteger(child.pid)) {
-        try { process.kill(-occupied(child.pid), 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { void 0; } }
-      } else {
-        try { child.kill('SIGKILL'); } catch { void 0; }
-      }
-    } catch { void 0; }
-  }, escalationMs);
-  timer.unref?.();
-  child.once?.('close', () => clearTimeout(timer));
+  void killProcessTree(child, {
+    platform,
+    spawnProcess: spawnImpl,
+    escalationMs,
+    skipIfExited: true,
+    unref: true,
+    bareTaskkill: true,
+  });
 };
 
 const appendBounded = (chunks: Buffer[], chunk: Buffer, state: { bytes: number }, limit: number) => {

@@ -1,5 +1,5 @@
-import path from 'node:path';
 import type { spawn as nodeSpawn, ChildProcess } from 'node:child_process';
+import { killProcessTree } from '../shared/kill-process-tree.js';
 import type { CommandResult } from './exec-jobs.js';
 import { createExecOutput } from './exec-output.js';
 
@@ -15,13 +15,9 @@ export type CapturedCommandResult = CommandResult & { capturedBytes: number };
 
 export interface KillCommandTreeOptions {
   platform?: NodeJS.Platform;
-  kill?: (pid: number, signal: NodeJS.Signals) => void;
+  kill?: (pid: number, signal: NodeJS.Signals | number) => void;
   systemRoot?: string | undefined;
 }
-
-const isValidPid = (value: number | undefined): value is number => Number.isInteger(value) && (value ?? 0) > 1;
-
-const TASKKILL_WAIT_MS = 5_000;
 
 const activeCommands = new Map<ChildProcess, typeof nodeSpawn>();
 let admissionClosed = false;
@@ -30,54 +26,15 @@ export const killCommandTree = (child: ChildProcess, spawn: typeof nodeSpawn, {
   platform = process.platform,
   kill = (pid, signal) => process.kill(pid, signal),
   systemRoot = process.env.SystemRoot,
-}: KillCommandTreeOptions = {}): Promise<void> => {
-  const pid = child.pid;
-  const killChildOnly = () => {
-    try {
-      child.kill('SIGKILL');
-    } catch {
-      void 0;
-    }
-  };
-  if (!isValidPid(pid)) {
-    killChildOnly();
-    return Promise.resolve();
-  }
-  if (platform === 'win32') {
-    if (!systemRoot) {
-      killChildOnly();
-      return Promise.resolve();
-    }
-    return new Promise<void>((resolve) => {
-      const fallBack = () => {
-        clearTimeout(bound);
-        killChildOnly();
-        resolve();
-      };
-      const bound = setTimeout(fallBack, TASKKILL_WAIT_MS);
-      try {
-        spawn(path.win32.join(systemRoot, 'System32', 'taskkill.exe'), ['/T', '/F', '/PID', String(pid)], {
-          windowsHide: true,
-          stdio: 'ignore',
-        })
-          .on('error', fallBack)
-          .on('exit', (code) => {
-            if (code !== 0) return fallBack();
-            clearTimeout(bound);
-            resolve();
-          });
-      } catch {
-        fallBack();
-      }
-    });
-  }
-  try {
-    kill(-pid, 'SIGKILL');
-  } catch {
-    killChildOnly();
-  }
-  return Promise.resolve();
-};
+}: KillCommandTreeOptions = {}): Promise<void> =>
+  killProcessTree(child, {
+    platform,
+    kill,
+    spawnProcess: spawn,
+    systemRoot,
+    forceTaskkill: true,
+    fallbackOnTaskkillExit: true,
+  }).then(() => { });
 
 export const stopActiveCommands = async () => {
   admissionClosed = true;

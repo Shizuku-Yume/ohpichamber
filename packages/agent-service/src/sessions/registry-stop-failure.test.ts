@@ -47,23 +47,23 @@ async function fixture({ ignoreStop, stopResult }: { ignoreStop: boolean; stopRe
   if (ignoreStop) env.WORKER_IGNORE_STOP = '1';
   const rootSessionId = 'root-stop-failure';
   const diagnostics: WorkerDiagnostic[] = [];
-  let sessions: SessionRegistry | undefined;
+  const sessionsRef: { current: SessionRegistry | undefined } = { current: undefined };
   const workers = new StopFailingWorkerRegistry({
     workerEntrypoint, workerRuntime: process.execPath,
     startupTimeoutMs: 15_000, stopTimeoutMs: 300,
     onDiagnostic: entry => diagnostics.push(entry),
     callbacks: {
-      onOpened: (...args) => sessions?.onOpened(...args), onEvents: (...args) => sessions?.onEvents(...args),
-      onInteraction: (...args) => sessions?.onInteraction(...args), onExit: (...args) => sessions?.onExit(...args),
+      onOpened: (...args) => sessionsRef.current?.onOpened(...args), onEvents: (...args) => sessionsRef.current?.onEvents(...args),
+      onInteraction: (...args) => sessionsRef.current?.onInteraction(...args), onExit: (...args) => sessionsRef.current?.onExit(...args),
     },
   }, stopResult);
-  sessions = new SessionRegistry(
+  sessionsRef.current = new SessionRegistry(
     join(root, 'service-state'),
     workers,
     undefined, undefined, undefined, undefined, undefined,
     entry => diagnostics.push(entry),
   );
-  const registry = sessions;
+  const registry = sessionsRef.current;
   const openedRuntime = async () => {
     await registry.initialize();
     await registry.open({

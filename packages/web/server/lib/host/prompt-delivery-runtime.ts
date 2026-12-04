@@ -96,9 +96,6 @@ export function createHostPromptDeliveryRuntime({
   ): Promise<PromptRequest> => {
     const fresh = await requireScope(scope);
     const parsed = PromptRequestSchema.parse(request);
-    // The retired Auto sentinel is no selection: a captured Auto selection is
-    // normalized to none at the single send boundary, so downstream default-model
-    // resolution applies instead of routing to a provider that does not exist.
     const options = normalizeRetiredAutoSendOptions(parsed.options);
     const knowledge = await sessionKnowledgeRuntime.resolvePendingForSession(fresh.sessionId, fresh.cwd);
     const context: PromptContext[] = [...(parsed.input.context ?? [])];

@@ -1,17 +1,7 @@
 import type { AgentServiceSupervisor } from './agent-service-supervisor.js';
-import { JudgmentResponseBodySchema } from '@ohpichamber/agent-contract';
+import { JudgmentResponseBodySchema, type JudgmentAnswer } from '@ohpichamber/agent-contract';
 
-/**
- * Thin Host client for the Agent Service's internal judgment operation
- * (`POST /internal/workspaces/:workspaceId/judgment`). Session work judges its
- * turn/send questions through OMP's `judge` model role there; the Host neither
- * resolves a model nor configures a classifier endpoint itself.
- *
- * The wire response is validated against the canonical judgment contract; the
- * answers travel on in the loose shape session-work re-parses per decision.
- */
-
-export type SessionWorkJudgeAnswers = Record<string, { type?: string; noul?: number } & Record<string, unknown>>;
+export type SessionWorkJudgeAnswers = Record<string, JudgmentAnswer>;
 export interface SessionWorkJudgeRequest {
   state: unknown;
   questions: unknown;
@@ -19,11 +9,6 @@ export interface SessionWorkJudgeRequest {
 
 export type HostJudge = (workspaceId: string, request: SessionWorkJudgeRequest) => Promise<{ answers: SessionWorkJudgeAnswers } | null>;
 
-/**
- * A judgment failure is never a verdict: no judge resolving, the service being
- * down, an unreadable response and a judge error all return `null` so the
- * caller leaves state unchanged instead of guessing.
- */
 export const createHostJudge = (service: Pick<AgentServiceSupervisor, 'request'>, purpose: string): HostJudge =>
   async (workspaceId, request) => {
     try {

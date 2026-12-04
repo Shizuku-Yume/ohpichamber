@@ -1064,9 +1064,6 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
     const parsed = SessionCreateRequestSchema.safeParse(payload);
     if (!parsed.success) throw new OhPiChamberControlError('Session create request is invalid', 400);
     const { projectId, workspaceId, metadata: requestedMetadata, parentSessionId } = parsed.data;
-    // The retired Auto sentinel is no selection: a creation selection that is the
-    // sentinel is normalized to none, so worker initialization resolves the
-    // default model instead of failing on a provider that does not exist.
     const options = normalizeRetiredAutoSendOptions(CapturedSendOptionsSchema.parse(parsed.data.options));
     const workspace = await resolveWorkspaceScope(workspaceId);
     if (!workspace || workspace.projectId !== projectId) {
@@ -1577,8 +1574,6 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
     });
   };
 
-  // Archive facts held between capture and finish so a rolled-back archive
-  // never publishes. Keyed by claim; a claim is single-use.
   const pendingWorktreeArchives = new Map<string, { archived: Array<{ id: string; archivedAt: number; directory: string }> }>();
 
   const captureWorktreeArchive = async ({
@@ -1634,11 +1629,6 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
     try {
       binding = await agentScopeStore.archiveWorktreeSessions(key, claimId, archivedAt);
       if (!binding) throw new OhPiChamberControlError('Worktree archive binding is unavailable', 503);
-      // The archive is not done yet: worktree removal still runs, and its
-      // failure rolls the archive back. Publishing `session-archived` now would
-      // leave subscribers with an event for an archive that never happened, so
-      // the facts are held against the claim and only `finishWorktreeArchive` —
-      // after removal commits — publishes them.
       pendingWorktreeArchives.set(claimId, {
         archived: binding.sessions
           .filter((item) => item.progress === 'archived')
@@ -1662,20 +1652,10 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
 
   const finishWorktreeArchive = async (owner: WorktreeArchiveOwner): Promise<WorktreeArchiveBinding> => {
     if (!agentScopeStore) throw new OhPiChamberControlError('Host archive authority is unavailable', 503);
-    // The pending facts are consumed exactly once: whatever happens below, the
-    // entry leaves the map, so a store failure cannot strand it. Publication
-    // happens only when the store finish succeeds — a throw means the commit
-    // is uncertain, and emitting `session-archived` for an archive whose final
-    // state is unknown would risk the same false event the ordering is built
-    // to prevent.
     const pending = pendingWorktreeArchives.get(owner.claimId);
     try {
       const binding = await agentScopeStore.finishWorktreeArchive(owner.key, owner.claimId);
       if (!binding) throw new OhPiChamberControlError('Archive binding is unavailable', 503);
-      // Removal has committed: the archive is final, and only now do its
-      // sessions announce. The worktree archive route writes `session_archive`
-      // directly — no Host archive callback, no canonical frame — so without
-      // this the subscriber would never learn of it.
       if (pending && pending.archived.length > 0) {
         try {
           onSessionArchiveChanged?.({ archived: pending.archived });
@@ -1689,7 +1669,6 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
 
   const rollbackWorktreeArchive = (owner: WorktreeArchiveOwner, partial: boolean): Promise<WorktreeArchiveBinding | null> => {
     if (!agentScopeStore) throw new OhPiChamberControlError('Host archive authority is unavailable', 503);
-    // The archive never happened: nothing was or will be published for it.
     pendingWorktreeArchives.delete(owner.claimId);
     return agentScopeStore.rollbackWorktreeSessions(owner.key, owner.claimId, partial);
   };
@@ -2331,9 +2310,6 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
       if (ack.sessionId !== rootId || ack.operationId !== operationId) {
         throw new OhPiChamberControlError('Session deletion acknowledgement identified another operation', 502);
       }
-      // Capture the family's directory before completion removes the Host
-      // session rows: afterwards the scope is unrecoverable, and the deletion
-      // facts would carry no project directory.
       const familyDirectory = await resolveHostSessionScope(rootId).then((scope) => scope?.cwd || null).catch(() => null);
       const completed = await agentScopeStore.completeWorktreeArchiveDeleteFamily(
         owner.key,
@@ -2423,10 +2399,6 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
         onSessionsRetired?.([id, ...(ack.deletedSessionIds ?? [])]);
       } catch { void 0; }
       try {
-        // The canonical stream never reliably reports a deletion (the
-        // session's own stream is torn down with it), so the fact is
-        // published from the successful acknowledgement, while the session's
-        // scope still names its project directory.
         onSessionDeleted?.({ sessionIds: [id, ...(ack.deletedSessionIds ?? [])], directory: scope.cwd || null });
       } catch { void 0; }
       return ack;

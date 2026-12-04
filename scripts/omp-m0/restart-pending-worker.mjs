@@ -63,8 +63,8 @@ async function pendingPhase() {
   const questionPresented = Promise.withResolvers();
   const runtime = new loader.ExtensionRuntime();
   const extension = await loader.loadExtensionFromFactory(api => {
-    api.on('tool_approval_requested', () => { void recordEvent('approval_requested').catch(() => {}); });
-    api.on('tool_approval_resolved', () => { void recordEvent('approval_resolved').catch(() => {}); });
+    api.on('tool_approval_requested', () => { void recordEvent('approval_requested').catch(() => { }); });
+    api.on('tool_approval_resolved', () => { void recordEvent('approval_resolved').catch(() => { }); });
   }, context.workspace, new EventBus(), runtime, 'm0-restart-pending');
   active = await createFixtureSession(context, {
     responses: [],
@@ -80,7 +80,7 @@ async function pendingPhase() {
   try {
     await bind({ select: (_title, choices) => { approvalPresented.resolve(choices); return approvalPending.promise; } });
     const approvalRequest = wrapped.execute('m0-restart-approval', { value: 'controlled' });
-    approvalRequest.catch(() => {});
+    approvalRequest.catch(() => { });
     const choices = await bounded(approvalPresented.promise, context.timeoutMs, 'RESTART_APPROVAL_PRESENTATION_TIMEOUT');
     if (!choices.includes('Approve') || !choices.includes('Deny')) throw new ProbeError('RESTART_APPROVAL_NOT_PENDING');
 
@@ -91,10 +91,10 @@ async function pendingPhase() {
     const askTool = new AskTool({ cwd: context.workspace, hasUI: false, canPromptUser: true, settings: Settings.isolated({ 'speech.enabled': false }) });
     const questionRequest = askTool.execute('m0-restart-question', { questions: [{ id: 'm0-restart-question', question: 'Controlled restart question?', options: [{ label: 'yes' }, { label: 'no' }], recommended: 0 }] }, undefined, undefined, {
       hasUI: true,
-      abort: () => {},
-      ui: { askDialog: questions => { questionPresented.resolve(questions); void recordEvent('question_presented').catch(() => {}); return questionPending.promise; } },
+      abort: () => { },
+      ui: { askDialog: questions => { questionPresented.resolve(questions); void recordEvent('question_presented').catch(() => { }); return questionPending.promise; } },
     });
-    questionRequest.then(() => { void recordEvent('question_answered').catch(() => {}); }, () => {});
+    questionRequest.then(() => { void recordEvent('question_answered').catch(() => { }); }, () => { });
     const questions = await bounded(questionPresented.promise, context.timeoutMs, 'RESTART_QUESTION_PRESENTATION_TIMEOUT');
     if (questions.length !== 1 || questions[0].id !== 'm0-restart-question') throw new ProbeError('RESTART_QUESTION_NOT_PENDING');
 
@@ -105,7 +105,7 @@ async function pendingPhase() {
       toolExecutionCount: observed.toolExecutionCount, answerCount: observed.answerCount,
       eventCount: observed.eventCount, pendingEventCount: observed.pendingEventCount,
     }));
-    await new Promise(() => {});
+    await new Promise(() => { });
   } finally {
     approvalPending.resolve(undefined);
     questionPending.resolve(undefined);
@@ -126,8 +126,8 @@ async function freshPhase() {
   ]);
   const runtime = new loader.ExtensionRuntime();
   const extension = await loader.loadExtensionFromFactory(api => {
-    api.on('tool_approval_requested', () => { void recordEvent('approval_requested').catch(() => {}); });
-    api.on('tool_approval_resolved', () => { void recordEvent('approval_resolved').catch(() => {}); });
+    api.on('tool_approval_requested', () => { void recordEvent('approval_requested').catch(() => { }); });
+    api.on('tool_approval_resolved', () => { void recordEvent('approval_resolved').catch(() => { }); });
   }, context.workspace, new EventBus(), runtime, 'm0-restart-pending-fresh');
   active = await createFixtureSession(context, {
     responses: [], settings: { 'tools.approvalMode': 'always-ask' },
@@ -146,7 +146,7 @@ async function freshPhase() {
     const askTool = new AskTool({ cwd: context.workspace, hasUI: false, canPromptUser: true, settings: Settings.isolated({ 'speech.enabled': false }) });
     const questionRequest = askTool.execute('m0-restart-fresh-question', { questions: [{ id: 'm0-restart-question', question: 'Controlled restart question?', options: [{ label: 'yes' }, { label: 'no' }], recommended: 0 }] }, undefined, undefined, {
       hasUI: true,
-      abort: () => {},
+      abort: () => { },
       ui: { askDialog: async questions => { await recordEvent('question_presented'); return { kind: 'submit', results: questions.map(question => ({ id: question.id, question: question.question, options: question.options.map(option => option.label), multi: false, selectedOptions: [question.options[0]?.label ?? ''] })) }; } },
     });
     await bounded(questionRequest, context.timeoutMs, 'RESTART_FRESH_QUESTION_TIMEOUT');
@@ -187,7 +187,7 @@ try {
   else if (input.phase === 'fresh') { await freshPhase(); process.exit(0); }
   else throw new ProbeError('RESTART_PHASE_INVALID');
 } catch (error) {
-  try { if (active) await active.dispose(); } catch {}
+  try { if (active) await active.dispose(); } catch { void 0; }
   await writeFile(input.errorFile, JSON.stringify({ status: error instanceof ProbeError ? error.status : 'failed', error: workerFailureCode(error) }));
   process.exit(1);
 }

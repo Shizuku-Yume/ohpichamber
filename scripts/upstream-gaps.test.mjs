@@ -341,7 +341,7 @@ test('mounted canonical router prefixes match callers with native filesystem pat
 
 test('deleting a tracker route handler leaves its caller uncovered, even with a 404 fallback mounted', () => {
   const fixture = makeFixture(baseFiles());
-  fixture.fork('packages/web/server/lib/trackers/routes.js', TRACKER_ROUTES.replace(/  app\.get\('\/api\/tracker\/things'[\s\S]*?\}\);\n/, ''));
+  fixture.fork('packages/web/server/lib/trackers/routes.js', TRACKER_ROUTES.replace(/ {2}app\.get\('\/api\/tracker\/things'[\s\S]*?\}\);\n/, ''));
   const result = runGuardrail(fixture);
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /\[ui-call-no-route\] \/api\/tracker\/things/);
@@ -349,7 +349,7 @@ test('deleting a tracker route handler leaves its caller uncovered, even with a 
 
 test('a route covered only by an explicit allowlist decision passes', () => {
   const fixture = makeFixture(baseFiles(), ['ui-call-no-route\t/api/tracker/things\t## 2026-01-01 - Keep the tracker surface\tTracker surface retired for this fixture.']);
-  fixture.fork('packages/web/server/lib/trackers/routes.js', TRACKER_ROUTES.replace(/  app\.get\('\/api\/tracker\/things'[\s\S]*?\}\);\n/, ''));
+  fixture.fork('packages/web/server/lib/trackers/routes.js', TRACKER_ROUTES.replace(/ {2}app\.get\('\/api\/tracker\/things'[\s\S]*?\}\);\n/, ''));
   const result = runGuardrail(fixture);
   assert.equal(result.status, 0, result.output);
 });
@@ -364,7 +364,7 @@ test('an HTTP method the route does not serve is not coverage', () => {
 
 test('deleting the setTerminalCloseOnExit implementation while keeping its type fails', () => {
   const fixture = makeFixture(baseFiles());
-  fixture.fork('packages/ui/src/stores/useUIStore.ts', UI_STORE.replace(/  setTerminalCloseOnExit: \(value\) => \{[\s\S]*?\n  \},\n/, ''));
+  fixture.fork('packages/ui/src/stores/useUIStore.ts', UI_STORE.replace(/ {2}setTerminalCloseOnExit: \(value\) => \{[\s\S]*?\n {2}\},\n/, ''));
   const result = runGuardrail(fixture);
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /\[settings-store\] useUIStore\.setTerminalCloseOnExit/);

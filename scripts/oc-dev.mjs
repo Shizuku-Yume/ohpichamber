@@ -350,7 +350,7 @@ async function selectRemoteDeployment(config, options) {
   ).then((id) => config.remoteDeployments.find((entry) => entry.id === id));
 }
 
-async function deployWeb(options, config) {
+async function deployWeb(options) {
   const deploymentMode = (await chooseValue(options.deploymentMode, [
     { value: 'global', label: 'Global' },
     { value: 'testing', label: 'Testing' },
@@ -612,7 +612,7 @@ async function main() {
   const config = loadConfig();
   const interactive = !options.action;
   if (interactive) intro('OhPiChamber dev');
-  let action = normalizeAction(options.action || await chooseAction(config));
+  const action = normalizeAction(options.action || await chooseAction(config));
 
   switch (action) {
     case 'build-deploy-web':

@@ -17,10 +17,12 @@ import { isUserAction } from '../environment/refresh-scope.js';
 import { normalizeGitOutputPath } from './output-path.js';
 import { resolveSshAuthSock } from './ssh-auth-sock.js';
 import { createHostSessionState } from '../host/session-state.js';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 
 import {
  abortRebase,
+ createBranch,
+ deleteBranch,
  configureGitEnvironment,
  configureProjectWorktreeDirectory,
  initializeRepository,
@@ -100,12 +102,15 @@ import {
  stashApply,
  listStashes,
  inspectContributorCheckoutActions,
+ getConflictDetails,
  continueMerge,
  continueRebase,
  merge,
  rebase,
+ canonicalizeWorktreeState,
  removeRemote,
 } from './service.js';
+import { resolveSequencerFailure } from './conflict-classification.js';
 
 // ---------------------------------------------------------------------------
 // Shared test infrastructure
@@ -2781,15 +2786,17 @@ describe('createWorktree', () => {
     fs.symlinkSync(path.dirname(created.path), aliasRoot, 'dir');
     removalTarget = path.join(aliasRoot, path.basename(created.path));
    }
-   let removalCompleted = false;
+   let removalSettled = false;
    const removal = removeWorktree(repo, { directory: removalTarget }, { bootstrapStore }).then(() => {
-    removalCompleted = true;
+    removalSettled = true;
    });
 
-   await new Promise((resolve) => setTimeout(resolve, 25));
-   expect(removalCompleted).toBe(false);
+   // The store remove mock fires inside the removal path and asserts the setup
+   // completion marker exists: a removal that skipped the bootstrap wait reaches
+   // the store before the still-blocked setup script can complete.
    fs.writeFileSync(setupRelease, 'release');
    await removal;
+   expect(removalSettled).toBe(true);
 
    expect(fs.existsSync(setupCompleted)).toBe(true);
    expect(fs.existsSync(created.path)).toBe(false);
@@ -8116,5 +8123,1063 @@ describe.runIf(canRunGit())('getRangeFileVersions', () => {
   const commit = await getCommitFileDiff(directory, hash, 'new.xlsx', true, 'old.xlsx');
   expect(commit.original).toBe(dataUrl);
   fs.rmSync(repository, { recursive: true, force: true });
+ });
+});
+
+// ---------------------------------------------------------------------------
+// Conflict classification from Git state files
+// ---------------------------------------------------------------------------
+
+describe.runIf(canRunGit())('sequencer conflict classification', () => {
+ afterEach(() => {
+  vi.unstubAllEnvs();
+ });
+
+ const buildDivergedRepo = async () => {
+  const { tmpDir, git } = await createTempRepo();
+  const filePath = path.join(tmpDir, 'file.txt');
+  await fs.promises.writeFile(filePath, 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+
+  await git.checkoutBranch('feature', 'HEAD');
+  await fs.promises.writeFile(filePath, 'feature\n', 'utf8');
+  await git.add('file.txt');
+  const featureCommit = await git.commit('Change file in feature');
+
+  await git.checkout('main');
+  await fs.promises.writeFile(filePath, 'main\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Change file in main');
+  return { tmpDir, git, filePath, featureCommit };
+ };
+
+ const buildRevertedRepo = async () => {
+  const { tmpDir, git } = await createTempRepo();
+  const filePath = path.join(tmpDir, 'file.txt');
+  await fs.promises.writeFile(filePath, 'one\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('c1');
+  await fs.promises.writeFile(filePath, 'two\n', 'utf8');
+  await git.add('file.txt');
+  const target = await git.commit('c2');
+  await fs.promises.writeFile(filePath, 'three\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('c3');
+  return { tmpDir, git, filePath, target };
+ };
+
+ const hidePaths = async (gitDir, names) => {
+  const hidden = [];
+  for (const name of names) {
+   const target = path.join(gitDir, name);
+   const backup = `${target}.qs04-hidden`;
+   try {
+    fs.renameSync(target, backup);
+    hidden.push({ target, backup });
+   } catch {
+    void 0;
+   }
+  }
+  return async () => {
+   for (const { target, backup } of hidden) {
+    try {
+     fs.rmSync(target, { recursive: true, force: true });
+     fs.renameSync(backup, target);
+    } catch {
+     void 0;
+    }
+   }
+  };
+ };
+
+ const withGermanLocale = () => {
+  vi.stubEnv('LC_ALL', 'de_DE.utf8');
+ };
+
+ it('classifies a cherry-pick conflict from CHERRY_PICK_HEAD even when the message loses its wording', async () => {
+  const { tmpDir, git, featureCommit } = await buildDivergedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  withGermanLocale();
+  const restore = await hidePaths(gitDir, ['MERGE_MSG']);
+  try {
+   const result = await cherryPick(tmpDir, featureCommit.commit);
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   expect(result.conflictFiles).toContain('file.txt');
+   expect(fs.existsSync(path.join(gitDir, 'CHERRY_PICK_HEAD'))).toBe(true);
+  } finally {
+   await restore();
+   await git.raw(['cherry-pick', '--abort']).catch(() => '');
+  }
+ });
+
+ it('throws instead of reporting a conflict when cherry-pick fails without sequencer state', async () => {
+  const { tmpDir, git, filePath, featureCommit } = await buildDivergedRepo();
+  await fs.promises.writeFile(filePath, 'dirty-local\n', 'utf8');
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  await expect(cherryPick(tmpDir, featureCommit.commit)).rejects.toThrow();
+  expect(fs.existsSync(path.join(gitDir, 'CHERRY_PICK_HEAD'))).toBe(false);
+  await git.raw(['checkout', '--', 'file.txt']).catch(() => '');
+ });
+
+ it('classifies a revert conflict from REVERT_HEAD even when the message loses its wording', async () => {
+  const { tmpDir, git, target } = await buildRevertedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  withGermanLocale();
+  const restore = await hidePaths(gitDir, ['MERGE_MSG']);
+  try {
+   const result = await revertCommit(tmpDir, target.commit);
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   expect(result.conflictFiles).toContain('file.txt');
+   expect(fs.existsSync(path.join(gitDir, 'REVERT_HEAD'))).toBe(true);
+  } finally {
+   await restore();
+   await git.raw(['revert', '--abort']).catch(() => '');
+  }
+ });
+
+ it('throws instead of reporting a conflict when revert fails without sequencer state', async () => {
+  const { tmpDir, git, filePath, target } = await buildRevertedRepo();
+  await fs.promises.writeFile(filePath, 'dirty-local\n', 'utf8');
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  await expect(revertCommit(tmpDir, target.commit)).rejects.toThrow();
+  expect(fs.existsSync(path.join(gitDir, 'REVERT_HEAD'))).toBe(false);
+  await git.raw(['checkout', '--', 'file.txt']).catch(() => '');
+ });
+
+ it('classifies a merge conflict from MERGE_HEAD even when the message loses its wording', async () => {
+  const { tmpDir, git } = await buildDivergedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  withGermanLocale();
+  const restore = await hidePaths(gitDir, ['MERGE_MSG']);
+  try {
+   const result = await merge(tmpDir, { branch: 'feature' });
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   expect(result.conflictFiles).toContain('file.txt');
+   expect(fs.existsSync(path.join(gitDir, 'MERGE_HEAD'))).toBe(true);
+  } finally {
+   await restore();
+   await git.raw(['merge', '--abort']).catch(() => '');
+  }
+ });
+
+ it('throws instead of reporting a conflict when merge fails without state', async () => {
+  const { tmpDir } = await buildDivergedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  await expect(merge(tmpDir, { branch: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' })).rejects.toThrow();
+  expect(fs.existsSync(path.join(gitDir, 'MERGE_HEAD'))).toBe(false);
+ });
+
+ it('classifies a rebase conflict from the rebase state directory even when the message loses its wording', async () => {
+  const { tmpDir, git } = await buildDivergedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  withGermanLocale();
+  const restore = await hidePaths(gitDir, ['MERGE_MSG']);
+  try {
+   await git.checkout('feature');
+   const result = await rebase(tmpDir, { onto: 'main' });
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   expect(result.conflictFiles).toContain('file.txt');
+   const hasState = fs.existsSync(path.join(gitDir, 'rebase-merge')) || fs.existsSync(path.join(gitDir, 'rebase-apply'));
+   expect(hasState).toBe(true);
+  } finally {
+   await restore();
+   await git.raw(['rebase', '--abort']).catch(() => '');
+  }
+ });
+
+ it('throws instead of reporting a conflict when rebase fails without state', async () => {
+  const { tmpDir, git } = await buildDivergedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  await git.checkout('feature');
+  await expect(rebase(tmpDir, { onto: 'no-such-ref' })).rejects.toThrow();
+  expect(fs.existsSync(path.join(gitDir, 'rebase-merge'))).toBe(false);
+  expect(fs.existsSync(path.join(gitDir, 'rebase-apply'))).toBe(false);
+ });
+
+ it('locates CHERRY_PICK_HEAD inside a linked worktree git dir', async () => {
+  const { git, featureCommit } = await buildDivergedRepo();
+  const worktreePath = path.join(createTempDir(), 'linked');
+  await git.raw(['worktree', 'add', '--detach', worktreePath, 'main']);
+  try {
+   const result = await cherryPick(worktreePath, featureCommit.commit);
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   expect(result.conflictFiles).toContain('file.txt');
+  } finally {
+   await git.raw(['worktree', 'remove', '--force', worktreePath]).catch(() => '');
+  }
+ });
+
+ it('reports a merge commit refusal as an error, not a conflict, while MERGE_HEAD exists', async () => {
+  const { tmpDir, git, filePath } = await buildDivergedRepo();
+  const first = await merge(tmpDir, { branch: 'feature' });
+  expect(first.conflict).toBe(true);
+  await fs.promises.writeFile(filePath, 'resolved\n', 'utf8');
+  await git.add('file.txt');
+  runGit(tmpDir, ['config', 'commit.gpgsign', 'true']);
+  runGit(tmpDir, ['config', 'gpg.program', '/bin/false']);
+  useRewritingGit([['commit', 'error: signing failed for the merge commit']]);
+  try {
+   await expect(continueMerge(tmpDir)).rejects.toThrow();
+   expect((await git.status()).conflicted).toEqual([]);
+  } finally {
+   vi.unstubAllEnvs();
+   runGit(tmpDir, ['config', '--unset', 'commit.gpgsign']);
+   await git.raw(['merge', '--abort']).catch(() => '');
+  }
+ });
+
+ const useRewritingGit = (rewrites) => {
+  const bin = createTempDir();
+  const wrapper = path.join(bin, 'fake-git');
+  const cases = rewrites.map(([command, stderr]) => [
+   `  *" ${command} "*)`,
+   '    git "$@" >/dev/null 2>&1',
+   '    rc=$?',
+   `    echo '${stderr}' >&2`,
+   '    exit $rc',
+   '    ;;',
+  ].join('\n')).join('\n');
+  fs.writeFileSync(wrapper, [
+   '#!/bin/sh',
+   'case " $* " in',
+   cases,
+   'esac',
+   'exec git "$@"',
+   '',
+  ].join('\n'), { mode: 0o755 });
+  vi.stubEnv('GIT_BINARY', wrapper);
+ };
+
+ it('classifies a cherry-pick conflict from state when stderr carries no conflict wording', async () => {
+  const { tmpDir, git, featureCommit } = await buildDivergedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  useRewritingGit([['cherry-pick', 'notice: rewritten cherry-pick output']]);
+  try {
+   const result = await cherryPick(tmpDir, featureCommit.commit);
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   expect(fs.existsSync(path.join(gitDir, 'CHERRY_PICK_HEAD'))).toBe(true);
+  } finally {
+   await git.raw(['cherry-pick', '--abort']).catch(() => '');
+  }
+ });
+
+ it('classifies a revert conflict from state when stderr carries no conflict wording', async () => {
+  const { tmpDir, git, target } = await buildRevertedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  useRewritingGit([['revert', 'notice: rewritten revert output']]);
+  try {
+   const result = await revertCommit(tmpDir, target.commit);
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   expect(fs.existsSync(path.join(gitDir, 'REVERT_HEAD'))).toBe(true);
+  } finally {
+   await git.raw(['revert', '--abort']).catch(() => '');
+  }
+ });
+
+ it('classifies a merge conflict from state when stderr carries no conflict wording', async () => {
+  const { tmpDir, git } = await buildDivergedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  useRewritingGit([['merge', 'notice: rewritten merge output']]);
+  try {
+   const result = await merge(tmpDir, { branch: 'feature' });
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   expect(fs.existsSync(path.join(gitDir, 'MERGE_HEAD'))).toBe(true);
+  } finally {
+   await git.raw(['merge', '--abort']).catch(() => '');
+  }
+ });
+
+ it('classifies a rebase conflict from state when stderr carries no conflict wording', async () => {
+  const { tmpDir, git } = await buildDivergedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  useRewritingGit([['rebase', 'notice: rewritten rebase output']]);
+  try {
+   await git.checkout('feature');
+   const result = await rebase(tmpDir, { onto: 'main' });
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   const hasState = fs.existsSync(path.join(gitDir, 'rebase-merge')) || fs.existsSync(path.join(gitDir, 'rebase-apply'));
+   expect(hasState).toBe(true);
+  } finally {
+   await git.raw(['rebase', '--abort']).catch(() => '');
+  }
+ });
+
+ it('throws when cherry-pick refuses a dirty tree despite CONFLICT wording and no state', async () => {
+  const { tmpDir, git, filePath, featureCommit } = await buildDivergedRepo();
+  await fs.promises.writeFile(filePath, 'dirty-local\n', 'utf8');
+  useRewritingGit([['cherry-pick', 'error: CONFLICT manufactured wording without state']]);
+  try {
+   await expect(cherryPick(tmpDir, featureCommit.commit)).rejects.toThrow();
+   expect(fs.existsSync(path.join(runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim(), 'CHERRY_PICK_HEAD'))).toBe(false);
+  } finally {
+   await git.raw(['checkout', '--', 'file.txt']).catch(() => '');
+   await git.raw(['cherry-pick', '--abort']).catch(() => '');
+  }
+ });
+
+ it('throws when revert refuses a dirty tree despite revert-failed wording and no state', async () => {
+  const { tmpDir, git, filePath, target } = await buildRevertedRepo();
+  await fs.promises.writeFile(filePath, 'dirty-local\n', 'utf8');
+  useRewritingGit([['revert', 'fatal: revert failed']]);
+  try {
+   await expect(revertCommit(tmpDir, target.commit)).rejects.toThrow();
+   expect(fs.existsSync(path.join(runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim(), 'REVERT_HEAD'))).toBe(false);
+  } finally {
+   await git.raw(['checkout', '--', 'file.txt']).catch(() => '');
+   await git.raw(['revert', '--abort']).catch(() => '');
+  }
+ });
+
+ it('throws when merge refuses a dirty tree despite conflict wording and no state', async () => {
+  const { tmpDir, git, filePath } = await buildDivergedRepo();
+  await fs.promises.writeFile(filePath, 'dirty-local\n', 'utf8');
+  useRewritingGit([['merge', 'error: automatic merge failed; fix conflicts and commit']]);
+  try {
+   await expect(merge(tmpDir, { branch: 'feature' })).rejects.toThrow();
+   expect(fs.existsSync(path.join(runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim(), 'MERGE_HEAD'))).toBe(false);
+  } finally {
+   await git.raw(['checkout', '--', 'file.txt']).catch(() => '');
+   await git.raw(['merge', '--abort']).catch(() => '');
+  }
+ });
+
+ it('throws when rebase refuses a dirty tree despite could-not-apply wording and no state', async () => {
+  const { tmpDir, git, filePath } = await buildDivergedRepo();
+  await git.checkout('feature');
+  await fs.promises.writeFile(filePath, 'dirty-local\n', 'utf8');
+  useRewritingGit([['rebase', 'error: could not apply abc1234... feature']]);
+  try {
+   await expect(rebase(tmpDir, { onto: 'main' })).rejects.toThrow();
+   const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+   expect(fs.existsSync(path.join(gitDir, 'rebase-merge'))).toBe(false);
+   expect(fs.existsSync(path.join(gitDir, 'rebase-apply'))).toBe(false);
+  } finally {
+   await git.raw(['checkout', '--', 'file.txt']).catch(() => '');
+   await git.raw(['rebase', '--abort']).catch(() => '');
+  }
+ });
+
+ const buildSequencerRepo = async () => {
+  const { tmpDir, git } = await createTempRepo();
+  const filePath = path.join(tmpDir, 'file.txt');
+  await fs.promises.writeFile(filePath, 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('base');
+  await fs.promises.writeFile(filePath, 'second\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('second');
+  return { tmpDir, git };
+ };
+
+ it('classifies a moved HEAD with state and no unmerged entries as conflict (sequencer mid-run)', async () => {
+  const { tmpDir, git } = await buildSequencerRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  // The rebase-merge state directory stands in for the sequencer state that outlives
+  // a continuation which already consumed commits before stopping at a later step.
+  fs.mkdirSync(path.join(gitDir, 'rebase-merge'));
+  const first = runGit(tmpDir, ['rev-parse', 'HEAD~1']).trim();
+  const resolution = await resolveSequencerFailure(git, tmpDir, 'rebase', new Error('hook refused the commit'), first);
+  expect(resolution).toEqual({ outcome: 'conflict', conflictFiles: [] });
+ });
+
+ it('classifies an unchanged HEAD with state and no unmerged entries as error', async () => {
+  const { tmpDir, git } = await buildSequencerRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  fs.mkdirSync(path.join(gitDir, 'rebase-merge'));
+  const head = runGit(tmpDir, ['rev-parse', 'HEAD']).trim();
+  const resolution = await resolveSequencerFailure(git, tmpDir, 'rebase', new Error('signing failed'), head);
+  expect(resolution).toEqual({ outcome: 'error' });
+ });
+
+ it('classifies state probe failure with conflict wording as inconclusive rather than absent', async () => {
+  const { tmpDir, git } = await buildSequencerRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  // A symlink loop in place of MERGE_HEAD makes stat fail with ELOOP, not ENOENT:
+  // the probe failure must propagate to the probe-failure fallback instead of
+  // reading as absent state.
+  fs.symlinkSync('MERGE_HEAD', path.join(gitDir, 'MERGE_HEAD'));
+  const resolution = await resolveSequencerFailure(git, tmpDir, 'merge', new Error('CONFLICT: automatic merge failed'), null);
+  expect(resolution).toEqual({ outcome: 'inconclusive' });
+ });
+
+ it('classifies state probe failure without conflict wording as error', async () => {
+  const { tmpDir, git } = await buildSequencerRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  fs.symlinkSync('MERGE_HEAD', path.join(gitDir, 'MERGE_HEAD'));
+  const resolution = await resolveSequencerFailure(git, tmpDir, 'merge', new Error('operation refused'), null);
+  expect(resolution).toEqual({ outcome: 'error' });
+ });
+
+ const useGitPathFailingGit = () => {
+  const bin = createTempDir();
+  const wrapper = path.join(bin, 'fake-git');
+  fs.writeFileSync(wrapper, [
+   '#!/bin/sh',
+   'for arg in "$@"; do',
+   '  if [ "$arg" = "--git-path" ]; then',
+   '    echo "fatal: git-path probe broken" >&2',
+   '    exit 128',
+   '  fi',
+   'done',
+   'exec git "$@"',
+   '',
+  ].join('\n'), { mode: 0o755 });
+  vi.stubEnv('GIT_BINARY', wrapper);
+ };
+
+ it('surfaces a conflict through the probe-failure fallback when rev-parse --git-path is broken and the message says conflict', async () => {
+  const { tmpDir, git, featureCommit } = await buildDivergedRepo();
+  const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
+  useGitPathFailingGit();
+  try {
+   const result = await cherryPick(tmpDir, featureCommit.commit);
+   expect(result.success).toBe(false);
+   expect(result.conflict).toBe(true);
+   expect(fs.existsSync(path.join(gitDir, 'CHERRY_PICK_HEAD'))).toBe(true);
+  } finally {
+   vi.unstubAllEnvs();
+   await git.raw(['cherry-pick', '--abort']).catch(() => '');
+  }
+ });
+
+ it('throws when rev-parse --git-path is broken and the failure message carries no conflict wording', async () => {
+  const { tmpDir, git, filePath, featureCommit } = await buildDivergedRepo();
+  await fs.promises.writeFile(filePath, 'dirty-local\n', 'utf8');
+  useGitPathFailingGit();
+  try {
+   await expect(cherryPick(tmpDir, featureCommit.commit)).rejects.toThrow();
+  } finally {
+   vi.unstubAllEnvs();
+   await git.raw(['checkout', '--', 'file.txt']).catch(() => '');
+   await git.raw(['cherry-pick', '--abort']).catch(() => '');
+  }
+ });
+
+});
+
+// ---------------------------------------------------------------------------
+// Per-repository mutation queue
+// ---------------------------------------------------------------------------
+
+const waitForCondition = async (probe, { tries = 600, stepMs = 5 } = {}) => {
+ for (let attempt = 0; attempt < tries; attempt += 1) {
+  if (await probe()) return true;
+  await new Promise((resolve) => setTimeout(resolve, stepMs));
+ }
+ return false;
+};
+
+const probeGit = (cwd, args) => {
+ try {
+  return runGit(cwd, args);
+ } catch {
+  return null;
+ }
+};
+
+describe('per-repository mutation queue', () => {
+ // A wrapper git binary holds the rebase open inside its own invocation behind
+ // a sentinel only the test controls: while the sentinel exists the operation
+ // is provably still inside its critical section. The deterministic assertion
+ // is promise resolution and sentinel ordering — a serialized write's git work
+ // can only start after the rebase settles, while on base the overlapping
+ // write's git work starts while the rebase is still unsettled. The window is
+ // controlled entirely by the test, so no timing margin is involved.
+
+ const createGatedRebaseRepo = () => {
+  const repo = createTempDir();
+  runGit(repo, ['init', '-b', 'main']);
+  runGit(repo, ['config', 'user.email', 'test@example.com']);
+  runGit(repo, ['config', 'user.name', 'Test User']);
+  fs.writeFileSync(path.join(repo, 'file.txt'), 'base\n');
+  runGit(repo, ['add', 'file.txt']);
+  runGit(repo, ['commit', '-m', 'base']);
+  runGit(repo, ['checkout', '-b', 'feature']);
+  fs.writeFileSync(path.join(repo, 'feature.txt'), 'feature work\n');
+  runGit(repo, ['add', 'feature.txt']);
+  runGit(repo, ['commit', '-m', 'feature work']);
+  runGit(repo, ['checkout', 'main']);
+  fs.writeFileSync(path.join(repo, 'main.txt'), 'main work\n');
+  runGit(repo, ['add', 'main.txt']);
+  runGit(repo, ['commit', '-m', 'main work']);
+  runGit(repo, ['branch', 'bystander']);
+  // The rebase replays the checked-out branch: stay on feature so rebasing
+  // onto main actually rewrites commits.
+  runGit(repo, ['checkout', 'feature']);
+  return repo;
+ };
+
+ // The first `rebase` invocation through the wrapper stalls behind
+ // `rebase-stall` (which the test alone controls), making the overlapping-write
+ // window deterministic. The write operation's own first command stalls behind
+ // `write-git-entered`, which is both the observable proof the write task
+ // started its git work and the gate that keeps it from settling until the
+ // test releases it. Output emitted while waiting keeps simple-git's stall
+ // timeout from aborting the process. Arguments are scanned for the first
+ // subcommand token because simple-git invokes the binary as
+ // `git -C <dir> <command>`.
+ const useWriteStallingGit = (stallArg) => {
+  const bin = createTempDir();
+  const rebaseStall = path.join(bin, 'rebase-stall');
+  const rebaseEntered = path.join(bin, 'rebase-entered');
+  const writeSentinel = path.join(bin, 'write-git-hold');
+  const writeArmed = path.join(bin, 'write-git-entered');
+  const wrapper = path.join(bin, 'write-stalling-git');
+  fs.writeFileSync(rebaseStall, 'wait\n');
+  fs.writeFileSync(writeSentinel, 'wait\n');
+  fs.writeFileSync(wrapper, [
+   '#!/bin/sh',
+   'command=""',
+   'prev=""',
+   'for arg in "$@"; do',
+   '  if [ -n "$command" ]; then break; fi',
+   '  case "$prev" in',
+   '    -C|-c|--git-dir|--work-tree) prev="$arg"; continue;;',
+   '  esac',
+   '  case "$arg" in',
+   '    -*) prev="$arg"; continue;;',
+   '    *) command="$arg";;',
+   '  esac',
+   'done',
+   `if [ "$command" = "rebase" ] && [ -f "${rebaseStall}" ]; then`,
+   `  touch "${rebaseEntered}"`,
+   `  while [ -f "${rebaseStall}" ]; do echo waiting; sleep 0.01; done`,
+   'fi',
+   `if [ "$command" = "${stallArg}" ]; then`,
+   `  touch "${writeArmed}"`,
+   `  while [ -f "${writeSentinel}" ]; do echo waiting; sleep 0.01; done`,
+   'fi',
+   'exec git "$@"',
+   '',
+  ].join('\n'), { mode: 0o755 });
+  vi.stubEnv('GIT_BINARY', wrapper);
+  return {
+   rebaseEntered,
+   writeArmed,
+   writeSentinel,
+   releaseRebase() {
+    fs.rmSync(rebaseStall, { force: true });
+   },
+   releaseWrite() {
+    fs.rmSync(writeSentinel, { force: true });
+   },
+  };
+ };
+
+ const launchGatedRebase = (repo, order) => rebase(repo, { onto: 'main' }).then(
+  (value) => { order.push('rebase'); return { status: 'fulfilled', value }; },
+  (error) => { order.push('rebase'); return { status: 'rejected', error }; },
+ );
+
+ // One overlapping write per operation kind, each asserted through observable
+ // state ordering against the same stalled rebase: the write's own git command
+ // cannot start (its sentinel cannot exist) before the rebase is released, and
+ // once the rebase has fully settled the write may only then appear. On base,
+ // where no queue exists, the write's sentinel appears while the rebase is
+ // still unsettled — the exact overlap defect these tests pin.
+ const expectSerializedBehind = async (order, rebasePromise, writePromise, writeGit) => {
+  // The write launched while the rebase observably sat inside its critical
+  // section. Once the rebase has fully settled, a serialized write is only
+  // just leaving the queue, so its git work cannot have started: `writeArmed`
+  // is categorically absent. On base the write overlapped the rebase and armed
+  // long before this point — the exact defect these tests pin.
+  writeGit.releaseRebase();
+  const rebasing = await rebasePromise;
+  expect(rebasing.status).toBe('fulfilled');
+  expect(order).toEqual(['rebase']);
+  expect(fs.existsSync(writeGit.writeArmed)).toBe(false);
+  writeGit.releaseWrite();
+  const writeStarted = await waitForCondition(() => fs.existsSync(writeGit.writeArmed) || order.length > 1, { tries: 2400 });
+  expect(writeStarted).toBe(true);
+  const outcome = await writePromise;
+  expect(order).toEqual(['rebase', 'write']);
+  return outcome;
+ };
+
+ for (const [label, firstCommand, launch] of [
+  ['branch deletion', 'branch', (repo) => deleteBranch(repo, 'bystander', { force: true })],
+  ['branch creation', 'checkout', (repo) => createBranch(repo, 'mid-rebase-branch')],
+  ['checkout', 'checkout', (repo) => checkoutBranch(repo, 'main')],
+  ['reset', 'reset', (repo) => resetToCommit(repo, runGit(repo, ['rev-parse', 'HEAD']).trim(), 'hard', true)],
+  ['cherry-pick', 'cherry-pick', (repo) => cherryPick(repo, runGit(repo, ['rev-parse', 'HEAD']).trim())],
+  ['stash push', 'stash', (repo) => stashPush(repo, { message: 'racing stash' })],
+  ['commit', 'commit', (repo) => {
+   fs.writeFileSync(path.join(repo, 'committed-race.txt'), 'racing\n');
+   return commit(repo, 'racing commit', { addAll: true });
+  }],
+ ]) {
+  it(`serializes a ${label} write behind an in-flight rebase on the same repository`, async () => {
+   if (!canRunGit()) return;
+   const repo = createGatedRebaseRepo();
+   const writeGit = useWriteStallingGit(firstCommand);
+   try {
+    const order = [];
+    const rebasePromise = launchGatedRebase(repo, order);
+    // The write may only launch once the rebase observably sits inside its
+    // critical section: before `rebase-entered` exists the two key resolutions
+    // race, and a write enqueued first would invert the very order under test.
+    const rebaseEntered = await waitForCondition(() => fs.existsSync(writeGit.rebaseEntered), { tries: 2400 });
+    expect(rebaseEntered).toBe(true);
+    const writePromise = Promise.resolve()
+     .then(() => launch(repo))
+     .then(
+      (value) => { order.push('write'); return { status: 'fulfilled', value }; },
+      (error) => { order.push('write'); return { status: 'rejected', error }; },
+     );
+    await expectSerializedBehind(order, rebasePromise, writePromise, writeGit);
+   } finally {
+    writeGit.releaseRebase();
+    writeGit.releaseWrite();
+    vi.unstubAllEnvs();
+   }
+  });
+ }
+
+ it('serializes writes aimed through a subdirectory of the same worktree', async () => {
+  if (!canRunGit()) return;
+  const repo = createGatedRebaseRepo();
+  fs.mkdirSync(path.join(repo, 'nested'));
+  const subdirectory = path.join(repo, 'nested');
+  const writeGit = useWriteStallingGit('branch');
+  try {
+   const order = [];
+   const rebasePromise = launchGatedRebase(repo, order);
+   const rebaseEntered = await waitForCondition(() => fs.existsSync(writeGit.rebaseEntered), { tries: 2400 });
+   expect(rebaseEntered).toBe(true);
+   const writePromise = deleteBranch(subdirectory, 'bystander', { force: true }).then(
+    (value) => { order.push('write'); return { status: 'fulfilled', value }; },
+    (error) => { order.push('write'); return { status: 'rejected', error }; },
+   );
+   const outcome = await expectSerializedBehind(order, rebasePromise, writePromise, writeGit);
+   expect(outcome.status).toBe('fulfilled');
+   expect(probeGit(repo, ['show-ref', '--verify', '--quiet', 'refs/heads/bystander'])).toBeNull();
+  } finally {
+   writeGit.releaseRebase();
+   writeGit.releaseWrite();
+   vi.unstubAllEnvs();
+  }
+ });
+
+ it('does not block status reads behind queued mutations', async () => {
+  if (!canRunGit()) return;
+  const repo = createGatedRebaseRepo();
+  const writeGit = useWriteStallingGit('branch');
+  try {
+   const order = [];
+   const rebasePromise = launchGatedRebase(repo, order);
+   const rebaseEntered = await waitForCondition(() => fs.existsSync(writeGit.rebaseEntered), { tries: 2400 });
+   expect(rebaseEntered).toBe(true);
+   const writePromise = deleteBranch(repo, 'bystander', { force: true }).then(
+    (value) => { order.push('write'); return { status: 'fulfilled', value }; },
+    (error) => { order.push('write'); return { status: 'rejected', error }; },
+   );
+
+   // The read must resolve while the mutation is still queued behind the
+   // rebase — awaiting it before releasing the rebase proves reads never enter
+   // the mutation queue.
+   const status = await getStatus(repo);
+   expect(status.current).toBeDefined();
+   expect(order).toEqual([]);
+   writeGit.releaseRebase();
+
+   const rebasing = await rebasePromise;
+   expect(rebasing.status).toBe('fulfilled');
+   expect(order).toEqual(['rebase']);
+
+   // Once the rebase is done the queued write may only start after it, so its
+   // git work cannot have started yet: `writeArmed` is categorically absent on
+   // a serialized queue, while on base the write overlapped the rebase and
+   // armed long before this point.
+   expect(fs.existsSync(writeGit.writeArmed)).toBe(false);
+   writeGit.releaseWrite();
+   const writeStarted = await waitForCondition(() => fs.existsSync(writeGit.writeArmed) || order.length > 1, { tries: 2400 });
+   expect(writeStarted).toBe(true);
+
+   const outcome = await writePromise;
+   expect(outcome.status).toBe('fulfilled');
+   expect(order).toEqual(['rebase', 'write']);
+  } finally {
+   writeGit.releaseRebase();
+   writeGit.releaseWrite();
+   vi.unstubAllEnvs();
+  }
+ });
+
+ it('serializes a write in a linked worktree behind an in-flight rebase in the primary checkout', async () => {
+  if (!canRunGit()) return;
+  const repo = createGatedRebaseRepo();
+  const linkedPath = path.join(createTempDir(), 'linked');
+  runGit(repo, ['worktree', 'add', '--detach', linkedPath, 'bystander']);
+  const writeGit = useWriteStallingGit('branch');
+  try {
+   const order = [];
+   const rebasePromise = launchGatedRebase(repo, order);
+   const rebaseEntered = await waitForCondition(() => fs.existsSync(writeGit.rebaseEntered), { tries: 2400 });
+   expect(rebaseEntered).toBe(true);
+   // The deleteBranch write runs inside the linked worktree of the same repository: refs are
+   // shared with the primary checkout, so it must serialize behind the primary's in-flight rebase.
+   const writePromise = deleteBranch(linkedPath, 'bystander', { force: true }).then(
+    (value) => { order.push('write'); return { status: 'fulfilled', value }; },
+    (error) => { order.push('write'); return { status: 'rejected', error }; },
+   );
+   const outcome = await expectSerializedBehind(order, rebasePromise, writePromise, writeGit);
+   expect(outcome.status).toBe('fulfilled');
+   expect(probeGit(repo, ['show-ref', '--verify', '--quiet', 'refs/heads/bystander'])).toBeNull();
+  } finally {
+   writeGit.releaseRebase();
+   writeGit.releaseWrite();
+   vi.unstubAllEnvs();
+   try { execFileSync('git', ['worktree', 'remove', '--force', linkedPath], { cwd: repo, stdio: 'ignore' }); } catch { void 0; }
+  }
+ });
+});
+
+describe.runIf(canRunGit() && process.platform !== 'win32')('authoritative git reads surface failures', () => {
+ const run = (cwd, args) => execFileSync('git', args, {
+  cwd,
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'pipe'],
+  env: { ...process.env, LC_ALL: 'C' },
+ });
+
+ /** Repo on `main` and `feature` both changing file.txt, mid-merge conflict. */
+ const createMergeConflictRepo = async () => {
+  const { tmpDir, git } = await createTempRepo();
+  const filePath = path.join(tmpDir, 'file.txt');
+  await fs.promises.writeFile(filePath, 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+
+  await git.checkoutBranch('feature', 'HEAD');
+  await fs.promises.writeFile(filePath, 'feature\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Change file in feature');
+
+  await git.checkout('main');
+  await fs.promises.writeFile(filePath, 'main\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Change file in main');
+
+  expect(await merge(tmpDir, { branch: 'feature' })).toMatchObject({ success: false, conflict: true });
+  return { tmpDir, git, filePath };
+ };
+
+ const withUnreadableIndex = async (tmpDir, fn) => {
+  const indexPath = path.join(run(tmpDir, ['rev-parse', '--absolute-git-dir']).trim(), 'index');
+  fs.chmodSync(indexPath, 0o000);
+  try {
+   await fn();
+  } finally {
+   fs.chmodSync(indexPath, 0o644);
+  }
+ };
+
+ it('getConflictDetails answers conflicts while the index is readable', async () => {
+  const { tmpDir } = await createMergeConflictRepo();
+  const details = await getConflictDetails(tmpDir);
+  expect(details.operation).toBe('merge');
+  expect(details.unmergedFiles).toContain('file.txt');
+  expect(details.headInfo).toContain('MERGE_HEAD');
+ });
+
+ it('getConflictDetails throws instead of returning empty conflicts when the index cannot be read', async () => {
+  const { tmpDir } = await createMergeConflictRepo();
+  await withUnreadableIndex(tmpDir, async () => {
+   await expect(getConflictDetails(tmpDir)).rejects.toThrow();
+  });
+  const details = await getConflictDetails(tmpDir);
+  expect(details.unmergedFiles).toContain('file.txt');
+ });
+
+ it('getStatus reports the in-progress merge while the repository is healthy', async () => {
+  const { tmpDir } = await createMergeConflictRepo();
+  const status = await getStatus(tmpDir);
+  expect(status.mergeInProgress).toBeTruthy();
+  expect(status.mergeInProgress.head).toBeTruthy();
+ });
+
+ it('getStatus throws instead of hiding the merge state when the index cannot be read', async () => {
+  const { tmpDir } = await createMergeConflictRepo();
+  await withUnreadableIndex(tmpDir, async () => {
+   await expect(getStatus(tmpDir)).rejects.toThrow();
+  });
+  const status = await getStatus(tmpDir);
+  expect(status.mergeInProgress).toBeTruthy();
+ });
+
+ it('getStatus keeps reporting absent merge state on a clean repository', async () => {
+  const { tmpDir, git } = await createTempRepo();
+  await fs.promises.writeFile(path.join(tmpDir, 'file.txt'), 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+  const status = await getStatus(tmpDir);
+  expect(status.mergeInProgress).toBeFalsy();
+  expect(status.rebaseInProgress).toBeFalsy();
+  expect(status.isClean).toBe(true);
+ });
+
+ it('reports the operation as rebase and reads REBASE_HEAD from the state file', async () => {
+  const { tmpDir, git } = await createMergeConflictRepo();
+  run(tmpDir, ['merge', '--abort']);
+  await git.checkout('feature');
+  expect(await rebase(tmpDir, { onto: 'main' })).toMatchObject({ success: false, conflict: true });
+  const details = await getConflictDetails(tmpDir);
+  expect(details.operation).toBe('rebase');
+  expect(details.unmergedFiles).toContain('file.txt');
+  expect(details.headInfo).toContain('REBASE_HEAD');
+ });
+
+ it('writes the repository root-commit marker into the git directory on first use', async () => {
+  const { tmpDir, git } = await createTempRepo();
+  await fs.promises.writeFile(path.join(tmpDir, 'file.txt'), 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+
+  const previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = createTempDir();
+  try {
+   await validateWorktreeCreate(tmpDir, { mode: 'new', branchName: 'marker-probe' });
+   const marker = path.join(tmpDir, '.git', 'opencode');
+   expect(fs.existsSync(marker)).toBe(true);
+   const rootCommit = run(tmpDir, ['rev-list', '--max-parents=0', '--all']).trim().split('\n').sort()[0];
+   expect(fs.readFileSync(marker, 'utf8').trim()).toBe(rootCommit);
+  } finally {
+   if (previousDataDir === undefined) {
+    delete process.env.OHPICHAMBER_DATA_DIR;
+   } else {
+    process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
+   }
+  }
+ });
+
+ it('propagates a root-commit marker write failure instead of returning an unpersisted id', async () => {
+  const { tmpDir, git } = await createTempRepo();
+  await fs.promises.writeFile(path.join(tmpDir, 'file.txt'), 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+
+  const marker = path.join(tmpDir, '.git', 'opencode');
+  fs.mkdirSync(marker);
+
+  const previousDataDir = process.env.OHPICHAMBER_DATA_DIR;
+  process.env.OHPICHAMBER_DATA_DIR = createTempDir();
+  try {
+   await expect(createWorktree(tmpDir, {
+    mode: 'new',
+    branchName: 'marker-probe',
+    worktreeName: 'marker-probe',
+   })).rejects.toThrow();
+   const validation = await validateWorktreeCreate(tmpDir, { mode: 'new', branchName: 'marker-probe' });
+   expect(validation.ok).toBe(false);
+   expect(validation.errors[0].message).toContain('repository root-commit marker');
+  } finally {
+   if (previousDataDir === undefined) {
+    delete process.env.OHPICHAMBER_DATA_DIR;
+   } else {
+    process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
+   }
+   fs.rmSync(marker, { recursive: true, force: true });
+  }
+ });
+});
+
+describe.runIf(canRunGit())('rebase parent record persistence', () => {
+ it('keeps the rebase parent record readable for continue after a conflict', async () => {
+  const { tmpDir, git } = await createTempRepo();
+  const filePath = path.join(tmpDir, 'file.txt');
+  await fs.promises.writeFile(filePath, 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+
+  await git.checkoutBranch('feature', 'HEAD');
+  await fs.promises.writeFile(filePath, 'feature\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Change file in feature');
+
+  await git.checkout('main');
+  await fs.promises.writeFile(filePath, 'main\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Change file in main');
+
+  await git.checkout('feature');
+  const result = await rebase(tmpDir, { onto: 'main' });
+  expect(result).toMatchObject({ success: false, conflict: true });
+  expect(result.conflictFiles).toContain('file.txt');
+
+  const gitDir = execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: tmpDir, encoding: 'utf8' }).trim();
+  const stateDir = ['rebase-merge', 'rebase-apply'].map((name) => path.join(gitDir, name)).find((candidate) => fs.existsSync(candidate));
+  expect(stateDir).toBeTruthy();
+  const record = JSON.parse(fs.readFileSync(path.join(stateDir, 'ohpichamber-parent.json'), 'utf8'));
+  expect(record.branch).toBe('feature');
+  expect(record.parent).toBe('main');
+
+  await git.raw(['rebase', '--abort']).catch(() => '');
+ });
+});
+
+describe.runIf(canRunGit() && process.platform !== 'win32')('conflict-file read failure propagates from mutation paths', () => {
+ const buildDiverged = async () => {
+  const { tmpDir, git } = await createTempRepo();
+  const filePath = path.join(tmpDir, 'file.txt');
+  await fs.promises.writeFile(filePath, 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+
+  await git.checkoutBranch('feature', 'HEAD');
+  await fs.promises.writeFile(filePath, 'feature\n', 'utf8');
+  await git.add('file.txt');
+  const featureCommit = await git.commit('Change file in feature');
+
+  await git.checkout('main');
+  await fs.promises.writeFile(filePath, 'main\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Change file in main');
+  return { tmpDir, git, filePath, featureCommit };
+ };
+
+ const makeIndexUnreadable = (tmpDir) => {
+  const indexPath = path.join(
+   execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: tmpDir, encoding: 'utf8' }).trim(),
+   'index',
+  );
+  fs.chmodSync(indexPath, 0o000);
+  return () => fs.chmodSync(indexPath, 0o644);
+ };
+
+ it('cherry-pick conflict handling throws instead of reporting zero conflict files when the index cannot be read', async () => {
+  const { tmpDir, git, featureCommit } = await buildDiverged();
+  const origRaw = git.raw.bind(git);
+  // Cherry-pick with a poisoned editor so the pick itself conflicts normally; then corrupt the index
+  // only for the follow-up diff read by interposing through the service's own simple-git instance is not
+  // possible — instead chmod right after the conflict state exists by retrying: first pick normally to
+  // observe it conflicts, abort, then chmod and pick again: the second pick still conflicts (state files
+  // rewritten) but the diff read inside classification now fails.
+  const first = await cherryPick(tmpDir, featureCommit.commit);
+  expect(first.conflict).toBe(true);
+  await git.raw(['cherry-pick', '--abort']).catch(() => '');
+
+  const restore = makeIndexUnreadable(tmpDir);
+  try {
+   await expect(cherryPick(tmpDir, featureCommit.commit)).rejects.toThrow();
+  } finally {
+   restore();
+   await git.raw(['cherry-pick', '--abort']).catch(() => '');
+   void origRaw;
+  }
+ });
+
+ it('merge conflict handling throws instead of reporting zero conflict files when the index cannot be read', async () => {
+  const { tmpDir, git } = await buildDiverged();
+  const first = await merge(tmpDir, { branch: 'feature' });
+  expect(first.conflict).toBe(true);
+  await git.raw(['merge', '--abort']).catch(() => '');
+
+  const restore = makeIndexUnreadable(tmpDir);
+  try {
+   await expect(merge(tmpDir, { branch: 'feature' })).rejects.toThrow();
+  } finally {
+   restore();
+   await git.raw(['merge', '--abort']).catch(() => '');
+  }
+ });
+
+ it('revertFile surfaces failure instead of deleting content it failed to classify', async () => {
+  const { tmpDir, git } = await createTempRepo();
+  await fs.promises.writeFile(path.join(tmpDir, 'file.txt'), 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+  await fs.promises.writeFile(path.join(tmpDir, 'file.txt'), 'changed\n', 'utf8');
+  await git.add('file.txt');
+
+  // With the index unreadable the ls-files classification probe fails, so revertFile throws
+  // 'Failed to inspect the index before reverting' and never reaches a deletion branch.
+  fs.chmodSync(path.join(tmpDir, '.git', 'index'), 0o000);
+  let outcome = 'resolved';
+  try {
+   await revertFile(tmpDir, 'file.txt');
+  } catch {
+   outcome = 'rejected';
+  } finally {
+   fs.chmodSync(path.join(tmpDir, '.git', 'index'), 0o644);
+  }
+  const contentExists = fs.existsSync(path.join(tmpDir, 'file.txt'));
+  expect(outcome).toBe('rejected');
+  expect(contentExists).toBe(true);
+ });
+});
+
+describe.runIf(canRunGit() && process.platform !== 'win32')('canonicalizeWorktreeState honest degradation', () => {
+ it('reports attention for a merge in progress while healthy', async () => {
+  const { tmpDir, git } = await createTempRepo();
+  const filePath = path.join(tmpDir, 'file.txt');
+  await fs.promises.writeFile(filePath, 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+  await git.checkoutBranch('feature', 'HEAD');
+  await fs.promises.writeFile(filePath, 'feature\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('feature change');
+  await git.checkout('main');
+  await fs.promises.writeFile(filePath, 'main\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('main change');
+  expect(await merge(tmpDir, { branch: 'feature' })).toMatchObject({ success: false, conflict: true });
+
+  const result = await canonicalizeWorktreeState(tmpDir);
+  expect(result.attentionReason).toBe('merge');
+  expect(result.degraded).toBe(false);
+ });
+
+ it('marks the result degraded instead of hiding merge state when the index cannot be read', async () => {
+  const { tmpDir, git } = await createTempRepo();
+  const filePath = path.join(tmpDir, 'file.txt');
+  await fs.promises.writeFile(filePath, 'base\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('Initial commit');
+  await git.checkoutBranch('feature', 'HEAD');
+  await fs.promises.writeFile(filePath, 'feature\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('feature change');
+  await git.checkout('main');
+  await fs.promises.writeFile(filePath, 'main\n', 'utf8');
+  await git.add('file.txt');
+  await git.commit('main change');
+  expect(await merge(tmpDir, { branch: 'feature' })).toMatchObject({ success: false, conflict: true });
+
+  const indexPath = path.join(
+   execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: tmpDir, encoding: 'utf8' }).trim(),
+   'index',
+  );
+  fs.chmodSync(indexPath, 0o000);
+  try {
+   const result = await canonicalizeWorktreeState(tmpDir);
+   expect(result.degraded).toBe(true);
+   expect(result.attentionReason).toBeNull();
+  } finally {
+   fs.chmodSync(indexPath, 0o644);
+  }
+  const recovered = await canonicalizeWorktreeState(tmpDir);
+  expect(recovered.degraded).toBe(false);
+  expect(recovered.attentionReason).toBe('merge');
+ });
+
+ it('reports a repository with no commits yet as branch state without degradation', async () => {
+  const { tmpDir } = await createTempRepo();
+  const result = await canonicalizeWorktreeState(tmpDir);
+  expect(result.headState).toBe('branch');
+  expect(result.degraded).toBe(false);
+
+  const probe = execFileSync('git', ['status', '--porcelain', '--branch'], { cwd: tmpDir, encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } });
+  expect(probe).toContain('No commits yet');
  });
 });

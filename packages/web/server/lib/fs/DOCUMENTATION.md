@@ -81,8 +81,9 @@ checks, and safety ticks.
   shutdown).
 - `killCommandTree(child, spawn, options)` from `exec-command.ts`: signals the
   POSIX process group or runs Windows `taskkill /T /F` with shell fallback
-  (`platform`, `kill`, and `systemRoot` are injectable for tests; `killProcessTree`
-  in `../shared/run-command.ts` is a separate implementation).
+  (`platform`, `kill`, and `systemRoot` are injectable for tests) by delegating
+  to `killProcessTree` in `../shared/kill-process-tree.js`, which owns the
+  mechanism for every server call site.
 - `registerFsRoutes(app, dependencies)` from `routes.ts`:
   - `GET /api/fs/home`
   - `POST /api/fs/mkdir` — creates directories recursively. Authorizes targets

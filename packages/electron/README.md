@@ -107,7 +107,7 @@ See [process ownership](./process-lifecycle.md) for child launch paths and shutd
 
 Additional windows keep independent per-window runtime bootstrap; child pages (extension iframes, HTML/PDF previews, browser panel) never receive runtime credentials. The `ohpichamber-ui://` protocol rejects relative `/api`, `/auth`, and `/health` requests with JSON `503`. The shared `will-frame-navigate` guard (`window-navigation-guards.mjs`) restricts opaque guest/preview/PDF iframes to allowed app origins and grants (for Web/PWA initial-load caveats, see [Guest SDK notes](../sdk/DOCUMENTATION.md#host-hole)).
 
-The preload bridge exposes `window.__OHPICHAMBER_DESKTOP__`; remote pages receive only the `COMMANDS_SAFE_FOR_REMOTE` allowlist in `remote-page-policy.mjs`, while `desktop_open_external_url` (`external-url-policy.mjs`) and native pickers stay local-page-only. See [DOCUMENTATION.md](./DOCUMENTATION.md#privilege-and-host-boundaries) for privilege and URL guard invariants.
+The preload bridge exposes `window.__OHPICHAMBER_DESKTOP__`; remote pages may invoke only the commands whose spec carries `remoteSafe: true` in `ipc-commands-shell.mjs`/`ipc-commands-host.mjs` (the registry in `ipc-registry.mjs` derives the set; `remote-page-policy.mjs` enforces it), while `desktop_open_external_url` (`external-url-policy.mjs`) and native pickers stay local-page-only. See [DOCUMENTATION.md](./DOCUMENTATION.md#privilege-and-host-boundaries) for privilege and URL guard invariants.
 
 Agent availability comes from the authenticated `/api/agent/v1` boundary. Web/PWA, Electron, hosted mobile, and Capacitor mount the canonical client through the existing authentication, bootstrap, and connection-recovery flow; Capacitor can mount connection selection without a Host.
 
@@ -128,7 +128,7 @@ logged without clipboard data.
 Linux exposes a second clipboard, PRIMARY, that the web Clipboard API cannot
 reach. The local-page preload bridge publishes `clipboard.selection` only on
 Linux, with `readText` and `writeText` for terminal selection and middle-click
-paste. Both commands stay out of `COMMANDS_SAFE_FOR_REMOTE`; remote pages never
+paste. Both commands keep `remoteSafe` off in their IPC command specs; remote pages never
 receive the bridge.
 
 `scripts/smoke-context-menu.mjs`, run with Electron on an isolated display and
@@ -486,7 +486,7 @@ Add new native capabilities in this order:
 
 1. Add or update the `preload.mjs` bridge only if a new renderer-facing shape is needed.
 2. Add the real command handling in `main.mjs` under `ohpichamber:invoke`.
-3. Gate privileged commands in main process logic so remote pages cannot access local filesystem or shell capabilities. A command added to `COMMANDS_SAFE_FOR_REMOTE` (`remote-page-policy.mjs`) takes input from, and answers, another server's page: parse what it stores and strip credentials from what it returns (`remote-page-policy.mjs`). Splash colours, for example, end up in the trusted splash page, and `desktop_hosts_get` hands remote pages the host list without tokens or auth headers.
+3. Gate privileged commands in main process logic so remote pages cannot access local filesystem or shell capabilities. Every `desktop_*` command declares a zod schema and a `remoteSafe` flag in `ipc-commands-shell.mjs`/`ipc-commands-host.mjs`; the registry (`ipc-registry.mjs`) parses arguments once before dispatch and exposes the remote-safe set that `remote-page-policy.mjs` enforces. A command marked `remoteSafe` takes input from, and answers, another server's page: parse what it stores and strip credentials from what it returns (`remote-page-policy.mjs`). Splash colours, for example, end up in the trusted splash page, and `desktop_hosts_get` hands remote pages the host list without tokens or auth headers.
 4. Keep shared UI runtime contracts in `packages/ui` and server/runtime APIs in `packages/web` when the behavior is not inherently native.
 
 ## Updates

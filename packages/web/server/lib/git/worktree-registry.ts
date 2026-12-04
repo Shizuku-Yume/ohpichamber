@@ -8,7 +8,7 @@ import { cleanBranchName } from './existing-branch-refs.js';
 import { assertPathReachable } from './reachable-disk.js';
 import type { WorktreeEntry } from './service-contracts.js';
 
-type RunGit = (directory: string, args: string[], failure: string) => Promise<{ stdout: string }>;
+type RunGit = (directory: string, args: string[], failure: string, options?: { timeoutMs?: number }) => Promise<{ stdout: string }>;
 
 interface WorktreeRecord {
   id: string;
@@ -26,7 +26,7 @@ interface WorktreeHead {
 export interface WorktreeRegistry {
   readPorcelain(directory: string): Promise<string>;
   list(directory: string): Promise<WorktreeEntry[]>;
-  add(directory: string, args: string[], target: string, failure: string): Promise<{ stdout: string }>;
+  add(directory: string, args: string[], target: string, failure: string, options?: { timeoutMs?: number }): Promise<{ stdout: string }>;
   assertEnumerable(directory: string): Promise<void>;
   forget(directory: string, target: string): Promise<void>;
 }
@@ -297,14 +297,14 @@ export const createWorktreeRegistry = (runGit: RunGit, { listDeadlineMs = LIST_D
     }
   };
 
-  const add = async (directory: string, args: string[], target: string, failure: string) => {
+  const add = async (directory: string, args: string[], target: string, failure: string, options?: { timeoutMs?: number }) => {
     const records = await readWorktreeRecords(await commonDirectoryOf(directory));
-    if (!await anyUnreachable(records)) return runGit(directory, args, failure);
+    if (!await anyUnreachable(records)) return runGit(directory, args, failure, options);
     await assertEnumerableRecords(records);
     if (records.some((record) => path.relative(record.worktree, target) === '')) {
       throw new Error(`${target} is already registered as a worktree`);
     }
-    const run = (checkout: string) => runGit(directory, args.map((arg) => (arg === target ? checkout : arg)), failure);
+    const run = (checkout: string) => runGit(directory, args.map((arg) => (arg === target ? checkout : arg)), failure, options);
     const stage = path.join(path.dirname(target), `.ohpichamber-add-${crypto.randomUUID()}`);
     try {
       await assertFree(target);

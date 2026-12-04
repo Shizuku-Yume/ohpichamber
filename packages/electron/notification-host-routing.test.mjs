@@ -244,3 +244,9 @@ test('a flat forwarded payload is stamped the same way', () => {
   const stamped = stampForwardedNotification({ title: 't', runtimeKey: 'host:x' }, null);
   assert.equal(stamped.runtimeKey, 'host:x');
 });
+
+test('malformed notification input is rejected instead of silently emptied', () => {
+  assert.throws(() => stampForwardedNotification('not-an-object', null));
+  assert.throws(() => stampForwardedNotification(42, null));
+  assert.throws(() => stampForwardedNotification(null, null));
+});

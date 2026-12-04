@@ -18,6 +18,14 @@ mock.module('electron', () => ({
 }));
 const { createTrayController, createTrayLocaleRouter } = await import('./tray.mjs');
 const { isRemoteSafeCommand, parseTrayLocale } = await import('./remote-page-policy.mjs');
+const { createIpcRegistry } = await import('./ipc-registry.mjs');
+const { shellCommandSpecs } = await import('./ipc-commands-shell.mjs');
+const { hostCommandSpecs } = await import('./ipc-commands-host.mjs');
+const traySpecs = { ...shellCommandSpecs, ...hostCommandSpecs };
+const trayRemoteSafeCommands = createIpcRegistry(
+  traySpecs,
+  Object.fromEntries(Object.keys(traySpecs).map((command) => [command, () => null])),
+).remoteSafeCommands;
 
 test('the native menu lifecycle reports each opening through the renderer action route', () => {
   const actions = [];
@@ -61,7 +69,7 @@ test('only the window whose snapshot the tray shows relabels it, remote-served i
   const remoteMain = {};
   const miniChat = {};
   const invoke = (sender, command, args) => {
-    if (!isRemoteSafeCommand(command)) return 'rejected';
+    if (!isRemoteSafeCommand(command, trayRemoteSafeCommands)) return 'rejected';
     if (command === 'desktop_tray_update') { router.publish(sender); tray.update(args); }
     if (command === 'desktop_set_tray_locale') router.setLocale(sender, parseTrayLocale(args.locale));
     return null;

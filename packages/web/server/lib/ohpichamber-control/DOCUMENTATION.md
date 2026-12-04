@@ -13,7 +13,7 @@ Waiting render pages and secret requests share the Host's scoped queued-message 
 - `render-page.js` — owns `render.page` (inline chat pages). Validates drawable pages, enforces `agentRenderToolEnabled`, and with `awaitAnswer` waits keyed by `(sessionId, toolCallId)` (`pageAnswers`). Unrendered `ui` programs or `html` script throws settle with `notDrawn` errors. Operator-child eligibility reads Host metadata via the Canonical metadata service (unavailable reads fail the wait rather than treating the child as human-facing). `answerLater` persists pages in `render-later-pages.json` (`field: 'html' | 'ui'`) served at `GET /api/ohpichamber/render/later`; `share` delegates to `../share-pages/runtime.js`.
 - `synthetic-delivery.js` — posts later/shared page answers into the author's session as synthetic context via the Canonical session service (keyed send when idle, steer with its own command ID on `RUN_ACTIVE`; archived `resume: false` messages are not posted).
 - `packages/agent-service/src/worker/host-tool.ts` — agent-side adapter that wraps service results in the versioned native-tool envelope (`envelopeFor`).
-- `../ohpichamber-sessions/routes.js` and `../scheduled-tasks/service.js` — own their domain operations and compose into this service.
+- `../ohpichamber-sessions/canonical-session-service.js` and its focused modules (`session-service-core`, `session-prompt-delivery`, `session-metadata-surface`, `session-operations`, `session-listing`, `session-queries`, `session-relocation`, `worktree-archive-lifecycle`) — own the session domain operations and compose into this service; `../ohpichamber-sessions/routes.js` only registers HTTP routes. `../scheduled-tasks/service.js` owns its domain operations and composes into this service.
 
 ## Invariants
 

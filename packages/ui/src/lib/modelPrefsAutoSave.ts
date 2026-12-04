@@ -77,7 +77,7 @@ const cloneModelPrefs = (prefs: ModelPrefsPayload): ModelPrefsPayload => ({
 
 export const startModelPrefsAutoSave = () => {
   if (typeof window === 'undefined') {
-    return () => {};
+    return () => { };
   }
 
   let lastSent: ModelPrefsPayload | null = null;
@@ -91,39 +91,31 @@ export const startModelPrefsAutoSave = () => {
 
     lastSent = cloneModelPrefs(payload);
 
-    void updateDesktopSettings(payload).catch(() => {});
+    void updateDesktopSettings(payload).catch(() => { });
   };
 
   const unsubscribeRuntime = subscribeRuntimeEndpointWillChange(() => {
     lastSent = null;
   });
 
-  const unsubscribe = useUIStore.subscribe((state, prevState) => {
-    const next = {
+  const unsubscribe = useUIStore.subscribe(
+    (state) => ({
       favoriteModels: state.favoriteModels,
       hiddenModels: state.hiddenModels,
       recentModels: state.recentModels,
       favoriteAgents: state.favoriteAgents,
       lastUsedEfforts: state.lastUsedEfforts,
       customProviderIcons: state.customProviderIcons,
-    };
-    const prev = {
-      favoriteModels: prevState.favoriteModels,
-      hiddenModels: prevState.hiddenModels,
-      recentModels: prevState.recentModels,
-      favoriteAgents: prevState.favoriteAgents,
-      lastUsedEfforts: prevState.lastUsedEfforts,
-      customProviderIcons: prevState.customProviderIcons,
-    };
-    if (modelPrefsEqual(next, prev)) {
-      return;
-    }
-    if (isApplyingServerSettings()) {
-      lastSent = cloneModelPrefs(next);
-      return;
-    }
-    flush();
-  });
+    }),
+    (next) => {
+      if (isApplyingServerSettings()) {
+        lastSent = cloneModelPrefs(next);
+        return;
+      }
+      flush();
+    },
+    { equalityFn: modelPrefsEqual },
+  );
 
   return () => {
     unsubscribe();

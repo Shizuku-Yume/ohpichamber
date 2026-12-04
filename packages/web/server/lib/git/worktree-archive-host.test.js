@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from '../host/session-state.js';
 import { createHostAgentScopeRuntime } from '../host/agent-scope-runtime.js';
 import { DatabaseSync } from 'node:sqlite';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import { archiveWorktree } from './service.js';
 import { registerGitRoutes } from './routes.js';
 

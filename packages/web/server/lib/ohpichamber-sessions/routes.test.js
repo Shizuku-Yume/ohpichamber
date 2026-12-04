@@ -10,7 +10,10 @@ import { createProjectDirectoryRuntime } from '../projects/project-directory-run
 import { createHostSessionState } from '../host/session-state.js';
 import { history as historyFixture, runtimeSession, snapshot as snapshotFixture } from '../event-stream/canonical-test-fixtures.js';
 import { createSessionMetadataStore, mergeMetadataPatch } from './session-metadata-store.js';
-import * as routes from './routes.js';
+import * as routeRegistrations from './routes.js';
+import * as canonicalSessionService from './canonical-session-service.js';
+
+const routes = { ...routeRegistrations, ...canonicalSessionService };
 import { createSessionWorktreeMover } from './worktree-move.js';
 
 
@@ -1186,7 +1189,7 @@ describe('canonical session route contracts', () => {
     const calls = [];
     try {
       await state.initialize();
-      const { createOhPiChamberSessionService } = await import('./routes.js');
+      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
       const correlationId = 'c9a3e264-9721-4f9e-a81d-8f2e604f3219';
       const accepted = {
         status: 'accepted',
@@ -1346,7 +1349,7 @@ describe('canonical session route contracts', () => {
 
 describe('canonical session list persistence', () => {
   const createService = async (state, sessions) => {
-    const { createOhPiChamberSessionService } = await import('./routes.js');
+    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
     const directory = path.dirname(state.databasePath);
     const workspace = await state.agentScopeStore.ensureWorkspace({ hostProjectId: 'project', projectId: 'project', workspaceId: 'workspace', projectDirectory: directory, workspaceDirectory: directory, agentDirectory: directory, name: 'Project' });
     return createOhPiChamberSessionService({
@@ -1372,7 +1375,7 @@ describe('canonical session list persistence', () => {
     const calls = [];
     try {
       await state.initialize();
-      const { createOhPiChamberSessionService } = await import('./routes.js');
+      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
       const service = createOhPiChamberSessionService({
         service: {
           getState: () => ({ phase: 'ready' }),
@@ -1408,7 +1411,7 @@ describe('canonical session list persistence', () => {
     const calls = [];
     try {
       await state.initialize();
-      const { createOhPiChamberSessionService } = await import('./routes.js');
+      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
       const service = createOhPiChamberSessionService({
         service: {
           getState: () => ({ phase: 'ready' }),
@@ -1504,7 +1507,7 @@ describe('canonical session list persistence', () => {
       await state.agentScopeStore.setWorktreeArchivePhase({ hostProjectId: 'project', archiveId: 'arc_1' }, 'claim_1', 2, 'removal_pending');
       await state.agentScopeStore.finishWorktreeArchive({ hostProjectId: 'project', archiveId: 'arc_1' }, 'claim_1');
 
-      const { createOhPiChamberSessionService } = await import('./routes.js');
+      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
       const service = createOhPiChamberSessionService({
         service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({ items: [], errors: [] }) },
         agentScopeStore: state.agentScopeStore,
@@ -1554,7 +1557,7 @@ describe('worktree archive/delete session-event publication', () => {
     });
     const archivedEvents = [];
     const deletedEvents = [];
-    const { createOhPiChamberSessionService } = await import('./routes.js');
+    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
     const service = createOhPiChamberSessionService({
       service: {
         getState: () => ({ phase: 'ready' }),
@@ -1711,7 +1714,8 @@ describe('POST /api/agent/v1/sessions/:sessionId/move-to-worktree', () => {
   const scope = () => ({ ...validScope('ses_1'), cwd: testWorkspaceDirectory, agentDirectory: testAgentDirectory });
   const buildApp = async (overrides = {}) => {
     const express = (await import('express')).default;
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = await import('./routes.js');
+    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
+    const { registerCanonicalSessionRoutes } = await import('./routes.js');
     const service = createOhPiChamberSessionService({
       service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({}) },
       resolveWorkspaceScope: async () => null,
@@ -1784,7 +1788,7 @@ describe('POST /api/agent/v1/sessions/:sessionId/move-to-worktree', () => {
 describe('session.moveToWorktree', () => {
   const scope = (sessionId, overrides = {}) => ({ ...validScope(sessionId), ...overrides });
   const createMoveService = async (overrides = {}) => {
-    const { createOhPiChamberSessionService } = await import('./routes.js');
+    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
     const calls = [];
     const scopes = new Map();
     const service = createOhPiChamberSessionService({

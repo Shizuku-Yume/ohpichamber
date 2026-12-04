@@ -61,7 +61,17 @@ function fixture(input: { rejectFirst?: boolean; isolate?: boolean; wait?: boole
     worktrees.push(args);
     return { name: args.preferredName ?? 'lane', path: `/worktrees/${worktrees.length}`, branch: 'lane', label: 'lane', projectDirectory: '/repo' };
   }));
-  spies.push(spyOn(useGlobalSessionsStore.getState(), 'upsertSession').mockImplementation((session) => { published.push(session); }));
+  // Zustand copies state properties forward on every set(), so a spy planted on
+  // one state object leaks into later objects and mockRestore cannot reach
+  // them: restore by re-pinning the captured original onto the live object.
+  const originalUpsertSession = useGlobalSessionsStore.getState().upsertSession;
+  const upsertSpy = spyOn(useGlobalSessionsStore.getState(), 'upsertSession').mockImplementation((session) => { published.push(session); });
+  spies.push({
+    mockRestore: () => {
+      upsertSpy.mockRestore();
+      Object.defineProperty(useGlobalSessionsStore.getState(), 'upsertSession', { configurable: true, writable: true, value: originalUpsertSession });
+    },
+  });
   spies.push(spyOn(sessionActions, 'sendMessage').mockImplementation(async (request) => {
     expect(observed).toContain(request.sessionId);
     dispatched.push(request);

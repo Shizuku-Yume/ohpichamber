@@ -34,6 +34,7 @@ import { subscribeSessionMetadataSync } from "./session-metadata-sync";
 import { subscribePrWatchSync } from "./pr-watch-sync";
 import { subscribeExtensionWaitsSync } from "./extension-waits-sync";
 import { resetExtensionWaitsForRuntimeSwitch } from "./extension-waits";
+import { resetPrWatchesForRuntimeSwitch } from "./pr-watch";
 import { subscribeAutoReviewSync } from "./auto-review-sync";
 
 import { getImperativeSessionMessageLoader, setImperativeSessionMessageLoader, type SessionMessageLoadState, type SessionMessageTarget } from "./session-message-loader"
@@ -417,6 +418,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
       pipeline.cleanup()
       useGlobalSyncStore.getState().actions.reset()
       resetExtensionWaitsForRuntimeSwitch()
+      resetPrWatchesForRuntimeSwitch()
       resetStreamRegistry()
     })
     const resumeAfterSwitch = subscribeRuntimeEndpointChanged((detail) => {

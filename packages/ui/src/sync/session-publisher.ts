@@ -176,7 +176,7 @@ const installRow = (store: DirectoryStore, record: Session): void => {
  store.setState((state) => {
   const next = installHostSession(state, record)
   if (next === state) return state
-  return { ...next, ...sessionRowsMutationPatch(state, [record.sessionId], false) }
+  return { ...next, ...sessionRowsMutationPatch(state, [record.sessionId], false), limit: Math.max(next.limit, next.session.length) }
  })
 }
 

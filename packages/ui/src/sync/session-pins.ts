@@ -27,6 +27,7 @@ function writeSessionPin(key: string, target: PinTarget, pinned: boolean, list: 
   const run = queue.tail.then(async () => {
     try {
       await setSessionPinned(target.sessionId, target.directory, pinned, list);
+      if (!pinned) forgetLegacyPins([key]);
     } finally {
       queue.count -= 1;
       if (queue.count === 0) {

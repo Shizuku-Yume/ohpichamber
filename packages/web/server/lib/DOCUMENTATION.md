@@ -43,7 +43,12 @@ belong to `../DOCUMENTATION.md`.
 - Realtime forwarding (`realtime-proxy.ts`) retains raw WebSocket data and its
   binary flag, including frames queued before upstream open, strips
   `authorization` and malformed headers, and enforces independent auth, origin,
-  and target allowlist gates.
+  and target allowlist gates. SSE gate and upstream failures answer
+  `application/problem+json` in the shared Host problem shape
+  (`shared/http-problem.ts`): `401 UNAUTHORIZED`, `403 FORBIDDEN`,
+  `404 NOT_FOUND` for an unresolvable target, `502 OPERATION_FAILED` for an
+  upstream fetch failure. WebSocket upgrade refusals stay HTTP text rejects
+  because the upgrade handshake is not a JSON API response.
 
 ## Decisions
 

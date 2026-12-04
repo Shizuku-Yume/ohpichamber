@@ -71,7 +71,7 @@ describe('provider route capabilities', () => {
   ])('answers %s %s with a stable 501 when the descriptor turns the capability off', async (method, path) => {
     const { app, proxy } = appWith();
     const response = await request(app)[method](path).query({ instance }).send({}).expect(501);
-    expect(response.body.code).toBe('SOURCE_CONTROL_CAPABILITY_UNSUPPORTED');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_CAPABILITY_UNSUPPORTED');
     expect(proxy).not.toHaveBeenCalled();
   });
 
@@ -79,7 +79,7 @@ describe('provider route capabilities', () => {
     const { app, proxy } = appWith();
     // The descriptor offers comments; this implementation has no route for them.
     const response = await request(app).post('/api/source-control/acme/pr/comment').send({}).expect(501);
-    expect(response.body.code).toBe('SOURCE_CONTROL_CAPABILITY_UNSUPPORTED');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_CAPABILITY_UNSUPPORTED');
     // Device flow is off in the descriptor.
     await request(app).post('/api/source-control/acme/auth/start').query({ instance }).expect(501);
     expect(proxy).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe('provider route capabilities', () => {
     const { app, proxy } = appWith();
     for (const path of ['/api/source-control/sourcehut/pr/status', '/api/source-control/acme/not-a-route', '/api/source-control/github/auth/status']) {
       const response = await request(app).get(path).expect(404);
-      expect(response.body.code).toBe('SOURCE_CONTROL_PROVIDER_UNAVAILABLE');
+      expect(response.body.details?.reason).toBe('SOURCE_CONTROL_PROVIDER_UNAVAILABLE');
     }
     await request(app).post('/api/source-control/sourcehut/pr/create').send({}).expect(404);
     expect(proxy).not.toHaveBeenCalled();
@@ -171,7 +171,7 @@ describe('provider routes for change hosts', () => {
   it('refuses a revision on a provider without revisions, before any context or account work', async () => {
     const { app, impl, shell, context, validateReadContext } = routesWith(acme);
     const response = await request(app).get('/api/source-control/acme/pulls/context').query(contextQuery({ revision: REVISION })).expect(400);
-    expect(response.body.code).toBe('INVALID_SOURCE_CONTROL_READ_CONTEXT');
+    expect(response.body.details?.reason).toBe('INVALID_SOURCE_CONTROL_READ_CONTEXT');
     expect(validateReadContext).not.toHaveBeenCalled();
     await expect(shell.readChangeRequestPatch({ context: { ...context, provider: 'acme' }, number: 5, revision: REVISION }))
       .rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_READ_CONTEXT', status: 400 });
@@ -193,7 +193,7 @@ describe('provider routes for change hosts', () => {
     await shell.readChangeRequestPatch({ context, number: 5, revision: REVISION });
     expect(impl.resources.readChangeRequestPatch).toHaveBeenCalledWith(expect.objectContaining({ number: 5, revision: REVISION }));
     const malformed = await request(app).get('/api/source-control/review/pulls/context').query(contextQuery({ revision: 'abc' })).expect(400);
-    expect(malformed.body.code).toBe('INVALID_SOURCE_CONTROL_READ_CONTEXT');
+    expect(malformed.body.details?.reason).toBe('INVALID_SOURCE_CONTROL_READ_CONTEXT');
   });
 
   it('passes the username through to a provider whose settings declare one', async () => {
@@ -216,11 +216,11 @@ describe('provider routes for change hosts', () => {
     impl.resources.changeRequestStatus = vi.fn(async () => { throw Object.assign(new Error('git exited 128'), { code: 128 }); });
     const failed = await request(app).get('/api/source-control/review/pr/status').query({ instance, directory: '/repo', branch: 'nope' });
     expect(failed.status).toBe(500);
-    expect(failed.type).toBe('application/json');
+    expect(failed.type).toBe('application/problem+json');
     impl.resources.changeRequestStatus = vi.fn(async () => { throw Object.assign(new Error('Branch nope does not exist'), { code: 'GIT_BRANCH_NOT_FOUND', status: 404 }); });
     const missing = await request(app).get('/api/source-control/review/pr/status').query({ instance, directory: '/repo', branch: 'nope', force: '1' });
     expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({ error: 'Branch nope does not exist' });
+    expect(missing.body).toMatchObject({ detail: 'Branch nope does not exist' });
   });
 
   it('calls an issue read on the provider resources it belongs to', async () => {
@@ -276,7 +276,7 @@ describe('provider routes for change hosts', () => {
     });
     registerProviderRoutes(app, { providers, validateMutationContext, mutationExecutor: { read: vi.fn(), execute: vi.fn() } });
     const response = await request(app).post('/api/source-control/acme/pr/create').send([1, 2]).expect(422);
-    expect(response.body).toEqual({ error: 'Mutation request must be an object', code: 'SOURCE_CONTROL_CUSTOM_REFUSAL' });
+    expect(response.body).toMatchObject({ detail: 'Mutation request must be an object', details: { reason: 'SOURCE_CONTROL_CUSTOM_REFUSAL' } });
     expect(validateMutationContext).toHaveBeenCalledWith([1, 2]);
     expect(impl.mutations.prepare).not.toHaveBeenCalled();
   });

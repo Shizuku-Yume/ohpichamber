@@ -19,6 +19,7 @@ import { waitArgsSchema, waitCheckOutcomeSchema, waitCheckResultSchema, waitStar
 
 import { retainSessions } from '../canonical-session-state.js';
 import { controlErrorFields } from '../ohpichamber-control/error.js';
+import { controlErrorProblem } from '../shared/http-problem.js';
 import { JsonValueSchema } from '../shared/json-values.js';
 import { isString } from '../shared/guards.js';
 import { buildWakeMessage, subjectOf } from './wake-message.js';
@@ -978,8 +979,7 @@ export function createExtensionWaitsRuntime({
 
 export function registerExtensionWaitsRoutes(app: Application, runtime: ReturnType<typeof createExtensionWaitsRuntime>) {
   const respondError = (res: Response, cause: Parameters<typeof controlErrorFields>[0], fallback: string) => {
-    const status = failureStatus(cause);
-    res.status(isInteger(status) ? status : 500).json({ error: failureMessage(cause) ?? fallback });
+    controlErrorProblem(res, cause, fallback);
   };
 
   app.get('/api/extension-waits', async (_req, res) => {

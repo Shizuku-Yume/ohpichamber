@@ -5,7 +5,7 @@
 Checks whether a directory's underlying disk responds without blocking the server on OS mount/share timeouts (17–22 s on Windows, >1 min on macOS). Answers `available`, `missing`, or `unreachable` for features touching project disks:
 
 - `index.ts` — reachability cache and helper process coordinator.
-- `gate.ts` — middleware refusing requests targeting unreachable paths with `503` and `DIRECTORY_UNREACHABLE`.
+- `gate.ts` — middleware refusing requests targeting unreachable paths with a `503` `SERVICE_UNAVAILABLE` problem (`application/problem+json` via `../shared/http-problem.ts`); the human sentence sits in `detail`, while `details.reason` carries `DIRECTORY_UNREACHABLE` and `details.directory` the offending path.
 - `while-reachable.ts` — cancels multi-project tasks if a folder stops answering.
 - `thread-pool.ts` — widens `UV_THREADPOOL_SIZE` to `32` at startup (until pool creation, so child terminals/git do not inherit it) so hung calls before a share drops cannot exhaust the default 4-thread pool.
 

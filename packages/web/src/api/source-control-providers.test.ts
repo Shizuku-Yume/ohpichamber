@@ -44,7 +44,7 @@ describe('web source-control providers', () => {
 
   it('fails instead of answering an empty list when the read fails or the answer is malformed', async () => {
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ error: 'Providers unavailable' }, { status: 503 }));
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', title: 'Host operation failed', status: 503, detail: 'Providers unavailable', code: 'SERVICE_UNAVAILABLE', retryable: true }, { status: 503 }));
     await expect(api.providers()).rejects.toThrow('Providers unavailable');
     runtimeFetchMock.mockResolvedValueOnce(Response.json([BUILT_IN_SOURCE_CONTROL_PROVIDERS[0]]));
     await expect(api.providers()).rejects.toThrow();

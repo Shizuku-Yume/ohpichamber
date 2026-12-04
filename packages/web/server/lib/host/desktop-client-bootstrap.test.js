@@ -89,7 +89,7 @@ describe('desktop client bootstrap against the real Host auth boundary', () => {
     const { app, directory } = await createHarness({ requireClientAuth: true });
 
     const denied = await mintDesktopClient(app).expect(401);
-    expect(denied.body).toMatchObject({ error: 'UI session authentication required', locked: true });
+    expect(denied.body).toMatchObject({ detail: 'UI session authentication required', code: 'UNAUTHORIZED', status: 401, details: { locked: true } });
 
     const session = await request(app)
       .get('/auth/session')
@@ -115,6 +115,6 @@ describe('desktop client bootstrap against the real Host auth boundary', () => {
       .set('Authorization', `Bearer ${mobile.token}`)
       .send({ label: 'Another desktop', clientKind: 'desktop-local', dedupeKey: 'desktop-local' })
       .expect(403);
-    expect(denied.body.error).toBe('Client tokens cannot create remote clients');
+    expect(denied.body.detail).toBe('Client tokens cannot create remote clients');
   });
 });

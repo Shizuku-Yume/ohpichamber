@@ -18,6 +18,8 @@ const createApp = () => {
         json(value) { payload = value; return this; },
         send(value) { payload = value; return this; },
         setHeader() { },
+        header() { return this; },
+        type() { return this; },
       };
       await routes.get(`${method} ${routePath}`)({ params, body }, res);
       return { statusCode, body: payload };
@@ -152,7 +154,14 @@ describe('session drafts', () => {
     });
 
     expect(rejected.statusCode).toBe(400);
-    expect(rejected.body).toEqual({ error: 'Attachment broken.txt is not a base64 data URL' });
+    expect(rejected.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Attachment broken.txt is not a base64 data URL',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    });
     const folder = path.join(dataDir, 'session-drafts', 'd1');
     expect(fs.existsSync(folder) ? fs.readdirSync(folder) : []).toEqual([]);
   });

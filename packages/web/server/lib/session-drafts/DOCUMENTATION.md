@@ -42,4 +42,11 @@ sidebar on the phone too and opens there with its attachments.
 - `GET /api/session-drafts/:id/attachments/:attachmentId`: a stored
   attachment's bytes.
 
+Failures answer the Host problem shape (`application/problem+json`: `type`,
+`title`, `status`, `detail`, `code`, `retryable`), with `detail` carrying the
+message the client shows: 400 `INVALID_REQUEST` for malformed drafts, ids and
+attachment data URLs, 404 `NOT_FOUND` for a missing attachment, 409 `CONFLICT`
+at the 200-draft cap, 413 `PAYLOAD_TOO_LARGE` past the byte limit, and 500
+`OPERATION_FAILED` for storage failures.
+
 Writes are serialized (`routes.ts`), and each mutation that changes the store triggers `onChanged` to emit `ohpichamber:session-drafts-changed` to connected clients (`packages/ui/src/stores/useSessionDraftsStore.ts`, `packages/ui/src/components/session/sidebar/DOCUMENTATION.md`). If the change callback throws, the completed write remains saved and clients read it on their next load.

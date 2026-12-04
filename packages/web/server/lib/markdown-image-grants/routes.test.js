@@ -100,7 +100,14 @@ describe('canonical markdown image grants', () => {
     const f = await fixture(); f.sessionService.open.mockResolvedValue(snapshot());
     f.sessionService.history.mockRejectedValue(new Error('private /path credential=secret'));
     const response = await f.prepare().expect(503);
-    expect(response.body).toEqual({ error: 'Failed to prepare session images' });
+    expect(response.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 503,
+      detail: 'Failed to prepare session images',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+    });
   });
 
   it('requires a settled assistant message and never authorizes live, user or system text', async () => {

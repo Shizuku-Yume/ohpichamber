@@ -4,6 +4,7 @@ import { parse } from 'jsonc-parser';
 import type { ParseError } from 'jsonc-parser';
 import { z } from 'zod';
 import { openThemeArchive } from './theme-archive.js';
+import { problem } from '../shared/http-problem.js';
 import type { Application, Request } from '../shared/http-contracts.js';
 
 const identifier = z.string().min(1).max(160).regex(/^[\w-]+$/);
@@ -188,7 +189,7 @@ export function registerThemeCatalogRoutes(app: Application, catalog = createThe
   for (const [route, operation, schema] of routes) {
     app.post(route, async (req, res) => {
       const input = schema.safeParse(req.body);
-      if (!input.success) return res.status(400).json({ error: 'invalid' });
+      if (!input.success) return problem(res, 400, 'INVALID_REQUEST', 'The theme catalog request is invalid');
       const controller = new AbortController();
       const cancel = () => controller.abort();
       res.on('close', cancel);
@@ -196,7 +197,7 @@ export function registerThemeCatalogRoutes(app: Application, catalog = createThe
         const items = await operation(input.data, AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]));
         res.json({ items });
       } catch {
-        if (!res.destroyed) res.status(502).json({ error: 'catalog' });
+        if (!res.destroyed) problem(res, 502, 'OPERATION_FAILED', 'The theme catalog could not be reached', { title: 'Host operation failed' });
       } finally {
         res.off('close', cancel);
       }

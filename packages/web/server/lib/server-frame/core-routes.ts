@@ -11,6 +11,7 @@ import type { NormalizedTheme } from '../appearance/theme-runtime.js';
 import { collectLocalFileDiagnostics } from '../diagnostics/local-files.js';
 import { hasLegacyOpenCodeData } from '../host/legacy-data.js';
 import type { Application, ExpressFactory, NextFunction, Request, RequestHandler, Response } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 import { isBoolean, isRecord, isString } from '../shared/object-guards.js';
 import { parseJsonObject } from '../shared/json-values.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -341,7 +342,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
 
   const requireLocalDiagnostics = (req: Request, res: Response, next: NextFunction) => {
     if (!isLocalPeer(req)) {
-      res.status(403).json({ error: 'Local diagnostics require a loopback connection' });
+      problem(res, 403, 'FORBIDDEN', 'Local diagnostics require a loopback connection');
       return;
     }
     if (uiAuthController?.requireAuth) return uiAuthController.requireAuth(req, res, next);
@@ -352,8 +353,9 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
     try {
       const webPort = getServerPort();
       res.json(await collectLocalFileDiagnostics(webPort !== null ? { webPort } : {}));
-    } catch {
-      res.status(500).json({ error: 'Diagnostics unavailable' });
+    } catch (error) {
+      console.error('Failed to collect local file diagnostics:', error);
+      problem(res, 500, 'OPERATION_FAILED', 'Diagnostics unavailable', { title: 'Host operation failed' });
     }
   });
 
@@ -380,7 +382,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
 
   const requireShutdownAuth = async (req: Request, res: Response, next: NextFunction) => {
     if (!uiAuthController?.requireAuth) {
-      res.status(403).json({ error: 'Shutdown requires authentication' });
+      problem(res, 403, 'FORBIDDEN', 'Shutdown requires authentication');
       return;
     }
     const requestScope = tunnelAuthController?.classifyRequestScope
@@ -410,10 +412,10 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
 
   app.post('/api/system/dev-shutdown', express.json({ limit: '64kb' }), async (req, res, next) => {
     if (!isDevShutdownAllowed()) {
-      return res.status(403).json({ ok: false, error: 'Dev shutdown is disabled' });
+      return problem(res, 403, 'FORBIDDEN', 'Dev shutdown is disabled');
     }
     if (!isSameOriginRequest(req)) {
-      return res.status(403).json({ ok: false, error: 'Invalid origin' });
+      return problem(res, 403, 'FORBIDDEN', 'Invalid origin');
     }
 
     try {
@@ -606,7 +608,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
             await handler({ ...context, client });
             return;
           }
-          return res.status(403).json({ error: "Client tokens cannot create remote clients" });
+          return problem(res, 403, 'FORBIDDEN', "Client tokens cannot create remote clients");
         }
       }
       await runWithUiAuth(req, res, next, async () => {
@@ -698,7 +700,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
     return candidates;
   };
   const sendPairingRedeemError = (res: Response, statusCode: number) => {
-    res.status(statusCode).json({ error: 'Invalid or expired pairing session' });
+    problem(res, statusCode, statusCode === 429 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', 'Invalid or expired pairing session');
   };
   const selfAuthenticatedApiPaths = new Set(['/api/git/repository-credential']);
   const isGuestOauthCallback = (req: Request) => req.method === 'GET' && /^\/(?:guests\/[a-z][a-z0-9-]*|tracker\/ext-[a-z][a-z0-9-]*)\/oauth\/callback$/.test(req.path || '');
@@ -730,14 +732,15 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
     }
     try {
       await uiAuthController.handleSessionStatus(req, res);
-    } catch {
-      res.status(500).json({ error: "Internal server error" });
+    } catch (error) {
+      console.error('Failed to load the session status:', error);
+      problem(res, 500, 'OPERATION_FAILED', 'The session status could not be loaded', { title: 'Host operation failed' });
     }
   });
   app.post("/auth/session", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Password login is disabled for tunnel scope", tunnelLocked: true });
+      return problem(res, 403, 'FORBIDDEN', "Password login is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
     }
     return uiAuthController.handleSessionCreate(req, res);
   });
@@ -758,21 +761,21 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.post("/auth/passkey/authenticate/options", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey login is disabled for tunnel scope", tunnelLocked: true });
+      return problem(res, 403, 'FORBIDDEN', "Passkey login is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
     }
     return uiAuthController.handlePasskeyAuthenticationOptions(req, res);
   });
   app.post("/auth/passkey/authenticate/verify", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey login is disabled for tunnel scope", tunnelLocked: true });
+      return problem(res, 403, 'FORBIDDEN', "Passkey login is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
     }
     return uiAuthController.handlePasskeyAuthenticationVerify(req, res);
   });
   app.post("/auth/passkey/register/options", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey setup is disabled for tunnel scope", tunnelLocked: true });
+      return problem(res, 403, 'FORBIDDEN', "Passkey setup is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -785,7 +788,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.post("/auth/passkey/register/verify", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey setup is disabled for tunnel scope", tunnelLocked: true });
+      return problem(res, 403, 'FORBIDDEN', "Passkey setup is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -798,7 +801,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.get("/api/passkeys", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey management is disabled for tunnel scope", tunnelLocked: true });
+      return problem(res, 403, 'FORBIDDEN', "Passkey management is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -811,7 +814,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.delete("/api/passkeys/:id", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey management is disabled for tunnel scope", tunnelLocked: true });
+      return problem(res, 403, 'FORBIDDEN', "Passkey management is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -824,7 +827,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.patch("/api/passkeys/:id", express.json({ limit: "8kb" }), async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey management is disabled for tunnel scope", tunnelLocked: true });
+      return problem(res, 403, 'FORBIDDEN', "Passkey management is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -840,7 +843,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.post("/api/auth/reset", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Global sign-out is disabled for tunnel scope", tunnelLocked: true });
+      return problem(res, 403, 'FORBIDDEN', "Global sign-out is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -882,13 +885,13 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
         if (actingClient?.clientKind !== 'desktop-local') {
           const clientId = clientIdFromAuthContext(authContext);
           if (!clientId || clientId !== targetClientId) {
-            return res.status(403).json({ revoked: false, error: 'Client tokens can only revoke themselves' });
+            return problem(res, 403, 'FORBIDDEN', 'Client tokens can only revoke themselves');
           }
         }
       }
       const result = await remoteClientAuthRuntime.revokeClient(targetClientId);
       if (!result.revoked) {
-        return res.status(404).json({ revoked: false, error: 'Client not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Client not found');
       }
       await removeClientPushDevices([targetClientId]).catch((error) => {
         console.warn('Failed to remove push registrations of a revoked client:', error instanceof Error ? error.message : error);
@@ -902,7 +905,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
       if (authContext.type === "client") {
         const actingClient = await clientRecordFromAuthContext(authContext);
         if (actingClient?.clientKind !== "desktop-local") {
-          return res.status(403).json({ purged: 0, error: "Client tokens cannot purge revoked devices" });
+          return problem(res, 403, 'FORBIDDEN', "Client tokens cannot purge revoked devices");
         }
       }
       const clients = await remoteClientAuthRuntime.listClients();
@@ -1001,7 +1004,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
     await runWithClientCreateAuth(req, res, next, async () => {
       const result = await clientPairingRuntime.cancelPairingSession(req.params?.id ?? '');
       if (!result.cancelled) {
-        return res.status(404).json({ cancelled: false, error: "Pairing session not found" });
+        return problem(res, 404, 'NOT_FOUND', "Pairing session not found");
       }
       reconcileRelay();
       res.json(result);
@@ -1015,7 +1018,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
       res.setHeader("X-RateLimit-Reset", rateLimit.reset);
       if (!rateLimit.allowed) {
         if (rateLimit.retryAfter !== undefined) res.setHeader('Retry-After', rateLimit.retryAfter);
-        return res.status(429).json({ error: 'Invalid or expired pairing session' });
+        return problem(res, 429, 'OPERATION_FAILED', 'Invalid or expired pairing session', rateLimit.retryAfter === undefined ? undefined : { details: { retryAfter: rateLimit.retryAfter } });
       }
       const body = parseJsonObject(req.body) ?? {};
       const result = await clientPairingRuntime.redeemPairingSession({
@@ -1086,7 +1089,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
         const parsedBody = probeUrlBodySchema.safeParse(req.body);
         const url = parsedBody.success ? parseLoopbackUrl(parsedBody.data.url) : null;
         if (!url) {
-          return res.status(400).json({ ok: false, error: 'Invalid loopback URL' });
+          return problem(res, 400, 'INVALID_REQUEST', 'Invalid loopback URL');
         }
         try {
           const response = await fetch(url.toString(), {
@@ -1139,7 +1142,7 @@ export const registerSettingsUtilityRoutes = (app: Application, dependencies: Se
       res.json({ themes: customThemes });
     } catch (error) {
       console.error('Failed to load custom themes:', error);
-      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to load custom themes' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to load custom themes', { title: 'Host operation failed' });
     }
   });
 
@@ -1149,11 +1152,17 @@ export const registerSettingsUtilityRoutes = (app: Application, dependencies: Se
       res.status(201).json({ theme });
     } catch (error) {
       if (error instanceof ThemeImportStorageError) {
-        res.status(error.status).json({ error: error.code });
+        if (error.status === 409) {
+          problem(res, 409, 'CONFLICT', 'An imported theme with this identity already exists', { details: { reason: error.code } });
+        } else if (error.status === 413) {
+          problem(res, 413, 'PAYLOAD_TOO_LARGE', 'The theme exceeds the size limit', { details: { reason: error.code } });
+        } else {
+          problem(res, 400, 'INVALID_REQUEST', 'The imported theme is invalid', { details: { reason: error.code } });
+        }
         return;
       }
-      console.error('[themes] Failed to save imported theme');
-      res.status(500).json({ error: 'save' });
+      console.error('[themes] Failed to save imported theme:', error);
+      problem(res, 500, 'OPERATION_FAILED', 'The theme could not be saved', { title: 'Host operation failed' });
     }
   });
 
@@ -1163,7 +1172,12 @@ export const registerSettingsUtilityRoutes = (app: Application, dependencies: Se
       await deleteImportedTheme(req.params.id);
       res.json({ success: true });
     } catch (error) {
-      res.status(error instanceof ThemeImportStorageError ? error.status : 500).json({ error: 'delete' });
+      if (error instanceof ThemeImportStorageError) {
+        problem(res, error.status, error.status === 409 ? 'CONFLICT' : error.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_REQUEST', 'The theme could not be deleted', { details: { reason: error.code } });
+        return;
+      }
+      console.error('[themes] Failed to delete imported theme:', error);
+      problem(res, 500, 'OPERATION_FAILED', 'The theme could not be deleted', { title: 'Host operation failed' });
     }
   });
 };
@@ -1179,7 +1193,7 @@ export const registerCommonRequestMiddleware = (app: Application, dependencies: 
     } else if (req.path.startsWith('/api/behavior')) {
       const contentLength = parseInt(req.headers['content-length'] || '0', 10);
       if (contentLength > 1024 * 1024) {
-        return res.status(413).json({ error: 'Content exceeds maximum size of 1048576 bytes' });
+        return problem(res, 413, 'PAYLOAD_TOO_LARGE', 'Content exceeds maximum size of 1048576 bytes');
       }
       express.json({ limit: '1mb' })(req, res, next);
     } else if (req.path.startsWith('/api/source-control')) {

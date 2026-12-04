@@ -248,6 +248,42 @@ describe('createExtensionWaitsRuntime', () => {
     expect(agent.sessionService.send).not.toHaveBeenCalled();
   });
 
+  it('answers a control failure on stop as a problem with the control status and message', async () => {
+    const { runtime } = await createRuntime({ catalog: [] });
+    const app = express();
+    registerExtensionWaitsRoutes(app, runtime);
+    vi.spyOn(runtime, 'stopWaits').mockRejectedValueOnce(Object.assign(new Error('the session is gone'), { statusCode: 404 }));
+
+    const res = await request(app).delete(`/api/extension-waits/sessions/${encodeURIComponent(SESSION)}`);
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      code: 'NOT_FOUND',
+      status: 404,
+      detail: 'the session is gone',
+    });
+  });
+
+  it('answers a load failure without a status as a 500 problem with the fallback sentence', async () => {
+    const { runtime } = await createRuntime({ catalog: [] });
+    const app = express();
+    registerExtensionWaitsRoutes(app, runtime);
+    vi.spyOn(runtime, 'load').mockRejectedValueOnce(Object.assign(new Error(''), { statusCode: 'not-a-number' }));
+
+    const res = await request(app).get('/api/extension-waits');
+    expect(res.status).toBe(500);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      code: 'OPERATION_FAILED',
+      status: 500,
+      detail: 'Failed to load waits',
+      retryable: true,
+    });
+  });
+
   it('retries a canonical conflict under the persisted command key', async () => {
     const agent = createAgent();
     agent.sessionService.send.mockRejectedValueOnce(Object.assign(new Error('In flight'), { statusCode: 409, code: 'COMMAND_IN_FLIGHT' }));

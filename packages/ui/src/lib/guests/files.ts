@@ -13,6 +13,8 @@ import {
   type HostRequestErrorCode,
 } from 'ohpichamber-sdk';
 
+import { readHostProblem } from '@/lib/hostProblem';
+
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
 export type GuestFileRequest =
@@ -48,23 +50,18 @@ const successSchema = z.object({
   result: fileResultSchema,
 });
 
-const failureSchema = z.object({
-  error: z.string().min(1),
-  message: z.string().min(1).optional(),
-});
-
 const failed = (code: HostRequestErrorCode, message: string): GuestFileProxyResult => ({ ok: false, code, message });
 
 const parseGuestFileResponse = async (response: Response): Promise<GuestFileProxyResult> => {
-  const body = await response.json().catch(() => null);
   if (!response.ok) {
-    const parsed = failureSchema.safeParse(body);
-    if (!parsed.success) {
+    const problem = await readHostProblem(response);
+    if (!problem) {
       return failed('HOST_REJECTED', 'File operation failed.');
     }
-    return failed(resolveHostRequestErrorCode(parsed.data.error), parsed.data.message ?? parsed.data.error);
+    const reason = typeof problem.details?.reason === 'string' ? problem.details.reason : undefined;
+    return failed(resolveHostRequestErrorCode(reason), problem.detail);
   }
-  const parsed = successSchema.safeParse(body);
+  const parsed = successSchema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) {
     return failed('HOST_REJECTED', 'File operation failed.');
   }

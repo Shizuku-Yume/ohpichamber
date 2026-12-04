@@ -1,4 +1,6 @@
+import { z } from 'zod';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { readHostError } from '@/lib/hostProblem';
 import { hasSameSourceControlReadContext } from '@/lib/source-control/identity';
 import type { SourceControlReadContext } from '@/lib/source-control/types';
 import {
@@ -11,13 +13,6 @@ import {
 const BASE = '/api/walkthrough';
 const WALKTHROUGH_STAGES: readonly WalkthroughStage[] = ['collecting', 'asking', 'retrying', 'assembling'];
 
-interface ErrorPayload {
-  error?: unknown;
-  code?: unknown;
-  model?: unknown;
-  requiredChars?: unknown;
-  availableChars?: unknown;
-}
 
 const isJsonResponse = (response: Response): boolean =>
   /^application\/(?:[\w.+-]+\+)?json\b/i.test(response.headers.get('content-type') ?? '');
@@ -28,14 +23,24 @@ const serverUnsupported = () =>
 const looksUnsupported = (response: Response): boolean =>
   !isJsonResponse(response) && (response.ok || response.status === 404);
 
-const throwFromResponse = async (response: Response, fallback: string): Promise<never> => {
+const walkthroughErrorDetailsSchema = z.object({
+  reason: z.string().optional(),
+  model: z.object({ providerID: z.string(), modelID: z.string(), source: z.string().optional() }).optional(),
+  requiredChars: z.number().optional(),
+  availableChars: z.number().optional(),
+});
+
+const throwFromResponse = async (response: Response): Promise<never> => {
   if (looksUnsupported(response)) throw serverUnsupported();
-  const payload = (await response.json().catch(() => null)) as ErrorPayload | null;
-  throw new WalkthroughError(typeof payload?.error === 'string' ? payload.error : fallback, {
-    code: typeof payload?.code === 'string' ? (payload.code as WalkthroughError['code']) : undefined,
-    model: (payload?.model as WalkthroughResult['model']) ?? undefined,
-    requiredChars: typeof payload?.requiredChars === 'number' ? payload.requiredChars : undefined,
-    availableChars: typeof payload?.availableChars === 'number' ? payload.availableChars : undefined,
+  const hostError = await readHostError(response);
+  const parsed = walkthroughErrorDetailsSchema.safeParse(hostError.problem.details ?? {});
+  const details = parsed.success ? parsed.data : {};
+  throw new WalkthroughError(hostError.message, {
+    // SAFETY: the server emits open-ended machine codes beyond the client's closed union, and the error type deliberately passes any of them through.
+    code: details.reason as WalkthroughError['code'],
+    model: details.model,
+    requiredChars: details.requiredChars,
+    availableChars: details.availableChars,
   });
 };
 
@@ -154,7 +159,7 @@ export async function fetchWalkthrough(
     signal: options.signal,
   });
   if (!response.ok) {
-    return throwFromResponse(response, 'Failed to load walkthrough');
+    return throwFromResponse(response);
   }
   return readWalkthroughResult(response, target);
 }
@@ -183,7 +188,7 @@ export async function generateWalkthrough(
     directory,
   });
   if (!response.ok) {
-    return throwFromResponse(response, 'Failed to generate walkthrough');
+    return throwFromResponse(response);
   }
   return readWalkthroughResult(response, target);
 }
@@ -202,7 +207,7 @@ export async function cancelWalkthroughGeneration(
     directory,
   });
   if (!response.ok) {
-    await throwFromResponse(response, 'Failed to cancel walkthrough generation');
+    await throwFromResponse(response);
   }
   const result = await readJson<{ readContext?: SourceControlReadContext }>(response);
   if (isPullRequestTarget(target) && (

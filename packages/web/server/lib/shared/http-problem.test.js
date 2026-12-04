@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { z } from 'zod';
-import { problem, parseBody, parseQuery } from './http-problem.ts';
+import { problem, parseBody, parseQuery, controlErrorProblem } from './http-problem.ts';
 
 describe('http-problem', () => {
   it('answers application/problem+json with the contract shape', async () => {
@@ -116,4 +116,35 @@ describe('http-problem', () => {
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('INVALID_REQUEST');
   });
+
+  it('controlErrorProblem passes a control status through with the control message', async () => {
+    const app = express();
+    app.get('/probe', (_req, res) => {
+      controlErrorProblem(res, Object.assign(new Error('Already running'), { statusCode: 409 }), 'fallback');
+    });
+    const res = await request(app).get('/probe');
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ code: 'CONFLICT', status: 409, detail: 'Already running' });
+  });
+
+  it('controlErrorProblem clamps an out-of-range status to 500 and keeps the operation title', async () => {
+    const app = express();
+    app.get('/probe', (_req, res) => {
+      controlErrorProblem(res, Object.assign(new Error('broken'), { statusCode: 99 }), 'fallback');
+    });
+    const res = await request(app).get('/probe');
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ code: 'OPERATION_FAILED', title: 'Host operation failed', detail: 'broken', retryable: true });
+  });
+
+  it('controlErrorProblem falls back when the message is empty and honors the TypeError status', async () => {
+    const app = express();
+    app.get('/probe', (_req, res) => {
+      controlErrorProblem(res, Object.assign(new TypeError(''), { statusCode: 422 }), 'the route fallback', { typeErrorStatus: 400 });
+    });
+    const res = await request(app).get('/probe');
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'the route fallback' });
+  });
+
 });

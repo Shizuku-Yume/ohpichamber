@@ -16,7 +16,14 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
   let healthRequests = 0;
   let allowPairing = false;
   let pairingStatus = 400;
-  let pairingBody: unknown = { error: 'Invalid or expired pairing session' };
+  let pairingBody: unknown = {
+    type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+    title: 'Host request failed',
+    status: 400,
+    detail: 'Invalid or expired pairing session',
+    code: 'INVALID_REQUEST',
+    retryable: false,
+  };
   let onAppUrlOpen: ((event: { url: string }) => void) | undefined;
   let launch = Promise.withResolvers<{ url: string } | undefined>();
   let launchRequested = false;

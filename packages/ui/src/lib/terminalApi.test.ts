@@ -133,16 +133,28 @@ describe('terminal transport', () => {
     })).toBeNull();
   });
 
-  test('surfaces the server error code so a missing working directory is recoverable', async () => {
+  test('reads the problem shape detail and reason so a missing working directory is recoverable', async () => {
     const options = { cwd: '/repo/.worktrees/gone', cols: 80, rows: 24 };
-    nextFetchResponse = () => new Response(JSON.stringify({ error: 'Invalid working directory', code: 'TERMINAL_CWD_MISSING' }), { status: 400, headers: { 'content-type': 'application/json' } });
+    const problemBody = {
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Invalid working directory',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { reason: 'TERMINAL_CWD_MISSING' },
+    };
+    nextFetchResponse = () => new Response(JSON.stringify(problemBody), { status: 400, headers: { 'content-type': 'application/problem+json' } });
     try {
       await expect(createTerminalSession(options)).rejects.toThrow(TerminalRequestError);
       await expect(createTerminalSession(options)).rejects.toThrow('Invalid working directory');
       expect(await createTerminalSession(options).then(() => false, isTerminalCwdMissingError)).toBe(true);
 
-      nextFetchResponse = () => new Response(JSON.stringify({ error: 'Invalid working directory' }), { status: 400, headers: { 'content-type': 'application/json' } });
+      const withoutReason: Record<string, unknown> = { ...problemBody };
+      delete withoutReason.details;
+      nextFetchResponse = () => new Response(JSON.stringify(withoutReason), { status: 400, headers: { 'content-type': 'application/problem+json' } });
       await expect(createTerminalSession(options)).rejects.toThrow(TerminalRequestError);
+      await expect(createTerminalSession(options)).rejects.toThrow('Invalid working directory');
       expect(await createTerminalSession(options).then(() => false, isTerminalCwdMissingError)).toBe(false);
     } finally {
       nextFetchResponse = () => new Response(null, { status: 500 });

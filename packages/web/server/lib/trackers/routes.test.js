@@ -11,6 +11,17 @@ import { createTrackerRegistry } from './registry.js';
 import { TrackerRouteError } from './route-error.js';
 import { registerTrackerRoutes } from './routes.js';
 
+
+const problemBody = (status, code, detail, reason) => ({
+  type: `urn:ohpichamber:problem:${code}`,
+  title: status >= 500 ? 'Host operation failed' : 'Host request failed',
+  status,
+  detail,
+  code,
+  retryable: status >= 500,
+  ...(reason === undefined ? {} : { details: { reason } }),
+});
+
 const descriptorFor = (id, capabilities = {}) => {
   const descriptor = structuredClone(LINEAR_TRACKER_DESCRIPTOR);
   return { ...descriptor, id, name: id, capabilities: { ...descriptor.capabilities, ...capabilities } };
@@ -86,10 +97,11 @@ describe('tracker routes', () => {
     // Linear's token failures carry both (`linear/oauth.js`); the upstream's status is not the client's to see.
     tracker.auth.start.mockRejectedValueOnce(Object.assign(new Error('Linear token request failed (401)'), { status: 401, code: 'LINEAR_TOKEN_FAILED' }));
     const upstream = await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(500);
-    expect(upstream.body).toEqual({ error: 'Linear token request failed (401)' });
+    expect(upstream.body).toEqual(problemBody(500, 'OPERATION_FAILED', 'Linear token request failed (401)'));
     expect(logged).toHaveBeenCalledTimes(1);
     tracker.auth.start.mockRejectedValueOnce(new TrackerRouteError(503, 'TRACKER_UNAVAILABLE', 'Not now'));
-    await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(503, { error: 'Not now', code: 'TRACKER_UNAVAILABLE' });
+    const unavailable = await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(503);
+    expect(unavailable.body).toEqual(problemBody(503, 'SERVICE_UNAVAILABLE', 'Not now', 'TRACKER_UNAVAILABLE'));
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
@@ -116,7 +128,9 @@ describe('tracker routes', () => {
     ];
     for (const response of await Promise.all(calls)) {
       expect(response.status).toBe(404);
-      expect(response.body.code).toBe('UNKNOWN_TRACKER');
+      expect(response.body.code).toBe('NOT_FOUND');
+      expect(response.body.details).toEqual({ reason: 'UNKNOWN_TRACKER' });
+      expect(response.body.detail).toBe('Unknown tracker');
     }
   });
 
@@ -136,7 +150,7 @@ describe('tracker routes', () => {
 
     await request(app).post('/api/tracker/fake/auth/activate').send({}).expect(400);
     const missing = await request(app).post('/api/tracker/fake/auth/activate').send({ accountId: 'other' }).expect(404);
-    expect(missing.body.code).toBe('ACCOUNT_NOT_FOUND');
+    expect(missing.body.details).toEqual({ reason: 'ACCOUNT_NOT_FOUND' });
     await request(app).post('/api/tracker/fake/auth/activate').send({ accountId: 'known' }).expect(200);
 
     expect((await request(app).delete('/api/tracker/fake/auth').expect(200)).body).toEqual({ removed: true });
@@ -145,12 +159,12 @@ describe('tracker routes', () => {
   it('turns a provider user error into 400 and anything else into 500', async () => {
     tracker.auth.start.mockRejectedValueOnce(Object.assign(new Error('Client id missing'), { userError: true }));
     const user = await request(app).post('/api/tracker/fake/auth/start').send({}).expect(400);
-    expect(user.body).toEqual({ error: 'Client id missing', code: 'INVALID' });
+    expect(user.body).toEqual(problemBody(400, 'INVALID_REQUEST', 'Client id missing', 'INVALID'));
 
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     tracker.get.mockRejectedValueOnce(new Error('upstream down'));
     const failure = await request(app).get('/api/tracker/fake/items/get?id=ENG-12').expect(500);
-    expect(failure.body.error).toBe('upstream down');
+    expect(failure.body.detail).toBe('upstream down');
   });
 
   it('lists items with defaults and checks filters against the descriptor', async () => {
@@ -169,7 +183,7 @@ describe('tracker routes', () => {
 
     for (const query of [{ state: 'started' }, { people: 'someone' }, { priority: 'p1' }]) {
       const response = await request(app).get('/api/tracker/fake/items/list').query(query).expect(400);
-      expect(response.body.code).toBe('INVALID');
+      expect(response.body.details?.reason).toBe('INVALID');
     }
   });
 
@@ -259,13 +273,15 @@ describe('tracker routes', () => {
     expect(tracker.mapping.set).toHaveBeenLastCalledWith(input);
   });
 
-  it('preserves unchecked provider error messages', async () => {
+  it('replaces non-string provider error messages with the fixed detail sentence', async () => {
     const message = { detail: 'Invalid account' };
     tracker.auth.start.mockRejectedValueOnce({ code: 'INVALID', message });
-    await request(app).post('/api/tracker/fake/auth/start').send({}).expect(400, { error: message, code: 'INVALID' });
+    const invalidUser = await request(app).post('/api/tracker/fake/auth/start').send({}).expect(400);
+    expect(invalidUser.body).toEqual(problemBody(400, 'INVALID_REQUEST', 'The tracker refused the request', 'INVALID'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     tracker.auth.start.mockRejectedValueOnce({ message });
-    await request(app).post('/api/tracker/fake/auth/start').send({}).expect(500, { error: message });
+    const unchecked = await request(app).post('/api/tracker/fake/auth/start').send({}).expect(500);
+    expect(unchecked.body).toEqual(problemBody(500, 'OPERATION_FAILED', 'Failed to start authorization'));
   });
 
   it('answers 404 UNSUPPORTED for actions the capabilities leave out', async () => {
@@ -298,7 +314,8 @@ describe('tracker routes', () => {
     ];
     for (const response of await Promise.all(calls)) {
       expect(response.status).toBe(404);
-      expect(response.body.code).toBe('UNSUPPORTED');
+      expect(response.body.code).toBe('NOT_FOUND');
+      expect(response.body.details).toEqual({ reason: 'UNSUPPORTED' });
     }
     expect(tracker.updateState).not.toHaveBeenCalled();
     expect(tracker.mapping.set).not.toHaveBeenCalled();
@@ -339,7 +356,7 @@ describe('tracker routes over the built-in Linear tracker', () => {
     expect((await request(app).get('/api/tracker/linear/items/get?id=ENG-12').expect(200)).body).toEqual({ connected: false });
     expect((await request(app).get('/api/tracker/linear/mapping').expect(200)).body).toEqual({ connected: false });
     expect((await request(app).get('/api/tracker/linear/preferences').expect(200)).body).toEqual({ sessionComments: false });
-    expect((await request(app).post('/api/tracker/linear/auth/activate').send({ accountId: 'org-1' }).expect(404)).body.code).toBe('ACCOUNT_NOT_FOUND');
+    expect((await request(app).post('/api/tracker/linear/auth/activate').send({ accountId: 'org-1' }).expect(404)).body.details).toEqual({ reason: 'ACCOUNT_NOT_FOUND' });
   });
 });
 
@@ -384,7 +401,7 @@ describe('tracker routes over an extension tracker', () => {
     expect(tracker.auth.connectToken).toHaveBeenCalledWith({ instance: 'https://yt.example.com', token: 'secret', username: undefined });
     tracker.auth.connectToken.mockRejectedValueOnce(new TrackerRouteError(401, 'TOKEN_REFUSED', 'YouTrack refused this credential.'));
     const refused = await request(app).post('/api/tracker/ext-yt/auth/token').send({ token: 'bad' }).expect(401);
-    expect(refused.body).toEqual({ error: 'YouTrack refused this credential.', code: 'TOKEN_REFUSED' });
+    expect(refused.body).toEqual(problemBody(401, 'UNAUTHORIZED', 'YouTrack refused this credential.', 'TOKEN_REFUSED'));
 
     const client = await request(app).put('/api/tracker/ext-yt/auth/oauth-client').send({ clientId: 'c-1', clientSecret: 's' }).expect(200);
     expect(client.body.hasClient).toBe(true);
@@ -408,8 +425,8 @@ describe('tracker routes over an extension tracker', () => {
     ];
     for (const [method, route, body, field] of cases) {
       const response = await request(app)[method](route).send(body).expect(400);
-      expect(response.body.code, field).toBe('INVALID');
-      expect(response.body.error, field).toContain(field);
+      expect(response.body.details?.reason, field).toBe('INVALID');
+      expect(response.body.detail, field).toContain(field);
     }
     expect(tracker.auth.connectToken).not.toHaveBeenCalled();
     expect(tracker.auth.start).not.toHaveBeenCalled();
@@ -423,7 +440,8 @@ describe('tracker routes over an extension tracker', () => {
 
   it('answers 404 UNSUPPORTED for a way in the tracker does not offer', async () => {
     const oauthOnly = createExtensionApp({ ...descriptorFor('ext-yt'), authMethods: ['oauth'] }, tracker);
-    await request(oauthOnly).post('/api/tracker/ext-yt/auth/token').send({ token: 'x' }).expect(404, { error: 'This tracker does not support this action', code: 'UNSUPPORTED' });
+    const unsupported = await request(oauthOnly).post('/api/tracker/ext-yt/auth/token').send({ token: 'x' }).expect(404);
+    expect(unsupported.body).toEqual(problemBody(404, 'NOT_FOUND', 'This tracker does not support this action', 'UNSUPPORTED'));
     const builtIn = createApp([{ descriptor: descriptorFor('linear-like'), load: async () => fakeTracker() }]);
     await request(builtIn).put('/api/tracker/linear-like/auth/oauth-client').send({ clientId: 'c' }).expect(404);
     await request(builtIn).get('/api/tracker/linear-like/oauth/callback?code=1&state=2').expect(404);

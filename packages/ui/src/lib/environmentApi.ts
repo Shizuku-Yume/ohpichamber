@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readHostError } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
 
@@ -27,11 +28,9 @@ export type EnvironmentCommandStatus = z.infer<typeof commandStatusSchema>;
 
 export type EnvironmentVariablesPatch = Record<string, string | null>;
 
-const readJson = async <T>(response: Response, schema: z.ZodType<T>, failure: string): Promise<T> => {
+const readJson = async <T>(response: Response, schema: z.ZodType<T>): Promise<T> => {
   if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    const message = z.object({ error: z.string() }).safeParse(body);
-    throw new Error(message.success ? message.data.error : `${failure}: ${response.status}`);
+    throw await readHostError(response);
   }
   return schema.parse(await response.json());
 };
@@ -51,19 +50,16 @@ const projectPath = (projectId: string): string => `/api/environment/projects/${
 export const fetchUserEnvironment = async (): Promise<UserEnvironment> => readJson(
   await runtimeFetch('/api/environment', { headers: { Accept: 'application/json' } }),
   userEnvironmentSchema,
-  'Failed to read environment variables',
 );
 
 export const updateUserEnvironment = async (update: Pick<EnvironmentUpdate, 'variables' | 'secrets'>): Promise<UserEnvironment> => readJson(
   await runtimeFetch('/api/environment', putRequest(update)),
   userEnvironmentSchema,
-  'Failed to save environment variables',
 );
 
 export const fetchProjectEnvironment = async (projectId: string): Promise<ProjectEnvironment> => readJson(
   await runtimeFetch(projectPath(projectId), { headers: { Accept: 'application/json' } }),
   projectEnvironmentSchema,
-  'Failed to read project environment',
 );
 
 export const updateProjectEnvironment = async (
@@ -72,11 +68,9 @@ export const updateProjectEnvironment = async (
 ): Promise<ProjectEnvironment> => readJson(
   await runtimeFetch(projectPath(projectId), putRequest(patch)),
   projectEnvironmentSchema,
-  'Failed to save project environment',
 );
 
 export const reloadProjectEnvironment = async (projectId: string): Promise<ProjectEnvironment> => readJson(
   await runtimeFetch(`${projectPath(projectId)}/reload`, { method: 'POST', headers: jsonHeaders }),
   projectEnvironmentSchema,
-  'Failed to run the environment command',
 );

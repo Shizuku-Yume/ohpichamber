@@ -62,7 +62,7 @@ describe('loadMagicPrompts', () => {
   });
 
   test('a failed or malformed read rejects instead of giving built-in text', async () => {
-    respond = () => json({ error: 'Magic prompts in /work/repo/.ohpichamber/project.json cannot be read', code: 'project_prompts_invalid' }, 409);
+    respond = () => json({ type: 'urn:ohpichamber:problem:CONFLICT', title: 'Host request failed', status: 409, detail: 'Magic prompts in /work/repo/.ohpichamber/project.json cannot be read', code: 'CONFLICT', retryable: false, details: { reason: 'project_prompts_invalid' } }, 409);
     await expect(loadMagicPrompts('/work/repo')).rejects.toThrow('cannot be read');
 
     respond = () => json({ version: 1, overrides: { 'plan.todo.visible': 5 } });

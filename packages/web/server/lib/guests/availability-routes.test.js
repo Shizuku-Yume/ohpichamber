@@ -17,10 +17,14 @@ afterEach(async () => {
 });
 
 const packageFiles = [
-  { name: 'package.json', data: JSON.stringify({ name: 'folders-test', version: '1.0.0', ohpichamber: {
-    apiVersion: 1,
-    contributes: { panel: { id: 'folders-test', name: 'Folders Test', icon: 'apps', entry: 'index.html' } },
-  } }) },
+  {
+    name: 'package.json', data: JSON.stringify({
+      name: 'folders-test', version: '1.0.0', ohpichamber: {
+        apiVersion: 1,
+        contributes: { panel: { id: 'folders-test', name: 'Folders Test', icon: 'apps', entry: 'index.html' } },
+      }
+    })
+  },
   { name: 'index.html', data: '<script src="main.js"></script>' },
   { name: 'main.js', data: 'void 0;' },
 ];
@@ -62,7 +66,7 @@ describe('installing with folders', () => {
   it('refuses a relative folder without installing', async () => {
     const { app, packageRoot, row } = await fixture();
     const answer = await request(app).post('/api/guests').send({ path: packageRoot, folders: ['projects/flow'] }).expect(400);
-    expect(answer.body.error).toBe('invalid-folders');
+    expect(answer.body.details?.reason).toBe('invalid-folders');
     expect(await row()).toBeUndefined();
   });
 
@@ -107,12 +111,31 @@ describe('installing with folders', () => {
     expect((await readExtensionStore(extensionsPersistPath(root))).guestFolders).toEqual({});
   });
 
+  it('refuses an oversize ZIP upload with a PAYLOAD_TOO_LARGE problem', async () => {
+    const previous = process.env.OHPICHAMBER_GUEST_UPLOAD_MAX_BYTES;
+    process.env.OHPICHAMBER_GUEST_UPLOAD_MAX_BYTES = '16';
+    try {
+      const { app, row } = await fixture();
+      const answer = await request(app).post('/api/guests/upload')
+        .set('Content-Type', 'application/octet-stream')
+        .send(buildStoreZip(packageFiles))
+        .expect(413);
+      expect(answer.body.code).toBe('PAYLOAD_TOO_LARGE');
+      expect(answer.body.status).toBe(413);
+      expect(answer.body.detail).toBe('The uploaded archive is too large.');
+      expect(await row()).toBeUndefined();
+    } finally {
+      if (previous === undefined) delete process.env.OHPICHAMBER_GUEST_UPLOAD_MAX_BYTES;
+      else process.env.OHPICHAMBER_GUEST_UPLOAD_MAX_BYTES = previous;
+    }
+  });
+
   it('refuses a ZIP upload whose folders are not a JSON list of full paths', async () => {
     const { app, row } = await fixture();
     for (const folders of ['/work', '["projects/flow"]']) {
       const answer = await request(app).post('/api/guests/upload').query({ folders })
         .set('Content-Type', 'application/octet-stream').send(buildStoreZip(packageFiles)).expect(400);
-      expect(answer.body.error).toBe('invalid-folders');
+      expect(answer.body.details?.reason).toBe('invalid-folders');
     }
     expect(await row()).toBeUndefined();
   });

@@ -11,6 +11,7 @@ import { DictationStreamManager } from './stream-manager.js';
 import { createDictationService } from './service.js';
 import { createTranscriptCorrector } from './transcript-correction.js';
 import { isOpaqueOriginRequest, isPasswordlessSocketOriginAllowed } from '../security/request-security.js';
+import { problem } from '../shared/http-problem.js';
 import { isString, isNonNullObject } from '../shared/guards.js';
 
 const DICTATION_WS_PATH = '/api/dictation/ws';
@@ -36,12 +37,6 @@ type DictationWireMessage = { type: 'ready' | 'pong' } | {
   dictationId: string;
   text?: string;
 };
-
-interface DictationReadinessError {
-  error: string;
-  retryable: boolean;
-  reasonCode?: string;
-}
 
 function isNumber(value: unknown): value is number {
   return typeof value === 'number';
@@ -114,7 +109,7 @@ export function createDictationRuntime({
       const body = hasSpeechFields(req.body) ? req.body : {};
       const text = isString(body.text) ? body.text.trim() : '';
       if (!text) {
-        res.status(400).json({ error: 'Text is required' });
+        problem(res, 400, 'INVALID_REQUEST', 'Text is required');
         return;
       }
       const result = await service.synthesizeSpeech({
@@ -126,12 +121,11 @@ export function createDictationRuntime({
         languageSample: isString(body.languageSample) ? body.languageSample.slice(0, 4000) : undefined,
       });
       if (hasSpeechError(result)) {
-        const failure: DictationReadinessError = {
-          error: result.error,
-          retryable: result.retryable !== false,
-        };
-        if (result.reasonCode) failure.reasonCode = result.reasonCode;
-        res.status(503).json(failure);
+        problem(res, 503, 'SERVICE_UNAVAILABLE', result.error, {
+          details: result.reasonCode
+            ? { retryable: result.retryable !== false, reason: result.reasonCode }
+            : { retryable: result.retryable !== false },
+        });
         return;
       }
       res.setHeader('Content-Type', result.format || 'audio/wav');
@@ -139,7 +133,7 @@ export function createDictationRuntime({
       if (result.language) res.setHeader('X-Speech-Language', result.language);
       res.send(result.audio);
     } catch (error) {
-      res.status(500).json({ error: (hasMessage(error) && error.message) || 'Failed to synthesize speech' });
+      problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Failed to synthesize speech'), { title: 'Host operation failed' });
     }
   });
 
@@ -150,7 +144,7 @@ export function createDictationRuntime({
       const status = await service.getStatus({ provider, localModel });
       res.json(status);
     } catch (error) {
-      res.status(500).json({ error: (hasMessage(error) && error.message) || 'Failed to read dictation status' });
+      problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Failed to read dictation status'), { title: 'Host operation failed' });
     }
   });
 
@@ -158,12 +152,12 @@ export function createDictationRuntime({
     try {
       const result = await service.requestModelDownload(req.params.modelId);
       if (!result.ok) {
-        res.status(400).json({ error: result.error });
+        problem(res, 400, 'INVALID_REQUEST', result.error ?? 'The model download could not be started');
         return;
       }
       res.json(result);
     } catch (error) {
-      res.status(500).json({ error: (hasMessage(error) && error.message) || 'Failed to start model download' });
+      problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Failed to start model download'), { title: 'Host operation failed' });
     }
   });
 
@@ -171,12 +165,12 @@ export function createDictationRuntime({
     try {
       const result = await service.deleteModel(req.params.modelId);
       if (!result.ok) {
-        res.status(400).json({ error: result.error });
+        problem(res, 400, 'INVALID_REQUEST', result.error ?? 'The model could not be deleted');
         return;
       }
       res.json(result);
     } catch (error) {
-      res.status(500).json({ error: (hasMessage(error) && error.message) || 'Failed to delete model' });
+      problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Failed to delete model'), { title: 'Host operation failed' });
     }
   });
 

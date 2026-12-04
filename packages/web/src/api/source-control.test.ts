@@ -19,6 +19,10 @@ import { githubLikeDescriptor } from '@ohpichamber/ui/lib/source-control/provide
 import { configureWebTransportBinding, createWebSourceControlAPI, removeWebTransportBinding } from './source-control';
 
 const runtimeFetchMock = vi.fn(async (_input?: string, _init?: RuntimeFetchOptions): Promise<Response> => Response.json({}));
+const problemResponse = (status: number, detail: string, reason?: string, extras?: Record<string, unknown>) => Response.json({
+  type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host request failed', status, detail, code: 'OPERATION_FAILED', retryable: false,
+  ...(reason || extras ? { details: { ...(reason ? { reason } : {}), ...extras } } : {}),
+}, { status });
 const identity: SourceControlIdentity = { provider: 'github', instance: 'https://GitHub.com/' };
 const readContext: SourceControlReadContext = {
   ...identity,
@@ -110,7 +114,7 @@ describe('createWebSourceControlAPI', () => {
     await expect(api.referencesAcross?.([readContext], { kind: 'issue' })).rejects.toThrow();
     runtimeFetchMock.mockResolvedValueOnce(Response.json({ ...payload, repositories: [{ directory: '/missing', status: 'unknown' }] }));
     await expect(api.referencesAcross?.([readContext], { kind: 'issue' })).rejects.toThrow();
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ error: 'GitHub rate limited' }, { status: 503 }));
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(503, 'GitHub rate limited'));
     await expect(api.referencesAcross?.([readContext], { kind: 'issue' })).rejects.toThrow('GitHub rate limited');
   });
   it('rejects failed and malformed transport configuration responses without retry or an applied empty binding', async () => {
@@ -119,7 +123,7 @@ describe('createWebSourceControlAPI', () => {
       expectedConfigRevision: 'config_one', expectedFetchFingerprint: 'fetch', expectedPushFingerprint: 'push',
       remote: 'origin', transport: 'system' as const, unverifiedConfirmed: true as const,
     };
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ error: 'Read failed' }, { status: 500 }));
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(500, 'Read failed'));
     await expect(configureWebTransportBinding(intent, runtimeFetchMock)).rejects.toThrow('Read failed');
     expect(runtimeFetchMock).toHaveBeenCalledTimes(1);
     runtimeFetchMock.mockResolvedValueOnce(Response.json({}));
@@ -147,7 +151,7 @@ describe('createWebSourceControlAPI', () => {
         method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(input),
       });
     }
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ code: 'SOURCE_CONTROL_BINDING_STALE', error: 'Repair transport independently' }, { status: 409 }));
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(409, 'Repair transport independently', 'SOURCE_CONTROL_BINDING_STALE'));
     await expect(api.repositoryProviderBindingMutate({ ...context, operation: 'remove', target: provider }))
       .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE', message: 'Repair transport independently' });
     expect(runtimeFetchMock).toHaveBeenCalledTimes(4);
@@ -892,10 +896,7 @@ describe('createWebSourceControlAPI', () => {
       query: new URLSearchParams({ instance: 'github.com' }),
     }));
 
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({
-      error: 'OAuth flow is unavailable',
-      code: 'SOURCE_CONTROL_OAUTH_FLOW_UNAVAILABLE',
-    }, { status: 410 }));
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(410, 'OAuth flow is unavailable', 'SOURCE_CONTROL_OAUTH_FLOW_UNAVAILABLE'));
     await expect(api.authComplete(identity, 'oauth_opaque')).resolves.toEqual({
       status: 'error',
       code: 'expired',
@@ -1466,9 +1467,7 @@ describe('createWebSourceControlAPI', () => {
   });
 
   it('preserves stable mutation error codes from non-success responses', async () => {
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({
-      error: 'Mutation outcome is unknown', code: 'SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN',
-    }, { status: 409 }));
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(409, 'Mutation outcome is unknown', 'SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN'));
 
     await expect(createWebSourceControlAPI({ fetch: runtimeFetchMock }).changeRequestCreate({
       ...createMutationContext, title: 'Create',
@@ -1562,10 +1561,7 @@ describe('createWebSourceControlAPI', () => {
       body: JSON.stringify({ provider: 'gitlab', instance: 'https://code.internal.net', aliases: ['domain-a.internal-a.net'] }),
     }));
 
-    runtimeFetchMock.mockResolvedValueOnce(Response.json(
-      { error: 'taken', code: 'INSTANCE_ALIAS_TAKEN', alias: 'https://other.internal.net' },
-      { status: 409 },
-    ));
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(409, 'taken', 'INSTANCE_ALIAS_TAKEN', { alias: 'https://other.internal.net' }));
     await expect(api.setInstanceAliases({ provider: 'gitlab', instance: 'https://code.internal.net' }, ['other.internal.net']))
       .rejects.toMatchObject({ name: 'SourceControlInstanceAliasError', reason: 'taken', alias: 'https://other.internal.net' });
   });
@@ -1614,7 +1610,7 @@ describe('createWebSourceControlAPI', () => {
     runtimeFetchMock.mockRejectedValueOnce(new Error('network down'));
     await expect(api.issuesList(readContext)).rejects.toThrow('network down');
 
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ error: 'GitHub account is unavailable' }, { status: 401 }));
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(401, 'GitHub account is unavailable'));
     await expect(api.issuesList(readContext)).rejects.toThrow('GitHub account is unavailable');
 
     // A disconnected envelope is never read as an empty list.
@@ -1714,7 +1710,7 @@ describe('GitHub Enterprise (GHE) auth flows', () => {
   });
 
   it('surfaces a refused GHE token as INVALID_TOKEN', async () => {
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ error: 'GitHub token is invalid', code: 'INVALID_TOKEN' }, { status: 401 }));
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(401, 'GitHub token is invalid', 'INVALID_TOKEN'));
 
     await expect(createWebSourceControlAPI({ fetch: runtimeFetchMock }).authSetToken(gheIdentity, 'bad-token'))
       .rejects.toMatchObject({ code: 'INVALID_TOKEN' });
@@ -1722,9 +1718,7 @@ describe('GitHub Enterprise (GHE) auth flows', () => {
 
   it('names the provider whose card a refused instance belongs on', async () => {
     const forgejo = { provider: 'forgejo', instance: 'https://codeberg.org' };
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({
-      error: 'https://codeberg.org belongs on the Gitea card', code: 'SOURCE_CONTROL_INSTANCE_OTHER_PROVIDER', provider: 'gitea',
-    }, { status: 409 }));
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(409, 'https://codeberg.org belongs on the Gitea card', 'SOURCE_CONTROL_INSTANCE_OTHER_PROVIDER', { provider: 'gitea' }));
 
     const refusal = await createWebSourceControlAPI({ fetch: runtimeFetchMock }).authSetToken(forgejo, 'pat').catch((error) => error);
 

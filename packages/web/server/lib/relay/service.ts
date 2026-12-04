@@ -11,6 +11,7 @@ import type { RelayLegacySettings, RelayPublicJwk } from './key-store.js';
 import type { RelayHostLock } from './host-lock.js';
 import type { UpdateSettingsFromDisk } from '../settings/settings-write-queue.js';
 import { isString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 
 export interface RelayServiceDependencies extends RelaySigningDependencies {
   readSettingsFromDiskMigrated: () => Promise<RelayLegacySettings>;
@@ -55,7 +56,6 @@ interface RelayConfig {
 
 const hasRelayConfigFields = (value: unknown): value is { enabled?: unknown; relayUrl?: unknown } =>
   value !== null && value !== undefined;
-const hasErrorMessage = (value: unknown): value is { message?: unknown } => value !== null && value !== undefined;
 
 const enableRelayBodySchema = z.object({ relayUrl: z.unknown().optional() }).optional();
 
@@ -356,7 +356,8 @@ export const createRelayService = ({
       try {
         res.json(await getStatus());
       } catch (error) {
-        res.status(500).json({ error: (hasErrorMessage(error) ? error.message : undefined) ?? 'Failed to read relay status' });
+        logger.warn(`[Relay] failed to read relay status: ${describeRelayError(error)}`);
+        problem(res, 500, 'OPERATION_FAILED', 'Failed to read relay status', { title: 'Host operation failed' });
       }
     });
 
@@ -367,19 +368,20 @@ export const createRelayService = ({
         const requestedUrl = parsedBody.success ? parsedBody.data?.relayUrl : undefined;
         const hasExplicitUrl = requestedUrl !== undefined && requestedUrl !== null;
         if (hasExplicitUrl && !isValidRelayUrl(requestedUrl)) {
-          return res.status(400).json({ error: 'Invalid relay URL. Use a ws:// or wss:// URL.' });
+          return problem(res, 400, 'INVALID_REQUEST', 'Invalid relay URL. Use a ws:// or wss:// URL.');
         }
         const relayUrl = hasExplicitUrl && isString(requestedUrl)
           ? normalizeRelayUrl(requestedUrl)
           : current.relayUrl;
         if (!relayUrl) {
-          return res.status(400).json({ error: RELAY_UNCONFIGURED_ERROR });
+          return problem(res, 400, 'INVALID_REQUEST', RELAY_UNCONFIGURED_ERROR);
         }
         await writeConfig({ enabled: true, relayUrl });
         await enableRelay(relayUrl);
         res.json(await getStatus());
       } catch (error) {
-        res.status(500).json({ error: (hasErrorMessage(error) ? error.message : undefined) ?? 'Failed to enable relay' });
+        logger.warn(`[Relay] failed to enable relay: ${describeRelayError(error)}`);
+        problem(res, 500, 'OPERATION_FAILED', 'Failed to enable relay', { title: 'Host operation failed' });
       }
     });
 
@@ -388,7 +390,8 @@ export const createRelayService = ({
         await resetIdentity();
         res.json(await getStatus());
       } catch (error) {
-        res.status(500).json({ error: (hasErrorMessage(error) ? error.message : undefined) ?? 'Failed to reset relay identity' });
+        logger.warn(`[Relay] failed to reset relay identity: ${describeRelayError(error)}`);
+        problem(res, 500, 'OPERATION_FAILED', 'Failed to reset relay identity', { title: 'Host operation failed' });
       }
     });
 
@@ -399,7 +402,8 @@ export const createRelayService = ({
         stop();
         res.json(await getStatus());
       } catch (error) {
-        res.status(500).json({ error: (hasErrorMessage(error) ? error.message : undefined) ?? 'Failed to disable relay' });
+        logger.warn(`[Relay] failed to disable relay: ${describeRelayError(error)}`);
+        problem(res, 500, 'OPERATION_FAILED', 'Failed to disable relay', { title: 'Host operation failed' });
       }
     });
 

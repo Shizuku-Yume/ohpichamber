@@ -66,6 +66,7 @@ import type { WorktreeArchiveOwner, WorktreeArchiveOwnerKey } from '../ohpichamb
 import { resolveHostToolsFromSettings } from '../ohpichamber-control/host-tools.js';
 import type { SettingsDocument } from '../settings/settings-helpers.js';
 import { asNonEmptyString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 import type { Application, Query, QueryValue, Request, Response as HttpResponse, Router } from '../shared/http-contracts.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 import type { WorktreeSetupInput } from '../projects/contracts.js';
@@ -2868,7 +2869,7 @@ export const registerOhPiChamberSessionRoutes = (
     try {
       const parsed = ArchivedWorktreeQuerySchema.safeParse(req.query);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'projectDirectory and archiveId are required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'projectDirectory and archiveId are required');
       }
       return res.json(await service.listArchivedWorktreeSessions(parsed.data));
     } catch (error) {

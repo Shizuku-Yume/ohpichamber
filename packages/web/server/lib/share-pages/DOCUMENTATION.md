@@ -15,7 +15,7 @@ An agent's `ohpichamber_render` call with `share` sends a page by link and PIN t
 - `relay-client.ts`: availability, relay selection, request signing, `POST /p`, `POST /p/states`, `POST /p/:id/close`.
 - `store.ts`: `<dataDir>/share-pages/<groupId>.json` and `<groupId>.html`.
 - `runtime.ts`: groups, uploads, poller, delivery, cancellation.
-- `routes.ts`: card routes and received-page routes.
+- `routes.ts`: card routes and received-page routes. Failures answer `application/problem+json` in the shared Host problem shape (`../shared/http-problem.ts`): the human message sits in `detail`, the generic `code` follows the status, and machine codes (`invalid_link`, `link_not_allowed`, `page_<status>`) travel under `details.reason`.
 - `received-link.ts`, `received-store.ts`, `received-runtime.ts`: received-page handling (*Receiving side*).
 
 ## Contract with the UI
@@ -51,11 +51,11 @@ Group updates broadcast on the control stream as `ohpichamber:share-page` `{ ses
 Received links open via `packages/ui/src/components/chat/sharePages/received/` under UI auth at `/api/ohpichamber/received-pages`:
 
 - `GET /config` -> `{ available, bases }`: allowed relay bases.
-- `POST /` `{ url }`: registers link and key immediately without contacting the relay (`400` `invalid_link` / `link_not_allowed`).
+- `POST /` `{ url }`: registers link and key immediately without contacting the relay (`400` with `details.reason` `invalid_link` / `link_not_allowed`).
 - `GET /` -> `{ pages }`: newest-first list across the server without `source` and with answer summary only.
 - `GET /:id`, `POST /:id/status` (502 on relay failure without mutating local state), `GET /:id/document` (`{ html }`, 404 until opened).
 - `POST /:id/open` `{ pin }`: verifies PIN and decrypts (`pinRejected: true` + `attemptsLeft`, or `locked`/`expired`/`answered`/`cancelled` state).
-- `POST /:id/answer` `{ data, summary }`: seals `{ v: 1, data, summary, submittedAt }` and submits (409 `code: page_<status>` if already answered, read-only, or closed on relay).
+- `POST /:id/answer` `{ data, summary }`: seals `{ v: 1, data, summary, submittedAt }` and submits (409 with `details.reason` `page_<status>` if already answered, read-only, or closed on relay).
 
 Record shape: `{ receivedId, host, status: open|locked|answered|expired|cancelled|missing, kind, wantsAnswer, expiresAt, attemptsLeft, opened, title, source, answer }`; updates broadcast as `ohpichamber:received-page` `{ receivedId }`.
 

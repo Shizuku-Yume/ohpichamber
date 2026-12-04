@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { JsonValue } from '@ohpichamber/agent-contract';
 import { runtimeFetch } from '@/lib/runtime-fetch';
-import { shareRequestFailure } from '@/lib/share-pages/api';
+import { throwHostError } from '@/lib/hostProblem';
 
 
 const BASE = '/api/ohpichamber/received-pages';
@@ -60,20 +60,20 @@ const json = (body: Record<string, JsonValue>): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-const readPage = async (response: Response, fallback: string): Promise<ReceivedPage> => {
-  if (!response.ok) throw await shareRequestFailure(response, fallback);
+const readPage = async (response: Response): Promise<ReceivedPage> => {
+  if (!response.ok) await throwHostError(response);
   return receivedPageSchema.parse(await response.json());
 };
 
 export async function fetchReceivedPagesConfig(): Promise<ReceivedPagesConfig> {
   const response = await runtimeFetch(`${BASE}/config`);
-  if (!response.ok) throw await shareRequestFailure(response, 'Could not read the shared pages settings');
+  if (!response.ok) await throwHostError(response);
   return configSchema.parse(await response.json());
 }
 
 export async function fetchReceivedPages(): Promise<ReceivedPageItem[]> {
   const response = await runtimeFetch(BASE);
-  if (!response.ok) throw await shareRequestFailure(response, 'Could not read the shared pages');
+  if (!response.ok) await throwHostError(response);
   const { pages } = receivedPageListSchema.parse(await response.json());
   return pages.flatMap((entry) => {
     const page = receivedPageItemSchema.safeParse(entry);
@@ -82,29 +82,29 @@ export async function fetchReceivedPages(): Promise<ReceivedPageItem[]> {
 }
 
 export async function registerReceivedPage(url: string): Promise<ReceivedPage> {
-  return readPage(await runtimeFetch(BASE, json({ url })), 'Could not read the share link');
+  return readPage(await runtimeFetch(BASE, json({ url })));
 }
 
 export async function fetchReceivedPage(receivedId: string): Promise<ReceivedPage> {
-  return readPage(await runtimeFetch(pagePath(receivedId)), 'Could not read the shared page');
+  return readPage(await runtimeFetch(pagePath(receivedId)));
 }
 
 export async function refreshReceivedPage(receivedId: string): Promise<ReceivedPage> {
-  return readPage(await runtimeFetch(pagePath(receivedId, '/status'), { method: 'POST' }), 'Could not read the shared page');
+  return readPage(await runtimeFetch(pagePath(receivedId, '/status'), { method: 'POST' }));
 }
 
 export async function openReceivedPage(receivedId: string, pin: string): Promise<ReceivedPage> {
-  return readPage(await runtimeFetch(pagePath(receivedId, '/open'), json({ pin })), 'Could not open the shared page');
+  return readPage(await runtimeFetch(pagePath(receivedId, '/open'), json({ pin })));
 }
 
 const documentSchema = z.object({ html: z.string() });
 
 export async function fetchReceivedPageDocument(receivedId: string): Promise<string> {
   const response = await runtimeFetch(pagePath(receivedId, '/document'));
-  if (!response.ok) throw await shareRequestFailure(response, 'Could not read the shared page');
+  if (!response.ok) await throwHostError(response);
   return documentSchema.parse(await response.json()).html;
 }
 
 export async function answerReceivedPage(receivedId: string, answer: { data: JsonValue; summary: string }): Promise<ReceivedPage> {
-  return readPage(await runtimeFetch(pagePath(receivedId, '/answer'), json(answer)), 'Could not send the answer');
+  return readPage(await runtimeFetch(pagePath(receivedId, '/answer'), json(answer)));
 }

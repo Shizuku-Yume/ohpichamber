@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import { z } from 'zod';
 import type { Application, Request, Response, QueryValue } from '../shared/http-contracts.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 import type { InstalledGuest } from './catalog.js';
 import type { GuestRecord, JsonValue } from './contracts.js';
 import type { TrackerRegistry } from '../trackers/tracker-contract.js';
@@ -196,23 +197,60 @@ export const renderOauthCallbackPage = <Message>({ title, message }: { title: st
 </body>
 </html>`;
 
-type GuestUpdateErrorResponse = { error: string; required?: string };
-type GuestInstallErrorResponse = GuestUpdateErrorResponse & { capabilities?: string[] | undefined; id?: string; reason?: string };
+type GuestInstallOutcome<Guest> =
+  | { ok: true; guest: Guest; replaced: boolean }
+  | { ok: false; code: string; id?: string; reason?: string; required?: string };
 
-const sendInstallResult = (res: Response, result: Awaited<ReturnType<typeof installGuest>>) => {
+type GuestInstallProblemDetails = { reason: string; required?: string; id?: string; manifestReason?: string };
+
+const guestInstallProblemDetail = (code: string): string => {
+  switch (code) {
+    case 'id-taken':
+    case 'already-installed':
+      return 'Another extension already uses this id.';
+    case 'host-too-old':
+      return 'The extension requires a newer OhPiChamber version.';
+    case 'invalid-manifest':
+      return 'The extension manifest is invalid.';
+    case 'clone-auth-failed':
+      return 'The repository requires authentication.';
+    case 'clone-failed':
+      return 'The extension repository could not be cloned.';
+    case 'extract-failed':
+      return 'The extension archive could not be extracted.';
+    case 'missing-build':
+      return 'The extension is missing its built files.';
+    case 'reserved-id':
+      return 'The extension id is reserved.';
+    case 'bundled':
+      return 'The extension is bundled with the host.';
+    case 'invalid-opencode-plugin':
+      return 'The package is an OpenCode plugin, not an OhPiChamber extension.';
+    case 'not-git':
+      return 'The extension is not a Git install.';
+    case 'swap-failed':
+      return 'The extension files could not be swapped.';
+    case 'not-found':
+      return 'The extension is not installed.';
+    default:
+      return 'The extension could not be installed.';
+  }
+};
+
+const sendInstallResult = <Guest>(res: Response, result: GuestInstallOutcome<Guest>) => {
   if (!result.ok) {
     const conflict = result.code === 'id-taken' || result.code === 'already-installed';
-    const body: GuestInstallErrorResponse = { error: result.code };
+    const details: GuestInstallProblemDetails = { reason: result.code };
     if (result.code === 'host-too-old' && result.required) {
-      body.required = result.required;
+      details.required = result.required;
     }
     if (conflict && result.id) {
-      body.id = result.id;
+      details.id = result.id;
     }
     if (result.code === 'invalid-manifest' && result.reason) {
-      body.reason = result.reason.slice(0, 1000);
+      details.manifestReason = result.reason.slice(0, 1000);
     }
-    return res.status(conflict ? 409 : 400).json(body);
+    return problem(res, conflict ? 409 : 400, conflict ? 'CONFLICT' : 'INVALID_REQUEST', guestInstallProblemDetail(result.code), { details });
   }
   res.status(result.replaced ? 200 : 201).json({ guest: result.guest });
 };
@@ -391,7 +429,7 @@ export const registerGuestRoutes = (app: Application, {
       if (!abort.signal.aborted) res.json({ groups });
     } catch (error) {
       console.error('Failed to search extension mentions:', error);
-      res.status(500).json({ error: 'Failed to search extension mentions' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to search extension mentions', { title: 'Host operation failed' });
     }
   });
 
@@ -403,23 +441,23 @@ export const registerGuestRoutes = (app: Application, {
       });
     } catch (error) {
       console.error('Failed to list extension marks:', error);
-      res.status(500).json({ error: 'Failed to list extension marks' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to list extension marks', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/guests/:id/mentions/resolve', json16, async (req, res) => {
     const body = isRecord(req.body) ? req.body : {};
     const id = isString(body.id) ? body.id : '';
-    if (!id) return res.status(400).json({ error: 'BAD_REQUEST' });
+    if (!id) return problem(res, 400, 'INVALID_REQUEST', 'The mention resolve request is invalid.', { details: { reason: 'BAD_REQUEST' } });
     try {
       const guest = await loadGuest(req.params.id);
-      if (!guest?.mentions || !isMentionGuest(guest)) return res.status(404).json({ error: 'NOT_FOUND' });
+      if (!guest?.mentions || !isMentionGuest(guest)) return problem(res, 404, 'NOT_FOUND', 'The extension is not installed or does not resolve mentions.', { details: { reason: 'NOT_FOUND' } });
       const service = guest.service;
       if (!service) throw new TypeError("Cannot read properties of undefined (reading 'keepRunning')");
       res.json({ text: await resolveGuestMention({ guest: { ...guest, service }, id, persistPath }) });
     } catch (error) {
       console.warn(`[mentions] ${req.params.id}: reading a picked row failed (${(hasErrorCode(error) ? error.code : undefined) ?? 'error'})`);
-      res.status(502).json({ error: 'MENTION_FAILED' });
+      problem(res, 502, 'OPERATION_FAILED', 'The mention could not be resolved.', { title: 'Host operation failed', details: { reason: 'MENTION_FAILED' } });
     }
   });
 
@@ -445,7 +483,7 @@ export const registerGuestRoutes = (app: Application, {
       });
     } catch (error) {
       console.error('Failed to list guests:', error);
-      res.status(500).json({ error: 'Failed to list guests' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to list guests', { title: 'Host operation failed' });
     }
   });
 
@@ -458,27 +496,27 @@ export const registerGuestRoutes = (app: Application, {
       const request = parseInstallRequest(req.body);
       if (!request) {
         const hasUrl = isRecord(req.body) && isString(req.body.url);
-        return res.status(400).json({ error: hasUrl ? 'invalid-url' : 'invalid-path' });
+        return problem(res, 400, 'INVALID_REQUEST', hasUrl ? 'The extension URL is invalid.' : 'The extension path is invalid.', { details: { reason: hasUrl ? 'invalid-url' : 'invalid-path' } });
       }
       const folders = readInstallFolders(isRecord(req.body) ? req.body.folders : undefined);
-      if (folders === null) return res.status(400).json({ error: 'invalid-folders' });
+      if (folders === null) return problem(res, 400, 'INVALID_REQUEST', 'The extension folders must be absolute paths.', { details: { reason: 'invalid-folders' } });
       const declaredBefore = await quotaDeclarationSnapshot();
       const result = await installGuest(request, persistPath, { ...installOptions(), folders });
       if (result.ok) await packageChanged(result.guest.id, declaredBefore === null ? undefined : declaredBefore.has(result.guest.id));
       sendInstallResult(res, result);
     } catch (error) {
       console.error('Failed to install guest:', error);
-      res.status(500).json({ error: 'Failed to install guest' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to install guest', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/guests/upload', async (req, res) => {
     try {
       const folders = readUploadFolders(req.query?.folders);
-      if (folders === null) return res.status(400).json({ error: 'invalid-folders' });
+      if (folders === null) return problem(res, 400, 'INVALID_REQUEST', 'The extension folders must be absolute paths.', { details: { reason: 'invalid-folders' } });
       const body = await readGuestUploadBody(req, guestUploadMaxBytes());
       if (!body.ok) {
-        return res.status(body.status).json({ error: body.error });
+        return problem(res, body.status, problemCodeForStatus(body.status), body.status === 415 ? 'The upload must be application/octet-stream.' : 'The uploaded archive is too large.', { details: { reason: body.error } });
       }
       const replace = req.query?.replace === 'true';
       const declaredBefore = await quotaDeclarationSnapshot();
@@ -487,7 +525,7 @@ export const registerGuestRoutes = (app: Application, {
       sendInstallResult(res, result);
     } catch (error) {
       console.error('Failed to install uploaded guest:', error);
-      res.status(500).json({ error: 'Failed to install guest' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to install guest', { title: 'Host operation failed' });
     }
   });
 
@@ -495,7 +533,7 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const parsed = updateCheckBodySchema.safeParse(req.body ?? {});
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The update check request is invalid.', { details: { reason: 'invalid-request' } });
       }
       const updates = await checkAllGuestUpdates({
         persistPath,
@@ -505,7 +543,7 @@ export const registerGuestRoutes = (app: Application, {
       res.json({ updates });
     } catch (error) {
       console.error('Failed to check guest updates:', error);
-      res.status(500).json({ error: 'Failed to check guest updates' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to check guest updates', { title: 'Host operation failed' });
     }
   });
 
@@ -513,7 +551,7 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const result = await updateGuest({
         guest,
@@ -522,21 +560,21 @@ export const registerGuestRoutes = (app: Application, {
         ...installOptions(),
       });
       if (!result.ok) {
-        const body: GuestUpdateErrorResponse = { error: result.code };
+        const details: GuestInstallProblemDetails = { reason: result.code };
         if (result.code === 'host-too-old' && result.required) {
-          body.required = result.required;
+          details.required = result.required;
         }
-        return res.status(400).json(body);
+        return problem(res, 400, 'INVALID_REQUEST', guestInstallProblemDetail(result.code), { details });
       }
       await packageChanged(guest.id, Boolean(guest.quota));
       const next = await loadGuest(guest.id);
       if (!next) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       res.json({ guest: toPublicGuest(withGuestUpdate(next, persistPath)) });
     } catch (error) {
       console.error('Failed to update guest:', error);
-      res.status(500).json({ error: 'Failed to update guest' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to update guest', { title: 'Host operation failed' });
     }
   });
 
@@ -544,20 +582,20 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const id = req.params.id;
       if (!isGuestPanelId(id)) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const removed = await loadGuest(id);
       const result = await uninstallGuest(id, persistPath);
       if (!result.ok) {
         const status = result.code === 'bundled' ? 400 : 404;
-        return res.status(status).json({ error: result.code });
+        return problem(res, status, status === 404 ? 'NOT_FOUND' : 'INVALID_REQUEST', guestInstallProblemDetail(result.code), { details: { reason: result.code } });
       }
       await forgetGuestAuth(id, authPath);
       await deactivated({ guestId: id, guestName: removed?.name ?? id, removed: true, quotaDeclared: Boolean(removed?.quota) });
       res.status(204).end();
     } catch (error) {
       console.error('Failed to uninstall guest:', error);
-      res.status(500).json({ error: 'Failed to uninstall guest' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to uninstall guest', { title: 'Host operation failed' });
     }
   });
 
@@ -565,7 +603,7 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const origin = requestOrigin(req);
       const stored = await takeUsableGuestAuth(guest, authPath);
@@ -576,7 +614,7 @@ export const registerGuestRoutes = (app: Application, {
       });
     } catch (error) {
       console.error('Failed to read guest oauth status:', error);
-      res.status(500).json({ error: 'Failed to read guest oauth status' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to read guest oauth status', { title: 'Host operation failed' });
     }
   });
 
@@ -584,14 +622,14 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest?.integration) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       if (resolveIntegrationAuth(guest.integration) !== 'oauth') {
-        return res.status(400).json({ error: 'NO_INTEGRATION' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The extension does not use OAuth integration.', { details: { reason: 'NO_INTEGRATION' } });
       }
       const parsed = clientBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-client' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The OAuth client credentials are invalid.', { details: { reason: 'invalid-client' } });
       }
       const stored = await saveGuestOAuthClient({
         guest,
@@ -602,7 +640,7 @@ export const registerGuestRoutes = (app: Application, {
       res.json(toPublicGuestAuth(stored, guest.integration));
     } catch (error) {
       console.error('Failed to save guest oauth client:', error);
-      res.status(500).json({ error: 'Failed to save guest oauth client' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to save guest oauth client', { title: 'Host operation failed' });
     }
   });
 
@@ -610,25 +648,24 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest?.integration) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       if (resolveIntegrationAuth(guest.integration) !== 'token') {
-        return res.status(400).json({ error: 'NO_TOKEN_AUTH' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The extension does not use token authentication.', { details: { reason: 'NO_TOKEN_AUTH' } });
       }
       const parsed = tokenBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-token' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The access token is invalid.', { details: { reason: 'invalid-token' } });
       }
       await saveGuestAccessToken({ guest, persistPath: authPath, token: parsed.data.token, username: parsed.data.username });
       const stored = await getGuestAuth(guest.id, authPath);
       res.json(await toGuestAuthResponse(guest.integration, stored, trackers));
     } catch (error) {
       if (error instanceof GuestOAuthError) {
-        const status = 400;
-        return res.status(status).json({ error: error.code, message: error.message });
+        return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: error.code } });
       }
       console.error('Failed to save guest token:', error);
-      res.status(500).json({ error: 'Failed to save guest token' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to save guest token', { title: 'Host operation failed' });
     }
   });
 
@@ -636,10 +673,10 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest?.integration) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       if (!isRecord(req.body)) {
-        return res.status(400).json({ error: 'invalid-settings' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The settings payload is invalid.', { details: { reason: 'invalid-settings' } });
       }
       const allowed = declaredSettings(guest);
       const settings: Record<string, string> = {};
@@ -665,7 +702,7 @@ export const registerGuestRoutes = (app: Application, {
       res.json(await toGuestAuthResponse(guest.integration, stored, trackers));
     } catch (error) {
       console.error('Failed to save guest settings:', error);
-      res.status(500).json({ error: 'Failed to save guest settings' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to save guest settings', { title: 'Host operation failed' });
     }
   });
 
@@ -673,29 +710,28 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest?.integration) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const auth = resolveIntegrationAuth(guest.integration);
       if (auth === 'host') {
         const started = await startHostGuestAuthorization(guest.integration, trackers);
         if (!started) {
-          return res.status(400).json({ error: 'NO_INTEGRATION' });
+          return problem(res, 400, 'INVALID_REQUEST', 'The extension does not declare a host integration.', { details: { reason: 'NO_INTEGRATION' } });
         }
         return res.json(started);
       }
       const origin = requestOrigin(req);
       if (!origin) {
-        return res.status(400).json({ error: 'missing-origin' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The request origin is missing.', { details: { reason: 'missing-origin' } });
       }
       const started = await startGuestAuthorization({ guest, persistPath: authPath, origin });
       res.json(started);
     } catch (error) {
       if (error instanceof GuestOAuthError) {
-        const status = 400;
-        return res.status(status).json({ error: error.code, message: error.message });
+        return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: error.code } });
       }
       console.error('Failed to start guest oauth:', error);
-      res.status(500).json({ error: 'Failed to start guest oauth' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to start guest oauth', { title: 'Host operation failed' });
     }
   });
 
@@ -730,7 +766,7 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       await disconnectHostGuest(guest.integration, trackers);
       await disconnectGuestAuth(guest.id, authPath);
@@ -738,7 +774,7 @@ export const registerGuestRoutes = (app: Application, {
       res.json(await toGuestAuthResponse(guest.integration, stored, trackers));
     } catch (error) {
       console.error('Failed to disconnect guest oauth:', error);
-      res.status(500).json({ error: 'Failed to disconnect guest oauth' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to disconnect guest oauth', { title: 'Host operation failed' });
     }
   });
 
@@ -746,7 +782,7 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest?.integration) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const store = await readExtensionStore(persistPath);
       if (store.disabledGuests?.[guest.id]) {
@@ -763,7 +799,7 @@ export const registerGuestRoutes = (app: Application, {
       }
       const parsed = requestBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The proxy request is invalid.', { details: { reason: 'invalid-request' } });
       }
       const result = await proxyGuestRequest({
         guest,
@@ -778,10 +814,10 @@ export const registerGuestRoutes = (app: Application, {
     } catch (error) {
       if (error instanceof GuestOAuthError) {
         const status = error.code === 'DISCONNECTED' ? 409 : error.code === 'RESPONSE_TOO_LARGE' ? 502 : 400;
-        return res.status(status).json({ error: error.code, message: error.message });
+        return problem(res, status, status === 409 ? 'CONFLICT' : status === 502 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', error.message, { title: status === 502 ? 'Host operation failed' : 'Host request failed', details: { reason: error.code } });
       }
       console.error('Failed to proxy guest request:', error);
-      res.status(500).json({ error: 'Failed to proxy guest request' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to proxy guest request', { title: 'Host operation failed' });
     }
   });
 
@@ -789,11 +825,11 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest?.service) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const parsed = serviceRequestBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The service request is invalid.', { details: { reason: 'invalid-request' } });
       }
       const result = await proxyGuestServiceRequest({
         guestId: guest.id,
@@ -813,17 +849,17 @@ export const registerGuestRoutes = (app: Application, {
     } catch (error) {
       if (error instanceof GuestServiceError) {
         const status = ['SERVICE_FAILED', 'REQUEST_FAILED', 'RESPONSE_TOO_LARGE'].includes(error.code) ? 502 : 400;
-        return res.status(status).json({ error: error.code, message: error.message });
+        return problem(res, status, status === 502 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', error.message, { title: status === 502 ? 'Host operation failed' : 'Host request failed', details: { reason: error.code } });
       }
       console.error('Failed to proxy guest service request:', error);
-      res.status(500).json({ error: 'Failed to proxy guest service request' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to proxy guest service request', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/guests/:id/storage', json80, async (req, res) => {
     const parsed = guestStorageRequestSchema.safeParse(req.body);
-    if (!parsed.success || !isGuestPanelId(req.params.id)) return res.status(400).json({ error: 'HOST_REJECTED', message: 'Invalid storage request.' });
-    if (parsed.data.scope === 'device') return res.status(400).json({ error: 'HOST_REJECTED', message: 'Device storage is not available on this route.' });
+    if (!parsed.success || !isGuestPanelId(req.params.id)) return problem(res, 400, 'INVALID_REQUEST', 'Invalid storage request.', { details: { reason: 'HOST_REJECTED' } });
+    if (parsed.data.scope === 'device') return problem(res, 400, 'INVALID_REQUEST', 'Device storage is not available on this route.', { details: { reason: 'HOST_REJECTED' } });
     try {
       const result = await runGuestStorage(persistPath, req.params.id, parsed.data, async () => {
         const guest = await loadGuest(req.params.id);
@@ -832,7 +868,7 @@ export const registerGuestRoutes = (app: Application, {
       });
       return res.json(result);
     } catch {
-      return res.status(400).json({ error: 'HOST_REJECTED', message: 'Storage operation failed. Check extension approval and storage limits.' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Storage operation failed. Check extension approval and storage limits.', { details: { reason: 'HOST_REJECTED' } });
     }
   });
 
@@ -840,15 +876,15 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const store = await readExtensionStore(persistPath);
       if (store.disabledGuests?.[guest.id]) {
-        return res.status(400).json({ error: 'DISABLED', message: `${guest.name} is disabled in Settings → Extensions.` });
+        return problem(res, 400, 'INVALID_REQUEST', `${guest.name} is disabled in Settings → Extensions.`, { details: { reason: 'DISABLED' } });
       }
       const parsed = fileBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The file operation request is invalid.', { details: { reason: 'invalid-request' } });
       }
       const { directory } = await resolveOptionalProjectDirectory(req);
       const result = await runGuestFileOperation({
@@ -861,12 +897,12 @@ export const registerGuestRoutes = (app: Application, {
         homeDir: os.homedir(),
       });
       if (!result.ok) {
-        return res.status(result.code === 'NOT_FOUND' ? 404 : 400).json({ error: result.code, message: result.message });
+        return problem(res, result.code === 'NOT_FOUND' ? 404 : 400, result.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'INVALID_REQUEST', result.message, { details: { reason: result.code } });
       }
       res.json({ ok: true, result: result.result });
     } catch (error) {
       console.error('Failed to run guest file operation:', (hasErrorCode(error) ? error.code : undefined) ?? (hasErrorName(error) ? error.name : undefined) ?? 'error');
-      res.status(500).json({ error: 'Failed to run guest file operation' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to run guest file operation', { title: 'Host operation failed' });
     }
   });
 
@@ -874,25 +910,22 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const store = await readExtensionStore(persistPath);
       if (store.disabledGuests?.[guest.id]) {
-        return res.status(400).json({ error: 'DISABLED', message: `${guest.name} is disabled in Settings → Extensions.` });
+        return problem(res, 400, 'INVALID_REQUEST', `${guest.name} is disabled in Settings → Extensions.`, { details: { reason: 'DISABLED' } });
       }
       if (!guest.capabilityGrants.includes('model')) {
-        return res.status(400).json({
-          error: 'NOT_GRANTED',
-          message: `${guest.name} has not been allowed to use the Small Model. Review it in Settings → Extensions.`,
-        });
+        return problem(res, 400, 'INVALID_REQUEST', `${guest.name} has not been allowed to use the Small Model. Review it in Settings → Extensions.`, { details: { reason: 'NOT_GRANTED' } });
       }
       const parsed = generateBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The generation request is invalid.', { details: { reason: 'invalid-request' } });
       }
       const workspace = await resolveWorkspaceScope(parsed.data.workspaceId);
       if (!workspace || workspace.workspaceId !== parsed.data.workspaceId) {
-        return res.status(404).json({ error: 'WORKSPACE_NOT_FOUND' });
+        return problem(res, 404, 'NOT_FOUND', 'The workspace is unknown.', { details: { reason: 'WORKSPACE_NOT_FOUND' } });
       }
       const directory = workspace.cwd;
       const provider = providerHeaderSchema.safeParse(req.get('x-ohpichamber-provider'));
@@ -913,18 +946,15 @@ export const registerGuestRoutes = (app: Application, {
       } catch (error) {
         const statusCode = Number(hasStatusCode(error) ? error.statusCode : undefined) || 500;
         if (statusCode === 404 || statusCode === 422) {
-          return res.status(400).json({
-            error: 'NO_MODEL',
-            message: 'No Small Model is available. Choose one in Settings → Sessions → Small Model.',
-          });
+          return problem(res, 400, 'INVALID_REQUEST', 'No Small Model is available. Choose one in Settings → Sessions → Small Model.', { details: { reason: 'NO_MODEL' } });
         }
         console.error('Guest small-model generation failed:', (hasErrorMessage(error) ? error.message : undefined) ?? (hasErrorCode(error) ? error.code : undefined) ?? 'error');
-        return res.status(502).json({ error: 'MODEL_FAILED', message: 'The Small Model could not complete this request.' });
+        return problem(res, 502, 'OPERATION_FAILED', 'The Small Model could not complete this request.', { title: 'Host operation failed', details: { reason: 'MODEL_FAILED' } });
       }
       res.json({ ok: true, result: { text: String(generated?.text ?? '').slice(0, GUEST_GENERATE_TEXT_MAX) } });
     } catch (error) {
       console.error('Failed to run guest generation:', (hasErrorCode(error) ? error.code : undefined) ?? (hasErrorName(error) ? error.name : undefined) ?? 'error');
-      res.status(500).json({ error: 'Failed to run guest generation' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to run guest generation', { title: 'Host operation failed' });
     }
   });
 
@@ -932,12 +962,12 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest?.service) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       res.json({ status: getServiceStatus(guest.id) });
     } catch (error) {
       console.error('Failed to read guest service status:', error);
-      res.status(500).json({ error: 'Failed to read guest service status' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to read guest service status', { title: 'Host operation failed' });
     }
   });
 
@@ -945,12 +975,12 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest?.service) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       res.json({ failure: getServiceFailure(guest.id) });
     } catch (error) {
       console.error('Failed to read guest service failure:', error);
-      res.status(500).json({ error: 'Failed to read guest service failure' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to read guest service failure', { title: 'Host operation failed' });
     }
   });
 
@@ -958,20 +988,20 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       if (guest.source === 'bundled') {
-        return res.status(400).json({ error: 'bundled' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The extension is bundled with the host.', { details: { reason: 'bundled' } });
       }
       const parsed = capabilityGrantSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The capability grant request is invalid.', { details: { reason: 'invalid-request' } });
       }
       const requested = requestedGuestCapabilities(guest);
       const granted = parsed.data.granted;
       const matchesRequest = granted.length === requested.length && requested.every((capability) => granted.includes(capability));
       if (granted.length > 0 && !matchesRequest) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The granted capabilities must match the requested set.', { details: { reason: 'invalid-request' } });
       }
       const scope = guestGrantScope(guest);
       const store = await readExtensionStore(persistPath);
@@ -988,12 +1018,12 @@ export const registerGuestRoutes = (app: Application, {
       }
       const next = await loadGuest(guest.id);
       if (!next) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       res.json({ guest: toPublicGuest(next) });
     } catch (error) {
       console.error('Failed to record guest capabilities:', error);
-      res.status(500).json({ error: 'Failed to record guest capabilities' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to record guest capabilities', { title: 'Host operation failed' });
     }
   });
 
@@ -1003,15 +1033,15 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest?.service) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const parsed = socketOverrideBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The socket override request is invalid.', { details: { reason: 'invalid-request' } });
       }
       const declared = guest.service.permissions?.sockets ?? [];
       if (!declared.some((binding) => binding.id === parsed.data.id)) {
-        return res.status(400).json({ error: 'unknown-socket', message: 'Socket id is not declared by this service.' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Socket id is not declared by this service.', { details: { reason: 'unknown-socket' } });
       }
       await setServiceSocketOverride(
         guest.id,
@@ -1022,12 +1052,12 @@ export const registerGuestRoutes = (app: Application, {
       announce();
       const next = await loadGuest(guest.id);
       if (!next) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       res.json({ guest: toPublicGuest(next) });
     } catch (error) {
       console.error('Failed to update guest service socket path:', error);
-      res.status(500).json({ error: 'Failed to update guest service socket path' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to update guest service socket path', { title: 'Host operation failed' });
     }
   });
 
@@ -1075,13 +1105,13 @@ export const registerGuestRoutes = (app: Application, {
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest || !hasGuestFrame(guest)) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       res.setHeader('Cache-Control', 'no-store');
       res.json(frameGrants.mint(guest.id));
     } catch (error) {
       console.error('Failed to grant extension frame:', error);
-      res.status(500).json({ error: 'Failed to grant extension frame' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to grant extension frame', { title: 'Host operation failed' });
     }
   });
 
@@ -1117,7 +1147,7 @@ export const registerGuestRoutes = (app: Application, {
       });
     } catch (error) {
       console.error('Failed to serve guest asset:', error);
-      res.status(500).json({ error: 'Failed to serve guest asset' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to serve guest asset', { title: 'Host operation failed' });
     }
   });
 

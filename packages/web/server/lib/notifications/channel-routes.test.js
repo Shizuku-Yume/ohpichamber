@@ -15,7 +15,9 @@ const setup = () => {
     disconnect: vi.fn(async () => ({ removed: false })),
   };
   const response = {
-    status: vi.fn(function () { return this; }),
+    status: vi.fn(function() { return this; }),
+    header: vi.fn(function() { return this; }),
+    type: vi.fn(function() { return this; }),
     json: vi.fn(),
   };
   registerNotificationChannelRoutes(app, { channels });
@@ -48,17 +50,31 @@ describe('notification channel routes', () => {
   });
 
   it.each([
-    [{ status: 401, message: 'Refused', code: 'TOKEN_REFUSED' }, 401, 'Refused', 'TOKEN_REFUSED'],
-    [{ status: '401', message: '', code: false }, 500, '', false],
-    [{ status: 400.5 }, 500, 'Request failed', 'INTERNAL_ERROR'],
-    [{ status: 600 }, 500, 'Request failed', 'INTERNAL_ERROR'],
-    [null, 500, 'Request failed', 'INTERNAL_ERROR'],
-    ['failure', 500, 'Request failed', 'INTERNAL_ERROR'],
-  ])('keeps failure status and fallback rules for %s', async (error, status, message, code) => {
+    [{ status: 401, message: 'Refused', code: 'TOKEN_REFUSED' }, 401, 'Refused', 'UNAUTHORIZED', 'TOKEN_REFUSED', 'Host request failed', false],
+    [{ status: '401', message: '', code: false }, 500, 'The channel request failed', 'OPERATION_FAILED', undefined, 'Host operation failed', true],
+    [{ status: 400.5 }, 500, 'The channel request failed', 'OPERATION_FAILED', undefined, 'Host operation failed', true],
+    [{ status: 600 }, 500, 'The channel request failed', 'OPERATION_FAILED', undefined, 'Host operation failed', true],
+    [null, 500, 'The channel request failed', 'OPERATION_FAILED', undefined, 'Host operation failed', true],
+    ['failure', 500, 'The channel request failed', 'OPERATION_FAILED', undefined, 'Host operation failed', true],
+    [{ status: 404, message: 'This notification channel is not available: the extension is paused, removed, or not approved.', code: 'CHANNEL_UNKNOWN' }, 404, 'This notification channel is not available: the extension is paused, removed, or not approved.', 'NOT_FOUND', 'CHANNEL_UNKNOWN', 'Host request failed', false],
+    [{ status: 409, message: 'A newer account action replaced this connection.', code: 'CONNECT_SUPERSEDED' }, 409, 'A newer account action replaced this connection.', 'CONFLICT', 'CONNECT_SUPERSEDED', 'Host request failed', false],
+    [{ status: 400, message: 'A token is required.', code: 'TOKEN_REQUIRED' }, 400, 'A token is required.', 'INVALID_REQUEST', 'TOKEN_REQUIRED', 'Host request failed', false],
+    [{ status: 502, message: 'broken answer', code: 'MALFORMED_PROVIDER_RESPONSE' }, 502, 'broken answer', 'OPERATION_FAILED', 'MALFORMED_PROVIDER_RESPONSE', 'Host operation failed', true],
+    [{ status: 503, message: 'The channel queue is full.', code: 'CHANNEL_BUSY' }, 503, 'The channel queue is full.', 'SERVICE_UNAVAILABLE', 'CHANNEL_BUSY', 'Host operation failed', true],
+  ])('keeps failure status and fallback rules for %s', async (error, status, detail, code, reason, title, retryable) => {
     const { handlers, channels, response } = setup();
     channels.list.mockRejectedValue(error);
     await handlers.get('GET /api/notifications/channels')({}, response);
     expect(response.status).toHaveBeenCalledWith(status);
-    expect(response.json).toHaveBeenCalledWith({ error: message, code });
+    expect(response.type).toHaveBeenCalledWith('application/problem+json');
+    expect(response.json).toHaveBeenCalledWith({
+      type: `urn:ohpichamber:problem:${code}`,
+      title,
+      status,
+      detail,
+      code,
+      retryable,
+      ...(reason !== undefined ? { details: { reason } } : {}),
+    });
   });
 });

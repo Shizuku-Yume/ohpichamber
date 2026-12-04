@@ -196,7 +196,7 @@ describe('Gerrit through the route shell', () => {
     // The shell passes `{ owner: '', name: 'demo' }` on; the provider then
     // answers that this checkout is bound to platform/app, not demo.
     const branches = await request(app).get('/api/source-control/gerrit/repo/branches').query({ ...bound, owner: '', repo: 'demo' });
-    expect(branches.body.error).not.toBe('owner and repo are required');
+    expect(branches.body.detail).not.toBe('owner and repo are required');
     await request(app).get('/api/source-control/gerrit/repo/branches').query({ ...bound, owner: 'team' }).expect(400);
     await request(app).get('/api/source-control/gerrit/pulls/context').query({ ...bound, number: '42', owner: 'team' }).expect(400);
   });

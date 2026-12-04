@@ -1,5 +1,6 @@
 import express from 'express';
 import { parseTrackedItems } from './items.js';
+import { problem } from '../shared/http-problem.js';
 import type { Application } from '../shared/http-contracts.js';
 import type { createTrackedItemsService } from './service.js';
 
@@ -25,13 +26,13 @@ export function registerTrackedItemsRoutes(app: Application, { service }: {
     const connectionId = isText(body?.connectionId) ? body.connectionId.trim() : '';
     const items = parseTrackedItems(Array.isArray(body?.items) ? body.items : undefined, MAX_ITEMS);
     if (!connectionId || !items) {
-      return res.status(400).json({ error: `connectionId and at most ${MAX_ITEMS} items are required` });
+      return problem(res, 400, 'INVALID_REQUEST', `connectionId and at most ${MAX_ITEMS} items are required`);
     }
     await service.ready();
     try {
       return res.json({ states: service.setInterest(connectionId, items, { visible: body?.visible !== false }) });
     } catch (error) {
-      if (isUnknownConnection(error)) return res.status(409).json({ error: error.message, code: error.code });
+      if (isUnknownConnection(error)) return problem(res, 409, 'CONFLICT', String(error.message ?? 'Unknown connection'), { details: { reason: error.code } });
       throw error;
     }
   });
@@ -40,7 +41,7 @@ export function registerTrackedItemsRoutes(app: Application, { service }: {
     const body = hasBodyFields(req.body) ? req.body : undefined;
     const connectionId = isText(body?.connectionId) ? body.connectionId.trim() : '';
     if (!connectionId || (body?.visible !== true && body?.visible !== false)) {
-      return res.status(400).json({ error: 'connectionId and visible are required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'connectionId and visible are required');
     }
     service.setPresence(connectionId, body.visible);
     return res.json({ ok: true });
@@ -49,7 +50,7 @@ export function registerTrackedItemsRoutes(app: Application, { service }: {
   app.post('/api/tracked-items/refresh', json, (req, res) => {
     const body = hasBodyFields(req.body) ? req.body : undefined;
     const items = parseTrackedItems(Array.isArray(body?.items) ? body.items : undefined, MAX_ITEMS);
-    if (!items) return res.status(400).json({ error: `at most ${MAX_ITEMS} items are required` });
+    if (!items) return problem(res, 400, 'INVALID_REQUEST', `at most ${MAX_ITEMS} items are required`);
     service.refresh([...items.values()]);
     return res.json({ ok: true });
   });

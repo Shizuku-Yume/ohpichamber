@@ -7,8 +7,8 @@ import type {
   PermissionPolicy,
   PermissionPolicySnapshot,
 } from './contracts.js';
-import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 import type { Application } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
 
@@ -51,11 +51,6 @@ const normalizePolicy = (
     if (mode) sessions[sessionId] = mode;
   }
   return { policy: { sessions, revision: stored.revision }, hadLegacy: hasLegacyEntries(stored) };
-};
-
-const errorMessageOf = (cause: Parameters<typeof controlErrorFields>[0]): string | undefined => {
-  const message = controlErrorFields(cause)?.message;
-  return isString(message) ? message : undefined;
 };
 
 const policyToJson = (policy: PermissionPolicy): JsonValue => ({
@@ -247,7 +242,8 @@ export function registerPermissionAutoAcceptRoutes(app: Application, runtime: Pe
     try {
       res.json(await runtime.load());
     } catch (error) {
-      res.status(500).json({ error: errorMessageOf(error) ?? 'Failed to load permission auto-accept policy' });
+      console.error('Failed to load permission auto-accept policy:', error);
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to load permission auto-accept policy', { title: 'Host operation failed' });
     }
   });
 
@@ -258,7 +254,12 @@ export function registerPermissionAutoAcceptRoutes(app: Application, runtime: Pe
       const mode = parsed.success ? (parsed.data.mode ?? parsed.data.enabled) : undefined;
       res.json(await runtime.setSessionPolicy(req.params.sessionId ?? '', mode, directory));
     } catch (error) {
-      res.status(error instanceof TypeError ? 400 : 500).json({ error: errorMessageOf(error) });
+      if (error instanceof TypeError) {
+        problem(res, 400, 'INVALID_REQUEST', error.message);
+      } else {
+        console.error('Failed to update permission auto-accept policy:', error);
+        problem(res, 500, 'OPERATION_FAILED', 'Failed to update permission auto-accept policy', { title: 'Host operation failed' });
+      }
     }
   });
 }

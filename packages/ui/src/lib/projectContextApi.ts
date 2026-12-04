@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { createProjectIdFromPath } from './projectId';
 import { runtimeFetch } from './runtime-fetch';
+import { throwHostError } from './hostProblem';
 
 export interface ProjectTodoItem {
   id: string;
@@ -126,18 +127,6 @@ const requireProjectId = (project: ProjectRef): string => {
   return projectId;
 };
 
-const readErrorMessage = async (response: Response, fallback: string): Promise<string> => {
-  try {
-    const payload = await response.json() as { error?: unknown } | null;
-    if (payload && typeof payload.error === 'string' && payload.error.trim()) {
-      return payload.error;
-    }
-  } catch {
-    // Fall through to the generic message.
-  }
-  return `${fallback} (${response.status})`;
-};
-
 const parseContext = (payload: unknown): ProjectContextData => {
   const record = payload as Partial<ProjectContextData> | null;
   if (!record || typeof record !== 'object') {
@@ -162,7 +151,7 @@ export const fetchProjectContext = async (
     signal: options.signal,
   });
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to load project context'));
+    await throwHostError(response);
   }
   return parseContext(await response.json());
 };
@@ -178,7 +167,7 @@ export const saveProjectTodos = async (
     body: JSON.stringify(store ? { todos, store } : { todos }),
   });
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to save project todos'));
+    await throwHostError(response);
   }
   return parseContext(await response.json());
 };
@@ -204,7 +193,7 @@ export const createProjectNote = async (
     }),
   });
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to create note'));
+    await throwHostError(response);
   }
   const payload = await response.json() as { note?: ProjectNote; context?: unknown };
   if (!payload?.note) {
@@ -230,7 +219,7 @@ export const updateProjectNote = async (
     return null;
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to save note'));
+    await throwHostError(response);
   }
   const payload = await response.json() as { note?: ProjectNote };
   if (!payload?.note) {
@@ -248,7 +237,7 @@ export const deleteProjectNote = async (
     { method: 'DELETE' },
   );
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to delete note'));
+    await throwHostError(response);
   }
   return parseContext(await response.json());
 };
@@ -270,7 +259,7 @@ export const setProjectPlanPinned = async (
     return null;
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to update plan'));
+    await throwHostError(response);
   }
   const payload = await response.json() as { plan?: ProjectPlanLink };
   return payload?.plan ? toPlanLink(payload.plan) : null;
@@ -286,7 +275,7 @@ export const createProjectPlan = async (
     body: JSON.stringify({ title: value.title, body: value.body }),
   });
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to create plan'));
+    await throwHostError(response);
   }
   const payload = await response.json() as { plan?: ProjectPlanLink; context?: unknown };
   if (!payload?.plan) {
@@ -308,7 +297,7 @@ export const fetchProjectPlan = async (
     return null;
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to read plan'));
+    await throwHostError(response);
   }
   return await response.json() as ProjectPlanContent;
 };
@@ -330,7 +319,7 @@ export const updateProjectPlan = async (
     return null;
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to save plan'));
+    await throwHostError(response);
   }
   const payload = await response.json() as { plan?: ProjectPlanLink; raw?: string };
   if (!payload?.plan) {
@@ -348,7 +337,7 @@ export const deleteProjectPlan = async (
     { method: 'DELETE' },
   );
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to delete plan'));
+    await throwHostError(response);
   }
   return parseContext(await response.json());
 };
@@ -366,7 +355,7 @@ const movePlan = async (
     return null;
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, direction === 'share' ? 'Failed to share plan' : 'Failed to make plan personal'));
+    await throwHostError(response);
   }
   return readPlanWithContext(response, 'Malformed plan move response');
 };

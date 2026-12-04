@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readHostError } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { importVSCodeTheme } from './import';
 import { requireTheme, type ThemeDefinition } from '../definition';
@@ -16,7 +17,7 @@ export async function searchThemeCatalog(query: string, signal: AbortSignal) {
   const response = await runtimeFetch('/api/config/themes/catalog/search', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query }), signal,
   });
-  if (!response.ok) throw new Error('catalog');
+  if (!response.ok) throw await readHostError(response);
   return z.object({ items: z.array(extensionSchema).max(24) }).parse(await response.json()).items;
 }
 
@@ -24,7 +25,7 @@ export async function readThemePackage(extension: ThemeExtension, signal: AbortS
   const response = await runtimeFetch('/api/config/themes/catalog/package', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(extension), signal,
   });
-  if (!response.ok) throw new Error('catalog');
+  if (!response.ok) throw await readHostError(response);
   const { items } = z.object({ items: z.array(z.object({ path: z.string(), name: z.string(), text: z.string(), error: z.boolean() })).max(40) }).parse(await response.json());
   const variants = items.map((item, index) => {
     const key = `${index}:${item.path}`;

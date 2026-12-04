@@ -1,6 +1,7 @@
 import { processFile } from '@pierre/diffs';
 import { z } from 'zod';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { readHostError } from '@/lib/hostProblem';
 import type { SourceControlReadContext } from '@/lib/source-control/types';
 import { buildTargetQuery } from '@/lib/walkthrough/api';
 import type { WalkthroughSource } from '@/lib/walkthrough/types';
@@ -29,17 +30,13 @@ export function parsePullRequestDiff(patch: string) {
   });
 }
 
-async function throwPullRequestError(response: Response, fallback: string): Promise<never> {
-  const error = z.object({ error: z.string() }).safeParse(await response.json().catch(() => null));
-  throw new Error(error.success ? error.data.error : `${fallback} (${response.status})`);
-}
 
 export async function fetchPullRequestDiff(directory: string, source: PullRequestSource, context: Readonly<SourceControlReadContext>) {
   const response = await runtimeFetch('/api/walkthrough/pr-diff', {
     query: buildTargetQuery(directory, { source, context }),
     signal: AbortSignal.timeout(30_000),
   });
-  if (!response.ok) await throwPullRequestError(response, 'Failed to load pull request diff');
+  if (!response.ok) throw await readHostError(response);
   if (!response.headers.get('content-type')?.includes('text/plain')) throw new Error('Pull request comparison is unavailable on this server');
   return parsePullRequestDiff(await response.text());
 }
@@ -62,7 +59,7 @@ export async function fetchPullRequestFile(
     },
     signal: AbortSignal.timeout(30_000),
   });
-  if (!response.ok) await throwPullRequestError(response, 'Failed to load pull request file');
+  if (!response.ok) throw await readHostError(response);
   const parsed = pullRequestFileSchema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) throw new Error('Pull request file contents are unavailable on this server');
   return parsed.data;

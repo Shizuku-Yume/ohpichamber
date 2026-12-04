@@ -227,10 +227,27 @@ describe('useProjectsStore persistence ordering', () => {
   });
 
   test('a real icon discovery failure stays a failure', async () => {
-    iconResponse = () => Response.json({ error: 'Project not found' }, { status: 404 });
+    iconResponse = () => Response.json({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      title: 'Host request failed',
+      status: 404,
+      detail: 'Project not found',
+      code: 'NOT_FOUND',
+      retryable: false,
+    }, { status: 404 });
 
     const result = await useProjectsStore.getState().discoverProjectIcon('x');
 
     expect(result).toEqual({ status: 'failed', error: 'Project not found' });
+  });
+
+  test('a non-problem icon discovery failure falls back to the parser message', async () => {
+    iconResponse = () => new Response('<html>proxy error</html>', { status: 502 });
+
+    const result = await useProjectsStore.getState().discoverProjectIcon('x');
+
+    expect(result?.status).toBe('failed');
+    expect(typeof result?.error === 'string' && result.error.length > 0).toBe(true);
+    expect(result?.error).not.toBe('Project not found');
   });
 });

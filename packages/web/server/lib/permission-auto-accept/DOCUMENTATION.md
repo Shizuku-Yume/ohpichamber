@@ -36,7 +36,7 @@ Because the supervisor is constructed before this runtime, `host-channel.ts` reg
 ## Routes and events
 
 - `GET /api/permission-auto-accept` returns `{ sessions, modes, revision }`, where `modes` holds the typed modes and `sessions` provides the boolean compatibility map (`isAutoAnsweringMode`).
-- `PUT /api/permission-auto-accept/sessions/:sessionId` takes `{ mode, directory? }` (or `{ enabled }` for boolean compatibility), persists the write, broadcasts `ohpichamber:permission-auto-accept.updated`, and pushes the mode to the Agent Service (`POST /internal/sessions/:sessionId/permission-mode`) so waiting approvals are reconsidered. Invalid modes return `400`.
+- `PUT /api/permission-auto-accept/sessions/:sessionId` takes `{ mode, directory? }` (or `{ enabled }` for boolean compatibility), persists the write, broadcasts `ohpichamber:permission-auto-accept.updated`, and pushes the mode to the Agent Service (`POST /internal/sessions/:sessionId/permission-mode`) so waiting approvals are reconsidered. Error responses use the shared `application/problem+json` Host problem shape (`../shared/http-problem.ts`): an invalid mode answers `400 INVALID_REQUEST` with the validation sentence in `detail`; an unexpected load or persist failure answers `500 OPERATION_FAILED` with a fixed category sentence (the caught error goes to the server log, never the body).
 
 Events published:
 

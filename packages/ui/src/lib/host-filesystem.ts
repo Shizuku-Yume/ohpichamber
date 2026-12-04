@@ -218,8 +218,7 @@ class HostFilesystem {
       })
 
       if (!response.ok) {
-        const error = await response.json().catch(() => ({ error: "Failed to create project directory" }))
-        throw new Error(error.error || "Failed to create project directory")
+        await throwHostError(response)
       }
 
       const result = z.object({ path: z.string() }).parse(await response.json())
@@ -459,14 +458,11 @@ class HostFilesystem {
         body: JSON.stringify({ path: directoryPath }),
       })
 
-      const payload = await response.json().catch(() => null)
-
       if (!response.ok) {
-        const error = payload ?? {}
-        const message =
-          typeof error.error === "string" && error.error.length > 0 ? error.error : "Failed to update Host working directory"
-        throw new Error(message)
+        await throwHostError(response)
       }
+
+      const payload = await response.json().catch(() => null)
 
       if (payload && typeof payload === "object") {
         return directorySwitchSchema.parse(payload)

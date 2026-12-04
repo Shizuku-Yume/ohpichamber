@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { readPairingResponse } from './pairingResponse';
 
+const rejectedProblem = (status) => ({
+  type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+  title: 'Host request failed',
+  status,
+  detail: 'Invalid or expired pairing session',
+  code: 'INVALID_REQUEST',
+  retryable: false,
+});
+
 describe('pairing response', () => {
   test('reads the token from a successful redemption', async () => {
     expect(await readPairingResponse(Response.json({ clientToken: ' test-token ', ok: true })))
@@ -8,12 +17,12 @@ describe('pairing response', () => {
   });
 
   test('recognizes the server rejection for expired, used, or invalid links', async () => {
-    expect(await readPairingResponse(Response.json({ error: 'Invalid or expired pairing session' }, { status: 400 })))
+    expect(await readPairingResponse(Response.json(rejectedProblem(400), { status: 400 })))
       .toEqual({ kind: 'rejected' });
   });
 
   test('does not mistake rate limiting for an expired link with the same error body', async () => {
-    expect(await readPairingResponse(Response.json({ error: 'Invalid or expired pairing session' }, { status: 429 })))
+    expect(await readPairingResponse(Response.json({ ...rejectedProblem(429), code: 'OPERATION_FAILED', type: 'urn:ohpichamber:problem:OPERATION_FAILED' }, { status: 429 })))
       .toEqual({ kind: 'http-error', status: 429 });
   });
 

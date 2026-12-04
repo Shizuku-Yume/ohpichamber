@@ -14,6 +14,10 @@ Authorizes and serves local images referenced by settled assistant messages so W
 - `GET /api/ohpichamber/sessions/:sessionId/markdown-image-grants/:grantId/raw` re-verifies session scope (`workspaceId`, `rootSessionId`, `cwd`) and re-inspects the file before streaming the image with `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
 - `inspectLocalImage` (`inspect-image.ts`) is the shared inspection helper used by `../ohpichamber-control/render-page.ts` (`fitRenderPageImages`, 25 MiB cumulative page budget in page order). It enforces workspace containment on in-workspace paths, allows arbitrary existing files outside the workspace when invoked by server-side `render.page`, and validates PNG/JPEG/GIF/WebP (`<= 10 MiB`) and MP4/M4V/MOV/WebM (`ftyp` or EBML magic, `<= 1 GiB`).
 
+## Error shape
+
+Failures answer the shared Host problem shape (`application/problem+json` via `problem()` in `../shared/http-problem.ts`): `INVALID_REQUEST` (400), `FORBIDDEN` (403), `NOT_FOUND` (404), and `OPERATION_FAILED` (503), with the human sentence in `detail`.
+
 ## Decisions
 
 - `parseFileSource` leaves literal paths intact when `decodeURIComponent` fails, because filenames can contain stray `%` characters.

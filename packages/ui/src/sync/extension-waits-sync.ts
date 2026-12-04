@@ -1,3 +1,4 @@
+import { readHostError } from '@/lib/hostProblem';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
@@ -15,7 +16,7 @@ import {
 const fetchExtensionWaitsSnapshot = async (): Promise<void> => {
   const isCurrent = captureRuntimeInstance();
   const response = await runtimeFetch('/api/extension-waits', { signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new Error(`Extension waits failed to load (${response.status})`);
+  if (!response.ok) throw await readHostError(response);
   const parsed = extensionWaitsSnapshotSchema.safeParse(await response.json());
   if (!parsed.success) throw new Error('Invalid extension waits response');
   if (!isCurrent()) return;
@@ -49,5 +50,6 @@ export const stopExtensionWaits = async (sessionID: string): Promise<void> => {
   if (response?.ok) return;
   if (previous) restoreExtensionWaits(previous);
   retrier.runEpisode(isCurrent);
-  throw new Error(`Stopping the extension waits failed (${response?.status ?? 'network'})`);
+  if (response) throw await readHostError(response);
+  throw new Error('Stopping the extension waits failed (network)');
 };

@@ -16,6 +16,7 @@ import type { PrWatchPullSnapshot } from './wake-events.js';
 import type { ServerTrackedItemState, TrackedItem, TrackedItemReaders, TrackedThread } from '../tracked-items/contracts.js';
 import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { armQueueRemoval, cleanQueueRemovalReason, latestQueueRemovalSchema, observeQueueRemoval, queueRemovalStateSchema } from './queue-removal.js';
@@ -713,7 +714,13 @@ export function createPrWatchRuntime({
 export function registerPrWatchRoutes(app: Application, runtime: PrWatchRoutesRuntime): void {
   const respondError = (res: Response, cause: Parameters<typeof controlErrorFields>[0], fallback: string): void => {
     const status = httpStatusOf(cause);
-    res.status(status !== null ? status : 500).json({ error: errorMessageOf(cause) ?? fallback });
+    const message = errorMessageOf(cause);
+    if (status !== null && status >= 400 && status < 500 && isString(message) && message) {
+      problem(res, status, status === 404 ? 'NOT_FOUND' : status === 409 ? 'CONFLICT' : 'INVALID_REQUEST', message);
+      return;
+    }
+    console.error('[pr-watch] request failed:', errorMessageOf(cause) ?? cause);
+    problem(res, 500, 'OPERATION_FAILED', fallback, { title: 'Host operation failed' });
   };
 
   app.get('/api/pr-watch', async (_req, res) => {

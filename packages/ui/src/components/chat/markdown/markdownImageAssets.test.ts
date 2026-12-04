@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from 'bun:test';
+import { HostRequestError } from '@/lib/hostProblem';
 
 let requestCount = 0;
 let requestPaths: string[] = [];
@@ -35,7 +36,7 @@ const resolver = {
 };
 
 mock.module('@/lib/runtime-fetch', () => ({ runtimeFetch }));
-mock.module('@/lib/runtime-url', () => ({ getRuntimeUrlResolver: () => resolver, configureRuntimeUrlResolver: () => {} }));
+mock.module('@/lib/runtime-url', () => ({ getRuntimeUrlResolver: () => resolver, configureRuntimeUrlResolver: () => { } }));
 
 class TestFileReader {
   result: string | ArrayBuffer | null = null;
@@ -126,7 +127,17 @@ describe('Markdown image asset preparation', () => {
     expect(url.startsWith('data:image/png;base64,')).toBe(true);
   });
 
-  test('carries the status a render-page grant failed with', () => {
-    expect(new ImageGrantRequestError(400).status).toBe(400);
+  test('carries the status and server detail a render-page grant failed with', () => {
+    const refusal = new HostRequestError({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'The page names more images than the budget allows',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    });
+    const error = new ImageGrantRequestError(refusal);
+    expect(error.status).toBe(400);
+    expect(error.message).toBe('The page names more images than the budget allows');
   });
 });

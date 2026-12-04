@@ -18,6 +18,8 @@ import { AuthExpiredBanner } from './AuthExpiredBanner';
 import { getRuntimeExtraHeadersSync } from '@/lib/runtime-auth';
 import { getRuntimeApiBaseUrl, getRuntimeKey, subscribeRuntimeEndpointChanged, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { desktopHostsGet, desktopHostsSet, getDesktopHostApiUrl, normalizeHostUrl } from '@/lib/desktopHosts';
+import { HostProblemDetailsSchema } from '@ohpichamber/agent-contract';
+import { readHostProblem } from '@/lib/hostProblem';
 import { runtimeIdentityMatches, type GateState, type RuntimeIdentity } from './sessionAuthGateState';
 import {
   authenticateWithPasskey,
@@ -436,44 +438,57 @@ export const SessionAuthGate: React.FC<SessionAuthGateProps> = ({
       ]);
       const responseText = await response.text();
 
-        if (!isRuntimeIdentityActive(runtime)) {
-          return;
-        }
+      if (!isRuntimeIdentityActive(runtime)) {
+        return;
+      }
 
-        if (response.ok) {
-          resetTransientRetry();
-          if (useAuthSessionStore.getState().state !== 'ok') {
-            useAuthSessionStore.getState().markAuthenticated();
-          }
-          setState('authenticated');
-          setIsTunnelLocked(false);
-          setErrorMessage('');
-          setRetryAfter(undefined);
-          return;
+      if (response.ok) {
+        resetTransientRetry();
+        if (useAuthSessionStore.getState().state !== 'ok') {
+          useAuthSessionStore.getState().markAuthenticated();
         }
-        if (response.status === 401) {
-          let data: { tunnelLocked?: boolean; debug?: { hasRefreshToken: boolean; message: string } } = {};
-          try {
-            data = JSON.parse(responseText);
-          } catch {
-            data = {};
-          }
-          resetTransientRetry();
-          setIsTunnelLocked(data.tunnelLocked === true);
-          setPasskeyStatus(latestPasskeyStatus);
-          setState('locked');
-          setRetryAfter(undefined);
-          return;
-        }
-      if (response.status === 429) {
-        let data: { retryAfter?: number } = {};
+        setState('authenticated');
+        setIsTunnelLocked(false);
+        setErrorMessage('');
+        setRetryAfter(undefined);
+        return;
+      }
+      if (response.status === 401) {
+        let payload: unknown = null;
         try {
-          data = JSON.parse(responseText);
+          payload = JSON.parse(responseText);
         } catch {
-          data = {};
+          payload = null;
+        }
+        const parsed = HostProblemDetailsSchema.safeParse(payload);
+        const problem = parsed.success ? parsed.data : undefined;
+        const data = (!problem && payload !== null && typeof payload === 'object')
+          ? payload as { tunnelLocked?: boolean; debug?: { hasRefreshToken: boolean; message: string } }
+          : {};
+        resetTransientRetry();
+        setIsTunnelLocked(problem ? problem.details?.tunnelLocked === true : data.tunnelLocked === true);
+        setPasskeyStatus(latestPasskeyStatus);
+        setState('locked');
+        setRetryAfter(undefined);
+        return;
+      }
+      if (response.status === 429) {
+        let payload: unknown = null;
+        try {
+          payload = JSON.parse(responseText);
+        } catch {
+          payload = null;
+        }
+        const parsed = HostProblemDetailsSchema.safeParse(payload);
+        let retryAfter: number | undefined;
+        if (parsed.success) {
+          retryAfter = typeof parsed.data.details?.retryAfter === 'number' ? parsed.data.details.retryAfter : undefined;
+        } else if (payload !== null && typeof payload === 'object') {
+          const value = (payload as { retryAfter?: unknown }).retryAfter;
+          retryAfter = typeof value === 'number' ? value : undefined;
         }
         resetTransientRetry();
-        setRetryAfter(data.retryAfter);
+        setRetryAfter(retryAfter);
         setIsTunnelLocked(false);
         setState('rate-limited');
         return;
@@ -697,8 +712,8 @@ export const SessionAuthGate: React.FC<SessionAuthGateProps> = ({
       }
 
       if (response.status === 429) {
-        const data = await response.json().catch(() => ({}));
-        setRetryAfter(data.retryAfter);
+        const problem = await readHostProblem(response);
+        setRetryAfter(typeof problem?.details?.retryAfter === 'number' ? problem.details.retryAfter : undefined);
         setIsTunnelLocked(false);
         setState('rate-limited');
         return;

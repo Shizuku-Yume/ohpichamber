@@ -8,6 +8,11 @@ const originalFetch = globalThis.fetch;
 
 type Seen = { method: string; path: string; directory: string | null };
 let seen: Seen[] = [];
+
+const problem = (status: number, detail: string, code = 'OPERATION_FAILED') => Response.json(
+  { type: `urn:ohpichamber:problem:${code}`, title: 'Host operation failed', status, detail, code, retryable: status >= 500 },
+  { status },
+);
 let answer: (request: Request) => Response | Promise<Response> = () => Response.json({ revision: 0, runs: [] });
 
 const run = (sessionID: string, extra: Partial<AutoReviewRun> = {}): AutoReviewRun => ({
@@ -70,7 +75,7 @@ describe('auto-review projection', () => {
   });
 
   test('a failed hydrate leaves status error without masquerading as an empty list', async () => {
-    answer = () => Response.json({ error: 'offline' }, { status: 503 });
+    answer = () => problem(503, 'offline');
     await expect(useAutoReviewStore.getState().hydrate()).rejects.toThrow();
     expect(useAutoReviewStore.getState().status).toBe('error');
     expect(useAutoReviewStore.getState().runs).toEqual({});
@@ -85,7 +90,7 @@ describe('auto-review projection', () => {
   test('a failed hydrate after a successful one keeps the runs and reports error', async () => {
     answer = () => Response.json({ revision: 5, runs: [run('ses_a')] });
     await useAutoReviewStore.getState().hydrate();
-    answer = () => Response.json({ error: 'offline' }, { status: 503 });
+    answer = () => problem(503, 'offline');
     await expect(useAutoReviewStore.getState().hydrate()).rejects.toThrow();
     expect(useAutoReviewStore.getState().status).toBe('error');
     expect(shown('ses_a')?.status).toBe('running');
@@ -101,7 +106,7 @@ describe('auto-review projection', () => {
   test('a stop that the server refuses puts the run back and reports it', async () => {
     useAutoReviewStore.getState().applyUpdate(update(2, 'ses_a', run('ses_a')), getRuntimeKey());
     answer = (request) => (request.method === 'DELETE'
-      ? Response.json({ error: 'busy' }, { status: 500 })
+      ? problem(500, 'busy')
       : Response.json({ revision: 2, runs: [run('ses_a')] }));
 
     const removing = useAutoReviewStore.getState().removeRun('ses_a', '/repo');
@@ -112,7 +117,7 @@ describe('auto-review projection', () => {
   });
 
   test('a refused start names the reason the server gave', async () => {
-    answer = () => Response.json({ error: 'an auto-review is already running for this session' }, { status: 409 });
+    answer = () => problem(409, 'an auto-review is already running for this session', 'CONFLICT');
     await expect(useAutoReviewStore.getState().startRun({
       originalSessionID: 'ses_a',
       reviewSessionID: 'ses_r',

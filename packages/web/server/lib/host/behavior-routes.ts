@@ -3,6 +3,7 @@ import type nodeOs from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import type { Application, Request, Response } from '../shared/http-contracts.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 import { isRecord, isString } from '../shared/guards.js';
 
 const MAX_BEHAVIOR_FILE_BYTES = 1024 * 1024;
@@ -138,8 +139,10 @@ export const registerBehaviorRoutes = (app: Application, dependencies: BehaviorR
   const { fsPromises, os, resolveWorkspaceDirectory, resolveWorkspaceScope } = dependencies;
   if (!resolveWorkspaceDirectory || !resolveWorkspaceScope) throw new TypeError('behavior routes require workspace resolution');
 
-  const sendFailure = (res: Response, status: number, message: string) =>
-    res.status(status).json({ error: message });
+  const sendFailure = (res: Response, status: number, message: string) => problem(res, status,
+    problemCodeForStatus(status),
+    message,
+    status >= 500 ? { title: 'Host operation failed' } : undefined);
 
   const logAndSendFailure = (res: Response, error: Error | string) => {
     const parsedError = ErrorStatusSchema.safeParse(error);
@@ -173,7 +176,7 @@ export const registerBehaviorRoutes = (app: Application, dependencies: BehaviorR
         const expected = req.body.expectedContent;
         const onDisk = current.exists ? current.content : null;
         if (onDisk !== expected) {
-          return res.status(409).json({ error: 'AGENTS.md changed on disk since it was loaded', code: 'AGENTS_MD_CONFLICT' });
+          return problem(res, 409, 'CONFLICT', 'AGENTS.md changed on disk since it was loaded', { details: { reason: 'AGENTS_MD_CONFLICT' } });
         }
       }
 

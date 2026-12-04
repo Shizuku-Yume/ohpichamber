@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Application, Response } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 import type {
   OmpCommandContext,
   OmpCommandState,
@@ -71,9 +72,10 @@ const errorStatus = (cause: unknown): number => {
   return 500;
 };
 
-const respondError = (res: Response<{ error: string }>, cause: unknown, fallback: string): void => {
+const respondError = (res: Response, cause: unknown, fallback: string): void => {
   const parsed = cause instanceof Error ? ErrorMessageSchema.safeParse({ message: cause.message }) : { success: false as const };
-  res.status(errorStatus(cause)).json({ error: parsed.success ? parsed.data.message : fallback });
+  const status = errorStatus(cause);
+  problem(res, status, status === 409 ? 'CONFLICT' : 'OPERATION_FAILED', parsed.success ? parsed.data.message : fallback, { title: 'Host operation failed' });
 };
 
 export const registerOmpCommandRoutes = (app: Application, dependencies: OmpCommandRouteDependencies): void => {

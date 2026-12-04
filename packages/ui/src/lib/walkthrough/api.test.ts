@@ -103,9 +103,17 @@ describe('walkthrough api', () => {
   });
 
   test('keeps a server-side failure rather than blaming the server version', async () => {
-    nextResponse = new Response(JSON.stringify({ error: 'model exploded', code: 'output-exhausted' }), {
+    nextResponse = new Response(JSON.stringify({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
       status: 500,
-      headers: { 'Content-Type': 'application/json' },
+      detail: 'model exploded',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+      details: { reason: 'output-exhausted' },
+    }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/problem+json' },
     });
 
     const error = await generateWalkthrough('/repo', TARGET).catch((caught: unknown) => caught);
@@ -120,7 +128,7 @@ describe('walkthrough api', () => {
     const error = await fetchWalkthrough('/repo', TARGET).catch((caught: unknown) => caught);
 
     expect((error as InstanceType<typeof WalkthroughError>).code).toBe(undefined);
-    expect((error as Error).message).toBe('Failed to load walkthrough');
+    expect((error as Error).message).toBe('The server could not complete the request. Try again in a moment.');
   });
 
   test('JSON that does not parse is reported without the parser wording', async () => {

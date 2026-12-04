@@ -961,7 +961,7 @@ const scopesPayloadSchema = z.object({
   scopes: z.object({ global: scopeStateSchema, project: scopeStateSchema }),
 });
 
-const errorPayloadSchema = z.object({ error: z.string().min(1), code: z.string().optional() });
+const errorPayloadSchema = z.object({ detail: z.string().min(1), details: z.object({ reason: z.string().min(1) }).partial().optional() });
 
 const request = async <T>(
   path: string,
@@ -986,8 +986,8 @@ const request = async <T>(
   if (!response.ok) {
     const error = errorPayloadSchema.safeParse(payload);
     throw new MagicPromptError(
-      error.success ? error.data.error : failureMessage,
-      error.success ? error.data.code ?? null : null,
+      error.success ? error.data.detail : failureMessage,
+      error.success ? error.data.details?.reason ?? null : null,
     );
   }
   const parsed = schema.safeParse(payload);

@@ -38,6 +38,16 @@ const trackerServer = (answer: (path: string) => Response) => {
   ));
 };
 
+const problemJson = (status: number, code: string, detail: string, reason?: string) => Response.json({
+  type: `urn:ohpichamber:problem:${code}`,
+  title: status >= 500 ? 'Host operation failed' : 'Host request failed',
+  status,
+  detail,
+  code,
+  retryable: status >= 500,
+  ...(reason === undefined ? {} : { details: { reason } }),
+}, { status });
+
 describe('web trackers: an extension tracker\'s status', () => {
   it('keeps the written-off accounts a disconnected status lists, and the connect block beside them', async () => {
     trackerServer(() => Response.json({
@@ -82,7 +92,7 @@ describe('web trackers: providers', () => {
 
   it('fails instead of answering an empty list when the read fails or is unreadable', async () => {
     const api = createWebTrackerAPI({ fetch: fetchMock });
-    fetchMock.mockResolvedValueOnce(Response.json({ error: 'Trackers unavailable' }, { status: 503 }));
+    fetchMock.mockResolvedValueOnce(problemJson(503, 'SERVICE_UNAVAILABLE', 'Trackers unavailable', 'TRACKER_UNAVAILABLE'));
     await expect(api.providers()).rejects.toThrow('Trackers unavailable');
     fetchMock.mockResolvedValueOnce(Response.json({ providers: [{ id: 'linear', name: 'Linear' }] }));
     await expect(api.providers()).rejects.toThrow('no readable tracker');
@@ -101,7 +111,7 @@ describe('web trackers: providers', () => {
 
   it('still fails on a refused, failing or malformed JSON answer', async () => {
     const api = createWebTrackerAPI({ fetch: fetchMock });
-    fetchMock.mockResolvedValueOnce(Response.json({ error: 'Unauthorized' }, { status: 401 }));
+    fetchMock.mockResolvedValueOnce(problemJson(401, 'UNAUTHORIZED', 'Unauthorized', 'TOKEN_REFUSED'));
     await expect(api.providers()).rejects.toThrow('Unauthorized');
     fetchMock.mockResolvedValueOnce(new Response('oops', { status: 500, headers: { 'content-type': 'text/html' } }));
     await expect(api.providers()).rejects.toThrow();
@@ -222,7 +232,7 @@ describe('web trackers: the neutral routes', () => {
     await expect(api.states('linear', 'team-eng')).resolves.toEqual({ connected: false });
     expect(lastPath()).toBe('/api/tracker/linear/states?containerId=team-eng');
 
-    fetchMock.mockResolvedValueOnce(Response.json({ error: 'This tracker does not support this action', code: 'UNSUPPORTED' }, { status: 404 }));
+    fetchMock.mockResolvedValueOnce(problemJson(404, 'NOT_FOUND', 'This tracker does not support this action', 'UNSUPPORTED'));
     await expect(api.mappingGet('linear')).rejects.toThrow('does not support');
   });
 

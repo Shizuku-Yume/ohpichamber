@@ -20,7 +20,7 @@ afterEach(async () => {
   await rm(modelsDir, { recursive: true, force: true });
 });
 
-function setup() {
+function setup(service) {
   const routes = new Map();
   const app = {
     post: (path, ...handlers) => routes.set(path, handlers.at(-1)),
@@ -36,6 +36,7 @@ function setup() {
     isRequestOriginAllowed: () => false,
     rejectWebSocketUpgrade,
     modelsDir,
+    service,
   });
   runtimes.push(runtime);
   return { routes, server, rejectWebSocketUpgrade };
@@ -44,7 +45,9 @@ function setup() {
 function response() {
   return {
     status: vi.fn().mockReturnThis(),
+    type: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
+    header: vi.fn().mockReturnThis(),
     setHeader: vi.fn(),
     send: vi.fn(),
   };
@@ -58,7 +61,11 @@ describe('dictation runtime boundaries', () => {
       const res = response();
       await speak({ body }, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({ error: 'Text is required' });
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        detail: 'Text is required',
+        code: 'INVALID_REQUEST',
+        status: 400,
+      }));
     }
   });
 
@@ -73,10 +80,35 @@ describe('dictation runtime boundaries', () => {
       const res = response();
       await speak({ body }, res);
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({
-        error: rejection?.message || 'Failed to synthesize speech',
-      });
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        detail: String(rejection?.message || 'Failed to synthesize speech'),
+        code: 'OPERATION_FAILED',
+        status: 500,
+      }));
     }
+  });
+
+  it('answers TTS synthesis that is not ready yet with a retryable 503 problem', async () => {
+    const { routes } = setup({
+      synthesizeSpeech: async () => ({
+        error: 'TTS model is downloading',
+        retryable: true,
+        reasonCode: 'model_download_in_progress',
+      }),
+      shutdown: () => { },
+    });
+    const speak = routes.get('/api/dictation/tts/speak');
+    const res = response();
+    await speak({ body: { text: 'hello' } }, res);
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.type).toHaveBeenCalledWith('application/problem+json');
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      detail: 'TTS model is downloading',
+      code: 'SERVICE_UNAVAILABLE',
+      status: 503,
+      retryable: true,
+      details: { retryable: true, reason: 'model_download_in_progress' },
+    }));
   });
 
   it('reads status with unchecked query values without downloading models', async () => {

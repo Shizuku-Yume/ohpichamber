@@ -61,6 +61,13 @@ describe('selected quota routes', () => {
   it('returns no private error content when scope resolution fails', async () => {
     const response = await request(createApp({ resolveQuotaSelection: async () => { throw new Error('private-secret'); } })).get('/api/quota/deepseek');
     expect(response.status).toBe(503);
+    expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(response.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE',
+      code: 'SERVICE_UNAVAILABLE',
+      status: 503,
+      detail: 'Selected quota credential unavailable',
+    });
     expect(JSON.stringify(response.body)).not.toContain('private-secret');
   });
   it('requires selected scope callbacks at construction', () => {
@@ -71,7 +78,25 @@ describe('selected quota routes', () => {
     for (const recordId of [1.5, 0, -5]) {
       const response = await request(app).post('/api/quota/zai-coding-plan/gift-reset/use').send({ recordId, resetType: 'FIVE_HOUR' });
       expect(response.status).toBe(400);
-      expect(response.body.code).toBe('INVALID_REQUEST');
+      expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(response.body).toMatchObject({
+        type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+        code: 'INVALID_REQUEST',
+        status: 400,
+        detail: 'Invalid gift reset request',
+      });
     }
+  });
+  it('answers an unsupported gift reset provider with a 404 problem carrying the reason', async () => {
+    const response = await request(createApp()).post('/api/quota/deepseek/gift-reset/use').send({ recordId: 1, resetType: 'FIVE_HOUR' });
+    expect(response.status).toBe(404);
+    expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(response.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      code: 'NOT_FOUND',
+      status: 404,
+      detail: 'Unsupported quota provider',
+      details: { reason: 'UNSUPPORTED_PROVIDER' },
+    });
   });
 });

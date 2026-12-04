@@ -3,7 +3,7 @@ import React from 'react';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { fetchReceivedPage, fetchReceivedPagesConfig, type ReceivedPage } from '@/lib/received-pages/api';
-import { SharePageRequestError } from '@/lib/share-pages/api';
+import { HostRequestError } from '@/lib/hostProblem';
 
 export type ReceivedPageState = {
   page: ReceivedPage | null;
@@ -14,7 +14,7 @@ export type ReceivedPageState = {
 const INITIAL: ReceivedPageState = { page: null, error: null, missing: false };
 
 const failedReceivedReadState = (current: ReceivedPageState, error: Error): ReceivedPageState => {
-  const missing = error instanceof SharePageRequestError && error.status === 404;
+  const missing = error instanceof HostRequestError && error.status === 404;
   return { page: missing ? null : current.page, error: error.message, missing };
 };
 

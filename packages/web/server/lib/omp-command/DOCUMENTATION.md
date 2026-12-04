@@ -95,4 +95,6 @@ The Docker image's `/usr/local/bin/omp` is rendered at build time from `template
 - `POST /api/ohpichamber/omp-command/install` — runs `installOmpCommand` (`409` on `foreign-file`, `503` on `runtime-copy-not-ready`).
 - `POST /api/ohpichamber/omp-command/remove` — runs `removeOmpCommand`.
 
+Route errors use the shared Host problem shape (`application/problem+json` via `problem()` in `../shared/http-problem.ts`): `409` answers `CONFLICT`, `503` answers `OPERATION_FAILED`, and the `OmpCommandError` message sits in `detail`.
+
 `host-context.ts` builds per-request context from `resolveWebAgentRuntime` (returning `null` → `503` if no runtime is staged or validation fails), stripping launcher-injected env vars. When `OHPICHAMBER_RUNTIME=desktop` (read before stripping), `runtime.stable` is false so Settings installs require the materialized runtime copy; Electron startup bypasses `host-context.ts` and passes its own non-stable context.

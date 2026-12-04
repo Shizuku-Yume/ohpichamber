@@ -15,6 +15,12 @@ const createMockResponse = () => {
       statusCode = code;
       return this;
     },
+    header() {
+      return this;
+    },
+    type() {
+      return this;
+    },
     json(payload) {
       body = payload;
       return this;

@@ -577,19 +577,19 @@ const noSender = [
 describe('desktop IPC command specs match shipped callers', () => {
   for (const [command, entry] of Object.entries(table)) {
     describe(command, () => {
-      test('accepts the shapes callers send', () => {
+      test('accepts the arguments callers send', () => {
         const spec = specs[command];
         expect(spec).toBeDefined();
-        for (const shape of entry.accepts) {
-          const result = spec.schema.safeParse(shape);
+        for (const args of entry.accepts) {
+          const result = spec.schema.safeParse(args);
           expect(result.success).toBe(true);
         }
       });
       if (entry.rejects && entry.rejects.length > 0) {
         test('rejects malformed arguments', () => {
           const spec = specs[command];
-          for (const shape of entry.rejects) {
-            const result = spec.schema.safeParse(shape);
+          for (const args of entry.rejects) {
+            const result = spec.schema.safeParse(args);
             expect(result.success).toBe(false);
           }
         });

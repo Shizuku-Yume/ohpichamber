@@ -1,11 +1,5 @@
 import { TRAY_LOCALE_DICTIONARIES } from './tray-locales.mjs';
 
-// Payloads from remote renderers cross into the local Electron process. The
-// allowlist itself lives on the command specs: each `desktop_*` command declares
-// `remoteSafe` in `ipc-commands-shell.mjs`/`ipc-commands-host.mjs`, the registry
-// (`ipc-registry.mjs`) exposes the derived set as `remoteSafeCommands`, and this
-// module's check consumes that set so IPC authorization and its tests share one policy.
-
 /**
  * @param {string} command
  * @param {ReadonlySet<string>} remoteSafeCommands registry-derived set of commands remote pages may invoke.

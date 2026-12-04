@@ -5,7 +5,7 @@ const noArgs = z.looseObject({});
 
 const requestHeadersSchema = z.record(z.string(), z.string());
 
-const miniChatRuntimeShape = {
+const miniChatRuntimeFields = {
   apiBaseUrl: z.string().optional(),
   clientToken: z.string().nullish(),
   runtimeKey: z.string().optional(),
@@ -204,7 +204,7 @@ export const hostCommandSpecs = {
     schema: z.object({
       sessionId: z.string(),
       directory: z.string(),
-      ...miniChatRuntimeShape,
+      ...miniChatRuntimeFields,
     }),
     remoteSafe: false,
   },
@@ -212,7 +212,7 @@ export const hostCommandSpecs = {
     schema: z.object({
       directory: z.string(),
       projectId: z.string().nullable(),
-      ...miniChatRuntimeShape,
+      ...miniChatRuntimeFields,
     }),
     remoteSafe: false,
   },
@@ -348,7 +348,7 @@ export const hostCommandSpecs = {
     schema: z.object({
       ownerId: z.string().optional(),
       bounds: contextWindowBoundsSchema.nullish(),
-      ...miniChatRuntimeShape,
+      ...miniChatRuntimeFields,
     }).loose(),
     remoteSafe: true,
   },

@@ -5,6 +5,8 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
+  continueRebase,
+  createWorktree,
   getRemotes,
   initializeRepository,
   rebase,
@@ -137,4 +139,48 @@ describePosix('git command deadlines', () => {
     expect(outcome).toBeInstanceOf(Error);
     expect(elapsed).toBeGreaterThanOrEqual(800);
   }, 8_000);
+
+  it('stops a hanging rebase --continue at the mutation deadline rather than the default command deadline', async () => {
+    useHangingGit('--continue');
+    vi.stubEnv('OHPICHAMBER_GIT_COMMAND_TIMEOUT_MS', '200');
+    vi.stubEnv('OHPICHAMBER_GIT_MUTATION_TIMEOUT_MS', '1000');
+
+    const repository = createRepository();
+    const started = Date.now();
+    const outcome = await continueRebase(repository).then(() => 'completed', (error) => error);
+    const elapsed = Date.now() - started;
+    expect(outcome).toBeInstanceOf(Error);
+    expect(elapsed).toBeGreaterThanOrEqual(800);
+  }, 8_000);
+
+  it('stops a hanging worktree add at the mutation deadline rather than the default command deadline', async () => {
+    const bin = createTempDir();
+    const wrapper = path.join(bin, 'fake-git');
+    fs.writeFileSync(wrapper, [
+      '#!/bin/sh',
+      'saw_worktree=0',
+      'saw_add=0',
+      'for arg in "$@"; do',
+      '  [ "$arg" = "worktree" ] && saw_worktree=1',
+      '  [ "$arg" = "add" ] && saw_add=1',
+      'done',
+      'if [ "$saw_worktree" = 1 ] && [ "$saw_add" = 1 ]; then',
+      '  exec sleep 3600',
+      'fi',
+      'exec git "$@"',
+      '',
+    ].join('\n'), { mode: 0o755 });
+    vi.stubEnv('GIT_BINARY', wrapper);
+    vi.stubEnv('OHPICHAMBER_GIT_COMMAND_TIMEOUT_MS', '200');
+    vi.stubEnv('OHPICHAMBER_GIT_MUTATION_TIMEOUT_MS', '1000');
+    vi.stubEnv('OHPICHAMBER_DATA_DIR', createTempDir());
+
+    const repository = createRepository();
+    const started = Date.now();
+    const outcome = await createWorktree(repository, { mode: 'new', branchName: 'hung-add', worktreeName: 'hung-add' }).then(() => 'completed', (error) => error);
+    const elapsed = Date.now() - started;
+    expect(outcome).toBeInstanceOf(Error);
+    expect(elapsed).toBeGreaterThanOrEqual(800);
+    expect(elapsed).toBeLessThan(8_000);
+  }, 12_000);
 });

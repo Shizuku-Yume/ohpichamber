@@ -1092,7 +1092,7 @@ const resolveGitCommitFilePath = async (repoRoot: string, hash: string, candidat
 };
 
 const runGitCommandWithoutEditor = async (cwd: string, args: string[]) => {
-  const result = await runGitCommand(cwd, args, { env: { GIT_EDITOR: 'true' } });
+  const result = await runGitCommand(cwd, args, { env: { GIT_EDITOR: 'true' }, timeoutMs: gitMutationTimeoutMs() });
   if (!result.success) {
     throw new Error(result.message || 'Git command failed');
   }
@@ -1505,6 +1505,7 @@ const integrateCheckouts = createIntegrateCheckouts({
   publishChange: (repoRoot) => publishWorktreeTopologyChange(repoRoot),
   registry: worktreeRegistry,
   getDataDir: getOhPiChamberDataPath,
+  mutationTimeoutMs: gitMutationTimeoutMs,
 });
 
 const integratePublisher = createIntegratePublisher({
@@ -2435,7 +2436,7 @@ export async function clearLocalIdentity(directory: string) {
   return withGitRepositoryMutationQueue(directory, async () => {
     const directoryPath = normalizeDirectoryPath(directory);
     for (const key of ['user.name', 'user.email', 'user.signingkey', 'commit.gpgsign', 'gpg.format']) {
-      const removed = await runGitCommand(directoryPath, ['config', '--local', '--unset-all', key]);
+      const removed = await runGitCommand(directoryPath, ['config', '--local', '--unset-all', key], { timeoutMs: gitMutationTimeoutMs() });
       if (!removed.success && removed.exitCode !== 5) {
         throw new Error(removed.stderr.trim() || `Failed to clear ${key}`);
       }
@@ -2446,7 +2447,7 @@ export async function clearLocalIdentity(directory: string) {
 
 export async function setLocalIdentity(directory: string, profile: { userName: string; userEmail: string; signCommits?: unknown; signingKey?: unknown }) {
   return withGitRepositoryMutationQueue(directory, async () => {
-    const git = await createGit(directory);
+    const git = await createGit(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
 
     try {
       await git.addConfig('user.name', profile.userName, false, 'local');
@@ -2470,7 +2471,7 @@ export async function configureRepositoryTransport(directory: string, { credenti
   return withGitRepositoryMutationQueue(directory, async () => {
     const directoryPath = normalizeDirectoryPath(directory);
     if (!isString(directoryPath) || !directoryPath.trim()) throw new Error('Git directory is required');
-    const config = (args: string[]) => runGitCommand(directoryPath, ['config', '--local', ...args]);
+    const config = (args: string[]) => runGitCommand(directoryPath, ['config', '--local', ...args], { timeoutMs: gitMutationTimeoutMs() });
     const ourHelper = (value: string) => value.startsWith('!') && /git-credential-ohpichamber/.test(value);
     const helpers = await config(['--get-all', 'credential.helper']);
     if (!helpers.success && helpers.exitCode !== 1) throw new Error(helpers.stderr || 'Failed to read the repository credential helper');
@@ -3683,10 +3684,10 @@ export async function revertFile(directory: string, filePath: string, options: {
   return withGitRepositoryMutationQueue(directory, async () => {
     const scope = options?.scope === 'working' ? 'working' : 'all';
     const directoryPath = normalizeDirectoryPath(directory);
-    const directoryGit = await createGit(directoryPath);
+    const directoryGit = await createGit(directoryPath, { stallTimeoutMs: gitMutationTimeoutMs() });
     const repoRoot = await resolveGitRepositoryRoot(directoryPath, directoryGit);
     const { absolutePath, repoPath } = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot);
-    const git = await createGit(repoRoot);
+    const git = await createGit(repoRoot, { stallTimeoutMs: gitMutationTimeoutMs() });
 
     const listing = await git.raw(['ls-files', '-z', '--', repoPath]).catch((error) => {
       throw new Error('Failed to inspect the index before reverting', { cause: error });
@@ -3814,7 +3815,7 @@ export async function applyHunk(directory: string, filePath: string, options: { 
   }
 
   return withGitRepositoryMutationQueue(directory, async () => {
-    const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory);
+    const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
     const fileContext = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot);
     validateRepositoryFilePaths(repoRoot, [fileContext.repoPath]);
 
@@ -3980,7 +3981,7 @@ export async function stageFiles<Paths>(directory: string, paths: Paths) {
   validateRepositoryFilePaths(normalizeDirectoryPath(directory), filePaths);
 
   await withGitRepositoryMutationQueue(directory, async () => {
-    const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory);
+    const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
     const repoPaths = Array.from(new Set(await Promise.all(filePaths.map(async (filePath) => {
       const fileContext = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot, { acceptUntrackedDirectory: true });
       return fileContext.repoPath;
@@ -4023,7 +4024,7 @@ export async function unstageFiles<Paths>(directory: string, paths: Paths) {
   validateRepositoryFilePaths(normalizeDirectoryPath(directory), filePaths);
 
   await withGitRepositoryMutationQueue(directory, async () => {
-    const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory);
+    const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
     const repoPaths = Array.from(new Set(await Promise.all(filePaths.map(async (filePath) => {
       const fileContext = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot);
       return fileContext.repoPath;
@@ -5439,7 +5440,7 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
       });
       candidate = { ...candidate, directory };
     } else {
-      await worktreeRegistry.add(context.primaryWorktree, worktreeAddArgs, candidate.directory, 'Failed to create git worktree');
+      await worktreeRegistry.add(context.primaryWorktree, worktreeAddArgs, candidate.directory, 'Failed to create git worktree', { timeoutMs: gitMutationTimeoutMs() });
     }
   } catch (error) {
     if (branchNameConflict && !errorField(error, 'code')) {
@@ -7564,7 +7565,7 @@ export async function removeRemote(directory: string, options: { remote?: string
   }
 
   return withGitRepositoryMutationQueue(directory, async () => {
-    const { git } = await createRepositoryGitContext(directory);
+    const { git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
 
     try {
       await git.raw(['remote', 'remove', '--', remoteName]);
@@ -7719,7 +7720,7 @@ export async function continueRebase(directory: string) {
 }
 
 async function continueRebaseSteps(git: SimpleGit, repoRoot: string) {
-  const headBefore = (await git.raw(['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => '')).trim();
+  const headBefore = (await git.raw(['rev-parse', '--verify', '--quiet', 'HEAD'])).trim();
   try {
     await runGitCommandWithoutEditor(repoRoot, ['rebase', '--continue']);
     return { success: true, conflict: false };
@@ -7760,7 +7761,7 @@ async function continueRebaseSteps(git: SimpleGit, repoRoot: string) {
 export async function continueMerge(directory: string) {
   return withGitRepositoryMutationQueue(directory, async () => {
     const { git, repoRoot } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
-    const headBefore = (await git.raw(['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => '')).trim();
+    const headBefore = (await git.raw(['rev-parse', '--verify', '--quiet', 'HEAD'])).trim();
 
 
     try {

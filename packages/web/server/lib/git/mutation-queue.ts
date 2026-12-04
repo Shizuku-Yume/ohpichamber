@@ -2,7 +2,7 @@ import os from 'os';
 import path from 'path';
 import { isString } from '../shared/guards.js';
 import { realpathOf } from './reachable-disk.js';
-import { resolveGitRepositoryRoot } from './repository-root.js';
+import { normalizeGitOutputPath } from './output-path.js';
 
 export const normalizeDirectoryPath = <Value>(value: Value) => {
   if (!isString(value)) {
@@ -75,9 +75,11 @@ export const createGitMutationQueueRunner = ({ createGit }: {
       const directoryPath = normalizeDirectoryPath(directory);
       if (directoryPath) {
         const git = await createGit(directoryPath);
-        const repoRoot = await resolveGitRepositoryRoot(directoryPath, git);
-        key = await canonicalPath(repoRoot);
-        isRepository = true;
+        const commonDir = normalizeGitOutputPath((await git.raw(['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim().split(/\r?\n/).pop() ?? '');
+        if (commonDir) {
+          key = await canonicalPath(path.isAbsolute(commonDir) ? commonDir : path.resolve(directoryPath, commonDir));
+          isRepository = true;
+        }
       }
     } catch {
       void 0;

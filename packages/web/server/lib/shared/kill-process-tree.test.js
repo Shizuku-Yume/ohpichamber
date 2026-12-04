@@ -64,7 +64,7 @@ describe('killProcessTree invalid pid guard', () => {
   it('kills nothing on Windows when the pid is invalid and fallback is disabled', async () => {
     const spawnProcess = vi.fn();
     const child = { pid: undefined, kill: vi.fn() };
-    const signalled = await killProcessTree(child, { platform: 'win32', spawnProcess, invalidPid: 'nothing' });
+    const signalled = await killProcessTree(child, { platform: 'win32', spawnProcess, invalidPid: 'ignore' });
     expect(signalled).toBe(false);
     expect(spawnProcess).not.toHaveBeenCalled();
     expect(child.kill).not.toHaveBeenCalled();

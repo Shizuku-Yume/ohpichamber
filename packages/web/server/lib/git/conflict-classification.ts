@@ -25,10 +25,15 @@ const resolveGitInternalPath = async (repoRoot: string, git: SimpleGit, gitPath:
   return path.resolve(repoRoot, normalizeGitOutputPath(resolved.trim()));
 };
 
+const absentOnFsMiss = <Absent>(absent: Absent) => (error: NodeJS.ErrnoException) => {
+  if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return absent;
+  throw error;
+};
+
 const operationStateExists = async (repoRoot: string, git: SimpleGit, operation: SequencerOperation) => {
   for (const name of SEQUENCER_STATE_FILES[operation]) {
-    const target = await resolveGitInternalPath(repoRoot, git, name).catch(() => '');
-    if (target && await fsp.stat(target).then(() => true, () => false)) return true;
+    const target = await resolveGitInternalPath(repoRoot, git, name);
+    if (await fsp.stat(target).then(() => true, absentOnFsMiss(false))) return true;
   }
   return false;
 };
@@ -46,9 +51,12 @@ const messageLooksLikeSequencerConflict = (errorText: string) => {
     || text.includes('unmerged');
 };
 
-const revisionExists = async (git: SimpleGit, revision: string) => {
-  const verified = await git.raw(['rev-parse', '--verify', '--quiet', revision]);
-  return verified.trim().length > 0;
+const currentHeadMatches = async (git: SimpleGit, revision: string): Promise<boolean | null> => {
+  const current = await git.raw(['rev-parse', '--verify', 'HEAD']).then((output) => output.trim(), () => null);
+  if (!current) return null;
+  const before = await git.raw(['rev-parse', '--verify', revision]).then((output) => output.trim(), () => null);
+  if (!before) return null;
+  return current === before;
 };
 
 const readConflictedFiles = async (git: SimpleGit) => {
@@ -85,10 +93,11 @@ export const resolveSequencerFailure = async <Failure>(
     if (!headBefore) {
       return { outcome: 'conflict', conflictFiles: [] };
     }
-    if (await revisionExists(git, headBefore).catch(() => false)) {
-      return { outcome: 'error' };
+    const unchanged = await currentHeadMatches(git, headBefore);
+    if (unchanged === null) {
+      return { outcome: 'inconclusive' };
     }
-    return { outcome: 'conflict', conflictFiles: [] };
+    return unchanged ? { outcome: 'error' } : { outcome: 'conflict', conflictFiles: [] };
   }
   return { outcome: 'error' };
 };

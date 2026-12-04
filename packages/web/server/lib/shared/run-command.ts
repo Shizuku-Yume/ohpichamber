@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { killLiveTrees as killProcessTreeSet, killProcessTree as killTreeProcess, type KillTreeTarget } from './kill-process-tree.js';
+import { killLiveTrees as killLiveTreesShared, killProcessTree as killTreeProcess, type KillTreeTarget } from './kill-process-tree.js';
 import type { ChildProcess, ChildProcessByStdio } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -75,7 +75,7 @@ export function killLiveTrees({
   spawnSyncProcess?: typeof spawnSync | undefined;
   systemRoot?: string | undefined;
 } = {}): void {
-  killProcessTreeSet({ children, ...options });
+  killLiveTreesShared({ children, ...options });
   if (children === liveTrees) liveTrees.clear();
 }
 
@@ -174,7 +174,7 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
         reject(error);
         return;
       }
-      void killProcessTree(child, { waitMs: killWaitMs }).then(waitForClose).then(() => reject(error));
+      void killTreeProcess(child, { waitMs: killWaitMs }).then(waitForClose).then(() => reject(error));
     };
 
     const timer = setTimeout(() => {
@@ -274,18 +274,6 @@ export function runCommand(file: string, args: readonly string[], options: RunCo
   });
 }
 
-export function killProcessTree(
-  child: KillTreeTarget | null | undefined,
-  options: {
-    platform?: NodeJS.Platform | undefined;
-    kill?: ((pid: number, signal: NodeJS.Signals | number) => boolean | void) | undefined;
-    spawnProcess?: typeof spawn | undefined;
-    systemRoot?: string | undefined;
-    waitMs?: number | undefined;
-  } = {},
-): Promise<boolean> {
-  return killTreeProcess(child, options);
-}
 export class CommandStream extends Duplex {
   #child: ChildProcessByStdio<Writable, Readable, Readable>;
   #file: string;

@@ -119,7 +119,7 @@ do not receive the exception.
 
 ## Lenient zod payload parsers
 
-Four modules parse external payloads with zod under one leniency contract: a
+Five modules parse external payloads with zod under one leniency contract: a
 wrong-typed field behaves as a missing field, and a wrong-typed container
 behaves as an empty container. Each optional field uses
 `z.union([T, z.undefined()]).catch(undefined)` and each array uses
@@ -142,6 +142,10 @@ Schemas are `.loose()`, keeping unrecognized fields out of the verdict.
 - `approval-details.ts`: `parseApprovalDetails(details)` reads optional
   `command`, `path` and `reason` strings plus an `options` array off an
   approval request, returning `null` for non-object input.
+- `git-error-text.ts`: `parseGitErrorText(cause)` reads optional `stderr`,
+  `stdout` and `message` strings off a thrown Git failure, joining the
+  non-contained chunks into one error text and returning `null` when nothing
+  textual is present.
 
 These modules live in this folder because the anti-slop `allowInParsers` path
 pattern (see `oxlint.anti-slop.config.ts`) covers only TypeScript files
@@ -206,8 +210,10 @@ express each site's documented semantics instead of forking the mechanism:
     group, falling back to `child.kill` when the group signal fails. The fs
     exec route and worktree start commands spawn detached shells and need the
     group kill to reach descendants; the untracked-listing `git ls-files`
-    launcher passes `posixGroupKill: false` because killing `git.exe` lets the
-    underlying git finish, so no tree kill is wanted.
+    launcher passes `posixGroupKill: false` because its child is not spawned
+    detached, so it shares the server's own process group and a group kill
+    would hit the server itself (on Windows killing `git.exe` likewise lets
+    the underlying git finish, so no tree kill is wanted).
   - Windows: `forceTaskkill` picks `/T /F /PID` over `/t /pid`;
     `windowsBackground` fires the taskkill without awaiting it (worktree start
     commands, network operation escalation, untracked listing) instead of
@@ -222,7 +228,7 @@ express each site's documented semantics instead of forking the mechanism:
   - `unref` unrefs escalation timers and background taskkill spawns so they
     never hold the server open.
   - `invalidPid`: `'fallback'` (default) kills only the child when the pid is
-    unusable; `'nothing'` signals nothing.
+    unusable; `'ignore'` signals nothing.
 - `killLiveTrees({ children, ... })` synchronously kills every valid tree —
   used for `process.on('exit')` cleanup where async work is impossible — and
   returns how many were signalled.

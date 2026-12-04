@@ -220,7 +220,7 @@ export const observeGuestWorkspace = (query: GuestWorkspaceQuery, guestId: strin
         useConfigStore.subscribe((state, previous) => { if (state.isConnected !== previous.isConnected || state.providers !== previous.providers) update(); }),
         useSessionLiveWorkStore.subscribe(update),
         useGlobalBlockingRequestsStore.subscribe(update),
-        useUIStore.subscribe((state, previous) => { if (state.sessionWorkEnabled !== previous.sessionWorkEnabled) update(); }),
+        useUIStore.subscribe((state) => state.sessionWorkEnabled, () => update()),
         manager.subscribeBootstrap(update),
         manager.subscribeAllSelected((state) => state.session, update),
         manager.subscribeAllSelected((state) => state.permission, update),

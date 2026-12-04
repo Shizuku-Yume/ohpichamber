@@ -1262,7 +1262,7 @@ describe('isOhpichamberCmdline', () => {
   });
 
   it('rejects recycled and unrelated processes (issue #1721)', () => {
-    expect(isOhpichamberCmdline('node /x/OhPiChamber/bin/cli.js serve')).toBe(false);
+    expect(isOhpichamberCmdline('node /x/OpenChamber/bin/cli.js serve')).toBe(false);
     expect(isOhpichamberCmdline('node /home/herjarsa/npm-global/bin/agentmemory')).toBe(false);
     expect(isOhpichamberCmdline('node /usr/lib/node_modules/npm/bin/npm-cli.js install')).toBe(false);
     expect(isOhpichamberCmdline('')).toBe(false);

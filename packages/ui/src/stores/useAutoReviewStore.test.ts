@@ -69,6 +69,35 @@ describe('auto-review projection', () => {
     expect(useAutoReviewStore.getState().runs).toEqual({});
   });
 
+  test('a failed hydrate leaves status error without masquerading as an empty list', async () => {
+    answer = () => Response.json({ error: 'offline' }, { status: 503 });
+    await expect(useAutoReviewStore.getState().hydrate()).rejects.toThrow();
+    expect(useAutoReviewStore.getState().status).toBe('error');
+    expect(useAutoReviewStore.getState().runs).toEqual({});
+  });
+
+  test('a successful hydrate marks status ready', async () => {
+    answer = () => Response.json({ revision: 5, runs: [run('ses_a')] });
+    await useAutoReviewStore.getState().hydrate();
+    expect(useAutoReviewStore.getState().status).toBe('ready');
+  });
+
+  test('a failed hydrate after a successful one keeps the runs and reports error', async () => {
+    answer = () => Response.json({ revision: 5, runs: [run('ses_a')] });
+    await useAutoReviewStore.getState().hydrate();
+    answer = () => Response.json({ error: 'offline' }, { status: 503 });
+    await expect(useAutoReviewStore.getState().hydrate()).rejects.toThrow();
+    expect(useAutoReviewStore.getState().status).toBe('error');
+    expect(shown('ses_a')?.status).toBe('running');
+  });
+
+  test('a hydrate during runtime reset does not clobber the idle status', async () => {
+    answer = () => Response.json({ revision: 5, runs: [run('ses_a')] });
+    await useAutoReviewStore.getState().hydrate();
+    useAutoReviewStore.getState().resetForRuntimeSwitch();
+    expect(useAutoReviewStore.getState().status).toBe('idle');
+  });
+
   test('a stop that the server refuses puts the run back and reports it', async () => {
     useAutoReviewStore.getState().applyUpdate(update(2, 'ses_a', run('ses_a')), getRuntimeKey());
     answer = (request) => (request.method === 'DELETE'

@@ -1,8 +1,12 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, jest, test } from 'bun:test';
 
 import { useUIStore } from '@/stores/useUIStore';
 import type { WorkflowRun } from './model';
 import { createWorkflowRunsStore } from './store';
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 const run = (overrides: Partial<WorkflowRun> = {}): WorkflowRun => ({
   id: 'wf_one',
@@ -21,8 +25,8 @@ const run = (overrides: Partial<WorkflowRun> = {}): WorkflowRun => ({
 });
 
 const deferred = <T,>() => {
-  let resolve: (value: T) => void = () => {};
-  let reject: (error: Error) => void = () => {};
+  let resolve: (value: T) => void = () => { };
+  let reject: (error: Error) => void = () => { };
   const promise = new Promise<T>((res, rej) => {
     resolve = res;
     reject = rej;
@@ -134,6 +138,112 @@ describe('workflow runs store', () => {
 
     expect(reads).toBe(2);
     expect(store.getState().bySession.ses_parent?.runs.map((entry) => entry.state)).toEqual(['completed']);
+  });
+
+  test('a failed read tries again a bounded number of times, then stays in error', async () => {
+    jest.useFakeTimers();
+    let reads = 0;
+    const store = createWorkflowRunsStore(async (sessionId) => {
+      reads += 1;
+      throw new Error(`offline ${sessionId}`);
+    });
+    const loading = store.getState().load('ses_parent');
+    for (let round = 0; round < 40; round += 1) {
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      jest.advanceTimersByTime(3000);
+    }
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    await loading;
+
+    expect(store.getState().bySession.ses_parent?.status).toBe('error');
+    expect(reads).toBeGreaterThan(1);
+    expect(reads).toBeLessThanOrEqual(4);
+  });
+
+  test('a failed read recovers through its retry once the host answers again', async () => {
+    jest.useFakeTimers();
+    let reads = 0;
+    const store = createWorkflowRunsStore(async () => {
+      reads += 1;
+      if (reads === 1) throw new Error('offline');
+      return [run({ state: 'completed' })];
+    });
+    const loading = store.getState().load('ses_parent');
+    for (let round = 0; round < 8; round += 1) {
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      jest.advanceTimersByTime(1000);
+    }
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    await loading;
+
+    expect(reads).toBe(2);
+    expect(store.getState().bySession.ses_parent?.status).toBe('ready');
+    expect(store.getState().bySession.ses_parent?.runs.map((entry) => entry.state)).toEqual(['completed']);
+  });
+
+  test('reset stops a pending retry from reading again', async () => {
+    jest.useFakeTimers();
+    let reads = 0;
+    const store = createWorkflowRunsStore(async () => {
+      reads += 1;
+      throw new Error('offline');
+    });
+    const loading = store.getState().load('ses_parent');
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    expect(reads).toBe(1);
+    store.getState().reset();
+    for (let round = 0; round < 8; round += 1) {
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      jest.advanceTimersByTime(1000);
+    }
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    await loading;
+
+    expect(reads).toBe(1);
+  });
+
+  test('a failed directory read tries again a bounded number of times', async () => {
+    jest.useFakeTimers();
+    let reads = 0;
+    const store = createWorkflowRunsStore(async () => [], async () => {
+      reads += 1;
+      throw new Error('offline');
+    });
+    const loading = store.getState().loadDirectory(['/repo']);
+    for (let round = 0; round < 40; round += 1) {
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      jest.advanceTimersByTime(3000);
+    }
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    await loading;
+
+    expect(store.getState().byDirectory['/repo']).toBe('error');
+    expect(reads).toBeGreaterThan(1);
+    expect(reads).toBeLessThanOrEqual(4);
+  });
+
+  test('a newer read for the same session replaces the pending retry of the older one', async () => {
+    jest.useFakeTimers();
+    let reads = 0;
+    const store = createWorkflowRunsStore(async () => {
+      reads += 1;
+      if (reads === 1) throw new Error('offline');
+      return [run({ state: 'completed' })];
+    });
+    const first = store.getState().load('ses_parent');
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    expect(reads).toBe(1);
+    expect(store.getState().bySession.ses_parent?.status).toBe('error');
+    const second = store.getState().load('ses_parent');
+    for (let round = 0; round < 8; round += 1) {
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      jest.advanceTimersByTime(1000);
+    }
+    await first;
+    await second;
+
+    expect(reads).toBe(2);
+    expect(store.getState().bySession.ses_parent?.status).toBe('ready');
   });
 
   test('after a gap while workflows are off, marks the lists unread instead of reading them', async () => {

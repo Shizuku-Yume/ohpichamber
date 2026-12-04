@@ -11,7 +11,7 @@ import type { Session } from '@ohpichamber/agent-contract';
 import { useI18n } from '@/lib/i18n';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { cn } from '@/lib/utils';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { usePinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { compareSessionsByLifecycleOrder, useSessionOrderingStore } from '@/sync/session-ordering';
 import { scheduledTaskTargetResults, type ScheduledTaskTargetRow } from './scheduledTaskTargetResults';
 
@@ -29,7 +29,7 @@ export function ScheduledTaskTargetPicker({ value, eligible, known, load, isMobi
   const { t } = useI18n();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
-  const pinnedSessionIds = useSessionPinnedStore((state) => state.ids);
+  const pinnedSessionIds = usePinnedSessionIds();
   const rankById = useSessionOrderingStore((state) => state.rankById);
 
   const [closingResults, setClosingResults] = React.useState<TargetResults>(NO_RESULTS);

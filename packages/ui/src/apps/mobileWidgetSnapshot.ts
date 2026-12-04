@@ -3,7 +3,7 @@ import type { Session } from '@ohpichamber/agent-contract';
 import type { ProjectEntry } from '@/lib/api/types';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { isSessionUnread } from '@/sync/session-unread';
 import { compareSessionsByLifecycleOrder, useSessionOrderingStore } from '@/sync/session-ordering';
 import { getRuntimeKey } from '@/lib/runtime-switch';
@@ -56,7 +56,7 @@ const projectLabelForDirectory = (directory: string | null, projects: ProjectEnt
 export const buildMobileWidgetSnapshot = (): MobileWidgetSnapshot => {
  const sessions = useGlobalSessionsStore.getState().activeSessions;
  const projects = useProjectsStore.getState().projects;
- const pinnedSessionIds = useSessionPinnedStore.getState().ids;
+ const pinnedSessionIds = readPinnedSessionIds();
  const sessionOrderRanks = useSessionOrderingStore.getState().rankById;
 
  let attentionCount = 0;

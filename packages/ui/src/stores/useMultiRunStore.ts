@@ -24,9 +24,10 @@ import { multiRunGroupKey, type MultiRunMembership } from '@/lib/multirun/identi
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { RUN_LAUNCHER_ID } from '@/lib/multirun/launcher';
 import { multiRunVariantLabel } from '@/lib/multirun/runs';
-import { getSyncChildStores, registerSessionDirectory } from '@/sync/sync-refs';
+import { registerSessionDirectory } from '@/sync/sync-refs';
 import { generateUuid } from '@/lib/uuid';
-import { installHostSession, installSessionMetadata, mergeHostSession } from '@/sync/event-reducer';
+import { publishSessionRecord } from '@/sync/session-publisher';
+import { getActiveSyncActionDeps } from '@/sync/sync-runtime-registry';
 import { observeLaneSession } from '@/lib/multirun/observation';
 import { useSelectionStore } from '@/sync/selection-store';
 import { admitLaneAttachments } from '@/lib/multirun/attachments';
@@ -57,29 +58,11 @@ export const registerMultiRunSession = (session: Session, directory: string, met
   if (ownedDirectory !== normalizedDirectory) throw new Error('Multi-run session directory changed');
   registerSessionDirectory(session.sessionId, normalizedDirectory);
   useSessionUIStore.getState().markSessionAsOhPiChamberCreated(session.sessionId);
-  const previous = useGlobalSessionsStore.getState().entityById.get(session.sessionId);
-  const published = mergeHostSession(metadata
-    ? { ...(previous ?? session), metadata: metadata.metadata, metadataRevision: metadata.revision }
-    : session, previous);
-  useGlobalSessionsStore.getState().upsertSession(published);
-
-  try {
-    const store = getSyncChildStores().ensureChild(normalizedDirectory, { bootstrap: false });
-    store.setState((state) => {
-      const next = metadata && state.session.some((candidate) => candidate.sessionId === session.sessionId)
-        ? installSessionMetadata(state, metadata)
-        : installHostSession(state, published);
-      if (next === state) return state;
-      const deleted = { ...next.sessionDeletedRevision };
-      delete deleted[session.sessionId];
-      return { ...next, sessionListSource: 'live', sessionDeletedRevision: deleted, limit: Math.max(next.limit, next.session.length) };
-    });
-  } catch {
-    // SyncProvider can be unavailable in tests or detached surfaces; the global
-    // session upsert above is enough for the sidebar to show the session.
-  }
-
-  return published;
+  const incoming = metadata
+    ? { ...session, metadata: metadata.metadata, metadataRevision: metadata.revision }
+    : session;
+  const stores = { childStores: getActiveSyncActionDeps()?.childStores ?? null, globalSessions: useGlobalSessionsStore };
+  return publishSessionRecord(stores, incoming, { directory: normalizedDirectory });
 };
 
 export async function dispatchRunPrompt(input: {
@@ -280,8 +263,10 @@ export const useMultiRunStore = create<MultiRunStore>()(
               try {
                 const createRun = (runDirectory: string) => createMultiRunSession({
                   title: sessionTitle, directory: runDirectory,
-                  identity: { group: membershipGroup, groupSlug, runGroup, providerID: model.providerId,
-                    modelID: model.modelId, index: count > 1 ? index : undefined, role: 'run', title: runTitle, autoFusion },
+                  identity: {
+                    group: membershipGroup, groupSlug, runGroup, providerID: model.providerId,
+                    modelID: model.modelId, index: count > 1 ? index : undefined, role: 'run', title: runTitle, autoFusion
+                  },
                   selection: { providerId: model.providerId, modelId: model.modelId, variant: model.variant ?? null, agentId: null, reasoningEffort: model.reasoningEffort ?? null },
                 }, assertCurrent);
                 if (!shouldIsolateRuns) {

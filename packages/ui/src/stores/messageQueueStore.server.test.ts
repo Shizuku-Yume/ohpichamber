@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test"
+import { beforeEach, describe, expect, jest, test } from "bun:test"
 import { directoryEnvironment } from './test-support/directoryEnvironment'
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch'
 import type { AttachedFile } from "./types/sessionTypes"
@@ -101,6 +101,14 @@ const snapshot = (items: QueueState[] = [], revision = "0"): { items: QueueState
   revision,
   errors: [],
 })
+
+const exhaustBackoff = async () => {
+  for (let round = 0; round < 8; round += 1) {
+    for (let step = 0; step < 30; step += 1) await Promise.resolve()
+    jest.advanceTimersByTime(3000)
+  }
+  for (let step = 0; step < 30; step += 1) await Promise.resolve()
+}
 
 const updated = (revision: string, queue: QueueState): MessageQueueUpdatedEvent => ({
   type: "ohpichamber:message-queue.updated",
@@ -298,7 +306,9 @@ describe("server-owned message queue", () => {
   test("a failed refresh preserves the projection and a later recovery retries", async () => {
     applyMessageQueueUpdatedEvent(updated("10", queueState([serverItem("q1", "queued")], "10")), "runtime-a")
     respond = () => new Response(null, { status: 503 })
-    await expect(useMessageQueueStore.getState().resync()).rejects.toThrow()
+    const failure = useMessageQueueStore.getState().resync().then(() => "resolved", () => "rejected")
+    await exhaustBackoff()
+    expect(await failure).toBe("rejected")
     expect(useMessageQueueStore.getState().queuedMessages[key]).toHaveLength(1)
     respond = () => json(snapshot([], "12"))
     await useMessageQueueStore.getState().resync()
@@ -466,7 +476,9 @@ describe("server-owned message queue", () => {
         context: [{ index: 0, kind: "invalid-kind" as unknown as "context", hasInstructions: false }],
       }],
     }]))
-    await expect(useMessageQueueStore.getState().resync()).rejects.toThrow()
+    const failure = useMessageQueueStore.getState().resync().then(() => "resolved", () => "rejected")
+    await exhaustBackoff()
+    expect(await failure).toBe("rejected")
   })
   test("addToQueue rolls the optimistic entry back when the server refuses", async () => {
     respond = () => new Response("nope", { status: 500 })

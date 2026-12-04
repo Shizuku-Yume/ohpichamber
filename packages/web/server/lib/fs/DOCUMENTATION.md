@@ -233,7 +233,7 @@ Machine-readable markers the UI consumes travel in `details` rather than as
 top-level fields: `details.reason` (`os-permission`, `not-found`,
 `not-directory`, `already-exists`, `outside-workspace`, `too-large`,
 `invalid-pattern`, `search-unavailable`, `search-failed`), `details.maxBytes`
-for upload size limits, and `details.code: 'GIT_NETWORK_OPERATION_REQUIRED'`
+for upload size limits, and `details.reason: 'GIT_NETWORK_OPERATION_REQUIRED'`
 for the legacy-clone confirmation conflict.
 
 500 responses carry a fixed category sentence in `detail` (for example

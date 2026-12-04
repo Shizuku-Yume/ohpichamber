@@ -647,6 +647,40 @@ describe('contributor worktree authority', () => {
     expect(decideCheckoutTrust).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['GET', '/api/git/worktrees/checkout-trust', { digest: 'digest', decision: 'run' }],
+    ['POST', '/api/git/worktrees/checkout-trust', { digest: 'digest', decision: 'run' }],
+  ])('answers a repeated or missing directory on %s %s with 400 before provenance access', async (method, routePath, body) => {
+    const read = vi.fn();
+    const { app, getRoute } = createRouteRegistry();
+    registerGitRoutes(app, { contributorProvenance: { read } });
+    for (const query of [{ directory: ['/repo', '/other'] }, {}]) {
+      const response = createMockResponse();
+      await getRoute(method, routePath)({ query, body: method === 'POST' ? body : undefined }, response);
+      expect(response.statusCode).toBe(400);
+      expect(response.body.code).toBe('INVALID_REQUEST');
+      expect(response.body.details).toEqual({ path: 'directory' });
+    }
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('answers a repeated or missing directory on GET /api/git/contributor-destinations with 400 rather than 501', async () => {
+    const read = vi.fn();
+    const { app, getRoute } = createRouteRegistry();
+    registerGitRoutes(app, {
+      contributorProvenance: { read },
+      getSourceControlBinding: vi.fn(async () => ({ binding: null })),
+    });
+    for (const query of [{ directory: ['/repo', '/other'] }, {}]) {
+      const response = createMockResponse();
+      await getRoute('GET', '/api/git/contributor-destinations')({ query }, response);
+      expect(response.statusCode).toBe(400);
+      expect(response.body.code).toBe('INVALID_REQUEST');
+      expect(response.body.details).toEqual({ path: 'directory' });
+    }
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('uses only a server-resolved endpoint and managed transfer', async () => {
     const resolveChangeRequestSource = vi.fn(async () => resolvedSource);
     const resolvedAccount = {
@@ -1130,10 +1164,12 @@ describe('git worktree removal Host boundary', () => {
       gitLibraries.removeWorktree.mockResolvedValue(true);
       const worktreeBootstrapStore = { remove: vi.fn() };
       const { app, getRoute } = createRouteRegistry();
-      registerGitRoutes(app, {
-        worktreeBootstrapStore,
-        ...(legacyHints ? { buildOpenCodeUrl: () => 'http://unused.invalid', getOpenCodeAuthHeaders: () => ({}) } : {}),
-      });
+      const registration = { worktreeBootstrapStore };
+      if (legacyHints) {
+        registration.buildOpenCodeUrl = () => 'http://unused.invalid';
+        registration.getOpenCodeAuthHeaders = () => ({});
+      }
+      registerGitRoutes(app, registration);
       const response = createMockResponse();
       await getRoute('DELETE', '/api/git/worktrees')(
         { query: { directory: '/repo' }, body: { directory: '/repo/wt', deleteLocalBranch: true } }, response,

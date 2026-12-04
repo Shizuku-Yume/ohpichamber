@@ -10,7 +10,7 @@ import { createGitRedactor, redactGitText } from './redaction.js';
 import { runAsUserAction } from '../environment/refresh-scope.js';
 import { isDiskPathRemoteUrl, redactRemoteUrl } from '../source-control/url-redaction.js';
 import { parsePublicGitIdentityProfile, toPublicGitIdentityProfile } from './identity-storage.js';
-import { WorktreeCreationError, createWorktreeCreation, hasClientContributorAuthority } from './worktree-creation.js';
+import { WorktreeCreationError, createWorktreeCreation, hasClientContributorAuthority, worktreeCreationProblemDetail } from './worktree-creation.js';
 import type { Application, NextFunction, Request, Response } from '../shared/http-contracts.js';
 import type { JsonObject as ContractJsonObject, JsonValue as ContractJsonValue } from '@ohpichamber/agent-contract';
 import type { registerSourceControlRoutes } from '../source-control/routes.js';
@@ -570,13 +570,13 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/contributor-destinations', async (req, res) => {
-    const directory = resolveDirectoryQuery(req.query?.directory);
-    if (!directory || !(getSourceControlBinding instanceof Function)
-      || !(contributorProvenance?.read instanceof Function)) {
-      return problem(res, 501, 'OPERATION_FAILED', 'Contributor destination selection is unavailable', {
-        title: 'Host operation failed', details: { reason: 'RUNTIME_UNSUPPORTED' },
-      });
+    const query = parseQuery(directoryQuerySchema, req, res);
+    if (!query) return;
+    if (!(getSourceControlBinding instanceof Function) || !(contributorProvenance?.read instanceof Function)) {
+      return problem(res, 501, 'OPERATION_FAILED', 'Contributor destination selection is unavailable',
+        { title: 'Host operation failed', details: { reason: 'RUNTIME_UNSUPPORTED' } });
     }
+    const directory = query.directory;
     try {
       const [record, bindingRead] = await Promise.all([
         contributorProvenance.read(directory), getSourceControlBinding(directory),
@@ -658,10 +658,12 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/worktrees/checkout-trust', async (req, res) => {
-    const directory = resolveDirectoryQuery(req.query?.directory);
-    if (!directory || !(contributorProvenance?.read instanceof Function)) {
+    const query = parseQuery(directoryQuerySchema, req, res);
+    if (!query) return;
+    if (!(contributorProvenance?.read instanceof Function)) {
       return problem(res, 400, 'INVALID_REQUEST', 'A contributor worktree directory is required');
     }
+    const directory = query.directory;
     try {
       const { inspectContributorCheckoutActions } = await getGitLibraries();
       const record = await contributorProvenance.read(directory);
@@ -683,29 +685,27 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/worktrees/checkout-trust', async (req, res) => {
-    const directory = resolveDirectoryQuery(req.query?.directory);
+    const query = parseQuery(directoryQuerySchema, req, res);
+    if (!query) return;
     const body = parseBody(checkoutTrustBodySchema, req, res);
     if (!body) return;
-    if (!directory) {
-      return problem(res, 400, 'INVALID_REQUEST', 'A contributor worktree directory is required');
-    }
     try {
       const { inspectContributorCheckoutActions } = await getGitLibraries();
       if (!contributorProvenance) throw new TypeError('Contributor provenance is unavailable');
-      const record = await contributorProvenance.read(directory);
+      const record = await contributorProvenance.read(query.directory);
       if (record.provenance?.kind !== 'contributor-fork') {
         return problem(res, 409, 'CONFLICT', 'Contributor worktree changed', { details: { reason: 'STALE_CONFIG' } });
       }
       const provenance = checkoutProvenance(record.provenance);
       if (!networkOperations) throw new TypeError('Git network operations are unavailable');
       const result = await networkOperations.decideCheckoutTrust({
-        directory,
+        directory: query.directory,
         repositoryId: record.repositoryId,
         digest: body.digest,
         decision: body.decision,
         headSha: provenance.sourceSha,
         nullRef: '0'.repeat(40),
-        inspect: () => inspectContributorCheckoutActions(directory, provenance),
+        inspect: () => inspectContributorCheckoutActions(query.directory, provenance),
       });
       return res.json(result);
     } catch (error) {
@@ -1231,7 +1231,7 @@ export function registerGitRoutes(app: Application, {
     const { revertFile } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
-    const body = parseBody(z.object({ path: z.string().min(1), scope: z.unknown().optional() }).loose(), req, res);
+    const body = parseBody(z.object({ path: z.string().min(1), scope: z.enum(['working', 'all']).optional() }).loose(), req, res);
     if (!body) return;
     try {
       await revertFile(query.directory, body.path, { scope: body.scope });
@@ -1761,14 +1761,14 @@ export function registerGitRoutes(app: Application, {
   const sendWorktreeCreationError = (res: Response, error: WorktreeCreationError, fallback: string, directory?: string) => {
     const fields = errorFields(error);
     const details: ContractJsonObject = {};
-    if (isString(fields?.code)) details.reason = fields.code;
+    const code = isString(fields?.code) ? fields.code : '';
+    if (code) details.reason = code;
     if (fields?.remoteName !== undefined && isJsonValue(fields.remoteName)) details.remoteName = fields.remoteName;
     logRedacted(fallback, error, directory);
-    return problem(res, error.status, error.status >= 500 ? 'OPERATION_FAILED' : error.status === 409 ? 'CONFLICT' : error.status === 404 ? 'NOT_FOUND' : 'INVALID_REQUEST',
-      error.message || fallback, {
-      title: error.status >= 500 ? 'Host operation failed' : 'Host request failed',
-      details: Object.keys(details).length > 0 ? details : undefined,
-    });
+    const detail = error.status >= 500 ? 'The worktree could not be created.' : worktreeCreationProblemDetail(code);
+    const problemCode = error.status >= 500 ? 'OPERATION_FAILED' : error.status === 409 ? 'CONFLICT' : error.status === 404 ? 'NOT_FOUND' : 'INVALID_REQUEST';
+    const title = error.status >= 500 ? 'Host operation failed' : 'Host request failed';
+    return problem(res, error.status, problemCode, detail, { title, details: Object.keys(details).length > 0 ? details : undefined });
   };
 
   app.post('/api/git/worktrees/validate', async (req, res) => {

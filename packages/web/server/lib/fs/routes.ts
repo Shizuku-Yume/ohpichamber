@@ -865,7 +865,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     );
     if (isLegacy) {
       return problem(res, 409, 'CONFLICT', 'Use a planned clone with explicit transport selection, or explicitly confirm unverified System Git.', {
-        details: { code: 'GIT_NETWORK_OPERATION_REQUIRED' },
+        details: { reason: 'GIT_NETWORK_OPERATION_REQUIRED' },
       });
     }
     const body = parseBody(cloneBodySchema, req, res);

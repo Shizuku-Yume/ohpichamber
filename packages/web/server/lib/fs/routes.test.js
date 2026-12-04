@@ -407,7 +407,7 @@ describe('fs clone', () => {
     for (const unverifiedConfirmed of [undefined, false, 'true']) {
       const res = await callClone(handler, { remoteUrl: 'https://example.com/repo.git', destinationPath: '/new/repo', unverifiedConfirmed });
       expect(res.statusCode).toBe(409);
-      expect(res.body.details.code).toBe('GIT_NETWORK_OPERATION_REQUIRED');
+      expect(res.body.details.reason).toBe('GIT_NETWORK_OPERATION_REQUIRED');
     }
     expect(stat).not.toHaveBeenCalled();
     expect(cloneRepository).not.toHaveBeenCalled();
@@ -1951,7 +1951,7 @@ describe('fs route input parsing', () => {
       status: 400,
     });
     expect(res.body.details.path).toBe('commands');
-    expect(typeof res.body.detail).toBe('string');
+    expect(res.body.detail).toEqual(expect.any(String));
     expect(spawn).not.toHaveBeenCalled();
   });
 

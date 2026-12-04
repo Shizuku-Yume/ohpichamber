@@ -65,9 +65,11 @@ produced an off-contract failure. `createTerminalErrorHandler` is registered
 once, after static routes in the startup pipeline (the last middleware before
 the listener starts), so every feature route sits upstream of it regardless of
 registration order elsewhere. It logs the failure server-side with the request
-method and URL, then answers the shared problem shape (`500` `INTERNAL_ERROR`,
-fixed detail sentence) so exception messages, stacks, paths, and secrets never
-reach the client. When the response has already started streaming it destroys
+method and URL, piping the message through `../git/redaction.ts` first because
+an uncaught error escaping a Git route can carry credential-bearing URLs, then
+answers the shared problem shape (`500` `INTERNAL_ERROR`, fixed detail
+sentence) so exception messages, stacks, paths, and secrets never reach the
+client. When the response has already started streaming it destroys
 the socket instead, because a half-sent success cannot become a problem
 document. Routes keep their own `try/catch` only where they map a failure to a
 specific status or code; the terminal middleware is the backstop, not the

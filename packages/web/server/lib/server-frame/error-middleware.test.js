@@ -97,6 +97,25 @@ describe('terminal error middleware', () => {
     expect(res.body.code).toBe('INTERNAL_ERROR');
   });
 
+  it('destroys the socket without appending a problem document when the response already started', async () => {
+    const { app, log } = buildApp((app) => {
+      app.get('/stream-boom', (_req, res) => {
+        res.write('partial-success-payload');
+        throw new Error('mid-stream failure');
+      });
+    });
+    let failure = null;
+    try {
+      await request(app).get('/stream-boom');
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).not.toBeNull();
+    expect(failure.message).toMatch(/ECONNRESET|socket hang up|aborted/i);
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0][0]).toContain('mid-stream failure');
+  });
+
   it('leaves successful routes untouched', async () => {
     const { app } = buildApp((app) => {
       app.get('/fine', (_req, res) => res.json({ ok: true }));

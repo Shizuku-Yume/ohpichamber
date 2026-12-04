@@ -151,6 +151,61 @@ describe('git route problem contract', () => {
     }
   });
 
+  it('keeps a planted path and token out of a failed contributor worktree creation problem body', async () => {
+    const directory = createRepository();
+    const token = 'worktree-planted-token-xyzzy';
+    const sourceRequest = {
+      context: {
+        provider: 'github', instance: 'github.com', directory, repositoryId: 'repo_one',
+        accountId: 'account_one', bindingRevision: 2, primaryRemote: 'origin',
+      },
+      project: { id: 'acme/app', owner: 'acme', name: 'app' }, number: 42,
+      expectedHeadSha: 'a'.repeat(40), requestedRemoteName: 'pr-alice',
+    };
+    const resolvedSource = {
+      context: sourceRequest.context,
+      targetProject: sourceRequest.project,
+      sourceProject: { id: 'alice/app', owner: 'alice', name: 'app' },
+      number: 42, headRef: 'refs/heads/feature', headSha: 'a'.repeat(40),
+      requestedRemoteName: 'pr-alice', endpoint: 'https://github.com/alice/app.git',
+      classification: 'contributor-fork',
+    };
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const response = await request(appWith({
+        resolveChangeRequestSource: async () => resolvedSource,
+        resolveSourceControlAccount: async () => ({
+          credentialId: 'account_one', credentialRevision: 3,
+          providerUserId: 'github.com#42', status: 'valid',
+        }),
+        createHttpsCredentialReference: () => 'credential_reference',
+        networkOperations: {
+          transferContributorHead: async () => ({
+            state: 'failed',
+            error: { code: 'TRANSFER_FAILED', message: `fatal: authentication failed for https://oauth2:${token}@github.com/alice/app.git inside ${directory}` },
+          }),
+          hydrateBoundCheckout: async () => ({ status: 'not-needed', submodules: [], lfs: [] }),
+        },
+        contributorProvenance: { compareAndSwap: async () => true },
+        worktreeBootstrapStore: { read: async () => null, write: async () => undefined },
+      }))
+        .post('/api/git/worktrees')
+        .query({ directory })
+        .send({ mode: 'existing', worktreeName: 'pr-42', branchName: 'feature', changeRequestSource: sourceRequest });
+
+      expectProblemBody(response, 409, 'CONFLICT');
+      expect(response.body.details).toEqual({ reason: 'TRANSFER_FAILED' });
+      expect(response.text).not.toContain(token);
+      expect(response.text).not.toContain(directory);
+      expect(response.text).not.toContain('authentication failed');
+      expect(consoleError).toHaveBeenCalled();
+      const logged = consoleError.mock.calls.map((call) => call.map(String).join(' ')).join('\n');
+      expect(logged).not.toContain(token);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it('answers a range route failure as problem+json without raw stderr', async () => {
     const directory = createRepository();
     const response = await request(appWith())

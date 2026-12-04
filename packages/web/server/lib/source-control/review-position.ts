@@ -1,5 +1,4 @@
-import { isPlainObject } from '../shared/guards.js';
-import { isSourceControlInteger, isSourceControlString as isString } from './input-guards.js';
+import { isPlainObject, isSafeInteger, isTagString } from '../shared/guards.js';
 import type { SourceControlJson, SourceControlJsonObject } from 'ohpichamber-sdk';
 
 export interface ReviewDraftContext {
@@ -16,15 +15,15 @@ const PATH_MAX_LENGTH = 4096;
 const COMMENT_ID_RE = /^[\w:=-]{1,200}$/;
 
 export function reviewCommentPosition(body: SourceControlJsonObject, fail: ReviewDraftDependencies['fail']) {
-  if (!isString(body.path) || !body.path || body.path.length > PATH_MAX_LENGTH) fail('path is invalid');
+  if (!isTagString(body.path) || !body.path || body.path.length > PATH_MAX_LENGTH) fail('path is invalid');
   if (body.line === undefined) {
     if (body.startLine !== undefined || body.side !== undefined) fail('A comment on a whole file has no lines');
     return { path: body.path };
   }
   if (body.side !== 'old' && body.side !== 'new') fail('side is invalid');
-  if (!isSourceControlInteger(body.line) || body.line < 1) fail('line is invalid');
+  if (!isSafeInteger(body.line) || body.line < 1) fail('line is invalid');
   if (body.startLine === undefined) return { path: body.path, side: body.side, line: body.line };
-  if (!isSourceControlInteger(body.startLine) || body.startLine < 1 || body.startLine >= body.line) fail('startLine is invalid');
+  if (!isSafeInteger(body.startLine) || body.startLine < 1 || body.startLine >= body.line) fail('startLine is invalid');
   return { path: body.path, side: body.side, startLine: body.startLine, line: body.line };
 }
 
@@ -33,7 +32,7 @@ export function reviewDraftEntries<Body extends string | undefined>({ commentTex
     if (!context.target.number) fail('target number is required');
   };
   const commentId = (value: SourceControlJson | undefined) => {
-    const id = isString(value) || Number.isSafeInteger(value) ? String(value) : '';
+    const id = isTagString(value) || Number.isSafeInteger(value) ? String(value) : '';
     if (!COMMENT_ID_RE.test(id)) fail('commentId is invalid');
     return id;
   };

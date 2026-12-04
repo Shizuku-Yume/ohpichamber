@@ -17,10 +17,19 @@ environment.respond(async (url) => {
   }
   if (url.pathname === '/api/fs/directory-stat') {
     const availability = await probeDirectory(url.searchParams.get('path') ?? '');
-    return Response.json(
-      availability === 'available' ? { isDirectory: true } : { reason: availability === 'missing' ? 'not-found' : 'unavailable' },
-      { status: availability === 'available' ? 200 : availability === 'missing' ? 404 : 503 },
-    );
+    if (availability === 'available') return Response.json({ isDirectory: true });
+    const missing = availability === 'missing';
+    const status = missing ? 404 : 503;
+    const code = missing ? 'NOT_FOUND' : 'INTERNAL_ERROR';
+    return Response.json({
+      type: `urn:ohpichamber:problem:${code}`,
+      title: missing ? 'Host request failed' : 'Host operation failed',
+      status,
+      detail: missing ? 'Directory not found' : 'Failed to stat directory.',
+      code,
+      retryable: !missing,
+      details: missing ? { reason: 'not-found' } : undefined,
+    }, { status });
   }
   if (url.pathname === '/api/location' || url.pathname === '/api/session') return Response.json({}, { status: 401 });
   throw new Error(`Unexpected request: ${url}`);

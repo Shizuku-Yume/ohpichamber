@@ -2,7 +2,7 @@ import { GIT_LAUNCH_DIRECTORY, gitArgsIn } from '../git/git-launch.js';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { hasSourceControlErrorCode, isSourceControlString as isString } from './input-guards.js';
+import { hasNumericCode, isTagString } from '../shared/guards.js';
 
 export interface GitCommandOptions {
   input?: string;
@@ -19,7 +19,7 @@ export const CHANGE_STACK_LIMIT = 50;
 const invalidInput = (message: string) => Object.assign(new Error(message), { code: 'INVALID_GIT_REF', status: 400 });
 
 const refArgument = (value: string, name: string) => {
-  const text = isString(value) ? value.trim() : '';
+  const text = isTagString(value) ? value.trim() : '';
   if (!text || text.startsWith('-') || text.includes('..') || /[\0-\x20\x7f~^:?*[\\]/.test(text) || text.length > 1024) {
     throw invalidInput(`${name} is invalid`);
   }
@@ -53,7 +53,7 @@ const refExists = async (directory: string, ref: string, git: GitCommand) => {
     await git(directory, ['rev-parse', '-q', '--verify', '--end-of-options', ref]);
     return true;
   } catch (error) {
-    if (hasSourceControlErrorCode(error) && error.code === 1) return false;
+    if (hasNumericCode(error) && error.code === 1) return false;
     throw error;
   }
 };
@@ -103,7 +103,7 @@ export async function readBranchChangeIds(directory: string, branch: string, bas
 const refused = (message: string, code: string, status = 409) => Object.assign(new Error(message), { code, status });
 
 export async function readCommitChangeId(directory: string, sha: string, { git = runGit }: { git?: GitCommand } = {}) {
-  const text = isString(sha) ? sha.trim() : '';
+  const text = isTagString(sha) ? sha.trim() : '';
   if (!SHA_RE.test(text)) throw invalidInput('sha must be a full commit SHA');
   return changeIdOfMessage(directory, await git(directory, ['log', '-1', '--format=%B', text]), git);
 }
@@ -122,7 +122,7 @@ export async function addChangeIdToHead(
   expectedHead: string,
   { git = runGit, requireClean = true }: { git?: GitCommand; requireClean?: boolean } = {},
 ) {
-  const expected = isString(expectedHead) ? expectedHead.trim().toLowerCase() : '';
+  const expected = isTagString(expectedHead) ? expectedHead.trim().toLowerCase() : '';
   if (!/^[0-9a-f]{40}$/.test(expected)) throw refused('expectedHead must be a full commit SHA', 'INVALID_REQUEST', 400);
   let branchRef;
   try {

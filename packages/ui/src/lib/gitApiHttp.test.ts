@@ -198,7 +198,7 @@ test('only a confirmed successful push invalidates published PR snapshots', asyn
   const unsubscribe = subscribeGitPush((scope) => { events.push(scope); });
   installWindowMock();
   try {
-    globalThis.fetch = Object.assign(async () => Response.json({ error: 'Rejected' }, { status: 500 }), previousFetch);
+    globalThis.fetch = Object.assign(async () => Response.json(hostProblem('OPERATION_FAILED', 500, 'Rejected'), { status: 500 }), previousFetch);
     await expect(gitPush('/repo')).rejects.toThrow('Rejected');
     expect(events).toEqual([]);
     globalThis.fetch = Object.assign(async () => Response.json({ success: false }), previousFetch);
@@ -214,7 +214,58 @@ test('only a confirmed successful push invalidates published PR snapshots', asyn
     restoreMocks();
   }
 });
+const GENERIC_HOST_ERROR_MESSAGE = 'The server could not complete the request. Try again in a moment.';
 
+const HOST_PROBLEM_STATUSES = [
+  ['INVALID_REQUEST', 400],
+  ['UNAUTHORIZED', 401],
+  ['FORBIDDEN', 403],
+  ['NOT_FOUND', 404],
+  ['CONFLICT', 409],
+  ['UNPROCESSABLE_CONTENT', 422],
+  ['OPERATION_FAILED', 500],
+  ['NOT_IMPLEMENTED', 501],
+] as const;
+type HostProblemCode = (typeof HOST_PROBLEM_STATUSES)[number][0];
+
+type HostProblemFixture = {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  code: HostProblemCode;
+  retryable: boolean;
+  details?: { reason?: string; commit?: string; branch?: string; extras?: unknown };
+};
+
+const hostProblem = (
+  code: HostProblemCode,
+  status: number,
+  detail: string,
+  details?: HostProblemFixture['details'],
+): HostProblemFixture => {
+  const problem: HostProblemFixture = {
+    type: `urn:ohpichamber:problem:${code}`,
+    title: 'Host request failed',
+    status,
+    detail,
+    code,
+    retryable: status >= 500,
+  };
+  if (details) problem.details = details;
+  return problem;
+};
+
+const hostErrorResponse = (
+  detail: string,
+  status: number,
+  reason?: string,
+  details?: HostProblemFixture['details'],
+): Response => {
+  const entry = HOST_PROBLEM_STATUSES.find(([, expected]) => expected === status);
+  const code: HostProblemCode = entry ? entry[0] : 'OPERATION_FAILED';
+  return Response.json(hostProblem(code, status, detail, reason ? { ...details, reason } : details), { status });
+};
 const installFetchMock = () => {
   const calls: FetchCall[] = [];
   globalThis.fetch = (async (input, init) => {
@@ -459,7 +510,7 @@ describe('gitApiHttp initialization', () => {
 
   test('surfaces the Host error body', async () => {
     installWindowMock();
-    globalThis.fetch = Object.assign(async () => Response.json({ error: 'refused' }, { status: 400 }), previousFetch);
+    globalThis.fetch = Object.assign(async () => hostErrorResponse('refused', 400), previousFetch);
     try {
       await expect(initializeGit('/repo')).rejects.toThrow('refused');
     } finally {
@@ -590,7 +641,7 @@ describe('gitApiHttp branch comparisons', () => {
     const options = { base: 'missing', head: 'child', includeWorkingTree: true };
     try {
       await expect(getGitRangeFiles('/repo', options)).rejects.toThrow();
-      globalThis.fetch = Object.assign(async () => Response.json({ error: 'Fetch the selected ref first.' }, { status: 500 }), previousFetch);
+      globalThis.fetch = Object.assign(async () => hostErrorResponse('Fetch the selected ref first.', 500), previousFetch);
       await expect(getGitRangeDiff('/repo', options)).rejects.toThrow('Fetch the selected ref first.');
       await expect(getGitRangeFiles('/repo', options)).rejects.toThrow('Fetch the selected ref first.');
     } finally {
@@ -602,7 +653,7 @@ describe('gitApiHttp branch comparisons', () => {
     installWindowMock();
     try {
       for (const [status, code] of [[404, 'path_not_found'], [422, 'nested_repository']] as const) {
-        globalThis.fetch = Object.assign(async () => Response.json({ error: `unavailable: ${code}`, code }, { status }), previousFetch);
+        globalThis.fetch = Object.assign(async () => hostErrorResponse(`unavailable: ${code}`, status, code), previousFetch);
         for (const request of [() => getGitDiff('/repo', { path: 'nested/' }), () => getGitFileDiff('/repo', { path: 'nested/' })]) {
           const error = await captureError(async () => { await request(); });
           expect(error instanceof GitPathUnavailableError ? [error.reason, error.message] : error).toEqual([code, `unavailable: ${code}`]);
@@ -612,7 +663,7 @@ describe('gitApiHttp branch comparisons', () => {
       globalThis.fetch = Object.assign(async () => new Response('Not Found', { status: 404, statusText: 'Not Found' }), previousFetch);
       const error = await captureError(async () => { await getGitDiff('/repo', { path: 'file.ts' }); });
       expect(error instanceof GitPathUnavailableError).toBe(false);
-      expect(error instanceof Error ? error.message : error).toBe('Failed to get git diff: Not Found');
+      expect(error instanceof Error ? error.message : error).toBe(GENERIC_HOST_ERROR_MESSAGE);
     } finally {
       restoreMocks();
     }
@@ -620,7 +671,7 @@ describe('gitApiHttp branch comparisons', () => {
 
   test('rejects non-repository reads with the message shown by diff error views', async () => {
     installWindowMock();
-    globalThis.fetch = Object.assign(async () => Response.json({ code: 'not_repository', error: 'This directory is not a Git repository.' }, { status: 409 }), previousFetch);
+    globalThis.fetch = Object.assign(async () => hostErrorResponse('This directory is not a Git repository.', 409, 'not_repository'), previousFetch);
     try {
       for (const request of [
         () => getGitDiff('/plain', { path: 'file.ts' }),
@@ -656,7 +707,7 @@ describe('gitApiHttp branch comparisons', () => {
       expect(entries.at(-1)).toEqual({ path: 'gone.ts', ok: false, error: 'Path not found', reason: 'path_not_found' });
 
       globalThis.fetch = Object.assign(async () => new Response('Not Found', { status: 404, statusText: 'Not Found' }), previousFetch);
-      await expect(getGitDiffs('/repo', { paths: ['a.ts'] })).rejects.toThrow('Failed to get git diffs: Not Found');
+      await expect(getGitDiffs('/repo', { paths: ['a.ts'] })).rejects.toThrow(GENERIC_HOST_ERROR_MESSAGE);
     } finally {
       restoreMocks();
     }
@@ -936,10 +987,7 @@ describe('gitApiHttp post-mutation status invalidation (#2281)', () => {
         statusUrls.push(url);
         return jsonResponse(statusPayload());
       }
-      return new Response(JSON.stringify({ error: 'checkout failed' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return hostErrorResponse('checkout failed', 500);
     }) as typeof fetch;
 
     try {
@@ -1262,14 +1310,11 @@ describe('gitApiHttp network operations', () => {
     }
   });
 
-  test('preserves strict route error codes and rejects malformed error envelopes', async () => {
+  test('preserves strict route error codes and falls back to the generic message for a non-problem error body', async () => {
     installWindowMock();
     try {
       // SAFETY: This test double accepts every fetch call and always returns a Response.
-      globalThis.fetch = (async () => Response.json({
-        error: 'Git network operations are unavailable',
-        code: 'RUNTIME_UNSUPPORTED',
-      }, { status: 501 })) as typeof fetch;
+      globalThis.fetch = (async () => hostErrorResponse('Git network operations are unavailable', 501, 'RUNTIME_UNSUPPORTED')) as typeof fetch;
       const routeError = await captureError(async () => {
         await executeNetworkOperation('operation-one');
       });
@@ -1290,8 +1335,13 @@ describe('gitApiHttp network operations', () => {
       const malformedError = await captureError(async () => {
         await executeNetworkOperation('operation-one');
       });
-      expect(malformedError).toBeInstanceOf(Error);
-      expect(malformedError instanceof GitNetworkOperationRequestError).toBe(false);
+      expect(malformedError).toBeInstanceOf(GitNetworkOperationRequestError);
+      if (!(malformedError instanceof GitNetworkOperationRequestError)) {
+        throw new Error('Expected a typed Git network operation error');
+      }
+      expect(malformedError.code).toBe('UNKNOWN');
+      expect(malformedError.message).toBe(GENERIC_HOST_ERROR_MESSAGE);
+      expect(malformedError.message).not.toContain('must not pass through');
     } finally {
       restoreMocks();
     }
@@ -1302,10 +1352,7 @@ describe('gitApiHttp network operations', () => {
     const message = 'x'.repeat(8192);
     try {
       // SAFETY: This test double accepts every fetch call and always returns a Response.
-      globalThis.fetch = (async () => Response.json({
-        error: message,
-        code: 'TRANSPORT_FAILED',
-      }, { status: 502 })) as typeof fetch;
+      globalThis.fetch = (async () => hostErrorResponse(message, 502, 'TRANSPORT_FAILED')) as typeof fetch;
       const routeError = await captureError(async () => {
         await executeNetworkOperation('operation-max-route-error');
       });
@@ -1414,7 +1461,7 @@ describe('gitApiHttp network operations', () => {
     globalThis.fetch = (async () => response.clone()) as typeof fetch;
     try {
       await planNetworkOperation(pushRequest);
-      response = Response.json({ error: 'Git network operation was not found', code: 'NOT_FOUND' }, { status: 404 });
+      response = hostErrorResponse('Git network operation was not found', 404, 'NOT_FOUND');
       const notFound = await captureError(async () => {
         await getNetworkOperation(operationId);
       });
@@ -2100,7 +2147,7 @@ describe('batched project reads', () => {
     globalThis.fetch = (async (input) => {
       requests += 1;
       if (String(input).includes('/api/git/status')) {
-        return Response.json({ error: message, code: 'GIT_REPOSITORY_UNREADABLE' }, { status: 500 });
+        return hostErrorResponse(message, 500, 'GIT_REPOSITORY_UNREADABLE');
       }
       return Response.json({ projects: [{ directory, error: message, code: 'GIT_REPOSITORY_UNREADABLE' }] });
     }) as typeof fetch;
@@ -2258,11 +2305,16 @@ describe('createGitCommit extras request', () => {
   test('a partial extras failure rejects with the commit that exists', async () => {
     installWindowMock();
     try {
-      globalThis.fetch = (async () => Response.json({
-        error: 'The commit was created but not every requested extra was applied',
-        code: 'COMMIT_EXTRAS_FAILED', commit: 'c'.repeat(40), branch: 'main',
-        extras: { changeId: null, notes: false, failed: [{ extra: 'changeId', code: 'CHANGE_ID_PRESENT', message: 'no' }] },
-      }, { status: 409 })) as typeof fetch;
+      globalThis.fetch = (async () => hostErrorResponse(
+        'The commit was created but not every requested extra was applied',
+        409,
+        'COMMIT_EXTRAS_FAILED',
+        {
+          commit: 'c'.repeat(40),
+          branch: 'main',
+          extras: { changeId: null, notes: false, failed: [{ extra: 'changeId', code: 'CHANGE_ID_PRESENT', message: 'no' }] },
+        },
+      )) as typeof fetch;
       await expect(createGitCommit('/repo', 'feat: partial', { files: ['a.txt'], changeId: true }))
         .rejects.toBeInstanceOf(GitCommitExtrasError);
       await expect(createGitCommit('/repo', 'feat: partial', { files: ['a.txt'], changeId: true }))

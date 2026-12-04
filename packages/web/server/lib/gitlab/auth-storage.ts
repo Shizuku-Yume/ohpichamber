@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { normalizeGitLabInstance } from './instance.js';
 import { isPlainObject, isString } from './validation.js';
 import { withSourceControlFileLock } from '../source-control/file-lock.js';
-import { hasSourceControlErrorCode, isSourceControlFiniteNumber, isSourceControlInteger } from '../source-control/input-guards.js';
+import { hasNumericCode, isFiniteNumber, isSafeInteger } from '../shared/guards.js';
 
 export type GitLabAuthJson = null | boolean | number | string | GitLabAuthJson[] | { [key: string]: GitLabAuthJson | undefined };
 
@@ -168,7 +168,7 @@ const isRawCredentialRecord = (value: GitLabAuthJson | undefined): value is GitL
   isJsonRecord(value)
   && exactKeys(value, ['credentialId', 'revision', 'providerUserId', 'token', 'user', 'source', 'scope', 'status'], ['invalidReason', 'refreshToken', 'expiresAt'])
   && validText(value.credentialId)
-  && isSourceControlInteger(value.revision)
+  && isSafeInteger(value.revision)
   && value.revision >= 1
   && validText(value.providerUserId)
   && validText(value.token)
@@ -183,7 +183,7 @@ function parseCredential(value: GitLabAuthJson | undefined, origin: string): Git
   if (value.invalidReason !== undefined && !validText(value.invalidReason)) throw invalidState();
   if (value.status === 'valid' && value.invalidReason !== undefined) throw invalidState();
   if (value.refreshToken !== undefined && (value.source !== 'oauth' || !validText(value.refreshToken))) throw invalidState();
-  if (value.expiresAt !== undefined && (!isSourceControlInteger(value.expiresAt) || value.expiresAt < 0)) throw invalidState();
+  if (value.expiresAt !== undefined && (!isSafeInteger(value.expiresAt) || value.expiresAt < 0)) throw invalidState();
   const stored: GitLabStoredCredential = {
     credentialId: value.credentialId,
     revision: value.revision,
@@ -309,7 +309,7 @@ export function createSourceControlAuthStore({
     let encoded: string;
     try { encoded = await fsImpl.readFile(filePath, 'utf8'); }
     catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'ENOENT') return emptyState();
+      if (hasNumericCode(error) && error.code === 'ENOENT') return emptyState();
       throw error;
     }
     let value: GitLabAuthJson;
@@ -374,7 +374,7 @@ export function createSourceControlAuthStore({
         if (!stored || stored.refreshToken !== spent) return { changed: false, value: false };
         stored.token = nextToken;
         if (validText(renewed.refreshToken)) stored.refreshToken = renewed.refreshToken;
-        if (renewed.expiresIn !== undefined && isSourceControlFiniteNumber(renewed.expiresIn) && renewed.expiresIn > 0) {
+        if (renewed.expiresIn !== undefined && isFiniteNumber(renewed.expiresIn) && renewed.expiresIn > 0) {
           stored.expiresAt = now() + renewed.expiresIn * 1000;
         } else {
           delete stored.expiresAt;
@@ -390,7 +390,7 @@ export function createSourceControlAuthStore({
     const expiring = await read((state) => (state.providers.gitlab.instances[origin]?.credentials ?? [])
       .filter((credential) => (!credentialId || credential.credentialId === credentialId) && needsRenewal(credential)));
     await Promise.all(expiring.map((credential) => renew(origin, credential).catch((error) => {
-      if (!hasSourceControlErrorCode(error) || error.code !== 'SOURCE_CONTROL_LOCK_BUSY') throw error;
+      if (!hasNumericCode(error) || error.code !== 'SOURCE_CONTROL_LOCK_BUSY') throw error;
     })));
   };
 
@@ -433,7 +433,7 @@ export function createSourceControlAuthStore({
         status: 'valid',
       });
       if (source === 'oauth' && validText(refreshToken)) credential.refreshToken = refreshToken;
-      if (source === 'oauth' && expiresIn !== undefined && isSourceControlFiniteNumber(expiresIn) && expiresIn > 0) {
+      if (source === 'oauth' && expiresIn !== undefined && isFiniteNumber(expiresIn) && expiresIn > 0) {
         credential.expiresAt = now() + expiresIn * 1000;
       }
       const instances = state.providers.gitlab.instances;

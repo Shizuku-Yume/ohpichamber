@@ -23,7 +23,11 @@ describe('startup pipeline runtime', () => {
     });
 
     await runtime.run({
-      app: {},
+      app: {
+        use: (handler) => {
+          if (handler.length === 4) order.push('error-middleware');
+        },
+      },
       uiAuthController,
       tunnelAuthController,
       staticRoutesRuntime: { registerStaticRoutes: vi.fn() },
@@ -39,7 +43,7 @@ describe('startup pipeline runtime', () => {
       attachSignals: false,
     });
 
-    expect(order).toEqual(['terminal', 'dictation', 'events', 'listen', 'port:3901', 'git', 'handlers', 'agent']);
+    expect(order).toEqual(['terminal', 'dictation', 'events', 'error-middleware', 'listen', 'port:3901', 'git', 'handlers', 'agent']);
     expect(createTerminalRuntime).toHaveBeenCalledWith(expect.objectContaining({ uiAuthController, tunnelAuthController }));
   });
 });

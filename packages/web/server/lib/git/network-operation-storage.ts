@@ -1,5 +1,4 @@
-import { isBoolean, isPlainObject } from '../shared/guards.js';
-import { isGitString as isString } from './input-guards.js';
+import { isBoolean, isPlainObject, isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';

@@ -1,4 +1,4 @@
-import { isSourceControlFiniteNumber } from './input-guards.js';
+import { isFiniteNumber } from '../shared/guards.js';
 import type { SourceControlJsonObject } from 'ohpichamber-sdk';
 
 export interface StatusCacheContext {
@@ -53,7 +53,7 @@ export const createChangeRequestStatusCache = <Status extends { fetchedAt?: unkn
     last: (context: StatusCacheContext) => entries.get(keyOf(context))?.data ?? null,
     begin: () => epoch,
     store: (context: StatusCacheContext, data: Status, started = epoch) => {
-      const fetchedAt = isSourceControlFiniteNumber(data.fetchedAt) ? data.fetchedAt : now();
+      const fetchedAt = isFiniteNumber(data.fetchedAt) ? data.fetchedAt : now();
       const stamped = { ...data, fetchedAt };
       if (started !== epoch) return stamped;
       const key = keyOf(context);

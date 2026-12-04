@@ -1,8 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { isSourceControlString as isString, hasSourceControlErrorCode, isSourceControlInteger, isSourceControlFiniteNumber } from './input-guards.js';
-import { isPlainObject } from '../shared/guards.js';
+import { hasNumericCode, isFiniteNumber, isPlainObject, isSafeInteger, isTagString } from '../shared/guards.js';
 import { withSourceControlFileLock } from './file-lock.js';
 import { normalizeOriginInstance } from './origin-instance.js';
 import { isExtensionProviderId, isProviderId } from './provider-id.js';
@@ -120,7 +119,7 @@ const emptyInstance = <Credential = never>(): AuthInstance<Credential> => ({ act
 const invalidState = (cause?: ErrorOptions['cause']) => Object.assign(new Error('Source control auth storage is invalid', { cause }), {
   code: 'INVALID_SOURCE_CONTROL_AUTH',
 });
-const validText = (value: unknown): value is string => isString(value) && value.length > 0 && value.trim() === value && !/[\0\r\n]/.test(value);
+const validText = (value: unknown): value is string => isTagString(value) && value.length > 0 && value.trim() === value && !/[\0\r\n]/.test(value);
 const exactKeys = <Value extends object>(value: Value, required: string[], optional: string[] = []) => {
   const allowed = new Set([...required, ...optional]);
   return required.every((key) => Object.hasOwn(value, key))
@@ -133,7 +132,7 @@ function jsonObject(value: AuthJson | AuthUserInput | undefined) {
 }
 const integer = (value: AuthJson | undefined): value is number => Number.isInteger(value);
 const userId = (value: AuthJson | undefined, provider: string | undefined): value is number | string => isExtensionProviderId(provider)
-  ? isSourceControlInteger(value) && value > 0 || isString(value) && value.length > 0 && value.length <= 256
+  ? isSafeInteger(value) && value > 0 || isTagString(value) && value.length > 0 && value.length <= 256
   : integer(value);
 type CredentialInput = Omit<OriginCredential, 'providerUserId' | 'user' | 'invalidReason' | 'refreshToken' | 'expiresAt'> & {
   providerUserId: AuthJson; user: AuthJson; invalidReason?: AuthJson; refreshToken?: AuthJson; expiresAt?: AuthJson;
@@ -141,21 +140,21 @@ type CredentialInput = Omit<OriginCredential, 'providerUserId' | 'user' | 'inval
 const credentialInput = (value: AuthJson, provider: string): value is CredentialInput => jsonObject(value)
   && exactKeys(value, ['credentialId', 'revision', 'providerUserId', 'token', 'user', 'source', 'scope', 'status'],
     ['invalidReason', 'refreshToken', 'expiresAt'])
-  && validText(value.credentialId) && isSourceControlInteger(value.revision) && value.revision >= 1
+  && validText(value.credentialId) && isSafeInteger(value.revision) && value.revision >= 1
   && (isExtensionProviderId(provider) || validText(value.providerUserId)) && validText(value.token)
-  && (value.source === 'oauth' || value.source === 'pat') && isString(value.scope)
+  && (value.source === 'oauth' || value.source === 'pat') && isTagString(value.scope)
   && (value.status === 'valid' || value.status === 'invalid');
 const credentialOptions = (value: CredentialInput): value is CredentialInput & Pick<OriginCredential, 'invalidReason' | 'refreshToken' | 'expiresAt'> =>
   (value.invalidReason === undefined || validText(value.invalidReason))
   && (value.status !== 'valid' || value.invalidReason === undefined)
   && (value.refreshToken === undefined || value.source === 'oauth' && validText(value.refreshToken))
-  && (value.expiresAt === undefined || isSourceControlInteger(value.expiresAt) && value.expiresAt >= 0);
+  && (value.expiresAt === undefined || isSafeInteger(value.expiresAt) && value.expiresAt >= 0);
 type GitHubCredentialInput = Omit<GitHubCredential, 'user' | 'invalidReason'> & { user: AuthJson; invalidReason?: AuthJson };
 const githubCredentialInput = (value: AuthJson): value is GitHubCredentialInput => jsonObject(value)
   && exactKeys(value, ['credentialId', 'revision', 'providerUserId', 'accessToken', 'scope', 'tokenType', 'createdAt', 'user', 'source', 'status'], ['invalidReason'])
-  && validText(value.credentialId) && isSourceControlInteger(value.revision) && value.revision >= 1
-  && validText(value.providerUserId) && validText(value.accessToken) && isString(value.scope) && validText(value.tokenType)
-  && isSourceControlFiniteNumber(value.createdAt) && value.createdAt >= 0
+  && validText(value.credentialId) && isSafeInteger(value.revision) && value.revision >= 1
+  && validText(value.providerUserId) && validText(value.accessToken) && isTagString(value.scope) && validText(value.tokenType)
+  && isFiniteNumber(value.createdAt) && value.createdAt >= 0
   && (value.source === 'oauth' || value.source === 'pat') && (value.status === 'valid' || value.status === 'invalid');
 const githubCredentialOptions = (value: GitHubCredentialInput): value is GitHubCredentialInput & Pick<GitHubCredential, 'invalidReason'> =>
   (value.invalidReason === undefined || validText(value.invalidReason)) && (value.status !== 'valid' || value.invalidReason === undefined);
@@ -186,8 +185,8 @@ function parseUser(value: AuthJson | AuthUserInput | undefined, provider?: strin
     || !exactKeys(value, ['id', 'login'], ['avatarUrl', 'name', 'email'])) throw invalidState();
   const user: AuthUser = { id, login: value.login };
   for (const key of ['avatarUrl', 'name', 'email'] as const) {
-    if (value[key] !== undefined && value[key] !== null && !isString(value[key])) throw invalidState();
-    if (isString(value[key])) user[key] = value[key];
+    if (value[key] !== undefined && value[key] !== null && !isTagString(value[key])) throw invalidState();
+    if (isTagString(value[key])) user[key] = value[key];
   }
   return user;
 }
@@ -224,7 +223,7 @@ function parseProviderInstances<Credential extends AuthCredential>(rawInstances:
     if (key !== rawKey || !instanceInput(rawInstance, allowSshUrl)) throw invalidState();
     let normalized: string | null | undefined;
     if (rawInstance.sshUrl !== undefined) {
-      try { normalized = normalizeSshUrl(isString(rawInstance.sshUrl) ? rawInstance.sshUrl : null); }
+      try { normalized = normalizeSshUrl(isTagString(rawInstance.sshUrl) ? rawInstance.sshUrl : null); }
       catch { throw invalidState(); }
       if (normalized !== rawInstance.sshUrl) throw invalidState();
     }
@@ -405,7 +404,7 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
     let encoded;
     try { encoded = await fsImpl.readFile(filePath, 'utf8'); }
     catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'ENOENT') return emptyState();
+      if (hasNumericCode(error) && error.code === 'ENOENT') return emptyState();
       throw error;
     }
     let value;
@@ -487,7 +486,7 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
         if (!stored || stored.refreshToken !== spent) return { changed: false, value: false };
         stored.token = renewed.accessToken;
         if (validText(renewed.refreshToken)) stored.refreshToken = renewed.refreshToken;
-        if (isSourceControlFiniteNumber(renewed.expiresIn) && renewed.expiresIn > 0) stored.expiresAt = now() + renewed.expiresIn * 1000;
+        if (isFiniteNumber(renewed.expiresIn) && renewed.expiresIn > 0) stored.expiresAt = now() + renewed.expiresIn * 1000;
         else delete stored.expiresAt;
         return { changed: true, value: true };
       });
@@ -500,7 +499,7 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
     const expiring = await read((state) => (sectionInstances(state, provider)[origin]?.credentials ?? [])
       .filter((credential): credential is AuthCredential & { refreshToken: string } => (!credentialId || credential.credentialId === credentialId) && needsRenewal(credential)));
     await Promise.all(expiring.map((credential) => renew(provider, origin, credential, credential.refreshToken, refreshOAuthToken).catch((error) => {
-      if (!hasSourceControlErrorCode(error) || error.code !== 'SOURCE_CONTROL_LOCK_BUSY') throw error;
+      if (!hasNumericCode(error) || error.code !== 'SOURCE_CONTROL_LOCK_BUSY') throw error;
     })));
   };
 
@@ -536,7 +535,7 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
       });
     },
     setAccount: (origin: string, { token, user, source, scope = '', refreshToken, expiresIn }: OriginAccountInput) => mutate((state) => {
-      if (!validText(token) || !['oauth', 'pat'].includes(source) || !isString(scope)) throw invalidState();
+      if (!validText(token) || !['oauth', 'pat'].includes(source) || !isTagString(scope)) throw invalidState();
       const parsedUser = parseUser(user, provider);
       const credentialId = newCredentialId(provider);
       const credential: ReturnType<typeof runtimeCredential> = runtimeCredential({
@@ -550,7 +549,7 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
         status: 'valid',
       });
       if (source === 'oauth' && validText(refreshToken)) credential.refreshToken = refreshToken;
-      if (source === 'oauth' && isSourceControlFiniteNumber(expiresIn) && expiresIn > 0) credential.expiresAt = now() + expiresIn * 1000;
+      if (source === 'oauth' && isFiniteNumber(expiresIn) && expiresIn > 0) credential.expiresAt = now() + expiresIn * 1000;
       const instances = writableInstances(state, provider);
       const instance = instances[origin] ?? emptyInstance();
       instance.credentials.push(credential);
@@ -657,7 +656,7 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
         return null;
       }),
       setAccount: (host: string, { accessToken, user, source, scope = '', tokenType = 'bearer' }: GitHubAccountInput) => mutate((state) => {
-        if (!validText(accessToken) || !['oauth', 'pat'].includes(source) || !isString(scope) || !validText(tokenType)) throw invalidState();
+        if (!validText(accessToken) || !['oauth', 'pat'].includes(source) || !isTagString(scope) || !validText(tokenType)) throw invalidState();
         const parsedUser = parseUser(user);
         const credentialId = newCredentialId('github');
         const instances = state.providers.github.instances;

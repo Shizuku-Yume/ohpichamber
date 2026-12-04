@@ -3,13 +3,26 @@ import { existsSync } from 'node:fs';
 
 import {
   asNonEmptyString,
+  errorFieldsOf,
+  hasErrorCode,
+  hasErrorCodeIn,
+  hasErrorMessage,
+  hasErrorName,
+  hasNumericCode,
+  hasStatusCode,
+  hasStringCode,
   isBoolean,
+  isFiniteNumber,
+  isJsonContainer,
+  isJsonObject,
   isPlainObject,
   isPlainOrNullPrototypeObject,
   isNonNullObject,
   isRecord,
+  isSafeInteger,
   isStrictString,
   isString,
+  isTagString,
 } from './guards.js';
 
 class Example {
@@ -151,6 +164,151 @@ describe('isNonNullObject', () => {
     }
     expect(isNonNullObject([])).toBe(true);
     expect(isRecord([])).toBe(false);
+  });
+});
+
+describe('isTagString', () => {
+  it('accepts primitive strings and boxed String objects', () => {
+    expect(isTagString('s')).toBe(true);
+    expect(isTagString('')).toBe(true);
+    expect(isTagString(boxedString)).toBe(true);
+    expect(isTagString(new String('x'))).toBe(true);
+  });
+
+  it('accepts forged string tags (the tag check reads Symbol.toStringTag) and rejects every non-string value', () => {
+    expect(isTagString({ [Symbol.toStringTag]: 'String' })).toBe(true);
+    for (const value of [42, 0, NaN, true, null, undefined, [], {}, nullPrototype, new Example(), new Date()]) {
+      expect(isTagString(value), `isTagString(${label(value)})`).toBe(false);
+    }
+  });
+});
+
+describe('isSafeInteger', () => {
+  it('accepts safe integers at the exact boundaries', () => {
+    expect(isSafeInteger(0)).toBe(true);
+    expect(isSafeInteger(1)).toBe(true);
+    expect(isSafeInteger(-1)).toBe(true);
+    expect(isSafeInteger(Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(isSafeInteger(Number.MIN_SAFE_INTEGER)).toBe(true);
+  });
+
+  it('rejects unsafe integers, fractions, infinities and non-numbers', () => {
+    for (const value of [Number.MAX_SAFE_INTEGER + 1, Number.MIN_SAFE_INTEGER - 1, 1.5, 0.1, Infinity, -Infinity, NaN, '1', null, undefined, true, {}, []]) {
+      expect(isSafeInteger(value), `isSafeInteger(${label(value)})`).toBe(false);
+    }
+  });
+});
+
+describe('isFiniteNumber', () => {
+  it('accepts finite numbers, fractions included', () => {
+    expect(isFiniteNumber(0)).toBe(true);
+    expect(isFiniteNumber(1.5)).toBe(true);
+    expect(isFiniteNumber(-1e10)).toBe(true);
+    expect(isFiniteNumber(Number.MAX_SAFE_INTEGER + 1)).toBe(true);
+  });
+
+  it('rejects infinities, NaN and non-numbers', () => {
+    for (const value of [Infinity, -Infinity, NaN, '1', null, undefined, true, {}, []]) {
+      expect(isFiniteNumber(value), `isFiniteNumber(${label(value)})`).toBe(false);
+    }
+  });
+});
+
+describe('hasErrorCode family', () => {
+  const functionWithCode = Object.assign(() => { }, { code: 'ENOENT' });
+  const nullPrototypeWithCode = Object.assign(Object.create(null), { code: 'ENOENT' });
+
+  it('accepts objects, null-prototype objects and functions carrying a code', () => {
+    expect(hasErrorCode({ code: 'ENOENT' })).toBe(true);
+    expect(hasErrorCode(nullPrototypeWithCode)).toBe(true);
+    expect(hasErrorCode(functionWithCode)).toBe(true);
+    expect(hasErrorCode({ code: 1 })).toBe(true);
+    expect(hasErrorCode({ code: undefined })).toBe(true);
+  });
+
+  it('rejects values without a code property and non-objects', () => {
+    for (const value of [{}, null, undefined, 'ENOENT', 42, true, []]) {
+      expect(hasErrorCode(value), `hasErrorCode(${label(value)})`).toBe(false);
+    }
+  });
+
+  it('hasStringCode narrows to string codes only', () => {
+    expect(hasStringCode({ code: 'ENOENT' })).toBe(true);
+    expect(hasStringCode({ code: '' })).toBe(true);
+    expect(hasStringCode({ code: 1 })).toBe(false);
+    expect(hasStringCode({ code: undefined })).toBe(false);
+    expect(hasStringCode({})).toBe(false);
+    expect(hasStringCode(null)).toBe(false);
+  });
+
+  it('hasNumericCode narrows to string or number codes', () => {
+    expect(hasNumericCode({ code: 'ENOENT' })).toBe(true);
+    expect(hasNumericCode({ code: 1 })).toBe(true);
+    expect(hasNumericCode({ code: 0 })).toBe(true);
+    expect(hasNumericCode({ code: undefined })).toBe(false);
+    expect(hasNumericCode({ code: null })).toBe(false);
+    expect(hasNumericCode({ code: {} })).toBe(false);
+    expect(hasNumericCode(null)).toBe(false);
+  });
+
+  it('hasErrorMessage, hasErrorName and hasStatusCode mirror the same membership rule', () => {
+    expect(hasErrorMessage({ message: 'x' })).toBe(true);
+    expect(hasErrorMessage({ message: undefined })).toBe(true);
+    expect(hasErrorMessage({})).toBe(false);
+    expect(hasErrorMessage(null)).toBe(false);
+    expect(hasErrorName({ name: 'Error' })).toBe(true);
+    expect(hasErrorName({})).toBe(false);
+    expect(hasStatusCode({ statusCode: 500 })).toBe(true);
+    expect(hasStatusCode({})).toBe(false);
+    expect(hasStatusCode(Object.assign(() => { }, { statusCode: 404 }))).toBe(true);
+  });
+
+  it('hasErrorCodeIn matches only listed codes by identity', () => {
+    expect(hasErrorCodeIn({ code: 'ENOENT' }, ['ENOENT', 'EPERM'])).toBe(true);
+    expect(hasErrorCodeIn({ code: 'EACCES' }, ['ENOENT', 'EPERM'])).toBe(false);
+    expect(hasErrorCodeIn({ code: 1 }, ['1'])).toBe(false);
+    expect(hasErrorCodeIn({}, ['ENOENT'])).toBe(false);
+    expect(hasErrorCodeIn(null, ['ENOENT'])).toBe(false);
+  });
+});
+
+describe('isJsonObject / isJsonContainer', () => {
+  it('isJsonObject accepts non-array objects, including null-prototype and class instances', () => {
+    expect(isJsonObject({})).toBe(true);
+    expect(isJsonObject({ a: 1 })).toBe(true);
+    expect(isJsonObject(nullPrototype)).toBe(true);
+    expect(isJsonObject(new Example())).toBe(true);
+  });
+
+  it('isJsonObject rejects arrays, primitives and absent values', () => {
+    for (const value of [[], [1], 's', '', 42, true, null, undefined, NaN]) {
+      expect(isJsonObject(value), `isJsonObject(${label(value)})`).toBe(false);
+    }
+  });
+
+  it('isJsonContainer accepts arrays in addition to objects', () => {
+    expect(isJsonContainer([])).toBe(true);
+    expect(isJsonContainer([1])).toBe(true);
+    expect(isJsonContainer({})).toBe(true);
+    for (const value of ['s', 42, true, null, undefined]) {
+      expect(isJsonContainer(value), `isJsonContainer(${label(value)})`).toBe(false);
+    }
+  });
+});
+
+describe('errorFieldsOf', () => {
+  it('returns the value itself for present values so optional chaining can read code fields', () => {
+    const error = Object.assign(new Error('x'), { code: 'ENOENT' });
+    expect(errorFieldsOf(error)).toBe(error);
+    expect(errorFieldsOf(error)?.code).toBe('ENOENT');
+    expect(errorFieldsOf('s')?.code).toBeUndefined();
+    expect(errorFieldsOf(0)?.code).toBeUndefined();
+  });
+
+  it('returns undefined for null and undefined only', () => {
+    expect(errorFieldsOf(null)).toBeUndefined();
+    expect(errorFieldsOf(undefined)).toBeUndefined();
+    expect(errorFieldsOf(false)).toBe(false);
   });
 });
 

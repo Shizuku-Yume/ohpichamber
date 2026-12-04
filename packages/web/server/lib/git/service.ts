@@ -39,6 +39,7 @@ import { createWorktreeRegistry } from './worktree-registry.js';
 import { primaryWorktreeRootFromGitDir, unsupportedRepositoryRootReason } from './repository-root.js';
 import { createRemoteRefRefresher } from './refresh-remote-ref.js';
 import { parseRemoteBranchRef } from './existing-branch-refs.js';
+import { redactGitText } from './redaction.js';
 import { resolveSshAuthSock } from './ssh-auth-sock.js';
 import { randomUUID } from 'crypto';
 import { knownWorktreeBootstrapFailureCode, worktreeBootstrapFailureMessage } from './worktree-bootstrap-storage.js';
@@ -5105,10 +5106,7 @@ export async function validateWorktreeCreate(directory: string, input: WorktreeC
             };
           }
         } catch (error) {
-          errors.push({
-            code: 'branch_not_found',
-            message: error instanceof Error ? error.message : 'Existing branch not found',
-          });
+          errors.push({ code: 'branch_not_found', message: error instanceof Error ? redactGitText(error.message) : 'Existing branch not found' });
         }
       }
     } else if (contributorFork) {

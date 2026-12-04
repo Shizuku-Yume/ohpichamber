@@ -1,4 +1,4 @@
-import { isPlainObject, isString } from '../shared/guards.js';
+import { hasNumericCode, isFiniteNumber, isPlainObject, isSafeInteger, isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,6 @@ import { randomUUID } from 'node:crypto';
 import { readSettingsFileForUpdateSync } from '../settings/settings-update-read.js';
 import { withSourceControlFileLock } from '../source-control/file-lock.js';
 import { createSourceControlAuthStore } from '../source-control/auth-storage.js';
-import { hasSourceControlErrorCode, isSourceControlFiniteNumber, isSourceControlInteger } from '../source-control/input-guards.js';
 import type { AuthCredentialFields, AuthJson, AuthUser, GitHubAccountInput, GitHubCredential, GitHubCredentialInvalidation } from '../source-control/auth-storage.js';
 
 const OHPICHAMBER_DATA_DIR = process.env.OHPICHAMBER_DATA_DIR
@@ -108,10 +107,10 @@ const isCredentialInput = (value: AuthJson): value is CredentialInput => isJsonO
       'credentialId', 'revision', 'providerUserId', 'accessToken', 'scope', 'tokenType',
       'createdAt', 'user', 'source', 'status',
     ], ['invalidReason'])
-    && validText(value.credentialId) && isSourceControlInteger(value.revision) && value.revision >= 1
+    && validText(value.credentialId) && isSafeInteger(value.revision) && value.revision >= 1
     && validText(value.providerUserId) && validText(value.accessToken)
     && isString(value.scope) && validText(value.tokenType)
-    && isSourceControlFiniteNumber(value.createdAt) && value.createdAt >= 0
+    && isFiniteNumber(value.createdAt) && value.createdAt >= 0
     && isCredentialSource(value.source) && isCredentialStatus(value.status);
 const hasValidReason = (value: CredentialInput): value is CredentialInput & Pick<GitHubCredential, 'invalidReason'> =>
   (value.invalidReason === undefined || validText(value.invalidReason))
@@ -203,7 +202,7 @@ function parseLegacyCredential(value: AuthJson): LocalCredential {
     accessToken: value.accessToken,
     scope: isString(value.scope) ? value.scope : '',
     tokenType: validText(value.tokenType) ? value.tokenType : 'bearer',
-    createdAt: isSourceControlFiniteNumber(value.createdAt) && value.createdAt >= 0 ? value.createdAt : 0,
+    createdAt: isFiniteNumber(value.createdAt) && value.createdAt >= 0 ? value.createdAt : 0,
     user,
     source: value.source === 'pat' ? 'pat' : 'oauth',
     status,
@@ -328,7 +327,7 @@ export function createGitHubAuthStore({ filePath, fsImpl = fs, lockWaitMs = 2_00
     let encoded: string;
     try { encoded = await fsImpl.readFile(filePath, 'utf8'); }
     catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'ENOENT') return emptyState();
+      if (hasNumericCode(error) && error.code === 'ENOENT') return emptyState();
       throw error;
     }
     let value: AuthJson;

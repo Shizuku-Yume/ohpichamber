@@ -180,12 +180,6 @@ export function createPermissionAutoAcceptRuntime({
     return toPermissionMode(isPermissionMode(mode) || mode === 'safety' ? (mode as PermissionMode) : null) ?? 'ask';
   };
 
-  /**
-   * The nearest explicit mode in the session's lineage. A confirmed root with
-   * none follows the current `permissionDefaultMode`, so changing the default
-   * reaches every session nobody set by hand. An unknown parent, a lineage
-   * cycle or an unreadable policy fails closed to `ask`.
-   */
   const resolveSessionMode = async (sessionId: string, directory?: PermissionDirectory): Promise<PermissionMode> => {
     try {
       await load();

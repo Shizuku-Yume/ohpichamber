@@ -8,7 +8,7 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { ChildStoreManager } from '@/sync/child-store';
 import { replaceGlobalSessionStatusById } from '@/sync/global-session-status';
 import { nativeSnapshot } from '@/sync/session-message-loader-test-fixtures';
-import { setActionRefs } from '@/sync/session-actions';
+import { createSyncActionDeps, installSyncActionDepsForTests } from '@/sync/sync-runtime-registry';
 import { resetSendReconciliationForTests, setSendReconciliationTestClock } from '@/sync/send-reconciliation';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { sendUiBlockReplyAnswer } from './replyAnswer';
@@ -22,6 +22,7 @@ const answer: UiBlockReplyAnswerData = { picks: [{ button: 'Yes', value: 'Deploy
 const answerText = 'The user answered the UI block in your previous reply:\n- Deploy: Yes';
 
 let manager: ChildStoreManager;
+let releaseActionDeps: (() => void) | null = null;
 
 function session(sessionId = 'session-a', changes: Partial<Session> = {}): Session {
  return { ...nativeSnapshot(sessionId, []).session, title: 'Before', metadata: {}, metadataRevision: '1', archiveRevision: '0', ...changes };
@@ -86,11 +87,18 @@ beforeEach(() => {
  useSessionUIStore.setState({ currentSessionId: null, currentSessionDirectory: null });
  spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network request'));
  manager = new ChildStoreManager();
- setActionRefs(manager, () => directory);
+ releaseActionDeps = installSyncActionDepsForTests(createSyncActionDeps({
+  runtimeKey: getRuntimeKey(),
+  childStores: manager,
+  messageLoader: null,
+  getDirectory: () => directory,
+ }));
 });
 
 afterEach(() => {
  resetSendReconciliationForTests();
+ releaseActionDeps?.();
+ releaseActionDeps = null;
  manager.disposeAll();
  mock.restore();
  replaceGlobalSessionStatusById(new Map());

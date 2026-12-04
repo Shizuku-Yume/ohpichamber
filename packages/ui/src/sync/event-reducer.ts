@@ -98,12 +98,15 @@ export function installHostSession(state: State, incoming: Session): State {
    : incoming,
   previous,
  )
- if (next === previous && !pending) return state
+ const released = index < 0 && pending !== undefined
+ if (!released && next === previous) return state
+ if (released && structuralEquals(previous, next)) {
+  return { ...state, pendingMetadata: omitPendingMetadata(state.pendingMetadata!, incoming.sessionId) }
+ }
  const session = [...state.session]
  if (index < 0) session.push(next)
  else session[index] = next
  const revision = (state.sessionRevision ?? 0) + 1
- const released = index < 0 && state.pendingMetadata?.[incoming.sessionId] !== undefined
  const pendingMetadata = released && state.pendingMetadata
   ? omitPendingMetadata(state.pendingMetadata, incoming.sessionId)
   : state.pendingMetadata
@@ -216,7 +219,16 @@ export function installSessionSnapshot(state: State, snapshot: SessionSnapshot):
   partOwner: messages === state.message[id] ? state.partOwner : { ...state.partOwner, [id]: partOwners(messages) },
  }
  const projected = state.session.find((session) => session.sessionId === id)
- if (projected) next = installHostSession(next, { ...projected, ...snapshot.session })
+ if (projected) {
+  const hostRow: Session = {
+   ...projected, ...snapshot.session,
+   metadata: projected.metadata, metadataRevision: projected.metadataRevision,
+   archiveRevision: projected.archiveRevision,
+  }
+  if (projected.archivedAt === undefined) delete hostRow.archivedAt
+  else hostRow.archivedAt = projected.archivedAt
+  next = installHostSession(next, hostRow)
+ }
  return Object.keys(next).every((key) => next[key as keyof State] === state[key as keyof State]) ? state : next
 }
 

@@ -7,7 +7,7 @@ import {
   useSessionOrderingStore,
 } from '@/sync/session-ordering';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { usePinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { normalizePath } from '../utils';
@@ -344,7 +344,7 @@ export const useSessionProjectCollection = ({
     ));
   }, [knownDirectories, rawArchivedSessions]);
   const hasAuthoritativeGlobalSessions = useGlobalSessionsStore((state) => state.status === 'ready');
-  const pinnedSessionIds = useSessionPinnedStore((state) => state.ids);
+  const pinnedSessionIds = usePinnedSessionIds();
   const sessionOrderRanks = useSessionOrderingStore(React.useCallback(
     (state) => isVisible ? state.rankById : EMPTY_SESSION_ORDER_RANKS,
     [isVisible],

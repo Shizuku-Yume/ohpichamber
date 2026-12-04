@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { Session } from '@ohpichamber/agent-contract';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
 import { resetSessionOrdering } from '@/sync/session-ordering';
 import { readOrderedActiveSessions, stepSession } from './sessionListOrder';
 
@@ -26,7 +25,6 @@ const session = (sessionId: string, updated: number, extras: Partial<Session> = 
 
 beforeEach(() => {
   useGlobalSessionsStore.getState().resetForRuntimeSwitch();
-  useSessionPinnedStore.setState({ ids: new Set() });
   resetSessionOrdering();
 });
 

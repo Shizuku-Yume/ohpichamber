@@ -21,6 +21,8 @@ import { toast } from '@/components/ui';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { getDirectoryState, getSyncMessages, registerSessionDirectory } from '@/sync/sync-refs';
+import { publishSessionRecord } from '@/sync/session-publisher';
+import { getActiveSyncActionDeps } from '@/sync/sync-runtime-registry';
 import { markPendingUserSendAnimation } from '@/lib/userSendAnimation';
 import { getRuntimeKey, getRuntimeSwitchRevision } from '@/lib/runtime-switch';
 import { expandNativeFileResource } from '@/api/fileResourceExpansion';
@@ -362,7 +364,7 @@ const createOrReuseReviewSession = async (
     });
     throw error;
   }
-  useGlobalSessionsStore.getState().upsertSession(review);
+  publishSessionRecord({ childStores: getActiveSyncActionDeps()?.childStores ?? null, globalSessions: useGlobalSessionsStore }, review, { directory });
   await inheritPermissionAutoAccept(originalSessionID, review.sessionId);
   assertReviewOwner(owner);
   return review;

@@ -11,6 +11,7 @@ import { compareCounters, mergeHostSession } from "./event-reducer"
 import { retry } from "./retry"
 import { resolveSessionReadDirectory, type SessionReadDirectorySources } from "./session-read-directory"
 import { upsertSessionRecord } from "./session-records"
+import { publishSessionRecord } from "./session-publisher"
 import { getSyncSessionDirectory, registerSessionDirectory } from "./sync-refs"
 import { useChildStoreManager, useSessionMessageLoader, useSyncDirectory, useSyncRuntime } from "./sync-context"
 
@@ -241,7 +242,7 @@ export async function refreshSessionRecord({
     const sessions = upsertSessionRecord(current.session, reconciled)
     if (sessions !== current.session) {
       targetStore.setState({ session: sessions })
-      useGlobalSessionsStore.getState().upsertSession(reconciled)
+      publishSessionRecord({ childStores, globalSessions: useGlobalSessionsStore }, reconciled)
     }
   })()
 

@@ -17,11 +17,10 @@ import { usePermissionStore } from "@/stores/permissionStore"
 import { useSessionGoalArmStore } from "@/stores/useSessionGoalArmStore"
 import { getDeferredSafeStorage } from "@/stores/utils/safeStorage"
 import { ChildStoreManager } from "../child-store"
-import { setActionRefs } from "../session-actions"
+import { createSyncActionDeps, installSyncActionDepsForTests } from "../sync-runtime-registry"
 import { setImperativeSessionMessageLoader } from "../session-message-loader"
 import { subscribeSessionAdmission } from "../session-admission"
 import { nativeSnapshot } from "../session-message-loader-test-fixtures"
-import { setSyncRefs } from "../sync-refs"
 import { materializeOpenDraftSession, useSessionUIStore } from "../session-ui-store"
 import { useSelectionStore } from "../selection-store"
 import { useSessionWorktreeStore } from "../session-worktree-store"
@@ -46,6 +45,7 @@ type CreateRequest = Parameters<typeof canonicalClient.createSession>[0]
 const createSessionCalls: Array<CreateRequest & { directory: string | null }> = []
 const resolveWorkspaceCalls: string[] = []
 let manager: ChildStoreManager
+let releaseActionDeps: (() => void) | null = null
 let runtimeNumber = 0
 const nativeSession = (sessionId: string, workspaceId = "workspace-draft-start"): Session => ({
   ...nativeSnapshot(sessionId, []).session,
@@ -88,8 +88,9 @@ beforeEach(async () => {
     availableWorktreesByProject: new Map(), availableWorktrees: [], worktreeMetadata: new Map(), error: null,
   })
   manager = new ChildStoreManager()
-  setSyncRefs(manager, "/repo")
-  setActionRefs(manager, () => useDirectoryStore.getState().currentDirectory)
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => useDirectoryStore.getState().currentDirectory })
+  deps.defaultDirectory = "/repo"
+  releaseActionDeps = installSyncActionDepsForTests(deps)
   setImperativeSessionMessageLoader(null)
   spyOn(useConfigStore.getState(), "activateDirectory").mockImplementation(async () => undefined)
   spyOn(useConfigStore.getState(), "applyDefaultModelAgentSelection").mockImplementation(() => undefined)
@@ -117,6 +118,8 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  releaseActionDeps?.()
+  releaseActionDeps = null
   setImperativeSessionMessageLoader(null)
   manager.disposeAll()
   mock.restore()

@@ -3,7 +3,10 @@ import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { isSessionUnread, isSessionUnreadWithError, markSessionUnread, markSessionUnreadSeen, releaseKeptUnreadMarks } from './session-unread';
+import { registerWorkspaceDirectory } from '@/stores/globalSessions';
+import { ChildStoreManager } from './child-store';
+import { createSyncActionDeps, installSyncActionDepsForTests } from './sync-runtime-registry';
+import { isSessionUnread, isSessionUnreadWithError, isUnreadTurn, markSessionUnread, markSessionUnreadSeen, releaseKeptUnreadMarks } from './session-unread';
 
 const session = (id: string, workbench?: { lastIdleAt?: number; viewedAt?: number; lastTurnOutcome?: 'completed' | 'failed' | 'cancelled' }, extra: Partial<Session> = {}): Session => ({
   sessionId: id,
@@ -76,6 +79,37 @@ describe('markSessionUnreadSeen', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(patchSpy).toHaveBeenCalled();
+  });
+
+  test('the optimistic write reaches child rows through the publisher', async () => {
+    const childStores = new ChildStoreManager();
+    const deps = createSyncActionDeps({ runtimeKey: 'session-unread-test', childStores, messageLoader: null, getDirectory: () => '/repo' });
+    const release = installSyncActionDepsForTests(deps);
+    registerWorkspaceDirectory('workspace', '/repo');
+    try {
+      const child = childStores.ensureChild('/repo', { bootstrap: false });
+      const base = session('a', { lastIdleAt: 10, viewedAt: 5 });
+      child.setState({ session: [base], sessionTotal: 1 });
+      spyOn(canonicalClient, 'getSessionMetadata').mockResolvedValue({
+        sessionId: 'a',
+        revision: '1',
+        metadata: { ohpichamber: { workbench: { lastIdleAt: 10, viewedAt: 5 } } },
+      });
+      spyOn(canonicalClient, 'patchSessionMetadata').mockResolvedValue({
+        sessionId: 'a',
+        revision: '2',
+        metadata: { ohpichamber: { workbench: { lastIdleAt: 10, viewedAt: 10 } } },
+      });
+
+      markSessionUnreadSeen('a');
+      const row = child.getState().session.find((item) => item.sessionId === 'a');
+      expect(isUnreadTurn(row)).toBe(false);
+      expect(row?.metadata?.ohpichamber?.workbench?.viewedAt).toBe(10);
+      expect(isUnreadTurn(useGlobalSessionsStore.getState().entityById.get('a'))).toBe(false);
+    } finally {
+      release();
+      childStores.disposeAll();
+    }
   });
 
   test('a failed write brings the mark back', async () => {

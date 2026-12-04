@@ -9,8 +9,9 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { ChildStoreManager } from '@/sync/child-store';
-import { setSyncRefs } from '@/sync/sync-refs';
-import { applyCanonicalMetadataEvent, setActionRefs } from '@/sync/session-actions';
+import { applyCanonicalMetadataEvent } from '@/sync/session-actions';
+import { createSyncActionDeps, installSyncActionDepsForTests } from '@/sync/sync-runtime-registry';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 import { applyGlobalSessionStatusEvent, replaceGlobalSessionStatusById } from '@/sync/global-session-status';
 import { readGuestWorkspace, observeGuestWorkspace } from './workspace';
 import { guestMay } from './capabilities';
@@ -22,17 +23,21 @@ const session = (sessionId: string, displayPath: string, projectId: string, work
   title: sessionId, metadata: {}, metadataRevision: '1', archiveRevision: '0',
 });
 let manager: ChildStoreManager;
+let releaseActionDeps: (() => void) | null = null;
 let bSession: Session;
 beforeEach(() => {
   manager = new ChildStoreManager();
-  setSyncRefs(manager, '/a');
-  setActionRefs(manager, () => '/a');
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => '/a' });
+  deps.defaultDirectory = '/a';
+  releaseActionDeps = installSyncActionDepsForTests(deps);
   resetWorkspaceDirectories();
-  useProjectsStore.setState({ hasServerSnapshot: true, serverSnapshotFailed: false, projects: [
-    { id: 'path_/a', path: '/a', label: 'A', addedAt: 1 },
-    { id: 'path_/b', path: '/b', label: 'B', addedAt: 1 },
-    { id: 'path_/other', path: '/other', label: 'Other', addedAt: 1 },
-  ] });
+  useProjectsStore.setState({
+    hasServerSnapshot: true, serverSnapshotFailed: false, projects: [
+      { id: 'path_/a', path: '/a', label: 'A', addedAt: 1 },
+      { id: 'path_/b', path: '/b', label: 'B', addedAt: 1 },
+      { id: 'path_/other', path: '/other', label: 'Other', addedAt: 1 },
+    ]
+  });
   useSessionUIStore.setState({ availableWorktreesByProject: new Map([['/b', [{ path: '/b-tree', projectDirectory: '/b', branch: 'fix', name: 'fix', label: 'fix', worktreeStatus: 'ready' }]]]), worktreeDiscoveryByProject: new Map([['/a', 'ready'], ['/b', 'ready'], ['/other', 'ready']]) });
   const aSession = session('a-session', '.', 'pro_a', 'ws-a');
   bSession = session('b-session', 'fix', 'pro_b', 'ws-b-tree');
@@ -49,6 +54,8 @@ beforeEach(() => {
   replaceGlobalSessionStatusById(new Map());
 });
 afterEach(() => {
+  releaseActionDeps?.();
+  releaseActionDeps = null;
   manager.disposeAll();
   resetSessionLiveWork();
   resetGlobalBlockingRequests();
@@ -74,10 +81,14 @@ describe('extension workspace projection', () => {
     expect(readB().sessions[0].unread).toBe(false);
   });
   test('paused and partially approved extensions cannot use retained grants', () => {
-    expect(guestMay({ id: 'board', name: 'Board', icon: 'window', enabled: false,
-      capabilities: { requested: ['sessions'], granted: ['sessions'] } }, 'sessions')).toBe(false);
-    expect(guestMay({ id: 'board', name: 'Board', icon: 'window',
-      capabilities: { requested: ['sessions', 'prompt'], granted: ['sessions'] } }, 'sessions')).toBe(false);
+    expect(guestMay({
+      id: 'board', name: 'Board', icon: 'window', enabled: false,
+      capabilities: { requested: ['sessions'], granted: ['sessions'] }
+    }, 'sessions')).toBe(false);
+    expect(guestMay({
+      id: 'board', name: 'Board', icon: 'window',
+      capabilities: { requested: ['sessions', 'prompt'], granted: ['sessions'] }
+    }, 'sessions')).toBe(false);
   });
   test('uses shared topology and never starts a network read', () => {
     const fetch = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network request'));
@@ -136,7 +147,7 @@ describe('extension workspace projection', () => {
       buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-1', title: 'Linear', url: 'https://linear.app/acme/ENG-1', linkedAt: 5 }),
       buildLinkedGuestIssue({ providerId: 'board', identifier: 'ITEM-3', title: 'No data', url: 'https://guest.example/3', linkedAt: 6 }),
     ];
-    const linkedSession = { ...bSession, title: 'b-session', metadata: {ohpichamber: { linked_issues: linkedIssues }} };
+    const linkedSession = { ...bSession, title: 'b-session', metadata: { ohpichamber: { linked_issues: linkedIssues } } };
     manager.ensureChild('/b-tree', { bootstrap: false }).setState({ session: [linkedSession] });
 
     const own = readB().sessions[0].items;
@@ -164,12 +175,16 @@ describe('extension workspace projection', () => {
   test('links show every thread on the session, whoever linked it, without another extension data', () => {
     const linkedSession = {
       ...bSession,
-      metadata: { title: 'b-session', ohpichamber: { linked_issues: [
-        buildLinkedGuestIssue({ providerId: 'other', identifier: 'X-1', title: 'Other card', url: 'https://other.example/X-1', data: { secret: true }, linkedAt: 4 }),
-        buildLinkedGuestIssue({ providerId: 'board', identifier: 'B-2', title: 'Own card', url: 'https://board.example/B-2', data: { column: 'todo' }, linkedAt: 5 }),
-        buildLinkedIssue({ number: 7, title: 'User issue', url: 'https://github.com/openchamber/openchamber/issues/7', kind: 'issue', linkedAt: 3 }),
-        buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-1', title: 'Linear', url: 'https://linear.app/acme/ENG-1', linkedAt: 6 }),
-      ] } },
+      metadata: {
+        title: 'b-session', ohpichamber: {
+          linked_issues: [
+            buildLinkedGuestIssue({ providerId: 'other', identifier: 'X-1', title: 'Other card', url: 'https://other.example/X-1', data: { secret: true }, linkedAt: 4 }),
+            buildLinkedGuestIssue({ providerId: 'board', identifier: 'B-2', title: 'Own card', url: 'https://board.example/B-2', data: { column: 'todo' }, linkedAt: 5 }),
+            buildLinkedIssue({ number: 7, title: 'User issue', url: 'https://github.com/openchamber/openchamber/issues/7', kind: 'issue', linkedAt: 3 }),
+            buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-1', title: 'Linear', url: 'https://linear.app/acme/ENG-1', linkedAt: 6 }),
+          ]
+        }
+      },
     };
     manager.ensureChild('/b-tree', { bootstrap: false }).setState({ session: [linkedSession], sessionTotal: 1 });
 

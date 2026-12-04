@@ -10,6 +10,8 @@ import {
 import type { Session, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import * as actions from '@/sync/session-actions';
+import { ChildStoreManager } from '@/sync/child-store';
+import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from '@/sync/sync-runtime-registry';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { sendImplementationResponseToReviewer, sendReviewFeedbackToOriginal, startReviewFlow } from './reviewFlow';
@@ -165,11 +167,27 @@ test('manual review creation does not link or send after an A-B-A runtime switch
 });
 
 describe('review native prompt optimistic boundary', () => {
+  let optimisticDeps: SyncActionDeps;
+  let releaseDeps: (() => void) | null = null;
   const spies: Array<{ mockRestore(): void }> = [];
   const originalConfig = useConfigStore.getState();
+  beforeEach(() => {
+    optimisticDeps = createSyncActionDeps({
+      runtimeKey: 'review-optimistic',
+      childStores: new ChildStoreManager(),
+      messageLoader: null,
+      getDirectory: () => '',
+    });
+    releaseDeps = installSyncActionDepsForTests(optimisticDeps);
+  });
   afterEach(() => {
     for (const spy of spies.splice(0).reverse()) spy.mockRestore();
-    actions.setOptimisticRefs(() => {}, () => {}, () => {});
+    optimisticDeps.optimisticAdd = null;
+    optimisticDeps.optimisticRemove = null;
+    optimisticDeps.optimisticConfirm = null;
+    releaseDeps?.();
+    releaseDeps = null;
+    optimisticDeps.childStores.disposeAll();
     useConfigStore.setState(originalConfig);
   });
 
@@ -193,19 +211,18 @@ describe('review native prompt optimistic boundary', () => {
 
     const calls: string[] = [];
     let pendingId: string | null = null;
-    actions.setOptimisticRefs(
-      (input) => {
-        pendingId = input.message.messageId;
-        expect(input.message.role).toBe('user');
-        expect(input.message.sessionId).toBe('original');
-        expect(input.message.parts).toEqual([{ type: 'text', partId: expect.any(String), content: 'Generated review feedback' }]);
-        calls.push('add');
-      },
-      (input) => {
-        expect(input.messageId).toBe(pendingId);
-        calls.push('remove');
-      },
-    );
+    optimisticDeps.optimisticAdd = (input) => {
+      pendingId = input.message.messageId;
+      expect(input.message.role).toBe('user');
+      expect(input.message.sessionId).toBe('original');
+      expect(input.message.parts).toEqual([{ type: 'text', partId: expect.any(String), content: 'Generated review feedback' }]);
+      calls.push('add');
+    };
+    optimisticDeps.optimisticRemove = (input) => {
+      expect(input.messageId).toBe(pendingId);
+      calls.push('remove');
+    };
+    optimisticDeps.optimisticConfirm = null;
     spies.push(spyOn(actions, 'sendMessage').mockImplementation(async () => {
       expect(pendingId).not.toBeNull();
       calls.push('send');

@@ -1,3 +1,4 @@
+import type { QueuedContextPart } from '@/stores/messageQueueHydration';
 import type { FileResourceExpandResult } from '@ohpichamber/agent-contract';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import type { useI18n } from '@/lib/i18n';
@@ -17,7 +18,7 @@ import type { useComposerDraftText } from './useComposerDraftText';
 import type { useComposerAttachmentWork } from './useComposerAttachmentWork';
 import type { useComposerLargePasteState } from './useComposerLargePasteState';
 import type { ComposerSendHandlers } from './composerSendHandlers';
-import type { QueuedContextPart, QueuedMessage } from '@/stores/messageQueueStore';
+import type { QueuedMessage } from '@/stores/messageQueueStore';
 import type { SyntheticContextPart } from '@/sync/input-store';
 import type { ComposerReference } from '../../composer/composerReferences';
 import type { SessionReference } from '../../composer/sessionReferences';

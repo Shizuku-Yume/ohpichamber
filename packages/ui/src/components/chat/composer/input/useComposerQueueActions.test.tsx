@@ -18,7 +18,7 @@ import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import type { RuntimeAPIs } from '@/lib/api/types';
 import type { QueuedMessage, TakeQueuedItemResult } from '@/stores/messageQueueStore';
-import type { MessageQueueTarget } from '@/stores/messageQueueStore';
+import type { MessageQueueTarget } from '@/stores/messageQueueHydration';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 
 type Actions = ReturnType<typeof useComposerQueueActions>;

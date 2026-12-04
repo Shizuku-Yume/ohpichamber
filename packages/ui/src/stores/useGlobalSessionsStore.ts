@@ -5,6 +5,7 @@ import { canonicalClient } from '@/api/canonicalClient';
 import { isSessionDiscoveryFailed, registerWorkspaceDirectory, resetWorkspaceDirectories, resolveWorkspaceDirectory, resolveWorkspaceDisplayPath, splitGlobalSessionsByArchived, subscribeWorkspaceDirectories } from '@/stores/globalSessions';
 import { normalizePath } from '@/lib/pathNormalization';
 import { raiseSessionOrderingBaselines } from '@/sync/session-ordering';
+import { mergeHostSession } from '@/sync/event-reducer';
 import { mapWithConcurrency } from '@/lib/concurrency';
 import {
   persistGlobalSessionSnapshot,
@@ -347,12 +348,11 @@ const replaceSessionsForDirectories = (
   directories: Set<string>,
   failures: Readonly<Record<string, string>>,
 ): Session[] => {
-
   const existingById = new Map(existing.map((session) => [session.sessionId, session]));
   const incomingById = new Map<string, Session>();
 
   for (const session of incoming) {
-    incomingById.set(session.sessionId, mergeSessionDirectoryMetadata(session, existingById.get(session.sessionId)));
+    incomingById.set(session.sessionId, mergeHostSession(session, existingById.get(session.sessionId)));
   }
 
   const kept = existing.filter((session) => {
@@ -654,7 +654,7 @@ const applySessionMutations = (
       continue;
     }
 
-    const sessionWithMetadata = mergeSessionDirectoryMetadata(mutation.session, existingSession);
+    const sessionWithMetadata = mergeHostSession(mutation.session, existingSession ?? undefined);
     if (existingSession && isSameSessionRecord(existingSession, sessionWithMetadata)) continue;
     nextEntityById ??= new Map(state.entityById);
     nextEntityById.set(sessionId, sessionWithMetadata);
@@ -829,7 +829,7 @@ export const useGlobalSessionsStore = create<GlobalSessionsState>((set, get) => 
                   || isSessionDiscoveryFailed(state.entityById.get(session.parentSessionId) ?? session, result.errors))))
             ));
             const { active, archived } = splitGlobalSessionsByArchived([
-              ...incoming.map((session) => mergeSessionDirectoryMetadata(session, state.entityById.get(session.sessionId))),
+              ...incoming.map((session) => mergeHostSession(session, state.entityById.get(session.sessionId))),
               ...retained,
             ]);
             const reconciled = overlayMutationsSince(state, active, archived, baselineRevision);
@@ -918,8 +918,8 @@ export const useGlobalSessionsStore = create<GlobalSessionsState>((set, get) => 
             const mutated = (state.mutationRevisionBySessionId.get(session.sessionId) ?? 0) > baselineRevision;
             if (mutated && !existing) continue;
             const merged = mutated && existing
-              ? mergeSessionDirectoryMetadata(existing, session)
-              : mergeSessionDirectoryMetadata(session, existing);
+              ? mergeHostSession(existing, session)
+              : mergeHostSession(session, existing);
             if (!existing || !isSameSessionRecord(existing, merged)) mutations.push({ type: 'upsert', session: merged });
           }
           const discovered = mutations.length > 0 ? applySessionMutations(state, mutations) : state;
@@ -990,7 +990,7 @@ export const useGlobalSessionsStore = create<GlobalSessionsState>((set, get) => 
     }
 
     const { active, archived } = splitGlobalSessionsByArchived([...fetched.sessions, ...children.sessions].map((session) => (
-      mergeSessionDirectoryMetadata(session, get().entityById.get(session.sessionId))
+      mergeHostSession(session, get().entityById.get(session.sessionId))
     )));
     const refreshedActiveIds = active.map((session) => session.sessionId);
 

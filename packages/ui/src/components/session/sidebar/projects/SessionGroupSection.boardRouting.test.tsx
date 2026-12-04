@@ -51,6 +51,7 @@ mock.module('@/sync/sync-context', () => ({
   useSessionBlockingRequests: () => ({ hasPermission: false, hasForm: false }),
   useSyncSDK: () => null,
   useSyncDirectory: () => null,
+  useSessionDirectory: () => null,
   buildSessionMessageRecordsSnapshot: () => [],
 }));
 

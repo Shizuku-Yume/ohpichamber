@@ -3,10 +3,25 @@ import type { QuestionRequest, SessionSnapshot } from "@ohpichamber/agent-contra
 import { ChildStoreManager } from "./child-store"
 import { SessionMessageLoader } from "./session-message-loader"
 import { deferred, nativeClient, nativeHistory, nativeMessage, nativeQuestion, nativeSnapshot } from "./session-message-loader-test-fixtures"
-import { getAllSyncSessionMap, getDirectoryState, getSyncParts, getSyncSessionDirectory, registerSessionDirectory, setSyncRefs } from "./sync-refs"
+import { getAllSyncSessionMap, getDirectoryState, getSyncParts, getSyncSessionDirectory, registerSessionDirectory } from "./sync-refs"
+import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from "./sync-runtime-registry"
+import { getRuntimeKey } from "@/lib/runtime-switch"
 
 const cleanups: Array<() => void> = []
 afterEach(() => { for (const cleanup of cleanups.splice(0).reverse()) cleanup() })
+
+/** Mirrors the retired refs: same manager keeps its bag (hints survive a directory change), a new manager gets a fresh bag. */
+const installRefs = (childStores: ChildStoreManager, directory: string, active?: SyncActionDeps): SyncActionDeps => {
+  if (active && active.childStores === childStores) {
+    active.defaultDirectory = directory
+    return active
+  }
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores, messageLoader: null, getDirectory: () => directory })
+  deps.defaultDirectory = directory
+  const release = installSyncActionDepsForTests(deps)
+  cleanups.push(release)
+  return deps
+}
 const target = { directory: "/sync-repo", sessionId: "session-a" }
 
 function setup(configuration: Parameters<typeof nativeClient>[0] = {}) {
@@ -80,13 +95,13 @@ describe("native imperative sync references", () => {
   test("routes explicit pre-discovery sessions across directory navigation without an SDK", () => {
     const manager = new ChildStoreManager()
     cleanups.push(() => manager.disposeAll())
-    setSyncRefs(manager, "/first")
+    const deps = installRefs(manager, "/first")
     registerSessionDirectory("native-session", "/workspace")
-    setSyncRefs(manager, "/second")
+    installRefs(manager, "/second", deps)
     expect(getSyncSessionDirectory("native-session")).toBe("/workspace")
     const replacement = new ChildStoreManager()
     cleanups.push(() => replacement.disposeAll())
-    setSyncRefs(replacement, "/replacement")
+    installRefs(replacement, "/replacement")
     expect(getSyncSessionDirectory("native-session")).toBeNull()
   })
 
@@ -97,7 +112,7 @@ describe("native imperative sync references", () => {
     const snapshot = nativeSnapshot(message.sessionId, [message])
     const store = manager.ensureChild("/native", { bootstrap: false })
     store.setState({ session: [{ ...snapshot.session, metadata: null, metadataRevision: "0", archiveRevision: "0" }], message: { [message.sessionId]: [message] } })
-    setSyncRefs(manager, "/native")
+    installRefs(manager, "/native")
     expect(getDirectoryState()?.path.directory).toBe("/native")
     expect(getAllSyncSessionMap().get(message.sessionId)?.sessionId).toBe(message.sessionId)
     expect(getSyncParts(message.messageId)).toBe(message.parts)

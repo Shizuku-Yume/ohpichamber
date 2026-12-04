@@ -1,5 +1,4 @@
-import { isPlainObject } from '../shared/guards.js';
-import { isSourceControlString as isString } from './input-guards.js';
+import { isPlainObject, isTagString } from '../shared/guards.js';
 import type { SourceControlJson, SourceControlJsonObject } from 'ohpichamber-sdk';
 
 export const bindingInputError = (message: string) => {
@@ -8,7 +7,7 @@ export const bindingInputError = (message: string) => {
 };
 
 export const requiredString = <Value>(value: Value, name: string, makeError = bindingInputError) => {
-  if (!isString(value) || !value.trim()) throw makeError(`${name} is required`);
+  if (!isTagString(value) || !value.trim()) throw makeError(`${name} is required`);
   return value.trim();
 };
 

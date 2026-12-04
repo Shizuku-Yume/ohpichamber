@@ -6,6 +6,7 @@ import { getCurrentIntlLocale } from '@/lib/i18n';
 import { formatMessage, useI18nStore } from '@/lib/i18n/store';
 import { isFilePathWithinDirectory } from '@/lib/path-utils';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { throwHostError } from './hostProblem';
 import { isBinaryFile, isDelimitedTableFile, isImageFile, isPdfFile, looksLikeBinaryText } from '@/lib/toolHelpers';
 
 const t = (key: Parameters<typeof formatMessage>[1], params?: Parameters<typeof formatMessage>[2]) =>
@@ -92,8 +93,7 @@ const readFileContent = async (
     headers: options?.directory ? { 'x-ohpichamber-directory': options.directory } : undefined,
   });
   if (!response.ok) {
-    const errorPayload = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error((errorPayload as { error?: string }).error || READ_FAILED_FALLBACK);
+    await throwHostError(response);
   }
 
   return response.text();

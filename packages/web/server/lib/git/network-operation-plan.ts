@@ -1,5 +1,4 @@
-import { isBoolean, isPlainObject } from '../shared/guards.js';
-import { isGitArray as isArray, isGitString as isString } from './input-guards.js';
+import { isBoolean, isPlainObject, isString } from '../shared/guards.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -278,7 +277,7 @@ export const isChangeReviewRemote = (authority: Pick<TransportAuthority, 'primar
 
 const REVIEW_OPTION_RE = /^[A-Za-z0-9._-]{1,128}$/;
 const REVIEW_HASHTAGS_MAX = 16;
-const isReviewHashtags = (value: unknown): value is string[] => isArray(value)
+const isReviewHashtags = (value: unknown): value is string[] => Array.isArray(value)
   && value.length <= REVIEW_HASHTAGS_MAX
   && !value.some((tag) => !isString(tag) || !REVIEW_OPTION_RE.test(tag));
 const CHANGE_REF_RE = /^refs\/changes\/(\d{2})\/([1-9]\d{0,9})\/([1-9]\d{0,5})$/;

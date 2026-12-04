@@ -121,7 +121,14 @@ describe('integrateWorktreeCommits API client', () => {
 
   test('surfaces the server error message', async () => {
     status = 400;
-    payloadText = JSON.stringify({ error: 'Target branch has local changes' });
+    payloadText = JSON.stringify({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 400,
+      detail: 'Target branch has local changes',
+      code: 'OPERATION_FAILED',
+      retryable: false,
+    });
     await expect(integrateWorktreeCommits(plan)).rejects.toThrow('Target branch has local changes');
   });
 });

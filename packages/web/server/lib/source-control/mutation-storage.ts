@@ -1,11 +1,10 @@
-import { isPlainObject, isString } from '../shared/guards.js';
+import { hasNumericCode, isPlainObject, isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { withSourceControlFileLock } from './file-lock.js';
 import { allowsTopLevelProjects } from './project-path.js';
 import { sourceControlProviderDescriptors } from './provider-descriptors.js';
-import { hasSourceControlErrorCode } from './input-guards.js';
 import type { SourceControlMutationTarget, SourceControlProjectRef } from 'ohpichamber-sdk';
 import type { AccountIdentity, ResolvedMutationTarget } from './provider-contract.js';
 
@@ -278,7 +277,7 @@ export function createMutationStore({
     try {
       return parseState(JSON.parse(await fsImpl.readFile(filePath, 'utf8')));
     } catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'ENOENT') return emptyState();
+      if (hasNumericCode(error) && error.code === 'ENOENT') return emptyState();
       throw error;
     }
   };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ProblemCodeSchema, ProblemDetailsSchema } from './errors.ts';
+import { HostProblemCodeSchema, HostProblemDetailsSchema, ProblemCodeSchema, ProblemDetailsSchema } from './errors.ts';
 
 const codes = [
   'SESSION_NOT_FOUND', 'RUN_ACTIVE', 'RUN_NOT_FOUND', 'APPROVAL_NOT_FOUND', 'QUESTION_NOT_FOUND',
@@ -98,5 +98,43 @@ describe('error schemas', () => {
     expect(ProblemDetailsSchema.safeParse({ ...base, title: '' }).success).toBe(false);
     expect(ProblemDetailsSchema.safeParse({ ...base, status: 399 }).success).toBe(false);
     expect(ProblemCodeSchema.safeParse('UNKNOWN').success).toBe(false);
+  });
+  test('Host problem codes cover the generic set plus every canonical code', () => {
+    for (const code of ['FORBIDDEN', 'NOT_FOUND', 'CONFLICT', 'UNPROCESSABLE_CONTENT', 'OPERATION_FAILED'] as const) {
+      expect(HostProblemCodeSchema.parse(code)).toBe(code);
+    }
+    for (const code of ['INVALID_REQUEST', 'UNAUTHORIZED', 'SERVICE_UNAVAILABLE', 'INTERNAL_ERROR', 'UNSUPPORTED_MEDIA_TYPE', 'PAYLOAD_TOO_LARGE', 'INVALID_ORIGIN', 'NOT_IMPLEMENTED', 'SESSION_READ_ONLY', 'INVALID_CURSOR'] as const) {
+      expect(HostProblemCodeSchema.parse(code)).toBe(code);
+    }
+    expect(HostProblemCodeSchema.safeParse('UNKNOWN_HOST_CODE').success).toBe(false);
+  });
+  test('Host problem details accept generic and canonical codes without status pinning', () => {
+    const generic = {
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host operation failed',
+      status: 500, detail: 'The operation could not be completed', code: 'OPERATION_FAILED', retryable: true,
+    };
+    expect(HostProblemDetailsSchema.parse(generic)).toEqual(generic);
+    const conflict = {
+      type: 'urn:ohpichamber:problem:CONFLICT', title: 'Host request failed',
+      status: 409, detail: 'The resource changed underneath the operation', code: 'CONFLICT', retryable: false,
+      details: { path: 'options.recursive' },
+    };
+    expect(HostProblemDetailsSchema.parse(conflict)).toEqual(conflict);
+    const canonical = {
+      type: 'urn:ohpichamber:problem:SESSION_READ_ONLY', title: 'Host request failed',
+      status: 409, detail: 'The workspace is read-only', code: 'SESSION_READ_ONLY', retryable: false,
+    };
+    expect(HostProblemDetailsSchema.parse(canonical)).toEqual(canonical);
+  });
+  test('Host problem details reject type mismatches, unknown codes and non-JSON context', () => {
+    const base = {
+      type: 'urn:ohpichamber:problem:NOT_FOUND', title: 'Host request failed',
+      status: 404, detail: 'The resource is missing', code: 'NOT_FOUND', retryable: false,
+    };
+    expect(HostProblemDetailsSchema.safeParse({ ...base, type: 'urn:ohpichamber:problem:CONFLICT' }).success).toBe(false);
+    expect(HostProblemDetailsSchema.safeParse({ ...base, code: 'OPERATION_FAILED' }).success).toBe(false);
+    expect(HostProblemDetailsSchema.safeParse({ ...base, code: 'BOGUS' }).success).toBe(false);
+    expect(HostProblemDetailsSchema.safeParse({ ...base, details: { bad: () => true } }).success).toBe(false);
+    expect(HostProblemDetailsSchema.safeParse({ ...base, status: 200 }).success).toBe(false);
   });
 });

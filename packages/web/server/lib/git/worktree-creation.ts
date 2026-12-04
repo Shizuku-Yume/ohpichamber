@@ -53,6 +53,20 @@ export class WorktreeCreationError extends Error {
   }
 }
 
+const WORKTREE_CREATION_PROBLEM_DETAILS = {
+  INVALID_CONTRIBUTOR_WORKTREE: 'Invalid contributor worktree request',
+  CONTRIBUTOR_REMOTE_COLLISION: 'Contributor remote name is already used by a different endpoint',
+  CONTRIBUTOR_MANAGED_TRANSFER_REQUIRED: 'Contributor worktree transfer requires managed credentials',
+  AUTHENTICATION_REQUIRED: 'The contributor credential is unavailable',
+  RUNTIME_UNSUPPORTED: 'Contributor worktrees are unavailable',
+  INVALID_REQUEST: 'The worktree creation request is invalid',
+  UNKNOWN: 'The worktree could not be created.',
+} satisfies Record<string, string>;
+
+export const worktreeCreationProblemDetail = (code: string) =>
+  Object.entries(WORKTREE_CREATION_PROBLEM_DETAILS).find(([key]) => key === code)?.[1]
+  || 'The worktree could not be created.';
+
 export const hasClientContributorAuthority = (body: WorktreeCreationInput | null | undefined) => body?.contributorFork !== undefined
   || body?.changeRequestTransfer !== undefined || body?.contributorTransferComplete !== undefined
   || (body?.changeRequestSource && body?.ensureRemoteUrl !== undefined);

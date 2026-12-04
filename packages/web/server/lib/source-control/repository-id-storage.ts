@@ -2,8 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { hasSourceControlErrorCode, isSourceControlFiniteNumber, isSourceControlString as isString } from './input-guards.js';
-import { isPlainObject } from '../shared/guards.js';
+import { hasNumericCode, isFiniteNumber, isPlainObject, isTagString } from '../shared/guards.js';
 import { withSourceControlFileLock } from './file-lock.js';
 import { birthtimeHoldsStill } from '../git/directory-birthtime.js';
 import type { Stats } from 'node:fs';
@@ -27,9 +26,9 @@ const legacyId = (directory: string, stats: Stats) => `repo_${digest(directory, 
 const isFilesystemRecord = (record: unknown): record is RepositoryFilesystemRecord => isPlainObject(record)
   && 'version' in record && 'ino' in record && 'birthtimeMs' in record && 'repositoryId' in record
   && Object.keys(record).length === 4 && record.version === 1
-  && isString(record.ino) && /^\d+$/.test(record.ino)
-  && isSourceControlFiniteNumber(record.birthtimeMs) && record.birthtimeMs > 0
-  && isString(record.repositoryId) && /^repo_[\w-]{43}$/.test(record.repositoryId);
+  && isTagString(record.ino) && /^\d+$/.test(record.ino)
+  && isFiniteNumber(record.birthtimeMs) && record.birthtimeMs > 0
+  && isTagString(record.repositoryId) && /^repo_[\w-]{43}$/.test(record.repositoryId);
 
 export async function resolveRepositoryFilesystemId(commonDirectory: string, { fsImpl = fs } = {}) {
   const stats = await fsImpl.stat(commonDirectory);
@@ -41,7 +40,7 @@ export async function resolveRepositoryFilesystemId(commonDirectory: string, { f
     let encoded;
     try { encoded = await fsImpl.readFile(filePath, 'utf8'); }
     catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'ENOENT') return null;
+      if (hasNumericCode(error) && error.code === 'ENOENT') return null;
       throw error;
     }
     let record: unknown;

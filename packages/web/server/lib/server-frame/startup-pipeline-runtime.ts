@@ -16,6 +16,7 @@ import type { createTunnelAuth } from '../tunnels/tunnel-auth.js';
 import type { TunnelRoutesDependencies } from '../tunnels/routes.js';
 import type { createUiAuth } from '../ui-auth/ui-auth.js';
 import type { createServerStartupRuntime as CreateServerStartupRuntime, ListenOptions, ServerStartupDependencies } from './server-startup-runtime.js';
+import { createTerminalErrorHandler } from './error-middleware.js';
 import type { createStaticRoutesRuntime } from './static-routes-runtime.js';
 
 export interface StartupPipelineDependencies {
@@ -160,6 +161,8 @@ export const createStartupPipelineRuntime = (dependencies: StartupPipelineDepend
     } else {
       staticRoutesRuntime.registerStaticRoutes(app);
     }
+
+    app.use(createTerminalErrorHandler());
 
     const serverStartupRuntime = createServerStartupRuntime({
       process,

@@ -1,4 +1,4 @@
-import { isSourceControlString as isString } from './input-guards.js';
+import { isTagString } from '../shared/guards.js';
 
 const HOST = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i;
 const BARE = /^(?:[^@/\s]+@)?(\[[0-9a-f:.]+\]|[^@:/\s?#]+)(?::(\d{1,5}))?$/i;
@@ -6,7 +6,7 @@ const BARE = /^(?:[^@/\s]+@)?(\[[0-9a-f:.]+\]|[^@:/\s?#]+)(?::(\d{1,5}))?$/i;
 const validPort = (value: number) => Number.isInteger(value) && value >= 1 && value <= 65_535;
 
 export function parseSshUrl(value: string | null | undefined) {
-  if (!isString(value)) return null;
+  if (!isTagString(value)) return null;
   const raw = value.trim();
   if (!raw) return null;
 
@@ -30,7 +30,7 @@ export function parseSshUrl(value: string | null | undefined) {
 }
 
 export function normalizeSshUrl(value: string | null | undefined, { label = 'SSH' } = {}) {
-  if (!isString(value) || !value.trim()) return null;
+  if (!isTagString(value) || !value.trim()) return null;
   const parsed = parseSshUrl(value);
   if (!parsed) throw new Error(`${label} SSH URL must be an SSH address, such as ssh://git@example.com:2222`);
   return parsed.port === 22 ? `ssh://${parsed.host}` : `ssh://${parsed.host}:${parsed.port}`;

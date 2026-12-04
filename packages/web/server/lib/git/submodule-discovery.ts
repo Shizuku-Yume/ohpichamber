@@ -1,4 +1,4 @@
-import { isGitString as isString } from './input-guards.js';
+import { isString } from '../shared/guards.js';
 import { normalizeDiscoveryEndpoint } from './discovery-endpoint.js';
 
 export const SUBMODULE_DISCOVERY_LIMITS = Object.freeze({

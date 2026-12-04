@@ -14,6 +14,10 @@ bun run lint
 
 Routing, state authority, revisions, recovery and execution semantics are owned by the Host and Agent Service. Schema validation checks wire records; it does not establish provider availability, dynamic JSON-schema support, authorization or endpoint implementation. Runtime owners sanitize SDK errors, secrets and private paths before publishing projections.
 
+## Problem details
+
+`errors.ts` owns two validated wire shapes. `ProblemDetailsSchema` is the Canonical Agent API problem document: its `code` is a `ProblemCode` (canonical protocol codes), and cross-field refinements pin the HTTP status for protocol-specific codes. `HostProblemDetailsSchema` is the wider Host-owned shape answered by Host routes outside the canonical protocol: its `code` is a `HostProblemCode`, the union of `ProblemCode` with the small generic Host-only set (`FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UNPROCESSABLE_CONTENT`, `OPERATION_FAILED`). The union exists because the Host's canonical proxy routes legitimately emit canonical-coded problems on Host-side decisions (for example `INVALID_ORIGIN` before the request ever reaches the Agent Service), so clients parsing any Host error response use `HostProblemDetailsSchema`; Host routes outside `/api/agent/v1` restrict themselves to the generic codes. Both shapes require `type` to be `urn:ohpichamber:problem:<code>`.
+
 ## Session state and events
 
 `SessionUpdatedPayloadSchema` and `SessionStatusPayloadSchema` share the same cross-field refinements for unstamped worker projections and stamped Canonical events. Adding the event envelope uses `safeExtend` without dropping checks. `SessionSnapshotStateSchema` shares branch, selection, compacting and todo fields with projection seeds; cursor, run and window checks stay on `SessionSnapshotSchema`.

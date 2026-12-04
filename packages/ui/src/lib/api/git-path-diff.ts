@@ -12,10 +12,6 @@ export class GitPathUnavailableError extends Error {
   }
 }
 
-export const gitPathUnavailableBodySchema = z.object({
-  error: z.string(),
-  code: z.enum(['path_not_found', 'nested_repository', 'untracked_directory']),
-});
 
 export const gitSubmoduleStateSchema = z.object({
   headCommit: z.string().nullable(),

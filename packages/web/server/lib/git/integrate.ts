@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { withSourceControlFileLock } from '../source-control/file-lock.js';
-import { hasSourceControlErrorCode } from '../source-control/input-guards.js';
+import { hasNumericCode } from '../shared/guards.js';
 import { belongsToRepository, listRecordedWorktrees } from './integrate-checkouts.js';
 import { isInside, listIntegrateProjects, moveSessionsOut, onIntegrateSessionsReady, type IntegrateSessionsMove } from './integrate-sessions.js';
 import type { IntegrateCheckouts, IntegrateCheckout, IntegrateConflictFields } from './integrate-checkouts.js';
@@ -107,7 +107,7 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
     try {
       return await withSourceControlFileLock(lock, operation);
     } catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'SOURCE_CONTROL_LOCK_BUSY') return { kind: 'busy' as const };
+      if (hasNumericCode(error) && error.code === 'SOURCE_CONTROL_LOCK_BUSY') return { kind: 'busy' as const };
       throw error;
     }
   };
@@ -238,7 +238,7 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
       },
     );
     const held = (error?: Error): IntegrateSessionsMove => {
-      if (hasSourceControlErrorCode(error) && error.code === DIRECTORY_UNREACHABLE) throw error;
+      if (hasNumericCode(error) && error.code === DIRECTORY_UNREACHABLE) throw error;
       console.warn(`Sessions are still in the temporary checkout ${tmpDir}:`, error?.message ?? 'they did not stop or move in time');
       return { moved: 0, remaining: 1, destination: null };
     };

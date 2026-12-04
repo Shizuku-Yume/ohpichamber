@@ -1,5 +1,4 @@
-import { isSourceControlString as isString, isSourceControlInteger } from './input-guards.js';
-import { isPlainObject } from '../shared/guards.js';
+import { isPlainObject, isSafeInteger, isTagString } from '../shared/guards.js';
 import { digestMutationInput } from './mutation-executor.js';
 import { reviewDraftEntries } from './review-position.js';
 import type { SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from 'ohpichamber-sdk';
@@ -43,7 +42,7 @@ const invalidMutationContext = (message: string) => Object.assign(new Error(mess
   status: 400,
 });
 
-const requestText = (value: SourceControlJson | undefined) => (isString(value) ? value.trim() : '');
+const requestText = (value: SourceControlJson | undefined) => (isTagString(value) ? value.trim() : '');
 
 const TITLE_MAX = 256;
 
@@ -58,7 +57,7 @@ export const isThreadId = (value: string): boolean => THREAD_ID_RE.test(value);
 
 const validVotes = (entries: [string, unknown][]): entries is [string, number][] =>
   !(entries.length > VOTE_LIMIT || entries.some(([label, vote]) => !VOTE_LABEL_RE.test(label)
-    || !isSourceControlInteger(vote) || Math.abs(vote) > VOTE_RANGE));
+    || !isSafeInteger(vote) || Math.abs(vote) > VOTE_RANGE));
 
 const parseVotes = (value: SourceControlJson) => {
   if (!isPlainObject(value)) throw invalidMutationContext('votes are invalid');
@@ -72,7 +71,7 @@ const parseVotes = (value: SourceControlJson) => {
 const VERDICTS = ['approve', 'request-changes'];
 
 const isNameList = (value: unknown, limit: number): value is string[] => !(!Array.isArray(value) || value.length > limit
-  || value.some((entry) => !isString(entry) || !entry.trim() || entry.length > 256));
+  || value.some((entry) => !isTagString(entry) || !entry.trim() || entry.length > 256));
 
 const includes = <T>(values: readonly T[], value: unknown): value is T => values.some((entry) => entry === value);
 
@@ -82,7 +81,7 @@ export function createStandardMutations(descriptor: ProviderDescriptor) {
   const reviewThreads = descriptor.capabilities.reviewThreads ?? {};
   const commentText = (value: SourceControlJson | undefined, required: boolean) => {
     if (value === undefined && !required) return undefined;
-    if (!isString(value) || !value.trim() || value.length > descriptor.limits.commentMaxLength) {
+    if (!isTagString(value) || !value.trim() || value.length > descriptor.limits.commentMaxLength) {
       throw invalidMutationContext(`body is required and must fit a ${descriptor.label} comment`);
     }
     return value;
@@ -100,11 +99,11 @@ export function createStandardMutations(descriptor: ProviderDescriptor) {
     if (!context.target.number) throw invalidMutationContext('target number is required');
   };
   const commentId = (value: SourceControlJson | undefined) => {
-    if (!isString(value) || !value.trim()) throw invalidMutationContext('commentId is required');
+    if (!isTagString(value) || !value.trim()) throw invalidMutationContext('commentId is required');
     return value;
   };
   const threadIdOf = (value: SourceControlJson | undefined) => {
-    if (!isString(value) || !THREAD_ID_RE.test(value)) throw invalidMutationContext('threadId is invalid');
+    if (!isTagString(value) || !THREAD_ID_RE.test(value)) throw invalidMutationContext('threadId is invalid');
     return value;
   };
   const normalizeVotes = (input: SourceControlJsonObject, context: MutationContextInput) => {
@@ -129,7 +128,7 @@ export function createStandardMutations(descriptor: ProviderDescriptor) {
           throw invalidMutationContext('title, target head, and target base are required');
         }
         const normalized: StandardMutationInput & { title: string; draft: boolean } = { title, draft: input.draft === true };
-        if (isString(input.body)) normalized.body = input.body;
+        if (isTagString(input.body)) normalized.body = input.body;
         const remote = requestText(input.remote);
         const headRemote = requestText(input.headRemote);
         if (remote) normalized.remote = remote;
@@ -147,7 +146,7 @@ export function createStandardMutations(descriptor: ProviderDescriptor) {
         const title = requestText(input.title);
         if (!title || !context.target.number) throw invalidMutationContext('title and target number are required');
         const normalized: StandardMutationInput & { title: string } = { title };
-        if (isString(input.body)) normalized.body = input.body;
+        if (isTagString(input.body)) normalized.body = input.body;
         normalized.digest = { title, body: normalized.body ?? null };
         return normalized;
       },
@@ -240,7 +239,7 @@ export function createStandardMutations(descriptor: ProviderDescriptor) {
       requireNumber(context);
       const title = requestText(input.title);
       if (!title || title.length > TITLE_MAX) throw invalidMutationContext(`title is required and must fit ${TITLE_MAX} characters`);
-      if (input.body !== undefined && !isString(input.body)) throw invalidMutationContext('body must be a string');
+      if (input.body !== undefined && !isTagString(input.body)) throw invalidMutationContext('body must be a string');
       const normalized: StandardMutationInput & { title: string } = { title };
       if (input.body !== undefined) normalized.body = input.body;
       normalized.digest = { title, body: normalized.body ?? null };
@@ -347,7 +346,7 @@ export function createStandardMutations(descriptor: ProviderDescriptor) {
           if (input.dismissed === false) throw invalidMutationContext(`${descriptor.label} reviews cannot be undismissed`);
           return { dismissed: true, digest: { dismissed: true } };
         }
-        const id = isString(input.reviewId) || Number.isSafeInteger(input.reviewId) ? String(input.reviewId) : '';
+        const id = isTagString(input.reviewId) || Number.isSafeInteger(input.reviewId) ? String(input.reviewId) : '';
         if (!isReviewId(id)) throw invalidMutationContext('reviewId is required');
         if (input.dismissed !== undefined && input.dismissed !== true && input.dismissed !== false) {
           throw invalidMutationContext('dismissed is invalid');
